@@ -24,7 +24,6 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </View>
       <Press
         role="button"
-        aria-label={t.m.palette.placeholder}
         aria-keyshortcuts="Meta+K Control+K"
         onPress={shell.openPalette}
         style={({ hovered }) => ({

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Animated, View, type DimensionValue } from 'react-native';
+import { Animated, Platform, View, type DimensionValue } from 'react-native';
 import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button } from './Button';
@@ -78,8 +78,8 @@ export function Skeleton({ width = '100%', height = 16, round = radius.xs }: { w
     if (t.prefs.reduceMotion) return;
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(opacity, { toValue: 0.6, duration: 600, useNativeDriver: true }),
-        Animated.timing(opacity, { toValue: 1, duration: 600, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 0.6, duration: 600, useNativeDriver: Platform.OS !== 'web' }),
+        Animated.timing(opacity, { toValue: 1, duration: 600, useNativeDriver: Platform.OS !== 'web' }),
       ]),
     );
     loop.start();

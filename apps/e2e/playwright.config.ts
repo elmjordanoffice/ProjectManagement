@@ -1,0 +1,46 @@
+import { defineConfig } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+export const E2E_DB = 'almodeer_e2e';
+const PORT = 8788;
+const url = (role: string) => `postgres://almodeer_${role}:almodeer_${role}@${process.env.PG_HOST ?? 'localhost:5432'}/${E2E_DB}`;
+
+/**
+ * End-to-end runs use the built web app (`pnpm build:web`) served by the real server, against a
+ * fresh database seeded with the demo organisation.
+ */
+export default defineConfig({
+  testDir: './tests',
+  fullyParallel: false,
+  workers: 1,
+  reporter: [['list']],
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
+  globalSetup: './global-setup.ts',
+  use: { baseURL: `http://localhost:${PORT}`, trace: 'off', locale: 'en-GB', timezoneId: 'Asia/Riyadh' },
+  webServer: {
+    command: 'pnpm --filter @almodeer/server exec tsx src/index.ts',
+    url: `http://localhost:${PORT}/healthz`,
+    reuseExistingServer: false,
+    timeout: 60_000,
+    cwd: path.resolve(here, '../..'),
+    env: {
+      NODE_ENV: 'test',
+      PORT: String(PORT),
+      DATABASE_URL: url('app'),
+      AUTH_DATABASE_URL: url('auth'),
+      BETTER_AUTH_SECRET: 'e2e-secret-that-is-long-enough-for-better-auth',
+      BETTER_AUTH_URL: `http://localhost:${PORT}`,
+      APP_ORIGIN: `http://localhost:${PORT}`,
+      ALMODEER_DEV_SIGNIN: '1',
+      WEB_DIST: path.resolve(here, '../app/dist'),
+    },
+  },
+  projects: [
+    { name: 'journeys', testMatch: /journeys\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    { name: 'accessibility', testMatch: /accessibility\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
+  ],
+});

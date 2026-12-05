@@ -1,4 +1,4 @@
-import { QueryClient, onlineManager } from '@tanstack/react-query';
+import { QueryClient, onlineManager, type Query } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { useSyncExternalStore } from 'react';
 import superjson from 'superjson';
@@ -33,6 +33,12 @@ export const persister = kv.available
       throttleTime: 1000,
     })
   : null;
+
+/** Only project answers are kept for offline reading; sign-in state and server settings are always asked afresh. */
+export function shouldPersist(query: Query): boolean {
+  const root = query.queryKey[0];
+  return query.state.status === 'success' && root !== 'session' && root !== 'serverConfig';
+}
 
 export const PERSIST_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 /** Raised when the shape of cached answers changes, so an old cache is discarded rather than misread. */

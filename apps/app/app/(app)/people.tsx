@@ -98,7 +98,9 @@ export default function People() {
                     <ListRow
                       leading={<Avatar name={person.name} />}
                       title={person.name}
-                      subtitle={[person.roleTitle, person.projectRole ? t.m.projectRoles[person.projectRole] : null].filter(Boolean).join(' · ')}
+                      subtitle={[
+                        ...new Set([person.roleTitle, person.projectRole ? t.m.projectRoles[person.projectRole] : null].filter(Boolean)),
+                      ].join(' · ')}
                       trailing={
                         <View style={{ flexDirection: 'row', gap: space[2] }}>
                           {person.email === myEmail ? <Tag label={t.m.people.you} /> : null}

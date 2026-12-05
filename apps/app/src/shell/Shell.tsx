@@ -54,7 +54,6 @@ function DeputyToggle() {
   return (
     <Press
       role="button"
-      aria-label={t.m.nav.openDeputy}
       aria-expanded={shell.deputyOpen}
       aria-keyshortcuts="Meta+J Control+J"
       onPress={shell.toggleDeputy}
@@ -136,8 +135,9 @@ export function Shell({ children }: { children: ReactNode }) {
         toggleSidebar();
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    // Capture phase, so shortcuts work while the cursor is in a text field.
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [toggleDeputy, toggleSidebar]);
 
   // A new page starts at its top, and the tablet sidebar closes once you have chosen.

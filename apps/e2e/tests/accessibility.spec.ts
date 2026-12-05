@@ -1,0 +1,40 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { USERS, heading, presetLook, signInAs } from './helpers';
+
+/** Automated accessibility checks (WCAG 2.2 AA rules in axe) on every Phase 0 screen, in both languages and appearances. */
+async function check(page: Page) {
+  const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  const serious = result.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(' | ')}`)).toEqual([]);
+}
+
+const SCREENS: { path: string; title: { en: string; ar: string } }[] = [
+  { path: '/', title: { en: 'Today', ar: 'اليوم' } },
+  { path: '/path', title: { en: 'Path', ar: 'المسار' } },
+  { path: '/promises', title: { en: 'Promises', ar: 'الوعود' } },
+  { path: '/people', title: { en: 'People', ar: 'الأشخاص' } },
+  { path: '/sources', title: { en: 'Sources', ar: 'المصادر' } },
+];
+
+for (const locale of ['en', 'ar'] as const) {
+  for (const appearance of ['light', 'dark'] as const) {
+    test.describe(`${locale}, ${appearance}`, () => {
+      test.beforeEach(async ({ page }) => presetLook(page, locale, appearance));
+
+      test('sign-in', async ({ page }) => {
+        await page.goto('/sign-in');
+        await expect(page.getByRole('img').first()).toBeVisible();
+        await check(page);
+      });
+
+      for (const s of SCREENS) {
+        test(s.path, async ({ page }) => {
+          await signInAs(page, USERS.layla.email, s.path);
+          await expect(heading(page, s.title[locale])).toBeVisible();
+          await check(page);
+        });
+      }
+    });
+  }
+}

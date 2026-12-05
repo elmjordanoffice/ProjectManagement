@@ -3,8 +3,8 @@ import { View } from 'react-native';
 import { radius, space } from '@almodeer/tokens';
 import { useSession } from '../state/session';
 import { useTheme, type AppearancePref } from '../theme/ThemeProvider';
-import { Avatar, Divider, MenuItem, MenuSection, Popover, Press, Segmented, Text, type PressRef } from '../ui';
-import { InfoIcon, SignOutIcon } from '../ui/icons';
+import { Avatar, Divider, Icon, MenuItem, MenuSection, Popover, Press, Segmented, Text, domProps, type PressRef } from '../ui';
+import { InfoIcon, SignOutIcon, UserCircleIcon } from '../ui/icons';
 import { useShell } from './ShellContext';
 
 /** Language, appearance, About and sign-out, from the person's name. */
@@ -20,7 +20,9 @@ export function AccountMenu({ compact }: { compact?: boolean }) {
       <Press
         ref={anchor}
         role="button"
-        aria-label={t.m.account.menu}
+        // On wide screens the button is named by the person's name it shows (WCAG 2.5.3); its purpose is described.
+        aria-label={compact ? t.m.account.menu : undefined}
+        {...domProps({ 'aria-description': compact ? undefined : t.m.account.menu })}
         aria-haspopup="menu"
         aria-expanded={open}
         onPress={() => setOpen(true)}
@@ -28,13 +30,15 @@ export function AccountMenu({ compact }: { compact?: boolean }) {
           flexDirection: 'row',
           alignItems: 'center',
           gap: space[2],
-          minHeight: compact ? 44 : 44,
+          minHeight: 44,
+          minWidth: 44,
+          justifyContent: 'center',
           paddingHorizontal: compact ? 0 : space[2],
           borderRadius: radius.s,
           backgroundColor: !compact && (hovered || pressed) ? t.c.fill : 'transparent',
         })}
       >
-        <Avatar name={user.name} size={compact ? 32 : 28} />
+        {compact ? <Icon icon={UserCircleIcon} size={28} /> : <Avatar name={user.name} size={28} />}
         {compact ? null : (
           <View style={{ flex: 1 }}>
             <Text variant="footnote" weight="600" numberOfLines={1} autoDirection>

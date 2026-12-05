@@ -35,3 +35,4 @@ export { CircleIcon } from 'phosphor-react-native/src/icons/Circle';
 export { ListChecksIcon } from 'phosphor-react-native/src/icons/ListChecks';
 export { TrashIcon } from 'phosphor-react-native/src/icons/Trash';
 export { LockSimpleIcon } from 'phosphor-react-native/src/icons/LockSimple';
+export { UserCircleIcon } from 'phosphor-react-native/src/icons/UserCircle';

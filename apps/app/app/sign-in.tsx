@@ -6,11 +6,10 @@ import { radius, space } from '@almodeer/tokens';
 import { interpolate } from '@almodeer/i18n';
 import { authClient, devSignIn, fetchServerConfig } from '../src/lib/auth';
 import { clearLocalData } from '../src/lib/query';
-import { useTRPC } from '../src/lib/trpc';
 import { Logo } from '../src/shell/Logo';
 import { markJustSignedIn } from '../src/state/session';
 import { useTheme } from '../src/theme/ThemeProvider';
-import { Avatar, Button, Card, Divider, ListRow, Segmented, Spinner, Text } from '../src/ui';
+import { Avatar, Button, Card, Divider, ListRow, Segmented, Spinner, Text, TextField } from '../src/ui';
 import { ArrowRightIcon } from '../src/ui/icons';
 import { Icon } from '../src/ui/Icon';
 
@@ -24,15 +23,16 @@ function safeNext(next: string | undefined): string {
 export default function SignIn() {
   const t = useTheme();
   const router = useRouter();
-  const trpc = useTRPC();
   const params = useLocalSearchParams<{ next?: string }>();
   const next = safeNext(params.next);
   const config = useQuery({ queryKey: ['serverConfig'], queryFn: fetchServerConfig, staleTime: 60_000 });
-  const me = useQuery({ ...trpc.me.get.queryOptions(), retry: false });
+  // Already signed in: go straight on. The session check answers "no session" without an error.
+  const session = useQuery({ queryKey: ['session'], queryFn: () => authClient.getSession(), retry: false, gcTime: 0 });
+  const [otherEmail, setOtherEmail] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
-  if (me.data) return <Redirect href={next as Href} />;
+  if (session.data?.data?.user) return <Redirect href={next as Href} />;
 
   const social = async (provider: Provider) => {
     const name = provider === 'google' ? 'Google' : 'Microsoft';
@@ -128,6 +128,25 @@ export default function SignIn() {
                   trailing={busy === u.email ? <Spinner /> : <Icon icon={ArrowRightIcon} size={16} color={t.c.inkMuted} directional />}
                 />
               ))}
+            </View>
+            <Divider />
+            <View style={{ padding: space[5], gap: space[3] }}>
+              <TextField
+                label={t.m.signIn.devOther}
+                help={t.m.signIn.devOtherHelp}
+                value={otherEmail}
+                onChangeText={setOtherEmail}
+                autoCapitalize="none"
+                autoCorrect={false}
+                inputMode="email"
+                onSubmitEditing={() => otherEmail.includes('@') && void asDemoUser(otherEmail.trim())}
+              />
+              <Button
+                label={t.m.signIn.devGo}
+                disabled={!otherEmail.includes('@')}
+                loading={busy === otherEmail.trim()}
+                onPress={() => void asDemoUser(otherEmail.trim())}
+              />
             </View>
           </Card>
         ) : null}
