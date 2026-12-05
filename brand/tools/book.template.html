@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cairn brand book</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a brand reveal, calm and sure of itself
+   IDEA a trail guide's specimen plate: the logo drawn large, each stone labelled like a field guide
+   PICTURE the cairn mark stacking itself stone by stone, leader lines naming what each stone stands for
+   COLOUR limestone ground, basalt ink, blaze orange only for the AI stone and what it points at, chalk panels; night is basalt
+   TYPE Figtree 800 display + Figtree text; JetBrains Mono only for colour values and IDs
+   LAYOUT wordmark and statement across the top, the plate full width beneath; phone: name, mark, labels as a list */
+:root{color-scheme:light dark;--bg:light-dark(#EAE7E1,#141517);--panel:light-dark(#F6F4F0,#1E2024);--ink:light-dark(#1B1D20,#F1EEE8);--muted:light-dark(#4A4F57,#A6ABB3);--line:light-dark(#D2CEC6,#34373C);--ember:light-dark(#B53A0A,#FF7A45);--blaze:#FF5A1F}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.05;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:clamp(32px,4.4vw,48px);font-weight:800;max-width:18ch}
+h3{font-size:20px;font-weight:700;letter-spacing:-.01em}
+p{margin:0}
+a{color:var(--ember)}
+svg .st{fill:currentColor}
+svg .top{fill:var(--top,#FF5A1F)}
+.logo svg,.lk svg,.sk svg,.mk svg,.box svg,.fav svg,.space svg{display:block;width:100%;height:auto}
+.band{padding-block:clamp(36px,5vw,72px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+.lede{font-size:17px;color:var(--muted);max-width:62ch}
+.sect-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 48px;align-items:end;margin-bottom:36px}
+@media(max-width:760px){.sect-head{grid-template-columns:1fr}}
+
+/* top bar */
+.bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;align-items:center;gap:28px;padding:12px max(5vw,16px)}
+.bar .logo{width:92px;flex:none;color:var(--ink);display:block}
+.scroll{overflow-x:auto;display:flex;gap:4px;scrollbar-width:none}
+.scroll a{flex:none;color:var(--muted);text-decoration:none;font-weight:600;font-size:15px;padding:10px 12px;border-radius:999px}
+.scroll a:hover,.scroll a:focus-visible{color:var(--ink);background:var(--panel);outline:none}
+@media(max-width:900px){.bar{position:static}}
+
+/* hero */
+.hero .head{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px 56px;align-items:end;margin-bottom:28px}
+.hero h1{color:var(--ink);width:min(100%,520px)}
+.hero h1 svg{display:block;width:100%;height:auto}
+.hero .say{font-size:clamp(22px,2.4vw,30px);font-weight:600;line-height:1.2;letter-spacing:-.015em;max-width:22ch;text-wrap:balance}
+.hero .say b{font-weight:800}
+.hero .ed{margin-top:14px;color:var(--muted);font-size:15px}
+@media(max-width:760px){.hero .head{grid-template-columns:1fr}}
+.plate{position:relative;height:500px;background:var(--panel);border:1px solid var(--line);border-radius:28px;overflow:hidden}
+.plate .art{position:absolute;color:var(--ink)}
+.plate .art svg{width:100%;height:100%;display:block;overflow:visible}
+.plate .lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.plate .lines line{stroke:var(--muted);stroke-width:1.25}
+.plate .lines circle{fill:var(--ink)}
+.plate .lines .hot line{stroke:var(--blaze)}
+.plate .lines .hot circle{fill:var(--blaze)}
+.call{position:absolute;width:240px;transform:translateY(-50%);font-size:15px;line-height:1.4;color:var(--muted)}
+.call b{display:block;color:var(--ink);font-size:17px;margin-bottom:2px}
+.call.l{text-align:right}
+.call.hot b{color:var(--ember)}
+.turn{position:absolute;left:24px;bottom:22px;display:flex;gap:14px;align-items:center;max-width:300px;font-size:14px;line-height:1.4;color:var(--muted)}
+.turn i{flex:none;width:52px;height:46px;color:var(--ink);transform:rotate(90deg)}
+.turn i svg{width:100%;height:100%}
+.replay{position:absolute;right:16px;bottom:16px;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px Figtree,sans-serif;cursor:pointer}
+.replay:hover{border-color:var(--ink)}
+.replay:focus-visible,.copy:focus-visible{outline:3px solid var(--blaze);outline-offset:2px}
+.legend{display:none;margin-top:18px;gap:14px}
+.legend div{display:grid;grid-template-columns:22px minmax(0,1fr);gap:12px;align-items:start;font-size:15px;color:var(--muted)}
+.legend b{display:block;color:var(--ink)}
+.legend i{width:22px;height:14px;border-radius:50%;background:var(--ink);margin-top:5px}
+.legend .hot i{background:var(--blaze)}
+@keyframes drop{0%{transform:translateY(-70px);opacity:0}60%{opacity:1}100%{transform:none;opacity:1}}
+.plate.go .art path{animation:drop .75s cubic-bezier(.2,.9,.25,1.15) both;transform-box:fill-box}
+.plate.go .art path:nth-child(2){animation-delay:.18s}
+.plate.go .art path:nth-child(3){animation-delay:.36s}
+.plate.go .art path:nth-child(4){animation-delay:.62s}
+@media(prefers-reduced-motion:reduce){.plate.go .art path{animation:none}}
+@media(max-width:860px){.plate{height:380px}.call,.plate .lines,.turn{display:none}.legend{display:grid}.replay{top:14px;bottom:auto}}
+
+/* name */
+.dict{background:var(--ink);color:var(--bg);border-radius:28px;padding:clamp(24px,3.5vw,44px);display:grid;gap:18px;align-content:start}
+.dict .w{font-size:clamp(44px,6vw,72px);font-weight:800;letter-spacing:-.03em;line-height:1}
+.dict .pr{opacity:.75;font-size:17px}
+.dict p{font-size:18px;line-height:1.5;max-width:46ch}
+.dict ul{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:12px}
+.dict li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:12px;font-size:16px}
+.dict li::before{content:"";width:18px;height:12px;border-radius:50%;background:var(--blaze);margin-top:6px}
+.dict li b{display:block}
+.name-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:28px;align-items:start}
+@media(max-width:900px){.name-grid{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--muted);padding:10px 12px;border-bottom:1px solid var(--ink)}
+td{padding:14px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:800;font-size:18px;white-space:nowrap}
+tr.pick td{background:color-mix(in srgb,var(--blaze) 12%,transparent)}
+.tag{display:inline-block;margin-left:8px;font:700 12px Figtree,sans-serif;background:var(--blaze);color:#1B1D20;border-radius:999px;padding:3px 9px;vertical-align:middle}
+.vocab{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:16px;margin-top:28px}
+.vocab div{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px 20px}
+.vocab b{display:block;font-size:19px;margin-bottom:4px}
+.vocab span{color:var(--muted);font-size:15px}
+.note{margin-top:20px;font-size:15px;color:var(--muted)}
+@media(max-width:600px){table{font-size:14px}th,td{padding:8px 6px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:grid;grid-template-columns:7em minmax(0,1fr);gap:10px;border:0;padding:3px 6px}.stack td::before{content:attr(data-l);color:var(--muted);font-weight:600;font-size:13px}.stack td:first-child{display:block}.stack td:first-child::before{content:none}}
+
+/* logo */
+.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px}
+.tile{border-radius:24px;min-height:240px;display:grid;place-items:center;padding:32px;position:relative}
+.tile small{position:absolute;left:18px;bottom:14px;font-size:13px;font-weight:600;opacity:.75}
+.tile svg{display:block;width:100%;height:auto}
+.t-lime{background:#EAE7E1;color:#1B1D20;grid-column:span 3}
+.t-bas{background:#1B1D20;color:#F6F4F0;grid-column:span 3}
+.t-chalk{background:#FFFFFF;color:#1B1D20;grid-column:span 2;border:1px solid var(--line)}
+.t-blaze{background:#FF5A1F;color:#1B1D20;--top:#F6F4F0;grid-column:span 2}
+.t-icons{background:var(--panel);border:1px solid var(--line);grid-column:span 2;gap:18px}
+.t-lime .lk,.t-bas .lk{width:min(360px,80%)}
+.t-chalk .sk{width:min(150px,60%)}
+.t-blaze .mk{width:min(120px,50%)}
+.icons{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;justify-content:center}
+.ico{border-radius:22.5%;background:#1B1D20;color:#F6F4F0;display:grid;place-items:center}
+.ico.bz{background:#FF5A1F;color:#1B1D20;--top:#F6F4F0}
+.ico svg{width:62%;height:62%}
+.fav{display:flex;align-items:flex-end;gap:12px;color:var(--ink)}
+.fav svg{display:block}
+@media(max-width:900px){.t-lime,.t-bas{grid-column:span 6}.t-chalk,.t-blaze,.t-icons{grid-column:span 3}.t-icons{grid-column:span 6}}
+@media(max-width:520px){.t-chalk,.t-blaze{grid-column:span 6}}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:28px;margin-top:40px}
+.rules h3{margin-bottom:8px}
+.rules p{color:var(--muted);font-size:15px}
+.space{margin-bottom:16px;background:var(--panel);border:1px solid var(--line);border-radius:20px;height:150px;display:grid;place-items:center;color:var(--ink)}
+.space .box{outline:1.5px dashed var(--ember);outline-offset:14px;width:150px}
+.space .box svg{display:block}
+.dont{display:flex;gap:10px;margin-bottom:16px}
+.dont span{flex:1;height:150px;background:var(--panel);border:1px solid var(--line);border-radius:20px;display:grid;place-items:center;position:relative;color:var(--ink)}
+.dont span::after{content:"";position:absolute;inset:50% 14px auto;height:2px;background:#C42B45;transform:rotate(-24deg)}
+.dont svg{width:46px;height:52px}
+.dont .a svg .top{fill:#2B63D9}
+.dont .b svg{transform:rotate(-24deg)}
+.dont .c svg .st{fill:none;stroke:currentColor;stroke-width:2}
+.dont .c svg .top{fill:none;stroke:#FF5A1F;stroke-width:2}
+
+/* colour */
+.prop{display:flex;height:72px;border-radius:18px;overflow:hidden;border:1px solid var(--line);margin-bottom:12px}
+.prop div{display:flex;align-items:flex-end;padding:8px 12px;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:clip}
+@media(max-width:600px){.prop div{padding:8px 6px;font-size:12px}.prop .pc{display:none}}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(15em,1fr));gap:16px;margin-top:28px}
+.sw{background:var(--panel);border:1px solid var(--line);border-radius:22px;overflow:hidden;display:flex;flex-direction:column}
+.sw .chip{height:110px;display:flex;align-items:flex-end;justify-content:space-between;padding:12px 14px;font-weight:700;font-size:18px}
+.sw .meta{padding:14px;display:grid;gap:6px;font-size:14px;color:var(--muted);flex:1}
+.sw .meta b{color:var(--ink);font-size:15px}
+.sw .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.copy{min-height:36px;min-width:64px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 13px Figtree,sans-serif;cursor:pointer}
+.copy:hover{border-color:var(--ink)}
+.grp{margin-top:36px;font-weight:700;font-size:20px}
+
+/* type */
+.type-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:28px}
+@media(max-width:860px){.type-grid{grid-template-columns:1fr}}
+.spec{background:var(--ink);color:var(--bg);border-radius:28px;padding:clamp(24px,3vw,40px);display:grid;gap:10px;align-content:space-between;min-height:340px}
+.spec .aa{font-size:clamp(110px,14vw,170px);font-weight:800;letter-spacing:-.05em;line-height:.9}
+.spec .wts{display:flex;gap:18px;flex-wrap:wrap;font-size:20px}
+.scale{display:grid;gap:0}
+.scale div{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:16px;align-items:baseline;padding:16px 0;border-bottom:1px solid var(--line)}
+.scale div:first-child{border-top:1px solid var(--line)}
+.scale small{color:var(--muted);font-size:13px;line-height:1.35}
+@media(max-width:520px){.scale div{grid-template-columns:1fr;gap:4px}}
+
+/* voice */
+.traits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media(max-width:760px){.traits{grid-template-columns:1fr}}
+.trait{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px}
+.trait h3{font-size:24px;margin-bottom:8px}
+.trait p{color:var(--muted);font-size:15px}
+.pairs{margin-top:28px;display:grid;gap:12px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.pair div{border-radius:18px;padding:16px 18px;font-size:16px}
+.pair .yes{background:var(--panel);border:1px solid var(--line)}
+.pair .no{border:1px dashed var(--line);color:var(--muted)}
+.pair .no s{text-decoration-color:color-mix(in srgb,#C42B45 70%,transparent)}
+.pair small{display:block;font-size:13px;font-weight:700;margin-bottom:4px;color:var(--muted)}
+@media(max-width:640px){.pair{grid-template-columns:1fr}}
+.lines-list{margin-top:36px;display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:16px}
+.line-c{border-top:2px solid var(--ink);padding-top:12px}
+.line-c q{display:block;font-size:24px;font-weight:800;letter-spacing:-.02em;quotes:none;line-height:1.15}
+.line-c span{color:var(--muted);font-size:14px}
+.line-c.prim{border-color:var(--blaze)}
+
+/* product */
+.app{background:#F6F4F0;color:#1B1D20;border-radius:24px;border:1px solid var(--line);overflow:hidden;display:grid;grid-template-columns:230px minmax(0,1fr);min-height:460px;font-size:15px}
+.side{background:#1B1D20;color:#F1EEE8;padding:20px 16px;display:grid;align-content:start;gap:4px}
+.side .logo{width:96px;margin:0 0 22px 6px;color:#F6F4F0}
+.side a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;color:#C9CCD1;text-decoration:none}
+.side a.on{background:#2A2D32;color:#fff}
+.side a i{width:14px;height:10px;border-radius:50%;background:#6B7079;flex:none}
+.side a i.g{background:#3FA36B}.side a i.o{background:#E0A526}.side a i.r{background:#E04A62}
+.side .lbl{margin:16px 10px 6px;font-size:13px;color:#8A9099;font-weight:600}
+.main{padding:22px clamp(16px,2.6vw,28px);display:grid;gap:16px;align-content:start}
+.main .hd{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.main h4{margin:0;font-size:24px;letter-spacing:-.02em}
+.main .when{color:#5E636B;font-size:14px}
+.next{background:#1B1D20;color:#F6F4F0;border-radius:20px;padding:18px 20px;display:grid;grid-template-columns:30px minmax(0,1fr);gap:14px}
+.next svg{width:30px;height:34px;color:#F6F4F0}
+.next b{display:block;font-size:13px;color:#FF7A45;margin-bottom:4px}
+.next p{font-size:16px;line-height:1.45}
+.next .acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.btn{min-height:40px;padding:0 16px;border-radius:999px;border:0;font:700 14px Figtree,sans-serif;cursor:pointer}
+.btn.p{background:#FF5A1F;color:#1B1D20}
+.btn.s{background:transparent;color:#F6F4F0;border:1px solid #4A4F57}
+.tasks{display:grid}
+.task{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 4px;border-bottom:1px solid #DDD9D1}
+.task i{width:16px;height:11px;border-radius:50%;border:2px solid #8A9099}
+.task i.d{background:#2E7D52;border-color:#2E7D52}.task i.w{border-color:#B97A0E;background:#E0A526}.task i.b{border-color:#C42B45;background:#C42B45}
+.task em{font-style:normal;font-family:"JetBrains Mono",monospace;font-size:13px;color:#5E636B;white-space:nowrap}
+.task .who{display:flex;align-items:center;gap:8px;color:#5E636B;font-size:14px;white-space:nowrap}
+.av{width:26px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;color:#1B1D20}
+.sample{font-size:13px;color:var(--muted);margin-top:10px}
+@media(max-width:760px){.app{grid-template-columns:1fr}.side{display:none}}
+.files{columns:2 22em;column-gap:40px;margin-top:8px}
+.files div{break-inside:avoid;padding:12px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+.files code{font-family:"JetBrains Mono",monospace;font-size:14px;overflow-wrap:anywhere}
+.files span{color:var(--muted);font-size:14px}
+footer{border-top:1px solid var(--line)}
+footer .wrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:14px}
+footer .mk{width:28px;color:var(--ink)}
+</style>
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <span class="logo" aria-label="Cairn">{{LOCKUP}}</span>
+  <nav class="scroll" aria-label="Sections"><a href="#name">Name</a><a href="#logo">Logo</a><a href="#colour">Colour</a><a href="#type">Type</a><a href="#voice">Voice</a><a href="#product">In product</a><a href="#files">Files</a></nav>
+</div></header>
+
+<section class="band hero"><div class="wrap">
+  <div class="head">
+    <h1>{{WORD}}</h1>
+    <div>
+      <p class="say">Project management with an AI that <b>always knows the next step.</b></p>
+      <p class="ed">Brand book, first edition. December 2026.</p>
+    </div>
+  </div>
+  <div class="plate go" id="plate">
+    <div class="art">{{MARK}}</div>
+    <svg class="lines" aria-hidden="true"></svg>
+    <div class="call l" data-i="0"><b>Goals</b>The wide base. Every project rests on why it exists.</div>
+    <div class="call r" data-i="1"><b>Milestones</b>Work stacks into progress you can stand on.</div>
+    <div class="call l" data-i="2"><b>Tasks</b>Small, clear pieces, each balanced on what came before.</div>
+    <div class="call r hot" data-i="3"><b>The next step</b>The orange stone is Cairn's AI. It places the one thing worth doing now.</div>
+    <p class="turn"><i>{{MARK}}</i>Turn it on its side and it is a burndown chart: the work gets smaller as you climb.</p>
+    <button class="replay" id="replay" type="button">Stack again</button>
+  </div>
+  <div class="legend">
+    <div class="hot"><i></i><span><b>The next step</b>The orange stone is Cairn's AI. It places the one thing worth doing now.</span></div>
+    <div><i></i><span><b>Tasks</b>Small, clear pieces, each balanced on what came before.</span></div>
+    <div><i></i><span><b>Milestones</b>Work stacks into progress you can stand on.</span></div>
+    <div><i></i><span><b>Goals</b>The wide base. Every project rests on why it exists.</span></div>
+    <div><i style="background:none;border:2px solid var(--muted)"></i><span>Turn the mark on its side and it is a burndown chart: the work gets smaller as you climb.</span></div>
+  </div>
+</div></section>
+
+<section class="band" id="name"><div class="wrap">
+  <div class="sect-head">
+    <h2>A name walkers have trusted for centuries</h2>
+    <p class="lede">A cairn is a stack of stones that marks the way across open ground. Every walker who passes adds a stone. That is a team project with a guide built in, which is exactly what this product is.</p>
+  </div>
+  <div class="name-grid">
+    <div class="dict">
+      <div class="w">cairn</div>
+      <div class="pr">noun. Said “kern”, one syllable.</div>
+      <p>A pile of stones raised as a landmark, to mark a trail, a summit or a safe crossing.</p>
+      <ul>
+        <li><span><b>Progress you can see.</b>Each stone is visible work. The stack shows how far you have come.</span></li>
+        <li><span><b>Built together.</b>Walkers add a stone as they pass. Teams add work the same way.</span></li>
+        <li><span><b>A guide for what comes next.</b>A cairn shows the way ahead. So does the AI.</span></li>
+      </ul>
+    </div>
+    <div>
+      <div class="scroll" style="display:block">
+      <table class="stack">
+        <thead><tr><th>Name</th><th>Meaning</th><th>Feels</th><th>Watch out</th></tr></thead>
+        <tbody>
+          <tr class="pick"><td>Cairn<span class="tag">Pick</span></td><td>Stones that mark the trail</td><td>Calm, human, guiding</td><td>Some existing companies use it; search trademarks in software classes</td></tr>
+          <tr><td>Kairo</td><td>From kairos, Greek for “the right moment”</td><td>Sharp, techy, modern</td><td>Crowded: many apps and firms use Kairo or Kairos</td></tr>
+          <tr><td>Ordo</td><td>Latin for “order”</td><td>Quiet, enterprise, serious</td><td>Generic; short domains hard to get</td></tr>
+          <tr><td>Tessel</td><td>From tessellate: pieces that fit together</td><td>Precise, crafted</td><td>Was the name of a developer hardware board</td></tr>
+          <tr><td>Waymark</td><td>A sign that marks a route</td><td>Clear, outdoorsy</td><td>Says the idea plainly, so less ownable</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="note">Before committing: run a trademark search in classes 9 and 42, then check domains in the pattern cairn.app, getcairn.com, cairnhq.com or usecairn.ai.</p>
+    </div>
+  </div>
+  <div class="vocab">
+    <div><b>Scout</b><span>The AI teammate inside Cairn. Reads the whole project and looks ahead.</span></div>
+    <div><b>Trailhead</b><span>Start from a goal. Scout drafts the plan, milestones and first tasks.</span></div>
+    <div><b>Next step</b><span>The orange stone in every view: one recommended action, with the reason.</span></div>
+    <div><b>Lookout</b><span>Risks Scout sees coming: slipping dates, overloaded people, blocked work.</span></div>
+  </div>
+</div></section>
+
+<section class="band" id="logo" style="background:var(--panel)"><div class="wrap">
+  <div class="sect-head">
+    <h2>One stack of stones, one orange stone on top</h2>
+    <p class="lede">The mark is four river stones, each a little smaller and slightly off-balance, like a real cairn. The wordmark is drawn to match: round ends, heavy strokes, and the dot of the i is the same orange stone.</p>
+  </div>
+  <div class="tiles">
+    <div class="tile t-lime"><span class="lk">{{LOCKUP}}</span><small>Primary, on limestone</small></div>
+    <div class="tile t-bas"><span class="lk">{{LOCKUP}}</span><small>Reverse, on basalt</small></div>
+    <div class="tile t-chalk"><span class="sk" style="display:grid;gap:14px;justify-items:center"><span style="width:62%">{{MARK}}</span>{{WORD}}</span><small>Stacked</small></div>
+    <div class="tile t-blaze"><span class="mk">{{MARK}}</span><small>On blaze, the top stone turns chalk</small></div>
+    <div class="tile t-icons">
+      <div class="icons">
+        <span class="ico" style="width:96px;height:96px">{{MARK}}</span>
+        <span class="ico bz" style="width:64px;height:64px">{{MARK}}</span>
+        <span class="fav"><span style="width:32px;height:32px">{{SMALL}}</span><span style="width:16px;height:16px">{{SMALL}}</span></span>
+      </div>
+      <small>App icon, alternate, favicon 32 and 16 px</small>
+    </div>
+  </div>
+  <div class="rules">
+    <div><div class="space"><span class="box">{{LOCKUP}}</span></div><h3>Clear space</h3><p>Keep the height of the orange stone empty on every side. Nothing enters the dashed line.</p></div>
+    <div><div class="space" style="gap:22px;display:flex;justify-content:center;align-items:center"><span style="width:96px">{{LOCKUP}}</span><span style="width:24px">{{MARK}}</span><span style="width:16px">{{SMALL}}</span></div><h3>Minimum size</h3><p>Full logo from 96 px wide. Mark from 24 px. Below that, use the three-stone small mark.</p></div>
+    <div><div class="dont"><span class="a">{{MARK}}</span><span class="b">{{MARK}}</span><span class="c">{{MARK}}</span></div><h3>Leave it as drawn</h3><p>The top stone is always orange and always on top. No recolouring, tilting, outlines or extra stones.</p></div>
+  </div>
+</div></section>
+
+<section class="band" id="colour"><div class="wrap">
+  <div class="sect-head">
+    <h2>Stone colours, and one trail-blaze orange</h2>
+    <p class="lede">Walkers paint a bright blaze on rocks to mark the route. Cairn uses orange the same way: rarely, and only for what the AI wants you to look at. Everything else is stone.</p>
+  </div>
+  <div class="prop" aria-label="Colour proportions">
+    <div style="flex:48;background:#EAE7E1;color:#1B1D20">Limestone<span class="pc">&nbsp;48%</span></div>
+    <div style="flex:28;background:#1B1D20;color:#F6F4F0">Basalt<span class="pc">&nbsp;28%</span></div>
+    <div style="flex:14;background:#F6F4F0;color:#1B1D20">Chalk<span class="pc">&nbsp;14%</span></div>
+    <div style="flex:6;background:#4A4F57;color:#F6F4F0">6%</div>
+    <div style="flex:4;background:#FF5A1F;color:#1B1D20;padding-inline:6px">4%</div>
+  </div>
+  <p class="note" style="margin-top:0">Rough share of a typical screen. Orange stays under 5%, or it stops meaning anything.</p>
+  <div class="swatches" id="core"></div>
+  <p class="grp">Status colours</p>
+  <div class="swatches" id="status"></div>
+</div></section>
+
+<section class="band" id="type" style="background:var(--panel)"><div class="wrap">
+  <div class="sect-head">
+    <h2>Figtree for words, JetBrains Mono for numbers</h2>
+    <p class="lede">Figtree is round and open like the wordmark, and stays clear at 13 px in a dense task list. JetBrains Mono handles IDs, durations and figures that need to line up. Both are free on Google Fonts. The wordmark itself is drawn, never typed.</p>
+  </div>
+  <div class="type-grid">
+    <div class="spec">
+      <div class="aa">Aa</div>
+      <div>
+        <div class="wts"><span style="font-weight:400">Regular</span><span style="font-weight:600">Semibold</span><span style="font-weight:800">Extrabold</span></div>
+        <p class="mono" style="margin-top:14px;opacity:.8">CRN-142  3d 4h  68%  Jan 19</p>
+      </div>
+    </div>
+    <div class="scale">
+      <div><small>Display<br>52 / 1.05, 800</small><span style="font-size:clamp(32px,4vw,52px);font-weight:800;letter-spacing:-.02em;line-height:1.05">Launch is on track</span></div>
+      <div><small>Heading<br>32 / 1.1, 700</small><span style="font-size:clamp(24px,3vw,32px);font-weight:700;letter-spacing:-.02em;line-height:1.1">Website relaunch</span></div>
+      <div><small>Title<br>20 / 1.3, 700</small><span style="font-size:20px;font-weight:700">Pricing page sign-off</span></div>
+      <div><small>Body<br>16 / 1.55, 400</small><span>Scout moved the design review to Thursday so Omar can finish the copy first.</span></div>
+      <div><small>Label<br>13 / 1.3, 600</small><span style="font-size:13px;font-weight:600">Due in 2 days</span></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="voice"><div class="wrap">
+  <div class="sect-head">
+    <h2>Talk like a good trail guide</h2>
+    <p class="lede">Calm, plain, and always pointing at the next step. Scout never shouts, never guilts, and always says why.</p>
+  </div>
+  <div class="traits">
+    <div class="trait"><h3>Calm</h3><p>No alarms, no exclamation marks, no red unless something is truly blocked. Pressure is the problem we remove.</p></div>
+    <div class="trait"><h3>Clear</h3><p>Plain words and real numbers. “Two days late” beats “timeline impacted”. Names, dates and owners, every time.</p></div>
+    <div class="trait"><h3>One step ahead</h3><p>Every message ends with what to do next, and offers to do it. Scout suggests; people decide.</p></div>
+  </div>
+  <div class="pairs">
+    <div class="pair"><div class="yes"><small>Write</small>Design review moved to Thursday. Two tasks now land after launch. Want me to rebalance them?</div><div class="no"><small>Not</small><s>URGENT!! Your project timeline has been impacted by a change!</s></div></div>
+    <div class="pair"><div class="yes"><small>Write</small>Nothing here yet. Tell me the goal and I'll lay out the first milestones.</div><div class="no"><small>Not</small><s>No data available. Click “Create” to get started on your journey!</s></div></div>
+    <div class="pair"><div class="yes"><small>Write</small>Next step: get Lena's sign-off on pricing. It unblocks four tasks.</div><div class="no"><small>Not</small><s>AI-powered insight: leverage synergies to optimise task throughput.</s></div></div>
+  </div>
+  <div class="lines-list">
+    <div class="line-c prim"><q>Know the next step.</q><span>Primary tagline</span></div>
+    <div class="line-c"><q>Projects that find their way.</q><span>For launch and ads</span></div>
+    <div class="line-c"><q>One stone at a time.</q><span>For onboarding and empty states</span></div>
+  </div>
+</div></section>
+
+<section class="band" id="product" style="background:var(--panel)"><div class="wrap">
+  <div class="sect-head">
+    <h2>In the product, the orange stone is Scout</h2>
+    <p class="lede">The same stone from the logo marks every AI suggestion, so people learn one signal: orange means Scout has a next step for you. Status uses small stones instead of dots.</p>
+  </div>
+  <div class="app">
+    <aside class="side">
+      <span class="logo">{{LOCKUP}}</span>
+      <a href="#product" class="on"><i class="o"></i>Website relaunch</a>
+      <a href="#product"><i class="g"></i>Mobile app 2.0</a>
+      <a href="#product"><i class="r"></i>Q1 hiring</a>
+      <a href="#product"><i></i>Brand refresh</a>
+      <span class="lbl">Scout</span>
+      <a href="#product"><i style="background:#FF5A1F"></i>Next steps <span style="margin-left:auto;font-size:13px">3</span></a>
+      <a href="#product"><i style="background:#8A9099"></i>Lookout</a>
+    </aside>
+    <div class="main">
+      <div class="hd"><h4>Website relaunch</h4><span class="when">Launch Jan 19, 62% done</span></div>
+      <div class="next">
+        {{MARK}}
+        <div><b>Next step from Scout</b><p>Get Lena's sign-off on the pricing page today. It unblocks four tasks and keeps launch on Jan 19.</p>
+        <div class="acts"><button class="btn p" type="button">Ask Lena</button><button class="btn s" type="button">Not now</button></div></div>
+      </div>
+      <div class="tasks">
+        <div class="task"><i class="b"></i><span>Pricing page copy, waiting on sign-off</span><span class="who"><em>CRN-142</em><span class="av" style="background:#F2B8A0">LM</span></span></div>
+        <div class="task"><i class="w"></i><span>Design review for checkout flow</span><span class="who"><em>Thu</em><span class="av" style="background:#BCD3F5">OA</span></span></div>
+        <div class="task"><i></i><span>Migrate blog posts to new CMS</span><span class="who"><em>3d 4h</em><span class="av" style="background:#C7E4CF">PR</span></span></div>
+        <div class="task"><i class="d"></i><span>Homepage hero illustration</span><span class="who"><em>Done</em><span class="av" style="background:#F1D79B">JK</span></span></div>
+      </div>
+    </div>
+  </div>
+  <p class="sample">Sample project, people and dates, to show the brand in use. Not a product spec.</p>
+</div></section>
+
+<section class="band" id="files"><div class="wrap">
+  <div class="sect-head">
+    <h2>Every file lives in the brand folder</h2>
+    <p class="lede">All logos are generated from one script, so the stones stay identical everywhere. Change a number in build_logo.py, run it, and every file updates.</p>
+  </div>
+  <div class="files">
+    <div><code>brand/logo/cairn-logo-horizontal.svg</code><span>Primary logo; -reverse for dark grounds</span></div>
+    <div><code>brand/logo/cairn-logo-stacked.svg</code><span>Square-ish spaces; -reverse for dark</span></div>
+    <div><code>brand/logo/cairn-mark.svg</code><span>Mark alone; reverse, mono black and mono white too</span></div>
+    <div><code>brand/logo/cairn-mark-small.svg</code><span>Three-stone mark for sizes under 24 px</span></div>
+    <div><code>brand/logo/cairn-wordmark.svg</code><span>Wordmark alone; -reverse for dark</span></div>
+    <div><code>brand/logo/cairn-app-icon.svg</code><span>Rounded app icon; -square for iOS masks, -blaze alternate</span></div>
+    <div><code>brand/logo/favicon.svg</code><span>Switches to chalk stones in dark browser tabs</span></div>
+    <div><code>brand/logo/png/</code><span>App icons 1024, 512, 192, 180; favicons 32 and 16; logo PNGs</span></div>
+    <div><code>brand/tokens.css</code><span>Colours, type and radius as CSS variables, light and dark</span></div>
+    <div><code>brand/BRAND.md</code><span>These guidelines as text, for the team and for code</span></div>
+  </div>
+</div></section>
+
+<footer class="band" style="padding-block:28px"><div class="wrap"><span class="mk">{{MARK}}</span><span>Cairn brand book, first edition. The name and logo are proposals until trademark checks are done.</span></div></footer>
+
+<script>
+{
+const G={{GEO}};
+const core=[
+ ["Basalt","#1B1D20","Text, dark grounds, the stones","16.9:1 on white"],
+ ["Granite","#4A4F57","Secondary text, icons","8.2:1 on white"],
+ ["Slate","#8A9099","Borders, disabled, hints on dark","5.3:1 on basalt"],
+ ["Limestone","#EAE7E1","Main ground","13.7:1 with basalt"],
+ ["Chalk","#F6F4F0","Panels, cards, reverse logo","15.4:1 with basalt"],
+ ["Night","#141517","Dark-mode ground","16.6:1 with chalk"],
+ ["Blaze","#FF5A1F","The AI stone, primary buttons with basalt text","5.4:1 with basalt; not for text on light"],
+ ["Ember","#B53A0A","Orange text and links on light grounds","5.9:1 on white"]];
+const status=[
+ ["Moss","#2E7D52","Done, on track","5.0:1 on white"],
+ ["Tarn","#2B63D9","Info, links, selection","5.4:1 on white"],
+ ["Ochre","#B97A0E","At risk; fills and icons only","Use basalt text on it"],
+ ["Garnet","#C42B45","Blocked, destructive","5.6:1 on white"]];
+const L=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+const on=h=>{const l=L(h);return (l+.05)/(L("#1B1D20")+.05)>(L("#F6F4F0")+.05)/(l+.05)?"#1B1D20":"#F6F4F0"};
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)).join(" ");
+const card=([n,h,role,c])=>`<div class="sw"><div class="chip" style="background:${h};color:${on(h)}"><span>${n}</span></div><div class="meta"><div class="row"><b class="mono">${h}</b><button class="copy" type="button" data-hex="${h}">Copy</button></div><span class="mono" style="font-size:13px">RGB ${rgb(h)}</span><span>${role}</span><span>${c}</span></div></div>`;
+for(const c of document.querySelectorAll(".stack td")){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest("table").rows[0].cells[i]?.textContent||""}
+document.getElementById("core").innerHTML=core.map(card).join("");
+document.getElementById("status").innerHTML=status.map(card).join("");
+document.addEventListener("click",async e=>{const b=e.target.closest(".copy");if(!b)return;try{await navigator.clipboard.writeText(b.dataset.hex);b.textContent="Copied"}catch(err){b.textContent=b.dataset.hex}setTimeout(()=>b.textContent="Copy",1600)});
+
+const plate=document.getElementById("plate"),art=plate.querySelector(".art"),lines=plate.querySelector(".lines"),calls=[...plate.querySelectorAll(".call")];
+const [vx,vy,vw,vh]=G.vb;
+const draw=()=>{
+  const W=plate.clientWidth,H=plate.clientHeight,narrow=W<860;
+  const mh=H*(narrow?.7:.72),k=mh/vh,mw=vw*k,left=(W-mw)/2,top=(H-mh)/2+(narrow?14:-10);
+  art.style.cssText=`left:${left}px;top:${top}px;width:${mw}px;height:${mh}px`;
+  if(narrow){lines.innerHTML="";return}
+  let s="";
+  for(const c of calls){
+    const i=+c.dataset.i,st=G.stones[i],y=top+((st.y0+st.y1)/2-vy)*k,isL=c.classList.contains("l");
+    const edge=isL?left+(st.x0-vx)*k-12:left+(st.x1-vx)*k+12,lab=isL?left-36:left+mw+36;
+    c.style.top=y+"px";
+    if(isL){c.style.right=(W-lab+14)+"px";c.style.left="auto"}else{c.style.left=(lab+14)+"px";c.style.right="auto"}
+    c.style.width=Math.min(270,(isL?lab:W-lab)-40)+"px";
+    s+=`<g class="${i===3?"hot":""}"><line x1="${lab}" y1="${y}" x2="${edge}" y2="${y}"/><circle cx="${edge}" cy="${y}" r="4"/></g>`;
+  }
+  lines.innerHTML=s;
+};
+const ro=new ResizeObserver(draw);ro.observe(plate);
+document.getElementById("replay").addEventListener("click",()=>{plate.classList.remove("go");void plate.offsetWidth;plate.classList.add("go")});
+}
+</script>
+</body>
+</html>
