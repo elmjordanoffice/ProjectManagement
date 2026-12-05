@@ -1,4 +1,4 @@
-"""Builds every Cairn logo file from one set of numbers.
+"""Builds every Darb logo file from one set of numbers.
 
 Run:  python3 brand/tools/build_logo.py
 Writes SVGs to brand/logo/. Use export_png.js afterwards for PNGs.
@@ -69,38 +69,44 @@ def mark_paths(stones, ink, accent, sx=1, ox=0, oy=0, top=None):
         out.append(f'<path d="{pebble(*s[:6], sx=sx, ox=ox, oy=oy)}" fill="{c}"/>')
     return "".join(out)
 
-# ---------- wordmark (custom, monoline, round terminals) ----------
-S = 11  # stroke
+# ---------- wordmarks (custom, monoline, round terminals) ----------
+S = 11  # stroke, shared by both scripts so they match exactly
 
-def wordmark_geo():
-    s, gap = S, 7.5
-    r = (44 - s) / 2; cy = 38; top = 16 + s / 2; bot = 60 - s / 2
-    d = []; x = 0
-    cx = x + 22; a = 52
-    sx_ = cx + r * math.cos(math.radians(-a)); sy = cy + r * math.sin(math.radians(-a)); ey = cy + r * math.sin(math.radians(a))
-    d.append(f"M{sx_:.2f} {sy:.2f}A{r} {r} 0 1 0 {sx_:.2f} {ey:.2f}")
-    x = sx_ + s / 2 + gap - 3.2
-    cx = x + 22
-    d.append(f"M{cx + r:.2f} {cy}A{r} {r} 0 1 0 {cx - r:.2f} {cy}A{r} {r} 0 1 0 {cx + r:.2f} {cy}")
-    st = cx + r; d.append(f"M{st:.2f} {top}L{st:.2f} {bot}")
-    x = st + s / 2 + gap
-    ix = x + s / 2; d.append(f"M{ix:.2f} {top}L{ix:.2f} {bot}")
-    dot = (ix + 0.6, 16 - s * 0.98)
-    x = ix + s / 2 + gap
-    rx = x + s / 2; rr = 15
-    d.append(f"M{rx:.2f} {bot}L{rx:.2f} {top + 6}")
-    d.append(f"M{rx:.2f} {top + rr}A{rr} {rr} 0 0 1 {rx + rr:.2f} {top}L{rx + rr + 3:.2f} {top}")
-    x = rx + rr + 3 + s / 2 + gap * 0.75
-    nx = x + s / 2; nr = 15
-    d.append(f"M{nx:.2f} {top}L{nx:.2f} {bot}M{nx:.2f} {top + nr}A{nr} {nr} 0 0 1 {nx + 2 * nr:.2f} {top + nr}L{nx + 2 * nr:.2f} {bot}")
-    width = nx + 2 * nr + s / 2
-    return " ".join(d), dot, width
+def word_en():
+    """Latin "darb." : x-height 16-60, ascenders to 0, baseline 60. The full stop is the orange stone."""
+    r = (44 - S) / 2; cy = 38; top = 16 + S / 2; bot = 60 - S / 2; asc = S / 2
+    bowl = lambda c: f"M{c + r:g} {cy}A{r:g} {r:g} 0 1 0 {c - r:g} {cy}A{r:g} {r:g} 0 1 0 {c + r:g} {cy}"
+    d = []
+    cx = 22; d.append(bowl(cx)); st = cx + r; d.append(f"M{st:g} {asc:g}L{st:g} {bot:g}")             # d
+    x = st + S / 2 + 7.5; cx = x + 22; d.append(bowl(cx)); st = cx + r; d.append(f"M{st:g} {top:g}L{st:g} {bot:g}")  # a
+    x = st + S / 2 + 7.5; rx = x + S / 2; rr = 15                                                       # r
+    d.append(f"M{rx:g} {bot:g}L{rx:g} {top + 6:g}M{rx:g} {top + rr:g}A{rr} {rr} 0 0 1 {rx + rr:g} {top:g}L{rx + rr + 3:g} {top:g}")
+    x = rx + rr + 3 + S / 2 + 6; bx = x + S / 2                                                         # b
+    d.append(f"M{bx:g} {asc:g}L{bx:g} {bot:g}"); cx = bx + r; d.append(bowl(cx))
+    end = cx + r + S / 2
+    sw, sh = S * 1.35, S * 1.1
+    stones = [(end + 6.5 + sw / 2, 60 - sh / 2, sw, sh, -8)]
+    return " ".join(d), stones, (-S / 2 + 5.5 - 5.5, 0, end + 6.5 + sw, 60)
 
-def wordmark_group(ink, accent, tx=0, ty=0, k=1):
-    d, dot, _ = wordmark_geo()
-    return (f'<g transform="translate({tx:g} {ty:g}) scale({k:g})">'
-            f'<path d="{d}" fill="none" stroke="{ink}" stroke-width="{S}" stroke-linecap="round" stroke-linejoin="round"/>'
-            f'<path d="{pebble(dot[0], dot[1], S * 1.25, S * 1.0, -8, 0.05)}" fill="{accent}"/></g>')
+def word_ar():
+    """Arabic "درب", drawn left to right as ب ر د. Same stroke; the dot of the ب is the orange stone."""
+    d = ["M5.5 31V46A14 14 0 0 0 19.5 60H60A14 14 0 0 0 74 46V39"]   # ب
+    dot = (38, 77)
+    rx = 95.5; d.append(f"M{rx:g} 34V52A16 16 0 0 1 {rx - 16:g} 68")    # ر
+    dL = 115; dR = dL + 30                                               # د
+    d.append(f"M{dR - 20:g} 26L{dR - 2:g} 46A10 10 0 0 1 {dR - 8:g} 60H{dL:g}")
+    sw, sh = S * 1.35, S * 1.1
+    stones = [(dot[0], dot[1], sw, sh, -8)]
+    return " ".join(d), stones, (0, 26 - S / 2, dR + S / 2, dot[1] + sh / 2 + 0.5)
+
+def word_paths(lang, ink, accent, tx=0, ty=0, cls=False):
+    d, stones, _ = word_en() if lang == "en" else word_ar()
+    fill = ' class="top"' if cls else f' fill="{accent}"'
+    out = (f'<g transform="translate({tx:.2f} {ty:.2f})">'
+           f'<path d="{d}" fill="none" stroke="{ink}" stroke-width="{S}" stroke-linecap="round" stroke-linejoin="round"/>')
+    for cx, cy, w, h, t in stones:
+        out += f'<path{fill} d="{pebble(cx, cy, w, h, t, 0.05)}"/>'
+    return out + "</g>"
 
 def svg(vb, body, title, w=None, h=None, extra=""):
     size = f' width="{w:g}" height="{h:g}"' if w else ""
@@ -111,68 +117,84 @@ def write(name, content):
     with open(os.path.join(OUT, name), "w") as f:
         f.write(content)
 
+def layouts():
+    """Positions for every lockup, in one place. Returns dict of (viewBox, parts)."""
+    x0, y0, x1, y1 = bbox(MARK); mw, mh = x1 - x0, y1 - y0
+    _, _, en = word_en(); _, _, ar = word_ar()
+    L = {}
+    # horizontal, Latin: mark left, sits on the baseline, 1.3x the word height
+    k = 78 / mh; mwk = mw * k; gap = mwk * 0.34
+    ox, oy = -x0 * k, 60 - y1 * k
+    wx = mwk + gap + S / 2
+    top = oy + y0 * k
+    L["en"] = (f"0 {top:.2f} {wx + en[2]:.2f} {60 - top:.2f}", [("mark", k, ox, oy), ("en", wx, 0)])
+    # horizontal, Arabic: word left, mark on the right (Arabic reads from the right)
+    k2 = 64 / mh; mwk2 = mw * k2; gap2 = mwk2 * 0.34
+    mx = ar[2] + gap2 - x0 * k2; my = 60 - y1 * k2
+    top2 = my + y0 * k2; W2 = ar[2] + gap2 + mwk2
+    L["ar"] = (f"0 {top2:.2f} {W2:.2f} {ar[3] - top2:.2f}", [("ar", 0, 0), ("mark", k2, mx, my)])
+    # bilingual, stacked: mark above, "darb." and "درب" on one baseline
+    gapw = 46
+    W3 = en[2] + gapw + ar[2]
+    k3 = 112 / mh; mwk3 = mw * k3
+    mx3 = (W3 - mwk3) / 2 - x0 * k3; my3 = -y0 * k3
+    base = mh * k3 + 26 + 60   # baseline of the words
+    L["bi"] = (f"0 0 {W3:.2f} {base - 60 + ar[3]:.2f}",
+               [("mark", k3, mx3, my3), ("en", 0, base - 60), ("ar", en[2] + gapw, base - 60)])
+    return L
+
+def render(parts, ink, accent, cls=False):
+    out = ""
+    for p in parts:
+        if p[0] == "mark":
+            _, k, ox, oy = p
+            if cls:
+                n = len(MARK)
+                out += "".join(f'<path class="{"top" if i == n - 1 else "st"}" d="{pebble(*s[:6], sx=k, ox=ox, oy=oy)}"/>' for i, s in enumerate(MARK))
+            else:
+                out += mark_paths(MARK, ink, accent, sx=k, ox=ox, oy=oy)
+        else:
+            out += word_paths(p[0], ink, accent, tx=p[1], ty=p[2], cls=cls)
+    return out
+
 def main():
     os.makedirs(OUT, exist_ok=True)
+    for f in os.listdir(OUT):
+        if f.endswith(".svg"):
+            os.remove(os.path.join(OUT, f))
     x0, y0, x1, y1 = bbox(MARK)
-    pad = 0
     mw, mh = x1 - x0, y1 - y0
-    vb = f"{x0 - pad:.2f} {y0 - pad:.2f} {mw + 2 * pad:.2f} {mh + 2 * pad:.2f}"
+    vb = f"{x0:.2f} {y0:.2f} {mw:.2f} {mh:.2f}"
+    T = "Darb"
 
-    # mark
-    write("cairn-mark.svg", svg(vb, mark_paths(MARK, BASALT, BLAZE), "Cairn", mw * 4, mh * 4))
-    write("cairn-mark-reverse.svg", svg(vb, mark_paths(MARK, CHALK, BLAZE), "Cairn", mw * 4, mh * 4))
-    write("cairn-mark-mono-black.svg", svg(vb, mark_paths(MARK, "#000", "#000"), "Cairn", mw * 4, mh * 4))
-    write("cairn-mark-mono-white.svg", svg(vb, mark_paths(MARK, "#FFF", "#FFF"), "Cairn", mw * 4, mh * 4))
+    write("darb-mark.svg", svg(vb, mark_paths(MARK, BASALT, BLAZE), T, mw * 4, mh * 4))
+    write("darb-mark-reverse.svg", svg(vb, mark_paths(MARK, CHALK, BLAZE), T, mw * 4, mh * 4))
+    write("darb-mark-mono-black.svg", svg(vb, mark_paths(MARK, "#000", "#000"), T, mw * 4, mh * 4))
+    write("darb-mark-mono-white.svg", svg(vb, mark_paths(MARK, "#FFF", "#FFF"), T, mw * 4, mh * 4))
 
-    # wordmark
-    _, dot, ww = wordmark_geo()
-    wy0 = dot[1] - S * 0.5 - 0.5
-    wvb = f"{-S / 2:.2f} {wy0:.2f} {ww + S / 2:.2f} {60 - wy0:.2f}"
-    write("cairn-wordmark.svg", svg(wvb, wordmark_group(BASALT, BLAZE), "Cairn", (ww + S / 2) * 3, (60 - wy0) * 3))
-    write("cairn-wordmark-reverse.svg", svg(wvb, wordmark_group(CHALK, BLAZE), "Cairn", (ww + S / 2) * 3, (60 - wy0) * 3))
+    for lang, name in (("en", "darb-wordmark"), ("ar", "darb-wordmark-ar")):
+        _, _, (a, b, c, e) = word_en() if lang == "en" else word_ar()
+        wvb = f"{a - S / 2:.2f} {b:.2f} {c - a + S / 2:.2f} {e - b:.2f}"
+        for suf, ink in (("", BASALT), ("-reverse", CHALK)):
+            write(f"{name}{suf}.svg", svg(wvb, word_paths(lang, ink, BLAZE), "درب" if lang == "ar" else T, (c - a) * 3, (e - b) * 3))
 
-    # horizontal lockup: mark height = 1.3 x word height, sits on the baseline
-    word_h = 60 - wy0
-    k = (word_h * 1.3) / mh
-    mark_w = mw * k
-    gap = mark_w * 0.34
-    ox, oy = -x0 * k, 60 - y1 * k
-    word_x = mark_w + gap + S / 2
-    top = min(oy + y0 * k, wy0)
-    W, H = word_x + ww, 60 - top
-    hvb = f"0 {top:.2f} {W:.2f} {H:.2f}"
-    for suffix, ink in (("", BASALT), ("-reverse", CHALK)):
-        body = mark_paths(MARK, ink, BLAZE, sx=k, ox=ox, oy=oy) + wordmark_group(ink, BLAZE, tx=word_x)
-        write(f"cairn-logo-horizontal{suffix}.svg", svg(hvb, body, "Cairn", W * 3, H * 3))
+    for key, name in (("en", "darb-logo-horizontal"), ("ar", "darb-logo-horizontal-ar"), ("bi", "darb-logo-bilingual")):
+        lvb, parts = layouts()[key]
+        w, h = map(float, lvb.split()[2:])
+        for suf, ink in (("", BASALT), ("-reverse", CHALK)):
+            write(f"{name}{suf}.svg", svg(lvb, render(parts, ink, BLAZE), "Darb درب", w * 3, h * 3))
 
-    # stacked lockup
-    k2 = (word_h * 1.9) / mh
-    sw = max(mw * k2, ww + S)
-    mx = (sw - mw * k2) / 2 - x0 * k2
-    my = -y0 * k2
-    gy = mh * k2 + word_h * 0.45 - wy0
-    wx = (sw - ww) / 2 + S / 4
-    SH = mh * k2 + word_h * 0.45 + word_h
-    svb = f"0 0 {sw:.2f} {SH:.2f}"
-    for suffix, ink in (("", BASALT), ("-reverse", CHALK)):
-        body = mark_paths(MARK, ink, BLAZE, sx=k2, ox=mx, oy=my) + wordmark_group(ink, BLAZE, tx=wx, ty=gy)
-        write(f"cairn-logo-stacked{suffix}.svg", svg(svb, body, "Cairn", sw * 3, SH * 3))
-
-    # app icons (1024 grid)
     def icon(bg, ink, top, name, rounded=True):
-        size = 1024
-        target_h = 620
-        kk = target_h / mh
+        size = 1024; kk = 620 / mh
         ix = (size - mw * kk) / 2 - x0 * kk
         iy = (size - mh * kk) / 2 - y0 * kk + 8
         rx = 230 if rounded else 0
         body = f'<rect width="{size}" height="{size}" rx="{rx}" fill="{bg}"/>' + mark_paths(MARK, ink, BLAZE, sx=kk, ox=ix, oy=iy, top=top)
-        write(name, svg(f"0 0 {size} {size}", body, "Cairn app icon", 512, 512))
-    icon(BASALT, CHALK, BLAZE, "cairn-app-icon.svg")
-    icon(BASALT, CHALK, BLAZE, "cairn-app-icon-square.svg", rounded=False)
-    icon(BLAZE, BASALT, CHALK, "cairn-app-icon-blaze.svg")
+        write(name, svg(f"0 0 {size} {size}", body, "Darb app icon", 512, 512))
+    icon(BASALT, CHALK, BLAZE, "darb-app-icon.svg")
+    icon(BASALT, CHALK, BLAZE, "darb-app-icon-square.svg", rounded=False)
+    icon(BLAZE, BASALT, CHALK, "darb-app-icon-blaze.svg")
 
-    # favicon: small mark, adapts to dark browser tabs
     sx0, sy0, sx1, sy1 = bbox(MARK_SMALL)
     side = max(sx1 - sx0, sy1 - sy0) + 4
     fvb = f"{(sx0 + sx1) / 2 - side / 2:.2f} {(sy0 + sy1) / 2 - side / 2:.2f} {side:.2f} {side:.2f}"
@@ -180,50 +202,31 @@ def main():
     paths = "".join(
         f'<path class="i" d="{pebble(*s[:6])}"/>' if i < len(MARK_SMALL) - 1 else f'<path d="{pebble(*s[:6])}" fill="{BLAZE}"/>'
         for i, s in enumerate(MARK_SMALL))
-    write("favicon.svg", svg(fvb, paths, "Cairn", 32, 32, extra=style))
-    write("cairn-mark-small.svg", svg(fvb, mark_paths(MARK_SMALL, BASALT, BLAZE), "Cairn", 128, 128))
-
-    # path data for the brand book
-    data = {
-        "mark": {"viewBox": vb, "stones": [{"role": s[6], "d": pebble(*s[:6])} for s in MARK]},
-        "small": {"viewBox": fvb, "stones": [{"role": s[6], "d": pebble(*s[:6])} for s in MARK_SMALL]},
-        "wordmark": {"viewBox": wvb, "d": wordmark_geo()[0], "stroke": S,
-                     "dot": pebble(dot[0], dot[1], S * 1.25, S * 1.0, -8, 0.05)},
-    }
-    with open(os.path.join(os.path.dirname(__file__), "logo-geometry.json"), "w") as f:
-        json.dump(data, f, indent=1)
-    print("wrote", sorted(os.listdir(OUT)))
+    write("favicon.svg", svg(fvb, paths, T, 32, 32, extra=style))
+    write("darb-mark-small.svg", svg(fvb, mark_paths(MARK_SMALL, BASALT, BLAZE), T, 128, 128))
+    print("wrote", len([f for f in os.listdir(OUT) if f.endswith(".svg")]), "SVGs")
 
 def inline_svgs():
-    """currentColor versions for HTML pages: ink follows CSS color, the AI stone uses class "top"."""
-    def stones(st, k=1, ox=0, oy=0):
-        n = len(st)
-        return "".join(f'<path class="{"top" if i == n - 1 else "st"}" d="{pebble(*s[:6], sx=k, ox=ox, oy=oy)}"/>'
-                       for i, s in enumerate(st))
+    """currentColor versions for HTML pages: ink follows CSS color, the orange stones use class "top"."""
+    st = lambda stones: "".join(f'<path class="{"top" if i == len(stones) - 1 else "st"}" d="{pebble(*s[:6])}"/>' for i, s in enumerate(stones))
     x0, y0, x1, y1 = bbox(MARK); mw, mh = x1 - x0, y1 - y0
-    vb = f"{x0:.2f} {y0:.2f} {mw:.2f} {mh:.2f}"
-    d, dot, ww = wordmark_geo()
-    wy0 = dot[1] - S * 0.5 - 0.5
-    word = (f'<path d="{d}" fill="none" stroke="currentColor" stroke-width="{S}" stroke-linecap="round" stroke-linejoin="round"/>'
-            f'<path class="top" d="{pebble(dot[0], dot[1], S * 1.25, S * 1.0, -8, 0.05)}"/>')
-    word_h = 60 - wy0
-    k = (word_h * 1.3) / mh; mark_w = mw * k; gap = mark_w * 0.34
-    ox, oy = -x0 * k, 60 - y1 * k; wx = mark_w + gap + S / 2
-    top = min(oy + y0 * k, wy0)
-    sx0, sy0, sx1, sy1 = bbox(MARK_SMALL)
-    side = max(sx1 - sx0, sy1 - sy0) + 4
+    sx0, sy0, sx1, sy1 = bbox(MARK_SMALL); side = max(sx1 - sx0, sy1 - sy0) + 4
+    out = {
+        "mark": f'<svg viewBox="{x0:.2f} {y0:.2f} {mw:.2f} {mh:.2f}" aria-hidden="true">{st(MARK)}</svg>',
+        "small": f'<svg viewBox="{(sx0 + sx1) / 2 - side / 2:.2f} {(sy0 + sy1) / 2 - side / 2:.2f} {side:.2f} {side:.2f}" aria-hidden="true">{st(MARK_SMALL)}</svg>',
+    }
+    for lang in ("en", "ar"):
+        _, _, (a, b, c, e) = word_en() if lang == "en" else word_ar()
+        out["word_" + lang] = (f'<svg viewBox="{a - S / 2:.2f} {b:.2f} {c - a + S / 2:.2f} {e - b:.2f}" role="img" aria-label="{"درب" if lang == "ar" else "Darb"}">'
+                               f'{word_paths(lang, "currentColor", None, cls=True)}</svg>')
+    for key, (lvb, parts) in layouts().items():
+        out["lockup_" + key] = f'<svg viewBox="{lvb}" role="img" aria-label="Darb درب">{render(parts, "currentColor", None, cls=True)}</svg>'
     per = []
     for s_ in MARK:
         a, b, c, e = bbox([s_])
         per.append({"role": s_[6], "x0": round(a, 2), "x1": round(c, 2), "y0": round(b, 2), "y1": round(e, 2)})
-    return {
-        "mark": f'<svg viewBox="{vb}" aria-hidden="true">{stones(MARK)}</svg>',
-        "small": f'<svg viewBox="{(sx0 + sx1) / 2 - side / 2:.2f} {(sy0 + sy1) / 2 - side / 2:.2f} {side:.2f} {side:.2f}" aria-hidden="true">{stones(MARK_SMALL)}</svg>',
-        "word": f'<svg viewBox="{-S / 2:.2f} {wy0:.2f} {ww + S / 2 + 0.5:.2f} {60 - wy0:.2f}" role="img" aria-label="Cairn">{word}</svg>',
-        "lockup": (f'<svg viewBox="0 {top:.2f} {wx + ww + 0.5:.2f} {60 - top:.2f}" role="img" aria-label="Cairn">'
-                   f'{stones(MARK, k, ox, oy)}<g transform="translate({wx:.2f} 0)">{word}</g></svg>'),
-        "geo": {"vb": [round(x0, 2), round(y0, 2), round(mw, 2), round(mh, 2)], "stones": per},
-    }
+    out["geo"] = {"vb": [round(x0, 2), round(y0, 2), round(mw, 2), round(mh, 2)], "stones": per}
+    return out
 
 if __name__ == "__main__":
     main()

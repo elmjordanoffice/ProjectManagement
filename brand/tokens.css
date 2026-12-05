@@ -1,47 +1,49 @@
-/* Cairn design tokens, v1
+/* Darb design tokens, v2
    Import once at the app root. Light is the default; dark follows the
    system, or set data-theme="dark" / "light" on <html> to force one. */
 
-@import url("https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap");
 
 :root {
   /* Brand colours (fixed) */
-  --cairn-basalt: #1B1D20;
-  --cairn-granite: #4A4F57;
-  --cairn-slate: #8A9099;
-  --cairn-limestone: #EAE7E1;
-  --cairn-chalk: #F6F4F0;
-  --cairn-night: #141517;
-  --cairn-blaze: #FF5A1F;   /* the AI stone: fills, never small text on light */
-  --cairn-ember: #B53A0A;   /* orange text and links on light grounds */
+  --darb-basalt: #1B1D20;
+  --darb-granite: #4A4F57;
+  --darb-slate: #8A9099;
+  --darb-limestone: #EAE7E1;
+  --darb-chalk: #F6F4F0;
+  --darb-night: #141517;
+  --darb-blaze: #FF5A1F;   /* the AI stone: fills, never small text on light */
+  --darb-ember: #B53A0A;   /* orange text and links on light grounds */
 
   /* Status */
-  --cairn-moss: #2E7D52;    /* done, on track */
-  --cairn-tarn: #2B63D9;    /* info, links, selection */
-  --cairn-ochre: #B97A0E;   /* at risk: fills and icons, basalt text on top */
-  --cairn-garnet: #C42B45;  /* blocked, destructive */
+  --darb-moss: #2E7D52;    /* done, on track */
+  --darb-tarn: #2B63D9;    /* info, links, selection */
+  --darb-ochre: #B97A0E;   /* at risk: fills and icons, basalt text on top */
+  --darb-garnet: #C42B45;  /* blocked, destructive */
 
   /* Semantic roles, light */
-  --bg: var(--cairn-limestone);
-  --surface: var(--cairn-chalk);
+  --bg: var(--darb-limestone);
+  --surface: var(--darb-chalk);
   --surface-raised: #FFFFFF;
-  --ink: var(--cairn-basalt);
-  --ink-muted: var(--cairn-granite);
-  --ink-faint: var(--cairn-slate);
+  --ink: var(--darb-basalt);
+  --ink-muted: var(--darb-granite);
+  --ink-faint: var(--darb-slate);
   --line: #D2CEC6;
-  --accent: var(--cairn-blaze);
-  --accent-ink: var(--cairn-ember);
-  --on-accent: var(--cairn-basalt);  /* 5.4:1; white on blaze fails */
+  --accent: var(--darb-blaze);
+  --accent-ink: var(--darb-ember);
+  --on-accent: var(--darb-basalt);  /* 5.4:1; white on blaze fails */
 
   /* Type */
   --font-sans: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-arabic: "IBM Plex Sans Arabic", "Figtree", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --text-display: 800 52px/1.05 var(--font-sans);
   --text-heading: 700 32px/1.1 var(--font-sans);
   --text-title: 700 20px/1.3 var(--font-sans);
   --text-body: 400 16px/1.55 var(--font-sans);
   --text-label: 600 13px/1.3 var(--font-sans);
-  --tracking-tight: -0.02em;
+  --tracking-tight: -0.02em;   /* Latin only: never track Arabic */
+  --text-body-ar: 400 17px/1.7 var(--font-arabic);
 
   /* Shape: soft, like river stones */
   --radius-s: 10px;
@@ -63,7 +65,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: var(--cairn-night);
+    --bg: var(--darb-night);
     --surface: #1E2024;
     --surface-raised: #26292E;
     --ink: #F1EEE8;
@@ -74,7 +76,7 @@
   }
 }
 :root[data-theme="dark"] {
-  --bg: var(--cairn-night);
+  --bg: var(--darb-night);
   --surface: #1E2024;
   --surface-raised: #26292E;
   --ink: #F1EEE8;
@@ -83,3 +85,6 @@
   --line: #34373C;
   --accent-ink: #FF7A45;
 }
+
+/* Arabic: set lang="ar" dir="rtl" on the element (or <html>) and the type follows */
+:lang(ar) { font-family: var(--font-arabic); line-height: 1.7; letter-spacing: 0; }

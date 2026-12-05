@@ -3,22 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cairn brand book</title>
+<title>Darb brand book</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
-/* VOICE occasion: a brand reveal, calm and sure of itself
-   IDEA a trail guide's specimen plate: the logo drawn large, each stone labelled like a field guide
-   PICTURE the cairn mark stacking itself stone by stone, leader lines naming what each stone stands for
+/* VOICE occasion: a bilingual brand reveal, calm and sure of itself
+   IDEA a trail guide's specimen plate: the logo drawn large, each stone labelled in English and Arabic
+   PICTURE the stone mark stacking itself, leader lines naming what each stone stands for
    COLOUR limestone ground, basalt ink, blaze orange only for the AI stone and what it points at, chalk panels; night is basalt
-   TYPE Figtree 800 display + Figtree text; JetBrains Mono only for colour values and IDs
-   LAYOUT wordmark and statement across the top, the plate full width beneath; phone: name, mark, labels as a list */
-:root{color-scheme:light dark;--bg:light-dark(#EAE7E1,#141517);--panel:light-dark(#F6F4F0,#1E2024);--ink:light-dark(#1B1D20,#F1EEE8);--muted:light-dark(#4A4F57,#A6ABB3);--line:light-dark(#D2CEC6,#34373C);--ember:light-dark(#B53A0A,#FF7A45);--blaze:#FF5A1F}
+   TYPE Figtree 800 + IBM Plex Sans Arabic; JetBrains Mono only for colour values and IDs
+   LAYOUT English from the left edge, Arabic from the right edge, the plate full width beneath; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#EAE7E1,#141517);--panel:light-dark(#F6F4F0,#1E2024);--ink:light-dark(#1B1D20,#F1EEE8);--muted:light-dark(#4A4F57,#A6ABB3);--line:light-dark(#D2CEC6,#34373C);--ember:light-dark(#B53A0A,#FF7A45);--blaze:#FF5A1F;--ar:"IBM Plex Sans Arabic",Figtree,system-ui,sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+[lang=ar]{font-family:var(--ar);line-height:1.7}
 h1,h2,h3{margin:0;line-height:1.05;letter-spacing:-.02em;text-wrap:balance}
 h2{font-size:clamp(32px,4.4vw,48px);font-weight:800;max-width:18ch}
 h3{font-size:20px;font-weight:700;letter-spacing:-.01em}
@@ -26,29 +27,33 @@ p{margin:0}
 a{color:var(--ember)}
 svg .st{fill:currentColor}
 svg .top{fill:var(--top,#FF5A1F)}
-.logo svg,.lk svg,.sk svg,.mk svg,.box svg,.fav svg,.space svg{display:block;width:100%;height:auto}
+.logo svg,.lk svg,.sk svg,.mk svg,.box svg,.fav svg,.space svg,.wm svg{display:block;width:100%;height:auto}
 .band{padding-block:clamp(36px,5vw,72px);padding-inline:max(5vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
 .mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
 .lede{font-size:17px;color:var(--muted);max-width:62ch}
+.lede q{color:var(--ink);font-weight:600;quotes:none}
 .sect-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 48px;align-items:end;margin-bottom:36px}
 @media(max-width:760px){.sect-head{grid-template-columns:1fr}}
+.ari{font-family:var(--ar);font-weight:600;color:var(--muted);margin-inline-start:8px}
 
 /* top bar */
 .bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .bar .wrap{display:flex;align-items:center;gap:28px;padding:12px max(5vw,16px)}
-.bar .logo{width:92px;flex:none;color:var(--ink);display:block}
+.bar .logo{width:96px;flex:none;color:var(--ink);display:block}
 .scroll{overflow-x:auto;display:flex;gap:4px;scrollbar-width:none}
 .scroll a{flex:none;color:var(--muted);text-decoration:none;font-weight:600;font-size:15px;padding:10px 12px;border-radius:999px}
 .scroll a:hover,.scroll a:focus-visible{color:var(--ink);background:var(--panel);outline:none}
 @media(max-width:900px){.bar{position:static}}
 
 /* hero */
-.hero .head{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px 56px;align-items:end;margin-bottom:28px}
-.hero h1{color:var(--ink);width:min(100%,520px)}
-.hero h1 svg{display:block;width:100%;height:auto}
+.hero .head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 56px;align-items:end;margin-bottom:28px}
+.hero .wm{color:var(--ink);width:min(100%,400px);margin-bottom:22px}
+.hero .wm.a{width:calc(min(100%,400px) * 0.7278)}
+.hero .side-ar{direction:rtl;text-align:right;display:grid;justify-items:start}
 .hero .say{font-size:clamp(22px,2.4vw,30px);font-weight:600;line-height:1.2;letter-spacing:-.015em;max-width:22ch;text-wrap:balance}
 .hero .say b{font-weight:800}
+.hero .say[lang=ar]{letter-spacing:0;line-height:1.5;max-width:24ch}
 .hero .ed{margin-top:14px;color:var(--muted);font-size:15px}
 @media(max-width:760px){.hero .head{grid-template-columns:1fr}}
 .plate{position:relative;height:500px;background:var(--panel);border:1px solid var(--line);border-radius:28px;overflow:hidden}
@@ -68,7 +73,7 @@ svg .top{fill:var(--top,#FF5A1F)}
 .turn i svg{width:100%;height:100%}
 .replay{position:absolute;right:16px;bottom:16px;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px Figtree,sans-serif;cursor:pointer}
 .replay:hover{border-color:var(--ink)}
-.replay:focus-visible,.copy:focus-visible{outline:3px solid var(--blaze);outline-offset:2px}
+.replay:focus-visible,.copy:focus-visible,.seg button:focus-visible{outline:3px solid var(--blaze);outline-offset:2px}
 .legend{display:none;margin-top:18px;gap:14px}
 .legend div{display:grid;grid-template-columns:22px minmax(0,1fr);gap:12px;align-items:start;font-size:15px;color:var(--muted)}
 .legend b{display:block;color:var(--ink)}
@@ -84,31 +89,38 @@ svg .top{fill:var(--top,#FF5A1F)}
 
 /* name */
 .dict{background:var(--ink);color:var(--bg);border-radius:28px;padding:clamp(24px,3.5vw,44px);display:grid;gap:18px;align-content:start}
-.dict .w{font-size:clamp(44px,6vw,72px);font-weight:800;letter-spacing:-.03em;line-height:1}
+.dict .w{display:flex;align-items:baseline;gap:20px;flex-wrap:wrap}
+.dict .w span{font-size:clamp(44px,6vw,68px);font-weight:800;letter-spacing:-.03em;line-height:1}
+.dict .w span[lang=ar]{font-weight:700;letter-spacing:0;line-height:1.2}
 .dict .pr{opacity:.75;font-size:17px}
 .dict p{font-size:18px;line-height:1.5;max-width:46ch}
+.prov{border-inline-start:3px solid var(--blaze);padding-inline-start:16px;display:grid;gap:2px}
+.prov [lang=ar]{font-size:clamp(24px,2.6vw,30px);font-weight:700;text-align:left}
+.prov span{opacity:.75;font-size:16px}
 .dict ul{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:12px}
 .dict li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:12px;font-size:16px}
 .dict li::before{content:"";width:18px;height:12px;border-radius:50%;background:var(--blaze);margin-top:6px}
 .dict li b{display:block}
-.name-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:28px;align-items:start}
+.name-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:28px;align-items:start}
 @media(max-width:900px){.name-grid{grid-template-columns:1fr}}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th{text-align:left;font-weight:600;color:var(--muted);padding:10px 12px;border-bottom:1px solid var(--ink)}
 td{padding:14px 12px;border-bottom:1px solid var(--line);vertical-align:top}
 td:first-child{font-weight:800;font-size:18px;white-space:nowrap}
+td.arn{font-family:var(--ar);font-size:20px;font-weight:600;white-space:nowrap;line-height:1.3}
 tr.pick td{background:color-mix(in srgb,var(--blaze) 12%,transparent)}
 .tag{display:inline-block;margin-left:8px;font:700 12px Figtree,sans-serif;background:var(--blaze);color:#1B1D20;border-radius:999px;padding:3px 9px;vertical-align:middle}
 .vocab{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:16px;margin-top:28px}
 .vocab div{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px 20px}
-.vocab b{display:block;font-size:19px;margin-bottom:4px}
-.vocab span{color:var(--muted);font-size:15px}
+.vocab b{display:flex;justify-content:space-between;gap:10px;font-size:19px;margin-bottom:4px}
+.vocab b span{font-family:var(--ar);font-weight:600}
+.vocab p{color:var(--muted);font-size:15px}
 .note{margin-top:20px;font-size:15px;color:var(--muted)}
-@media(max-width:600px){table{font-size:14px}th,td{padding:8px 6px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:grid;grid-template-columns:7em minmax(0,1fr);gap:10px;border:0;padding:3px 6px}.stack td::before{content:attr(data-l);color:var(--muted);font-weight:600;font-size:13px}.stack td:first-child{display:block}.stack td:first-child::before{content:none}}
+@media(max-width:600px){table{font-size:14px}th,td{padding:8px 6px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:grid;grid-template-columns:7rem minmax(0,1fr);gap:10px;border:0;padding:3px 6px}.stack td::before{content:attr(data-l);color:var(--muted);font-weight:600;font-size:13px;font-family:Figtree,sans-serif}.stack td:first-child{display:block}.stack td:first-child::before{content:none}}
 
 /* logo */
 .tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px}
-.tile{border-radius:24px;min-height:240px;display:grid;place-items:center;padding:32px;position:relative}
+.tile{border-radius:24px;min-height:240px;display:grid;place-items:center;padding:32px 32px 44px;position:relative}
 .tile small{position:absolute;left:18px;bottom:14px;font-size:13px;font-weight:600;opacity:.75}
 .tile svg{display:block;width:100%;height:auto}
 .t-lime{background:#EAE7E1;color:#1B1D20;grid-column:span 3}
@@ -116,27 +128,28 @@ tr.pick td{background:color-mix(in srgb,var(--blaze) 12%,transparent)}
 .t-chalk{background:#FFFFFF;color:#1B1D20;grid-column:span 2;border:1px solid var(--line)}
 .t-blaze{background:#FF5A1F;color:#1B1D20;--top:#F6F4F0;grid-column:span 2}
 .t-icons{background:var(--panel);border:1px solid var(--line);grid-column:span 2;gap:18px}
-.t-lime .lk,.t-bas .lk{width:min(360px,80%)}
-.t-chalk .sk{width:min(150px,60%)}
+.t-lime .lk{width:min(340px,80%)}
+.t-bas .lk{width:min(280px,70%)}
+.t-chalk .sk{width:min(240px,86%)}
 .t-blaze .mk{width:min(120px,50%)}
 .icons{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;justify-content:center}
 .ico{border-radius:22.5%;background:#1B1D20;color:#F6F4F0;display:grid;place-items:center}
 .ico.bz{background:#FF5A1F;color:#1B1D20;--top:#F6F4F0}
 .ico svg{width:62%;height:62%}
 .fav{display:flex;align-items:flex-end;gap:12px;color:var(--ink)}
-.fav svg{display:block}
-@media(max-width:900px){.t-lime,.t-bas{grid-column:span 6}.t-chalk,.t-blaze,.t-icons{grid-column:span 3}.t-icons{grid-column:span 6}}
+@media(max-width:900px){.t-lime,.t-bas{grid-column:span 6}.t-chalk,.t-blaze{grid-column:span 3}.t-icons{grid-column:span 6}}
 @media(max-width:520px){.t-chalk,.t-blaze{grid-column:span 6}}
-.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:28px;margin-top:40px}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:28px;margin-top:40px}
 .rules h3{margin-bottom:8px}
 .rules p{color:var(--muted);font-size:15px}
 .space{margin-bottom:16px;background:var(--panel);border:1px solid var(--line);border-radius:20px;height:150px;display:grid;place-items:center;color:var(--ink)}
-.space .box{outline:1.5px dashed var(--ember);outline-offset:14px;width:150px}
-.space .box svg{display:block}
+.space .box{outline:1.5px dashed var(--ember);outline-offset:14px;width:140px}
+.dir{display:grid;gap:14px;justify-items:center}
+.dir span{display:block}
 .dont{display:flex;gap:10px;margin-bottom:16px}
 .dont span{flex:1;height:150px;background:var(--panel);border:1px solid var(--line);border-radius:20px;display:grid;place-items:center;position:relative;color:var(--ink)}
-.dont span::after{content:"";position:absolute;inset:50% 14px auto;height:2px;background:#C42B45;transform:rotate(-24deg)}
-.dont svg{width:46px;height:52px}
+.dont span::after{content:"";position:absolute;inset:50% 12px auto;height:2px;background:#C42B45;transform:rotate(-24deg)}
+.dont svg{width:40px;height:46px}
 .dont .a svg .top{fill:#2B63D9}
 .dont .b svg{transform:rotate(-24deg)}
 .dont .c svg .st{fill:none;stroke:currentColor;stroke-width:2}
@@ -144,7 +157,7 @@ tr.pick td{background:color-mix(in srgb,var(--blaze) 12%,transparent)}
 
 /* colour */
 .prop{display:flex;height:72px;border-radius:18px;overflow:hidden;border:1px solid var(--line);margin-bottom:12px}
-.prop div{display:flex;align-items:flex-end;padding:8px 12px;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.prop div{display:flex;align-items:flex-end;padding:8px 12px;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden}
 @media(max-width:600px){.prop div{padding:8px 6px;font-size:12px}.prop .pc{display:none}}
 .swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(15em,1fr));gap:16px;margin-top:28px}
 .sw{background:var(--panel);border:1px solid var(--line);border-radius:22px;overflow:hidden;display:flex;flex-direction:column}
@@ -159,67 +172,85 @@ tr.pick td{background:color-mix(in srgb,var(--blaze) 12%,transparent)}
 /* type */
 .type-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:28px}
 @media(max-width:860px){.type-grid{grid-template-columns:1fr}}
-.spec{background:var(--ink);color:var(--bg);border-radius:28px;padding:clamp(24px,3vw,40px);display:grid;gap:10px;align-content:space-between;min-height:340px}
-.spec .aa{font-size:clamp(110px,14vw,170px);font-weight:800;letter-spacing:-.05em;line-height:.9}
-.spec .wts{display:flex;gap:18px;flex-wrap:wrap;font-size:20px}
-.scale{display:grid;gap:0}
-.scale div{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:16px;align-items:baseline;padding:16px 0;border-bottom:1px solid var(--line)}
-.scale div:first-child{border-top:1px solid var(--line)}
+.spec{background:var(--ink);color:var(--bg);border-radius:28px;padding:clamp(24px,3vw,40px);display:grid;gap:18px;align-content:space-between;min-height:360px}
+.spec .aa{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap}
+.spec .aa span{font-size:clamp(84px,10vw,128px);font-weight:800;letter-spacing:-.05em;line-height:1}
+.spec .aa span[lang=ar]{font-weight:700;letter-spacing:0;line-height:1.3}
+.spec .wts{display:flex;gap:18px;flex-wrap:wrap;font-size:18px}
+.spec .fam{font-size:14px;opacity:.7}
+.scale{display:grid}
+.scale>div{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:16px;align-items:baseline;padding:14px 0;border-bottom:1px solid var(--line)}
+.scale>div:first-child{border-top:1px solid var(--line)}
 .scale small{color:var(--muted);font-size:13px;line-height:1.35}
-@media(max-width:520px){.scale div{grid-template-columns:1fr;gap:4px}}
+.scale .pair2{display:grid;gap:4px}
+.scale .pair2 [lang=ar]{direction:rtl;text-align:right}
+@media(max-width:520px){.scale>div{grid-template-columns:1fr;gap:4px}}
 
 /* voice */
 .traits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 @media(max-width:760px){.traits{grid-template-columns:1fr}}
 .trait{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px}
-.trait h3{font-size:24px;margin-bottom:8px}
+.trait h3{font-size:24px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.trait h3 span{font-family:var(--ar);font-size:20px;font-weight:600;color:var(--muted);letter-spacing:0}
 .trait p{color:var(--muted);font-size:15px}
 .pairs{margin-top:28px;display:grid;gap:12px}
 .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
-.pair div{border-radius:18px;padding:16px 18px;font-size:16px}
+.pair>div{border-radius:18px;padding:16px 18px;font-size:16px;display:grid;gap:6px;align-content:start}
 .pair .yes{background:var(--panel);border:1px solid var(--line)}
 .pair .no{border:1px dashed var(--line);color:var(--muted)}
 .pair .no s{text-decoration-color:color-mix(in srgb,#C42B45 70%,transparent)}
-.pair small{display:block;font-size:13px;font-weight:700;margin-bottom:4px;color:var(--muted)}
+.pair small{display:block;font-size:13px;font-weight:700;color:var(--muted)}
+.pair [lang=ar]{direction:rtl;text-align:right;font-size:17px}
 @media(max-width:640px){.pair{grid-template-columns:1fr}}
-.lines-list{margin-top:36px;display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:16px}
-.line-c{border-top:2px solid var(--ink);padding-top:12px}
-.line-c q{display:block;font-size:24px;font-weight:800;letter-spacing:-.02em;quotes:none;line-height:1.15}
+.lines-list{margin-top:36px;display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:16px}
+.line-c{border-top:2px solid var(--ink);padding-top:12px;display:grid;gap:4px;align-content:start}
+.line-c q{display:block;font-size:24px;font-weight:800;letter-spacing:-.02em;quotes:none;line-height:1.2}
+.line-c q[lang=ar]{font-weight:700;letter-spacing:0;font-size:26px;line-height:1.5;direction:rtl;text-align:right}
 .line-c span{color:var(--muted);font-size:14px}
 .line-c.prim{border-color:var(--blaze)}
 
 /* product */
-.app{background:#F6F4F0;color:#1B1D20;border-radius:24px;border:1px solid var(--line);overflow:hidden;display:grid;grid-template-columns:230px minmax(0,1fr);min-height:460px;font-size:15px}
+.seg{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:var(--bg);border:1px solid var(--line);margin-bottom:16px}
+.seg button{min-height:40px;padding:0 18px;border-radius:999px;border:0;background:transparent;color:var(--muted);font:600 15px Figtree,sans-serif;cursor:pointer}
+.seg button[lang=ar]{font-family:var(--ar)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.app{background:#F6F4F0;color:#1B1D20;border-radius:24px;border:1px solid var(--line);overflow:hidden;display:grid;grid-template-columns:240px minmax(0,1fr);min-height:460px;font-size:15px}
+.app[dir=rtl]{font-family:var(--ar)}
 .side{background:#1B1D20;color:#F1EEE8;padding:20px 16px;display:grid;align-content:start;gap:4px}
-.side .logo{width:96px;margin:0 0 22px 6px;color:#F6F4F0}
+.side .logo{width:100px;margin:0 6px 22px;color:#F6F4F0}
+.side .logo.a{width:84px}
 .side a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;color:#C9CCD1;text-decoration:none}
 .side a.on{background:#2A2D32;color:#fff}
 .side a i{width:14px;height:10px;border-radius:50%;background:#6B7079;flex:none}
-.side a i.g{background:#3FA36B}.side a i.o{background:#E0A526}.side a i.r{background:#E04A62}
+.side a i.g{background:#3FA36B}.side a i.o{background:#E0A526}.side a i.r{background:#E04A62}.side a i.z{background:#FF5A1F}
+.side a em{margin-inline-start:auto;font-style:normal;font-size:13px}
 .side .lbl{margin:16px 10px 6px;font-size:13px;color:#8A9099;font-weight:600}
 .main{padding:22px clamp(16px,2.6vw,28px);display:grid;gap:16px;align-content:start}
 .main .hd{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
 .main h4{margin:0;font-size:24px;letter-spacing:-.02em}
+.app[dir=rtl] .main h4{letter-spacing:0}
 .main .when{color:#5E636B;font-size:14px}
 .next{background:#1B1D20;color:#F6F4F0;border-radius:20px;padding:18px 20px;display:grid;grid-template-columns:30px minmax(0,1fr);gap:14px}
 .next svg{width:30px;height:34px;color:#F6F4F0}
 .next b{display:block;font-size:13px;color:#FF7A45;margin-bottom:4px}
-.next p{font-size:16px;line-height:1.45}
+.next p{font-size:16px;line-height:1.5}
 .next .acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .btn{min-height:40px;padding:0 16px;border-radius:999px;border:0;font:700 14px Figtree,sans-serif;cursor:pointer}
+.app[dir=rtl] .btn{font-family:var(--ar)}
 .btn.p{background:#FF5A1F;color:#1B1D20}
 .btn.s{background:transparent;color:#F6F4F0;border:1px solid #4A4F57}
-.tasks{display:grid}
 .task{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 4px;border-bottom:1px solid #DDD9D1}
 .task i{width:16px;height:11px;border-radius:50%;border:2px solid #8A9099}
 .task i.d{background:#2E7D52;border-color:#2E7D52}.task i.w{border-color:#B97A0E;background:#E0A526}.task i.b{border-color:#C42B45;background:#C42B45}
 .task em{font-style:normal;font-family:"JetBrains Mono",monospace;font-size:13px;color:#5E636B;white-space:nowrap}
-.task .who{display:flex;align-items:center;gap:8px;color:#5E636B;font-size:14px;white-space:nowrap}
+.app[dir=rtl] .task em{font-family:var(--ar);font-size:14px}
+.task .who{display:flex;align-items:center;gap:8px;white-space:nowrap}
 .av{width:26px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;color:#1B1D20}
+.app[dir=rtl] .av{font-size:13px}
 .sample{font-size:13px;color:var(--muted);margin-top:10px}
 @media(max-width:760px){.app{grid-template-columns:1fr}.side{display:none}}
 .files{columns:2 22em;column-gap:40px;margin-top:8px}
-.files div{break-inside:avoid;padding:12px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+.files div{break-inside:avoid;padding:12px 0;border-bottom:1px solid var(--line);display:grid;gap:2px}
 .files code{font-family:"JetBrains Mono",monospace;font-size:14px;overflow-wrap:anywhere}
 .files span{color:var(--muted);font-size:14px}
 footer{border-top:1px solid var(--line)}
@@ -229,86 +260,93 @@ footer .mk{width:28px;color:var(--ink)}
 </head>
 <body>
 <header class="bar"><div class="wrap">
-  <span class="logo" aria-label="Cairn"><svg viewBox="0 -19.01 288.41 79.01" role="img" aria-label="Cairn"><path class="st" d="M70.76 47.99C70.53 41.41 58.01 37.8 36.78 38.55C15.55 39.29 -0.23 43.88 0 50.46C0.26 57.89 9.57 60.75 35.75 59.84C61.93 58.92 71.02 55.42 70.76 47.99Z"/><path class="st" d="M57.47 28.04C57.77 22.29 45.23 18.1 29.32 17.26C13.41 16.43 4.74 19.51 4.44 25.26C4.1 31.76 10.85 34.9 30.47 35.93C50.09 36.96 57.13 34.54 57.47 28.04Z"/><path class="st" d="M57.46 5C57.1 -0.2 51.31 -3 40.19 -2.22C29.06 -1.44 20.02 2.39 20.38 7.59C20.79 13.46 25.79 15.64 39.51 14.68C53.23 13.72 57.87 10.87 57.46 5Z"/><path class="top" d="M43.73 -10.69C44.19 -15.06 40.07 -18.19 33.47 -18.89C26.86 -19.58 22.18 -17.37 21.72 -13C21.2 -8.07 23.84 -5.66 31.99 -4.81C40.13 -3.95 43.21 -5.76 43.73 -10.69Z"/><g transform="translate(100.32 0)"><path d="M32.16 25.00A16.5 16.5 0 1 0 32.16 51.00 M80.46 38A16.5 16.5 0 1 0 47.46 38A16.5 16.5 0 1 0 80.46 38 M80.46 21.5L80.46 54.5 M98.96 21.5L98.96 54.5 M117.46 54.5L117.46 27.5 M117.46 36.5A15 15 0 0 1 132.46 21.5L135.46 21.5 M152.08 21.5L152.08 54.5M152.08 36.5A15 15 0 0 1 182.08 36.5L182.08 54.5" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path class="top" d="M106.37 4.26C105.89 0.89 103.22 -0.85 99.13 -0.27C95.05 0.3 92.28 2.8 92.75 6.18C93.29 9.99 95.29 11.37 100.32 10.67C105.36 9.96 106.9 8.08 106.37 4.26Z"/></g></svg></span>
+  <span class="logo"><svg viewBox="0 -18.00 302.46 78.00" role="img" aria-label="Darb درب"><path class="st" d="M69.85 48.14C69.63 41.64 57.26 38.09 36.31 38.82C15.35 39.55 -0.23 44.08 0 50.58C0.26 57.91 9.45 60.74 35.29 59.84C61.14 58.94 70.11 55.47 69.85 48.14Z"/><path class="st" d="M56.73 28.45C57.03 22.77 44.65 18.63 28.94 17.81C13.24 16.99 4.68 20.03 4.38 25.71C4.05 32.12 10.71 35.23 30.08 36.24C49.45 37.26 56.4 34.87 56.73 28.45Z"/><path class="st" d="M56.72 5.71C56.37 0.57 50.65 -2.19 39.67 -1.42C28.69 -0.65 19.76 3.13 20.12 8.27C20.52 14.06 25.46 16.21 39 15.27C52.54 14.32 57.13 11.5 56.72 5.71Z"/><path class="top" d="M43.17 -9.78C43.62 -14.09 39.55 -17.19 33.04 -17.88C26.52 -18.56 21.9 -16.38 21.44 -12.07C20.93 -7.2 23.54 -4.82 31.57 -3.97C39.61 -3.13 42.66 -4.92 43.17 -9.78Z"/><g transform="translate(99.11 0.00)"><path d="M38.5 38A16.5 16.5 0 1 0 5.5 38A16.5 16.5 0 1 0 38.5 38 M38.5 5.5L38.5 54.5 M90 38A16.5 16.5 0 1 0 57 38A16.5 16.5 0 1 0 90 38 M90 21.5L90 54.5 M108.5 54.5L108.5 27.5M108.5 36.5A15 15 0 0 1 123.5 21.5L126.5 21.5 M143.5 5.5L143.5 54.5 M176.5 38A16.5 16.5 0 1 0 143.5 38A16.5 16.5 0 1 0 176.5 38" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path class="top" d="M203.28 52.92C202.76 49.2 199.86 47.29 195.45 47.91C191.04 48.53 188.05 51.27 188.57 54.98C189.16 59.18 191.33 60.71 196.77 59.94C202.21 59.18 203.87 57.11 203.28 52.92Z"/></g></svg></span>
   <nav class="scroll" aria-label="Sections"><a href="#name">Name</a><a href="#logo">Logo</a><a href="#colour">Colour</a><a href="#type">Type</a><a href="#voice">Voice</a><a href="#product">In product</a><a href="#files">Files</a></nav>
 </div></header>
 
 <section class="band hero"><div class="wrap">
   <div class="head">
-    <h1><svg viewBox="-5.50 -0.78 193.58 60.78" role="img" aria-label="Cairn"><path d="M32.16 25.00A16.5 16.5 0 1 0 32.16 51.00 M80.46 38A16.5 16.5 0 1 0 47.46 38A16.5 16.5 0 1 0 80.46 38 M80.46 21.5L80.46 54.5 M98.96 21.5L98.96 54.5 M117.46 54.5L117.46 27.5 M117.46 36.5A15 15 0 0 1 132.46 21.5L135.46 21.5 M152.08 21.5L152.08 54.5M152.08 36.5A15 15 0 0 1 182.08 36.5L182.08 54.5" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path class="top" d="M106.37 4.26C105.89 0.89 103.22 -0.85 99.13 -0.27C95.05 0.3 92.28 2.8 92.75 6.18C93.29 9.99 95.29 11.37 100.32 10.67C105.36 9.96 106.9 8.08 106.37 4.26Z"/></svg></h1>
     <div>
+      <h1 class="wm"><svg viewBox="-11.00 0.00 214.35 60.00" role="img" aria-label="Darb"><g transform="translate(0.00 0.00)"><path d="M38.5 38A16.5 16.5 0 1 0 5.5 38A16.5 16.5 0 1 0 38.5 38 M38.5 5.5L38.5 54.5 M90 38A16.5 16.5 0 1 0 57 38A16.5 16.5 0 1 0 90 38 M90 21.5L90 54.5 M108.5 54.5L108.5 27.5M108.5 36.5A15 15 0 0 1 123.5 21.5L126.5 21.5 M143.5 5.5L143.5 54.5 M176.5 38A16.5 16.5 0 1 0 143.5 38A16.5 16.5 0 1 0 176.5 38" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path class="top" d="M203.28 52.92C202.76 49.2 199.86 47.29 195.45 47.91C191.04 48.53 188.05 51.27 188.57 54.98C189.16 59.18 191.33 60.71 196.77 59.94C202.21 59.18 203.87 57.11 203.28 52.92Z"/></g></svg></h1>
       <p class="say">Project management with an AI that <b>always knows the next step.</b></p>
-      <p class="ed">Brand book, first edition. December 2026.</p>
+      <p class="ed">Brand book, second edition. December 2026.</p>
+    </div>
+    <div class="side-ar" lang="ar" dir="rtl">
+      <div class="wm a"><svg viewBox="-5.50 20.50 156.00 63.05" role="img" aria-label="درب"><g transform="translate(0.00 0.00)"><path d="M5.5 31V46A14 14 0 0 0 19.5 60H60A14 14 0 0 0 74 46V39 M95.5 34V52A16 16 0 0 1 79.5 68 M125 26L143 46A10 10 0 0 1 137 60H115" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path class="top" d="M45.35 75.97C44.83 72.25 41.94 70.34 37.53 70.96C33.11 71.58 30.13 74.32 30.65 78.03C31.24 82.23 33.4 83.76 38.84 82.99C44.28 82.23 45.94 80.16 45.35 75.97Z"/></g></svg></div>
+      <p class="say" lang="ar">إدارة المشاريع بذكاءٍ <b>يعرف الخطوة التالية دائمًا.</b></p>
+      <p class="ed" lang="ar">دليل الهوية، الإصدار الثاني. ديسمبر 2026.</p>
     </div>
   </div>
   <div class="plate go" id="plate">
     <div class="art"><svg viewBox="10.02 11.90 79.95 89.28" aria-hidden="true"><path class="st" d="M89.98 87.6C89.72 80.17 75.57 76.1 51.58 76.94C27.59 77.78 9.76 82.96 10.02 90.4C10.32 98.79 20.84 102.03 50.42 100.99C80 99.96 90.27 96 89.98 87.6Z"/><path class="st" d="M74.96 65.07C75.3 58.57 61.13 53.83 43.15 52.89C25.18 51.95 15.38 55.43 15.04 61.93C14.66 69.27 22.28 72.82 44.45 73.99C66.62 75.15 74.57 72.41 74.96 65.07Z"/><path class="st" d="M74.95 39.04C74.54 33.16 68 30 55.43 30.88C42.86 31.76 32.64 36.09 33.05 41.96C33.52 48.6 39.16 51.06 54.66 49.98C70.16 48.89 75.41 45.67 74.95 39.04Z"/><path class="top" d="M59.43 21.31C59.95 16.37 55.3 12.83 47.84 12.04C40.38 11.26 35.09 13.76 34.57 18.69C33.98 24.26 36.96 26.99 46.16 27.96C55.36 28.92 58.85 26.88 59.43 21.31Z"/></svg></div>
     <svg class="lines" aria-hidden="true"></svg>
-    <div class="call l" data-i="0"><b>Goals</b>The wide base. Every project rests on why it exists.</div>
-    <div class="call r" data-i="1"><b>Milestones</b>Work stacks into progress you can stand on.</div>
-    <div class="call l" data-i="2"><b>Tasks</b>Small, clear pieces, each balanced on what came before.</div>
-    <div class="call r hot" data-i="3"><b>The next step</b>The orange stone is Cairn's AI. It places the one thing worth doing now.</div>
+    <div class="call l" data-i="0"><b>Goals <span class="ari">الأهداف</span></b>The wide base. Every project rests on why it exists.</div>
+    <div class="call r" data-i="1"><b>Milestones <span class="ari">المراحل</span></b>Work stacks into progress you can stand on.</div>
+    <div class="call l" data-i="2"><b>Tasks <span class="ari">المهام</span></b>Small, clear pieces, each balanced on what came before.</div>
+    <div class="call r hot" data-i="3"><b>The next step <span class="ari">الخطوة التالية</span></b>The orange stone is Darb's AI. It places the one thing worth doing now.</div>
     <p class="turn"><i><svg viewBox="10.02 11.90 79.95 89.28" aria-hidden="true"><path class="st" d="M89.98 87.6C89.72 80.17 75.57 76.1 51.58 76.94C27.59 77.78 9.76 82.96 10.02 90.4C10.32 98.79 20.84 102.03 50.42 100.99C80 99.96 90.27 96 89.98 87.6Z"/><path class="st" d="M74.96 65.07C75.3 58.57 61.13 53.83 43.15 52.89C25.18 51.95 15.38 55.43 15.04 61.93C14.66 69.27 22.28 72.82 44.45 73.99C66.62 75.15 74.57 72.41 74.96 65.07Z"/><path class="st" d="M74.95 39.04C74.54 33.16 68 30 55.43 30.88C42.86 31.76 32.64 36.09 33.05 41.96C33.52 48.6 39.16 51.06 54.66 49.98C70.16 48.89 75.41 45.67 74.95 39.04Z"/><path class="top" d="M59.43 21.31C59.95 16.37 55.3 12.83 47.84 12.04C40.38 11.26 35.09 13.76 34.57 18.69C33.98 24.26 36.96 26.99 46.16 27.96C55.36 28.92 58.85 26.88 59.43 21.31Z"/></svg></i>Turn it on its side and it is a burndown chart: the work gets smaller as you climb.</p>
     <button class="replay" id="replay" type="button">Stack again</button>
   </div>
   <div class="legend">
-    <div class="hot"><i></i><span><b>The next step</b>The orange stone is Cairn's AI. It places the one thing worth doing now.</span></div>
-    <div><i></i><span><b>Tasks</b>Small, clear pieces, each balanced on what came before.</span></div>
-    <div><i></i><span><b>Milestones</b>Work stacks into progress you can stand on.</span></div>
-    <div><i></i><span><b>Goals</b>The wide base. Every project rests on why it exists.</span></div>
+    <div class="hot"><i></i><span><b>The next step <span class="ari">الخطوة التالية</span></b>The orange stone is Darb's AI. It places the one thing worth doing now.</span></div>
+    <div><i></i><span><b>Tasks <span class="ari">المهام</span></b>Small, clear pieces, each balanced on what came before.</span></div>
+    <div><i></i><span><b>Milestones <span class="ari">المراحل</span></b>Work stacks into progress you can stand on.</span></div>
+    <div><i></i><span><b>Goals <span class="ari">الأهداف</span></b>The wide base. Every project rests on why it exists.</span></div>
     <div><i style="background:none;border:2px solid var(--muted)"></i><span>Turn the mark on its side and it is a burndown chart: the work gets smaller as you climb.</span></div>
   </div>
 </div></section>
 
 <section class="band" id="name"><div class="wrap">
   <div class="sect-head">
-    <h2>A name walkers have trusted for centuries</h2>
-    <p class="lede">A cairn is a stack of stones that marks the way across open ground. Every walker who passes adds a stone. That is a team project with a guide built in, which is exactly what this product is.</p>
+    <h2>Named for the trail, and the proverb that comes with it</h2>
+    <p class="lede">Darb is Arabic for a trail or path. It comes with one of the best-known Arabic proverbs, <q lang="ar">من سار على الدرب وصل</q>: whoever walks the path arrives. That is project management in five words. Keep taking the next step and you get there.</p>
   </div>
   <div class="name-grid">
     <div class="dict">
-      <div class="w">cairn</div>
-      <div class="pr">noun. Said “kern”, one syllable.</div>
-      <p>A pile of stones raised as a landmark, to mark a trail, a summit or a safe crossing.</p>
+      <div class="w"><span>darb</span><span lang="ar">دَرْب</span></div>
+      <div class="pr">noun. Said “darb”, one syllable, rhymes with “garb”. Plural <span lang="ar">دروب</span>.</div>
+      <p>A trail or path, especially one worn into the ground by the people who walk it.</p>
+      <div class="prov"><div lang="ar" dir="rtl">من سار على الدرب وصل</div><span>Whoever walks the path arrives.</span></div>
       <ul>
-        <li><span><b>Progress you can see.</b>Each stone is visible work. The stack shows how far you have come.</span></li>
-        <li><span><b>Built together.</b>Walkers add a stone as they pass. Teams add work the same way.</span></li>
-        <li><span><b>A guide for what comes next.</b>A cairn shows the way ahead. So does the AI.</span></li>
+        <li><span><b>A path, not a pile of tasks.</b>Projects are journeys. Darb shows where you are and what lies ahead.</span></li>
+        <li><span><b>Marked with stones.</b>Desert travellers piled stones, called <span lang="ar">صُوى</span>, along the darb so caravans could find their way. That is the logo.</span></li>
+        <li><span><b>Easy everywhere.</b>One syllable for English speakers, and understood across the Arab world.</span></li>
       </ul>
     </div>
     <div>
       <div class="scroll" style="display:block">
       <table class="stack">
-        <thead><tr><th>Name</th><th>Meaning</th><th>Feels</th><th>Watch out</th></tr></thead>
+        <thead><tr><th>Name</th><th>Arabic</th><th>Meaning</th><th>Feels</th><th>Watch out</th></tr></thead>
         <tbody>
-          <tr class="pick"><td>Cairn<span class="tag">Pick</span></td><td>Stones that mark the trail</td><td>Calm, human, guiding</td><td>Some existing companies use it; search trademarks in software classes</td></tr>
-          <tr><td>Kairo</td><td>From kairos, Greek for “the right moment”</td><td>Sharp, techy, modern</td><td>Crowded: many apps and firms use Kairo or Kairos</td></tr>
-          <tr><td>Ordo</td><td>Latin for “order”</td><td>Quiet, enterprise, serious</td><td>Generic; short domains hard to get</td></tr>
-          <tr><td>Tessel</td><td>From tessellate: pieces that fit together</td><td>Precise, crafted</td><td>Was the name of a developer hardware board</td></tr>
-          <tr><td>Waymark</td><td>A sign that marks a route</td><td>Clear, outdoorsy</td><td>Says the idea plainly, so less ownable</td></tr>
+          <tr class="pick"><td>Darb<span class="tag">Pick</span></td><td class="arn" lang="ar">درب</td><td>Trail, path; the proverb</td><td>Grounded, warm, moving</td><td>Abu Dhabi's road-toll system is also called Darb. Different industry, but check UAE trademarks</td></tr>
+          <tr><td>Manara</td><td class="arn" lang="ar">منارة</td><td>Lighthouse: a stacked tower that guides</td><td>Hopeful, bright</td><td>Widely used; close to Al-Manar, a political TV channel</td></tr>
+          <tr><td>Mizan</td><td class="arn" lang="ar">ميزان</td><td>Balance, like stones resting on each other, and balanced workloads</td><td>Fair, steady</td><td>Common in banking, such as Meezan Bank</td></tr>
+          <tr><td>Sanad</td><td class="arn" lang="ar">سند</td><td>Support: each stone holds up the next</td><td>Loyal, team-first</td><td>Very common in Gulf company names</td></tr>
+          <tr><td>Athar</td><td class="arn" lang="ar">أثر</td><td>Trace, footprint, impact</td><td>Thoughtful, lasting</td><td>Popular with heritage and culture brands</td></tr>
+          <tr><td>Basira</td><td class="arn" lang="ar">بصيرة</td><td>Foresight, insight</td><td>Wise, fits the AI</td><td>Least tied to the stones; spelled several ways in English</td></tr>
         </tbody>
       </table>
       </div>
-      <p class="note">Before committing: run a trademark search in classes 9 and 42, then check domains in the pattern cairn.app, getcairn.com, cairnhq.com or usecairn.ai.</p>
+      <p class="note">Before committing: run trademark searches in classes 9 and 42 in your launch markets, then check domains in the pattern darb.app, getdarb.com, darbhq.com or darb.ai. None of these has been checked yet.</p>
     </div>
   </div>
   <div class="vocab">
-    <div><b>Scout</b><span>The AI teammate inside Cairn. Reads the whole project and looks ahead.</span></div>
-    <div><b>Trailhead</b><span>Start from a goal. Scout drafts the plan, milestones and first tasks.</span></div>
-    <div><b>Next step</b><span>The orange stone in every view: one recommended action, with the reason.</span></div>
-    <div><b>Lookout</b><span>Risks Scout sees coming: slipping dates, overloaded people, blocked work.</span></div>
+    <div><b>Hadi <span lang="ar">هادي</span></b><p>The AI teammate. The name reads as both “guide” and “calm”, the two things it should be.</p></div>
+    <div><b>Bidaya <span lang="ar">بداية</span></b><p>Start from a goal. Hadi drafts the plan, milestones and first tasks.</p></div>
+    <div><b>Next step <span lang="ar">الخطوة التالية</span></b><p>The orange stone in every view: one recommended action, with the reason.</p></div>
+    <div><b>Mirsad <span lang="ar">مرصد</span></b><p>The lookout. Risks Hadi sees coming: slipping dates, overloaded people, blocked work.</p></div>
   </div>
 </div></section>
 
 <section class="band" id="logo" style="background:var(--panel)"><div class="wrap">
   <div class="sect-head">
-    <h2>One stack of stones, one orange stone on top</h2>
-    <p class="lede">The mark is four river stones, each a little smaller and slightly off-balance, like a real cairn. The wordmark is drawn to match: round ends, heavy strokes, and the dot of the i is the same orange stone.</p>
+    <h2>The same stones, with two wordmarks</h2>
+    <p class="lede">The mark is unchanged: four river stones, each a little off-balance. Both wordmarks are drawn with the same stroke and round ends, and in both the orange stone comes at the end of the word: the full stop in darb., the dot under the <span lang="ar">ب</span> in <span lang="ar">درب</span>. The path ends where you arrive.</p>
   </div>
   <div class="tiles">
-    <div class="tile t-lime"><span class="lk"><svg viewBox="0 -19.01 288.41 79.01" role="img" aria-label="Cairn"><path class="st" d="M70.76 47.99C70.53 41.41 58.01 37.8 36.78 38.55C15.55 39.29 -0.23 43.88 0 50.46C0.26 57.89 9.57 60.75 35.75 59.84C61.93 58.92 71.02 55.42 70.76 47.99Z"/><path class="st" d="M57.47 28.04C57.77 22.29 45.23 18.1 29.32 17.26C13.41 16.43 4.74 19.51 4.44 25.26C4.1 31.76 10.85 34.9 30.47 35.93C50.09 36.96 57.13 34.54 57.47 28.04Z"/><path class="st" d="M57.46 5C57.1 -0.2 51.31 -3 40.19 -2.22C29.06 -1.44 20.02 2.39 20.38 7.59C20.79 13.46 25.79 15.64 39.51 14.68C53.23 13.72 57.87 10.87 57.46 5Z"/><path class="top" d="M43.73 -10.69C44.19 -15.06 40.07 -18.19 33.47 -18.89C26.86 -19.58 22.18 -17.37 21.72 -13C21.2 -8.07 23.84 -5.66 31.99 -4.81C40.13 -3.95 43.21 -5.76 43.73 -10.69Z"/><g transform="translate(100.32 0)"><path d="M32.16 25.00A16.5 16.5 0 1 0 32.16 51.00 M80.46 38A16.5 16.5 0 1 0 47.46 38A16.5 16.5 0 1 0 80.46 38 M80.46 21.5L80.46 54.5 M98.96 21.5L98.96 54.5 M117.46 54.5L117.46 27.5 M117.46 36.5A15 15 0 0 1 132.46 21.5L135.46 21.5 M152.08 21.5L152.08 54.5M152.08 36.5A15 15 0 0 1 182.08 36.5L182.08 54.5" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path class="top" d="M106.37 4.26C105.89 0.89 103.22 -0.85 99.13 -0.27C95.05 0.3 92.28 2.8 92.75 6.18C93.29 9.99 95.29 11.37 100.32 10.67C105.36 9.96 106.9 8.08 106.37 4.26Z"/></g></svg></span><small>Primary, on limestone</small></div>
-    <div class="tile t-bas"><span class="lk"><svg viewBox="0 -19.01 288.41 79.01" role="img" aria-label="Cairn"><path class="st" d="M70.76 47.99C70.53 41.41 58.01 37.8 36.78 38.55C15.55 39.29 -0.23 43.88 0 50.46C0.26 57.89 9.57 60.75 35.75 59.84C61.93 58.92 71.02 55.42 70.76 47.99Z"/><path class="st" d="M57.47 28.04C57.77 22.29 45.23 18.1 29.32 17.26C13.41 16.43 4.74 19.51 4.44 25.26C4.1 31.76 10.85 34.9 30.47 35.93C50.09 36.96 57.13 34.54 57.47 28.04Z"/><path class="st" d="M57.46 5C57.1 -0.2 51.31 -3 40.19 -2.22C29.06 -1.44 20.02 2.39 20.38 7.59C20.79 13.46 25.79 15.64 39.51 14.68C53.23 13.72 57.87 10.87 57.46 5Z"/><path class="top" d="M43.73 -10.69C44.19 -15.06 40.07 -18.19 33.47 -18.89C26.86 -19.58 22.18 -17.37 21.72 -13C21.2 -8.07 23.84 -5.66 31.99 -4.81C40.13 -3.95 43.21 -5.76 43.73 -10.69Z"/><g transform="translate(100.32 0)"><path d="M32.16 25.00A16.5 16.5 0 1 0 32.16 51.00 M80.46 38A16.5 16.5 0 1 0 47.46 38A16.5 16.5 0 1 0 80.46 38 M80.46 21.5L80.46 54.5 M98.96 21.5L98.96 54.5 M117.46 54.5L117.46 27.5 M117.46 36.5A15 15 0 0 1 132.46 21.5L135.46 21.5 M152.08 21.5L152.08 54.5M152.08 36.5A15 15 0 0 1 182.08 36.5L182.08 54.5" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path class="top" d="M106.37 4.26C105.89 0.89 103.22 -0.85 99.13 -0.27C95.05 0.3 92.28 2.8 92.75 6.18C93.29 9.99 95.29 11.37 100.32 10.67C105.36 9.96 106.9 8.08 106.37 4.26Z"/></g></svg></span><small>Reverse, on basalt</small></div>
-    <div class="tile t-chalk"><span class="sk" style="display:grid;gap:14px;justify-items:center"><span style="width:62%"><svg viewBox="10.02 11.90 79.95 89.28" aria-hidden="true"><path class="st" d="M89.98 87.6C89.72 80.17 75.57 76.1 51.58 76.94C27.59 77.78 9.76 82.96 10.02 90.4C10.32 98.79 20.84 102.03 50.42 100.99C80 99.96 90.27 96 89.98 87.6Z"/><path class="st" d="M74.96 65.07C75.3 58.57 61.13 53.83 43.15 52.89C25.18 51.95 15.38 55.43 15.04 61.93C14.66 69.27 22.28 72.82 44.45 73.99C66.62 75.15 74.57 72.41 74.96 65.07Z"/><path class="st" d="M74.95 39.04C74.54 33.16 68 30 55.43 30.88C42.86 31.76 32.64 36.09 33.05 41.96C33.52 48.6 39.16 51.06 54.66 49.98C70.16 48.89 75.41 45.67 74.95 39.04Z"/><path class="top" d="M59.43 21.31C59.95 16.37 55.3 12.83 47.84 12.04C40.38 11.26 35.09 13.76 34.57 18.69C33.98 24.26 36.96 26.99 46.16 27.96C55.36 28.92 58.85 26.88 59.43 21.31Z"/></svg></span><svg viewBox="-5.50 -0.78 193.58 60.78" role="img" aria-label="Cairn"><path d="M32.16 25.00A16.5 16.5 0 1 0 32.16 51.00 M80.46 38A16.5 16.5 0 1 0 47.46 38A16.5 16.5 0 1 0 80.46 38 M80.46 21.5L80.46 54.5 M98.96 21.5L98.96 54.5 M117.46 54.5L117.46 27.5 M117.46 36.5A15 15 0 0 1 132.46 21.5L135.46 21.5 M152.08 21.5L152.08 54.5M152.08 36.5A15 15 0 0 1 182.08 36.5L182.08 54.5" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path class="top" d="M106.37 4.26C105.89 0.89 103.22 -0.85 99.13 -0.27C95.05 0.3 92.28 2.8 92.75 6.18C93.29 9.99 95.29 11.37 100.32 10.67C105.36 9.96 106.9 8.08 106.37 4.26Z"/></svg></span><small>Stacked</small></div>
+    <div class="tile t-lime"><span class="lk"><svg viewBox="0 -18.00 302.46 78.00" role="img" aria-label="Darb درب"><path class="st" d="M69.85 48.14C69.63 41.64 57.26 38.09 36.31 38.82C15.35 39.55 -0.23 44.08 0 50.58C0.26 57.91 9.45 60.74 35.29 59.84C61.14 58.94 70.11 55.47 69.85 48.14Z"/><path class="st" d="M56.73 28.45C57.03 22.77 44.65 18.63 28.94 17.81C13.24 16.99 4.68 20.03 4.38 25.71C4.05 32.12 10.71 35.23 30.08 36.24C49.45 37.26 56.4 34.87 56.73 28.45Z"/><path class="st" d="M56.72 5.71C56.37 0.57 50.65 -2.19 39.67 -1.42C28.69 -0.65 19.76 3.13 20.12 8.27C20.52 14.06 25.46 16.21 39 15.27C52.54 14.32 57.13 11.5 56.72 5.71Z"/><path class="top" d="M43.17 -9.78C43.62 -14.09 39.55 -17.19 33.04 -17.88C26.52 -18.56 21.9 -16.38 21.44 -12.07C20.93 -7.2 23.54 -4.82 31.57 -3.97C39.61 -3.13 42.66 -4.92 43.17 -9.78Z"/><g transform="translate(99.11 0.00)"><path d="M38.5 38A16.5 16.5 0 1 0 5.5 38A16.5 16.5 0 1 0 38.5 38 M38.5 5.5L38.5 54.5 M90 38A16.5 16.5 0 1 0 57 38A16.5 16.5 0 1 0 90 38 M90 21.5L90 54.5 M108.5 54.5L108.5 27.5M108.5 36.5A15 15 0 0 1 123.5 21.5L126.5 21.5 M143.5 5.5L143.5 54.5 M176.5 38A16.5 16.5 0 1 0 143.5 38A16.5 16.5 0 1 0 176.5 38" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path class="top" d="M203.28 52.92C202.76 49.2 199.86 47.29 195.45 47.91C191.04 48.53 188.05 51.27 188.57 54.98C189.16 59.18 191.33 60.71 196.77 59.94C202.21 59.18 203.87 57.11 203.28 52.92Z"/></g></svg></span><small>Latin, on limestone</small></div>
+    <div class="tile t-bas"><span class="lk"><svg viewBox="0 -4.00 227.30 87.55" role="img" aria-label="Darb درب"><g transform="translate(0.00 0.00)"><path d="M5.5 31V46A14 14 0 0 0 19.5 60H60A14 14 0 0 0 74 46V39 M95.5 34V52A16 16 0 0 1 79.5 68 M125 26L143 46A10 10 0 0 1 137 60H115" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path class="top" d="M45.35 75.97C44.83 72.25 41.94 70.34 37.53 70.96C33.11 71.58 30.13 74.32 30.65 78.03C31.24 82.23 33.4 83.76 38.84 82.99C44.28 82.23 45.94 80.16 45.35 75.97Z"/></g><path class="st" d="M227.3 50.27C227.12 44.94 216.97 42.02 199.78 42.62C182.58 43.22 169.8 46.94 169.99 52.27C170.2 58.29 177.74 60.61 198.95 59.87C220.15 59.13 227.51 56.29 227.3 50.27Z"/><path class="st" d="M216.54 34.11C216.78 29.45 206.62 26.06 193.74 25.38C180.85 24.71 173.83 27.2 173.58 31.86C173.31 37.13 178.77 39.67 194.67 40.51C210.56 41.34 216.26 39.38 216.54 34.11Z"/><path class="st" d="M216.53 15.45C216.24 11.24 211.55 8.97 202.54 9.6C193.53 10.23 186.2 13.34 186.5 17.55C186.83 22.31 190.87 24.07 201.99 23.29C213.1 22.52 216.86 20.21 216.53 15.45Z"/><path class="top" d="M205.41 2.74C205.78 -0.79 202.44 -3.34 197.09 -3.9C191.75 -4.46 187.95 -2.67 187.58 0.87C187.16 4.86 189.3 6.82 195.9 7.51C202.49 8.2 204.99 6.73 205.41 2.74Z"/></svg></span><small>Arabic, on basalt</small></div>
+    <div class="tile t-chalk"><span class="sk"><svg viewBox="0 0 399.85 221.55" role="img" aria-label="Darb درب"><path class="st" d="M250.07 94.97C249.75 85.64 232 80.54 201.91 81.59C171.82 82.64 149.45 89.15 149.77 98.47C150.14 109 163.34 113.06 200.45 111.77C237.56 110.47 250.44 105.5 250.07 94.97Z"/><path class="st" d="M231.24 66.7C231.66 58.55 213.88 52.6 191.33 51.42C168.78 50.24 156.49 54.61 156.07 62.76C155.58 71.97 165.15 76.43 192.96 77.89C220.77 79.34 230.75 75.91 231.24 66.7Z"/><path class="st" d="M231.22 34.04C230.71 26.67 222.51 22.7 206.74 23.8C190.97 24.91 178.15 30.34 178.66 37.71C179.24 46.04 186.33 49.13 205.77 47.77C225.22 46.41 231.8 42.36 231.22 34.04Z"/><path class="top" d="M211.76 11.8C212.41 5.61 206.57 1.16 197.21 0.18C187.85 -0.81 181.21 2.33 180.56 8.52C179.83 15.51 183.57 18.93 195.11 20.14C206.65 21.35 211.02 18.79 211.76 11.8Z"/><g transform="translate(0.00 138.00)"><path d="M38.5 38A16.5 16.5 0 1 0 5.5 38A16.5 16.5 0 1 0 38.5 38 M38.5 5.5L38.5 54.5 M90 38A16.5 16.5 0 1 0 57 38A16.5 16.5 0 1 0 90 38 M90 21.5L90 54.5 M108.5 54.5L108.5 27.5M108.5 36.5A15 15 0 0 1 123.5 21.5L126.5 21.5 M143.5 5.5L143.5 54.5 M176.5 38A16.5 16.5 0 1 0 143.5 38A16.5 16.5 0 1 0 176.5 38" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path class="top" d="M203.28 52.92C202.76 49.2 199.86 47.29 195.45 47.91C191.04 48.53 188.05 51.27 188.57 54.98C189.16 59.18 191.33 60.71 196.77 59.94C202.21 59.18 203.87 57.11 203.28 52.92Z"/></g><g transform="translate(249.35 138.00)"><path d="M5.5 31V46A14 14 0 0 0 19.5 60H60A14 14 0 0 0 74 46V39 M95.5 34V52A16 16 0 0 1 79.5 68 M125 26L143 46A10 10 0 0 1 137 60H115" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path class="top" d="M45.35 75.97C44.83 72.25 41.94 70.34 37.53 70.96C33.11 71.58 30.13 74.32 30.65 78.03C31.24 82.23 33.4 83.76 38.84 82.99C44.28 82.23 45.94 80.16 45.35 75.97Z"/></g></svg></span><small>Bilingual</small></div>
     <div class="tile t-blaze"><span class="mk"><svg viewBox="10.02 11.90 79.95 89.28" aria-hidden="true"><path class="st" d="M89.98 87.6C89.72 80.17 75.57 76.1 51.58 76.94C27.59 77.78 9.76 82.96 10.02 90.4C10.32 98.79 20.84 102.03 50.42 100.99C80 99.96 90.27 96 89.98 87.6Z"/><path class="st" d="M74.96 65.07C75.3 58.57 61.13 53.83 43.15 52.89C25.18 51.95 15.38 55.43 15.04 61.93C14.66 69.27 22.28 72.82 44.45 73.99C66.62 75.15 74.57 72.41 74.96 65.07Z"/><path class="st" d="M74.95 39.04C74.54 33.16 68 30 55.43 30.88C42.86 31.76 32.64 36.09 33.05 41.96C33.52 48.6 39.16 51.06 54.66 49.98C70.16 48.89 75.41 45.67 74.95 39.04Z"/><path class="top" d="M59.43 21.31C59.95 16.37 55.3 12.83 47.84 12.04C40.38 11.26 35.09 13.76 34.57 18.69C33.98 24.26 36.96 26.99 46.16 27.96C55.36 28.92 58.85 26.88 59.43 21.31Z"/></svg></span><small>On blaze, the top stone turns chalk</small></div>
     <div class="tile t-icons">
       <div class="icons">
@@ -320,8 +358,9 @@ footer .mk{width:28px;color:var(--ink)}
     </div>
   </div>
   <div class="rules">
-    <div><div class="space"><span class="box"><svg viewBox="0 -19.01 288.41 79.01" role="img" aria-label="Cairn"><path class="st" d="M70.76 47.99C70.53 41.41 58.01 37.8 36.78 38.55C15.55 39.29 -0.23 43.88 0 50.46C0.26 57.89 9.57 60.75 35.75 59.84C61.93 58.92 71.02 55.42 70.76 47.99Z"/><path class="st" d="M57.47 28.04C57.77 22.29 45.23 18.1 29.32 17.26C13.41 16.43 4.74 19.51 4.44 25.26C4.1 31.76 10.85 34.9 30.47 35.93C50.09 36.96 57.13 34.54 57.47 28.04Z"/><path class="st" d="M57.46 5C57.1 -0.2 51.31 -3 40.19 -2.22C29.06 -1.44 20.02 2.39 20.38 7.59C20.79 13.46 25.79 15.64 39.51 14.68C53.23 13.72 57.87 10.87 57.46 5Z"/><path class="top" d="M43.73 -10.69C44.19 -15.06 40.07 -18.19 33.47 -18.89C26.86 -19.58 22.18 -17.37 21.72 -13C21.2 -8.07 23.84 -5.66 31.99 -4.81C40.13 -3.95 43.21 -5.76 43.73 -10.69Z"/><g transform="translate(100.32 0)"><path d="M32.16 25.00A16.5 16.5 0 1 0 32.16 51.00 M80.46 38A16.5 16.5 0 1 0 47.46 38A16.5 16.5 0 1 0 80.46 38 M80.46 21.5L80.46 54.5 M98.96 21.5L98.96 54.5 M117.46 54.5L117.46 27.5 M117.46 36.5A15 15 0 0 1 132.46 21.5L135.46 21.5 M152.08 21.5L152.08 54.5M152.08 36.5A15 15 0 0 1 182.08 36.5L182.08 54.5" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path class="top" d="M106.37 4.26C105.89 0.89 103.22 -0.85 99.13 -0.27C95.05 0.3 92.28 2.8 92.75 6.18C93.29 9.99 95.29 11.37 100.32 10.67C105.36 9.96 106.9 8.08 106.37 4.26Z"/></g></svg></span></div><h3>Clear space</h3><p>Keep the height of the orange stone empty on every side. Nothing enters the dashed line.</p></div>
-    <div><div class="space" style="gap:22px;display:flex;justify-content:center;align-items:center"><span style="width:96px"><svg viewBox="0 -19.01 288.41 79.01" role="img" aria-label="Cairn"><path class="st" d="M70.76 47.99C70.53 41.41 58.01 37.8 36.78 38.55C15.55 39.29 -0.23 43.88 0 50.46C0.26 57.89 9.57 60.75 35.75 59.84C61.93 58.92 71.02 55.42 70.76 47.99Z"/><path class="st" d="M57.47 28.04C57.77 22.29 45.23 18.1 29.32 17.26C13.41 16.43 4.74 19.51 4.44 25.26C4.1 31.76 10.85 34.9 30.47 35.93C50.09 36.96 57.13 34.54 57.47 28.04Z"/><path class="st" d="M57.46 5C57.1 -0.2 51.31 -3 40.19 -2.22C29.06 -1.44 20.02 2.39 20.38 7.59C20.79 13.46 25.79 15.64 39.51 14.68C53.23 13.72 57.87 10.87 57.46 5Z"/><path class="top" d="M43.73 -10.69C44.19 -15.06 40.07 -18.19 33.47 -18.89C26.86 -19.58 22.18 -17.37 21.72 -13C21.2 -8.07 23.84 -5.66 31.99 -4.81C40.13 -3.95 43.21 -5.76 43.73 -10.69Z"/><g transform="translate(100.32 0)"><path d="M32.16 25.00A16.5 16.5 0 1 0 32.16 51.00 M80.46 38A16.5 16.5 0 1 0 47.46 38A16.5 16.5 0 1 0 80.46 38 M80.46 21.5L80.46 54.5 M98.96 21.5L98.96 54.5 M117.46 54.5L117.46 27.5 M117.46 36.5A15 15 0 0 1 132.46 21.5L135.46 21.5 M152.08 21.5L152.08 54.5M152.08 36.5A15 15 0 0 1 182.08 36.5L182.08 54.5" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path class="top" d="M106.37 4.26C105.89 0.89 103.22 -0.85 99.13 -0.27C95.05 0.3 92.28 2.8 92.75 6.18C93.29 9.99 95.29 11.37 100.32 10.67C105.36 9.96 106.9 8.08 106.37 4.26Z"/></g></svg></span><span style="width:24px"><svg viewBox="10.02 11.90 79.95 89.28" aria-hidden="true"><path class="st" d="M89.98 87.6C89.72 80.17 75.57 76.1 51.58 76.94C27.59 77.78 9.76 82.96 10.02 90.4C10.32 98.79 20.84 102.03 50.42 100.99C80 99.96 90.27 96 89.98 87.6Z"/><path class="st" d="M74.96 65.07C75.3 58.57 61.13 53.83 43.15 52.89C25.18 51.95 15.38 55.43 15.04 61.93C14.66 69.27 22.28 72.82 44.45 73.99C66.62 75.15 74.57 72.41 74.96 65.07Z"/><path class="st" d="M74.95 39.04C74.54 33.16 68 30 55.43 30.88C42.86 31.76 32.64 36.09 33.05 41.96C33.52 48.6 39.16 51.06 54.66 49.98C70.16 48.89 75.41 45.67 74.95 39.04Z"/><path class="top" d="M59.43 21.31C59.95 16.37 55.3 12.83 47.84 12.04C40.38 11.26 35.09 13.76 34.57 18.69C33.98 24.26 36.96 26.99 46.16 27.96C55.36 28.92 58.85 26.88 59.43 21.31Z"/></svg></span><span style="width:16px"><svg viewBox="5.03 7.74 89.95 89.95" aria-hidden="true"><path class="st" d="M92.97 78.5C92.68 70.13 77.46 65.53 51.68 66.43C25.89 67.33 6.73 73.14 7.03 81.5C7.36 90.94 18.67 94.6 50.47 93.49C82.27 92.38 93.3 87.94 92.97 78.5Z"/><path class="st" d="M75.96 51.07C76.33 43.95 62.18 38.83 44.21 37.89C26.23 36.95 16.41 40.81 16.04 47.93C15.62 55.97 23.23 59.82 45.4 60.98C67.57 62.15 75.54 59.11 75.96 51.07Z"/><path class="top" d="M70.94 20.52C70.39 14.34 64.98 11 54.82 11.89C44.66 12.78 36.52 17.31 37.06 23.48C37.67 30.46 42.34 33.06 54.87 31.96C67.4 30.87 71.55 27.49 70.94 20.52Z"/></svg></span></div><h3>Minimum size</h3><p>Full logo from 96 px wide. Mark from 24 px. Below that, use the three-stone small mark.</p></div>
+    <div><div class="space"><span class="box"><svg viewBox="0 -18.00 302.46 78.00" role="img" aria-label="Darb درب"><path class="st" d="M69.85 48.14C69.63 41.64 57.26 38.09 36.31 38.82C15.35 39.55 -0.23 44.08 0 50.58C0.26 57.91 9.45 60.74 35.29 59.84C61.14 58.94 70.11 55.47 69.85 48.14Z"/><path class="st" d="M56.73 28.45C57.03 22.77 44.65 18.63 28.94 17.81C13.24 16.99 4.68 20.03 4.38 25.71C4.05 32.12 10.71 35.23 30.08 36.24C49.45 37.26 56.4 34.87 56.73 28.45Z"/><path class="st" d="M56.72 5.71C56.37 0.57 50.65 -2.19 39.67 -1.42C28.69 -0.65 19.76 3.13 20.12 8.27C20.52 14.06 25.46 16.21 39 15.27C52.54 14.32 57.13 11.5 56.72 5.71Z"/><path class="top" d="M43.17 -9.78C43.62 -14.09 39.55 -17.19 33.04 -17.88C26.52 -18.56 21.9 -16.38 21.44 -12.07C20.93 -7.2 23.54 -4.82 31.57 -3.97C39.61 -3.13 42.66 -4.92 43.17 -9.78Z"/><g transform="translate(99.11 0.00)"><path d="M38.5 38A16.5 16.5 0 1 0 5.5 38A16.5 16.5 0 1 0 38.5 38 M38.5 5.5L38.5 54.5 M90 38A16.5 16.5 0 1 0 57 38A16.5 16.5 0 1 0 90 38 M90 21.5L90 54.5 M108.5 54.5L108.5 27.5M108.5 36.5A15 15 0 0 1 123.5 21.5L126.5 21.5 M143.5 5.5L143.5 54.5 M176.5 38A16.5 16.5 0 1 0 143.5 38A16.5 16.5 0 1 0 176.5 38" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path class="top" d="M203.28 52.92C202.76 49.2 199.86 47.29 195.45 47.91C191.04 48.53 188.05 51.27 188.57 54.98C189.16 59.18 191.33 60.71 196.77 59.94C202.21 59.18 203.87 57.11 203.28 52.92Z"/></g></svg></span></div><h3>Clear space</h3><p>Keep the height of the orange stone empty on every side. Nothing enters the dashed line.</p></div>
+    <div><div class="space"><span class="dir"><span style="width:120px"><svg viewBox="0 -18.00 302.46 78.00" role="img" aria-label="Darb درب"><path class="st" d="M69.85 48.14C69.63 41.64 57.26 38.09 36.31 38.82C15.35 39.55 -0.23 44.08 0 50.58C0.26 57.91 9.45 60.74 35.29 59.84C61.14 58.94 70.11 55.47 69.85 48.14Z"/><path class="st" d="M56.73 28.45C57.03 22.77 44.65 18.63 28.94 17.81C13.24 16.99 4.68 20.03 4.38 25.71C4.05 32.12 10.71 35.23 30.08 36.24C49.45 37.26 56.4 34.87 56.73 28.45Z"/><path class="st" d="M56.72 5.71C56.37 0.57 50.65 -2.19 39.67 -1.42C28.69 -0.65 19.76 3.13 20.12 8.27C20.52 14.06 25.46 16.21 39 15.27C52.54 14.32 57.13 11.5 56.72 5.71Z"/><path class="top" d="M43.17 -9.78C43.62 -14.09 39.55 -17.19 33.04 -17.88C26.52 -18.56 21.9 -16.38 21.44 -12.07C20.93 -7.2 23.54 -4.82 31.57 -3.97C39.61 -3.13 42.66 -4.92 43.17 -9.78Z"/><g transform="translate(99.11 0.00)"><path d="M38.5 38A16.5 16.5 0 1 0 5.5 38A16.5 16.5 0 1 0 38.5 38 M38.5 5.5L38.5 54.5 M90 38A16.5 16.5 0 1 0 57 38A16.5 16.5 0 1 0 90 38 M90 21.5L90 54.5 M108.5 54.5L108.5 27.5M108.5 36.5A15 15 0 0 1 123.5 21.5L126.5 21.5 M143.5 5.5L143.5 54.5 M176.5 38A16.5 16.5 0 1 0 143.5 38A16.5 16.5 0 1 0 176.5 38" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path class="top" d="M203.28 52.92C202.76 49.2 199.86 47.29 195.45 47.91C191.04 48.53 188.05 51.27 188.57 54.98C189.16 59.18 191.33 60.71 196.77 59.94C202.21 59.18 203.87 57.11 203.28 52.92Z"/></g></svg></span><span style="width:100px"><svg viewBox="0 -4.00 227.30 87.55" role="img" aria-label="Darb درب"><g transform="translate(0.00 0.00)"><path d="M5.5 31V46A14 14 0 0 0 19.5 60H60A14 14 0 0 0 74 46V39 M95.5 34V52A16 16 0 0 1 79.5 68 M125 26L143 46A10 10 0 0 1 137 60H115" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path class="top" d="M45.35 75.97C44.83 72.25 41.94 70.34 37.53 70.96C33.11 71.58 30.13 74.32 30.65 78.03C31.24 82.23 33.4 83.76 38.84 82.99C44.28 82.23 45.94 80.16 45.35 75.97Z"/></g><path class="st" d="M227.3 50.27C227.12 44.94 216.97 42.02 199.78 42.62C182.58 43.22 169.8 46.94 169.99 52.27C170.2 58.29 177.74 60.61 198.95 59.87C220.15 59.13 227.51 56.29 227.3 50.27Z"/><path class="st" d="M216.54 34.11C216.78 29.45 206.62 26.06 193.74 25.38C180.85 24.71 173.83 27.2 173.58 31.86C173.31 37.13 178.77 39.67 194.67 40.51C210.56 41.34 216.26 39.38 216.54 34.11Z"/><path class="st" d="M216.53 15.45C216.24 11.24 211.55 8.97 202.54 9.6C193.53 10.23 186.2 13.34 186.5 17.55C186.83 22.31 190.87 24.07 201.99 23.29C213.1 22.52 216.86 20.21 216.53 15.45Z"/><path class="top" d="M205.41 2.74C205.78 -0.79 202.44 -3.34 197.09 -3.9C191.75 -4.46 187.95 -2.67 187.58 0.87C187.16 4.86 189.3 6.82 195.9 7.51C202.49 8.2 204.99 6.73 205.41 2.74Z"/></svg></span></span></div><h3>Direction</h3><p>Latin layouts put the mark on the left. Arabic layouts put it on the right, where reading starts. Bilingual: Latin left, Arabic right.</p></div>
+    <div><div class="space" style="gap:22px;display:flex;justify-content:center;align-items:center"><span style="width:96px"><svg viewBox="0 -18.00 302.46 78.00" role="img" aria-label="Darb درب"><path class="st" d="M69.85 48.14C69.63 41.64 57.26 38.09 36.31 38.82C15.35 39.55 -0.23 44.08 0 50.58C0.26 57.91 9.45 60.74 35.29 59.84C61.14 58.94 70.11 55.47 69.85 48.14Z"/><path class="st" d="M56.73 28.45C57.03 22.77 44.65 18.63 28.94 17.81C13.24 16.99 4.68 20.03 4.38 25.71C4.05 32.12 10.71 35.23 30.08 36.24C49.45 37.26 56.4 34.87 56.73 28.45Z"/><path class="st" d="M56.72 5.71C56.37 0.57 50.65 -2.19 39.67 -1.42C28.69 -0.65 19.76 3.13 20.12 8.27C20.52 14.06 25.46 16.21 39 15.27C52.54 14.32 57.13 11.5 56.72 5.71Z"/><path class="top" d="M43.17 -9.78C43.62 -14.09 39.55 -17.19 33.04 -17.88C26.52 -18.56 21.9 -16.38 21.44 -12.07C20.93 -7.2 23.54 -4.82 31.57 -3.97C39.61 -3.13 42.66 -4.92 43.17 -9.78Z"/><g transform="translate(99.11 0.00)"><path d="M38.5 38A16.5 16.5 0 1 0 5.5 38A16.5 16.5 0 1 0 38.5 38 M38.5 5.5L38.5 54.5 M90 38A16.5 16.5 0 1 0 57 38A16.5 16.5 0 1 0 90 38 M90 21.5L90 54.5 M108.5 54.5L108.5 27.5M108.5 36.5A15 15 0 0 1 123.5 21.5L126.5 21.5 M143.5 5.5L143.5 54.5 M176.5 38A16.5 16.5 0 1 0 143.5 38A16.5 16.5 0 1 0 176.5 38" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path class="top" d="M203.28 52.92C202.76 49.2 199.86 47.29 195.45 47.91C191.04 48.53 188.05 51.27 188.57 54.98C189.16 59.18 191.33 60.71 196.77 59.94C202.21 59.18 203.87 57.11 203.28 52.92Z"/></g></svg></span><span style="width:24px"><svg viewBox="10.02 11.90 79.95 89.28" aria-hidden="true"><path class="st" d="M89.98 87.6C89.72 80.17 75.57 76.1 51.58 76.94C27.59 77.78 9.76 82.96 10.02 90.4C10.32 98.79 20.84 102.03 50.42 100.99C80 99.96 90.27 96 89.98 87.6Z"/><path class="st" d="M74.96 65.07C75.3 58.57 61.13 53.83 43.15 52.89C25.18 51.95 15.38 55.43 15.04 61.93C14.66 69.27 22.28 72.82 44.45 73.99C66.62 75.15 74.57 72.41 74.96 65.07Z"/><path class="st" d="M74.95 39.04C74.54 33.16 68 30 55.43 30.88C42.86 31.76 32.64 36.09 33.05 41.96C33.52 48.6 39.16 51.06 54.66 49.98C70.16 48.89 75.41 45.67 74.95 39.04Z"/><path class="top" d="M59.43 21.31C59.95 16.37 55.3 12.83 47.84 12.04C40.38 11.26 35.09 13.76 34.57 18.69C33.98 24.26 36.96 26.99 46.16 27.96C55.36 28.92 58.85 26.88 59.43 21.31Z"/></svg></span><span style="width:16px"><svg viewBox="5.03 7.74 89.95 89.95" aria-hidden="true"><path class="st" d="M92.97 78.5C92.68 70.13 77.46 65.53 51.68 66.43C25.89 67.33 6.73 73.14 7.03 81.5C7.36 90.94 18.67 94.6 50.47 93.49C82.27 92.38 93.3 87.94 92.97 78.5Z"/><path class="st" d="M75.96 51.07C76.33 43.95 62.18 38.83 44.21 37.89C26.23 36.95 16.41 40.81 16.04 47.93C15.62 55.97 23.23 59.82 45.4 60.98C67.57 62.15 75.54 59.11 75.96 51.07Z"/><path class="top" d="M70.94 20.52C70.39 14.34 64.98 11 54.82 11.89C44.66 12.78 36.52 17.31 37.06 23.48C37.67 30.46 42.34 33.06 54.87 31.96C67.4 30.87 71.55 27.49 70.94 20.52Z"/></svg></span></div><h3>Minimum size</h3><p>Full logo from 96 px wide. Mark from 24 px. Below that, use the three-stone small mark.</p></div>
     <div><div class="dont"><span class="a"><svg viewBox="10.02 11.90 79.95 89.28" aria-hidden="true"><path class="st" d="M89.98 87.6C89.72 80.17 75.57 76.1 51.58 76.94C27.59 77.78 9.76 82.96 10.02 90.4C10.32 98.79 20.84 102.03 50.42 100.99C80 99.96 90.27 96 89.98 87.6Z"/><path class="st" d="M74.96 65.07C75.3 58.57 61.13 53.83 43.15 52.89C25.18 51.95 15.38 55.43 15.04 61.93C14.66 69.27 22.28 72.82 44.45 73.99C66.62 75.15 74.57 72.41 74.96 65.07Z"/><path class="st" d="M74.95 39.04C74.54 33.16 68 30 55.43 30.88C42.86 31.76 32.64 36.09 33.05 41.96C33.52 48.6 39.16 51.06 54.66 49.98C70.16 48.89 75.41 45.67 74.95 39.04Z"/><path class="top" d="M59.43 21.31C59.95 16.37 55.3 12.83 47.84 12.04C40.38 11.26 35.09 13.76 34.57 18.69C33.98 24.26 36.96 26.99 46.16 27.96C55.36 28.92 58.85 26.88 59.43 21.31Z"/></svg></span><span class="b"><svg viewBox="10.02 11.90 79.95 89.28" aria-hidden="true"><path class="st" d="M89.98 87.6C89.72 80.17 75.57 76.1 51.58 76.94C27.59 77.78 9.76 82.96 10.02 90.4C10.32 98.79 20.84 102.03 50.42 100.99C80 99.96 90.27 96 89.98 87.6Z"/><path class="st" d="M74.96 65.07C75.3 58.57 61.13 53.83 43.15 52.89C25.18 51.95 15.38 55.43 15.04 61.93C14.66 69.27 22.28 72.82 44.45 73.99C66.62 75.15 74.57 72.41 74.96 65.07Z"/><path class="st" d="M74.95 39.04C74.54 33.16 68 30 55.43 30.88C42.86 31.76 32.64 36.09 33.05 41.96C33.52 48.6 39.16 51.06 54.66 49.98C70.16 48.89 75.41 45.67 74.95 39.04Z"/><path class="top" d="M59.43 21.31C59.95 16.37 55.3 12.83 47.84 12.04C40.38 11.26 35.09 13.76 34.57 18.69C33.98 24.26 36.96 26.99 46.16 27.96C55.36 28.92 58.85 26.88 59.43 21.31Z"/></svg></span><span class="c"><svg viewBox="10.02 11.90 79.95 89.28" aria-hidden="true"><path class="st" d="M89.98 87.6C89.72 80.17 75.57 76.1 51.58 76.94C27.59 77.78 9.76 82.96 10.02 90.4C10.32 98.79 20.84 102.03 50.42 100.99C80 99.96 90.27 96 89.98 87.6Z"/><path class="st" d="M74.96 65.07C75.3 58.57 61.13 53.83 43.15 52.89C25.18 51.95 15.38 55.43 15.04 61.93C14.66 69.27 22.28 72.82 44.45 73.99C66.62 75.15 74.57 72.41 74.96 65.07Z"/><path class="st" d="M74.95 39.04C74.54 33.16 68 30 55.43 30.88C42.86 31.76 32.64 36.09 33.05 41.96C33.52 48.6 39.16 51.06 54.66 49.98C70.16 48.89 75.41 45.67 74.95 39.04Z"/><path class="top" d="M59.43 21.31C59.95 16.37 55.3 12.83 47.84 12.04C40.38 11.26 35.09 13.76 34.57 18.69C33.98 24.26 36.96 26.99 46.16 27.96C55.36 28.92 58.85 26.88 59.43 21.31Z"/></svg></span></div><h3>Leave it as drawn</h3><p>The top stone is always orange and always on top. No recolouring, tilting, outlines or extra stones.</p></div>
   </div>
 </div></section>
@@ -329,7 +368,7 @@ footer .mk{width:28px;color:var(--ink)}
 <section class="band" id="colour"><div class="wrap">
   <div class="sect-head">
     <h2>Stone colours, and one trail-blaze orange</h2>
-    <p class="lede">Walkers paint a bright blaze on rocks to mark the route. Cairn uses orange the same way: rarely, and only for what the AI wants you to look at. Everything else is stone.</p>
+    <p class="lede">Walkers paint a bright blaze on rocks to mark the route. Darb uses orange the same way: rarely, and only for what the AI wants you to look at. Everything else is stone.</p>
   </div>
   <div class="prop" aria-label="Colour proportions">
     <div style="flex:48;background:#EAE7E1;color:#1B1D20">Limestone<span class="pc">&nbsp;48%</span></div>
@@ -346,107 +385,95 @@ footer .mk{width:28px;color:var(--ink)}
 
 <section class="band" id="type" style="background:var(--panel)"><div class="wrap">
   <div class="sect-head">
-    <h2>Figtree for words, JetBrains Mono for numbers</h2>
-    <p class="lede">Figtree is round and open like the wordmark, and stays clear at 13 px in a dense task list. JetBrains Mono handles IDs, durations and figures that need to line up. Both are free on Google Fonts. The wordmark itself is drawn, never typed.</p>
+    <h2>One voice in two scripts</h2>
+    <p class="lede">Figtree for Latin and IBM Plex Sans Arabic for Arabic: both open, steady and clear at small sizes in a dense task list. JetBrains Mono handles IDs and figures that must line up. All three are free on Google Fonts. Set Arabic body text at 17 px with line height 1.7 so it sits at the same weight as 16 px Latin. The wordmarks are drawn, never typed.</p>
   </div>
   <div class="type-grid">
     <div class="spec">
-      <div class="aa">Aa</div>
+      <div class="aa"><span>Aa</span><span lang="ar">أبجد</span></div>
       <div>
         <div class="wts"><span style="font-weight:400">Regular</span><span style="font-weight:600">Semibold</span><span style="font-weight:800">Extrabold</span></div>
-        <p class="mono" style="margin-top:14px;opacity:.8">CRN-142  3d 4h  68%  Jan 19</p>
+        <p class="fam">Figtree, IBM Plex Sans Arabic</p>
+        <p class="mono" style="margin-top:12px;opacity:.8">DRB-142  3d 4h  68%  Jan 19</p>
       </div>
     </div>
     <div class="scale">
-      <div><small>Display<br>52 / 1.05, 800</small><span style="font-size:clamp(32px,4vw,52px);font-weight:800;letter-spacing:-.02em;line-height:1.05">Launch is on track</span></div>
-      <div><small>Heading<br>32 / 1.1, 700</small><span style="font-size:clamp(24px,3vw,32px);font-weight:700;letter-spacing:-.02em;line-height:1.1">Website relaunch</span></div>
-      <div><small>Title<br>20 / 1.3, 700</small><span style="font-size:20px;font-weight:700">Pricing page sign-off</span></div>
-      <div><small>Body<br>16 / 1.55, 400</small><span>Scout moved the design review to Thursday so Omar can finish the copy first.</span></div>
-      <div><small>Label<br>13 / 1.3, 600</small><span style="font-size:13px;font-weight:600">Due in 2 days</span></div>
+      <div><small>Display<br>52 / 1.05, 800</small><span class="pair2"><span style="font-size:clamp(30px,3.8vw,48px);font-weight:800;letter-spacing:-.02em;line-height:1.05">Launch is on track</span><span lang="ar" style="font-size:clamp(28px,3.4vw,42px);font-weight:700;line-height:1.4">الإطلاق في موعده</span></span></div>
+      <div><small>Heading<br>32 / 1.1, 700</small><span class="pair2"><span style="font-size:clamp(24px,3vw,32px);font-weight:700;letter-spacing:-.02em;line-height:1.1">Website relaunch</span><span lang="ar" style="font-size:clamp(22px,2.8vw,30px);font-weight:700;line-height:1.5">إعادة إطلاق الموقع</span></span></div>
+      <div><small>Title<br>20 / 1.3, 700</small><span class="pair2"><span style="font-size:20px;font-weight:700">Pricing page sign-off</span><span lang="ar" style="font-size:20px;font-weight:700">اعتماد صفحة الأسعار</span></span></div>
+      <div><small>Body<br>16 / 1.55, 400<br>Arabic 17 / 1.7</small><span class="pair2"><span>Hadi moved the design review to Thursday so Omar can finish the copy first.</span><span lang="ar" style="font-size:17px">نقل هادي مراجعة التصميم إلى الخميس، ليُنهي عمر النصوص أولًا.</span></span></div>
+      <div><small>Label<br>13 / 1.3, 600</small><span class="pair2"><span style="font-size:13px;font-weight:600">Due in 2 days</span><span lang="ar" style="font-size:14px;font-weight:600">التسليم بعد يومين</span></span></div>
     </div>
   </div>
 </div></section>
 
 <section class="band" id="voice"><div class="wrap">
   <div class="sect-head">
-    <h2>Talk like a good trail guide</h2>
-    <p class="lede">Calm, plain, and always pointing at the next step. Scout never shouts, never guilts, and always says why.</p>
+    <h2>Talk like a good trail guide, in both languages</h2>
+    <p class="lede">Calm, plain, and always pointing at the next step. Hadi never shouts, never guilts, and always says why. Arabic copy is written in clear Modern Standard Arabic, never translated word for word from English.</p>
   </div>
   <div class="traits">
-    <div class="trait"><h3>Calm</h3><p>No alarms, no exclamation marks, no red unless something is truly blocked. Pressure is the problem we remove.</p></div>
-    <div class="trait"><h3>Clear</h3><p>Plain words and real numbers. “Two days late” beats “timeline impacted”. Names, dates and owners, every time.</p></div>
-    <div class="trait"><h3>One step ahead</h3><p>Every message ends with what to do next, and offers to do it. Scout suggests; people decide.</p></div>
+    <div class="trait"><h3>Calm <span lang="ar">هادئ</span></h3><p>No alarms, no exclamation marks, no red unless something is truly blocked. Pressure is the problem we remove.</p></div>
+    <div class="trait"><h3>Clear <span lang="ar">واضح</span></h3><p>Plain words and real numbers. “Two days late” beats “timeline impacted”. Names, dates and owners, every time.</p></div>
+    <div class="trait"><h3>One step ahead <span lang="ar">يسبقك بخطوة</span></h3><p>Every message ends with what to do next, and offers to do it. Hadi suggests; people decide.</p></div>
   </div>
   <div class="pairs">
-    <div class="pair"><div class="yes"><small>Write</small>Design review moved to Thursday. Two tasks now land after launch. Want me to rebalance them?</div><div class="no"><small>Not</small><s>URGENT!! Your project timeline has been impacted by a change!</s></div></div>
-    <div class="pair"><div class="yes"><small>Write</small>Nothing here yet. Tell me the goal and I'll lay out the first milestones.</div><div class="no"><small>Not</small><s>No data available. Click “Create” to get started on your journey!</s></div></div>
-    <div class="pair"><div class="yes"><small>Write</small>Next step: get Lena's sign-off on pricing. It unblocks four tasks.</div><div class="no"><small>Not</small><s>AI-powered insight: leverage synergies to optimise task throughput.</s></div></div>
+    <div class="pair">
+      <div class="yes"><small>Write</small><span>Design review moved to Thursday. Two tasks now land after launch. Want me to rebalance them?</span><span lang="ar">انتقلت مراجعة التصميم إلى الخميس، وصارت مهمتان تنتهيان بعد الإطلاق. هل أعيد توزيعهما؟</span></div>
+      <div class="no"><small>Not</small><s>URGENT!! Your project timeline has been impacted by a change!</s><s lang="ar">عاجل!! تم التأثير على الجدول الزمني الخاص بمشروعك بسبب تغيير!</s></div>
+    </div>
+    <div class="pair">
+      <div class="yes"><small>Write</small><span>Nothing here yet. What is the project's goal? I'll lay out the first milestones.</span><span lang="ar">لا شيء هنا بعد. ما هدف المشروع؟ سأرسم لك المراحل الأولى.</span></div>
+      <div class="no"><small>Not</small><s>No data available. Click “Create” to get started on your journey!</s><s lang="ar">لا توجد بيانات متاحة. قم بالضغط على «إنشاء» لبدء رحلتك!</s></div>
+    </div>
+    <div class="pair">
+      <div class="yes"><small>Write</small><span>Next step: Layla's sign-off on the pricing page. It unblocks four tasks.</span><span lang="ar">الخطوة التالية: اعتماد ليلى لصفحة الأسعار، فهو يفتح الطريق أمام أربع مهام.</span></div>
+      <div class="no"><small>Not</small><s>AI-powered insight: leverage synergies to optimise task throughput.</s><s lang="ar">رؤية مدعومة بالذكاء الاصطناعي: الاستفادة من أوجه التآزر لتحسين إنتاجية المهام.</s></div>
+    </div>
   </div>
   <div class="lines-list">
-    <div class="line-c prim"><q>Know the next step.</q><span>Primary tagline</span></div>
-    <div class="line-c"><q>Projects that find their way.</q><span>For launch and ads</span></div>
-    <div class="line-c"><q>One stone at a time.</q><span>For onboarding and empty states</span></div>
+    <div class="line-c prim"><q lang="ar">من سار على الدرب وصل</q><span>“Whoever walks the path arrives.” Primary line, used as written in every market.</span></div>
+    <div class="line-c"><q>Know the next step.</q><q lang="ar">خطوتك التالية، واضحة دائمًا</q><span>Product line, for the site and app stores</span></div>
+    <div class="line-c"><q>Step by step.</q><q lang="ar">خطوة بخطوة</q><span>Onboarding and empty states</span></div>
   </div>
 </div></section>
 
 <section class="band" id="product" style="background:var(--panel)"><div class="wrap">
   <div class="sect-head">
-    <h2>In the product, the orange stone is Scout</h2>
-    <p class="lede">The same stone from the logo marks every AI suggestion, so people learn one signal: orange means Scout has a next step for you. Status uses small stones instead of dots.</p>
+    <h2>In the product, the orange stone is Hadi</h2>
+    <p class="lede">The stone from the logo marks every AI suggestion, so people learn one signal: orange means Hadi has a next step for you. Status uses small stones instead of dots. Arabic is a first-class layout, mirrored from right to left, not a translation pasted in.</p>
   </div>
-  <div class="app">
-    <aside class="side">
-      <span class="logo"><svg viewBox="0 -19.01 288.41 79.01" role="img" aria-label="Cairn"><path class="st" d="M70.76 47.99C70.53 41.41 58.01 37.8 36.78 38.55C15.55 39.29 -0.23 43.88 0 50.46C0.26 57.89 9.57 60.75 35.75 59.84C61.93 58.92 71.02 55.42 70.76 47.99Z"/><path class="st" d="M57.47 28.04C57.77 22.29 45.23 18.1 29.32 17.26C13.41 16.43 4.74 19.51 4.44 25.26C4.1 31.76 10.85 34.9 30.47 35.93C50.09 36.96 57.13 34.54 57.47 28.04Z"/><path class="st" d="M57.46 5C57.1 -0.2 51.31 -3 40.19 -2.22C29.06 -1.44 20.02 2.39 20.38 7.59C20.79 13.46 25.79 15.64 39.51 14.68C53.23 13.72 57.87 10.87 57.46 5Z"/><path class="top" d="M43.73 -10.69C44.19 -15.06 40.07 -18.19 33.47 -18.89C26.86 -19.58 22.18 -17.37 21.72 -13C21.2 -8.07 23.84 -5.66 31.99 -4.81C40.13 -3.95 43.21 -5.76 43.73 -10.69Z"/><g transform="translate(100.32 0)"><path d="M32.16 25.00A16.5 16.5 0 1 0 32.16 51.00 M80.46 38A16.5 16.5 0 1 0 47.46 38A16.5 16.5 0 1 0 80.46 38 M80.46 21.5L80.46 54.5 M98.96 21.5L98.96 54.5 M117.46 54.5L117.46 27.5 M117.46 36.5A15 15 0 0 1 132.46 21.5L135.46 21.5 M152.08 21.5L152.08 54.5M152.08 36.5A15 15 0 0 1 182.08 36.5L182.08 54.5" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path class="top" d="M106.37 4.26C105.89 0.89 103.22 -0.85 99.13 -0.27C95.05 0.3 92.28 2.8 92.75 6.18C93.29 9.99 95.29 11.37 100.32 10.67C105.36 9.96 106.9 8.08 106.37 4.26Z"/></g></svg></span>
-      <a href="#product" class="on"><i class="o"></i>Website relaunch</a>
-      <a href="#product"><i class="g"></i>Mobile app 2.0</a>
-      <a href="#product"><i class="r"></i>Q1 hiring</a>
-      <a href="#product"><i></i>Brand refresh</a>
-      <span class="lbl">Scout</span>
-      <a href="#product"><i style="background:#FF5A1F"></i>Next steps <span style="margin-left:auto;font-size:13px">3</span></a>
-      <a href="#product"><i style="background:#8A9099"></i>Lookout</a>
-    </aside>
-    <div class="main">
-      <div class="hd"><h4>Website relaunch</h4><span class="when">Launch Jan 19, 62% done</span></div>
-      <div class="next">
-        <svg viewBox="10.02 11.90 79.95 89.28" aria-hidden="true"><path class="st" d="M89.98 87.6C89.72 80.17 75.57 76.1 51.58 76.94C27.59 77.78 9.76 82.96 10.02 90.4C10.32 98.79 20.84 102.03 50.42 100.99C80 99.96 90.27 96 89.98 87.6Z"/><path class="st" d="M74.96 65.07C75.3 58.57 61.13 53.83 43.15 52.89C25.18 51.95 15.38 55.43 15.04 61.93C14.66 69.27 22.28 72.82 44.45 73.99C66.62 75.15 74.57 72.41 74.96 65.07Z"/><path class="st" d="M74.95 39.04C74.54 33.16 68 30 55.43 30.88C42.86 31.76 32.64 36.09 33.05 41.96C33.52 48.6 39.16 51.06 54.66 49.98C70.16 48.89 75.41 45.67 74.95 39.04Z"/><path class="top" d="M59.43 21.31C59.95 16.37 55.3 12.83 47.84 12.04C40.38 11.26 35.09 13.76 34.57 18.69C33.98 24.26 36.96 26.99 46.16 27.96C55.36 28.92 58.85 26.88 59.43 21.31Z"/></svg>
-        <div><b>Next step from Scout</b><p>Get Lena's sign-off on the pricing page today. It unblocks four tasks and keeps launch on Jan 19.</p>
-        <div class="acts"><button class="btn p" type="button">Ask Lena</button><button class="btn s" type="button">Not now</button></div></div>
-      </div>
-      <div class="tasks">
-        <div class="task"><i class="b"></i><span>Pricing page copy, waiting on sign-off</span><span class="who"><em>CRN-142</em><span class="av" style="background:#F2B8A0">LM</span></span></div>
-        <div class="task"><i class="w"></i><span>Design review for checkout flow</span><span class="who"><em>Thu</em><span class="av" style="background:#BCD3F5">OA</span></span></div>
-        <div class="task"><i></i><span>Migrate blog posts to new CMS</span><span class="who"><em>3d 4h</em><span class="av" style="background:#C7E4CF">PR</span></span></div>
-        <div class="task"><i class="d"></i><span>Homepage hero illustration</span><span class="who"><em>Done</em><span class="av" style="background:#F1D79B">JK</span></span></div>
-      </div>
-    </div>
-  </div>
+  <div class="seg" role="group" aria-label="Product language"><button type="button" id="l-en" aria-pressed="true">English</button><button type="button" id="l-ar" lang="ar" aria-pressed="false">العربية</button></div>
+  <div class="app" id="app" dir="ltr"></div>
   <p class="sample">Sample project, people and dates, to show the brand in use. Not a product spec.</p>
 </div></section>
 
 <section class="band" id="files"><div class="wrap">
   <div class="sect-head">
     <h2>Every file lives in the brand folder</h2>
-    <p class="lede">All logos are generated from one script, so the stones stay identical everywhere. Change a number in build_logo.py, run it, and every file updates.</p>
+    <p class="lede">All logos come from one script, so the stones and strokes stay identical everywhere. Change a number in build_logo.py, run it, and every file updates.</p>
   </div>
   <div class="files">
-    <div><code>brand/logo/cairn-logo-horizontal.svg</code><span>Primary logo; -reverse for dark grounds</span></div>
-    <div><code>brand/logo/cairn-logo-stacked.svg</code><span>Square-ish spaces; -reverse for dark</span></div>
-    <div><code>brand/logo/cairn-mark.svg</code><span>Mark alone; reverse, mono black and mono white too</span></div>
-    <div><code>brand/logo/cairn-mark-small.svg</code><span>Three-stone mark for sizes under 24 px</span></div>
-    <div><code>brand/logo/cairn-wordmark.svg</code><span>Wordmark alone; -reverse for dark</span></div>
-    <div><code>brand/logo/cairn-app-icon.svg</code><span>Rounded app icon; -square for iOS masks, -blaze alternate</span></div>
+    <div><code>brand/logo/darb-logo-horizontal.svg</code><span>Latin logo; -reverse for dark grounds</span></div>
+    <div><code>brand/logo/darb-logo-horizontal-ar.svg</code><span>Arabic logo, mark on the right; -reverse for dark</span></div>
+    <div><code>brand/logo/darb-logo-bilingual.svg</code><span>Mark over both names; -reverse for dark</span></div>
+    <div><code>brand/logo/darb-wordmark.svg</code><span>Latin wordmark; -ar for the Arabic one; -reverse for both</span></div>
+    <div><code>brand/logo/darb-mark.svg</code><span>Mark alone; reverse, mono black and mono white too</span></div>
+    <div><code>brand/logo/darb-mark-small.svg</code><span>Three-stone mark for sizes under 24 px</span></div>
+    <div><code>brand/logo/darb-app-icon.svg</code><span>Rounded app icon; -square for iOS masks, -blaze alternate</span></div>
     <div><code>brand/logo/favicon.svg</code><span>Switches to chalk stones in dark browser tabs</span></div>
     <div><code>brand/logo/png/</code><span>App icons 1024, 512, 192, 180; favicons 32 and 16; logo PNGs</span></div>
-    <div><code>brand/tokens.css</code><span>Colours, type and radius as CSS variables, light and dark</span></div>
+    <div><code>brand/tokens.css</code><span>Colours, both typefaces, radius and motion as CSS variables</span></div>
     <div><code>brand/BRAND.md</code><span>These guidelines as text, for the team and for code</span></div>
   </div>
 </div></section>
 
-<footer class="band" style="padding-block:28px"><div class="wrap"><span class="mk"><svg viewBox="10.02 11.90 79.95 89.28" aria-hidden="true"><path class="st" d="M89.98 87.6C89.72 80.17 75.57 76.1 51.58 76.94C27.59 77.78 9.76 82.96 10.02 90.4C10.32 98.79 20.84 102.03 50.42 100.99C80 99.96 90.27 96 89.98 87.6Z"/><path class="st" d="M74.96 65.07C75.3 58.57 61.13 53.83 43.15 52.89C25.18 51.95 15.38 55.43 15.04 61.93C14.66 69.27 22.28 72.82 44.45 73.99C66.62 75.15 74.57 72.41 74.96 65.07Z"/><path class="st" d="M74.95 39.04C74.54 33.16 68 30 55.43 30.88C42.86 31.76 32.64 36.09 33.05 41.96C33.52 48.6 39.16 51.06 54.66 49.98C70.16 48.89 75.41 45.67 74.95 39.04Z"/><path class="top" d="M59.43 21.31C59.95 16.37 55.3 12.83 47.84 12.04C40.38 11.26 35.09 13.76 34.57 18.69C33.98 24.26 36.96 26.99 46.16 27.96C55.36 28.92 58.85 26.88 59.43 21.31Z"/></svg></span><span>Cairn brand book, first edition. The name and logo are proposals until trademark checks are done.</span></div></footer>
+<footer class="band" style="padding-block:28px"><div class="wrap"><span class="mk"><svg viewBox="10.02 11.90 79.95 89.28" aria-hidden="true"><path class="st" d="M89.98 87.6C89.72 80.17 75.57 76.1 51.58 76.94C27.59 77.78 9.76 82.96 10.02 90.4C10.32 98.79 20.84 102.03 50.42 100.99C80 99.96 90.27 96 89.98 87.6Z"/><path class="st" d="M74.96 65.07C75.3 58.57 61.13 53.83 43.15 52.89C25.18 51.95 15.38 55.43 15.04 61.93C14.66 69.27 22.28 72.82 44.45 73.99C66.62 75.15 74.57 72.41 74.96 65.07Z"/><path class="st" d="M74.95 39.04C74.54 33.16 68 30 55.43 30.88C42.86 31.76 32.64 36.09 33.05 41.96C33.52 48.6 39.16 51.06 54.66 49.98C70.16 48.89 75.41 45.67 74.95 39.04Z"/><path class="top" d="M59.43 21.31C59.95 16.37 55.3 12.83 47.84 12.04C40.38 11.26 35.09 13.76 34.57 18.69C33.98 24.26 36.96 26.99 46.16 27.96C55.36 28.92 58.85 26.88 59.43 21.31Z"/></svg></span><span>Darb brand book, second edition. The name and logo are proposals until trademark checks are done.</span></div></footer>
 
 <script>
 {
 const G={"vb": [10.02, 11.9, 79.95, 89.28], "stones": [{"role": "goal", "x0": 10.02, "x1": 89.98, "y0": 76.83, "y1": 101.18}, {"role": "milestone", "x0": 15.03, "x1": 74.96, "y0": 52.74, "y1": 74.24}, {"role": "task", "x0": 33.04, "x1": 74.98, "y0": 30.73, "y1": 50.22}, {"role": "next", "x0": 34.5, "x1": 59.47, "y0": 11.9, "y1": 28.19}]};
+const MARK=`<svg viewBox="10.02 11.90 79.95 89.28" aria-hidden="true"><path class="st" d="M89.98 87.6C89.72 80.17 75.57 76.1 51.58 76.94C27.59 77.78 9.76 82.96 10.02 90.4C10.32 98.79 20.84 102.03 50.42 100.99C80 99.96 90.27 96 89.98 87.6Z"/><path class="st" d="M74.96 65.07C75.3 58.57 61.13 53.83 43.15 52.89C25.18 51.95 15.38 55.43 15.04 61.93C14.66 69.27 22.28 72.82 44.45 73.99C66.62 75.15 74.57 72.41 74.96 65.07Z"/><path class="st" d="M74.95 39.04C74.54 33.16 68 30 55.43 30.88C42.86 31.76 32.64 36.09 33.05 41.96C33.52 48.6 39.16 51.06 54.66 49.98C70.16 48.89 75.41 45.67 74.95 39.04Z"/><path class="top" d="M59.43 21.31C59.95 16.37 55.3 12.83 47.84 12.04C40.38 11.26 35.09 13.76 34.57 18.69C33.98 24.26 36.96 26.99 46.16 27.96C55.36 28.92 58.85 26.88 59.43 21.31Z"/></svg>`, LOG_EN=`<svg viewBox="0 -18.00 302.46 78.00" role="img" aria-label="Darb درب"><path class="st" d="M69.85 48.14C69.63 41.64 57.26 38.09 36.31 38.82C15.35 39.55 -0.23 44.08 0 50.58C0.26 57.91 9.45 60.74 35.29 59.84C61.14 58.94 70.11 55.47 69.85 48.14Z"/><path class="st" d="M56.73 28.45C57.03 22.77 44.65 18.63 28.94 17.81C13.24 16.99 4.68 20.03 4.38 25.71C4.05 32.12 10.71 35.23 30.08 36.24C49.45 37.26 56.4 34.87 56.73 28.45Z"/><path class="st" d="M56.72 5.71C56.37 0.57 50.65 -2.19 39.67 -1.42C28.69 -0.65 19.76 3.13 20.12 8.27C20.52 14.06 25.46 16.21 39 15.27C52.54 14.32 57.13 11.5 56.72 5.71Z"/><path class="top" d="M43.17 -9.78C43.62 -14.09 39.55 -17.19 33.04 -17.88C26.52 -18.56 21.9 -16.38 21.44 -12.07C20.93 -7.2 23.54 -4.82 31.57 -3.97C39.61 -3.13 42.66 -4.92 43.17 -9.78Z"/><g transform="translate(99.11 0.00)"><path d="M38.5 38A16.5 16.5 0 1 0 5.5 38A16.5 16.5 0 1 0 38.5 38 M38.5 5.5L38.5 54.5 M90 38A16.5 16.5 0 1 0 57 38A16.5 16.5 0 1 0 90 38 M90 21.5L90 54.5 M108.5 54.5L108.5 27.5M108.5 36.5A15 15 0 0 1 123.5 21.5L126.5 21.5 M143.5 5.5L143.5 54.5 M176.5 38A16.5 16.5 0 1 0 143.5 38A16.5 16.5 0 1 0 176.5 38" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path class="top" d="M203.28 52.92C202.76 49.2 199.86 47.29 195.45 47.91C191.04 48.53 188.05 51.27 188.57 54.98C189.16 59.18 191.33 60.71 196.77 59.94C202.21 59.18 203.87 57.11 203.28 52.92Z"/></g></svg>`, LOG_AR=`<svg viewBox="0 -4.00 227.30 87.55" role="img" aria-label="Darb درب"><g transform="translate(0.00 0.00)"><path d="M5.5 31V46A14 14 0 0 0 19.5 60H60A14 14 0 0 0 74 46V39 M95.5 34V52A16 16 0 0 1 79.5 68 M125 26L143 46A10 10 0 0 1 137 60H115" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path class="top" d="M45.35 75.97C44.83 72.25 41.94 70.34 37.53 70.96C33.11 71.58 30.13 74.32 30.65 78.03C31.24 82.23 33.4 83.76 38.84 82.99C44.28 82.23 45.94 80.16 45.35 75.97Z"/></g><path class="st" d="M227.3 50.27C227.12 44.94 216.97 42.02 199.78 42.62C182.58 43.22 169.8 46.94 169.99 52.27C170.2 58.29 177.74 60.61 198.95 59.87C220.15 59.13 227.51 56.29 227.3 50.27Z"/><path class="st" d="M216.54 34.11C216.78 29.45 206.62 26.06 193.74 25.38C180.85 24.71 173.83 27.2 173.58 31.86C173.31 37.13 178.77 39.67 194.67 40.51C210.56 41.34 216.26 39.38 216.54 34.11Z"/><path class="st" d="M216.53 15.45C216.24 11.24 211.55 8.97 202.54 9.6C193.53 10.23 186.2 13.34 186.5 17.55C186.83 22.31 190.87 24.07 201.99 23.29C213.1 22.52 216.86 20.21 216.53 15.45Z"/><path class="top" d="M205.41 2.74C205.78 -0.79 202.44 -3.34 197.09 -3.9C191.75 -4.46 187.95 -2.67 187.58 0.87C187.16 4.86 189.3 6.82 195.9 7.51C202.49 8.2 204.99 6.73 205.41 2.74Z"/></svg>`;
 const core=[
  ["Basalt","#1B1D20","Text, dark grounds, the stones","16.9:1 on white"],
  ["Granite","#4A4F57","Secondary text, icons","8.2:1 on white"],
@@ -470,6 +497,30 @@ document.getElementById("core").innerHTML=core.map(card).join("");
 document.getElementById("status").innerHTML=status.map(card).join("");
 document.addEventListener("click",async e=>{const b=e.target.closest(".copy");if(!b)return;try{await navigator.clipboard.writeText(b.dataset.hex);b.textContent="Copied"}catch(err){b.textContent=b.dataset.hex}setTimeout(()=>b.textContent="Copy",1600)});
 
+/* product mock, English and Arabic */
+const UI={
+ en:{dir:"ltr",logo:LOG_EN,lc:"",projects:[["o","Website relaunch",1],["g","Mobile app 2.0"],["r","Q1 hiring"],["","Brand refresh"]],ai:"Hadi",steps:"Next steps",look:"Lookout",
+  title:"Website relaunch",when:"Launch Jan 19, 62% done",nb:"Next step from Hadi",
+  np:"Get Layla's sign-off on the pricing page today. It unblocks four tasks and keeps launch on Jan 19.",b1:"Ask Layla",b2:"Not now",
+  tasks:[["b","Pricing page copy, waiting on sign-off","DRB-142","LA","#F2B8A0"],["w","Design review for checkout flow","Thu","OM","#BCD3F5"],["","Migrate blog posts to the new CMS","3d 4h","SA","#C7E4CF"],["d","Homepage hero illustration","Done","YO","#F1D79B"]]},
+ ar:{dir:"rtl",logo:LOG_AR,lc:"a",projects:[["o","إعادة إطلاق الموقع",1],["g","تطبيق الجوال 2.0"],["r","توظيف الربع الأول"],["","تحديث الهوية"]],ai:"هادي",steps:"الخطوات التالية",look:"المرصد",
+  title:"إعادة إطلاق الموقع",when:"الإطلاق في 19 يناير، أُنجز 62%",nb:"الخطوة التالية من هادي",
+  np:"اعتماد ليلى لصفحة الأسعار اليوم يفتح الطريق أمام أربع مهام، ويُبقي الإطلاق في موعده يوم 19 يناير.",b1:"مراسلة ليلى",b2:"ليس الآن",
+  tasks:[["b","نصوص صفحة الأسعار، بانتظار الاعتماد","DRB-142","ل","#F2B8A0"],["w","مراجعة تصميم صفحة الدفع","الخميس","ع","#BCD3F5"],["","نقل مقالات المدونة إلى النظام الجديد","خلال 3 أيام","س","#C7E4CF"],["d","رسمة واجهة الصفحة الرئيسية","مكتملة","ي","#F1D79B"]]}};
+const app=document.getElementById("app");
+const show=k=>{
+  const u=UI[k];app.dir=u.dir;app.lang=k;
+  app.innerHTML=`<aside class="side"><span class="logo ${u.lc}">${u.logo}</span>${u.projects.map(([c,n,a])=>`<a href="#product" class="${a?"on":""}"><i class="${c}"></i>${n}</a>`).join("")}<span class="lbl">${u.ai}</span><a href="#product"><i class="z"></i>${u.steps}<em>3</em></a><a href="#product"><i></i>${u.look}</a></aside>
+  <div class="main"><div class="hd"><h4>${u.title}</h4><span class="when">${u.when}</span></div>
+  <div class="next">${MARK}<div><b>${u.nb}</b><p>${u.np}</p><div class="acts"><button class="btn p" type="button">${u.b1}</button><button class="btn s" type="button">${u.b2}</button></div></div></div>
+  <div>${u.tasks.map(([c,t,m,a,bg])=>`<div class="task"><i class="${c}"></i><span>${t}</span><span class="who"><em>${m}</em><span class="av" style="background:${bg}">${a}</span></span></div>`).join("")}</div></div>`;
+  document.getElementById("l-en").setAttribute("aria-pressed",k==="en");
+  document.getElementById("l-ar").setAttribute("aria-pressed",k==="ar");
+};
+document.getElementById("l-en").addEventListener("click",()=>show("en"));
+document.getElementById("l-ar").addEventListener("click",()=>show("ar"));
+show("en");
+
 const plate=document.getElementById("plate"),art=plate.querySelector(".art"),lines=plate.querySelector(".lines"),calls=[...plate.querySelectorAll(".call")];
 const [vx,vy,vw,vh]=G.vb;
 const draw=()=>{
@@ -483,7 +534,7 @@ const draw=()=>{
     const edge=isL?left+(st.x0-vx)*k-12:left+(st.x1-vx)*k+12,lab=isL?left-36:left+mw+36;
     c.style.top=y+"px";
     if(isL){c.style.right=(W-lab+14)+"px";c.style.left="auto"}else{c.style.left=(lab+14)+"px";c.style.right="auto"}
-    c.style.width=Math.min(270,(isL?lab:W-lab)-40)+"px";
+    c.style.width=Math.min(280,(isL?lab:W-lab)-40)+"px";
     s+=`<g class="${i===3?"hot":""}"><line x1="${lab}" y1="${y}" x2="${edge}" y2="${y}"/><circle cx="${edge}" cy="${y}" r="4"/></g>`;
   }
   lines.innerHTML=s;
