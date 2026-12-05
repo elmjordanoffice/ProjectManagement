@@ -1,4 +1,4 @@
-"""Builds every Darb logo file from one set of numbers.
+"""Builds every Almodeer logo file from one set of numbers.
 
 Run:  python3 brand/tools/build_logo.py
 Writes SVGs to brand/logo/. Use export_png.js afterwards for PNGs.
@@ -72,32 +72,49 @@ def mark_paths(stones, ink, accent, sx=1, ox=0, oy=0, top=None):
 # ---------- wordmarks (custom, monoline, round terminals) ----------
 S = 11  # stroke, shared by both scripts so they match exactly
 
+R_ = (44 - S) / 2; CY_ = 38; TOP_ = 16 + S / 2; BOT_ = 60 - S / 2; ASC_ = S / 2; GAP_ = 7.5
+
+def _bowl(c):
+    return f"M{c + R_:g} {CY_}A{R_:g} {R_:g} 0 1 0 {c - R_:g} {CY_}A{R_:g} {R_:g} 0 1 0 {c + R_:g} {CY_}"
+
 def word_en():
-    """Latin "darb." : x-height 16-60, ascenders to 0, baseline 60. The full stop is the orange stone."""
-    r = (44 - S) / 2; cy = 38; top = 16 + S / 2; bot = 60 - S / 2; asc = S / 2
-    bowl = lambda c: f"M{c + r:g} {cy}A{r:g} {r:g} 0 1 0 {c - r:g} {cy}A{r:g} {r:g} 0 1 0 {c + r:g} {cy}"
-    d = []
-    cx = 22; d.append(bowl(cx)); st = cx + r; d.append(f"M{st:g} {asc:g}L{st:g} {bot:g}")             # d
-    x = st + S / 2 + 7.5; cx = x + 22; d.append(bowl(cx)); st = cx + r; d.append(f"M{st:g} {top:g}L{st:g} {bot:g}")  # a
-    x = st + S / 2 + 7.5; rx = x + S / 2; rr = 15                                                       # r
-    d.append(f"M{rx:g} {bot:g}L{rx:g} {top + 6:g}M{rx:g} {top + rr:g}A{rr} {rr} 0 0 1 {rx + rr:g} {top:g}L{rx + rr + 3:g} {top:g}")
-    x = rx + rr + 3 + S / 2 + 6; bx = x + S / 2                                                         # b
-    d.append(f"M{bx:g} {asc:g}L{bx:g} {bot:g}"); cx = bx + r; d.append(bowl(cx))
-    end = cx + r + S / 2
+    """Latin "almodeer." : x-height 16-60, ascenders to 0, baseline 60. The full stop is the orange stone."""
+    d = []; x = 0
+    c = x + 22; d.append(_bowl(c)); st = c + R_; d.append(f"M{st:g} {TOP_:g}L{st:g} {BOT_:g}"); x = st + S / 2 + GAP_   # a
+    lx = x + S / 2; d.append(f"M{lx:g} {ASC_:g}L{lx:g} {BOT_:g}"); x = lx + S / 2 + GAP_                                # l
+    m0 = x + S / 2; rm = 12.5                                                                                             # m
+    d.append(f"M{m0:g} {TOP_:g}L{m0:g} {BOT_:g}"
+             f"M{m0:g} {TOP_ + rm:g}A{rm} {rm} 0 0 1 {m0 + 2 * rm:g} {TOP_ + rm:g}L{m0 + 2 * rm:g} {BOT_:g}"
+             f"M{m0 + 2 * rm:g} {TOP_ + rm:g}A{rm} {rm} 0 0 1 {m0 + 4 * rm:g} {TOP_ + rm:g}L{m0 + 4 * rm:g} {BOT_:g}")
+    x = m0 + 4 * rm + S / 2 + GAP_
+    c = x + 22; d.append(_bowl(c)); x = c + 22 + GAP_                                                                   # o
+    c = x + 22; d.append(_bowl(c)); st = c + R_; d.append(f"M{st:g} {ASC_:g}L{st:g} {BOT_:g}"); x = st + S / 2 + GAP_  # d
+    for _ in range(2):                                                                                                    # e e
+        c = x + 22; ang = math.radians(42)
+        d.append(f"M{c - R_:g} {CY_}H{c + R_:g}A{R_:g} {R_:g} 0 1 0 {c + R_ * math.cos(ang):.2f} {CY_ + R_ * math.sin(ang):.2f}")
+        x = c + 22 + GAP_ - 1
+    rx = x + S / 2; rr = 15                                                                                               # r
+    d.append(f"M{rx:g} {BOT_:g}L{rx:g} {TOP_ + 6:g}M{rx:g} {TOP_ + rr:g}A{rr} {rr} 0 0 1 {rx + rr:g} {TOP_:g}L{rx + rr + 3:g} {TOP_:g}")
+    end = rx + rr + 3 + S / 2
     sw, sh = S * 1.35, S * 1.1
     stones = [(end + 6.5 + sw / 2, 60 - sh / 2, sw, sh, -8)]
-    return " ".join(d), stones, (-S / 2 + 5.5 - 5.5, 0, end + 6.5 + sw, 60)
+    return " ".join(d), stones, (0, 0, end + 6.5 + sw, 60)
 
 def word_ar():
-    """Arabic "درب", drawn left to right as ب ر د. Same stroke; the dot of the ب is the orange stone."""
-    d = ["M5.5 31V46A14 14 0 0 0 19.5 60H60A14 14 0 0 0 74 46V39"]   # ب
-    dot = (38, 77)
-    rx = 95.5; d.append(f"M{rx:g} 34V52A16 16 0 0 1 {rx - 16:g} 68")    # ر
-    dL = 115; dR = dL + 30                                               # د
-    d.append(f"M{dR - 20:g} 26L{dR - 2:g} 46A10 10 0 0 1 {dR - 8:g} 60H{dL:g}")
-    sw, sh = S * 1.35, S * 1.1
-    stones = [(dot[0], dot[1], sw, sh, -8)]
-    return " ".join(d), stones, (0, 26 - S / 2, dR + S / 2, dot[1] + sh / 2 + 0.5)
+    """Arabic "المدير", drawn left to right as ر ي | د م ل | ا. Same stroke as the Latin.
+    The two dots under the ي are orange stones."""
+    d = []
+    r0 = 20.5; yx = r0 + 25                                              # ير: ya tooth, ra tail
+    d.append(f"M{yx:g} 40V49A11 11 0 0 1 {yx - 11:g} 60H{r0:g}A15 15 0 0 0 {r0 - 15:g} 75")
+    sw, sh = S * 1.1, S * 0.92
+    stones = [(yx - 13, 77, sw, sh, -8), (yx + 1.5, 77, sw, sh, 6)]
+    dL = yx + 5.5 + 13 + 5.5; dR = dL + 28                               # لمد on one baseline
+    rm = 10; mx = dR + 25; lx = mx + rm + 5.5 + 8 + 5.5
+    d.append(f"M{lx:g} {ASC_:g}V49A11 11 0 0 1 {lx - 11:g} 60H{dL:g}")                     # ل and the baseline
+    d.append(f"M{dR - 20:g} 28L{dR - 2:g} 46A10 10 0 0 1 {dR - 8:g} 60")                      # د
+    d.append(f"M{mx:g} 60A{rm} {rm} 0 1 1 {mx:g} {60 - 2 * rm}A{rm} {rm} 0 1 1 {mx:g} 60")  # م
+    ax = lx + 5.5 + 12 + 5.5; d.append(f"M{ax:g} {ASC_:g}V{BOT_:g}")                          # ا
+    return " ".join(d), stones, (0, 0, ax + 5.5, 77 + sh / 2 + 0.5)
 
 def word_paths(lang, ink, accent, tx=0, ty=0, cls=False):
     d, stones, _ = word_en() if lang == "en" else word_ar()
@@ -129,11 +146,11 @@ def layouts():
     top = oy + y0 * k
     L["en"] = (f"0 {top:.2f} {wx + en[2]:.2f} {60 - top:.2f}", [("mark", k, ox, oy), ("en", wx, 0)])
     # horizontal, Arabic: word left, mark on the right (Arabic reads from the right)
-    k2 = 64 / mh; mwk2 = mw * k2; gap2 = mwk2 * 0.34
+    k2 = 78 / mh; mwk2 = mw * k2; gap2 = mwk2 * 0.34
     mx = ar[2] + gap2 - x0 * k2; my = 60 - y1 * k2
     top2 = my + y0 * k2; W2 = ar[2] + gap2 + mwk2
     L["ar"] = (f"0 {top2:.2f} {W2:.2f} {ar[3] - top2:.2f}", [("ar", 0, 0), ("mark", k2, mx, my)])
-    # bilingual, stacked: mark above, "darb." and "درب" on one baseline
+    # bilingual, stacked: mark above, "almodeer." and "المدير" on one baseline
     gapw = 46
     W3 = en[2] + gapw + ar[2]
     k3 = 112 / mh; mwk3 = mw * k3
@@ -165,24 +182,24 @@ def main():
     x0, y0, x1, y1 = bbox(MARK)
     mw, mh = x1 - x0, y1 - y0
     vb = f"{x0:.2f} {y0:.2f} {mw:.2f} {mh:.2f}"
-    T = "Darb"
+    T = "Almodeer"
 
-    write("darb-mark.svg", svg(vb, mark_paths(MARK, BASALT, BLAZE), T, mw * 4, mh * 4))
-    write("darb-mark-reverse.svg", svg(vb, mark_paths(MARK, CHALK, BLAZE), T, mw * 4, mh * 4))
-    write("darb-mark-mono-black.svg", svg(vb, mark_paths(MARK, "#000", "#000"), T, mw * 4, mh * 4))
-    write("darb-mark-mono-white.svg", svg(vb, mark_paths(MARK, "#FFF", "#FFF"), T, mw * 4, mh * 4))
+    write("almodeer-mark.svg", svg(vb, mark_paths(MARK, BASALT, BLAZE), T, mw * 4, mh * 4))
+    write("almodeer-mark-reverse.svg", svg(vb, mark_paths(MARK, CHALK, BLAZE), T, mw * 4, mh * 4))
+    write("almodeer-mark-mono-black.svg", svg(vb, mark_paths(MARK, "#000", "#000"), T, mw * 4, mh * 4))
+    write("almodeer-mark-mono-white.svg", svg(vb, mark_paths(MARK, "#FFF", "#FFF"), T, mw * 4, mh * 4))
 
-    for lang, name in (("en", "darb-wordmark"), ("ar", "darb-wordmark-ar")):
+    for lang, name in (("en", "almodeer-wordmark"), ("ar", "almodeer-wordmark-ar")):
         _, _, (a, b, c, e) = word_en() if lang == "en" else word_ar()
         wvb = f"{a - S / 2:.2f} {b:.2f} {c - a + S / 2:.2f} {e - b:.2f}"
         for suf, ink in (("", BASALT), ("-reverse", CHALK)):
-            write(f"{name}{suf}.svg", svg(wvb, word_paths(lang, ink, BLAZE), "درب" if lang == "ar" else T, (c - a) * 3, (e - b) * 3))
+            write(f"{name}{suf}.svg", svg(wvb, word_paths(lang, ink, BLAZE), "المدير" if lang == "ar" else T, (c - a) * 3, (e - b) * 3))
 
-    for key, name in (("en", "darb-logo-horizontal"), ("ar", "darb-logo-horizontal-ar"), ("bi", "darb-logo-bilingual")):
+    for key, name in (("en", "almodeer-logo-horizontal"), ("ar", "almodeer-logo-horizontal-ar"), ("bi", "almodeer-logo-bilingual")):
         lvb, parts = layouts()[key]
         w, h = map(float, lvb.split()[2:])
         for suf, ink in (("", BASALT), ("-reverse", CHALK)):
-            write(f"{name}{suf}.svg", svg(lvb, render(parts, ink, BLAZE), "Darb درب", w * 3, h * 3))
+            write(f"{name}{suf}.svg", svg(lvb, render(parts, ink, BLAZE), "Almodeer المدير", w * 3, h * 3))
 
     def icon(bg, ink, top, name, rounded=True):
         size = 1024; kk = 620 / mh
@@ -190,10 +207,10 @@ def main():
         iy = (size - mh * kk) / 2 - y0 * kk + 8
         rx = 230 if rounded else 0
         body = f'<rect width="{size}" height="{size}" rx="{rx}" fill="{bg}"/>' + mark_paths(MARK, ink, BLAZE, sx=kk, ox=ix, oy=iy, top=top)
-        write(name, svg(f"0 0 {size} {size}", body, "Darb app icon", 512, 512))
-    icon(BASALT, CHALK, BLAZE, "darb-app-icon.svg")
-    icon(BASALT, CHALK, BLAZE, "darb-app-icon-square.svg", rounded=False)
-    icon(BLAZE, BASALT, CHALK, "darb-app-icon-blaze.svg")
+        write(name, svg(f"0 0 {size} {size}", body, "Almodeer app icon", 512, 512))
+    icon(BASALT, CHALK, BLAZE, "almodeer-app-icon.svg")
+    icon(BASALT, CHALK, BLAZE, "almodeer-app-icon-square.svg", rounded=False)
+    icon(BLAZE, BASALT, CHALK, "almodeer-app-icon-blaze.svg")
 
     sx0, sy0, sx1, sy1 = bbox(MARK_SMALL)
     side = max(sx1 - sx0, sy1 - sy0) + 4
@@ -203,7 +220,7 @@ def main():
         f'<path class="i" d="{pebble(*s[:6])}"/>' if i < len(MARK_SMALL) - 1 else f'<path d="{pebble(*s[:6])}" fill="{BLAZE}"/>'
         for i, s in enumerate(MARK_SMALL))
     write("favicon.svg", svg(fvb, paths, T, 32, 32, extra=style))
-    write("darb-mark-small.svg", svg(fvb, mark_paths(MARK_SMALL, BASALT, BLAZE), T, 128, 128))
+    write("almodeer-mark-small.svg", svg(fvb, mark_paths(MARK_SMALL, BASALT, BLAZE), T, 128, 128))
     print("wrote", len([f for f in os.listdir(OUT) if f.endswith(".svg")]), "SVGs")
 
 def inline_svgs():
@@ -217,10 +234,10 @@ def inline_svgs():
     }
     for lang in ("en", "ar"):
         _, _, (a, b, c, e) = word_en() if lang == "en" else word_ar()
-        out["word_" + lang] = (f'<svg viewBox="{a - S / 2:.2f} {b:.2f} {c - a + S / 2:.2f} {e - b:.2f}" role="img" aria-label="{"درب" if lang == "ar" else "Darb"}">'
+        out["word_" + lang] = (f'<svg viewBox="{a - S / 2:.2f} {b:.2f} {c - a + S / 2:.2f} {e - b:.2f}" role="img" aria-label="{"المدير" if lang == "ar" else "Almodeer"}">'
                                f'{word_paths(lang, "currentColor", None, cls=True)}</svg>')
     for key, (lvb, parts) in layouts().items():
-        out["lockup_" + key] = f'<svg viewBox="{lvb}" role="img" aria-label="Darb درب">{render(parts, "currentColor", None, cls=True)}</svg>'
+        out["lockup_" + key] = f'<svg viewBox="{lvb}" role="img" aria-label="Almodeer المدير">{render(parts, "currentColor", None, cls=True)}</svg>'
     per = []
     for s_ in MARK:
         a, b, c, e = bbox([s_])

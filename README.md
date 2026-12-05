@@ -1,8 +1,8 @@
-# Darb (درب)
+# Almodeer (المدير)
 
-AI project management that always knows the next step.
+An AI project manager that always knows the next step.
 
-> من سار على الدرب وصل: whoever walks the path arrives.
+> كل مشروع يحتاج مديرًا: every project needs a manager.
 
 The product has not been built yet. So far this repository holds the brand:
 

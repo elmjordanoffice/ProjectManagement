@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Darb brand book</title>
+<title>Almodeer brand book</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
@@ -40,7 +40,7 @@ svg .top{fill:var(--top,#FF5A1F)}
 /* top bar */
 .bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .bar .wrap{display:flex;align-items:center;gap:28px;padding:12px max(5vw,16px)}
-.bar .logo{width:96px;flex:none;color:var(--ink);display:block}
+.bar .logo{width:150px;flex:none;color:var(--ink);display:block}
 .scroll{overflow-x:auto;display:flex;gap:4px;scrollbar-width:none}
 .scroll a{flex:none;color:var(--muted);text-decoration:none;font-weight:600;font-size:15px;padding:10px 12px;border-radius:999px}
 .scroll a:hover,.scroll a:focus-visible{color:var(--ink);background:var(--panel);outline:none}
@@ -48,8 +48,8 @@ svg .top{fill:var(--top,#FF5A1F)}
 
 /* hero */
 .hero .head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 56px;align-items:end;margin-bottom:28px}
-.hero .wm{color:var(--ink);width:min(100%,400px);margin-bottom:22px}
-.hero .wm.a{width:calc(min(100%,400px) * {{ARRATIO}})}
+.hero .wm{color:var(--ink);width:min(100%,540px);margin-bottom:22px}
+.hero .wm.a{width:calc(min(100%,540px) * {{ARRATIO}})}
 .hero .side-ar{direction:rtl;text-align:right;display:grid;justify-items:start}
 .hero .say{font-size:clamp(22px,2.4vw,30px);font-weight:600;line-height:1.2;letter-spacing:-.015em;max-width:22ch;text-wrap:balance}
 .hero .say b{font-weight:800}
@@ -128,9 +128,9 @@ tr.pick td{background:color-mix(in srgb,var(--blaze) 12%,transparent)}
 .t-chalk{background:#FFFFFF;color:#1B1D20;grid-column:span 2;border:1px solid var(--line)}
 .t-blaze{background:#FF5A1F;color:#1B1D20;--top:#F6F4F0;grid-column:span 2}
 .t-icons{background:var(--panel);border:1px solid var(--line);grid-column:span 2;gap:18px}
-.t-lime .lk{width:min(340px,80%)}
-.t-bas .lk{width:min(280px,70%)}
-.t-chalk .sk{width:min(240px,86%)}
+.t-lime .lk{width:min(440px,86%)}
+.t-bas .lk{width:min(300px,72%)}
+.t-chalk .sk{width:min(300px,92%)}
 .t-blaze .mk{width:min(120px,50%)}
 .icons{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;justify-content:center}
 .ico{border-radius:22.5%;background:#1B1D20;color:#F6F4F0;display:grid;place-items:center}
@@ -143,7 +143,7 @@ tr.pick td{background:color-mix(in srgb,var(--blaze) 12%,transparent)}
 .rules h3{margin-bottom:8px}
 .rules p{color:var(--muted);font-size:15px}
 .space{margin-bottom:16px;background:var(--panel);border:1px solid var(--line);border-radius:20px;height:150px;display:grid;place-items:center;color:var(--ink)}
-.space .box{outline:1.5px dashed var(--ember);outline-offset:14px;width:140px}
+.space .box{outline:1.5px dashed var(--ember);outline-offset:14px;width:190px}
 .dir{display:grid;gap:14px;justify-items:center}
 .dir span{display:block}
 .dont{display:flex;gap:10px;margin-bottom:16px}
@@ -217,8 +217,8 @@ tr.pick td{background:color-mix(in srgb,var(--blaze) 12%,transparent)}
 .app{background:#F6F4F0;color:#1B1D20;border-radius:24px;border:1px solid var(--line);overflow:hidden;display:grid;grid-template-columns:240px minmax(0,1fr);min-height:460px;font-size:15px}
 .app[dir=rtl]{font-family:var(--ar)}
 .side{background:#1B1D20;color:#F1EEE8;padding:20px 16px;display:grid;align-content:start;gap:4px}
-.side .logo{width:100px;margin:0 6px 22px;color:#F6F4F0}
-.side .logo.a{width:84px}
+.side .logo{width:160px;margin:0 6px 22px;color:#F6F4F0}
+.side .logo.a{width:118px}
 .side a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;color:#C9CCD1;text-decoration:none}
 .side a.on{background:#2A2D32;color:#fff}
 .side a i{width:14px;height:10px;border-radius:50%;background:#6B7079;flex:none}
@@ -268,13 +268,13 @@ footer .mk{width:28px;color:var(--ink)}
   <div class="head">
     <div>
       <h1 class="wm">{{WORD_EN}}</h1>
-      <p class="say">Project management with an AI that <b>always knows the next step.</b></p>
-      <p class="ed">Brand book, second edition. December 2026.</p>
+      <p class="say">Project management with an AI manager that <b>always knows the next step.</b></p>
+      <p class="ed">Brand book, third edition. December 2026.</p>
     </div>
     <div class="side-ar" lang="ar" dir="rtl">
       <div class="wm a">{{WORD_AR}}</div>
-      <p class="say" lang="ar">إدارة المشاريع بذكاءٍ <b>يعرف الخطوة التالية دائمًا.</b></p>
-      <p class="ed" lang="ar">دليل الهوية، الإصدار الثاني. ديسمبر 2026.</p>
+      <p class="say" lang="ar">مدير مشاريع ذكي <b>يعرف الخطوة التالية دائمًا.</b></p>
+      <p class="ed" lang="ar">دليل الهوية، الإصدار الثالث. ديسمبر 2026.</p>
     </div>
   </div>
   <div class="plate go" id="plate">
@@ -283,12 +283,12 @@ footer .mk{width:28px;color:var(--ink)}
     <div class="call l" data-i="0"><b>Goals <span class="ari">الأهداف</span></b>The wide base. Every project rests on why it exists.</div>
     <div class="call r" data-i="1"><b>Milestones <span class="ari">المراحل</span></b>Work stacks into progress you can stand on.</div>
     <div class="call l" data-i="2"><b>Tasks <span class="ari">المهام</span></b>Small, clear pieces, each balanced on what came before.</div>
-    <div class="call r hot" data-i="3"><b>The next step <span class="ari">الخطوة التالية</span></b>The orange stone is Darb's AI. It places the one thing worth doing now.</div>
+    <div class="call r hot" data-i="3"><b>The next step <span class="ari">الخطوة التالية</span></b>The orange stone is almodeer, the AI manager. It places the one thing worth doing now.</div>
     <p class="turn"><i>{{MARK}}</i>Turn it on its side and it is a burndown chart: the work gets smaller as you climb.</p>
     <button class="replay" id="replay" type="button">Stack again</button>
   </div>
   <div class="legend">
-    <div class="hot"><i></i><span><b>The next step <span class="ari">الخطوة التالية</span></b>The orange stone is Darb's AI. It places the one thing worth doing now.</span></div>
+    <div class="hot"><i></i><span><b>The next step <span class="ari">الخطوة التالية</span></b>The orange stone is almodeer, the AI manager. It places the one thing worth doing now.</span></div>
     <div><i></i><span><b>Tasks <span class="ari">المهام</span></b>Small, clear pieces, each balanced on what came before.</span></div>
     <div><i></i><span><b>Milestones <span class="ari">المراحل</span></b>Work stacks into progress you can stand on.</span></div>
     <div><i></i><span><b>Goals <span class="ari">الأهداف</span></b>The wide base. Every project rests on why it exists.</span></div>
@@ -298,19 +298,19 @@ footer .mk{width:28px;color:var(--ink)}
 
 <section class="band" id="name"><div class="wrap">
   <div class="sect-head">
-    <h2>Named for the trail, and the proverb that comes with it</h2>
-    <p class="lede">Darb is Arabic for a trail or path. It comes with one of the best-known Arabic proverbs, <q lang="ar">من سار على الدرب وصل</q>: whoever walks the path arrives. That is project management in five words. Keep taking the next step and you get there.</p>
+    <h2>A name every Arabic speaker understands at once</h2>
+    <p class="lede">Almodeer is how you write <q lang="ar">المدير</q> in English letters: “the manager”. It says exactly what the product is, an AI that runs the project with you, keeps the plan and always knows the next step. Nobody needs it explained.</p>
   </div>
   <div class="name-grid">
     <div class="dict">
-      <div class="w"><span>darb</span><span lang="ar">دَرْب</span></div>
-      <div class="pr">noun. Said “darb”, one syllable, rhymes with “garb”. Plural <span lang="ar">دروب</span>.</div>
-      <p>A trail or path, especially one worn into the ground by the people who walk it.</p>
-      <div class="prov"><div lang="ar" dir="rtl">من سار على الدرب وصل</div><span>Whoever walks the path arrives.</span></div>
+      <div class="w"><span>almodeer</span><span lang="ar">المُدير</span></div>
+      <div class="pr">noun. Said “al-mo-deer”, with the stress on “deer”. From the root <span lang="ar">د و ر</span>, to turn: the one who keeps things moving.</div>
+      <p>The manager: the person who runs things, keeps the plan on track and makes the call.</p>
+      <div class="prov"><div lang="ar" dir="rtl">كل مشروع يحتاج مديرًا</div><span>Every project needs a manager.</span></div>
       <ul>
-        <li><span><b>A path, not a pile of tasks.</b>Projects are journeys. Darb shows where you are and what lies ahead.</span></li>
-        <li><span><b>Marked with stones.</b>Desert travellers piled stones, called <span lang="ar">صُوى</span>, along the darb so caravans could find their way. That is the logo.</span></li>
-        <li><span><b>Easy everywhere.</b>One syllable for English speakers, and understood across the Arab world.</span></li>
+        <li><span><b>Says what it does.</b>Arabic speakers know what it is before they open it.</span></li>
+        <li><span><b>The AI is the manager.</b>No separate assistant name. People ask almodeer, and almodeer answers, plans and follows up.</span></li>
+        <li><span><b>The same stones.</b>A good manager stacks the work into something that stands. The logo stays as it was.</span></li>
       </ul>
     </div>
     <div>
@@ -318,30 +318,30 @@ footer .mk{width:28px;color:var(--ink)}
       <table class="stack">
         <thead><tr><th>Name</th><th>Arabic</th><th>Meaning</th><th>Feels</th><th>Watch out</th></tr></thead>
         <tbody>
-          <tr class="pick"><td>Darb<span class="tag">Pick</span></td><td class="arn" lang="ar">درب</td><td>Trail, path; the proverb</td><td>Grounded, warm, moving</td><td>Abu Dhabi's road-toll system is also called Darb. Different industry, but check UAE trademarks</td></tr>
+          <tr class="pick"><td>Almodeer<span class="tag">Pick</span></td><td class="arn" lang="ar">المدير</td><td>The manager</td><td>Clear, confident, instantly understood</td><td>An everyday word: hard to trademark on its own and hard to find in search. Protect the logo and the spellings</td></tr>
+          <tr><td>Modeer</td><td class="arn" lang="ar">مدير</td><td>A manager, without “the”</td><td>Shorter, more like a brand</td><td>Same trademark problem, and it loses the confident “the”</td></tr>
           <tr><td>Manara</td><td class="arn" lang="ar">منارة</td><td>Lighthouse: a stacked tower that guides</td><td>Hopeful, bright</td><td>Widely used; close to Al-Manar, a political TV channel</td></tr>
           <tr><td>Mizan</td><td class="arn" lang="ar">ميزان</td><td>Balance, like stones resting on each other, and balanced workloads</td><td>Fair, steady</td><td>Common in banking, such as Meezan Bank</td></tr>
           <tr><td>Sanad</td><td class="arn" lang="ar">سند</td><td>Support: each stone holds up the next</td><td>Loyal, team-first</td><td>Very common in Gulf company names</td></tr>
-          <tr><td>Athar</td><td class="arn" lang="ar">أثر</td><td>Trace, footprint, impact</td><td>Thoughtful, lasting</td><td>Popular with heritage and culture brands</td></tr>
           <tr><td>Basira</td><td class="arn" lang="ar">بصيرة</td><td>Foresight, insight</td><td>Wise, fits the AI</td><td>Least tied to the stones; spelled several ways in English</td></tr>
         </tbody>
       </table>
       </div>
-      <p class="note">Before committing: run trademark searches in classes 9 and 42 in your launch markets, then check domains in the pattern darb.app, getdarb.com, darbhq.com or darb.ai. None of these has been checked yet.</p>
+      <p class="note">People will also type almudeer, almudir and al-modeer. Register those domains and handles too, and point them at the main one. Then run trademark searches in classes 9 and 42 in your launch markets, and check domains such as almodeer.com, almodeer.app or almodeer.ai. None of these has been checked yet.</p>
     </div>
   </div>
   <div class="vocab">
-    <div><b>Hadi <span lang="ar">هادي</span></b><p>The AI teammate. The name reads as both “guide” and “calm”, the two things it should be.</p></div>
-    <div><b>Bidaya <span lang="ar">بداية</span></b><p>Start from a goal. Hadi drafts the plan, milestones and first tasks.</p></div>
+    <div><b>Almodeer <span lang="ar">المدير</span></b><p>The AI manager itself. It reads the whole project, plans, follows up and looks ahead.</p></div>
+    <div><b>Bidaya <span lang="ar">بداية</span></b><p>Start from a goal. Almodeer drafts the plan, milestones and first tasks.</p></div>
     <div><b>Next step <span lang="ar">الخطوة التالية</span></b><p>The orange stone in every view: one recommended action, with the reason.</p></div>
-    <div><b>Mirsad <span lang="ar">مرصد</span></b><p>The lookout. Risks Hadi sees coming: slipping dates, overloaded people, blocked work.</p></div>
+    <div><b>Mirsad <span lang="ar">مرصد</span></b><p>The lookout. Risks almodeer sees coming: slipping dates, overloaded people, blocked work.</p></div>
   </div>
 </div></section>
 
 <section class="band" id="logo" style="background:var(--panel)"><div class="wrap">
   <div class="sect-head">
     <h2>The same stones, with two wordmarks</h2>
-    <p class="lede">The mark is unchanged: four river stones, each a little off-balance. Both wordmarks are drawn with the same stroke and round ends, and in both the orange stone comes at the end of the word: the full stop in darb., the dot under the <span lang="ar">ب</span> in <span lang="ar">درب</span>. The path ends where you arrive.</p>
+    <p class="lede">The mark is unchanged: four river stones, each a little off-balance. Both wordmarks are drawn with the same stroke and round ends, and in both the orange stones come at the end of the word: the full stop in almodeer., and the two dots under the <span lang="ar">ي</span> in <span lang="ar">المدير</span>. A manager's last word is the next step.</p>
   </div>
   <div class="tiles">
     <div class="tile t-lime"><span class="lk">{{LOCKUP_EN}}</span><small>Latin, on limestone</small></div>
@@ -359,8 +359,8 @@ footer .mk{width:28px;color:var(--ink)}
   </div>
   <div class="rules">
     <div><div class="space"><span class="box">{{LOCKUP_EN}}</span></div><h3>Clear space</h3><p>Keep the height of the orange stone empty on every side. Nothing enters the dashed line.</p></div>
-    <div><div class="space"><span class="dir"><span style="width:120px">{{LOCKUP_EN}}</span><span style="width:100px">{{LOCKUP_AR}}</span></span></div><h3>Direction</h3><p>Latin layouts put the mark on the left. Arabic layouts put it on the right, where reading starts. Bilingual: Latin left, Arabic right.</p></div>
-    <div><div class="space" style="gap:22px;display:flex;justify-content:center;align-items:center"><span style="width:96px">{{LOCKUP_EN}}</span><span style="width:24px">{{MARK}}</span><span style="width:16px">{{SMALL}}</span></div><h3>Minimum size</h3><p>Full logo from 96 px wide. Mark from 24 px. Below that, use the three-stone small mark.</p></div>
+    <div><div class="space"><span class="dir"><span style="width:180px">{{LOCKUP_EN}}</span><span style="width:110px">{{LOCKUP_AR}}</span></span></div><h3>Direction</h3><p>Latin layouts put the mark on the left. Arabic layouts put it on the right, where reading starts. Bilingual: Latin left, Arabic right.</p></div>
+    <div><div class="space" style="gap:22px;display:flex;justify-content:center;align-items:center"><span style="width:120px">{{LOCKUP_EN}}</span><span style="width:24px">{{MARK}}</span><span style="width:16px">{{SMALL}}</span></div><h3>Minimum size</h3><p>Full logo from 120 px wide. Mark from 24 px. Below that, use the three-stone small mark.</p></div>
     <div><div class="dont"><span class="a">{{MARK}}</span><span class="b">{{MARK}}</span><span class="c">{{MARK}}</span></div><h3>Leave it as drawn</h3><p>The top stone is always orange and always on top. No recolouring, tilting, outlines or extra stones.</p></div>
   </div>
 </div></section>
@@ -368,7 +368,7 @@ footer .mk{width:28px;color:var(--ink)}
 <section class="band" id="colour"><div class="wrap">
   <div class="sect-head">
     <h2>Stone colours, and one trail-blaze orange</h2>
-    <p class="lede">Walkers paint a bright blaze on rocks to mark the route. Darb uses orange the same way: rarely, and only for what the AI wants you to look at. Everything else is stone.</p>
+    <p class="lede">Walkers paint a bright blaze on rocks to mark the route. Almodeer uses orange the same way: rarely, and only for what the AI wants you to look at. Everything else is stone.</p>
   </div>
   <div class="prop" aria-label="Colour proportions">
     <div style="flex:48;background:#EAE7E1;color:#1B1D20">Limestone<span class="pc">&nbsp;48%</span></div>
@@ -394,14 +394,14 @@ footer .mk{width:28px;color:var(--ink)}
       <div>
         <div class="wts"><span style="font-weight:400">Regular</span><span style="font-weight:600">Semibold</span><span style="font-weight:800">Extrabold</span></div>
         <p class="fam">Figtree, IBM Plex Sans Arabic</p>
-        <p class="mono" style="margin-top:12px;opacity:.8">DRB-142  3d 4h  68%  Jan 19</p>
+        <p class="mono" style="margin-top:12px;opacity:.8">MDR-142  3d 4h  68%  Jan 19</p>
       </div>
     </div>
     <div class="scale">
       <div><small>Display<br>52 / 1.05, 800</small><span class="pair2"><span style="font-size:clamp(30px,3.8vw,48px);font-weight:800;letter-spacing:-.02em;line-height:1.05">Launch is on track</span><span lang="ar" style="font-size:clamp(28px,3.4vw,42px);font-weight:700;line-height:1.4">الإطلاق في موعده</span></span></div>
       <div><small>Heading<br>32 / 1.1, 700</small><span class="pair2"><span style="font-size:clamp(24px,3vw,32px);font-weight:700;letter-spacing:-.02em;line-height:1.1">Website relaunch</span><span lang="ar" style="font-size:clamp(22px,2.8vw,30px);font-weight:700;line-height:1.5">إعادة إطلاق الموقع</span></span></div>
       <div><small>Title<br>20 / 1.3, 700</small><span class="pair2"><span style="font-size:20px;font-weight:700">Pricing page sign-off</span><span lang="ar" style="font-size:20px;font-weight:700">اعتماد صفحة الأسعار</span></span></div>
-      <div><small>Body<br>16 / 1.55, 400<br>Arabic 17 / 1.7</small><span class="pair2"><span>Hadi moved the design review to Thursday so Omar can finish the copy first.</span><span lang="ar" style="font-size:17px">نقل هادي مراجعة التصميم إلى الخميس، ليُنهي عمر النصوص أولًا.</span></span></div>
+      <div><small>Body<br>16 / 1.55, 400<br>Arabic 17 / 1.7</small><span class="pair2"><span>Almodeer moved the design review to Thursday so Omar can finish the copy first.</span><span lang="ar" style="font-size:17px">نقل المدير مراجعة التصميم إلى الخميس، ليُنهي عمر النصوص أولًا.</span></span></div>
       <div><small>Label<br>13 / 1.3, 600</small><span class="pair2"><span style="font-size:13px;font-weight:600">Due in 2 days</span><span lang="ar" style="font-size:14px;font-weight:600">التسليم بعد يومين</span></span></div>
     </div>
   </div>
@@ -409,13 +409,13 @@ footer .mk{width:28px;color:var(--ink)}
 
 <section class="band" id="voice"><div class="wrap">
   <div class="sect-head">
-    <h2>Talk like a good trail guide, in both languages</h2>
-    <p class="lede">Calm, plain, and always pointing at the next step. Hadi never shouts, never guilts, and always says why. Arabic copy is written in clear Modern Standard Arabic, never translated word for word from English.</p>
+    <h2>Talk like the best manager you ever had</h2>
+    <p class="lede">Calm, plain, and always pointing at the next step. Almodeer never shouts, never guilts, and always says why. Arabic copy is written in clear Modern Standard Arabic, never translated word for word from English.</p>
   </div>
   <div class="traits">
     <div class="trait"><h3>Calm <span lang="ar">هادئ</span></h3><p>No alarms, no exclamation marks, no red unless something is truly blocked. Pressure is the problem we remove.</p></div>
     <div class="trait"><h3>Clear <span lang="ar">واضح</span></h3><p>Plain words and real numbers. “Two days late” beats “timeline impacted”. Names, dates and owners, every time.</p></div>
-    <div class="trait"><h3>One step ahead <span lang="ar">يسبقك بخطوة</span></h3><p>Every message ends with what to do next, and offers to do it. Hadi suggests; people decide.</p></div>
+    <div class="trait"><h3>One step ahead <span lang="ar">يسبقك بخطوة</span></h3><p>Every message ends with what to do next, and offers to do it. Almodeer suggests; people decide.</p></div>
   </div>
   <div class="pairs">
     <div class="pair">
@@ -432,7 +432,7 @@ footer .mk{width:28px;color:var(--ink)}
     </div>
   </div>
   <div class="lines-list">
-    <div class="line-c prim"><q lang="ar">من سار على الدرب وصل</q><span>“Whoever walks the path arrives.” Primary line, used as written in every market.</span></div>
+    <div class="line-c prim"><q lang="ar">كل مشروع يحتاج مديرًا</q><q>Every project needs a manager.</q><span>Primary line</span></div>
     <div class="line-c"><q>Know the next step.</q><q lang="ar">خطوتك التالية، واضحة دائمًا</q><span>Product line, for the site and app stores</span></div>
     <div class="line-c"><q>Step by step.</q><q lang="ar">خطوة بخطوة</q><span>Onboarding and empty states</span></div>
   </div>
@@ -440,8 +440,8 @@ footer .mk{width:28px;color:var(--ink)}
 
 <section class="band" id="product" style="background:var(--panel)"><div class="wrap">
   <div class="sect-head">
-    <h2>In the product, the orange stone is Hadi</h2>
-    <p class="lede">The stone from the logo marks every AI suggestion, so people learn one signal: orange means Hadi has a next step for you. Status uses small stones instead of dots. Arabic is a first-class layout, mirrored from right to left, not a translation pasted in.</p>
+    <h2>In the product, the orange stone is almodeer speaking</h2>
+    <p class="lede">The stone from the logo marks every AI suggestion, so people learn one signal: orange means almodeer has a next step for you. Status uses small stones instead of dots. Arabic is a first-class layout, mirrored from right to left, not a translation pasted in.</p>
   </div>
   <div class="seg" role="group" aria-label="Product language"><button type="button" id="l-en" aria-pressed="true">English</button><button type="button" id="l-ar" lang="ar" aria-pressed="false">العربية</button></div>
   <div class="app" id="app" dir="ltr"></div>
@@ -454,13 +454,13 @@ footer .mk{width:28px;color:var(--ink)}
     <p class="lede">All logos come from one script, so the stones and strokes stay identical everywhere. Change a number in build_logo.py, run it, and every file updates.</p>
   </div>
   <div class="files">
-    <div><code>brand/logo/darb-logo-horizontal.svg</code><span>Latin logo; -reverse for dark grounds</span></div>
-    <div><code>brand/logo/darb-logo-horizontal-ar.svg</code><span>Arabic logo, mark on the right; -reverse for dark</span></div>
-    <div><code>brand/logo/darb-logo-bilingual.svg</code><span>Mark over both names; -reverse for dark</span></div>
-    <div><code>brand/logo/darb-wordmark.svg</code><span>Latin wordmark; -ar for the Arabic one; -reverse for both</span></div>
-    <div><code>brand/logo/darb-mark.svg</code><span>Mark alone; reverse, mono black and mono white too</span></div>
-    <div><code>brand/logo/darb-mark-small.svg</code><span>Three-stone mark for sizes under 24 px</span></div>
-    <div><code>brand/logo/darb-app-icon.svg</code><span>Rounded app icon; -square for iOS masks, -blaze alternate</span></div>
+    <div><code>brand/logo/almodeer-logo-horizontal.svg</code><span>Latin logo; -reverse for dark grounds</span></div>
+    <div><code>brand/logo/almodeer-logo-horizontal-ar.svg</code><span>Arabic logo, mark on the right; -reverse for dark</span></div>
+    <div><code>brand/logo/almodeer-logo-bilingual.svg</code><span>Mark over both names; -reverse for dark</span></div>
+    <div><code>brand/logo/almodeer-wordmark.svg</code><span>Latin wordmark; -ar for the Arabic one; -reverse for both</span></div>
+    <div><code>brand/logo/almodeer-mark.svg</code><span>Mark alone; reverse, mono black and mono white too</span></div>
+    <div><code>brand/logo/almodeer-mark-small.svg</code><span>Three-stone mark for sizes under 24 px</span></div>
+    <div><code>brand/logo/almodeer-app-icon.svg</code><span>Rounded app icon; -square for iOS masks, -blaze alternate</span></div>
     <div><code>brand/logo/favicon.svg</code><span>Switches to chalk stones in dark browser tabs</span></div>
     <div><code>brand/logo/png/</code><span>App icons 1024, 512, 192, 180; favicons 32 and 16; logo PNGs</span></div>
     <div><code>brand/tokens.css</code><span>Colours, both typefaces, radius and motion as CSS variables</span></div>
@@ -468,7 +468,7 @@ footer .mk{width:28px;color:var(--ink)}
   </div>
 </div></section>
 
-<footer class="band" style="padding-block:28px"><div class="wrap"><span class="mk">{{MARK}}</span><span>Darb brand book, second edition. The name and logo are proposals until trademark checks are done.</span></div></footer>
+<footer class="band" style="padding-block:28px"><div class="wrap"><span class="mk">{{MARK}}</span><span>Almodeer brand book, third edition. The name and logo are proposals until trademark checks are done.</span></div></footer>
 
 <script>
 {
@@ -499,14 +499,14 @@ document.addEventListener("click",async e=>{const b=e.target.closest(".copy");if
 
 /* product mock, English and Arabic */
 const UI={
- en:{dir:"ltr",logo:LOG_EN,lc:"",projects:[["o","Website relaunch",1],["g","Mobile app 2.0"],["r","Q1 hiring"],["","Brand refresh"]],ai:"Hadi",steps:"Next steps",look:"Lookout",
-  title:"Website relaunch",when:"Launch Jan 19, 62% done",nb:"Next step from Hadi",
+ en:{dir:"ltr",logo:LOG_EN,lc:"",projects:[["o","Website relaunch",1],["g","Mobile app 2.0"],["r","Q1 hiring"],["","Brand refresh"]],ai:"Almodeer",steps:"Next steps",look:"Lookout",
+  title:"Website relaunch",when:"Launch Jan 19, 62% done",nb:"Next step from almodeer",
   np:"Get Layla's sign-off on the pricing page today. It unblocks four tasks and keeps launch on Jan 19.",b1:"Ask Layla",b2:"Not now",
-  tasks:[["b","Pricing page copy, waiting on sign-off","DRB-142","LA","#F2B8A0"],["w","Design review for checkout flow","Thu","OM","#BCD3F5"],["","Migrate blog posts to the new CMS","3d 4h","SA","#C7E4CF"],["d","Homepage hero illustration","Done","YO","#F1D79B"]]},
- ar:{dir:"rtl",logo:LOG_AR,lc:"a",projects:[["o","إعادة إطلاق الموقع",1],["g","تطبيق الجوال 2.0"],["r","توظيف الربع الأول"],["","تحديث الهوية"]],ai:"هادي",steps:"الخطوات التالية",look:"المرصد",
-  title:"إعادة إطلاق الموقع",when:"الإطلاق في 19 يناير، أُنجز 62%",nb:"الخطوة التالية من هادي",
+  tasks:[["b","Pricing page copy, waiting on sign-off","MDR-142","LA","#F2B8A0"],["w","Design review for checkout flow","Thu","OM","#BCD3F5"],["","Migrate blog posts to the new CMS","3d 4h","SA","#C7E4CF"],["d","Homepage hero illustration","Done","YO","#F1D79B"]]},
+ ar:{dir:"rtl",logo:LOG_AR,lc:"a",projects:[["o","إعادة إطلاق الموقع",1],["g","تطبيق الجوال 2.0"],["r","توظيف الربع الأول"],["","تحديث الهوية"]],ai:"المدير",steps:"الخطوات التالية",look:"المرصد",
+  title:"إعادة إطلاق الموقع",when:"الإطلاق في 19 يناير، أُنجز 62%",nb:"الخطوة التالية من المدير",
   np:"اعتماد ليلى لصفحة الأسعار اليوم يفتح الطريق أمام أربع مهام، ويُبقي الإطلاق في موعده يوم 19 يناير.",b1:"مراسلة ليلى",b2:"ليس الآن",
-  tasks:[["b","نصوص صفحة الأسعار، بانتظار الاعتماد","DRB-142","ل","#F2B8A0"],["w","مراجعة تصميم صفحة الدفع","الخميس","ع","#BCD3F5"],["","نقل مقالات المدونة إلى النظام الجديد","خلال 3 أيام","س","#C7E4CF"],["d","رسمة واجهة الصفحة الرئيسية","مكتملة","ي","#F1D79B"]]}};
+  tasks:[["b","نصوص صفحة الأسعار، بانتظار الاعتماد","MDR-142","ل","#F2B8A0"],["w","مراجعة تصميم صفحة الدفع","الخميس","ع","#BCD3F5"],["","نقل مقالات المدونة إلى النظام الجديد","خلال 3 أيام","س","#C7E4CF"],["d","رسمة واجهة الصفحة الرئيسية","مكتملة","ي","#F1D79B"]]}};
 const app=document.getElementById("app");
 const show=k=>{
   const u=UI[k];app.dir=u.dir;app.lang=k;

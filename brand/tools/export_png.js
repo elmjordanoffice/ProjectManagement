@@ -5,20 +5,20 @@ const fs = require('fs'); const path = require('path');
 const L = path.join(__dirname, '..', 'logo');
 for (const f of fs.readdirSync(path.join(L, 'png'))) fs.unlinkSync(path.join(L, 'png', f));
 const jobs = [
-  ['darb-app-icon.svg', 'app-icon-1024.png', 1024, 1024],
-  ['darb-app-icon.svg', 'app-icon-512.png', 512, 512],
-  ['darb-app-icon-square.svg', 'app-icon-ios-1024.png', 1024, 1024],
-  ['darb-app-icon-square.svg', 'apple-touch-icon-180.png', 180, 180],
-  ['darb-app-icon.svg', 'icon-192.png', 192, 192],
-  ['darb-app-icon-blaze.svg', 'app-icon-blaze-1024.png', 1024, 1024],
+  ['almodeer-app-icon.svg', 'app-icon-1024.png', 1024, 1024],
+  ['almodeer-app-icon.svg', 'app-icon-512.png', 512, 512],
+  ['almodeer-app-icon-square.svg', 'app-icon-ios-1024.png', 1024, 1024],
+  ['almodeer-app-icon-square.svg', 'apple-touch-icon-180.png', 180, 180],
+  ['almodeer-app-icon.svg', 'icon-192.png', 192, 192],
+  ['almodeer-app-icon-blaze.svg', 'app-icon-blaze-1024.png', 1024, 1024],
   ['favicon.svg', 'favicon-32.png', 32, 32],
   ['favicon.svg', 'favicon-16.png', 16, 16],
-  ['darb-mark.svg', 'darb-mark-512.png', 512, 0],
-  ['darb-logo-horizontal.svg', 'darb-logo-horizontal-1600.png', 1600, 0],
-  ['darb-logo-horizontal-reverse.svg', 'darb-logo-horizontal-reverse-1600.png', 1600, 0],
-  ['darb-logo-horizontal-ar.svg', 'darb-logo-horizontal-ar-1600.png', 1600, 0],
-  ['darb-logo-horizontal-ar-reverse.svg', 'darb-logo-horizontal-ar-reverse-1600.png', 1600, 0],
-  ['darb-logo-bilingual.svg', 'darb-logo-bilingual-1200.png', 1200, 0],
+  ['almodeer-mark.svg', 'almodeer-mark-512.png', 512, 0],
+  ['almodeer-logo-horizontal.svg', 'almodeer-logo-horizontal-1600.png', 1600, 0],
+  ['almodeer-logo-horizontal-reverse.svg', 'almodeer-logo-horizontal-reverse-1600.png', 1600, 0],
+  ['almodeer-logo-horizontal-ar.svg', 'almodeer-logo-horizontal-ar-1600.png', 1600, 0],
+  ['almodeer-logo-horizontal-ar-reverse.svg', 'almodeer-logo-horizontal-ar-reverse-1600.png', 1600, 0],
+  ['almodeer-logo-bilingual.svg', 'almodeer-logo-bilingual-1200.png', 1200, 0],
 ];
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage();
