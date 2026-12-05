@@ -1,0 +1,233 @@
+# Almodeer: architecture
+
+Version 1, 5 December 2026. Facts about third-party tools were checked against their current documentation on this date; each such fact says so.
+
+## 1. Shape of the system
+
+```
+apps/app        One Expo (React Native) app: desktop and phone web now, iOS and Android later
+apps/server     One Node service: HTTP API, sign-in, file handling, and the background worker
+packages/domain Pure TypeScript: the rules of promises, confidence, readiness, the path, health
+packages/db     PostgreSQL schema, migrations, row-level security policies, seed data
+packages/ai     The AI layer behind one interface; Claude adapter; prompts; output schemas
+packages/documents  PDF and Word parsing into passages; citation verification
+packages/eval   Fictional contracts, expected extractions, the scorer
+packages/i18n   Every string in English and Arabic, shared by the app, emails and exports
+packages/tokens Design tokens generated from the brand, shared by the app and exports
+```
+
+Dependencies point inward only: `domain` depends on nothing; `db`, `ai` and `documents` depend on `domain`; `server` composes them; `app` talks to `server` through a typed client and imports `domain`, `i18n` and `tokens` for shared rules and strings. The domain never imports a framework, a database driver or an AI SDK.
+
+## 2. Stack, and why
+
+| Concern | Choice | Why |
+|---|---|---|
+| Language | TypeScript 5, `strict` everywhere | One language from database to screen; the domain is shared by server and app |
+| Package manager | pnpm workspaces | Fast, strict about undeclared dependencies |
+| App | Expo with Expo Router | The owner asked for one app. Expo produces web, iOS and Android from one codebase, with native navigation, gestures and sheets on phones, and cloud builds for the stores without a Mac (see section 2.1) |
+| API | Hono with tRPC | Small, fast, runs anywhere; tRPC gives end-to-end types to the app with no generated client |
+| Validation | Zod | One schema for API input, AI output and forms |
+| Database | PostgreSQL 16, Drizzle ORM, drizzle-kit migrations | Typed queries, plain SQL when needed, row-level security for tenant isolation |
+| Background jobs | pg-boss (queue stored in PostgreSQL) | Durable, retryable, resumable jobs without another service to run |
+| Files | S3-compatible object storage; local disk driver in development | Signed, expiring links; encryption at rest; works on any cloud |
+| Sign-in | Better Auth: Google and Microsoft providers, organisations | Works on web and Expo; sessions in our own database (see section 2.1) |
+| AI | Claude through the official Anthropic TypeScript SDK, behind `packages/ai` | Owner decision 13. Provider and model are environment settings |
+| Documents | pdf.js for PDF text with page positions; direct OOXML reading for Word | Exact text spans and clause numbers, including Word's automatic numbering |
+| Exports | `docx` for Word; HTML rendered by headless Chromium for PDF | Correct Arabic shaping and right-to-left layout in both formats |
+| Tests | Vitest, Playwright, Maestro (native, at the store gate) | Unit, integration against real PostgreSQL, end-to-end, and screenshot comparison |
+
+### 2.1 Platform facts checked on 5 December 2026
+
+The full list, with sources, is in `docs/status.md` → "Verified platform facts". The plan depends on three of them, and all three hold:
+
+- **System Liquid Glass through Expo on iOS 26 and later.** Expo SDK 58 provides `expo-glass-effect`, stable native tabs with the system glass tab bar, glass native headers, the system bottom sheet, and SwiftUI glass morphing through Expo UI.
+- **Web output.** Expo Router builds a single-page web app (`web.output: "single"`, set explicitly), which our server hosts. We do not use Expo's API routes (still beta).
+- **Cloud iOS builds without a Mac.** EAS Build runs iOS builds on cloud macOS machines.
+
+What remains to confirm on a real iPhone at the store release gate: that morphing and gesture-driven motion meet the brief's standard. If they do not, the fallback is a native SwiftUI iOS app sharing the same server, domain rules and API.
+
+## 3. Domain model
+
+Every table carries `org_id`, `created_at` and, where it can change, `updated_at` and a `version` integer for conflict detection. Identifiers are UUIDv7 (time-ordered, safe to create on a device while offline).
+
+### 3.1 Identity and tenancy
+
+| Table | Key fields |
+|---|---|
+| `organisation` | name, kind (`company` or `personal`), data region, sign-in policy |
+| `user` | email, name, locale (`en` or `ar`), appearance (`system`, `light`, `dark`). Sign-in tables (`session`, `account`, `verification`) belong to Better Auth |
+| `membership` | organisation, user, organisation role (`owner`, `admin`, `portfolio_lead`, `member`, `guest`), the party a guest represents |
+| `invitation` | organisation, email, organisation role, optional project and project role, invited by, expiry, accepted at |
+| `project_member` | project, user, project role (`manager`, `co_manager`, `team`, `sponsor`, `client_rep`, `vendor_rep`, `observer`), linked person |
+
+### 3.2 Project
+
+| Table | Key fields |
+|---|---|
+| `project` | name, short code (used in IDs such as MDR-142), phase (`initiating`, `planning`, `executing`, `closing`), delivery approach (`predictive`, `agile`, `hybrid`), planned start and finish, currency, project manager, Deputy authority (`suggest`, `act_after_approval`, `act_on_routine`) |
+| `party` | project, name, kind (`client`, `vendor`, `sponsor`, `internal`, `partner`), external or internal |
+| `person` | party, name, role title, email, optional linked user. People exist before they have accounts |
+
+### 3.3 Sources
+
+| Table | Key fields |
+|---|---|
+| `source_document` | project, kind (`contract`, `rfp`, `proposal`, `annex`, `minutes`, `message`, `answer`, `other`), title, language, file key, SHA-256, page count, status (`uploaded`, `parsing`, `parsed`, `refused`, `failed`), refusal reason, supersedes |
+| `document_text` | document, full normalised text, page start offsets |
+| `passage` | document, order, page start and end, clause reference ("4.2", "Annex B, 3"), heading, text, start and end offsets into the document text |
+| `citation` | the cited object (type and id), passage, exact quote, start and end offsets in the passage, verified at. Every fact cites through this table; a fact may cite several passages (a contradiction cites both) |
+
+### 3.4 What the contract says (Phase 1a)
+
+Each of these has the common review fields: `review_status` (`proposed`, `confirmed`, `corrected`, `rejected`), `origin` (`extracted`, `answered`, `manual`), the extraction run, and citations.
+
+| Table | Key fields |
+|---|---|
+| `deliverable` | reference, title, description, due date or due rule ("30 days after the start date") |
+| `acceptance_criterion` | deliverable, text, whether it is measurable |
+| `milestone` | title, date or date rule, deliverables |
+| `payment_term` | milestone, amount, currency, percentage, trigger, days to pay |
+| `penalty` | kind (`delay`, `performance`, `other`), rate, cap, trigger |
+| `obligation` | owed by party, owed to party, kind (`report`, `notice`, `approval`, `provide`, `confidentiality`, `other`), description, due rule, recurrence, notice period in days |
+| `finding` | kind (`gap`, `contradiction`, `ambiguity`), description, severity, status |
+| `question` | text, why it is asked, answer, answered by, answered at. An answer becomes a source document of kind `answer` so it can be cited |
+| `extraction_run` | documents, model, prompt version, status, token usage, started and finished |
+
+### 3.5 Promises
+
+| Table | Key fields |
+|---|---|
+| `promise` | owner (person), waiting on it (person or party), description, due date, status (`open`, `kept`, `missed`, `renegotiated`, `cancelled`), origin (`clause`, `meeting`, `message`, `plan`, `manual`), citations |
+| `confidence_update` | promise, level (`sure`, `likely`, `at_risk`, `will_miss`), note, by, at. Append-only: this is the confidence history |
+| `promise_dependency` | promise, depends on promise |
+
+### 3.6 Plans
+
+| Table | Key fields |
+|---|---|
+| `plan_document` | kind (charter, scope statement, schedule, communication plan, stakeholder register, responsibility matrix, risk register, budget and cash flow, resource plan, quality plan, change-control plan), approval state (`draft`, `in_review`, `approved`, `superseded`), current version |
+| `plan_version` | plan, number, content (typed sections, validated by a Zod schema per plan kind), change note, created by, approved by, approved at |
+| `plan_challenge` | plan version, section, weakness, why it matters, what usually goes wrong, suggested fix, response (`open`, `accepted`, `adjusted`, `dismissed`), reason, responded by |
+| `readiness_item` | phase, key, title, why it matters, status (`ready`, `missing`, `not_applicable`), evidence |
+
+### 3.7 Running the project
+
+| Table | Key fields |
+|---|---|
+| `risk` | title, cause, effect, likelihood, impact, owner, response, status, citations |
+| `issue` | title, description, owner, status, raised and resolved dates |
+| `decision` | question, options with consequences, chosen option, reasoning, agreed by, decided at, review date, observed outcome |
+| `change_request` | request text, classification (`in_scope`, `change`, `unclear`), clauses cited, impact, status |
+| `meeting`, `minute`, `meeting_brief` | the meeting, its approved minutes, the one-page brief prepared before it |
+| `report`, `communication` | drafts produced by the communication plan; status (`draft`, `approved`, `sent`, `cancelled`), approved by. Nothing is sent without an approval row |
+| `private_review` | project, milestone, owning PM, content. **Readable by the owning PM only** |
+| `people_prompt` | project, owning PM, person, kind (`overloaded`, `quiet`, `conversation`), reasoning, suggested opening. **Readable by the owning PM only** |
+| `assistant_action` | what Deputy did or proposed, subject, reasoning, evidence citations, model, prompt version, idempotency key. **Append-only** |
+| `assistant_action_event` | action, event (`approved`, `rejected`, `executed`, `failed`), by, at. **Append-only** |
+
+## 4. Tenant isolation and privacy in the database
+
+- The app connects as a role without `BYPASSRLS`. Migrations run as a separate owner role.
+- Each request runs in a transaction that sets `app.user_id` and `app.org_id` with `SET LOCAL`. Row-level security policies on every table compare `org_id` with `app.org_id` and check membership through `SECURITY DEFINER` functions.
+- Project visibility uses one function, `can_see_project(project_id)`. Guest visibility of promises is limited to promises whose owner or receiver belongs to the guest's party.
+- `private_review` and `people_prompt` policies allow access only when `owner_user_id = app.user_id`. There is no admin exception.
+- `assistant_action`, `assistant_action_event` and `confidence_update` have `INSERT` and `SELECT` policies only; `UPDATE` and `DELETE` are revoked from the app role.
+- Tests create two organisations and several roles and assert, for every table, that rows from the other organisation, other projects and other people's private items are invisible and unwritable.
+
+What "private to the PM" covers, stated honestly: no other user of the product, at any role, can read these rows through the product or its API. People who operate the database (the hosting provider and our own operators) could still read them, as with any server-side data, unless a customer chooses per-user encryption (backlog). The privacy notice will say exactly this.
+
+## 5. The AI layer
+
+### 5.1 One interface
+
+`packages/ai` exposes tasks, not prompts: `extractContract`, `findGapsAndContradictions`, `askQuestions`, `draftPlan`, `challengePlan`, `assessReadiness`, `draftEmail`, and later `briefMeeting`, `classifyRequest` and so on. Each task has a Zod input schema, a Zod output schema, a versioned prompt and an evaluation set. Feature code calls tasks; only the provider adapter knows about Claude.
+
+Settings come from the environment: `AI_PROVIDER=anthropic`, `AI_MODEL=claude-opus-5-5`, `AI_EFFORT` per task. The Anthropic SDK reads `ANTHROPIC_API_KEY` from the environment, never from code or the database.
+
+Current API facts (checked 5 December 2026 against the Anthropic SDK reference):
+
+- The model is `claude-opus-5-5`, with adaptive thinking. Its default effort is `medium`, so every task sets effort explicitly (extraction and plan challenges `high`; short drafts `medium`).
+- Responses are validated against a schema with structured outputs (`messages.parse` with a Zod schema), then validated again by our own code.
+- Requests enable server-side fallbacks (`fallbacks: "default"`), which retries on another model if a safety classifier declines a request. Every response is checked for a refusal before it is read.
+- Long documents are streamed, and the document part of the prompt is cached so several tasks over the same contract cost less.
+
+### 5.2 Citations we can prove
+
+Claude's built-in citation feature cannot be combined with structured outputs, and its page-level citations for PDFs are not precise enough for "nothing invented". So citations are ours:
+
+1. `packages/documents` splits every document into numbered passages with exact offsets (section 6).
+2. The prompt gives Claude the passages, each with its identifier and clause reference.
+3. The output schema requires, for every extracted item, one or more `{ passageId, quote }` pairs.
+4. Code checks that each quote appears word for word in that passage, after Unicode normalisation (NFC), whitespace folding and removal of Arabic tatweel. Matching records exact offsets.
+5. An item whose quote cannot be found is **rejected**, logged with the run, and counted against citation accuracy in evaluation. It is never shown as a fact.
+
+Numbers (amounts, percentages, dates, day counts) must also appear in the quoted text, or the item is marked "needs confirmation" with the reason shown.
+
+### 5.3 Evaluation
+
+- `packages/eval` holds at least ten fictional contracts written for the purpose: different sectors, lengths, both languages, with deliberate gaps and contradictions. Each has hand-written expected items with expected passages.
+- The scorer measures, per item kind, precision and recall of extracted items (matched on normalised fields) and citation correctness (quote verified, and the cited passage is the expected one or an accepted alternative).
+- **In CI**, model responses are replayed from recordings keyed by a hash of the prompt version, input and model, so builds are fast, free and repeatable. Any change to a prompt or schema changes the hash; the build then fails until the recordings are refreshed with a live run, and the refreshed scores must meet the thresholds in `packages/eval/thresholds.json`.
+- **Nightly** (and on demand), the same set runs live against the model and fails if any score falls below its threshold.
+
+### 5.4 Deputy's actions
+
+Every Deputy action is idempotent (keyed by task, subject and input hash), written to `assistant_action` with its reasoning and evidence before anything happens, and executed only when the project's authority level and the action's audience allow it. External communication always requires an approval event from the PM.
+
+## 6. Document pipeline
+
+1. **Upload.** The file goes to object storage under its SHA-256; the same file uploaded twice is stored once. Maximum 50 MB and 600 pages per file.
+2. **Parse** (background job, resumable):
+   - **PDF:** pdf.js reads the text layer page by page with positions. A page with no text layer marks the document as scanned; the document is refused with the explanation "This file is a scan. Almodeer needs a digital PDF or Word file." Right-to-left runs are reordered into logical order before storage, and checked against a known Arabic sample in tests.
+   - **Word:** the document XML is read directly so that automatic clause numbering ("4.2", "المادة 5") is reconstructed exactly, which plain-text converters lose.
+3. **Segment:** clause headings and numbering patterns in both languages split the text into passages; each keeps page, clause reference and offsets.
+4. **Extract** (background job): AI tasks run over the passages; results are verified (section 5.2) and stored as `proposed` for review.
+
+Each step records its state, so a failed job resumes from the last completed step instead of starting again.
+
+## 7. Offline and sync
+
+The server is the source of truth. The app keeps a persistent local cache of everything the person can see (IndexedDB on web, SQLite on phones) and an outbox of changes made while offline.
+
+- Every change carries a client-generated id, an idempotency key and the `version` it was based on.
+- Append-only changes (confidence updates, approvals, comments, captured notes) always merge.
+- Edits to the same field of the same object made on two devices are detected by version. The person sees both values and chooses; nothing is overwritten silently.
+- Offline read on web arrives with Phase 0's data layer; offline capture and approve arrive with the store release gate.
+
+## 8. Files, exports and email
+
+- Files are stored encrypted at rest. Every download is a signed link valid for five minutes, issued after a permission check.
+- Word exports use the `docx` library with right-to-left paragraphs for Arabic. PDF exports render an HTML template in headless Chromium, which shapes Arabic correctly.
+- Nothing is emailed from the product until Phase 3, and even then only after an approval event.
+
+## 9. Security and privacy
+
+- Encryption in transit (TLS) and at rest (database and storage encryption).
+- Secrets only in environment variables or the host's secret store. No secrets in the repository.
+- **No contract text in logs.** Logs carry ids, sizes and timings only; a lint rule and a test guard the logger.
+- Full audit of sign-in, membership changes, approvals and Deputy actions.
+- Confidence and workload data exist to help the person and the PM. There are no individual productivity scores and no hidden tracking.
+- The data sent to Claude for processing is the document text and the minimum project context a task needs. The privacy notice names Anthropic as a processor and says where processing happens.
+
+## 10. Hosting (recommendation)
+
+- One container image runs the API, serves the web app, and runs the worker as a second process. PostgreSQL and object storage are managed services.
+- Recommended: AWS in the region nearest the first customer (for a Gulf company, `me-central-1` in the UAE), using ECS Fargate for the containers, RDS for PostgreSQL with encryption, S3 with KMS encryption, and Secrets Manager. The design uses only portable pieces (a container, PostgreSQL, the S3 API), so another cloud or a customer's own region needs no code changes.
+- A customer can keep stored data in a chosen region by deploying the same image there. AI processing happens where the AI provider runs it; this is stated in the privacy notice and revisited if a customer requires in-region processing.
+- Development and all tests run in this repository's container: a local PostgreSQL 16 cluster and the local storage driver.
+
+## 11. Testing and quality gates
+
+- **Unit:** every rule in `packages/domain` and the citation verifier.
+- **Integration:** every API flow against a real PostgreSQL database, including the isolation tests in section 4.
+- **End-to-end:** Playwright on the web build for the critical journeys of each phase, at phone, tablet and desktop sizes, in both languages and both appearances.
+- **Visual regression:** Playwright screenshot comparison for core screens.
+- **Accessibility:** automated checks (axe) on every screen in the end-to-end run, plus manual screen-reader passes recorded in the design review.
+- **AI evaluation:** section 5.3.
+- **CI** runs type checks, lint, unit, integration, end-to-end, visual and evaluation (replay). Nothing is skipped; a failure blocks the phase.
+
+## 12. Repository conventions
+
+- Small commits with a described purpose.
+- No TODOs, dead code or placeholder text in a finished phase.
+- Every user-facing string lives in `packages/i18n` in both languages, reviewed together.
