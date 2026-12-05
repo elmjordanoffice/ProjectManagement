@@ -1,27 +1,37 @@
 # Almodeer: status
 
-Updated 5 December 2026.
+Updated 5 December 2026 (version 2 redesign).
 
 ## Where we are
 
-The plan is written (`prd.md`, `architecture.md`, `design-system.md`, `pmi-alignment.md`, this file). The brief asks me to stop for review here; the owner's answer to question 17 was "keep working until done", so Phase 0 (foundation) starts now. The owner can still redirect anything below, and the open decisions are listed so they can be answered at any point.
+Phase 0 (foundation) is built and the interface has been redesigned at the owner's request (design system version 2, the "lit canvas"). The remaining Phase 0 work is the CI workflow and the Phase 0 report. The owner can still redirect anything below, and the open decisions can be answered at any point.
 
 ## Done
 
 - Brand: name, logo, palette, type, app icons and brand book (`brand/`).
 - Plan documents.
 - Research, with sources: PMBOK Guide Eighth Edition structure (`pmi-alignment.md`), Apple's guidelines and Liquid Glass (`design-system.md`), the Expo, Better Auth and Anthropic platform facts below.
+- Phase 0, built and tested:
+  - the monorepo;
+  - the database with row-level security and isolation tests;
+  - the API server with sign-in, roles and invitations;
+  - the app shell and Phase 0 screens for phone, tablet and desktop, in English and Arabic, light and dark;
+  - the tests: 141 unit and database tests, 10 browser journeys, axe on every screen in both languages and appearances, and the 120-image screenshot matrix.
+- Design system version 2: after Phase 0 the owner found the interface boring and pointed to a frosted-glass floating sidebar.
+  - The redesign adds a lit canvas, floating glass navigation with an icon rail, bento cards, display titles, a "next step" spotlight, identity colours for projects and parties, and entrance motion.
+  - Before and after screenshots and the five-question review: `design-review/phase-0/`.
 
 ## In progress
 
-- Phase 0: foundation.
+- Phase 0: the CI workflow and the Phase 0 report.
 
 ## Open decisions for the owner
 
 | # | Question | My recommendation | Until decided |
 |---|---|---|---|
 | 1 | On iPhone, the brief puts Deputy as a centre button in the tab bar. Apple's system tab bar (the one with real Liquid Glass) cannot hold a centre action | Put Deputy in the tab bar's bottom accessory: a glass strip above the tabs, tap to open, hold to talk (`design-system.md` 8.2) | Web and Android are built with the centre button as asked; iOS is decided before the store release gate |
-| 2 | Five brand colour uses fail contrast (`design-system.md` 3.3) | Use the proposed shade for each failing use only: link text #0066CC on light grounds, muted text #636366 on fills, red text #FF6961 in dark, green text #167A39 / #30D158, an amber stone edge #9A6700 | The proposed shades are used |
+| 2 | Five brand colour uses fail contrast (`design-system.md` 3.3) | Use the proposed shade for each failing use only: link text #0066CC on light grounds, red text #FF6961 in dark, green text #167A39 / #30D158, an amber stone edge #9A6700, and muted text #636366 in light appearance. Version 2 widened that last use: graphite (#6E6E73) on the lit canvas measures 3.89:1, so all muted text in light appearance uses #636366 | The proposed shades are used |
+| 3 | The brief lists glass, blur, gradients and shadow as decoration among the things not to do; the owner's redesign request asks for a frosted-glass look | Keep version 2 as built: glass only on navigation and menus, content always on solid cards, every text colour measured over the worst point beneath it with the build failing below 4.5:1, and solid fallbacks under Reduce Transparency and Increase Contrast (`design-system.md` 2.1) | Version 2 is used |
 
 ## Decisions made, and why
 
@@ -49,6 +59,7 @@ The plan is written (`prd.md`, `architecture.md`, `design-system.md`, `pmi-align
 | Apple Developer Program and Google Play accounts | Owner | Store release gate |
 | An iPhone or iOS simulator to verify glass, morphing and gestures | Expo cloud builds plus the owner's device | Store release gate |
 | Exact wording of the six PMBOK principles | A copy of the guide | Before any principle is quoted (none is quoted today) |
+| Manual screen reader passes (VoiceOver on macOS and iOS, NVDA on Windows) to add to the automated axe checks | A Mac and a Windows machine; I can script VoiceOver on a Mac attached to this session | Phase 0 report |
 
 ## Verified platform facts
 
