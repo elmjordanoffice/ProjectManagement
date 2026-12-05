@@ -1,54 +1,64 @@
-/* Almodeer design tokens, v3
+/* Almodeer design tokens, v4
    Import once at the app root. Light is the default; dark follows the
-   system, or set data-theme="dark" / "light" on <html> to force one. */
+   system, or set data-theme="dark" / "light" on <html> to force one.
+   Native apps: use the platform's system font instead of the web fonts below. */
 
-@import url("https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap");
 
 :root {
-  /* Brand colours (fixed) */
-  --almodeer-basalt: #1B1D20;
-  --almodeer-granite: #4A4F57;
-  --almodeer-slate: #8A9099;
-  --almodeer-limestone: #EAE7E1;
-  --almodeer-chalk: #F6F4F0;
-  --almodeer-night: #141517;
-  --almodeer-blaze: #FF5A1F;   /* the AI stone: fills, never small text on light */
-  --almodeer-ember: #B53A0A;   /* orange text and links on light grounds */
+  /* Neutrals (fixed) */
+  --almodeer-white: #FFFFFF;
+  --almodeer-cloud: #F5F5F7;
+  --almodeer-hairline: #D2D2D7;
+  --almodeer-silver: #86868B;
+  --almodeer-graphite: #6E6E73;
+  --almodeer-ink: #1D1D1F;
+  --almodeer-night: #1C1C1E;
+  --almodeer-black: #000000;
 
-  /* Status */
-  --almodeer-moss: #2E7D52;    /* done, on track */
-  --almodeer-tarn: #2B63D9;    /* info, links, selection */
-  --almodeer-ochre: #B97A0E;   /* at risk: fills and icons, basalt text on top */
-  --almodeer-garnet: #C42B45;  /* blocked, destructive */
+  /* Orange: for almodeer, the AI, only */
+  --almodeer-orange: #FF5F1A;         /* the AI stone: fills and marks, never body text */
+  --almodeer-orange-deep: #C2410C;    /* orange text and links on light grounds, 5.2:1 */
+  --almodeer-orange-bright: #FF7A3D;  /* orange text and links on dark grounds, 8.1:1 */
+  --almodeer-glow: linear-gradient(120deg, #FFB23F, #FF5F1A 55%, #F2386B);  /* AI moments only */
+
+  /* Status: small stones, always next to a text label */
+  --almodeer-green: #1E9E4A;  /* done, on track */
+  --almodeer-blue: #0071E3;   /* links, selection, focus */
+  --almodeer-amber: #E8A100;  /* at risk: fills only */
+  --almodeer-red: #D92D3A;    /* blocked, destructive */
 
   /* Semantic roles, light */
-  --bg: var(--almodeer-limestone);
-  --surface: var(--almodeer-chalk);
-  --surface-raised: #FFFFFF;
-  --ink: var(--almodeer-basalt);
-  --ink-muted: var(--almodeer-granite);
-  --ink-faint: var(--almodeer-slate);
-  --line: #D2CEC6;
-  --accent: var(--almodeer-blaze);
-  --accent-ink: var(--almodeer-ember);
-  --on-accent: var(--almodeer-basalt);  /* 5.4:1; white on blaze fails */
+  --bg: var(--almodeer-white);
+  --surface: var(--almodeer-cloud);
+  --surface-raised: var(--almodeer-white);
+  --fill: #E8E8ED;
+  --ink: var(--almodeer-ink);
+  --ink-muted: var(--almodeer-graphite);
+  --line: var(--almodeer-hairline);
+  --button: var(--almodeer-ink);
+  --on-button: var(--almodeer-white);
+  --accent: var(--almodeer-orange);
+  --accent-ink: var(--almodeer-orange-deep);
+  --link: var(--almodeer-blue);
 
   /* Type */
-  --font-sans: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-arabic: "IBM Plex Sans Arabic", "Figtree", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
-  --text-display: 800 52px/1.05 var(--font-sans);
-  --text-heading: 700 32px/1.1 var(--font-sans);
-  --text-title: 700 20px/1.3 var(--font-sans);
-  --text-body: 400 16px/1.55 var(--font-sans);
-  --text-label: 600 13px/1.3 var(--font-sans);
-  --tracking-tight: -0.02em;   /* Latin only: never track Arabic */
-  --text-body-ar: 400 17px/1.7 var(--font-arabic);
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-arabic: "IBM Plex Sans Arabic", "Inter", system-ui, sans-serif;
+  --text-display: 700 56px/1.05 var(--font-sans);
+  --text-heading: 700 34px/1.1 var(--font-sans);
+  --text-title: 600 21px/1.3 var(--font-sans);
+  --text-body: 400 17px/1.5 var(--font-sans);
+  --text-label: 500 13px/1.35 var(--font-sans);
+  --tracking-display: -0.035em;   /* Latin only: never track Arabic */
+  --tracking-heading: -0.025em;
+  --text-body-ar: 400 18px/1.75 var(--font-arabic);
+  --numbers: tabular-nums;        /* IDs, durations, figures in columns */
 
-  /* Shape: soft, like river stones */
-  --radius-s: 10px;
+  /* Shape */
+  --radius-s: 9px;
   --radius-m: 16px;
-  --radius-l: 24px;
+  --radius-l: 22px;
   --radius-xl: 28px;
   --radius-pill: 999px;
   --stone: 50%;            /* status markers and avatars are stones, not circles */
@@ -57,34 +67,40 @@
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
   --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 64px;
 
-  /* Motion: the stack. Stones drop in base first, top stone last. */
-  --ease-settle: cubic-bezier(.2, .9, .25, 1.15);
-  --dur-stone: 750ms;
-  --stagger-stone: 180ms;
+  /* Motion: stones drop in base first, the orange stone last */
+  --ease-settle: cubic-bezier(.32, .72, 0, 1);
+  --dur-stone: 800ms;
+  --stagger-stone: 160ms;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: var(--almodeer-night);
-    --surface: #1E2024;
-    --surface-raised: #26292E;
-    --ink: #F1EEE8;
-    --ink-muted: #A6ABB3;
-    --ink-faint: #6B7079;
-    --line: #34373C;
-    --accent-ink: #FF7A45;
+    --bg: var(--almodeer-black);
+    --surface: var(--almodeer-night);
+    --surface-raised: #2C2C2E;
+    --fill: #2C2C2E;
+    --ink: var(--almodeer-cloud);
+    --ink-muted: #A1A1A6;
+    --line: #38383A;
+    --button: var(--almodeer-cloud);
+    --on-button: var(--almodeer-ink);
+    --accent-ink: var(--almodeer-orange-bright);
+    --link: #409CFF;
   }
 }
 :root[data-theme="dark"] {
-  --bg: var(--almodeer-night);
-  --surface: #1E2024;
-  --surface-raised: #26292E;
-  --ink: #F1EEE8;
-  --ink-muted: #A6ABB3;
-  --ink-faint: #6B7079;
-  --line: #34373C;
-  --accent-ink: #FF7A45;
+  --bg: var(--almodeer-black);
+  --surface: var(--almodeer-night);
+  --surface-raised: #2C2C2E;
+  --fill: #2C2C2E;
+  --ink: var(--almodeer-cloud);
+  --ink-muted: #A1A1A6;
+  --line: #38383A;
+  --button: var(--almodeer-cloud);
+  --on-button: var(--almodeer-ink);
+  --accent-ink: var(--almodeer-orange-bright);
+  --link: #409CFF;
 }
 
 /* Arabic: set lang="ar" dir="rtl" on the element (or <html>) and the type follows */
-:lang(ar) { font-family: var(--font-arabic); line-height: 1.7; letter-spacing: 0; }
+:lang(ar) { font-family: var(--font-arabic); line-height: 1.75; letter-spacing: 0; }

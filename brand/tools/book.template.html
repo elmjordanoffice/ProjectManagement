@@ -6,315 +6,335 @@
 <title>Almodeer brand book</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE occasion: a bilingual brand reveal, calm and sure of itself
-   IDEA a trail guide's specimen plate: the logo drawn large, each stone labelled in English and Arabic
-   PICTURE the stone mark stacking itself, leader lines naming what each stone stands for
-   COLOUR limestone ground, basalt ink, blaze orange only for the AI stone and what it points at, chalk panels; night is basalt
-   TYPE Figtree 800 + IBM Plex Sans Arabic; JetBrains Mono only for colour values and IDs
-   LAYOUT English from the left edge, Arabic from the right edge, the plate full width beneath; phone: stacked */
-:root{color-scheme:light dark;--bg:light-dark(#EAE7E1,#141517);--panel:light-dark(#F6F4F0,#1E2024);--ink:light-dark(#1B1D20,#F1EEE8);--muted:light-dark(#4A4F57,#A6ABB3);--line:light-dark(#D2CEC6,#34373C);--ember:light-dark(#B53A0A,#FF7A45);--blaze:#FF5A1F;--ar:"IBM Plex Sans Arabic",Figtree,system-ui,sans-serif}
+/* VOICE occasion: a flagship product page for a brand, quiet and certain
+   IDEA a launch page: one object lit on a clean ground, short bold lines, rounded tiles
+   PICTURE the stone mark rendered with depth, stacking itself, hairline callouts naming each stone
+   COLOUR white and cloud grey grounds, near-black ink, graphite for second lines; orange and its glow only for the AI; night is pure black
+   TYPE Inter 700 with tight tracking + IBM Plex Sans Arabic
+   LAYOUT hero tile full width: both wordmarks, bilingual headline, the mark with callouts beneath; phone: stacked, legend under */
+:root{color-scheme:light dark;--bg:light-dark(#FFFFFF,#000000);--alt:light-dark(#F5F5F7,#0E0E0F);--tile:light-dark(#FFFFFF,#1C1C1E);--tile2:light-dark(#F5F5F7,#1C1C1E);--ink:light-dark(#1D1D1F,#F5F5F7);--muted:light-dark(#6E6E73,#A1A1A6);--line:light-dark(#D2D2D7,#38383A);--fill:light-dark(#E8E8ED,#2C2C2E);--oink:light-dark(#C2410C,#FF7A3D);--orange:#FF5F1A;--glow:linear-gradient(120deg,#FFB23F,#FF5F1A 55%,#F2386B);--s1:light-dark(#56565B,#FFFFFF);--s2:light-dark(#1D1D1F,#AEAEB2);--btn:light-dark(#1D1D1F,#F5F5F7);--onbtn:light-dark(#FFFFFF,#1D1D1F);--edge:light-dark(transparent,#2C2C2E);--ar:"IBM Plex Sans Arabic",Inter,system-ui,sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:72px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
-[lang=ar]{font-family:var(--ar);line-height:1.7}
-h1,h2,h3{margin:0;line-height:1.05;letter-spacing:-.02em;text-wrap:balance}
-h2{font-size:clamp(32px,4.4vw,48px);font-weight:800;max-width:18ch}
-h3{font-size:20px;font-weight:700;letter-spacing:-.01em}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+[lang=ar]{font-family:var(--ar);line-height:1.7;letter-spacing:0}
+h1,h2,h3{margin:0;letter-spacing:-.03em;text-wrap:balance}
+h2{font-size:clamp(32px,4.4vw,52px);font-weight:700;line-height:1.08;max-width:20ch}
+h2 span{color:var(--muted)}
+h3{font-size:21px;font-weight:600;letter-spacing:-.015em;line-height:1.25}
 p{margin:0}
-a{color:var(--ember)}
+a{color:var(--oink)}
 svg .st{fill:currentColor}
-svg .top{fill:var(--top,#FF5A1F)}
+svg .top{fill:var(--top,#FF5F1A)}
+svg .s1{stop-color:var(--s1)}
+svg .s2{stop-color:var(--s2)}
 .logo svg,.lk svg,.sk svg,.mk svg,.box svg,.fav svg,.space svg,.wm svg{display:block;width:100%;height:auto}
-.band{padding-block:clamp(36px,5vw,72px);padding-inline:max(5vw,16px)}
-.wrap{max-width:1240px;margin:0 auto}
-.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
-.lede{font-size:17px;color:var(--muted);max-width:62ch}
+.band{padding-block:clamp(48px,7vw,104px);padding-inline:max(5vw,16px)}
+.alt{background:var(--alt)}
+.wrap{max-width:1180px;margin:0 auto}
+.num{font-variant-numeric:tabular-nums}
+.lede{font-size:19px;line-height:1.5;color:var(--muted);max-width:56ch}
 .lede q{color:var(--ink);font-weight:600;quotes:none}
-.sect-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 48px;align-items:end;margin-bottom:36px}
-@media(max-width:760px){.sect-head{grid-template-columns:1fr}}
-.ari{font-family:var(--ar);font-weight:600;color:var(--muted);margin-inline-start:8px}
+.sect-head{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:end;gap:18px 56px;margin-bottom:clamp(32px,4vw,52px)}
+@media(max-width:860px){.sect-head{grid-template-columns:1fr}}
+.ari{font-family:var(--ar);font-weight:500;color:var(--muted);margin-inline-start:8px}
+.t{background:var(--tile);border-radius:28px;padding:clamp(22px,3vw,36px);box-shadow:inset 0 0 0 1px var(--edge)}
 
-/* top bar */
-.bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-.bar .wrap{display:flex;align-items:center;gap:28px;padding:12px max(5vw,16px)}
-.bar .logo{width:150px;flex:none;color:var(--ink);display:block}
-.scroll{overflow-x:auto;display:flex;gap:4px;scrollbar-width:none}
-.scroll a{flex:none;color:var(--muted);text-decoration:none;font-weight:600;font-size:15px;padding:10px 12px;border-radius:999px}
-.scroll a:hover,.scroll a:focus-visible{color:var(--ink);background:var(--panel);outline:none}
-@media(max-width:900px){.bar{position:static}}
+/* nav */
+.bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.bar .wrap{display:flex;align-items:center;gap:20px;height:52px;padding-inline:max(5vw,16px);max-width:calc(1180px + 10vw)}
+.bar .logo{width:104px;flex:none;color:var(--ink);display:block}
+.scroll{overflow-x:auto;display:flex;gap:2px;scrollbar-width:none;margin-inline-start:auto}
+.scroll a{flex:none;color:var(--muted);text-decoration:none;font-size:14px;padding:8px 10px;border-radius:999px}
+.scroll a:hover,.scroll a:focus-visible{color:var(--ink);outline:none}
+@media(max-width:700px){.bar .logo{width:88px}.scroll a{padding:8px 7px}}
+@media(max-width:560px){.scroll{display:none}}
 
 /* hero */
-.hero .head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 56px;align-items:end;margin-bottom:28px}
-.hero .wm{color:var(--ink);width:min(100%,540px);margin-bottom:22px}
-.hero .wm.a{width:calc(min(100%,540px) * {{ARRATIO}})}
-.hero .side-ar{direction:rtl;text-align:right;display:grid;justify-items:start}
-.hero .say{font-size:clamp(22px,2.4vw,30px);font-weight:600;line-height:1.2;letter-spacing:-.015em;max-width:22ch;text-wrap:balance}
-.hero .say b{font-weight:800}
-.hero .say[lang=ar]{letter-spacing:0;line-height:1.5;max-width:24ch}
-.hero .ed{margin-top:14px;color:var(--muted);font-size:15px}
-@media(max-width:760px){.hero .head{grid-template-columns:1fr}}
-.plate{position:relative;height:500px;background:var(--panel);border:1px solid var(--line);border-radius:28px;overflow:hidden}
-.plate .art{position:absolute;color:var(--ink)}
+.hero{padding-top:16px}
+.stage{background:var(--alt);border-radius:32px;padding:clamp(36px,5vw,64px) clamp(16px,3vw,40px) 0;text-align:center;box-shadow:inset 0 0 0 1px var(--edge)}
+.marks{display:flex;justify-content:center;align-items:flex-start;gap:clamp(18px,3vw,32px);color:var(--ink);margin-bottom:clamp(22px,3vw,34px)}
+.marks .wm{width:clamp(150px,22vw,250px)}
+.marks .wm.a{width:calc(clamp(150px,22vw,250px) * {{ARRATIO}})}
+.marks i{width:1px;align-self:stretch;max-height:54px;background:var(--line)}
+.stage h1{font-size:clamp(36px,5.6vw,64px);font-weight:700;line-height:1.04;letter-spacing:-.04em}
+.h1ar{font-size:clamp(30px,4.4vw,50px);font-weight:700;line-height:1.35;margin-top:4px}
+.sub{margin:14px auto 0;font-size:clamp(17px,1.7vw,21px);color:var(--muted);max-width:40ch;text-wrap:balance}
+.plate{position:relative;height:400px;margin-top:8px}
+.plate .art{position:absolute}
 .plate .art svg{width:100%;height:100%;display:block;overflow:visible}
 .plate .lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.plate .lines line{stroke:var(--muted);stroke-width:1.25}
-.plate .lines circle{fill:var(--ink)}
-.plate .lines .hot line{stroke:var(--blaze)}
-.plate .lines .hot circle{fill:var(--blaze)}
-.call{position:absolute;width:240px;transform:translateY(-50%);font-size:15px;line-height:1.4;color:var(--muted)}
-.call b{display:block;color:var(--ink);font-size:17px;margin-bottom:2px}
+.plate .lines line{stroke:var(--line);stroke-width:1}
+.plate .lines circle{fill:var(--muted)}
+.plate .lines .hot line{stroke:var(--orange)}
+.plate .lines .hot circle{fill:var(--orange)}
+.call{position:absolute;width:240px;transform:translateY(-50%);font-size:15px;line-height:1.4;color:var(--muted);text-align:left}
+.call b{display:block;color:var(--ink);font-size:17px;font-weight:600;margin-bottom:2px}
 .call.l{text-align:right}
-.call.hot b{color:var(--ember)}
-.turn{position:absolute;left:24px;bottom:22px;display:flex;gap:14px;align-items:center;max-width:300px;font-size:14px;line-height:1.4;color:var(--muted)}
-.turn i{flex:none;width:52px;height:46px;color:var(--ink);transform:rotate(90deg)}
-.turn i svg{width:100%;height:100%}
-.replay{position:absolute;right:16px;bottom:16px;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px Figtree,sans-serif;cursor:pointer}
-.replay:hover{border-color:var(--ink)}
-.replay:focus-visible,.copy:focus-visible,.seg button:focus-visible{outline:3px solid var(--blaze);outline-offset:2px}
-.legend{display:none;margin-top:18px;gap:14px}
+.call.hot b{color:var(--oink)}
+.turn{position:absolute;right:60px;bottom:22px;display:flex;gap:12px;align-items:center;max-width:280px;font-size:14px;line-height:1.4;color:var(--muted);text-align:left}
+.turn i{flex:none;width:44px;height:40px;color:var(--muted);transform:rotate(90deg)}
+.turn i svg{width:100%;height:100%;--top:var(--muted)}
+.replay{position:absolute;right:4px;bottom:20px;width:44px;height:44px;border-radius:50%;border:0;background:var(--fill);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.replay svg{width:18px;height:18px}
+.replay:hover{background:var(--line)}
+.replay:focus-visible,.copy:focus-visible,.seg button:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.legend{display:none;margin-top:18px;gap:14px;padding-inline:4px}
 .legend div{display:grid;grid-template-columns:22px minmax(0,1fr);gap:12px;align-items:start;font-size:15px;color:var(--muted)}
-.legend b{display:block;color:var(--ink)}
+.legend b{display:block;color:var(--ink);font-weight:600}
 .legend i{width:22px;height:14px;border-radius:50%;background:var(--ink);margin-top:5px}
-.legend .hot i{background:var(--blaze)}
-@keyframes drop{0%{transform:translateY(-70px);opacity:0}60%{opacity:1}100%{transform:none;opacity:1}}
-.plate.go .art path{animation:drop .75s cubic-bezier(.2,.9,.25,1.15) both;transform-box:fill-box}
-.plate.go .art path:nth-child(2){animation-delay:.18s}
-.plate.go .art path:nth-child(3){animation-delay:.36s}
-.plate.go .art path:nth-child(4){animation-delay:.62s}
-@media(prefers-reduced-motion:reduce){.plate.go .art path{animation:none}}
-@media(max-width:860px){.plate{height:380px}.call,.plate .lines,.turn{display:none}.legend{display:grid}.replay{top:14px;bottom:auto}}
+.legend .hot i{background:var(--glow)}
+@keyframes drop{0%{transform:translateY(-60px);opacity:0}55%{opacity:1}100%{transform:none;opacity:1}}
+.plate.go .art g.s{animation:drop .8s cubic-bezier(.32,.72,0,1) both}
+.plate.go .art g.s:nth-of-type(2){animation-delay:.16s}
+.plate.go .art g.s:nth-of-type(3){animation-delay:.32s}
+.plate.go .art g.s:nth-of-type(4){animation-delay:.56s}
+@media(prefers-reduced-motion:reduce){.plate.go .art g.s{animation:none}}
+@media(max-width:860px){.plate{height:300px}.call,.plate .lines,.turn{display:none}.legend{display:grid}}
 
 /* name */
-.dict{background:var(--ink);color:var(--bg);border-radius:28px;padding:clamp(24px,3.5vw,44px);display:grid;gap:18px;align-content:start}
+.name-grid{display:grid;gap:20px}
+.dict{background:light-dark(#000,#1C1C1E);color:#F5F5F7;border-radius:28px;padding:clamp(24px,3.5vw,48px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 56px;align-items:start}
+.dict .col{display:grid;gap:18px}
+@media(max-width:760px){.dict{grid-template-columns:1fr}}
 .dict .w{display:flex;align-items:baseline;gap:20px;flex-wrap:wrap}
-.dict .w span{font-size:clamp(44px,6vw,68px);font-weight:800;letter-spacing:-.03em;line-height:1}
-.dict .w span[lang=ar]{font-weight:700;letter-spacing:0;line-height:1.2}
-.dict .pr{opacity:.75;font-size:17px}
-.dict p{font-size:18px;line-height:1.5;max-width:46ch}
-.prov{border-inline-start:3px solid var(--blaze);padding-inline-start:16px;display:grid;gap:2px}
-.prov [lang=ar]{font-size:clamp(24px,2.6vw,30px);font-weight:700;text-align:left}
-.prov span{opacity:.75;font-size:16px}
-.dict ul{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:12px}
-.dict li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:12px;font-size:16px}
-.dict li::before{content:"";width:18px;height:12px;border-radius:50%;background:var(--blaze);margin-top:6px}
-.dict li b{display:block}
-.name-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:28px;align-items:start}
-@media(max-width:900px){.name-grid{grid-template-columns:1fr}}
+.dict .w span{font-size:clamp(44px,6vw,64px);font-weight:700;letter-spacing:-.04em;line-height:1}
+.dict .w span[lang=ar]{letter-spacing:0;line-height:1.2}
+.dict .pr{color:#A1A1A6;font-size:16px}
+.dict p{font-size:19px;line-height:1.45;max-width:40ch}
+.prov{display:grid;gap:2px;padding:16px 18px;border-radius:18px;background:#1C1C1E;background:light-dark(#1C1C1E,#2C2C2E)}
+.prov [lang=ar]{font-size:clamp(24px,2.6vw,30px);font-weight:700;text-align:left;background:var(--glow);-webkit-background-clip:text;background-clip:text;color:transparent}
+.prov span{color:#A1A1A6;font-size:16px}
+.dict ul{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:12px}
+.dict li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:12px;font-size:16px;color:#A1A1A6}
+.dict li::before{content:"";width:18px;height:12px;border-radius:50%;background:var(--glow);margin-top:6px}
+.dict li b{display:block;color:#F5F5F7;font-weight:600}
 table{width:100%;border-collapse:collapse;font-size:15px}
-th{text-align:left;font-weight:600;color:var(--muted);padding:10px 12px;border-bottom:1px solid var(--ink)}
+th{text-align:left;font-weight:500;color:var(--muted);font-size:14px;padding:0 12px 10px;border-bottom:1px solid var(--line)}
 td{padding:14px 12px;border-bottom:1px solid var(--line);vertical-align:top}
-td:first-child{font-weight:800;font-size:18px;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td:first-child{font-weight:600;font-size:17px;white-space:nowrap}
 td.arn{font-family:var(--ar);font-size:20px;font-weight:600;white-space:nowrap;line-height:1.3}
-tr.pick td{background:color-mix(in srgb,var(--blaze) 12%,transparent)}
-.tag{display:inline-block;margin-left:8px;font:700 12px Figtree,sans-serif;background:var(--blaze);color:#1B1D20;border-radius:999px;padding:3px 9px;vertical-align:middle}
-.vocab{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:16px;margin-top:28px}
-.vocab div{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px 20px}
-.vocab b{display:flex;justify-content:space-between;gap:10px;font-size:19px;margin-bottom:4px}
+.tag{display:inline-block;margin-left:8px;font:600 12px Inter,sans-serif;background:var(--btn);color:var(--onbtn);border-radius:999px;padding:3px 9px;vertical-align:middle}
+.vocab{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:20px;margin-top:20px}
+.vocab .t{padding:24px}
+.vocab b{display:flex;justify-content:space-between;gap:10px;font-size:19px;font-weight:600;letter-spacing:-.01em;margin-bottom:6px}
 .vocab b span{font-family:var(--ar);font-weight:600}
 .vocab p{color:var(--muted);font-size:15px}
-.note{margin-top:20px;font-size:15px;color:var(--muted)}
-@media(max-width:600px){table{font-size:14px}th,td{padding:8px 6px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:grid;grid-template-columns:7rem minmax(0,1fr);gap:10px;border:0;padding:3px 6px}.stack td::before{content:attr(data-l);color:var(--muted);font-weight:600;font-size:13px;font-family:Figtree,sans-serif}.stack td:first-child{display:block}.stack td:first-child::before{content:none}}
+.note{margin-top:18px;font-size:15px;color:var(--muted)}
+@media(max-width:600px){table{font-size:14px}th,td{padding:8px 6px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack tr:last-child{border-bottom:0}.stack td{display:grid;grid-template-columns:7rem minmax(0,1fr);gap:10px;border:0;padding:3px 6px}.stack td::before{content:attr(data-l);color:var(--muted);font-weight:500;font-size:13px;font-family:Inter,sans-serif}.stack td:first-child{display:block}.stack td:first-child::before{content:none}}
 
 /* logo */
-.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px}
-.tile{border-radius:24px;min-height:240px;display:grid;place-items:center;padding:32px 32px 44px;position:relative}
-.tile small{position:absolute;left:18px;bottom:14px;font-size:13px;font-weight:600;opacity:.75}
+.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px}
+.tile{border-radius:28px;min-height:260px;display:grid;place-items:center;padding:36px 32px 48px;position:relative}
+.tile small{position:absolute;left:22px;bottom:16px;font-size:13px;font-weight:500;opacity:.7}
 .tile svg{display:block;width:100%;height:auto}
-.t-lime{background:#EAE7E1;color:#1B1D20;grid-column:span 3}
-.t-bas{background:#1B1D20;color:#F6F4F0;grid-column:span 3}
-.t-chalk{background:#FFFFFF;color:#1B1D20;grid-column:span 2;border:1px solid var(--line)}
-.t-blaze{background:#FF5A1F;color:#1B1D20;--top:#F6F4F0;grid-column:span 2}
-.t-icons{background:var(--panel);border:1px solid var(--line);grid-column:span 2;gap:18px}
-.t-lime .lk{width:min(440px,86%)}
-.t-bas .lk{width:min(300px,72%)}
-.t-chalk .sk{width:min(300px,92%)}
-.t-blaze .mk{width:min(120px,50%)}
-.icons{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;justify-content:center}
-.ico{border-radius:22.5%;background:#1B1D20;color:#F6F4F0;display:grid;place-items:center}
-.ico.bz{background:#FF5A1F;color:#1B1D20;--top:#F6F4F0}
-.ico svg{width:62%;height:62%}
-.fav{display:flex;align-items:flex-end;gap:12px;color:var(--ink)}
-@media(max-width:900px){.t-lime,.t-bas{grid-column:span 6}.t-chalk,.t-blaze{grid-column:span 3}.t-icons{grid-column:span 6}}
-@media(max-width:520px){.t-chalk,.t-blaze{grid-column:span 6}}
-.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:28px;margin-top:40px}
-.rules h3{margin-bottom:8px}
+.t-cloud{background:#F5F5F7;color:#1D1D1F;grid-column:span 3}
+.t-black{background:#000;color:#F5F5F7;grid-column:span 3;box-shadow:inset 0 0 0 1px var(--edge)}
+.t-white{background:#FFF;color:#1D1D1F;grid-column:span 2;box-shadow:inset 0 0 0 1px #D2D2D7}
+.t-orange{background:#FF5F1A;color:#1D1D1F;--top:#FFFFFF;grid-column:span 1}
+.t-icons{background:linear-gradient(160deg,light-dark(#DDE3EC,#26282E),light-dark(#EFE9E3,#121214));grid-column:span 3;box-shadow:inset 0 0 0 1px var(--edge)}
+.t-cloud .lk{width:min(420px,84%)}
+.t-black .lk{width:min(290px,70%)}
+.t-white .sk{width:min(300px,92%)}
+.t-orange .mk{width:min(84px,62%)}
+.icons{display:flex;align-items:flex-start;gap:clamp(16px,3vw,36px);flex-wrap:wrap;justify-content:center}
+.icons figure{margin:0;display:grid;justify-items:center;gap:10px;font-size:13px;font-weight:500;color:var(--ink)}
+.icons img{width:clamp(76px,9vw,104px);height:auto;display:block;filter:drop-shadow(0 6px 14px rgba(0,0,0,.16))}
+.fav{display:flex;align-items:flex-end;gap:12px;height:clamp(76px,9vw,104px);color:var(--ink)}
+@media(max-width:900px){.t-cloud,.t-black{grid-column:span 6}.t-white,.t-orange{grid-column:span 3}.t-icons{grid-column:span 6}}
+@media(max-width:520px){.t-white,.t-orange{grid-column:span 6}}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:28px 20px;margin-top:48px}
+.rules h3{margin-bottom:6px;font-size:19px}
 .rules p{color:var(--muted);font-size:15px}
-.space{margin-bottom:16px;background:var(--panel);border:1px solid var(--line);border-radius:20px;height:150px;display:grid;place-items:center;color:var(--ink)}
-.space .box{outline:1.5px dashed var(--ember);outline-offset:14px;width:190px}
+.space{margin-bottom:16px;background:var(--tile2);border-radius:22px;height:156px;display:grid;place-items:center;color:var(--ink);box-shadow:inset 0 0 0 1px var(--edge)}
+.space .box{outline:1px dashed var(--oink);outline-offset:14px;width:180px}
 .dir{display:grid;gap:14px;justify-items:center}
 .dir span{display:block}
 .dont{display:flex;gap:10px;margin-bottom:16px}
-.dont span{flex:1;height:150px;background:var(--panel);border:1px solid var(--line);border-radius:20px;display:grid;place-items:center;position:relative;color:var(--ink)}
-.dont span::after{content:"";position:absolute;inset:50% 12px auto;height:2px;background:#C42B45;transform:rotate(-24deg)}
+.dont span{flex:1;height:156px;background:var(--tile2);border-radius:22px;display:grid;place-items:center;position:relative;color:var(--ink);box-shadow:inset 0 0 0 1px var(--edge)}
+.dont span::after{content:"";position:absolute;inset:50% 14px auto;height:2px;background:#D92D3A;transform:rotate(-24deg)}
 .dont svg{width:40px;height:46px}
-.dont .a svg .top{fill:#2B63D9}
+.dont .a svg .top{fill:#0071E3}
 .dont .b svg{transform:rotate(-24deg)}
 .dont .c svg .st{fill:none;stroke:currentColor;stroke-width:2}
-.dont .c svg .top{fill:none;stroke:#FF5A1F;stroke-width:2}
+.dont .c svg .top{fill:none;stroke:#FF5F1A;stroke-width:2}
 
 /* colour */
-.prop{display:flex;height:72px;border-radius:18px;overflow:hidden;border:1px solid var(--line);margin-bottom:12px}
-.prop div{display:flex;align-items:flex-end;padding:8px 12px;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden}
-@media(max-width:600px){.prop div{padding:8px 6px;font-size:12px}.prop .pc{display:none}}
-.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(15em,1fr));gap:16px;margin-top:28px}
-.sw{background:var(--panel);border:1px solid var(--line);border-radius:22px;overflow:hidden;display:flex;flex-direction:column}
-.sw .chip{height:110px;display:flex;align-items:flex-end;justify-content:space-between;padding:12px 14px;font-weight:700;font-size:18px}
-.sw .meta{padding:14px;display:grid;gap:6px;font-size:14px;color:var(--muted);flex:1}
-.sw .meta b{color:var(--ink);font-size:15px}
+.prop{display:flex;height:64px;border-radius:999px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line);margin-bottom:12px}
+.prop div{display:flex;align-items:center;padding:0 18px;font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden}
+@media(max-width:600px){.prop div{padding:0 8px;font-size:12px}.prop .pc{display:none}}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(14em,1fr));gap:20px;margin-top:20px}
+.sw{background:var(--tile);border-radius:24px;padding:22px;display:grid;gap:4px;align-content:start;box-shadow:inset 0 0 0 1px var(--edge)}
+.sw .chip{width:64px;height:64px;border-radius:50%;margin-bottom:14px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}
 .sw .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.copy{min-height:36px;min-width:64px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 13px Figtree,sans-serif;cursor:pointer}
-.copy:hover{border-color:var(--ink)}
-.grp{margin-top:36px;font-weight:700;font-size:20px}
+.sw .row b{font-size:19px;font-weight:600;letter-spacing:-.01em}
+.sw .hex{font-size:15px;color:var(--ink)}
+.sw span{font-size:14px;color:var(--muted)}
+.copy{min-height:32px;min-width:60px;border-radius:999px;border:0;background:var(--fill);color:var(--ink);font:500 13px Inter,sans-serif;cursor:pointer}
+.copy:hover{background:var(--line)}
+.grp{margin-top:48px;font-weight:600;font-size:21px;letter-spacing:-.015em}
+.glow{margin-top:20px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:center}
+.glow .bandg{height:100%;min-height:180px;border-radius:20px;background:var(--glow)}
+.glow h3{margin-bottom:8px}
+.glow p{color:var(--muted);font-size:16px}
+.glow .stops{display:flex;gap:16px;flex-wrap:wrap;margin-top:14px;font-size:14px;color:var(--muted)}
+.glow .stops i{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:6px}
+@media(max-width:760px){.glow{grid-template-columns:1fr}}
 
 /* type */
-.type-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:28px}
+.type-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:20px}
 @media(max-width:860px){.type-grid{grid-template-columns:1fr}}
-.spec{background:var(--ink);color:var(--bg);border-radius:28px;padding:clamp(24px,3vw,40px);display:grid;gap:18px;align-content:space-between;min-height:360px}
+.spec{background:light-dark(#000,#1C1C1E);color:#F5F5F7;border-radius:28px;padding:clamp(24px,3vw,40px);display:grid;gap:18px;align-content:space-between;min-height:380px}
 .spec .aa{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap}
-.spec .aa span{font-size:clamp(84px,10vw,128px);font-weight:800;letter-spacing:-.05em;line-height:1}
-.spec .aa span[lang=ar]{font-weight:700;letter-spacing:0;line-height:1.3}
+.spec .aa span{font-size:clamp(84px,10vw,132px);font-weight:700;letter-spacing:-.05em;line-height:1}
+.spec .aa span[lang=ar]{letter-spacing:0;line-height:1.3}
 .spec .wts{display:flex;gap:18px;flex-wrap:wrap;font-size:18px}
-.spec .fam{font-size:14px;opacity:.7}
+.spec .fam{font-size:14px;color:#A1A1A6}
 .scale{display:grid}
-.scale>div{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:16px;align-items:baseline;padding:14px 0;border-bottom:1px solid var(--line)}
-.scale>div:first-child{border-top:1px solid var(--line)}
-.scale small{color:var(--muted);font-size:13px;line-height:1.35}
+.scale>div{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:16px;align-items:baseline;padding:16px 0;border-bottom:1px solid var(--line)}
+.scale>div:first-child{padding-top:0}
+.scale small{color:var(--muted);font-size:13px;line-height:1.4}
 .scale .pair2{display:grid;gap:4px}
 .scale .pair2 [lang=ar]{direction:rtl;text-align:right}
 @media(max-width:520px){.scale>div{grid-template-columns:1fr;gap:4px}}
 
 /* voice */
-.traits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.traits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
 @media(max-width:760px){.traits{grid-template-columns:1fr}}
-.trait{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px}
 .trait h3{font-size:24px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
 .trait h3 span{font-family:var(--ar);font-size:20px;font-weight:600;color:var(--muted);letter-spacing:0}
 .trait p{color:var(--muted);font-size:15px}
-.pairs{margin-top:28px;display:grid;gap:12px}
+.pairs{margin-top:20px;display:grid;gap:12px}
 .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
-.pair>div{border-radius:18px;padding:16px 18px;font-size:16px;display:grid;gap:6px;align-content:start}
-.pair .yes{background:var(--panel);border:1px solid var(--line)}
-.pair .no{border:1px dashed var(--line);color:var(--muted)}
-.pair .no s{text-decoration-color:color-mix(in srgb,#C42B45 70%,transparent)}
-.pair small{display:block;font-size:13px;font-weight:700;color:var(--muted)}
+.pair>div{border-radius:22px;padding:18px 20px;font-size:16px;display:grid;gap:6px;align-content:start}
+.pair .yes{background:var(--tile);box-shadow:inset 0 0 0 1px var(--edge)}
+.pair .no{box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
+.pair .no s{text-decoration-color:color-mix(in srgb,#D92D3A 70%,transparent)}
+.pair small{display:block;font-size:13px;font-weight:600;color:var(--muted)}
+.pair .yes small{color:#1E9E4A}
 .pair [lang=ar]{direction:rtl;text-align:right;font-size:17px}
 @media(max-width:640px){.pair{grid-template-columns:1fr}}
-.lines-list{margin-top:36px;display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:16px}
-.line-c{border-top:2px solid var(--ink);padding-top:12px;display:grid;gap:4px;align-content:start}
-.line-c q{display:block;font-size:24px;font-weight:800;letter-spacing:-.02em;quotes:none;line-height:1.2}
-.line-c q[lang=ar]{font-weight:700;letter-spacing:0;font-size:26px;line-height:1.5;direction:rtl;text-align:right}
-.line-c span{color:var(--muted);font-size:14px}
-.line-c.prim{border-color:var(--blaze)}
+.lines-list{margin-top:48px;display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:20px}
+.line-c{display:grid;gap:4px;align-content:start}
+.line-c q{display:block;font-size:26px;font-weight:700;letter-spacing:-.03em;quotes:none;line-height:1.2}
+.line-c q[lang=ar]{letter-spacing:0;font-size:27px;line-height:1.5;direction:rtl;text-align:right}
+.line-c span{color:var(--muted);font-size:14px;margin-top:6px}
+.line-c.prim{background:light-dark(#000,#1C1C1E);color:#F5F5F7;border-radius:28px;padding:24px 26px}
+.line-c.prim q[lang=ar]{background:var(--glow);-webkit-background-clip:text;background-clip:text;color:transparent}
+.line-c.prim span{color:#A1A1A6}
 
 /* product */
-.seg{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:var(--bg);border:1px solid var(--line);margin-bottom:16px}
-.seg button{min-height:40px;padding:0 18px;border-radius:999px;border:0;background:transparent;color:var(--muted);font:600 15px Figtree,sans-serif;cursor:pointer}
+.seg{display:inline-flex;gap:2px;padding:3px;border-radius:12px;background:var(--fill);margin-bottom:20px}
+.seg button{min-height:36px;padding:0 18px;border-radius:9px;border:0;background:transparent;color:var(--ink);font:500 15px Inter,sans-serif;cursor:pointer}
 .seg button[lang=ar]{font-family:var(--ar)}
-.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.app{background:#F6F4F0;color:#1B1D20;border-radius:24px;border:1px solid var(--line);overflow:hidden;display:grid;grid-template-columns:240px minmax(0,1fr);min-height:460px;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--tile);box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04);font-weight:600}
+.win{background:var(--tile);border-radius:16px;overflow:hidden;box-shadow:0 0 0 1px var(--line),0 24px 48px -28px rgba(0,0,0,.25)}
+.win .chrome{height:40px;display:flex;align-items:center;gap:8px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--tile2)}
+.win .chrome i{width:12px;height:12px;border-radius:50%;background:var(--line)}
+.app{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:450px;font-size:15px}
 .app[dir=rtl]{font-family:var(--ar)}
-.side{background:#1B1D20;color:#F1EEE8;padding:20px 16px;display:grid;align-content:start;gap:4px}
-.side .logo{width:160px;margin:0 6px 22px;color:#F6F4F0}
-.side .logo.a{width:118px}
-.side a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;color:#C9CCD1;text-decoration:none}
-.side a.on{background:#2A2D32;color:#fff}
-.side a i{width:14px;height:10px;border-radius:50%;background:#6B7079;flex:none}
-.side a i.g{background:#3FA36B}.side a i.o{background:#E0A526}.side a i.r{background:#E04A62}.side a i.z{background:#FF5A1F}
-.side a em{margin-inline-start:auto;font-style:normal;font-size:13px}
-.side .lbl{margin:16px 10px 6px;font-size:13px;color:#8A9099;font-weight:600}
-.main{padding:22px clamp(16px,2.6vw,28px);display:grid;gap:16px;align-content:start}
+.side{background:var(--tile2);padding:18px 12px;display:grid;align-content:start;gap:2px;border-inline-end:1px solid var(--line)}
+.side .logo{width:132px;margin:0 8px 20px;color:var(--ink)}
+.side .logo.a{width:100px}
+.side a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;color:var(--ink);text-decoration:none}
+.side a.on{background:var(--fill);font-weight:600}
+.side a i{width:14px;height:10px;border-radius:50%;background:#AEAEB2;flex:none}
+.side a i.g{background:#1E9E4A}.side a i.o{background:#E8A100}.side a i.r{background:#D92D3A}.side a i.z{background:var(--glow)}
+.side a em{margin-inline-start:auto;font-style:normal;font-size:13px;color:var(--muted)}
+.side .lbl{margin:18px 10px 6px;font-size:12px;color:var(--muted);font-weight:600}
+.main{padding:24px clamp(16px,2.6vw,32px);display:grid;gap:18px;align-content:start}
 .main .hd{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
-.main h4{margin:0;font-size:24px;letter-spacing:-.02em}
+.main h4{margin:0;font-size:26px;font-weight:700;letter-spacing:-.03em}
 .app[dir=rtl] .main h4{letter-spacing:0}
-.main .when{color:#5E636B;font-size:14px}
-.next{background:#1B1D20;color:#F6F4F0;border-radius:20px;padding:18px 20px;display:grid;grid-template-columns:30px minmax(0,1fr);gap:14px}
-.next svg{width:30px;height:34px;color:#F6F4F0}
-.next b{display:block;font-size:13px;color:#FF7A45;margin-bottom:4px}
+.main .when{color:var(--muted);font-size:14px}
+.next{border:1.5px solid transparent;border-radius:20px;padding:18px 20px;display:grid;grid-template-columns:30px minmax(0,1fr);gap:14px;background:linear-gradient(var(--tile),var(--tile)) padding-box,var(--glow) border-box;box-shadow:0 10px 30px -16px rgba(255,95,26,.55)}
+.next svg{width:30px;height:34px;color:var(--ink)}
+.next svg .top{fill:url(#ht)}
+.next b{display:block;font-size:13px;font-weight:600;color:var(--oink);margin-bottom:4px}
 .next p{font-size:16px;line-height:1.5}
-.next .acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-.btn{min-height:40px;padding:0 16px;border-radius:999px;border:0;font:700 14px Figtree,sans-serif;cursor:pointer}
+.next .acts{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.btn{min-height:36px;padding:0 18px;border-radius:999px;border:0;font:500 15px Inter,sans-serif;cursor:pointer}
 .app[dir=rtl] .btn{font-family:var(--ar)}
-.btn.p{background:#FF5A1F;color:#1B1D20}
-.btn.s{background:transparent;color:#F6F4F0;border:1px solid #4A4F57}
-.task{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 4px;border-bottom:1px solid #DDD9D1}
-.task i{width:16px;height:11px;border-radius:50%;border:2px solid #8A9099}
-.task i.d{background:#2E7D52;border-color:#2E7D52}.task i.w{border-color:#B97A0E;background:#E0A526}.task i.b{border-color:#C42B45;background:#C42B45}
-.task em{font-style:normal;font-family:"JetBrains Mono",monospace;font-size:13px;color:#5E636B;white-space:nowrap}
-.app[dir=rtl] .task em{font-family:var(--ar);font-size:14px}
-.task .who{display:flex;align-items:center;gap:8px;white-space:nowrap}
-.av{width:26px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;color:#1B1D20}
+.btn.p{background:var(--btn);color:var(--onbtn)}
+.btn.s{background:var(--fill);color:var(--ink)}
+.task{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line)}
+.task:last-child{border-bottom:0}
+.task i{width:16px;height:11px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #AEAEB2}
+.task i.d{background:#1E9E4A;box-shadow:none}.task i.w{background:#E8A100;box-shadow:none}.task i.b{background:#D92D3A;box-shadow:none}
+.task em{font-style:normal;font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted);white-space:nowrap}
+.app[dir=rtl] .task em{font-size:14px}
+.task .who{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.av{width:28px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:600;color:#FFF;background:linear-gradient(#A1A1A6,#76767B)}
 .app[dir=rtl] .av{font-size:13px}
-.sample{font-size:13px;color:var(--muted);margin-top:10px}
+.sample{font-size:13px;color:var(--muted);margin-top:12px}
 @media(max-width:760px){.app{grid-template-columns:1fr}.side{display:none}}
-.files{columns:2 22em;column-gap:40px;margin-top:8px}
-.files div{break-inside:avoid;padding:12px 0;border-bottom:1px solid var(--line);display:grid;gap:2px}
-.files code{font-family:"JetBrains Mono",monospace;font-size:14px;overflow-wrap:anywhere}
+.files{columns:2 22em;column-gap:40px}
+.files div{break-inside:avoid;padding:14px 0;border-bottom:1px solid var(--line);display:grid;gap:2px}
+.files code{font:500 15px Inter,sans-serif;overflow-wrap:anywhere}
 .files span{color:var(--muted);font-size:14px}
 footer{border-top:1px solid var(--line)}
-footer .wrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:14px}
-footer .mk{width:28px;color:var(--ink)}
+footer .wrap{display:flex;gap:14px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:13px}
+footer .mk{width:22px;color:var(--ink)}
 </style>
 </head>
 <body>
 <header class="bar"><div class="wrap">
   <span class="logo">{{LOCKUP_EN}}</span>
-  <nav class="scroll" aria-label="Sections"><a href="#name">Name</a><a href="#logo">Logo</a><a href="#colour">Colour</a><a href="#type">Type</a><a href="#voice">Voice</a><a href="#product">In product</a><a href="#files">Files</a></nav>
+  <nav class="scroll" aria-label="Sections"><a href="#name">Name</a><a href="#logo">Logo</a><a href="#colour">Colour</a><a href="#type">Type</a><a href="#voice">Voice</a><a href="#product">Product</a><a href="#files">Files</a></nav>
 </div></header>
 
 <section class="band hero"><div class="wrap">
-  <div class="head">
-    <div>
-      <h1 class="wm">{{WORD_EN}}</h1>
-      <p class="say">Project management with an AI manager that <b>always knows the next step.</b></p>
-      <p class="ed">Brand book, third edition. December 2026.</p>
+  <div class="stage">
+    <div class="marks"><span class="wm">{{WORD_EN}}</span><i></i><span class="wm a">{{WORD_AR}}</span></div>
+    <h1>Every project needs a manager.</h1>
+    <p class="h1ar" lang="ar" dir="rtl">كل مشروع يحتاج مديرًا</p>
+    <p class="sub">An AI project manager that always knows the next step. Brand book, December 2026.</p>
+    <div class="plate go" id="plate">
+      <div class="art">{{MARK3D}}</div>
+      <svg class="lines" aria-hidden="true"></svg>
+      <div class="call l" data-i="0"><b>Goals <span class="ari">الأهداف</span></b>The wide base. Every project rests on why it exists.</div>
+      <div class="call r" data-i="1"><b>Milestones <span class="ari">المراحل</span></b>Work stacks into progress you can stand on.</div>
+      <div class="call l" data-i="2"><b>Tasks <span class="ari">المهام</span></b>Small, clear pieces, each balanced on what came before.</div>
+      <div class="call r hot" data-i="3"><b>The next step <span class="ari">الخطوة التالية</span></b>The orange stone is almodeer, the AI manager. It places the one thing worth doing now.</div>
+      <p class="turn"><i>{{MARK}}</i>Turn it on its side and it is a burndown chart: the work gets smaller as you climb.</p>
+      <button class="replay" id="replay" type="button" aria-label="Stack again"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></button>
     </div>
-    <div class="side-ar" lang="ar" dir="rtl">
-      <div class="wm a">{{WORD_AR}}</div>
-      <p class="say" lang="ar">مدير مشاريع ذكي <b>يعرف الخطوة التالية دائمًا.</b></p>
-      <p class="ed" lang="ar">دليل الهوية، الإصدار الثالث. ديسمبر 2026.</p>
-    </div>
-  </div>
-  <div class="plate go" id="plate">
-    <div class="art">{{MARK}}</div>
-    <svg class="lines" aria-hidden="true"></svg>
-    <div class="call l" data-i="0"><b>Goals <span class="ari">الأهداف</span></b>The wide base. Every project rests on why it exists.</div>
-    <div class="call r" data-i="1"><b>Milestones <span class="ari">المراحل</span></b>Work stacks into progress you can stand on.</div>
-    <div class="call l" data-i="2"><b>Tasks <span class="ari">المهام</span></b>Small, clear pieces, each balanced on what came before.</div>
-    <div class="call r hot" data-i="3"><b>The next step <span class="ari">الخطوة التالية</span></b>The orange stone is almodeer, the AI manager. It places the one thing worth doing now.</div>
-    <p class="turn"><i>{{MARK}}</i>Turn it on its side and it is a burndown chart: the work gets smaller as you climb.</p>
-    <button class="replay" id="replay" type="button">Stack again</button>
   </div>
   <div class="legend">
     <div class="hot"><i></i><span><b>The next step <span class="ari">الخطوة التالية</span></b>The orange stone is almodeer, the AI manager. It places the one thing worth doing now.</span></div>
     <div><i></i><span><b>Tasks <span class="ari">المهام</span></b>Small, clear pieces, each balanced on what came before.</span></div>
     <div><i></i><span><b>Milestones <span class="ari">المراحل</span></b>Work stacks into progress you can stand on.</span></div>
     <div><i></i><span><b>Goals <span class="ari">الأهداف</span></b>The wide base. Every project rests on why it exists.</span></div>
-    <div><i style="background:none;border:2px solid var(--muted)"></i><span>Turn the mark on its side and it is a burndown chart: the work gets smaller as you climb.</span></div>
+    <div><i style="background:none;box-shadow:inset 0 0 0 2px var(--muted)"></i><span>Turn the mark on its side and it is a burndown chart: the work gets smaller as you climb.</span></div>
   </div>
 </div></section>
 
-<section class="band" id="name"><div class="wrap">
+<section class="band alt" id="name"><div class="wrap">
   <div class="sect-head">
-    <h2>A name every Arabic speaker understands at once</h2>
+    <h2>A name everyone understands. <span>No explaining needed.</span></h2>
     <p class="lede">Almodeer is how you write <q lang="ar">المدير</q> in English letters: “the manager”. It says exactly what the product is, an AI that runs the project with you, keeps the plan and always knows the next step. Nobody needs it explained.</p>
   </div>
   <div class="name-grid">
     <div class="dict">
+      <div class="col">
       <div class="w"><span>almodeer</span><span lang="ar">المُدير</span></div>
-      <div class="pr">noun. Said “al-mo-deer”, with the stress on “deer”. From the root <span lang="ar">د و ر</span>, to turn: the one who keeps things moving.</div>
+      <div class="pr">noun. Said “al-mo-deer”, with the stress on “deer”. From the root <span lang="ar" style="white-space:nowrap">د و ر</span>, to turn: the one who keeps things moving.</div>
       <p>The manager: the person who runs things, keeps the plan on track and makes the call.</p>
+      </div>
+      <div class="col">
       <div class="prov"><div lang="ar" dir="rtl">كل مشروع يحتاج مديرًا</div><span>Every project needs a manager.</span></div>
       <ul>
         <li><span><b>Says what it does.</b>Arabic speakers know what it is before they open it.</span></li>
         <li><span><b>The AI is the manager.</b>No separate assistant name. People ask almodeer, and almodeer answers, plans and follows up.</span></li>
         <li><span><b>The same stones.</b>A good manager stacks the work into something that stands. The logo stays as it was.</span></li>
       </ul>
+      </div>
     </div>
-    <div>
-      <div class="scroll" style="display:block">
+    <div class="t">
+      <div style="overflow-x:auto">
       <table class="stack">
         <thead><tr><th>Name</th><th>Arabic</th><th>Meaning</th><th>Feels</th><th>Watch out</th></tr></thead>
         <tbody>
@@ -331,91 +351,99 @@ footer .mk{width:28px;color:var(--ink)}
     </div>
   </div>
   <div class="vocab">
-    <div><b>Almodeer <span lang="ar">المدير</span></b><p>The AI manager itself. It reads the whole project, plans, follows up and looks ahead.</p></div>
-    <div><b>Bidaya <span lang="ar">بداية</span></b><p>Start from a goal. Almodeer drafts the plan, milestones and first tasks.</p></div>
-    <div><b>Next step <span lang="ar">الخطوة التالية</span></b><p>The orange stone in every view: one recommended action, with the reason.</p></div>
-    <div><b>Mirsad <span lang="ar">مرصد</span></b><p>The lookout. Risks almodeer sees coming: slipping dates, overloaded people, blocked work.</p></div>
+    <div class="t"><b>Almodeer <span lang="ar">المدير</span></b><p>The AI manager itself. It reads the whole project, plans, follows up and looks ahead.</p></div>
+    <div class="t"><b>Bidaya <span lang="ar">بداية</span></b><p>Start from a goal. Almodeer drafts the plan, milestones and first tasks.</p></div>
+    <div class="t"><b>Next step <span lang="ar">الخطوة التالية</span></b><p>The orange stone in every view: one recommended action, with the reason.</p></div>
+    <div class="t"><b>Mirsad <span lang="ar">مرصد</span></b><p>The lookout. Risks almodeer sees coming: slipping dates, overloaded people, blocked work.</p></div>
   </div>
 </div></section>
 
-<section class="band" id="logo" style="background:var(--panel)"><div class="wrap">
+<section class="band" id="logo"><div class="wrap">
   <div class="sect-head">
-    <h2>The same stones, with two wordmarks</h2>
+    <h2>Four stones, two scripts. <span>The orange always comes last.</span></h2>
     <p class="lede">The mark is unchanged: four river stones, each a little off-balance. Both wordmarks are drawn with the same stroke and round ends, and in both the orange stones come at the end of the word: the full stop in almodeer., and the two dots under the <span lang="ar">ي</span> in <span lang="ar">المدير</span>. A manager's last word is the next step.</p>
   </div>
   <div class="tiles">
-    <div class="tile t-lime"><span class="lk">{{LOCKUP_EN}}</span><small>Latin, on limestone</small></div>
-    <div class="tile t-bas"><span class="lk">{{LOCKUP_AR}}</span><small>Arabic, on basalt</small></div>
-    <div class="tile t-chalk"><span class="sk">{{LOCKUP_BI}}</span><small>Bilingual</small></div>
-    <div class="tile t-blaze"><span class="mk">{{MARK}}</span><small>On blaze, the top stone turns chalk</small></div>
+    <div class="tile t-cloud"><span class="lk">{{LOCKUP_EN}}</span><small>Latin, on cloud</small></div>
+    <div class="tile t-black"><span class="lk">{{LOCKUP_AR}}</span><small>Arabic, on black</small></div>
+    <div class="tile t-white"><span class="sk">{{LOCKUP_BI}}</span><small>Bilingual</small></div>
+    <div class="tile t-orange"><span class="mk">{{MARK}}</span><small>On orange</small></div>
     <div class="tile t-icons">
       <div class="icons">
-        <span class="ico" style="width:96px;height:96px">{{MARK}}</span>
-        <span class="ico bz" style="width:64px;height:64px">{{MARK}}</span>
-        <span class="fav"><span style="width:32px;height:32px">{{SMALL}}</span><span style="width:16px;height:16px">{{SMALL}}</span></span>
+        <figure><img src="{{ICON_LIGHT}}" alt="Light app icon">Light</figure>
+        <figure><img src="{{ICON_DARK}}" alt="Dark app icon">Dark</figure>
+        <figure><img src="{{ICON_TINTED}}" alt="Tinted app icon">Tinted</figure>
+        <figure><span class="fav"><span style="width:32px">{{SMALL}}</span><span style="width:16px">{{SMALL}}</span></span>Favicon</figure>
       </div>
-      <small>App icon, alternate, favicon 32 and 16 px</small>
+      <small>App icon in the three home screen modes, with depth and light from above</small>
     </div>
   </div>
   <div class="rules">
     <div><div class="space"><span class="box">{{LOCKUP_EN}}</span></div><h3>Clear space</h3><p>Keep the height of the orange stone empty on every side. Nothing enters the dashed line.</p></div>
     <div><div class="space"><span class="dir"><span style="width:180px">{{LOCKUP_EN}}</span><span style="width:110px">{{LOCKUP_AR}}</span></span></div><h3>Direction</h3><p>Latin layouts put the mark on the left. Arabic layouts put it on the right, where reading starts. Bilingual: Latin left, Arabic right.</p></div>
     <div><div class="space" style="gap:22px;display:flex;justify-content:center;align-items:center"><span style="width:120px">{{LOCKUP_EN}}</span><span style="width:24px">{{MARK}}</span><span style="width:16px">{{SMALL}}</span></div><h3>Minimum size</h3><p>Full logo from 120 px wide. Mark from 24 px. Below that, use the three-stone small mark.</p></div>
-    <div><div class="dont"><span class="a">{{MARK}}</span><span class="b">{{MARK}}</span><span class="c">{{MARK}}</span></div><h3>Leave it as drawn</h3><p>The top stone is always orange and always on top. No recolouring, tilting, outlines or extra stones.</p></div>
+    <div><div class="dont"><span class="a">{{MARK}}</span><span class="b">{{MARK}}</span><span class="c">{{MARK}}</span></div><h3>Leave it as drawn</h3><p>The top stone is always orange and always on top; on an orange ground it turns white. No recolouring, tilting, outlines or extra stones.</p></div>
   </div>
 </div></section>
 
-<section class="band" id="colour"><div class="wrap">
+<section class="band alt" id="colour"><div class="wrap">
   <div class="sect-head">
-    <h2>Stone colours, and one trail-blaze orange</h2>
-    <p class="lede">Walkers paint a bright blaze on rocks to mark the route. Almodeer uses orange the same way: rarely, and only for what the AI wants you to look at. Everything else is stone.</p>
+    <h2>Almost no colour. <span>That is why the orange works.</span></h2>
+    <p class="lede">White, cloud grey and near-black carry everything, so the work stays in front. Orange is kept for one job: almodeer, the AI. When it has something to say, the orange stone glows. Everything else is quiet.</p>
   </div>
   <div class="prop" aria-label="Colour proportions">
-    <div style="flex:48;background:#EAE7E1;color:#1B1D20">Limestone<span class="pc">&nbsp;48%</span></div>
-    <div style="flex:28;background:#1B1D20;color:#F6F4F0">Basalt<span class="pc">&nbsp;28%</span></div>
-    <div style="flex:14;background:#F6F4F0;color:#1B1D20">Chalk<span class="pc">&nbsp;14%</span></div>
-    <div style="flex:6;background:#4A4F57;color:#F6F4F0">6%</div>
-    <div style="flex:4;background:#FF5A1F;color:#1B1D20;padding-inline:6px">4%</div>
+    <div style="flex:55;background:#FFFFFF;color:#1D1D1F">White<span class="pc">&nbsp;55%</span></div>
+    <div style="flex:24;background:#F5F5F7;color:#1D1D1F;box-shadow:inset 1px 0 #D2D2D7">Cloud<span class="pc">&nbsp;24%</span></div>
+    <div style="flex:13;background:#1D1D1F;color:#F5F5F7">Ink<span class="pc">&nbsp;13%</span></div>
+    <div style="flex:5;background:#6E6E73;color:#FFFFFF;padding-inline:8px">5%</div>
+    <div style="flex:3;background:#FF5F1A;padding:0"></div>
   </div>
-  <p class="note" style="margin-top:0">Rough share of a typical screen. Orange stays under 5%, or it stops meaning anything.</p>
+  <p class="note" style="margin-top:0">Rough share of a typical screen. Orange stays near 3%, or it stops meaning anything.</p>
   <div class="swatches" id="core"></div>
+  <p class="grp">Orange, for almodeer only</p>
+  <div class="swatches" id="brand"></div>
+  <div class="t glow">
+    <div class="bandg" aria-hidden="true"></div>
+    <div><h3>Glow</h3><p>Amber into orange into rose. The orange stone wears it in the app icon, and AI cards wear it as a thin edge while almodeer is speaking. Never behind text, never as a background, never on anything that is not the AI.</p>
+    <div class="stops num"><span><i style="background:#FFB23F"></i>#FFB23F</span><span><i style="background:#FF5F1A"></i>#FF5F1A</span><span><i style="background:#F2386B"></i>#F2386B</span><span>120°</span></div></div>
+  </div>
   <p class="grp">Status colours</p>
   <div class="swatches" id="status"></div>
 </div></section>
 
-<section class="band" id="type" style="background:var(--panel)"><div class="wrap">
+<section class="band" id="type"><div class="wrap">
   <div class="sect-head">
-    <h2>One voice in two scripts</h2>
-    <p class="lede">Figtree for Latin and IBM Plex Sans Arabic for Arabic: both open, steady and clear at small sizes in a dense task list. JetBrains Mono handles IDs and figures that must line up. All three are free on Google Fonts. Set Arabic body text at 17 px with line height 1.7 so it sits at the same weight as 16 px Latin. The wordmarks are drawn, never typed.</p>
+    <h2>One voice in two scripts. <span>Same weight, same calm.</span></h2>
+    <p class="lede">Inter for Latin and IBM Plex Sans Arabic for Arabic, both free on Google Fonts. Headlines are bold and set tight; everything else is plain. Figures use Inter's tabular numbers, so there is no third typeface. Native apps use the system font instead, so they feel at home on each platform. The wordmarks are drawn, never typed.</p>
   </div>
   <div class="type-grid">
     <div class="spec">
       <div class="aa"><span>Aa</span><span lang="ar">أبجد</span></div>
       <div>
-        <div class="wts"><span style="font-weight:400">Regular</span><span style="font-weight:600">Semibold</span><span style="font-weight:800">Extrabold</span></div>
-        <p class="fam">Figtree, IBM Plex Sans Arabic</p>
-        <p class="mono" style="margin-top:12px;opacity:.8">MDR-142  3d 4h  68%  Jan 19</p>
+        <div class="wts"><span style="font-weight:400">Regular</span><span style="font-weight:500">Medium</span><span style="font-weight:600">Semibold</span><span style="font-weight:700">Bold</span></div>
+        <p class="fam">Inter, IBM Plex Sans Arabic</p>
+        <p class="num" style="margin-top:12px;color:#A1A1A6;font-size:15px">MDR-142 &nbsp; 3d 4h &nbsp; 68% &nbsp; Jan 19</p>
       </div>
     </div>
     <div class="scale">
-      <div><small>Display<br>52 / 1.05, 800</small><span class="pair2"><span style="font-size:clamp(30px,3.8vw,48px);font-weight:800;letter-spacing:-.02em;line-height:1.05">Launch is on track</span><span lang="ar" style="font-size:clamp(28px,3.4vw,42px);font-weight:700;line-height:1.4">الإطلاق في موعده</span></span></div>
-      <div><small>Heading<br>32 / 1.1, 700</small><span class="pair2"><span style="font-size:clamp(24px,3vw,32px);font-weight:700;letter-spacing:-.02em;line-height:1.1">Website relaunch</span><span lang="ar" style="font-size:clamp(22px,2.8vw,30px);font-weight:700;line-height:1.5">إعادة إطلاق الموقع</span></span></div>
-      <div><small>Title<br>20 / 1.3, 700</small><span class="pair2"><span style="font-size:20px;font-weight:700">Pricing page sign-off</span><span lang="ar" style="font-size:20px;font-weight:700">اعتماد صفحة الأسعار</span></span></div>
-      <div><small>Body<br>16 / 1.55, 400<br>Arabic 17 / 1.7</small><span class="pair2"><span>Almodeer moved the design review to Thursday so Omar can finish the copy first.</span><span lang="ar" style="font-size:17px">نقل المدير مراجعة التصميم إلى الخميس، ليُنهي عمر النصوص أولًا.</span></span></div>
-      <div><small>Label<br>13 / 1.3, 600</small><span class="pair2"><span style="font-size:13px;font-weight:600">Due in 2 days</span><span lang="ar" style="font-size:14px;font-weight:600">التسليم بعد يومين</span></span></div>
+      <div><small>Display<br>56 / 1.05, 700<br>tracking −0.035em</small><span class="pair2"><span style="font-size:clamp(32px,4vw,56px);font-weight:700;letter-spacing:-.035em;line-height:1.05">Launch is on track.</span><span lang="ar" style="font-size:clamp(28px,3.4vw,46px);font-weight:700;line-height:1.35">الإطلاق في موعده</span></span></div>
+      <div><small>Heading<br>34 / 1.1, 700</small><span class="pair2"><span style="font-size:clamp(26px,3vw,34px);font-weight:700;letter-spacing:-.025em;line-height:1.1">Website relaunch</span><span lang="ar" style="font-size:clamp(24px,2.8vw,30px);font-weight:700;line-height:1.5">إعادة إطلاق الموقع</span></span></div>
+      <div><small>Title<br>21 / 1.3, 600</small><span class="pair2"><span style="font-size:21px;font-weight:600;letter-spacing:-.01em">Pricing page sign-off</span><span lang="ar" style="font-size:20px;font-weight:600">اعتماد صفحة الأسعار</span></span></div>
+      <div><small>Body<br>17 / 1.5, 400<br>Arabic 18 / 1.75</small><span class="pair2"><span>Almodeer moved the design review to Thursday so Omar can finish the copy first.</span><span lang="ar" style="font-size:18px;line-height:1.75">نقل المدير مراجعة التصميم إلى الخميس، ليُنهي عمر النصوص أولًا.</span></span></div>
+      <div><small>Label<br>13 / 1.35, 500</small><span class="pair2"><span style="font-size:13px;font-weight:500">Due in 2 days</span><span lang="ar" style="font-size:14px;font-weight:500">التسليم بعد يومين</span></span></div>
     </div>
   </div>
 </div></section>
 
-<section class="band" id="voice"><div class="wrap">
+<section class="band alt" id="voice"><div class="wrap">
   <div class="sect-head">
-    <h2>Talk like the best manager you ever had</h2>
+    <h2>Talk like the best manager you ever had. <span>Calm, plain, one step ahead.</span></h2>
     <p class="lede">Calm, plain, and always pointing at the next step. Almodeer never shouts, never guilts, and always says why. Arabic copy is written in clear Modern Standard Arabic, never translated word for word from English.</p>
   </div>
   <div class="traits">
-    <div class="trait"><h3>Calm <span lang="ar">هادئ</span></h3><p>No alarms, no exclamation marks, no red unless something is truly blocked. Pressure is the problem we remove.</p></div>
-    <div class="trait"><h3>Clear <span lang="ar">واضح</span></h3><p>Plain words and real numbers. “Two days late” beats “timeline impacted”. Names, dates and owners, every time.</p></div>
-    <div class="trait"><h3>One step ahead <span lang="ar">يسبقك بخطوة</span></h3><p>Every message ends with what to do next, and offers to do it. Almodeer suggests; people decide.</p></div>
+    <div class="trait t"><h3>Calm <span lang="ar">هادئ</span></h3><p>No alarms, no exclamation marks, no red unless something is truly blocked. Pressure is the problem we remove.</p></div>
+    <div class="trait t"><h3>Clear <span lang="ar">واضح</span></h3><p>Plain words and real numbers. “Two days late” beats “timeline impacted”. Names, dates and owners, every time.</p></div>
+    <div class="trait t"><h3>One step ahead <span lang="ar">يسبقك بخطوة</span></h3><p>Every message ends with what to do next, and offers to do it. Almodeer suggests; people decide.</p></div>
   </div>
   <div class="pairs">
     <div class="pair">
@@ -438,19 +466,19 @@ footer .mk{width:28px;color:var(--ink)}
   </div>
 </div></section>
 
-<section class="band" id="product" style="background:var(--panel)"><div class="wrap">
+<section class="band" id="product"><div class="wrap">
   <div class="sect-head">
-    <h2>In the product, the orange stone is almodeer speaking</h2>
-    <p class="lede">The stone from the logo marks every AI suggestion, so people learn one signal: orange means almodeer has a next step for you. Status uses small stones instead of dots. Arabic is a first-class layout, mirrored from right to left, not a translation pasted in.</p>
+    <h2>In the product, orange means almodeer. <span>Everything else stays out of the way.</span></h2>
+    <p class="lede">The interface is white, grey and black, with black pill buttons. The glowing stone and a thin glow edge mark every AI suggestion, so people learn one signal: orange means almodeer has a next step for you. Status uses small stones instead of dots. Arabic is a first-class layout, mirrored from right to left. It follows your light or dark setting.</p>
   </div>
   <div class="seg" role="group" aria-label="Product language"><button type="button" id="l-en" aria-pressed="true">English</button><button type="button" id="l-ar" lang="ar" aria-pressed="false">العربية</button></div>
-  <div class="app" id="app" dir="ltr"></div>
+  <div class="win"><div class="chrome" aria-hidden="true"><i></i><i></i><i></i></div><div class="app" id="app" dir="ltr"></div></div>
   <p class="sample">Sample project, people and dates, to show the brand in use. Not a product spec.</p>
 </div></section>
 
-<section class="band" id="files"><div class="wrap">
+<section class="band alt" id="files"><div class="wrap">
   <div class="sect-head">
-    <h2>Every file lives in the brand folder</h2>
+    <h2>Every file, one folder. <span>All made by one script.</span></h2>
     <p class="lede">All logos come from one script, so the stones and strokes stay identical everywhere. Change a number in build_logo.py, run it, and every file updates.</p>
   </div>
   <div class="files">
@@ -460,60 +488,65 @@ footer .mk{width:28px;color:var(--ink)}
     <div><code>brand/logo/almodeer-wordmark.svg</code><span>Latin wordmark; -ar for the Arabic one; -reverse for both</span></div>
     <div><code>brand/logo/almodeer-mark.svg</code><span>Mark alone; reverse, mono black and mono white too</span></div>
     <div><code>brand/logo/almodeer-mark-small.svg</code><span>Three-stone mark for sizes under 24 px</span></div>
-    <div><code>brand/logo/almodeer-app-icon.svg</code><span>Rounded app icon; -square for iOS masks, -blaze alternate</span></div>
-    <div><code>brand/logo/favicon.svg</code><span>Switches to chalk stones in dark browser tabs</span></div>
-    <div><code>brand/logo/png/</code><span>App icons 1024, 512, 192, 180; favicons 32 and 16; logo PNGs</span></div>
+    <div><code>brand/logo/almodeer-app-icon.svg</code><span>App icon in light; -dark and -tinted for the other home screen modes; -square versions for iOS masks</span></div>
+    <div><code>brand/logo/almodeer-mark-dimensional.svg</code><span>The mark with depth, for heroes and slides; -reverse for black</span></div>
+    <div><code>brand/logo/favicon.svg</code><span>Switches to light stones in dark browser tabs</span></div>
+    <div><code>brand/logo/png/</code><span>App icons 1024 in all three modes, 512, 192, 180; favicons 32 and 16; logo PNGs</span></div>
     <div><code>brand/tokens.css</code><span>Colours, both typefaces, radius and motion as CSS variables</span></div>
     <div><code>brand/BRAND.md</code><span>These guidelines as text, for the team and for code</span></div>
   </div>
 </div></section>
 
-<footer class="band" style="padding-block:28px"><div class="wrap"><span class="mk">{{MARK}}</span><span>Almodeer brand book, third edition. The name and logo are proposals until trademark checks are done.</span></div></footer>
+<footer class="band" style="padding-block:24px"><div class="wrap"><span class="mk">{{MARK}}</span><span>Almodeer brand book, fourth edition. The name and logo are proposals until trademark checks are done.</span></div></footer>
 
 <script>
 {
 const G={{GEO}};
 const MARK=`{{MARK}}`, LOG_EN=`{{LOCKUP_EN}}`, LOG_AR=`{{LOCKUP_AR}}`;
 const core=[
- ["Basalt","#1B1D20","Text, dark grounds, the stones","16.9:1 on white"],
- ["Granite","#4A4F57","Secondary text, icons","8.2:1 on white"],
- ["Slate","#8A9099","Borders, disabled, hints on dark","5.3:1 on basalt"],
- ["Limestone","#EAE7E1","Main ground","13.7:1 with basalt"],
- ["Chalk","#F6F4F0","Panels, cards, reverse logo","15.4:1 with basalt"],
- ["Night","#141517","Dark-mode ground","16.6:1 with chalk"],
- ["Blaze","#FF5A1F","The AI stone, primary buttons with basalt text","5.4:1 with basalt; not for text on light"],
- ["Ember","#B53A0A","Orange text and links on light grounds","5.9:1 on white"]];
+ ["White","#FFFFFF","Main ground, cards","16.8:1 with ink"],
+ ["Cloud","#F5F5F7","Section grounds, the reverse logo","15.5:1 with ink"],
+ ["Hairline","#D2D2D7","Dividers and borders","Never for text"],
+ ["Silver","#86868B","Placeholders; second lines on black","5.8:1 on black"],
+ ["Graphite","#6E6E73","Second lines and icons","5.1:1 on white"],
+ ["Ink","#1D1D1F","Text, the stones, primary buttons","16.8:1 on white"],
+ ["Night","#1C1C1E","Dark-mode cards and panels","15.6:1 with cloud"],
+ ["Black","#000000","Dark-mode ground","19.3:1 with cloud"]];
+const brand=[
+ ["Orange","#FF5F1A","The AI stone. Fills and marks, never body text","3.0:1 on white, 6.9:1 on black"],
+ ["Deep orange","#C2410C","Orange text and links on light grounds","5.2:1 on white"],
+ ["Bright orange","#FF7A3D","Orange text and links on dark grounds","8.1:1 on black"]];
 const status=[
- ["Moss","#2E7D52","Done, on track","5.0:1 on white"],
- ["Tarn","#2B63D9","Info, links, selection","5.4:1 on white"],
- ["Ochre","#B97A0E","At risk; fills and icons only","Use basalt text on it"],
- ["Garnet","#C42B45","Blocked, destructive","5.6:1 on white"]];
-const L=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};
-const on=h=>{const l=L(h);return (l+.05)/(L("#1B1D20")+.05)>(L("#F6F4F0")+.05)/(l+.05)?"#1B1D20":"#F6F4F0"};
+ ["Green","#1E9E4A","Done, on track","3.5:1 on white; always with a label"],
+ ["Blue","#0071E3","Links, selection, focus","4.7:1 on white"],
+ ["Amber","#E8A100","At risk. Fills only, with a label","Never as text"],
+ ["Red","#D92D3A","Blocked, destructive","4.8:1 on white"]];
+
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)).join(" ");
-const card=([n,h,role,c])=>`<div class="sw"><div class="chip" style="background:${h};color:${on(h)}"><span>${n}</span></div><div class="meta"><div class="row"><b class="mono">${h}</b><button class="copy" type="button" data-hex="${h}">Copy</button></div><span class="mono" style="font-size:13px">RGB ${rgb(h)}</span><span>${role}</span><span>${c}</span></div></div>`;
+const card=([n,h,role,c])=>`<div class="sw"><div class="chip" style="background:${h}"></div><div class="row"><b>${n}</b><button class="copy" type="button" data-hex="${h}" aria-label="Copy ${n} ${h}">Copy</button></div><span class="hex num">${h} &nbsp;·&nbsp; RGB ${rgb(h)}</span><span>${role}</span><span>${c}</span></div>`;
 for(const c of document.querySelectorAll(".stack td")){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest("table").rows[0].cells[i]?.textContent||""}
 document.getElementById("core").innerHTML=core.map(card).join("");
+document.getElementById("brand").innerHTML=brand.map(card).join("");
 document.getElementById("status").innerHTML=status.map(card).join("");
-document.addEventListener("click",async e=>{const b=e.target.closest(".copy");if(!b)return;try{await navigator.clipboard.writeText(b.dataset.hex);b.textContent="Copied"}catch(err){b.textContent=b.dataset.hex}setTimeout(()=>b.textContent="Copy",1600)});
+document.addEventListener("click",async e=>{const b=e.target.closest(".copy");if(!b)return;try{await navigator.clipboard.writeText(b.dataset.hex);b.textContent="Copied"}catch(err){b.textContent="Select"}setTimeout(()=>b.textContent="Copy",1600)});
 
 /* product mock, English and Arabic */
 const UI={
  en:{dir:"ltr",logo:LOG_EN,lc:"",projects:[["o","Website relaunch",1],["g","Mobile app 2.0"],["r","Q1 hiring"],["","Brand refresh"]],ai:"Almodeer",steps:"Next steps",look:"Lookout",
   title:"Website relaunch",when:"Launch Jan 19, 62% done",nb:"Next step from almodeer",
   np:"Get Layla's sign-off on the pricing page today. It unblocks four tasks and keeps launch on Jan 19.",b1:"Ask Layla",b2:"Not now",
-  tasks:[["b","Pricing page copy, waiting on sign-off","MDR-142","LA","#F2B8A0"],["w","Design review for checkout flow","Thu","OM","#BCD3F5"],["","Migrate blog posts to the new CMS","3d 4h","SA","#C7E4CF"],["d","Homepage hero illustration","Done","YO","#F1D79B"]]},
+  tasks:[["b","Pricing page copy, waiting on sign-off","MDR-142","LA"],["w","Design review for checkout flow","Thu","OM"],["","Migrate blog posts to the new CMS","3d 4h","SA"],["d","Homepage hero illustration","Done","YO"]]},
  ar:{dir:"rtl",logo:LOG_AR,lc:"a",projects:[["o","إعادة إطلاق الموقع",1],["g","تطبيق الجوال 2.0"],["r","توظيف الربع الأول"],["","تحديث الهوية"]],ai:"المدير",steps:"الخطوات التالية",look:"المرصد",
   title:"إعادة إطلاق الموقع",when:"الإطلاق في 19 يناير، أُنجز 62%",nb:"الخطوة التالية من المدير",
   np:"اعتماد ليلى لصفحة الأسعار اليوم يفتح الطريق أمام أربع مهام، ويُبقي الإطلاق في موعده يوم 19 يناير.",b1:"مراسلة ليلى",b2:"ليس الآن",
-  tasks:[["b","نصوص صفحة الأسعار، بانتظار الاعتماد","MDR-142","ل","#F2B8A0"],["w","مراجعة تصميم صفحة الدفع","الخميس","ع","#BCD3F5"],["","نقل مقالات المدونة إلى النظام الجديد","خلال 3 أيام","س","#C7E4CF"],["d","رسمة واجهة الصفحة الرئيسية","مكتملة","ي","#F1D79B"]]}};
+  tasks:[["b","نصوص صفحة الأسعار، بانتظار الاعتماد","MDR-142","ل"],["w","مراجعة تصميم صفحة الدفع","الخميس","ع"],["","نقل مقالات المدونة إلى النظام الجديد","خلال 3 أيام","س"],["d","رسمة واجهة الصفحة الرئيسية","مكتملة","ي"]]}};
 const app=document.getElementById("app");
 const show=k=>{
   const u=UI[k];app.dir=u.dir;app.lang=k;
   app.innerHTML=`<aside class="side"><span class="logo ${u.lc}">${u.logo}</span>${u.projects.map(([c,n,a])=>`<a href="#product" class="${a?"on":""}"><i class="${c}"></i>${n}</a>`).join("")}<span class="lbl">${u.ai}</span><a href="#product"><i class="z"></i>${u.steps}<em>3</em></a><a href="#product"><i></i>${u.look}</a></aside>
   <div class="main"><div class="hd"><h4>${u.title}</h4><span class="when">${u.when}</span></div>
   <div class="next">${MARK}<div><b>${u.nb}</b><p>${u.np}</p><div class="acts"><button class="btn p" type="button">${u.b1}</button><button class="btn s" type="button">${u.b2}</button></div></div></div>
-  <div>${u.tasks.map(([c,t,m,a,bg])=>`<div class="task"><i class="${c}"></i><span>${t}</span><span class="who"><em>${m}</em><span class="av" style="background:${bg}">${a}</span></span></div>`).join("")}</div></div>`;
+  <div>${u.tasks.map(([c,t,m,a])=>`<div class="task"><i class="${c}"></i><span>${t}</span><span class="who"><em>${m}</em><span class="av">${a}</span></span></div>`).join("")}</div></div>`;
   document.getElementById("l-en").setAttribute("aria-pressed",k==="en");
   document.getElementById("l-ar").setAttribute("aria-pressed",k==="ar");
 };
@@ -524,8 +557,8 @@ show("en");
 const plate=document.getElementById("plate"),art=plate.querySelector(".art"),lines=plate.querySelector(".lines"),calls=[...plate.querySelectorAll(".call")];
 const [vx,vy,vw,vh]=G.vb;
 const draw=()=>{
-  const W=plate.clientWidth,H=plate.clientHeight,narrow=W<860;
-  const mh=H*(narrow?.7:.72),k=mh/vh,mw=vw*k,left=(W-mw)/2,top=(H-mh)/2+(narrow?14:-10);
+  const W=plate.clientWidth,H=plate.clientHeight,narrow=W<800;
+  const mh=H*(narrow?.74:.8),k=mh/vh,mw=vw*k,left=(W-mw)/2,top=(H-mh)/2+(narrow?4:-4);
   art.style.cssText=`left:${left}px;top:${top}px;width:${mw}px;height:${mh}px`;
   if(narrow){lines.innerHTML="";return}
   let s="";

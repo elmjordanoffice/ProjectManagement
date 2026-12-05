@@ -7,9 +7,10 @@ import math, os, json
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "logo")
 
-BASALT = "#1B1D20"   # ink
-CHALK = "#F6F4F0"    # reverse ink
-BLAZE = "#FF5A1F"    # the AI stone
+INK = "#1D1D1F"      # the stones and letters
+CLOUD = "#F5F5F7"    # reverse ink, on dark grounds
+ORANGE = "#FF5F1A"   # the AI stone
+GLOW = ("#FFB23F", "#FF5F1A", "#F2386B")   # amber, orange, rose: the AI stone with depth
 
 # ---------- pebble geometry ----------
 def _rot(x, y, a):
@@ -174,6 +175,39 @@ def render(parts, ink, accent, cls=False):
             out += word_paths(p[0], ink, accent, tx=p[1], ty=p[2], cls=cls)
     return out
 
+# ---------- dimensional stones (app icons, hero) ----------
+# Gradients use objectBoundingBox, so one set of defs serves every stone at any scale.
+# Shadows are radial-gradient ellipses (no filters), clipped to the stone underneath.
+STONE = {"light": ("#56565B", "#1D1D1F"), "dark": ("#FFFFFF", "#AEAEB2"), "tinted": ("#8E8E93", "#48484A")}
+
+def dim_defs(p, mode="light", css=False):
+    """Gradient defs. css=True leaves the stone colours to CSS (classes s1/s2) so a page can theme them."""
+    a, b = STONE[mode]
+    stop = (lambda cls, col: f'<stop offset="{0 if cls == "s1" else 1}" class="{cls}"/>') if css else (lambda cls, col: f'<stop offset="{0 if cls == "s1" else 1}" stop-color="{col}"/>')
+    top = (f'<linearGradient id="{p}t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#C7C7CC"/></linearGradient>' if mode == "tinted" else
+           f'<linearGradient id="{p}t" x1=".1" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="{GLOW[0]}"/><stop offset=".55" stop-color="{GLOW[1]}"/><stop offset="1" stop-color="{GLOW[2]}"/></linearGradient>')
+    return (f'<linearGradient id="{p}s" x1="0" y1="0" x2=".25" y2="1">{stop("s1", a)}{stop("s2", b)}</linearGradient>' + top +
+            f'<radialGradient id="{p}h" cx=".38" cy=".18" r=".75"><stop offset="0" stop-color="#FFF" stop-opacity=".42"/><stop offset=".55" stop-color="#FFF" stop-opacity=".06"/><stop offset="1" stop-color="#FFF" stop-opacity="0"/></radialGradient>'
+            f'<radialGradient id="{p}d"><stop offset="0" stop-color="#000" stop-opacity=".34"/><stop offset=".6" stop-color="#000" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>')
+
+def dim_stones(p, stones=None, sx=1, ox=0, oy=0, ground=True, cls=""):
+    """Each stone: its shadow on what is below, the stone, a soft highlight. Groups carry class "s" for animation."""
+    stones = stones or MARK
+    out, n = "", len(stones)
+    for i, s_ in enumerate(stones):
+        cx, cy, w, h = s_[:4]
+        d = pebble(*s_[:6], sx=sx, ox=ox, oy=oy)
+        shx, shy, rx, ry = ox + (cx + 1.5) * sx, oy + (cy + h * 0.42) * sx, w * 0.56 * sx, h * 0.42 * sx
+        g = f'<g class="s{cls}">'
+        if i > 0:
+            g += (f'<clipPath id="{p}c{i}"><path d="{pebble(*stones[i - 1][:6], sx=sx, ox=ox, oy=oy)}"/></clipPath>'
+                  f'<ellipse clip-path="url(#{p}c{i})" cx="{shx:.2f}" cy="{shy:.2f}" rx="{rx:.2f}" ry="{ry:.2f}" fill="url(#{p}d)"/>')
+        elif ground:
+            g += f'<ellipse cx="{shx:.2f}" cy="{oy + (cy + h * 0.52) * sx:.2f}" rx="{w * 0.62 * sx:.2f}" ry="{h * 0.34 * sx:.2f}" fill="url(#{p}d)"/>'
+        g += f'<path d="{d}" fill="url(#{p}{"t" if i == n - 1 else "s"})"/><path d="{d}" fill="url(#{p}h)"/></g>'
+        out += g
+    return out
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for f in os.listdir(OUT):
@@ -184,43 +218,54 @@ def main():
     vb = f"{x0:.2f} {y0:.2f} {mw:.2f} {mh:.2f}"
     T = "Almodeer"
 
-    write("almodeer-mark.svg", svg(vb, mark_paths(MARK, BASALT, BLAZE), T, mw * 4, mh * 4))
-    write("almodeer-mark-reverse.svg", svg(vb, mark_paths(MARK, CHALK, BLAZE), T, mw * 4, mh * 4))
+    write("almodeer-mark.svg", svg(vb, mark_paths(MARK, INK, ORANGE), T, mw * 4, mh * 4))
+    write("almodeer-mark-reverse.svg", svg(vb, mark_paths(MARK, CLOUD, ORANGE), T, mw * 4, mh * 4))
     write("almodeer-mark-mono-black.svg", svg(vb, mark_paths(MARK, "#000", "#000"), T, mw * 4, mh * 4))
     write("almodeer-mark-mono-white.svg", svg(vb, mark_paths(MARK, "#FFF", "#FFF"), T, mw * 4, mh * 4))
 
     for lang, name in (("en", "almodeer-wordmark"), ("ar", "almodeer-wordmark-ar")):
         _, _, (a, b, c, e) = word_en() if lang == "en" else word_ar()
         wvb = f"{a - S / 2:.2f} {b:.2f} {c - a + S / 2:.2f} {e - b:.2f}"
-        for suf, ink in (("", BASALT), ("-reverse", CHALK)):
-            write(f"{name}{suf}.svg", svg(wvb, word_paths(lang, ink, BLAZE), "المدير" if lang == "ar" else T, (c - a) * 3, (e - b) * 3))
+        for suf, ink in (("", INK), ("-reverse", CLOUD)):
+            write(f"{name}{suf}.svg", svg(wvb, word_paths(lang, ink, ORANGE), "المدير" if lang == "ar" else T, (c - a) * 3, (e - b) * 3))
 
     for key, name in (("en", "almodeer-logo-horizontal"), ("ar", "almodeer-logo-horizontal-ar"), ("bi", "almodeer-logo-bilingual")):
         lvb, parts = layouts()[key]
         w, h = map(float, lvb.split()[2:])
-        for suf, ink in (("", BASALT), ("-reverse", CHALK)):
-            write(f"{name}{suf}.svg", svg(lvb, render(parts, ink, BLAZE), "Almodeer المدير", w * 3, h * 3))
+        for suf, ink in (("", INK), ("-reverse", CLOUD)):
+            write(f"{name}{suf}.svg", svg(lvb, render(parts, ink, ORANGE), "Almodeer المدير", w * 3, h * 3))
 
-    def icon(bg, ink, top, name, rounded=True):
-        size = 1024; kk = 620 / mh
+    BG = {"light": ("#FFFFFF", "#E8E8ED"), "dark": ("#2C2C2E", "#000000"), "tinted": ("#1C1C1E", "#000000")}
+    def icon(mode, name, rounded=True):
+        size = 1024; kk = 600 / mh
         ix = (size - mw * kk) / 2 - x0 * kk
-        iy = (size - mh * kk) / 2 - y0 * kk + 8
+        iy = (size - mh * kk) / 2 - y0 * kk + 6
         rx = 230 if rounded else 0
-        body = f'<rect width="{size}" height="{size}" rx="{rx}" fill="{bg}"/>' + mark_paths(MARK, ink, BLAZE, sx=kk, ox=ix, oy=iy, top=top)
+        g0, g1 = BG[mode]
+        defs = (f'<defs><linearGradient id="ibg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{g0}"/><stop offset="1" stop-color="{g1}"/></linearGradient>'
+                + dim_defs("i", mode) + "</defs>")
+        body = defs + f'<rect width="{size}" height="{size}" rx="{rx}" fill="url(#ibg)"/>' + dim_stones("i", sx=kk, ox=ix, oy=iy)
         write(name, svg(f"0 0 {size} {size}", body, "Almodeer app icon", 512, 512))
-    icon(BASALT, CHALK, BLAZE, "almodeer-app-icon.svg")
-    icon(BASALT, CHALK, BLAZE, "almodeer-app-icon-square.svg", rounded=False)
-    icon(BLAZE, BASALT, CHALK, "almodeer-app-icon-blaze.svg")
+    for mode in ("light", "dark", "tinted"):
+        suf = "" if mode == "light" else "-" + mode
+        icon(mode, f"almodeer-app-icon{suf}.svg")
+        icon(mode, f"almodeer-app-icon{suf}-square.svg", rounded=False)
+
+    # dimensional mark for large digital uses (site heroes, presentations)
+    pad = 6
+    dvb = f"{x0 - pad:.2f} {y0 - pad:.2f} {mw + 2 * pad:.2f} {mh + 2 * pad:.2f}"
+    for mode, suf in (("light", ""), ("dark", "-reverse")):
+        write(f"almodeer-mark-dimensional{suf}.svg", svg(dvb, f'<defs>{dim_defs("m", mode)}</defs>' + dim_stones("m"), T, (mw + 2 * pad) * 4, (mh + 2 * pad) * 4))
 
     sx0, sy0, sx1, sy1 = bbox(MARK_SMALL)
     side = max(sx1 - sx0, sy1 - sy0) + 4
     fvb = f"{(sx0 + sx1) / 2 - side / 2:.2f} {(sy0 + sy1) / 2 - side / 2:.2f} {side:.2f} {side:.2f}"
-    style = f'<style>.i{{fill:{BASALT}}}@media (prefers-color-scheme:dark){{.i{{fill:{CHALK}}}}}</style>'
+    style = f'<style>.i{{fill:{INK}}}@media (prefers-color-scheme:dark){{.i{{fill:{CLOUD}}}}}</style>'
     paths = "".join(
-        f'<path class="i" d="{pebble(*s[:6])}"/>' if i < len(MARK_SMALL) - 1 else f'<path d="{pebble(*s[:6])}" fill="{BLAZE}"/>'
+        f'<path class="i" d="{pebble(*s[:6])}"/>' if i < len(MARK_SMALL) - 1 else f'<path d="{pebble(*s[:6])}" fill="{ORANGE}"/>'
         for i, s in enumerate(MARK_SMALL))
     write("favicon.svg", svg(fvb, paths, T, 32, 32, extra=style))
-    write("almodeer-mark-small.svg", svg(fvb, mark_paths(MARK_SMALL, BASALT, BLAZE), T, 128, 128))
+    write("almodeer-mark-small.svg", svg(fvb, mark_paths(MARK_SMALL, INK, ORANGE), T, 128, 128))
     print("wrote", len([f for f in os.listdir(OUT) if f.endswith(".svg")]), "SVGs")
 
 def inline_svgs():
@@ -242,6 +287,8 @@ def inline_svgs():
     for s_ in MARK:
         a, b, c, e = bbox([s_])
         per.append({"role": s_[6], "x0": round(a, 2), "x1": round(c, 2), "y0": round(b, 2), "y1": round(e, 2)})
+    out["mark3d"] = (f'<svg viewBox="{x0:.2f} {y0:.2f} {mw:.2f} {mh:.2f}" aria-hidden="true" overflow="visible">'
+                     f'<defs>{dim_defs("h", "light", css=True)}</defs>{dim_stones("h")}</svg>')
     out["geo"] = {"vb": [round(x0, 2), round(y0, 2), round(mw, 2), round(mh, 2)], "stones": per}
     return out
 
