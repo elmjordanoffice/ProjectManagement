@@ -1,0 +1,70 @@
+import { useEffect, useState } from 'react';
+import { AccessibilityInfo, Platform } from 'react-native';
+
+function useMedia(query: string): boolean {
+  const supported = Platform.OS === 'web' && typeof window !== 'undefined' && 'matchMedia' in window;
+  const [match, setMatch] = useState(() => (supported ? window.matchMedia(query).matches : false));
+  useEffect(() => {
+    if (!supported) return;
+    const mql = window.matchMedia(query);
+    const update = () => setMatch(mql.matches);
+    update();
+    mql.addEventListener('change', update);
+    return () => mql.removeEventListener('change', update);
+  }, [query, supported]);
+  return match;
+}
+
+function useNative(read: () => Promise<boolean>, event: 'reduceMotionChanged' | 'reduceTransparencyChanged'): boolean {
+  const [value, setValue] = useState(false);
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    let live = true;
+    void read().then((v) => live && setValue(v));
+    const sub = AccessibilityInfo.addEventListener(event, (v: boolean) => setValue(v));
+    return () => {
+      live = false;
+      sub.remove();
+    };
+  }, [read, event]);
+  return value;
+}
+
+export interface AccessibilityPrefs {
+  reduceMotion: boolean;
+  reduceTransparency: boolean;
+  moreContrast: boolean;
+}
+
+/** The person's system settings for motion, transparency and contrast, on every platform. */
+export function useAccessibilityPrefs(): AccessibilityPrefs {
+  const webMotion = useMedia('(prefers-reduced-motion: reduce)');
+  const webTransparency = useMedia('(prefers-reduced-transparency: reduce)');
+  const webContrast = useMedia('(prefers-contrast: more)');
+  const nativeMotion = useNative(AccessibilityInfo.isReduceMotionEnabled, 'reduceMotionChanged');
+  const nativeTransparency = useNative(AccessibilityInfo.isReduceTransparencyEnabled, 'reduceTransparencyChanged');
+  return {
+    reduceMotion: webMotion || nativeMotion,
+    reduceTransparency: webTransparency || nativeTransparency,
+    moreContrast: webContrast,
+  };
+}
+
+/** Whether the person is moving through the page with the keyboard, so focus rings show only then. */
+export function useKeyboardModality(): boolean {
+  const [keyboard, setKeyboard] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Tab' || e.key.startsWith('Arrow') || e.key === 'Enter' || e.key === 'Escape') setKeyboard(true);
+    };
+    const onPointer = () => setKeyboard(false);
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('pointerdown', onPointer, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('pointerdown', onPointer, true);
+    };
+  }, []);
+  return keyboard;
+}

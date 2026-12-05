@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "Almodeer",
+    "slug": "almodeer",
+    "scheme": "almodeer",
+    "version": "0.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
+    "ios": { "supportsTablet": true, "bundleIdentifier": "app.almodeer" },
+    "android": { "package": "app.almodeer" },
+    "web": { "output": "single", "bundler": "metro", "favicon": "./assets/favicon.png", "name": "Almodeer", "lang": "en" },
+    "plugins": ["expo-router", "expo-font", "expo-localization"],
+    "experiments": { "typedRoutes": false }
+  }
+}

@@ -1,0 +1,82 @@
+import { forwardRef, type ComponentRef, type ReactNode } from 'react';
+import {
+  Pressable,
+  type PressableProps,
+  type PressableStateCallbackType,
+  type StyleProp,
+  View,
+  type ViewStyle,
+} from 'react-native';
+import { motion } from '@almodeer/tokens';
+import { useTheme } from '../theme/ThemeProvider';
+import { web } from './web';
+
+export interface PressState {
+  pressed: boolean;
+  hovered: boolean;
+  focused: boolean;
+  /** Focus arrived from the keyboard, so the focus ring shows. */
+  focusVisible: boolean;
+}
+
+export interface PressProps extends Omit<PressableProps, 'style' | 'children'> {
+  style?: StyleProp<ViewStyle> | ((state: PressState) => StyleProp<ViewStyle>);
+  children?: ReactNode | ((state: PressState) => ReactNode);
+  /** Where the focus ring sits: outside the control (default) or inside it (rows in a list). */
+  ring?: 'outer' | 'inner';
+  /** Scale down a touch when pressed (buttons). Off for rows and large areas. */
+  pressScale?: boolean;
+  /** On the web, render as a link to this address (rows that navigate). */
+  href?: string;
+}
+
+export type PressRef = ComponentRef<typeof View>;
+
+/**
+ * The one pressable every control is built on: hover, press and keyboard focus are drawn here, so
+ * every control behaves the same way.
+ */
+export const Press = forwardRef<PressRef, PressProps>(function Press(
+  { style, children, ring = 'outer', pressScale = false, disabled, href, ...rest },
+  ref,
+) {
+  const t = useTheme();
+  const read = (s: PressableStateCallbackType): PressState => {
+    const ws = s as PressableStateCallbackType & { hovered?: boolean; focused?: boolean };
+    const focused = ws.focused ?? false;
+    return { pressed: s.pressed, hovered: ws.hovered ?? false, focused, focusVisible: focused && t.keyboard };
+  };
+  return (
+    <Pressable
+      ref={ref}
+      disabled={disabled}
+      aria-disabled={disabled || undefined}
+      {...(href ? ({ href } as object) : {})}
+      {...rest}
+      style={(s) => {
+        const state = read(s);
+        const own = typeof style === 'function' ? style(state) : style;
+        return [
+          web({
+            cursor: disabled ? 'default' : 'pointer',
+            outlineStyle: 'none',
+            transitionProperty: 'background-color, color, transform, box-shadow, opacity',
+            transitionDuration: `${t.prefs.reduceMotion ? 0 : motion.quick.duration}ms`,
+            transitionTimingFunction: 'ease-out',
+            userSelect: 'none',
+          }),
+          own,
+          state.focusVisible
+            ? ring === 'outer'
+              ? { outlineStyle: 'solid', outlineWidth: 2, outlineColor: t.c.link, outlineOffset: 2 }
+              : { outlineStyle: 'solid', outlineWidth: 2, outlineColor: t.c.link, outlineOffset: -2 }
+            : null,
+          pressScale && state.pressed && !t.prefs.reduceMotion ? { transform: [{ scale: motion.pressScale }] } : null,
+          disabled ? { opacity: 0.4 } : null,
+        ];
+      }}
+    >
+      {(s) => (typeof children === 'function' ? children(read(s)) : children)}
+    </Pressable>
+  );
+});
