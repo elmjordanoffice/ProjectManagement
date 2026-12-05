@@ -11,7 +11,7 @@ test('signs in from the sign-in screen and lands on Today', async ({ page }) => 
   await page.goto('/');
   await expect(page).toHaveURL(/\/sign-in/);
   await expect(page.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible();
-  await page.getByRole('button', { name: `Development sign-in: ${USERS.layla.name}` }).click();
+  await page.getByRole('button', { name: new RegExp(`^${USERS.layla.name}`) }).click();
   await expect(heading(page, 'Today')).toBeVisible();
   await expect(page.getByText('Qamar patient portal').first()).toBeVisible();
   await expect(page.getByText('Your role: Project manager')).toBeVisible();
@@ -49,9 +49,9 @@ test('switches language and appearance, and remembers both on the account', asyn
 test('shows the path: current stage, the monitoring band and what should be ready', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/path');
   await expect(heading(page, 'Path')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Starting up, Now' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /Starting up Now/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('The contract read and understood')).toBeVisible();
-  await page.getByRole('button', { name: 'Planning, Ahead' }).click();
+  await page.getByRole('button', { name: /Planning Ahead/ }).click();
   await expect(page.getByText('Acceptance criteria for every deliverable')).toBeVisible();
   await page.getByRole('button', { name: /^Keeping on course/ }).click();
   await expect(page.getByText('Early warning on slipping promises')).toBeVisible();

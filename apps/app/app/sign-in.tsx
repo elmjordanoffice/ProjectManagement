@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { radius, space } from '@almodeer/tokens';
+import { space } from '@almodeer/tokens';
 import { interpolate } from '@almodeer/i18n';
 import { authClient, devSignIn, fetchServerConfig } from '../src/lib/auth';
 import { clearLocalData } from '../src/lib/query';
 import { Logo } from '../src/shell/Logo';
 import { markJustSignedIn } from '../src/state/session';
 import { useTheme } from '../src/theme/ThemeProvider';
-import { Avatar, Button, Card, Divider, ListRow, Segmented, Spinner, Text, TextField } from '../src/ui';
+import { Avatar, Button, Canvas, Card, Divider, ListRow, Segmented, Spinner, Text, TextField, web } from '../src/ui';
 import { ArrowRightIcon } from '../src/ui/icons';
 import { Icon } from '../src/ui/Icon';
 
@@ -25,9 +25,18 @@ export default function SignIn() {
   const router = useRouter();
   const params = useLocalSearchParams<{ next?: string }>();
   const next = safeNext(params.next);
-  const config = useQuery({ queryKey: ['serverConfig'], queryFn: fetchServerConfig, staleTime: 60_000 });
+  const config = useQuery({
+    queryKey: ['serverConfig'],
+    queryFn: fetchServerConfig,
+    staleTime: 60_000,
+  });
   // Already signed in: go straight on. The session check answers "no session" without an error.
-  const session = useQuery({ queryKey: ['session'], queryFn: () => authClient.getSession(), retry: false, gcTime: 0 });
+  const session = useQuery({
+    queryKey: ['session'],
+    queryFn: () => authClient.getSession(),
+    retry: false,
+    gcTime: 0,
+  });
   const [otherEmail, setOtherEmail] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -43,7 +52,10 @@ export default function SignIn() {
     setBusy(provider);
     markJustSignedIn();
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
-    const result = await authClient.signIn.social({ provider, callbackURL: `${origin}${next}` });
+    const result = await authClient.signIn.social({
+      provider,
+      callbackURL: `${origin}${next}`,
+    });
     if (result.error) {
       setBusy(null);
       setNotice(t.m.signIn.failed);
@@ -64,93 +76,145 @@ export default function SignIn() {
   };
 
   const phone = t.layout === 'phone';
+  const wide = t.layout === 'desktop';
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.c.surface }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: phone ? space[4] : space[8] }}>
-      <View style={{ position: 'absolute', top: space[4], end: space[4] }}>
-        <Segmented
-          label={t.m.account.language}
-          value={t.locale}
-          onChange={t.setLocale}
-          segments={[
-            { value: 'en', label: 'English', lang: 'en' },
-            { value: 'ar', label: 'العربية', lang: 'ar' },
-          ]}
-        />
-      </View>
-      <View role="main" style={{ width: '100%', maxWidth: 440, gap: space[6], marginTop: space[12] }}>
-        <View style={{ alignItems: 'center', gap: space[4] }}>
-          <Logo width={t.locale === 'ar' ? 150 : 220} />
-          <Text variant="body" tone="muted" align="center">
-            {t.m.common.tagline}
-          </Text>
+    <View style={{ flex: 1, backgroundColor: t.c.canvas }}>
+      <Canvas />
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{
+          flexGrow: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: phone ? space[4] : space[8],
+        }}
+      >
+        <View
+          style={{
+            position: 'absolute',
+            top: space[4],
+            end: space[4],
+            zIndex: 1,
+          }}
+        >
+          <Segmented
+            label={t.m.account.language}
+            value={t.locale}
+            onChange={t.setLocale}
+            segments={[
+              { value: 'en', label: 'English', lang: 'en' },
+              { value: 'ar', label: 'العربية', lang: 'ar' },
+            ]}
+          />
         </View>
-        <Card padding={phone ? space[5] : space[8]} style={{ borderRadius: radius.l }}>
-          <View style={{ gap: space[4] }}>
-            <View style={{ gap: space[1] }}>
-              <Text variant="title2" level={1} display>
-                {t.m.signIn.title}
-              </Text>
-              <Text variant="body" tone="muted">
-                {next.startsWith('/invite/') ? t.m.signIn.invited : t.m.signIn.body}
-              </Text>
-            </View>
-            <Button label={t.m.signIn.google} block onPress={() => void social('google')} loading={busy === 'google'} />
-            <Button label={t.m.signIn.microsoft} block onPress={() => void social('microsoft')} loading={busy === 'microsoft'} />
-            {notice ? (
-              <Text variant="footnote" tone="danger" role="alert">
-                {notice}
+        <View
+          role="main"
+          style={{
+            width: '100%',
+            maxWidth: wide ? 1040 : 440,
+            flexDirection: wide ? 'row' : 'column',
+            alignItems: wide ? 'flex-start' : 'stretch',
+            gap: wide ? space[16] : space[6],
+            marginTop: space[12],
+          }}
+        >
+          <View
+            style={[
+              {
+                flex: wide ? 1 : undefined,
+                alignItems: wide ? 'flex-start' : 'center',
+                gap: space[5],
+                paddingTop: wide ? space[16] : 0,
+              },
+              // The brand stays in view while the development list scrolls past it.
+              wide ? web({ position: 'sticky', top: 0 }) : null,
+            ]}
+          >
+            <Logo width={t.locale === 'ar' ? 150 : 220} />
+            <Text
+              variant="display"
+              align={wide ? 'auto' : 'center'}
+              style={
+                wide ? { fontSize: 56, lineHeight: t.locale === 'ar' ? 84 : 62 } : { fontSize: 30, lineHeight: t.locale === 'ar' ? 48 : 36 }
+              }
+            >
+              {t.m.common.tagline}
+            </Text>
+            {wide ? (
+              <Text variant="headline" weight="400" tone="muted" style={{ maxWidth: 460 }}>
+                {t.m.about.body}
               </Text>
             ) : null}
           </View>
-        </Card>
-        {config.isPending ? (
-          <Spinner />
-        ) : config.data?.devSignIn ? (
-          <Card padding={0} style={{ borderRadius: radius.l, overflow: 'hidden' }}>
-            <View style={{ padding: space[5], gap: space[1] }}>
-              <Text variant="headline" level={2}>
-                {t.m.signIn.devTitle}
-              </Text>
-              <Text variant="footnote" tone="muted">
-                {t.m.signIn.devBody}
-              </Text>
-            </View>
-            <Divider />
-            <View style={{ padding: space[2] }}>
-              {config.data.devUsers.map((u) => (
-                <ListRow
-                  key={u.email}
-                  leading={<Avatar name={u.name} />}
-                  title={u.name}
-                  subtitle={u.projectRole ? t.m.projectRoles[u.projectRole] : t.m.orgRoles[u.orgRole]}
-                  label={`${t.m.signIn.devTitle}: ${u.name}`}
-                  onPress={() => void asDemoUser(u.email)}
-                  trailing={busy === u.email ? <Spinner /> : <Icon icon={ArrowRightIcon} size={16} color={t.c.inkMuted} directional />}
-                />
-              ))}
-            </View>
-            <Divider />
-            <View style={{ padding: space[5], gap: space[3] }}>
-              <TextField
-                label={t.m.signIn.devOther}
-                help={t.m.signIn.devOtherHelp}
-                value={otherEmail}
-                onChangeText={setOtherEmail}
-                autoCapitalize="none"
-                autoCorrect={false}
-                inputMode="email"
-                onSubmitEditing={() => otherEmail.includes('@') && void asDemoUser(otherEmail.trim())}
-              />
-              <Button
-                label={t.m.signIn.devGo}
-                disabled={!otherEmail.includes('@')}
-                loading={busy === otherEmail.trim()}
-                onPress={() => void asDemoUser(otherEmail.trim())}
-              />
-            </View>
-          </Card>
-        ) : null}
-      </View>
-    </ScrollView>
+          <View style={{ width: wide ? 440 : '100%', gap: space[4] }}>
+            <Card padding={phone ? space[5] : space[8]}>
+              <View style={{ gap: space[4] }}>
+                <View style={{ gap: space[1] }}>
+                  <Text variant="title2" level={1} display>
+                    {t.m.signIn.title}
+                  </Text>
+                  <Text variant="body" tone="muted">
+                    {next.startsWith('/invite/') ? t.m.signIn.invited : t.m.signIn.body}
+                  </Text>
+                </View>
+                <Button label={t.m.signIn.google} size="large" block onPress={() => void social('google')} loading={busy === 'google'} />
+                <Button label={t.m.signIn.microsoft} size="large" block onPress={() => void social('microsoft')} loading={busy === 'microsoft'} />
+                {notice ? (
+                  <Text variant="footnote" tone="danger" role="alert">
+                    {notice}
+                  </Text>
+                ) : null}
+              </View>
+            </Card>
+            {config.isPending ? (
+              <Spinner />
+            ) : config.data?.devSignIn ? (
+              <Card padding={0}>
+                <View style={{ padding: space[5], gap: space[1] }}>
+                  <Text variant="headline" level={2}>
+                    {t.m.signIn.devTitle}
+                  </Text>
+                  <Text variant="footnote" tone="muted">
+                    {t.m.signIn.devBody}
+                  </Text>
+                </View>
+                <Divider />
+                <View style={{ padding: space[2] }}>
+                  {config.data.devUsers.map((u) => (
+                    <ListRow
+                      key={u.email}
+                      leading={<Avatar name={u.name} />}
+                      title={u.name}
+                      subtitle={u.projectRole ? t.m.projectRoles[u.projectRole] : t.m.orgRoles[u.orgRole]}
+                      onPress={() => void asDemoUser(u.email)}
+                      trailing={busy === u.email ? <Spinner /> : <Icon icon={ArrowRightIcon} size={16} color={t.c.inkMuted} directional />}
+                    />
+                  ))}
+                </View>
+                <Divider />
+                <View style={{ padding: space[5], gap: space[3] }}>
+                  <TextField
+                    label={t.m.signIn.devOther}
+                    help={t.m.signIn.devOtherHelp}
+                    value={otherEmail}
+                    onChangeText={setOtherEmail}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    inputMode="email"
+                    onSubmitEditing={() => otherEmail.includes('@') && void asDemoUser(otherEmail.trim())}
+                  />
+                  <Button
+                    label={t.m.signIn.devGo}
+                    disabled={!otherEmail.includes('@')}
+                    loading={busy === otherEmail.trim()}
+                    onPress={() => void asDemoUser(otherEmail.trim())}
+                  />
+                </View>
+              </Card>
+            ) : null}
+          </View>
+        </View>
+      </ScrollView>
+    </View>
   );
 }

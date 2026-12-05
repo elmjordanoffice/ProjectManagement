@@ -1,9 +1,19 @@
-import { Text as RNText, type TextProps as RNTextProps, type TextStyle as RNTextStyle, type StyleProp } from 'react-native';
+import { Platform, Text as RNText, type TextProps as RNTextProps, type TextStyle as RNTextStyle, type StyleProp } from 'react-native';
 import type { Locale } from '@almodeer/i18n';
 import type { TextStyleName } from '@almodeer/tokens';
 import { familyFor, useTheme } from '../theme/ThemeProvider';
 
-export type Tone = 'primary' | 'muted' | 'mutedOnFill' | 'link' | 'deputy' | 'danger' | 'success' | 'onButton' | 'inherit';
+export type Tone =
+  | 'primary'
+  | 'muted'
+  | 'mutedOnFill'
+  | 'link'
+  | 'deputy'
+  | 'danger'
+  | 'success'
+  | 'onButton'
+  | 'onButtonMuted'
+  | 'inherit';
 
 export interface TextProps extends Omit<RNTextProps, 'style'> {
   variant?: TextStyleName;
@@ -22,7 +32,19 @@ export interface TextProps extends Omit<RNTextProps, 'style'> {
   display?: boolean;
 }
 
-export function Text({ variant = 'body', tone = 'primary', weight, lang, autoDirection, tabular, align = 'auto', style, level, display, ...rest }: TextProps) {
+export function Text({
+  variant = 'body',
+  tone = 'primary',
+  weight,
+  lang,
+  autoDirection,
+  tabular,
+  align = 'auto',
+  style,
+  level,
+  display,
+  ...rest
+}: TextProps) {
   const t = useTheme();
   const script = lang ?? t.locale;
   const metrics = t.text(variant, script);
@@ -39,6 +61,7 @@ export function Text({ variant = 'body', tone = 'primary', weight, lang, autoDir
           danger: t.c.redInk,
           success: t.c.greenInk,
           onButton: t.c.onButton,
+          onButtonMuted: t.c.onButtonMuted,
         }[tone];
   const webProps = {
     ...(lang ? { lang } : {}),
@@ -55,10 +78,12 @@ export function Text({ variant = 'body', tone = 'primary', weight, lang, autoDir
           fontSize: metrics.fontSize,
           lineHeight: metrics.lineHeight,
           fontWeight,
-          fontFamily: familyFor(script, fontWeight, display),
+          fontFamily: familyFor(script, fontWeight, display ?? variant === 'display'),
           letterSpacing: metrics.tracking ? metrics.tracking * metrics.fontSize : 0,
           color,
-          textAlign: align,
+          // Auto-direction text keeps the interface's alignment: an English name in an Arabic page still sits at the start.
+          // On the web, dir="auto" would otherwise align it by its own direction, so the interface's start side is named outright.
+          textAlign: autoDirection && align === 'auto' && Platform.OS === 'web' ? (t.dir === 'rtl' ? 'right' : 'left') : align,
           fontVariant: tabular ? ['tabular-nums'] : undefined,
         },
         style,

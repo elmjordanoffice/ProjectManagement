@@ -59,7 +59,9 @@ const SHOTS: Shot[] = [
     ready: async (p, ar) => {
       await h1(p, 'Today', 'اليوم', ar);
       await p.keyboard.press('Control+j');
-      await expect(p.getByText(ar ? /يبدأ العمل على هذا المشروع/ : /It starts on this project/)).toBeVisible();
+      // The Today tile says the same thing, so look inside the panel (a side panel when wide, a sheet on a phone).
+      const panel = p.locator('[role="complementary"], [role="dialog"]');
+      await expect(panel.getByText(ar ? /يبدأ العمل على هذا المشروع/ : /It starts on this project/)).toBeVisible();
     },
   },
 ];
@@ -69,7 +71,7 @@ for (const shot of SHOTS) {
     for (const locale of ['en', 'ar'] as const) {
       for (const appearance of ['light', 'dark'] as const) {
         test(`${shot.name} ${size} ${locale} ${appearance}`, async ({ browser }) => {
-          const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: appearance, hasTouch: size === 'phone' });
+          const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: appearance, hasTouch: size === 'phone', reducedMotion: 'reduce' });
           const page = await ctx.newPage();
           await presetLook(page, locale, appearance);
           if (shot.signedIn) await signInAs(page, USERS.layla.email, shot.path);

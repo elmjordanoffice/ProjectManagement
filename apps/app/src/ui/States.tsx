@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, Platform, View, type DimensionValue } from 'react-native';
-import { radius, space } from '@almodeer/tokens';
+import { cardShadow, radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button } from './Button';
 import { Icon, type IconComponent } from './Icon';
@@ -23,16 +23,37 @@ export function EmptyState({
 }) {
   const t = useTheme();
   return (
-    <View style={{ alignItems: 'center', paddingVertical: space[12], paddingHorizontal: space[6], gap: space[3] }}>
+    <View
+      style={{
+        alignItems: 'center',
+        paddingVertical: space[12],
+        paddingHorizontal: space[6],
+        gap: space[3],
+      }}
+    >
       {icon ? (
-        <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: t.c.surface, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon icon={icon} size={28} color={t.c.inkMuted} />
+        <View
+          style={{
+            width: 72,
+            height: 72,
+            borderRadius: radius.l,
+            borderCurve: 'continuous',
+            backgroundColor: t.c.card,
+            borderWidth: 1,
+            borderColor: t.c.cardEdge,
+            boxShadow: cardShadow(t.appearance, true),
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginBottom: space[2],
+          }}
+        >
+          <Icon icon={icon} size={32} color={t.c.ink} weight="duotone" />
         </View>
       ) : null}
-      <Text variant="title2" align="center" level={2} display>
+      <Text variant="title1" align="center" level={2} display>
         {title}
       </Text>
-      <Text variant="body" tone="muted" align="center" style={{ maxWidth: 420 }}>
+      <Text variant="body" tone="muted" align="center" style={{ maxWidth: 440 }}>
         {body}
       </Text>
       {action ? (
@@ -49,7 +70,15 @@ export function ErrorState({ message, detail, onRetry }: { message?: string; det
   const t = useTheme();
   const [open, setOpen] = useState(false);
   return (
-    <View role="alert" style={{ alignItems: 'center', paddingVertical: space[12], paddingHorizontal: space[6], gap: space[3] }}>
+    <View
+      role="alert"
+      style={{
+        alignItems: 'center',
+        paddingVertical: space[12],
+        paddingHorizontal: space[6],
+        gap: space[3],
+      }}
+    >
       <Icon icon={WarningIcon} size={28} color={t.c.inkMuted} />
       <Text variant="headline" align="center">
         {message ?? t.m.common.errorTitle}
@@ -78,14 +107,33 @@ export function Skeleton({ width = '100%', height = 16, round = radius.xs }: { w
     if (t.prefs.reduceMotion) return;
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(opacity, { toValue: 0.6, duration: 600, useNativeDriver: Platform.OS !== 'web' }),
-        Animated.timing(opacity, { toValue: 1, duration: 600, useNativeDriver: Platform.OS !== 'web' }),
+        Animated.timing(opacity, {
+          toValue: 0.6,
+          duration: 600,
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+        Animated.timing(opacity, {
+          toValue: 1,
+          duration: 600,
+          useNativeDriver: Platform.OS !== 'web',
+        }),
       ]),
     );
     loop.start();
     return () => loop.stop();
   }, [opacity, t.prefs.reduceMotion]);
-  return <Animated.View aria-hidden style={{ width, height, borderRadius: round, backgroundColor: t.c.fill, opacity }} />;
+  return (
+    <Animated.View
+      aria-hidden
+      style={{
+        width,
+        height,
+        borderRadius: round,
+        backgroundColor: t.c.fill,
+        opacity,
+      }}
+    />
+  );
 }
 
 /** Loading placeholder for a page: a title line and a few rows. Announced once as "Loading". */
@@ -93,9 +141,11 @@ export function PageSkeleton({ rows = 4 }: { rows?: number }) {
   const t = useTheme();
   return (
     <View aria-busy aria-label={t.m.common.loading} role="progressbar" style={{ gap: space[4] }}>
-      <Skeleton width={220} height={28} />
+      <Skeleton width={120} height={12} />
+      <Skeleton width={280} height={40} round={radius.s} />
+      <View style={{ height: space[4] }} />
       {Array.from({ length: rows }, (_, i) => (
-        <Skeleton key={i} height={56} round={radius.m} />
+        <Skeleton key={i} height={88} round={radius.l} />
       ))}
     </View>
   );
@@ -126,17 +176,51 @@ export function OfflineBanner() {
   );
 }
 
-/** A page's title row: the title, an optional line under it, and at most one primary action. */
-export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
+/** A short line above a title: the date, a stage, a kind. */
+export function Eyebrow({ children }: { children: string }) {
   const t = useTheme();
   return (
-    <View style={{ flexDirection: t.layout === 'phone' ? 'column' : 'row', alignItems: t.layout === 'phone' ? 'stretch' : 'flex-end', gap: space[4], marginBottom: space[6] }}>
-      <View style={{ flex: t.layout === 'phone' ? undefined : 1, gap: space[1] }}>
-        <Text variant={t.layout === 'phone' ? 'title1' : 'largeTitle'} level={1}>
+    <Text
+      variant="caption"
+      weight="600"
+      tone="muted"
+      style={t.locale === 'en' ? { textTransform: 'uppercase', letterSpacing: 0.9 } : undefined}
+    >
+      {children}
+    </Text>
+  );
+}
+
+/** A page's title row: an eyebrow, the title in the display face, a line under it and at most one primary action. */
+export function PageHeader({
+  eyebrow,
+  title,
+  subtitle,
+  action,
+}: {
+  eyebrow?: string;
+  title: string;
+  subtitle?: string;
+  action?: ReactNode;
+}) {
+  const t = useTheme();
+  const phone = t.layout === 'phone';
+  return (
+    <View
+      style={{
+        flexDirection: phone ? 'column' : 'row',
+        alignItems: phone ? 'stretch' : 'flex-end',
+        gap: space[4],
+        marginBottom: space[8],
+      }}
+    >
+      <View style={{ flex: phone ? undefined : 1, gap: space[2] }}>
+        {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
+        <Text variant={phone ? 'largeTitle' : 'display'} level={1} display autoDirection>
           {title}
         </Text>
         {subtitle ? (
-          <Text variant="body" tone="muted" style={{ maxWidth: 640 }}>
+          <Text variant={phone ? 'body' : 'headline'} weight="400" tone="muted" style={{ maxWidth: 640 }}>
             {subtitle}
           </Text>
         ) : null}
@@ -153,7 +237,6 @@ export function ListRow({
   subtitle,
   trailing,
   onPress,
-  label,
   titleLang,
   href,
 }: {
@@ -162,7 +245,6 @@ export function ListRow({
   subtitle?: string | null;
   trailing?: ReactNode;
   onPress?: () => void;
-  label?: string;
   titleLang?: 'en' | 'ar';
   href?: string;
 }) {
@@ -194,18 +276,20 @@ export function ListRow({
   };
   const pressStyle = ({ hovered, pressed }: { hovered: boolean; pressed: boolean }) => [
     rowStyle,
-    { backgroundColor: pressed ? t.c.fill : hovered ? t.c.surface : 'transparent' },
+    {
+      backgroundColor: pressed ? t.c.fill : hovered ? t.c.surface : 'transparent',
+    },
   ];
   if (href) {
     return (
-      <PressLink href={href} aria-label={label} ring="inner" style={pressStyle}>
+      <PressLink href={href} ring="inner" style={pressStyle}>
         {inner}
       </PressLink>
     );
   }
   if (!onPress) return <View style={rowStyle}>{inner}</View>;
   return (
-    <Press role="button" aria-label={label} onPress={onPress} ring="inner" style={pressStyle}>
+    <Press role="button" onPress={onPress} ring="inner" style={pressStyle}>
       {inner}
     </Press>
   );

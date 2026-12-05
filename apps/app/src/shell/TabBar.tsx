@@ -1,9 +1,9 @@
 import { usePathname } from 'expo-router';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CHROME_MAX_FONT_SCALE, brand, radius, space } from '@almodeer/tokens';
+import { CHROME_MAX_FONT_SCALE, radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { DeputyStone, Icon, Material, Press, PressLink, Text, web } from '../ui';
+import { DeputyStone, GlowFrame, Icon, Material, Press, PressLink, Text } from '../ui';
 import { NAV, sectionFor } from './nav';
 import { useShell } from './ShellContext';
 
@@ -39,7 +39,13 @@ export function TabBar() {
           }}
         >
           <Icon icon={item.icon} size={22} weight={selected ? 'fill' : 'regular'} color={selected ? t.c.onButton : t.c.ink} />
-          <Text variant="caption" weight={selected ? '600' : '500'} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE} style={{ color: selected ? t.c.onButton : t.c.ink }} numberOfLines={1}>
+          <Text
+            variant="caption"
+            weight={selected ? '600' : '500'}
+            maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}
+            style={{ color: selected ? t.c.onButton : t.c.ink }}
+            numberOfLines={1}
+          >
             {item.label(t.m)}
           </Text>
         </View>
@@ -47,9 +53,26 @@ export function TabBar() {
     );
   };
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', start: space[3], end: space[3], bottom: insets.bottom + space[2] }}>
-      <Material level={2} borderRadius={radius.pill} style={{ height: TAB_BAR_HEIGHT }}>
-        <View role="navigation" aria-label={t.m.nav.mainNavigation} style={{ flexDirection: 'row', alignItems: 'center', height: '100%', paddingHorizontal: 6 }}>
+    <View
+      pointerEvents="box-none"
+      style={{
+        position: 'absolute',
+        start: space[3],
+        end: space[3],
+        bottom: insets.bottom + space[2],
+      }}
+    >
+      <Material variant="floating" level={3} borderRadius={radius.pill} style={{ height: TAB_BAR_HEIGHT }}>
+        <View
+          role="navigation"
+          aria-label={t.m.nav.mainNavigation}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            height: '100%',
+            paddingHorizontal: 6,
+          }}
+        >
           {tabs.slice(0, 2).map(tab)}
           <Press
             role="button"
@@ -57,31 +80,31 @@ export function TabBar() {
             aria-expanded={shell.deputyOpen}
             onPress={shell.toggleDeputy}
             pressScale
-            style={{ width: 72, alignItems: 'center', justifyContent: 'center' }}
+            style={{
+              width: 72,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
           >
             <View
-              style={[
-                {
-                  width: 52,
-                  height: 52,
-                  borderRadius: 26,
-                  marginTop: -18,
+              style={{
+                marginTop: -18,
+                borderRadius: 26,
+                boxShadow: '0 6px 18px rgba(255,95,26,0.32)',
+              }}
+            >
+              <GlowFrame
+                radius={26}
+                fill={t.c.card}
+                style={{
+                  width: 49,
+                  height: 49,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  backgroundColor: t.c.raised,
-                  borderWidth: 1.5,
-                  borderColor: brand.orange,
-                  boxShadow: '0 4px 14px rgba(255,95,26,0.28)',
-                },
-                web({
-                  backgroundImage: `linear-gradient(${t.c.raised}, ${t.c.raised}), linear-gradient(120deg, ${brand.glow.join(', ')})`,
-                  backgroundOrigin: 'border-box',
-                  backgroundClip: 'padding-box, border-box',
-                  borderColor: 'transparent',
-                }),
-              ]}
-            >
-              <DeputyStone size={26} />
+                }}
+              >
+                <DeputyStone size={26} />
+              </GlowFrame>
             </View>
             <Text variant="caption" weight="500" maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE} style={{ marginTop: 2 }}>
               {t.m.nav.deputy}

@@ -30,13 +30,19 @@ export default function DocumentScreen() {
   const t = useTheme();
   const trpc = useTRPC();
   const router = useRouter();
-  const { documentId, passage } = useLocalSearchParams<{ documentId: string; passage?: string }>();
+  const { documentId, passage } = useLocalSearchParams<{
+    documentId: string;
+    passage?: string;
+  }>();
   const doc = useQuery(trpc.projects.document.queryOptions({ documentId }));
   const [query, setQuery] = useState('');
   const q = query.trim();
 
   const shown = useMemo(
-    () => (doc.data?.passages ?? []).filter((p) => !q || `${p.clauseRef ?? ''} ${p.heading ?? ''} ${p.text}`.toLocaleLowerCase().includes(q.toLocaleLowerCase())),
+    () =>
+      (doc.data?.passages ?? []).filter(
+        (p) => !q || `${p.clauseRef ?? ''} ${p.heading ?? ''} ${p.text}`.toLocaleLowerCase().includes(q.toLocaleLowerCase()),
+      ),
     [doc.data, q],
   );
 
@@ -46,7 +52,16 @@ export default function DocumentScreen() {
     document.getElementById(`passage-${passage}`)?.scrollIntoView({ block: 'center' });
   }, [passage, doc.data]);
 
-  const back = <Button label={t.m.nav.sources} icon={ArrowLeftIcon} iconDirectional variant="quiet" size="small" onPress={() => router.navigate('/sources')} />;
+  const back = (
+    <Button
+      label={t.m.nav.sources}
+      icon={ArrowLeftIcon}
+      iconDirectional
+      variant="quiet"
+      size="small"
+      onPress={() => router.navigate('/sources')}
+    />
+  );
 
   if (doc.isPending) return <PageSkeleton rows={6} />;
   if (!doc.data) {
@@ -64,12 +79,19 @@ export default function DocumentScreen() {
 
   const d = doc.data;
   const lang = d.language;
+  const wide = t.layout !== 'phone';
   return (
     <View style={{ gap: space[2] }}>
       {back}
       <PageHeader
+        eyebrow={[
+          t.m.documentKinds[d.kind],
+          d.pageCount ? pluralise(t.locale, t.m.sources.pages, d.pageCount) : null,
+          d.access === 'content' ? pluralise(t.locale, t.m.sources.passages, d.passages.length) : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
         title={d.title}
-        subtitle={[t.m.documentKinds[d.kind], d.pageCount ? pluralise(t.locale, t.m.sources.pages, d.pageCount) : null].filter(Boolean).join(' · ')}
       />
       {d.access !== 'content' ? (
         <EmptyState icon={LockSimpleIcon} title={t.m.sources.notShared} body={t.m.sources.metadataOnly} />
@@ -91,32 +113,72 @@ export default function DocumentScreen() {
               {interpolate(t.m.sources.noMatches, { query: q })}
             </Text>
           ) : (
-            <View role="list" style={{ gap: space[3] }}>
-              {shown.map((p) => {
-                const target = p.id === passage;
-                return (
-                  <View key={p.id} role="listitem" {...domProps({ id: `passage-${p.id}` })}>
-                    <Card style={target ? { borderColor: t.c.ink, borderWidth: 2, padding: space[4] - 1 } : undefined}>
-                      <View style={{ gap: space[2], maxWidth: 760 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
-                          <Tag label={p.clauseRef ? interpolate(t.m.sources.clause, { ref: p.clauseRef }) : t.m.sources.opening} />
-                          <Text variant="footnote" tone="muted" tabular>
-                            {interpolate(t.m.sources.page, { page: p.page })}
-                          </Text>
-                        </View>
+            <Card padding={0}>
+              <View role="list">
+                {shown.map((p, i) => {
+                  const target = p.id === passage;
+                  return (
+                    <View
+                      key={p.id}
+                      role="listitem"
+                      {...domProps({ id: `passage-${p.id}` })}
+                      style={{
+                        flexDirection: wide ? 'row' : 'column',
+                        gap: wide ? space[6] : space[2],
+                        paddingVertical: space[5],
+                        paddingHorizontal: wide ? space[8] : space[5],
+                        borderTopWidth: i === 0 ? 0 : 1,
+                        borderTopColor: t.c.cardEdge,
+                        backgroundColor: target ? t.c.surface : 'transparent',
+                        borderStartWidth: 3,
+                        borderStartColor: target ? t.c.accentFill : 'transparent',
+                      }}
+                    >
+                      <View
+                        style={{
+                          width: wide ? 120 : undefined,
+                          flexDirection: wide ? 'column' : 'row',
+                          alignItems: wide ? 'flex-start' : 'center',
+                          gap: space[2],
+                        }}
+                      >
+                        <Tag
+                          label={
+                            p.clauseRef
+                              ? interpolate(t.m.sources.clause, {
+                                  ref: p.clauseRef,
+                                })
+                              : t.m.sources.opening
+                          }
+                        />
+                        <Text variant="caption" tone="muted" tabular>
+                          {interpolate(t.m.sources.page, { page: p.page })}
+                        </Text>
+                      </View>
+                      <View
+                        style={{
+                          flex: wide ? 1 : undefined,
+                          gap: space[2],
+                          maxWidth: 680,
+                        }}
+                      >
                         {p.heading ? (
                           <Text variant="headline" lang={lang}>
                             {p.heading}
                           </Text>
                         ) : null}
-                        <Text variant="body" lang={lang} selectable>
-                          {split(p.text, q).map((part, i) =>
+                        <Text variant="body" lang={lang} selectable style={{ lineHeight: lang === 'ar' ? 30 : 25 }}>
+                          {split(p.text, q).map((part, j) =>
                             part.match ? (
                               <Text
-                                key={i}
+                                key={j}
                                 variant="body"
                                 lang={lang}
-                                style={{ backgroundColor: t.c.fill, textDecorationLine: 'underline', borderRadius: radius.xs }}
+                                style={{
+                                  backgroundColor: t.c.fill,
+                                  textDecorationLine: 'underline',
+                                  borderRadius: radius.xs,
+                                }}
                               >
                                 {part.text}
                               </Text>
@@ -126,11 +188,11 @@ export default function DocumentScreen() {
                           )}
                         </Text>
                       </View>
-                    </Card>
-                  </View>
-                );
-              })}
-            </View>
+                    </View>
+                  );
+                })}
+              </View>
+            </Card>
           )}
         </View>
       )}

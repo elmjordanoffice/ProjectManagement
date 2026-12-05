@@ -6,15 +6,16 @@ import { Icon, type IconComponent } from './Icon';
 import { Press, type PressProps, type PressRef } from './Press';
 import { Spinner } from './Spinner';
 import { Text } from './Text';
-import { web } from './web';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'destructive' | 'deputy';
+export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'destructive' | 'inverse';
 
 export interface ButtonProps extends Omit<PressProps, 'children' | 'style'> {
   label: string;
   variant?: ButtonVariant;
-  size?: 'regular' | 'small';
+  size?: 'regular' | 'small' | 'large';
   icon?: IconComponent;
+  /** Put the icon after the label (forward arrows). */
+  iconEnd?: boolean;
   /** Mirrors the icon in Arabic (arrows). */
   iconDirectional?: boolean;
   loading?: boolean;
@@ -22,27 +23,32 @@ export interface ButtonProps extends Omit<PressProps, 'children' | 'style'> {
   block?: boolean;
 }
 
-/**
- * Buttons are pills. One primary (ink) button per screen; the Deputy button carries the brand glow
- * on its edge and is used only for actions Deputy performs.
- */
+/** Buttons are pills. One primary (ink) button per screen; `inverse` is the primary button on the ink spotlight. */
 export const Button = forwardRef<PressRef, ButtonProps>(function Button(
-  { label, variant = 'secondary', size = 'regular', icon, iconDirectional, loading, block, disabled, ...rest },
+  { label, variant = 'secondary', size = 'regular', icon, iconEnd, iconDirectional, loading, block, disabled, ...rest },
   ref,
 ) {
   const t = useTheme();
-  const height = size === 'small' ? 32 : t.layout === 'phone' ? 44 : 36;
+  const height = size === 'small' ? 32 : size === 'large' ? 48 : t.layout === 'phone' ? 44 : 36;
   const colours = {
-    primary: { bg: t.c.button, bgHover: t.appearance === 'dark' ? '#FFFFFF' : '#000000', fg: t.c.onButton },
-    secondary: { bg: t.c.fill, bgHover: t.appearance === 'dark' ? '#3A3A3C' : '#DCDCE1', fg: t.c.ink },
+    primary: {
+      bg: t.c.button,
+      bgHover: t.appearance === 'dark' ? '#FFFFFF' : '#000000',
+      fg: t.c.onButton,
+    },
+    secondary: {
+      bg: t.c.fill,
+      bgHover: t.appearance === 'dark' ? '#3A3A3C' : '#DCDCE1',
+      fg: t.c.ink,
+    },
     quiet: { bg: 'transparent', bgHover: t.c.surface, fg: t.c.link },
     destructive: { bg: brand.red, bgHover: '#B8232F', fg: brand.white },
-    deputy: { bg: t.c.raised, bgHover: t.c.surface, fg: t.c.ink },
+    inverse: {
+      bg: t.c.onButton,
+      bgHover: t.appearance === 'dark' ? '#000000' : '#E8E8ED',
+      fg: t.c.button,
+    },
   }[variant];
-  const deputyEdge =
-    variant === 'deputy'
-      ? web({ backgroundImage: `linear-gradient(${t.c.raised}, ${t.c.raised}), linear-gradient(120deg, ${brand.glow.join(', ')})`, backgroundOrigin: 'border-box', backgroundClip: 'padding-box, border-box', borderColor: 'transparent' })
-      : null;
   return (
     <Press
       ref={ref}
@@ -56,7 +62,7 @@ export const Button = forwardRef<PressRef, ButtonProps>(function Button(
         {
           height,
           minWidth: height,
-          paddingHorizontal: size === 'small' ? space[3] : space[4],
+          paddingHorizontal: size === 'small' ? space[3] : size === 'large' ? space[6] : space[4],
           borderRadius: radius.pill,
           flexDirection: 'row',
           alignItems: 'center',
@@ -64,20 +70,37 @@ export const Button = forwardRef<PressRef, ButtonProps>(function Button(
           gap: space[2],
           alignSelf: block ? 'stretch' : 'flex-start',
           backgroundColor: hovered || pressed ? colours.bgHover : colours.bg,
-          borderWidth: variant === 'deputy' ? 1.5 : 0,
-          borderColor: variant === 'deputy' ? brand.orange : 'transparent',
         },
-        deputyEdge,
       ]}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], opacity: loading ? 0 : 1 }}>
-        {icon ? <Icon icon={icon} size={size === 'small' ? 16 : 18} color={colours.fg} directional={iconDirectional} /> : null}
-        <Text variant={size === 'small' ? 'footnote' : 'body'} weight="600" style={{ color: colours.fg }} numberOfLines={1}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: space[2],
+          opacity: loading ? 0 : 1,
+        }}
+      >
+        {icon && !iconEnd ? <Icon icon={icon} size={size === 'small' ? 16 : 18} color={colours.fg} directional={iconDirectional} /> : null}
+        <Text
+          variant={size === 'small' ? 'footnote' : size === 'large' ? 'headline' : 'body'}
+          weight="600"
+          style={{ color: colours.fg }}
+          numberOfLines={1}
+        >
           {label}
         </Text>
+        {icon && iconEnd ? <Icon icon={icon} size={18} color={colours.fg} directional={iconDirectional} /> : null}
       </View>
       {loading ? (
-        <View style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center' }}>
+        <View
+          style={{
+            position: 'absolute',
+            inset: 0,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
           <Spinner color={colours.fg} />
         </View>
       ) : null}
@@ -87,7 +110,14 @@ export const Button = forwardRef<PressRef, ButtonProps>(function Button(
 
 export const IconButton = forwardRef<
   PressRef,
-  Omit<PressProps, 'children' | 'style'> & { icon: IconComponent; label: string; directional?: boolean; filled?: boolean; selected?: boolean; size?: number }
+  Omit<PressProps, 'children' | 'style'> & {
+    icon: IconComponent;
+    label: string;
+    directional?: boolean;
+    filled?: boolean;
+    selected?: boolean;
+    size?: number;
+  }
 >(function IconButton({ icon, label, directional, filled, selected, size, ...rest }, ref) {
   const t = useTheme();
   const box = size ?? (t.layout === 'phone' ? 44 : 32);

@@ -14,6 +14,7 @@ import {
   type TextStyleName,
 } from '@almodeer/tokens';
 import { local } from '../lib/local';
+import { Direction } from './Direction';
 import { useAccessibilityPrefs, useKeyboardModality, type AccessibilityPrefs } from './prefs';
 
 export type AppearancePref = 'system' | 'light' | 'dark';
@@ -84,7 +85,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     html.lang = locale;
     html.dir = dir;
     html.style.colorScheme = appearance;
-    document.body.style.backgroundColor = colors(appearance).bg;
+    document.body.style.backgroundColor = colors(appearance).canvas;
   }, [locale, dir, appearance]);
 
   const value = useMemo<Theme>(() => {
@@ -116,7 +117,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     };
   }, [locale, dir, appearance, appearancePref, width, prefs, keyboard]);
 
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider value={value}>
+      <Direction dir={dir} locale={locale}>
+        {children}
+      </Direction>
+    </ThemeContext.Provider>
+  );
 }
 
 export function useTheme(): Theme {

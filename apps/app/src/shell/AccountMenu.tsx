@@ -3,52 +3,89 @@ import { View } from 'react-native';
 import { radius, space } from '@almodeer/tokens';
 import { useSession } from '../state/session';
 import { useTheme, type AppearancePref } from '../theme/ThemeProvider';
+import { useOnline } from '../lib/query';
 import { Avatar, Divider, Icon, MenuItem, MenuSection, Popover, Press, Segmented, Text, domProps, type PressRef } from '../ui';
-import { InfoIcon, SignOutIcon, UserCircleIcon } from '../ui/icons';
+import { CaretUpDownIcon, InfoIcon, SignOutIcon, UserCircleIcon } from '../ui/icons';
 import { useShell } from './ShellContext';
 
-/** Language, appearance, About and sign-out, from the person's name. */
-export function AccountMenu({ compact }: { compact?: boolean }) {
+/** The person's avatar, with a small dot that is green while the app is online. */
+function Presence({ name }: { name: string }) {
+  const t = useTheme();
+  const online = useOnline();
+  return (
+    <View>
+      <Avatar name={name} size={34} />
+      <View
+        aria-hidden
+        style={{
+          position: 'absolute',
+          end: -1,
+          bottom: -1,
+          width: 12,
+          height: 12,
+          borderRadius: 6,
+          borderWidth: 2,
+          borderColor: t.c.card,
+          backgroundColor: online ? t.c.green : t.c.controlLine,
+        }}
+      />
+    </View>
+  );
+}
+
+/**
+ * Language, appearance, About and sign-out, from the person's name. `card` shows the name and
+ * address (sidebar), `rail` the avatar alone, `compact` an icon (phone top bar).
+ */
+export function AccountMenu({ variant = 'card' }: { variant?: 'card' | 'rail' | 'compact' }) {
   const t = useTheme();
   const session = useSession();
   const shell = useShell();
   const anchor = useRef<PressRef>(null);
   const [open, setOpen] = useState(false);
   const user = session.me.user;
+  const named = variant === 'card';
   return (
     <>
       <Press
         ref={anchor}
         role="button"
-        // On wide screens the button is named by the person's name it shows (WCAG 2.5.3); its purpose is described.
-        aria-label={compact ? t.m.account.menu : undefined}
-        {...domProps({ 'aria-description': compact ? undefined : t.m.account.menu })}
+        // With the name shown, the button is named by it (WCAG 2.5.3) and its purpose is described.
+        aria-label={named ? undefined : variant === 'rail' ? `${user.name}, ${t.m.account.menu}` : t.m.account.menu}
+        {...domProps({
+          'aria-description': named ? t.m.account.menu : undefined,
+        })}
         aria-haspopup="menu"
         aria-expanded={open}
         onPress={() => setOpen(true)}
+        ring="inner"
         style={({ hovered, pressed }) => ({
           flexDirection: 'row',
           alignItems: 'center',
-          gap: space[2],
+          gap: space[3],
           minHeight: 44,
           minWidth: 44,
           justifyContent: 'center',
-          paddingHorizontal: compact ? 0 : space[2],
-          borderRadius: radius.s,
-          backgroundColor: !compact && (hovered || pressed) ? t.c.fill : 'transparent',
+          paddingHorizontal: named ? space[2] : 0,
+          paddingVertical: named ? space[1] : 0,
+          borderRadius: radius.m - 2,
+          backgroundColor: named && (hovered || pressed) ? t.c.glassHover : 'transparent',
         })}
       >
-        {compact ? <Icon icon={UserCircleIcon} size={28} /> : <Avatar name={user.name} size={28} />}
-        {compact ? null : (
-          <View style={{ flex: 1 }}>
-            <Text variant="footnote" weight="600" numberOfLines={1} autoDirection>
-              {user.name}
-            </Text>
-            <Text variant="caption" tone="muted" numberOfLines={1} lang="en">
-              {user.email}
-            </Text>
-          </View>
-        )}
+        {variant === 'compact' ? <Icon icon={UserCircleIcon} size={28} /> : <Presence name={user.name} />}
+        {named ? (
+          <>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text variant="footnote" weight="600" numberOfLines={1} autoDirection>
+                {user.name}
+              </Text>
+              <Text variant="caption" tone="muted" numberOfLines={1} lang="en" autoDirection>
+                {user.email}
+              </Text>
+            </View>
+            <Icon icon={CaretUpDownIcon} size={16} color={t.c.inkMuted} />
+          </>
+        ) : null}
       </Press>
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} label={t.m.account.menu} width={300}>
         <View role="menu" aria-label={t.m.account.menu} style={{ gap: space[2] }}>

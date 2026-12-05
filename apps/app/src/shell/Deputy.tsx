@@ -1,7 +1,7 @@
 import { View } from 'react-native';
-import { layout, space } from '@almodeer/tokens';
+import { brand, layout, radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { Card, DeputyStone, IconButton, Sheet, Text } from '../ui';
+import { Card, DeputyStone, IconButton, Material, Sheet, Text, web } from '../ui';
 import { XIcon } from '../ui/icons';
 
 /**
@@ -14,7 +14,13 @@ function DeputyBody() {
     <View style={{ gap: space[4] }}>
       <Text variant="body">{t.m.deputy.intro}</Text>
       <Card deputy>
-        <View style={{ flexDirection: 'row', gap: space[3], alignItems: 'flex-start' }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            gap: space[3],
+            alignItems: 'flex-start',
+          }}
+        >
           <View style={{ paddingTop: 6 }}>
             <DeputyStone size={18} />
           </View>
@@ -30,26 +36,48 @@ function DeputyBody() {
   );
 }
 
-/** The Deputy panel on the end side of the desktop window. */
+/** The Deputy panel: floating glass on the end side of the desktop window, lit from below by Deputy's light. */
 export function DeputyPanel({ onClose }: { onClose: () => void }) {
   const t = useTheme();
   return (
-    <View
-      role="complementary"
-      aria-label={t.m.deputy.title}
-      style={{ width: layout.deputyPanelWidth, borderStartWidth: 1, borderStartColor: t.c.line, backgroundColor: t.c.bg }}
-    >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], height: 52, paddingHorizontal: space[4] }}>
-        <DeputyStone size={18} />
-        <Text variant="headline" level={2} style={{ flex: 1 }}>
-          {t.m.deputy.title}
-        </Text>
-        <IconButton icon={XIcon} label={t.m.deputy.close} onPress={onClose} />
+    <Material variant="floating" level={3} borderRadius={radius.xl} style={{ flex: 1, width: layout.deputyPanelWidth }}>
+      <View role="complementary" aria-label={t.m.deputy.title} style={{ flex: 1 }}>
+        <View
+          aria-hidden
+          style={[
+            {
+              position: 'absolute',
+              top: 0,
+              start: space[8],
+              end: space[8],
+              height: 2,
+              borderRadius: 1,
+            },
+            web({
+              backgroundImage: `linear-gradient(90deg, transparent, ${brand.glow.join(', ')}, transparent)`,
+            }),
+          ]}
+        />
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: space[3],
+            height: 64,
+            paddingHorizontal: space[5],
+          }}
+        >
+          <DeputyStone size={20} />
+          <Text variant="title2" level={2} display style={{ flex: 1 }}>
+            {t.m.deputy.title}
+          </Text>
+          <IconButton icon={XIcon} label={t.m.deputy.close} onPress={onClose} />
+        </View>
+        <View style={{ paddingHorizontal: space[5], paddingTop: space[1] }}>
+          <DeputyBody />
+        </View>
       </View>
-      <View style={{ paddingHorizontal: space[4], paddingTop: space[2] }}>
-        <DeputyBody />
-      </View>
-    </View>
+    </Material>
   );
 }
 

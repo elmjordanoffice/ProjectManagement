@@ -2,13 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, t
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePathname } from 'expo-router';
-import { radius, space } from '@almodeer/tokens';
+import { identityFor, radius, space } from '@almodeer/tokens';
 import { local } from '../lib/local';
 import { useOnline } from '../lib/query';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { DeputyStone, IconButton, Kbd, Material, OfflineBanner, Press, Text, domProps, isWeb } from '../ui';
-import { MagnifyingGlassIcon, SidebarSimpleIcon } from '../ui/icons';
+import { Canvas, DeputyStone, Dot, GlowFrame, IconButton, Kbd, OfflineBanner, Press, Text, domProps, isWeb } from '../ui';
+import { MagnifyingGlassIcon } from '../ui/icons';
 import { AboutSheet } from './About';
 import { AccountMenu } from './AccountMenu';
 import { CommandPalette } from './CommandPalette';
@@ -57,33 +57,64 @@ function DeputyToggle() {
       aria-expanded={shell.deputyOpen}
       aria-keyshortcuts="Meta+J Control+J"
       onPress={shell.toggleDeputy}
-      style={({ hovered, pressed }) => ({
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space[2],
-        height: 32,
-        paddingHorizontal: space[3],
+      pressScale
+      style={({ hovered }) => ({
         borderRadius: radius.pill,
-        backgroundColor: shell.deputyOpen || pressed ? t.c.fill : hovered ? t.c.surface : 'transparent',
+        boxShadow: `0 6px 20px rgba(255,95,26,${hovered ? 0.32 : 0.18})`,
       })}
     >
-      <DeputyStone size={16} />
-      <Text variant="footnote" weight="600">
-        {t.m.nav.deputy}
-      </Text>
-      {t.layout === 'desktop' ? (
-        <View style={{ flexDirection: 'row', gap: 2 }}>
-          <Kbd>{MOD_KEY}</Kbd>
-          <Kbd>J</Kbd>
-        </View>
-      ) : null}
+      <GlowFrame
+        radius={20}
+        fill={t.c.card}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: space[2],
+          height: 37,
+          paddingHorizontal: space[4],
+        }}
+      >
+        <DeputyStone size={16} />
+        <Text variant="footnote" weight="600">
+          {t.m.nav.deputy}
+        </Text>
+        {t.layout === 'desktop' ? (
+          <View style={{ flexDirection: 'row', gap: 2 }}>
+            <Kbd>{MOD_KEY}</Kbd>
+            <Kbd>J</Kbd>
+          </View>
+        ) : null}
+      </GlowFrame>
     </Press>
   );
 }
 
+/** Where you are, above the page: the project's colour and name. */
+function Crumb() {
+  const session = useSession();
+  if (!session.project) return <View style={{ flex: 1 }} />;
+  return (
+    <View
+      style={{
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space[2],
+        minWidth: 0,
+      }}
+    >
+      <Dot color={identityFor(session.project.id)} size={8} />
+      <Text variant="footnote" weight="600" tone="muted" numberOfLines={1} autoDirection>
+        {session.project.name}
+      </Text>
+    </View>
+  );
+}
+
 /**
- * The frame around every signed-in screen. Desktop: sidebar, content and the Deputy panel. Tablet:
- * a sidebar that slides over the content, and Deputy as a sheet. Phone: a top bar and the tab bar.
+ * The frame around every signed-in screen, on the lit canvas. Desktop: the floating sidebar (which
+ * folds to a rail), the page, and the Deputy panel. Tablet: the rail, which opens over the page,
+ * and Deputy as a sheet. Phone: a top bar and the floating tab bar.
  */
 export function Shell({ children }: { children: ReactNode }) {
   const t = useTheme();
@@ -93,7 +124,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [deputyOpen, setDeputyOpen] = useState(() => local.get('deputyPanel') === 'open');
-  const [sidebarOpen, setSidebarOpen] = useState(() => local.get('sidebar') !== 'hidden');
+  const [rail, setRail] = useState(() => local.get('sidebar') === 'rail');
   const [tabletSidebar, setTabletSidebar] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -108,14 +139,19 @@ export function Shell({ children }: { children: ReactNode }) {
   const toggleSidebar = useCallback(() => {
     if (t.layout === 'tablet') setTabletSidebar((v) => !v);
     else
-      setSidebarOpen((v) => {
-        local.set('sidebar', v ? 'hidden' : null);
+      setRail((v) => {
+        local.set('sidebar', v ? null : 'rail');
         return !v;
       });
   }, [t.layout]);
 
   const controls = useMemo<ShellControls>(
-    () => ({ openPalette: () => setPaletteOpen(true), deputyOpen, toggleDeputy, openAbout: () => setAboutOpen(true) }),
+    () => ({
+      openPalette: () => setPaletteOpen(true),
+      deputyOpen,
+      toggleDeputy,
+      openAbout: () => setAboutOpen(true),
+    }),
     [deputyOpen, toggleDeputy],
   );
 
@@ -146,67 +182,90 @@ export function Shell({ children }: { children: ReactNode }) {
     setTabletSidebar(false);
   }, [pathname]);
 
-  const margin = t.layout === 'phone' ? space[4] : t.layout === 'tablet' ? space[6] : space[8];
+  const phone = t.layout === 'phone';
+  const margin = phone ? space[4] : t.layout === 'tablet' ? space[6] : space[10];
   const main = (
     <View role="main" nativeID="main" {...domProps({ id: 'main', tabIndex: -1 })} style={{ flex: 1, minWidth: 0 }}>
       <ScrollView
         ref={scroll}
         contentContainerStyle={{
           paddingHorizontal: margin,
-          paddingTop: t.layout === 'phone' ? space[4] : space[2],
-          paddingBottom: t.layout === 'phone' ? TAB_BAR_HEIGHT + insets.bottom + space[8] : space[12],
+          paddingTop: phone ? space[2] : space[4],
+          paddingBottom: phone ? TAB_BAR_HEIGHT + insets.bottom + space[10] : space[16],
         }}
       >
-        <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center' }}>{children}</View>
+        <View style={{ width: '100%', maxWidth: 1080, alignSelf: 'center' }}>{children}</View>
       </ScrollView>
+    </View>
+  );
+  const toolbar = (start: ReactNode) => (
+    <View
+      style={{
+        height: 60,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space[2],
+        paddingHorizontal: space[6],
+      }}
+    >
+      {start}
+      {deputyOpen && t.layout === 'desktop' ? null : <DeputyToggle />}
     </View>
   );
 
   return (
     <ShellContext.Provider value={controls}>
-      <View style={{ flex: 1, backgroundColor: t.c.bg, paddingTop: insets.top }}>
+      <View style={{ flex: 1, backgroundColor: t.c.canvas, paddingTop: insets.top }}>
+        <Canvas />
         <SkipLink />
         {online ? null : <OfflineBanner />}
         {t.layout === 'desktop' ? (
           <View style={{ flex: 1, flexDirection: 'row' }}>
-            {sidebarOpen ? (
-              <View style={{ backgroundColor: t.c.surface, borderEndWidth: 1, borderEndColor: t.c.line }}>
-                <Sidebar />
-              </View>
-            ) : null}
+            <View style={{ padding: space[3], paddingEnd: 0, zIndex: 2 }}>
+              <Sidebar rail={rail} onToggleRail={toggleSidebar} />
+            </View>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <View style={{ height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space[4] }}>
-                <IconButton
-                  icon={SidebarSimpleIcon}
-                  directional
-                  label={sidebarOpen ? t.m.shell.hideSidebar : t.m.shell.showSidebar}
-                  aria-keyshortcuts="Meta+Backslash Control+Backslash"
-                  onPress={toggleSidebar}
-                />
-                {deputyOpen ? null : <DeputyToggle />}
-              </View>
+              {toolbar(<Crumb />)}
               {main}
             </View>
-            {deputyOpen ? <DeputyPanel onClose={toggleDeputy} /> : null}
+            {deputyOpen ? (
+              <View style={{ padding: space[3], paddingStart: 0 }}>
+                <DeputyPanel onClose={toggleDeputy} />
+              </View>
+            ) : null}
           </View>
         ) : t.layout === 'tablet' ? (
-          <View style={{ flex: 1 }}>
-            <View style={{ height: 52, flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[4] }}>
-              <IconButton icon={SidebarSimpleIcon} directional label={t.m.shell.showSidebar} aria-expanded={tabletSidebar} onPress={toggleSidebar} />
-              <Text variant="headline" numberOfLines={1} style={{ flex: 1 }} autoDirection>
-                {session.project?.name ?? ''}
-              </Text>
-              <IconButton icon={MagnifyingGlassIcon} label={t.m.nav.search} onPress={controls.openPalette} />
-              <DeputyToggle />
+          <View style={{ flex: 1, flexDirection: 'row' }}>
+            <View style={{ padding: space[3], paddingEnd: 0, zIndex: 2 }}>
+              <Sidebar rail onToggleRail={toggleSidebar} />
             </View>
-            {main}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              {toolbar(<Crumb />)}
+              {main}
+            </View>
             {tabletSidebar ? (
               <>
-                <Press aria-hidden tabIndex={-1} onPress={() => setTabletSidebar(false)} style={{ position: 'absolute', inset: 0, backgroundColor: t.c.scrim }} />
-                <View style={{ position: 'absolute', top: insets.top + space[2], bottom: space[2], start: space[2] }}>
-                  <Material level={3} borderRadius={radius.l} style={{ flex: 1 }}>
-                    <Sidebar onNavigate={() => setTabletSidebar(false)} />
-                  </Material>
+                <Press
+                  aria-hidden
+                  tabIndex={-1}
+                  onPress={() => setTabletSidebar(false)}
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    backgroundColor: t.c.scrim,
+                    zIndex: 3,
+                  }}
+                />
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: space[3],
+                    bottom: space[3],
+                    start: space[3],
+                    zIndex: 4,
+                  }}
+                >
+                  <Sidebar onToggleRail={toggleSidebar} onNavigate={() => setTabletSidebar(false)} />
                 </View>
               </>
             ) : null}
@@ -214,12 +273,31 @@ export function Shell({ children }: { children: ReactNode }) {
           </View>
         ) : (
           <View style={{ flex: 1 }}>
-            <View style={{ height: 52, flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[4] }}>
-              <Text variant="headline" numberOfLines={1} style={{ flex: 1 }} autoDirection>
-                {session.project?.name ?? ''}
-              </Text>
+            <View
+              style={{
+                height: 56,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: space[1],
+                paddingHorizontal: space[4],
+              }}
+            >
+              <View
+                style={{
+                  flex: 1,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: space[2],
+                  minWidth: 0,
+                }}
+              >
+                {session.project ? <Dot color={identityFor(session.project.id)} /> : null}
+                <Text variant="headline" numberOfLines={1} style={{ flex: 1 }} autoDirection>
+                  {session.project?.name ?? ''}
+                </Text>
+              </View>
               <IconButton icon={MagnifyingGlassIcon} label={t.m.nav.search} onPress={controls.openPalette} />
-              <AccountMenu compact />
+              <AccountMenu variant="compact" />
             </View>
             {main}
             <TabBar />

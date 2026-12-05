@@ -3,15 +3,21 @@ import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Text } from './Text';
 
-/** Initials on a neutral stone. Never colour-coded by person. */
-export function Avatar({ name, size = 32 }: { name: string; size?: number }) {
-  const t = useTheme();
-  const initials = name
+export function initialsOf(name: string): string {
+  return name
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
     .map((w) => w[0]!.toUpperCase())
     .join('');
+}
+
+/**
+ * Initials on a stone. With `color`, the stone takes an identity colour (the person's party), and
+ * the initials are white; without, it is neutral. `ring` separates stacked avatars.
+ */
+export function Avatar({ name, size = 32, color, ring }: { name: string; size?: number; color?: string; ring?: string }) {
+  const t = useTheme();
   return (
     <View
       aria-hidden
@@ -19,15 +25,97 @@ export function Avatar({ name, size = 32 }: { name: string; size?: number }) {
         width: size,
         height: size,
         borderRadius: size / 2,
-        backgroundColor: t.c.fill,
+        backgroundColor: color ?? t.c.fill,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: ring ? 2 : 0,
+        borderColor: ring,
+      }}
+    >
+      <Text
+        variant={size >= 40 ? 'body' : 'caption'}
+        weight="600"
+        tone={color ? 'inherit' : 'mutedOnFill'}
+        style={color ? { color: '#FFFFFF' } : undefined}
+        autoDirection
+        maxFontSizeMultiplier={1.2}
+      >
+        {initialsOf(name)}
+      </Text>
+    </View>
+  );
+}
+
+/** Overlapping avatars, then "+n". Decorative: the count beside it says how many. */
+export function AvatarStack({ people, max = 5, size = 32 }: { people: { name: string; color?: string }[]; max?: number; size?: number }) {
+  const t = useTheme();
+  const shown = people.slice(0, max);
+  const more = people.length - shown.length;
+  return (
+    <View aria-hidden style={{ flexDirection: 'row' }}>
+      {shown.map((p, i) => (
+        <View key={`${p.name}-${i}`} style={{ marginStart: i === 0 ? 0 : -size / 4.5 }}>
+          <Avatar name={p.name} color={p.color} size={size} ring={t.c.card} />
+        </View>
+      ))}
+      {more > 0 ? (
+        <View style={{ marginStart: -size / 4.5 }}>
+          <View
+            style={{
+              width: size,
+              height: size,
+              borderRadius: size / 2,
+              backgroundColor: t.c.fill,
+              borderWidth: 2,
+              borderColor: t.c.card,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Text variant="caption" weight="600" tone="mutedOnFill" tabular maxFontSizeMultiplier={1.2}>
+              {`+${more}`}
+            </Text>
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** A small count beside a navigation item. Its number is part of the item's accessible name. */
+export function Badge({ count, strong }: { count: number; strong?: boolean }) {
+  const t = useTheme();
+  return (
+    <View
+      style={{
+        minWidth: 22,
+        height: 20,
+        paddingHorizontal: 6,
+        borderRadius: radius.pill,
+        backgroundColor: strong ? t.c.button : t.c.fill,
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
-      <Text variant={size >= 40 ? 'body' : 'caption'} weight="600" tone="mutedOnFill" autoDirection>
-        {initials}
+      <Text variant="caption" weight="600" tone={strong ? 'onButton' : 'mutedOnFill'} tabular lang="en" maxFontSizeMultiplier={1.3}>
+        {String(count)}
       </Text>
     </View>
+  );
+}
+
+/** A coloured dot that tells things apart (a project, a party). Decorative. */
+export function Dot({ color, size = 8 }: { color: string; size?: number }) {
+  return (
+    <View
+      aria-hidden
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: color,
+      }}
+    />
   );
 }
 
@@ -56,7 +144,13 @@ export function Tag({ label, outline, lang }: { label: string; outline?: boolean
 /** A status stone and its word. The word carries the meaning; the colour only repeats it. */
 export function Status({ tone, label }: { tone: 'green' | 'amber' | 'red' | 'grey' | 'ink'; label: string }) {
   const t = useTheme();
-  const fill = { green: t.c.green, amber: t.c.amber, red: t.c.red, grey: t.c.controlLine, ink: t.c.ink }[tone];
+  const fill = {
+    green: t.c.green,
+    amber: t.c.amber,
+    red: t.c.red,
+    grey: t.c.controlLine,
+    ink: t.c.ink,
+  }[tone];
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       <View

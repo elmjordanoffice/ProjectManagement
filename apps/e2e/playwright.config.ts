@@ -40,7 +40,8 @@ export default defineConfig({
   },
   projects: [
     { name: 'journeys', testMatch: /journeys\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
-    { name: 'accessibility', testMatch: /accessibility\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    // Axe measures the settled page: entrance animations fade cards in, and text caught mid-fade reads as low contrast.
+    { name: 'accessibility', testMatch: /accessibility\.spec\.ts/, use: { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
   ],
 });

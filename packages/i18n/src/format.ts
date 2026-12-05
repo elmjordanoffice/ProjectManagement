@@ -33,17 +33,27 @@ export function formatNumber(locale: Locale, value: number): string {
   return new Intl.NumberFormat(intlTag(locale)).format(value);
 }
 
-export function formatDate(locale: Locale, value: Date | string, style: 'long' | 'medium' | 'short' = 'medium'): string {
+const DATE_STYLES: Record<'full' | 'long' | 'medium' | 'short' | 'month', Intl.DateTimeFormatOptions> = {
+  full: { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' },
+  long: { day: 'numeric', month: 'long', year: 'numeric' },
+  medium: { day: 'numeric', month: 'short', year: 'numeric' },
+  short: { day: 'numeric', month: 'short' },
+  month: { month: 'short' },
+};
+
+/**
+ * Dates are calendar dates, shown as stored, so they are formatted in UTC. `local` uses the
+ * person's own clock instead, for "now" moments such as Today's date line.
+ */
+export function formatDate(locale: Locale, value: Date | string, style: keyof typeof DATE_STYLES = 'medium', zone: 'stored' | 'local' = 'stored'): string {
   const date = typeof value === 'string' ? new Date(value) : value;
-  const options: Intl.DateTimeFormatOptions =
-    style === 'long'
-      ? { day: 'numeric', month: 'long', year: 'numeric' }
-      : style === 'medium'
-        ? { day: 'numeric', month: 'short', year: 'numeric' }
-        : { day: 'numeric', month: 'short' };
-  return new Intl.DateTimeFormat(intlTag(locale), { ...options, timeZone: 'UTC' }).format(date);
+  return new Intl.DateTimeFormat(intlTag(locale), { ...DATE_STYLES[style], ...(zone === 'stored' ? { timeZone: 'UTC' } : {}) }).format(date);
 }
 
 export function formatMoney(locale: Locale, amount: number, currency: string): string {
   return new Intl.NumberFormat(intlTag(locale), { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount);
+}
+
+export function formatPercent(locale: Locale, fraction: number): string {
+  return new Intl.NumberFormat(intlTag(locale), { style: 'percent', maximumFractionDigits: 0 }).format(fraction);
 }
