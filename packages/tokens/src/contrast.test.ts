@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { canvasLight, colors, identity, type Appearance } from './color';
+import { contrastRatio, over } from './contrast';
+import { floatingGlass, glass } from './elevation';
+
+const AA = 4.5;
+const appearances: Appearance[] = ['light', 'dark'];
+
+/** The darkest or brightest point of the canvas: each pool at its strongest, and Deputy's two pools together. */
+function canvasPoints(a: Appearance): string[] {
+  const c = colors(a);
+  const l = canvasLight[a];
+  return [c.canvas, over(l.nav, c.canvas), over(l.deputy, c.canvas), over(l.deputyEdge, over(l.deputy, c.canvas))];
+}
+
+describe.each(appearances)('%s appearance', (a) => {
+  const c = colors(a);
+
+  it('primary and muted text pass on every solid surface', () => {
+    for (const ground of [c.bg, c.surface, c.raised, c.card, c.canvas]) {
+      expect(contrastRatio(c.ink, ground)).toBeGreaterThanOrEqual(AA);
+      expect(contrastRatio(c.inkMuted, ground)).toBeGreaterThanOrEqual(AA);
+    }
+    expect(contrastRatio(c.inkMutedOnFill, c.fill)).toBeGreaterThanOrEqual(AA);
+  });
+
+  it('text that sits on the canvas passes where its light is strongest', () => {
+    for (const point of canvasPoints(a)) {
+      expect(contrastRatio(c.ink, point)).toBeGreaterThanOrEqual(AA);
+      expect(contrastRatio(c.inkMuted, point)).toBeGreaterThanOrEqual(AA);
+    }
+  });
+
+  it('text on floating glass passes over the strongest canvas light, and on a selected row', () => {
+    for (const point of canvasPoints(a)) {
+      const ground = over(floatingGlass.tint[a], point);
+      expect(contrastRatio(c.ink, ground)).toBeGreaterThanOrEqual(AA);
+      expect(contrastRatio(c.inkMuted, ground)).toBeGreaterThanOrEqual(AA);
+      expect(contrastRatio(c.inkMuted, over(c.glassSelected, ground))).toBeGreaterThanOrEqual(AA);
+      expect(contrastRatio(c.inkMuted, over(glass.tint[a], point))).toBeGreaterThanOrEqual(AA);
+    }
+  });
+
+  it('menu glass stays legible over anything that can pass beneath it, the ink spotlight included', () => {
+    for (const beneath of [c.button, c.card, ...canvasPoints(a)]) {
+      const ground = over(glass.tint[a], beneath);
+      expect(contrastRatio(c.ink, ground)).toBeGreaterThanOrEqual(AA);
+      expect(contrastRatio(c.inkMuted, ground)).toBeGreaterThanOrEqual(AA);
+    }
+  });
+
+  it('tab bar labels stay legible while the ink spotlight scrolls beneath the floating glass', () => {
+    for (const beneath of [c.button, c.card]) {
+      expect(contrastRatio(c.ink, over(floatingGlass.tint[a], beneath))).toBeGreaterThanOrEqual(AA);
+    }
+  });
+
+  it('text on the ink spotlight passes', () => {
+    expect(contrastRatio(c.onButton, c.button)).toBeGreaterThanOrEqual(AA);
+    expect(contrastRatio(c.onButtonMuted, c.button)).toBeGreaterThanOrEqual(AA);
+  });
+
+  it('links pass on cards', () => {
+    expect(contrastRatio(c.link, c.card)).toBeGreaterThanOrEqual(AA);
+  });
+});
+
+describe('identity colours', () => {
+  it('carry white initials at 4.5:1 or more', () => {
+    for (const fill of identity) expect(contrastRatio('#FFFFFF', fill)).toBeGreaterThanOrEqual(AA);
+  });
+});

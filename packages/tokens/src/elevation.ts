@@ -23,13 +23,37 @@ export function shadow(level: ElevationLevel, appearance: Appearance): string {
   return appearance === 'dark' ? darkShadows[level] : lightShadows[level];
 }
 
-/** Almodeer glass for web and Android (docs/design-system.md section 6.2). */
+/**
+ * Almodeer glass for web and Android (docs/design-system.md section 6.2). Menus and the command
+ * palette open over the page, the ink spotlight included, so the tint is thick enough for muted
+ * text to pass 4.5:1 over the darkest (light) or brightest (dark) thing beneath it.
+ */
 export const glass = {
   blur: 24,
   saturate: 180,
-  tint: { light: 'rgba(255,255,255,0.72)', dark: 'rgba(30,30,32,0.72)' },
+  tint: { light: 'rgba(255,255,255,0.88)', dark: 'rgba(30,30,32,0.93)' },
   edge: {
     light: 'inset 0 0.5px 0 rgba(255,255,255,0.7), 0 0 0 0.5px rgba(29,29,31,0.08)',
     dark: 'inset 0 0.5px 0 rgba(255,255,255,0.12), 0 0 0 0.5px rgba(0,0,0,0.4)',
   },
 } as const;
+
+/**
+ * Floating glass for the navigation layer that sits apart from the window edge (the sidebar, the
+ * Deputy panel, the tab bar). Thicker than menu glass, because more content passes beneath it.
+ */
+export const floatingGlass = {
+  blur: 40,
+  saturate: 180,
+  tint: { light: 'rgba(255,255,255,0.62)', dark: 'rgba(28,28,30,0.62)' },
+  edge: {
+    light: 'inset 0 1px 0 rgba(255,255,255,0.85), 0 0 0 0.5px rgba(29,29,31,0.10)',
+    dark: 'inset 0 1px 0 rgba(255,255,255,0.10), 0 0 0 0.5px rgba(255,255,255,0.09)',
+  },
+} as const;
+
+/** The resting and hovered shadow of a card on the canvas. */
+export function cardShadow(appearance: Appearance, raised = false): string {
+  if (appearance === 'dark') return raised ? 'inset 0 1px 0 rgba(255,255,255,0.07), 0 18px 40px rgba(0,0,0,0.55)' : 'inset 0 1px 0 rgba(255,255,255,0.06), 0 8px 24px rgba(0,0,0,0.35)';
+  return raised ? '0 2px 6px rgba(29,29,31,0.06), 0 18px 40px rgba(29,29,31,0.12)' : '0 1px 2px rgba(29,29,31,0.04), 0 6px 18px rgba(29,29,31,0.06)';
+}

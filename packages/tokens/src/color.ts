@@ -36,6 +36,8 @@ export interface ColorRoles {
   controlLine: string;
   button: string;
   onButton: string;
+  /** Secondary text on the ink fill (the spotlight card). */
+  onButtonMuted: string;
   /** Blue fills: focus ring, selection. */
   accentFill: string;
   /** Blue text: links. */
@@ -50,6 +52,16 @@ export interface ColorRoles {
   redInk: string;
   /** Scrim behind sheets and dialogs. */
   scrim: string;
+  /** The lit canvas behind everything (docs/design-system.md section 6.4). */
+  canvas: string;
+  /** Content cards on the canvas: solid, so text never sits on glass. */
+  card: string;
+  /** The hairline and highlight that separate a card from the canvas. */
+  cardEdge: string;
+  /** Rows on floating glass: hovered, selected, and the selected row's edge. */
+  glassHover: string;
+  glassSelected: string;
+  glassSelectedEdge: string;
 }
 
 export const light: ColorRoles = {
@@ -58,12 +70,15 @@ export const light: ColorRoles = {
   raised: brand.white,
   fill: '#E8E8ED',
   ink: brand.ink,
-  inkMuted: brand.graphite,
+  // Graphite (#6E6E73) measures 3.89:1 where the canvas light is strongest; #636366 is the nearest
+  // shade that passes everywhere muted text sits (section 3.3).
+  inkMuted: '#636366',
   inkMutedOnFill: '#636366',
   line: brand.hairline,
   controlLine: '#8E8E93',
   button: brand.ink,
   onButton: brand.white,
+  onButtonMuted: '#A1A1A6',
   accentFill: brand.blue,
   link: '#0066CC',
   deputy: brand.orange,
@@ -75,6 +90,12 @@ export const light: ColorRoles = {
   red: brand.red,
   redInk: brand.red,
   scrim: 'rgba(29,29,31,0.32)',
+  canvas: '#F2F2F5',
+  card: brand.white,
+  cardEdge: 'rgba(29,29,31,0.07)',
+  glassHover: 'rgba(29,29,31,0.05)',
+  glassSelected: 'rgba(255,255,255,0.92)',
+  glassSelectedEdge: 'rgba(29,29,31,0.08)',
 };
 
 export const dark: ColorRoles = {
@@ -89,6 +110,7 @@ export const dark: ColorRoles = {
   controlLine: '#8E8E93',
   button: brand.cloud,
   onButton: brand.ink,
+  onButtonMuted: '#636366',
   accentFill: '#409CFF',
   link: '#409CFF',
   deputy: brand.orange,
@@ -100,6 +122,12 @@ export const dark: ColorRoles = {
   red: brand.red,
   redInk: '#FF6961',
   scrim: 'rgba(0,0,0,0.56)',
+  canvas: '#0A0A0C',
+  card: '#161618',
+  cardEdge: 'rgba(255,255,255,0.07)',
+  glassHover: 'rgba(255,255,255,0.06)',
+  glassSelected: 'rgba(255,255,255,0.11)',
+  glassSelectedEdge: 'rgba(255,255,255,0.14)',
 };
 
 /** Overrides when the system asks for more contrast. */
@@ -109,6 +137,38 @@ export const highContrast = {
 } as const;
 
 export type Appearance = 'light' | 'dark';
+
+/**
+ * Light on the canvas. Blue sits behind navigation (top start); Deputy's orange sits where Deputy
+ * lives (bottom end), so orange still means Deputy. Alphas are the strongest point of each pool,
+ * and every text colour that sits on the canvas was measured against it (section 3.3).
+ */
+export const canvasLight = {
+  light: { nav: 'rgba(0,113,227,0.11)', deputy: 'rgba(255,95,26,0.09)', deputyEdge: 'rgba(242,56,107,0.05)' },
+  dark: { nav: 'rgba(64,156,255,0.22)', deputy: 'rgba(255,95,26,0.18)', deputyEdge: 'rgba(242,56,107,0.10)' },
+} as const;
+
+/**
+ * Identity colours tell things apart (a party, a project, an organisation); they carry no status.
+ * Each passes 4.5:1 with white initials on it. None is orange (Deputy) or a status colour.
+ */
+export const identity = ['#0066CC', '#6E4BD8', '#0F766E', '#B4235A', '#5856D6', '#8944AB'] as const;
+
+/** Party colours: our side blue, the client violet, a vendor teal; other kinds follow the identity list. */
+export const partyColor = {
+  internal: identity[0],
+  client: identity[1],
+  vendor: identity[2],
+  sponsor: identity[4],
+  partner: identity[5],
+} as const;
+
+/** A stable identity colour for any id or name. */
+export function identityFor(key: string): string {
+  let h = 0;
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+  return identity[h % identity.length]!;
+}
 
 export function colors(appearance: Appearance, moreContrast = false): ColorRoles {
   const base = appearance === 'dark' ? dark : light;

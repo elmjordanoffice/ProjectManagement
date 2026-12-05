@@ -1,5 +1,5 @@
-/** Seven sizes per script (docs/design-system.md section 4.2). */
-export type TextStyleName = 'largeTitle' | 'title1' | 'title2' | 'headline' | 'body' | 'footnote' | 'caption';
+/** Eight sizes per script (docs/design-system.md section 4.2). */
+export type TextStyleName = 'display' | 'largeTitle' | 'title1' | 'title2' | 'headline' | 'body' | 'footnote' | 'caption';
 
 export interface TextStyle {
   fontSize: number;
@@ -10,6 +10,7 @@ export interface TextStyle {
 }
 
 export const latin: Record<TextStyleName, TextStyle> = {
+  display: { fontSize: 44, lineHeight: 50, fontWeight: '700', tracking: -0.03 },
   largeTitle: { fontSize: 34, lineHeight: 41, fontWeight: '700', tracking: -0.02 },
   title1: { fontSize: 28, lineHeight: 34, fontWeight: '700', tracking: -0.02 },
   title2: { fontSize: 22, lineHeight: 28, fontWeight: '600', tracking: -0.01 },
@@ -20,6 +21,7 @@ export const latin: Record<TextStyleName, TextStyle> = {
 };
 
 export const arabic: Record<TextStyleName, TextStyle> = {
+  display: { fontSize: 40, lineHeight: 60, fontWeight: '700', tracking: 0 },
   largeTitle: { fontSize: 34, lineHeight: 50, fontWeight: '600', tracking: 0 },
   title1: { fontSize: 28, lineHeight: 42, fontWeight: '600', tracking: 0 },
   title2: { fontSize: 22, lineHeight: 34, fontWeight: '600', tracking: 0 },
