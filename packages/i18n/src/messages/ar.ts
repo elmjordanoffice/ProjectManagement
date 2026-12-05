@@ -305,5 +305,13 @@ export const ar: Messages = {
     expandSidebar: 'توسيع الشريط الجانبي',
     darkAppearance: 'المظهر الداكن',
     projects: 'المشاريع',
+    moreProjects: {
+      zero: 'اعرض كل المشاريع',
+      one: 'اعرض مشروعًا آخر',
+      two: 'اعرض مشروعين آخرين',
+      few: 'اعرض {count} مشاريع أخرى',
+      many: 'اعرض {count} مشروعًا آخر',
+      other: 'اعرض {count} مشروع آخر',
+    },
   },
 };

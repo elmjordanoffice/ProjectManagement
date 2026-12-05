@@ -29,8 +29,9 @@ import {
 } from '../../src/ui';
 import { ArrowRightIcon, ArrowUpRightIcon, BuildingsIcon, FileTextIcon, LockSimpleIcon } from '../../src/ui/icons';
 
+/** Morning from 4 until noon, afternoon until 5, evening otherwise, so a late night is still evening. */
 function greetingFor(hour: number, m: ReturnType<typeof useTheme>['m']): string {
-  if (hour < 12) return m.today.greetingMorning;
+  if (hour >= 4 && hour < 12) return m.today.greetingMorning;
   if (hour < 17) return m.today.greetingAfternoon;
   return m.today.greetingEvening;
 }

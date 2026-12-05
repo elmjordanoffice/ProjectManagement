@@ -149,7 +149,7 @@ export const canvasLight = {
 } as const;
 
 /**
- * Identity colours tell things apart (a party, a project, an organisation); they carry no status.
+ * Identity colours tell things apart (a party, a project); they carry no status.
  * Each passes 4.5:1 with white initials on it. None is orange (Deputy) or a status colour.
  */
 export const identity = ['#0066CC', '#6E4BD8', '#0F766E', '#B4235A', '#5856D6', '#8944AB'] as const;

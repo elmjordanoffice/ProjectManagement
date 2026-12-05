@@ -282,6 +282,7 @@ export const en = {
     expandSidebar: 'Expand sidebar',
     darkAppearance: 'Dark appearance',
     projects: 'Projects',
+    moreProjects: plural({ one: 'Show 1 more project', other: 'Show {count} more projects' }),
   },
 };
 

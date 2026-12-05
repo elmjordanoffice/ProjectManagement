@@ -1,7 +1,8 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { usePathname } from 'expo-router';
 import { identityFor, partyColor, radius, space } from '@almodeer/tokens';
+import { formatNumber, pluralise } from '@almodeer/i18n';
 import { useDocuments, usePeople } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -307,14 +308,26 @@ function SearchRow({ rail }: { rail: boolean }) {
   );
 }
 
-function ProjectRows({ rail, onNavigate }: { rail: boolean; onNavigate?: () => void }) {
+/** How many project dots the rail shows before a "+n" button that opens the full sidebar. */
+const RAIL_PROJECTS = 6;
+
+function ProjectRows({ rail, onNavigate, onExpand }: { rail: boolean; onNavigate?: () => void; onExpand?: () => void }) {
   const t = useTheme();
   const s = useSession();
   if (s.projects.length === 0) return null;
+  // The rail keeps its tooltips inside the sidebar, so it cannot scroll: it shows the first few
+  // projects, always including the current one, and a button that opens the full list.
+  let shown = s.projects;
+  if (rail && s.projects.length > RAIL_PROJECTS) {
+    shown = s.projects.slice(0, RAIL_PROJECTS);
+    const current = s.projects.find((p) => p.id === s.project?.id);
+    if (current && !shown.includes(current)) shown = [...shown.slice(0, RAIL_PROJECTS - 1), current];
+  }
+  const hidden = s.projects.length - shown.length;
   return (
     <View style={{ gap: 2 }}>
       <SectionLabel rail={rail}>{t.m.shell.projects}</SectionLabel>
-      {s.projects.map((p) => {
+      {shown.map((p) => {
         const selected = p.id === s.project?.id;
         return (
           <Press
@@ -357,6 +370,26 @@ function ProjectRows({ rail, onNavigate }: { rail: boolean; onNavigate?: () => v
           </Press>
         );
       })}
+      {hidden > 0 && onExpand ? (
+        <Press
+          role="button"
+          aria-label={pluralise(t.locale, t.m.shell.moreProjects, hidden)}
+          onPress={onExpand}
+          ring="inner"
+          style={(state) => [rowLook(t, false, rail)(state), { height: 44 }]}
+        >
+          {({ hovered, focusVisible }) => (
+            <>
+              <View style={{ width: 20, alignItems: 'center' }}>
+                <Text variant="caption" weight="600" tone="muted" tabular>
+                  {`+${formatNumber(t.locale, hidden)}`}
+                </Text>
+              </View>
+              <Tip label={pluralise(t.locale, t.m.shell.moreProjects, hidden)} show={hovered || focusVisible} />
+            </>
+          )}
+        </Press>
+      ) : null}
     </View>
   );
 }
@@ -426,8 +459,17 @@ export function Sidebar({
             />
           ))}
         </View>
-        <ProjectRows rail={rail} onNavigate={onNavigate} />
-        <View style={{ flex: 1 }} />
+        {rail ? (
+          <>
+            <ProjectRows rail onNavigate={onNavigate} onExpand={onToggleRail} />
+            <View style={{ flex: 1 }} />
+          </>
+        ) : (
+          // A long project list scrolls here, so the appearance switch and the account stay in place.
+          <ScrollView style={{ flex: 1, minHeight: 0 }} showsVerticalScrollIndicator={false}>
+            <ProjectRows rail={false} onNavigate={onNavigate} />
+          </ScrollView>
+        )}
         <Switch
           label={t.m.shell.darkAppearance}
           icon={MoonIcon}
