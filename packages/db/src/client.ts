@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import * as schema from './schema';
+import * as authSchema from './auth-schema';
 
 export type Db = NodePgDatabase<typeof schema>;
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -32,3 +33,10 @@ export async function withContext<T>(db: Db, ctx: RequestContext, fn: (tx: Tx) =
     return fn(tx);
   });
 }
+
+/** A Drizzle instance over Better Auth's tables, for the sign-in service's own connection pool. */
+export function createAuthDb(pool: pg.Pool) {
+  return drizzle(pool, { schema: authSchema });
+}
+
+export { sql };

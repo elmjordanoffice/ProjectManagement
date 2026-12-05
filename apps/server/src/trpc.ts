@@ -1,0 +1,75 @@
+import { initTRPC, TRPCError } from '@trpc/server';
+import superjson from 'superjson';
+import { sql, withContext, type Db, type Tx } from '@almodeer/db';
+import type { OrgRole } from '@almodeer/domain';
+import type { Env } from './env';
+import { log } from './logger';
+
+export interface Context {
+  db: Db;
+  config: Env;
+  userId: string | null;
+  /** The organisation chosen in the app, sent in the x-almodeer-org header. */
+  orgId: string | null;
+}
+
+/** Maps database refusals to API errors, so a row-level security refusal reads as "not allowed", not "server error". */
+function fromDatabase(error: unknown): TRPCError | null {
+  const code = (error as { code?: string; cause?: { code?: string } })?.code ?? (error as { cause?: { code?: string } })?.cause?.code;
+  switch (code) {
+    case '42501':
+      return new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
+    case 'P0002':
+      return new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+    case '22023':
+      return new TRPCError({ code: 'BAD_REQUEST', message: 'noLongerValid' });
+    case '23514':
+    case '23503':
+    case '23502':
+      return new TRPCError({ code: 'BAD_REQUEST', message: 'invalid' });
+    case '23505':
+      return new TRPCError({ code: 'CONFLICT', message: 'duplicate' });
+    default:
+      return null;
+  }
+}
+
+const t = initTRPC.context<Context>().create({ transformer: superjson });
+
+const errors = t.middleware(async ({ next, path }) => {
+  const result = await next();
+  if (!result.ok) {
+    const mapped = fromDatabase(result.error.cause);
+    if (mapped) return { ...result, error: mapped };
+    if (result.error.code === 'INTERNAL_SERVER_ERROR') log('error', 'api.error', { path });
+  }
+  return result;
+});
+
+export const router = t.router;
+export const publicProcedure = t.procedure.use(errors);
+
+export const authedProcedure = publicProcedure.use(({ ctx, next }) => {
+  if (!ctx.userId) throw new TRPCError({ code: 'UNAUTHORIZED', message: 'signInRequired' });
+  const userId = ctx.userId;
+  return next({
+    ctx: {
+      ...ctx,
+      userId,
+      /** Runs fn with row-level security for this person, outside any organisation. */
+      asUser: <T>(fn: (tx: Tx) => Promise<T>) => withContext(ctx.db, { userId, orgId: null }, fn),
+    },
+  });
+});
+
+export const orgProcedure = authedProcedure.use(async ({ ctx, next }) => {
+  if (!ctx.orgId) throw new TRPCError({ code: 'BAD_REQUEST', message: 'organisationRequired' });
+  const orgId = ctx.orgId;
+  const run = <T>(fn: (tx: Tx) => Promise<T>) => withContext(ctx.db, { userId: ctx.userId, orgId }, fn);
+  const orgRole = await run(async (tx) => {
+    const rows = await tx.execute<{ role: OrgRole | null }>(sql`select app.org_role() as role`);
+    return rows.rows[0]?.role ?? null;
+  });
+  if (!orgRole) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAMember' });
+  return next({ ctx: { ...ctx, orgId, orgRole, run } });
+});

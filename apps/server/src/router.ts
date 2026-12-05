@@ -1,0 +1,12 @@
+import { router } from './trpc';
+import { meRouter } from './routers/me';
+import { projectsRouter } from './routers/projects';
+import { invitationsRouter } from './routers/invitations';
+
+export const appRouter = router({
+  me: meRouter,
+  projects: projectsRouter,
+  invitations: invitationsRouter,
+});
+
+export type AppRouter = typeof appRouter;
