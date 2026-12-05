@@ -1,0 +1,165 @@
+/**
+ * The demo organisation: Sarab Systems (fictional) delivering a patient portal to Qamar Health
+ * Cluster (fictional), with Bayan Hosting (fictional) as the hosting subcontractor.
+ * Seeded with the owner role, which is not subject to row-level security.
+ */
+import pg from 'pg';
+import { createHash } from 'node:crypto';
+import { ANNEX, ANNEX_TITLE, CONTRACT, CONTRACT_TITLE, assemble, type DemoClause } from './contract';
+
+export const DEMO = {
+  org: '01a2309e-2400-7474-937c-3092767fea7f',
+  project: '01a2309e-27e8-727b-948b-9670cde03c71',
+  partyUs: '01a2309e-2bd0-72d9-a986-15099790d0c5',
+  partyClient: '01a2309e-2fb8-726a-9fa9-80a6771b47b7',
+  partyVendor: '01a2309e-33a0-79e5-a2ca-a14df9f98f9f',
+  docContract: '01a2309e-7608-7f97-b5f3-182256018489',
+  docAnnex: '01a2309e-79f0-77bd-82cb-f7066afb86ad',
+  users: {
+    faris: { id: '01a2309e-3788-7cc6-8f83-57da7a016020', email: 'faris@sarab.example', name: 'Faris Nasser', orgRole: 'owner' },
+    noura: { id: '01a2309e-3b70-721b-b23a-c67c6672df00', email: 'noura@sarab.example', name: 'Noura Al-Faisal', orgRole: 'portfolio_lead' },
+    layla: { id: '01a2309e-3f58-7912-b3c2-0ce960fb1f33', email: 'layla@sarab.example', name: 'Layla Haddad', orgRole: 'member' },
+    hana: { id: '01a2309e-4340-703a-8742-2f677efec9a0', email: 'hana@sarab.example', name: 'Hana Aziz', orgRole: 'member' },
+    yousef: { id: '01a2309e-4728-734b-bae4-a05df14be32e', email: 'yousef@sarab.example', name: 'Yousef Karim', orgRole: 'member' },
+    omar: { id: '01a2309e-4b10-7b4b-9ddc-35f76baa1834', email: 'omar@sarab.example', name: 'Omar Saleh', orgRole: 'member' },
+    maha: { id: '01a2309e-56c8-7d17-82e3-98b52f1dd58c', email: 'maha@sarab.example', name: 'Maha Qasim', orgRole: 'admin' },
+    salma: { id: '01a2309e-4ef8-7171-856f-fd8c2b2ef3e2', email: 'salma@qamar-health.example', name: 'Salma Rahman', orgRole: 'guest' },
+    rami: { id: '01a2309e-52e0-7ff4-9e05-ad0078c609cd', email: 'rami@bayan-hosting.example', name: 'Rami Aoun', orgRole: 'guest' },
+  },
+  people: {
+    layla: '01a2309e-5ab0-7a99-8926-695991c7e895',
+    hana: '01a2309e-5e98-71ca-b43d-e4ff06202846',
+    yousef: '01a2309e-6280-73b2-b9a4-93c8d2112b07',
+    omar: '01a2309e-6668-7215-9cdb-07ca3604286e',
+    salma: '01a2309e-6a50-704d-afc7-e23dd2ef03bd',
+    khalid: '01a2309e-6e38-7e29-bc90-5cc1f451188c',
+    rami: '01a2309e-7220-70b5-85f4-955e5c497728',
+  },
+} as const;
+
+type DemoUserKey = keyof typeof DEMO.users;
+
+const PROJECT_MEMBERS: { user: DemoUserKey; role: string; party: string; person: string | null }[] = [
+  { user: 'layla', role: 'manager', party: DEMO.partyUs, person: DEMO.people.layla },
+  { user: 'hana', role: 'co_manager', party: DEMO.partyUs, person: DEMO.people.hana },
+  { user: 'yousef', role: 'team', party: DEMO.partyUs, person: DEMO.people.yousef },
+  { user: 'omar', role: 'sponsor', party: DEMO.partyUs, person: DEMO.people.omar },
+  { user: 'salma', role: 'client_rep', party: DEMO.partyClient, person: DEMO.people.salma },
+  { user: 'rami', role: 'vendor_rep', party: DEMO.partyVendor, person: DEMO.people.rami },
+];
+
+const PEOPLE: { id: string; party: string; name: string; title: string; email: string; user: DemoUserKey | null }[] = [
+  { id: DEMO.people.layla, party: DEMO.partyUs, name: 'Layla Haddad', title: 'Project manager', email: 'layla@sarab.example', user: 'layla' },
+  { id: DEMO.people.hana, party: DEMO.partyUs, name: 'Hana Aziz', title: 'PMO analyst', email: 'hana@sarab.example', user: 'hana' },
+  { id: DEMO.people.yousef, party: DEMO.partyUs, name: 'Yousef Karim', title: 'Technical lead', email: 'yousef@sarab.example', user: 'yousef' },
+  { id: DEMO.people.omar, party: DEMO.partyUs, name: 'Omar Saleh', title: 'Delivery director', email: 'omar@sarab.example', user: 'omar' },
+  { id: DEMO.people.salma, party: DEMO.partyClient, name: 'Salma Rahman', title: 'Director of digital health', email: 'salma@qamar-health.example', user: 'salma' },
+  { id: DEMO.people.khalid, party: DEMO.partyClient, name: 'Khalid Mansour', title: 'Procurement manager', email: 'khalid@qamar-health.example', user: null },
+  { id: DEMO.people.rami, party: DEMO.partyVendor, name: 'Rami Aoun', title: 'Account manager', email: 'rami@bayan-hosting.example', user: 'rami' },
+];
+
+function passageId(documentId: string, ordinal: number): string {
+  // Deterministic, so reseeding keeps links stable: the document's time prefix plus a hash of the ordinal.
+  const h = createHash('sha256').update(`${documentId}:${ordinal}`).digest('hex');
+  const prefix = documentId.replace(/-/g, '').slice(0, 12);
+  const variant = ((parseInt(h[3]!, 16) & 0x3) | 0x8).toString(16);
+  return `${prefix.slice(0, 8)}-${prefix.slice(8, 12)}-7${h.slice(0, 3)}-${variant}${h.slice(4, 7)}-${h.slice(7, 19)}`;
+}
+
+async function insertDocument(
+  client: pg.Client,
+  doc: { id: string; title: string; kind: string; clauses: DemoClause[]; roles: string[]; parties: string[] },
+): Promise<void> {
+  const { text, pageStarts, passages } = assemble(doc.clauses);
+  const sha = createHash('sha256').update(text).digest('hex');
+  await client.query(
+    `insert into source_document (id, org_id, project_id, kind, title, language, sha256, page_count, status,
+       shared_with_roles, shared_with_parties, uploaded_by)
+     values ($1, $2, $3, $4, $5, 'en', $6, $7, 'parsed', $8::project_role[], $9::uuid[], $10)`,
+    [doc.id, DEMO.org, DEMO.project, doc.kind, doc.title, sha, pageStarts.length, doc.roles, doc.parties, DEMO.users.layla.id],
+  );
+  await client.query('insert into document_text (document_id, org_id, text, page_starts) values ($1, $2, $3, $4)', [
+    doc.id,
+    DEMO.org,
+    text,
+    pageStarts,
+  ]);
+  for (const [i, p] of passages.entries()) {
+    await client.query(
+      `insert into passage (id, org_id, document_id, ordinal, page_start, page_end, clause_ref, heading, text, start_offset, end_offset)
+       values ($1, $2, $3, $4, $5, $5, $6, $7, $8, $9, $10)`,
+      [passageId(doc.id, i + 1), DEMO.org, doc.id, i + 1, p.page, p.clauseRef, p.heading, p.text, p.start, p.end],
+    );
+  }
+}
+
+/** Replaces the demo organisation and its users. Safe to run repeatedly. */
+export async function seedDemo(ownerUrl: string): Promise<void> {
+  const client = new pg.Client({ connectionString: ownerUrl });
+  await client.connect();
+  try {
+    await client.query('begin');
+    const userIds = Object.values(DEMO.users).map((u) => u.id);
+    await client.query('delete from organisation where id = $1', [DEMO.org]);
+    await client.query('delete from audit_event where actor_user_id = any($1::uuid[])', [userIds]);
+    await client.query('delete from app_user where id = any($1::uuid[])', [userIds]);
+    await client.query('delete from auth."user" where id = any($1::uuid[])', [userIds]);
+
+    for (const u of Object.values(DEMO.users)) {
+      await client.query('insert into auth."user" (id, name, email, email_verified) values ($1, $2, $3, true)', [u.id, u.name, u.email]);
+      await client.query('insert into app_user (id, email, name) values ($1, $2, $3)', [u.id, u.email, u.name]);
+    }
+    await client.query("insert into organisation (id, name, kind) values ($1, 'Sarab Systems', 'company')", [DEMO.org]);
+    for (const u of Object.values(DEMO.users)) {
+      await client.query('insert into membership (id, org_id, user_id, role) values (app.uuidv7(), $1, $2, $3)', [DEMO.org, u.id, u.orgRole]);
+    }
+    await client.query(
+      `insert into project (id, org_id, name, code, phase, approach, starts_on, finishes_on, currency)
+       values ($1, $2, 'Qamar patient portal', 'QPP', 'initiating', 'hybrid', '2027-01-10', '2027-08-31', 'SAR')`,
+      [DEMO.project, DEMO.org],
+    );
+    for (const [id, name, kind] of [
+      [DEMO.partyUs, 'Sarab Systems', 'internal'],
+      [DEMO.partyClient, 'Qamar Health Cluster', 'client'],
+      [DEMO.partyVendor, 'Bayan Hosting', 'vendor'],
+    ] as const) {
+      await client.query('insert into party (id, org_id, project_id, name, kind) values ($1, $2, $3, $4, $5)', [id, DEMO.org, DEMO.project, name, kind]);
+    }
+    for (const p of PEOPLE) {
+      await client.query(
+        'insert into person (id, org_id, project_id, party_id, name, role_title, email, user_id) values ($1, $2, $3, $4, $5, $6, $7, $8)',
+        [p.id, DEMO.org, DEMO.project, p.party, p.name, p.title, p.email, p.user ? DEMO.users[p.user].id : null],
+      );
+    }
+    for (const m of PROJECT_MEMBERS) {
+      await client.query(
+        'insert into project_member (id, org_id, project_id, user_id, role, party_id, person_id) values (app.uuidv7(), $1, $2, $3, $4, $5, $6)',
+        [DEMO.org, DEMO.project, DEMO.users[m.user].id, m.role, m.party, m.person],
+      );
+    }
+    await insertDocument(client, {
+      id: DEMO.docContract,
+      title: CONTRACT_TITLE,
+      kind: 'contract',
+      clauses: CONTRACT,
+      roles: ['team', 'sponsor'],
+      parties: [DEMO.partyClient],
+    });
+    await insertDocument(client, {
+      id: DEMO.docAnnex,
+      title: ANNEX_TITLE,
+      kind: 'annex',
+      clauses: ANNEX,
+      roles: ['team', 'sponsor'],
+      parties: [DEMO.partyClient, DEMO.partyVendor],
+    });
+    // Seeding is setup, not activity: the audit trail starts empty for the demo.
+    await client.query('delete from audit_event where org_id = $1', [DEMO.org]);
+    await client.query('commit');
+  } catch (error) {
+    await client.query('rollback');
+    throw error;
+  } finally {
+    await client.end();
+  }
+}

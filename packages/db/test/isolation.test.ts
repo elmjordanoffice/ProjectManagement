@@ -1,0 +1,321 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Conn, DEMO, OTHER, TENANT_TABLES, U, orgColumn, prepareTestDatabase, type Query } from './harness';
+
+let app: Conn;
+
+beforeAll(async () => {
+  await prepareTestDatabase();
+  app = await Conn.open('app');
+}, 60_000);
+
+afterAll(async () => {
+  await app?.close();
+});
+
+const count = async (q: Query, sql: string, params?: unknown[]) => Number((await q(sql, params))[0]!.n);
+
+async function expectDenied(promise: Promise<unknown>, pattern: RegExp = /permission denied|row-level security/): Promise<void> {
+  await expect(promise).rejects.toThrow(pattern);
+}
+
+describe('tenant isolation', () => {
+  it.each(TENANT_TABLES)('%s: the demo PM sees no rows of another organisation', async (table) => {
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      expect(await count(q, `select count(*) as n from ${table} where ${orgColumn(table)} = $1`, [OTHER.org])).toBe(0);
+    });
+  });
+
+  it.each(TENANT_TABLES)('%s: the other organisation sees no demo rows', async (table) => {
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => {
+      expect(await count(q, `select count(*) as n from ${table} where ${orgColumn(table)} = $1`, [DEMO.org])).toBe(0);
+    });
+  });
+
+  it.each(TENANT_TABLES)('%s: pointing the context at an organisation you do not belong to shows nothing of it', async (table) => {
+    await app.as(OTHER.pm.id, DEMO.org, async (q) => {
+      expect(await count(q, `select count(*) as n from ${table} where ${orgColumn(table)} = $1`, [DEMO.org])).toBe(0);
+    });
+  });
+
+  it.each([...TENANT_TABLES, 'app_user'])('%s: without a signed-in person nothing is visible', async (table) => {
+    await app.as(null, null, async (q) => {
+      expect(await count(q, `select count(*) as n from ${table}`)).toBe(0);
+    });
+  });
+
+  it('each organisation does see its own rows (the checks above are not vacuous)', async () => {
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => {
+      expect(await count(q, 'select count(*) as n from project')).toBe(1);
+      expect(await count(q, 'select count(*) as n from passage')).toBe(1);
+      expect(await count(q, 'select count(*) as n from invitation')).toBe(1);
+      expect(await count(q, 'select count(*) as n from person')).toBe(1);
+    });
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      expect(await count(q, 'select count(*) as n from project')).toBe(1);
+      expect(await count(q, 'select count(*) as n from party')).toBe(3);
+      expect(await count(q, 'select count(*) as n from person')).toBe(7);
+      expect(await count(q, 'select count(*) as n from project_member')).toBe(6);
+      expect(await count(q, 'select count(*) as n from membership')).toBe(9);
+    });
+  });
+
+  it('people of another organisation are invisible', async () => {
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      expect(await count(q, 'select count(*) as n from app_user where id = $1', [OTHER.pm.id])).toBe(0);
+    });
+  });
+
+  it('the sign-in tables are out of reach of the app role', async () => {
+    for (const table of ['auth."user"', 'auth.session', 'auth.account', 'auth.verification']) {
+      await expectDenied(app.as(U.layla.id, DEMO.org, (q) => q(`select * from ${table}`)));
+    }
+  });
+});
+
+describe('writes are limited to what the product allows', () => {
+  it('cannot create organisations, projects, parties, people, documents or memberships directly', async () => {
+    const attempts = [
+      `insert into organisation (id, name, kind) values (app.uuidv7(), 'X', 'company')`,
+      `insert into project (id, org_id, name, code) values (app.uuidv7(), '${DEMO.org}', 'X', 'XX')`,
+      `insert into party (id, org_id, project_id, name, kind) values (app.uuidv7(), '${DEMO.org}', '${DEMO.project}', 'X', 'client')`,
+      `insert into person (id, org_id, project_id, party_id, name) values (app.uuidv7(), '${DEMO.org}', '${DEMO.project}', '${DEMO.partyUs}', 'X')`,
+      `insert into membership (id, org_id, user_id, role) values (app.uuidv7(), '${DEMO.org}', '${OTHER.pm.id}', 'admin')`,
+      `insert into source_document (id, org_id, project_id, kind, title, language) values (app.uuidv7(), '${DEMO.org}', '${DEMO.project}', 'other', 'X', 'en')`,
+      `insert into passage (id, org_id, document_id, ordinal, page_start, page_end, text, start_offset, end_offset) values (app.uuidv7(), '${DEMO.org}', '${DEMO.docContract}', 99, 1, 1, 'X', 0, 1)`,
+    ];
+    for (const sql of attempts) await expectDenied(app.as(U.faris.id, DEMO.org, (q) => q(sql)));
+  });
+
+  it('cannot change or delete rows it can read', async () => {
+    const attempts = [
+      `update membership set role = 'owner' where user_id = '${U.layla.id}'`,
+      `delete from membership where user_id = '${U.yousef.id}'`,
+      `update project set name = 'Renamed' where id = '${DEMO.project}'`,
+      `delete from passage where document_id = '${DEMO.docContract}'`,
+      `update app_user set email = 'x@y.example' where id = '${U.layla.id}'`,
+    ];
+    for (const sql of attempts) await expectDenied(app.as(U.faris.id, DEMO.org, (q) => q(sql)));
+  });
+
+  it('the audit trail is append-only and written only by the database', async () => {
+    for (const sql of [
+      `insert into audit_event (id, org_id, action) values (app.uuidv7(), '${DEMO.org}', 'fake')`,
+      `update audit_event set action = 'changed'`,
+      `delete from audit_event`,
+    ]) {
+      await expectDenied(app.as(U.faris.id, DEMO.org, (q) => q(sql)));
+    }
+  });
+
+  it('a person can change their own language and appearance, and no one else\'s', async () => {
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      const own = await q(`update app_user set locale = 'ar', appearance = 'dark' where id = $1 returning id`, [U.layla.id]);
+      expect(own).toHaveLength(1);
+      const other = await q(`update app_user set locale = 'ar' where id = $1 returning id`, [U.hana.id]);
+      expect(other).toHaveLength(0);
+    });
+  });
+});
+
+describe('who sees what inside the organisation', () => {
+  const docs = (q: Query) => q('select id from source_document order by title').then((r) => r.map((x) => x.id));
+  const passages = (q: Query, doc: string) => count(q, 'select count(*) as n from passage where document_id = $1', [doc]);
+
+  it('the PM and co-manager see every document and passage', async () => {
+    for (const user of [U.layla, U.hana]) {
+      await app.as(user.id, DEMO.org, async (q) => {
+        expect(await docs(q)).toHaveLength(2);
+        expect(await passages(q, DEMO.docContract)).toBeGreaterThan(30);
+        expect(await count(q, 'select count(*) as n from document_text')).toBe(2);
+      });
+    }
+  });
+
+  it('team and sponsor see documents shared with their role', async () => {
+    for (const user of [U.yousef, U.omar]) {
+      await app.as(user.id, DEMO.org, async (q) => {
+        expect(await docs(q)).toHaveLength(2);
+        expect(await passages(q, DEMO.docAnnex)).toBe(5);
+      });
+    }
+  });
+
+  it('the portfolio lead and admins see that documents exist but not their text', async () => {
+    for (const user of [U.noura, U.maha, U.faris]) {
+      await app.as(user.id, DEMO.org, async (q) => {
+        expect(await docs(q)).toHaveLength(2);
+        expect(await count(q, 'select count(*) as n from passage')).toBe(0);
+        expect(await count(q, 'select count(*) as n from document_text')).toBe(0);
+      });
+    }
+  });
+
+  it('the client representative sees the documents shared with the client, and only our side and the client', async () => {
+    await app.as(U.salma.id, DEMO.org, async (q) => {
+      expect(await docs(q)).toEqual([DEMO.docAnnex, DEMO.docContract]);
+      const parties = (await q('select id from party')).map((r) => r.id);
+      expect(parties.sort()).toEqual([DEMO.partyUs, DEMO.partyClient].sort());
+      expect(await count(q, 'select count(*) as n from person where party_id = $1', [DEMO.partyVendor])).toBe(0);
+      expect(await count(q, 'select count(*) as n from project_member where user_id = $1', [U.rami.id])).toBe(0);
+      expect(await count(q, 'select count(*) as n from app_user where id = $1', [U.rami.id])).toBe(0);
+    });
+  });
+
+  it('the vendor representative sees only the annex, and never the client\'s people', async () => {
+    await app.as(U.rami.id, DEMO.org, async (q) => {
+      expect(await docs(q)).toEqual([DEMO.docAnnex]);
+      expect(await passages(q, DEMO.docContract)).toBe(0);
+      expect(await count(q, 'select count(*) as n from party where id = $1', [DEMO.partyClient])).toBe(0);
+      expect(await count(q, 'select count(*) as n from person where party_id = $1', [DEMO.partyClient])).toBe(0);
+      expect(await count(q, 'select count(*) as n from app_user where id = $1', [U.salma.id])).toBe(0);
+    });
+  });
+
+  it('guests do not see the organisation\'s member list, only their own membership', async () => {
+    await app.as(U.salma.id, DEMO.org, async (q) => {
+      const rows = await q('select user_id from membership');
+      expect(rows.map((r) => r.user_id)).toEqual([U.salma.id]);
+    });
+  });
+
+  it('a member without a project role does not see the project or anything in it', async () => {
+    const owner = await Conn.open('owner');
+    const plain = '01a230a0-0000-7000-8000-00000000cccc';
+    try {
+      await owner.commitAs(null, null, async (q) => {
+        await q('insert into app_user (id, email, name) values ($1, $2, $3) on conflict do nothing', [plain, 'plain@sarab.example', 'Plain Member']);
+        await q("insert into membership (id, org_id, user_id, role) values (app.uuidv7(), $1, $2, 'member') on conflict do nothing", [DEMO.org, plain]);
+      });
+      await app.as(plain, DEMO.org, async (q) => {
+        for (const table of ['project', 'party', 'person', 'project_member', 'source_document', 'passage', 'invitation', 'audit_event']) {
+          expect(await count(q, `select count(*) as n from ${table}`)).toBe(0);
+        }
+        expect(await count(q, 'select count(*) as n from organisation')).toBe(1);
+      });
+    } finally {
+      await owner.close();
+    }
+  });
+});
+
+describe('invitations', () => {
+  const insertInvite = (q: Query, inviter: string, fields: Record<string, string | null>) =>
+    q(
+      `insert into invitation (id, org_id, email, org_role, project_id, project_role, party_id, invited_by, expires_at)
+       values (app.uuidv7(), $1, $2, $3, $4, $5, $6, $7, now() + interval '14 days') returning id`,
+      [DEMO.org, fields.email, fields.orgRole, fields.projectId ?? null, fields.projectRole ?? null, fields.partyId ?? null, inviter],
+    );
+
+  it('the PM can invite a client representative on behalf of the client', async () => {
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      const rows = await insertInvite(q, U.layla.id, {
+        email: 'newclient@qamar-health.example', orgRole: 'guest', projectId: DEMO.project, projectRole: 'client_rep', partyId: DEMO.partyClient,
+      });
+      expect(rows).toHaveLength(1);
+    });
+  });
+
+  it('the PM cannot hand out organisation roles above member', async () => {
+    await expectDenied(app.as(U.layla.id, DEMO.org, (q) =>
+      insertInvite(q, U.layla.id, { email: 'a@sarab.example', orgRole: 'admin', projectId: DEMO.project, projectRole: 'team' })));
+  });
+
+  it('a co-manager cannot appoint a project manager; a team member cannot invite at all', async () => {
+    await expectDenied(app.as(U.hana.id, DEMO.org, (q) =>
+      insertInvite(q, U.hana.id, { email: 'b@sarab.example', orgRole: 'member', projectId: DEMO.project, projectRole: 'manager' })));
+    await expectDenied(app.as(U.yousef.id, DEMO.org, (q) =>
+      insertInvite(q, U.yousef.id, { email: 'c@sarab.example', orgRole: 'member', projectId: DEMO.project, projectRole: 'team' })));
+  });
+
+  it('nobody can invite in another person\'s name or into another organisation', async () => {
+    await expectDenied(app.as(U.layla.id, DEMO.org, (q) =>
+      insertInvite(q, U.faris.id, { email: 'd@sarab.example', orgRole: 'member', projectId: DEMO.project, projectRole: 'team' })));
+    await expectDenied(app.as(U.layla.id, DEMO.org, (q) =>
+      q(`insert into invitation (id, org_id, email, org_role, invited_by, expires_at) values (app.uuidv7(), $1, 'e@x.example', 'member', $2, now() + interval '1 day')`, [OTHER.org, U.layla.id])));
+  });
+
+  it('the database refuses a guest client role without a party', async () => {
+    await expect(app.as(U.layla.id, DEMO.org, (q) =>
+      insertInvite(q, U.layla.id, { email: 'f@x.example', orgRole: 'guest', projectId: DEMO.project, projectRole: 'client_rep' }))).rejects.toThrow(/check constraint/);
+  });
+
+  it('an invited person accepts, joins with the right roles, and the audit trail records it', async () => {
+    const owner = await Conn.open('owner');
+    const newcomer = '01a230a0-0000-7000-8000-00000000aaaa';
+    try {
+      await owner.commitAs(null, null, async (q) => {
+        await q('insert into app_user (id, email, name) values ($1, $2, $3) on conflict do nothing', [newcomer, 'newvendor@bayan-hosting.example', 'Newcomer']);
+      });
+      const invitationId = await app.commitAs(U.layla.id, DEMO.org, async (q) => {
+        const rows = await insertInvite(q, U.layla.id, {
+          email: 'newvendor@bayan-hosting.example', orgRole: 'guest', projectId: DEMO.project, projectRole: 'vendor_rep', partyId: DEMO.partyVendor,
+        });
+        return rows[0]!.id as string;
+      });
+
+      // Someone else cannot see or accept it.
+      await app.as(U.yousef.id, null, async (q) => {
+        expect(await q('select * from app.my_pending_invitations()')).toHaveLength(0);
+      });
+      await expect(app.as(U.yousef.id, null, (q) => q('select app.accept_invitation($1)', [invitationId]))).rejects.toThrow(/invitation not found/);
+
+      await app.commitAs(newcomer, null, async (q) => {
+        const pending = await q('select * from app.my_pending_invitations()');
+        expect(pending).toHaveLength(1);
+        expect(pending[0]!.project_name).toBe('Qamar patient portal');
+        const [{ accept_invitation: org }] = (await q('select app.accept_invitation($1)', [invitationId])) as [{ accept_invitation: string }];
+        expect(org).toBe(DEMO.org);
+      });
+
+      await app.as(newcomer, DEMO.org, async (q) => {
+        expect((await q('select role from membership where user_id = $1', [newcomer]))[0]!.role).toBe('guest');
+        const pm = await q('select role, party_id from project_member where user_id = $1', [newcomer]);
+        expect(pm[0]).toMatchObject({ role: 'vendor_rep', party_id: DEMO.partyVendor });
+        // As a vendor guest, the newcomer sees only the annex.
+        expect((await q('select id from source_document')).map((r) => r.id)).toEqual([DEMO.docAnnex]);
+      });
+
+      await expect(app.as(newcomer, null, (q) => q('select app.accept_invitation($1)', [invitationId]))).rejects.toThrow(/no longer valid/);
+
+      await app.as(U.faris.id, DEMO.org, async (q) => {
+        const actions = (await q('select action from audit_event where subject_id = $1 or details->>\'user_id\' = $2 order by at', [invitationId, newcomer])).map((r) => r.action);
+        expect(actions).toEqual(expect.arrayContaining(['invitation.insert', 'membership.insert', 'project_member.insert', 'invitation.accept']));
+      });
+      await app.as(U.layla.id, DEMO.org, async (q) => {
+        expect(await count(q, 'select count(*) as n from audit_event')).toBe(0);
+      });
+    } finally {
+      await owner.close();
+    }
+  });
+
+  it('a revoked invitation cannot be accepted', async () => {
+    const owner = await Conn.open('owner');
+    const person = '01a230a0-0000-7000-8000-00000000bbbb';
+    try {
+      await owner.commitAs(null, null, (q) => q('insert into app_user (id, email, name) values ($1, $2, $3) on conflict do nothing', [person, 'revoked@sarab.example', 'Revoked']));
+      const id = await app.commitAs(U.layla.id, DEMO.org, async (q) => {
+        const rows = await insertInvite(q, U.layla.id, { email: 'revoked@sarab.example', orgRole: 'member', projectId: DEMO.project, projectRole: 'team' });
+        const invitation = rows[0]!.id as string;
+        await q('update invitation set revoked_at = now() where id = $1', [invitation]);
+        return invitation;
+      });
+      await expect(app.as(person, null, (q) => q('select app.accept_invitation($1)', [id]))).rejects.toThrow(/no longer valid/);
+    } finally {
+      await owner.close();
+    }
+  });
+});
+
+describe('function privileges', () => {
+  it('the sign-in role cannot call the app\'s functions, and the app role cannot register users', async () => {
+    const auth = await Conn.open('auth');
+    try {
+      await expectDenied(auth.as(U.layla.id, DEMO.org, (q) => q('select app.accept_invitation($1)', [OTHER.invitation])));
+      await expectDenied(auth.as(null, null, (q) => q('select * from project')));
+    } finally {
+      await auth.close();
+    }
+    await expectDenied(app.as(U.layla.id, DEMO.org, (q) => q("select app.register_app_user(app.uuidv7(), 'x@y.example', 'X')")));
+  });
+});
