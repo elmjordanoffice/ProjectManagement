@@ -1,0 +1,10 @@
+export * from './format';
+export { en, type Messages } from './messages/en';
+export { ar } from './messages/ar';
+import { en } from './messages/en';
+import { ar } from './messages/ar';
+import type { Locale } from './format';
+
+export function messages(locale: Locale) {
+  return locale === 'ar' ? ar : en;
+}

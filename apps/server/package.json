@@ -26,5 +26,8 @@
     "@types/node": "^22.20.7",
     "@types/pg": "^8.23.1",
     "esbuild": "^0.28.2"
+  },
+  "exports": {
+    "./router": "./src/router.ts"
   }
 }

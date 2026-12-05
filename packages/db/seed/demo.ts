@@ -5,6 +5,7 @@
  */
 import pg from 'pg';
 import { createHash } from 'node:crypto';
+import type { ProjectRole } from '@almodeer/domain';
 import { ANNEX, ANNEX_TITLE, CONTRACT, CONTRACT_TITLE, assemble, type DemoClause } from './contract';
 
 export const DEMO = {
@@ -16,15 +17,15 @@ export const DEMO = {
   docContract: '01a2309e-7608-7f97-b5f3-182256018489',
   docAnnex: '01a2309e-79f0-77bd-82cb-f7066afb86ad',
   users: {
-    faris: { id: '01a2309e-3788-7cc6-8f83-57da7a016020', email: 'faris@sarab.example', name: 'Faris Nasser', orgRole: 'owner' },
-    noura: { id: '01a2309e-3b70-721b-b23a-c67c6672df00', email: 'noura@sarab.example', name: 'Noura Al-Faisal', orgRole: 'portfolio_lead' },
-    layla: { id: '01a2309e-3f58-7912-b3c2-0ce960fb1f33', email: 'layla@sarab.example', name: 'Layla Haddad', orgRole: 'member' },
-    hana: { id: '01a2309e-4340-703a-8742-2f677efec9a0', email: 'hana@sarab.example', name: 'Hana Aziz', orgRole: 'member' },
-    yousef: { id: '01a2309e-4728-734b-bae4-a05df14be32e', email: 'yousef@sarab.example', name: 'Yousef Karim', orgRole: 'member' },
-    omar: { id: '01a2309e-4b10-7b4b-9ddc-35f76baa1834', email: 'omar@sarab.example', name: 'Omar Saleh', orgRole: 'member' },
-    maha: { id: '01a2309e-56c8-7d17-82e3-98b52f1dd58c', email: 'maha@sarab.example', name: 'Maha Qasim', orgRole: 'admin' },
-    salma: { id: '01a2309e-4ef8-7171-856f-fd8c2b2ef3e2', email: 'salma@qamar-health.example', name: 'Salma Rahman', orgRole: 'guest' },
-    rami: { id: '01a2309e-52e0-7ff4-9e05-ad0078c609cd', email: 'rami@bayan-hosting.example', name: 'Rami Aoun', orgRole: 'guest' },
+    faris: { id: '01a2309e-3788-7cc6-8f83-57da7a016020', email: 'faris@sarab.example', name: 'Faris Nasser', orgRole: 'owner', projectRole: null as ProjectRole | null },
+    noura: { id: '01a2309e-3b70-721b-b23a-c67c6672df00', email: 'noura@sarab.example', name: 'Noura Al-Faisal', orgRole: 'portfolio_lead', projectRole: null as ProjectRole | null },
+    layla: { id: '01a2309e-3f58-7912-b3c2-0ce960fb1f33', email: 'layla@sarab.example', name: 'Layla Haddad', orgRole: 'member', projectRole: 'manager' as ProjectRole | null },
+    hana: { id: '01a2309e-4340-703a-8742-2f677efec9a0', email: 'hana@sarab.example', name: 'Hana Aziz', orgRole: 'member', projectRole: 'co_manager' as ProjectRole | null },
+    yousef: { id: '01a2309e-4728-734b-bae4-a05df14be32e', email: 'yousef@sarab.example', name: 'Yousef Karim', orgRole: 'member', projectRole: 'team' as ProjectRole | null },
+    omar: { id: '01a2309e-4b10-7b4b-9ddc-35f76baa1834', email: 'omar@sarab.example', name: 'Omar Saleh', orgRole: 'member', projectRole: 'sponsor' as ProjectRole | null },
+    maha: { id: '01a2309e-56c8-7d17-82e3-98b52f1dd58c', email: 'maha@sarab.example', name: 'Maha Qasim', orgRole: 'admin', projectRole: null as ProjectRole | null },
+    salma: { id: '01a2309e-4ef8-7171-856f-fd8c2b2ef3e2', email: 'salma@qamar-health.example', name: 'Salma Rahman', orgRole: 'guest', projectRole: 'client_rep' as ProjectRole | null },
+    rami: { id: '01a2309e-52e0-7ff4-9e05-ad0078c609cd', email: 'rami@bayan-hosting.example', name: 'Rami Aoun', orgRole: 'guest', projectRole: 'vendor_rep' as ProjectRole | null },
   },
   people: {
     layla: '01a2309e-5ab0-7a99-8926-695991c7e895',
@@ -40,12 +41,12 @@ export const DEMO = {
 type DemoUserKey = keyof typeof DEMO.users;
 
 const PROJECT_MEMBERS: { user: DemoUserKey; role: string; party: string; person: string | null }[] = [
-  { user: 'layla', role: 'manager', party: DEMO.partyUs, person: DEMO.people.layla },
-  { user: 'hana', role: 'co_manager', party: DEMO.partyUs, person: DEMO.people.hana },
-  { user: 'yousef', role: 'team', party: DEMO.partyUs, person: DEMO.people.yousef },
-  { user: 'omar', role: 'sponsor', party: DEMO.partyUs, person: DEMO.people.omar },
-  { user: 'salma', role: 'client_rep', party: DEMO.partyClient, person: DEMO.people.salma },
-  { user: 'rami', role: 'vendor_rep', party: DEMO.partyVendor, person: DEMO.people.rami },
+  { user: 'layla', role: DEMO.users.layla.projectRole!, party: DEMO.partyUs, person: DEMO.people.layla },
+  { user: 'hana', role: DEMO.users.hana.projectRole!, party: DEMO.partyUs, person: DEMO.people.hana },
+  { user: 'yousef', role: DEMO.users.yousef.projectRole!, party: DEMO.partyUs, person: DEMO.people.yousef },
+  { user: 'omar', role: DEMO.users.omar.projectRole!, party: DEMO.partyUs, person: DEMO.people.omar },
+  { user: 'salma', role: DEMO.users.salma.projectRole!, party: DEMO.partyClient, person: DEMO.people.salma },
+  { user: 'rami', role: DEMO.users.rami.projectRole!, party: DEMO.partyVendor, person: DEMO.people.rami },
 ];
 
 const PEOPLE: { id: string; party: string; name: string; title: string; email: string; user: DemoUserKey | null }[] = [
@@ -93,6 +94,12 @@ async function insertDocument(
   }
 }
 
+const AUDITED = [
+  ['membership', 'membership_audit'],
+  ['project_member', 'project_member_audit'],
+  ['invitation', 'invitation_audit'],
+] as const;
+
 /** Replaces the demo organisation and its users. Safe to run repeatedly. */
 export async function seedDemo(ownerUrl: string): Promise<void> {
   const client = new pg.Client({ connectionString: ownerUrl });
@@ -100,10 +107,14 @@ export async function seedDemo(ownerUrl: string): Promise<void> {
   try {
     await client.query('begin');
     const userIds = Object.values(DEMO.users).map((u) => u.id);
+    // Removing the old demo is setup, not activity: the audit triggers are paused for this
+    // transaction only (the table owner may do this), so deleting rows does not write new audit rows.
+    for (const [table, trigger] of AUDITED) await client.query(`alter table ${table} disable trigger ${trigger}`);
+    await client.query('delete from audit_event where org_id = $1 or actor_user_id = any($2::uuid[])', [DEMO.org, userIds]);
     await client.query('delete from organisation where id = $1', [DEMO.org]);
-    await client.query('delete from audit_event where actor_user_id = any($1::uuid[])', [userIds]);
     await client.query('delete from app_user where id = any($1::uuid[])', [userIds]);
     await client.query('delete from auth."user" where id = any($1::uuid[])', [userIds]);
+    for (const [table, trigger] of AUDITED) await client.query(`alter table ${table} enable trigger ${trigger}`);
 
     for (const u of Object.values(DEMO.users)) {
       await client.query('insert into auth."user" (id, name, email, email_verified) values ($1, $2, $3, true)', [u.id, u.name, u.email]);

@@ -1,3 +1,4 @@
+import type { inferRouterOutputs } from '@trpc/server';
 import { router } from './trpc';
 import { meRouter } from './routers/me';
 import { projectsRouter } from './routers/projects';
@@ -10,3 +11,6 @@ export const appRouter = router({
 });
 
 export type AppRouter = typeof appRouter;
+
+/** What each procedure returns, for the app's types. */
+export type AppRouterOutputs = inferRouterOutputs<AppRouter>;

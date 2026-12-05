@@ -55,7 +55,8 @@ export const meRouter = router({
         await tx.execute(sql`select app.create_organisation(${state.user.name}, 'personal')`);
         state = await load(tx);
       }
-      return state;
+      const { user, organisations, pending } = state;
+      return user ? { user, organisations, pending } : null;
     }),
   ),
 

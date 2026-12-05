@@ -1,6 +1,6 @@
 import { betterAuth, type BetterAuthPlugin } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { APIError, createAuthEndpoint } from 'better-auth/api';
+import { createAuthEndpoint } from 'better-auth/api';
 import { setSessionCookie } from 'better-auth/cookies';
 import type pg from 'pg';
 import { z } from 'zod';
@@ -14,6 +14,16 @@ import { log } from './logger';
  * Development sign-in: creates a session for an existing user by email, with no password.
  * Registered only when ALMODEER_DEV_SIGNIN=1 outside production (enforced in env.ts).
  */
+/** "nadia.karam@example.com" becomes "Nadia Karam". */
+export function nameFromEmail(email: string): string {
+  const local = email.split('@')[0] ?? email;
+  return local
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map((w) => w[0]!.toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
 function devSignIn(): BetterAuthPlugin {
   return {
     id: 'almodeer-dev-sign-in',
@@ -22,11 +32,19 @@ function devSignIn(): BetterAuthPlugin {
         '/dev/sign-in',
         { method: 'POST', body: z.object({ email: z.email() }) },
         async (ctx) => {
-          const found = await ctx.context.internalAdapter.findUserByEmail(ctx.body.email.toLowerCase());
-          if (!found) throw new APIError('NOT_FOUND', { message: 'No such user' });
-          const session = await ctx.context.internalAdapter.createSession(found.user.id);
-          await setSessionCookie(ctx, { session, user: found.user });
-          return ctx.json({ userId: found.user.id });
+          const email = ctx.body.email.toLowerCase();
+          const found = await ctx.context.internalAdapter.findUserByEmail(email);
+          // A new address gets an account, as a first Google or Microsoft sign-in would, so
+          // invitations can be tried end to end without real accounts.
+          const user =
+            found?.user ??
+            (await ctx.context.internalAdapter.createUser(
+              { email, name: nameFromEmail(email), emailVerified: true },
+              { method: 'almodeer-dev-sign-in' },
+            ));
+          const session = await ctx.context.internalAdapter.createSession(user.id);
+          await setSessionCookie(ctx, { session, user });
+          return ctx.json({ userId: user.id });
         },
       ),
     },

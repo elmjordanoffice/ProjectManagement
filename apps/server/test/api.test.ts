@@ -6,6 +6,7 @@ import { createPool, DEMO } from '@almodeer/db';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { roleUrl } from '../../../packages/db/scripts/env';
 import { createApp, ORG_HEADER } from '../src/app';
+import { nameFromEmail } from '../src/auth';
 import { loadEnv } from '../src/env';
 import { sanitise } from '../src/logger';
 import type { AppRouter } from '../src/router';
@@ -85,6 +86,18 @@ describe('configuration and sign-in', () => {
       }),
     );
     expect(res.status).toBe(404);
+  });
+
+  it('gives a new address an account on development sign-in, starting with a personal organisation', async () => {
+    const cookie = await signIn('new.person@example.test');
+    const me = await client(cookie, null).me.get.query();
+    expect(me?.user).toMatchObject({ email: 'new.person@example.test', name: 'New Person' });
+    expect(me?.organisations).toEqual([expect.objectContaining({ kind: 'personal', role: 'owner' })]);
+  });
+
+  it('names a new person from their address', () => {
+    expect(nameFromEmail('nadia.karam@example.com')).toBe('Nadia Karam');
+    expect(nameFromEmail('omar_o-saleh@example.com')).toBe('Omar O Saleh');
   });
 
   it('requires sign-in for the API', async () => {

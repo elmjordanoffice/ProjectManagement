@@ -14,7 +14,7 @@ import { appRouter } from './router';
 export const ORG_HEADER = 'x-almodeer-org';
 
 /** People in the demo organisation, offered on the development sign-in screen. */
-const DEV_USERS = Object.values(DEMO.users).map((u) => ({ email: u.email, name: u.name }));
+const DEV_USERS = Object.values(DEMO.users).map((u) => ({ email: u.email, name: u.name, orgRole: u.orgRole, projectRole: u.projectRole }));
 
 export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }) {
   const db = createDb(pools.app);
