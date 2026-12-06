@@ -128,6 +128,7 @@ The schedule a manager edits directly, like MS Project. The design and the resea
 - **Every change is audited** by trigger (`app.audit_plan`), and a task's history is read through `app.task_history`.
 - **Conflicts.** Every task and link carries a version; a change against an old version is refused (`changedElsewhere`) and the app fetches the latest.
 - **Live updates.** A trigger (`app.notify_plan`) announces each change on the `almodeer_plan` channel, with ids only. Each server listens on one connection (`apps/server/src/live.ts`) and tells every open plan, over server-sent events, to fetch again with the viewer's own access. Who has the plan open is shared between servers on `almodeer_presence`.
+- **Today** is the date in the project's time zone, decided by the server (`todayIn` in `apps/server/src/plan/snapshot.ts`). The plan, the workload and the Overview's countdown all use it, so no page judges progress against a different day from another. Test and demo servers can pin it with `ALMODEER_TODAY`; the server refuses to start in production with it set.
 - **Workload** (`apps/server/src/plan/workload.ts`) adds up each person's assigned working days per week, against the working days in that week, from the computed dates and allocations. The manager and co-manager see everyone; a team member sees their own; the sponsor sees none.
 
 ### 3.7 Running the project

@@ -52,6 +52,8 @@ describe('reading the plan', () => {
     const p = await plan(await as('layla'));
     expect(p.canEdit).toBe(true);
     expect(p.today).toBe(TODAY);
+    // The overview counts the days from the same date, so the two pages never disagree.
+    expect((await (await as('layla')).projects.get.query({ projectId: DEMO.project })).today).toBe(TODAY);
     expect(p.tasks).toHaveLength(34);
     expect(p.projectStart).toBe('2027-01-10');
     expect(p.projectFinish).toBe('2027-09-26');

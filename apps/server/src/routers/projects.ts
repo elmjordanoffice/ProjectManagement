@@ -7,6 +7,7 @@ import type { RefusalReason } from '@almodeer/documents';
 export type DocumentStatus = 'uploaded' | 'parsing' | 'parsed' | 'refused' | 'failed';
 import { orgProcedure, router } from '../trpc';
 import { signFileLink } from '../files';
+import { todayIn } from '../plan/snapshot';
 
 const projectInput = z.object({ projectId: z.uuid() });
 
@@ -47,9 +48,9 @@ export const projectsRouter = router({
       const r = (
         await tx.execute<{
           id: string; name: string; code: string; phase: Stage; approach: DeliveryApproach; starts_on: string | null;
-          finishes_on: string | null; currency: string; my_role: ProjectRole | null; runs: boolean; manages: boolean; client_name: string | null;
+          finishes_on: string | null; currency: string; time_zone: string; my_role: ProjectRole | null; runs: boolean; manages: boolean; client_name: string | null;
           documents: number; people: number;
-        }>(sql`select p.id, p.name, p.code, p.phase, p.approach, p.starts_on::text, p.finishes_on::text, p.currency,
+        }>(sql`select p.id, p.name, p.code, p.phase, p.approach, p.starts_on::text, p.finishes_on::text, p.currency, p.time_zone,
                       app.project_role(p.id) as my_role, app.runs_project(p.id) as runs, app.manages_project(p.id) as manages,
                       (select pa.name from party pa where pa.project_id = p.id and pa.kind = 'client' order by pa.created_at limit 1) as client_name,
                       (select count(*)::int from source_document d where d.project_id = p.id) as documents,
@@ -61,6 +62,8 @@ export const projectsRouter = router({
         id: r.id, name: r.name, code: r.code, phase: r.phase, approach: r.approach, startsOn: r.starts_on,
         finishesOn: r.finishes_on, currency: r.currency, myRole: r.my_role, clientName: r.client_name,
         documentCount: r.documents, peopleCount: r.people,
+        // The project's own date, in its time zone: the same day the plan judges progress against.
+        today: todayIn(r.time_zone, ctx.config.ALMODEER_TODAY),
         can: { invite: r.runs, readContent: r.my_role !== null, manage: r.manages },
       };
     }),

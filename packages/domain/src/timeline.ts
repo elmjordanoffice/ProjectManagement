@@ -12,12 +12,6 @@ function utc(date: string): number {
   return Date.UTC(y!, m! - 1, d!);
 }
 
-/** Today's calendar date on the person's own clock, as YYYY-MM-DD. */
-export function localDate(now: Date): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
-}
-
 /** The first day of every month the project spans, at most `max` of them, evenly spread. */
 function monthsBetween(start: string, finish: string, max: number): string[] {
   const [sy, sm] = start.split('-').map(Number);

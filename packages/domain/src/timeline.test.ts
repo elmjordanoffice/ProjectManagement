@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { localDate, positionIn, timeline } from './timeline';
+import { positionIn, timeline } from './timeline';
 
 describe('timeline', () => {
   it('counts the days until a project starts', () => {
@@ -33,9 +33,5 @@ describe('timeline', () => {
   it('places a date along the span', () => {
     expect(positionIn('2027-01-01', '2027-01-11', '2027-01-06')).toBe(0.5);
     expect(positionIn('2027-01-01', '2027-01-11', '2026-12-01')).toBe(0);
-  });
-
-  it('reads today from the local clock', () => {
-    expect(localDate(new Date(2026, 11, 5, 23, 30))).toBe('2026-12-05');
   });
 });

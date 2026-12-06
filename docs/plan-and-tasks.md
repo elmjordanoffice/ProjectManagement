@@ -37,7 +37,7 @@ Every page is named for what is on it, in words a project manager already uses.
 - team members land on their own tasks;
 - everyone else lands on the Overview.
 
-**Phone.** Four tabs and Deputy in the centre: Plan, Tasks, Deputy, Documents, and More. More lists the other three pages.
+**Phone.** Four tabs and Deputy in the centre: Project plan, Tasks, Deputy, Documents, and More. More lists the other three pages.
 
 ## 2. Research: what the best tools do, and what we take
 
@@ -96,10 +96,11 @@ The scheduling engine is `packages/schedule`: a pure TypeScript critical-path en
 ### 3.2 The screen (desktop and tablet)
 
 - **Header.** "Project plan". Under it, one line of facts:
-  - the finish date;
-  - days of slack to the contract's go-live;
-  - late tasks;
-  - critical tasks.
+  - the forecast finish date, in red when it falls after the contract's finish;
+  - the contract's finish date;
+  - late tasks and tasks behind;
+  - critical tasks;
+  - whether every deadline is met, or how many are missed.
   The avatars of who else has the plan open sit at the end.
 - **Toolbar** (one row, grouped):
   - add a task, add a milestone;

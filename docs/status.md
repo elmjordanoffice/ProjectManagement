@@ -1,14 +1,59 @@
 # Almodeer: status
 
-Updated 6 December 2026 (Phase 1a built; the owner's project plan and tasks request started).
+Updated 6 December 2026 (the Project plan and Tasks built and tested; Phase 1a waits on the Anthropic key).
 
 ## Where we are
 
 - **Phase 0** (foundation) is complete and its gate is passed.
 - **Phase 1a** (contract to facts) is built and tested end to end (report below). Its gate is **not passed** until the evaluation set is read by the live model, which needs the Anthropic key, and the owner agrees the thresholds.
-- **Owner request, 6 December:** clear page names, a Project plan page first (with the scheduling of MS Project), and task allocation based on Asana and improved. This is the work now in progress. It brings forward the schedule from Phase 1b and the workload view from Phase 2 (section "In progress").
+- **Owner request, 6 December:** clear page names, a Project plan page first (with the scheduling of MS Project), and task allocation based on Asana and improved. **Built and tested end to end** (report below). It brings forward the schedule from Phase 1b and the workload view from Phase 2.
+- **Next:** Phase 1b, facts to plan: Deputy drafts the plan set from the confirmed facts, including a first schedule the manager then edits on the Project plan.
 
 The owner can still redirect anything below, and the open decisions can be answered at any point.
+
+## Project plan and Tasks report
+
+**What you can do now.**
+- **Clear page names.** Project plan, Tasks, Overview, Documents, Commitments, Team, Stages, in the order a manager works. The project manager and co-manager land on the Project plan, team members on their tasks, everyone else on the Overview (`plan-and-tasks.md` section 1).
+- **The Project plan**, the first thing a manager sees:
+  - the task list and the timeline side by side, with the divider between them dragged to taste;
+  - every cell edits in place: name, length, start, finish, predecessors typed as MS Project writes them (`5SS+2d`), and % done;
+  - drag a bar to move it, or its end to change its length, and the tasks after it move while you drag; drag from a bar's dot to another bar to link them;
+  - all four link types (finish-to-start, start-to-start, finish-to-finish, start-to-finish) with a lead or a lag in days or as a percentage; the eight date rules; manual scheduling; deadlines; working days and holidays; the critical path and slack; baselines with the variance against them;
+  - add tasks and milestones, indent, outdent, move and delete, every change undoable;
+  - weeks, months or quarters; Today; show all, mine, late or critical;
+  - the keyboard works the plan: arrows, Enter, Insert, Delete, Alt+Shift+arrows, Ctrl+Z, Escape;
+  - in Arabic the whole chart reads right to left;
+  - on a phone the plan is an outline with each task's dates and a small bar, and a tap opens the task.
+- **The task panel**, the same from the plan, the task lists and the board: status and %, dates, date rule, deadline, people (with how busy each is over the task's dates before you assign them), what it waits for and what comes after it with each link's type, notes, comments and history.
+- **Tasks**, built on Asana and better than it:
+  - **My tasks**: grouped by when they are due, the work you can start now listed first, and "waiting for …" naming what holds the rest. Tick one done, with Undo.
+  - **All tasks**: by phase, with filters (mine, late, critical, no one assigned, waiting); add a task to a phase by typing its name.
+  - **Board**: not started, in progress, done, moved with buttons named for the next column.
+  - **Workload**: each person's working days, week by week, against the days they can work (weekends and holidays left out), the numbers written in every cell, amber from 80% and red above 100%; the tasks behind a week one press away.
+- **Working together.** Everyone with the plan open sees each change within a second, and who else is looking; rows someone has just changed light up for a moment. A change made against an old version is refused with "changed by someone else just now", and the latest is shown.
+- **Who sees what.** The manager and co-manager change the plan. Team members update their own tasks and comment. The sponsor reads, without the team's workload. Client and vendor representatives and everyone else do not see the plan. The database enforces this, and tests prove it.
+
+**What proves it works.**
+- 533 unit and database tests, among them:
+  - 111 for the scheduling engine: every link type with leads and lags, the date rules, working calendars, the critical path and slack, summaries, milestones, baselines and cycles refused;
+  - row-level security for the plan, the tasks, comments and progress updates;
+  - the API, including live updates.
+- 24 browser journeys. The 9 new ones cover: lengthening a task and seeing the tasks after it move, then undoing it; typing links in the predecessors column; two people seeing each other's changes live; a team member ticking a task done; the board; the workload's numbers; the sponsor's read-only view; a client representative kept out; and the plan in Arabic.
+- Accessibility checks on every signed-in screen in both languages and appearances, now including the plan and the four task views (56 checks).
+- 156 screenshots reviewed (`design-review/plan-and-tasks/`, with the five questions answered for every screen in `review.md`), and the earlier version of the five renamed pages in `before/`.
+
+**Found and fixed while testing.**
+- **Live updates stopped reaching people.** When someone closed the plan, the server stopped their stream twice, and the second stop could unsubscribe whoever had opened the plan since. Stopping is now safe to repeat, and a test fails without the fix.
+- **A role without the plan saw a page that never loaded.** A client representative opening the plan's address directly now reads that their role does not include it, with a button to the Overview.
+- **Accessibility.** The timeline now scrolls from the keyboard; the outline's arrows are buttons; task rows and cards are named by what they show; workload cells say their numbers first, in higher contrast.
+- **The Overview and the plan disagreed about today.** The Overview counted days from the device's clock, while the plan judged progress against the project's date, so on the demo the Overview said the project had not started while the plan showed late tasks. Both now take today from the server, in the project's time zone, and tests check they match.
+- **Workload on a phone** cut "10 of 5 days" short. The cells are now wide enough for the whole caption in both languages.
+
+**What is honest to say about it.**
+- The workload follows the planned dates. Late, unfinished work stays in the weeks it was planned for until the manager changes its dates; the late tasks are marked red in the plan and the lists.
+- On a phone, links are added in the task panel rather than drawn; drawing needs a wider screen.
+- The demo plan is fictional data written for the product. On test servers its "today" is fixed at 10 March 2027, two months into the project, so the screens and tests stay the same; a real server uses the real date.
 
 ## Phase 1a report
 
@@ -72,6 +117,8 @@ The owner can still redirect anything below, and the open decisions can be answe
 
 ## Phase 0 report
 
+Page names here are as they were then; they were renamed on 6 December (Project plan and Tasks report).
+
 **What you can do now.**
 - Sign in, with Google or Microsoft once their keys are added, or with the development sign-in on test servers.
 - Switch between English and Arabic, and light and dark.
@@ -111,22 +158,12 @@ The owner can still redirect anything below, and the open decisions can be answe
 - Design system version 2: after Phase 0 the owner found the interface boring and pointed to a frosted-glass floating sidebar.
   - The redesign adds a lit canvas, floating glass navigation with an icon rail, bento cards, display titles, a "next step" spotlight, identity colours for projects and parties, and entrance motion.
   - Before and after screenshots and the five-question review: `design-review/phase-0/`.
+- Phase 1a, contract to facts: built and tested; its gate waits on the Anthropic key (Phase 1a report).
+- The owner's request of 6 December: clear page names, the Project plan and Tasks, built and tested (`plan-and-tasks.md`, `design-review/plan-and-tasks/`).
 
 ## In progress
 
-**Project plan and Tasks** (owner request, 6 December).
-- **Clear page names.** The project manager lands on the Project plan.
-- **Project plan.** A schedule that works like MS Project:
-  - summary tasks and milestones;
-  - finish-to-start, start-to-start, finish-to-finish and start-to-finish links, with lead and lag;
-  - automatic rescheduling when a date changes;
-  - date constraints, a working calendar, the critical path and slack, baselines and % complete;
-  - a Gantt chart to drag, stretch and link on;
-  - live updates while others edit.
-- **Tasks.** Based on Asana and improved:
-  - My tasks, a list and a board;
-  - a workload view that shows who is overloaded;
-  - one task in both the plan and the task list.
+Nothing is half-built. Next is Phase 1b (facts to plan).
 
 ## Open decisions for the owner
 

@@ -95,6 +95,8 @@ describe('the PM\'s view', () => {
     expect(project).toMatchObject({ code: 'QPP', myRole: 'manager', clientName: 'Qamar Health Cluster' });
     const detail = await api.projects.get.query({ projectId: DEMO.project });
     expect(detail.can).toEqual({ invite: true, readContent: true, manage: true });
+    // Without a pinned date, today is the real date in the project's time zone.
+    expect(detail.today).toBe(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date()));
     const people = await api.projects.people.query({ projectId: DEMO.project });
     expect(people.parties.map((p) => p.kind)).toEqual(['internal', 'client', 'vendor']);
     const docs = await api.projects.documents.query({ projectId: DEMO.project });

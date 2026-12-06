@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { identityFor, partyColor, radius, space } from '@almodeer/tokens';
 import { formatDate, formatNumber, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
-import { STAGES, localDate, positionIn, timeline } from '@almodeer/domain';
+import { STAGES, positionIn, timeline } from '@almodeer/domain';
 import { useDocuments, usePeople, useProject, useReadableContract, useReadingState } from '../../src/screens/hooks';
 import { useShell } from '../../src/shell/ShellContext';
 import { useSession } from '../../src/state/session';
@@ -143,7 +143,6 @@ export default function Today() {
   const reading = useReadingState();
   const pending = session.me.pending;
   const now = new Date();
-  const eyebrow = `${t.m.overview.title} · ${formatDate(t.locale, now, 'full', 'local')}`;
   const firstName = session.me.user.name.split(/\s+/)[0] ?? session.me.user.name;
   const greeting = interpolate(greetingFor(now.getHours(), t.m), {
     name: firstName,
@@ -189,7 +188,9 @@ export default function Today() {
           go: () => router.push('/stages'),
         };
 
-  const today = localDate(now);
+  // The project's date, so the countdown and the plan agree on what today is.
+  const today = p.today;
+  const eyebrow = `${t.m.overview.title} · ${formatDate(t.locale, today, 'full')}`;
   const span = timeline(p.startsOn, p.finishesOn, today);
   const stageIndex = STAGES.indexOf(p.phase as (typeof STAGES)[number]);
   const crowd = (people.data?.parties ?? []).flatMap((party) =>

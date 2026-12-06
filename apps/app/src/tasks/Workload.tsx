@@ -36,7 +36,8 @@ export function Workload({ snapshot }: { snapshot: PlanSnapshot }) {
   if (!load.data) return <ErrorState onRetry={() => void load.refetch()} detail={load.error?.message} />;
   const { weeks, people, scope } = load.data;
   const nameWidth = phone ? 132 : 200;
-  const cellWidth = phone ? 84 : 104;
+  // Wide enough on a phone for the longest caption, such as “10 of 5 days”, without cutting it.
+  const cellWidth = phone ? 96 : 104;
   const chosenPerson = chosen ? people.find((p) => p.personId === chosen.personId) : undefined;
   const chosenCell = chosenPerson && chosen ? chosenPerson.cells[chosen.week] : undefined;
   const byId = new Map(snapshot.tasks.map((x) => [x.id, x]));
@@ -112,7 +113,7 @@ export function Workload({ snapshot }: { snapshot: PlanSnapshot }) {
                             flex: 1,
                             minHeight: 48,
                             borderRadius: radius.s,
-                            paddingHorizontal: space[2],
+                            paddingHorizontal: phone ? space[1] : space[2],
                             justifyContent: 'center',
                             // Numbers have no direction of their own; this keeps them at the start side in Arabic too.
                             alignItems: 'flex-start',
