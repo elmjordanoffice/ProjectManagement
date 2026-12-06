@@ -1,6 +1,6 @@
 /** Reading and writing the plan's dates, lengths and links the way people type them. */
 import { formatDate, formatPercent, interpolate, intlTag, pluralise, type Locale, type Messages } from '@almodeer/i18n';
-import type { Calendar } from '@almodeer/schedule';
+import { parsePredecessors, type Calendar, type PredecessorParse } from '@almodeer/schedule';
 import type { PlanLink } from './data';
 import { dayNumber, isoOf } from './scale';
 
@@ -74,6 +74,26 @@ export function parseLag(input: string): number | null {
 export function durationToFinish(calendar: Pick<Calendar, 'workdaysBetween'>, start: string, finish: string): number | null {
   const length = calendar.workdaysBetween(start, isoOf(dayNumber(finish) + 1));
   return length < 1 ? null : length;
+}
+
+export type PredecessorRead =
+  | Extract<PredecessorParse, { ok: true }>
+  | { ok: false; error: { code: Extract<PredecessorParse, { ok: false }>['error']['code'] | 'moved'; at: string } };
+
+/**
+ * Reads typed predecessors ("3, 5SS+2d") against the rows as they were when the edit began
+ * (`then`, row to task id). When a row the person typed holds another task now, the plan was
+ * renumbered while they typed and which task they meant is unclear, so it answers `moved` rather
+ * than guess.
+ */
+export function readPredecessors(text: string, then: ReadonlyMap<number, string>, now: ReadonlyMap<number, string>): PredecessorRead {
+  let moved = null as string | null;
+  const parsed = parsePredecessors(text, (row) => {
+    if (moved === null && then.get(row) !== now.get(row)) moved = String(row);
+    return then.get(row);
+  });
+  if (moved !== null) return { ok: false, error: { code: 'moved', at: moved } };
+  return parsed;
 }
 
 /** "0".."100" to a whole percent; null otherwise. */

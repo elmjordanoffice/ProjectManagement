@@ -197,6 +197,24 @@ describe('who sees what inside the organisation', () => {
     });
   });
 
+  it('a client representative who is also an organisation member still sees only our side and the client on that project', async () => {
+    const owner = await Conn.open('owner');
+    try {
+      await owner.commitAs(null, null, (q) => q("update membership set role = 'member' where org_id = $1 and user_id = $2", [DEMO.org, U.salma.id]));
+      await app.as(U.salma.id, DEMO.org, async (q) => {
+        const parties = (await q('select id from party')).map((r) => r.id);
+        expect(parties.sort()).toEqual([DEMO.partyUs, DEMO.partyClient].sort());
+        expect(await count(q, 'select count(*) as n from person where party_id = $1', [DEMO.partyVendor])).toBe(0);
+        expect(await count(q, 'select count(*) as n from project_member where user_id = $1', [U.rami.id])).toBe(0);
+        // Documents follow what is shared with the client, as for any client representative.
+        expect(await docs(q)).toEqual([DEMO.docAnnex, DEMO.docContract]);
+      });
+    } finally {
+      await owner.commitAs(null, null, (q) => q("update membership set role = 'guest' where org_id = $1 and user_id = $2", [DEMO.org, U.salma.id]));
+      await owner.close();
+    }
+  });
+
   it('a member without a project role does not see the project or anything in it', async () => {
     const owner = await Conn.open('owner');
     const plain = '01a230a0-0000-7000-8000-00000000cccc';
@@ -263,7 +281,7 @@ describe('invitations', () => {
     const newcomer = '01a230a0-0000-7000-8000-00000000aaaa';
     try {
       await owner.commitAs(null, null, async (q) => {
-        await q('insert into app_user (id, email, name) values ($1, $2, $3) on conflict do nothing', [newcomer, 'newvendor@bayan-hosting.example', 'Newcomer']);
+        await q('insert into app_user (id, email, name, email_verified) values ($1, $2, $3, true) on conflict do nothing', [newcomer, 'newvendor@bayan-hosting.example', 'Newcomer']);
       });
       const invitationId = await app.commitAs(U.layla.id, DEMO.org, async (q) => {
         const rows = await insertInvite(q, U.layla.id, {
@@ -312,7 +330,7 @@ describe('invitations', () => {
     const owner = await Conn.open('owner');
     const person = '01a230a0-0000-7000-8000-00000000bbbb';
     try {
-      await owner.commitAs(null, null, (q) => q('insert into app_user (id, email, name) values ($1, $2, $3) on conflict do nothing', [person, 'revoked@sarab.example', 'Revoked']));
+      await owner.commitAs(null, null, (q) => q('insert into app_user (id, email, name, email_verified) values ($1, $2, $3, true) on conflict do nothing', [person, 'revoked@sarab.example', 'Revoked']));
       const id = await app.commitAs(U.layla.id, DEMO.org, async (q) => {
         const rows = await insertInvite(q, U.layla.id, { email: 'revoked@sarab.example', orgRole: 'member', projectId: DEMO.project, projectRole: 'team' });
         const invitation = rows[0]!.id as string;
@@ -321,6 +339,63 @@ describe('invitations', () => {
       });
       await expect(app.as(person, null, (q) => q('select app.accept_invitation($1)', [id]))).rejects.toThrow(/no longer valid/);
     } finally {
+      await owner.close();
+    }
+  });
+
+  it('an invitation is neither shown nor accepted until the sign-in has confirmed the address it was sent to', async () => {
+    const auth = await Conn.open('auth');
+    const person = '01a230a0-0000-7000-8000-00000000ffff';
+    const email = 'unconfirmed@qamar-health.example';
+    try {
+      // A sign-in whose provider did not confirm the address, as an unverified Microsoft email claim would be.
+      await auth.commitAs(null, null, (q) => q('select app.register_app_user($1, $2, $3, false)', [person, email, 'Unconfirmed']));
+      const id = await app.commitAs(U.layla.id, DEMO.org, async (q) => {
+        const rows = await insertInvite(q, U.layla.id, { email, orgRole: 'guest', projectId: DEMO.project, projectRole: 'client_rep', partyId: DEMO.partyClient });
+        return rows[0]!.id as string;
+      });
+      await app.as(person, null, async (q) => {
+        expect(await q('select * from app.my_pending_invitations()')).toHaveLength(0);
+      });
+      await expect(app.as(person, null, (q) => q('select app.accept_invitation($1)', [id]))).rejects.toThrow(/invitation not found/);
+
+      // Once a provider confirms the address, the same invitation can be accepted.
+      await auth.commitAs(null, null, (q) => q('select app.register_app_user($1, $2, $3, true)', [person, email, 'Unconfirmed']));
+      await app.as(person, null, async (q) => {
+        expect((await q('select id from app.my_pending_invitations()')).map((r) => r.id)).toEqual([id]);
+        const [{ org }] = (await q('select app.accept_invitation($1) as org', [id])) as [{ org: string }];
+        expect(org).toBe(DEMO.org);
+      });
+    } finally {
+      await auth.close();
+    }
+  });
+
+  it('accepting an invitation never turns a client representative into a member of the organisation', async () => {
+    const owner = await Conn.open('owner');
+    const project = '01a230a0-0000-7000-8000-0000000000b1';
+    const party = '01a230a0-0000-7000-8000-0000000000b2';
+    try {
+      // The manager of another project in the organisation invites the client representative's
+      // address as an internal team member.
+      const id = await owner.commitAs(null, null, async (q) => {
+        await q("insert into project (id, org_id, name, code) values ($1, $2, 'Second project', 'SEC')", [project, DEMO.org]);
+        await q("insert into party (id, org_id, project_id, name, kind) values ($1, $2, $3, 'Sarab Systems', 'internal')", [party, DEMO.org, project]);
+        await q("insert into project_member (id, org_id, project_id, user_id, role, party_id) values (app.uuidv7(), $1, $2, $3, 'manager', $4)", [DEMO.org, project, U.hana.id, party]);
+        const rows = await q(
+          `insert into invitation (id, org_id, email, org_role, project_id, project_role, party_id, invited_by, expires_at)
+           values (app.uuidv7(), $1, $2, 'member', $3, 'team', $4, $5, now() + interval '14 days') returning id`,
+          [DEMO.org, U.salma.email, project, party, U.hana.id],
+        );
+        return rows[0]!.id as string;
+      });
+      await expect(app.as(U.salma.id, null, (q) => q('select app.accept_invitation($1)', [id]))).rejects.toThrow(/stays a guest/);
+      await app.as(U.salma.id, DEMO.org, async (q) => {
+        expect((await q('select role from membership where user_id = $1', [U.salma.id]))[0]!.role).toBe('guest');
+        expect(await count(q, 'select count(*) as n from party where id = $1', [DEMO.partyVendor])).toBe(0);
+      });
+    } finally {
+      await owner.commitAs(null, null, (q) => q('delete from project where id = $1', [project]));
       await owner.close();
     }
   });
@@ -335,6 +410,6 @@ describe('function privileges', () => {
     } finally {
       await auth.close();
     }
-    await expectDenied(app.as(U.layla.id, DEMO.org, (q) => q("select app.register_app_user(app.uuidv7(), 'x@y.example', 'X')")));
+    await expectDenied(app.as(U.layla.id, DEMO.org, (q) => q("select app.register_app_user(app.uuidv7(), 'x@y.example', 'X', true)")));
   });
 });

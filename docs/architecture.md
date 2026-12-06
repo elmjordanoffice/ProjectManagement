@@ -145,9 +145,9 @@ The schedule a manager edits directly, like MS Project. The design and the resea
 - **Who may do what** is enforced by row-level security (`app.sees_plan`, `app.manages_project`): the manager and co-manager change the plan; team members update the progress of their own tasks through `app.update_task_progress`, which allows nothing else; the sponsor reads; everyone else sees nothing. Tested in `packages/db/test/plan.test.ts` and `apps/server/test/plan.test.ts`.
 - **Every change is audited** by trigger (`app.audit_plan`), and a task's history is read through `app.task_history`.
 - **Conflicts.** Every task and link carries a version; a change against an old version is refused (`changedElsewhere`) and the app fetches the latest.
-- **Live updates.** A trigger (`app.notify_plan`) announces each change on the `almodeer_plan` channel, with ids only. Each server listens on one connection (`apps/server/src/live.ts`) and tells every open plan, over server-sent events, to fetch again with the viewer's own access. Who has the plan open is shared between servers on `almodeer_presence`.
+- **Live updates.** A trigger (`app.notify_plan`) announces each change on the `almodeer_plan` channel, with ids only. Each server listens on one connection (`apps/server/src/live.ts`) and tells every open plan, over server-sent events, to fetch again with the viewer's own access. If that connection drops, the server keeps trying to listen again, waiting longer each time the database is still away, and then tells every open plan to fetch again, since changes made in the meantime were never announced to it. Who has the plan open is shared between servers on `almodeer_presence`.
 - **Today** is the date in the project's time zone, decided by the server (`todayIn` in `apps/server/src/plan/snapshot.ts`). The plan, the workload and the Overview's countdown all use it, so no page judges progress against a different day from another. Test and demo servers can pin it with `ALMODEER_TODAY`; the server refuses to start in production with it set.
-- **Workload** (`apps/server/src/plan/workload.ts`) adds up each person's assigned working days per week, against the working days in that week, from the computed dates and allocations. The manager and co-manager see everyone; a team member sees their own; the sponsor sees none.
+- **Workload** (`apps/server/src/plan/workload.ts`) adds up each person's assigned working days per week, against the working days in that week, from the computed dates and allocations. The manager and co-manager see everyone; a team member sees their own once a person record on the project is linked to them; the sponsor sees none. The plan reports the same answer (`workloadScope`), so the app offers the Workload view only to those it serves.
 
 ### 3.7 Running the project
 
@@ -168,6 +168,8 @@ The schedule a manager edits directly, like MS Project. The design and the resea
 - The app connects as a role without `BYPASSRLS`. Migrations run as a separate owner role.
 - Each request runs in a transaction that sets `app.user_id` and `app.org_id` with `SET LOCAL`. Row-level security policies on every table compare `org_id` with `app.org_id` and check membership through `SECURITY DEFINER` functions.
 - Project visibility uses one function, `can_see_project(project_id)`. Guest visibility of promises is limited to promises whose owner or receiver belongs to the guest's party.
+- Isolation by party follows the project role as well as the organisation role (`app.guest_party`): whoever represents a client or vendor on a project sees only their own party and ours there, and documents only when shared with their party. Accepting an invitation never raises the organisation role of a client or vendor representative, so they stay guests (migration 0007).
+- An invitation is listed and accepted only once the sign-in provider has confirmed the address it was sent to (`app_user.email_verified`, passed on by the sign-in service). No provider is trusted to join a sign-in to an existing account on an address it did not confirm.
 - `private_review` and `people_prompt` policies allow access only when `owner_user_id = app.user_id`. There is no admin exception.
 - `assistant_action`, `assistant_action_event` and `commitment_checkin` have `INSERT` and `SELECT` policies only; `UPDATE` and `DELETE` are revoked from the app role.
 - Tests create two organisations and several roles and assert, for every table, that rows from the other organisation, other projects and other people's private items are invisible and unwritable.
@@ -231,7 +233,7 @@ The server is the source of truth. The app keeps a persistent local cache of eve
 - Append-only changes (confidence updates, approvals, comments, captured notes) always merge.
 - Edits to the same field of the same object made on two devices are detected by version. The person sees both values and chooses; nothing is overwritten silently.
 - Offline read on web arrives with Phase 0's data layer; offline capture and approve arrive with the store release gate.
-- Kept answers belong to one account and one organisation. When a different account signs in, or the person switches organisation or joins one from an invitation, everything but their own account is forgotten before anything is shown or asked in the new one (`apps/app/src/lib/query.ts`).
+- Kept answers belong to one account and one organisation. When a different account signs in, or the person switches organisation or joins one from an invitation, everything but their own account is forgotten before anything is shown or asked in the new one. Each browser tab knows which organisation its own answers belong to, so two tabs can stay in different organisations. The offline copy, which every tab writes, names the organisation of the answers in it, and a tab that opens another organisation forgets them on reading it (`apps/app/src/lib/query.ts`, `apps/app/src/state/session.tsx`).
 
 ## 8. Files, exports and email
 

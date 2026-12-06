@@ -208,10 +208,15 @@ test('when commitments do not load, the Overview says so and tries again, never 
   await expect(alerts).toHaveCount(2, { timeout: 20_000 });
   await expect(page.getByRole('heading', { name: 'Commitments at risk' })).toBeVisible();
   await expect(page.getByText('Nothing is waiting for your decision.')).toHaveCount(0);
+  // One failure, one way to try again; the disabled button says why it waits.
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(1);
+  const prepareNote = page.getByText('To prepare for a meeting, the commitments need to load first. Try again above.');
+  await expect(prepareNote).toBeVisible();
 
   failing = false;
   await alerts.first().getByRole('button', { name: 'Try again' }).click();
   await expect(alerts).toHaveCount(0);
+  await expect(prepareNote).toHaveCount(0);
   await expect(page.getByRole('list', { name: 'Commitments at risk' }).getByRole('listitem').first()).toContainText(SDD);
   await expect(decisions(page).getByText(/people to talk to/)).toBeVisible();
 });
@@ -222,7 +227,7 @@ test('every brief for the meetings ahead is listed, and briefs for earlier meeti
     trpc<{ id: string }>(page.request, 'briefs.create', { projectId: DEMO.project, with: 'team', meetsOn, title, language: 'en' }, 'mutation');
   const ahead: { id: string }[] = [];
   for (let day = 11; day <= 15; day += 1) ahead.push(await create(`2027-03-${day}`, `Stand-up ${day} March`));
-  await create('2027-03-01', 'Kick-off review');
+  const earlier = await create('2027-03-01', 'Kick-off review');
   try {
     await page.reload();
     const briefs = page.getByRole('list', { name: 'Meeting briefs' });
@@ -239,6 +244,9 @@ test('every brief for the meetings ahead is listed, and briefs for earlier meeti
     await expect(page).toHaveURL(/\/overview$/);
     await expect(page.getByRole('button', { name: /earlier meeting/ })).toHaveCount(0);
   } finally {
-    for (const b of ahead) await trpc(page.request, 'briefs.delete', { briefId: b.id }, 'mutation');
+    // The earlier brief is deleted through the page above; if a step failed first, it is still here.
+    const left = await trpc<{ id: string }[]>(page.request, 'briefs.list', { projectId: DEMO.project }, 'query');
+    const mine = new Set([...ahead, earlier].map((b) => b.id));
+    for (const b of left.filter((x) => mine.has(x.id))) await trpc(page.request, 'briefs.delete', { briefId: b.id }, 'mutation');
   }
 });

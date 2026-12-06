@@ -69,7 +69,7 @@ A **blocked chain** starts at a commitment at risk that nothing earlier explains
 
 **Landing.** The project manager still lands on the Project plan, as the owner asked on 6 December. The brief's "Today" is the Overview, which the owner renamed. It is one tap away in the sidebar and on phone. Everything a manager does in a week is reachable from it.
 
-**Client and vendor representatives** see the commitments between their organisation and ours on the Commitments page: what their people owe, and what is owed to their party. They check in on their own. They see no plan, no chain beyond their own commitments, and no names of commitments that do not involve them. The database enforces this through `app.my_party_commitments`.
+**Client and vendor representatives** see the commitments between their organisation and ours on the Commitments page: what their people owe, what is owed to their party, and the unfinished tasks that their people's own unfinished tasks wait on. They check in on their own. They see no plan, no chain beyond their own commitments, and no names of commitments that do not involve them. The database enforces this through `app.my_party_commitments`.
 
 ## 6. Today
 
@@ -85,7 +85,7 @@ On the Overview, for the manager and co-manager, in this order:
    - commitments an owner says will miss, where the manager decides between a new date, a change to the plan, or accepting the slip;
    - people to talk to (manager only).
 
-   When nothing waits: "Nothing is waiting for your decision." That is said only when everything it reads from has loaded; when something did not load, the card says so and offers to try again, and so does "Commitments at risk".
+   When nothing waits: "Nothing is waiting for your decision." That is said only when everything it reads from has loaded; when something did not load, the card says so and offers to try again. "Commitments at risk" says so too, and leaves trying again to this card, so one failure has one "Try again". "Prepare for a meeting" waits for the commitments, since a brief is built from them; when they did not load, the briefs card says why the button is disabled.
 3. **Commitments at risk.** The five that matter most:
    - overdue first;
    - then those more people wait on;
@@ -133,7 +133,7 @@ On the Overview, for the manager and co-manager, in this order:
 | `quiet` | Has gone quiet | They have an account and open commitments due in the next three weeks, they have checked in before, and they have not checked in for ten working days |
 | `conversation` | Worth a conversation | They lowered their confidence to at risk or will miss in the last ten working days, or two or more of their commitments are overdue |
 
-- **What each prompt holds.** It holds the facts that raised it (weeks, days, dates and task ids), never a score. The app words the reason and a suggested way to open the conversation from those facts, in our own words, in English or Arabic. For example: "Open with what you noticed, not a conclusion. Ask which of the April tasks they would move first if they could."
+- **What each prompt holds.** It keeps the facts that first raised it (weeks, days, dates and task ids), never a score. The app words the reason and a suggested way to open the conversation from the facts as they are now, in our own words, in English or Arabic. For example: "Open with what you noticed, not a conclusion. Ask which of the April tasks they would move first if they could."
 - **Answering a prompt.**
   - "We talked" closes it.
   - "Not now" puts it away. The same signal does not return; a new signal in a later week can.

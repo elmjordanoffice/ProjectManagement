@@ -2,7 +2,10 @@
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 
-/** The project's manager or co-manager, or an organisation owner or admin. */
+/**
+ * The project's manager or co-manager (app.manages_project). Organisation owners and admins without
+ * one of those project roles do not pass; checks that should include them use app.runs_project.
+ */
 export async function requireManager(tx: Tx, projectId: string): Promise<void> {
   const ok = (await tx.execute<{ ok: boolean }>(sql`select app.manages_project(${projectId}) as ok`)).rows[0]?.ok;
   if (!ok) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });

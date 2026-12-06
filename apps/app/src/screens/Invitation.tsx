@@ -5,7 +5,6 @@ import { useRouter } from 'expo-router';
 import { space } from '@almodeer/tokens';
 import { formatDate, interpolate } from '@almodeer/i18n';
 import { local } from '../lib/local';
-import { actIn } from '../lib/query';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { endSession, type Me } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -25,13 +24,17 @@ export function InvitationCard({ invitation }: { invitation: Pending }) {
       onSuccess: async ({ orgId }) => {
         local.set('org', orgId);
         if (invitation.projectId) local.set(`project:${orgId}`, invitation.projectId);
-        // The organisation just joined opens next: the answers kept for the one open before are
-        // forgotten first, so its projects never show under the new organisation's name.
-        actIn(orgId);
+        // The organisation just joined opens next. SessionProvider forgets the answers kept for
+        // the one open before ahead of any page, so its projects never show under the new name.
         await qc.invalidateQueries(trpc.me.get.queryFilter());
         router.replace('/');
       },
-      onError: (e) => toast.error(errorCode(e) === 'notFound' ? t.m.invitation.notFound : t.m.common.errorTitle),
+      onError: (e) => {
+        const code = errorCode(e);
+        // notAllowed: the database keeps a client or vendor representative a guest of the organisation.
+        if (code === 'notAllowed') toast.error(interpolate(t.m.invitation.staysGuest, { name: invitation.invitedByName }));
+        else toast.error(code === 'notFound' ? t.m.invitation.notFound : t.m.common.errorTitle);
+      },
     }),
   );
   const line =

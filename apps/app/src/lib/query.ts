@@ -1,5 +1,6 @@
 import { QueryClient, onlineManager, type Query } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
+import type { PersistedClient, Persister } from '@tanstack/react-query-persist-client';
 import { useSyncExternalStore } from 'react';
 import superjson from 'superjson';
 import { kv } from './kv';
@@ -22,10 +23,16 @@ export const queryClient = new QueryClient({
 });
 
 /**
- * Offline read: answers the person has already seen are kept in IndexedDB on the web, so pages
- * they opened stay readable without a connection. Cleared on sign-out and when someone else signs in.
+ * The organisation this tab's answers belong to, or null while it holds none of an organisation's
+ * answers. Kept in memory, per tab: another tab of the same browser can be in another organisation
+ * at the same time, so nothing shared between tabs can say what this one holds.
  */
-export const persister = kv.available
+let answersOrg: string | null = null;
+
+/** The offline copy, with the organisation its answers belong to written beside them. */
+type KeptCopy = PersistedClient & { org: string | null };
+
+const storage = kv.available
   ? createAsyncStoragePersister({
       storage: kv,
       key: 'almodeer.cache',
@@ -35,6 +42,26 @@ export const persister = kv.available
     })
   : null;
 
+/**
+ * Offline read: answers the person has already seen are kept in IndexedDB on the web, so pages
+ * they opened stay readable without a connection. Cleared on sign-out and when someone else signs in.
+ * Every tab writes the same copy, so it names the organisation of the answers in it, taken when
+ * they are (a write comes up to a second later). Reading it back tells the tab whose answers it
+ * starts with.
+ */
+export const persister: Persister | null = storage && {
+  persistClient: (client) => {
+    const kept: KeptCopy = { ...client, org: answersOrg };
+    return storage.persistClient(kept);
+  },
+  restoreClient: async () => {
+    const kept = (await storage.restoreClient()) as KeptCopy | undefined;
+    answersOrg = kept?.org ?? null;
+    return kept;
+  },
+  removeClient: () => storage.removeClient(),
+};
+
 /** Only project answers are kept for offline reading; sign-in state and server settings are always asked afresh. */
 export function shouldPersist(query: Query): boolean {
   const root = query.queryKey[0];
@@ -43,32 +70,28 @@ export function shouldPersist(query: Query): boolean {
 
 export const PERSIST_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 /** Raised when the shape of cached answers changes, so an old cache is discarded rather than misread. */
-export const CACHE_VERSION = 'phase0-1';
+export const CACHE_VERSION = 'phase0-2';
 
 export async function clearLocalData(): Promise<void> {
   queryClient.clear();
-  local.set('cacheOrg', null);
+  answersOrg = null;
   if (persister) await persister.removeClient();
 }
 
 const isAccount = (q: Query) => JSON.stringify(q.queryKey[0]) === JSON.stringify(['me', 'get']);
 
 /**
- * Makes requests act in an organisation. Answers are kept under keys that do not name the
- * organisation, so when it changes everything but the person's own account is forgotten first:
- * one organisation's projects are never shown, or sent back, under another's name. The
- * organisation the kept answers belong to is remembered, so a reload in the same one keeps them.
+ * Makes this tab's requests act in an organisation. Answers are kept under keys that do not name
+ * the organisation, so when the tab holds another one's answers, everything but the person's own
+ * account is forgotten first: one organisation's projects are never shown, or sent back, under
+ * another's name. The offline copy follows at its next write, named for the new organisation.
  */
 export function actIn(orgId: string): void {
-  const kept = local.get('cacheOrg');
-  if (kept !== orgId) {
-    if (kept !== null) {
-      queryClient.removeQueries({ predicate: (q) => !isAccount(q) });
-      if (persister) void persister.removeClient();
-    }
-    local.set('cacheOrg', orgId);
-  }
   setRequestOrg(orgId);
+  if (answersOrg === orgId) return;
+  // Writes of the offline copy made while the old answers go still name the old organisation.
+  if (answersOrg !== null) queryClient.removeQueries({ predicate: (q) => !isAccount(q) });
+  answersOrg = orgId;
 }
 
 /** Whose answers this device is keeping, or null before anyone has signed in on it. */
@@ -85,6 +108,7 @@ export async function keepFor(userId: string): Promise<void> {
   const owner = cacheOwner();
   if (owner !== null && owner !== userId) {
     queryClient.removeQueries({ predicate: (q) => !isAccount(q) });
+    answersOrg = null;
     if (persister) await persister.removeClient();
   }
   local.set('cacheOwner', userId);

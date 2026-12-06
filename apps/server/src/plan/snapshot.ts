@@ -235,6 +235,8 @@ export interface PlanSnapshot {
   /** The person record of whoever is reading, so the app can show "my tasks". */
   myPersonId: string | null;
   myRole: string | null;
+  /** Whose workload the reader may see, so the app offers the Workload view only to those it serves. */
+  workload: WorkloadScope;
   tasks: PlanTaskView[];
   links: PlanLinkView[];
   people: PlanPerson[];
@@ -245,6 +247,18 @@ export interface PlanSnapshot {
   issues: Issue[];
   baseline: { savedAt: Date; savedBy: string | null } | null;
   counts: { tasks: number; late: number; behind: number; critical: number; deadlinesMissed: number; done: number };
+}
+
+export type WorkloadScope = 'everyone' | 'mine' | null;
+
+/**
+ * Whose workload someone sees: the manager and co-manager see everyone's; a team member sees their
+ * own once they are on the project's team list (a person record linked to them), since until then
+ * nothing is assigned to them; everyone else sees none. The workload API and the plan both use it.
+ */
+export function workloadScope(project: { manages: boolean; role: string | null }, me: { id: string } | undefined): WorkloadScope {
+  if (project.manages) return 'everyone';
+  return project.role === 'team' && me ? 'mine' : null;
 }
 
 /** Computes the schedule and everything the plan and task screens show. */
@@ -365,6 +379,7 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
     canEdit: data.project.manages,
     myPersonId: me?.id ?? null,
     myRole: data.project.role,
+    workload: workloadScope(data.project, me),
     tasks,
     links: data.links.map((l) => ({
       id: l.id,

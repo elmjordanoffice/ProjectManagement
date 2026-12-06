@@ -155,7 +155,7 @@ Tapping a row opens the task sheet. Editing works through the sheet. Drawing lin
 
 ## 4. Tasks
 
-**Tabs:** My tasks, All tasks, Board, Workload. The manager and co-manager see everyone's workload, a team member sees their own, and the sponsor has no Workload tab. The manager and co-manager open on All tasks, everyone else on My tasks.
+**Tabs:** My tasks, All tasks, Board, Workload. The manager and co-manager see everyone's workload, a team member sees their own, and the sponsor has no Workload tab. Nor does a team member not yet on the team list (no person record linked to them): nothing can be assigned to them until then, and My tasks says so. The manager and co-manager open on All tasks, everyone else on My tasks.
 
 - **My tasks.** Every task assigned to me across the project, grouped as:
   - late;
@@ -187,7 +187,7 @@ Tapping a row opens the task sheet. Editing works through the sheet. Drawing lin
 - **Presence.** The avatars of who has the plan open.
 - **Comments** on every task, with live updates.
 - **History.** Every change is in the audit log, and a task's history is shown in its sheet.
-- **Conflicts.** Every task and link carries a version, and a change made against an old version is refused with "Someone changed this a moment ago. The plan now shows the latest." A field keeps the version the task had when the edit began, so text typed over a teammate's change is refused rather than saved over it. Replacing a task's links or its people is checked against the links or people the person saw, and links are sent by task, not by row number, so a row that renumbered meanwhile cannot link the wrong task. Two progress updates at the same moment take turns, and the second is refused. Moves are small, so this is rare.
+- **Conflicts.** Every task and link carries a version, and a change made against an old version is refused with "Someone changed this a moment ago. The plan now shows the latest." A field or cell left unchanged saves nothing. A change goes on top of the task as it is now while that field's own value is unchanged elsewhere; when the field's value changed while it was being edited, the change is saved against the version the edit began from, so it is refused rather than saved over a teammate's change. The person's own changes never count against them: changes to one task are sent one at a time, each past the ones the person has just made. Replacing a task's links or its people is checked against the links or people the person saw. Row numbers typed in the predecessors column are read against the rows as they were when the edit began and sent as tasks; when one of those rows holds another task by the time the person presses Enter, nothing is saved and the cell says the rows were renumbered. Two progress updates at the same moment take turns, and the second is refused. Moves are small, so this is rare.
 - **Undo.** Ctrl+Z, the toolbar's Undo or the Undo in a change's confirmation reverts the last 30 changes in the project on screen; a confirmation's Undo reverts the change it names. An undo sends the version its change produced, so it never overwrites a later change: it says "That can no longer be undone: it has changed since." Deleting a task (which asks first), saving a baseline, changing the working days, and an indent or outdent that removed links or took the tasks below along cannot be undone. Moving to another project or organisation starts a new history.
 
 ## 6. Who may do what
@@ -198,6 +198,6 @@ Tapping a row opens the task sheet. Editing works through the sheet. Drawing lin
 | Edit the plan, assign tasks, save a baseline | Yes | No | No | No |
 | Update their own tasks (status, %, comments) | Yes | Yes | No | No |
 | Comment on tasks | Yes | Yes | Yes | No |
-| See the workload | Yes | Their own load only | No | No |
+| See the workload | Yes | Their own load only, once on the team list | No | No |
 
 All of this is enforced by row-level security and tested, like everything else.

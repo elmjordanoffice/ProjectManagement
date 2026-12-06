@@ -45,7 +45,10 @@ export default function SignIn() {
   useDocumentTitle(t.m.signIn.title);
 
   if (session.data?.data?.user) return <Redirect href={next as Href} />;
-  const shownNotice = notice ?? (returnedError ? (returnedError === 'access_denied' ? t.m.signIn.cancelled : t.m.signIn.failed) : null);
+  // account_not_linked: the address already has an account, and this provider did not confirm the
+  // address, so the server would not join the two (apps/server/src/auth.ts).
+  const returnedNotice: Record<string, string> = { access_denied: t.m.signIn.cancelled, account_not_linked: t.m.signIn.notLinked };
+  const shownNotice = notice ?? (returnedError ? (returnedNotice[returnedError] ?? t.m.signIn.failed) : null);
 
   const social = async (provider: Provider) => {
     const name = provider === 'google' ? 'Google' : 'Microsoft';

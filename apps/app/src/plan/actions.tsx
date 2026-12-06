@@ -4,17 +4,22 @@
  * that change). Deleting a task, saving a baseline and changing the working days cannot be undone,
  * nor can indenting or outdenting that removed links or took tasks below along. An undo reverts a
  * change only while the task or link is still as that change left it (see undo.ts).
+ *
+ * A change to a task is saved against the version the person saw, so the server refuses it when
+ * someone else changed the task since. The person's own earlier changes are not someone else's:
+ * changes to one task go one at a time, and each is saved past the ones made here (see versions.ts).
  */
-import { createContext, useCallback, useContext, useMemo, useRef, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { interpolate, pluralise } from '@almodeer/i18n';
-import { parsePredecessors } from '@almodeer/schedule';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { useToast } from '../ui';
 import type { PlanLink, PlanSnapshot, PlanTask } from './data';
+import { readPredecessors } from './format';
 import { UndoHistory, type Ref, type UndoStep } from './undo';
+import { OwnChanges } from './versions';
 
 type ConstraintType = PlanTask['constraint']['type'];
 type LinkType = PlanLink['type'];
@@ -40,7 +45,10 @@ export interface Saved {
 }
 
 export interface PlanActions {
-  /** Saves against `task.version`: pass the version the edit started from, so a change made meanwhile is not overwritten. */
+  /**
+   * Saves against `task.version`: pass the version the edit started from, so a change someone else
+   * made meanwhile is not overwritten. The person's own changes since are not counted against it.
+   */
   updateTask: (task: PlanTask, patch: TaskPatch) => Promise<Saved | null>;
   addTask: (input: { name: string; afterTaskId?: string | null; parentId?: string | null; milestone?: boolean }) => Promise<string | null>;
   deleteTask: (task: PlanTask) => Promise<boolean>;
@@ -51,10 +59,17 @@ export interface PlanActions {
   updateLink: (link: PlanLink, change: { type: LinkType; lag: number; lagUnit: LagUnit }) => Promise<boolean>;
   removeLink: (link: PlanLink) => Promise<boolean>;
   /**
-   * Sets a task's predecessors from MS Project notation. Row numbers are read against the plan on
-   * screen; `seen` is the links into the task when the edit started.
+   * Sets a task's predecessors from MS Project notation. `rows` (row number to task id) and `seen`
+   * (the links into the task) are as they were when the edit began; the row numbers typed are read
+   * against `rows`, and nothing is saved when one of them holds another task now. The message is
+   * null when the refusal has already been shown.
    */
-  setPredecessors: (task: PlanTask, text: string, seen: IncomingLink[]) => Promise<{ ok: true } | { ok: false; message: string }>;
+  setPredecessors: (
+    task: PlanTask,
+    text: string,
+    seen: IncomingLink[],
+    rows: ReadonlyMap<number, string>,
+  ) => Promise<{ ok: true } | { ok: false; message: string | null }>;
   /** Sets who works on the task, replacing `task.assignees` as the person saw them. */
   assign: (task: PlanTask, assignees: { personId: string; allocation: number }[]) => Promise<boolean>;
   setProgress: (task: PlanTask, change: { status?: Status; percent?: number }) => Promise<Saved | null>;
@@ -91,7 +106,8 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
   const projectId = project?.id ?? '';
   // One history per project in one organisation: switching either starts a new one.
   const scope = `${org.id}:${projectId}`;
-  const history = useRef(new UndoHistory()).current;
+  const [history] = useState(() => new UndoHistory());
+  const [own] = useState(() => new OwnChanges());
   history.enter(scope);
 
   const latest = useCallback(
@@ -110,7 +126,11 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
     ]);
   }, [qc, trpc]);
 
-  /** Runs a change; on refusal says why in words and shows the latest plan. */
+  /**
+   * Runs a change, then fetches the plan again; on refusal says why in words and shows the latest
+   * plan. A change keeps its undo step inside `fn`, as soon as the server has answered, so Undo
+   * works at once rather than only after the plan has been fetched again.
+   */
   const attempt = useCallback(
     async <T,>(fn: () => Promise<T>): Promise<T | null> => {
       try {
@@ -172,35 +192,65 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
     const taskStep = (before: Ref, after: Ref, back: (version: number) => Promise<{ version: number }>): UndoStep => ({
       before,
       after,
-      revert: async (expected) => ({ id: before.id, version: (await back(expected!.version)).version }),
+      revert: async (expected) => {
+        const { version } = await back(expected!.version);
+        own.record(before.id, version);
+        return { id: before.id, version };
+      },
     });
+
+    /**
+     * Saves a change to a task made from `task` as the person saw it: once any change to it still on
+     * its way has landed, and against the version past the changes made here since. `step` makes
+     * its undo step from that version, the task as it stood then (when the plan on screen has it)
+     * and what the server answered. Answers with what the server answered and the step's id.
+     */
+    const change = <R extends { version: number }>(
+      task: PlanTask,
+      send: (version: number) => Promise<R>,
+      step: (done: { from: number; was: PlanTask; result: R }) => UndoStep | null,
+    ) =>
+      attempt(() =>
+        own.inTurn(task.id, async () => {
+          const from = own.rebase(task.id, task.version);
+          const was = from === task.version ? task : (latest()?.tasks.find((x) => x.id === task.id && x.version === from) ?? task);
+          const result = await send(from);
+          own.record(task.id, result.version);
+          const made = step({ from, was, result });
+          return { result, id: made ? keep(made) : null };
+        }),
+      );
 
     return {
       updateTask: async (task, patch) => {
-        const back = restoreOf(task, patch);
-        const result = await attempt(() => client.plan.updateTask.mutate({ taskId: task.id, version: task.version, ...patch }));
-        if (!result) return null;
-        return saved(
-          keep(
-            taskStep({ id: task.id, version: task.version }, { id: task.id, version: result.version }, (version) =>
+        const done = await change(
+          task,
+          (version) => client.plan.updateTask.mutate({ taskId: task.id, version, ...patch }),
+          ({ from, was, result }) => {
+            const back = restoreOf(was, patch);
+            return taskStep({ id: task.id, version: from }, { id: task.id, version: result.version }, (version) =>
               client.plan.updateTask.mutate({ taskId: task.id, version, ...back }),
-            ),
-          ),
+            );
+          },
         );
+        return done ? saved(done.id) : null;
       },
 
       addTask: async (input) => {
-        const result = await attempt(() => client.plan.addTask.mutate({ projectId, ...input }));
+        const result = await attempt(async () => {
+          const added = await client.plan.addTask.mutate({ projectId, ...input });
+          keep({
+            before: null,
+            after: { id: added.id, version: added.version },
+            revert: async (expected) => {
+              await client.plan.deleteTask.mutate({ taskId: added.id, version: expected!.version });
+              return null;
+            },
+          });
+          return added;
+        });
         if (!result) return null;
         if (result.removedLinks > 0) toast.success(pluralise(t.locale, t.m.plan.removedLinks, result.removedLinks));
-        keep({
-          before: null,
-          after: { id: result.id, version: result.version },
-          revert: async (expected) => {
-            await client.plan.deleteTask.mutate({ taskId: result.id, version: expected!.version });
-            return null;
-          },
-        });
         return result.id;
       },
 
@@ -211,143 +261,170 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
       },
 
       indent: async (task) => {
-        const result = await attempt(() => client.plan.indent.mutate({ taskId: task.id, version: task.version }));
-        if (!result) return false;
-        if (result.removedLinks > 0) toast.success(pluralise(t.locale, t.m.plan.removedLinks, result.removedLinks));
-        // Indenting makes it the last task under the one above, so outdenting puts it back exactly.
-        else
-          keep(
-            taskStep({ id: task.id, version: task.version }, { id: task.id, version: result.version }, (version) =>
-              client.plan.outdent.mutate({ taskId: task.id, version }),
-            ),
-          );
+        const done = await change(
+          task,
+          (version) => client.plan.indent.mutate({ taskId: task.id, version }),
+          // Indenting makes it the last task under the one above, so outdenting puts it back exactly,
+          // unless links had to go.
+          ({ from, result }) =>
+            result.removedLinks > 0
+              ? null
+              : taskStep({ id: task.id, version: from }, { id: task.id, version: result.version }, (version) =>
+                  client.plan.outdent.mutate({ taskId: task.id, version }),
+                ),
+        );
+        if (!done) return false;
+        if (done.result.removedLinks > 0) toast.success(pluralise(t.locale, t.m.plan.removedLinks, done.result.removedLinks));
         return true;
       },
 
       outdent: async (task) => {
         const before = latest();
         const takesAlong = before?.tasks.some((x) => x.parentId === task.parentId && x.row > task.row) ?? false;
-        const result = await attempt(() => client.plan.outdent.mutate({ taskId: task.id, version: task.version }));
-        if (!result) return false;
-        if (result.removedLinks > 0) toast.success(pluralise(t.locale, t.m.plan.removedLinks, result.removedLinks));
-        // Undo is exact only when no tasks below came along with it.
-        else if (!takesAlong)
-          keep(
-            taskStep({ id: task.id, version: task.version }, { id: task.id, version: result.version }, (version) =>
-              client.plan.indent.mutate({ taskId: task.id, version }),
-            ),
-          );
+        const done = await change(
+          task,
+          (version) => client.plan.outdent.mutate({ taskId: task.id, version }),
+          // Undo is exact only when no tasks below came along with it and no links had to go.
+          ({ from, result }) =>
+            result.removedLinks > 0 || takesAlong
+              ? null
+              : taskStep({ id: task.id, version: from }, { id: task.id, version: result.version }, (version) =>
+                  client.plan.indent.mutate({ taskId: task.id, version }),
+                ),
+        );
+        if (!done) return false;
+        if (done.result.removedLinks > 0) toast.success(pluralise(t.locale, t.m.plan.removedLinks, done.result.removedLinks));
         return true;
       },
 
       move: async (task, direction) => {
-        const result = await attempt(() => client.plan.move.mutate({ taskId: task.id, version: task.version, direction }));
-        if (!result) return false;
-        keep(
-          taskStep({ id: task.id, version: task.version }, { id: task.id, version: result.version }, (version) =>
-            client.plan.move.mutate({ taskId: task.id, version, direction: direction === 'up' ? 'down' : 'up' }),
-          ),
+        const done = await change(
+          task,
+          (version) => client.plan.move.mutate({ taskId: task.id, version, direction }),
+          ({ from, result }) =>
+            taskStep({ id: task.id, version: from }, { id: task.id, version: result.version }, (version) =>
+              client.plan.move.mutate({ taskId: task.id, version, direction: direction === 'up' ? 'down' : 'up' }),
+            ),
         );
-        return true;
+        return done !== null;
       },
 
       addLink: async (input) => {
-        const result = await attempt(() => client.plan.addLink.mutate({ type: 'FS', lag: 0, lagUnit: 'd', ...input }));
+        const result = await attempt(async () => {
+          const added = await client.plan.addLink.mutate({ type: 'FS', lag: 0, lagUnit: 'd', ...input });
+          keep({
+            before: null,
+            after: { id: added.id, version: added.version },
+            revert: async (expected) => {
+              await client.plan.removeLink.mutate({ linkId: expected!.id, version: expected!.version });
+              return null;
+            },
+          });
+          return added;
+        });
         if (!result) return false;
         const snap = latest();
         const name = (id: string) => snap?.tasks.find((x) => x.id === id)?.name ?? '';
         toast.success(interpolate(t.m.plan.linked, { before: name(input.predecessorId), after: name(input.successorId) }));
-        keep({
-          before: null,
-          after: { id: result.id, version: result.version },
-          revert: async (expected) => {
-            await client.plan.removeLink.mutate({ linkId: expected!.id, version: expected!.version });
-            return null;
-          },
-        });
         return true;
       },
 
       updateLink: async (link, change) => {
-        const result = await attempt(() => client.plan.updateLink.mutate({ linkId: link.id, version: link.version, ...change }));
-        if (!result) return false;
-        keep({
-          before: { id: link.id, version: link.version },
-          after: { id: link.id, version: result.version },
-          revert: async (expected) => {
-            const back = await client.plan.updateLink.mutate({ linkId: expected!.id, version: expected!.version, type: link.type, lag: link.lag, lagUnit: link.lagUnit });
-            return { id: expected!.id, version: back.version };
-          },
+        const result = await attempt(async () => {
+          const updated = await client.plan.updateLink.mutate({ linkId: link.id, version: link.version, ...change });
+          keep({
+            before: { id: link.id, version: link.version },
+            after: { id: link.id, version: updated.version },
+            revert: async (expected) => {
+              const back = await client.plan.updateLink.mutate({ linkId: expected!.id, version: expected!.version, type: link.type, lag: link.lag, lagUnit: link.lagUnit });
+              return { id: expected!.id, version: back.version };
+            },
+          });
+          return updated;
         });
-        return true;
+        return result !== null;
       },
 
       removeLink: async (link) => {
-        const ok = await attempt(() => client.plan.removeLink.mutate({ linkId: link.id, version: link.version }));
+        const ok = await attempt(async () => {
+          const removed = await client.plan.removeLink.mutate({ linkId: link.id, version: link.version });
+          keep({
+            before: { id: link.id, version: link.version },
+            after: null,
+            // The link comes back with a new id; steps that expected the old one are pointed at it.
+            revert: async () =>
+              client.plan.addLink.mutate({ predecessorId: link.predecessorId, successorId: link.successorId, type: link.type, lag: link.lag, lagUnit: link.lagUnit }),
+          });
+          return removed;
+        });
         if (!ok) return false;
         toast.success(t.m.plan.linkRemoved);
-        keep({
-          before: { id: link.id, version: link.version },
-          after: null,
-          // The link comes back with a new id; steps that expected the old one are pointed at it.
-          revert: async () =>
-            client.plan.addLink.mutate({ predecessorId: link.predecessorId, successorId: link.successorId, type: link.type, lag: link.lag, lagUnit: link.lagUnit }),
-        });
         return true;
       },
 
-      setPredecessors: async (task, text, seen) => {
-        const snap = latest();
-        const byRow = new Map((snap?.tasks ?? []).map((x) => [x.row, x.id]));
-        const rowOf = new Map((snap?.tasks ?? []).map((x) => [x.id, x.row]));
-        const parsed = parsePredecessors(text, (row) => byRow.get(row));
+      setPredecessors: async (task, text, seen, rows) => {
+        const now = new Map((latest()?.tasks ?? []).map((x) => [x.row, x.id]));
+        const rowOf = new Map([...rows].map(([row, id]) => [id, row]));
+        const parsed = readPredecessors(text, rows, now);
         const messages = t.m.plan.predecessorErrors;
-        if (!parsed.ok) return { ok: false, message: interpolate(messages[parsed.error.code], { at: parsed.error.at }) };
+        if (!parsed.ok) {
+          const { code, at } = parsed.error;
+          return { ok: false, message: interpolate(code === 'moved' ? t.m.plan.rowsMoved : messages[code], { at }) };
+        }
         const links = parsed.links.map((l) => ({ predecessorId: l.predecessorId, type: l.type, lag: l.lag.value, lagUnit: l.lag.unit }));
-        const result = await attempt(() => client.plan.setPredecessors.mutate({ taskId: task.id, links, expected: seen }));
-        if (!result) return { ok: false, message: t.m.plan.errors.generic };
+        const result = await attempt(async () => {
+          const set = await client.plan.setPredecessors.mutate({ taskId: task.id, links, expected: seen });
+          if (set.ok) {
+            keep({
+              before: null,
+              after: null,
+              revert: async () => {
+                const back = await client.plan.setPredecessors.mutate({ taskId: task.id, links: seen, expected: links });
+                if (!back.ok) throw new UndoRefused();
+                return null;
+              },
+            });
+          }
+          return set;
+        });
+        // Refused, and attempt has already said why.
+        if (!result) return { ok: false, message: null };
         if (!result.ok) {
           const at = result.predecessorId ? String(rowOf.get(result.predecessorId) ?? '') : text.trim();
           return { ok: false, message: interpolate(messages[result.error], { at }) };
         }
-        keep({
-          before: null,
-          after: null,
-          revert: async () => {
-            const back = await client.plan.setPredecessors.mutate({ taskId: task.id, links: seen, expected: links });
-            if (!back.ok) throw new UndoRefused();
-            return null;
-          },
-        });
         return { ok: true };
       },
 
       assign: async (task, assignees) => {
         const before = task.assignees;
-        const ok = await attempt(() => client.plan.assign.mutate({ taskId: task.id, assignees, expected: before }));
-        if (!ok) return false;
-        keep({
-          before: null,
-          after: null,
-          revert: async () => {
-            await client.plan.assign.mutate({ taskId: task.id, assignees: before, expected: assignees });
-            return null;
-          },
+        const ok = await attempt(async () => {
+          const assigned = await client.plan.assign.mutate({ taskId: task.id, assignees, expected: before });
+          keep({
+            before: null,
+            after: null,
+            revert: async () => {
+              await client.plan.assign.mutate({ taskId: task.id, assignees: before, expected: assignees });
+              return null;
+            },
+          });
+          return assigned;
         });
-        return true;
+        return ok !== null;
       },
 
-      setProgress: async (task, change) => {
-        const before = { status: task.status, percent: task.percentComplete };
-        const result = await attempt(() => client.tasks.updateProgress.mutate({ taskId: task.id, version: task.version, ...change }));
-        if (!result) return null;
-        return saved(
-          keep(
-            taskStep({ id: task.id, version: task.version }, { id: task.id, version: result.version }, (version) =>
+      setProgress: async (task, progress) => {
+        const done = await change(
+          task,
+          (version) => client.tasks.updateProgress.mutate({ taskId: task.id, version, ...progress }),
+          ({ from, was, result }) => {
+            const before = { status: was.status, percent: was.percentComplete };
+            return taskStep({ id: task.id, version: from }, { id: task.id, version: result.version }, (version) =>
               client.tasks.updateProgress.mutate({ taskId: task.id, version, ...before }),
-            ),
-          ),
+            );
+          },
         );
+        return done ? saved(done.id) : null;
       },
 
       saveBaseline: async () => {
@@ -366,7 +443,7 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
 
       undo,
     };
-  }, [attempt, client, history, projectId, refresh, scope, latest, t, toast]);
+  }, [attempt, client, history, own, projectId, refresh, scope, latest, t, toast]);
 
   return <Ctx.Provider value={actions}>{children}</Ctx.Provider>;
 }

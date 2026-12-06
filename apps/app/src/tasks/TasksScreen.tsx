@@ -71,7 +71,9 @@ export default function TasksScreen() {
   if (!sees) return <PlanHidden />;
   if (plan.isPending) return <PageSkeleton rows={6} />;
   if (!snapshot) return <ErrorState onRetry={() => void plan.refetch()} detail={plan.error?.message} />;
-  const canSeeWorkload = snapshot.myRole !== 'sponsor';
+  // The server says whose workload this person sees (none for the sponsor, or for a team member not
+  // yet on the team list), so the view is never offered where it would only be refused.
+  const canSeeWorkload = !!snapshot.workload;
   const segments = [
     { value: 'mine' as const, label: t.m.tasks.tabs.mine },
     { value: 'list' as const, label: t.m.tasks.tabs.list },

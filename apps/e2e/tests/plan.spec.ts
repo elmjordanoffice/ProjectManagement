@@ -26,6 +26,8 @@ interface Task {
   version: number;
   duration: number;
   notes: string | null;
+  deadline: string | null;
+  finish: string;
   status: string;
   percentComplete: number;
 }
@@ -145,6 +147,36 @@ test('a field in the task panel saves once, even when it is left before the save
   await expect.poll(async () => (await taskNamed(page.request, SDD)).duration).toBe(15);
 });
 
+test('text typed in a task panel field while its last save is still on the way is saved too', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/plan');
+  // A slow answer, so the person is back in the field before the first save lands.
+  await page.route(
+    (url) => url.pathname.includes('plan.updateTask'),
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      await route.continue();
+    },
+  );
+  await page.getByRole('button', { name: `Open: ${SDD}` }).click();
+  const panel = page.getByRole('dialog', { name: SDD });
+  const duration = panel.getByRole('textbox', { name: 'Duration' });
+  const original = await taskNamed(page.request, SDD);
+  try {
+    await duration.fill('30');
+    await duration.press('Tab');
+    await duration.click();
+    await duration.press('End');
+    await duration.pressSequentially('1');
+    await duration.press('Tab');
+    await expect.poll(async () => (await taskNamed(page.request, SDD)).duration).toBe(301);
+    await expect(duration).toHaveValue('301');
+    await expect(page.getByText('Someone changed this a moment ago. The plan now shows the latest.')).toHaveCount(0);
+  } finally {
+    const task = await taskNamed(page.request, SDD);
+    await trpc(page.request, 'plan.updateTask', { taskId: task.id, version: task.version, duration: original.duration }, 'mutation');
+  }
+});
+
 test('a field in the task panel never saves over a teammate’s change made while it had focus', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plan');
   await page.getByRole('button', { name: `Open: ${SDD}` }).click();
@@ -170,6 +202,144 @@ test('a field in the task panel never saves over a teammate’s change made whil
   } finally {
     const now = await taskNamed(page.request, SDD);
     await trpc(page.request, 'plan.updateTask', { taskId: now.id, version: now.version, notes: original }, 'mutation');
+  }
+});
+
+test('moving straight from one field of the task panel to the next saves both, with no false conflict', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/plan');
+  await page.getByRole('button', { name: `Open: ${SDD}` }).click();
+  const panel = page.getByRole('dialog', { name: SDD });
+  const duration = panel.getByRole('textbox', { name: 'Duration' });
+  const finish = panel.getByRole('textbox', { name: 'Finish' });
+  const deadline = panel.getByRole('textbox', { name: 'Deadline' });
+  const original = await taskNamed(page.request, SDD);
+  const now = () => taskNamed(page.request, SDD);
+  try {
+    // The length, then straight into the deadline: the deadline goes on top of the new length.
+    await duration.fill('30');
+    await deadline.click();
+    await expect.poll(async () => (await now()).duration).toBe(30);
+    await deadline.fill('2027-06-30');
+    await deadline.press('Tab');
+    await expect.poll(async () => (await now()).deadline).toBe('2027-06-30');
+    expect((await now()).duration).toBe(30);
+
+    // The length, then straight into the finish, which that length has just moved: the person's own
+    // change, not a teammate's, so the finish they type is saved too.
+    await duration.fill('20');
+    await finish.click();
+    await expect.poll(async () => (await now()).duration).toBe(20);
+    await finish.fill(original.finish);
+    await finish.press('Tab');
+    await expect.poll(async () => (await now()).duration).toBe(original.duration);
+    await expect(page.getByText('Someone changed this a moment ago. The plan now shows the latest.')).toHaveCount(0);
+  } finally {
+    const task = await now();
+    await trpc(page.request, 'plan.updateTask', { taskId: task.id, version: task.version, duration: original.duration, deadline: original.deadline }, 'mutation');
+  }
+});
+
+test('a cell in the task list never saves over a teammate’s change made while it was open', async ({ page }) => {
+  await wideGrid(page);
+  await signInAs(page, USERS.layla.email, '/plan');
+  const ux = row(page, 8, UX);
+  const cell = page.getByRole('textbox', { name: `Edit Duration of ${UX}` });
+  const original = await taskNamed(page.request, UX);
+  try {
+    // Opened and left as it was: nothing is saved, and the teammate's length stays.
+    await ux.getByText('15d').dblclick();
+    await expect(cell).toHaveValue('15');
+    await changeElsewhere(page, UX, { duration: 17 });
+    await cell.press('Enter');
+    await expect(ux.getByText('17d')).toBeVisible();
+    expect((await taskNamed(page.request, UX)).duration).toBe(17);
+
+    // Opened and changed while the teammate changed the length: refused, not saved over theirs.
+    await ux.getByText('17d').dblclick();
+    await cell.fill('18');
+    await changeElsewhere(page, UX, { duration: 19 });
+    await cell.press('Enter');
+    await expect(page.getByText('Someone changed this a moment ago. The plan now shows the latest.')).toBeVisible();
+    await expect(ux.getByText('19d')).toBeVisible();
+    expect((await taskNamed(page.request, UX)).duration).toBe(19);
+
+    // Opened and changed while the teammate changed something else: the length goes on top of it.
+    await ux.getByText('19d').dblclick();
+    await cell.fill('16');
+    await changeElsewhere(page, UX, { notes: 'Prototype reviewed with the nurses.' });
+    await cell.press('Enter');
+    await expect(ux.getByText('16d')).toBeVisible();
+    expect(await taskNamed(page.request, UX)).toMatchObject({ duration: 16, notes: 'Prototype reviewed with the nurses.' });
+  } finally {
+    const task = await taskNamed(page.request, UX);
+    await trpc(page.request, 'plan.updateTask', { taskId: task.id, version: task.version, duration: original.duration, notes: original.notes }, 'mutation');
+  }
+});
+
+test('a predecessors cell refuses a row number that moved while it was open, rather than link the wrong task', async ({ page }) => {
+  await wideGrid(page);
+  await signInAs(page, USERS.layla.email, '/plan');
+  await row(page, 7, SDD).getByText('6SS+5d').dblclick();
+  const cell = page.getByRole('textbox', { name: `Edit Predecessors of ${SDD}` });
+  await expect(cell).toHaveValue('6SS+5d');
+  // Row 4 is the kick-off when the edit begins. A teammate then adds a task after row 3, so the
+  // kick-off moves to row 5 and the new task takes row 4.
+  const mobilise = await taskNamed(page.request, 'Mobilise the team and tools');
+  const refetched = page.waitForResponse((r) => r.url().includes('plan.get'));
+  const added = await trpc<{ id: string }>(page.request, 'plan.addTask', { projectId: DEMO.project, name: 'Visit the hospital', afterTaskId: mobilise.id }, 'mutation');
+  await refetched;
+  try {
+    await expect(row(page, 8, SDD)).toBeVisible();
+    await cell.fill('4');
+    await cell.press('Enter');
+    await expect(page.getByText('The rows were renumbered while you typed, so row 4 may not be the task you meant. Nothing was saved; check the numbers and try again.')).toBeVisible();
+    await expect(row(page, 8, SDD).getByText('7SS+5d')).toBeVisible();
+  } finally {
+    const visit = await taskNamed(page.request, 'Visit the hospital');
+    await trpc(page.request, 'plan.deleteTask', { taskId: added.id, version: visit.version }, 'mutation');
+  }
+  await expect(row(page, 7, SDD).getByText('6SS+5d')).toBeVisible();
+});
+
+test('Undo never reaches back into a project left by switching organisation', async ({ page, browser }) => {
+  // A co-manager of the demo project who also has a personal organisation of their own.
+  const email = 'rana.aziz@example.test';
+  await wideGrid(page);
+  await signInAs(page, email, null);
+  const me = await trpc<{ organisations: { kind: string }[] }>(page.request, 'me.get', undefined, 'query');
+  expect(me.organisations.map((o) => o.kind)).toEqual(['personal']);
+  const manager = await browser.newContext();
+  const pm = await manager.newPage();
+  await signInAs(pm, USERS.layla.email, null);
+  const { link } = await trpc<{ link: string }>(pm.request, 'invitations.create', { email, orgRole: 'member', projectId: DEMO.project, projectRole: 'co_manager' }, 'mutation');
+  await manager.close();
+  await trpc(page.request, 'invitations.accept', { id: new URL(link).pathname.split('/').pop() }, 'mutation');
+
+  await page.goto('/plan');
+  const ux = row(page, 8, UX);
+  await ux.getByText('15d').dblclick();
+  const cell = page.getByRole('textbox', { name: `Edit Duration of ${UX}` });
+  await cell.fill('18');
+  await cell.press('Enter');
+  await expect(ux.getByText('18d')).toBeVisible();
+  try {
+    // To the personal organisation and back, without reloading the page.
+    const orgMenu = (name: RegExp) => page.getByRole('button', { name }).and(page.locator('[aria-haspopup="menu"]'));
+    await orgMenu(/Sarab Systems/).click();
+    await page.getByRole('menuitemradio', { name: 'Personal' }).click();
+    await expect(page.getByText('No projects yet')).toBeVisible();
+    await orgMenu(/Personal/).click();
+    await page.getByRole('menuitemradio', { name: 'Sarab Systems' }).click();
+    await page.getByRole('link', { name: 'Project plan' }).click();
+    await expect(heading(page, 'Project plan')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Undo', exact: true }).first().click();
+    await expect(page.getByText('Nothing to undo.')).toBeVisible();
+    await expect(ux.getByText('18d')).toBeVisible();
+    expect((await taskNamed(page.request, UX)).duration).toBe(18);
+  } finally {
+    const task = await taskNamed(page.request, UX);
+    await trpc(page.request, 'plan.updateTask', { taskId: task.id, version: task.version, duration: 15 }, 'mutation');
   }
 });
 
@@ -349,6 +519,26 @@ test('the sponsor sees the plan and the tasks, but not the team’s workload', a
   await expect(heading(page, 'Tasks')).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Workload' })).toHaveCount(0);
   await expect(page.getByRole('radio', { name: 'My tasks' })).toHaveAttribute('aria-checked', 'true');
+});
+
+test('a team member not yet on the team list is not offered a workload that would only be refused', async ({ page, browser }) => {
+  // Invited to an address that no person on the project has, so no person record is linked to them.
+  const email = 'new.teammate@example.test';
+  const pm = await browser.newContext();
+  const pmPage = await pm.newPage();
+  await signInAs(pmPage, USERS.layla.email, null);
+  await trpc(pmPage.request, 'invitations.create', { email, orgRole: 'member', projectId: DEMO.project, projectRole: 'team' }, 'mutation');
+  await pm.close();
+
+  await signInAs(page, email, '/');
+  await page.getByRole('button', { name: 'Accept invitation' }).click();
+  await expect(heading(page, 'Tasks')).toBeVisible();
+  await expect(page.getByText('You are not on the team list yet')).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Board' })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Workload' })).toHaveCount(0);
+  await page.goto('/tasks?view=workload');
+  await expect(page.getByRole('radio', { name: 'My tasks' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('radio', { name: 'Workload' })).toHaveCount(0);
 });
 
 test('a client representative is not shown the plan, and is pointed to the overview', async ({ page }) => {

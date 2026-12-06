@@ -1,7 +1,12 @@
 import { z } from 'zod';
 
 const schema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  /**
+   * Unset means production. Development sign-in, the pinned date and hand-written AI answers are
+   * accepted only when this says development or test, so forgetting to set it on a real server
+   * keeps them off instead of switching them on.
+   */
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
   PORT: z.coerce.number().int().positive().default(8787),
   DATABASE_URL: z.string().min(1),
   AUTH_DATABASE_URL: z.string().min(1),

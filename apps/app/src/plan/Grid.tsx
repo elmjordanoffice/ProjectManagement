@@ -3,9 +3,11 @@
  * predecessors written as row numbers, people and percent done. Click a row to select it; double-
  * click a cell to change it; Enter opens the task. The last row adds a task by typing its name.
  *
- * A cell being edited keeps the task as it was when the edit began. Leaving it unchanged saves
- * nothing, and a change is saved against that version, so a teammate's change that arrived during
- * the edit is refused rather than silently overwritten.
+ * A cell being edited keeps the task, and the rows, as they were when the edit began. Leaving it
+ * unchanged saves nothing. A change goes on top of the task as it is now while the cell's own value
+ * is unchanged; when that value changed meanwhile, the change is saved against the version the edit
+ * began from, so a teammate's change is refused rather than silently overwritten (the person's own
+ * changes do not count: see versions.ts). Typed row numbers are read against the rows as they were.
  */
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { TextInput, View } from 'react-native';
@@ -13,7 +15,7 @@ import { formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import type { Calendar } from '@almodeer/schedule';
 import { radius, space } from '@almodeer/tokens';
 import { familyFor, useTheme } from '../theme/ThemeProvider';
-import { Avatar, Icon, IconButton, Press, Text, useToast, web } from '../ui';
+import { Avatar, Icon, IconButton, Press, Text, isWeb, useToast, web } from '../ui';
 import { CaretDownIcon, CaretRightIcon, ChatCircleIcon, DiamondIcon, PlusIcon, SidebarSimpleIcon } from '../ui/icons';
 import { incomingLinks, usePlanActions } from './actions';
 import type { PlanSnapshot, PlanTask } from './data';
@@ -91,16 +93,28 @@ export function GridHeader({ width }: { width: number }) {
 
 const DOUBLE_MS = 350;
 
-/** Read by screen readers, not shown: the column a cell belongs to, since the header row is drawn for the eye only. */
-const HIDDEN = [{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 } as const, web({ clipPath: 'inset(50%)', whiteSpace: 'nowrap' })];
+/**
+ * Read by screen readers, not shown: the column a cell belongs to, since the header row is drawn for
+ * the eye only. It is clipped, not faded out, since iOS leaves fully transparent views out of what
+ * VoiceOver reads; on a phone or tablet its one remaining pixel has no colour.
+ */
+const HIDDEN = [
+  { position: 'absolute', width: 1, height: 1, overflow: 'hidden' } as const,
+  isWeb ? web({ clipPath: 'inset(50%)', whiteSpace: 'nowrap' }) : { color: 'transparent' },
+];
 const EDITABLE: ColumnKey[] = ['name', 'duration', 'start', 'finish', 'predecessors', 'done'];
 
 export function GridRows({ snapshot, calendar, rows, width, selectedId, collapsed, linkFrom, onSelect, onOpen, onToggle, onLinkTo }: GridProps) {
   const t = useTheme();
   const actions = usePlanActions();
   const toast = useToast();
-  // The task, and the links into it, as they were when the edit began.
-  const [editing, setEditing] = useState<{ column: ColumnKey; base: PlanTask; seen: ReturnType<typeof incomingLinks> } | null>(null);
+  // The task, the links into it and the rows (row number to task id), as they were when the edit began.
+  const [editing, setEditing] = useState<{
+    column: ColumnKey;
+    base: PlanTask;
+    seen: ReturnType<typeof incomingLinks>;
+    rows: ReadonlyMap<number, string>;
+  } | null>(null);
   const lastPress = useRef<{ key: string; at: number } | null>(null);
   const columns = columnsFor(width);
   const people = new Map(snapshot.people.map((p) => [p.id, p]));
@@ -127,8 +141,9 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, collapse
     onSelect(task.id);
     if (!double) return;
     lastPress.current = null;
-    if (canEditCell(task, column)) setEditing({ column, base: task, seen: incomingLinks(snapshot.links, task.id) });
-    else onOpen(task.id);
+    if (canEditCell(task, column)) {
+      setEditing({ column, base: task, seen: incomingLinks(snapshot.links, task.id), rows: new Map(snapshot.tasks.map((x) => [x.row, x.id])) });
+    } else onOpen(task.id);
   };
 
   const commit = async (edit: NonNullable<typeof editing>, text: string) => {
@@ -137,25 +152,27 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, collapse
     const value = text.trim();
     // Left as it was: nothing to save, even if the task changed elsewhere meanwhile.
     if (value === initial(base, column).trim()) return;
-    // The task as it is now, saved against the version the edit started from.
     const now = snapshot.tasks.find((x) => x.id === base.id);
     if (!now) return;
-    const task = { ...now, version: base.version };
+    // The cell's value unchanged elsewhere: this change touches only it, so it goes on top of the task
+    // as it is now. Changed: saved against the version the edit began from, which the server refuses.
+    const was = initial(now, column) === initial(base, column) ? now : base;
+    const task = { ...now, version: was.version };
     const bad = (message: string) => toast.error(message);
     switch (column) {
       case 'name':
-        if (value && value !== base.name) await actions.updateTask(task, { name: value });
+        if (value && value !== was.name) await actions.updateTask(task, { name: value });
         return;
       case 'duration': {
         const n = parseDuration(value);
         if (n === null) return bad(t.m.plan.errors.badNumber);
-        if (n !== base.duration) await actions.updateTask(task, { duration: n });
+        if (n !== was.duration) await actions.updateTask(task, { duration: n });
         return;
       }
       case 'start': {
         const iso = parseDay(value);
         if (!iso) return bad(t.m.plan.errors.badDate);
-        if (iso !== base.start) await actions.updateTask(task, { start: iso });
+        if (iso !== was.start) await actions.updateTask(task, { start: iso });
         return;
       }
       case 'finish': {
@@ -163,18 +180,18 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, collapse
         if (!iso) return bad(t.m.plan.errors.badDate);
         const duration = durationToFinish(calendar, now.start, iso);
         if (duration === null) return bad(t.m.plan.errors.badDate);
-        if (duration !== base.duration) await actions.updateTask(task, { duration });
+        if (duration !== was.duration) await actions.updateTask(task, { duration });
         return;
       }
       case 'predecessors': {
-        const result = await actions.setPredecessors(task, value, edit.seen);
-        if (!result.ok) bad(result.message);
+        const result = await actions.setPredecessors(task, value, edit.seen, edit.rows);
+        if (!result.ok && result.message) bad(result.message);
         return;
       }
       case 'done': {
         const n = parsePercent(value);
         if (n === null) return bad(t.m.plan.errors.badPercent);
-        if (n !== base.percentComplete) await actions.setProgress(task, { percent: n });
+        if (n !== was.percentComplete) await actions.setProgress(task, { percent: n });
         return;
       }
       default:

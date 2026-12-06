@@ -4,10 +4,10 @@ import { createPool, DEMO } from '@almodeer/db';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { roleUrl } from '../../../packages/db/scripts/env';
 import { createApp } from '../src/app';
-import { nameFromEmail } from '../src/auth';
+import { createAuth, nameFromEmail } from '../src/auth';
 import { loadEnv } from '../src/env';
 import { sanitise } from '../src/logger';
-import { baseEnv, client as clientFor, code, signIn as signInTo } from './helpers';
+import { baseEnv, client as clientFor, code, message, signIn as signInTo } from './helpers';
 
 let pools: { app: pg.Pool; auth: pg.Pool };
 let app: ReturnType<typeof createApp>['app'];
@@ -39,6 +39,26 @@ describe('configuration and sign-in', () => {
     expect(() => loadEnv({ ...baseEnv, NODE_ENV: 'production' })).toThrow(/must never run in production/);
   });
 
+  it('treats a server started without NODE_ENV as production, so development-only settings are refused', () => {
+    const unset = { ...baseEnv, NODE_ENV: undefined, ALMODEER_DEV_SIGNIN: undefined };
+    expect(loadEnv(unset)).toMatchObject({ NODE_ENV: 'production', devSignIn: false });
+    expect(() => loadEnv({ ...unset, ALMODEER_DEV_SIGNIN: '1' })).toThrow(/must never run in production/);
+    expect(() => loadEnv({ ...unset, ALMODEER_TODAY: '2027-03-10' })).toThrow(/ALMODEER_TODAY is set in production/);
+    expect(() => loadEnv({ ...unset, AI_FIXTURES: 'fixtures/index.ts' })).toThrow(/AI_FIXTURES is set in production/);
+  });
+
+  it('without NODE_ENV, rate-limits sign-in and sends the session cookie only over https', async () => {
+    const auth = createAuth(loadEnv({ ...baseEnv, NODE_ENV: undefined, ALMODEER_DEV_SIGNIN: undefined }), pools.auth);
+    const context = await auth.$context;
+    expect(context.rateLimit.enabled).toBe(true);
+    expect(context.authCookies.sessionToken.attributes.secure).toBe(true);
+  });
+
+  it('sends the session cookie only over https whenever the server is reached over https', async () => {
+    const auth = createAuth(loadEnv({ ...baseEnv, BETTER_AUTH_URL: 'https://almodeer.example' }), pools.auth);
+    expect((await auth.$context).authCookies.sessionToken.attributes.secure).toBe(true);
+  });
+
   it('does not offer development sign-in when it is off', async () => {
     const off = createApp(loadEnv({ ...baseEnv, ALMODEER_DEV_SIGNIN: undefined }), pools).app;
     const res = await off.fetch(
@@ -54,7 +74,8 @@ describe('configuration and sign-in', () => {
   it('gives a new address an account on development sign-in, starting with a personal organisation', async () => {
     const cookie = await signIn('new.person@example.test');
     const me = await client(cookie, null).me.get.query();
-    expect(me?.user).toMatchObject({ email: 'new.person@example.test', name: 'New Person' });
+    // The sign-in service passes on that the address was confirmed, so invitations to it can be opened.
+    expect(me?.user).toMatchObject({ email: 'new.person@example.test', name: 'New Person', emailVerified: true });
     expect(me?.organisations).toEqual([expect.objectContaining({ kind: 'personal', role: 'owner' })]);
   });
 
@@ -172,7 +193,7 @@ describe('inviting a guest, end to end', () => {
     await owner.connect();
     const id = '01a230a1-0000-7000-8000-00000000dddd';
     await owner.query('insert into auth."user" (id, name, email, email_verified) values ($1, $2, $3, true) on conflict do nothing', [id, 'Auditor', email]);
-    await owner.query('select app.register_app_user($1, $2, $3)', [id, email, 'Auditor']);
+    await owner.query('select app.register_app_user($1, $2, $3, true)', [id, email, 'Auditor']);
     await owner.end();
 
     const cookie = await signIn(email);
@@ -190,12 +211,56 @@ describe('inviting a guest, end to end', () => {
     expect(people.parties.map((p) => p.kind)).toEqual(['internal', 'client']);
   });
 
+  it('an invitation stays hidden from a sign-in that did not confirm the address, and the person is told so', async () => {
+    const address = 'claimed@qamar-health.example';
+    await client(await signIn(DEMO.users.layla.email)).invitations.create.mutate({
+      email: address, orgRole: 'guest', projectId: DEMO.project, projectRole: 'client_rep', partyId: DEMO.partyClient,
+    });
+    const owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
+    await owner.connect();
+    const id = '01a230a1-0000-7000-8000-00000000ffff';
+    // As a Microsoft sign-in whose email claim the directory never confirmed would arrive.
+    await owner.query('insert into auth."user" (id, name, email, email_verified) values ($1, $2, $3, false) on conflict do nothing', [id, 'Claimed', address]);
+    await owner.query('select app.register_app_user($1, $2, $3, false)', [id, address, 'Claimed']);
+    await owner.end();
+
+    const me = await client(await signIn(address), null).me.get.query();
+    expect(me?.user).toMatchObject({ email: address, emailVerified: false });
+    expect(me?.pending).toEqual([]);
+  });
+
+  it('a client representative invited as a team member elsewhere in the organisation stays a guest', async () => {
+    const owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
+    await owner.connect();
+    const project = '01a230a1-0000-7000-8000-0000000000c1';
+    const party = '01a230a1-0000-7000-8000-0000000000c2';
+    const invitation = '01a230a1-0000-7000-8000-0000000000c3';
+    try {
+      await owner.query("insert into project (id, org_id, name, code) values ($1, $2, 'Second project', 'SEC')", [project, DEMO.org]);
+      await owner.query("insert into party (id, org_id, project_id, name, kind) values ($1, $2, $3, 'Sarab Systems', 'internal')", [party, DEMO.org, project]);
+      await owner.query(
+        `insert into invitation (id, org_id, email, org_role, project_id, project_role, party_id, invited_by, expires_at)
+         values ($1, $2, $3, 'member', $4, 'team', $5, $6, now() + interval '14 days')`,
+        [invitation, DEMO.org, DEMO.users.salma.email, project, party, DEMO.users.hana.id],
+      );
+      const cookie = await signIn(DEMO.users.salma.email);
+      await expect(client(cookie, null).invitations.accept.mutate({ id: invitation })).rejects.toSatisfy(
+        (e) => code(e) === 'FORBIDDEN' && message(e) === 'notAllowed',
+      );
+      const me = await client(cookie, null).me.get.query();
+      expect(me?.organisations).toEqual([expect.objectContaining({ id: DEMO.org, role: 'guest' })]);
+    } finally {
+      await owner.query('delete from project where id = $1', [project]);
+      await owner.end();
+    }
+  });
+
   it('someone signing up alone gets a personal organisation', async () => {
     const owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
     await owner.connect();
     const id = '01a230a1-0000-7000-8000-00000000eeee';
     await owner.query('insert into auth."user" (id, name, email, email_verified) values ($1, $2, $3, true) on conflict do nothing', [id, 'Solo PM', 'solo@example.com']);
-    await owner.query('select app.register_app_user($1, $2, $3)', [id, 'solo@example.com', 'Solo PM']);
+    await owner.query('select app.register_app_user($1, $2, $3, true)', [id, 'solo@example.com', 'Solo PM']);
     await owner.end();
     const me = await client(await signIn('solo@example.com'), null).me.get.query();
     expect(me?.organisations).toMatchObject([{ name: 'Solo PM', kind: 'personal', role: 'owner' }]);

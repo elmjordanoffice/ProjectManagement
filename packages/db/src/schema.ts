@@ -5,6 +5,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   char,
   date,
   integer,
@@ -92,6 +93,8 @@ export const appUser = pgTable('app_user', {
   name: text('name').notNull(),
   locale: locale('locale').notNull().default('en'),
   appearance: appearance('appearance').notNull().default('system'),
+  /** Whether the sign-in provider confirmed the email address; invitations need it (migration 0007). */
+  emailVerified: boolean('email_verified').notNull().default(false),
   ...timestamps,
 });
 

@@ -9,7 +9,7 @@ import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { PlanActionsProvider } from '../plan/actions';
 import { TaskSheetProvider } from '../plan/TaskSheet';
-import { Canvas, DeputyStone, Dot, GlowFrame, IconButton, Kbd, OfflineBanner, Press, Text, domProps, isWeb, useDocumentTitle } from '../ui';
+import { Canvas, DeputyStone, Dot, GlowFrame, IconButton, Kbd, OfflineBanner, PageTitleContext, Press, Text, domProps, isWeb, useDocumentTitle } from '../ui';
 import { MagnifyingGlassIcon } from '../ui/icons';
 import { AboutSheet } from './About';
 import { AccountMenu } from './AccountMenu';
@@ -131,6 +131,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [rail, setRail] = useState(() => local.get('sidebar') === 'rail');
   const [tabletSidebar, setTabletSidebar] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [pageName, setPageName] = useState<string | null>(null);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
 
   const toggleDeputy = useCallback(() => {
@@ -180,8 +181,11 @@ export function Shell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKey, true);
   }, [toggleDeputy, toggleSidebar]);
 
-  const page = NAV.find((n) => n.key === sectionFor(pathname))?.label(t.m);
-  useDocumentTitle(page, session.project?.name, t.m.common.appName);
+  // A section's own page is titled by the section, as the navigation names it. A page inside a
+  // section (a document, a brief, a plan) by its heading, once it has one.
+  const section = NAV.find((n) => n.key === sectionFor(pathname));
+  const sectionName = section?.label(t.m);
+  useDocumentTitle(section && pathname !== section.href ? (pageName ?? sectionName) : sectionName, session.project?.name, t.m.common.appName);
 
   // A new page starts at its top, and the tablet sidebar closes once you have chosen.
   useEffect(() => {
@@ -196,6 +200,8 @@ export function Shell({ children }: { children: ReactNode }) {
   // opinion beside it.
   const fullBleed = !phone && (pathname === '/plan' || pathname.startsWith('/plan/'));
   const pageWidth = pathname.startsWith('/tasks') ? 1320 : pathname.startsWith('/plans/') ? 1240 : 1080;
+  // Pages hand their heading up for the document title (usePageTitle).
+  const page = <PageTitleContext.Provider value={setPageName}>{children}</PageTitleContext.Provider>;
   const main = fullBleed ? (
     <View
       role="main"
@@ -203,7 +209,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {...domProps({ id: 'main', tabIndex: -1 })}
       style={{ flex: 1, minWidth: 0, minHeight: 0, paddingHorizontal: t.layout === 'tablet' ? space[4] : space[6], paddingBottom: space[3] }}
     >
-      {children}
+      {page}
     </View>
   ) : (
     <View role="main" nativeID="main" {...domProps({ id: 'main', tabIndex: -1 })} style={{ flex: 1, minWidth: 0 }}>
@@ -215,7 +221,7 @@ export function Shell({ children }: { children: ReactNode }) {
           paddingBottom: phone ? TAB_BAR_HEIGHT + insets.bottom + space[10] : space[16],
         }}
       >
-        <View style={{ width: '100%', maxWidth: pageWidth, alignSelf: 'center' }}>{children}</View>
+        <View style={{ width: '100%', maxWidth: pageWidth, alignSelf: 'center' }}>{page}</View>
       </ScrollView>
     </View>
   );

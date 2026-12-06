@@ -81,10 +81,10 @@ export function TodaySections() {
           if (promptsFailed) void prompts.refetch();
         }}
       />
-      {data || commitmentsFailed ? <AtRisk data={data} onRetry={() => void commitments.refetch()} /> : null}
+      {data || commitmentsFailed ? <AtRisk data={data} /> : null}
       <View style={{ gap: space[3] }}>
         <SectionTitle title={t.m.today.preparedTitle} />
-        <Briefs briefs={briefs.data ?? []} failed={briefs.isError && !briefs.data} onRetry={() => void briefs.refetch()} data={data} />
+        <Briefs briefs={briefs.data ?? []} failed={briefs.isError && !briefs.data} onRetry={() => void briefs.refetch()} data={data} commitmentsFailed={commitmentsFailed} />
         {pm && data && promptList.length > 0 ? <PeoplePrompts prompts={promptList} data={data} /> : null}
       </View>
     </View>
@@ -168,8 +168,12 @@ function Decisions({
   );
 }
 
-/** The commitments at risk that matter most; without data, the load failed and it offers to try again. */
-function AtRisk({ data, onRetry }: { data: CommitmentsData | undefined; onRetry: () => void }) {
+/**
+ * The commitments at risk that matter most. Without data, the load failed: it says so, and leaves
+ * trying again to the decisions card above, which always offers it then, so the page has one
+ * primary button rather than two for the same failure.
+ */
+function AtRisk({ data }: { data: CommitmentsData | undefined }) {
   const t = useTheme();
   const router = useRouter();
   const people = new Map((data?.people ?? []).map((p) => [p.id, p]));
@@ -182,7 +186,7 @@ function AtRisk({ data, onRetry }: { data: CommitmentsData | undefined; onRetry:
       />
       <Card padding={space[2]}>
         {!data ? (
-          <ErrorState onRetry={onRetry} />
+          <ErrorState />
         ) : risky.length === 0 ? (
           <Text variant="body" tone="muted" style={{ padding: space[3] }}>
             {t.m.today.atRiskNone}
@@ -225,7 +229,20 @@ function BriefLinks({ briefs, label }: { briefs: BriefListItem[]; label: string 
  * Every brief for the meetings ahead, the soonest first. Briefs for meetings already held are a
  * tap away, the latest first, so they can still be read or deleted.
  */
-function Briefs({ briefs, failed, onRetry, data }: { briefs: BriefListItem[]; failed: boolean; onRetry: () => void; data: CommitmentsData | undefined }) {
+function Briefs({
+  briefs,
+  failed,
+  onRetry,
+  data,
+  commitmentsFailed,
+}: {
+  briefs: BriefListItem[];
+  failed: boolean;
+  onRetry: () => void;
+  data: CommitmentsData | undefined;
+  /** A brief is built from the commitments, so preparing one waits for them; this says why. */
+  commitmentsFailed: boolean;
+}) {
   const t = useTheme();
   const [creating, setCreating] = useState(false);
   const [showPast, setShowPast] = useState(false);
@@ -241,6 +258,11 @@ function Briefs({ briefs, failed, onRetry, data }: { briefs: BriefListItem[]; fa
           </Text>
           <Button label={t.m.today.prepareMeeting} size="small" variant="secondary" icon={PlusIcon} onPress={() => setCreating(true)} disabled={!data} />
         </View>
+        {commitmentsFailed ? (
+          <Text variant="footnote" tone="muted">
+            {t.m.today.prepareNeedsCommitments}
+          </Text>
+        ) : null}
         {failed ? (
           <ErrorState onRetry={onRetry} />
         ) : upcoming.length === 0 ? (

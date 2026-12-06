@@ -137,6 +137,7 @@ export const en = {
     invited: 'You’ve been invited. Sign in with the email address the invitation was sent to.',
     failed: 'Sign-in didn’t work. Try again.',
     cancelled: 'Sign-in was cancelled. Choose an account to continue.',
+    notLinked: 'This email address already has an account here, and this sign-in didn’t confirm it’s yours. Sign in the way you did before.',
   },
   invitation: {
     title: 'You’ve been invited',
@@ -144,6 +145,8 @@ export const en = {
     toOrg: '{name} invited you to join {org}.',
     accept: 'Accept invitation',
     notFound: 'This invitation isn’t for this account, or it has expired or been withdrawn.',
+    unconfirmed: 'Your sign-in didn’t confirm that {email} is yours, so invitations sent to it can’t be opened. Sign out, then sign in another way with the same address.',
+    staysGuest: 'You take part in this organisation for a client or vendor, so you can’t join it as a member. Ask {name} to invite you on behalf of your own organisation.',
     openProject: 'Open the project',
   },
   overview: {
@@ -349,6 +352,7 @@ export const en = {
     briefsPastHide: 'Hide earlier meetings',
     briefsPastTitle: 'Earlier meetings',
     prepareMeeting: 'Prepare for a meeting',
+    prepareNeedsCommitments: 'To prepare for a meeting, the commitments need to load first. Try again above.',
   },
   brief: {
     eyebrow: 'Meeting brief · {date}',
@@ -778,6 +782,7 @@ export const en = {
     nothingToUndo: 'Nothing to undo.',
     cannotUndo: 'That can no longer be undone: it has changed since.',
     cellOf: '{column}:',
+    rowsMoved: 'The rows were renumbered while you typed, so row {at} may not be the task you meant. Nothing was saved; check the numbers and try again.',
     colRow: 'Row',
     colName: 'Task',
     colDuration: 'Duration',

@@ -231,7 +231,7 @@ export function TimelineBody({
     if (!change) return;
     const saved = await actions.updateTask(task, change.preview.start ? { start: change.preview.start } : { duration: change.preview.duration });
     if (!saved) return;
-    // The toast's Undo reverts this drag, even if other changes were made since.
+    // The toast's Undo reverts this drag, not whatever was changed last, while the task is still as the drag left it.
     const undo = { label: t.m.plan.undo, run: saved.undo };
     if (change.preview.start && task.mode === 'auto') toast.success(interpolate(t.m.plan.moved, { name: task.name, date: fmtDay(t.locale, change.preview.start) }), undo);
     else toast.success(t.m.plan.updated, undo);

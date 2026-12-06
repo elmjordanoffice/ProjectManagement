@@ -297,14 +297,14 @@ Every component has these states designed and tested where they apply: default, 
 ## 10. Accessibility (WCAG 2.2 AA)
 
 - Contrast: 4.5:1 for text, 3:1 for large text and for control boundaries and meaningful graphics (section 3.3).
-- Focus: visible, never obscured by sticky headers or the Deputy panel (2.4.11), logical order, trapped in sheets and dialogs and returned to the trigger on close.
+- Focus: visible, never obscured by sticky headers or the Deputy panel (2.4.11), logical order, trapped in sheets and dialogs and returned to the trigger on close. Opening a menu or popover moves focus into it: to the checked item, else the first item, else the first control.
 - Targets: 44 by 44 for touch; never below 24 by 24 for pointer (2.5.8).
 - Dragging always has a non-drag alternative, such as a stepper or a menu (2.5.7).
 - Screen readers: every control has a role and a name in both languages; Deputy's updates are announced politely; status stones are announced as their word.
 - Text scales to 200% without loss; content reflows at 320 CSS pixels wide.
 - Help is in the same place on every screen (3.2.6); information already given is not asked for again (3.3.7); sign-in uses Google or Microsoft with no puzzles (3.3.8).
 - Language is set on every text run (`lang="ar"` or `lang="en"`), so screen readers switch voice.
-- Every page has its own title in the interface language: the page, the project and the app's name ("Tasks · Qamar patient portal · Almodeer"), so history, open tabs and screen readers tell pages apart (2.4.2).
+- Every page has its own title in the interface language: the page, the project and the app's name ("Tasks · Qamar patient portal · Almodeer"), so history, open tabs and screen readers tell pages apart (2.4.2). A section's own page is named as the navigation names it; a page inside a section (a document, a meeting brief, a plan) by its heading ("Charter · Qamar patient portal · Almodeer").
 - Automated checks (axe) run on every screen in the end-to-end suite; manual VoiceOver and NVDA passes are recorded in the design review.
 
 ## 11. Right-to-left

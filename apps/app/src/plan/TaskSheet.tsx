@@ -70,11 +70,13 @@ type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 /**
  * A field that saves when you leave it or press Enter, and says what is wrong if it cannot.
  *
- * It saves once per edit. Pressing Enter also leaves the field, and that second commit, which would
- * send the same change against a version that has just moved on, is skipped. While it has focus it
- * keeps the text and the version it started from: leaving it unchanged saves nothing, even if the
- * task changed elsewhere meanwhile, and a change is saved against that version, so a teammate's
- * change that arrived during the edit is refused rather than silently overwritten.
+ * It saves once per edit: pressing Enter also leaves the field, and that second commit is skipped.
+ * While it has focus it keeps the text it started from, so leaving it unchanged saves nothing, even
+ * if the task changed elsewhere meanwhile. A change goes on top of the task as it is now while this
+ * field's own value is unchanged elsewhere (it touches nothing else). When the field's value changed
+ * meanwhile, the change is saved against the version the edit began from, so the server refuses it
+ * rather than overwrite a teammate's change; the person's own changes, such as the field they have
+ * just left, do not count against it (versions.ts).
  */
 function SaveField<T>({
   label,
@@ -89,10 +91,10 @@ function SaveField<T>({
 }: {
   label: string;
   value: string;
-  /** The task's version now; the edit is saved against the version it had when the edit began. */
+  /** The task's version now. */
   version: number;
   parse: (text: string) => Parsed<T>;
-  /** Resolves with null when the change was refused. */
+  /** Saves against `version`; resolves with null when the change was refused. */
   onSave: (value: T, version: number) => Promise<Saved | null>;
   help?: string;
   editable?: boolean;
@@ -102,57 +104,87 @@ function SaveField<T>({
   const [text, setText] = useState(value);
   const [error, setError] = useState<string | null>(null);
   const focused = useRef(false);
+  // The latest props and text. A save that looks again once an earlier one lands runs after the
+  // render that started it, so it reads them here.
+  const live = useRef({ value, version, parse, onSave, text });
+  live.current = { ...live.current, value, version, parse, onSave };
   // What the field held, and the task's version, when this edit began.
   const start = useRef<{ value: string; version: number } | null>(null);
-  const saving = useRef(false);
-  const latest = useRef(value);
-  latest.current = value;
+  // While a save is on its way, what it sends: an edit begun meanwhile starts from it.
+  const sending = useRef<{ value: string; version: number } | null>(null);
+  // The field was left (or Enter pressed) again while a save was on its way.
+  const again = useRef(false);
+  // Counts keystrokes, to tell whether the person typed while a save was on its way.
+  const typed = useRef(0);
+  const show = (next: string) => {
+    live.current.text = next;
+    setText(next);
+  };
   useEffect(() => {
     if (!focused.current) {
+      live.current.text = value;
       setText(value);
       setError(null);
+      // The field shows the task as it is now, so the next edit begins from it.
+      start.current = null;
     }
   }, [value]);
-  const commit = async () => {
-    if (saving.current) return;
-    const from = start.current ?? { value, version };
-    if (text.trim() === from.value.trim()) {
-      setError(null);
-      // Untouched: show what the task holds now, which may have changed elsewhere meanwhile.
-      if (!focused.current) setText(latest.current);
+  const commit = async (): Promise<void> => {
+    if (sending.current) {
+      again.current = true;
       return;
     }
-    const parsed = parse(text);
+    const now = live.current;
+    const edit = start.current ?? { value: now.value, version: now.version };
+    if (now.text.trim() === edit.value.trim()) {
+      setError(null);
+      if (!focused.current) {
+        // Untouched: show what the task holds now, which may have changed elsewhere meanwhile.
+        show(now.value);
+        start.current = null;
+      }
+      return;
+    }
+    const parsed = now.parse(now.text);
     if (!parsed.ok) {
       setError(parsed.error);
       return;
     }
     setError(null);
-    saving.current = true;
+    const sent = { value: now.text, version: edit.version };
+    sending.current = sent;
+    const mark = typed.current;
+    let saved: Saved | null = null;
     try {
-      const saved = await onSave(parsed.value, from.version);
-      // Refused because the task changed during the edit: show what it holds now; the refusal has said why.
-      if (saved === null && !focused.current) setText(latest.current);
+      saved = await now.onSave(parsed.value, now.value === edit.value ? now.version : edit.version);
     } finally {
-      saving.current = false;
-      // Still in the field (Enter on a platform that keeps focus): the next edit starts afresh.
-      if (focused.current) start.current = null;
+      sending.current = null;
     }
+    // Left again, having typed more, while this save was on its way: that text is saved too. After a
+    // refusal it is not: the refusal has said why, and the field shows the task as it is now.
+    const more = again.current && saved !== null && !focused.current && typed.current !== mark;
+    again.current = false;
+    // Still in the field (Enter on a platform that keeps focus), or about to save what was typed
+    // meanwhile: the next edit begins from what was saved. After a refusal it begins afresh.
+    start.current = saved && (focused.current || more) ? sent : null;
+    if (!saved && !focused.current) show(live.current.value);
+    if (more) await commit();
   };
   return (
     <TextField
       label={label}
       value={text}
-      onChangeText={setText}
+      onChangeText={(next) => {
+        typed.current += 1;
+        show(next);
+      }}
       onFocus={() => {
         focused.current = true;
-        start.current = { value, version };
+        start.current = sending.current ?? start.current ?? { value: live.current.value, version: live.current.version };
       }}
       onBlur={() => {
         focused.current = false;
-        void commit().finally(() => {
-          start.current = null;
-        });
+        void commit();
       }}
       onSubmitEditing={multiline ? undefined : () => void commit()}
       error={error}

@@ -133,7 +133,7 @@ export async function seedDemo(ownerUrl: string): Promise<void> {
 
     for (const u of Object.values(DEMO.users)) {
       await client.query('insert into auth."user" (id, name, email, email_verified) values ($1, $2, $3, true)', [u.id, u.name, u.email]);
-      await client.query('insert into app_user (id, email, name) values ($1, $2, $3)', [u.id, u.email, u.name]);
+      await client.query('insert into app_user (id, email, name, email_verified) values ($1, $2, $3, true)', [u.id, u.email, u.name]);
     }
     await client.query("insert into organisation (id, name, kind) values ($1, 'Sarab Systems', 'company')", [DEMO.org]);
     for (const u of Object.values(DEMO.users)) {

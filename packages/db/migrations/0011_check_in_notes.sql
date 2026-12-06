@@ -1,10 +1,13 @@
 -- Commitments (Phase 2): who waits on a commitment.
 --
 -- Someone waits on a commitment only while their own task that waits for it is still to do. The
--- party view a client or vendor representative reads listed the people on every task linked after
--- a commitment, finished or not, so after a start-to-start link it could say "Waiting on it" about
--- someone whose task was already done. It now counts only unfinished tasks, the same rule as the
--- commitments built in packages/domain (buildCommitments). Everything else is as in 0006.
+-- party view a client or vendor representative reads ignored this in both directions. "Waiting on
+-- it" listed the people on every task linked after a commitment, finished or not, so after a
+-- start-to-start link it named someone whose task was already done. "What your people wait on"
+-- listed the tasks before every task the party owes, finished or not, so once the party's own task
+-- was done its predecessors were still shown as waited on. Both now count only unfinished tasks,
+-- the same rule as packages/domain (buildCommitments for who waits, whatMattersNow for what a
+-- person waits on). Everything else is as in 0006.
 
 create or replace function app.my_party_commitments(p_project uuid)
 returns table (task_id uuid, name text, due date, percent smallint, status task_status, relation text, owners jsonb, waiting jsonb, version integer)
@@ -29,6 +32,7 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
   waits as (
     select distinct k.predecessor_id as id from public.task_link k
     join owes o on o.id = k.successor_id
+    join leaf s on s.id = k.successor_id and s.status <> 'done'
     join leaf l on l.id = k.predecessor_id
     where k.type in ('FS', 'SS') and l.status <> 'done'
       and k.predecessor_id not in (select id from owes) and k.predecessor_id not in (select id from owed)

@@ -2,6 +2,7 @@ import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { space } from '@almodeer/tokens';
+import { interpolate } from '@almodeer/i18n';
 import { httpStatus, useTRPC } from '../../src/lib/trpc';
 import { InvitationCard } from '../../src/screens/Invitation';
 import { Centered, Launch } from '../../src/shell/Launch';
@@ -40,7 +41,7 @@ export default function InvitePage() {
         ) : (
           <>
             <Text variant="body" tone="muted">
-              {t.m.invitation.notFound}
+              {me.data.user.emailVerified ? t.m.invitation.notFound : interpolate(t.m.invitation.unconfirmed, { email: me.data.user.email })}
             </Text>
             {me.data.organisations.length > 0 ? <Button label={t.m.invitation.openProject} variant="primary" onPress={() => router.replace('/')} /> : null}
           </>

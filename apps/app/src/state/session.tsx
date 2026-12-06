@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import type { OrgRole, ProjectRole } from '@almodeer/domain';
@@ -7,6 +7,7 @@ import { authClient } from '../lib/auth';
 import { local } from '../lib/local';
 import { actIn, clearLocalData } from '../lib/query';
 import { setRequestOrg, useTRPC } from '../lib/trpc';
+import { Launch } from '../shell/Launch';
 import { useTheme } from '../theme/ThemeProvider';
 
 export type Me = NonNullable<Outputs['me']['get']>;
@@ -51,16 +52,29 @@ function pickOrg(me: Me, chosen: string | null): Organisation {
 
 export function SessionProvider({ me, children }: { me: Me; children: ReactNode }) {
   const trpc = useTRPC();
-  const router = useRouter();
   const theme = useTheme();
-  // The choices are held in state as well as on the device, so choosing re-renders at once. A
+  // The choice is held in state as well as on the device, so choosing re-renders at once. A
   // refetched account that has not changed keeps the same object, so nothing derived from it
   // alone would ever see a new choice.
   const [chosenOrg, setChosenOrg] = useState(() => local.get('org'));
-  const [chosenProjects, setChosenProjects] = useState<Record<string, string>>({});
   const org = useMemo(() => pickOrg(me, chosenOrg), [me, chosenOrg]);
-  // Requests carry the organisation from the first render, before any query runs.
-  actIn(org.id);
+  // Pages open only once this tab's requests act in the organisation and the answers it holds are
+  // that organisation's (actIn). Choosing one does both at once. Opening the app, even with answers
+  // already kept for this organisation, or falling back when the chosen one is no longer open to
+  // the person, does them here, before anything is shown.
+  const [actingFor, setActingFor] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    if (actingFor === org.id) return;
+    actIn(org.id);
+    setActingFor(org.id);
+  }, [actingFor, org.id]);
+  const chooseOrg = useCallback((id: string) => {
+    local.set('org', id);
+    // Forgets the old organisation's answers before anything is asked in the new one.
+    actIn(id);
+    setActingFor(id);
+    setChosenOrg(id);
+  }, []);
 
   const savePrefs = useMutation(trpc.me.updatePreferences.mutationOptions());
   const synced = useRef(false);
@@ -85,6 +99,19 @@ export function SessionProvider({ me, children }: { me: Me; children: ReactNode 
     savePrefs.mutate({ locale: theme.locale, appearance: theme.appearancePref });
   }, [theme.locale, theme.appearancePref, savePrefs]);
 
+  if (actingFor !== org.id) return <Launch />;
+  return (
+    <OrgSession me={me} org={org} chooseOrg={chooseOrg}>
+      {children}
+    </OrgSession>
+  );
+}
+
+/** The session inside one organisation: its projects, and the one open. */
+function OrgSession({ me, org, chooseOrg, children }: { me: Me; org: Organisation; chooseOrg: (id: string) => void; children: ReactNode }) {
+  const trpc = useTRPC();
+  const router = useRouter();
+  const [chosenProjects, setChosenProjects] = useState<Record<string, string>>({});
   const projectsQuery = useQuery(trpc.projects.list.queryOptions());
   const projects = useMemo(() => projectsQuery.data ?? [], [projectsQuery.data]);
   const storedProject = chosenProjects[org.id] ?? local.get(`project:${org.id}`);
@@ -93,13 +120,10 @@ export function SessionProvider({ me, children }: { me: Me; children: ReactNode 
   const setOrg = useCallback(
     (id: string) => {
       if (id === org.id) return;
-      local.set('org', id);
-      // Forgets the old organisation's answers before anything is asked in the new one.
-      actIn(id);
-      setChosenOrg(id);
+      chooseOrg(id);
       router.replace('/');
     },
-    [org.id, router],
+    [org.id, chooseOrg, router],
   );
 
   const setProject = useCallback(

@@ -8,6 +8,7 @@ import { WarningIcon, WifiSlashIcon } from './icons';
 import { Press } from './Press';
 import { PressLink } from './PressLink';
 import { Text } from './Text';
+import { usePageTitle } from './web';
 
 /** Teaches what belongs here and offers the one next step. */
 export function EmptyState({
@@ -205,6 +206,9 @@ export function PageHeader({
 }) {
   const t = useTheme();
   const phone = t.layout === 'phone';
+  // A page's heading names it in the document title too, so a document, a brief or a plan opened
+  // in two tabs is told apart there as well as on screen.
+  usePageTitle(title);
   return (
     <View
       style={{

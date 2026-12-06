@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { createContext, useContext, useEffect } from 'react';
 import { Platform, type TextStyle, type ViewStyle } from 'react-native';
 
 /**
@@ -26,4 +26,19 @@ export function useDocumentTitle(...parts: (string | null | undefined)[]): void 
   useEffect(() => {
     if (isWeb && title) document.title = title;
   }, [title]);
+}
+
+/**
+ * How a page inside the signed-in frame names itself. The frame builds the document title, and its
+ * effect runs after the page's, so a page cannot set the title itself; it hands its name up instead.
+ */
+export const PageTitleContext = createContext<(name: string | null) => void>(() => undefined);
+
+/** Gives the frame this page's name (its heading) for the document title, while the page is shown. */
+export function usePageTitle(name: string): void {
+  const setName = useContext(PageTitleContext);
+  useEffect(() => {
+    setName(name);
+    return () => setName(null);
+  }, [name, setName]);
 }

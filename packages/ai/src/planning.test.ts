@@ -335,10 +335,13 @@ describe('the fixture provider', () => {
     ).rejects.toMatchObject({ code: 'recording_missing' });
   });
 
-  it('is chosen by AI_PROVIDER=fixture with fixtures, and refused in production', () => {
+  it('is chosen by AI_PROVIDER=fixture with fixtures in development and tests, and refused anywhere else', () => {
     const fixtures: FixtureSet = {};
-    expect(aiFromEnv({ AI_PROVIDER: 'fixture' }, fixtures)).toMatchObject({ available: true, provider: { name: 'fixture', model: FIXTURE_MODEL } });
-    expect(aiFromEnv({ AI_PROVIDER: 'fixture' })).toMatchObject({ available: false, reason: 'no_fixtures' });
+    expect(aiFromEnv({ AI_PROVIDER: 'fixture', NODE_ENV: 'test' }, fixtures)).toMatchObject({ available: true, provider: { name: 'fixture', model: FIXTURE_MODEL } });
+    expect(aiFromEnv({ AI_PROVIDER: 'fixture', NODE_ENV: 'development' }, fixtures)).toMatchObject({ available: true, provider: { name: 'fixture' } });
+    expect(aiFromEnv({ AI_PROVIDER: 'fixture', NODE_ENV: 'test' })).toMatchObject({ available: false, reason: 'no_fixtures' });
     expect(aiFromEnv({ AI_PROVIDER: 'fixture', NODE_ENV: 'production' }, fixtures)).toMatchObject({ available: false, reason: 'bad_setting' });
+    // A server started without NODE_ENV is treated as production.
+    expect(aiFromEnv({ AI_PROVIDER: 'fixture' }, fixtures)).toMatchObject({ available: false, reason: 'bad_setting' });
   });
 });

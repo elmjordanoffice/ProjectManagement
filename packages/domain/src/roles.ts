@@ -34,7 +34,8 @@ export function runsProject(role: ProjectRole | null): boolean {
 
 /**
  * Who may invite someone to a project with a given role.
- * The PM and co-manager invite anyone except another PM; only org owners and admins appoint a PM.
+ * Org owners and admins invite anyone. The PM invites anyone, including another PM. The co-manager
+ * invites anyone except a PM. The database's invitation policy enforces the same rule.
  */
 export function canInviteToProject(
   inviter: { orgRole: OrgRole; projectRole: ProjectRole | null },

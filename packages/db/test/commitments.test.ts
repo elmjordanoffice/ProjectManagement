@@ -194,6 +194,17 @@ describe('what a client or vendor representative sees of the plan', () => {
     });
   });
 
+  it('lists nothing as waited on once the party’s own task that waited for it is done', async () => {
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      const review = (await q('select version from plan_task where id = $1', [planId('review')]))[0]!;
+      await q("select app.update_task_progress($1, $2, 'done', null)", [planId('review'), review.version]);
+      await actAs(q, U.salma.id);
+      const waitsOn = await q("select task_id from app.my_party_commitments($1) where relation = 'waits_on'", [DEMO.project]);
+      expect(waitsOn.map((r) => r.task_id)).not.toContain(planId('sdd'));
+      expect(waitsOn.map((r) => r.task_id)).not.toContain(planId('ux'));
+    });
+  });
+
   it('the vendor sees its own commitment and what it waits on; our side gets nothing from this function', async () => {
     await app.as(U.rami.id, DEMO.org, async (q) => {
       const rows = await q('select task_id, relation from app.my_party_commitments($1) order by relation', [DEMO.project]);

@@ -7,7 +7,7 @@ import { sql } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
-import { computePlan, readPlan, todayIn } from '../plan/snapshot';
+import { computePlan, readPlan, todayIn, workloadScope } from '../plan/snapshot';
 import { workload } from '../plan/workload';
 
 const taskInput = z.object({ taskId: z.uuid() });
@@ -137,7 +137,8 @@ export const tasksRouter = router({
 
   /**
    * Each person's working days per week against the days they can work. The manager and
-   * co-manager see everyone; a team member sees only their own load.
+   * co-manager see everyone; a team member on the team list sees only their own load
+   * (workloadScope, which the plan also reports so the app offers the view only to them).
    */
   workload: orgProcedure
     .input(z.object({ projectId: z.uuid(), from: z.iso.date().optional(), weeks: z.number().int().min(1).max(26).default(8) }))
@@ -146,13 +147,14 @@ export const tasksRouter = router({
         const data = await readPlan(tx, input.projectId, ctx.userId);
         if (!data) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
         const me = data.people.find((p) => p.user_id === ctx.userId);
-        if (!data.project.manages && !(data.project.role === 'team' && me)) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
+        const scope = workloadScope(data.project, me);
+        if (!scope) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
         const today = todayIn(data.project.time_zone, ctx.config.ALMODEER_TODAY);
         const { snapshot, calendar } = computePlan(data, today);
         const from = input.from ?? (snapshot.projectStart > today ? snapshot.projectStart : today);
         return {
-          scope: data.project.manages ? ('everyone' as const) : ('mine' as const),
-          ...workload(snapshot, calendar, { from, weeks: input.weeks, personIds: data.project.manages ? undefined : [me!.id] }),
+          scope,
+          ...workload(snapshot, calendar, { from, weeks: input.weeks, personIds: scope === 'everyone' ? undefined : [me!.id] }),
         };
       }),
     ),

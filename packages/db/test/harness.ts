@@ -97,7 +97,7 @@ export async function prepareTestDatabase(): Promise<void> {
   try {
     await c.query('begin');
     await c.query('insert into auth."user" (id, name, email, email_verified) values ($1, $2, $3, true)', [OTHER.pm.id, OTHER.pm.name, OTHER.pm.email]);
-    await c.query('insert into app_user (id, email, name) values ($1, $2, $3)', [OTHER.pm.id, OTHER.pm.email, OTHER.pm.name]);
+    await c.query('insert into app_user (id, email, name, email_verified) values ($1, $2, $3, true)', [OTHER.pm.id, OTHER.pm.email, OTHER.pm.name]);
     await c.query("insert into organisation (id, name, kind) values ($1, 'Other Co', 'company')", [OTHER.org]);
     await c.query("insert into membership (id, org_id, user_id, role) values (app.uuidv7(), $1, $2, 'owner')", [OTHER.org, OTHER.pm.id]);
     await c.query("insert into project (id, org_id, name, code) values ($1, $2, 'Other project', 'OTH')", [OTHER.project, OTHER.org]);

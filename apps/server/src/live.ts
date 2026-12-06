@@ -1,7 +1,9 @@
 /**
  * Live updates for the plan. The database announces every change on the `almodeer_plan` channel
  * (migration 0004: org and project ids only); this hub listens on one dedicated connection and
- * tells each open plan to refetch. Presence (who has the plan open) is shared between server
+ * tells each open plan to refetch. If that connection drops, the hub keeps trying to listen again
+ * while anyone has a plan open, then tells every open plan to refetch, because changes made in the
+ * meantime were never announced to it. Presence (who has the plan open) is shared between server
  * instances on `almodeer_presence`, so it is right however many servers run.
  */
 import { randomUUID } from 'node:crypto';
@@ -26,21 +28,44 @@ interface Subscriber {
 const ANNOUNCE_MS = 30_000;
 const PRESENCE_TTL_MS = 75_000;
 
+/**
+ * After the listening connection drops, how long to wait before listening again. The wait doubles
+ * each time the database is still away, up to the most, so a long outage is not hammered.
+ */
+export interface Reconnect {
+  firstMs: number;
+  maxMs: number;
+}
+const RECONNECT: Reconnect = { firstMs: 1_000, maxMs: 30_000 };
+
 export class PlanEvents {
   private readonly instance = randomUUID();
   private readonly subscribers = new Map<string, Set<Subscriber>>();
   /** project → instance → who it has open there, and when it said so. */
   private readonly remote = new Map<string, Map<string, { viewers: Viewer[]; at: number }>>();
-  private client: pg.PoolClient | null = null;
+  /** The listening connection, and how to hand it back to the pool exactly once. */
+  private listener: { client: pg.PoolClient; release: (destroy: boolean) => void } | null = null;
   private connecting: Promise<void> | null = null;
   private timer: NodeJS.Timeout | null = null;
+  private retry: NodeJS.Timeout | null = null;
+  private retryMs: number;
+  /**
+   * Set while the listening connection is down. Changes announced meanwhile never reached this
+   * server, so once it listens again every open plan is told to fetch again.
+   */
+  private missed = false;
   private stopped = false;
 
-  constructor(private readonly pool: pg.Pool) {}
+  constructor(
+    private readonly pool: pg.Pool,
+    private readonly reconnect: Reconnect = RECONNECT,
+  ) {
+    this.retryMs = reconnect.firstMs;
+  }
 
   /** Starts listening when the first plan opens, so a server nobody watches holds no connection. */
   private ensureListening(): Promise<void> {
-    if (this.client || this.stopped) return Promise.resolve();
+    if (this.listener || this.stopped) return Promise.resolve();
     this.connecting ??= this.connect().finally(() => {
       this.connecting = null;
     });
@@ -49,17 +74,58 @@ export class PlanEvents {
 
   private async connect(): Promise<void> {
     const client = await this.pool.connect();
+    // A dropped connection can report more than one error, and the pool refuses a second release.
+    let released = false;
+    const listener = {
+      client,
+      release: (destroy: boolean) => {
+        if (released) return;
+        released = true;
+        client.release(destroy);
+      },
+    };
     client.on('notification', (n) => this.onNotification(n.channel, n.payload));
     client.on('error', (error: Error & { code?: string }) => {
+      if (released) return;
       log('warn', 'live.connection_lost', { code: error.code });
-      this.client = null;
-      client.release(true);
-      if (!this.stopped && this.subscribers.size > 0) setTimeout(() => void this.ensureListening().catch(() => undefined), 1000);
+      listener.release(true);
+      if (this.listener !== listener) return;
+      this.listener = null;
+      this.missed = true;
+      this.scheduleRetry();
     });
-    await client.query('listen almodeer_plan');
-    await client.query('listen almodeer_presence');
-    this.client = client;
+    try {
+      await client.query('listen almodeer_plan');
+      await client.query('listen almodeer_presence');
+    } catch (error) {
+      // Otherwise every failed attempt while the database is away would keep a connection from the pool.
+      listener.release(true);
+      throw error;
+    }
+    this.listener = listener;
+    this.retryMs = this.reconnect.firstMs;
     this.timer ??= setInterval(() => this.tick(), ANNOUNCE_MS);
+    if (this.missed) {
+      this.missed = false;
+      for (const [projectId, set] of this.subscribers) {
+        for (const s of set) s.send('plan', { at: Date.now() });
+        this.announce(projectId);
+      }
+    }
+  }
+
+  /** Tries to listen again while anyone has a plan open, until the database answers. */
+  private scheduleRetry() {
+    if (this.stopped || this.retry || this.subscribers.size === 0) return;
+    const wait = this.retryMs;
+    this.retryMs = Math.min(wait * 2, this.reconnect.maxMs);
+    this.retry = setTimeout(() => {
+      this.retry = null;
+      this.ensureListening().catch((error: Error & { code?: string }) => {
+        log('warn', 'live.reconnect_failed', { code: error.code });
+        this.scheduleRetry();
+      });
+    }, wait);
   }
 
   private onNotification(channel: string, payload: string | undefined) {
@@ -155,12 +221,14 @@ export class PlanEvents {
     this.stopped = true;
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    if (this.retry) clearTimeout(this.retry);
+    this.retry = null;
     await this.connecting?.catch(() => undefined);
-    const client = this.client;
-    this.client = null;
-    if (client) {
-      await client.query('unlisten *').catch(() => undefined);
-      client.release();
+    const listener = this.listener;
+    this.listener = null;
+    if (listener) {
+      await listener.client.query('unlisten *').catch(() => undefined);
+      listener.release(false);
     }
   }
 }

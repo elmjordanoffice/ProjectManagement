@@ -66,9 +66,10 @@ export function createAuth(env: Env, authPool: pg.Pool) {
     };
   }
 
-  // The sign-in service writes the product's user record through a narrow database function.
-  const register = async (user: { id: string; email: string; name: string }) => {
-    await authPool.query('select app.register_app_user($1, $2, $3)', [user.id, user.email, user.name || user.email]);
+  // The sign-in service writes the product's user record through a narrow database function,
+  // including whether the provider confirmed the email address: invitations need that.
+  const register = async (user: { id: string; email: string; name: string; emailVerified: boolean }) => {
+    await authPool.query('select app.register_app_user($1, $2, $3, $4)', [user.id, user.email, user.name || user.email, user.emailVerified]);
   };
 
   return betterAuth({
@@ -78,15 +79,22 @@ export function createAuth(env: Env, authPool: pg.Pool) {
     trustedOrigins: [env.APP_ORIGIN],
     database: drizzleAdapter(db, { provider: 'pg', schema: authSchema }),
     socialProviders,
-    account: { accountLinking: { enabled: true, trustedProviders: ['google', 'microsoft'] } },
+    // A sign-in joins an existing account with the same email only when the provider confirms the
+    // address. No provider is trusted without that: a Microsoft directory can carry an address its
+    // administrator typed in, and joining on it would hand over someone else's account.
+    account: { accountLinking: { enabled: true, trustedProviders: [] } },
     session: { expiresIn: 60 * 60 * 24 * 14, updateAge: 60 * 60 * 24 },
     // A sign-in that fails after leaving for Google or Microsoft returns to the app's own sign-in
     // screen, which explains it in the person's language, never to the library's English error page.
     onAPIError: { errorURL: `${env.APP_ORIGIN}/sign-in` },
+    // Both follow the server's own reading of NODE_ENV (unset means production), not Better Auth's,
+    // which treats an unset NODE_ENV as not production and would then drop the Secure flag and the
+    // sign-in rate limit. A server reached over https always sets Secure cookies.
+    rateLimit: { enabled: env.NODE_ENV === 'production' },
     advanced: {
       database: { generateId: () => uuidv7() },
       cookiePrefix: 'almodeer',
-      useSecureCookies: env.NODE_ENV === 'production',
+      useSecureCookies: env.NODE_ENV === 'production' || new URL(env.BETTER_AUTH_URL).protocol === 'https:',
     },
     databaseHooks: {
       user: {

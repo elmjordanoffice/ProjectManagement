@@ -3,7 +3,8 @@
  * not code:
  *
  *   AI_PROVIDER        anthropic (default) | replay | fixture | off. `fixture` answers from
- *                      hand-written test fixtures the server loads, and is refused in production.
+ *                      hand-written test fixtures the server loads, and is accepted only when
+ *                      NODE_ENV is development or test.
  *   AI_MODEL           claude-opus-5-5 (default)
  *   AI_EFFORT          high (default): effort for the document-reading tasks. They share one setting
  *                      on purpose: a different effort per request would invalidate the shared cache.
@@ -33,7 +34,8 @@ export function aiFromEnv(env: Record<string, string | undefined> = process.env,
     case 'off':
       return { available: false, reason: 'off', effort };
     case 'fixture':
-      if (env.NODE_ENV === 'production') return { available: false, reason: 'bad_setting', effort };
+      // Only where the environment says development or test: an unset NODE_ENV counts as production.
+      if (env.NODE_ENV !== 'development' && env.NODE_ENV !== 'test') return { available: false, reason: 'bad_setting', effort };
       if (!fixtures) return { available: false, reason: 'no_fixtures', effort };
       return { available: true, provider: new FixtureProvider(fixtures), effort };
     case 'replay':

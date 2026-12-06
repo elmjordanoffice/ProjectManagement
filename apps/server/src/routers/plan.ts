@@ -387,8 +387,9 @@ export const planRouter = router({
 
   /**
    * Replaces the links into a task. The app reads the MS Project notation the person typed ("3,
-   * 5SS+2d, 7FF-1d") against the rows they see and sends task ids, so a row that renumbered in the
-   * meantime cannot link the wrong task. `expected` is the links the person saw: when they differ
+   * 5SS+2d, 7FF-1d") against the rows as they were when the edit began, refuses when one of those
+   * rows holds another task by then, and sends task ids, so a row that renumbered in the meantime
+   * cannot link the wrong task. `expected` is the links the person saw: when they differ
    * now, someone else changed them and nothing is saved. Answers with the first problem instead of
    * failing, so the cell can say what to fix.
    */

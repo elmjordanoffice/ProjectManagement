@@ -17,11 +17,14 @@ export interface PendingInvitation {
 }
 
 async function load(tx: Tx) {
-  const user = (
-    await tx.execute<{ id: string; email: string; name: string; locale: 'en' | 'ar'; appearance: 'system' | 'light' | 'dark' }>(
-      sql`select id, email, name, locale, appearance from app_user where id = app.user_id()`,
+  // emailVerified: whether the sign-in confirmed the address. Without it no invitation is shown, and
+  // the invitation page says why.
+  const row = (
+    await tx.execute<{ id: string; email: string; name: string; locale: 'en' | 'ar'; appearance: 'system' | 'light' | 'dark'; email_verified: boolean }>(
+      sql`select id, email, name, locale, appearance, email_verified from app_user where id = app.user_id()`,
     )
   ).rows[0];
+  const user = row && { id: row.id, email: row.email, name: row.name, locale: row.locale, appearance: row.appearance, emailVerified: row.email_verified };
   const organisations = (
     await tx.execute<{ id: string; name: string; kind: 'company' | 'personal'; role: OrgRole }>(
       sql`select o.id, o.name, o.kind, m.role from membership m join organisation o on o.id = m.org_id

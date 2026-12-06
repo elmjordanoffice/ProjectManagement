@@ -6,7 +6,8 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
 import { planId } from '../../../packages/db/seed/plan';
-import { prepareTestDatabase } from '../../../packages/db/test/harness';
+import { roleUrl } from '../../../packages/db/scripts/env';
+import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { createApp } from '../src/app';
 import { loadEnv } from '../src/env';
 import { baseEnv, client as clientFor, code, message, signIn as signInTo } from './helpers';
@@ -353,6 +354,30 @@ describe('assigning and workload', () => {
     expect(mine.people.map((p) => p.personId)).toEqual([DEMO.people.yousef]);
     expect((await refusal((await as('omar')).tasks.workload.query({ projectId: DEMO.project }))).code).toBe('FORBIDDEN');
   });
+
+  it('the plan says whose workload each person sees, so the app offers it only where the workload answers', async () => {
+    const readers = [
+      ['layla', 'everyone'],
+      ['hana', 'everyone'],
+      ['yousef', 'mine'],
+      ['omar', null],
+    ] as const;
+    for (const [user, scope] of readers) expect([user, (await plan(await as(user))).workload]).toEqual([user, scope]);
+
+    // A team member no person record is linked to yet, as after accepting an invitation sent to an
+    // address that no person on the project had: nothing can be assigned to them, so no workload.
+    const owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
+    await owner.connect();
+    try {
+      await owner.query('update person set user_id = null where id = $1', [DEMO.people.yousef]);
+      const yousef = await as('yousef');
+      expect((await plan(yousef)).workload).toBeNull();
+      expect((await refusal(yousef.tasks.workload.query({ projectId: DEMO.project }))).code).toBe('FORBIDDEN');
+    } finally {
+      await owner.query('update person set user_id = $1 where id = $2', [DEMO.users.yousef.id, DEMO.people.yousef]);
+      await owner.end();
+    }
+  });
 });
 
 describe('progress, comments and history', () => {
@@ -459,6 +484,27 @@ describe('live updates', () => {
     await expect.poll(() => seen.includes('plan'), { timeout: 5000 }).toBe(true);
     expect(created.events.viewers(DEMO.project).map((v) => v.name)).toEqual(['B']);
     staying();
+  });
+
+  it('listens again after the database drops its connection, and tells open plans to fetch what they missed', async () => {
+    const seen: string[] = [];
+    const stop = await created.events.subscribe(DEMO.org, DEMO.project, { userId: 'c', name: 'C' }, (event) => seen.push(event));
+    try {
+      // End the server's listening connection, as a database restart or failover does.
+      const ended = await pools.app.query<{ ok: boolean }>(
+        "select pg_terminate_backend(pid) as ok from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid() and query = 'listen almodeer_presence'",
+      );
+      expect(ended.rows).toEqual([{ ok: true }]);
+      // Nothing changed on the plan, but whatever did while the connection was down was never announced.
+      await expect.poll(() => seen.includes('plan'), { timeout: 10_000 }).toBe(true);
+      seen.length = 0;
+      const api = await as('layla');
+      const ux = await taskIn(api, 'ux');
+      await api.plan.updateTask.mutate({ taskId: ux.id, version: ux.version, notes: 'Checked after the database came back' });
+      await expect.poll(() => seen.includes('plan'), { timeout: 5000 }).toBe(true);
+    } finally {
+      stop();
+    }
   });
 
   it('refuses people who do not see the plan, and anyone not signed in', async () => {

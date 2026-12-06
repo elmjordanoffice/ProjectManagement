@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ar, en, intlTag } from '@almodeer/i18n';
 import { SAUDI_WEEK, createCalendar } from '@almodeer/schedule';
-import { dateTime, dayCompact, durationToFinish, linkLabel, names, parseLag, weekdayName } from './format';
+import { dateTime, dayCompact, durationToFinish, linkLabel, names, parseLag, readPredecessors, weekdayName } from './format';
 import { makeScale, ticks } from './scale';
 
 describe('how a link reads in words', () => {
@@ -91,5 +91,27 @@ describe('plan dates use the app’s locale tag: Western digits and the Gregoria
   it('so the digits are Western even where an engine would write bare Arabic with Arabic-Indic digits', () => {
     expect(dayCompact('ar', '2027-03-10')).toMatch(/10/);
     expect(dayCompact('ar', '2027-03-10')).not.toMatch(/[٠-٩]/);
+  });
+});
+
+describe('typed predecessors, read against the rows the person saw', () => {
+  // Rows 4 and 5 when the edit began; then a teammate added a task after row 3, so the kick-off moved to row 5.
+  const then = new Map([[3, 'mobilise'], [4, 'kickoff'], [5, 'workshops']]);
+  const now = new Map([[3, 'mobilise'], [4, 'visit'], [5, 'kickoff'], [6, 'workshops']]);
+
+  it('links the task that was on the row, when the rows typed still hold the same tasks', () => {
+    const read = readPredecessors('3FS+2d', then, now);
+    expect(read).toEqual({ ok: true, links: [{ predecessorId: 'mobilise', type: 'FS', lag: { value: 2, unit: 'd' } }] });
+  });
+
+  it('refuses to guess when a row typed holds another task now than when the edit began', () => {
+    expect(readPredecessors('3, 4', then, now)).toEqual({ ok: false, error: { code: 'moved', at: '4' } });
+    // A row that appeared while they typed is just as unclear.
+    expect(readPredecessors('6', then, now)).toEqual({ ok: false, error: { code: 'moved', at: '6' } });
+  });
+
+  it('still says what is wrong with the text itself', () => {
+    expect(readPredecessors('3, 3', then, then)).toEqual({ ok: false, error: { code: 'duplicate_row', at: '3' } });
+    expect(readPredecessors('9', then, then)).toEqual({ ok: false, error: { code: 'unknown_row', at: '9' } });
   });
 });
