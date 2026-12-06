@@ -12,13 +12,18 @@ export function setRequestOrg(orgId: string | null): void {
   currentOrg = orgId;
 }
 
+/** Headers that name the organisation, for plain HTTP requests made outside tRPC (uploads). */
+export function orgHeaders(): Record<string, string> {
+  return currentOrg ? { 'x-almodeer-org': currentOrg } : {};
+}
+
 export function createClient() {
   return createTRPCClient<AppRouter>({
     links: [
       httpBatchLink({
         url: `${API_URL}/trpc`,
         transformer: superjson,
-        headers: () => (currentOrg ? { 'x-almodeer-org': currentOrg } : {}),
+        headers: orgHeaders,
         fetch: (url, init) => fetch(url, { ...(init as RequestInit), credentials: 'include' }),
       }),
     ],

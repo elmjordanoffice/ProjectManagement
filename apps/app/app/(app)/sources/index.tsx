@@ -1,10 +1,17 @@
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { radius, space } from '@almodeer/tokens';
 import { pluralise } from '@almodeer/i18n';
-import { useDocuments } from '../../../src/screens/hooks';
+import { useDocuments, useReadingState } from '../../../src/screens/hooks';
+import { DocumentState } from '../../../src/screens/reading/DocumentState';
+import { ReadingPanel } from '../../../src/screens/reading/ReadingPanel';
+import { UploadSheet } from '../../../src/screens/reading/UploadSheet';
+import { useSession } from '../../../src/state/session';
 import { useTheme } from '../../../src/theme/ThemeProvider';
-import { Bento, BentoItem, EmptyState, ErrorState, Icon, PageHeader, PageSkeleton, Reveal, Tag, Text, Tile, web } from '../../../src/ui';
-import { FilesIcon, LockSimpleIcon } from '../../../src/ui/icons';
+import { Bento, BentoItem, Button, EmptyState, ErrorState, Icon, PageHeader, PageSkeleton, Reveal, Tag, Text, Tile, web } from '../../../src/ui';
+import { FilesIcon, LockSimpleIcon, UploadSimpleIcon } from '../../../src/ui/icons';
+
 
 const LINES = [0.92, 0.78, 0.86, 0.6, 0.9, 0.7, 0.82, 0.5];
 
@@ -84,30 +91,61 @@ function Paper({ locked, index }: { locked: boolean; index: number }) {
   );
 }
 
-/** The documents the project is built on, including ones the person can see exist but cannot read. */
+/**
+ * The documents the project is built on, including ones the person can see exist but cannot read.
+ * The project manager also adds documents here and asks Deputy to read them.
+ */
 export default function Sources() {
   const t = useTheme();
+  const router = useRouter();
+  const { project } = useSession();
   const documents = useDocuments();
+  const reading = useReadingState();
+  const params = useLocalSearchParams<{ add?: string }>();
+  const canManage = reading.data?.canManage === true;
+  const [adding, setAdding] = useState(false);
+
+  useEffect(() => {
+    if (params.add === '1' && canManage) {
+      setAdding(true);
+      router.setParams({ add: undefined });
+    }
+  }, [params.add, canManage, router]);
+
   if (documents.isPending) return <PageSkeleton rows={2} />;
   if (!documents.data) return <ErrorState onRetry={() => void documents.refetch()} detail={documents.error?.message} />;
+  const docs = documents.data;
+  const hasContract = docs.some((d) => d.kind === 'contract' && d.status !== 'refused' && d.status !== 'failed');
+  const add = () => setAdding(true);
   return (
     <View>
       <PageHeader
-        eyebrow={pluralise(t.locale, t.m.sources.documents, documents.data.length)}
+        eyebrow={pluralise(t.locale, t.m.sources.documents, docs.length)}
         title={t.m.sources.title}
         subtitle={t.m.sources.intro}
+        action={canManage && docs.length > 0 ? <Button label={t.m.sources.add} icon={UploadSimpleIcon} onPress={add} /> : undefined}
       />
-      {documents.data.length === 0 ? (
-        <EmptyState icon={FilesIcon} title={t.m.sources.emptyTitle} body={t.m.sources.emptyBody} />
+      {canManage && reading.data && docs.length > 0 ? (
+        <View style={{ marginBottom: space[6] }}>
+          <ReadingPanel state={reading.data} />
+        </View>
+      ) : null}
+      {docs.length === 0 ? (
+        canManage ? (
+          <EmptyState icon={FilesIcon} title={t.m.sources.emptyManagerTitle} body={t.m.sources.emptyManagerBody} action={{ label: t.m.sources.add, onPress: add }} />
+        ) : (
+          <EmptyState icon={FilesIcon} title={t.m.sources.emptyTitle} body={t.m.sources.emptyBody} />
+        )
       ) : (
         <View role="list">
           <Bento minColumn={280}>
-            {documents.data.map((d, i) => {
+            {docs.map((d, i) => {
               const readable = d.access === 'content';
+              const parsed = d.status === 'parsed';
               const facts = [
                 t.m.documentKinds[d.kind],
                 d.pageCount ? pluralise(t.locale, t.m.sources.pages, d.pageCount) : null,
-                readable ? pluralise(t.locale, t.m.sources.passages, d.passageCount) : t.m.sources.notShared,
+                !readable ? t.m.sources.notShared : parsed ? pluralise(t.locale, t.m.sources.passages, d.passageCount) : null,
               ].filter(Boolean);
               return (
                 <BentoItem key={d.id}>
@@ -133,6 +171,7 @@ export default function Sources() {
                           <Text variant="footnote" tone="muted">
                             {facts.join(' · ')}
                           </Text>
+                          <DocumentState doc={d} />
                         </View>
                       </Tile>
                     </Reveal>
@@ -143,6 +182,7 @@ export default function Sources() {
           </Bento>
         </View>
       )}
+      {canManage && project ? <UploadSheet open={adding} onClose={() => setAdding(false)} projectId={project.id} hasContract={hasContract} /> : null}
     </View>
   );
 }

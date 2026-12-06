@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { radius, space } from '@almodeer/tokens';
 import { interpolate, pluralise } from '@almodeer/i18n';
+import { openFileLink } from '../../../src/lib/files';
 import { errorCode, useTRPC } from '../../../src/lib/trpc';
+import { DocumentState } from '../../../src/screens/reading/DocumentState';
 import { useTheme } from '../../../src/theme/ThemeProvider';
-import { Button, Card, EmptyState, ErrorState, Icon, PageHeader, PageSkeleton, Tag, Text, TextField, domProps } from '../../../src/ui';
-import { ArrowLeftIcon, LockSimpleIcon, MagnifyingGlassIcon } from '../../../src/ui/icons';
+import { Button, Card, EmptyState, ErrorState, Icon, PageHeader, PageSkeleton, Tag, Text, TextField, domProps, useToast } from '../../../src/ui';
+import { ArrowLeftIcon, DownloadSimpleIcon, LockSimpleIcon, MagnifyingGlassIcon } from '../../../src/ui/icons';
 
 /** Splits text around every case-insensitive occurrence of the query, so matches can be marked. */
 function split(text: string, query: string): { text: string; match: boolean }[] {
@@ -34,7 +36,19 @@ export default function DocumentScreen() {
     documentId: string;
     passage?: string;
   }>();
-  const doc = useQuery(trpc.projects.document.queryOptions({ documentId }));
+  const toast = useToast();
+  const doc = useQuery(
+    trpc.projects.document.queryOptions(
+      { documentId },
+      { refetchInterval: (q) => (q.state.data?.status === 'uploaded' || q.state.data?.status === 'parsing' ? 2000 : false) },
+    ),
+  );
+  const download = useMutation(
+    trpc.projects.fileLink.mutationOptions({
+      onSuccess: (link) => void openFileLink(link.path),
+      onError: () => toast.error(t.m.sources.downloadFailed),
+    }),
+  );
   const [query, setQuery] = useState('');
   const q = query.trim();
 
@@ -92,9 +106,18 @@ export default function DocumentScreen() {
           .filter(Boolean)
           .join(' · ')}
         title={d.title}
+        action={
+          d.hasFile && d.access === 'content' ? (
+            <Button label={t.m.sources.download} icon={DownloadSimpleIcon} onPress={() => download.mutate({ documentId: d.id })} loading={download.isPending} />
+          ) : undefined
+        }
       />
       {d.access !== 'content' ? (
         <EmptyState icon={LockSimpleIcon} title={t.m.sources.notShared} body={t.m.sources.metadataOnly} />
+      ) : d.status !== 'parsed' ? (
+        <Card>
+          <DocumentState doc={d} />
+        </Card>
       ) : (
         <View style={{ gap: space[4] }}>
           <View style={{ maxWidth: 420 }}>

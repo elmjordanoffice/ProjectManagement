@@ -33,6 +33,8 @@ export interface CitationView {
   documentId: string;
   documentTitle: string;
   documentKind: DocumentKind;
+  /** The language of the passage's document, so the app marks the quote's language for screen readers. */
+  language: 'en' | 'ar';
   clauseRef: string | null;
   heading: string | null;
   page: number;
@@ -65,9 +67,9 @@ async function citationsFor(tx: Tx, type: 'contract_item' | 'finding' | 'questio
   if (ids.length === 0) return out;
   const rows = (
     await tx.execute<{
-      subject_id: string; passage_id: string; document_id: string; title: string; kind: DocumentKind; clause_ref: string | null;
+      subject_id: string; passage_id: string; document_id: string; title: string; kind: DocumentKind; language: 'en' | 'ar'; clause_ref: string | null;
       heading: string | null; page_start: number; quote: string; start_offset: number; end_offset: number; text: string;
-    }>(sql`select c.subject_id, c.passage_id, p.document_id, d.title, d.kind, p.clause_ref, p.heading, p.page_start, c.quote, c.start_offset, c.end_offset, p.text
+    }>(sql`select c.subject_id, c.passage_id, p.document_id, d.title, d.kind, d.language, p.clause_ref, p.heading, p.page_start, c.quote, c.start_offset, c.end_offset, p.text
            from citation c join passage p on p.id = c.passage_id join source_document d on d.id = p.document_id
            where c.subject_type = ${type} and c.subject_id = any(${sql.param(ids)}::uuid[])
            order by array_position(array['contract','annex','rfp','proposal','minutes','message','other','answer']::document_kind[], d.kind), d.created_at, p.ordinal, c.start_offset`)
@@ -75,7 +77,7 @@ async function citationsFor(tx: Tx, type: 'contract_item' | 'finding' | 'questio
   for (const r of rows) {
     const list = out.get(r.subject_id) ?? [];
     list.push({
-      passageId: r.passage_id, documentId: r.document_id, documentTitle: r.title, documentKind: r.kind, clauseRef: r.clause_ref,
+      passageId: r.passage_id, documentId: r.document_id, documentTitle: r.title, documentKind: r.kind, language: r.language, clauseRef: r.clause_ref,
       heading: r.heading, page: r.page_start, quote: r.quote, start: r.start_offset, end: r.end_offset, passageText: r.text,
     });
     out.set(r.subject_id, list);

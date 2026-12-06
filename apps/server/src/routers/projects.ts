@@ -135,8 +135,10 @@ export const projectsRouter = router({
       const doc = (
         await tx.execute<{
           id: string; project_id: string; kind: DocumentKind; title: string; language: 'en' | 'ar';
-          page_count: number | null; access: 'content' | 'metadata';
-        }>(sql`select id, project_id, kind, title, language, page_count, app.document_access(id) as access
+          page_count: number | null; access: 'content' | 'metadata'; status: DocumentStatus; refusal_reason: RefusalReason | null;
+          refusal_pages: number[]; has_file: boolean;
+        }>(sql`select id, project_id, kind, title, language, page_count, app.document_access(id) as access, status, refusal_reason,
+                      refusal_pages, file_key is not null as has_file
                from source_document where id = ${input.documentId}`)
       ).rows[0];
       if (!doc) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
@@ -147,7 +149,8 @@ export const projectsRouter = router({
       ).rows;
       return {
         id: doc.id, projectId: doc.project_id, kind: doc.kind, title: doc.title, language: doc.language,
-        pageCount: doc.page_count, access: doc.access,
+        pageCount: doc.page_count, access: doc.access, status: doc.status, refusalReason: doc.refusal_reason,
+        refusalPages: doc.refusal_pages, hasFile: doc.has_file,
         passages: passages.map((p) => ({ id: p.id, ordinal: p.ordinal, page: p.page_start, clauseRef: p.clause_ref, heading: p.heading, text: p.text })),
       };
     }),

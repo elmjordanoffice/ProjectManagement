@@ -39,10 +39,14 @@ export default defineConfig({
       FILE_STORAGE_DIR: path.resolve(here, '.data/files'),
       FILE_ENCRYPTION_KEY: Buffer.alloc(32, 5).toString('base64'),
       FILE_SIGNING_SECRET: 'e2e-signing-secret-that-is-long-enough',
+      // Deputy's reading replays hand-written answers (fixtures/demo-reading.ts), never a live model.
+      AI_PROVIDER: 'replay',
+      AI_MODEL: 'hand-written-e2e-fixture',
+      AI_RECORDINGS_DIR: path.resolve(here, '.data/ai'),
     },
   },
   projects: [
-    { name: 'journeys', testMatch: /journeys\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    { name: 'journeys', testMatch: /(journeys|reading)\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     // Axe measures the settled page: entrance animations fade cards in, and text caught mid-fade reads as low contrast.
     { name: 'accessibility', testMatch: /accessibility\.spec\.ts/, use: { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },

@@ -1,0 +1,145 @@
+import { expect, test } from '@playwright/test';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DEMO, USERS, heading, setLanguage, signInAs } from './helpers';
+
+/**
+ * Phase 1a journeys: the project manager asks Deputy to read the documents, reviews the facts,
+ * settles issues and answers questions, and adds documents. The server replays hand-written answers
+ * (fixtures/demo-reading.ts) through the real reading pipeline; no model is called.
+ *
+ * The reading runs first: an upload changes the documents, and with them what Deputy would read.
+ */
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+
+test('the project manager asks Deputy to read the documents and reviews what it read', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/');
+  // Today's next step leads to the reading.
+  await expect(page.getByRole('button', { name: 'Read the documents' })).toBeVisible();
+  await page.getByRole('button', { name: 'Read the documents' }).click();
+  await expect(heading(page, 'Sources')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Read the documents' }).click();
+  await expect(page.getByText('33 facts to review')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/4 open issues · 3 questions for you/)).toBeVisible();
+  await page.getByRole('button', { name: 'Review', exact: true }).click();
+
+  // The stack: one fact at a time beside its passage.
+  await expect(heading(page, 'Review')).toBeVisible();
+  await expect(page.getByText('0 of 33 reviewed')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: /Design, build, test and deploy the patient portal/ })).toBeVisible();
+  await expect(page.getByText('Clause 2.1').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByText('1 of 33 reviewed')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: /Integrate the portal with the hospital information system/ })).toBeVisible();
+
+  // Reject with a reason.
+  await page.getByRole('button', { name: 'Reject' }).click();
+  await page.getByRole('radio', { name: 'It repeats another fact' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Reject' }).click();
+  await expect(page.getByText('2 of 33 reviewed')).toBeVisible();
+
+  // Jump to the milestone whose date isn't in its quote: Deputy says to check it.
+  await page.getByRole('button', { name: /M4 Release for user acceptance testing/ }).click();
+  await expect(page.getByText('The date in this fact isn’t in the quoted words. Check it against the passage before you confirm.')).toBeVisible();
+
+  // Correct it: the date as read is kept beside the correction.
+  await page.getByRole('button', { name: 'Correct' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Date', { exact: true }).fill('2027-06-31');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog.getByText('Enter a real date as year-month-day, for example 2027-06-15.')).toBeVisible();
+  await dialog.getByLabel('Date', { exact: true }).fill('2027-06-15');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('3 of 33 reviewed')).toBeVisible();
+  await page.getByRole('button', { name: /M4 Release for user acceptance testing/ }).click();
+  await expect(page.getByText('Corrected').first()).toBeVisible();
+  const read = page.getByText('Deputy read', { exact: true }).locator('..');
+  await expect(read).toContainText('22 June 2027');
+
+  // Issues: settle the contradiction with a note.
+  await page.getByRole('radio', { name: /^Issues/ }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Two dates for the testing release' })).toBeVisible();
+  await page.getByRole('button', { name: 'Mark resolved' }).first().click();
+  await page.getByRole('dialog').getByLabel('How it was settled').fill('The client confirmed 15 June in the kick-off meeting.');
+  await page.getByRole('dialog').getByRole('button', { name: 'Mark resolved' }).click();
+  await expect(page.getByText('The client confirmed 15 June in the kick-off meeting.')).toBeVisible();
+
+  // Questions: an answer becomes a source of its own.
+  await page.getByRole('radio', { name: /^Questions/ }).click();
+  await page.getByLabel('Your answer').first().fill('15 June 2027, agreed with the client on 12 January.');
+  await page.getByRole('button', { name: 'Save answer' }).first().click();
+  await expect(page.getByText('Read the documents again to use your answers.')).toBeVisible();
+  await expect(page.getByText(/Answered on/)).toBeVisible();
+
+  // Today now points at the facts still waiting.
+  await page.goto('/');
+  await expect(page.getByText('30 facts from the documents are waiting for you.')).toBeVisible();
+});
+
+test('a cited passage opens the document at that passage', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/sources/review');
+  await page.getByRole('link', { name: /^Open in the document: Clause/ }).first().click();
+  await expect(page).toHaveURL(/\/sources\/[0-9a-f-]{36}\?passage=[0-9a-f-]{36}/);
+  await expect(page.getByRole('heading', { level: 1, name: /Services agreement|Annex B/ })).toBeVisible();
+});
+
+test('the project manager adds a Word file, which is processed into passages, and downloads the original', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/sources');
+  await page.getByRole('button', { name: 'Add a document' }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose a file' }).click();
+  await (await chooser).setFiles(path.join(root, 'packages/eval/fixtures/en-04-marketing-1.docx'));
+  await page.getByLabel('Title', { exact: true }).fill('Marketing services agreement');
+  await page.getByRole('radio', { name: 'Proposal', exact: true }).click();
+  await page.getByRole('button', { name: 'Add document' }).click();
+  await expect(page.getByText('Added. Almodeer is processing the file.')).toBeVisible();
+  const tile = page.getByRole('listitem').filter({ hasText: 'Marketing services agreement' });
+  await expect(tile.getByText(/passages/)).toBeVisible({ timeout: 30_000 });
+
+  await tile.getByRole('link').click();
+  await expect(heading(page, 'Marketing services agreement')).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download the original' }).click();
+  expect((await download).suggestedFilename()).toBe('en-04-marketing-1.docx');
+
+  // The same file again is recognised.
+  await page.goto('/sources');
+  await page.getByRole('button', { name: 'Add a document' }).click();
+  const again = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose a file' }).click();
+  await (await again).setFiles(path.join(root, 'packages/eval/fixtures/en-04-marketing-1.docx'));
+  await page.getByRole('button', { name: 'Add document' }).click();
+  await expect(page.getByText('This file is already in the project.')).toBeVisible();
+});
+
+test('a scanned PDF is refused, and says why', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/sources');
+  await page.getByRole('button', { name: 'Add a document' }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose a file' }).click();
+  await (await chooser).setFiles(path.join(root, 'packages/documents/test/fixtures/scan.pdf'));
+  await page.getByRole('radio', { name: 'Minutes' }).click();
+  await page.getByRole('button', { name: 'Add document' }).click();
+  const tile = page.getByRole('listitem').filter({ hasText: 'scan' });
+  await expect(tile.getByText('Couldn’t be read')).toBeVisible({ timeout: 30_000 });
+  await expect(tile.getByText(/This is a scanned or image-only file/)).toBeVisible();
+});
+
+test('only the project manager and co-manager see Deputy’s reading', async ({ page }) => {
+  // Yousef, a team member, reads in Arabic.
+  await signInAs(page, USERS.yousef.email);
+  await setLanguage(page.request, 'ar');
+  await page.goto('/sources');
+  await expect(heading(page, 'المصادر')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'أضف مستندًا' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'اقرأ المستندات' })).toHaveCount(0);
+  await page.goto('/sources/review');
+  await expect(page.getByText('لا يرى قراءة النائب إلا مدير المشروع ونائبه.')).toBeVisible();
+
+  // The server refuses too, whatever the app shows.
+  const res = await page.request.get(`/trpc/reading.items?input=${encodeURIComponent(JSON.stringify({ json: { projectId: DEMO.project } }))}`, {
+    headers: { 'x-almodeer-org': DEMO.org },
+  });
+  expect(res.status()).toBe(403);
+});

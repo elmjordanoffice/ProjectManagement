@@ -1,8 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { USERS, heading, presetLook, signInAs } from './helpers';
+import { USERS, ensureReading, heading, presetLook, signInAs } from './helpers';
 
-/** Automated accessibility checks (WCAG 2.2 AA rules in axe) on every Phase 0 screen, in both languages and appearances. */
+/** Automated accessibility checks (WCAG 2.2 AA rules in axe) on every screen, in both languages and appearances. */
 async function check(page: Page) {
   const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   const serious = result.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
@@ -15,7 +15,19 @@ const SCREENS: { path: string; title: { en: string; ar: string } }[] = [
   { path: '/promises', title: { en: 'Promises', ar: 'الوعود' } },
   { path: '/people', title: { en: 'People', ar: 'الأشخاص' } },
   { path: '/sources', title: { en: 'Sources', ar: 'المصادر' } },
+  { path: '/sources/review', title: { en: 'Review', ar: 'المراجعة' } },
+  { path: '/sources/review?tab=issues', title: { en: 'Review', ar: 'المراجعة' } },
+  { path: '/sources/review?tab=questions', title: { en: 'Review', ar: 'المراجعة' } },
 ];
+
+// The review screens need Deputy's reading (hand-written answers replayed, fixtures/demo-reading.ts).
+test.beforeAll(async ({ browser }) => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await signInAs(page, USERS.layla.email, '/');
+  await ensureReading(page.request);
+  await ctx.close();
+});
 
 for (const locale of ['en', 'ar'] as const) {
   for (const appearance of ['light', 'dark'] as const) {

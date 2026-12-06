@@ -15,7 +15,7 @@ test('signs in from the sign-in screen and lands on Today', async ({ page }) => 
   await expect(heading(page, 'Today')).toBeVisible();
   await expect(page.getByText('Qamar patient portal').first()).toBeVisible();
   await expect(page.getByText('Your role: Project manager')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Read the contract' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Read the documents' })).toBeVisible();
 });
 
 test('says plainly when Google or Microsoft sign-in is not set up', async ({ page }) => {

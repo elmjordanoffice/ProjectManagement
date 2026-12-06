@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 
@@ -9,10 +10,53 @@ export function useProject() {
   return useQuery(trpc.projects.get.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project }));
 }
 
+const POLL_MS = 2000;
+
+/** The project's documents. While a file is being processed, the list refreshes until it settles. */
 export function useDocuments() {
   const trpc = useTRPC();
   const { project } = useSession();
-  return useQuery(trpc.projects.documents.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project }));
+  return useQuery(
+    trpc.projects.documents.queryOptions(
+      { projectId: project?.id ?? '' },
+      {
+        enabled: !!project,
+        refetchInterval: (q) => (q.state.data?.some((d) => d.status === 'uploaded' || d.status === 'parsing') ? POLL_MS : false),
+      },
+    ),
+  );
+}
+
+/**
+ * Where Deputy's reading stands. While a file is processing or a reading runs, it refreshes; when a
+ * reading finishes, the facts, issues and questions are fetched again.
+ */
+export function useReadingState() {
+  const trpc = useTRPC();
+  const qc = useQueryClient();
+  const { project } = useSession();
+  const state = useQuery(
+    trpc.reading.state.queryOptions(
+      { projectId: project?.id ?? '' },
+      {
+        enabled: !!project,
+        refetchInterval: (q) => {
+          const d = q.state.data;
+          return d && (d.documents.pending > 0 || d.run?.status === 'queued' || d.run?.status === 'running') ? POLL_MS : false;
+        },
+      },
+    ),
+  );
+  const status = state.data?.run?.status;
+  const pending = state.data?.documents.pending ?? 0;
+  const seen = useRef({ status, pending });
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = { status, pending };
+    if ((before.status === 'queued' || before.status === 'running') && status !== before.status) void qc.invalidateQueries(trpc.reading.pathFilter());
+    if (before.pending > 0 && pending < before.pending) void qc.invalidateQueries(trpc.projects.documents.queryFilter());
+  }, [status, pending, qc, trpc]);
+  return state;
 }
 
 /** The contract, when the person may read its text. */

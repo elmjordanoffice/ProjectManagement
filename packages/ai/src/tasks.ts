@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { FINDING_KINDS, ITEM_FIELDS, SEVERITIES, itemTitle, type AnyItem, type ContractItemKind } from '@almodeer/domain';
 import { addUsage, NO_USAGE, type AiProvider, type Effort, type Usage } from './provider';
 import { EXTRACT_INSTRUCTION, issuesInstruction, PROMPT_VERSIONS, questionsInstruction, renderDocuments, SYSTEM, type RenderedDocuments, type SourceDocument, type TaskName } from './prompts';
-import { verifyFindings, verifyItems, verifyQuestions, type Rejection, type VerifiedFinding, type VerifiedItem, type VerifiedQuestion } from './verify';
+import { canonicalJson, verifyFindings, verifyItems, verifyQuestions, type Rejection, type VerifiedFinding, type VerifiedItem, type VerifiedQuestion } from './verify';
 
 const Citation = z.object({
   passage: z.string().describe('The id of the passage quoted, such as P12.'),
@@ -99,10 +99,13 @@ export async function extractContract(provider: AiProvider, rendered: RenderedDo
 export function describeItems(items: VerifiedItem[], rendered: RenderedDocuments): string {
   const shortId = new Map(Array.from(rendered.passages, ([id, p]) => [p.id, id]));
   if (items.length === 0) return '(none)';
+  // Canonical field order and sorted passage ids: items read back from the database must describe
+  // exactly as they did when first read, so recordings replay and the prompt cache holds.
   return items
     .map((item, i) => {
-      const where = item.citations.map((c) => shortId.get(c.passageId)).filter(Boolean).join(', ');
-      return `I${i + 1} ${item.kind}: ${itemTitle(item)} ${JSON.stringify(item.fields)} [${where}]`;
+      const ids = [...new Set(item.citations.map((c) => shortId.get(c.passageId)).filter((id): id is string => Boolean(id)))];
+      const where = ids.sort((a, b) => Number(a.slice(1)) - Number(b.slice(1))).join(', ');
+      return `I${i + 1} ${item.kind}: ${itemTitle(item)} ${canonicalJson(item.fields)} [${where}]`;
     })
     .join('\n');
 }

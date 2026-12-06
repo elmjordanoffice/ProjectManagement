@@ -61,3 +61,8 @@ jobs:
 
       - name: Browser journeys and accessibility
         run: pnpm e2e
+
+      # Replays recorded model responses. It fails until recordings exist: they are made by a live
+      # run with ANTHROPIC_API_KEY (pnpm --filter @almodeer/eval eval:record), then committed.
+      - name: Contract reading evaluation (recorded responses)
+        run: pnpm eval

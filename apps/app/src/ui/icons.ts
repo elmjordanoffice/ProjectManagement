@@ -42,3 +42,8 @@ export { ArrowUpRightIcon } from 'phosphor-react-native/src/icons/ArrowUpRight';
 export { CalendarDotsIcon } from 'phosphor-react-native/src/icons/CalendarDots';
 export { CheckCircleIcon } from 'phosphor-react-native/src/icons/CheckCircle';
 export { QuotesIcon } from 'phosphor-react-native/src/icons/Quotes';
+export { UploadSimpleIcon } from 'phosphor-react-native/src/icons/UploadSimple';
+export { DownloadSimpleIcon } from 'phosphor-react-native/src/icons/DownloadSimple';
+export { PencilSimpleIcon } from 'phosphor-react-native/src/icons/PencilSimple';
+export { ArrowCounterClockwiseIcon } from 'phosphor-react-native/src/icons/ArrowCounterClockwise';
+export { QuestionIcon } from 'phosphor-react-native/src/icons/Question';

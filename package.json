@@ -15,7 +15,8 @@
     "dev:server": "pnpm --filter @almodeer/server dev",
     "dev:app": "pnpm --filter @almodeer/app web",
     "build:web": "pnpm --filter @almodeer/app build:web",
-    "e2e": "pnpm --filter @almodeer/e2e test"
+    "e2e": "pnpm --filter @almodeer/e2e test",
+    "eval": "pnpm --filter @almodeer/eval eval"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

@@ -1,15 +1,18 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { USERS, presetLook, signInAs } from './helpers';
+import { USERS, ensureReading, presetLook, signInAs } from './helpers';
 
 /**
  * The screenshot matrix for the screen review (docs/design-system.md section 12): every screen at
  * phone, tablet and desktop sizes, in English and Arabic, in light and dark appearance.
  * Run with `pnpm --filter @almodeer/e2e screenshots`; set SHOTS_DIR to write elsewhere.
+ *
+ * The review screens show the HAND-WRITTEN test answers in fixtures/demo-reading.ts, replayed through
+ * the real reading pipeline. They are not model output.
  */
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const OUT = process.env.SHOTS_DIR ?? path.join(root, 'docs/design-review/phase-0/after');
+const OUT = process.env.SHOTS_DIR ?? path.join(root, 'docs/design-review/phase-1a/after');
 
 const SIZES = {
   phone: { width: 390, height: 844 },
@@ -61,10 +64,69 @@ const SHOTS: Shot[] = [
       await p.keyboard.press('Control+j');
       // The Today tile says the same thing, so look inside the panel (a side panel when wide, a sheet on a phone).
       const panel = p.locator('[role="complementary"], [role="dialog"]');
-      await expect(panel.getByText(ar ? /يبدأ العمل على هذا المشروع/ : /It starts on this project/)).toBeVisible();
+      await expect(panel.getByText(ar ? /يقرأ النائب المستندات حين/ : /Deputy reads the documents when/)).toBeVisible();
+    },
+  },
+  {
+    name: 'upload',
+    signedIn: true,
+    path: '/sources?add=1',
+    ready: (p, ar) => expect(p.getByRole('heading', { name: ar ? 'أضف مستندًا' : 'Add a document', level: 2 })).toBeVisible(),
+  },
+  {
+    name: 'review',
+    signedIn: true,
+    path: '/sources/review',
+    ready: async (p, ar) => {
+      await h1(p, 'Review', 'المراجعة', ar);
+      await expect(p.getByRole('progressbar')).toBeVisible();
+    },
+  },
+  {
+    name: 'review-all',
+    signedIn: true,
+    path: '/sources/review',
+    ready: async (p, ar) => {
+      await h1(p, 'Review', 'المراجعة', ar);
+      await p.getByRole('radio', { name: ar ? 'الكل' : 'All', exact: true }).click();
+      await expect(p.getByRole('progressbar')).toBeVisible();
+    },
+  },
+  {
+    name: 'review-correct',
+    signedIn: true,
+    path: '/sources/review',
+    ready: async (p, ar) => {
+      await h1(p, 'Review', 'المراجعة', ar);
+      await p.getByRole('button', { name: ar ? 'صحِّح' : 'Correct', exact: true }).click();
+      await expect(p.getByRole('heading', { name: ar ? 'صحّح هذه المعلومة' : 'Correct this fact', level: 2 })).toBeVisible();
+    },
+  },
+  {
+    name: 'review-issues',
+    signedIn: true,
+    path: '/sources/review?tab=issues',
+    ready: (p) => expect(p.getByRole('heading', { level: 2, name: 'Two dates for the testing release' })).toBeVisible(),
+  },
+  {
+    name: 'review-questions',
+    signedIn: true,
+    path: '/sources/review?tab=questions',
+    ready: async (p, ar) => {
+      await h1(p, 'Review', 'المراجعة', ar);
+      await expect(p.getByText(/Annex A/).first()).toBeVisible();
     },
   },
 ];
+
+// Deputy's reading has to exist before the review screens can be shot.
+test.beforeAll(async ({ browser }) => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await signInAs(page, USERS.layla.email, '/');
+  await ensureReading(page.request);
+  await ctx.close();
+});
 
 for (const shot of SHOTS) {
   for (const [size, viewport] of Object.entries(SIZES)) {

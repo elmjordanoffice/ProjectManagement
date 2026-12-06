@@ -9,7 +9,7 @@ import { aiFromEnv } from './config';
 import { renderDocuments, type SourceDocument } from './prompts';
 import { AiError, type AiProvider, type AiRequest, type AiResponse } from './provider';
 import { RecordingProvider, ReplayProvider } from './replay';
-import { ExtractOutput, readDocuments, type ExtractOutput as Extracted } from './tasks';
+import { describeItems, ExtractOutput, readDocuments, type ExtractOutput as Extracted } from './tasks';
 import { verifyFindings, verifyItems, verifyQuestions } from './verify';
 
 const DOCS: SourceDocument[] = [
@@ -41,6 +41,19 @@ describe('renderDocuments', () => {
     expect(rendered.text).toContain('[P1] Clause 4.3 · Deliverables · Page 2\nThe release for user acceptance testing is due on 15 June 2027.');
     expect(rendered.text).toContain('Document D2: "Annex B" (annex, English)');
     expect(renderDocuments(DOCS).text).toBe(rendered.text);
+  });
+});
+
+describe('describeItems', () => {
+  it('describes an item the same way whatever order its fields and citations come back in', () => {
+    const rendered = renderDocuments(DOCS);
+    const cite = (passageId: string) => ({ passageId, documentId: 'doc-contract', quote: 'x', start: 0, end: 1 });
+    const fields = { trigger: 'Each valid invoice', amount: null, currency: null, percentage: null, daysToPay: 45 };
+    const reordered = { daysToPay: 45, percentage: null, currency: null, amount: null, trigger: 'Each valid invoice' };
+    const a = describeItems([{ kind: 'payment_term', fields, citations: [cite('p-82'), cite('p-83')], needsConfirmation: null }], rendered);
+    const b = describeItems([{ kind: 'payment_term', fields: reordered, citations: [cite('p-83'), cite('p-82'), cite('p-83')], needsConfirmation: null }], rendered);
+    expect(b).toBe(a);
+    expect(a).toContain('[P2, P3]');
   });
 });
 

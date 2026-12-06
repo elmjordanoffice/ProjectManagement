@@ -1,9 +1,9 @@
 import { View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { identityFor, partyColor, radius, space } from '@almodeer/tokens';
 import { formatDate, formatNumber, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import { STAGES, localDate, positionIn, timeline } from '@almodeer/domain';
-import { useDocuments, usePeople, useProject, useReadableContract } from '../../src/screens/hooks';
+import { useDocuments, usePeople, useProject, useReadableContract, useReadingState } from '../../src/screens/hooks';
 import { useShell } from '../../src/shell/ShellContext';
 import { useSession } from '../../src/state/session';
 import { useTheme } from '../../src/theme/ThemeProvider';
@@ -110,6 +110,27 @@ function Track({ startsOn, finishesOn, today, months }: { startsOn: string; fini
 }
 
 /** Today: a greeting, the one thing to do next, and where the project stands at a glance. */
+type ReadingState = NonNullable<ReturnType<typeof useReadingState>['data']>;
+
+/** The project manager's next step while the documents are added, read and reviewed; null once that work is done. */
+function managerNext(
+  t: ReturnType<typeof useTheme>,
+  r: ReadingState,
+  docs: { kind: string; status: string }[],
+): { title: string; why: string; href: Href } | null {
+  const m = t.m.today;
+  if (!docs.some((d) => d.kind === 'contract' && d.status !== 'refused' && d.status !== 'failed')) return { title: m.addContract, why: m.addContractWhy, href: '/sources?add=1' };
+  const run = r.run;
+  if (run?.status === 'queued' || run?.status === 'running') return { title: m.seeReading, why: m.seeReadingWhy, href: '/sources' };
+  if (run?.status === 'failed') return { title: m.readingStopped, why: m.readingStoppedWhy, href: '/sources' };
+  if (!r.counts) return r.ai.available && r.documents.parsed > 0 && r.documents.pending === 0 ? { title: m.startReading, why: m.startReadingWhy, href: '/sources' } : null;
+  const c = r.counts;
+  if (c.proposed > 0) return { title: m.reviewFacts, why: pluralise(t.locale, m.reviewFactsWhy, c.proposed), href: '/sources/review' };
+  if (c.findingsOpen > 0) return { title: m.reviewIssues, why: pluralise(t.locale, m.reviewIssuesWhy, c.findingsOpen), href: '/sources/review?tab=issues' };
+  if (c.questionsOpen > 0) return { title: m.answerQuestions, why: pluralise(t.locale, m.answerQuestionsWhy, c.questionsOpen), href: '/sources/review?tab=questions' };
+  return null;
+}
+
 export default function Today() {
   const t = useTheme();
   const router = useRouter();
@@ -119,6 +140,7 @@ export default function Today() {
   const documents = useDocuments();
   const people = usePeople();
   const contract = useReadableContract();
+  const reading = useReadingState();
   const pending = session.me.pending;
   const now = new Date();
   const eyebrow = `${t.m.today.title} · ${formatDate(t.locale, now, 'full', 'local')}`;
@@ -146,7 +168,10 @@ export default function Today() {
         role: t.m.orgRoles[session.orgRole],
       });
   const guest = p.myRole === 'client_rep' || p.myRole === 'vendor_rep';
-  const next = contract
+  const managerStep = reading.data?.canManage ? managerNext(t, reading.data, documents.data ?? []) : null;
+  const next = managerStep
+    ? { title: managerStep.title, why: managerStep.why, go: () => router.push(managerStep.href) }
+    : contract
     ? {
         title: t.m.today.readContract,
         why: t.m.today.readContractWhy,
