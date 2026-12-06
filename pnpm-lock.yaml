@@ -195,9 +195,15 @@ importers:
       '@almodeer/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@almodeer/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@almodeer/schedule':
         specifier: workspace:*
         version: link:../../packages/schedule
+      '@expo-google-fonts/ibm-plex-sans-arabic':
+        specifier: ^0.4.2
+        version: 0.4.2
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@4.13.23)
@@ -210,12 +216,18 @@ importers:
       better-auth:
         specifier: 1.7.29
         version: 1.7.29(@opentelemetry/api@1.10.0)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.15)))
+      docx:
+        specifier: ^9.16.2
+        version: 9.16.2
       hono:
         specifier: ^4.13.23
         version: 4.13.23
       pg:
         specifier: ^8.23.1
         version: 8.23.1
+      playwright-core:
+        specifier: 1.63.0
+        version: 1.63.0
       superjson:
         specifier: ^2.2.7
         version: 2.2.7

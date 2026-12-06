@@ -995,6 +995,14 @@ export const en = {
     exportFailed: 'The file couldn’t be prepared. Try again.',
     nextStep: 'Next',
     kickoff: 'Kickoff drafts',
+    labels: {
+      clause: 'Clause {ref}',
+      documentClause: '{title}, clause {ref}',
+      documentPage: '{title}, page {page}',
+      manual: 'Added by the project manager',
+      answer: 'The project manager’s answer',
+    },
+    daysToPay: plural({ one: 'Paid within 1 day', other: 'Paid within {count} days' }),
   },
   secondOpinion: {
     title: 'Second opinion',
@@ -1049,6 +1057,7 @@ export const en = {
     markSentBody: 'Do this once you have sent it from your own email. It counts as raising the open issues with the client.',
     sentOn: 'Marked as sent on {date} by {name}',
     draftOnly: 'Draft. Not sent.',
+    unverified: 'Check before you use it: {values}. These are not in the confirmed facts or the charter.',
   },
   readinessReasons: {
     reading_not_done: 'The documents haven’t been read yet.',

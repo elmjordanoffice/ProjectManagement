@@ -317,17 +317,25 @@ end $$;
 -- read the documents. Null for anyone else.
 create function app.readiness_evidence(p uuid) returns jsonb
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  -- The latest completed reading is the one under review; earlier readings were replaced by it.
+  with latest as (
+    select r.id from public.extraction_run r
+    where r.project_id = p and r.org_id = app.org_id() and r.status = 'succeeded'
+    order by r.finished_at desc nulls last, r.id desc limit 1),
+  items as (
+    select i.review_status from public.contract_item i
+    where i.project_id = p and i.org_id = app.org_id() and (i.run_id = (select id from latest) or i.origin = 'manual'))
   select case when not app.sees_readiness(p) then null else jsonb_build_object(
     'reading', jsonb_build_object(
-      'finished', exists (select 1 from public.extraction_run r where r.project_id = p and r.org_id = app.org_id() and r.status = 'succeeded'),
-      'proposed', (select count(*) from public.contract_item i where i.project_id = p and i.org_id = app.org_id() and i.review_status = 'proposed'),
-      'confirmed', (select count(*) from public.contract_item i where i.project_id = p and i.org_id = app.org_id() and i.review_status in ('confirmed', 'corrected'))),
+      'finished', exists (select 1 from latest),
+      'proposed', (select count(*) from items where review_status = 'proposed'),
+      'confirmed', (select count(*) from items where review_status in ('confirmed', 'corrected'))),
     'findings', jsonb_build_object(
-      'open', (select count(*) from public.finding f where f.project_id = p and f.org_id = app.org_id() and f.status = 'open'),
-      'total', (select count(*) from public.finding f where f.project_id = p and f.org_id = app.org_id())),
+      'open', (select count(*) from public.finding f where f.run_id = (select id from latest) and f.status = 'open'),
+      'total', (select count(*) from public.finding f where f.run_id = (select id from latest))),
     'questions', jsonb_build_object(
-      'open', (select count(*) from public.question q where q.project_id = p and q.org_id = app.org_id() and q.status = 'open'),
-      'total', (select count(*) from public.question q where q.project_id = p and q.org_id = app.org_id())),
+      'open', (select count(*) from public.question q where q.run_id = (select id from latest) and q.status = 'open'),
+      'total', (select count(*) from public.question q where q.run_id = (select id from latest))),
     'sponsorNamed', exists (select 1 from public.project_member m where m.project_id = p and m.org_id = app.org_id() and m.role = 'sponsor'),
     'clientEmailSent', exists (select 1 from public.kickoff_draft k where k.project_id = p and k.org_id = app.org_id() and k.kind = 'client_email' and k.sent_at is not null),
     'approved', coalesce((

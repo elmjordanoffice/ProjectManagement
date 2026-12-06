@@ -1,0 +1,142 @@
+/**
+ * What the project holds that plans are drafted from: the confirmed facts of the latest reading
+ * (and facts the manager added), the manager's answers, the issues found, the people on the
+ * project and the Project plan's milestones. Read under the caller's row-level security, so only
+ * a manager or co-manager can build it.
+ */
+import { randomUUID } from 'node:crypto';
+import { sql, type Tx } from '@almodeer/db';
+import type { DeputyBrief } from '@almodeer/ai';
+import {
+  CONTRACT_ITEM_KINDS,
+  parseItem,
+  type BriefFact,
+  type BriefPerson,
+  type ComposeWords,
+  type ContractItemKind,
+  type DocumentKind,
+  type FindingKind,
+  type FindingStatus,
+  type PartyKind,
+  type ProjectRole,
+  type Severity,
+} from '@almodeer/domain';
+import { formatMoney, formatPercent, interpolate, messages, pluralise, type Locale } from '@almodeer/i18n';
+import { loadSnapshot } from '../routers/plan';
+
+/** Ids for entries inside a plan. */
+export const newEntryId = () => randomUUID();
+
+/** The latest completed reading: the one under review. */
+export async function latestReading(tx: Tx, projectId: string): Promise<string | null> {
+  const rows = await tx.execute<{ id: string }>(
+    sql`select id from extraction_run where project_id = ${projectId} and status = 'succeeded' order by finished_at desc nulls last, id desc limit 1`,
+  );
+  return rows.rows[0]?.id ?? null;
+}
+
+interface FactSource {
+  clause: string | null;
+  page: number;
+  title: string;
+  kind: DocumentKind;
+}
+
+/** How a fact's source reads in a plan, in the plan's language: "Clause 4.3", "Annex B, clause 2". */
+export function factLabel(source: FactSource | null, locale: Locale): string {
+  const labels = messages(locale).plans.labels;
+  if (!source) return labels.manual;
+  if (source.kind === 'answer') return labels.answer;
+  if (source.clause) return source.kind === 'contract' ? interpolate(labels.clause, { ref: source.clause }) : interpolate(labels.documentClause, { title: source.title, ref: source.clause });
+  return interpolate(labels.documentPage, { title: source.title, page: source.page });
+}
+
+const ROLE_ORDER: ProjectRole[] = ['manager', 'co_manager', 'sponsor', 'client_rep', 'vendor_rep', 'team', 'observer'];
+const PARTY_ORDER: PartyKind[] = ['internal', 'sponsor', 'client', 'vendor', 'partner'];
+
+/** How many confirmed facts the plans can be drafted from. */
+export async function confirmedFactCount(tx: Tx, projectId: string): Promise<number> {
+  const run = await latestReading(tx, projectId);
+  const rows = await tx.execute<{ n: number }>(
+    sql`select count(*)::int as n from contract_item
+        where project_id = ${projectId} and review_status in ('confirmed', 'corrected') and (run_id = ${run} or origin = 'manual')`,
+  );
+  return rows.rows[0]?.n ?? 0;
+}
+
+export async function loadBrief(tx: Tx, projectId: string, userId: string, language: Locale, pinnedToday: string | undefined): Promise<DeputyBrief> {
+  const run = await latestReading(tx, projectId);
+  const project = (
+    await tx.execute<{ name: string; code: string; starts_on: string | null; finishes_on: string | null; currency: string; client: string | null }>(
+      sql`select p.name, p.code, p.starts_on::text, p.finishes_on::text, p.currency,
+                 (select pa.name from party pa where pa.project_id = p.id and pa.kind = 'client' order by pa.created_at limit 1) as client
+          from project p where p.id = ${projectId}`,
+    )
+  ).rows[0];
+  if (!project) throw new Error('project.not_found');
+
+  const factRows = (
+    await tx.execute<{ id: string; kind: ContractItemKind; fields: unknown; source: FactSource | null }>(
+      sql`select ci.id, ci.kind, ci.fields,
+                 (select json_build_object('clause', p.clause_ref, 'page', p.page_start, 'title', d.title, 'kind', d.kind)
+                  from citation c join passage p on p.id = c.passage_id join source_document d on d.id = p.document_id
+                  where c.subject_type = 'contract_item' and c.subject_id = ci.id
+                  order by array_position(array['contract','annex','rfp','proposal','minutes','message','other','answer']::document_kind[], d.kind), p.ordinal, c.start_offset
+                  limit 1) as source
+          from contract_item ci
+          where ci.project_id = ${projectId} and ci.review_status in ('confirmed', 'corrected') and (ci.run_id = ${run} or ci.origin = 'manual')
+          order by array_position(${sql.param(CONTRACT_ITEM_KINDS)}::text[], ci.kind::text), ci.origin = 'manual', ci.ordinal, ci.id`,
+    )
+  ).rows;
+  const facts: BriefFact[] = factRows.map((r) => ({ id: r.id, ...parseItem(r.kind, r.fields), label: factLabel(r.source, language) }) as BriefFact);
+
+  const people: BriefPerson[] = (
+    await tx.execute<{ id: string; name: string; organisation: string; party_kind: PartyKind; role_title: string | null; project_role: ProjectRole | null }>(
+      sql`select pe.id, pe.name, pa.name as organisation, pa.kind as party_kind, pe.role_title, pm.role as project_role
+          from person pe join party pa on pa.id = pe.party_id
+          left join project_member pm on pm.person_id = pe.id and pm.project_id = pe.project_id
+          where pe.project_id = ${projectId}
+          order by coalesce(array_position(${sql.param(ROLE_ORDER)}::text[], pm.role::text), 99),
+                   array_position(${sql.param(PARTY_ORDER)}::text[], pa.kind::text), pe.name, pe.id`,
+    )
+  ).rows.map((r) => ({ id: r.id, name: r.name, organisation: r.organisation, partyKind: r.party_kind, roleTitle: r.role_title, projectRole: r.project_role }));
+
+  const answers = run
+    ? (
+        await tx.execute<{ id: string; question: string; answer: string }>(
+          sql`select id, text as question, answer from question where run_id = ${run} and status = 'answered' and answer is not null order by ordinal, id`,
+        )
+      ).rows
+    : [];
+  const findings = run
+    ? (
+        await tx.execute<{ id: string; kind: FindingKind; severity: Severity; status: FindingStatus; title: string; explanation: string }>(
+          sql`select id, kind, severity, status, title, explanation from finding where run_id = ${run} order by ordinal, id`,
+        )
+      ).rows
+    : [];
+
+  const snapshot = await loadSnapshot(tx, projectId, userId, pinnedToday);
+  const milestones = snapshot.tasks.filter((t) => t.milestone).map((t) => ({ name: t.name, deadline: t.deadline, planned: t.finish }));
+
+  return {
+    language,
+    project: { name: project.name, code: project.code, client: project.client, startsOn: project.starts_on, finishesOn: project.finishes_on, currency: project.currency },
+    facts,
+    people,
+    milestones,
+    answers,
+    findings,
+  };
+}
+
+/** The few words composed cells need, in the plan's language. */
+export function composeWords(locale: Locale, currency: string): ComposeWords {
+  const m = messages(locale);
+  return {
+    percent: (value) => formatPercent(locale, value / 100),
+    amount: (value, c) => formatMoney(locale, value, c ?? currency),
+    daysToPay: (days) => pluralise(locale, m.plans.daysToPay, days, { count: days }),
+    role: (role) => m.projectRoles[role],
+  };
+}

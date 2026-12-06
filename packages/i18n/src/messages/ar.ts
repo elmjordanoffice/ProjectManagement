@@ -1040,6 +1040,21 @@ export const ar: Messages = {
     exportFailed: 'تعذّر تجهيز الملف. حاول مرة أخرى.',
     nextStep: 'التالي',
     kickoff: 'مسودات الانطلاق',
+    labels: {
+      clause: 'البند {ref}',
+      documentClause: '{title}، البند {ref}',
+      documentPage: '{title}، الصفحة {page}',
+      manual: 'أضافها مدير المشروع',
+      answer: 'إجابة مدير المشروع',
+    },
+    daysToPay: {
+      zero: 'تُدفع في اليوم نفسه',
+      one: 'تُدفع خلال يوم واحد',
+      two: 'تُدفع خلال يومين',
+      few: 'تُدفع خلال {count} أيام',
+      many: 'تُدفع خلال {count} يومًا',
+      other: 'تُدفع خلال {count} يوم',
+    },
   },
   secondOpinion: {
     title: 'الرأي الثاني',
@@ -1101,6 +1116,7 @@ export const ar: Messages = {
     markSentBody: 'افعل ذلك بعد أن ترسلها من بريدك. ويُعدّ ذلك عرضًا للملاحظات المفتوحة على العميل.',
     sentOn: 'عُلّمت مُرسَلة في {date}، علّمها {name}',
     draftOnly: 'مسودة لم تُرسَل.',
+    unverified: 'تحقّق قبل الاستخدام: {values}. هذه القيم لا ترد في الحقائق المؤكدة ولا في الميثاق.',
   },
   readinessReasons: {
     reading_not_done: 'لم تُقرأ المستندات بعد.',
