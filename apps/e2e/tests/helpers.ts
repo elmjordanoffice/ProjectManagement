@@ -59,7 +59,7 @@ export async function setLanguage(request: APIRequestContext, locale: 'en' | 'ar
 
 /**
  * Makes sure the demo project has a finished reading, asking for one in English if needed. The
- * end-to-end server replays hand-written answers (fixtures/demo-reading.ts), not a model.
+ * end-to-end server answers from hand-written fixtures (fixtures/demo-reading.ts), not a model.
  */
 export async function ensureReading(request: APIRequestContext): Promise<void> {
   const state = () => trpc<ReadingState>(request, 'reading.state', { projectId: DEMO.project }, 'query');

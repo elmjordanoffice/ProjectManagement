@@ -9,7 +9,7 @@ import { USERS, ensureReading, presetLook, signInAs } from './helpers';
  * Run with `pnpm --filter @almodeer/e2e screenshots`; set SHOTS_DIR to write elsewhere, and SHOTS to a
  * comma-separated list of shot names to take only those.
  *
- * The review screens show the HAND-WRITTEN test answers in fixtures/demo-reading.ts, replayed through
+ * The review screens show the HAND-WRITTEN test answers in fixtures/demo-reading.ts, served through
  * the real reading pipeline. They are not model output.
  */
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');

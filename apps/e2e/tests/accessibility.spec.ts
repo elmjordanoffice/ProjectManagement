@@ -25,7 +25,7 @@ const SCREENS: { path: string; title: { en: string; ar: string } }[] = [
   { path: '/documents/review?tab=questions', title: { en: 'Review', ar: 'المراجعة' } },
 ];
 
-// The review screens need Deputy's reading (hand-written answers replayed, fixtures/demo-reading.ts).
+// The review screens need Deputy's reading (hand-written answers, fixtures/demo-reading.ts).
 test.beforeAll(async ({ browser }) => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();

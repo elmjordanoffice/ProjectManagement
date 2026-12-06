@@ -39,10 +39,9 @@ export default defineConfig({
       FILE_STORAGE_DIR: path.resolve(here, '.data/files'),
       FILE_ENCRYPTION_KEY: Buffer.alloc(32, 5).toString('base64'),
       FILE_SIGNING_SECRET: 'e2e-signing-secret-that-is-long-enough',
-      // Deputy's reading replays hand-written answers (fixtures/demo-reading.ts), never a live model.
-      AI_PROVIDER: 'replay',
-      AI_MODEL: 'hand-written-e2e-fixture',
-      AI_RECORDINGS_DIR: path.resolve(here, '.data/ai'),
+      // Deputy answers from hand-written fixtures (fixtures/index.ts), never a live model.
+      AI_PROVIDER: 'fixture',
+      AI_FIXTURES: path.resolve(here, 'fixtures/index.ts'),
       // The demo plan is dated around this day, so late tasks, this week's work and the workload stay the same in every run.
       ALMODEER_TODAY: '2027-03-10',
     },

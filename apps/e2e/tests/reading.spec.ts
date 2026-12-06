@@ -5,7 +5,7 @@ import { DEMO, USERS, heading, setLanguage, signInAs } from './helpers';
 
 /**
  * Phase 1a journeys: the project manager asks Deputy to read the documents, reviews the facts,
- * settles issues and answers questions, and adds documents. The server replays hand-written answers
+ * settles issues and answers questions, and adds documents. The server serves hand-written answers
  * (fixtures/demo-reading.ts) through the real reading pipeline; no model is called.
  *
  * The reading runs first: an upload changes the documents, and with them what Deputy would read.

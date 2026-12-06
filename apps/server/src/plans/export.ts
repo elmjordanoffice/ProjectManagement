@@ -16,6 +16,7 @@ import {
   HeadingLevel,
   Packer,
   PageNumber,
+  PageOrientation,
   Paragraph,
   ShadingType,
   Table,
@@ -87,7 +88,12 @@ export interface ExportDoc {
   meta: string[];
   sections: { heading: string; blocks: ExportBlock[] }[];
   footer: string;
+  /** Printed across the page, for a table too wide to read upright (a matrix with many people). */
+  landscape: boolean;
 }
+
+/** Tables with more columns than this are printed in a smaller type, across the page. */
+const WIDE_TABLE = 8;
 
 export interface ExportSource {
   kind: PlanKind;
@@ -192,6 +198,7 @@ export function layoutPlan(src: ExportSource, language: Locale): ExportDoc {
     ],
     sections,
     footer: m.exports.preparedWith,
+    landscape: sections.some((s) => s.blocks.some((b) => b.type === 'table' && b.header.length > WIDE_TABLE)),
   };
 }
 
@@ -218,13 +225,13 @@ function run(text: string, rtl: boolean, opts: { bold?: boolean; color?: string;
   });
 }
 
-function para(text: string, base: 'ltr' | 'rtl', opts: { bold?: boolean; color?: string; size?: number; heading?: (typeof HeadingLevel)[keyof typeof HeadingLevel]; bullet?: boolean; after?: number } = {}) {
+function para(text: string, base: 'ltr' | 'rtl', opts: { bold?: boolean; color?: string; size?: number; heading?: (typeof HeadingLevel)[keyof typeof HeadingLevel]; bullet?: boolean; before?: number; after?: number } = {}) {
   const rtl = textDirection(text, base) === 'rtl';
   return new Paragraph({
     bidirectional: rtl,
     heading: opts.heading,
     bullet: opts.bullet ? { level: 0 } : undefined,
-    spacing: { after: opts.after ?? 120 },
+    spacing: { before: opts.before ?? 0, after: opts.after ?? 120 },
     children: [run(text, rtl, opts)],
   });
 }
@@ -261,7 +268,7 @@ export async function renderDocx(doc: ExportDoc): Promise<Buffer> {
     ...doc.meta.map((line) => para(line, base, { color: MUTED, size: 19, after: 40 })),
   ];
   for (const section of doc.sections) {
-    children.push(para(section.heading, base, { heading: HeadingLevel.HEADING_1, bold: true, size: 28, after: 100 }));
+    children.push(para(section.heading, base, { heading: HeadingLevel.HEADING_1, bold: true, size: 28, before: 280, after: 100 }));
     for (const block of section.blocks) {
       switch (block.type) {
         case 'paragraph':
@@ -289,7 +296,12 @@ export async function renderDocx(doc: ExportDoc): Promise<Buffer> {
     styles: { default: { document: { run: { font: { ascii: 'Calibri', hAnsi: 'Calibri', cs: 'Arial' } } } } },
     sections: [
       {
-        properties: { page: { margin: { top: 1134, bottom: 1134, left: 1077, right: 1077 } } },
+        properties: {
+          page: {
+            size: { orientation: doc.landscape ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT },
+            margin: { top: 1134, bottom: 1134, left: 1077, right: 1077 },
+          },
+        },
         footers: {
           default: new Footer({
             children: [
@@ -343,7 +355,7 @@ export function renderHtml(doc: ExportDoc): string {
             case 'list':
               return `<ul>${b.items.map((i) => `<li dir="${dir(i.text)}">${escapeHtml(i.text)}${sources(i.sources)}</li>`).join('')}</ul>`;
             case 'table':
-              return `<table><thead><tr>${b.header.map((h) => `<th dir="${dir(h)}">${escapeHtml(h)}</th>`).join('')}</tr></thead><tbody>${b.rows
+              return `<table${b.header.length > WIDE_TABLE ? ' class="wide"' : ''}><thead><tr>${b.header.map((h) => `<th dir="${dir(h)}">${escapeHtml(h)}</th>`).join('')}</tr></thead><tbody>${b.rows
                 .map((r) => `<tr>${r.map((c) => `<td dir="${dir(c)}">${escapeHtml(c)}</td>`).join('')}</tr>`)
                 .join('')}</tbody></table>`;
             case 'note':
@@ -356,7 +368,7 @@ export function renderHtml(doc: ExportDoc): string {
     .join('');
   return `<!doctype html><html lang="${doc.language}" dir="${base}"><head><meta charset="utf-8"><title>${escapeHtml(doc.title)}</title><style>
 ${fonts()}
-@page{size:A4;margin:18mm 17mm 20mm}
+@page{size:A4${doc.landscape ? ' landscape' : ''};margin:18mm 17mm 20mm}
 *{box-sizing:border-box}
 body{margin:0;font-family:'Plex Arabic',sans-serif;font-size:10.5pt;line-height:1.6;color:#${INK}}
 h1{font-size:22pt;font-weight:600;margin:0 0 6pt}
@@ -371,6 +383,8 @@ table{width:100%;border-collapse:collapse;margin:4pt 0 8pt;font-size:9.5pt}
 th,td{border:1px solid #${RULE};padding:4pt 6pt;vertical-align:top;text-align:start}
 th{background:#${HEAD_FILL};font-weight:600}
 tr{break-inside:avoid}
+table.wide{font-size:8.5pt}
+table.wide th,table.wide td{padding:3pt 4pt;overflow-wrap:anywhere}
 footer{margin-top:18pt;color:#${MUTED};font-size:8.5pt}
 </style></head><body><h1 dir="${dir(doc.title)}">${escapeHtml(doc.title)}</h1>${doc.meta.map((line) => p(line, 'meta')).join('')}${body}<footer dir="${base}">${escapeHtml(doc.footer)}</footer></body></html>`;
 }
@@ -402,6 +416,8 @@ export class PdfRenderer {
       await page.setContent(html, { waitUntil: 'load' });
       return await page.pdf({
         format: 'A4',
+        // The page's own @page rule decides between upright and across (renderHtml).
+        preferCSSPageSize: true,
         printBackground: true,
         displayHeaderFooter: true,
         headerTemplate: '<span></span>',

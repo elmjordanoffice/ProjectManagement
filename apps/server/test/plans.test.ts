@@ -350,6 +350,23 @@ describe('exports', () => {
     }
   }, 60_000);
 
+  it('prints a matrix with many people across the page, and other plans upright', async () => {
+    const pageOf = async (kind: 'responsibilities' | 'charter', format: 'docx' | 'pdf') => {
+      const v = (await plan('layla', kind)).version!;
+      const { url } = await api('layla').plans.export.mutate({ versionId: v.id, format, language: 'ar' });
+      const bytes = new Uint8Array(await (await download(url)).arrayBuffer());
+      if (format === 'docx') return strFromU8(unzipSync(bytes)['word/document.xml']!).includes('w:orient="landscape"') ? 'across' : 'upright';
+      const box = /\/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)\s*\]/.exec(Buffer.from(bytes).toString('latin1'))!;
+      return Number(box[1]) > Number(box[2]) ? 'across' : 'upright';
+    };
+    const matrix = (await plan('layla', 'responsibilities')).version!.content.sections.matrix!;
+    expect(matrix.block === 'matrix' && matrix.columns.length).toBeGreaterThan(8);
+    expect(await pageOf('responsibilities', 'docx')).toBe('across');
+    expect(await pageOf('responsibilities', 'pdf')).toBe('across');
+    expect(await pageOf('charter', 'docx')).toBe('upright');
+    expect(await pageOf('charter', 'pdf')).toBe('upright');
+  }, 60_000);
+
   it('a link is checked again when used, and only versions the person may read are exported', async () => {
     const list = await api('layla').plans.list.query({ projectId: P });
     const draft = list.visible ? list.plans.find((p) => p.kind === 'scope')!.current! : null;

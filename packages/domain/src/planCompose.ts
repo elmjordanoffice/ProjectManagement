@@ -109,9 +109,9 @@ export function composePlan(kind: PlanKind, brief: PlanningBrief, words: Compose
         block: 'table',
         rows: facts(brief, 'payment_term').map((p) => {
           const f = p.fields;
-          const share =
-            f.percentage !== null ? words.percent(f.percentage) : f.amount !== null ? words.amount(f.amount, f.currency) : f.daysToPay !== null ? words.daysToPay(f.daysToPay) : '';
-          return row(newId(), { trigger: f.trigger, share }, 'contract', [factRef(p)]);
+          const value = f.percentage !== null ? words.percent(f.percentage) : f.amount !== null ? words.amount(f.amount, f.currency) : null;
+          const days = f.daysToPay !== null ? words.daysToPay(f.daysToPay) : null;
+          return row(newId(), { trigger: f.trigger, share: [value, days].filter(Boolean).join(' · ') }, 'contract', [factRef(p)]);
         }),
       });
     }
