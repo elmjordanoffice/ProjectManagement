@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import { cleanText, detectLanguage, findQuote, fold } from './text';
+import { dateAppears, datesIn, numberAppears, numbersIn } from './values';
+import { visualToLogical } from './bidi';
+
+describe('findQuote', () => {
+  const passage = 'The Client shall pay each valid invoice within forty-five (45) days of receipt.';
+
+  it('finds a quote word for word and returns its exact offsets', () => {
+    const m = findQuote(passage, 'pay each valid invoice within forty-five (45) days');
+    expect(m.ok).toBe(true);
+    if (m.ok) expect(passage.slice(m.start, m.end)).toBe('pay each valid invoice within forty-five (45) days');
+  });
+
+  it('ignores differences a reader cannot see: spacing, line breaks, quote marks and dashes', () => {
+    const text = 'The “Portal” means the\nweb  and mobile patient portal – described in Annex A.';
+    const m = findQuote(text, '"Portal" means the web and mobile patient portal - described');
+    expect(m.ok).toBe(true);
+    if (m.ok) expect(text.slice(m.start, m.end)).toBe('“Portal” means the\nweb  and mobile patient portal – described');
+  });
+
+  it('ignores composition differences (NFC and NFD)', () => {
+    const text = 'Le prestataire livrera le rapport de conception détaillée.';
+    expect(findQuote(text, 'rapport de conception détaillée').ok).toBe(true);
+  });
+
+  it('ignores Arabic tatweel and keeps offsets in the stored text', () => {
+    const text = 'يلتزم المقـــاول بتسليم التقرير خلال ثلاثين يومًا.';
+    const m = findQuote(text, 'يلتزم المقاول بتسليم التقرير');
+    expect(m.ok).toBe(true);
+    if (m.ok) expect(text.slice(m.start, m.end)).toBe('يلتزم المقـــاول بتسليم التقرير');
+  });
+
+  it('strips quote marks the model wrapped around the quote', () => {
+    expect(findQuote(passage, '“within forty-five (45) days of receipt.”').ok).toBe(true);
+  });
+
+  it('refuses a quote that changes a word', () => {
+    expect(findQuote(passage, 'pay each valid invoice within thirty (30) days')).toEqual({ ok: false, reason: 'not_found' });
+  });
+
+  it('refuses a quote that skips words with an ellipsis', () => {
+    expect(findQuote(passage, 'The Client shall pay … within forty-five (45) days')).toEqual({ ok: false, reason: 'elided' });
+  });
+
+  it('refuses a quote too short to be evidence, unless it is the whole passage', () => {
+    expect(findQuote(passage, '(45) days')).toEqual({ ok: false, reason: 'too_short' });
+    expect(findQuote('10% on signature', '10% on signature').ok).toBe(true);
+    expect(findQuote('Go-live', 'Go-live').ok).toBe(true);
+  });
+});
+
+describe('fold', () => {
+  it('maps every folded character back to the source', () => {
+    const f = fold('a  “b”');
+    expect(f.text).toBe('a "b"');
+    expect(f.starts).toEqual([0, 1, 3, 4, 5]);
+  });
+});
+
+describe('cleanText', () => {
+  it('turns Arabic presentation forms and ligatures into plain letters and drops invisible marks', () => {
+    expect(cleanText('ﻓﻲ‏ ﺍﻟﻌﻘﺪ ﻻ')).toBe('في العقد لا');
+    expect(cleanText('ﬁnal  report­')).toBe('final report');
+  });
+});
+
+describe('detectLanguage', () => {
+  it('reads the language from the letters', () => {
+    expect(detectLanguage('يلتزم المقاول بتسليم التقرير (Annex B)')).toBe('ar');
+    expect(detectLanguage('The Supplier shall deliver المورد')).toBe('en');
+  });
+});
+
+describe('numbers and dates in quotes', () => {
+  it('reads numbers written with digits in either script', () => {
+    expect(numbersIn('SAR 4,800,000 and 0.5% of the fee, within 45 days')).toEqual(new Set(['4800000', '0.5', '45']));
+    expect(numbersIn('مبلغ ٢٥٠٬٠٠٠ ريال وغرامة ١٫٥٪')).toEqual(new Set(['250000', '1.5']));
+    expect(numberAppears(4800000, ['The total fee is SAR 4,800,000.'])).toBe(true);
+    expect(numberAppears(45, ['within forty-five days'])).toBe(false);
+  });
+
+  it('reads dates in English and Arabic, day first when numeric', () => {
+    expect(datesIn('due on 15 June 2027, or June 22, 2027')).toEqual(new Set(['2027-06-15', '2027-06-22']));
+    expect(datesIn('موعد التسليم ١٥ يونيو ٢٠٢٧')).toEqual(new Set(['2027-06-15']));
+    expect(datesIn('يبدأ في 10 كانون الثاني 2027')).toEqual(new Set(['2027-01-10']));
+    expect(datesIn('by 03/04/2027')).toEqual(new Set(['2027-04-03']));
+    expect(dateAppears('2027-08-31', ['no later than 31 August 2027'])).toBe(true);
+  });
+
+  it('does not read a Hijri date as Gregorian', () => {
+    expect(datesIn('في 15/06/1448هـ')).toEqual(new Set());
+  });
+});
+
+describe('visualToLogical', () => {
+  const visual = (logical: string) => Array.from(logical).reverse().join('');
+
+  it('reverses an Arabic line drawn left to right', () => {
+    expect(visualToLogical(visual('يلتزم المقاول'))).toBe('يلتزم المقاول');
+  });
+
+  it('keeps numbers, percentages and Latin words in reading order inside Arabic', () => {
+    expect(visualToLogical(`${visual('ريال')} 250,000 ${visual('مبلغ')}`)).toBe('مبلغ 250,000 ريال');
+    expect(visualToLogical(`${visual('من القيمة')} %1.5 ${visual('غرامة')}`)).toBe('غرامة 1.5% من القيمة');
+    expect(visualToLogical(`${visual('المورد')} Sarab Systems ${visual('شركة')}`)).toBe('شركة Sarab Systems المورد');
+  });
+
+  it('mirrors brackets and keeps Arabic-Indic clause numbers in order', () => {
+    expect(visualToLogical(`(${visual('المقاول')})`)).toBe('(المقاول)');
+    expect(visualToLogical(`${visual('نطاق العمل')} ٢-١`)).toBe('١-٢ نطاق العمل');
+    expect(visualToLogical(`${visual('عام')} ٢٠٢٦`)).toBe('٢٠٢٦ عام');
+  });
+
+  it('reverses only the Arabic inside an English line', () => {
+    expect(visualToLogical(`The Supplier (${visual('المورد')}) shall`)).toBe('The Supplier (المورد) shall');
+  });
+});
