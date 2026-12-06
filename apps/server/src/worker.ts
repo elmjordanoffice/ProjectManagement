@@ -7,6 +7,7 @@ import type { AiSetup } from '@almodeer/ai';
 import type { FileStore } from './files';
 import { log } from './logger';
 import { MAX_ATTEMPTS, backoff, failRun, markParseFailed, runParse, runReading, type ClaimedJob, type JobOutcome } from './pipeline';
+import { failPlanRun, runPlanJob } from './plans/jobs';
 
 /** Longer than the longest step (a full extraction can take several minutes), so a live job keeps its lease. */
 const LEASE_SECONDS = 20 * 60;
@@ -21,7 +22,27 @@ export class Worker {
     private readonly db: Db,
     private readonly files: FileStore,
     private readonly ai: () => AiSetup,
+    /** The pinned date in development and tests (ALMODEER_TODAY), which plans read milestones against. */
+    private readonly today?: string,
   ) {}
+
+  private run(job: ClaimedJob): Promise<JobOutcome> {
+    switch (job.kind) {
+      case 'parse_document':
+        return runParse(this.db, this.files, job);
+      case 'read_documents':
+        return runReading(this.db, this.ai(), job);
+      default:
+        return runPlanJob(this.db, this.ai(), job, this.today);
+    }
+  }
+
+  /** After the last attempt, what the job was working on is marked as stopped, so the PM sees it. */
+  private async giveUp(job: ClaimedJob): Promise<void> {
+    if (job.kind === 'parse_document') await markParseFailed(this.db, job);
+    else if (job.kind === 'read_documents') await failRun(this.db, job, 'internal');
+    else await failPlanRun(this.db, job, 'internal');
+  }
 
   /** Runs the next job, if there is one. Returns whether a job ran. */
   async runOnce(): Promise<boolean> {
@@ -29,15 +50,12 @@ export class Worker {
     if (!job) return false;
     let outcome: JobOutcome;
     try {
-      outcome = job.kind === 'parse_document' ? await runParse(this.db, this.files, job) : await runReading(this.db, this.ai(), job);
+      outcome = await this.run(job);
     } catch (error) {
       log('error', 'job.error', { kind: job.kind, job: job.id, error: error instanceof Error ? error.name : 'unknown' });
       outcome = job.attempts < MAX_ATTEMPTS ? { outcome: 'retry', error: 'internal', delaySeconds: backoff(job.attempts) } : { outcome: 'failed', error: 'internal' };
     }
-    if (outcome.outcome === 'failed' && outcome.error === 'internal') {
-      if (job.kind === 'parse_document') await markParseFailed(this.db, job);
-      else await failRun(this.db, job, 'internal');
-    }
+    if (outcome.outcome === 'failed' && outcome.error === 'internal') await this.giveUp(job);
     const error = outcome.outcome === 'done' ? null : outcome.error;
     const delay = outcome.outcome === 'retry' ? outcome.delaySeconds : null;
     await this.db.execute(sql`select app.finish_job(${job.id}, ${outcome.outcome}, ${error}, ${delay})`);

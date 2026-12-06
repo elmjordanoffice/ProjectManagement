@@ -54,6 +54,18 @@ export async function loadSnapshot(tx: Tx, projectId: string, userId: string, pi
   return computePlan(data, todayIn(data.project.time_zone, pinnedToday)).snapshot;
 }
 
+/** Saves the plan's dates as they are now, so later slips are measured against them. */
+export async function saveBaseline(tx: Tx, orgId: string, projectId: string, userId: string, pinnedToday: string | undefined): Promise<Date> {
+  const snapshot = await loadSnapshot(tx, projectId, userId, pinnedToday);
+  const tasks = Object.fromEntries(snapshot.tasks.map((t) => [t.id, { start: t.start, finish: t.finish, duration: t.duration }]));
+  const row = (
+    await tx.execute<{ saved_at: Date }>(sql`insert into plan_baseline (id, org_id, project_id, saved_by, tasks)
+                                             values (app.uuidv7(), ${orgId}, ${projectId}, ${userId}, ${JSON.stringify(tasks)}::jsonb)
+                                             returning saved_at`)
+  ).rows[0]!;
+  return new Date(row.saved_at);
+}
+
 /**
  * A position right after the task `afterId` among a parent's children (or at the end), before the
  * next one. Positions leave gaps; when a gap runs out, the siblings are spaced out again. Their
@@ -422,14 +434,7 @@ export const planRouter = router({
   saveBaseline: orgProcedure.input(projectInput).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
-      const snapshot = await loadSnapshot(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
-      const tasks = Object.fromEntries(snapshot.tasks.map((t) => [t.id, { start: t.start, finish: t.finish, duration: t.duration }]));
-      const row = (
-        await tx.execute<{ saved_at: Date }>(sql`insert into plan_baseline (id, org_id, project_id, saved_by, tasks)
-                                                 values (app.uuidv7(), ${ctx.orgId}, ${input.projectId}, ${ctx.userId}, ${JSON.stringify(tasks)}::jsonb)
-                                                 returning saved_at`)
-      ).rows[0]!;
-      return { savedAt: new Date(row.saved_at) };
+      return { savedAt: await saveBaseline(tx, ctx.orgId, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY) };
     }),
   ),
 

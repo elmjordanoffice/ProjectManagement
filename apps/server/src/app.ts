@@ -16,6 +16,8 @@ import { appRouter } from './router';
 import { fileRoutes } from './uploads';
 import { Worker } from './worker';
 import { PlanEvents } from './live';
+import { PdfRenderer } from './plans/export';
+import { exportRoutes } from './plans/routes';
 
 export const ORG_HEADER = 'x-almodeer-org';
 
@@ -34,8 +36,9 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   const files = options.files ?? new LocalEncryptedStore(env.FILE_STORAGE_DIR, env.FILE_ENCRYPTION_KEY);
   const fromEnv = aiFromEnv(process.env);
   const ai = options.ai ?? (() => fromEnv);
-  const worker = new Worker(db, files, ai);
+  const worker = new Worker(db, files, ai, env.ALMODEER_TODAY);
   const events = new PlanEvents(pools.app);
+  const pdf = new PdfRenderer(env.CHROMIUM_PATH);
   const app = new Hono();
 
   app.use(
@@ -79,6 +82,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
     return s ? { userId: s.user.id } : null;
   };
   app.route('/', fileRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));
+  app.route('/', exportRoutes({ env, db, pdf }));
 
   // Live updates for an open plan, as server-sent events. A browser's EventSource cannot send
   // headers, so the organisation comes in the query string; access is checked like any other read,
@@ -138,5 +142,5 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
     app.get('*', async (c) => c.html(await readFile(path.join(root, 'index.html'), 'utf8')));
   }
 
-  return { app, auth, worker, events };
+  return { app, auth, worker, events, pdf };
 }

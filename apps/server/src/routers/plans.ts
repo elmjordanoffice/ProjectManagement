@@ -1,0 +1,549 @@
+/**
+ * The plan set (docs/plan-set.md): drafting each plan from the confirmed facts, editing it section
+ * by section, the second opinion and the manager's answers, approving, new versions and exports.
+ * The manager and co-manager draft, edit and answer; the project manager alone approves; team
+ * members and the sponsor read approved versions. Row-level security enforces all of it
+ * (migration 0005); these procedures check first so a refusal reads clearly.
+ */
+import { sql, type Tx } from '@almodeer/db';
+import { FIXTURE_MODEL, PLANNING_PROMPT_VERSIONS } from '@almodeer/ai';
+import {
+  CHALLENGE_RESPONSES,
+  checkPlan,
+  composePlan,
+  PLAN_KINDS,
+  parsePlanContent,
+  planContentSchema,
+  sectionDef,
+  summarisePlan,
+  type ChallengeResponse,
+  type PlanCheckCode,
+  type PlanContent,
+  type PlanKind,
+  type PlanRef,
+  type PlanSummary,
+} from '@almodeer/domain';
+import { TRPCError } from '@trpc/server';
+import { z } from 'zod';
+import { expectUpdated, requireManager } from '../access';
+import { orgProcedure, router } from '../trpc';
+import { composeWords, confirmedFactCount, loadBrief, newEntryId } from '../plans/brief';
+import { mergeSectionEdit } from '../plans/edit';
+import { EXPORT_FORMATS, signExportLink } from '../plans/export';
+import { saveBaseline } from './plan';
+
+const projectInput = z.object({ projectId: z.uuid() });
+const kindInput = z.enum(PLAN_KINDS);
+const languageInput = z.enum(['en', 'ar']);
+
+export type PlanStatus = 'none' | 'draft' | 'approved' | 'changes';
+export type RunState = 'queued' | 'running' | 'succeeded' | 'failed';
+
+/** The database's own words when it refuses: its code, message and detail. */
+function refusal(error: unknown): { code?: string; message?: string } {
+  const e = error as { code?: string; message?: string; cause?: { code?: string; message?: string } };
+  return e.cause?.code ? { code: e.cause.code, message: e.cause.message } : { code: e.code, message: e.message };
+}
+
+const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
+
+async function rolesIn(tx: Tx, projectId: string) {
+  const row = (
+    await tx.execute<{ manages: boolean; approves: boolean; sees: boolean }>(
+      sql`select app.manages_project(${projectId}) as manages, app.is_project_manager(${projectId}) as approves, app.sees_plan(${projectId}) as sees`,
+    )
+  ).rows[0];
+  return { manages: row?.manages ?? false, approves: row?.approves ?? false, sees: row?.sees ?? false };
+}
+
+const isOpen = (status: string | null | undefined) => status === 'queued' || status === 'running';
+
+/** Whether a Deputy run was answered by the hand-written test fixtures, so the app labels its text. */
+const handWritten = (model: string | null) => model === FIXTURE_MODEL;
+
+interface ReviewState {
+  runId: string;
+  status: RunState;
+  errorCode: string | null;
+  handWritten: boolean;
+  /** The version changed after the review: its points may no longer fit. */
+  stale: boolean;
+  open: number;
+  total: number;
+  createdAt: Date;
+}
+
+/** The latest second opinion on each of these versions. */
+async function reviewsOf(tx: Tx, versions: { id: string; version: number }[]): Promise<Map<string, ReviewState>> {
+  const out = new Map<string, ReviewState>();
+  if (versions.length === 0) return out;
+  const rows = (
+    await tx.execute<{
+      id: string; plan_version_id: string; status: RunState; error_code: string | null; model: string | null; seen_version: number; created_at: Date; open: number; total: number;
+    }>(sql`select distinct on (r.plan_version_id) r.id, r.plan_version_id, r.status, r.error_code, r.model, r.seen_version, r.created_at,
+                  (select count(*)::int from plan_challenge c where c.run_id = r.id and c.response = 'open') as open,
+                  (select count(*)::int from plan_challenge c where c.run_id = r.id) as total
+           from plan_run r where r.kind = 'challenge' and r.plan_version_id = any(${sql.param(versions.map((v) => v.id))}::uuid[])
+           order by r.plan_version_id, r.created_at desc, r.id desc`)
+  ).rows;
+  const rowVersion = new Map(versions.map((v) => [v.id, v.version]));
+  for (const r of rows) {
+    out.set(r.plan_version_id, {
+      runId: r.id,
+      status: r.status,
+      errorCode: r.error_code,
+      handWritten: handWritten(r.model),
+      stale: rowVersion.get(r.plan_version_id) !== r.seen_version,
+      open: r.open,
+      total: r.total,
+      createdAt: new Date(r.created_at),
+    });
+  }
+  return out;
+}
+
+export interface ChallengeView {
+  id: string;
+  rowVersion: number;
+  origin: 'check' | 'deputy';
+  section: string;
+  entryId: string | null;
+  code: PlanCheckCode | null;
+  subject: string | null;
+  weakness: string | null;
+  why: string | null;
+  usually: string | null;
+  fix: string | null;
+  refs: PlanRef[];
+  response: ChallengeResponse;
+  reason: string | null;
+  respondedBy: string | null;
+  respondedAt: Date | null;
+}
+
+async function pointsOf(tx: Tx, runId: string): Promise<ChallengeView[]> {
+  const rows = (
+    await tx.execute<{
+      id: string; version: number; origin: 'check' | 'deputy'; section: string; entry_id: string | null; code: PlanCheckCode | null; subject: string | null;
+      weakness: string | null; why: string | null; usually: string | null; fix: string | null; refs: PlanRef[]; response: ChallengeResponse; reason: string | null;
+      responder: string | null; responded_at: Date | null;
+    }>(sql`select c.id, c.version, c.origin, c.section, c.entry_id, c.code, c.subject, c.weakness, c.why, c.usually, c.fix, c.refs, c.response, c.reason,
+                  u.name as responder, c.responded_at
+           from plan_challenge c left join app_user u on u.id = c.responded_by
+           where c.run_id = ${runId} order by c.origin, c.ordinal, c.id`)
+  ).rows;
+  return rows.map((r) => ({
+    id: r.id, rowVersion: r.version, origin: r.origin, section: r.section, entryId: r.entry_id, code: r.code, subject: r.subject, weakness: r.weakness,
+    why: r.why, usually: r.usually, fix: r.fix, refs: r.refs, response: r.response, reason: r.reason, respondedBy: r.responder,
+    respondedAt: r.responded_at ? new Date(r.responded_at) : null,
+  }));
+}
+
+/** The people a responsibility matrix column may name: the project's own. */
+async function peopleOf(tx: Tx, projectId: string) {
+  return (
+    await tx.execute<{ id: string; name: string; organisation: string }>(
+      sql`select pe.id, pe.name, pa.name as organisation from person pe join party pa on pa.id = pe.party_id where pe.project_id = ${projectId} order by pe.name, pe.id`,
+    )
+  ).rows;
+}
+
+type VersionFacts = {
+  id: string;
+  project_id: string;
+  document_id: string;
+  kind: PlanKind;
+  status: 'draft' | 'approved' | 'superseded';
+  version: number;
+  content: unknown;
+  run_status: string | null;
+};
+
+async function versionFacts(tx: Tx, versionId: string): Promise<VersionFacts> {
+  const row = (
+    await tx.execute<VersionFacts>(
+      sql`select pv.id, pv.project_id, pv.document_id, d.kind, pv.status, pv.version, pv.content, r.status as run_status
+          from plan_version pv join plan_document d on d.id = pv.document_id left join plan_run r on r.id = pv.run_id
+          where pv.id = ${versionId}`,
+    )
+  ).rows[0];
+  if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+  return row;
+}
+
+/** A draft the manager may change now: not approved, and not being filled in by Deputy. */
+function requireEditable(v: VersionFacts) {
+  if (v.status !== 'draft') throw bad('noLongerValid');
+  if (isOpen(v.run_status)) throw bad('drafting');
+}
+
+const store = (content: PlanContent, kind: PlanKind) => ({ content: JSON.stringify(content), summary: JSON.stringify(summarisePlan(kind, content)) });
+
+export const plansRouter = router({
+  /** The plan set at a glance: each plan's state, for the Charter and plans page. */
+  list: orgProcedure.input(projectInput).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const roles = await rolesIn(tx, input.projectId);
+      const ai = ctx.ai();
+      if (!roles.sees) return { visible: false as const };
+      const docs = (
+        await tx.execute<{
+          id: string; kind: PlanKind; cur_id: string | null; cur_number: number | null; cur_status: 'draft' | 'approved' | null; cur_version: number | null;
+          cur_summary: PlanSummary | null; cur_updated: Date | null; run_status: RunState | null; run_error: string | null; run_model: string | null;
+          app_id: string | null; app_number: number | null; app_summary: PlanSummary | null; approved_at: Date | null; approver: string | null;
+        }>(sql`select d.id, d.kind, cur.id as cur_id, cur.number as cur_number, cur.status as cur_status, cur.version as cur_version, cur.summary as cur_summary,
+                      cur.updated_at as cur_updated, r.status as run_status, r.error_code as run_error, r.model as run_model,
+                      app.id as app_id, app.number as app_number, app.summary as app_summary, app.approved_at, u.name as approver
+               from plan_document d
+               left join plan_version cur on cur.id = d.current_version_id
+               left join plan_run r on r.id = cur.run_id
+               left join plan_version app on app.id = d.approved_version_id
+               left join app_user u on u.id = app.approved_by
+               where d.project_id = ${input.projectId}`)
+      ).rows;
+      const drafts = docs.filter((d) => d.cur_id && d.cur_status === 'draft').map((d) => ({ id: d.cur_id!, version: d.cur_version! }));
+      const reviews = roles.manages ? await reviewsOf(tx, drafts) : new Map<string, ReviewState>();
+      const byKind = new Map(docs.map((d) => [d.kind, d]));
+      return {
+        visible: true as const,
+        canManage: roles.manages,
+        canApprove: roles.approves,
+        ai: { available: ai.available },
+        factCount: roles.manages ? await confirmedFactCount(tx, input.projectId) : 0,
+        plans: PLAN_KINDS.map((kind) => {
+          const d = byKind.get(kind);
+          const approved = d?.app_id ? { id: d.app_id, number: d.app_number!, approvedAt: new Date(d.approved_at!), approvedBy: d.approver, summary: d.app_summary! } : null;
+          // Team members and the sponsor see the approved version only; the draft row is hidden from them.
+          const current =
+            d?.cur_id && d.cur_status
+              ? { id: d.cur_id, number: d.cur_number!, status: d.cur_status, summary: d.cur_summary!, updatedAt: new Date(d.cur_updated!) }
+              : approved
+                ? { id: approved.id, number: approved.number, status: 'approved' as const, summary: approved.summary, updatedAt: approved.approvedAt }
+                : null;
+          const status: PlanStatus = !current ? 'none' : current.status === 'approved' ? 'approved' : approved ? 'changes' : 'draft';
+          return {
+            kind,
+            documentId: d?.id ?? null,
+            status,
+            current,
+            approved,
+            draftRun: roles.manages && d?.run_status ? { status: d.run_status, errorCode: d.run_error, handWritten: handWritten(d.run_model) } : null,
+            review: current && current.status === 'draft' ? (reviews.get(current.id) ?? null) : null,
+          };
+        }),
+      };
+    }),
+  ),
+
+  /** One plan: a version's sections, its versions, and for managers the second opinion on it. */
+  get: orgProcedure.input(projectInput.extend({ kind: kindInput, versionId: z.uuid().optional() })).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const roles = await rolesIn(tx, input.projectId);
+      if (!roles.sees) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
+      const doc = (
+        await tx.execute<{ id: string; current_version_id: string | null; approved_version_id: string | null; version: number }>(
+          sql`select id, current_version_id, approved_version_id, version from plan_document where project_id = ${input.projectId} and kind = ${input.kind}`,
+        )
+      ).rows[0];
+      const versions = doc
+        ? (
+            await tx.execute<{ id: string; number: number; status: 'draft' | 'approved' | 'superseded'; created_at: Date; approved_at: Date | null; approver: string | null }>(
+              sql`select v.id, v.number, v.status, v.created_at, v.approved_at, u.name as approver
+                  from plan_version v left join app_user u on u.id = v.approved_by where v.document_id = ${doc.id} order by v.number desc`,
+            )
+          ).rows.map((v) => ({ id: v.id, number: v.number, status: v.status, createdAt: new Date(v.created_at), approvedAt: v.approved_at ? new Date(v.approved_at) : null, approvedBy: v.approver }))
+        : [];
+      const chosenId = input.versionId ?? (roles.manages ? doc?.current_version_id : doc?.approved_version_id) ?? null;
+      if (input.versionId && !versions.some((v) => v.id === input.versionId)) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      const base = { kind: input.kind, canManage: roles.manages, canApprove: roles.approves, documentId: doc?.id ?? null, versions };
+      if (!doc || !chosenId) return { ...base, version: null, draftRun: null, review: null, points: [], people: [] };
+
+      const v = (
+        await tx.execute<{
+          id: string; number: number; status: 'draft' | 'approved' | 'superseded'; content: unknown; summary: PlanSummary; version: number; created_at: Date; updated_at: Date;
+          approved_at: Date | null; approver: string | null; run_status: RunState | null; run_error: string | null; run_model: string | null;
+        }>(sql`select v.id, v.number, v.status, v.content, v.summary, v.version, v.created_at, v.updated_at, v.approved_at, u.name as approver,
+                      r.status as run_status, r.error_code as run_error, r.model as run_model
+               from plan_version v left join app_user u on u.id = v.approved_by left join plan_run r on r.id = v.run_id
+               where v.id = ${chosenId}`)
+      ).rows[0];
+      if (!v) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      const review = roles.manages ? ((await reviewsOf(tx, [{ id: v.id, version: v.version }])).get(v.id) ?? null) : null;
+      return {
+        ...base,
+        version: {
+          id: v.id,
+          number: v.number,
+          status: v.status,
+          rowVersion: v.version,
+          content: parsePlanContent(input.kind, v.content),
+          summary: v.summary,
+          isCurrent: v.id === doc.current_version_id,
+          createdAt: new Date(v.created_at),
+          updatedAt: new Date(v.updated_at),
+          approvedAt: v.approved_at ? new Date(v.approved_at) : null,
+          approvedBy: v.approver,
+        },
+        draftRun: roles.manages && v.run_status ? { status: v.run_status, errorCode: v.run_error, handWritten: handWritten(v.run_model) } : null,
+        review,
+        points: review ? await pointsOf(tx, review.runId) : [],
+        people: roles.manages ? await peopleOf(tx, input.projectId) : [],
+      };
+    }),
+  ),
+
+  /**
+   * Drafts plans from the confirmed facts. The sections that come from the facts, the team and the
+   * Project plan are written now; Deputy fills the rest in the background, when it is set up. An
+   * existing draft is replaced; an approved version stays in force and the draft becomes the next.
+   */
+  draft: orgProcedure
+    .input(projectInput.extend({ kinds: z.array(kindInput).min(1).max(PLAN_KINDS.length), language: languageInput }))
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        await requireManager(tx, input.projectId);
+        if ((await confirmedFactCount(tx, input.projectId)) === 0) throw bad('noFacts');
+        const ai = ctx.ai();
+        const brief = await loadBrief(tx, input.projectId, ctx.userId, input.language, ctx.config.ALMODEER_TODAY);
+        const words = composeWords(input.language, brief.project.currency);
+        const kinds = [...new Set(input.kinds)];
+        for (const kind of kinds) {
+          let doc = (
+            await tx.execute<{ id: string }>(sql`select id from plan_document where project_id = ${input.projectId} and kind = ${kind} for update`)
+          ).rows[0];
+          if (!doc) {
+            doc = (
+              await tx.execute<{ id: string }>(sql`insert into plan_document (id, org_id, project_id, kind, created_by)
+                                                   values (app.uuidv7(), ${ctx.orgId}, ${input.projectId}, ${kind}, app.user_id()) returning id`)
+            ).rows[0]!;
+          }
+          const draft = (
+            await tx.execute<{ id: string; run_status: string | null }>(
+              sql`select v.id, r.status as run_status from plan_version v left join plan_run r on r.id = v.run_id where v.document_id = ${doc.id} and v.status = 'draft'`,
+            )
+          ).rows[0];
+          if (isOpen(draft?.run_status)) throw bad('drafting');
+          const { content, summary } = store(composePlan(kind, brief, words, newEntryId), kind);
+          const runId = ai.available
+            ? (
+                await tx.execute<{ id: string }>(sql`insert into plan_run (id, org_id, project_id, kind, document_id, language, effort, prompt_version, requested_by)
+                                                     values (app.uuidv7(), ${ctx.orgId}, ${input.projectId}, 'draft', ${doc.id}, ${input.language}, ${ai.effort},
+                                                             ${`${PLANNING_PROMPT_VERSIONS.draft_plan}/${kind}`}, app.user_id())
+                                                     returning id`)
+              ).rows[0]!.id
+            : null;
+          if (draft) {
+            await tx.execute(sql`update plan_version set content = ${content}::jsonb, summary = ${summary}::jsonb, run_id = ${runId}, updated_at = now(), version = version + 1
+                                 where id = ${draft.id}`);
+          } else {
+            const created = (
+              await tx.execute<{ id: string }>(sql`insert into plan_version (id, org_id, project_id, document_id, number, content, summary, run_id, created_by)
+                                                   values (app.uuidv7(), ${ctx.orgId}, ${input.projectId}, ${doc.id},
+                                                           (select coalesce(max(number), 0) + 1 from plan_version where document_id = ${doc.id}),
+                                                           ${content}::jsonb, ${summary}::jsonb, ${runId}, app.user_id())
+                                                   returning id`)
+            ).rows[0]!;
+            await tx.execute(sql`update plan_document set current_version_id = ${created.id}, updated_at = now(), version = version + 1 where id = ${doc.id}`);
+          }
+          if (runId) await tx.execute(sql`insert into job (id, org_id, kind, subject_id, requested_by) values (app.uuidv7(), ${ctx.orgId}, 'draft_plan', ${runId}, app.user_id())`);
+        }
+        return { kinds, deputy: ai.available };
+      }),
+    ),
+
+  /** Saves one section of a draft. Entries the manager wrote or changed become theirs. */
+  editSection: orgProcedure
+    .input(z.object({ versionId: z.uuid(), rowVersion: z.number().int(), section: z.string().regex(/^[a-z]{1,40}$/), value: z.unknown() }))
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        const v = await versionFacts(tx, input.versionId);
+        await requireManager(tx, v.project_id);
+        requireEditable(v);
+        if (!sectionDef(v.kind, input.section)) throw bad('invalid');
+        const content = parsePlanContent(v.kind, v.content);
+        const candidate = planContentSchema(v.kind).safeParse({ ...content, sections: { ...content.sections, [input.section]: input.value } });
+        if (!candidate.success) throw bad('invalid');
+        const people = new Set((await peopleOf(tx, v.project_id)).map((p) => p.id));
+        const merged = mergeSectionEdit(content.sections[input.section]!, candidate.data.sections[input.section]!, people);
+        let next: PlanContent;
+        try {
+          next = parsePlanContent(v.kind, { ...content, sections: { ...content.sections, [input.section]: merged } });
+        } catch {
+          throw bad('invalid');
+        }
+        const saved = store(next, v.kind);
+        const rows = (
+          await tx.execute<{ version: number }>(sql`update plan_version set content = ${saved.content}::jsonb, summary = ${saved.summary}::jsonb, updated_at = now(), version = version + 1
+                                                    where id = ${v.id} and version = ${input.rowVersion} and status = 'draft' returning version`)
+        ).rows;
+        return { rowVersion: await expectUpdated(tx, rows, 'plan_version', v.id) };
+      }),
+    ),
+
+  /** Starts the next version from the approved one. The approved version stays in force until the new one is approved. */
+  newVersion: orgProcedure.input(z.object({ documentId: z.uuid() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const doc = (
+        await tx.execute<{ id: string; project_id: string; approved_version_id: string | null }>(
+          sql`select id, project_id, approved_version_id from plan_document where id = ${input.documentId}`,
+        )
+      ).rows[0];
+      if (!doc) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      await requireManager(tx, doc.project_id);
+      const existing = (await tx.execute<{ id: string }>(sql`select id from plan_version where document_id = ${doc.id} and status = 'draft'`)).rows[0];
+      if (existing) return { versionId: existing.id };
+      if (!doc.approved_version_id) throw bad('noLongerValid');
+      const created = (
+        await tx.execute<{ id: string }>(sql`insert into plan_version (id, org_id, project_id, document_id, number, content, summary, created_by)
+                                             select app.uuidv7(), org_id, project_id, document_id,
+                                                    (select max(number) + 1 from plan_version where document_id = ${doc.id}), content, summary, app.user_id()
+                                             from plan_version where id = ${doc.approved_version_id}
+                                             returning id`)
+      ).rows[0]!;
+      await tx.execute(sql`update plan_document set current_version_id = ${created.id}, updated_at = now(), version = version + 1 where id = ${doc.id}`);
+      return { versionId: created.id };
+    }),
+  ),
+
+  /**
+   * Approves a draft. The project manager only. Refused while a point of the latest second opinion
+   * is unanswered, and, unless the manager confirms, when the version never had one or changed
+   * since. Approving the schedule also saves a baseline of the Project plan.
+   */
+  approve: orgProcedure
+    .input(z.object({ versionId: z.uuid(), rowVersion: z.number().int(), withoutReview: z.boolean().default(false) }))
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        const v = await versionFacts(tx, input.versionId);
+        const latest = (
+          await tx.execute<{ seen_version: number }>(
+            sql`select seen_version from plan_run where plan_version_id = ${v.id} and kind = 'challenge' order by created_at desc, id desc limit 1`,
+          )
+        ).rows[0];
+        if (latest && v.status === 'draft' && latest.seen_version !== v.version && !input.withoutReview) throw bad('reviewStale');
+        let documentRowVersion: number;
+        try {
+          documentRowVersion = (
+            await tx.execute<{ version: number }>(sql`select app.approve_plan(${v.id}, ${input.rowVersion}, ${input.withoutReview}) as version`)
+          ).rows[0]!.version;
+        } catch (error) {
+          const r = refusal(error);
+          if (r.code === '22023' && r.message === 'review_missing') throw bad('reviewMissing');
+          if (r.code === '22023' && r.message === 'review_running') throw bad('reviewRunning');
+          if (r.code === '22023' && r.message === 'review_open') throw bad('reviewOpen');
+          throw error;
+        }
+        if (v.kind === 'schedule') await saveBaseline(tx, ctx.orgId, v.project_id, ctx.userId, ctx.config.ALMODEER_TODAY);
+        return { documentRowVersion };
+      }),
+    ),
+
+  /**
+   * Asks for a second opinion on a draft: Almodeer's checks now, Deputy's points in the background.
+   * An answer the same person gave to the same check in the previous review of this version is kept.
+   */
+  challenge: orgProcedure.input(z.object({ versionId: z.uuid() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const v = await versionFacts(tx, input.versionId);
+      await requireManager(tx, v.project_id);
+      requireEditable(v);
+      const latest = (
+        await tx.execute<{ id: string; status: string }>(
+          sql`select id, status from plan_run where plan_version_id = ${v.id} and kind = 'challenge' order by created_at desc, id desc limit 1`,
+        )
+      ).rows[0];
+      if (isOpen(latest?.status)) throw bad('reviewRunning');
+      const content = parsePlanContent(v.kind, v.content);
+      const ai = ctx.ai();
+      const runId = (
+        await tx.execute<{ id: string }>(sql`insert into plan_run (id, org_id, project_id, kind, document_id, plan_version_id, seen_version, language, effort, prompt_version, requested_by)
+                                             values (app.uuidv7(), ${ctx.orgId}, ${v.project_id}, 'challenge', ${v.document_id}, ${v.id}, ${v.version}, ${content.language},
+                                                     ${ai.effort}, ${`${PLANNING_PROMPT_VERSIONS.challenge_plan}/${v.kind}`}, app.user_id())
+                                             returning id`)
+      ).rows[0]!.id;
+      const earlier = latest
+        ? (
+            await tx.execute<{ section: string; code: string; entry_id: string | null; subject: string | null; response: ChallengeResponse; reason: string | null; responded_at: Date }>(
+              sql`select section, code, entry_id, subject, response, reason, responded_at from plan_challenge
+                  where run_id = ${latest.id} and origin = 'check' and response <> 'open' and responded_by = app.user_id()`,
+            )
+          ).rows
+        : [];
+      const keyOf = (c: { section: string; code: string; entry_id: string | null; subject: string | null }) => JSON.stringify([c.section, c.code, c.entry_id, c.subject]);
+      const answered = new Map(earlier.map((c) => [keyOf(c), c]));
+      for (const [i, check] of checkPlan(v.kind, content).entries()) {
+        const id = (
+          await tx.execute<{ id: string }>(sql`insert into plan_challenge (id, org_id, project_id, run_id, plan_version_id, ordinal, origin, section, entry_id, code, subject)
+                                               values (app.uuidv7(), ${ctx.orgId}, ${v.project_id}, ${runId}, ${v.id}, ${i}, 'check', ${check.section}, ${check.entryId},
+                                                       ${check.code}, ${check.subject?.slice(0, 1000) ?? null})
+                                               returning id`)
+        ).rows[0]!.id;
+        const before = answered.get(keyOf({ section: check.section, code: check.code, entry_id: check.entryId, subject: check.subject?.slice(0, 1000) ?? null }));
+        if (before) {
+          await tx.execute(sql`update plan_challenge set response = ${before.response}, reason = ${before.reason}, responded_by = app.user_id(), responded_at = ${before.responded_at},
+                                 updated_at = now(), version = version + 1 where id = ${id}`);
+        }
+      }
+      if (ai.available) {
+        await tx.execute(sql`insert into job (id, org_id, kind, subject_id, requested_by) values (app.uuidv7(), ${ctx.orgId}, 'challenge_plan', ${runId}, app.user_id())`);
+      } else {
+        // Deputy is not set up: the review is Almodeer's checks alone, and says so.
+        await tx.execute(sql`update plan_run set status = 'succeeded', error_code = 'not_configured', started_at = now(), finished_at = now(), updated_at = now(), version = version + 1
+                             where id = ${runId}`);
+      }
+      return { runId };
+    }),
+  ),
+
+  /** The manager's answer to a point: accept, adjust (saying how) or dismiss (saying why), or reopen it. */
+  respond: orgProcedure
+    .input(
+      z.object({
+        challengeId: z.uuid(),
+        rowVersion: z.number().int(),
+        response: z.enum(CHALLENGE_RESPONSES),
+        reason: z.string().trim().max(1000).optional(),
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        const c = (
+          await tx.execute<{ id: string; project_id: string; run_id: string; plan_version_id: string; status: string }>(
+            sql`select c.id, c.project_id, c.run_id, c.plan_version_id, v.status from plan_challenge c join plan_version v on v.id = c.plan_version_id where c.id = ${input.challengeId}`,
+          )
+        ).rows[0];
+        if (!c) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+        await requireManager(tx, c.project_id);
+        if (c.status !== 'draft') throw bad('noLongerValid');
+        const latest = (
+          await tx.execute<{ id: string }>(sql`select id from plan_run where plan_version_id = ${c.plan_version_id} and kind = 'challenge' order by created_at desc, id desc limit 1`)
+        ).rows[0];
+        if (latest?.id !== c.run_id) throw bad('noLongerValid');
+        const needsReason = input.response === 'adjusted' || input.response === 'dismissed';
+        if (needsReason && !input.reason) throw bad('reasonRequired');
+        const reason = needsReason ? input.reason! : null;
+        const open = input.response === 'open';
+        const rows = (
+          await tx.execute<{ version: number }>(sql`update plan_challenge set response = ${input.response}, reason = ${reason},
+                                                      responded_by = ${open ? null : sql`app.user_id()`}, responded_at = ${open ? null : sql`now()`},
+                                                      updated_at = now(), version = version + 1
+                                                    where id = ${c.id} and version = ${input.rowVersion} returning version`)
+        ).rows;
+        return { rowVersion: await expectUpdated(tx, rows, 'plan_challenge', c.id) };
+      }),
+    ),
+
+  /** A five-minute download link for a version in Word or PDF, with headings in English or Arabic. */
+  export: orgProcedure
+    .input(z.object({ versionId: z.uuid(), format: z.enum(EXPORT_FORMATS), language: languageInput }))
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        // Row-level security decides who sees which version: managers every one, the team and the sponsor approved ones.
+        const visible = (await tx.execute(sql`select 1 from plan_version where id = ${input.versionId}`)).rows.length > 0;
+        if (!visible) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+        return {
+          url: signExportLink(ctx.config.FILE_SIGNING_SECRET, { versionId: input.versionId, format: input.format, language: input.language, userId: ctx.userId, orgId: ctx.orgId }),
+        };
+      }),
+    ),
+});

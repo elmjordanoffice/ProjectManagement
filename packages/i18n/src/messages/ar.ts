@@ -1234,6 +1234,7 @@ export const ar: Messages = {
     status: 'الحالة',
     approvedBy: 'اعتمدها {name} في {date}',
     draftNotice: 'مسودة غير معتمدة',
+    superseded: 'حلّت محلها نسخة معتمدة أحدث',
     exportedOn: 'صُدّرت في {date}',
     preparedWith: 'أُعدّت باستخدام المدير',
     source: 'المصدر',

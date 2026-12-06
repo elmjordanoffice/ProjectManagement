@@ -11,7 +11,7 @@ export function passageWith(documents: string, phrase: string): string {
   throw new Error(`No passage contains "${phrase}"`);
 }
 
-export type FixtureAnswers = Record<string, (documents: string) => unknown>;
+export type FixtureAnswers = Record<string, (documents: string, request: AiRequest<unknown>) => unknown>;
 
 export class FixtureProvider implements AiProvider {
   readonly name = 'fixture';
@@ -29,7 +29,7 @@ export class FixtureProvider implements AiProvider {
     const answer = this.answers[request.task];
     if (!answer) throw new AiError('invalid_output', request.task);
     return {
-      output: request.schema.parse(answer(request.documents)),
+      output: request.schema.parse(answer(request.documents, request as AiRequest<unknown>)),
       model: this.model,
       usage: { inputTokens: 1000, outputTokens: 200, cacheReadTokens: 0, cacheWriteTokens: 0 },
       replayed: false,

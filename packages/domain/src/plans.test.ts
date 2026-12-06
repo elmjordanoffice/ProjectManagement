@@ -90,7 +90,7 @@ describe('composing a plan from what the project holds', () => {
     expect(table(charter, 'deliverables').rows[0]!.refs).toEqual([{ kind: 'fact', id: uuid(3), label: 'Clause 3' }]);
     expect(table(charter, 'payments').rows.map((r) => r.cells.share)).toEqual(['10%', 'within 45 days']);
     expect(table(charter, 'people').rows.map((r) => [r.cells.name, r.cells.role])).toEqual([
-      ['Layla Haddad', 'Project manager · Project manager'],
+      ['Layla Haddad', 'Project manager'],
       ['Omar Saleh', 'Delivery director · Sponsor'],
     ]);
     expect(charter.sections.purpose).toMatchObject({ block: 'text', text: '' });

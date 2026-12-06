@@ -71,8 +71,11 @@ function criteriaFor(brief: PlanningBrief, title: string) {
   });
 }
 
+/** A person's job title and project role, without saying the same thing twice ("Project manager · Project manager"). */
 function roleLine(p: BriefPerson, words: ComposeWords): string {
-  return [p.roleTitle, p.projectRole ? words.role(p.projectRole) : null].filter(Boolean).join(' · ');
+  const role = p.projectRole ? words.role(p.projectRole) : null;
+  const repeats = role !== null && p.roleTitle !== null && norm(role) === norm(p.roleTitle);
+  return [p.roleTitle, repeats ? null : role].filter(Boolean).join(' · ');
 }
 
 /** People who lead or decide: everyone with a project role other than team member or observer. */

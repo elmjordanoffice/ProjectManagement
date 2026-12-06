@@ -6,6 +6,9 @@ import { invitationsRouter } from './routers/invitations';
 import { readingRouter } from './routers/reading';
 import { planRouter } from './routers/plan';
 import { tasksRouter } from './routers/tasks';
+import { plansRouter } from './routers/plans';
+import { kickoffRouter } from './routers/kickoff';
+import { readinessRouter } from './routers/readiness';
 
 export const appRouter = router({
   me: meRouter,
@@ -14,6 +17,9 @@ export const appRouter = router({
   reading: readingRouter,
   plan: planRouter,
   tasks: tasksRouter,
+  plans: plansRouter,
+  kickoff: kickoffRouter,
+  readiness: readinessRouter,
 });
 
 export type AppRouter = typeof appRouter;

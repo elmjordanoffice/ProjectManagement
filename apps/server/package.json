@@ -32,7 +32,8 @@
     "@trpc/client": "^11.36.5",
     "@types/node": "^22.20.7",
     "@types/pg": "^8.23.1",
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.3"
   },
   "exports": {
     "./router": "./src/router.ts"

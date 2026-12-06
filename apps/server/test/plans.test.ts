@@ -1,0 +1,445 @@
+/**
+ * Phase 1b on the server: the plan set drafted from the demo contract's confirmed facts, edited,
+ * challenged, answered, approved and exported; the kickoff drafts; readiness. Deputy is replaced by
+ * hand-written test fixtures (plan-fixtures.ts), never shown as its work.
+ */
+import pg from 'pg';
+import { unzipSync, strFromU8 } from 'fflate';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AiError, type AiSetup } from '@almodeer/ai';
+import { createPool, DEMO } from '@almodeer/db';
+import { parseDocument } from '@almodeer/documents';
+import { PLAN_KINDS } from '@almodeer/domain';
+import { messages } from '@almodeer/i18n';
+import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
+import { roleUrl } from '../../../packages/db/scripts/env';
+import { createApp } from '../src/app';
+import { loadEnv } from '../src/env';
+import { signExportLink, textDirection, verifyExportLink } from '../src/plans/export';
+import { DEMO_ANSWERS, FixtureProvider } from './fixture-provider';
+import { PLAN_ANSWERS, PURPOSE } from './plan-fixtures';
+import { baseEnv, client as clientFor, code, message, signIn } from './helpers';
+
+let pools: { app: pg.Pool; auth: pg.Pool };
+let built: ReturnType<typeof createApp>;
+let owner: pg.Client;
+const provider = new FixtureProvider({ ...DEMO_ANSWERS, ...PLAN_ANSWERS });
+let ai: AiSetup = { available: true, provider, effort: 'high' };
+const cookies: Record<'layla' | 'hana' | 'yousef' | 'omar' | 'salma', string> = { layla: '', hana: '', yousef: '', omar: '', salma: '' };
+const P = DEMO.project;
+
+const api = (who: keyof typeof cookies) => clientFor(built.app, cookies[who]);
+const deputyOff = () => (ai = { available: false, reason: 'off', effort: 'high' });
+const deputyOn = () => (ai = { available: true, provider, effort: 'high' });
+const plan = (who: keyof typeof cookies, kind: (typeof PLAN_KINDS)[number], versionId?: string) => api(who).plans.get.query({ projectId: P, kind, versionId });
+
+beforeAll(async () => {
+  await prepareTestDatabase();
+  pools = { app: createPool(baseEnv.DATABASE_URL), auth: createPool(baseEnv.AUTH_DATABASE_URL) };
+  built = createApp(loadEnv(baseEnv), pools, { ai: () => ai });
+  owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
+  await owner.connect();
+  // The database harness seeds a reading of the demo project for its access tests; these tests read the contract themselves.
+  await owner.query('delete from extraction_run where project_id = $1', [P]);
+  await owner.query('delete from job where org_id = $1', [DEMO.org]);
+  for (const who of Object.keys(cookies) as (keyof typeof cookies)[]) cookies[who] = await signIn(built.app, DEMO.users[who].email);
+  await api('layla').reading.start.mutate({ projectId: P });
+  await built.worker.drain();
+}, 90_000);
+
+afterAll(async () => {
+  await built?.pdf.stop();
+  await owner?.end();
+  await pools?.app.end();
+  await pools?.auth.end();
+});
+
+describe('drafting the plan set', () => {
+  it('waits for confirmed facts, and only the manager and co-manager draft', async () => {
+    await expect(api('layla').plans.draft.mutate({ projectId: P, kinds: ['charter'], language: 'en' })).rejects.toSatisfy((e) => message(e) === 'noFacts');
+    await expect(api('yousef').plans.draft.mutate({ projectId: P, kinds: ['charter'], language: 'en' })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    for (const item of await api('layla').reading.items.query({ projectId: P })) {
+      await api('layla').reading.review.mutate({ action: 'confirm', itemId: item.id, version: item.version });
+    }
+    expect((await api('layla').plans.list.query({ projectId: P })).visible && (await api('layla').plans.list.query({ projectId: P }))).toMatchObject({ factCount: 4 });
+  });
+
+  it('without Deputy, every plan still gets the sections that come from the facts, the team and the Project plan', async () => {
+    deputyOff();
+    const result = await api('hana').plans.draft.mutate({ projectId: P, kinds: [...PLAN_KINDS], language: 'en' });
+    expect(result).toEqual({ kinds: [...PLAN_KINDS], deputy: false });
+    const list = await api('layla').plans.list.query({ projectId: P });
+    if (!list.visible) throw new Error('hidden');
+    expect(list.plans.map((p) => [p.kind, p.status, p.draftRun])).toEqual(PLAN_KINDS.map((k) => [k, 'draft', null]));
+
+    const charter = await plan('layla', 'charter');
+    const s = charter.version!.content.sections;
+    expect(s.purpose).toMatchObject({ block: 'text', text: '' });
+    const deliverables = s.deliverables!.block === 'table' ? s.deliverables!.rows : [];
+    expect(deliverables).toHaveLength(1);
+    expect(deliverables[0]).toMatchObject({ origin: 'contract', cells: { deliverable: 'Release for user acceptance testing' } });
+    expect(deliverables[0]!.refs.map((r) => r.label)).toEqual(['Clause 4.3']);
+    const people = s.people!.block === 'table' ? s.people!.rows : [];
+    expect(people.map((r) => r.cells.name)).toContain('Layla Haddad');
+    deputyOn();
+  });
+
+  it('with Deputy, the judgement sections are filled in the background, citing confirmed facts', async () => {
+    await api('layla').plans.draft.mutate({ projectId: P, kinds: ['charter'], language: 'en' });
+    let charter = await plan('layla', 'charter');
+    expect(charter.draftRun).toMatchObject({ status: 'queued' });
+    // Nothing changes under Deputy while it writes.
+    await expect(
+      api('layla').plans.editSection.mutate({ versionId: charter.version!.id, rowVersion: charter.version!.rowVersion, section: 'purpose', value: charter.version!.content.sections.purpose }),
+    ).rejects.toSatisfy((e) => message(e) === 'drafting');
+    await built.worker.drain();
+    charter = await plan('layla', 'charter');
+    expect(charter.draftRun).toEqual({ status: 'succeeded', errorCode: null, handWritten: false });
+    const s = charter.version!.content.sections;
+    expect(s.purpose).toMatchObject({ text: PURPOSE, origin: 'deputy' });
+    expect(s.purpose!.block === 'text' && s.purpose!.refs.map((r) => r.label)).toEqual(['Clause 4.3']);
+    const assumptions = s.assumptions!.block === 'list' ? s.assumptions!.items : [];
+    expect(assumptions[0]).toMatchObject({ origin: 'deputy', check: 'number_not_in_sources', why: 'Staffing for testing is not in the contract.' });
+    const run = (await owner.query("select model, prompt_version, input_tokens from plan_run where kind = 'draft' and status = 'succeeded' and project_id = $1", [P])).rows[0];
+    expect(run).toEqual({ model: 'test-fixture', prompt_version: 'plan-draft-2026-12-06/charter', input_tokens: 1000 });
+  });
+
+  it('records the runs, never the words: no plan text in a run or the audit trail', async () => {
+    const runs = JSON.stringify((await owner.query('select * from plan_run where project_id = $1', [P])).rows);
+    expect(runs).not.toContain('Qamar Health a patient portal');
+    const audit = (await owner.query("select action, details from audit_event where project_id = $1 and action like 'plan%'", [P])).rows;
+    expect(audit.map((a) => a.action)).toEqual(expect.arrayContaining(['plan.draft', 'plan.edit', 'plan_run.draft']));
+    expect(JSON.stringify(audit)).not.toContain(PURPOSE.slice(0, 20));
+  });
+});
+
+describe('editing a plan', () => {
+  it('an entry the manager changes or adds becomes theirs; sources can be removed, never added', async () => {
+    const charter = await plan('hana', 'charter');
+    const v = charter.version!;
+    const objectives = v.content.sections.objectives!;
+    if (objectives.block !== 'list') throw new Error('list');
+    const kept = objectives.items[0]!;
+    const invented = { kind: 'fact' as const, id: '01a2309e-27e8-727b-948b-000000000001', label: 'Clause 99' };
+    const value = {
+      block: 'list',
+      items: [
+        kept,
+        { id: 'new-entry', text: 'Train the client’s support desk.', origin: 'deputy', refs: [invented], why: 'Pretending to be Deputy', check: null },
+      ],
+    };
+    const { rowVersion } = await api('hana').plans.editSection.mutate({ versionId: v.id, rowVersion: v.rowVersion, section: 'objectives', value });
+    const after = (await plan('hana', 'charter')).version!;
+    expect(after.rowVersion).toBe(rowVersion);
+    const items = after.content.sections.objectives!.block === 'list' ? after.content.sections.objectives!.items : [];
+    expect(items[0]).toEqual(kept);
+    expect(items[1]).toEqual({ id: 'new-entry', text: 'Train the client’s support desk.', origin: 'manager', refs: [], why: null, check: null });
+
+    // The same text, its source taken off: still Deputy's, one source fewer.
+    const purpose = after.content.sections.purpose!;
+    await api('hana').plans.editSection.mutate({ versionId: v.id, rowVersion, section: 'purpose', value: { ...purpose, refs: [] } });
+    const purposeAfter = (await plan('hana', 'charter')).version!.content.sections.purpose!;
+    expect(purposeAfter).toMatchObject({ origin: 'deputy', refs: [] });
+  });
+
+  it('refuses an edit made from an out-of-date copy, a section of the wrong kind, and people outside the manager pair', async () => {
+    const v = (await plan('layla', 'charter')).version!;
+    const purpose = v.content.sections.purpose!;
+    await expect(api('layla').plans.editSection.mutate({ versionId: v.id, rowVersion: v.rowVersion - 1, section: 'purpose', value: purpose })).rejects.toSatisfy(
+      (e) => code(e) === 'CONFLICT',
+    );
+    await expect(api('layla').plans.editSection.mutate({ versionId: v.id, rowVersion: v.rowVersion, section: 'purpose', value: { block: 'list', items: [] } })).rejects.toSatisfy(
+      (e) => message(e) === 'invalid',
+    );
+    await expect(api('layla').plans.editSection.mutate({ versionId: v.id, rowVersion: v.rowVersion, section: 'nonsense', value: purpose })).rejects.toSatisfy(
+      (e) => message(e) === 'invalid',
+    );
+    await expect(api('yousef').plans.editSection.mutate({ versionId: v.id, rowVersion: v.rowVersion, section: 'purpose', value: purpose })).rejects.toSatisfy(
+      (e) => code(e) === 'NOT_FOUND',
+    );
+  });
+
+  it('a matrix column names only the project’s own people', async () => {
+    const matrix = (await plan('layla', 'responsibilities')).version!;
+    const m = matrix.content.sections.matrix!;
+    if (m.block !== 'matrix') throw new Error('matrix');
+    const stranger = { id: 'col-x', name: 'Someone', personId: '01a2309e-27e8-727b-948b-000000000002' };
+    await expect(
+      api('layla').plans.editSection.mutate({ versionId: matrix.id, rowVersion: matrix.rowVersion, section: 'matrix', value: { ...m, columns: [...m.columns, stranger] } }),
+    ).rejects.toSatisfy((e) => message(e) === 'invalid');
+  });
+});
+
+describe('the second opinion and approval', () => {
+  it('runs Almodeer’s checks at once and Deputy’s review in the background', async () => {
+    const v = (await plan('layla', 'charter')).version!;
+    await api('layla').plans.challenge.mutate({ versionId: v.id });
+    await expect(api('layla').plans.challenge.mutate({ versionId: v.id })).rejects.toSatisfy((e) => message(e) === 'reviewRunning');
+    let charter = await plan('layla', 'charter');
+    expect(charter.review).toMatchObject({ status: 'queued', stale: false });
+    expect(charter.points.map((p) => [p.origin, p.code, p.section])).toEqual([
+      ['check', 'number_not_in_sources', 'assumptions'],
+      ['check', 'empty_section', 'constraints'],
+    ]);
+    await built.worker.drain();
+    charter = await plan('layla', 'charter');
+    expect(charter.review).toMatchObject({ status: 'succeeded', open: 3, total: 3, errorCode: null });
+    expect(charter.points[2]).toMatchObject({ origin: 'deputy', section: 'purpose', response: 'open', weakness: 'It does not say which of the two testing dates applies.' });
+    expect(charter.points[2]!.refs.map((r) => r.kind)).toEqual(['finding']);
+  });
+
+  it('approval waits for every answer, and is the project manager’s alone', async () => {
+    let charter = await plan('layla', 'charter');
+    const v = charter.version!;
+    await expect(api('layla').plans.approve.mutate({ versionId: v.id, rowVersion: v.rowVersion })).rejects.toSatisfy((e) => message(e) === 'reviewOpen');
+    const [number, empty, deputy] = charter.points;
+    await expect(api('layla').plans.respond.mutate({ challengeId: empty!.id, rowVersion: empty!.rowVersion, response: 'dismissed' })).rejects.toSatisfy(
+      (e) => message(e) === 'reasonRequired',
+    );
+    await api('layla').plans.respond.mutate({ challengeId: number!.id, rowVersion: number!.rowVersion, response: 'accepted' });
+    await api('hana').plans.respond.mutate({ challengeId: empty!.id, rowVersion: empty!.rowVersion, response: 'dismissed', reason: 'The contract sets no constraints we know of yet.' });
+    await api('layla').plans.respond.mutate({ challengeId: deputy!.id, rowVersion: deputy!.rowVersion, response: 'adjusted', reason: 'We will name the date in the email to the client.' });
+    charter = await plan('layla', 'charter');
+    expect(charter.points.map((p) => [p.response, p.respondedBy])).toEqual([
+      ['accepted', 'Layla Haddad'],
+      ['dismissed', 'Hana Aziz'],
+      ['adjusted', 'Layla Haddad'],
+    ]);
+    await expect(api('hana').plans.approve.mutate({ versionId: v.id, rowVersion: v.rowVersion })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    await api('layla').plans.approve.mutate({ versionId: v.id, rowVersion: v.rowVersion });
+    const list = await api('layla').plans.list.query({ projectId: P });
+    expect(list.visible && list.plans.find((p) => p.kind === 'charter')).toMatchObject({ status: 'approved', approved: { number: 1, approvedBy: 'Layla Haddad' } });
+  });
+
+  it('the team and the sponsor read approved plans only; client and vendor representatives see none', async () => {
+    const team = await api('yousef').plans.list.query({ projectId: P });
+    if (!team.visible) throw new Error('hidden');
+    expect(team.plans.filter((p) => p.status !== 'none').map((p) => p.kind)).toEqual(['charter']);
+    expect(team.canManage).toBe(false);
+    const read = await plan('omar', 'charter');
+    expect(read.version).toMatchObject({ number: 1, status: 'approved' });
+    expect(read.points).toEqual([]);
+    expect((await plan('omar', 'scope')).version).toBeNull();
+    expect(await api('salma').plans.list.query({ projectId: P })).toEqual({ visible: false });
+    await expect(plan('salma', 'charter')).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+  });
+
+  it('approving without a second opinion asks first; approving the schedule saves a baseline', async () => {
+    const schedule = (await plan('layla', 'schedule')).version!;
+    await expect(api('layla').plans.approve.mutate({ versionId: schedule.id, rowVersion: schedule.rowVersion })).rejects.toSatisfy((e) => message(e) === 'reviewMissing');
+    const before = (await owner.query('select count(*)::int as n from plan_baseline where project_id = $1', [P])).rows[0].n;
+    await api('layla').plans.approve.mutate({ versionId: schedule.id, rowVersion: schedule.rowVersion, withoutReview: true });
+    expect((await owner.query('select count(*)::int as n from plan_baseline where project_id = $1', [P])).rows[0].n).toBe(before + 1);
+    const audit = (await owner.query("select details from audit_event where action = 'plan.approve' and subject_id = $1", [schedule.id])).rows[0];
+    expect(audit.details).toMatchObject({ reviewed: false });
+  });
+
+  it('changing an approved plan starts the next version; the approved one stays in force', async () => {
+    const charter = await plan('layla', 'charter');
+    const approvedId = charter.version!.id;
+    await expect(
+      api('layla').plans.editSection.mutate({ versionId: approvedId, rowVersion: charter.version!.rowVersion, section: 'purpose', value: charter.version!.content.sections.purpose }),
+    ).rejects.toSatisfy((e) => message(e) === 'noLongerValid');
+    const { versionId } = await api('hana').plans.newVersion.mutate({ documentId: charter.documentId! });
+    expect(await api('hana').plans.newVersion.mutate({ documentId: charter.documentId! })).toEqual({ versionId });
+    const next = await plan('layla', 'charter');
+    expect(next.version).toMatchObject({ id: versionId, number: 2, status: 'draft' });
+    expect(next.version!.content).toEqual(charter.version!.content);
+    expect(next.versions.map((v) => [v.number, v.status])).toEqual([
+      [2, 'draft'],
+      [1, 'approved'],
+    ]);
+    const list = await api('layla').plans.list.query({ projectId: P });
+    expect(list.visible && list.plans.find((p) => p.kind === 'charter')!.status).toBe('changes');
+    expect((await plan('yousef', 'charter')).version!.id).toBe(approvedId);
+    await expect(plan('yousef', 'charter', versionId)).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
+  });
+
+  it('a second opinion on an earlier state of the draft must be asked again, or set aside knowingly', async () => {
+    const v = (await plan('layla', 'charter')).version!;
+    await api('layla').plans.challenge.mutate({ versionId: v.id });
+    await built.worker.drain();
+    let charter = await plan('layla', 'charter');
+    // The answers given to the same checks in the previous review of this version are kept.
+    for (const p of charter.points.filter((x) => x.response === 'open')) {
+      await api('layla').plans.respond.mutate({ challengeId: p.id, rowVersion: p.rowVersion, response: 'dismissed', reason: 'Settled with the client.' });
+    }
+    const authority = charter.version!.content.sections.authority!;
+    const edited = authority.block === 'text' ? { ...authority, text: `${authority.text} The sponsor signs off spending above the contract value.` } : authority;
+    const { rowVersion } = await api('layla').plans.editSection.mutate({ versionId: v.id, rowVersion: charter.version!.rowVersion, section: 'authority', value: edited });
+    charter = await plan('layla', 'charter');
+    expect(charter.review).toMatchObject({ stale: true, open: 0 });
+    expect(charter.version!.content.sections.authority).toMatchObject({ origin: 'manager', why: null });
+    await expect(api('layla').plans.approve.mutate({ versionId: v.id, rowVersion })).rejects.toSatisfy((e) => message(e) === 'reviewStale');
+    await api('layla').plans.approve.mutate({ versionId: v.id, rowVersion, withoutReview: true });
+    const versions = (await plan('layla', 'charter')).versions;
+    expect(versions.map((x) => [x.number, x.status])).toEqual([
+      [2, 'approved'],
+      [1, 'superseded'],
+    ]);
+  });
+
+  it('a review Deputy could not finish keeps Almodeer’s checks, and says why', async () => {
+    const scope = (await plan('layla', 'scope')).version!;
+    provider.failures.push(new AiError('refused', 'challenge_plan'));
+    await api('layla').plans.challenge.mutate({ versionId: scope.id });
+    await built.worker.drain();
+    const after = await plan('layla', 'scope');
+    expect(after.review).toMatchObject({ status: 'failed', errorCode: 'refused' });
+    expect(after.points.every((p) => p.origin === 'check')).toBe(true);
+    expect(after.points.length).toBeGreaterThan(0);
+  });
+
+  it('without Deputy, the second opinion is Almodeer’s checks alone', async () => {
+    deputyOff();
+    const risks = (await plan('layla', 'risks')).version!;
+    await api('layla').plans.challenge.mutate({ versionId: risks.id });
+    const after = await plan('layla', 'risks');
+    expect(after.review).toMatchObject({ status: 'succeeded', errorCode: 'not_configured' });
+    deputyOn();
+  });
+});
+
+describe('exports', () => {
+  const download = (url: string) => built.app.fetch(new Request(`http://localhost:8787${url}`));
+
+  it('takes each paragraph’s direction from its own text', () => {
+    expect(textDirection('Clause 4.3', 'rtl')).toBe('ltr');
+    expect(textDirection('البند 4.3', 'ltr')).toBe('rtl');
+    expect(textDirection('2027-06-15', 'rtl')).toBe('rtl');
+  });
+
+  it('signs links for one person, one version, one format, for five minutes', () => {
+    const grant = { versionId: DEMO.project, format: 'pdf' as const, language: 'ar' as const, userId: DEMO.users.layla.id, orgId: DEMO.org };
+    const url = new URL(`http://x${signExportLink(baseEnv.FILE_SIGNING_SECRET, grant, 1000)}`);
+    const query = Object.fromEntries(url.searchParams);
+    expect(verifyExportLink(baseEnv.FILE_SIGNING_SECRET, grant.versionId, query, 1000)).toEqual(grant);
+    expect(verifyExportLink(baseEnv.FILE_SIGNING_SECRET, grant.versionId, { ...query, f: 'docx' }, 1000)).toBeNull();
+    expect(verifyExportLink(baseEnv.FILE_SIGNING_SECRET, grant.versionId, query, 1000 + 5 * 60 * 1000 + 1)).toBeNull();
+  });
+
+  it('writes a Word document that opens, with Arabic headings right to left and English facts left to right', async () => {
+    const v = (await plan('yousef', 'charter')).version!;
+    const { url } = await api('yousef').plans.export.mutate({ versionId: v.id, format: 'docx', language: 'ar' });
+    const res = await download(url);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('wordprocessingml');
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const xml = strFromU8(unzipSync(bytes)['word/document.xml']!);
+    expect(xml).toContain(messages('ar').planKinds.charter);
+    expect(xml).toContain('<w:bidi/>');
+    expect(xml).toContain('Release for user acceptance testing');
+    const parsed = await parseDocument(bytes);
+    expect(parsed.ok && parsed.text).toContain('Release for user acceptance testing');
+  });
+
+  it('prints a PDF with the font embedded, in English and in Arabic', async () => {
+    const v = (await plan('layla', 'charter')).version!;
+    for (const language of ['en', 'ar'] as const) {
+      const { url } = await api('layla').plans.export.mutate({ versionId: v.id, format: 'pdf', language });
+      const res = await download(url);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toBe('application/pdf');
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      expect(Buffer.from(bytes).toString('latin1')).toContain('IBMPlexSansArabic');
+      const parsed = await parseDocument(bytes);
+      if (!parsed.ok) throw new Error(parsed.refused);
+      expect(parsed.text).toContain(messages(language).planKinds.charter);
+      expect(parsed.text).toContain('Release for user acceptance testing');
+    }
+  }, 60_000);
+
+  it('a link is checked again when used, and only versions the person may read are exported', async () => {
+    const list = await api('layla').plans.list.query({ projectId: P });
+    const draft = list.visible ? list.plans.find((p) => p.kind === 'scope')!.current! : null;
+    await expect(api('yousef').plans.export.mutate({ versionId: draft!.id, format: 'pdf', language: 'en' })).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
+    const forged = signExportLink(baseEnv.FILE_SIGNING_SECRET, { versionId: draft!.id, format: 'docx', language: 'en', userId: DEMO.users.salma.id, orgId: DEMO.org });
+    expect((await download(forged)).status).toBe(404);
+    const { url } = await api('layla').plans.export.mutate({ versionId: draft!.id, format: 'docx', language: 'en' });
+    expect((await download(url.replace(/s=[^&]+/, 's=AAAA'))).status).toBe(403);
+  });
+});
+
+describe('kickoff drafts', () => {
+  it('Deputy drafts both from the approved charter; Almodeer sends neither', async () => {
+    await api('layla').kickoff.draft.mutate({ projectId: P, kind: 'kickoff_outline' });
+    await api('hana').kickoff.draft.mutate({ projectId: P, kind: 'client_email' });
+    await expect(api('hana').kickoff.draft.mutate({ projectId: P, kind: 'client_email' })).rejects.toSatisfy((e) => message(e) === 'drafting');
+    await built.worker.drain();
+    const state = await api('layla').kickoff.state.query({ projectId: P });
+    if (!state.visible) throw new Error('hidden');
+    const [outline, email] = state.drafts;
+    expect(outline!.draft!.outline!.slides.map((s) => s.title)).toEqual(['Why we are here', 'What we need from you']);
+    expect(outline!.draft!.outline!.unverified).toEqual(['19']);
+    expect(email!.draft!.email).toMatchObject({ subject: 'Starting the Qamar patient portal', unverified: [] });
+    expect(email!.draft!.sentAt).toBeNull();
+    expect(await api('yousef').kickoff.state.query({ projectId: P })).toEqual({ visible: false });
+  });
+
+  it('the manager edits a draft; the project manager marks the email sent, and then it no longer changes', async () => {
+    let state = await api('layla').kickoff.state.query({ projectId: P });
+    if (!state.visible) throw new Error('hidden');
+    let email = state.drafts[1]!.draft!;
+    const { rowVersion } = await api('hana').kickoff.edit.mutate({
+      projectId: P,
+      kind: 'client_email',
+      rowVersion: email.rowVersion,
+      content: { ...email.email!, body: `${email.email!.body}\n\nWith thanks.` },
+    });
+    await expect(api('hana').kickoff.markSent.mutate({ projectId: P, rowVersion })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    await api('layla').kickoff.markSent.mutate({ projectId: P, rowVersion });
+    state = await api('layla').kickoff.state.query({ projectId: P });
+    if (!state.visible) throw new Error('hidden');
+    email = state.drafts[1]!.draft!;
+    expect(email).toMatchObject({ sentBy: 'Layla Haddad' });
+    expect(email.email!.body).toContain('With thanks.');
+    await expect(api('layla').kickoff.edit.mutate({ projectId: P, kind: 'client_email', rowVersion: email.rowVersion, content: email.email })).rejects.toSatisfy(
+      (e) => message(e) === 'emailSent',
+    );
+    await expect(api('layla').kickoff.draft.mutate({ projectId: P, kind: 'client_email' })).rejects.toSatisfy((e) => message(e) === 'emailSent');
+  });
+});
+
+describe('readiness', () => {
+  it('reflects what is actually done, for everyone on our side of the project', async () => {
+    const r = await api('omar').readiness.get.query({ projectId: P });
+    if (!r.visible) throw new Error('hidden');
+    expect(r).toMatchObject({ stage: 'initiating', canMark: false, canMove: false });
+    const initiating = r.lists.find((l) => l.stage === 'initiating')!.items;
+    expect(initiating.map((i) => [i.key, i.status, i.reason])).toEqual([
+      ['contractUnderstood', 'ready', 'facts_reviewed'],
+      ['objectiveStated', 'ready', 'purpose_stated'],
+      ['sponsorNamed', 'ready', 'sponsor_named'],
+      ['partiesKnown', 'missing', 'plan_not_approved'],
+      ['gapsRaised', 'ready', 'email_sent'],
+    ]);
+    expect(await api('salma').readiness.get.query({ projectId: P })).toEqual({ visible: false });
+  });
+
+  it('the manager marks what Almodeer cannot see, never what it checks itself', async () => {
+    await expect(api('hana').readiness.mark.mutate({ projectId: P, key: 'contractUnderstood', status: 'ready', note: 'Done' })).rejects.toSatisfy(
+      (e) => message(e) === 'checkedAutomatically',
+    );
+    await api('hana').readiness.mark.mutate({ projectId: P, key: 'partiesKnown', status: 'not_applicable', note: 'One client contact only.' });
+    await api('hana').readiness.mark.mutate({ projectId: P, key: 'commitmentsTracked', status: 'ready', note: 'Kept in the weekly sheet.' });
+    await expect(api('yousef').readiness.mark.mutate({ projectId: P, key: 'lessons', status: 'ready', note: 'x' })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    const r = await api('layla').readiness.get.query({ projectId: P });
+    if (!r.visible) throw new Error('hidden');
+    expect(r.lists.find((l) => l.stage === 'initiating')!.items.find((i) => i.key === 'partiesKnown')).toMatchObject({ status: 'not_applicable', note: 'One client contact only.' });
+    expect(r.lists.find((l) => l.stage === 'executing')!.items[0]).toMatchObject({ key: 'commitmentsTracked', status: 'ready', reason: 'marked_ready' });
+    await api('hana').readiness.clear.mutate({ projectId: P, key: 'commitmentsTracked' });
+    const cleared = await api('layla').readiness.get.query({ projectId: P });
+    expect(cleared.visible && cleared.lists.find((l) => l.stage === 'executing')!.items[0]!.status).toBe('missing');
+  });
+
+  it('the project manager moves the project to the next stage', async () => {
+    const r = await api('layla').readiness.get.query({ projectId: P });
+    if (!r.visible) throw new Error('hidden');
+    await expect(api('hana').readiness.moveStage.mutate({ projectId: P, stage: 'planning', rowVersion: r.rowVersion })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    await expect(api('layla').readiness.moveStage.mutate({ projectId: P, stage: 'planning', rowVersion: r.rowVersion - 1 })).rejects.toSatisfy((e) => code(e) === 'CONFLICT');
+    await api('layla').readiness.moveStage.mutate({ projectId: P, stage: 'planning', rowVersion: r.rowVersion });
+    const after = await api('layla').readiness.get.query({ projectId: P });
+    expect(after.visible && after).toMatchObject({ stage: 'planning', monitoring: true });
+  });
+});

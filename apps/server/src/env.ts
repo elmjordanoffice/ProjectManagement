@@ -25,6 +25,13 @@ const schema = z.object({
   FILE_SIGNING_SECRET: z.string().min(32, 'FILE_SIGNING_SECRET must be at least 32 characters'),
   /** Set to 0 to run the server without the background worker (for example, when a separate worker process runs it). */
   ALMODEER_WORKER: z.enum(['0', '1']).default('1'),
+  /** The Chromium that prints plan exports to PDF. Unset: the browser installed with playwright-core. */
+  CHROMIUM_PATH: z.string().min(1).optional(),
+  /**
+   * Development and tests only: a module exporting `fixtures`, the hand-written answers the
+   * `fixture` AI provider serves. Refused in production, like AI_PROVIDER=fixture itself.
+   */
+  AI_FIXTURES: z.string().min(1).optional(),
   /** Development and tests only: the date the plan treats as today, so screenshots and tests do not change by the day. */
   ALMODEER_TODAY: z.iso.date().optional(),
 });
@@ -39,6 +46,9 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   }
   if (parsed.ALMODEER_TODAY && parsed.NODE_ENV === 'production') {
     throw new Error('ALMODEER_TODAY is set in production. Remove it: the plan must judge progress against the real date.');
+  }
+  if (parsed.AI_FIXTURES && parsed.NODE_ENV === 'production') {
+    throw new Error('AI_FIXTURES is set in production. Remove it: hand-written test answers must never stand in for Deputy in production.');
   }
   return { ...parsed, devSignIn };
 }

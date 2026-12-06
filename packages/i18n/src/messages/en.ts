@@ -1098,6 +1098,7 @@ export const en = {
     status: 'Status',
     approvedBy: 'Approved by {name} on {date}',
     draftNotice: 'Draft, not approved',
+    superseded: 'Replaced by a later approved version',
     exportedOn: 'Exported on {date}',
     preparedWith: 'Prepared with Almodeer',
     source: 'Source',

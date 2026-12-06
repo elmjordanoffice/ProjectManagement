@@ -21,12 +21,13 @@ import {
   type VerifiedItem,
 } from '@almodeer/ai';
 import type { AnyItem, ConfirmationReason, ContractItemKind, DocumentKind, ReviewStatus } from '@almodeer/domain';
+import type { schema } from '@almodeer/db';
 import type { FileStore } from './files';
 
 export type ClaimedJob = {
   id: string;
   org_id: string;
-  kind: 'parse_document' | 'read_documents';
+  kind: schema.JobKind;
   subject_id: string;
   requested_by: string;
   attempts: number;
