@@ -4,7 +4,33 @@ Updated 5 December 2026 (version 2 redesign).
 
 ## Where we are
 
-Phase 0 (foundation) is built and the interface has been redesigned at the owner's request (design system version 2, the "lit canvas"). The remaining Phase 0 work is the CI workflow and the Phase 0 report. The owner can still redirect anything below, and the open decisions can be answered at any point.
+Phase 0 (foundation) is complete and its gate is passed (report below). Phase 1a (contract to facts) is next. The owner can still redirect anything below, and the open decisions can be answered at any point.
+
+## Phase 0 report
+
+**What you can do now.**
+- Sign in, with Google or Microsoft once their keys are added, or with the development sign-in on test servers.
+- Switch between English and Arabic, and light and dark.
+- Open the demo project, "Qamar patient portal" for the fictional Qamar Health Cluster:
+  - Today: the next step and the countdown to the start;
+  - Path: the four stages and what should be ready at each;
+  - People: everyone, by party;
+  - Sources: the contract and its annex, read clause by clause.
+- Invite someone to the project. What they then see depends on their role: a client representative sees only what is shared with the client; a vendor representative sees only what is shared with their company.
+- Find anything with ⌘K or Ctrl+K.
+
+**What proves it works.**
+- 141 automated tests. Among them, the isolation tests prove one organisation cannot read another's rows: the database itself refuses, not just the app.
+- 10 browser journeys that walk the demo end to end: sign in, language and appearance, path, people, reading and searching the contract, inviting a client representative and checking their limited view, a vendor's view, an owner's view, and signing out.
+- Accessibility checks on every screen in both languages and both appearances.
+- 120 screenshots reviewed (`design-review/phase-0/`).
+- All of this runs on every push (`.github/workflows/ci.yml`).
+
+**What is not in Phase 0, by design.**
+- Real Google and Microsoft sign-in needs the owner's keys.
+- Email sending: invitations give you a link to send yourself.
+- Deputy says when it will start, and does nothing else yet.
+- Promises are empty until Phase 1b approves a plan.
 
 ## Done
 
@@ -16,14 +42,15 @@ Phase 0 (foundation) is built and the interface has been redesigned at the owner
   - the database with row-level security and isolation tests;
   - the API server with sign-in, roles and invitations;
   - the app shell and Phase 0 screens for phone, tablet and desktop, in English and Arabic, light and dark;
-  - the tests: 141 unit and database tests, 10 browser journeys, axe on every screen in both languages and appearances, and the 120-image screenshot matrix.
+  - the tests: 141 unit and database tests, 10 browser journeys, axe on every screen in both languages and appearances, and the 120-image screenshot matrix;
+  - CI on every push.
 - Design system version 2: after Phase 0 the owner found the interface boring and pointed to a frosted-glass floating sidebar.
   - The redesign adds a lit canvas, floating glass navigation with an icon rail, bento cards, display titles, a "next step" spotlight, identity colours for projects and parties, and entrance motion.
   - Before and after screenshots and the five-question review: `design-review/phase-0/`.
 
 ## In progress
 
-- Phase 0: the CI workflow and the Phase 0 report.
+- Phase 1a: contract to facts.
 
 ## Open decisions for the owner
 
