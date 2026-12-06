@@ -62,8 +62,23 @@ const facts = <K extends ContractItemKind>(brief: PlanningBrief, kind: K) => bri
 
 const norm = (s: string) => s.toLocaleLowerCase().replace(/\s+/g, ' ').trim();
 
+const wordsOf = (s: string) => s.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+/**
+ * `inner` is part of `outer`: written inside it, or with all its words found in it in the same order.
+ * The second catches a shortened name, so "Mobile app guide" counts as part of "Mobile app user guide"
+ * and not only "Mobile app" as part of it.
+ */
+function within(inner: string, outer: string): boolean {
+  if (outer.includes(inner)) return true;
+  const want = wordsOf(inner);
+  let at = 0;
+  for (const word of wordsOf(outer)) if (word === want[at]) at++;
+  return want.length > 0 && at === want.length;
+}
+
 /** `inner` is part of `outer` and not the whole of it. */
-const strictlyWithin = (inner: string, outer: string) => inner !== outer && outer.includes(inner);
+const strictlyWithin = (inner: string, outer: string) => inner !== outer && within(inner, outer);
 
 /**
  * The deliverable name a criterion belongs to, among the deliverables' names, or null when it is not
@@ -78,8 +93,8 @@ function deliverableOfCriterion(named: string, titles: readonly string[]): strin
   if (d === '') return null;
   const names = [...new Set(titles.map(norm))];
   if (names.includes(d)) return d;
-  const candidates = names.filter((t) => t.includes(d) || d.includes(t));
-  const closest = candidates.filter((t) => !candidates.some((o) => (strictlyWithin(t, o) && d.includes(o)) || (strictlyWithin(o, t) && o.includes(d))));
+  const candidates = names.filter((t) => within(d, t) || within(t, d));
+  const closest = candidates.filter((t) => !candidates.some((o) => (strictlyWithin(t, o) && within(o, d)) || (strictlyWithin(o, t) && within(d, o))));
   return closest.length === 1 ? closest[0]! : null;
 }
 

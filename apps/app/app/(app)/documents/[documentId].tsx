@@ -45,7 +45,8 @@ export default function DocumentScreen() {
   );
   const download = useMutation(
     trpc.projects.fileLink.mutationOptions({
-      onSuccess: (link) => void openFileLink(link.path),
+      // The link can still be refused (it expired, or access changed since it was made), and on the web that is only known once the file is fetched.
+      onSuccess: (link) => openFileLink(link.path).catch(() => toast.error(t.m.documents.downloadFailed)),
       onError: () => toast.error(t.m.documents.downloadFailed),
     }),
   );

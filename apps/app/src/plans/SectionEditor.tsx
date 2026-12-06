@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { radius, space } from '@almodeer/tokens';
 import { interpolate } from '@almodeer/i18n';
@@ -339,7 +339,13 @@ function hasBadDate(def: SectionDef, value: SectionValue): boolean {
   return value.rows.some((r) => dates.some((k) => (r.cells[k] ?? '') !== '' && !isIsoDate(r.cells[k]!)));
 }
 
-/** Editing one section of a draft. An entry the manager changes or adds becomes theirs. */
+const sameValue = (a: SectionValue, b: SectionValue) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Editing one section of a draft. An entry the manager changes or adds becomes theirs. The plan page
+ * refreshes live, so a co-manager can save this section while it is open: the manager's typing is
+ * kept, and they are told, so they choose between saving over it and starting from what was saved.
+ */
 export function SectionEditor({
   kind,
   def,
@@ -362,7 +368,18 @@ export function SectionEditor({
   const t = useTheme();
   const phone = t.layout === 'phone';
   const [working, setWorking] = useState<SectionValue | null>(value);
-  useEffect(() => setWorking(value), [value]);
+  // The saved section the working copy started from, and the section it is for.
+  const [base, setBase] = useState<SectionValue | null>(value);
+  const [openFor, setOpenFor] = useState<string | null>(def?.key ?? null);
+  const startFrom = (saved: SectionValue | null) => {
+    setWorking(saved);
+    setBase(saved);
+  };
+  if ((def?.key ?? null) !== openFor) {
+    setOpenFor(def?.key ?? null);
+    startFrom(value);
+  }
+  const changedElsewhere = value !== null && base !== null && !sameValue(value, base);
   const words = def ? sectionWords(t.m, kind, def.key) : null;
   const blocked = def && working ? hasBadDate(def, working) : false;
   return (
@@ -380,6 +397,11 @@ export function SectionEditor({
       }
     >
       {error ? <Notice tone="warning">{error}</Notice> : null}
+      {changedElsewhere ? (
+        <Notice tone="warning" action={<Button label={t.m.plans.startFromSaved} size="small" onPress={() => startFrom(value)} />}>
+          {t.m.plans.sectionChangedElsewhere}
+        </Notice>
+      ) : null}
       {def && working && words ? (
         working.block === 'text' ? (
           <TextField label={words.title} value={working.text} onChangeText={(text) => setWorking({ ...working, text })} multiline maxLength={LIMITS.text} />

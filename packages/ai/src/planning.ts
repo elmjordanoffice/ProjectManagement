@@ -278,12 +278,20 @@ export function draftInstruction(kind: PlanKind, language: 'en' | 'ar'): string 
 Write in ${LANGUAGE_NAMES[language]}. Keep each entry short: a sentence or two. Cite what each entry relies on.`;
 }
 
+/**
+ * The brief's reference numbers (F4, A1, G2, T3, M1) name a source, not a figure. Deputy writes them
+ * in its text and the plan shows them beside its entries, so both sides of a number check drop them
+ * first: otherwise "(F4)" reads as the number 4.
+ */
+const REFERENCE = /(?<![A-Za-z0-9_])[FAGTM][0-9٠-٩۰-۹]+(?![A-Za-z0-9_٠-٩۰-۹])/g;
+const withoutReferences = (text: string) => text.replace(REFERENCE, '');
+
 /** Numbers and dates in a text that its sources do not contain. */
 function unsupported(texts: string[], sources: Source[]): boolean {
-  const written = texts.join('\n');
+  const written = withoutReferences(texts.join('\n'));
   const numbers = numbersIn(written);
   if (numbers.size === 0) return false;
-  const pool = sources.map((s) => s.text).join('\n');
+  const pool = withoutReferences(sources.map((s) => s.text).join('\n'));
   const known = numbersIn(pool);
   const knownDates = datesIn(pool);
   for (const d of datesIn(written)) if (!knownDates.has(d)) return true;
@@ -614,8 +622,6 @@ export async function challengePlan(
     effort: settings.effort,
     maxTokens: MAX_TOKENS.challenge_plan,
   });
-  // The plan's words, without the reference numbers shown beside them, which are not figures from the plan.
-  const planWords = plan.replace(/ \[[FAG]\d+(?:, [FAG]\d+)*\]/g, '');
   const points = response.output.points
     .filter((p) => p.weakness.trim() !== '' && p.why.trim() !== '' && p.fix.trim() !== '')
     .slice(0, 6)
@@ -626,7 +632,7 @@ export async function challengePlan(
       const usually = p.usually.trim() === '' ? null : clip(oneLine(p.usually), 1000);
       const fix = clip(oneLine(p.fix), 1000);
       // A point may quote the plan it reviews as well as the facts it cites.
-      const pool = [...resolved.sources.map((s) => s.text), planWords].join('\n');
+      const pool = [...resolved.sources.map((s) => s.text), plan].join('\n');
       return { section: p.section, weakness, why, usually, fix, refs: resolved.refs, unverified: unverified([weakness, why, usually ?? '', fix], pool) };
     });
   return { output: points, usage: response.usage, model: response.model, replayed: response.replayed };
@@ -638,8 +644,9 @@ const OutlineOut = z.object({
 const EmailOut = z.object({ subject: z.string(), body: z.string().describe('The whole email, greeting to sign-off, as plain text.'), refs: Refs });
 
 /** Numbers and dates written in Deputy's text that the material it worked from does not contain, for the manager to check. */
-function unverified(texts: string[], pool: string): string[] {
-  const written = texts.join('\n');
+function unverified(texts: string[], material: string): string[] {
+  const written = withoutReferences(texts.join('\n'));
+  const pool = withoutReferences(material);
   const known = numbersIn(pool);
   const knownDates = datesIn(pool);
   const out = new Set<string>();

@@ -183,3 +183,17 @@ test('only the project manager and co-manager see Deputy’s reading', async ({ 
   });
   expect(res.status()).toBe(403);
 });
+
+test('when the original can’t be downloaded, the document stays open and says so', async ({ page }) => {
+  // The signed link is refused, as when it has expired.
+  await page.route('**/api/files/**', (route) => route.fulfill({ status: 403, json: { error: 'link_expired' } }));
+  await signInAs(page, USERS.layla.email, '/documents');
+  await page.getByRole('listitem').filter({ hasText: 'Marketing services agreement' }).getByRole('link').click();
+  await expect(heading(page, 'Marketing services agreement')).toBeVisible();
+  const at = page.url();
+  await page.getByRole('button', { name: 'Download the original' }).click();
+  await expect(page.getByText('The file didn’t download. Try again.')).toBeVisible();
+  await expect(page).toHaveURL(at);
+  await expect(heading(page, 'Marketing services agreement')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download the original' })).toBeEnabled();
+});

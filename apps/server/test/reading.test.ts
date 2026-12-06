@@ -137,9 +137,28 @@ describe('uploading and parsing', () => {
     await owner.query("update job set status = 'failed', last_error = 'internal' where subject_id = $1", [id]);
     await owner.query("update source_document set status = 'failed' where id = $1", [id]);
 
-    const again = await upload(layla, fixture('contract-ar.pdf'), 'عقد.pdf');
-    expect(again.status).toBe(201);
-    expect(await again.json()).toEqual({ id });
+    // The PM and the co-manager add it again at the same moment. The row is held until both are
+    // waiting to bring it back, so they meet: the first brings it back, the second finds a duplicate.
+    const hana = await signInTo(built.app, DEMO.users.hana.email);
+    await owner.query('begin');
+    await owner.query('select 1 from source_document where id = $1 for update', [id]);
+    const adding = Promise.all([upload(layla, fixture('contract-ar.pdf'), 'عقد.pdf'), upload(hana, fixture('contract-ar.pdf'), 'عقد.pdf')]);
+    const waiting = () =>
+      owner.query('select count(*)::int as n from pg_locks l join pg_stat_activity a on a.pid = l.pid where not l.granted and a.datname = current_database()');
+    while ((await waiting()).rows[0].n < 2) await new Promise((resolve) => setTimeout(resolve, 20));
+    await owner.query('commit');
+    const answers = await Promise.all((await adding).map(async (r) => ({ status: r.status, body: await r.json() })));
+    const won = answers.findIndex((a) => a.status === 201);
+    expect(answers[won]).toEqual({ status: 201, body: { id } });
+    expect(answers[1 - won]).toEqual({ status: 409, body: { error: 'duplicate', documentId: id } });
+    expect((await owner.query("select count(*)::int as n from job where subject_id = $1 and status = 'queued'", [id])).rows[0].n).toBe(1);
+    // Adding it again is an upload, recorded under whoever brought it back.
+    const size = fixture('contract-ar.pdf').length;
+    const by = [DEMO.users.layla.id, DEMO.users.hana.id][won];
+    expect((await owner.query('select action, actor_user_id, details from audit_event where subject_id = $1 order by id', [id])).rows).toEqual([
+      { action: 'source_document.upload', actor_user_id: DEMO.users.layla.id, details: { kind: 'contract', size } },
+      { action: 'source_document.upload', actor_user_id: by, details: { kind: 'contract', size, again: true } },
+    ]);
     let docs = await api(layla).projects.documents.query({ projectId: DEMO.project });
     expect(docs.filter((d) => d.title === 'عقد')).toMatchObject([{ id, status: 'uploaded' }]);
     await built.worker.drain();
@@ -430,6 +449,7 @@ describe('while a reading runs', () => {
     await expect(api(layla).reading.review.mutate({ action: 'confirm', itemId: milestone.id, version: corrected })).rejects.toSatisfy(stale);
     await expect(api(layla).reading.setFinding.mutate({ findingId: finding!.id, version: finding!.version, status: 'dismissed' })).rejects.toSatisfy(stale);
     await expect(api(layla).reading.setQuestion.mutate({ questionId: question!.id, version: question!.version, status: 'dismissed' })).rejects.toSatisfy(stale);
+    await expect(api(layla).reading.answer.mutate({ questionId: question!.id, version: question!.version, answer: 'Agreed at the kickoff meeting.' })).rejects.toSatisfy(stale);
   });
 
   it('a long reading keeps its worker: the lease is renewed while it runs', async () => {
@@ -488,5 +508,58 @@ describe('while a reading runs', () => {
     expect(counts).toEqual({ items: 4, findings: 1, questions: 1 });
     expect((await owner.query('select status, step from extraction_run where id = $1', [runId])).rows[0]).toEqual({ status: 'succeeded', step: 'done' });
     expect((await owner.query('select status, attempts from job where subject_id = $1', [runId])).rows[0]).toEqual({ status: 'done', attempts: 2 });
+  });
+
+  /**
+   * The first worker's lease runs out while it waits for the model to read the contract, and a
+   * second worker takes the job. The first worker's answer, or the model's refusal, comes back
+   * while the second worker is finding issues.
+   */
+  async function overtaken(refused: boolean): Promise<string> {
+    const real = provider.complete.bind(provider);
+    let runId = '';
+    let second: Promise<boolean> | undefined;
+    let secondFindsIssues!: () => void;
+    let firstStopped!: () => void;
+    const finding = new Promise<void>((resolve) => (secondFindsIssues = resolve));
+    const stopped = new Promise<void>((resolve) => (firstStopped = resolve));
+    let extracts = 0;
+    let issues = 0;
+    provider.calls = [];
+    provider.complete = async (request) => {
+      if (request.task === 'extract_contract' && extracts++ === 0) {
+        await owner.query("update job set locked_until = now() - interval '1 second' where subject_id = $1", [runId]);
+        second = built.worker.runOnce();
+        await finding;
+        if (refused) throw new AiError('refused', 'cyber');
+      } else if (request.task === 'find_issues' && issues++ === 0) {
+        secondFindsIssues();
+        await stopped;
+      }
+      return real(request);
+    };
+    try {
+      ({ runId } = await api(layla).reading.start.mutate({ projectId: DEMO.project }));
+      await worker().runOnce();
+      firstStopped();
+      await second;
+    } finally {
+      provider.complete = real;
+    }
+    expect((await owner.query('select status, attempts from job where subject_id = $1', [runId])).rows[0]).toEqual({ status: 'done', attempts: 2 });
+    return runId;
+  }
+
+  it('a worker that has lost its job asks the model nothing more', async () => {
+    const runId = await overtaken(false);
+    // Each worker read the contract once; only the worker that holds the job went on.
+    expect(provider.calls).toEqual(['extract_contract', 'extract_contract', 'find_issues', 'ask_questions']);
+    expect((await owner.query('select status, step from extraction_run where id = $1', [runId])).rows[0]).toEqual({ status: 'succeeded', step: 'done' });
+    expect((await owner.query('select count(*)::int as n from contract_item where run_id = $1', [runId])).rows[0].n).toBe(4);
+  });
+
+  it('a worker that has lost its job does not stop the reading of the worker that took it', async () => {
+    const runId = await overtaken(true);
+    expect((await owner.query('select status, step, error_code from extraction_run where id = $1', [runId])).rows[0]).toEqual({ status: 'succeeded', step: 'done', error_code: null });
   });
 });

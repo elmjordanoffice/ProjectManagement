@@ -41,7 +41,12 @@ function fromDatabase(error: unknown): TRPCError | null {
   }
 }
 
-const t = initTRPC.context<Context>().create({ transformer: superjson });
+const t = initTRPC.context<Context>().create({
+  transformer: superjson,
+  // Stack traces go into error responses only in development and tests. tRPC's own default adds
+  // them whenever NODE_ENV is not 'production', so a server started without it would send them.
+  isDev: process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test',
+});
 
 const errors = t.middleware(async ({ next, path }) => {
   const result = await next();

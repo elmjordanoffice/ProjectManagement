@@ -72,8 +72,10 @@ export default function TasksScreen() {
   if (plan.isPending) return <PageSkeleton rows={6} />;
   if (!snapshot) return <ErrorState onRetry={() => void plan.refetch()} detail={plan.error?.message} />;
   // The server says whose workload this person sees (none for the sponsor, or for a team member not
-  // yet on the team list), so the view is never offered where it would only be refused.
+  // yet on the team list), so the view is never offered where it would only be refused. A link that
+  // asks for the workload then opens My tasks instead, so the selected tab always matches what shows.
   const canSeeWorkload = !!snapshot.workload;
+  const shown: TasksView = view === 'workload' && !canSeeWorkload ? 'mine' : view;
   const segments = [
     { value: 'mine' as const, label: t.m.tasks.tabs.mine },
     { value: 'list' as const, label: t.m.tasks.tabs.list },
@@ -85,12 +87,12 @@ export default function TasksScreen() {
     <View style={{ gap: space[4] }}>
       <PageHeader title={t.m.tasks.title} subtitle={t.m.tasks.subtitle} />
       <View style={{ marginTop: -space[4] }}>
-        <Segmented label={t.m.tasks.title} value={view === 'workload' && !canSeeWorkload ? 'mine' : view} segments={segments} onChange={(v) => router.setParams({ view: v })} />
+        <Segmented label={t.m.tasks.title} value={shown} segments={segments} onChange={(v) => router.setParams({ view: v })} />
       </View>
-      {view === 'mine' ? <MyTasks snapshot={snapshot} /> : null}
-      {view === 'list' ? <AllTasks snapshot={snapshot} /> : null}
-      {view === 'board' ? <Board snapshot={snapshot} /> : null}
-      {view === 'workload' && canSeeWorkload ? <Workload snapshot={snapshot} /> : null}
+      {shown === 'mine' ? <MyTasks snapshot={snapshot} /> : null}
+      {shown === 'list' ? <AllTasks snapshot={snapshot} /> : null}
+      {shown === 'board' ? <Board snapshot={snapshot} /> : null}
+      {shown === 'workload' ? <Workload snapshot={snapshot} /> : null}
     </View>
   );
 }

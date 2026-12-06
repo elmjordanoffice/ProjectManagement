@@ -292,10 +292,11 @@ export const readingRouter = router({
     .input(z.object({ questionId: z.uuid(), version: z.number().int(), answer: z.string().trim().min(1).max(5000) }))
     .mutation(({ ctx, input }) =>
       ctx.run(async (tx) => {
-        const q = (await tx.execute<{ project_id: string; text: string; status: QuestionStatus; version: number }>(
-          sql`select project_id, text, status, version from question where id = ${input.questionId}`,
+        const q = (await tx.execute<{ project_id: string; run_id: string; text: string; status: QuestionStatus; version: number }>(
+          sql`select project_id, run_id, text, status, version from question where id = ${input.questionId}`,
         )).rows[0];
         if (!q) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+        await requireLatestReading(tx, q.project_id, q.run_id);
         if (q.version !== input.version || q.status !== 'open') throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
         const language = detectLanguage(input.answer);
         const doc = (await tx.execute<{ id: string }>(sql`select app.uuidv7() as id`)).rows[0]!.id;

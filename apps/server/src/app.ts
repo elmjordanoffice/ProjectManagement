@@ -15,7 +15,7 @@ import { LocalEncryptedStore, type FileStore } from './files';
 import { appRouter } from './router';
 import { fileRoutes } from './uploads';
 import { Worker } from './worker';
-import { PlanEvents } from './live';
+import { holdOpen, PlanEvents } from './live';
 import { PdfRenderer } from './plans/export';
 import { exportRoutes } from './plans/routes';
 
@@ -28,6 +28,8 @@ export interface AppOptions {
   /** The AI provider; by default chosen from the AI_* environment settings. */
   ai?: () => AiSetup;
   files?: FileStore;
+  /** How often an open plan's stream beats, in milliseconds; tests make it short. */
+  liveBeatMs?: number;
 }
 
 export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, options: AppOptions = {}) {
@@ -87,7 +89,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
 
   // Live updates for an open plan, as server-sent events. A browser's EventSource cannot send
   // headers, so the organisation comes in the query string; access is checked like any other read,
-  // and again every minute, so someone taken off the project stops hearing about it.
+  // and again every minute, so someone taken off the project stops hearing about it (holdOpen).
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   app.get('/api/projects/:projectId/events', async (c) => {
     const s = await auth.api.getSession({ headers: c.req.raw.headers });
@@ -104,14 +106,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
         void stream.writeSSE({ event, data: JSON.stringify(data) });
       });
       stream.onAbort(unsubscribe);
-      let beats = 0;
-      while (!stream.aborted && !stream.closed) {
-        await stream.sleep(25_000);
-        if (stream.aborted || stream.closed) break;
-        // Every minute or so, check the person still sees the plan.
-        if (++beats % 2 === 0 && !(await sees().catch(() => false))) break;
-        await stream.write(': still here\n\n');
-      }
+      await holdOpen(stream, sees, options.liveBeatMs);
       unsubscribe();
     });
   });

@@ -4,7 +4,8 @@
  * tells each open plan to refetch. If that connection drops, the hub keeps trying to listen again
  * while anyone has a plan open, then tells every open plan to refetch, because changes made in the
  * meantime were never announced to it. Presence (who has the plan open) is shared between server
- * instances on `almodeer_presence`, so it is right however many servers run.
+ * instances on `almodeer_presence`, so it is right however many servers run. Each browser's stream
+ * is held open by holdOpen, which a database outage does not end either.
  */
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
@@ -27,10 +28,44 @@ interface Subscriber {
 /** How often each instance repeats who it has, and how long another instance's word lasts. */
 const ANNOUNCE_MS = 30_000;
 const PRESENCE_TTL_MS = 75_000;
+/** How often an open stream says it is still there, so proxies do not close a quiet connection. */
+const BEAT_MS = 25_000;
+
+/** The parts of a server-sent event stream that holding it open needs. */
+export interface OpenStream {
+  readonly aborted: boolean;
+  readonly closed: boolean;
+  sleep(ms: number): Promise<unknown>;
+  write(text: string): Promise<unknown>;
+}
+
+/**
+ * Holds a browser's plan stream open until the browser leaves or the person no longer sees the
+ * plan, which is checked every other beat (about once a minute). Only a refusal ends the stream. A
+ * check the database cannot answer, because it is restarting or failing over, is tried again at
+ * each beat until it answers: ending the stream then would send the browser back while the
+ * database is still away, and a browser whose reconnect gets an error answer gives up for good.
+ * The stream carries only "the plan changed" and who is looking, never the plan itself.
+ */
+export async function holdOpen(stream: OpenStream, sees: () => Promise<boolean>, beatMs: number = BEAT_MS): Promise<void> {
+  let beats = 0;
+  let checkDue = false;
+  while (!stream.aborted && !stream.closed) {
+    await stream.sleep(beatMs);
+    if (stream.aborted || stream.closed) return;
+    if (++beats % 2 === 0) checkDue = true;
+    if (checkDue) {
+      const answer = await sees().catch(() => null);
+      if (answer === false) return;
+      checkDue = answer === null;
+    }
+    await stream.write(': still here\n\n');
+  }
+}
 
 /**
  * After the listening connection drops, how long to wait before listening again. The wait doubles
- * each time the database is still away, up to the most, so a long outage is not hammered.
+ * each time the database is still away, up to maxMs, so a long outage is not hammered.
  */
 export interface Reconnect {
   firstMs: number;
@@ -97,6 +132,9 @@ export class PlanEvents {
     try {
       await client.query('listen almodeer_plan');
       await client.query('listen almodeer_presence');
+      // The connection can drop in the same read as the answer to LISTEN. Its error handler has then
+      // already run and, with no listener yet, scheduled nothing, so this attempt counts as failed.
+      if (released) throw new Error('the listening connection dropped while it was starting');
     } catch (error) {
       // Otherwise every failed attempt while the database is away would keep a connection from the pool.
       listener.release(true);

@@ -1,23 +1,28 @@
 /**
  * The live-updates hub when its database connection drops: it keeps trying to listen again while
  * anyone has a plan open, gives back every connection it cannot use, and once it listens again
- * tells every open plan to fetch, because changes made meanwhile were never announced to it.
+ * tells every open plan to fetch, because changes made meanwhile were never announced to it. And a
+ * browser's stream, which an access check the database cannot answer does not end.
  */
 import { EventEmitter } from 'node:events';
 import type pg from 'pg';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PlanEvents } from './live';
+import { holdOpen, PlanEvents } from './live';
 
 const ORG = 'org-1';
 const PROJECT = 'project-1';
 
+type Trouble = 'none' | 'failListen' | 'dropWhileListening';
+
 class FakeClient extends EventEmitter {
   readonly released: boolean[] = [];
-  constructor(private readonly failListen: boolean) {
+  constructor(private readonly trouble: Trouble) {
     super();
   }
   query(text: string): Promise<{ rows: [] }> {
-    if (this.failListen && text.startsWith('listen')) return Promise.reject(Object.assign(new Error('the database is starting up'), { code: '57P03' }));
+    if (this.trouble === 'failListen' && text.startsWith('listen')) return Promise.reject(Object.assign(new Error('the database is starting up'), { code: '57P03' }));
+    // The answer to LISTEN and the news that the connection dropped arrive in the same read.
+    if (this.trouble === 'dropWhileListening' && text === 'listen almodeer_presence') this.emit('error', dropped());
     return Promise.resolve({ rows: [] });
   }
   release(destroy?: boolean): void {
@@ -26,18 +31,29 @@ class FakeClient extends EventEmitter {
   }
 }
 
-/** A pool whose database can be made to refuse connections, or accept them and then fail to listen. */
+/**
+ * A pool whose database can be made to refuse connections, accept them and then fail to listen, or
+ * drop them just as they start listening.
+ */
 class FakePool {
   readonly clients: FakeClient[] = [];
   refuse = 0;
   failListen = 0;
+  dropWhileListening = 0;
   connect(): Promise<FakeClient> {
     if (this.refuse > 0) {
       this.refuse--;
       return Promise.reject(Object.assign(new Error('connection refused'), { code: 'ECONNREFUSED' }));
     }
-    const client = new FakeClient(this.failListen > 0);
-    if (this.failListen > 0) this.failListen--;
+    let trouble: Trouble = 'none';
+    if (this.failListen > 0) {
+      this.failListen--;
+      trouble = 'failListen';
+    } else if (this.dropWhileListening > 0) {
+      this.dropWhileListening--;
+      trouble = 'dropWhileListening';
+    }
+    const client = new FakeClient(trouble);
     this.clients.push(client);
     return Promise.resolve(client);
   }
@@ -111,5 +127,48 @@ describe('when the listening connection drops', () => {
     expect(pool.clients).toHaveLength(2);
     changed(pool.clients[1]!);
     expect(seen).toContain('plan');
+  });
+
+  it('does not take a connection that dropped as it started listening for one that listens', async () => {
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const pool = new FakePool();
+    hub = new PlanEvents(pool as unknown as pg.Pool, { firstMs: 10, maxMs: 40 });
+    const seen: string[] = [];
+    await hub.subscribe(ORG, PROJECT, { userId: 'a', name: 'A' }, (event) => seen.push(event));
+    pool.dropWhileListening = 1;
+    pool.clients[0]!.emit('error', dropped());
+
+    // The attempt whose connection dropped mid-start is given back and followed by another.
+    await vi.waitFor(() => expect(pool.clients).toHaveLength(3), { timeout: 3000, interval: 10 });
+    expect(pool.clients[1]!.released).toEqual([true]);
+    await vi.waitFor(() => expect(seen).toContain('plan'), { timeout: 3000, interval: 10 });
+    seen.length = 0;
+    changed(pool.clients[2]!);
+    expect(seen).toEqual(['plan']);
+  });
+});
+
+describe('a browser’s stream', () => {
+  it('stays open while the database cannot answer the access check, and ends only when the answer is no', async () => {
+    let beat = 0;
+    const written: string[] = [];
+    const stream = {
+      aborted: false,
+      closed: false,
+      sleep: () => Promise.resolve(beat++),
+      write: (text: string) => Promise.resolve(written.push(text)),
+    };
+    // The check falls due every other beat; while the database is away it is asked again each beat.
+    const answers: (boolean | 'away')[] = ['away', 'away', true, false];
+    const askedAt: number[] = [];
+    const sees = () => {
+      askedAt.push(beat);
+      const answer = answers.shift();
+      return answer === 'away' ? Promise.reject(Object.assign(new Error('the database system is starting up'), { code: '57P03' })) : Promise.resolve(answer === true);
+    };
+    await holdOpen(stream, sees, 1);
+    expect(askedAt).toEqual([2, 3, 4, 6]);
+    // Every beat before the refusal said the stream was still there.
+    expect(written).toEqual(Array.from({ length: 5 }, () => ': still here\n\n'));
   });
 });

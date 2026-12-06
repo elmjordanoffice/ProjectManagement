@@ -2,7 +2,8 @@
  * Background work on documents (docs/architecture.md section 6). Each job acts as the person who
  * asked for it, under row-level security, and each step commits its results with the step it
  * reached, so a job that stops resumes from the last completed step. A step is committed once: a
- * worker that finishes a step another worker has already committed drops its results.
+ * worker that finishes a step another worker has already committed drops its results, and a worker
+ * whose job another worker has claimed asks the model nothing more and leaves the run alone.
  */
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { parseDocument } from '@almodeer/documents';
@@ -34,12 +35,14 @@ export type ClaimedJob = {
   attempts: number;
 };
 
-export type JobOutcome = { outcome: 'done' } | { outcome: 'retry'; error: string; delaySeconds: number } | { outcome: 'failed'; error: string };
+/** 'lost': another worker claimed the job while this one ran it (its lease had run out), so the job is that worker's to end. */
+export type JobOutcome = { outcome: 'done' } | { outcome: 'retry'; error: string; delaySeconds: number } | { outcome: 'failed'; error: string } | { outcome: 'lost' };
 
 /** Attempts before a job that keeps failing is given up. */
 export const MAX_ATTEMPTS = 4;
 
 const DONE: JobOutcome = { outcome: 'done' };
+const LOST: JobOutcome = { outcome: 'lost' };
 const asJob = (job: ClaimedJob) => ({ userId: job.requested_by, orgId: job.org_id });
 
 /** Waits longer after each failed attempt: 30 s, 60 s, 120 s. */
@@ -267,27 +270,30 @@ async function carryReviews(tx: Tx, projectId: string, runId: string): Promise<v
   }
 }
 
-/** Runs the reading's remaining steps. Each step's results and the step reached are committed together. */
-export async function runReading(db: Db, ai: AiSetup, job: ClaimedJob): Promise<JobOutcome> {
+/**
+ * Runs the reading's remaining steps. Each step's results and the step reached are committed together.
+ * `held` says whether this worker still holds the job, and extends its lease if it does.
+ */
+export async function runReading(db: Db, ai: AiSetup, job: ClaimedJob, held: () => Promise<boolean>): Promise<JobOutcome> {
   const run = await withContext(db, asJob(job), async (tx) => {
     const rows = await tx.execute<RunRow>(sql`select project_id, status, step, document_ids, language from extraction_run where id = ${job.subject_id}`);
     return rows.rows[0];
   });
   if (!run) return { outcome: 'failed', error: 'run.not_found' };
   if (run.status === 'succeeded' || run.status === 'failed') return DONE;
-  if (!ai.available) {
-    await failRun(db, job, 'not_configured');
-    return { outcome: 'failed', error: 'ai.not_configured' };
-  }
+  // Stops the reading for good, unless another worker has claimed the job: its reading carries on.
+  const stop = async (code: string, error: string): Promise<JobOutcome> => {
+    if (!(await held())) return LOST;
+    await failRun(db, job, code);
+    return { outcome: 'failed', error };
+  };
+  if (!ai.available) return stop('not_configured', 'ai.not_configured');
 
   const loaded = await withContext(db, asJob(job), async (tx) => {
     await tx.execute(sql`update extraction_run set status = 'running', started_at = coalesce(started_at, now()), updated_at = now() where id = ${job.subject_id}`);
     return loadDocuments(tx, run.document_ids);
   });
-  if (!loaded.ready) {
-    await failRun(db, job, 'document_not_ready');
-    return { outcome: 'failed', error: 'run.document_not_ready' };
-  }
+  if (!loaded.ready) return stop('document_not_ready', 'run.document_not_ready');
   const rendered = renderDocuments(loaded.documents);
   const answerDocs = new Set(loaded.documents.filter((d) => d.kind === 'answer').map((d) => d.id));
   const settings = { effort: ai.effort };
@@ -296,6 +302,8 @@ export async function runReading(db: Db, ai: AiSetup, job: ClaimedJob): Promise<
   try {
     let step = run.step;
     while (step !== 'done') {
+      // Before each call to the model, so a worker that has lost the job pays for no more of it.
+      if (!(await held())) return LOST;
       if (step === 'extract') {
         const result = await extractContract(ai.provider, rendered, settings);
         const stored = await commitStep(db, job, 'extract', async (tx) => {
@@ -339,8 +347,7 @@ export async function runReading(db: Db, ai: AiSetup, job: ClaimedJob): Promise<
   } catch (error) {
     if (error instanceof AiError) {
       if (error.retryable && job.attempts < MAX_ATTEMPTS) return { outcome: 'retry', error: `ai.${error.code}`, delaySeconds: backoff(job.attempts) };
-      await failRun(db, job, error.code);
-      return { outcome: 'failed', error: `ai.${error.code}` };
+      return stop(error.code, `ai.${error.code}`);
     }
     throw error;
   }

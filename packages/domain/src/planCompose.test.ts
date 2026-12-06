@@ -65,6 +65,21 @@ describe('tying acceptance criteria to deliverables', () => {
     const two = brief('en', [deliverable(1, 'Web portal'), deliverable(2, 'Mobile portal'), criterion(3, 'portal', 'Passes the test scripts')]);
     expect(acceptance(two).rows.map(([, accepted]) => accepted)).toEqual(['', '']);
   });
+
+  it('reads a shortened name as part of the longer one, so it is not handed to the shorter name inside it', () => {
+    // "Mobile app guide" holds "Mobile app", but it is also "Mobile app user guide" with a word left out.
+    const shortened = brief('en', [deliverable(1, 'Mobile app'), deliverable(2, 'Mobile app user guide'), criterion(3, 'Mobile app guide', 'Reviewed by the client training lead')]);
+    expect(acceptance(shortened).rows.map(([name, accepted]) => [name, accepted])).toEqual([
+      ['Mobile app', ''],
+      ['Mobile app user guide', ''],
+    ]);
+    // With only the guide to choose, the shortened name finds it.
+    const guideOnly = brief('en', [deliverable(1, 'Mobile app user guide'), deliverable(2, 'Training plan'), criterion(3, 'Mobile app guide', 'Reviewed by the client training lead')]);
+    expect(acceptance(guideOnly).rows.map(([name, accepted]) => [name, accepted])).toEqual([
+      ['Mobile app user guide', 'Reviewed by the client training lead'],
+      ['Training plan', ''],
+    ]);
+  });
 });
 
 describe('a schedule against the Project plan', () => {

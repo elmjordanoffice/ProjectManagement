@@ -45,8 +45,8 @@ Every heading, explanation and template below is written in our own words (`docs
   - Deputy (with its reason, in at most two sentences);
   - or the manager.
 - **Facts come from code.** Sections that come from facts are composed by code (`packages/domain/src/planCompose.ts`), not written by the model. A plan drafted while Deputy is not set up still has all of them.
-- **Acceptance goes to one deliverable.** A criterion the contract gives for a named deliverable goes to the deliverable with that exact name, or else to the closest name. A criterion that could belong to two deliverables goes to neither, so the check asks for acceptance instead of showing terms the contract gave another deliverable.
-- **Deputy cites by number.** Deputy refers to facts, answers and issues by the numbers they carry in its brief (F3, A1, G2). Code checks that each number exists. An entry with an unknown number loses that reference. An entry with a number or date, in its text or in Deputy's reason for it, that is not in its sources is marked for the manager to check. A point of the second opinion lists the numbers and dates that neither its sources nor the plan contain, for the manager to check before acting on it.
+- **Acceptance goes to one deliverable.** A criterion the contract gives for a named deliverable goes to the deliverable with that exact name, or else to the closest name that contains it or is part of it. A name with a word left out counts as part of the longer one, so a criterion on "Mobile app guide" is not handed to "Mobile app" when there is also a "Mobile app user guide". A criterion that could belong to two deliverables goes to neither, so the check asks for acceptance instead of showing terms the contract gave another deliverable.
+- **Deputy cites by number.** Deputy refers to facts, answers and issues by the numbers they carry in its brief (F3, A1, G2). Code checks that each number exists. An entry with an unknown number loses that reference. An entry with a number or date, in its text or in Deputy's reason for it, that is not in its sources is marked for the manager to check. A point of the second opinion lists the numbers and dates that neither its sources nor the plan contain, for the manager to check before acting on it. The brief's reference numbers, such as F4 or T2, name a source or a person, not a figure, so both sides of these checks leave them out.
 - **Only confirmed facts are used.** These are facts the manager confirmed or corrected, and answers the manager gave. Deputy never sees an unreviewed fact.
 
 ## 4. Editing, versions and approval
@@ -56,9 +56,9 @@ Every heading, explanation and template below is written in our own words (`docs
   - A **draft** version is edited freely.
   - **Approving** it freezes it as an approved version. Editing an approved plan starts the next draft, and the approved version stays in force until the new one is approved.
 - **Who may do what.** The project manager approves; the co-manager edits. Team members and the sponsor read approved versions only.
-- **What is approved is what was seen.** Approval names the version as the project manager saw it. An edit saved meanwhile, even one still being saved, makes the approval fail as a conflict, and the latest text is shown.
-- **Approving the schedule** also saves a baseline of the Project plan, so later slips are measured against what was approved. For the two to agree, the schedule is approved only while its milestones show the Project plan's contract and planned dates. When those dates have moved, the page says so, and "Update the milestones" copies them in again. Like any edit, that calls for a new second opinion, or a confirmation to approve without one.
-- **Live.** An open plan, the Charter and plans page and the kickoff drafts refresh when someone else edits, approves or answers, on the Project plan's live channel.
+- **What is approved is what was seen.** Approval names the version as the project manager saw it when they chose Approve. An edit saved meanwhile, even one still being saved or one the page has since shown while the confirmation was open, makes the approval fail as a conflict, and the latest text is shown.
+- **Approving the schedule** also saves a baseline of the Project plan, so later slips are measured against what was approved. For the two to agree, the schedule is approved only while its milestones show the Project plan's contract and planned dates. When they no longer match, because the Project plan moved or because the schedule's milestone rows were edited, the page says so, and "Update the milestones" takes the rows from the Project plan again, replacing the schedule's own. Like any edit, that calls for a new second opinion, or a confirmation to approve without one.
+- **Live.** An open plan, the Charter and plans page and the kickoff drafts refresh when someone else edits, approves or answers, on the Project plan's live channel. A section open for editing keeps what the manager has typed: if someone else saves that section meanwhile, the editor says so, and the manager either saves over it or starts from the saved version.
 
 ## 5. Second opinion
 
@@ -109,6 +109,8 @@ From Charter and plans, Deputy drafts two things:
 Both are drafts. Almodeer sends neither. The manager copies the email and sends it from their own mail. "Mark as sent" records that, which counts as raising the gaps with the client.
 
 Drafting one again replaces it, with any edits the manager made, and no earlier copy is kept, so Almodeer asks first.
+
+Saving an edit, or marking the email as sent, refers to the draft as it was when the manager opened the editor or the confirmation. If the co-manager's edit or Deputy's new draft arrives meanwhile, the save fails as a conflict and the latest draft is shown, so nothing the manager has not seen is overwritten or recorded as sent.
 
 ## 8. Exports
 

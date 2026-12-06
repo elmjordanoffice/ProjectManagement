@@ -117,6 +117,40 @@ test('everyone with the plan open sees a change as it happens, and who else is l
   await other.close();
 });
 
+test('a plan whose live stream the server once refused still hears about changes', async ({ page, browser }) => {
+  // A server that is restarting, or waiting for its database, answers the stream with an error, and
+  // a browser never retries that by itself.
+  let refused = 0;
+  await page.route(
+    (url) => url.pathname.startsWith('/api/projects/') && url.pathname.endsWith('/events'),
+    async (route) => {
+      if (refused > 0) return route.continue();
+      refused++;
+      await route.fulfill({ status: 503, json: { error: 'unavailable' } });
+    },
+  );
+  await wideGrid(page);
+  await signInAs(page, USERS.hana.email, '/plan');
+  await expect(row(page, 8, UX).getByText('15d')).toBeVisible();
+  await expect.poll(() => refused).toBe(1);
+
+  const other = await browser.newContext();
+  const layla = await other.newPage();
+  await signInAs(layla, USERS.layla.email, null);
+  const ux = await taskNamed(layla.request, UX);
+  try {
+    // Layla changes the prototype's length; Hana's plan follows without a reload.
+    await trpc(layla.request, 'plan.updateTask', { taskId: ux.id, version: ux.version, duration: 18 }, 'mutation');
+    await expect(row(page, 8, UX).getByText('18d')).toBeVisible({ timeout: 15_000 });
+  } finally {
+    const now = await taskNamed(layla.request, UX);
+    await trpc(layla.request, 'plan.updateTask', { taskId: now.id, version: now.version, duration: ux.duration }, 'mutation');
+  }
+  // And it stays live: putting it back reaches her too.
+  await expect(row(page, 8, UX).getByText('15d')).toBeVisible();
+  await other.close();
+});
+
 test('a field in the task panel saves once, even when it is left before the save comes back', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plan');
   const saves: string[] = [];
@@ -519,6 +553,8 @@ test('the sponsor sees the plan and the tasks, but not the team’s workload', a
   await expect(heading(page, 'Tasks')).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Workload' })).toHaveCount(0);
   await expect(page.getByRole('radio', { name: 'My tasks' })).toHaveAttribute('aria-checked', 'true');
+  // A link to the workload opens My tasks, with its content, not a selected tab over an empty page.
+  await expect(page.getByText('Nothing assigned to you')).toBeVisible();
 });
 
 test('a team member not yet on the team list is not offered a workload that would only be refused', async ({ page, browser }) => {
@@ -539,6 +575,7 @@ test('a team member not yet on the team list is not offered a workload that woul
   await page.goto('/tasks?view=workload');
   await expect(page.getByRole('radio', { name: 'My tasks' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('radio', { name: 'Workload' })).toHaveCount(0);
+  await expect(page.getByText('You are not on the team list yet')).toBeVisible();
 });
 
 test('a client representative is not shown the plan, and is pointed to the overview', async ({ page }) => {

@@ -93,9 +93,15 @@ describe('numbers and dates in quotes', () => {
     for (const text of ['يبدأ التنفيذ في 15/06/1448ه وكذلك', 'في 15/06/1448 ه وكذلك', 'في 15/06/1448ه', 'في 15/06/1448ه.', 'في 15/06/1448 هـ', 'في 15/06/1448 هجرية']) {
       expect([text, datesIn(text)]).toEqual([text, new Set()]);
     }
+    // Written year first, as an ISO date would be.
+    for (const text of ['في 1448-06-15هـ', 'في 1448-06-15 ه', 'في 1448-06-15ه.', 'في 1448-06-15 هجري']) {
+      expect([text, datesIn(text)]).toEqual([text, new Set()]);
+    }
     expect(dateAppears('1448-06-15', ['يبدأ التنفيذ في 15/06/1448ه'])).toBe(false);
+    expect(dateAppears('1448-06-15', ['يبدأ التنفيذ في 1448-06-15ه'])).toBe(false);
     // A Gregorian date followed by a word that starts with the same letter is still read.
     expect(datesIn('في 15/06/2027 هذا التاريخ')).toEqual(new Set(['2027-06-15']));
+    expect(datesIn('في 2027-06-15 هذا التاريخ')).toEqual(new Set(['2027-06-15']));
   });
 });
 

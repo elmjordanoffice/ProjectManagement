@@ -3,7 +3,7 @@
  * schedule, editing it the way MS Project does, progress, comments, workload and live updates.
  */
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
 import { planId } from '../../../packages/db/seed/plan';
 import { roleUrl } from '../../../packages/db/scripts/env';
@@ -504,6 +504,42 @@ describe('live updates', () => {
       await expect.poll(() => seen.includes('plan'), { timeout: 5000 }).toBe(true);
     } finally {
       stop();
+    }
+  });
+
+  it('keeps a browser’s stream open through a database outage, so it hears about what it missed once the database is back', async () => {
+    // A second server whose streams beat every 50 ms, so access checks fall inside the outage.
+    const fast = createApp(loadEnv({ ...baseEnv, ALMODEER_TODAY: TODAY }), pools, { liveBeatMs: 50 });
+    await as('yousef');
+    const res = await fast.app.fetch(
+      new Request(`http://localhost:8787/api/projects/${DEMO.project}/events?org=${DEMO.org}`, { headers: { cookie: cookies.get(DEMO.users.yousef.email)! } }),
+    );
+    expect(res.status).toBe(200);
+    const reader = res.body!.getReader();
+    let refused = 0;
+    const outage = vi.spyOn(pools.app, 'connect');
+    try {
+      await readUntil(reader, /event: presence/);
+      // The database restarts: the listening connections end, and new connections are refused for a while.
+      await pools.app.query("select pg_terminate_backend(pid) from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid() and query = 'listen almodeer_presence'");
+      outage.mockImplementation(((callback?: (error: Error) => void) => {
+        refused++;
+        const error = Object.assign(new Error('the database system is starting up'), { code: '57P03' });
+        if (!callback) return Promise.reject(error);
+        setImmediate(() => callback(error));
+        return undefined;
+      }) as never);
+      const during = await readUntil(reader, /(: still here\n\n[\s\S]*){6}/);
+      // Access checks failed meanwhile, and the stream carried on rather than send the browser back.
+      expect(refused).toBeGreaterThanOrEqual(2);
+      expect(during.match(/: still here/g)?.length ?? 0).toBeGreaterThanOrEqual(6);
+      outage.mockRestore();
+      // Once the database is back, the server listens again and tells the stream to fetch what it missed.
+      expect(await readUntil(reader, /event: plan/)).toMatch(/event: plan/);
+    } finally {
+      outage.mockRestore();
+      await reader.cancel();
+      await fast.events.stop();
     }
   });
 

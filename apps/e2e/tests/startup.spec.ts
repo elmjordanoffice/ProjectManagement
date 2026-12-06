@@ -220,23 +220,37 @@ test('the kickoff drafts are written from the approved charter, edited, copied a
   await expect(page.getByRole('button', { name: 'Edit the email' })).toHaveCount(0);
 });
 
+type KickoffState = { drafts: { kind: string; draft: { rowVersion: number } | null }[] };
+
 test('drafting a kickoff draft again asks first, since Deputy’s new draft replaces the edited one', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plans/kickoff');
   await expect(heading(page, 'Kickoff drafts')).toBeVisible();
   await expect(page.getByText('Welcome and introductions')).toBeVisible();
+  const outline = async () => (await trpc<KickoffState>(page.request, 'kickoff.state', { projectId: DEMO.project }, 'query')).drafts.find((d) => d.kind === 'kickoff_outline')!.draft!;
+  const before = await outline();
+  // Deputy answers from fixtures in moments, so the drafting state may never be drawn; what was asked of the server is checked instead.
+  const isDraftRequest = (r: { method(): string; url(): string }) => r.method() === 'POST' && r.url().includes('kickoff.draft');
+  const asked: string[] = [];
+  page.on('request', (r) => {
+    if (isDraftRequest(r)) asked.push(r.url());
+  });
+
   // The email is marked as sent, so only the outline can be drafted again.
   await page.getByRole('button', { name: 'Draft again' }).click();
   const ask = page.getByRole('dialog', { name: 'Draft the outline again' });
   await expect(ask.getByText('Deputy’s new draft replaces this one, with any changes you made. The current text isn’t kept.')).toBeVisible();
   await ask.getByRole('button', { name: 'Cancel' }).click();
   await expect(ask).toBeHidden();
-  await expect(page.getByText('Deputy is drafting')).toHaveCount(0);
+  expect(asked).toEqual([]);
+  expect((await outline()).rowVersion).toBe(before.rowVersion);
 
   await page.getByRole('button', { name: 'Draft again' }).click();
+  const sent = page.waitForResponse((r) => isDraftRequest(r.request()));
   await ask.getByRole('button', { name: 'Draft again' }).click();
+  expect((await sent).ok()).toBe(true);
   await expect(ask).toBeHidden();
-  await expect(page.getByText('Deputy is drafting').first()).toBeVisible();
-  await expect(page.getByText('Deputy is drafting')).toHaveCount(0, { timeout: 60_000 });
+  // Deputy's new draft takes the old one's place once the job is done.
+  await expect.poll(async () => (await outline()).rowVersion, { timeout: 60_000 }).toBeGreaterThan(before.rowVersion);
   await expect(page.getByText('Welcome and introductions')).toBeVisible();
 });
 
@@ -353,7 +367,11 @@ test('the plans read right to left in Arabic', async ({ page }) => {
   await setLanguage(page.request, 'en');
 });
 
-type PlanState = { documentId: string; version: { id: string; status: string; rowVersion: number }; versions: { id: string; number: number; status: string }[] };
+type PlanState = {
+  documentId: string;
+  version: { id: string; status: string; rowVersion: number; content: { sections: Record<string, Record<string, unknown>> } };
+  versions: { id: string; number: number; status: string }[];
+};
 const planOf = (request: APIRequestContext, kind: string) => trpc<PlanState>(request, 'plans.get', { projectId: DEMO.project, kind }, 'query');
 
 test('an open plan shows the co-manager’s new version, and its approval, without a reload', async ({ page, request }) => {
@@ -406,7 +424,7 @@ test('a schedule whose milestones have moved in the Project plan is brought up t
   try {
     await page.goto('/plans/schedule');
     await expect(heading(page, 'Schedule')).toBeVisible();
-    const notice = page.getByText(/^The Project plan’s milestone dates have changed since they were copied into this schedule\./);
+    const notice = page.getByText(/^This schedule’s milestones no longer match the dates in the Project plan\./);
     await expect(notice).toBeVisible();
     await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeDisabled();
     await expect(page.getByText('The milestones no longer show the Project plan’s dates. Update them first.')).toBeVisible();
@@ -425,4 +443,94 @@ test('a schedule whose milestones have moved in the Project plan is brought up t
       await trpc(page.request, 'plans.approve', { versionId: draft.id, rowVersion: refreshed.rowVersion, withoutReview: true }, 'mutation');
     }
   }
+});
+
+/** Signs the test's own request context in as Hana, the co-manager, working on her own computer. */
+async function asHana(request: APIRequestContext) {
+  expect((await request.post('/api/auth/dev/sign-in', { data: { email: USERS.hana.email } })).ok()).toBe(true);
+}
+
+test('an edit the co-manager saves while the project manager confirms the approval stops it, so nothing unseen is approved', async ({ page, request }) => {
+  await signInAs(page, USERS.layla.email, null);
+  await setLanguage(page.request, 'en');
+  const plan = await planOf(page.request, 'communication');
+  if (plan.version.status !== 'draft') await trpc(page.request, 'plans.newVersion', { documentId: plan.documentId }, 'mutation');
+  await page.goto('/plans/communication');
+  await expect(heading(page, 'Communication plan')).toBeVisible();
+  await page.getByRole('button', { name: 'Approve', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Approve the communication plan' });
+  await expect(dialog).toBeVisible();
+
+  // While the dialog is open, Hana changes how often the first message goes out, and the page shows it.
+  await asHana(request);
+  const draft = (await planOf(request, 'communication')).version;
+  const section = draft.content.sections.plan as { rows: { cells: Record<string, string> }[] };
+  const rows = section.rows.map((r, i) => (i === 0 ? { ...r, cells: { ...r.cells, frequency: 'Every Sunday morning' } } : r));
+  await trpc(request, 'plans.editSection', { versionId: draft.id, rowVersion: draft.rowVersion, section: 'plan', value: { ...section, rows } }, 'mutation');
+  await expect(page.getByText('Every Sunday morning')).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'Approve without one' }).click();
+  await expect(page.getByText('Someone else changed this plan. It now shows their version.')).toBeVisible();
+  await expect(dialog).toBeHidden();
+  expect((await planOf(page.request, 'communication')).version).toMatchObject({ id: draft.id, status: 'draft' });
+
+  // Having seen the change, the project manager approves it.
+  await page.getByRole('button', { name: 'Approve', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Approve without one' }).click();
+  await expect(page.getByText('You approved the communication plan.')).toBeVisible();
+});
+
+test('a section open for editing keeps what the manager typed when the co-manager saves it, and says so', async ({ page, request }) => {
+  await signInAs(page, USERS.layla.email, null);
+  await setLanguage(page.request, 'en');
+  const scope = await planOf(page.request, 'scope');
+  if (scope.version.status !== 'draft') await trpc(page.request, 'plans.newVersion', { documentId: scope.documentId }, 'mutation');
+  await page.goto('/plans/scope');
+  await expect(heading(page, 'Scope statement')).toBeVisible();
+  await page.getByRole('button', { name: 'Edit: Summary' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit Summary' });
+  const field = edit.getByLabel('Summary', { exact: true });
+  await field.fill('The portal, built in two releases, as half a sentence');
+
+  await asHana(request);
+  const draft = (await planOf(request, 'scope')).version;
+  await trpc(
+    request,
+    'plans.editSection',
+    { versionId: draft.id, rowVersion: draft.rowVersion, section: 'summary', value: { ...draft.content.sections.summary, text: 'Hana’s summary: the patient portal, delivered in two releases.' } },
+    'mutation',
+  );
+
+  const notice = edit.getByText(/^Someone else saved this section while you were editing it\./);
+  await expect(notice).toBeVisible();
+  await expect(field).toHaveValue('The portal, built in two releases, as half a sentence');
+  await edit.getByRole('button', { name: 'Start from the saved version' }).click();
+  await expect(field).toHaveValue('Hana’s summary: the patient portal, delivered in two releases.');
+  await expect(notice).toHaveCount(0);
+  await edit.getByRole('button', { name: 'Cancel' }).click();
+  await expect(edit).toBeHidden();
+});
+
+test('an outline the co-manager changes while the project manager edits it is not overwritten unseen', async ({ page, request }) => {
+  type Outline = { rowVersion: number; outline: { slides: { title: string }[] } };
+  const outlineOf = async (r: APIRequestContext) =>
+    (await trpc<{ drafts: { kind: string; draft: Outline | null }[] }>(r, 'kickoff.state', { projectId: DEMO.project }, 'query')).drafts.find((d) => d.kind === 'kickoff_outline')!.draft!;
+  await signInAs(page, USERS.layla.email, null);
+  await setLanguage(page.request, 'en');
+  await page.goto('/plans/kickoff');
+  await expect(heading(page, 'Kickoff drafts')).toBeVisible();
+  await page.getByRole('button', { name: 'Edit the outline' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit the outline' });
+  await edit.getByLabel('Title', { exact: true }).first().fill('Welcome, and who is who');
+
+  // While the sheet is open, Hana renames the first slide, and the page behind it shows her title.
+  await asHana(request);
+  const theirs = await outlineOf(request);
+  const slides = theirs.outline.slides.map((s, i) => (i === 0 ? { ...s, title: 'Hana’s welcome' } : s));
+  await trpc(request, 'kickoff.edit', { projectId: DEMO.project, kind: 'kickoff_outline', rowVersion: theirs.rowVersion, content: { ...theirs.outline, slides } }, 'mutation');
+  await expect(page.getByText('Hana’s welcome')).toBeVisible();
+
+  await edit.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Someone else changed this plan. It now shows their version.')).toBeVisible();
+  expect((await outlineOf(page.request)).outline.slides[0]!.title).toBe('Hana’s welcome');
 });

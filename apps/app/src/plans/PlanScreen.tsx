@@ -139,6 +139,12 @@ function Versions({ page, shownId, onShow }: { page: PlanPage; shownId: string; 
 }
 
 type ApproveMode = 'normal' | 'unchallenged' | 'stale';
+/**
+ * The approval being confirmed, held as the version stood when the manager chose Approve. Live updates
+ * can bring a co-manager's edit in while the dialog is open; confirming then fails as a conflict
+ * instead of approving text the manager never saw.
+ */
+type Approving = { mode: ApproveMode; versionId: string; rowVersion: number };
 
 /** Brings the second opinion into view, below the bar along the top of the page. */
 function scrollToSecondOpinion(reduceMotion: boolean) {
@@ -168,7 +174,7 @@ export default function PlanScreen() {
   usePlanLive();
   const [editing, setEditing] = useState<SectionDef | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
-  const [approving, setApproving] = useState<ApproveMode | null>(null);
+  const [approving, setApproving] = useState<Approving | null>(null);
   const [redrafting, setRedrafting] = useState(false);
   const [exporting, setExporting] = useState(false);
   const phone = t.layout === 'phone';
@@ -332,7 +338,7 @@ export default function PlanScreen() {
   const approveBody = [
     interpolate(t.m.plans.approveBody, { number: formatNumber(t.locale, version.number), plan: inSentence }),
     kind === 'schedule' ? t.m.plans.approveScheduleBody : null,
-    approving === 'unchallenged' ? t.m.plans.approveUnchallenged : approving === 'stale' ? t.m.secondOpinion.stale : null,
+    approving?.mode === 'unchallenged' ? t.m.plans.approveUnchallenged : approving?.mode === 'stale' ? t.m.secondOpinion.stale : null,
   ]
     .filter(Boolean)
     .join(' ');
@@ -363,7 +369,7 @@ export default function PlanScreen() {
                 variant={approveMode === 'normal' ? 'primary' : 'secondary'}
                 block
                 disabled={blockedReason !== null}
-                onPress={() => setApproving(approveMode)}
+                onPress={() => setApproving({ mode: approveMode, versionId: version.id, rowVersion: version.rowVersion })}
               />
               {blockedReason ? (
                 <Text variant="footnote" tone="muted">
@@ -507,10 +513,10 @@ export default function PlanScreen() {
         open={approving !== null}
         title={interpolate(t.m.plans.approveTitle, { plan: inSentence })}
         body={approveBody}
-        confirmLabel={approving === 'unchallenged' ? t.m.plans.approveAnyway : approving === 'stale' ? t.m.plans.approveAsIs : t.m.plans.approve}
+        confirmLabel={approving?.mode === 'unchallenged' ? t.m.plans.approveAnyway : approving?.mode === 'stale' ? t.m.plans.approveAsIs : t.m.plans.approve}
         busy={approve.isPending}
         onCancel={() => setApproving(null)}
-        onConfirm={() => approving && approve.mutate({ versionId: version.id, rowVersion: version.rowVersion, withoutReview: approving !== 'normal' })}
+        onConfirm={() => approving && approve.mutate({ versionId: approving.versionId, rowVersion: approving.rowVersion, withoutReview: approving.mode !== 'normal' })}
       />
       <ExportSheet open={exporting} plan={inSentence} versionId={version.id} onClose={() => setExporting(false)} />
       {draftSheet}

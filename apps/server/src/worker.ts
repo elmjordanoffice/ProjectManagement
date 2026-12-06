@@ -44,7 +44,7 @@ export class Worker {
       case 'parse_document':
         return runParse(this.db, this.files, job);
       case 'read_documents':
-        return runReading(this.db, this.ai(), job);
+        return runReading(this.db, this.ai(), job, () => this.renew(job));
       case 'draft_progress':
       case 'brief_topic':
         return runDailyJob(this.db, this.ai(), job, this.today);
@@ -78,7 +78,7 @@ export class Worker {
       clearInterval(heartbeat);
     }
     // A worker whose lease ran out, and whose job another worker took, leaves the job to that worker.
-    if (!(await this.renew(job))) {
+    if (outcome.outcome === 'lost' || !(await this.renew(job))) {
       log('warn', 'job.lost', { kind: job.kind, job: job.id, attempts: job.attempts });
       return true;
     }

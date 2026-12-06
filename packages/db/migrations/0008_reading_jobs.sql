@@ -12,6 +12,10 @@
 -- (apps/server/src/pipeline.ts, carryReviews). Those updates copy decisions the audit trail already
 -- holds, so they are not audited again: a fact of a reading that has not finished is not audited.
 -- No one can review such a fact; the server takes decisions only on the latest finished reading.
+--
+-- A file whose processing failed can be added again (apps/server/src/uploads.ts), which brings the
+-- failed document back rather than inserting a new one. That is an upload too, by whoever added it
+-- again, so it is audited like one.
 
 create function app.renew_job(p_job uuid, p_attempts integer, p_lease_seconds integer)
 returns boolean
@@ -42,7 +46,7 @@ begin
   return found;
 end $$;
 
--- As in 0003, with the fact of an unfinished reading left out.
+-- As in 0003, with the fact of an unfinished reading left out and a failed file added again audited.
 create or replace function app.audit_reading() returns trigger
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -52,6 +56,7 @@ begin
   if tg_table_name = 'source_document' then
     action := 'source_document.upload';
     details := jsonb_build_object('kind', new.kind, 'size', new.file_size);
+    if tg_op = 'UPDATE' then details := details || jsonb_build_object('again', true); end if;
   elsif tg_table_name = 'extraction_run' then
     action := 'extraction_run.start';
     details := jsonb_build_object('documents', cardinality(new.document_ids));
@@ -78,6 +83,9 @@ begin
   values (app.uuidv7(), new.org_id, new.project_id, app.user_id(), action, tg_table_name, new.id, details);
   return null;
 end $$;
+
+create trigger source_document_again_audit after update of status on source_document
+  for each row when (old.status = 'failed' and new.status = 'uploaded') execute function app.audit_reading();
 
 revoke execute on function app.renew_job(uuid, integer, integer), app.finish_job(uuid, integer, text, text, integer) from public;
 grant execute on function app.renew_job(uuid, integer, integer), app.finish_job(uuid, integer, text, text, integer) to almodeer_app;

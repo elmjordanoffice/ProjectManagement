@@ -1,5 +1,5 @@
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { roleUrl } from '../../../packages/db/scripts/env';
@@ -25,6 +25,28 @@ afterAll(async () => {
 
 const signIn = (email: string) => signInTo(app, email);
 const client = (cookie: string | null, orgId: string | null = DEMO.org) => clientFor(app, cookie, orgId);
+
+/**
+ * Removes someone a test signed in, with the personal organisation, sign-in records and invitation
+ * that came with them, so later tests see only the seeded people. Audit rows are append-only for the
+ * app role; the owner can remove them.
+ */
+async function removePerson(userId: string, invitationId: string) {
+  const owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
+  await owner.connect();
+  try {
+    await owner.query('delete from invitation where id = $1', [invitationId]);
+    const personal = await owner.query("select o.id from organisation o join membership m on m.org_id = o.id where m.user_id = $1 and o.kind = 'personal'", [userId]);
+    // Memberships first: removing one is audited against its organisation, which must still exist.
+    await owner.query('delete from membership where user_id = $1', [userId]);
+    await owner.query('delete from organisation where id = any($1)', [personal.rows.map((r: { id: string }) => r.id)]);
+    await owner.query('delete from audit_event where actor_user_id = $1', [userId]);
+    await owner.query('delete from app_user where id = $1', [userId]);
+    await owner.query('delete from auth."user" where id = $1', [userId]);
+  } finally {
+    await owner.end();
+  }
+}
 
 describe('configuration and sign-in', () => {
   it('reports which sign-in methods are available', async () => {
@@ -52,6 +74,22 @@ describe('configuration and sign-in', () => {
     const context = await auth.$context;
     expect(context.rateLimit.enabled).toBe(true);
     expect(context.authCookies.sessionToken.attributes.secure).toBe(true);
+  });
+
+  it('without NODE_ENV, keeps stack traces out of API error responses', async () => {
+    vi.stubEnv('NODE_ENV', undefined);
+    try {
+      // Loaded afresh, as a server started without NODE_ENV loads them.
+      vi.resetModules();
+      const fresh = await import('../src/app');
+      const server = fresh.createApp(loadEnv({ ...baseEnv, NODE_ENV: undefined, ALMODEER_DEV_SIGNIN: undefined }), pools).app;
+      const res = await server.fetch(new Request('http://localhost:8787/trpc/me.get'));
+      const body = (await res.json()) as { error: { json: { data: Record<string, unknown> } } };
+      expect(body.error.json.data.code).toBe('UNAUTHORIZED');
+      expect(body.error.json.data).not.toHaveProperty('stack');
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('sends the session cookie only over https whenever the server is reached over https', async () => {
@@ -211,22 +249,32 @@ describe('inviting a guest, end to end', () => {
     expect(people.parties.map((p) => p.kind)).toEqual(['internal', 'client']);
   });
 
-  it('an invitation stays hidden from a sign-in that did not confirm the address, and the person is told so', async () => {
+  it('an invitation opens only once the sign-in service has confirmed the address it was sent to', async () => {
     const address = 'claimed@qamar-health.example';
-    await client(await signIn(DEMO.users.layla.email)).invitations.create.mutate({
+    const { id: invitationId } = await client(await signIn(DEMO.users.layla.email)).invitations.create.mutate({
       email: address, orgRole: 'guest', projectId: DEMO.project, projectRole: 'client_rep', partyId: DEMO.partyClient,
     });
-    const owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
-    await owner.connect();
-    const id = '01a230a1-0000-7000-8000-00000000ffff';
-    // As a Microsoft sign-in whose email claim the directory never confirmed would arrive.
-    await owner.query('insert into auth."user" (id, name, email, email_verified) values ($1, $2, $3, false) on conflict do nothing', [id, 'Claimed', address]);
-    await owner.query('select app.register_app_user($1, $2, $3, false)', [id, address, 'Claimed']);
-    await owner.end();
+    // Created through the sign-in service, so the same hooks run as for a real sign-in: here a
+    // Microsoft sign-in whose email claim the directory never confirmed.
+    const auth = await createAuth(loadEnv(baseEnv), pools.auth).$context;
+    const user = await auth.internalAdapter.createUser(
+      { email: address, name: 'Claimed', emailVerified: false },
+      { method: 'oauth', oauth: { providerId: 'microsoft' } },
+    );
+    try {
+      const api = client(await signIn(address), null);
+      const unconfirmed = await api.me.get.query();
+      expect(unconfirmed?.user).toMatchObject({ email: address, emailVerified: false });
+      expect(unconfirmed?.pending).toEqual([]);
 
-    const me = await client(await signIn(address), null).me.get.query();
-    expect(me?.user).toMatchObject({ email: address, emailVerified: false });
-    expect(me?.pending).toEqual([]);
+      // A later sign-in in which the provider confirms the address updates the account.
+      await auth.internalAdapter.updateUser(user.id, { emailVerified: true });
+      const confirmed = await api.me.get.query();
+      expect(confirmed?.user.emailVerified).toBe(true);
+      expect(confirmed?.pending.map((p) => p.id)).toEqual([invitationId]);
+    } finally {
+      await removePerson(user.id, invitationId);
+    }
   });
 
   it('a client representative invited as a team member elsewhere in the organisation stays a guest', async () => {

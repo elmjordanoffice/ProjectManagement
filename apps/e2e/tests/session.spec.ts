@@ -235,9 +235,10 @@ test('a Google or Microsoft sign-in that is cancelled or fails comes back to the
   await page.goto('/api/auth/error?error=state_mismatch');
   await expect(page).toHaveURL(/\/sign-in\?error=state_mismatch/);
   await expect(page.getByRole('alert')).toHaveText('تعذّر تسجيل الدخول. حاول مرة أخرى.');
-  // A provider that did not confirm an address which already has an account is not joined to it.
+  // A sign-in on an address that already has an account, opened another way, is joined to it only
+  // when both confirmed the address; the person is sent back to the way they signed in before.
   await page.goto('/sign-in?error=account_not_linked');
-  await expect(page.getByRole('alert')).toHaveText('لهذا البريد الإلكتروني حساب هنا من قبل، ولم تؤكّد طريقة الدخول هذه أنه بريدك. سجّل الدخول بالطريقة التي استخدمتها سابقًا.');
+  await expect(page.getByRole('alert')).toHaveText('لهذا البريد الإلكتروني حساب هنا أُنشئ بطريقة دخول أخرى. سجّل الدخول بالطريقة التي استخدمتها من قبل.');
 });
 
 test('the account panel is a labelled dialog, not a menu holding other controls', async ({ page, browser }) => {

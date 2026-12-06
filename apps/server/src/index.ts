@@ -1,3 +1,4 @@
+import './node-env';
 import { serve } from '@hono/node-server';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';

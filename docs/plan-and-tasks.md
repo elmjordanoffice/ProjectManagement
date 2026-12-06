@@ -155,7 +155,7 @@ Tapping a row opens the task sheet. Editing works through the sheet. Drawing lin
 
 ## 4. Tasks
 
-**Tabs:** My tasks, All tasks, Board, Workload. The manager and co-manager see everyone's workload, a team member sees their own, and the sponsor has no Workload tab. Nor does a team member not yet on the team list (no person record linked to them): nothing can be assigned to them until then, and My tasks says so. The manager and co-manager open on All tasks, everyone else on My tasks.
+**Tabs:** My tasks, All tasks, Board, Workload. The manager and co-manager see everyone's workload, a team member sees their own, and the sponsor has no Workload tab. Nor does a team member not yet on the team list (no person record linked to them): nothing can be assigned to them until then, and My tasks says so. A link to the Workload view opens My tasks for anyone without one. The manager and co-manager open on All tasks, everyone else on My tasks.
 
 - **My tasks.** Every task assigned to me across the project, grouped as:
   - late;

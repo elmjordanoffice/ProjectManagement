@@ -136,6 +136,8 @@ describe('drafting a plan', () => {
           // F4 gives ten working days in words; the reason says 5.
           { risk: 'Reviews run late', likelihood: 'high', impact: 'high', owner: 'T1', response: 'Book the reviews now', trigger: 'No comments in a week', refs: ['F4'], why: 'The client has only 5 working days to review (F4).' },
           { risk: 'Testing slips', likelihood: 'medium', impact: 'high', owner: 'T1', response: 'Hold time back', trigger: 'Late builds', refs: ['F3'], why: 'Testing starts on 2027-06-15.' },
+          // "F4" names the clause it relies on; it is not the number 4.
+          { risk: 'Deemed acceptance (F4) catches the team out', likelihood: 'medium', impact: 'medium', owner: 'T1', response: 'Diarise each review', trigger: 'A review goes quiet', refs: ['F4'], why: 'F4 deems a deliverable accepted after ten working days.' },
         ],
       },
       rendered,
@@ -145,6 +147,7 @@ describe('drafting a plan', () => {
     expect(rows.map((r) => [r.why, r.check])).toEqual([
       ['The client has only 5 working days to review (F4).', 'number_not_in_sources'],
       ['Testing starts on 2027-06-15.', null],
+      ['F4 deems a deliverable accepted after ten working days.', null],
     ]);
     expect(stats.checked).toBe(1);
 
@@ -237,6 +240,14 @@ describe('the second opinion', () => {
               refs: ['F4'],
             },
             { section: 'deliverables', weakness: 'The release for testing is due 2027-06-15 with no review time.', why: 'Acceptance runs into go-live.', usually: '', fix: 'Hold back time.', refs: [] },
+            {
+              section: 'acceptance',
+              weakness: 'Deemed acceptance (F4) is not in the plan.',
+              why: 'F4 deems a deliverable accepted after ten working days, and the release for testing [F3] is due 2027-06-15.',
+              usually: '',
+              fix: 'Say who reviews each deliverable within the ten days of F4.',
+              refs: ['F4', 'F3'],
+            },
           ],
         }),
       }),
@@ -247,7 +258,8 @@ describe('the second opinion', () => {
       settings,
     );
     // 2027-06-15 is in the plan Deputy reviewed; 3 and 5 are in neither the cited fact nor the plan.
-    expect(result.output.map((p) => p.unverified)).toEqual([['3', '5'], []]);
+    // F4 and F3 name the facts the point relies on, so they are not figures to check.
+    expect(result.output.map((p) => p.unverified)).toEqual([['3', '5'], [], []]);
   });
 
   it('refuses a point about a section the plan does not have', async () => {
@@ -293,7 +305,7 @@ describe('kickoff drafts', () => {
       provider({
         draft_client_email: () => ({
           subject: 'Patient portal: kickoff',
-          body: 'Dear Salma,\n\nThe release for testing is due on 2027-06-15. Could we meet on 2027-01-05 with 17 people?\n\nLayla Haddad',
+          body: 'Dear Salma,\n\nThe release for testing is due on 2027-06-15 (F3). Could we meet on 2027-01-05 with 17 people? There are 3 points to settle (G1).\n\nLayla Haddad',
           refs: ['F3', 'G9'],
         }),
       }),
@@ -302,7 +314,8 @@ describe('kickoff drafts', () => {
       settings,
     );
     expect(result.output).toMatchObject({ language: 'en', subject: 'Patient portal: kickoff', refs: [{ id: uuid(3) }] });
-    expect(result.output.unverified).toEqual(['2027-01-05', '17']);
+    // The brief numbers its facts F1 to F5, but those are references, not figures: 3 is in none of its text.
+    expect(result.output.unverified).toEqual(['2027-01-05', '17', '3']);
   });
 
   it('drafts the outline slide by slide', async () => {

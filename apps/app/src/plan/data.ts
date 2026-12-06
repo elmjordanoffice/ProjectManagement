@@ -40,6 +40,9 @@ export function usePlan() {
 
 /** When the plan cannot stream changes (a native app without EventSource), it checks this often. */
 const POLL_MS = 15_000;
+/** How long to wait before opening the stream again after the server refused it; the wait doubles each time, up to a minute. */
+const REOPEN_FIRST_MS = 3_000;
+const REOPEN_MAX_MS = 60_000;
 
 /**
  * Keeps the plan current while it is open: the server says when it changed, and the plan, the
@@ -78,21 +81,44 @@ export function usePlanLive(): { viewers: Viewer[]; live: boolean } {
       const poll = setInterval(refresh, POLL_MS);
       return () => clearInterval(poll);
     }
-    const source = new EventSource(`${API_URL}/api/projects/${project.id}/events?org=${org.id}`, { withCredentials: true });
-    source.addEventListener('ready', () => setLive(true));
-    source.addEventListener('plan', refresh);
-    source.addEventListener('presence', (event) => {
-      try {
-        setViewers((JSON.parse((event as MessageEvent<string>).data) as { viewers: Viewer[] }).viewers);
-      } catch {
-        setViewers([]);
-      }
-    });
-    // The browser reconnects by itself; once back, anything missed is fetched again.
-    source.addEventListener('error', () => setLive(false));
-    source.addEventListener('open', refresh);
+    let source: EventSource | null = null;
+    let reopen: ReturnType<typeof setTimeout> | null = null;
+    let wait = REOPEN_FIRST_MS;
+    let ended = false;
+    const connect = () => {
+      reopen = null;
+      if (ended) return;
+      const current = new EventSource(`${API_URL}/api/projects/${project.id}/events?org=${org.id}`, { withCredentials: true });
+      source = current;
+      current.addEventListener('ready', () => {
+        wait = REOPEN_FIRST_MS;
+        setLive(true);
+      });
+      current.addEventListener('plan', refresh);
+      current.addEventListener('presence', (event) => {
+        try {
+          setViewers((JSON.parse((event as MessageEvent<string>).data) as { viewers: Viewer[] }).viewers);
+        } catch {
+          setViewers([]);
+        }
+      });
+      // Each time it connects, anything missed meanwhile is fetched again.
+      current.addEventListener('open', refresh);
+      // After a dropped connection the browser reconnects by itself. When the server answers with an
+      // error instead (while it restarts, or while its database is away) the browser gives up for
+      // good, so the plan opens a new stream itself, waiting longer each time.
+      current.addEventListener('error', () => {
+        setLive(false);
+        if (ended || reopen || current.readyState !== EventSource.CLOSED) return;
+        reopen = setTimeout(connect, wait);
+        wait = Math.min(wait * 2, REOPEN_MAX_MS);
+      });
+    };
+    connect();
     return () => {
-      source.close();
+      ended = true;
+      if (reopen) clearTimeout(reopen);
+      source?.close();
       if (timer.current) clearTimeout(timer.current);
       setLive(false);
       setViewers([]);

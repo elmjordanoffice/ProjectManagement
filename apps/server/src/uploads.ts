@@ -80,11 +80,16 @@ export function fileRoutes({ env, db, files, session, orgHeader }: Deps) {
           )
         ).rows[0];
         // A copy whose processing failed is processed again, as its card asks the PM to add it again.
-        // It keeps its title and kind; nothing was read from it, so nothing else needs undoing.
+        // It keeps its title and kind; nothing was read from it, so nothing else needs undoing. When
+        // two people add it again at once, the first brings it back and the second finds a duplicate.
         if (same?.status === 'failed') {
-          await tx.execute(sql`update source_document set status = 'uploaded', updated_at = now(), version = version + 1 where id = ${same.id} and status = 'failed'`);
-          await tx.execute(sql`insert into job (id, org_id, kind, subject_id, requested_by) values (app.uuidv7(), ${orgId}, 'parse_document', ${same.id}, app.user_id())`);
-          return { id: same.id };
+          const reset = await tx.execute(
+            sql`update source_document set status = 'uploaded', updated_at = now(), version = version + 1 where id = ${same.id} and status = 'failed' returning id`,
+          );
+          if (reset.rows.length > 0) {
+            await tx.execute(sql`insert into job (id, org_id, kind, subject_id, requested_by) values (app.uuidv7(), ${orgId}, 'parse_document', ${same.id}, app.user_id())`);
+            return { id: same.id };
+          }
         }
         if (same) return { duplicate: same.id };
         const id = (await tx.execute<{ id: string }>(sql`select app.uuidv7() as id`)).rows[0]!.id;

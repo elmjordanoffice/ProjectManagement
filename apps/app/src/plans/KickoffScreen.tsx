@@ -236,7 +236,11 @@ export default function KickoffScreen() {
   const [editingOutline, setEditingOutline] = useState<KickoffSlide[] | null>(null);
   const [editingEmail, setEditingEmail] = useState<{ subject: string; body: string } | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
-  const [confirmSent, setConfirmSent] = useState(false);
+  // The draft's row version when the open sheet or dialog was opened. The page refreshes live, so a
+  // co-manager's edit or Deputy's new draft can arrive meanwhile; saving or marking as sent then
+  // fails as a conflict instead of replacing, or recording as sent, text the manager never saw.
+  const [editingFrom, setEditingFrom] = useState<number | null>(null);
+  const [confirmSent, setConfirmSent] = useState<number | null>(null);
   const [redrafting, setRedrafting] = useState<'kickoff_outline' | 'client_email' | null>(null);
   const refresh = () => void qc.invalidateQueries(trpc.kickoff.pathFilter());
 
@@ -274,13 +278,13 @@ export default function KickoffScreen() {
   const markSent = useMutation(
     trpc.kickoff.markSent.mutationOptions({
       onSuccess: () => {
-        setConfirmSent(false);
+        setConfirmSent(null);
         toast.success(k.markedSent);
         refresh();
         void qc.invalidateQueries(trpc.readiness.pathFilter());
       },
       onError: (e) => {
-        setConfirmSent(false);
+        setConfirmSent(null);
         toast.error(planErrorText(t.m, e));
         refresh();
       },
@@ -321,7 +325,7 @@ export default function KickoffScreen() {
     else startDraft(kind);
   };
   const saveOutline = () => {
-    if (!editingOutline || !outline.draft?.outline || !project) return;
+    if (!editingOutline || !outline.draft?.outline || !project || editingFrom === null) return;
     const slides = editingOutline
       .map((s) => ({ ...s, title: s.title.trim(), points: s.points.map((p) => p.trim()).filter(Boolean) }))
       .filter((s) => s.title !== '' || s.points.length > 0);
@@ -329,15 +333,15 @@ export default function KickoffScreen() {
       setEditError(t.m.plans.errors.invalid);
       return;
     }
-    edit.mutate({ projectId: project.id, kind: 'kickoff_outline', rowVersion: outline.draft.rowVersion, content: { ...outline.draft.outline, slides } });
+    edit.mutate({ projectId: project.id, kind: 'kickoff_outline', rowVersion: editingFrom, content: { ...outline.draft.outline, slides } });
   };
   const saveEmail = () => {
-    if (!editingEmail || !email.draft?.email || !project) return;
+    if (!editingEmail || !email.draft?.email || !project || editingFrom === null) return;
     if (editingEmail.subject.trim() === '' || editingEmail.body.trim() === '') {
       setEditError(t.m.plans.errors.invalid);
       return;
     }
-    edit.mutate({ projectId: project.id, kind: 'client_email', rowVersion: email.draft.rowVersion, content: { ...email.draft.email, ...editingEmail } });
+    edit.mutate({ projectId: project.id, kind: 'client_email', rowVersion: editingFrom, content: { ...email.draft.email, ...editingEmail } });
   };
 
   const cards = [
@@ -353,6 +357,7 @@ export default function KickoffScreen() {
       onDraft={() => askToDraft('kickoff_outline')}
       onEdit={() => {
         setEditError(null);
+        setEditingFrom(outline.draft?.rowVersion ?? null);
         setEditingOutline(outline.draft?.outline?.slides ?? []);
       }}
       onCopy={() => outline.draft?.outline && void copy(outlineText(t.m, outline.draft.outline))}
@@ -370,10 +375,11 @@ export default function KickoffScreen() {
       onDraft={() => askToDraft('client_email')}
       onEdit={() => {
         setEditError(null);
+        setEditingFrom(email.draft?.rowVersion ?? null);
         setEditingEmail(email.draft?.email ? { subject: email.draft.email.subject, body: email.draft.email.body } : null);
       }}
       onCopy={() => email.draft?.email && void copy(`${email.draft.email.subject}\n\n${email.draft.email.body}`)}
-      onMarkSent={() => setConfirmSent(true)}
+      onMarkSent={() => email.draft && setConfirmSent(email.draft.rowVersion)}
     />,
   ];
 
@@ -434,13 +440,13 @@ export default function KickoffScreen() {
         ) : null}
       </Sheet>
       <ConfirmDialog
-        open={confirmSent}
+        open={confirmSent !== null}
         title={k.markSentTitle}
         body={k.markSentBody}
         confirmLabel={k.markSent}
         busy={markSent.isPending}
-        onCancel={() => setConfirmSent(false)}
-        onConfirm={() => email.draft && project && markSent.mutate({ projectId: project.id, rowVersion: email.draft.rowVersion })}
+        onCancel={() => setConfirmSent(null)}
+        onConfirm={() => confirmSent !== null && project && markSent.mutate({ projectId: project.id, rowVersion: confirmSent })}
       />
       <ConfirmDialog
         open={redrafting !== null}

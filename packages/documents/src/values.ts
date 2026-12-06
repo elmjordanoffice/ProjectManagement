@@ -61,14 +61,14 @@ function iso(y: number, m: number, d: number): string | null {
 export function datesIn(text: string): Set<string> {
   const plain = asciiDigits(text).replace(/\s+/g, ' ');
   const found = new Set<string>();
-  const add = (v: string | null) => v && found.add(v);
-  for (const m of plain.matchAll(DAY_MONTH_YEAR)) add(iso(Number(m[3]), MONTHS[m[2]!.toLowerCase()]!, Number(m[1])));
-  for (const m of plain.matchAll(MONTH_DAY_YEAR)) add(iso(Number(m[3]), MONTHS[m[1]!.toLowerCase()]!, Number(m[2])));
-  for (const m of plain.matchAll(ISO)) add(iso(Number(m[1]), Number(m[2]), Number(m[3])));
-  for (const m of plain.matchAll(NUMERIC_DMY)) {
-    if (HIJRI_MARK.test(plain.slice(m.index! + m[0].length))) continue;
-    add(iso(Number(m[3]), Number(m[2]), Number(m[1])));
-  }
+  // A date followed by a Hijri mark is a Hijri date in any of the forms below, so it is never read
+  // as Gregorian, whichever way round it is written.
+  const hijri = (m: RegExpMatchArray) => HIJRI_MARK.test(plain.slice(m.index! + m[0].length));
+  const add = (m: RegExpMatchArray, v: string | null) => v && !hijri(m) && found.add(v);
+  for (const m of plain.matchAll(DAY_MONTH_YEAR)) add(m, iso(Number(m[3]), MONTHS[m[2]!.toLowerCase()]!, Number(m[1])));
+  for (const m of plain.matchAll(MONTH_DAY_YEAR)) add(m, iso(Number(m[3]), MONTHS[m[1]!.toLowerCase()]!, Number(m[2])));
+  for (const m of plain.matchAll(ISO)) add(m, iso(Number(m[1]), Number(m[2]), Number(m[3])));
+  for (const m of plain.matchAll(NUMERIC_DMY)) add(m, iso(Number(m[3]), Number(m[2]), Number(m[1])));
   return found;
 }
 
