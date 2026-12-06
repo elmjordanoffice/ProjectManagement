@@ -18,6 +18,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import {
   CHALLENGE_RESPONSES,
+  CONFIDENCE_LEVELS,
   CONTRACT_ITEM_KINDS,
   DELIVERY_APPROACHES,
   DEPUTY_AUTHORITY,
@@ -26,8 +27,11 @@ import {
   FINDING_STATUSES,
   ITEM_ORIGINS,
   KICKOFF_DRAFTS,
+  MEETING_WITH,
   ORG_ROLES,
   PARTY_KINDS,
+  PEOPLE_PROMPT_KINDS,
+  PEOPLE_PROMPT_STATUSES,
   PLAN_KINDS,
   PROJECT_ROLES,
   QUESTION_STATUSES,
@@ -70,6 +74,10 @@ export const challengeOrigin = pgEnum('challenge_origin', ['check', 'deputy']);
 export const challengeResponse = pgEnum('challenge_response', CHALLENGE_RESPONSES);
 export const kickoffKind = pgEnum('kickoff_kind', KICKOFF_DRAFTS);
 export const readinessMarkStatus = pgEnum('readiness_mark_status', READINESS_MARKS);
+export const confidence = pgEnum('confidence', CONFIDENCE_LEVELS);
+export const meetingWith = pgEnum('meeting_with', MEETING_WITH);
+export const peoplePromptKind = pgEnum('people_prompt_kind', PEOPLE_PROMPT_KINDS);
+export const peoplePromptStatus = pgEnum('people_prompt_status', PEOPLE_PROMPT_STATUSES);
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const timestamps = {
@@ -323,7 +331,7 @@ export const extractionRejection = pgTable('extraction_rejection', {
   createdAt: ts('created_at').notNull().defaultNow(),
 });
 
-export type JobKind = 'parse_document' | 'read_documents' | 'draft_plan' | 'challenge_plan' | 'draft_kickoff';
+export type JobKind = 'parse_document' | 'read_documents' | 'draft_plan' | 'challenge_plan' | 'draft_kickoff' | 'draft_progress' | 'brief_topic';
 
 export const job = pgTable('job', {
   id: uuid('id').primaryKey(),
@@ -355,6 +363,7 @@ export const planTask = pgTable('plan_task', {
   percentComplete: smallint('percent_complete').notNull().default(0),
   status: taskStatus('status').notNull().default('not_started'),
   notes: text('notes'),
+  owedToPartyId: uuid('owed_to_party_id'),
   createdBy: uuid('created_by').notNull(),
   ...versioned,
 });
@@ -500,4 +509,82 @@ export const readinessMark = pgTable('readiness_mark', {
   markedBy: uuid('marked_by').notNull(),
   markedAt: ts('marked_at').notNull().defaultNow(),
   version: integer('version').notNull().default(1),
+});
+
+const usage = {
+  inputTokens: integer('input_tokens').notNull().default(0),
+  outputTokens: integer('output_tokens').notNull().default(0),
+  cacheReadTokens: integer('cache_read_tokens').notNull().default(0),
+  cacheWriteTokens: integer('cache_write_tokens').notNull().default(0),
+};
+
+export const progressDraft = pgTable('progress_draft', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  taskId: uuid('task_id').notNull(),
+  personId: uuid('person_id').notNull(),
+  evidenceKey: text('evidence_key').notNull(),
+  status: runStatus('status').notNull().default('queued'),
+  percent: smallint('percent'),
+  note: text('note'),
+  cited: uuid('cited').array().notNull().default(sql`'{}'`),
+  outcome: text('outcome').$type<'confirmed' | 'set_aside'>(),
+  model: text('model'),
+  promptVersion: text('prompt_version'),
+  ...usage,
+  errorCode: text('error_code'),
+  requestedBy: uuid('requested_by').notNull(),
+  ...versioned,
+});
+
+export const commitmentCheckin = pgTable('commitment_checkin', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  taskId: uuid('task_id').notNull(),
+  personId: uuid('person_id').notNull(),
+  confidence: confidence('confidence').notNull(),
+  percentComplete: smallint('percent_complete'),
+  note: text('note'),
+  noteSource: text('note_source').$type<'owner' | 'draft'>(),
+  draftId: uuid('draft_id'),
+  checkedOn: date('checked_on', { mode: 'string' }).notNull(),
+  createdBy: uuid('created_by').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const meetingBrief = pgTable('meeting_brief', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  meetsOn: date('meets_on', { mode: 'string' }).notNull(),
+  withKind: meetingWith('with_kind').notNull(),
+  partyId: uuid('party_id'),
+  title: text('title'),
+  topicStatus: runStatus('topic_status'),
+  topic: jsonb('topic').$type<{ ref: string; why: string; opening: string }>(),
+  topicFingerprint: text('topic_fingerprint'),
+  topicLanguage: locale('topic_language'),
+  topicModel: text('topic_model'),
+  topicPromptVersion: text('topic_prompt_version'),
+  ...usage,
+  topicError: text('topic_error'),
+  topicRequestedBy: uuid('topic_requested_by'),
+  createdBy: uuid('created_by').notNull(),
+  ...versioned,
+});
+
+export const peoplePrompt = pgTable('people_prompt', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  ownerUserId: uuid('owner_user_id').notNull(),
+  personId: uuid('person_id').notNull(),
+  kind: peoplePromptKind('kind').notNull(),
+  signalKey: text('signal_key').notNull(),
+  facts: jsonb('facts').notNull().$type<Record<string, unknown>>(),
+  status: peoplePromptStatus('status').notNull().default('open'),
+  answeredAt: ts('answered_at'),
+  ...timestamps,
 });

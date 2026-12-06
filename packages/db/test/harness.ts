@@ -25,6 +25,9 @@ export const OTHER = {
   planDoc: '01a2309f-0000-7000-8000-000000000010',
   planVersion: '01a2309f-0000-7000-8000-000000000011',
   planRun: '01a2309f-0000-7000-8000-000000000012',
+  draft: '01a2309f-0000-7000-8000-000000000013',
+  brief: '01a2309f-0000-7000-8000-000000000014',
+  prompt: '01a2309f-0000-7000-8000-000000000015',
 } as const;
 
 /** A reading of the demo contract written by the test harness (not by Deputy), so access rules have rows to act on. */
@@ -123,6 +126,7 @@ export async function prepareTestDatabase(): Promise<void> {
     await insertReading(c, OTHER, OTHER.org, OTHER.project, OTHER.doc, OTHER.passage, 'Secret clause.', OTHER.pm.id);
     await insertPlan(c);
     await insertPlanSet(c);
+    await insertCommitments(c);
     const p = await c.query('select id, text from passage where document_id = $1 and length(text) > 40 order by ordinal limit 1', [DEMO.docContract]);
     READING.passage = p.rows[0].id;
     READING.quote = (p.rows[0].text as string).slice(0, 30);
@@ -183,6 +187,25 @@ async function insertPlanSet(c: pg.Client): Promise<void> {
   await c.query("insert into readiness_mark (id, org_id, project_id, key, status, note, marked_by) values (app.uuidv7(), $1, $2, 'handover', 'not_applicable', 'Other note', $3)", [
     OTHER.org, OTHER.project, OTHER.pm.id,
   ]);
+}
+
+/** A check-in, a progress draft, a meeting brief and a people prompt for the other organisation. */
+async function insertCommitments(c: pg.Client): Promise<void> {
+  await c.query(
+    "insert into progress_draft (id, org_id, project_id, task_id, person_id, evidence_key, status, note, requested_by) values ($1, $2, $3, $4, $5, 'x', 'succeeded', 'Other draft', $6)",
+    [OTHER.draft, OTHER.org, OTHER.project, OTHER.taskA, OTHER.person, OTHER.pm.id],
+  );
+  await c.query(
+    "insert into commitment_checkin (id, org_id, project_id, task_id, person_id, confidence, checked_on, created_by) values (app.uuidv7(), $1, $2, $3, $4, 'at_risk', '2027-03-01', $5)",
+    [OTHER.org, OTHER.project, OTHER.taskA, OTHER.person, OTHER.pm.id],
+  );
+  await c.query("insert into meeting_brief (id, org_id, project_id, meets_on, with_kind, created_by) values ($1, $2, $3, '2027-03-11', 'team', $4)", [
+    OTHER.brief, OTHER.org, OTHER.project, OTHER.pm.id,
+  ]);
+  await c.query(
+    "insert into people_prompt (id, org_id, project_id, owner_user_id, person_id, kind, signal_key, facts) values ($1, $2, $3, $4, $5, 'quiet', 'quiet:2027-03-01', '{}')",
+    [OTHER.prompt, OTHER.org, OTHER.project, OTHER.pm.id, OTHER.person],
+  );
 }
 
 export type Role = 'app' | 'auth' | 'owner';
@@ -264,6 +287,10 @@ export const TENANT_TABLES = [
   'plan_challenge',
   'kickoff_draft',
   'readiness_mark',
+  'progress_draft',
+  'commitment_checkin',
+  'meeting_brief',
+  'people_prompt',
 ] as const;
 
 export function orgColumn(table: (typeof TENANT_TABLES)[number]): string {

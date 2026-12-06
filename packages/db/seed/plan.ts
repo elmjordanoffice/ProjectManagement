@@ -5,7 +5,9 @@
  * start-to-finish), a lead and a lag, deadlines from the contract, a task owned by the hosting
  * subcontractor, and a baseline saved before the integration estimate grew, so the plan shows
  * variance from day one. Two months in, start-up and the workshops are done and the design is
- * part-written, behind its dates.
+ * part-written, behind its dates. The client owns the tasks the contract puts on the client (the
+ * design review and the test data), the contract's milestones are owed to the client, and a few
+ * earlier check-ins and comments give the commitments a history (docs/commitments.md section 11).
  */
 import { createHash } from 'node:crypto';
 import type pg from 'pg';
@@ -16,7 +18,8 @@ export const PLAN_START = '2027-01-10';
 /** The step between sibling positions (the server's POSITION_GAP). */
 const POSITION_GAP = 1024;
 
-type Who = 'layla' | 'hana' | 'yousef' | 'dana' | 'tariq' | 'sami' | 'lina' | 'rami';
+type Who = 'layla' | 'hana' | 'yousef' | 'dana' | 'tariq' | 'sami' | 'lina' | 'rami' | 'salma';
+type Account = 'layla' | 'hana' | 'yousef' | 'salma' | 'rami';
 
 interface SeedTask {
   key: string;
@@ -28,6 +31,8 @@ interface SeedTask {
   deadline?: string;
   percent?: number;
   notes?: string;
+  /** Owed to the client: the contract's milestones and what the contract says the client receives. */
+  owedToClient?: boolean;
 }
 
 /** Outline order is the order here; a task's parent appears before it. */
@@ -35,14 +40,14 @@ const TASKS: SeedTask[] = [
   { key: 'startup', parent: null, name: 'Start-up' },
   { key: 'sponsor', parent: 'startup', name: 'Confirm the sponsor and single point of contact', duration: 5, who: ['layla'], percent: 100, notes: 'Clause 3.1: the client names them within five working days of the start.' },
   { key: 'mobilise', parent: 'startup', name: 'Mobilise the team and tools', duration: 5, who: ['hana'], percent: 100 },
-  { key: 'kickoff', parent: 'startup', name: 'Project kick-off', duration: 0, who: ['layla'], constraint: ['SNET', '2027-01-17'], percent: 100, notes: 'Annex B, M1.' },
+  { key: 'kickoff', parent: 'startup', name: 'Project kick-off', duration: 0, who: ['layla'], constraint: ['SNET', '2027-01-17'], percent: 100, notes: 'Annex B, M1.', owedToClient: true },
 
   { key: 'design', parent: null, name: 'Design' },
   { key: 'workshops', parent: 'design', name: 'Requirements workshops', duration: 10, who: ['dana', 'yousef'], percent: 100 },
   { key: 'sdd', parent: 'design', name: 'Write the solution design document', duration: 15, who: ['yousef'], percent: 60 },
   { key: 'ux', parent: 'design', name: 'UX design and clickable prototype', duration: 15, who: ['dana'], percent: 50 },
-  { key: 'review', parent: 'design', name: 'Client review of the design', duration: 10, who: ['layla'], notes: 'Clause 5.2: ten working days to accept or list defects.' },
-  { key: 'm2', parent: 'design', name: 'Solution design accepted', duration: 0, who: ['layla'], deadline: '2027-03-07', notes: 'Annex B, M2. Triggers the 20% instalment (clause 8.2).' },
+  { key: 'review', parent: 'design', name: 'Client review of the design', duration: 10, who: ['salma'], notes: 'Clause 5.2: ten working days to accept or list defects.' },
+  { key: 'm2', parent: 'design', name: 'Solution design accepted', duration: 0, who: ['layla'], deadline: '2027-03-07', notes: 'Annex B, M2. Triggers the 20% instalment (clause 8.2).', owedToClient: true },
 
   { key: 'build', parent: null, name: 'Build and integrate' },
   { key: 'envs', parent: 'build', name: 'Set up development and test environments', duration: 10, who: ['tariq'] },
@@ -50,27 +55,27 @@ const TASKS: SeedTask[] = [
   { key: 'results', parent: 'build', name: 'Build test results and prescription renewals', duration: 30, who: ['tariq'] },
   { key: 'messaging', parent: 'build', name: 'Build secure messaging', duration: 20, who: ['sami'] },
   { key: 'his', parent: 'build', name: 'Integrate with the hospital information system', duration: 40, who: ['sami', 'yousef'] },
-  { key: 'm3', parent: 'build', name: 'Integration complete', duration: 0, who: ['yousef'], deadline: '2027-04-30', notes: 'Annex B, M3.' },
+  { key: 'm3', parent: 'build', name: 'Integration complete', duration: 0, who: ['yousef'], deadline: '2027-04-30', notes: 'Annex B, M3.', owedToClient: true },
   { key: 'hosting', parent: 'build', name: 'Production environment ready', duration: 30, who: ['rami'], deadline: '2027-05-13', notes: 'Annex B: ready by 15 May 2027, a Saturday, so the last working day before it.' },
 
   { key: 'testing', parent: null, name: 'Testing' },
   { key: 'system', parent: 'testing', name: 'System testing', duration: 30, who: ['lina'] },
-  { key: 'data', parent: 'testing', name: 'Anonymised test data from the client', duration: 5, who: ['layla'], constraint: ['ALAP', null], notes: 'Clause 3.3: at least ten working days before testing starts.' },
-  { key: 'm4', parent: 'testing', name: 'Release for user acceptance testing', duration: 0, who: ['yousef'], deadline: '2027-06-15', notes: 'Clause 4.3 says 15 June; Annex B says 22 June. Open issue with the client.' },
+  { key: 'data', parent: 'testing', name: 'Anonymised test data from the client', duration: 5, who: ['salma'], constraint: ['ALAP', null], notes: 'Clause 3.3: at least ten working days before testing starts.' },
+  { key: 'm4', parent: 'testing', name: 'Release for user acceptance testing', duration: 0, who: ['yousef'], deadline: '2027-06-15', notes: 'Clause 4.3 says 15 June; Annex B says 22 June. Open issue with the client.', owedToClient: true },
   { key: 'uat', parent: 'testing', name: 'User acceptance testing', duration: 35, who: ['lina'] },
-  { key: 'm5', parent: 'testing', name: 'User acceptance testing complete', duration: 0, who: ['lina'], deadline: '2027-08-03', notes: 'Annex B, M5.' },
+  { key: 'm5', parent: 'testing', name: 'User acceptance testing complete', duration: 0, who: ['lina'], deadline: '2027-08-03', notes: 'Annex B, M5.', owedToClient: true },
 
   { key: 'golive', parent: null, name: 'Training and go-live' },
   { key: 'materials', parent: 'golive', name: 'Prepare the training materials', duration: 20, who: ['dana'] },
-  { key: 'training', parent: 'golive', name: 'Train forty client staff as trainers', duration: 10, who: ['hana'], notes: 'Clause 2.3: before go-live.' },
+  { key: 'training', parent: 'golive', name: 'Train forty client staff as trainers', duration: 10, who: ['hana'], notes: 'Clause 2.3: before go-live.', owedToClient: true },
   { key: 'handbook', parent: 'golive', name: 'Write the operations handbook', duration: 10, who: ['yousef'] },
   { key: 'cutover', parent: 'golive', name: 'Migrate data and rehearse go-live', duration: 20, who: ['tariq', 'yousef'] },
   { key: 'oldline', parent: 'golive', name: 'Keep the phone booking line running', duration: 10, who: ['hana'], notes: 'Runs until the portal goes live (start-to-finish).' },
-  { key: 'm6', parent: 'golive', name: 'Go-live', duration: 0, who: ['layla'], deadline: '2027-08-31', notes: 'Clause 4.1: no later than 31 August 2027.' },
+  { key: 'm6', parent: 'golive', name: 'Go-live', duration: 0, who: ['layla'], deadline: '2027-08-31', notes: 'Clause 4.1: no later than 31 August 2027.', owedToClient: true },
 
   { key: 'warranty', parent: null, name: 'Warranty and handover' },
   { key: 'hypercare', parent: 'warranty', name: 'Hypercare support', duration: 20, who: ['yousef', 'sami'] },
-  { key: 'handover', parent: 'warranty', name: 'Hand over and close the project', duration: 5, who: ['layla'] },
+  { key: 'handover', parent: 'warranty', name: 'Hand over and close the project', duration: 5, who: ['layla'], owedToClient: true },
 ];
 
 /** [predecessor, successor, type, lag in working days] */
@@ -109,6 +114,25 @@ const LINKS: [string, string, LinkType, number][] = [
   ['hypercare', 'handover', 'FS', 0],
 ];
 
+/**
+ * Earlier check-ins, as [task, person, confidence, percent reported, note, project date, who made it,
+ * days before the seed]. Dana, Tariq and the others have no account, so the managers recorded what
+ * they said. Salma has not checked in since 17 February.
+ */
+const CHECKINS: [string, Who, 'sure' | 'likely' | 'at_risk' | 'will_miss', number | null, string | null, string, Account, number][] = [
+  ['review', 'salma', 'sure', null, null, '2027-02-17', 'salma', 21],
+  ['envs', 'tariq', 'likely', null, null, '2027-03-01', 'hana', 9],
+  ['sdd', 'yousef', 'likely', 60, 'Sections 1 to 4 are drafted.', '2027-03-02', 'yousef', 8],
+  ['hosting', 'rami', 'sure', null, null, '2027-03-03', 'rami', 7],
+  ['ux', 'dana', 'at_risk', 50, 'The booking flow needs another round with the clinicians.', '2027-03-04', 'layla', 6],
+];
+
+/** Comments since the last check-in: the evidence Deputy drafts progress from. [task, author, text, days before the seed] */
+const COMMENTS: [string, Account, string, number][] = [
+  ['sdd', 'yousef', 'Section 5, the integration design, is half written. It needs the interface specification of the hospital information system.', 2],
+  ['sdd', 'yousef', 'Sent sections 1 to 4 to Layla for an early read.', 1],
+];
+
 /** When the baseline was saved, integration was estimated at 35 days; it has since grown to 40. */
 const BASELINE_DURATIONS: Record<string, number> = { his: 35 };
 
@@ -121,7 +145,7 @@ export function planId(key: string): string {
 
 export async function seedPlan(
   client: pg.Client,
-  ids: { org: string; project: string; createdBy: string; people: Record<Who, string> },
+  ids: { org: string; project: string; createdBy: string; people: Record<Who, string>; users: Record<Account, string>; clientParty: string },
 ): Promise<void> {
   const positions = new Map<string | null, number>();
   for (const t of TASKS) {
@@ -130,8 +154,8 @@ export async function seedPlan(
     positions.set(t.parent, position + POSITION_GAP);
     const percent = t.percent ?? 0;
     await client.query(
-      `insert into plan_task (id, org_id, project_id, parent_id, position, name, duration, constraint_type, constraint_date, deadline, percent_complete, status, notes, created_by)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+      `insert into plan_task (id, org_id, project_id, parent_id, position, name, duration, constraint_type, constraint_date, deadline, percent_complete, status, notes, created_by, owed_to_party_id)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
       [
         planId(t.key),
         ids.org,
@@ -147,6 +171,7 @@ export async function seedPlan(
         percent === 100 ? 'done' : percent > 0 ? 'in_progress' : 'not_started',
         t.notes ?? null,
         ids.createdBy,
+        t.owedToClient ? ids.clientParty : null,
       ],
     );
     for (const who of t.who ?? []) {
@@ -188,6 +213,22 @@ export async function seedPlan(
     }),
     links: LINKS.map(([pred, succ, type, lag], i) => ({ id: `l${i}`, predecessorId: planId(pred), successorId: planId(succ), type, lag: { value: lag, unit: 'd' as const } })),
   });
+  // Check-ins and comments carry real timestamps a few days back, so anything done after seeding is
+  // newer; check-ins also carry the project date they were made on.
+  for (const [task, who, level, percent, note, on, by, daysAgo] of CHECKINS) {
+    await client.query(
+      `insert into commitment_checkin (id, org_id, project_id, task_id, person_id, confidence, percent_complete, note, note_source, checked_on, created_by, created_at)
+       values (app.uuidv7(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now() - make_interval(days => $11))`,
+      [ids.org, ids.project, planId(task), ids.people[who], level, percent, note, note ? 'owner' : null, on, ids.users[by], daysAgo],
+    );
+  }
+  for (const [task, by, body, daysAgo] of COMMENTS) {
+    await client.query(
+      'insert into task_comment (id, org_id, project_id, task_id, author_id, body, created_at) values (app.uuidv7(), $1, $2, $3, $4, $5, now() - make_interval(days => $6))',
+      [ids.org, ids.project, planId(task), ids.users[by], body, daysAgo],
+    );
+  }
+
   const saved = Object.fromEntries(baseline.tasks.map((t) => [t.id, { start: t.start, finish: t.finish, duration: t.duration }]));
   await client.query("insert into plan_baseline (id, org_id, project_id, saved_by, saved_at, tasks) values (app.uuidv7(), $1, $2, $3, '2026-12-01T09:00:00Z', $4)", [
     ids.org,

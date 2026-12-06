@@ -112,6 +112,7 @@ const AUDITED = [
   ['task_link', 'task_link_audit'],
   ['task_assignment', 'task_assignment_audit'],
   ['task_comment', 'task_comment_audit'],
+  ['meeting_brief', 'meeting_brief_audit'],
 ] as const;
 
 /** Replaces the demo organisation and its users. Safe to run repeatedly. */
@@ -191,7 +192,10 @@ export async function seedDemo(ownerUrl: string): Promise<void> {
         sami: DEMO.people.sami,
         lina: DEMO.people.lina,
         rami: DEMO.people.rami,
+        salma: DEMO.people.salma,
       },
+      users: { layla: DEMO.users.layla.id, hana: DEMO.users.hana.id, yousef: DEMO.users.yousef.id, salma: DEMO.users.salma.id, rami: DEMO.users.rami.id },
+      clientParty: DEMO.partyClient,
     });
     // Seeding is setup, not activity: the audit trail starts empty for the demo.
     await client.query('delete from audit_event where org_id = $1', [DEMO.org]);
