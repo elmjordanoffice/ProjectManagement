@@ -4,6 +4,7 @@
  */
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   char,
   date,
   integer,
@@ -15,12 +16,19 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import {
+  CONTRACT_ITEM_KINDS,
   DELIVERY_APPROACHES,
   DEPUTY_AUTHORITY,
   DOCUMENT_KINDS,
+  FINDING_KINDS,
+  FINDING_STATUSES,
+  ITEM_ORIGINS,
   ORG_ROLES,
   PARTY_KINDS,
   PROJECT_ROLES,
+  QUESTION_STATUSES,
+  REVIEW_STATUSES,
+  SEVERITIES,
   STAGES,
 } from '@almodeer/domain';
 
@@ -35,6 +43,15 @@ export const documentKind = pgEnum('document_kind', DOCUMENT_KINDS);
 export const documentStatus = pgEnum('document_status', ['uploaded', 'parsing', 'parsed', 'refused', 'failed']);
 export const locale = pgEnum('locale', ['en', 'ar']);
 export const appearance = pgEnum('appearance', ['system', 'light', 'dark']);
+export const contractItemKind = pgEnum('contract_item_kind', CONTRACT_ITEM_KINDS);
+export const reviewStatus = pgEnum('review_status', REVIEW_STATUSES);
+export const itemOrigin = pgEnum('item_origin', ITEM_ORIGINS);
+export const findingKind = pgEnum('finding_kind', FINDING_KINDS);
+export const severity = pgEnum('severity', SEVERITIES);
+export const findingStatus = pgEnum('finding_status', FINDING_STATUSES);
+export const questionStatus = pgEnum('question_status', QUESTION_STATUSES);
+export const runStatus = pgEnum('run_status', ['queued', 'running', 'succeeded', 'failed']);
+export const jobStatus = pgEnum('job_status', ['queued', 'running', 'done', 'failed']);
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const timestamps = {
@@ -146,6 +163,10 @@ export const sourceDocument = pgTable('source_document', {
   sharedWithRoles: projectRole('shared_with_roles').array().notNull().default(sql`'{}'`),
   sharedWithParties: uuid('shared_with_parties').array().notNull().default(sql`'{}'`),
   uploadedBy: uuid('uploaded_by'),
+  fileName: text('file_name'),
+  fileSize: bigint('file_size', { mode: 'number' }),
+  parsedAt: ts('parsed_at'),
+  refusalPages: integer('refusal_pages').array().notNull().default(sql`'{}'`),
   ...versioned,
 });
 
@@ -182,3 +203,115 @@ export const auditEvent = pgTable('audit_event', {
   at: ts('at').notNull().defaultNow(),
 });
 
+
+export const extractionRun = pgTable('extraction_run', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  documentIds: uuid('document_ids').array().notNull(),
+  language: locale('language').notNull(),
+  status: runStatus('status').notNull().default('queued'),
+  step: text('step').notNull().default('extract'),
+  model: text('model'),
+  effort: text('effort'),
+  promptVersions: jsonb('prompt_versions').notNull().default(sql`'{}'`),
+  inputTokens: integer('input_tokens').notNull().default(0),
+  outputTokens: integer('output_tokens').notNull().default(0),
+  cacheReadTokens: integer('cache_read_tokens').notNull().default(0),
+  cacheWriteTokens: integer('cache_write_tokens').notNull().default(0),
+  errorCode: text('error_code'),
+  requestedBy: uuid('requested_by').notNull(),
+  startedAt: ts('started_at'),
+  finishedAt: ts('finished_at'),
+  ...versioned,
+});
+
+export const contractItem = pgTable('contract_item', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  runId: uuid('run_id'),
+  kind: contractItemKind('kind').notNull(),
+  ordinal: integer('ordinal').notNull().default(0),
+  fields: jsonb('fields').notNull(),
+  extractedFields: jsonb('extracted_fields'),
+  origin: itemOrigin('origin').notNull(),
+  reviewStatus: reviewStatus('review_status').notNull().default('proposed'),
+  needsConfirmation: text('needs_confirmation'),
+  rejectionReason: text('rejection_reason'),
+  reviewNote: text('review_note'),
+  reviewedBy: uuid('reviewed_by'),
+  reviewedAt: ts('reviewed_at'),
+  ...versioned,
+});
+
+export const finding = pgTable('finding', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  runId: uuid('run_id').notNull(),
+  ordinal: integer('ordinal').notNull().default(0),
+  kind: findingKind('kind').notNull(),
+  severity: severity('severity').notNull(),
+  title: text('title').notNull(),
+  explanation: text('explanation').notNull(),
+  status: findingStatus('status').notNull().default('open'),
+  resolutionNote: text('resolution_note'),
+  resolvedBy: uuid('resolved_by'),
+  resolvedAt: ts('resolved_at'),
+  ...versioned,
+});
+
+export const question = pgTable('question', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  runId: uuid('run_id').notNull(),
+  ordinal: integer('ordinal').notNull().default(0),
+  text: text('text').notNull(),
+  why: text('why').notNull(),
+  status: questionStatus('status').notNull().default('open'),
+  answer: text('answer'),
+  answerDocumentId: uuid('answer_document_id'),
+  answeredBy: uuid('answered_by'),
+  answeredAt: ts('answered_at'),
+  ...versioned,
+});
+
+export const citation = pgTable('citation', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  subjectType: text('subject_type').notNull().$type<'contract_item' | 'finding' | 'question'>(),
+  subjectId: uuid('subject_id').notNull(),
+  passageId: uuid('passage_id').notNull(),
+  quote: text('quote').notNull(),
+  startOffset: integer('start_offset').notNull(),
+  endOffset: integer('end_offset').notNull(),
+  verifiedAt: ts('verified_at').notNull().defaultNow(),
+});
+
+export const extractionRejection = pgTable('extraction_rejection', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  runId: uuid('run_id').notNull(),
+  subject: text('subject').notNull(),
+  reason: text('reason').notNull(),
+  raw: jsonb('raw').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const job = pgTable('job', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  kind: text('kind').notNull().$type<'parse_document' | 'read_documents'>(),
+  subjectId: uuid('subject_id').notNull(),
+  requestedBy: uuid('requested_by').notNull(),
+  status: jobStatus('status').notNull().default('queued'),
+  attempts: integer('attempts').notNull().default(0),
+  runAfter: ts('run_after').notNull().defaultNow(),
+  lockedUntil: ts('locked_until'),
+  lastError: text('last_error'),
+  ...timestamps,
+});

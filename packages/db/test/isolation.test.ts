@@ -57,6 +57,17 @@ describe('tenant isolation', () => {
       expect(await count(q, 'select count(*) as n from project_member')).toBe(6);
       expect(await count(q, 'select count(*) as n from membership')).toBe(9);
     });
+    for (const [user, org] of [
+      [OTHER.pm.id, OTHER.org],
+      [U.layla.id, DEMO.org],
+    ] as const) {
+      await app.as(user, org, async (q) => {
+        for (const table of ['extraction_run', 'contract_item', 'finding', 'question', 'extraction_rejection', 'job']) {
+          expect([table, await count(q, `select count(*) as n from ${table}`)]).toEqual([table, 1]);
+        }
+        expect(await count(q, 'select count(*) as n from citation')).toBe(3);
+      });
+    }
   });
 
   it('people of another organisation are invisible', async () => {

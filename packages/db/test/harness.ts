@@ -14,7 +14,70 @@ export const OTHER = {
   passage: '01a2309f-0000-7000-8000-000000000005',
   pm: { id: '01a2309f-0000-7000-8000-000000000006', email: 'pm@other.example', name: 'Other PM' },
   invitation: '01a2309f-0000-7000-8000-000000000007',
+  run: '01a2309f-0000-7000-8000-000000000008',
+  item: '01a2309f-0000-7000-8000-000000000009',
+  finding: '01a2309f-0000-7000-8000-00000000000a',
+  question: '01a2309f-0000-7000-8000-00000000000b',
+  job: '01a2309f-0000-7000-8000-00000000000c',
 } as const;
+
+/** A reading of the demo contract written by the test harness (not by Deputy), so access rules have rows to act on. */
+export const READING = {
+  run: '01a2309f-0000-7000-8000-0000000000a1',
+  item: '01a2309f-0000-7000-8000-0000000000a2',
+  finding: '01a2309f-0000-7000-8000-0000000000a3',
+  question: '01a2309f-0000-7000-8000-0000000000a4',
+  job: '01a2309f-0000-7000-8000-0000000000a5',
+  /** Filled in by prepareTestDatabase: a passage of the demo contract and a quote from it. */
+  passage: '',
+  quote: '',
+} as { run: string; item: string; finding: string; question: string; job: string; passage: string; quote: string };
+
+async function insertReading(
+  c: pg.Client,
+  ids: { run: string; item: string; finding: string; question: string; job: string },
+  org: string,
+  project: string,
+  doc: string,
+  passage: string,
+  quote: string,
+  user: string,
+): Promise<void> {
+  await c.query("insert into extraction_run (id, org_id, project_id, document_ids, language, status, step, requested_by) values ($1, $2, $3, $4, 'en', 'succeeded', 'done', $5)", [
+    ids.run,
+    org,
+    project,
+    [doc],
+    user,
+  ]);
+  await c.query(
+    "insert into contract_item (id, org_id, project_id, run_id, kind, fields, origin) values ($1, $2, $3, $4, 'obligation', $5, 'extracted')",
+    [ids.item, org, project, ids.run, { owedBy: 'supplier', kind: 'report', description: 'Report progress', dueRule: null, recurrence: null, noticeDays: null }],
+  );
+  await c.query("insert into finding (id, org_id, project_id, run_id, kind, severity, title, explanation) values ($1, $2, $3, $4, 'ambiguity', 'low', 'T', 'E')", [
+    ids.finding,
+    org,
+    project,
+    ids.run,
+  ]);
+  await c.query("insert into question (id, org_id, project_id, run_id, text, why) values ($1, $2, $3, $4, 'Q?', 'Why')", [ids.question, org, project, ids.run]);
+  for (const [type, subject] of [
+    ['contract_item', ids.item],
+    ['finding', ids.finding],
+    ['question', ids.question],
+  ] as const) {
+    await c.query(
+      'insert into citation (id, org_id, project_id, subject_type, subject_id, passage_id, quote, start_offset, end_offset) values (app.uuidv7(), $1, $2, $3, $4, $5, $6, 0, $7)',
+      [org, project, type, subject, passage, quote, quote.length],
+    );
+  }
+  await c.query("insert into extraction_rejection (id, org_id, project_id, run_id, subject, reason, raw) values (app.uuidv7(), $1, $2, $3, 'citation', 'quote_not_found', '{}')", [
+    org,
+    project,
+    ids.run,
+  ]);
+  await c.query("insert into job (id, org_id, kind, subject_id, requested_by, status) values ($1, $2, 'read_documents', $3, $4, 'done')", [ids.job, org, ids.run, user]);
+}
 
 export async function prepareTestDatabase(): Promise<void> {
   await setup(TEST_DB, true);
@@ -51,6 +114,11 @@ export async function prepareTestDatabase(): Promise<void> {
       "insert into invitation (id, org_id, email, org_role, invited_by, expires_at) values ($1, $2, 'someone@other.example', 'member', $3, now() + interval '7 days')",
       [OTHER.invitation, OTHER.org, OTHER.pm.id],
     );
+    await insertReading(c, OTHER, OTHER.org, OTHER.project, OTHER.doc, OTHER.passage, 'Secret clause.', OTHER.pm.id);
+    const p = await c.query('select id, text from passage where document_id = $1 and length(text) > 40 order by ordinal limit 1', [DEMO.docContract]);
+    READING.passage = p.rows[0].id;
+    READING.quote = (p.rows[0].text as string).slice(0, 30);
+    await insertReading(c, READING, DEMO.org, DEMO.project, DEMO.docContract, READING.passage, READING.quote, DEMO.users.layla.id);
     await c.query('commit');
   } catch (e) {
     await c.query('rollback');
@@ -121,6 +189,13 @@ export const TENANT_TABLES = [
   'document_text',
   'passage',
   'audit_event',
+  'extraction_run',
+  'contract_item',
+  'finding',
+  'question',
+  'citation',
+  'extraction_rejection',
+  'job',
 ] as const;
 
 export function orgColumn(table: (typeof TENANT_TABLES)[number]): string {
