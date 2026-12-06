@@ -10,10 +10,12 @@ import {
   BRIEF_SECTIONS,
   composeBrief,
   parseItem,
+  refOfItem,
   ruleTopic,
   type BriefContent,
   type BriefFinding,
   type BriefItem,
+  type BriefItemKey,
   type BriefObligation,
   type BriefSection,
   type Commitment,
@@ -24,6 +26,12 @@ import {
 import { latestReading } from '../plans/brief';
 import { loadCommitments, type CommitmentsData } from './load';
 
+/**
+ * Deputy's choice as stored: with the item it chose, found by what it is, because the reference is
+ * a position that can name another item once the brief changes.
+ */
+export type StoredTopic = TopicChoice & { item?: BriefItemKey };
+
 export type BriefRow = {
   id: string;
   project_id: string;
@@ -33,7 +41,7 @@ export type BriefRow = {
   party_name: string | null;
   title: string | null;
   topic_status: 'queued' | 'running' | 'succeeded' | 'failed' | null;
-  topic: TopicChoice | null;
+  topic: StoredTopic | null;
   topic_fingerprint: string | null;
   topic_language: 'en' | 'ar' | null;
   topic_error: string | null;
@@ -54,7 +62,12 @@ export interface ComposedBrief {
   row: BriefRow;
   data: CommitmentsData;
   content: BriefContent;
-  /** Who the meeting is with, in words for Deputy: the party, or the sponsors' names. */
+  /**
+   * Who the meeting is with, by name: the party, or the project's sponsors. Empty for the team, or
+   * when the project names no sponsor; the app then words it in the reader's language.
+   */
+  whoNames: string[];
+  /** The same in words for Deputy, which reads English. */
   who: string;
   obligations: Map<string, BriefObligation>;
   findings: Map<string, BriefFinding>;
@@ -114,6 +127,7 @@ export async function composeMeetingBrief(tx: Tx, row: BriefRow, userId: string,
     today: snapshot.today,
     managerPersonId: snapshot.managerPersonId,
     sponsorPersonIds: sponsorIds,
+    parties: snapshot.parties.map((p) => ({ id: p.id, kind: p.kind })),
     people: snapshot.people.map((p) => ({ id: p.id, partyId: p.partyId, partyKind: p.partyKind })),
     commitments: data.commitments,
     obligations: [...obligations.values()],
@@ -122,12 +136,13 @@ export async function composeMeetingBrief(tx: Tx, row: BriefRow, userId: string,
 
   const nameOf = new Map(snapshot.people.map((p) => [p.id, p.name]));
   const index = new Map(data.commitments.map((c) => [c.taskId, c]));
-  const who =
+  const whoNames =
     row.with_kind === 'sponsor'
-      ? sponsorIds.map((id) => nameOf.get(id)).filter((n): n is string => !!n).join(', ') || 'the sponsor'
-      : row.with_kind === 'team'
-        ? 'the project team'
-        : (row.party_name ?? '');
+      ? sponsorIds.map((id) => nameOf.get(id)).filter((n): n is string => !!n)
+      : row.with_kind === 'team' || !row.party_name
+        ? []
+        : [row.party_name];
+  const who = row.with_kind === 'team' ? 'the project team' : whoNames.join(', ') || `the ${row.with_kind}`;
   const topicItem = (item: BriefItem): TopicItem => {
     if (item.source === 'commitment') {
       const c = index.get(item.taskId)!;
@@ -162,7 +177,7 @@ export async function composeMeetingBrief(tx: Tx, row: BriefRow, userId: string,
   };
   const lines = [...renderTopicInput(topicInput).items.values()].join('\n');
   const fingerprint = createHash('sha256').update(lines).digest('hex');
-  return { row, data, content, who, obligations, findings, topicInput, fingerprint };
+  return { row, data, content, whoNames, who, obligations, findings, topicInput, fingerprint };
 }
 
 /** Whether there is anything in the brief to choose a topic from. */
@@ -186,7 +201,8 @@ export type BriefViewItem =
 
 export type BriefTopic =
   | { by: 'deputy'; state: 'working' }
-  | { by: 'deputy'; state: 'chosen'; ref: string; why: string; opening: string; outOfDate: boolean; handWritten: boolean }
+  /** `ref` is where the chosen item is in the brief now, or null once it has left the brief. */
+  | { by: 'deputy'; state: 'chosen'; ref: string | null; why: string; opening: string; outOfDate: boolean; handWritten: boolean }
   | { by: 'rule'; ref: string; rule: TopicRule; deputyFailed: boolean }
   | null;
 
@@ -224,11 +240,16 @@ export function briefView(composed: ComposedBrief, deputyAvailable: boolean) {
   if (row.topic_status === 'queued' || row.topic_status === 'running') {
     topic = { by: 'deputy', state: 'working' };
   } else if (row.topic_status === 'succeeded' && row.topic) {
+    const { item, ref, why, opening } = row.topic;
+    const outOfDate = row.topic_fingerprint !== composed.fingerprint;
     topic = {
       by: 'deputy',
       state: 'chosen',
-      ...row.topic,
-      outOfDate: row.topic_fingerprint !== composed.fingerprint,
+      // A choice stored before its item was kept with it can be trusted only while the brief is unchanged.
+      ref: item ? refOfItem(content, item) : outOfDate ? null : ref,
+      why,
+      opening,
+      outOfDate,
       handWritten: row.topic_model === FIXTURE_MODEL,
     };
   } else {
@@ -239,7 +260,7 @@ export function briefView(composed: ComposedBrief, deputyAvailable: boolean) {
     id: row.id,
     with: row.with_kind,
     partyId: row.party_id,
-    who: row.with_kind === 'team' ? null : composed.who,
+    who: composed.whoNames,
     meetsOn: row.meets_on,
     title: row.title,
     version: row.version,

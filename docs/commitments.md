@@ -136,7 +136,7 @@ On the Overview, for the manager and co-manager, in this order:
   - "Not now" puts it away. The same signal does not return; a new signal in a later week can.
 - **Never a score.** There are no percentages, ranks, colours by person, counts of check-ins or league tables.
 - **How prompts are made.** They are created in the project manager's own transaction, when the project manager opens the Overview. They are read only from the table, so the privacy rule is the database's, not the screen's. A prompt is shown only while its signal still holds: when the plan changes and Tariq's April weeks fit again, his prompt goes away without anyone answering it.
-- **On a shared computer.** The app keeps an offline copy of what each person last read. When a different account signs in on the same browser, the app asks the server who is signed in before it shows any page, and forgets the earlier person's copy first. A browser test proves the prompts never appear, even for a moment, when the co-manager signs in after the project manager (`apps/e2e/tests/commitments.spec.ts`).
+- **On a shared computer.** The app keeps an offline copy of what each person last read. When a different account signs in on the same browser, the app asks the server who is signed in before it shows any page, and forgets the earlier person's copy first. While online, if that check fails, the app shows an error with a retry, never the kept copy (`apps/e2e/tests/session.spec.ts`). A browser test proves the prompts never appear, even for a moment, when the co-manager signs in after the project manager (`apps/e2e/tests/commitments.spec.ts`).
 
 ## 9. Workload and focus
 

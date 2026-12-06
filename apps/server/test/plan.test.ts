@@ -236,13 +236,10 @@ describe('links', () => {
     await api.plan.updateLink.mutate({ linkId: id, version: link.version, type: 'SS', lag: 50, lagUnit: '%' });
     link = (await plan(api)).links.find((l) => l.id === id)!;
     expect(link).toMatchObject({ type: 'SS', lag: 50, lagUnit: '%' });
-    // Undoing the change that added a link removes it only while it is as that change left it.
+    // A link is removed only while it is as the person saw it, so a change made since is not lost.
     expect(await refusal(api.plan.removeLink.mutate({ linkId: id, version: link.version - 1 }))).toEqual({ code: 'CONFLICT', message: 'changedElsewhere' });
     await api.plan.removeLink.mutate({ linkId: id, version: link.version });
     expect((await plan(api)).links.find((l) => l.id === id)).toBeUndefined();
-    const again = await api.plan.addLink.mutate({ predecessorId: planId('handbook'), successorId: planId('handover') });
-    await api.plan.removeLink.mutate({ linkId: again.id });
-    expect((await plan(api)).links.find((l) => l.id === again.id)).toBeUndefined();
 
     expect(await refusal(api.plan.addLink.mutate({ predecessorId: planId('handover'), successorId: planId('kickoff') }))).toEqual({ code: 'BAD_REQUEST', message: 'wouldLoop' });
     expect(await refusal(api.plan.addLink.mutate({ predecessorId: planId('design'), successorId: planId('booking') }))).toEqual({ code: 'BAD_REQUEST', message: 'summaryLink' });

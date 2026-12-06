@@ -103,6 +103,9 @@ test('on a phone, the top bar switches organisation, by pointer or keyboard', as
   await expect(company).toBeFocused();
   await page.keyboard.press('End');
   await expect(personal).toBeFocused();
+  // Typing a letter moves to the item that starts with it.
+  await page.keyboard.press('s');
+  await expect(company).toBeFocused();
   await personal.click();
 
   await expect(page.getByText('No projects yet')).toBeVisible();

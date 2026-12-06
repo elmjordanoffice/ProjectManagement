@@ -129,7 +129,7 @@ The scheduling engine is `packages/schedule`: a pure TypeScript critical-path en
   - drag from the dot at a bar's end onto another bar to link them;
   - click a link to change its type and lag, or remove it;
   - double-click a row or press Enter to open the task.
-- **Keyboard.** The arrows move between rows. Enter opens the task, Insert adds a task below, Alt+Shift+arrows indent, outdent and move a task up or down, Delete removes (after a confirmation), Ctrl+Z undoes, and Escape stops linking. Tab is left to move between controls, as everywhere else in the app.
+- **Keyboard.** While focus is on the task list or the timeline, the arrows move between rows, Enter opens the task and Delete removes it (after a confirmation); on a button or a link, Enter and Delete keep their usual meaning. Anywhere on the page, Insert adds a task below, Alt+Shift+arrows indent, outdent and move the selected task up or down (the indent arrow follows the reading direction, so in Arabic the left arrow indents), Ctrl+Z undoes, and Escape stops linking. Tab is left to move between controls, as everywhere else in the app.
 - **Arabic.** The whole chart mirrors: time runs right to left, and the grid sits on the right.
 
 ### 3.3 The task sheet
@@ -187,7 +187,8 @@ Tapping a row opens the task sheet. Editing works through the sheet. Drawing lin
 - **Presence.** The avatars of who has the plan open.
 - **Comments** on every task, with live updates.
 - **History.** Every change is in the audit log, and a task's history is shown in its sheet.
-- **Conflicts.** Every task and link carries a version. A change made against an old version is refused with "Changed by someone else just now", and the latest is shown. Moves are small, so this is rare.
+- **Conflicts.** Every task and link carries a version, and a change made against an old version is refused with "Someone changed this a moment ago. The plan now shows the latest." A field keeps the version the task had when the edit began, so text typed over a teammate's change is refused rather than saved over it. Replacing a task's links or its people is checked against the links or people the person saw, and links are sent by task, not by row number, so a row that renumbered meanwhile cannot link the wrong task. Two progress updates at the same moment take turns, and the second is refused. Moves are small, so this is rare.
+- **Undo.** Ctrl+Z, the toolbar's Undo or the Undo in a change's confirmation reverts the last 30 changes in the project on screen; a confirmation's Undo reverts the change it names. An undo sends the version its change produced, so it never overwrites a later change: it says "That can no longer be undone: it has changed since." Deleting a task (which asks first), saving a baseline, changing the working days, and an indent or outdent that removed links or took the tasks below along cannot be undone. Moving to another project or organisation starts a new history.
 
 ## 6. Who may do what
 

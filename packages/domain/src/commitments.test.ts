@@ -11,7 +11,7 @@ import {
   type CommitmentLinkInput,
   type CommitmentTaskInput,
 } from './commitments';
-import { briefRefs, composeBrief, ruleTopic, type MeetingPerson } from './meetingBrief';
+import { briefItemKey, briefRefs, composeBrief, refOfItem, ruleTopic, type MeetingPerson } from './meetingBrief';
 import { peopleSignals } from './peopleSignals';
 
 const TODAY = '2027-03-10';
@@ -112,6 +112,16 @@ describe('commitments from the plan', () => {
     expect(of('a').waitedOnBy).toEqual(['b']);
   });
 
+  it('counts nobody as waiting whose own task is finished, so the manager waits instead', () => {
+    // A start-to-start link: Salma's task started with Yousef's and is already done.
+    const tasks = [task('x', { assignees: ['yousef'], status: 'in_progress' }), task('y', { assignees: ['salma'], status: 'done', percentComplete: 100, progress: 'done' })];
+    const built = buildCommitments({ today: TODAY, tasks, links: [{ predecessorId: 'x', successorId: 'y', type: 'SS' }], checkins: [], managerPersonId: 'layla' });
+    const x = built.find((c) => c.taskId === 'x')!;
+    expect([x.waiting, x.waitingSource, x.waitedOnBy]).toEqual([['layla'], 'manager', []]);
+    expect(whatMattersNow(built, 'yousef')).toMatchObject({ focus: [], waitingOnMe: [] });
+    expect(peopleLinks(built).find((p) => p.personId === 'salma')?.waitsOn ?? []).toEqual([]);
+  });
+
   it('says why each is at risk, the most serious first', () => {
     expect(of('a').reasons).toEqual(['overdue']);
     expect(of('c').reasons).toEqual(['lands_late']);
@@ -195,7 +205,13 @@ describe('the meeting brief', () => {
     { id: 'f1', kind: 'ambiguity' as const, severity: 'low' as const, title: 'Unclear warranty start' },
     { id: 'f2', kind: 'contradiction' as const, severity: 'high' as const, title: 'Two dates for user acceptance testing' },
   ];
-  const base = { today: TODAY, managerPersonId: 'layla', sponsorPersonIds: ['omar'], people, commitments: list, obligations, findings };
+  const parties = [
+    { id: 'us', kind: 'internal' as const },
+    { id: CLIENT, kind: 'client' as const },
+    { id: 'party-sponsor', kind: 'sponsor' as const },
+    { id: 'party-vendor', kind: 'vendor' as const },
+  ];
+  const base = { today: TODAY, managerPersonId: 'layla', sponsorPersonIds: ['omar'], parties, people, commitments: list, obligations, findings };
 
   it('for the client: what they wait for, what you owe them, what they owe you, open issues', () => {
     const brief = composeBrief({ ...base, with: 'client', partyId: CLIENT });
@@ -220,6 +236,42 @@ describe('the meeting brief', () => {
     expect(brief.sections.owe.map((i) => i.source === 'commitment' && i.taskId)).toEqual(['c']);
     expect(brief.sections.theyOwe.map((i) => i.source === 'commitment' && i.taskId)).toEqual(['a', 'e', 'i']);
     expect(brief.sections.decisions.map((i) => (i.source === 'finding' ? i.findingId : i.source === 'commitment' ? i.taskId : null))).toEqual(['f2', 'f1', 'e']);
+  });
+
+  it('for the sponsor: what is owed to the sponsor’s own party, even when nobody of that party is on the project', () => {
+    const report = task('r', { assignees: ['yousef'], finish: '2027-03-01', owedToPartyId: 'party-sponsor' });
+    const commitments = buildCommitments({ today: TODAY, tasks: [...TASKS, report], links: LINKS, checkins: CHECKINS, managerPersonId: 'layla' });
+    const brief = composeBrief({ ...base, commitments, with: 'sponsor', partyId: null });
+    const ids = (section: 'waiting' | 'owe') => brief.sections[section].map((i) => i.source === 'commitment' && i.taskId);
+    // The steering report owed to the sponsor, and the milestone owed to the client that Layla owes.
+    expect(ids('waiting')).toContain('r');
+    expect(ids('owe')).toEqual(['c']);
+  });
+
+  it('by rule, never calls an item overdue when it is not', () => {
+    // The client waits only on something behind, not past its due date.
+    const behind = task('w', { assignees: ['yousef'], finish: '2027-04-01', progress: 'behind', owedToPartyId: CLIENT });
+    const commitments = buildCommitments({ today: TODAY, tasks: [behind], links: [], checkins: [], managerPersonId: 'layla' });
+    const brief = composeBrief({ ...base, commitments, obligations: [], findings: [], with: 'client', partyId: CLIENT });
+    expect(brief.sections.waiting).toEqual([{ ref: 'W1', source: 'commitment', taskId: 'w' }]);
+    expect(ruleTopic(brief, commitments)).toEqual({ ref: 'W1', rule: 'owed_at_risk' });
+  });
+
+  it('finds the item Deputy chose by what it is, not by its position, once the brief changes', () => {
+    const before = composeBrief({ ...base, with: 'client', partyId: CLIENT });
+    const key = briefItemKey(before, 'T1')!;
+    expect(key).toEqual({ section: 'theyOwe', source: 'commitment', taskId: 'b' });
+    expect(briefItemKey(before, 'T9')).toBeNull();
+    // Another commitment Salma owes is now overdue and sorts first: the same item is now T2.
+    const late = task('z', { assignees: ['salma'], finish: '2027-02-01', row: 0 });
+    const after = composeBrief({ ...base, with: 'client', partyId: CLIENT, commitments: buildCommitments({ today: TODAY, tasks: [...TASKS, late], links: LINKS, checkins: CHECKINS, managerPersonId: 'layla' }) });
+    expect(after.sections.theyOwe[0]).toMatchObject({ ref: 'T1', taskId: 'z' });
+    expect(refOfItem(after, key)).toBe('T2');
+    // Once it is finished, it has left the brief.
+    const done = TASKS.map((t) => (t.id === 'b' ? { ...t, status: 'done' as const, percentComplete: 100, progress: 'done' as const } : t));
+    const gone = composeBrief({ ...base, with: 'client', partyId: CLIENT, commitments: buildCommitments({ today: TODAY, tasks: done, links: LINKS, checkins: CHECKINS, managerPersonId: 'layla' }) });
+    expect(refOfItem(gone, key)).toBeNull();
+    expect(refOfItem(before, { section: 'decisions', source: 'finding', findingId: 'f1' })).toBe('D2');
   });
 
   it('for a vendor with nothing recorded: empty sections, and no rule topic', () => {

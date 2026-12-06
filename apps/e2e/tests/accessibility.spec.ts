@@ -86,6 +86,26 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
       });
 
+      test('the plan’s menus and a readiness item’s menu, open', async ({ page }) => {
+        await signInAs(page, USERS.layla.email, '/plan');
+        await expect(heading(page, locale === 'en' ? 'Project plan' : 'خطة المشروع')).toBeVisible();
+        for (const name of locale === 'en' ? ['Show', 'More'] : ['اعرض', 'المزيد']) {
+          await page.getByRole('button', { name, exact: true }).click();
+          // Measured once the popover has faded in: only then is it a dialog, and only then does it take Escape.
+          await expect(page.getByRole('dialog', { name })).toBeVisible();
+          await expect(page.getByRole('menu', { name })).toBeVisible();
+          await check(page);
+          await page.keyboard.press('Escape');
+          await expect(page.getByRole('menu', { name })).toHaveCount(0);
+        }
+        await page.goto('/stages');
+        const itemActions = locale === 'en' ? /^Actions for / : /^إجراءات البند: /;
+        await page.getByRole('button', { name: itemActions }).first().click();
+        await expect(page.getByRole('dialog', { name: itemActions })).toBeVisible();
+        await expect(page.getByRole('menu', { name: itemActions })).toBeVisible();
+        await check(page);
+      });
+
       test('a team member’s check-ins', async ({ page }) => {
         await signInAs(page, USERS.yousef.email, '/tasks?view=mine');
         await expect(page.getByRole('region', { name: locale === 'en' ? 'How sure are you?' : 'ما مدى ثقتك؟' })).toBeVisible();

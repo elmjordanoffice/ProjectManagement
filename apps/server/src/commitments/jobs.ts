@@ -5,8 +5,9 @@
  */
 import { sql, withContext, type Db } from '@almodeer/db';
 import { AiError, chooseTopic, DAILY_PROMPT_VERSIONS, draftProgress, type AiSetup, type Usage } from '@almodeer/ai';
+import { briefItemKey } from '@almodeer/domain';
 import { backoff, MAX_ATTEMPTS, type ClaimedJob, type JobOutcome } from '../pipeline';
-import { composeMeetingBrief, hasItems, readBrief } from './brief';
+import { composeMeetingBrief, hasItems, readBrief, type StoredTopic } from './brief';
 import { loadCommitments, myEvidence } from './load';
 
 const DONE: JobOutcome = { outcome: 'done' };
@@ -120,9 +121,11 @@ async function topic(db: Db, setup: AiSetup, job: ClaimedJob, today: string | un
   if (!hasItems(composed.content)) return stopped(db, job, 'nothing_to_choose');
 
   const out = await chooseTopic(ai.provider, composed.topicInput, row.topic_language ?? 'en', { effort: ai.effort });
+  // The chosen item is kept by what it is, so the page still finds it after the brief is sorted again.
+  const stored: StoredTopic | null = out.result.ok ? { ...out.result.value, item: briefItemKey(composed.content, out.result.value.ref) ?? undefined } : null;
   await withContext(db, asJob(job), (tx) =>
     out.result.ok
-      ? tx.execute(sql`update meeting_brief set topic_status = 'succeeded', topic = ${JSON.stringify(out.result.value)}::jsonb,
+      ? tx.execute(sql`update meeting_brief set topic_status = 'succeeded', topic = ${JSON.stringify(stored)}::jsonb,
                          topic_fingerprint = ${composed.fingerprint}, topic_model = ${out.model}, topic_prompt_version = ${DAILY_PROMPT_VERSIONS.brief_topic},
                          ${usageSet(out.usage)}, updated_at = now(), version = version + 1
                        where id = ${job.subject_id} and topic_status = 'running'`)

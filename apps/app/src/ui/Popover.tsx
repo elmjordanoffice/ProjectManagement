@@ -17,8 +17,9 @@ const MENU_ITEMS = '[role="menuitem"],[role="menuitemradio"],[role="menuitemchec
 
 /**
  * In a menu, the arrow keys, Home and End move between its items, as a screen reader tells the
- * person they will (the WAI-ARIA menu pattern). Other keys, and keys pressed outside a menu
- * item (on a segmented control, say), are left alone.
+ * person they will (the WAI-ARIA menu pattern), and typing a letter moves to the next item that
+ * starts with it. Other keys, and keys pressed outside a menu item (on a segmented control, say),
+ * are left alone.
  */
 const menuKeys = isWeb
   ? {
@@ -28,7 +29,13 @@ const menuKeys = isWeb
         if (at < 0) return;
         const last = items.length - 1;
         const moves: Record<string, number> = { ArrowDown: at === last ? 0 : at + 1, ArrowUp: at === 0 ? last : at - 1, Home: 0, End: last };
-        const next = moves[e.key];
+        let next = moves[e.key];
+        if (next === undefined && e.key.length === 1 && e.key.trim()) {
+          const letter = e.key.toLocaleLowerCase();
+          const after = [...items.slice(at + 1), ...items.slice(0, at)];
+          const found = after.find((item) => (item.getAttribute('aria-label') ?? item.textContent ?? '').trim().toLocaleLowerCase().startsWith(letter));
+          next = found ? items.indexOf(found) : undefined;
+        }
         if (next === undefined) return;
         e.preventDefault();
         items[next]?.focus();

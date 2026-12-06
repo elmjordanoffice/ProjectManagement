@@ -373,17 +373,13 @@ export const planRouter = router({
       }),
     ),
 
-  /** Removes a link. With a version, only if the link is still at that version (undoing the change that added it). */
-  removeLink: orgProcedure.input(z.object({ linkId: z.uuid(), version: z.number().int().optional() })).mutation(({ ctx, input }) =>
+  /** Removes a link, only while it is still at the version the person saw. */
+  removeLink: orgProcedure.input(z.object({ linkId: z.uuid(), version: z.number().int() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const link = (await tx.execute<{ project_id: string }>(sql`select project_id from task_link where id = ${input.linkId}`)).rows[0];
       if (!link) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       await requireManager(tx, link.project_id);
-      const removed = await tx.execute(
-        input.version === undefined
-          ? sql`delete from task_link where id = ${input.linkId} returning id`
-          : sql`delete from task_link where id = ${input.linkId} and version = ${input.version} returning id`,
-      );
+      const removed = await tx.execute(sql`delete from task_link where id = ${input.linkId} and version = ${input.version} returning id`);
       if (!removed.rows[0]) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
       return { ok: true as const };
     }),

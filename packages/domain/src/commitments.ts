@@ -97,7 +97,7 @@ export interface Commitment {
   owners: CommitmentOwner[];
   /** The lowest of the owners' latest check-ins. */
   confidence: Confidence | null;
-  /** People who wait on it: those on the tasks that wait for it, or the project manager. */
+  /** People who wait on it: those on the unfinished tasks that wait for it, or the project manager. */
   waiting: string[];
   /**
    * Where `waiting` comes from: tasks linked after it, or, when there are none and it is owed to no
@@ -191,8 +191,11 @@ export function buildCommitments(input: {
     });
     const confidence = owners.reduce<Confidence | null>((low, o) => lowerConfidence(low, o.confidence), null);
     const next = (successors.get(t.id) ?? []).map((id) => byId.get(id)).filter(isCommitment);
+    // Only someone whose own task is still to do waits: a finished task, as after a start-to-start
+    // link, no longer waits for anything.
+    const stillWaiting = next.filter((s) => s.status !== 'done');
     const waitingSet = new Set<string>();
-    for (const s of next) for (const p of s.assignees) if (!t.assignees.includes(p)) waitingSet.add(p);
+    for (const s of stillWaiting) for (const p of s.assignees) if (!t.assignees.includes(p)) waitingSet.add(p);
     let waitingSource: Commitment['waitingSource'] = waitingSet.size > 0 ? 'linked' : 'none';
     if (waitingSet.size === 0 && !t.owedToPartyId && input.managerPersonId && !t.assignees.includes(input.managerPersonId)) {
       waitingSet.add(input.managerPersonId);
@@ -223,7 +226,7 @@ export function buildCommitments(input: {
         const p = byId.get(id);
         return isCommitment(p) && p.status !== 'done';
       }),
-      waitedOnBy: kept ? [] : next.filter((s) => s.status !== 'done').map((s) => s.id),
+      waitedOnBy: kept ? [] : stillWaiting.map((s) => s.id),
       due,
       dueSource,
       finish: t.finish,

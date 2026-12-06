@@ -67,6 +67,8 @@ export function composeBrief(input: {
   managerPersonId: string | null;
   /** The person records of the project's sponsors. */
   sponsorPersonIds: readonly string[];
+  /** The project's parties: a party can be owed a commitment even when it has nobody on the project. */
+  parties: readonly { id: string; kind: PartyKind }[];
   people: readonly MeetingPerson[];
   commitments: readonly Commitment[];
   /** Confirmed contract obligations. Used for a meeting with the client only. */
@@ -85,7 +87,6 @@ export function composeBrief(input: {
       })
       .map((p) => p.id),
   );
-  const clientParties = new Set(input.people.filter((p) => p.partyKind === 'client').map((p) => p.partyId));
   const ownedByThem = (c: Commitment) => c.owners.some((o) => them.has(o.personId));
   const ownedByMe = (c: Commitment) => !!manager && c.owners.some((o) => o.personId === manager);
   const theyWait = (c: Commitment) => c.waiting.some((p) => them.has(p));
@@ -109,12 +110,16 @@ export function composeBrief(input: {
       decisionCommitments = open.filter((c) => c.reasons.includes('will_miss'));
       break;
     }
-    case 'sponsor':
-      waitingAll = open.filter((c) => ((c.owedToPartyId !== null && clientParties.has(c.owedToPartyId)) || theyWait(c)) && !ownedByThem(c));
+    case 'sponsor': {
+      // The sponsor waits on what is owed to their own party and, as the one who answers to the
+      // client, on what is owed to the client.
+      const owedParties = new Set(input.parties.filter((p) => p.kind === 'sponsor' || p.kind === 'client').map((p) => p.id));
+      waitingAll = open.filter((c) => ((c.owedToPartyId !== null && owedParties.has(c.owedToPartyId)) || theyWait(c)) && !ownedByThem(c));
       theyOwe = open.filter(ownedByThem);
       decisionFindings = [...input.findings];
       decisionCommitments = open.filter((c) => c.reasons.includes('will_miss'));
       break;
+    }
   }
   // For a team meeting, "what they wait for" is what reaches the team from outside it, and "what
   // you owe them" is what reaches it from you.
@@ -147,20 +152,22 @@ export function composeBrief(input: {
   return { sections, more };
 }
 
-export const TOPIC_RULES = ['owed_late', 'they_block', 'open_issue'] as const;
+export const TOPIC_RULES = ['owed_late', 'owed_at_risk', 'they_block', 'open_issue'] as const;
 export type TopicRule = (typeof TOPIC_RULES)[number];
 
 /**
  * The difficult topic chosen by rule, when Deputy is not set up: the most overdue item they are
- * waiting for, else an item they owe that holds us up, else the most serious open issue.
+ * waiting for, else the most at risk of what they are waiting for, else an item they owe that holds
+ * us up, else the most serious open issue. Each rule names why, so the page never calls an item
+ * overdue when it is not.
  */
 export function ruleTopic(brief: BriefContent, commitments: readonly Commitment[]): { ref: string; rule: TopicRule } | null {
   const index = new Map(commitments.map((c) => [c.taskId, c]));
   const of = (item: BriefItem) => (item.source === 'commitment' ? index.get(item.taskId) : undefined);
-  const owedToThem = [...brief.sections.waiting, ...brief.sections.owe].filter((i) => of(i) && isAtRisk(of(i)!));
+  const owedToThem = [...brief.sections.waiting, ...brief.sections.owe].filter((i) => of(i) && isAtRisk(of(i)!)).sort((a, b) => byRisk(of(a)!, of(b)!));
   const late = owedToThem.filter((i) => of(i)!.overdue).sort((a, b) => of(a)!.due.localeCompare(of(b)!.due));
   if (late[0]) return { ref: late[0].ref, rule: 'owed_late' };
-  if (owedToThem[0]) return { ref: owedToThem[0].ref, rule: 'owed_late' };
+  if (owedToThem[0]) return { ref: owedToThem[0].ref, rule: 'owed_at_risk' };
   const blocking = brief.sections.theyOwe.find((i) => {
     const c = of(i);
     return !!c && isAtRisk(c) && c.downstream > 0;
@@ -174,4 +181,35 @@ export function ruleTopic(brief: BriefContent, commitments: readonly Commitment[
 /** Every reference in the brief, for checking Deputy's choice. */
 export function briefRefs(brief: BriefContent): Set<string> {
   return new Set(BRIEF_SECTIONS.flatMap((s) => brief.sections[s].map((i) => i.ref)));
+}
+
+/**
+ * What a brief item is, with the section it was in but not its reference. A reference is a
+ * position after sorting by risk, so it can name a different item once the brief changes; this
+ * stays with the item Deputy chose.
+ */
+export type BriefItemKey =
+  | { section: BriefSection; source: 'commitment'; taskId: string }
+  | { section: BriefSection; source: 'obligation'; itemId: string }
+  | { section: BriefSection; source: 'finding'; findingId: string };
+
+const subjectOf = (i: BriefItem | BriefItemKey) => (i.source === 'commitment' ? i.taskId : i.source === 'obligation' ? i.itemId : i.findingId);
+
+/** The item a reference names in this brief, or null when there is no such reference. */
+export function briefItemKey(brief: BriefContent, ref: string): BriefItemKey | null {
+  for (const section of BRIEF_SECTIONS) {
+    const item = brief.sections[section].find((i) => i.ref === ref);
+    if (!item) continue;
+    if (item.source === 'commitment') return { section, source: 'commitment', taskId: item.taskId };
+    if (item.source === 'obligation') return { section, source: 'obligation', itemId: item.itemId };
+    return { section, source: 'finding', findingId: item.findingId };
+  }
+  return null;
+}
+
+/** The item's reference in the brief as it is now, in its own section first; null once it has left the brief. */
+export function refOfItem(brief: BriefContent, key: BriefItemKey): string | null {
+  const same = (i: BriefItem) => i.source === key.source && subjectOf(i) === subjectOf(key);
+  const found = brief.sections[key.section].find(same) ?? BRIEF_SECTIONS.flatMap((s) => brief.sections[s]).find(same);
+  return found?.ref ?? null;
 }

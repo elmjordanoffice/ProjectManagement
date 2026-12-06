@@ -258,6 +258,7 @@ Everything moves like a physical object: spring-based, interruptible, and starti
 The brief asks for four tabs (Today, Path, Promises, People) with Deputy as a centre button: tap to open, hold to talk.
 
 - **Web and Android (Phase 0):** built as asked: a glass tab bar with two tabs on each side of a raised Deputy button carrying the orange stone.
+- **Top bar:** the current project with its dot (the organisation's name when it has no project yet), search and the account panel. Someone with more than one project or organisation opens a menu from the project's name to switch, as the sidebar lets them on wider screens.
 - **iOS (store release gate), raised for decision:** Apple's guidance reserves the tab bar for navigation, and the system tab bar (which carries the real Liquid Glass and its minimise-on-scroll behaviour) cannot hold a centre action button. The two system-native places for Deputy are the bar's bottom accessory (a glass strip just above the tabs, "Ask Deputy", tap to open, hold to talk) or a separate trailing glass button beside the bar. I recommend the bottom accessory: it keeps the true system bar, is always reachable with the thumb and has room for a one-line Deputy prompt. A custom-drawn tab bar with a centre button is possible but would lose the system glass and behaviour. Recorded in `docs/status.md` as an open decision.
 
 ## 9. Components and their states
@@ -303,6 +304,7 @@ Every component has these states designed and tested where they apply: default, 
 - Text scales to 200% without loss; content reflows at 320 CSS pixels wide.
 - Help is in the same place on every screen (3.2.6); information already given is not asked for again (3.3.7); sign-in uses Google or Microsoft with no puzzles (3.3.8).
 - Language is set on every text run (`lang="ar"` or `lang="en"`), so screen readers switch voice.
+- Every page has its own title in the interface language: the page, the project and the app's name ("Tasks · Qamar patient portal · Almodeer"), so history, open tabs and screen readers tell pages apart (2.4.2).
 - Automated checks (axe) run on every screen in the end-to-end suite; manual VoiceOver and NVDA passes are recorded in the design review.
 
 ## 11. Right-to-left

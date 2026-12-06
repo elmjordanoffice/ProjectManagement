@@ -708,7 +708,6 @@ export const en = {
     signOut: 'Sign out',
     organisation: 'Organisation',
     personal: 'Personal',
-    project: 'Project',
     about: 'About Almodeer',
   },
   about: {

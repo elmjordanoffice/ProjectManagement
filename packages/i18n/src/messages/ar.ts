@@ -868,7 +868,6 @@ export const ar: Messages = {
     signOut: 'تسجيل الخروج',
     organisation: 'المؤسسة',
     personal: 'شخصي',
-    project: 'المشروع',
     about: 'عن «المدير»',
   },
   about: {
