@@ -45,6 +45,21 @@ export function Notice({ tone = 'info', children, action, busy }: { tone?: Notic
   );
 }
 
+/**
+ * A label in the interface's language followed by text in whatever language it was written in. The
+ * text is set apart, so an English reason keeps its punctuation in an Arabic sentence, and the reverse.
+ */
+export function LabelledText({ label, text, tone = 'muted' }: { label: string; text: string; tone?: 'muted' | 'primary' }) {
+  return (
+    <Text variant="footnote" tone={tone}>
+      {`${label}: `}
+      <Text variant="footnote" tone={tone} autoDirection>
+        {text}
+      </Text>
+    </Text>
+  );
+}
+
 /** Says the Deputy text on a screen is hand-written test text, never Deputy's work. */
 export function HandWrittenNote() {
   const t = useTheme();
@@ -102,11 +117,7 @@ export function EntryMeta({ origin, refs, why, check }: { origin: EntryOrigin; r
         <Origin origin={origin} />
         <RefChips refs={refs} />
       </View>
-      {why ? (
-        <Text variant="footnote" tone="muted" autoDirection>
-          {`${t.m.plans.why}: ${why}`}
-        </Text>
-      ) : null}
+      {why ? <LabelledText label={t.m.plans.why} text={why} /> : null}
       {check ? (
         <View style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
           <Icon icon={WarningIcon} size={16} color={t.c.amberEdge} weight="fill" />

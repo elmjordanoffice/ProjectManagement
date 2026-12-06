@@ -127,9 +127,9 @@ function DraftCard({
   return (
     <Card padding={phone ? space[4] : space[5]} style={{ flex: 1 }}>
       <View style={{ gap: space[4] }}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[3] }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: space[3] }}>
           <Icon icon={icon} size={22} color={t.c.ink} />
-          <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flex: 1, minWidth: 220, gap: 2 }}>
             <Text variant="title2" level={2}>
               {title}
             </Text>
@@ -158,12 +158,12 @@ function DraftCard({
           </Text>
         )}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+          {draft ? <Button label={draft.outline ? k.copyOutline : k.copy} icon={CopyIcon} size="small" onPress={onCopy} /> : null}
+          {onMarkSent && canMarkSent && draft && !sent && !running ? <Button label={k.markSent} size="small" variant="primary" onPress={onMarkSent} /> : null}
+          {draft && !sent && !running ? <Button label={draft.outline ? k.editOutline : k.editEmail} icon={PencilSimpleIcon} size="small" onPress={onEdit} /> : null}
           {!sent ? (
             <Button label={draft ? k.redraft : k.draft} variant={draft ? 'quiet' : 'primary'} size="small" onPress={onDraft} loading={drafting} disabled={!canDraft || running} />
           ) : null}
-          {draft && !sent && !running ? <Button label={draft.outline ? k.editOutline : k.editEmail} icon={PencilSimpleIcon} size="small" onPress={onEdit} /> : null}
-          {draft ? <Button label={draft.outline ? k.copyOutline : k.copy} icon={CopyIcon} size="small" onPress={onCopy} /> : null}
-          {onMarkSent && canMarkSent && draft && !sent && !running ? <Button label={k.markSent} size="small" variant="primary" onPress={onMarkSent} /> : null}
         </View>
       </View>
     </Card>

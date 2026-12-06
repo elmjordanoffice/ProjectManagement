@@ -22,7 +22,7 @@ function Filled({ filled, total }: { filled: number; total: number }) {
         <View style={{ width: `${total === 0 ? 0 : (filled / total) * 100}%`, height: 4, borderRadius: 2, backgroundColor: filled === total ? t.c.green : t.c.ink }} />
       </View>
       <Text variant="footnote" tone="muted" tabular>
-        {interpolate(t.m.plans.filled, { filled: formatNumber(t.locale, filled), total: formatNumber(t.locale, total) })}
+        {pluralise(t.locale, t.m.plans.filled, total, { filled: formatNumber(t.locale, filled), total: formatNumber(t.locale, total) })}
       </Text>
     </View>
   );
@@ -93,11 +93,7 @@ function PlanTile({ plan, manages }: { plan: PlanItem; manages: boolean }) {
           </Text>
         ) : current ? (
           <Filled filled={current.summary.filled} total={current.summary.sections} />
-        ) : (
-          <Text variant="footnote" tone="muted">
-            {manages ? t.m.plans.statuses.none : t.m.plans.hiddenTitle}
-          </Text>
-        )}
+        ) : null}
       </View>
     </Tile>
   );

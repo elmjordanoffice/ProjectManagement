@@ -186,7 +186,7 @@ export default function PlanScreen() {
     trpc.plans.approve.mutationOptions({
       onSuccess: () => {
         setApproving(null);
-        toast.success(interpolate(t.m.plans.approved, { plan: kind ? t.m.planKinds[kind] : '' }));
+        toast.success(interpolate(t.m.plans.approved, { plan: kind ? t.m.planKindsInSentence[kind] : '' }));
         refresh();
         void qc.invalidateQueries(trpc.plan.pathFilter());
         void qc.invalidateQueries(trpc.kickoff.pathFilter());
@@ -234,6 +234,7 @@ export default function PlanScreen() {
     );
   }
   const planName = t.m.planKinds[kind];
+  const inSentence = t.m.planKindsInSentence[kind];
   if (page.isPending) return <PageSkeleton rows={4} />;
   if (!page.data) {
     if (errorCode(page.error) === 'notAllowed' || errorCode(page.error) === 'FORBIDDEN') {
@@ -251,7 +252,7 @@ export default function PlanScreen() {
   const draftSheet = (
     <DraftSheet
       open={redrafting}
-      title={data.version ? interpolate(t.m.plans.redraftTitle, { plan: planName }) : t.m.plans.draftOne}
+      title={data.version ? interpolate(t.m.plans.redraftTitle, { plan: inSentence }) : t.m.plans.draftOne}
       body={data.version ? t.m.plans.redraftBody : t.m.plans.draftAllWhy}
       confirmLabel={data.version ? t.m.plans.redraft : t.m.plans.draftOne}
       busy={draft.isPending}
@@ -297,7 +298,7 @@ export default function PlanScreen() {
         : null;
   const approveMode: ApproveMode = !review ? 'unchallenged' : review.stale ? 'stale' : 'normal';
   const approveBody = [
-    interpolate(t.m.plans.approveBody, { number: formatNumber(t.locale, version.number), plan: planName }),
+    interpolate(t.m.plans.approveBody, { number: formatNumber(t.locale, version.number), plan: inSentence }),
     kind === 'schedule' ? t.m.plans.approveScheduleBody : null,
     approving === 'unchallenged' ? t.m.plans.approveUnchallenged : approving === 'stale' ? t.m.secondOpinion.stale : null,
   ]
@@ -331,7 +332,7 @@ export default function PlanScreen() {
               <Button
                 label={t.m.plans.approve}
                 icon={SealCheckIcon}
-                variant="primary"
+                variant={approveMode === 'normal' ? 'primary' : 'secondary'}
                 block
                 disabled={blockedReason !== null}
                 onPress={() => setApproving(approveMode)}
@@ -454,14 +455,14 @@ export default function PlanScreen() {
       />
       <ConfirmDialog
         open={approving !== null}
-        title={interpolate(t.m.plans.approveTitle, { plan: planName })}
+        title={interpolate(t.m.plans.approveTitle, { plan: inSentence })}
         body={approveBody}
         confirmLabel={approving === 'unchallenged' ? t.m.plans.approveAnyway : approving === 'stale' ? t.m.plans.approveAsIs : t.m.plans.approve}
         busy={approve.isPending}
         onCancel={() => setApproving(null)}
         onConfirm={() => approving && approve.mutate({ versionId: version.id, rowVersion: version.rowVersion, withoutReview: approving !== 'normal' })}
       />
-      <ExportSheet open={exporting} plan={planName} versionId={version.id} onClose={() => setExporting(false)} />
+      <ExportSheet open={exporting} plan={inSentence} versionId={version.id} onClose={() => setExporting(false)} />
       {draftSheet}
     </View>
   );

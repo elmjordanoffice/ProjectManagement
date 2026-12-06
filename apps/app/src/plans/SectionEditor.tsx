@@ -91,11 +91,12 @@ function LetterPicker({ label, value, onChange }: { label: string; value: RaciLe
               alignItems: 'center',
               justifyContent: 'center',
               borderWidth: 1,
-              borderColor: selected ? t.c.ink : t.c.controlLine,
-              backgroundColor: selected ? t.c.button : hovered ? t.c.surface : 'transparent',
+              // Choosing no letter is quiet: a filled chip, not the ink of a chosen letter.
+              borderColor: selected && o !== 'none' ? t.c.ink : selected ? 'transparent' : t.c.controlLine,
+              backgroundColor: selected ? (o === 'none' ? t.c.selectedFill : t.c.button) : hovered ? t.c.surface : 'transparent',
             })}
           >
-            <Text variant="footnote" weight="600" tone={selected ? 'onButton' : 'primary'}>
+            <Text variant="footnote" weight="600" tone={selected && o !== 'none' ? 'onButton' : 'primary'}>
               {o === 'none' ? '–' : t.m.plans.raci[o].short}
             </Text>
           </Press>

@@ -138,17 +138,14 @@ function TableBlock({ value, columns, words }: { value: TableSection; columns: r
         ))}
       </View>
       {value.rows.map((row, i) => (
-        <View key={row.id} style={{ borderTopWidth: i === 0 ? 0 : 1, borderTopColor: t.c.cardEdge }}>
-          <View role="row" style={{ flexDirection: 'row' }}>
-            {columns.map((c) => (
-              <View key={c.key} role="cell" style={{ flex: flexOf(c), paddingTop: space[3], paddingHorizontal: space[3] }}>
-                <Cell column={c} value={row.cells[c.key] ?? ''} />
-              </View>
-            ))}
-          </View>
-          <View style={{ paddingHorizontal: space[3], paddingTop: space[2], paddingBottom: space[3] }}>
-            <EntryMeta origin={row.origin} refs={row.refs} why={row.why} check={row.check} />
-          </View>
+        <View key={row.id} role="row" style={{ flexDirection: 'row', borderTopWidth: i === 0 ? 0 : 1, borderTopColor: t.c.cardEdge }}>
+          {columns.map((c, j) => (
+            <View key={c.key} role="cell" style={{ flex: flexOf(c), paddingVertical: space[3], paddingHorizontal: space[3], gap: space[2] }}>
+              <Cell column={c} value={row.cells[c.key] ?? ''} />
+              {/* Where the entry came from sits with its first cell, so it is read with the entry. */}
+              {j === 0 ? <EntryMeta origin={row.origin} refs={row.refs} why={row.why} check={row.check} /> : null}
+            </View>
+          ))}
         </View>
       ))}
     </View>
@@ -232,7 +229,8 @@ function MatrixBlock({ value, title }: { value: MatrixSection; title: string }) 
   }
   return (
     <View style={{ gap: space[4] }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ flexGrow: 1 }}>
+      {/* Focusable, so the people further along can be reached with the keyboard as well. */}
+      <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ flexGrow: 1 }} tabIndex={0}>
         <View role="table" aria-label={title} style={{ flexGrow: 1, minWidth: ACTIVITY_WIDTH + value.columns.length * PERSON_WIDTH }}>
           <View role="row" style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: t.c.cardEdge }}>
             <View role="columnheader" style={{ width: ACTIVITY_WIDTH, flexGrow: 1, paddingVertical: space[2], paddingEnd: space[3] }}>
@@ -249,25 +247,21 @@ function MatrixBlock({ value, title }: { value: MatrixSection; title: string }) 
             ))}
           </View>
           {value.rows.map((row) => (
-            <View key={row.id} style={{ borderBottomWidth: 1, borderBottomColor: t.c.cardEdge, paddingVertical: space[3], gap: space[2] }}>
-              <View role="row" style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <View role="rowheader" style={{ width: ACTIVITY_WIDTH, flexGrow: 1, paddingEnd: space[3] }}>
-                  <Text variant="body" weight="500" autoDirection>
-                    {row.activity}
-                  </Text>
-                </View>
-                {value.columns.map((c) => {
-                  const letter = row.cells[c.id];
-                  return (
-                    <View key={c.id} role="cell" aria-label={letter ? `${c.name}: ${t.m.plans.raci[letter].name}` : `${c.name}: ${t.m.plans.noLetter}`} style={{ width: PERSON_WIDTH, alignItems: 'center' }}>
-                      {letter ? <Letter letter={letter} /> : null}
-                    </View>
-                  );
-                })}
-              </View>
-              <View style={{ maxWidth: 720 }}>
+            <View key={row.id} role="row" style={{ flexDirection: 'row', alignItems: 'flex-start', borderBottomWidth: 1, borderBottomColor: t.c.cardEdge, paddingVertical: space[3] }}>
+              <View role="rowheader" style={{ width: ACTIVITY_WIDTH, flexGrow: 1, paddingEnd: space[3], gap: space[2] }}>
+                <Text variant="body" weight="500" autoDirection>
+                  {row.activity}
+                </Text>
                 <EntryMeta origin={row.origin} refs={row.refs} why={row.why} check={row.check} />
               </View>
+              {value.columns.map((c) => {
+                const letter = row.cells[c.id];
+                return (
+                  <View key={c.id} role="cell" aria-label={letter ? `${c.name}: ${t.m.plans.raci[letter].name}` : `${c.name}: ${t.m.plans.noLetter}`} style={{ width: PERSON_WIDTH, alignItems: 'center' }}>
+                    {letter ? <Letter letter={letter} /> : null}
+                  </View>
+                );
+              })}
             </View>
           ))}
         </View>

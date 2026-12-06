@@ -8,7 +8,7 @@ import { useTRPC } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, DeputyStone, Divider, Icon, Sheet, Spinner, Status, Text, TextField, useToast } from '../ui';
 import { CheckCircleIcon, ListChecksIcon } from '../ui/icons';
-import { HandWrittenNote, Notice, RefChips } from './Bits';
+import { HandWrittenNote, LabelledText, Notice, RefChips } from './Bits';
 import { isRunning, planErrorText, type Point, type Review } from './data';
 import { sectionWords } from './Sections';
 
@@ -72,11 +72,7 @@ function PointView({ kind, point, canAnswer, busy, onAnswer }: { kind: PlanKind;
               {interpolate(s.answered, { response: s.responses[point.response], name: point.respondedBy, date: formatDate(t.locale, point.respondedAt) })}
             </Text>
           ) : null}
-          {point.reason ? (
-            <Text variant="footnote" autoDirection>
-              {`${s.reasonLabel}: ${point.reason}`}
-            </Text>
-          ) : null}
+          {point.reason ? <LabelledText label={s.reasonLabel} text={point.reason} tone="primary" /> : null}
         </View>
       ) : null}
       {canAnswer ? (

@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { radius, space } from '@almodeer/tokens';
 import { interpolate } from '@almodeer/i18n';
-import { READINESS, STAGES, monitoringActive, stageState, type Stage } from '@almodeer/domain';
+import { STAGES, monitoringActive, stageState, type Stage } from '@almodeer/domain';
 import { useProject } from '../../src/screens/hooks';
 import { useTheme } from '../../src/theme/ThemeProvider';
-import { Card, DeputyStone, ErrorState, Eyebrow, Icon, PageHeader, PageSkeleton, Press, Reveal, Status, Text, web } from '../../src/ui';
-import { CheckIcon, CircleIcon } from '../../src/ui/icons';
+import { ReadinessPanel } from '../../src/plans/Readiness';
+import { Card, ErrorState, Eyebrow, Icon, PageHeader, PageSkeleton, Press, Reveal, Status, Text, web } from '../../src/ui';
+import { CheckIcon } from '../../src/ui/icons';
 
 type Shown = Stage | 'monitoring';
 type State = ReturnType<typeof stageState>;
@@ -210,7 +211,6 @@ export default function PathScreen() {
     </Press>
   );
 
-  const items = READINESS[selected] as readonly (keyof typeof t.m.readiness)[];
   return (
     <View>
       <PageHeader
@@ -281,44 +281,9 @@ export default function PathScreen() {
                 {t.m.stageSummaries[selected]}
               </Text>
             </View>
-            <View role="list" style={{ flex: wide ? 3 : undefined, gap: space[2] }}>
-              {items.map((key) => (
-                <View
-                  key={key}
-                  role="listitem"
-                  style={{
-                    flexDirection: 'row',
-                    gap: space[3],
-                    alignItems: 'center',
-                    paddingVertical: space[3],
-                    paddingHorizontal: space[4],
-                    borderRadius: radius.m,
-                    backgroundColor: t.c.surface,
-                  }}
-                >
-                  <Icon icon={CircleIcon} size={20} color={t.c.controlLine} />
-                  <Text variant="body" weight="500" style={{ flex: 1 }}>
-                    {t.m.readiness[key]}
-                  </Text>
-                </View>
-              ))}
+            <View style={{ flex: wide ? 3 : undefined }}>
+              <ReadinessPanel stage={selected} current={current as Stage} />
             </View>
-          </View>
-          <View
-            style={{
-              flexDirection: 'row',
-              gap: space[3],
-              alignItems: 'center',
-              marginTop: space[6],
-              paddingTop: space[5],
-              borderTopWidth: 1,
-              borderTopColor: t.c.cardEdge,
-            }}
-          >
-            <DeputyStone size={16} />
-            <Text variant="footnote" tone="muted" style={{ flex: 1 }}>
-              {t.m.stagesPage.readyNote}
-            </Text>
           </View>
         </Card>
       </Reveal>

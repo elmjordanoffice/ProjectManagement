@@ -3,6 +3,7 @@ import { useRouter, type Href } from 'expo-router';
 import { identityFor, partyColor, radius, space } from '@almodeer/tokens';
 import { formatDate, formatNumber, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import { STAGES, positionIn, timeline } from '@almodeer/domain';
+import { isRunning, usePlanList } from '../../src/plans/data';
 import { useDocuments, usePeople, useProject, useReadableContract, useReadingState } from '../../src/screens/hooks';
 import { useShell } from '../../src/shell/ShellContext';
 import { useSession } from '../../src/state/session';
@@ -131,6 +132,27 @@ function managerNext(
   return null;
 }
 
+type PlanListData = NonNullable<ReturnType<typeof usePlanList>['data']>;
+
+/** The manager's next step on the plan set once the reading is reviewed; null when every plan is approved. */
+function plansNext(t: ReturnType<typeof useTheme>, list: PlanListData): { title: string; why: string; href: Href } | null {
+  const m = t.m.overview;
+  if (!list.visible || !list.canManage) return null;
+  if (list.plans.some((p) => isRunning(p.draftRun?.status))) return { title: m.draftingPlans, why: m.draftingPlansWhy, href: '/plans' };
+  if (list.factCount > 0 && list.plans.some((p) => !p.current)) return { title: m.draftPlans, why: m.draftPlansWhy, href: '/plans' };
+  for (const p of list.plans) {
+    if (p.current?.status !== 'draft') continue;
+    const plan = t.m.planKindsInSentence[p.kind];
+    const href: Href = `/plans/${p.kind}`;
+    const review = p.review;
+    if (review && review.open > 0) return { title: m.answerReview, why: pluralise(t.locale, m.answerReviewWhy, review.open, { plan }), href };
+    if (isRunning(review?.status)) continue;
+    if (!review || review.stale) return { title: m.askReview, why: interpolate(m.askReviewWhy, { plan }), href };
+    return list.canApprove ? { title: m.approvePlan, why: interpolate(m.approvePlanWhy, { plan }), href } : { title: m.awaitingApproval, why: interpolate(m.awaitingApprovalWhy, { plan }), href };
+  }
+  return null;
+}
+
 export default function Today() {
   const t = useTheme();
   const router = useRouter();
@@ -141,6 +163,7 @@ export default function Today() {
   const people = usePeople();
   const contract = useReadableContract();
   const reading = useReadingState();
+  const plans = usePlanList();
   const pending = session.me.pending;
   const now = new Date();
   const firstName = session.me.user.name.split(/\s+/)[0] ?? session.me.user.name;
@@ -167,7 +190,7 @@ export default function Today() {
         role: t.m.orgRoles[session.orgRole],
       });
   const guest = p.myRole === 'client_rep' || p.myRole === 'vendor_rep';
-  const managerStep = reading.data?.canManage ? managerNext(t, reading.data, documents.data ?? []) : null;
+  const managerStep = reading.data?.canManage ? (managerNext(t, reading.data, documents.data ?? []) ?? (plans.data ? plansNext(t, plans.data) : null)) : null;
   const next = managerStep
     ? { title: managerStep.title, why: managerStep.why, go: () => router.push(managerStep.href) }
     : contract
