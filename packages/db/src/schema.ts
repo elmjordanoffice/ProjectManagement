@@ -17,6 +17,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import {
+  CHALLENGE_RESPONSES,
   CONTRACT_ITEM_KINDS,
   DELIVERY_APPROACHES,
   DEPUTY_AUTHORITY,
@@ -24,14 +25,18 @@ import {
   FINDING_KINDS,
   FINDING_STATUSES,
   ITEM_ORIGINS,
+  KICKOFF_DRAFTS,
   ORG_ROLES,
   PARTY_KINDS,
+  PLAN_KINDS,
   PROJECT_ROLES,
   QUESTION_STATUSES,
+  READINESS_MARKS,
   REVIEW_STATUSES,
   SEVERITIES,
   STAGES,
 } from '@almodeer/domain';
+import type { ClientEmail, KickoffOutline, PlanContent, PlanRef, PlanSummary } from '@almodeer/domain';
 
 export const orgKind = pgEnum('org_kind', ['company', 'personal']);
 export const orgRole = pgEnum('org_role', ORG_ROLES);
@@ -58,6 +63,13 @@ export const constraintType = pgEnum('constraint_type', ['ASAP', 'ALAP', 'SNET',
 export const linkType = pgEnum('link_type', ['FS', 'SS', 'FF', 'SF']);
 export const lagUnit = pgEnum('lag_unit', ['d', '%']);
 export const taskStatus = pgEnum('task_status', ['not_started', 'in_progress', 'done']);
+export const planKind = pgEnum('plan_kind', PLAN_KINDS);
+export const planVersionStatus = pgEnum('plan_version_status', ['draft', 'approved', 'superseded']);
+export const planRunKind = pgEnum('plan_run_kind', ['draft', 'challenge', 'kickoff']);
+export const challengeOrigin = pgEnum('challenge_origin', ['check', 'deputy']);
+export const challengeResponse = pgEnum('challenge_response', CHALLENGE_RESPONSES);
+export const kickoffKind = pgEnum('kickoff_kind', KICKOFF_DRAFTS);
+export const readinessMarkStatus = pgEnum('readiness_mark_status', READINESS_MARKS);
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const timestamps = {
@@ -311,10 +323,12 @@ export const extractionRejection = pgTable('extraction_rejection', {
   createdAt: ts('created_at').notNull().defaultNow(),
 });
 
+export type JobKind = 'parse_document' | 'read_documents' | 'draft_plan' | 'challenge_plan' | 'draft_kickoff';
+
 export const job = pgTable('job', {
   id: uuid('id').primaryKey(),
   orgId: uuid('org_id').notNull(),
-  kind: text('kind').notNull().$type<'parse_document' | 'read_documents'>(),
+  kind: text('kind').notNull().$type<JobKind>(),
   subjectId: uuid('subject_id').notNull(),
   requestedBy: uuid('requested_by').notNull(),
   status: jobStatus('status').notNull().default('queued'),
@@ -385,4 +399,105 @@ export const planBaseline = pgTable('plan_baseline', {
   savedBy: uuid('saved_by').notNull(),
   savedAt: ts('saved_at').notNull().defaultNow(),
   tasks: jsonb('tasks').notNull().$type<Record<string, { start: string; finish: string; duration: number }>>(),
+});
+
+export const planDocument = pgTable('plan_document', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  kind: planKind('kind').notNull(),
+  currentVersionId: uuid('current_version_id'),
+  approvedVersionId: uuid('approved_version_id'),
+  createdBy: uuid('created_by').notNull(),
+  ...versioned,
+});
+
+export const planRun = pgTable('plan_run', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  kind: planRunKind('kind').notNull(),
+  documentId: uuid('document_id'),
+  planVersionId: uuid('plan_version_id'),
+  seenVersion: integer('seen_version'),
+  kickoffKind: kickoffKind('kickoff_kind'),
+  language: locale('language').notNull(),
+  status: runStatus('status').notNull().default('queued'),
+  model: text('model'),
+  effort: text('effort'),
+  promptVersion: text('prompt_version'),
+  inputTokens: integer('input_tokens').notNull().default(0),
+  outputTokens: integer('output_tokens').notNull().default(0),
+  cacheReadTokens: integer('cache_read_tokens').notNull().default(0),
+  cacheWriteTokens: integer('cache_write_tokens').notNull().default(0),
+  errorCode: text('error_code'),
+  requestedBy: uuid('requested_by').notNull(),
+  startedAt: ts('started_at'),
+  finishedAt: ts('finished_at'),
+  ...versioned,
+});
+
+export const planVersion = pgTable('plan_version', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  documentId: uuid('document_id').notNull(),
+  number: integer('number').notNull(),
+  content: jsonb('content').notNull().$type<PlanContent>(),
+  summary: jsonb('summary').notNull().$type<PlanSummary>(),
+  status: planVersionStatus('status').notNull().default('draft'),
+  runId: uuid('run_id'),
+  createdBy: uuid('created_by').notNull(),
+  approvedBy: uuid('approved_by'),
+  approvedAt: ts('approved_at'),
+  ...versioned,
+});
+
+export const planChallenge = pgTable('plan_challenge', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  runId: uuid('run_id').notNull(),
+  planVersionId: uuid('plan_version_id').notNull(),
+  ordinal: integer('ordinal').notNull().default(0),
+  origin: challengeOrigin('origin').notNull(),
+  section: text('section').notNull(),
+  entryId: text('entry_id'),
+  code: text('code'),
+  subject: text('subject'),
+  weakness: text('weakness'),
+  why: text('why'),
+  usually: text('usually'),
+  fix: text('fix'),
+  refs: jsonb('refs').notNull().default([]).$type<PlanRef[]>(),
+  response: challengeResponse('response').notNull().default('open'),
+  reason: text('reason'),
+  respondedBy: uuid('responded_by'),
+  respondedAt: ts('responded_at'),
+  ...versioned,
+});
+
+export const kickoffDraft = pgTable('kickoff_draft', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  kind: kickoffKind('kind').notNull(),
+  content: jsonb('content').notNull().$type<KickoffOutline | ClientEmail>(),
+  runId: uuid('run_id'),
+  createdBy: uuid('created_by').notNull(),
+  sentBy: uuid('sent_by'),
+  sentAt: ts('sent_at'),
+  ...versioned,
+});
+
+export const readinessMark = pgTable('readiness_mark', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  key: text('key').notNull(),
+  status: readinessMarkStatus('status').notNull(),
+  note: text('note').notNull(),
+  markedBy: uuid('marked_by').notNull(),
+  markedAt: ts('marked_at').notNull().defaultNow(),
+  version: integer('version').notNull().default(1),
 });

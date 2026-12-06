@@ -93,7 +93,7 @@ Every answer is kept with the version. Approving with a point still unanswered i
   - the approved plans.
 - **Later stages are confirmed by the manager.** Their evidence arrives in later phases (commitments, decisions, reports), so until then the manager marks those items with a note.
 - **Not applying.** Any item can be marked as not applying, with a note. An item that is checked automatically cannot be marked ready by hand.
-- **What the evidence holds.** It is counts and approved plans only, read through one database function, so anyone who sees the project sees the same readiness without seeing the contract.
+- **What the evidence holds.** It is counts and approved plans only, read through one database function, so everyone on our side of the project sees the same readiness without seeing the contract. Client and vendor representatives do not see it: readiness is the manager's own checklist.
 - **Moving stage.** The project manager moves the project to the next stage from the Stages page. When items are still missing, the move asks for confirmation first.
 
 ## 7. Drafts for the kickoff

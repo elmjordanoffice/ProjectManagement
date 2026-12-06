@@ -70,6 +70,14 @@ describe('tenant isolation', () => {
     }
   });
 
+  it('the other organisation sees its own plan set (so the plan-set checks above are not vacuous)', async () => {
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => {
+      for (const [table, n] of [['plan_document', 1], ['plan_version', 1], ['plan_run', 2], ['plan_challenge', 1], ['kickoff_draft', 1], ['readiness_mark', 1]] as const) {
+        expect([table, await count(q, `select count(*) as n from ${table}`)]).toEqual([table, n]);
+      }
+    });
+  });
+
   it('people of another organisation are invisible', async () => {
     await app.as(U.layla.id, DEMO.org, async (q) => {
       expect(await count(q, 'select count(*) as n from app_user where id = $1', [OTHER.pm.id])).toBe(0);

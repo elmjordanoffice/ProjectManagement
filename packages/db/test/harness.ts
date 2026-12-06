@@ -22,6 +22,9 @@ export const OTHER = {
   person: '01a2309f-0000-7000-8000-00000000000d',
   taskA: '01a2309f-0000-7000-8000-00000000000e',
   taskB: '01a2309f-0000-7000-8000-00000000000f',
+  planDoc: '01a2309f-0000-7000-8000-000000000010',
+  planVersion: '01a2309f-0000-7000-8000-000000000011',
+  planRun: '01a2309f-0000-7000-8000-000000000012',
 } as const;
 
 /** A reading of the demo contract written by the test harness (not by Deputy), so access rules have rows to act on. */
@@ -119,6 +122,7 @@ export async function prepareTestDatabase(): Promise<void> {
     );
     await insertReading(c, OTHER, OTHER.org, OTHER.project, OTHER.doc, OTHER.passage, 'Secret clause.', OTHER.pm.id);
     await insertPlan(c);
+    await insertPlanSet(c);
     const p = await c.query('select id, text from passage where document_id = $1 and length(text) > 40 order by ordinal limit 1', [DEMO.docContract]);
     READING.passage = p.rows[0].id;
     READING.quote = (p.rows[0].text as string).slice(0, 30);
@@ -149,6 +153,34 @@ async function insertPlan(c: pg.Client): Promise<void> {
     OTHER.org, OTHER.project, OTHER.taskA, OTHER.pm.id,
   ]);
   await c.query("insert into plan_baseline (id, org_id, project_id, saved_by, tasks) values (app.uuidv7(), $1, $2, $3, '{}')", [
+    OTHER.org, OTHER.project, OTHER.pm.id,
+  ]);
+}
+
+/** One of each plan-set row for the other organisation: an approved charter with a second opinion, a kickoff draft and a readiness mark. */
+async function insertPlanSet(c: pg.Client): Promise<void> {
+  await c.query("insert into plan_document (id, org_id, project_id, kind, created_by) values ($1, $2, $3, 'charter', $4)", [OTHER.planDoc, OTHER.org, OTHER.project, OTHER.pm.id]);
+  await c.query(
+    "insert into plan_run (id, org_id, project_id, kind, document_id, language, status, requested_by) values ($1, $2, $3, 'draft', $4, 'en', 'succeeded', $5)",
+    [OTHER.planRun, OTHER.org, OTHER.project, OTHER.planDoc, OTHER.pm.id],
+  );
+  await c.query(
+    "insert into plan_version (id, org_id, project_id, document_id, number, content, summary, status, run_id, created_by, approved_by, approved_at) values ($1, $2, $3, $4, 1, $5, '{}', 'approved', $6, $7, $7, now())",
+    [OTHER.planVersion, OTHER.org, OTHER.project, OTHER.planDoc, { language: 'en', sections: {} }, OTHER.planRun, OTHER.pm.id],
+  );
+  await c.query('update plan_document set current_version_id = $1, approved_version_id = $1 where id = $2', [OTHER.planVersion, OTHER.planDoc]);
+  const review = await c.query(
+    "insert into plan_run (id, org_id, project_id, kind, document_id, plan_version_id, seen_version, language, status, requested_by) values (app.uuidv7(), $1, $2, 'challenge', $3, $4, 1, 'en', 'succeeded', $5) returning id",
+    [OTHER.org, OTHER.project, OTHER.planDoc, OTHER.planVersion, OTHER.pm.id],
+  );
+  await c.query(
+    "insert into plan_challenge (id, org_id, project_id, run_id, plan_version_id, origin, section, weakness, why, fix, response, reason, responded_by, responded_at) values (app.uuidv7(), $1, $2, $3, $4, 'deputy', 'purpose', 'Other weakness', 'Other why', 'Other fix', 'dismissed', 'Other reason', $5, now())",
+    [OTHER.org, OTHER.project, review.rows[0].id, OTHER.planVersion, OTHER.pm.id],
+  );
+  await c.query("insert into kickoff_draft (id, org_id, project_id, kind, content, created_by) values (app.uuidv7(), $1, $2, 'client_email', $3, $4)", [
+    OTHER.org, OTHER.project, { language: 'en', subject: 'Other subject', body: 'Other body', refs: [] }, OTHER.pm.id,
+  ]);
+  await c.query("insert into readiness_mark (id, org_id, project_id, key, status, note, marked_by) values (app.uuidv7(), $1, $2, 'handover', 'not_applicable', 'Other note', $3)", [
     OTHER.org, OTHER.project, OTHER.pm.id,
   ]);
 }
@@ -226,6 +258,12 @@ export const TENANT_TABLES = [
   'task_assignment',
   'task_comment',
   'plan_baseline',
+  'plan_document',
+  'plan_run',
+  'plan_version',
+  'plan_challenge',
+  'kickoff_draft',
+  'readiness_mark',
 ] as const;
 
 export function orgColumn(table: (typeof TENANT_TABLES)[number]): string {

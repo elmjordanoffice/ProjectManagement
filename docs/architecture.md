@@ -101,14 +101,24 @@ Each of these has the common review fields: `review_status` (`proposed`, `confir
 | `confidence_update` | promise, level (`sure`, `likely`, `at_risk`, `will_miss`), note, by, at. Append-only: this is the confidence history |
 | `promise_dependency` | promise, depends on promise |
 
-### 3.6 Plans
+### 3.6 Plans (Phase 1b)
+
+The design, and what each plan holds, is in `docs/plan-set.md`. Migration `0005_plans.sql`.
 
 | Table | Key fields |
 |---|---|
-| `plan_document` | kind (charter, scope statement, schedule, communication plan, stakeholder register, responsibility matrix, risk register, budget and cash flow, resource plan, quality plan, change-control plan), approval state (`draft`, `in_review`, `approved`, `superseded`), current version |
-| `plan_version` | plan, number, content (typed sections, validated by a Zod schema per plan kind), change note, created by, approved by, approved at |
-| `plan_challenge` | plan version, section, weakness, why it matters, what usually goes wrong, suggested fix, response (`open`, `accepted`, `adjusted`, `dismissed`), reason, responded by |
-| `readiness_item` | phase, key, title, why it matters, status (`ready`, `missing`, `not_applicable`), evidence |
+| `plan_document` | kind (`charter`, `scope`, `schedule`, `stakeholders`, `responsibilities`, `risks`, `communication`), one per project and kind; current version (the newest, draft or approved); approved version (the one in force) |
+| `plan_version` | plan, number, content (typed sections, validated by the Zod schema for the plan's kind in `packages/domain/src/plans.ts`), summary (what readiness needs from it, worked out by the server on every save), status (`draft`, `approved`, `superseded`), the run that drafted it, created by, approved by and at |
+| `plan_run` | Deputy's work on the plan set: kind (`draft`, `challenge`, `kickoff`), the plan or version it was for, status, model, prompt version, token counts, error code. Never the text sent or received |
+| `plan_challenge` | the version and the second-opinion run it came from; origin (`check`, worded by the app from its code; `deputy`, in Deputy's words); section and entry; weak point, why it matters, what usually goes wrong, suggested fix, references; the answer (`open`, `accepted`, `adjusted`, `dismissed`) with its reason, who gave it and when |
+| `kickoff_draft` | kind (`kickoff_outline`, `client_email`), content, the run that drafted it, marked sent by and at |
+| `readiness_mark` | key, status (`ready`, `not_applicable`), note, marked by and at |
+
+- **Only a draft changes.** Row-level security lets the manager and co-manager edit a version only while it is a draft, and a trigger refuses any change to an approved version's content, even from the database owner. At most one draft and one approved version of a plan exist at a time.
+- **Approving** goes through `app.approve_plan`, which only the project manager may call (`app.is_project_manager`). It refuses while the latest second opinion is still running or has an unanswered point, refuses a version with no second opinion unless the manager confirms, marks the previously approved version `superseded`, and writes the audit row. Approving the schedule also saves a baseline of the Project plan, in the same transaction.
+- **Who reads what.** The manager and co-manager read every version, the second opinion, Deputy's runs and the kickoff drafts. Team members and the sponsor read approved and replaced versions only, so they see a confirmed fact once a plan holding it is approved. Client and vendor representatives, and the organisation's leaders without a project role, see no plan.
+- **Readiness** (`packages/domain/src/readiness.ts`) is judged on `app.readiness_evidence`: counts from the reading, the issues and questions, whether a sponsor is on the team, whether the client email was marked sent, and the summaries of approved plans. It carries no contract text. Our side of the project sees it (members other than client and vendor representatives, and the organisation's owners, admins and portfolio leads; `app.sees_readiness`). The stage moves through `app.set_stage`, by the project manager only.
+- **Audit and live updates.** Triggers record drafts, edits, second opinions, answers, approvals, sent emails, marks and stage moves as ids and states only (`app.audit_plans`), and announce each change on the plan's live channel. Tested in `packages/db/test/plans.test.ts`.
 
 ### 3.6.1 Project plan and tasks (built ahead of Phase 1b, owner request of 6 December 2026)
 
@@ -268,7 +278,7 @@ The server is the source of truth. The app keeps a persistent local cache of eve
 |---|---|---|
 | A table per kind of fact | One `contract_item` table with a `kind` and validated `fields` (jsonb), checked against the Zod schemas in `packages/domain/src/contract.ts`; a correction keeps what was read in `extracted_fields` | Seven kinds share review status, versions, citations and corrections. One table keeps one review path and one set of row-level security policies |
 | A job library | Our own `job` table, claimed with `for update skip locked` and a lease (`app.claim_job`, `app.finish_job`) | Two job kinds (parse a file, read the documents). A table in the same database keeps the job under the same backups and needs no extra service |
-| The reading visible to everyone on the project | Only the project manager and co-manager see the reading, the facts, issues and questions (`app.manages_project`, enforced by row-level security and tested) | Unreviewed facts are drafts. Team members see what the manager confirms, from Phase 1b on |
+| The reading visible to everyone on the project | Only the project manager and co-manager see the reading, the facts, issues and questions (`app.manages_project`, enforced by row-level security and tested) | Unreviewed facts are drafts. From Phase 1b, team members and the sponsor see a confirmed fact once the project manager approves a plan that holds it |
 | Output read with the SDK's parse helper | The response's `stop_reason` is checked for `refusal` and `max_tokens` first, then the text is parsed and validated with the Zod schema (`packages/ai/src/anthropic.ts`) | A refusal or a cut-off answer is reported as such instead of as a schema error |
 | Quotes matched after NFC | NFC, whitespace folding and tatweel removal as planned, plus Arabic presentation forms expanded where the PDF text uses them | PDFs printed from Word often store Arabic as presentation forms; without this, true quotes failed to match |
 | Corrections feed the evaluation set | `pnpm --filter @almodeer/eval corrections` exports a manager's corrections, read as that person under row-level security, to an uncommitted folder | A real client's contract text must not enter the repository. A correction joins the set only rewritten as fiction, or with the client's written permission |
