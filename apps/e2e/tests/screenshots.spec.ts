@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { USERS, confirmFacts, ensureReading, prepareKickoff, preparePlanSet, presetLook, settleDocuments, signInAs } from './helpers';
+import { DEMO, USERS, confirmFacts, ensureReading, prepareKickoff, preparePlanSet, presetLook, settleDocuments, signInAs, trpc } from './helpers';
 
 /**
  * The screenshot matrix for the screen review (docs/design-system.md section 12): every screen at
@@ -11,13 +11,14 @@ import { USERS, confirmFacts, ensureReading, prepareKickoff, preparePlanSet, pre
  *
  * The review screens show the HAND-WRITTEN test answers in fixtures/demo-reading.ts, served through
  * the real reading pipeline. The plans, the second opinion and the kickoff drafts are the hand-written
- * answers in fixtures/demo-plans.ts. None of it is model output.
+ * answers in fixtures/demo-plans.ts, and the meeting brief's difficult topic and the progress draft are
+ * those in fixtures/demo-daily.ts. None of it is model output.
  *
  * The plan shots need the plan set in one state (SET below); `plans-empty` comes first and needs the
  * plans not yet drafted, so take it on a freshly seeded database, as a full run does.
  */
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const OUT = process.env.SHOTS_DIR ?? path.join(root, 'docs/design-review/phase-1b/after');
+const OUT = process.env.SHOTS_DIR ?? path.join(root, 'docs/design-review/phase-2/after');
 const ONLY = process.env.SHOTS ? new Set(process.env.SHOTS.split(',').map((x) => x.trim())) : null;
 
 const SIZES = {
@@ -36,7 +37,8 @@ const CONTRACT = '01a2309e-7608-7f97-b5f3-182256018489';
 type Shot = {
   name: string;
   signedIn: boolean;
-  path: string;
+  /** A path, or one worked out as the project manager before the app opens (a brief's own page). */
+  path: string | ((request: APIRequestContext, ar: boolean) => Promise<string>);
   as?: keyof typeof USERS;
   prepare?: (request: APIRequestContext) => Promise<void>;
   ready: (page: Page, ar: boolean) => Promise<void>;
@@ -45,6 +47,8 @@ type Shot = {
 const h1 = (page: Page, en: string, ar: string, isAr: boolean) => expect(page.getByRole('heading', { level: 1, name: isAr ? ar : en })).toBeVisible();
 
 const SDD = 'Write the solution design document';
+const UX = 'UX design and clickable prototype';
+const REVIEW = 'Client review of the design';
 
 /** The plan has drawn its rows (a phone shows the outline, which names the same task). */
 async function planReady(page: Page, ar: boolean) {
@@ -74,6 +78,41 @@ async function planReadyAt(page: Page, ar: boolean, en: string, arTitle: string)
 
 const phoneSized = (page: Page) => (page.viewportSize()?.width ?? 0) < 600;
 
+/** Brings an element to the top of the page, below the bar along the top. */
+async function scrollToTop(page: Page, locator: ReturnType<Page['locator']>) {
+  await locator.first().evaluate((el) => {
+    (el as HTMLElement).style.scrollMarginTop = '96px';
+    el.scrollIntoView({ block: 'start' });
+  });
+}
+
+/** Today has read the project, recorded the people prompts and listed them. */
+async function todayReady(page: Page, ar: boolean, pm = true) {
+  await h1(page, 'Overview', 'نظرة عامة', ar);
+  await expect(page.getByRole('list', { name: ar ? 'التزامات في خطر' : 'Commitments at risk' })).toBeVisible();
+  if (pm) await expect(page.getByText(ar ? 'لا يراها أحد غيرك.' : 'Only you can see these.')).toBeVisible();
+}
+
+/**
+ * A brief for a meeting with the client, one per language so the hand-written topic is in the
+ * screen's language (15 March in English, 16 March in Arabic). Made once, then found again.
+ */
+async function briefPath(request: APIRequestContext, ar: boolean): Promise<string> {
+  const meetsOn = ar ? '2027-03-16' : '2027-03-15';
+  const list = await trpc<{ id: string; meetsOn: string }[]>(request, 'briefs.list', { projectId: DEMO.project }, 'query');
+  let id = list.find((b) => b.meetsOn === meetsOn)?.id;
+  if (!id) {
+    const { parties } = await trpc<{ parties: { id: string; kind: string }[] }>(request, 'commitments.list', { projectId: DEMO.project }, 'query');
+    const client = parties.find((p) => p.kind === 'client')!;
+    id = (await trpc<{ id: string }>(request, 'briefs.create', { projectId: DEMO.project, with: 'client', partyId: client.id, meetsOn, language: ar ? 'ar' : 'en' }, 'mutation')).id;
+  }
+  const briefId = id;
+  await expect
+    .poll(async () => (await trpc<{ topic: { state?: string } | null }>(request, 'briefs.get', { briefId }, 'query')).topic?.state, { timeout: 60_000, intervals: [500] })
+    .not.toBe('working');
+  return `/overview/brief/${briefId}`;
+}
+
 const SHOTS: Shot[] = [
   { name: 'sign-in', signedIn: false, path: '/sign-in', ready: (p, ar) => h1(p, 'Sign in to Almodeer', 'تسجيل الدخول إلى المدير', ar) },
   { name: 'plan', signedIn: true, path: '/plan', ready: (p, ar) => planReady(p, ar) },
@@ -91,12 +130,86 @@ const SHOTS: Shot[] = [
     },
   },
   { name: 'plan-sponsor', signedIn: true, as: 'omar', path: '/plan', ready: (p, ar) => planReady(p, ar) },
-  { name: 'tasks-mine', signedIn: true, path: '/tasks?view=mine', ready: (p, ar) => tasksReady(p, ar, SDD) },
-  { name: 'tasks-team-member', signedIn: true, as: 'yousef', path: '/tasks', ready: (p, ar) => tasksReady(p, ar, SDD) },
+  {
+    name: 'commitment-task',
+    signedIn: true,
+    path: '/commitments?view=list',
+    ready: async (p, ar) => {
+      await h1(p, 'Commitments', 'الالتزامات', ar);
+      await p.getByRole('button', { name: new RegExp(SDD) }).first().click();
+      const panel = p.getByRole('dialog', { name: SDD });
+      await expect(panel.getByText(ar ? 'سلسلته' : 'Its chain', { exact: true })).toBeVisible();
+      await scrollToTop(p, panel.getByRole('heading', { name: ar ? 'الالتزام' : 'Commitment', exact: true }));
+    },
+  },
+  {
+    name: 'tasks-mine',
+    signedIn: true,
+    path: '/tasks?view=mine',
+    ready: async (p, ar) => {
+      // The project manager's own tasks: the handover is the last of them.
+      await tasksReady(p, ar, 'Hand over and close the project');
+      await expect(p.getByRole('region', { name: ar ? 'ما يهم الآن' : 'What matters now' })).toBeVisible();
+    },
+  },
+  {
+    name: 'tasks-team-member',
+    signedIn: true,
+    as: 'yousef',
+    path: '/tasks',
+    ready: async (p, ar) => {
+      await tasksReady(p, ar, SDD);
+      await expect(p.getByText(ar ? 'صاغ النائب هذا من تعليقاتك' : 'Deputy drafted this from your comments')).toBeVisible({ timeout: 30_000 });
+    },
+  },
   { name: 'tasks-all', signedIn: true, path: '/tasks?view=list', ready: (p, ar) => tasksReady(p, ar, SDD) },
   { name: 'tasks-board', signedIn: true, path: '/tasks?view=board', ready: (p, ar) => tasksReady(p, ar, SDD) },
-  { name: 'tasks-workload', signedIn: true, path: '/tasks?view=workload', ready: (p, ar) => tasksReady(p, ar, 'Tariq Habib') },
-  { name: 'commitments', signedIn: true, path: '/commitments', ready: (p, ar) => h1(p, 'Commitments', 'الالتزامات', ar) },
+  {
+    name: 'tasks-workload',
+    signedIn: true,
+    path: '/tasks?view=workload',
+    ready: async (p, ar) => {
+      await tasksReady(p, ar, 'Tariq Habib');
+      await expect(p.getByRole('region', { name: ar ? 'إنذار مبكر' : 'Early warning' })).toBeVisible();
+    },
+  },
+  {
+    name: 'commitments',
+    signedIn: true,
+    path: '/commitments',
+    ready: async (p, ar) => {
+      await h1(p, 'Commitments', 'الالتزامات', ar);
+      await expect(p.getByText(ar ? /يعطّل/ : /Holds up/).first()).toBeVisible();
+    },
+  },
+  {
+    name: 'commitments-list',
+    signedIn: true,
+    path: '/commitments?view=list&filter=risk',
+    ready: async (p, ar) => {
+      await h1(p, 'Commitments', 'الالتزامات', ar);
+      await expect(p.getByText(UX).first()).toBeVisible();
+    },
+  },
+  {
+    name: 'commitments-people',
+    signedIn: true,
+    path: '/commitments?view=people',
+    ready: async (p, ar) => {
+      await h1(p, 'Commitments', 'الالتزامات', ar);
+      await expect(p.getByText('Dana Yassin').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'commitments-party',
+    signedIn: true,
+    as: 'salma',
+    path: '/commitments',
+    ready: async (p, ar) => {
+      await h1(p, 'Commitments', 'الالتزامات', ar);
+      await expect(p.getByRole('list', { name: ar ? 'ما على جانبكم' : 'What your side owes' })).toBeVisible();
+    },
+  },
   { name: 'team', signedIn: true, path: '/team', ready: (p, ar) => h1(p, 'Team', 'الفريق', ar) },
   { name: 'documents', signedIn: true, path: '/documents', ready: (p, ar) => h1(p, 'Documents', 'المستندات', ar) },
   {
@@ -322,8 +435,53 @@ const SHOTS: Shot[] = [
     path: '/overview',
     prepare: planSet,
     ready: async (p, ar) => {
-      await h1(p, 'Overview', 'نظرة عامة', ar);
+      await todayReady(p, ar);
       await expect(p.getByText(ar ? 'أجب عن الرأي الثاني' : 'Answer the second opinion').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'overview-prepared',
+    signedIn: true,
+    path: '/overview',
+    prepare: async (request) => {
+      await planSet(request);
+      await briefPath(request, false);
+      await briefPath(request, true);
+    },
+    ready: async (p, ar) => {
+      await todayReady(p, ar);
+      await scrollToTop(p, p.getByRole('heading', { name: ar ? 'أُعدّ لك' : 'Prepared for you' }));
+    },
+  },
+  {
+    name: 'overview-co-manager',
+    signedIn: true,
+    as: 'hana',
+    path: '/overview',
+    prepare: planSet,
+    ready: async (p, ar) => {
+      await todayReady(p, ar, false);
+      await scrollToTop(p, p.getByRole('heading', { name: ar ? 'بانتظار قرارك' : 'Waiting for your decision' }));
+    },
+  },
+  {
+    name: 'brief',
+    signedIn: true,
+    path: briefPath,
+    ready: async (p, ar) => {
+      await expect(p.getByRole('heading', { level: 1, name: ar ? 'اجتماع مع Qamar Health Cluster' : 'Meeting with Qamar Health Cluster' })).toBeVisible();
+      await expect(p.getByRole('region', { name: ar ? 'الموضوع الصعب' : 'The one difficult topic' }).getByText(REVIEW)).toBeVisible();
+    },
+  },
+  {
+    name: 'brief-prepare',
+    signedIn: true,
+    path: '/overview',
+    prepare: planSet,
+    ready: async (p, ar) => {
+      await todayReady(p, ar);
+      await p.getByRole('button', { name: ar ? 'التحضير لاجتماع' : 'Prepare for a meeting' }).click();
+      await expect(p.getByRole('dialog', { name: ar ? 'التحضير لاجتماع' : 'Prepare for a meeting' })).toBeVisible();
     },
   },
   {
@@ -359,8 +517,13 @@ for (const shot of SHOTS.filter((s) => !ONLY || ONLY.has(s.name))) {
             await signInAs(page, USERS.layla.email, null);
             await shot.prepare(page.request);
           }
-          if (shot.signedIn) await signInAs(page, USERS[shot.as ?? 'layla'].email, shot.path);
-          else await page.goto(shot.path);
+          let target = typeof shot.path === 'string' ? shot.path : null;
+          if (typeof shot.path === 'function') {
+            await signInAs(page, USERS.layla.email, null);
+            target = await shot.path(page.request, locale === 'ar');
+          }
+          if (shot.signedIn) await signInAs(page, USERS[shot.as ?? 'layla'].email, target);
+          else await page.goto(target!);
           await shot.ready(page, locale === 'ar');
           await page.evaluate(() => document.fonts.ready);
           await page.waitForTimeout(400);

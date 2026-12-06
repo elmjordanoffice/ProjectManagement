@@ -91,7 +91,7 @@ export const light: ColorRoles = {
   amber: brand.amber,
   amberEdge: '#9A6700',
   red: brand.red,
-  redInk: brand.red,
+  redInk: '#C42532',
   scrim: 'rgba(29,29,31,0.32)',
   canvas: '#F2F2F5',
   card: brand.white,

@@ -63,6 +63,14 @@ describe.each(appearances)('%s appearance', (a) => {
   it('links pass on cards', () => {
     expect(contrastRatio(c.link, c.card)).toBeGreaterThanOrEqual(AA);
   });
+
+  it('red text passes on every solid surface, the panels and chips inside cards included', () => {
+    for (const ground of [c.bg, c.surface, c.card, c.canvas, c.fill]) expect(contrastRatio(c.redInk, ground)).toBeGreaterThanOrEqual(AA);
+  });
+
+  it('green text passes on the surfaces it sits on (it is never on a chip)', () => {
+    for (const ground of [c.bg, c.surface, c.card, c.canvas]) expect(contrastRatio(c.greenInk, ground)).toBeGreaterThanOrEqual(AA);
+  });
 });
 
 describe('identity colours', () => {

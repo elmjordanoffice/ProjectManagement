@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { USERS, ensureReading, heading, prepareKickoff, preparePlanSet, presetLook, signInAs } from './helpers';
+import { DEMO, USERS, ensureReading, heading, prepareKickoff, preparePlanSet, presetLook, signInAs, trpc } from './helpers';
 
 /** Automated accessibility checks (WCAG 2.2 AA rules in axe) on every screen, in both languages and appearances. */
 async function check(page: Page) {
@@ -18,6 +18,8 @@ const SCREENS: { path: string; title: { en: string; ar: string } }[] = [
   { path: '/overview', title: { en: 'Overview', ar: 'نظرة عامة' } },
   { path: '/stages', title: { en: 'Stages', ar: 'المراحل' } },
   { path: '/commitments', title: { en: 'Commitments', ar: 'الالتزامات' } },
+  { path: '/commitments?view=list', title: { en: 'Commitments', ar: 'الالتزامات' } },
+  { path: '/commitments?view=people', title: { en: 'Commitments', ar: 'الالتزامات' } },
   { path: '/team', title: { en: 'Team', ar: 'الفريق' } },
   { path: '/documents', title: { en: 'Documents', ar: 'المستندات' } },
   { path: '/documents/review', title: { en: 'Review', ar: 'المراجعة' } },
@@ -30,8 +32,12 @@ const SCREENS: { path: string; title: { en: string; ar: string } }[] = [
   { path: '/plans/kickoff', title: { en: 'Kickoff drafts', ar: 'مسودات الانطلاق' } },
 ];
 
+const SDD = 'Write the solution design document';
+let briefId = '';
+
 // The review screens need Deputy's reading, and the plan screens a drafted plan set with an approved
 // charter, a second opinion on the scope and the kickoff drafts (hand-written answers, fixtures/).
+// The brief's difficult topic is hand-written too.
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(180_000);
   const ctx = await browser.newContext();
@@ -40,6 +46,11 @@ test.beforeAll(async ({ browser }) => {
   await ensureReading(page.request);
   await preparePlanSet(page.request, { approve: ['charter'], challenge: ['scope'] });
   await prepareKickoff(page.request);
+  const { parties } = await trpc<{ parties: { id: string; kind: string }[] }>(page.request, 'commitments.list', { projectId: DEMO.project }, 'query');
+  const client = parties.find((p) => p.kind === 'client')!;
+  briefId = (await trpc<{ id: string }>(page.request, 'briefs.create', { projectId: DEMO.project, with: 'client', partyId: client.id, meetsOn: '2027-03-15', language: 'en' }, 'mutation')).id;
+  type Topic = { by: string; state?: string } | null;
+  await expect.poll(async () => (await trpc<{ topic: Topic }>(page.request, 'briefs.get', { briefId }, 'query')).topic?.state, { timeout: 60_000, intervals: [500] }).not.toBe('working');
   await ctx.close();
 });
 
@@ -61,6 +72,32 @@ for (const locale of ['en', 'ar'] as const) {
           await check(page);
         });
       }
+
+      test('a meeting brief', async ({ page }) => {
+        await signInAs(page, USERS.layla.email, `/overview/brief/${briefId}`);
+        await expect(heading(page, locale === 'en' ? 'Meeting with Qamar Health Cluster' : 'اجتماع مع Qamar Health Cluster')).toBeVisible();
+        await check(page);
+      });
+
+      test('a commitment in the task panel', async ({ page }) => {
+        await signInAs(page, USERS.layla.email, '/commitments');
+        await page.getByRole('button', { name: new RegExp(SDD) }).first().click();
+        await expect(page.getByRole('dialog', { name: SDD })).toBeVisible();
+        await check(page);
+      });
+
+      test('a team member’s check-ins', async ({ page }) => {
+        await signInAs(page, USERS.yousef.email, '/tasks?view=mine');
+        await expect(page.getByRole('region', { name: locale === 'en' ? 'How sure are you?' : 'ما مدى ثقتك؟' })).toBeVisible();
+        await check(page);
+      });
+
+      test('a client representative’s commitments', async ({ page }) => {
+        await signInAs(page, USERS.salma.email, '/commitments');
+        await expect(heading(page, locale === 'en' ? 'Commitments' : 'الالتزامات')).toBeVisible();
+        await expect(page.getByRole('radiogroup').first()).toBeVisible();
+        await check(page);
+      });
     });
   }
 }

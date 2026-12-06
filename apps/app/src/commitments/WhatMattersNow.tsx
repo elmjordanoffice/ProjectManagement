@@ -4,11 +4,12 @@
  * commitments, the ones others wait on first. Opening it asks Deputy to draft progress from any
  * comments written since the last check-in.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { View } from 'react-native';
 import { interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
-import { useTRPCClient } from '../lib/trpc';
+import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Avatar, Divider, Eyebrow, Press, Skeleton, Text } from '../ui';
@@ -41,12 +42,16 @@ function Panel({ children, label }: { children: React.ReactNode; label: string }
 
 export function WhatMattersNow() {
   const t = useTheme();
+  const trpc = useTRPC();
   const client = useTRPCClient();
+  const qc = useQueryClient();
   const { project } = useSession();
   const sheet = useTaskSheet();
   const list = useCommitments();
-  const drafts = useDrafts(true);
   const asked = useRef<string | null>(null);
+  const [preparedFor, setPreparedFor] = useState<string | null>(null);
+  // Read once the drafts are asked for, so the list read is never the one from just before.
+  const drafts = useDrafts(!!project && preparedFor === project.id);
   const phone = t.layout === 'phone';
 
   // Once per visit to a project: Deputy drafts from comments written since the last check-in.
@@ -55,11 +60,10 @@ export function WhatMattersNow() {
     asked.current = project.id;
     client.commitments.prepareDrafts
       .mutate({ projectId: project.id })
-      .then((r) => {
-        if (r.queued > 0) void drafts.refetch();
-      })
-      .catch(() => undefined);
-  }, [project, client, drafts]);
+      .then((r) => (r.queued > 0 ? qc.invalidateQueries(trpc.commitments.drafts.pathFilter()) : undefined))
+      .catch(() => undefined)
+      .finally(() => setPreparedFor(project.id));
+  }, [project, client, qc, trpc]);
 
   if (list.isPending) return <Skeleton height={220} round={radius.l} />;
   const data = list.data;
@@ -149,22 +153,23 @@ export function WhatMattersNow() {
             ) : (
               <View role="list" style={{ gap: space[1] }}>
                 {iWaitOn.slice(0, 5).map((c) => (
-                  <Press
-                    key={c.taskId}
-                    role="button"
-                    onPress={() => sheet.open(c.taskId)}
-                    ring="inner"
-                    style={({ hovered }) => ({ paddingVertical: space[1], paddingHorizontal: space[2], marginHorizontal: -space[2], borderRadius: radius.s, backgroundColor: hovered ? t.c.fill : 'transparent' })}
-                  >
-                    <Text variant="footnote" weight="600" numberOfLines={1} autoDirection>
-                      {c.name}
-                    </Text>
-                    <DetailLine
-                      variant="caption"
-                      numberOfLines={1}
-                      parts={[interpolate(t.m.now.from, { names: names(t.locale, c.owners.map((o) => nameOf(o.personId))) }), { text: interpolate(t.m.commitments.due, { date: day(t.locale, c.due, 'short') }), late: c.overdue }]}
-                    />
-                  </Press>
+                  <View key={c.taskId} role="listitem">
+                    <Press
+                      role="button"
+                      onPress={() => sheet.open(c.taskId)}
+                      ring="inner"
+                      style={({ hovered }) => ({ paddingVertical: space[1], paddingHorizontal: space[2], marginHorizontal: -space[2], borderRadius: radius.s, backgroundColor: hovered ? t.c.fill : 'transparent' })}
+                    >
+                      <Text variant="footnote" weight="600" numberOfLines={1} autoDirection>
+                        {c.name}
+                      </Text>
+                      <DetailLine
+                        variant="caption"
+                        numberOfLines={1}
+                        parts={[interpolate(t.m.now.from, { names: names(t.locale, c.owners.map((o) => nameOf(o.personId))) }), { text: interpolate(t.m.commitments.due, { date: day(t.locale, c.due, 'short') }), late: c.overdue }]}
+                      />
+                    </Press>
+                  </View>
                 ))}
               </View>
             )}

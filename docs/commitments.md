@@ -55,7 +55,7 @@ A commitment is **at risk** for one of these reasons, worded on screen in plain 
 
 A **blocked chain** starts at a commitment at risk that nothing earlier explains, its root. It follows the commitments that wait on it.
 - **The path shown.** It prefers the critical path, then the least slack, up to six steps. It names how many more commitments wait further on.
-- **On phone.** Read top to bottom: "Lina waits on Salma, who waits on Yousef".
+- **On phone.** Read top to bottom: the commitment at risk first, then each one that waits on it, with who owns it.
 - **Walking it.** Tap any step to open that commitment and its own chain.
 
 ## 5. Where it lives
@@ -65,7 +65,7 @@ A **blocked chain** starts at a commitment at risk that nothing earlier explains
 | **Overview** (the brief's "Today") | Manager and co-manager | Waiting for your decision, commitments at risk, what Deputy prepared, and the project at a glance |
 | **Tasks → My tasks**, headed "What matters now" | Everyone with tasks | Your next commitment, who waits on you, what you wait on, and a one-tap check-in on each of your open commitments |
 | **Commitments** | Everyone on the project | Chains, the full list, and people: who waits on whom |
-| **Meeting brief** | Manager and co-manager | One page before a meeting |
+| **Meeting brief** (`/overview/brief/[id]`, opened from the Overview) | Manager and co-manager | One page before a meeting |
 
 **Landing.** The project manager still lands on the Project plan, as the owner asked on 6 December. The brief's "Today" is the Overview, which the owner renamed. It is one tap away in the sidebar and on phone. Everything a manager does in a week is reachable from it.
 
@@ -136,6 +136,7 @@ On the Overview, for the manager and co-manager, in this order:
   - "Not now" puts it away. The same signal does not return; a new signal in a later week can.
 - **Never a score.** There are no percentages, ranks, colours by person, counts of check-ins or league tables.
 - **How prompts are made.** They are created in the project manager's own transaction, when the project manager opens the Overview. They are read only from the table, so the privacy rule is the database's, not the screen's. A prompt is shown only while its signal still holds: when the plan changes and Tariq's April weeks fit again, his prompt goes away without anyone answering it.
+- **On a shared computer.** The app keeps an offline copy of what each person last read. When a different account signs in on the same browser, the app asks the server who is signed in before it shows any page, and forgets the earlier person's copy first. A browser test proves the prompts never appear, even for a moment, when the co-manager signs in after the project manager (`apps/e2e/tests/commitments.spec.ts`).
 
 ## 9. Workload and focus
 

@@ -1,6 +1,6 @@
 # Almodeer: status
 
-Updated 6 December 2026 (Phase 1b, facts to plan, built and tested end to end; Phases 1a and 1b wait on the Anthropic key).
+Updated 6 December 2026 (Phase 2, commitments and daily use, built and tested end to end; Phases 1a, 1b and 2 wait on the Anthropic key).
 
 ## Where we are
 
@@ -8,9 +8,70 @@ Updated 6 December 2026 (Phase 1b, facts to plan, built and tested end to end; P
 - **Phase 1a** (contract to facts) is built and tested end to end (report below). Its gate is **not passed** until the evaluation set is read by the live model, which needs the Anthropic key, and the owner agrees the thresholds.
 - **Owner request, 6 December:** clear page names, a Project plan page first (with the scheduling of MS Project), and task allocation based on Asana and improved. **Built and tested end to end** (report below). It brings forward the schedule from Phase 1b and the workload view from Phase 2.
 - **Phase 1b** (facts to plan) is built and tested end to end (report below). In the tests, hand-written answers stand in for Deputy. Its gate is **not passed** until Deputy drafts and challenges the demo's plan set with the live model, which needs the Anthropic key, and you have read the result.
-- **Next:** with the key, run Phases 1a and 1b on the live model and agree the thresholds. Then the store gate and Phase 2, where commitments are tracked.
+- **Phase 2** (commitments and daily use) is built and tested end to end (report below). The three things the PRD asks of it are proven by browser tests: the project manager runs the demo week from the Overview, a team member updates every commitment they own in under a minute, and people prompts reach the project manager alone. In the tests, hand-written answers stand in for Deputy's progress drafts and meeting topics. Its gate is **not passed** until Deputy drafts progress and chooses a brief's topic on the live model, which needs the Anthropic key, and you have read the result.
+- **Next:** with the key, run Phases 1a, 1b and 2 on the live model and agree the thresholds. Then the store gate, and Phase 3.
 
 The owner can still redirect anything below, and the open decisions can be answered at any point.
+
+## Phase 2 report
+
+**What you can do now.**
+- **Commitments, without typing them twice.** Every task in the Project plan that has someone assigned is a commitment: who owes it, who waits on it, and by when. The date is the contract's deadline where there is one, else the agreed baseline. A milestone can be owed to the client, the sponsor or the vendor, so the people outside the team appear where they belong. A finished task is kept, an unfinished one past its date is overdue, and nothing is ever called "missed": that is your judgement to make (`commitments.md` section 1).
+- **One-tap check-ins.** Each owner says how sure they are it lands on time: sure, likely, at risk or will miss. One tap saves it, with no form. Saying it is at risk is thanked every time, and no screen counts how often anyone did. Check-ins are never changed or deleted. For someone without an account, you can record what they said at a stand-up, and the check-in says who recorded it.
+- **Progress drafted from evidence.** When an owner has commented on a task since their last check-in, Deputy drafts the progress: a percent if the comments say one, and a note of two sentences at most. Code checks that every comment it cites exists and every number and date in the note is in the comments or the plan, and a draft that fails is never shown. The owner confirms it with the same one tap, or changes it.
+- **What matters now**, at the top of My tasks for everyone with tasks: your next commitment, who waits on you, what you wait on, and the check-in for each of your open commitments. Commitments others wait on come first, marked "Others wait on this".
+- **Commitments at risk and blocked chains.** A commitment is at risk when it is overdue, an owner says it will miss or is at risk, the plan has it finishing late, or less is done than the plan expects by today. Each reason is a plain sentence. A blocked chain starts at the commitment at risk that nothing earlier explains, and follows what waits on it. Every step opens that commitment and its own chain.
+- **The Commitments page** has three views: the chains, the full list with filters, and people, who waits on whom. Client and vendor representatives see only the commitments between their side and ours, and check in on their own.
+- **Today, on the Overview**, for you and the co-manager:
+  - **Waiting for your decision**, one line per kind and only when something waits: facts to review, issues, questions, second-opinion points, plans to approve, commitments an owner says will miss, and people to talk to;
+  - **Commitments at risk**, the five that matter most, with the owner, the reason and the date it was raised, and "See all";
+  - **Prepared for you**: meeting briefs, "Prepare for a meeting", and, for you alone, the people to talk to.
+- **Meeting briefs.** Choose who the meeting is with, the client, the sponsor, the team or the vendor, and the day. Almodeer composes one page from the project as it is now:
+  - what they are waiting for, and what you owe them;
+  - what they owe you, with the contract's obligations and clauses for the client;
+  - the open decisions;
+  - **the one difficult topic**, chosen by Deputy with why it is hard and a way to open it. Code checks that the item exists in the brief and that every number and date Deputy writes is in that item. Without Deputy, a simple rule chooses, and the page says so.
+
+  When the project changes after Deputy chose, the brief says so and offers "Choose again". The opening is coaching for you; nothing is sent to anyone.
+- **People prompts, private to you.** Three kinds, each judged by code on facts, never a score:
+  - someone may have too much on in one of the next four weeks;
+  - someone with commitments coming up has gone quiet for ten working days;
+  - someone lowered their confidence, or has two or more commitments overdue.
+
+  Each one says what was noticed and suggests a way to open the conversation. "We talked" closes it, "Not now" puts it away, and the same reason does not come back. A prompt goes away by itself when its reason no longer holds.
+- **Workload early warning.** Above the workload grid, the first week in the next eight in which each person has more work than working days. A team member sees their own.
+
+**What proves it works.**
+- 732 unit and database tests, 94 more than at the Phase 1b gate. Among them:
+  - 19 for the commitment logic: risk and its reasons, chains, focus, briefs and the signals behind people prompts (`packages/domain/src/commitments.test.ts`);
+  - 18 database tests for check-ins, drafts, briefs and the privacy of people prompts (`packages/db/test/commitments.test.ts`). The project manager holds a prompt, and every other person on the project and in the organisation sees nothing of it: the co-manager, the organisation's owner and admins, and the person it is about. Nobody else can create, change or remove one, and the audit log records an answer by id alone;
+  - 19 for the API and its jobs (`apps/server/test/commitments.test.ts`);
+  - 12 for Deputy's two new tasks and the checks on what they write (`packages/ai/src/daily.test.ts`).
+- 38 browser journeys. The 5 new ones are the three things the PRD asks of this phase, plus two:
+  - **the project manager runs the week from the Overview**: the decisions waiting, the commitments at risk, a commitment's chain and check-ins in the task panel, the full list one tap away, a meeting brief for the client with its difficult topic, and a person to talk to, answered;
+  - **a team member updates every commitment they own in under a minute**, confirming Deputy's draft on one and tapping how sure they are on the rest, and the test reads back that every one carries their word and the drafted note is in the record;
+  - a client representative sees what their side owes and is owed, and is thanked for saying their commitment is at risk;
+  - **people prompts never reach the co-manager**, on screen or through the API;
+  - **what the project manager saw stays with them** when the co-manager signs in next on the same browser. The test watches the page for the private section and fails if it shows even for a moment.
+- Accessibility checks on every signed-in screen in both languages and appearances, now including the Commitments list and people views, a meeting brief, a commitment in the task panel, a team member's check-ins and a client representative's commitments (100 checks).
+- 168 screenshots reviewed (`design-review/phase-2/`, with the five questions answered for every screen in `review.md`). The earlier versions of the Overview, Commitments, the task panel, My tasks and Workload are in `before/`.
+
+**Found and fixed while testing.**
+- **On a shared computer, the next person could see the last person's screen.** The app keeps an offline copy of what it read, so it still works without a connection. When someone else signed in on the same browser, that copy showed for a moment, with the sidebar still naming the person before. Now the app asks the server who is signed in before it shows any page, and forgets the earlier person's copy first. The test above fails without the fix.
+- **Overview could say "Nothing is waiting" while there were people to talk to.** The list of prompts was read at the moment new prompts were being worked out, and kept the older, empty answer. It is now read once they are recorded. Deputy's drafts on My tasks had the same race and the same fix.
+- **Arabic lines that start with an English name** read in the wrong order. Every line now runs in the interface's direction, and each name keeps its own.
+- **A whole line turned red** when one date in it was past. Now only the date is red, so the line says which fact is the problem.
+- **Red text was too faint on grey panels** in light appearance: 4.39:1 against the 4.5:1 the build requires. Red text on light grounds now uses a deeper shade, #C42532 (5.27:1); the stone and buttons keep the brand red. Open decision 2 lists it with the other shades.
+- **The Overview showed "Nothing is waiting" for a moment** while it loaded. It now shows grey bars until it knows.
+- **The server warned about running database queries at the same time on one connection.** They now run in turn.
+- **The meeting sheet ran off a phone's edge.** Its four choices of who the meeting is with now wrap.
+
+**What is honest to say about it.**
+- **Deputy's progress drafts and meeting topics have only been seen as hand-written test answers.** They are labelled as test text on every screen where they appear. With the key, the same jobs call the live model. Their schemas and checks are tested, but their writing has not been read yet.
+- **The project manager still lands on the Project plan**, as you asked on 6 December. Today is the Overview, one tap away, and the journey above runs the week from there.
+- **The contract's obligations appear in meeting briefs only.** Their calendar and notice periods are Phase 3.
+- **People prompts are made when the project manager opens the Overview**, not by a schedule, so a prompt waits until the next visit.
+- **The workload follows the planned dates**, as before: late, unfinished work stays in the weeks it was planned for until its dates change.
 
 ## Phase 1b report
 
@@ -239,17 +300,18 @@ Page names here are as they were then; they were renamed on 6 December (Project 
 - Phase 1a, contract to facts: built and tested; its gate waits on the Anthropic key (Phase 1a report).
 - The owner's request of 6 December: clear page names, the Project plan and Tasks, built and tested (`plan-and-tasks.md`, `design-review/plan-and-tasks/`).
 - Phase 1b, facts to plan: built and tested; its gate waits on the Anthropic key (Phase 1b report, `plan-set.md`, `design-review/phase-1b/`).
+- Phase 2, commitments and daily use: built and tested; its gate waits on the Anthropic key (Phase 2 report, `commitments.md`, `design-review/phase-2/`).
 
 ## In progress
 
-Nothing is half-built. The gates of Phases 1a and 1b wait on the Anthropic key; after them come the store gate and Phase 2.
+Nothing is half-built. The gates of Phases 1a, 1b and 2 wait on the Anthropic key; after them come the store gate and Phase 3.
 
 ## Open decisions for the owner
 
 | # | Question | My recommendation | Until decided |
 |---|---|---|---|
 | 1 | On iPhone, the brief puts Deputy as a centre button in the tab bar. Apple's system tab bar (the one with real Liquid Glass) cannot hold a centre action | Put Deputy in the tab bar's bottom accessory: a glass strip above the tabs, tap to open, hold to talk (`design-system.md` 8.2) | Web and Android are built with the centre button as asked; iOS is decided before the store release gate |
-| 2 | Five brand colour uses fail contrast (`design-system.md` 3.3) | Use the proposed shade for each failing use only: link text #0066CC on light grounds, red text #FF6961 in dark, green text #167A39 / #30D158, an amber stone edge #9A6700, and muted text #636366 in light appearance. Version 2 widened that last use: graphite (#6E6E73) on the lit canvas measures 3.89:1, so all muted text in light appearance uses #636366 | The proposed shades are used |
+| 2 | Five brand colour uses fail contrast (`design-system.md` 3.3) | Use the proposed shade for each failing use only: link text #0066CC on light grounds, red text #FF6961 in dark and #C42532 in light (added in Phase 2: a date past due on a grey panel measured 4.39:1 with the brand red), green text #167A39 / #30D158, an amber stone edge #9A6700, and muted text #636366 in light appearance. Version 2 widened that last use: graphite (#6E6E73) on the lit canvas measures 3.89:1, so all muted text in light appearance uses #636366 | The proposed shades are used |
 | 3 | The brief lists glass, blur, gradients and shadow as decoration among the things not to do; the owner's redesign request asks for a frosted-glass look | Keep version 2 as built: glass only on navigation and menus, content always on solid cards, every text colour measured over the worst point beneath it with the build failing below 4.5:1, and solid fallbacks under Reduce Transparency and Increase Contrast (`design-system.md` 2.1) | Version 2 is used |
 | 4 | The Phase 1a evaluation thresholds (Phase 1a report above) | Agree them as proposed; revisit after the first live run if a measure is far above or below | The proposed values are used |
 
@@ -274,7 +336,7 @@ Nothing is half-built. The gates of Phases 1a and 1b wait on the Anthropic key; 
 
 | Gap | Needed from | When |
 |---|---|---|
-| Anthropic API key for live AI calls and recording the evaluation set | Owner: add `ANTHROPIC_API_KEY` in this environment's settings ("ProjectManagement") as a network secret for `api.anthropic.com`, and as the GitHub repository secret `ANTHROPIC_API_KEY` for the nightly run | Now: the Phase 1a and 1b gates wait on it |
+| Anthropic API key for live AI calls and recording the evaluation set | Owner: add `ANTHROPIC_API_KEY` in this environment's settings ("ProjectManagement") as a network secret for `api.anthropic.com`, and as the GitHub repository secret `ANTHROPIC_API_KEY` for the nightly run | Now: the Phase 1a, 1b and 2 gates wait on it |
 | Google and Microsoft OAuth client IDs and secrets to test real sign-in | Owner (Google Cloud console, Microsoft Entra) | Before the first deployment; development sign-in covers tests until then |
 | Apple Developer Program and Google Play accounts | Owner | Store release gate |
 | An iPhone or iOS simulator to verify glass, morphing and gestures | Expo cloud builds plus the owner's device | Store release gate |

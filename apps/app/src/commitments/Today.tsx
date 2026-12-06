@@ -16,7 +16,7 @@ import { isRunning, usePlanList } from '../plans/data';
 import { useReadingState } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Avatar, Button, Card, DeputyStone, Icon, ListRow, Segmented, Sheet, Skeleton, Text, TextField, useToast } from '../ui';
+import { Avatar, Button, Card, DeputyStone, Icon, ListRow, Sheet, Skeleton, Text, TextField, useToast } from '../ui';
 import { ArrowRightIcon, CalendarBlankIcon, LockSimpleIcon, PlusIcon } from '../ui/icons';
 import { day, names, parseDay } from '../plan/format';
 import { Chip } from '../plan/TaskSheet';
@@ -45,9 +45,10 @@ export function TodaySections() {
   const pm = projectRole === 'manager';
   const commitments = useCommitments();
   const briefs = useQuery(trpc.briefs.list.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project }));
-  const prompts = useQuery(trpc.people.prompts.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && pm }));
   const asked = useRef<string | null>(null);
   const [refreshedFor, setRefreshedFor] = useState<string | null>(null);
+  // Read once the new prompts are recorded, so the list read is never the one from just before.
+  const prompts = useQuery(trpc.people.prompts.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && pm && refreshedFor === project.id }));
 
   // Only the project manager holds people prompts; new ones are recorded when they open Today.
   useEffect(() => {
@@ -59,7 +60,7 @@ export function TodaySections() {
       .catch(() => undefined)
       .finally(() => setRefreshedFor(project.id));
   }, [project, pm, client, qc, trpc]);
-  const promptsLoading = pm && (prompts.isLoading || refreshedFor !== project?.id);
+  const promptsLoading = pm && prompts.data === undefined && !prompts.isError;
 
   const data = commitments.data;
   const promptList = prompts.data?.visible ? prompts.data.prompts : [];
@@ -264,15 +265,20 @@ function PrepareBrief({ data, onClose }: { data: CommitmentsData; onClose: () =>
         <Text variant="footnote" weight="600">
           {t.m.brief.whoLabel}
         </Text>
-        <Segmented
-          label={t.m.brief.whoLabel}
-          value={withKind}
-          segments={MEETING_WITH.map((w) => ({ value: w, label: t.m.brief.with[w] }))}
-          onChange={(w) => {
-            setWith(w);
-            setPartyId(null);
-          }}
-        />
+        {/* Chips wrap where four segments would run past a phone's edge. */}
+        <View role="radiogroup" aria-label={t.m.brief.whoLabel} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[1] }}>
+          {MEETING_WITH.map((w) => (
+            <Chip
+              key={w}
+              label={t.m.brief.with[w]}
+              selected={withKind === w}
+              onPress={() => {
+                setWith(w);
+                setPartyId(null);
+              }}
+            />
+          ))}
+        </View>
       </View>
       {needsParty ? (
         <View style={{ gap: space[2] }}>

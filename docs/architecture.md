@@ -93,13 +93,17 @@ Each of these has the common review fields: `review_status` (`proposed`, `confir
 | `question` | text, why it is asked, answer, answered by, answered at. An answer becomes a source document of kind `answer` so it can be cited |
 | `extraction_run` | documents, model, prompt version, status, token usage, started and finished |
 
-### 3.5 Promises
+### 3.5 Commitments (Phase 2)
+
+The interface says **commitment** for what the brief calls a promise. Commitments are not stored as their own rows: each is read from a task in the Project plan, so nothing is typed twice (`docs/commitments.md` section 1, and section 16 below).
 
 | Table | Key fields |
 |---|---|
-| `promise` | owner (person), waiting on it (person or party), description, due date, status (`open`, `kept`, `missed`, `renegotiated`, `cancelled`), origin (`clause`, `meeting`, `message`, `plan`, `manual`), citations |
-| `confidence_update` | promise, level (`sure`, `likely`, `at_risk`, `will_miss`), note, by, at. Append-only: this is the confidence history |
-| `promise_dependency` | promise, depends on promise |
+| `plan_task.owed_to_party_id` | The party outside the team a task is owed to, such as the client for a milestone. Empty means the team |
+| `commitment_checkin` | task, person, level (`sure`, `likely`, `at_risk`, `will_miss`), percent, note, note source (`owner`, `draft`), the draft confirmed, the project's date, and who recorded it (a manager can record for someone without an account). **Append-only**: this is the confidence history |
+| `progress_draft` | task, person, the evidence it was drafted from, percent, note, comments cited, status, outcome (`confirmed`, `set_aside`), model |
+| `meeting_brief` | project, day, who the meeting is with (`client`, `sponsor`, `team`, `vendor`), party, title, the difficult topic (item, why, opening, chosen by Deputy or by rule) |
+| `people_prompt` | project, owning PM, person, kind (`overloaded`, `quiet`, `conversation`), the signal and its facts, status (`open`, `talked`, `not_now`). **Readable by the owning PM only** |
 
 ### 3.6 Plans (Phase 1b)
 
@@ -153,10 +157,9 @@ The schedule a manager edits directly, like MS Project. The design and the resea
 | `issue` | title, description, owner, status, raised and resolved dates |
 | `decision` | question, options with consequences, chosen option, reasoning, agreed by, decided at, review date, observed outcome |
 | `change_request` | request text, classification (`in_scope`, `change`, `unclear`), clauses cited, impact, status |
-| `meeting`, `minute`, `meeting_brief` | the meeting, its approved minutes, the one-page brief prepared before it |
+| `meeting`, `minute` | the meeting and its approved minutes (the brief prepared before it is `meeting_brief`, section 3.5) |
 | `report`, `communication` | drafts produced by the communication plan; status (`draft`, `approved`, `sent`, `cancelled`), approved by. Nothing is sent without an approval row |
 | `private_review` | project, milestone, owning PM, content. **Readable by the owning PM only** |
-| `people_prompt` | project, owning PM, person, kind (`overloaded`, `quiet`, `conversation`), reasoning, suggested opening. **Readable by the owning PM only** |
 | `assistant_action` | what Deputy did or proposed, subject, reasoning, evidence citations, model, prompt version, idempotency key. **Append-only** |
 | `assistant_action_event` | action, event (`approved`, `rejected`, `executed`, `failed`), by, at. **Append-only** |
 
@@ -166,7 +169,7 @@ The schedule a manager edits directly, like MS Project. The design and the resea
 - Each request runs in a transaction that sets `app.user_id` and `app.org_id` with `SET LOCAL`. Row-level security policies on every table compare `org_id` with `app.org_id` and check membership through `SECURITY DEFINER` functions.
 - Project visibility uses one function, `can_see_project(project_id)`. Guest visibility of promises is limited to promises whose owner or receiver belongs to the guest's party.
 - `private_review` and `people_prompt` policies allow access only when `owner_user_id = app.user_id`. There is no admin exception.
-- `assistant_action`, `assistant_action_event` and `confidence_update` have `INSERT` and `SELECT` policies only; `UPDATE` and `DELETE` are revoked from the app role.
+- `assistant_action`, `assistant_action_event` and `commitment_checkin` have `INSERT` and `SELECT` policies only; `UPDATE` and `DELETE` are revoked from the app role.
 - Tests create two organisations and several roles and assert, for every table, that rows from the other organisation, other projects and other people's private items are invisible and unwritable.
 
 What "private to the PM" covers, stated honestly: no other user of the product, at any role, can read these rows through the product or its API. People who operate the database (the hosting provider and our own operators) could still read them, as with any server-side data, unless a customer chooses per-user encryption (backlog). The privacy notice will say exactly this.
@@ -300,3 +303,15 @@ The server is the source of truth. The app keeps a persistent local cache of eve
 | A second opinion starts from nothing each time | An answer carries over to an identical check on the next review of the same version, when the same person gave it | Asking again after a small edit would otherwise make the manager answer the same certain check twice |
 | (not planned) | **Draft again** replaces the current draft with a fresh one from Deputy; approved versions are kept | A first draft drafted before the facts were complete can be redone without deleting anything that is in force |
 | Commitments appear once a plan is approved (Phase 0 report) | Commitments are still empty, and the page says so in plain words | The PRD puts the promise map in Phase 2. The Phase 0 report was wrong to promise them with Phase 1b; nothing in this phase invents them |
+
+## 16. What Phase 2 built differently, and why
+
+| Planned (section 3.5 before this phase) | Built | Why |
+|---|---|---|
+| A `promise` table, with `promise_dependency` for who waits on whom | No promise table. A commitment is read from each assigned task in the Project plan: its owners are the people assigned, who waits on it comes from the plan's links, and its due date is the contract's deadline or the baseline's finish | The plan already holds who owes what, by when, and what waits on it. A second table would have to be kept in step by hand, and the two would drift |
+| `confidence_update` | `commitment_checkin`, append-only, with the percent, the note and where the note came from (typed, or a confirmed draft) | A check-in carries progress as well as confidence, so the owner says both with one tap |
+| Promise status `missed`, `renegotiated`, `cancelled` | Only kept (the task is done) and overdue (its due date has passed) | Calling a commitment missed is the manager's judgement, not a date sum |
+| (not planned) | `plan_task.owed_to_party_id`: a task can be owed to the client or a vendor | The contract's milestones are owed to the client; without this, the meeting brief could not say what each side owes the other |
+| Guest visibility of promises through the promise rows | `app.my_party_commitments`, a function that returns only the commitments between the guest's party and ours | The rule is the database's, the same way the PM's private rows are |
+| Offline read keeps whatever the person last saw (section 7) | The app asks who is signed in before showing any page, and forgets the copy kept for a different account first | Otherwise someone signing in on a shared browser could briefly see what was kept for the person before, including people prompts |
+

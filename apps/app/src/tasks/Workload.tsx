@@ -209,7 +209,7 @@ function EarlyWarning({ today }: { today: string }) {
       ) : (
         <View role="list" style={{ gap: space[1] }}>
           {over.map(({ person, cell, start }) => (
-            <Text key={person.personId} role="listitem" variant="footnote" autoDirection>
+            <Text key={person.personId} role="listitem" variant="footnote">
               {interpolate(mine ? t.m.tasks.warningMine : t.m.tasks.warningLine, {
                 name: person.name,
                 date: day(t.locale, start),
