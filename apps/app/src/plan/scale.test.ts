@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { arrowPath, dayNumber, isoOf, makeScale, route, ticks } from './scale';
-import { linkCode, parseDay, parseDuration, parsePercent } from './format';
+import { linkCode, names, parseDay, parseDuration, parsePercent } from './format';
 
 describe('timeline scale', () => {
   const base = { from: '2027-01-17', to: '2027-03-10', weekStart: 0 };
@@ -111,5 +111,16 @@ describe('typed values', () => {
     expect(linkCode(5, { type: 'SS', lag: 2, lagUnit: 'd' })).toBe('5SS+2d');
     expect(linkCode(7, { type: 'FF', lag: -1, lagUnit: 'd' })).toBe('7FF-1d');
     expect(linkCode(2, { type: 'FS', lag: 50, lagUnit: '%' })).toBe('2FS+50%');
+  });
+});
+
+describe('lists of names', () => {
+  it('joins names in each language', () => {
+    expect(names('en', ['Design', 'Build'])).toBe('Design and Build');
+    expect(names('ar', ['التصميم', 'البناء'])).toBe('التصميم والبناء');
+  });
+
+  it('keeps a space after the Arabic "and" before a name in Latin letters', () => {
+    expect(names('ar', ['Design', 'UX prototype'])).toBe('Design و UX prototype');
   });
 });

@@ -799,7 +799,7 @@ export const en = {
     capacity: '{assigned} of {capacity} days',
     weekOf: 'Week of {date}',
     over: 'Over capacity',
-    near: 'Nearly full',
+    near: 'Full or nearly full',
     peak: 'Busiest day {percent}',
     cellLabel: '{name}, week of {date}: {assigned} of {capacity} days, {percent}',
     workloadEmptyTitle: 'No one is assigned yet',

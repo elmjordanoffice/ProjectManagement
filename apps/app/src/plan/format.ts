@@ -84,10 +84,14 @@ export function linkCode(row: number, link: Pick<PlanLink, 'type' | 'lag' | 'lag
 
 /** "Layla, Omar and Sara". Uses the platform's list format where it has one. */
 export function names(locale: Locale, list: string[]): string {
-  if (typeof Intl.ListFormat === 'function') return new Intl.ListFormat(locale === 'ar' ? 'ar' : 'en-GB', { style: 'long', type: 'conjunction' }).format(list);
-  if (list.length < 2) return list.join('');
-  const and = locale === 'ar' ? ' و' : ' and ';
-  return `${list.slice(0, -1).join(locale === 'ar' ? '، ' : ', ')}${and}${list[list.length - 1]}`;
+  const joined =
+    typeof Intl.ListFormat === 'function'
+      ? new Intl.ListFormat(locale === 'ar' ? 'ar' : 'en-GB', { style: 'long', type: 'conjunction' }).format(list)
+      : list.length < 2
+        ? list.join('')
+        : `${list.slice(0, -1).join(locale === 'ar' ? '، ' : ', ')}${locale === 'ar' ? ' و' : ' and '}${list[list.length - 1]}`;
+  // Arabic joins "و" to the next word; before a name in Latin letters it reads better with a space.
+  return locale === 'ar' ? joined.replace(/ و(?=[A-Za-z0-9])/g, ' و ') : joined;
 }
 
 export { interpolate };

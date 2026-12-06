@@ -4,7 +4,8 @@
  * contract. It uses every kind of link (finish-to-start, start-to-start, finish-to-finish,
  * start-to-finish), a lead and a lag, deadlines from the contract, a task owned by the hosting
  * subcontractor, and a baseline saved before the integration estimate grew, so the plan shows
- * variance from day one.
+ * variance from day one. Two months in, start-up and the workshops are done and the design is
+ * part-written, behind its dates.
  */
 import { createHash } from 'node:crypto';
 import type pg from 'pg';
@@ -32,14 +33,14 @@ interface SeedTask {
 /** Outline order is the order here; a task's parent appears before it. */
 const TASKS: SeedTask[] = [
   { key: 'startup', parent: null, name: 'Start-up' },
-  { key: 'sponsor', parent: 'startup', name: 'Confirm the sponsor and single point of contact', duration: 5, who: ['layla'], notes: 'Clause 3.1: the client names them within five working days of the start.' },
-  { key: 'mobilise', parent: 'startup', name: 'Mobilise the team and tools', duration: 5, who: ['hana'], percent: 40 },
-  { key: 'kickoff', parent: 'startup', name: 'Project kick-off', duration: 0, who: ['layla'], constraint: ['SNET', '2027-01-17'], notes: 'Annex B, M1.' },
+  { key: 'sponsor', parent: 'startup', name: 'Confirm the sponsor and single point of contact', duration: 5, who: ['layla'], percent: 100, notes: 'Clause 3.1: the client names them within five working days of the start.' },
+  { key: 'mobilise', parent: 'startup', name: 'Mobilise the team and tools', duration: 5, who: ['hana'], percent: 100 },
+  { key: 'kickoff', parent: 'startup', name: 'Project kick-off', duration: 0, who: ['layla'], constraint: ['SNET', '2027-01-17'], percent: 100, notes: 'Annex B, M1.' },
 
   { key: 'design', parent: null, name: 'Design' },
-  { key: 'workshops', parent: 'design', name: 'Requirements workshops', duration: 10, who: ['dana', 'yousef'] },
-  { key: 'sdd', parent: 'design', name: 'Write the solution design document', duration: 15, who: ['yousef'] },
-  { key: 'ux', parent: 'design', name: 'UX design and clickable prototype', duration: 15, who: ['dana'] },
+  { key: 'workshops', parent: 'design', name: 'Requirements workshops', duration: 10, who: ['dana', 'yousef'], percent: 100 },
+  { key: 'sdd', parent: 'design', name: 'Write the solution design document', duration: 15, who: ['yousef'], percent: 60 },
+  { key: 'ux', parent: 'design', name: 'UX design and clickable prototype', duration: 15, who: ['dana'], percent: 50 },
   { key: 'review', parent: 'design', name: 'Client review of the design', duration: 10, who: ['layla'], notes: 'Clause 5.2: ten working days to accept or list defects.' },
   { key: 'm2', parent: 'design', name: 'Solution design accepted', duration: 0, who: ['layla'], deadline: '2027-03-07', notes: 'Annex B, M2. Triggers the 20% instalment (clause 8.2).' },
 

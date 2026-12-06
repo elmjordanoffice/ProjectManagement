@@ -71,7 +71,10 @@ describe('reading the plan', () => {
     const review = p.tasks.find((t) => t.id === planId('review'))!;
     expect(review.ready).toBe(false);
     expect(review.waitingOn.sort()).toEqual([planId('sdd'), planId('ux')].sort());
-    expect(p.tasks.find((t) => t.id === planId('sponsor'))!.ready).toBe(true);
+    // The workshops it waits for are done, so the design document can go ahead.
+    expect(p.tasks.find((t) => t.id === planId('sdd'))!).toMatchObject({ ready: true, waitingOn: [] });
+    // A finished task is not "ready": there is nothing left to start.
+    expect(p.tasks.find((t) => t.id === planId('sponsor'))!).toMatchObject({ status: 'done', ready: false });
   });
 
   it('the team and the sponsor see it but cannot change it; the client and the owner without a project role do not see it', async () => {
