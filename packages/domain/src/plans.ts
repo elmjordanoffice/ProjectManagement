@@ -391,8 +391,16 @@ export const KICKOFF_DRAFTS = ['kickoff_outline', 'client_email'] as const;
 export type KickoffDraftKind = (typeof KICKOFF_DRAFTS)[number];
 
 export const KickoffSlide = z.object({ id: entryId, title: z.string().min(1).max(LIMITS.cell), points: z.array(z.string().min(1).max(LIMITS.item)).max(8), refs: z.array(PlanRef).max(LIMITS.refs) });
-export const KickoffOutline = z.object({ language: z.enum(['en', 'ar']), slides: z.array(KickoffSlide).max(16) });
-export const ClientEmail = z.object({ language: z.enum(['en', 'ar']), subject: z.string().min(1).max(LIMITS.cell), body: z.string().min(1).max(LIMITS.text), refs: z.array(PlanRef).max(LIMITS.refs) });
+/** Numbers and dates in a kickoff draft that the confirmed facts and the charter do not contain: shown for the manager to check. */
+const Unverified = z.array(z.string().min(1).max(40)).max(20).default([]);
+export const KickoffOutline = z.object({ language: z.enum(['en', 'ar']), slides: z.array(KickoffSlide).max(16), unverified: Unverified });
+export const ClientEmail = z.object({
+  language: z.enum(['en', 'ar']),
+  subject: z.string().min(1).max(LIMITS.cell),
+  body: z.string().min(1).max(LIMITS.text),
+  refs: z.array(PlanRef).max(LIMITS.refs),
+  unverified: Unverified,
+});
 export type KickoffSlide = z.infer<typeof KickoffSlide>;
 export type KickoffOutline = z.infer<typeof KickoffOutline>;
 export type ClientEmail = z.infer<typeof ClientEmail>;

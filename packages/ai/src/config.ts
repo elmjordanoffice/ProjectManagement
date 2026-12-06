@@ -2,7 +2,8 @@
  * Chooses the provider from environment settings, so the provider and model are configuration,
  * not code:
  *
- *   AI_PROVIDER        anthropic (default) | replay | off
+ *   AI_PROVIDER        anthropic (default) | replay | fixture | off. `fixture` answers from
+ *                      hand-written test fixtures the server loads, and is refused in production.
  *   AI_MODEL           claude-opus-5-5 (default)
  *   AI_EFFORT          high (default): effort for the document-reading tasks. They share one setting
  *                      on purpose: a different effort per request would invalidate the shared cache.
@@ -12,15 +13,16 @@
  */
 import { AnthropicProvider } from './anthropic';
 import { EFFORTS, type AiProvider, type Effort } from './provider';
+import { FixtureProvider, type FixtureSet } from './fixture';
 import { RecordingProvider, ReplayProvider } from './replay';
 
 export const DEFAULT_MODEL = 'claude-opus-5-5';
 
 export type AiSetup =
   | { available: true; provider: AiProvider; effort: Effort }
-  | { available: false; reason: 'off' | 'no_key' | 'no_recordings_dir' | 'bad_setting'; effort: Effort };
+  | { available: false; reason: 'off' | 'no_key' | 'no_recordings_dir' | 'no_fixtures' | 'bad_setting'; effort: Effort };
 
-export function aiFromEnv(env: Record<string, string | undefined> = process.env): AiSetup {
+export function aiFromEnv(env: Record<string, string | undefined> = process.env, fixtures?: FixtureSet): AiSetup {
   const model = env.AI_MODEL?.trim() || DEFAULT_MODEL;
   const effortSetting = (env.AI_EFFORT?.trim() || 'high') as Effort;
   const effort: Effort = EFFORTS.includes(effortSetting) ? effortSetting : 'high';
@@ -30,6 +32,10 @@ export function aiFromEnv(env: Record<string, string | undefined> = process.env)
   switch (kind) {
     case 'off':
       return { available: false, reason: 'off', effort };
+    case 'fixture':
+      if (env.NODE_ENV === 'production') return { available: false, reason: 'bad_setting', effort };
+      if (!fixtures) return { available: false, reason: 'no_fixtures', effort };
+      return { available: true, provider: new FixtureProvider(fixtures), effort };
     case 'replay':
       if (!dir) return { available: false, reason: 'no_recordings_dir', effort };
       return { available: true, provider: new ReplayProvider(model, dir), effort };
