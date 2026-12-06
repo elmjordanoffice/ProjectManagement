@@ -3,6 +3,7 @@ import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persi
 import { useSyncExternalStore } from 'react';
 import superjson from 'superjson';
 import { kv } from './kv';
+import { local } from './local';
 import { httpStatus } from './trpc';
 
 export const queryClient = new QueryClient({
@@ -47,6 +48,27 @@ export const CACHE_VERSION = 'phase0-1';
 export async function clearLocalData(): Promise<void> {
   queryClient.clear();
   if (persister) await persister.removeClient();
+}
+
+const isAccount = (q: Query) => JSON.stringify(q.queryKey[0]) === JSON.stringify(['me', 'get']);
+
+/** Whose answers this device is keeping, or null before anyone has signed in on it. */
+export function cacheOwner(): string | null {
+  return local.get('cacheOwner');
+}
+
+/**
+ * Answers kept on this device belong to the account that fetched them. When a different account
+ * is now signed in (a sign-in link opened on a shared computer, say), everything but the account
+ * itself is forgotten before any page shows, so no one sees what was kept for someone else.
+ */
+export async function keepFor(userId: string): Promise<void> {
+  const owner = cacheOwner();
+  if (owner !== null && owner !== userId) {
+    queryClient.removeQueries({ predicate: (q) => !isAccount(q) });
+    if (persister) await persister.removeClient();
+  }
+  local.set('cacheOwner', userId);
 }
 
 export function useOnline(): boolean {

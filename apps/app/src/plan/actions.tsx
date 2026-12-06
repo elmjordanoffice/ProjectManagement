@@ -24,6 +24,8 @@ export interface TaskPatch {
   constraint?: { type: ConstraintType; date: string | null };
   deadline?: string | null;
   notes?: string | null;
+  /** A party outside the team that is owed this commitment, or null for the team. */
+  owedToPartyId?: string | null;
 }
 
 interface UndoEntry {
@@ -73,7 +75,14 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
   const linkNow = useCallback((id: string) => latest()?.links.find((x) => x.id === id), [latest]);
 
   const refresh = useCallback(async () => {
-    await Promise.all([qc.invalidateQueries(trpc.plan.pathFilter()), qc.invalidateQueries(trpc.tasks.pathFilter())]);
+    // Commitments, people prompts and briefs are composed from the plan, so they change with it.
+    await Promise.all([
+      qc.invalidateQueries(trpc.plan.pathFilter()),
+      qc.invalidateQueries(trpc.tasks.pathFilter()),
+      qc.invalidateQueries(trpc.commitments.pathFilter()),
+      qc.invalidateQueries(trpc.people.pathFilter()),
+      qc.invalidateQueries(trpc.briefs.pathFilter()),
+    ]);
   }, [qc, trpc]);
 
   const pushUndo = useCallback((run: () => Promise<unknown>) => {
@@ -106,6 +115,7 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
       if (patch.duration !== undefined) back.duration = task.duration;
       if (patch.deadline !== undefined) back.deadline = task.deadline;
       if (patch.notes !== undefined) back.notes = task.notes;
+      if (patch.owedToPartyId !== undefined) back.owedToPartyId = task.owedToPartyId;
       if (patch.mode !== undefined) back.mode = task.mode;
       if (patch.start !== undefined || patch.constraint !== undefined || patch.mode !== undefined) {
         if (task.mode === 'manual') back.start = task.manualStart ?? task.start;

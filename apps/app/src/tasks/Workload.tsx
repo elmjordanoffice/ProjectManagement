@@ -1,7 +1,8 @@
 /**
  * Each person's working days, week by week: what is assigned against the days they can work,
  * weekends and holidays left out. Every cell says its numbers; amber from 80%, red above 100%.
- * Choosing a cell lists that person's tasks that week.
+ * Choosing a cell lists that person's tasks that week. Above the grid, an early warning names the
+ * first week in the next eight in which anyone has more work than working days.
  */
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -47,6 +48,7 @@ export function Workload({ snapshot }: { snapshot: PlanSnapshot }) {
       <Text variant="body" tone="muted" style={{ maxWidth: 680 }}>
         {scope === 'mine' ? t.m.tasks.workloadMine : t.m.tasks.workloadBody}
       </Text>
+      <EarlyWarning today={snapshot.today} />
       <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap', alignItems: 'center' }}>
         <Button label={t.m.tasks.previousWeeks} variant="secondary" size="small" icon={ArrowLeftIcon} iconDirectional onPress={() => setOffset((o) => o - WEEKS)} />
         <Button label={t.m.tasks.nextWeeks} variant="secondary" size="small" icon={ArrowRightIcon} iconDirectional iconEnd onPress={() => setOffset((o) => o + WEEKS)} />
@@ -164,6 +166,60 @@ export function Workload({ snapshot }: { snapshot: PlanSnapshot }) {
           </View>
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/** The first week in the next eight in which each person has more work than working days, from today whatever weeks the grid shows. */
+function EarlyWarning({ today }: { today: string }) {
+  const t = useTheme();
+  const trpc = useTRPC();
+  const { project } = useSession();
+  const load = useQuery(trpc.tasks.workload.queryOptions({ projectId: project?.id ?? '', from: today, weeks: WEEKS }, { enabled: !!project }));
+  if (!load.data || load.data.people.length === 0) return null;
+  const { weeks, people, scope } = load.data;
+  const over = people
+    .map((p) => {
+      const i = p.cells.findIndex((c) => c.assignedDays > c.capacityDays);
+      return i < 0 ? null : { person: p, cell: p.cells[i]!, start: weeks[i]!.start };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
+  const mine = scope === 'mine';
+  return (
+    <View
+      role="region"
+      aria-label={t.m.tasks.earlyWarning}
+      style={{
+        gap: space[2],
+        paddingVertical: space[3],
+        paddingHorizontal: space[4],
+        borderRadius: radius.m,
+        backgroundColor: t.c.surface,
+        borderStartWidth: 3,
+        borderStartColor: over.length > 0 ? t.c.red : t.c.green,
+      }}
+    >
+      <Text variant="footnote" weight="600" level={3}>
+        {t.m.tasks.earlyWarning}
+      </Text>
+      {over.length === 0 ? (
+        <Text variant="footnote" tone="muted">
+          {mine ? t.m.tasks.warningNoneMine : t.m.tasks.warningNone}
+        </Text>
+      ) : (
+        <View role="list" style={{ gap: space[1] }}>
+          {over.map(({ person, cell, start }) => (
+            <Text key={person.personId} role="listitem" variant="footnote" autoDirection>
+              {interpolate(mine ? t.m.tasks.warningMine : t.m.tasks.warningLine, {
+                name: person.name,
+                date: day(t.locale, start),
+                days: formatNumber(t.locale, cell.assignedDays),
+                capacity: formatNumber(t.locale, cell.capacityDays),
+              })}
+            </Text>
+          ))}
+        </View>
+      )}
     </View>
   );
 }

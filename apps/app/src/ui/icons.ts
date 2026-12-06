@@ -80,3 +80,4 @@ export { EnvelopeSimpleIcon } from 'phosphor-react-native/src/icons/EnvelopeSimp
 export { PresentationIcon } from 'phosphor-react-native/src/icons/Presentation';
 export { ArrowsClockwiseIcon } from 'phosphor-react-native/src/icons/ArrowsClockwise';
 export { MinusCircleIcon } from 'phosphor-react-native/src/icons/MinusCircle';
+export { MinusIcon } from 'phosphor-react-native/src/icons/Minus';

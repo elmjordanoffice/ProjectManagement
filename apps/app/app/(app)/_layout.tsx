@@ -1,7 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Redirect, Slot, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { clearLocalData } from '../../src/lib/query';
+import { cacheOwner, clearLocalData, keepFor, useOnline } from '../../src/lib/query';
 import { httpStatus, setRequestOrg, useTRPC } from '../../src/lib/trpc';
 import { PendingOnly } from '../../src/screens/Invitation';
 import { Centered, Launch } from '../../src/shell/Launch';
@@ -22,7 +22,19 @@ function SignedOut() {
 /** Every signed-in screen passes through here: no session means sign-in, no organisation means invitations. */
 export default function SignedInLayout() {
   const trpc = useTRPC();
-  const me = useQuery(trpc.me.get.queryOptions());
+  const online = useOnline();
+  // Who is signed in is always asked afresh: the account kept on this device may not be theirs.
+  // An answer restored from this device is older than this screen; only one fetched since counts.
+  const [openedAt] = useState(Date.now);
+  const me = useQuery(trpc.me.get.queryOptions(undefined, { refetchOnMount: 'always' }));
+  const userId = me.data?.user.id;
+  const confirmed = me.dataUpdatedAt >= openedAt || me.errorUpdatedAt >= openedAt || !online;
+  const [owner, setOwner] = useState(cacheOwner);
+  useEffect(() => {
+    if (!userId || !confirmed || owner === userId) return;
+    void keepFor(userId).then(() => setOwner(userId));
+  }, [userId, confirmed, owner]);
+
   if (me.isPending) return <Launch />;
   if (me.error && httpStatus(me.error) === 401) return <SignedOut />;
   if (!me.data) {
@@ -35,6 +47,7 @@ export default function SignedInLayout() {
     }
     return <Redirect href="/sign-in" />;
   }
+  if (!confirmed || owner !== me.data.user.id) return <Launch />;
   if (me.data.organisations.length === 0) {
     return (
       <Centered>

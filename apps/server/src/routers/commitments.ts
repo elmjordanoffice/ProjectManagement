@@ -5,6 +5,7 @@
  * sees and does what (migration 0006); these procedures check first so a refusal reads clearly.
  */
 import { sql } from '@almodeer/db';
+import { FIXTURE_MODEL } from '@almodeer/ai';
 import { blockedChains, CONFIDENCE_LEVELS, peopleLinks, whatMattersNow, type Confidence } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -97,8 +98,18 @@ export const commitmentsRouter = router({
       if (!data || !me) return [];
       const evidence = new Map((await myEvidence(tx, data, me)).map((e) => [e.taskId, e.key]));
       const rows = (
-        await tx.execute<{ id: string; task_id: string; evidence_key: string; status: string; percent: number | null; note: string | null; cited: string[]; version: number }>(
-          sql`select distinct on (task_id) id, task_id, evidence_key, status, percent, note, cited, version
+        await tx.execute<{
+          id: string;
+          task_id: string;
+          evidence_key: string;
+          status: string;
+          percent: number | null;
+          note: string | null;
+          cited: string[];
+          model: string | null;
+          version: number;
+        }>(
+          sql`select distinct on (task_id) id, task_id, evidence_key, status, percent, note, cited, model, version
               from progress_draft where project_id = ${input.projectId} and person_id = ${me} and outcome is null
               order by task_id, created_at desc`,
         )
@@ -112,6 +123,8 @@ export const commitmentsRouter = router({
           percent: r.percent,
           note: r.note,
           cited: r.cited.length,
+          /** Written by hand for end-to-end tests, never Deputy's work: the app says so. */
+          handWritten: r.model === FIXTURE_MODEL,
           version: r.version,
         }));
     }),

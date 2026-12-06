@@ -63,9 +63,11 @@ export function Text({
           onButton: t.c.onButton,
           onButtonMuted: t.c.onButtonMuted,
         }[tone];
+  // Interface text runs in the interface's direction. Left alone, the web guesses from the first
+  // letter, so an Arabic line that starts with an English name would be laid out left to right.
   const webProps = {
     ...(lang ? { lang } : {}),
-    ...(autoDirection ? { dir: 'auto' } : {}),
+    ...(autoDirection ? { dir: 'auto' } : lang ? {} : { dir: t.dir }),
     ...(level ? { 'aria-level': level } : {}),
   } as object;
   return (

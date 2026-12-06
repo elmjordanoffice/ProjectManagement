@@ -43,7 +43,8 @@ const POLL_MS = 15_000;
 
 /**
  * Keeps the plan current while it is open: the server says when it changed, and the plan, the
- * open task's comments and history, and the workload are fetched again. Returns who else is looking.
+ * open task's comments and history, the workload, and the commitments, people prompts and meeting
+ * briefs composed from them are fetched again. Returns who else is looking.
  */
 export function usePlanLive(): { viewers: Viewer[]; live: boolean } {
   const trpc = useTRPC();
@@ -62,6 +63,10 @@ export function usePlanLive(): { viewers: Viewer[]; live: boolean } {
       timer.current = setTimeout(() => {
         void qc.invalidateQueries(trpc.plan.pathFilter());
         void qc.invalidateQueries(trpc.tasks.pathFilter());
+        // Composed from the plan and its check-ins on every read, so they change with it.
+        void qc.invalidateQueries(trpc.commitments.pathFilter());
+        void qc.invalidateQueries(trpc.people.pathFilter());
+        void qc.invalidateQueries(trpc.briefs.pathFilter());
       }, 120);
     };
     if (typeof EventSource === 'undefined') {

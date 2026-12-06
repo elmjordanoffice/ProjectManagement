@@ -1,7 +1,8 @@
 /**
- * Tasks: who does what, and what can start now. My tasks by when they are due, the work I can
- * start listed first; all tasks by phase with filters; a board by status; and each person's
- * workload week by week, in working days.
+ * Tasks: who does what, and what can start now. My tasks opens with What matters now (the next
+ * commitment, who waits on whom, and a one-tap check-in on each), then the tasks by when they are
+ * due; all tasks by phase with filters; a board by status; and each person's workload week by
+ * week, in working days, with an early warning of overload.
  */
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -15,6 +16,7 @@ import { usePlanActions } from '../plan/actions';
 import { usePlan, usePlanLive, useSeesPlan, type PlanSnapshot, type PlanTask } from '../plan/data';
 import { PlanHidden } from '../plan/PlanHidden';
 import { Chip } from '../plan/TaskSheet';
+import { WhatMattersNow } from '../commitments/WhatMattersNow';
 import { Board } from './Board';
 import { groupByDue } from './groups';
 import { phaseOf, TaskRow } from './TaskRow';
@@ -103,6 +105,7 @@ function MyTasks({ snapshot }: { snapshot: PlanSnapshot }) {
   const groups = groupByDue(mine, snapshot.today, weekStart);
   return (
     <View style={{ gap: space[3] }}>
+      <WhatMattersNow />
       {groups.map((g) => (
         <View key={g.group} style={{ gap: space[2] }}>
           <GroupTitle title={t.m.tasks.groups[g.group]} count={g.tasks.length} />

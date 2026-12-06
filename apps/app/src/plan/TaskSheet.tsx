@@ -5,7 +5,7 @@
  */
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
@@ -27,6 +27,7 @@ import {
   useToast,
 } from '../ui';
 import { CheckIcon, MagnifyingGlassIcon, PencilSimpleIcon, PlusIcon, TrashIcon, XIcon } from '../ui/icons';
+import { CommitmentSection } from '../commitments/CommitmentSection';
 import { usePlanActions } from './actions';
 import { calendarOf, usePlan, type PlanLink, type PlanSnapshot, type PlanTask } from './data';
 import { day, linkCode, linkLabel, names, parseDay, parseDuration, parsePercent } from './format';
@@ -189,6 +190,12 @@ function TaskSheet({ taskId, onClose }: { taskId: string; onClose: () => void })
       <Divider />
       <ProgressSection snapshot={snapshot} task={task} />
       <Divider />
+      {task.summary || task.assignees.length === 0 ? null : (
+        <>
+          <CommitmentSection snapshot={snapshot} task={task} />
+          <Divider />
+        </>
+      )}
       <WhenSection snapshot={snapshot} task={task} />
       <Divider />
       <PeopleSection snapshot={snapshot} task={task} />
@@ -207,7 +214,7 @@ function TaskSheet({ taskId, onClose }: { taskId: string; onClose: () => void })
         />
       </Section>
       <Divider />
-      <CommentsSection task={task} />
+      <CommentsSection task={task} myPersonId={snapshot.myPersonId} />
       <Divider />
       <HistorySection task={task} />
       {snapshot.canEdit ? (
@@ -919,12 +926,13 @@ function when(locale: string, at: Date | string): string {
   return new Intl.DateTimeFormat(locale === 'ar' ? 'ar' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(at));
 }
 
-function CommentsSection({ task }: { task: PlanTask }) {
+function CommentsSection({ task, myPersonId }: { task: PlanTask; myPersonId: string | null }) {
   const t = useTheme();
   const trpc = useTRPC();
   const client = useTRPCClient();
+  const qc = useQueryClient();
   const toast = useToast();
-  const { me } = useSession();
+  const { me, project } = useSession();
   const comments = useQuery(trpc.tasks.comments.queryOptions({ taskId: task.id }));
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -939,6 +947,13 @@ function CommentsSection({ task }: { task: PlanTask }) {
       await client.tasks.addComment.mutate({ taskId: task.id, body });
       setDraft('');
       refetch();
+      // A comment is evidence of progress: Deputy drafts an update from it for the owner to confirm.
+      if (project && task.assignees.some((a) => a.personId === myPersonId)) {
+        void client.commitments.prepareDrafts
+          .mutate({ projectId: project.id })
+          .then(() => qc.invalidateQueries(trpc.commitments.drafts.pathFilter()))
+          .catch(() => undefined);
+      }
     } catch {
       toast.error(t.m.plan.errors.generic);
     } finally {

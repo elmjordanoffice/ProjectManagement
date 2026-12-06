@@ -5,7 +5,7 @@
  */
 import { createHash } from 'node:crypto';
 import { sql, type Tx } from '@almodeer/db';
-import { renderTopicInput, type TopicChoice, type TopicInput, type TopicItem } from '@almodeer/ai';
+import { FIXTURE_MODEL, renderTopicInput, type TopicChoice, type TopicInput, type TopicItem } from '@almodeer/ai';
 import {
   BRIEF_SECTIONS,
   composeBrief,
@@ -37,12 +37,13 @@ export type BriefRow = {
   topic_fingerprint: string | null;
   topic_language: 'en' | 'ar' | null;
   topic_error: string | null;
+  topic_model: string | null;
   version: number;
 };
 
 export async function readBrief(tx: Tx, briefId: string): Promise<BriefRow | undefined> {
   const rows = await tx.execute<BriefRow>(
-    sql`select b.id, b.project_id, b.meets_on::text, b.with_kind, b.party_id, pa.name as party_name, b.title, b.topic_status, b.topic,
+    sql`select b.id, b.project_id, b.meets_on::text, b.with_kind, b.party_id, pa.name as party_name, b.title, b.topic_status, b.topic, b.topic_model,
                b.topic_fingerprint, b.topic_language, b.topic_error, b.version
         from meeting_brief b left join party pa on pa.id = b.party_id where b.id = ${briefId}`,
   );
@@ -185,7 +186,7 @@ export type BriefViewItem =
 
 export type BriefTopic =
   | { by: 'deputy'; state: 'working' }
-  | { by: 'deputy'; state: 'chosen'; ref: string; why: string; opening: string; outOfDate: boolean }
+  | { by: 'deputy'; state: 'chosen'; ref: string; why: string; opening: string; outOfDate: boolean; handWritten: boolean }
   | { by: 'rule'; ref: string; rule: TopicRule; deputyFailed: boolean }
   | null;
 
@@ -223,7 +224,13 @@ export function briefView(composed: ComposedBrief, deputyAvailable: boolean) {
   if (row.topic_status === 'queued' || row.topic_status === 'running') {
     topic = { by: 'deputy', state: 'working' };
   } else if (row.topic_status === 'succeeded' && row.topic) {
-    topic = { by: 'deputy', state: 'chosen', ...row.topic, outOfDate: row.topic_fingerprint !== composed.fingerprint };
+    topic = {
+      by: 'deputy',
+      state: 'chosen',
+      ...row.topic,
+      outOfDate: row.topic_fingerprint !== composed.fingerprint,
+      handWritten: row.topic_model === FIXTURE_MODEL,
+    };
   } else {
     const rule = ruleTopic(content, data.commitments);
     topic = rule ? { by: 'rule', ref: rule.ref, rule: rule.rule, deputyFailed: row.topic_status === 'failed' } : null;

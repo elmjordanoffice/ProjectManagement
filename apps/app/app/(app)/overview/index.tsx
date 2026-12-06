@@ -3,11 +3,11 @@ import { useRouter, type Href } from 'expo-router';
 import { identityFor, partyColor, radius, space } from '@almodeer/tokens';
 import { formatDate, formatNumber, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import { STAGES, positionIn, timeline } from '@almodeer/domain';
-import { isRunning, usePlanList } from '../../src/plans/data';
-import { useDocuments, usePeople, useProject, useReadableContract, useReadingState } from '../../src/screens/hooks';
-import { useShell } from '../../src/shell/ShellContext';
-import { useSession } from '../../src/state/session';
-import { useTheme } from '../../src/theme/ThemeProvider';
+import { isRunning, usePlanList } from '../../../src/plans/data';
+import { useDocuments, usePeople, useProject, useReadableContract, useReadingState } from '../../../src/screens/hooks';
+import { useShell } from '../../../src/shell/ShellContext';
+import { useSession } from '../../../src/state/session';
+import { useTheme } from '../../../src/theme/ThemeProvider';
 import {
   AvatarStack,
   Bento,
@@ -27,8 +27,9 @@ import {
   Tag,
   Text,
   Tile,
-} from '../../src/ui';
-import { ArrowRightIcon, ArrowUpRightIcon, BuildingsIcon, FileTextIcon, LockSimpleIcon } from '../../src/ui/icons';
+} from '../../../src/ui';
+import { ArrowRightIcon, ArrowUpRightIcon, BuildingsIcon, FileTextIcon, LockSimpleIcon } from '../../../src/ui/icons';
+import { TodaySections } from '../../../src/commitments/Today';
 
 /** Morning from 4 until noon, afternoon until 5, evening otherwise, so a late night is still evening. */
 function greetingFor(hour: number, m: ReturnType<typeof useTheme>['m']): string {
@@ -110,7 +111,6 @@ function Track({ startsOn, finishesOn, today, months }: { startsOn: string; fini
   );
 }
 
-/** Today: a greeting, the one thing to do next, and where the project stands at a glance. */
 type ReadingState = NonNullable<ReturnType<typeof useReadingState>['data']>;
 
 /** The project manager's next step while the documents are added, read and reviewed; null once that work is done. */
@@ -153,6 +153,11 @@ function plansNext(t: ReturnType<typeof useTheme>, list: PlanListData): { title:
   return null;
 }
 
+/**
+ * Today: a greeting, the one thing to do next, and for the manager and co-manager what waits for
+ * their decision, the commitments at risk and what was prepared for them; then where the project
+ * stands at a glance.
+ */
 export default function Today() {
   const t = useTheme();
   const router = useRouter();
@@ -190,6 +195,8 @@ export default function Today() {
         role: t.m.orgRoles[session.orgRole],
       });
   const guest = p.myRole === 'client_rep' || p.myRole === 'vendor_rep';
+  // The manager and co-manager run the project from here: decisions, commitments at risk and what was prepared.
+  const manages = p.myRole === 'manager' || p.myRole === 'co_manager';
   const managerStep = reading.data?.canManage ? (managerNext(t, reading.data, documents.data ?? []) ?? (plans.data ? plansNext(t, plans.data) : null)) : null;
   const next = managerStep
     ? { title: managerStep.title, why: managerStep.why, go: () => router.push(managerStep.href) }
@@ -309,6 +316,12 @@ export default function Today() {
           </View>
         </Card>
       </Reveal>
+
+      {manages ? (
+        <Reveal order={3}>
+          <TodaySections />
+        </Reveal>
+      ) : null}
 
       <Bento minColumn={phone ? 150 : 250}>
         <BentoItem span={2}>

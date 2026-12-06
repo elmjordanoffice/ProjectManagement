@@ -3,7 +3,7 @@
  * checks as Deputy's real answers, or the journeys would test a path no real answer takes.
  */
 import { describe, expect, it } from 'vitest';
-import { checkProgress, checkTopic, ProgressOutput, renderEvidence, renderTopicInput, TopicOutput, type AiRequest, type TopicInput } from '@almodeer/ai';
+import { checkProgress, checkTopic, ProgressOutput, renderEvidence, renderTopicInput, TopicOutput, type AiRequest, type TopicInput, type TopicItem } from '@almodeer/ai';
 import { DEMO_DAILY } from '../../e2e/fixtures/demo-daily';
 
 const request = (documents: string, instruction: string) => ({ documents, instruction }) as AiRequest<unknown>;
@@ -28,8 +28,8 @@ describe('the end-to-end answers for daily use', () => {
   });
 
   it('choose a topic that passes the checks, in both languages, whatever the meeting', () => {
-    const review = { ref: 'T1', source: 'commitment', name: 'Client review of the design', owners: ['Salma Rahman'], due: '2027-02-28', overdue: true, reasons: ['overdue'], percentComplete: 0, confidence: 'sure', downstream: 16 } as const;
-    const envs = { ref: 'W1', source: 'commitment', name: 'Set up development and test environments', owners: ['Tariq Habib'], due: '2027-02-21', overdue: true, reasons: ['overdue'], percentComplete: 70, confidence: 'likely', downstream: 11 } as const;
+    const review: TopicItem = { ref: 'T1', source: 'commitment', name: 'Client review of the design', owners: ['Salma Rahman'], due: '2027-02-28', overdue: true, reasons: ['overdue'], percentComplete: 0, confidence: 'sure', downstream: 16 };
+    const envs: TopicItem = { ref: 'W1', source: 'commitment', name: 'Set up development and test environments', owners: ['Tariq Habib'], due: '2027-02-21', overdue: true, reasons: ['overdue'], percentComplete: 70, confidence: 'likely', downstream: 11 };
     const meetings: TopicInput[] = [
       { meeting: { with: 'client', who: 'Qamar Health Cluster', meetsOn: '2027-03-12', today: '2027-03-10' }, sections: { waiting: [], owe: [], theyOwe: [review], decisions: [] } },
       { meeting: { with: 'team', who: 'the project team', meetsOn: '2027-03-11', today: '2027-03-10' }, sections: { waiting: [envs], owe: [], theyOwe: [], decisions: [] } },

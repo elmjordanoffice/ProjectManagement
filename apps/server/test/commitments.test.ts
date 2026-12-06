@@ -220,7 +220,7 @@ describe('meeting briefs', () => {
     expect(names('owe')).toContain('Solution design accepted');
     expect(names('theyOwe')).toEqual(['Client review of the design', 'Anonymised test data from the client']);
     const review = brief.sections.theyOwe[0]!;
-    expect(brief.topic).toEqual({ by: 'deputy', state: 'chosen', ref: review.ref, why: TOPIC_WHY, opening: TOPIC_OPENING, outOfDate: false });
+    expect(brief.topic).toEqual({ by: 'deputy', state: 'chosen', ref: review.ref, why: TOPIC_WHY, opening: TOPIC_OPENING, outOfDate: false, handWritten: false });
     expect(brief.canChoose).toBe(true);
   });
 

@@ -111,25 +111,24 @@ export async function readPlan(tx: Tx, projectId: string, myUserId: string): Pro
                                      from project where id = ${projectId} and app.sees_plan(id)`)
   ).rows[0];
   if (!project) return null;
-  const [tasks, links, assignments, people, parties, baseline, manager] = await Promise.all([
-    tx.execute<TaskRow>(sql`select t.id, t.parent_id, t.position, t.name, t.duration, t.mode, t.manual_start::text, t.constraint_type,
-                                   t.constraint_date::text, t.deadline::text, t.percent_complete, t.status, t.notes, t.owed_to_party_id, t.version,
-                                   (select count(*)::int from task_comment c where c.task_id = t.id) as comments
-                            from plan_task t where t.project_id = ${projectId} order by t.parent_id nulls first, t.position, t.created_at`),
-    tx.execute<LinkRow>(sql`select id, predecessor_id, successor_id, type, lag, lag_unit, version from task_link
-                            where project_id = ${projectId} order by created_at, id`),
-    tx.execute<AssignmentRow>(sql`select task_id, person_id, allocation from task_assignment where project_id = ${projectId} order by created_at, id`),
-    tx.execute<PersonRow>(sql`select pe.id, pe.name, pe.role_title, pe.party_id, pa.name as party_name, pa.kind as party_kind, pe.user_id
-                              from person pe join party pa on pa.id = pe.party_id
-                              where pe.project_id = ${projectId}
-                              order by array_position(array['internal','sponsor','client','vendor','partner']::party_kind[], pa.kind), pe.name`),
-    tx.execute<PartyRow>(sql`select id, name, kind from party where project_id = ${projectId}
-                             order by array_position(array['internal','sponsor','client','vendor','partner']::party_kind[], kind), name`),
-    tx.execute<BaselineRow>(sql`select b.saved_at, u.name as saved_by, b.tasks from plan_baseline b left join app_user u on u.id = b.saved_by
-                                where b.project_id = ${projectId} order by b.saved_at desc limit 1`),
-    tx.execute<{ person_id: string }>(sql`select pe.id as person_id from project_member m join person pe on pe.project_id = m.project_id and pe.user_id = m.user_id
-                                          where m.project_id = ${projectId} and m.role = 'manager' limit 1`),
-  ]);
+  // One connection answers one query at a time, so these run in turn.
+  const tasks = await tx.execute<TaskRow>(sql`select t.id, t.parent_id, t.position, t.name, t.duration, t.mode, t.manual_start::text, t.constraint_type,
+                                 t.constraint_date::text, t.deadline::text, t.percent_complete, t.status, t.notes, t.owed_to_party_id, t.version,
+                                 (select count(*)::int from task_comment c where c.task_id = t.id) as comments
+                          from plan_task t where t.project_id = ${projectId} order by t.parent_id nulls first, t.position, t.created_at`);
+  const links = await tx.execute<LinkRow>(sql`select id, predecessor_id, successor_id, type, lag, lag_unit, version from task_link
+                          where project_id = ${projectId} order by created_at, id`);
+  const assignments = await tx.execute<AssignmentRow>(sql`select task_id, person_id, allocation from task_assignment where project_id = ${projectId} order by created_at, id`);
+  const people = await tx.execute<PersonRow>(sql`select pe.id, pe.name, pe.role_title, pe.party_id, pa.name as party_name, pa.kind as party_kind, pe.user_id
+                            from person pe join party pa on pa.id = pe.party_id
+                            where pe.project_id = ${projectId}
+                            order by array_position(array['internal','sponsor','client','vendor','partner']::party_kind[], pa.kind), pe.name`);
+  const parties = await tx.execute<PartyRow>(sql`select id, name, kind from party where project_id = ${projectId}
+                           order by array_position(array['internal','sponsor','client','vendor','partner']::party_kind[], kind), name`);
+  const baseline = await tx.execute<BaselineRow>(sql`select b.saved_at, u.name as saved_by, b.tasks from plan_baseline b left join app_user u on u.id = b.saved_by
+                              where b.project_id = ${projectId} order by b.saved_at desc limit 1`);
+  const manager = await tx.execute<{ person_id: string }>(sql`select pe.id as person_id from project_member m join person pe on pe.project_id = m.project_id and pe.user_id = m.user_id
+                                        where m.project_id = ${projectId} and m.role = 'manager' limit 1`);
   return {
     projectId,
     project,
