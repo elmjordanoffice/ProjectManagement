@@ -9,7 +9,8 @@ Updated 6 December 2026 (Phase 2, commitments and daily use, built and tested en
 - **Owner request, 6 December:** clear page names, a Project plan page first (with the scheduling of MS Project), and task allocation based on Asana and improved. **Built and tested end to end** (report below). It brings forward the schedule from Phase 1b and the workload view from Phase 2.
 - **Phase 1b** (facts to plan) is built and tested end to end (report below). In the tests, hand-written answers stand in for Deputy. Its gate is **not passed** until Deputy drafts and challenges the demo's plan set with the live model, which needs the Anthropic key, and you have read the result.
 - **Phase 2** (commitments and daily use) is built and tested end to end (report below). The three things the PRD asks of it are proven by browser tests: the project manager runs the demo week from the Overview, a team member updates every commitment they own in under a minute, and people prompts reach the project manager alone. In the tests, hand-written answers stand in for Deputy's progress drafts and meeting topics. Its gate is **not passed** until Deputy drafts progress and chooses a brief's topic on the live model, which needs the Anthropic key, and you have read the result.
-- **Next:** with the key, run Phases 1a, 1b and 2 on the live model and agree the thresholds. Then the store gate, and Phase 3.
+- **Phase 3** (living plans) is in progress. The owner chose on 6 December to build it before the store release gate, because the store gate needs the owner's Expo, Apple Developer and Google Play accounts and cannot be built or run from the cloud session.
+- **Next:** finish Phase 3. With the key, run Phases 1a, 1b, 2 and 3 on the live model and agree the thresholds. The store gate follows when the accounts are ready.
 
 The owner can still redirect anything below, and the open decisions can be answered at any point.
 
@@ -304,7 +305,7 @@ Page names here are as they were then; they were renamed on 6 December (Project 
 
 ## In progress
 
-Nothing is half-built. The gates of Phases 1a, 1b and 2 wait on the Anthropic key; after them come the store gate and Phase 3.
+Phase 3, living plans: the design note comes first (`living-plans.md`), then the build. The gates of Phases 1a, 1b and 2 wait on the Anthropic key; the store gate waits on the owner's accounts.
 
 ## Open decisions for the owner
 
@@ -330,6 +331,7 @@ Nothing is half-built. The gates of Phases 1a, 1b and 2 wait on the Anthropic ke
 | **Citations verified by code**, not Claude's citation feature | The citation feature cannot be combined with structured outputs; our verifier checks every quote word for word (`architecture.md` 5.2) |
 | **Icons: Phosphor everywhere**, including native tab icons | One family, MIT licence, no Apple artwork in the product |
 | **Type:** system font for Latin text on every platform; IBM Plex Sans Arabic on web and Android, SF Arabic on Apple platforms; Inter for display moments | The brief asks for each platform's native face; the owner asked to keep the brand fonts, which are used for Arabic and display. Fonts are bundled, not loaded from a CDN |
+| **Phase 3 before the store gate** (owner, 6 December 2026) | The store gate needs native builds, devices and store accounts. From the cloud session, Google's Android downloads and Expo's build service are blocked and there is no emulator, so the native work could be written but not built or run. Phase 3 can be built and tested end to end here |
 | **Hosting recommendation:** one container on AWS in the region nearest the first customer, PostgreSQL on RDS, S3 with KMS | Portable pieces only (`architecture.md` 10). Owner answer 12 asked me to recommend |
 
 ## Known gaps and what they need
