@@ -25,6 +25,7 @@ import {
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
+import { expectUpdated, requireManager } from '../access';
 
 const projectInput = z.object({ projectId: z.uuid() });
 
@@ -47,11 +48,6 @@ export interface CitationView {
 
 export type RunStatus = 'queued' | 'running' | 'succeeded' | 'failed';
 export type RunStep = 'extract' | 'issues' | 'questions' | 'done';
-
-async function requireManager(tx: Tx, projectId: string): Promise<void> {
-  const ok = (await tx.execute<{ ok: boolean }>(sql`select app.manages_project(${projectId}) as ok`)).rows[0]?.ok;
-  if (!ok) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
-}
 
 async function latestRun(tx: Tx, projectId: string, succeeded: boolean): Promise<string | null> {
   const rows = await tx.execute<{ id: string }>(
@@ -83,13 +79,6 @@ async function citationsFor(tx: Tx, type: 'contract_item' | 'finding' | 'questio
     out.set(r.subject_id, list);
   }
   return out;
-}
-
-/** Changes a row only if it is still at the version the person saw; otherwise says it changed elsewhere. */
-async function expectUpdated(tx: Tx, rows: { version: number }[], table: string, id: string): Promise<number> {
-  if (rows[0]) return rows[0].version;
-  const exists = (await tx.execute(sql`select 1 from ${sql.identifier(table)} where id = ${id}`)).rows.length > 0;
-  throw new TRPCError(exists ? { code: 'CONFLICT', message: 'changedElsewhere' } : { code: 'NOT_FOUND', message: 'notFound' });
 }
 
 const reviewInput = z.discriminatedUnion('action', [

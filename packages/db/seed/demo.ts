@@ -7,6 +7,7 @@ import pg from 'pg';
 import { createHash } from 'node:crypto';
 import type { ProjectRole } from '@almodeer/domain';
 import { ANNEX, ANNEX_TITLE, CONTRACT, CONTRACT_TITLE, assemble, type DemoClause } from './contract';
+import { seedPlan } from './plan';
 
 export const DEMO = {
   org: '01a2309e-2400-7474-937c-3092767fea7f',
@@ -35,6 +36,10 @@ export const DEMO = {
     salma: '01a2309e-6a50-704d-afc7-e23dd2ef03bd',
     khalid: '01a2309e-6e38-7e29-bc90-5cc1f451188c',
     rami: '01a2309e-7220-70b5-85f4-955e5c497728',
+    dana: '01a2309e-8a01-7001-8001-0000000000d1',
+    tariq: '01a2309e-8a01-7001-8001-0000000000d2',
+    sami: '01a2309e-8a01-7001-8001-0000000000d3',
+    lina: '01a2309e-8a01-7001-8001-0000000000d4',
   },
 } as const;
 
@@ -57,6 +62,11 @@ const PEOPLE: { id: string; party: string; name: string; title: string; email: s
   { id: DEMO.people.salma, party: DEMO.partyClient, name: 'Salma Rahman', title: 'Director of digital health', email: 'salma@qamar-health.example', user: 'salma' },
   { id: DEMO.people.khalid, party: DEMO.partyClient, name: 'Khalid Mansour', title: 'Procurement manager', email: 'khalid@qamar-health.example', user: null },
   { id: DEMO.people.rami, party: DEMO.partyVendor, name: 'Rami Aoun', title: 'Account manager', email: 'rami@bayan-hosting.example', user: 'rami' },
+  // Team members who are on the plan but have not been invited to Almodeer.
+  { id: DEMO.people.dana, party: DEMO.partyUs, name: 'Dana Yassin', title: 'UX designer', email: 'dana@sarab.example', user: null },
+  { id: DEMO.people.tariq, party: DEMO.partyUs, name: 'Tariq Habib', title: 'Software engineer', email: 'tariq@sarab.example', user: null },
+  { id: DEMO.people.sami, party: DEMO.partyUs, name: 'Sami Odeh', title: 'Integration engineer', email: 'sami@sarab.example', user: null },
+  { id: DEMO.people.lina, party: DEMO.partyUs, name: 'Lina Farouk', title: 'Test lead', email: 'lina@sarab.example', user: null },
 ];
 
 function passageId(documentId: string, ordinal: number): string {
@@ -98,6 +108,10 @@ const AUDITED = [
   ['membership', 'membership_audit'],
   ['project_member', 'project_member_audit'],
   ['invitation', 'invitation_audit'],
+  ['plan_task', 'plan_task_audit'],
+  ['task_link', 'task_link_audit'],
+  ['task_assignment', 'task_assignment_audit'],
+  ['task_comment', 'task_comment_audit'],
 ] as const;
 
 /** Replaces the demo organisation and its users. Safe to run repeatedly. */
@@ -163,6 +177,21 @@ export async function seedDemo(ownerUrl: string): Promise<void> {
       clauses: ANNEX,
       roles: ['team', 'sponsor'],
       parties: [DEMO.partyClient, DEMO.partyVendor],
+    });
+    await seedPlan(client, {
+      org: DEMO.org,
+      project: DEMO.project,
+      createdBy: DEMO.users.layla.id,
+      people: {
+        layla: DEMO.people.layla,
+        hana: DEMO.people.hana,
+        yousef: DEMO.people.yousef,
+        dana: DEMO.people.dana,
+        tariq: DEMO.people.tariq,
+        sami: DEMO.people.sami,
+        lina: DEMO.people.lina,
+        rami: DEMO.people.rami,
+      },
     });
     // Seeding is setup, not activity: the audit trail starts empty for the demo.
     await client.query('delete from audit_event where org_id = $1', [DEMO.org]);

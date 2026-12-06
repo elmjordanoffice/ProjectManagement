@@ -34,6 +34,8 @@ function fromDatabase(error: unknown): TRPCError | null {
       return new TRPCError({ code: 'BAD_REQUEST', message: 'invalid' });
     case '23505':
       return new TRPCError({ code: 'CONFLICT', message: 'duplicate' });
+    case '40001':
+      return new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
     default:
       return null;
   }

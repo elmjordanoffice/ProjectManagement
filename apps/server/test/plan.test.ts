@@ -1,0 +1,390 @@
+/**
+ * The Project plan and Tasks through the API, as the app uses them: reading the computed
+ * schedule, editing it the way MS Project does, progress, comments, workload and live updates.
+ */
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createPool, DEMO } from '@almodeer/db';
+import { planId } from '../../../packages/db/seed/plan';
+import { prepareTestDatabase } from '../../../packages/db/test/harness';
+import { createApp } from '../src/app';
+import { loadEnv } from '../src/env';
+import { baseEnv, client as clientFor, code, message, signIn as signInTo } from './helpers';
+
+let pools: { app: pg.Pool; auth: pg.Pool };
+let created: ReturnType<typeof createApp>;
+const TODAY = '2027-03-10';
+
+beforeAll(async () => {
+  await prepareTestDatabase();
+  pools = { app: createPool(baseEnv.DATABASE_URL), auth: createPool(baseEnv.AUTH_DATABASE_URL) };
+  created = createApp(loadEnv({ ...baseEnv, ALMODEER_TODAY: TODAY }), pools);
+}, 60_000);
+
+afterAll(async () => {
+  await created?.events.stop();
+  await pools?.app.end();
+  await pools?.auth.end();
+});
+
+const cookies = new Map<string, string>();
+async function as(user: keyof typeof DEMO.users) {
+  const email = DEMO.users[user].email;
+  if (!cookies.has(email)) cookies.set(email, await signInTo(created.app, email));
+  return clientFor(created.app, cookies.get(email)!);
+}
+
+type Api = Awaited<ReturnType<typeof as>>;
+const plan = (api: Api) => api.plan.get.query({ projectId: DEMO.project });
+const taskIn = async (api: Api, key: string) => (await plan(api)).tasks.find((t) => t.id === planId(key))!;
+
+async function refusal(promise: Promise<unknown>): Promise<{ code: string | undefined; message: string | undefined }> {
+  try {
+    await promise;
+  } catch (e) {
+    return { code: code(e), message: message(e) };
+  }
+  throw new Error('expected a refusal');
+}
+
+describe('reading the plan', () => {
+  it('computes the demo schedule from the links and durations', async () => {
+    const p = await plan(await as('layla'));
+    expect(p.canEdit).toBe(true);
+    expect(p.today).toBe(TODAY);
+    expect(p.tasks).toHaveLength(34);
+    expect(p.projectStart).toBe('2027-01-10');
+    expect(p.projectFinish).toBe('2027-09-26');
+    expect(p.issues).toEqual([]);
+    const byKey = (key: string) => p.tasks.find((t) => t.id === planId(key))!;
+    expect(byKey('m6')).toMatchObject({ milestone: true, start: '2027-08-22', deadline: '2027-08-31', deadlineMissed: false, critical: true });
+    expect(byKey('sdd')).toMatchObject({ row: 7, predecessors: '6SS+5d', critical: true });
+    expect(byKey('envs').predecessors).toBe('7FS-5d');
+    expect(byKey('design')).toMatchObject({ summary: true, wbs: '2', assignees: [] });
+    // The baseline was saved before the integration estimate grew from 35 to 40 days.
+    expect(byKey('his').variance).toEqual({ startDays: 0, finishDays: 5 });
+    expect(p.people.map((x) => x.name)).toContain('Tariq Habib');
+  });
+
+  it('says what each task waits for', async () => {
+    const p = await plan(await as('layla'));
+    const review = p.tasks.find((t) => t.id === planId('review'))!;
+    expect(review.ready).toBe(false);
+    expect(review.waitingOn.sort()).toEqual([planId('sdd'), planId('ux')].sort());
+    expect(p.tasks.find((t) => t.id === planId('sponsor'))!.ready).toBe(true);
+  });
+
+  it('the team and the sponsor see it but cannot change it; the client and the owner without a project role do not see it', async () => {
+    const yousef = await plan(await as('yousef'));
+    expect(yousef.canEdit).toBe(false);
+    expect(yousef.myPersonId).toBe(DEMO.people.yousef);
+    expect((await plan(await as('omar'))).canEdit).toBe(false);
+    for (const user of ['salma', 'rami', 'faris'] as const) {
+      expect([user, (await refusal(plan(await as(user)))).code]).toEqual([user, 'FORBIDDEN']);
+    }
+  });
+});
+
+describe('editing the plan', () => {
+  it('lengthening a critical task moves everything after it, and the project finish', async () => {
+    const api = await as('layla');
+    const review = await taskIn(api, 'review');
+    await api.plan.updateTask.mutate({ taskId: review.id, version: review.version, duration: 12 });
+    const p = await plan(api);
+    expect(p.tasks.find((t) => t.id === planId('m2'))!.start).toBe('2027-03-02');
+    expect(p.projectFinish).toBe('2027-09-28');
+    await api.plan.updateTask.mutate({ taskId: review.id, version: review.version + 1, duration: 10 });
+    expect((await plan(api)).projectFinish).toBe('2027-09-26');
+  });
+
+  it('refuses a change made against an old version, and a change from someone who cannot edit', async () => {
+    const api = await as('layla');
+    const ux = await taskIn(api, 'ux');
+    await api.plan.updateTask.mutate({ taskId: ux.id, version: ux.version, name: 'UX design and prototype' });
+    expect(await refusal(api.plan.updateTask.mutate({ taskId: ux.id, version: ux.version, name: 'Stale' }))).toEqual({ code: 'CONFLICT', message: 'changedElsewhere' });
+    const yousef = await as('yousef');
+    expect((await refusal(yousef.plan.updateTask.mutate({ taskId: ux.id, version: ux.version + 1, name: 'Mine' }))).code).toBe('FORBIDDEN');
+  });
+
+  it('moving a task sets "start no earlier than", as dragging does in MS Project', async () => {
+    const api = await as('layla');
+    const envs = await taskIn(api, 'envs');
+    await api.plan.updateTask.mutate({ taskId: envs.id, version: envs.version, start: '2027-02-19' });
+    const moved = await taskIn(api, 'envs');
+    // 19 February 2027 is a Friday, outside the Sunday-to-Thursday week: it starts the next working day.
+    expect(moved).toMatchObject({ constraint: { type: 'SNET', date: '2027-02-21' }, start: '2027-02-21' });
+    await api.plan.updateTask.mutate({ taskId: envs.id, version: moved.version, constraint: { type: 'ASAP', date: null } });
+    expect((await taskIn(api, 'envs')).start).toBe('2027-02-08');
+  });
+
+  it('a manual task keeps its dates when its links would move it, and says so', async () => {
+    const api = await as('layla');
+    const ux = await taskIn(api, 'ux');
+    await api.plan.updateTask.mutate({ taskId: ux.id, version: ux.version, mode: 'manual', start: '2027-01-18' });
+    const p = await plan(api);
+    const manual = p.tasks.find((t) => t.id === ux.id)!;
+    expect(manual).toMatchObject({ mode: 'manual', start: '2027-01-18' });
+    expect(p.issues).toContainEqual(expect.objectContaining({ code: 'link_conflict', taskId: ux.id }));
+    await api.plan.updateTask.mutate({ taskId: ux.id, version: manual.version, mode: 'auto' });
+    expect((await plan(api)).issues).toEqual([]);
+  });
+
+  it('a summary task rolls up: its dates and length cannot be set', async () => {
+    const api = await as('layla');
+    const design = await taskIn(api, 'design');
+    expect(await refusal(api.plan.updateTask.mutate({ taskId: design.id, version: design.version, duration: 5 }))).toEqual({ code: 'BAD_REQUEST', message: 'summaryRollsUp' });
+    await api.plan.updateTask.mutate({ taskId: design.id, version: design.version, name: 'Design phase' });
+  });
+
+  it('adds a task after another, indents it, outdents it, moves it and deletes it', async () => {
+    const api = await as('layla');
+    const { id } = await api.plan.addTask.mutate({ projectId: DEMO.project, name: 'Accessibility review', afterTaskId: planId('ux'), duration: 3 });
+    let p = await plan(api);
+    let added = p.tasks.find((t) => t.id === id)!;
+    const ux = p.tasks.find((t) => t.id === planId('ux'))!;
+    expect(added).toMatchObject({ row: ux.row + 1, wbs: '2.4', parentId: planId('design'), duration: 3 });
+
+    await api.plan.indent.mutate({ taskId: id, version: added.version });
+    p = await plan(api);
+    added = p.tasks.find((t) => t.id === id)!;
+    expect(added).toMatchObject({ parentId: planId('ux'), wbs: '2.3.1' });
+    expect(p.tasks.find((t) => t.id === planId('ux'))!.summary).toBe(true);
+
+    await api.plan.outdent.mutate({ taskId: id, version: added.version });
+    p = await plan(api);
+    added = p.tasks.find((t) => t.id === id)!;
+    expect(added).toMatchObject({ parentId: planId('design'), wbs: '2.4' });
+    expect(p.tasks.find((t) => t.id === planId('ux'))!.summary).toBe(false);
+
+    await api.plan.move.mutate({ taskId: id, version: added.version, direction: 'up' });
+    p = await plan(api);
+    added = p.tasks.find((t) => t.id === id)!;
+    expect(added.wbs).toBe('2.3');
+    expect(p.tasks.find((t) => t.id === planId('ux'))!.wbs).toBe('2.4');
+
+    await api.plan.deleteTask.mutate({ taskId: id, version: added.version });
+    p = await plan(api);
+    expect(p.tasks).toHaveLength(34);
+    expect(p.tasks.find((t) => t.id === planId('ux'))!.wbs).toBe('2.3');
+  });
+
+  it('outdenting a task takes the tasks below it at its level along, as MS Project does', async () => {
+    const api = await as('layla');
+    // A small phase of its own at the end of the plan, so the demo plan is left as it was.
+    const phase = await api.plan.addTask.mutate({ projectId: DEMO.project, name: 'Lessons learned' });
+    const ids: string[] = [];
+    for (const name of ['Gather feedback', 'Hold the review', 'Publish the lessons']) {
+      ids.push((await api.plan.addTask.mutate({ projectId: DEMO.project, name, parentId: phase.id })).id);
+    }
+    const [gather, hold, publish] = ids as [string, string, string];
+    const holdTask = (await plan(api)).tasks.find((t) => t.id === hold)!;
+    await api.plan.outdent.mutate({ taskId: hold, version: holdTask.version });
+    let p = await plan(api);
+    const find = (id: string) => p.tasks.find((t) => t.id === id)!;
+    expect(find(gather).parentId).toBe(phase.id);
+    expect(find(hold)).toMatchObject({ parentId: null, summary: true });
+    expect(find(publish).parentId).toBe(hold);
+    // The rows keep their order on screen.
+    expect([find(phase.id).row, find(gather).row, find(hold).row, find(publish).row]).toEqual([35, 36, 37, 38]);
+
+    // Linking a task to its own summary task makes no sense: indenting removes such a link.
+    await api.plan.addLink.mutate({ predecessorId: gather, successorId: publish });
+    const publishTask = find(publish);
+    await api.plan.outdent.mutate({ taskId: publish, version: publishTask.version });
+    p = await plan(api);
+    expect(find(hold).summary).toBe(false);
+    const again = find(hold);
+    const result = await api.plan.indent.mutate({ taskId: hold, version: again.version });
+    expect(result.removedLinks).toBe(0);
+    p = await plan(api);
+    expect(find(hold).parentId).toBe(phase.id);
+
+    for (const id of [publish, hold, phase.id]) {
+      const t = (await plan(api)).tasks.find((x) => x.id === id);
+      if (t) await api.plan.deleteTask.mutate({ taskId: id, version: t.version });
+    }
+    expect((await plan(api)).tasks).toHaveLength(34);
+  });
+
+  it('the plan reports links that a summary task makes meaningless, and indenting removes a link to its own summary', async () => {
+    const api = await as('layla');
+    const phase = await api.plan.addTask.mutate({ projectId: DEMO.project, name: 'Close-out checks' });
+    const first = await api.plan.addTask.mutate({ projectId: DEMO.project, name: 'Check the archive', afterTaskId: phase.id });
+    await api.plan.addLink.mutate({ predecessorId: phase.id, successorId: first.id });
+    const firstTask = (await plan(api)).tasks.find((t) => t.id === first.id)!;
+    const result = await api.plan.indent.mutate({ taskId: first.id, version: firstTask.version });
+    expect(result.removedLinks).toBe(1);
+    const p = await plan(api);
+    expect(p.links.some((l) => l.successorId === first.id)).toBe(false);
+    expect(p.issues).toEqual([]);
+    await api.plan.deleteTask.mutate({ taskId: phase.id, version: p.tasks.find((t) => t.id === phase.id)!.version });
+    expect((await plan(api)).tasks).toHaveLength(34);
+  });
+});
+
+describe('links', () => {
+  it('adds, changes and removes a link, and refuses loops and summary tasks', async () => {
+    const api = await as('layla');
+    const { id } = await api.plan.addLink.mutate({ predecessorId: planId('handbook'), successorId: planId('handover'), type: 'FS', lag: 2, lagUnit: 'd' });
+    let link = (await plan(api)).links.find((l) => l.id === id)!;
+    expect(link).toMatchObject({ type: 'FS', lag: 2 });
+    await api.plan.updateLink.mutate({ linkId: id, version: link.version, type: 'SS', lag: 50, lagUnit: '%' });
+    link = (await plan(api)).links.find((l) => l.id === id)!;
+    expect(link).toMatchObject({ type: 'SS', lag: 50, lagUnit: '%' });
+    await api.plan.removeLink.mutate({ linkId: id });
+    expect((await plan(api)).links.find((l) => l.id === id)).toBeUndefined();
+
+    expect(await refusal(api.plan.addLink.mutate({ predecessorId: planId('handover'), successorId: planId('kickoff') }))).toEqual({ code: 'BAD_REQUEST', message: 'wouldLoop' });
+    expect(await refusal(api.plan.addLink.mutate({ predecessorId: planId('design'), successorId: planId('booking') }))).toEqual({ code: 'BAD_REQUEST', message: 'summaryLink' });
+    expect((await refusal((await as('yousef')).plan.addLink.mutate({ predecessorId: planId('handbook'), successorId: planId('handover') }))).code).toBe('FORBIDDEN');
+  });
+
+  it('sets predecessors from MS Project notation, and says what is wrong with a bad entry', async () => {
+    const api = await as('layla');
+    const p = await plan(api);
+    const row = (key: string) => p.tasks.find((t) => t.id === planId(key))!.row;
+    const handover = planId('handover');
+    expect(await api.plan.setPredecessors.mutate({ taskId: handover, text: `${row('hypercare')}, ${row('handbook')}FF+2d` })).toEqual({ ok: true });
+    expect((await taskIn(api, 'handover')).predecessors).toBe(`${row('hypercare')}, ${row('handbook')}FF+2d`);
+    expect(await api.plan.setPredecessors.mutate({ taskId: handover, text: `${row('hypercare')}` })).toEqual({ ok: true });
+    expect((await plan(api)).links.filter((l) => l.successorId === handover)).toHaveLength(1);
+
+    expect(await api.plan.setPredecessors.mutate({ taskId: handover, text: '3XX' })).toEqual({ ok: false, error: 'syntax', at: '3XX' });
+    expect(await api.plan.setPredecessors.mutate({ taskId: handover, text: '999' })).toEqual({ ok: false, error: 'unknown_row', at: '999' });
+    expect(await api.plan.setPredecessors.mutate({ taskId: planId('kickoff'), text: `${row('handover')}` })).toEqual({ ok: false, error: 'loop', at: String(row('handover')) });
+    expect(await api.plan.setPredecessors.mutate({ taskId: handover, text: `${row('design')}` })).toEqual({ ok: false, error: 'summary', at: String(row('design')) });
+  });
+});
+
+describe('assigning and workload', () => {
+  it('assigns people with an allocation and shows who is already busy', async () => {
+    const api = await as('layla');
+    const busy = await api.plan.busy.query({ taskId: planId('results') });
+    const tariq = busy.find((b) => b.personId === DEMO.people.tariq)!;
+    // Tariq builds appointment booking over the same weeks.
+    expect(tariq.peakPercent).toBe(100);
+    await api.plan.assign.mutate({ taskId: planId('results'), assignees: [{ personId: DEMO.people.sami, allocation: 50 }, { personId: DEMO.people.tariq, allocation: 50 }] });
+    expect((await taskIn(api, 'results')).assignees).toEqual(
+      expect.arrayContaining([{ personId: DEMO.people.sami, allocation: 50 }, { personId: DEMO.people.tariq, allocation: 50 }]),
+    );
+    await api.plan.assign.mutate({ taskId: planId('results'), assignees: [{ personId: DEMO.people.tariq, allocation: 100 }] });
+    expect((await taskIn(api, 'results')).assignees).toEqual([{ personId: DEMO.people.tariq, allocation: 100 }]);
+    expect((await refusal(api.plan.assign.mutate({ taskId: planId('build'), assignees: [] }))).message).toBe('summaryRollsUp');
+  });
+
+  it('counts workload in working days and flags the overload', async () => {
+    const view = await (await as('layla')).tasks.workload.query({ projectId: DEMO.project, from: '2027-03-14', weeks: 4 });
+    expect(view.scope).toBe('everyone');
+    expect(view.weeks.map((w) => w.start)).toEqual(['2027-03-14', '2027-03-21', '2027-03-28', '2027-04-04']);
+    expect(view.weeks[0]!.workdays).toBe(5);
+    const tariq = view.people.find((p) => p.personId === DEMO.people.tariq)!;
+    // Booking all week, and results from Monday: nine days of work in five, two tasks at once on four of them.
+    expect(tariq.cells[0]).toMatchObject({ assignedDays: 9, capacityDays: 5, percent: 180, peakPercent: 200 });
+  });
+
+  it('a team member sees only their own load; the sponsor sees none', async () => {
+    const mine = await (await as('yousef')).tasks.workload.query({ projectId: DEMO.project });
+    expect(mine.scope).toBe('mine');
+    expect(mine.people.map((p) => p.personId)).toEqual([DEMO.people.yousef]);
+    expect((await refusal((await as('omar')).tasks.workload.query({ projectId: DEMO.project }))).code).toBe('FORBIDDEN');
+  });
+});
+
+describe('progress, comments and history', () => {
+  it('a person on a task updates its progress; others are refused', async () => {
+    const yousef = await as('yousef');
+    const sdd = await taskIn(yousef, 'sdd');
+    await yousef.tasks.updateProgress.mutate({ taskId: sdd.id, version: sdd.version, status: 'done' });
+    expect(await taskIn(yousef, 'sdd')).toMatchObject({ status: 'done', percentComplete: 100 });
+    const booking = await taskIn(yousef, 'booking');
+    expect((await refusal(yousef.tasks.updateProgress.mutate({ taskId: booking.id, version: booking.version, percent: 10 }))).code).toBe('FORBIDDEN');
+    expect(await refusal(yousef.tasks.updateProgress.mutate({ taskId: sdd.id, version: sdd.version, percent: 10 }))).toEqual({ code: 'CONFLICT', message: 'changedElsewhere' });
+    // The review now waits only on the UX work.
+    expect((await taskIn(yousef, 'review')).waitingOn).toEqual([planId('ux')]);
+  });
+
+  it('anyone who sees the plan comments; only the author deletes', async () => {
+    const omar = await as('omar');
+    const { id } = await omar.tasks.addComment.mutate({ taskId: planId('m2'), body: 'Please share the design a week early.' });
+    const yousef = await as('yousef');
+    expect((await yousef.tasks.comments.query({ taskId: planId('m2') })).map((c) => [c.body, c.mine, c.authorName])).toEqual([
+      ['Please share the design a week early.', false, 'Omar Saleh'],
+    ]);
+    expect((await refusal(yousef.tasks.deleteComment.mutate({ commentId: id }))).code).toBe('NOT_FOUND');
+    await omar.tasks.editComment.mutate({ commentId: id, body: 'Please share the design five days early.' });
+    expect((await taskIn(yousef, 'm2')).commentCount).toBe(1);
+    await omar.tasks.deleteComment.mutate({ commentId: id });
+    expect(await yousef.tasks.comments.query({ taskId: planId('m2') })).toEqual([]);
+    expect((await refusal((await as('salma')).tasks.addComment.mutate({ taskId: planId('m2'), body: 'Hello' }))).code).not.toBeUndefined();
+  });
+
+  it('shows who changed what on a task, by kind of change', async () => {
+    const history = await (await as('yousef')).tasks.history.query({ taskId: planId('sdd') });
+    expect(history[0]).toMatchObject({ actorName: 'Yousef Karim', changes: ['progress'] });
+    const ux = await (await as('yousef')).tasks.history.query({ taskId: planId('ux') });
+    expect(ux.some((h) => h.changes.includes('name') && h.actorName === 'Layla Haddad')).toBe(true);
+  });
+
+  it('saving a baseline clears the variance', async () => {
+    const api = await as('layla');
+    await api.plan.saveBaseline.mutate({ projectId: DEMO.project });
+    const p = await plan(api);
+    expect(p.tasks.find((t) => t.id === planId('his'))!.variance).toEqual({ startDays: 0, finishDays: 0 });
+    expect(p.baseline?.savedBy).toBe('Layla Haddad');
+  });
+
+  it('changing the working week reschedules the plan', async () => {
+    const api = await as('layla');
+    const before = await plan(api);
+    await api.plan.setCalendar.mutate({ projectId: DEMO.project, version: before.calendar.version, workingWeekdays: [0, 1, 2, 3, 4], holidays: ['2027-02-22'] });
+    const after = await plan(api);
+    expect(after.calendar.holidays).toEqual(['2027-02-22']);
+    expect(after.projectFinish > before.projectFinish).toBe(true);
+    await api.plan.setCalendar.mutate({ projectId: DEMO.project, version: after.calendar.version, workingWeekdays: [0, 1, 2, 3, 4], holidays: [] });
+  });
+});
+
+describe('live updates', () => {
+  async function open(user: keyof typeof DEMO.users, org: string = DEMO.org) {
+    await as(user);
+    return created.app.fetch(
+      new Request(`http://localhost:8787/api/projects/${DEMO.project}/events?org=${org}`, { headers: { cookie: cookies.get(DEMO.users[user].email)! } }),
+    );
+  }
+
+  async function readUntil(reader: ReadableStreamDefaultReader<Uint8Array>, pattern: RegExp): Promise<string> {
+    const decoder = new TextDecoder();
+    let text = '';
+    const deadline = Date.now() + 5000;
+    while (!pattern.test(text)) {
+      if (Date.now() > deadline) throw new Error(`timed out waiting for ${pattern}; got ${text}`);
+      const { value, done } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+    }
+    return text;
+  }
+
+  it('tells everyone with the plan open when it changes, and who else is looking', async () => {
+    const res = await open('yousef');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toMatch(/text\/event-stream/);
+    const reader = res.body!.getReader();
+    const first = await readUntil(reader, /event: presence[\s\S]*Yousef Karim/);
+    expect(first.indexOf('event: ready')).toBe(0);
+    const api = await as('layla');
+    const ux = await taskIn(api, 'ux');
+    await api.plan.updateTask.mutate({ taskId: ux.id, version: ux.version, notes: 'Prototype reviewed with the client' });
+    const next = await readUntil(reader, /event: plan/);
+    // Only that something changed: the change itself is fetched with the person's own access.
+    expect(next).not.toMatch(/Prototype/);
+    await reader.cancel();
+  });
+
+  it('refuses people who do not see the plan, and anyone not signed in', async () => {
+    expect((await open('salma')).status).toBe(403);
+    expect((await open('layla', '01a2309f-0000-7000-8000-000000000001')).status).toBe(403);
+    const anonymous = await created.app.fetch(new Request(`http://localhost:8787/api/projects/${DEMO.project}/events?org=${DEMO.org}`));
+    expect(anonymous.status).toBe(401);
+  });
+});

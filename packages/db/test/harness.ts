@@ -19,6 +19,9 @@ export const OTHER = {
   finding: '01a2309f-0000-7000-8000-00000000000a',
   question: '01a2309f-0000-7000-8000-00000000000b',
   job: '01a2309f-0000-7000-8000-00000000000c',
+  person: '01a2309f-0000-7000-8000-00000000000d',
+  taskA: '01a2309f-0000-7000-8000-00000000000e',
+  taskB: '01a2309f-0000-7000-8000-00000000000f',
 } as const;
 
 /** A reading of the demo contract written by the test harness (not by Deputy), so access rules have rows to act on. */
@@ -94,8 +97,8 @@ export async function prepareTestDatabase(): Promise<void> {
     await c.query("insert into project (id, org_id, name, code) values ($1, $2, 'Other project', 'OTH')", [OTHER.project, OTHER.org]);
     await c.query("insert into party (id, org_id, project_id, name, kind) values ($1, $2, $3, 'Other Co', 'internal')", [OTHER.party, OTHER.org, OTHER.project]);
     await c.query(
-      "insert into person (id, org_id, project_id, party_id, name) values (app.uuidv7(), $1, $2, $3, 'Other person')",
-      [OTHER.org, OTHER.project, OTHER.party],
+      "insert into person (id, org_id, project_id, party_id, name) values ($4, $1, $2, $3, 'Other person')",
+      [OTHER.org, OTHER.project, OTHER.party, OTHER.person],
     );
     await c.query(
       "insert into project_member (id, org_id, project_id, user_id, role, party_id) values (app.uuidv7(), $1, $2, $3, 'manager', $4)",
@@ -115,6 +118,7 @@ export async function prepareTestDatabase(): Promise<void> {
       [OTHER.invitation, OTHER.org, OTHER.pm.id],
     );
     await insertReading(c, OTHER, OTHER.org, OTHER.project, OTHER.doc, OTHER.passage, 'Secret clause.', OTHER.pm.id);
+    await insertPlan(c);
     const p = await c.query('select id, text from passage where document_id = $1 and length(text) > 40 order by ordinal limit 1', [DEMO.docContract]);
     READING.passage = p.rows[0].id;
     READING.quote = (p.rows[0].text as string).slice(0, 30);
@@ -126,6 +130,27 @@ export async function prepareTestDatabase(): Promise<void> {
   } finally {
     await c.end();
   }
+}
+
+/** A two-task plan for the other organisation, so the plan's isolation checks have rows to miss. */
+async function insertPlan(c: pg.Client): Promise<void> {
+  for (const [id, name, position] of [[OTHER.taskA, 'Other task A', 0], [OTHER.taskB, 'Other task B', 1024]] as const) {
+    await c.query('insert into plan_task (id, org_id, project_id, position, name, duration, created_by) values ($1, $2, $3, $4, $5, 3, $6)', [
+      id, OTHER.org, OTHER.project, position, name, OTHER.pm.id,
+    ]);
+  }
+  await c.query('insert into task_link (id, org_id, project_id, predecessor_id, successor_id) values (app.uuidv7(), $1, $2, $3, $4)', [
+    OTHER.org, OTHER.project, OTHER.taskA, OTHER.taskB,
+  ]);
+  await c.query('insert into task_assignment (id, org_id, project_id, task_id, person_id) values (app.uuidv7(), $1, $2, $3, $4)', [
+    OTHER.org, OTHER.project, OTHER.taskA, OTHER.person,
+  ]);
+  await c.query("insert into task_comment (id, org_id, project_id, task_id, author_id, body) values (app.uuidv7(), $1, $2, $3, $4, 'Other comment')", [
+    OTHER.org, OTHER.project, OTHER.taskA, OTHER.pm.id,
+  ]);
+  await c.query("insert into plan_baseline (id, org_id, project_id, saved_by, tasks) values (app.uuidv7(), $1, $2, $3, '{}')", [
+    OTHER.org, OTHER.project, OTHER.pm.id,
+  ]);
 }
 
 export type Role = 'app' | 'auth' | 'owner';
@@ -196,6 +221,11 @@ export const TENANT_TABLES = [
   'citation',
   'extraction_rejection',
   'job',
+  'plan_task',
+  'task_link',
+  'task_assignment',
+  'task_comment',
+  'plan_baseline',
 ] as const;
 
 export function orgColumn(table: (typeof TENANT_TABLES)[number]): string {

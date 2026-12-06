@@ -11,7 +11,7 @@ const pools = { app: createPool(env.DATABASE_URL), auth: createPool(env.AUTH_DAT
 for (const [name, pool] of Object.entries(pools)) {
   pool.on('error', (error: Error & { code?: string }) => log('warn', 'db.idle_connection_lost', { pool: name, code: error.code }));
 }
-const { app, worker } = createApp(env, pools);
+const { app, worker, events } = createApp(env, pools);
 if (env.ALMODEER_WORKER === '1') worker.start();
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
@@ -20,8 +20,7 @@ const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
 
 const shutdown = () => {
   server.close();
-  void worker
-    .stop()
+  void Promise.all([worker.stop(), events.stop()])
     .then(() => Promise.all([pools.app.end(), pools.auth.end()]))
     .then(() => process.exit(0));
 };

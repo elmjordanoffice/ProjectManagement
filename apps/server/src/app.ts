@@ -6,7 +6,8 @@ import { trpcServer } from '@hono/trpc-server';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type pg from 'pg';
-import { createDb, DEMO } from '@almodeer/db';
+import { createDb, DEMO, sql, withContext } from '@almodeer/db';
+import { streamSSE } from 'hono/streaming';
 import { aiFromEnv, type AiSetup } from '@almodeer/ai';
 import { createAuth } from './auth';
 import type { Env } from './env';
@@ -14,6 +15,7 @@ import { LocalEncryptedStore, type FileStore } from './files';
 import { appRouter } from './router';
 import { fileRoutes } from './uploads';
 import { Worker } from './worker';
+import { PlanEvents } from './live';
 
 export const ORG_HEADER = 'x-almodeer-org';
 
@@ -33,6 +35,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   const fromEnv = aiFromEnv(process.env);
   const ai = options.ai ?? (() => fromEnv);
   const worker = new Worker(db, files, ai);
+  const events = new PlanEvents(pools.app);
   const app = new Hono();
 
   app.use(
@@ -77,6 +80,37 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   };
   app.route('/', fileRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));
 
+  // Live updates for an open plan, as server-sent events. A browser's EventSource cannot send
+  // headers, so the organisation comes in the query string; access is checked like any other read,
+  // and again every minute, so someone taken off the project stops hearing about it.
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  app.get('/api/projects/:projectId/events', async (c) => {
+    const s = await auth.api.getSession({ headers: c.req.raw.headers });
+    if (!s) return c.json({ error: 'signInRequired' }, 401);
+    const projectId = c.req.param('projectId');
+    const orgId = c.req.query('org') ?? '';
+    if (!UUID.test(projectId) || !UUID.test(orgId)) return c.json({ error: 'invalid' }, 400);
+    const sees = () =>
+      withContext(db, { userId: s.user.id, orgId }, async (tx) => (await tx.execute<{ ok: boolean }>(sql`select app.sees_plan(${projectId}) as ok`)).rows[0]?.ok === true);
+    if (!(await sees())) return c.json({ error: 'notAllowed' }, 403);
+    return streamSSE(c, async (stream) => {
+      await stream.writeSSE({ event: 'ready', data: '{}' });
+      const unsubscribe = await events.subscribe(orgId, projectId, { userId: s.user.id, name: s.user.name }, (event, data) => {
+        void stream.writeSSE({ event, data: JSON.stringify(data) });
+      });
+      stream.onAbort(unsubscribe);
+      let beats = 0;
+      while (!stream.aborted && !stream.closed) {
+        await stream.sleep(25_000);
+        if (stream.aborted || stream.closed) break;
+        // Every minute or so, check the person still sees the plan.
+        if (++beats % 2 === 0 && !(await sees().catch(() => false))) break;
+        await stream.write(': still here\n\n');
+      }
+      unsubscribe();
+    });
+  });
+
   app.use(
     '/trpc/*',
     trpcServer({
@@ -104,5 +138,5 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
     app.get('*', async (c) => c.html(await readFile(path.join(root, 'index.html'), 'utf8')));
   }
 
-  return { app, auth, worker };
+  return { app, auth, worker, events };
 }

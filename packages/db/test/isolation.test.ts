@@ -53,7 +53,7 @@ describe('tenant isolation', () => {
     await app.as(U.layla.id, DEMO.org, async (q) => {
       expect(await count(q, 'select count(*) as n from project')).toBe(1);
       expect(await count(q, 'select count(*) as n from party')).toBe(3);
-      expect(await count(q, 'select count(*) as n from person')).toBe(7);
+      expect(await count(q, 'select count(*) as n from person')).toBe(11);
       expect(await count(q, 'select count(*) as n from project_member')).toBe(6);
       expect(await count(q, 'select count(*) as n from membership')).toBe(9);
     });
@@ -62,7 +62,7 @@ describe('tenant isolation', () => {
       [U.layla.id, DEMO.org],
     ] as const) {
       await app.as(user, org, async (q) => {
-        for (const table of ['extraction_run', 'contract_item', 'finding', 'question', 'extraction_rejection', 'job']) {
+        for (const table of ['extraction_run', 'contract_item', 'finding', 'question', 'extraction_rejection', 'job', 'plan_baseline']) {
           expect([table, await count(q, `select count(*) as n from ${table}`)]).toEqual([table, 1]);
         }
         expect(await count(q, 'select count(*) as n from citation')).toBe(3);

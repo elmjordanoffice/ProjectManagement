@@ -11,6 +11,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  smallint,
   text,
   timestamp,
   uuid,
@@ -52,6 +53,11 @@ export const findingStatus = pgEnum('finding_status', FINDING_STATUSES);
 export const questionStatus = pgEnum('question_status', QUESTION_STATUSES);
 export const runStatus = pgEnum('run_status', ['queued', 'running', 'succeeded', 'failed']);
 export const jobStatus = pgEnum('job_status', ['queued', 'running', 'done', 'failed']);
+export const scheduleMode = pgEnum('schedule_mode', ['auto', 'manual']);
+export const constraintType = pgEnum('constraint_type', ['ASAP', 'ALAP', 'SNET', 'SNLT', 'FNET', 'FNLT', 'MSO', 'MFO']);
+export const linkType = pgEnum('link_type', ['FS', 'SS', 'FF', 'SF']);
+export const lagUnit = pgEnum('lag_unit', ['d', '%']);
+export const taskStatus = pgEnum('task_status', ['not_started', 'in_progress', 'done']);
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const timestamps = {
@@ -96,6 +102,9 @@ export const project = pgTable('project', {
   finishesOn: date('finishes_on', { mode: 'string' }),
   currency: char('currency', { length: 3 }).notNull().default('SAR'),
   deputyAuthority: deputyAuthority('deputy_authority').notNull().default('suggest'),
+  workingWeekdays: smallint('working_weekdays').array().notNull().default(sql`'{0,1,2,3,4}'`),
+  holidays: date('holidays', { mode: 'string' }).array().notNull().default(sql`'{}'`),
+  timeZone: text('time_zone').notNull().default('Asia/Riyadh'),
   ...versioned,
 });
 
@@ -314,4 +323,66 @@ export const job = pgTable('job', {
   lockedUntil: ts('locked_until'),
   lastError: text('last_error'),
   ...timestamps,
+});
+
+export const planTask = pgTable('plan_task', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  parentId: uuid('parent_id'),
+  position: integer('position').notNull(),
+  name: text('name').notNull(),
+  duration: integer('duration').notNull().default(1),
+  mode: scheduleMode('mode').notNull().default('auto'),
+  manualStart: date('manual_start', { mode: 'string' }),
+  constraintType: constraintType('constraint_type').notNull().default('ASAP'),
+  constraintDate: date('constraint_date', { mode: 'string' }),
+  deadline: date('deadline', { mode: 'string' }),
+  percentComplete: smallint('percent_complete').notNull().default(0),
+  status: taskStatus('status').notNull().default('not_started'),
+  notes: text('notes'),
+  createdBy: uuid('created_by').notNull(),
+  ...versioned,
+});
+
+export const taskLink = pgTable('task_link', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  predecessorId: uuid('predecessor_id').notNull(),
+  successorId: uuid('successor_id').notNull(),
+  type: linkType('type').notNull().default('FS'),
+  lag: integer('lag').notNull().default(0),
+  lagUnit: lagUnit('lag_unit').notNull().default('d'),
+  ...versioned,
+});
+
+export const taskAssignment = pgTable('task_assignment', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  taskId: uuid('task_id').notNull(),
+  personId: uuid('person_id').notNull(),
+  allocation: smallint('allocation').notNull().default(100),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const taskComment = pgTable('task_comment', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  taskId: uuid('task_id').notNull(),
+  authorId: uuid('author_id').notNull(),
+  body: text('body').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  editedAt: ts('edited_at'),
+});
+
+export const planBaseline = pgTable('plan_baseline', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  savedBy: uuid('saved_by').notNull(),
+  savedAt: ts('saved_at').notNull().defaultNow(),
+  tasks: jsonb('tasks').notNull().$type<Record<string, { start: string; finish: string; duration: number }>>(),
 });

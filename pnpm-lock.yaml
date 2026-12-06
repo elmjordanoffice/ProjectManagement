@@ -192,6 +192,9 @@ importers:
       '@almodeer/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@almodeer/schedule':
+        specifier: workspace:*
+        version: link:../../packages/schedule
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@4.13.23)
@@ -254,6 +257,9 @@ importers:
       '@almodeer/domain':
         specifier: workspace:*
         version: link:../domain
+      '@almodeer/schedule':
+        specifier: workspace:*
+        version: link:../schedule
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
@@ -322,6 +328,8 @@ importers:
         version: 1.63.0
 
   packages/i18n: {}
+
+  packages/schedule: {}
 
   packages/tokens: {}
 

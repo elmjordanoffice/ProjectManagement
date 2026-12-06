@@ -1,0 +1,200 @@
+# Project plan and Tasks
+
+Owner request, 6 December 2026:
+- Clear page names.
+- A Project plan page as the first thing a project manager sees, editable, with the scheduling of MS Project.
+- Task allocation built on Asana, and better than it.
+- Live collaboration.
+- An interface that needs no tutorial.
+
+This document is the design. `docs/prd.md` section 5 holds the vocabulary it changes.
+
+## 1. Page names
+
+Every page is named for what is on it, in words a project manager already uses.
+
+| Was | Now | Arabic | What is on it |
+|---|---|---|---|
+| (new) | **Project plan** | خطة المشروع | The schedule: tasks, milestones, links, dates, the critical path |
+| (new) | **Tasks** | المهام | Who does what: my tasks, every task, the board, the team's workload |
+| Today | **Overview** | نظرة عامة | The project at a glance and the next step |
+| Sources | **Documents** | المستندات | The contract and other files, Deputy's reading, the review |
+| Promises | **Commitments** | الالتزامات | Who owes what to whom, from the contract and the plan |
+| People | **Team** | الفريق | The people and parties on the project |
+| Path | **Stages** | المراحل | The project's stages and what should be ready at each |
+
+**Order.** The sidebar runs in the order a manager works:
+1. Project plan
+2. Tasks
+3. Overview
+4. Documents
+5. Commitments
+6. Team
+7. Stages
+
+**Where you land.** After sign-in:
+- the project manager and co-manager land on the Project plan;
+- team members land on their own tasks;
+- everyone else lands on the Overview.
+
+**Phone.** Four tabs and Deputy in the centre: Plan, Tasks, Deputy, Documents, and More. More lists the other three pages.
+
+## 2. Research: what the best tools do, and what we take
+
+- **MS Project** is the reference for scheduling.
+  - **Links.** Finish-to-start, start-to-start, finish-to-finish and start-to-finish, each with lag or lead. Lead and lag can be given in days or as a percentage of the predecessor's duration.
+  - **Constraints.** There are eight: as soon as possible, as late as possible, start or finish no earlier than, start or finish no later than, must start on, must finish on. Microsoft advises "as soon as possible" in nearly every case.
+  - **Scheduling mode.** Tasks are scheduled automatically or manually.
+  - **Rest of the model.** Summary tasks, milestones, deadlines, baselines, the critical path and slack.
+  - **Dragging.** A dragged bar gets a "start no earlier than" constraint.
+  - **Sources.** [lead and lag](https://support.microsoft.com/en-us/project/add-lead-or-lag-time-to-a-task), [constraints](https://support.microsoft.com/en-us/project/set-a-task-start-or-finish-date-constraint-for-a-task), [how Project schedules](https://support.microsoft.com/en-US/project/how-project-schedules-tasks-behind-the-scenes).
+- **Asana** is the reference for allocation.
+  - **My tasks.** Every assignment lands in a personal list. It can be seen as a list, a board or a week, with sections such as Today, Upcoming and Later.
+  - **Dependencies.** "Blocked by" and "blocking" fields, and a notice to the assignee when their task is unblocked.
+  - **Workload.** Shows who has too much, counted by tasks.
+  - **Sources.** [My tasks](https://asana.com/features/project-management/my-tasks), [dependencies](https://help.asana.com/s/article/task-dependencies), [Workload](https://asana.com/inside-asana/new-workload-resource-management).
+- **Where Asana falls short**, from its users:
+  - workload counts tasks rather than effort;
+  - it ignores days off and schedules work on weekends;
+  - there is no capacity percentage or warning before someone is overloaded;
+  - dependencies are warnings that do not move dates;
+  - subtasks do not count in workload.
+  - **Sources.** [forum: Workload](https://forum.asana.com/tag/workload/434), [technical limits](https://forum.asana.com/t/list-of-technical-and-data-limitations-in-asana/236641), [reviews](https://g2.com/products/asana/reviews?page=2).
+- **Gantt interaction**, as Wrike, ClickUp, Smartsheet and Instagantt do it:
+  - drag a bar and its dependents move with it;
+  - connection handles appear on hover, at either end of a bar;
+  - the critical path shows in red, can be switched on and off, and shows slack.
+  - **Sources.** [ClickUp](https://help.clickup.com/hc/en-us/articles/40982447293207-How-to-use-Gantt-charts-for-project-planning), [Wrike](https://wrike.com/features/gantt-chart-vaa), [Smartsheet](https://help.smartsheet.com/learning-track/smartsheet-advanced/gantt-chart-dependencies).
+
+**What we do better than Asana:**
+1. **One task, everywhere.** A task in Tasks is the same task in the Project plan. Its dates come from the schedule, so the list, the board, the workload and the Gantt never disagree.
+2. **Dependencies that move dates.** Moving a task moves everything after it, by the four link types, on the project's working days.
+3. **"Ready" and "waiting".** Every task knows whether the work before it is done. My tasks puts ready work first and says who you are waiting on.
+4. **Workload counted in days.** Each person's working days per week are set against their capacity. Days off and holidays come from the project calendar.
+5. **Warning before overload.** Each name in the assignee picker shows that person's load for the task's dates, so an overload is seen before it is made.
+6. **No ranking.** Workload shows capacity, never a league table (`prd.md` principle 5).
+
+## 3. Project plan
+
+### 3.1 What it holds
+
+- **Tasks** in an outline:
+  - a task with tasks under it is a summary, whose dates and progress roll up;
+  - a task of zero days is a milestone.
+- **Duration** in working days, on the project calendar (working weekdays and holidays; Sunday to Thursday by default for the demo, set per project).
+- **Scheduling mode**: automatic, where links and constraints set the dates, or manual, where the dates typed stand and a broken link is shown.
+- **Links**: finish-to-start, start-to-start, finish-to-finish and start-to-finish, with lag or lead in days or as a percentage. Links on summary tasks are refused, as good practice: link the tasks inside instead.
+- **Constraints**: all eight. Dragging a bar sets "start no earlier than", as MS Project does. A constraint that fights a link wins, and the link is marked as broken.
+- **Deadline**: a target that never moves the task but shows when it is missed.
+- **Progress**: % complete; whether a task is late or behind against today.
+- **Baseline**: saved on request, with variance in working days and the baseline drawn under each bar.
+- **Critical path and slack**: computed on every change.
+- **Assignees**: people on the project, each with an allocation (100% by default).
+
+The scheduling engine is `packages/schedule`: a pure TypeScript critical-path engine shared by the server, which stores the computed dates, and the app, which previews a drag before it is saved.
+
+### 3.2 The screen (desktop and tablet)
+
+- **Header.** "Project plan". Under it, one line of facts:
+  - the finish date;
+  - days of slack to the contract's go-live;
+  - late tasks;
+  - critical tasks.
+  The avatars of who else has the plan open sit at the end.
+- **Toolbar** (one row, grouped):
+  - add a task, add a milestone;
+  - indent, outdent;
+  - link, unlink;
+  - zoom: weeks, months, quarters;
+  - show the critical path;
+  - show the baseline;
+  - go to today;
+  - filter: all, mine, late, critical;
+  - more: save a baseline, set working days.
+- **Grid**, on the start side. Columns:
+  - the row number;
+  - the name, indented with a disclosure for summaries;
+  - duration, start and finish;
+  - predecessors, written as MS Project writes them (`3`, `5SS+2d`, `7FF-1d`), which can be typed;
+  - assignees and %.
+  Every cell edits in place.
+- **Timeline**, on the end side:
+  - months over weeks, with non-working days shaded and a line for today;
+  - bars filled to their progress, critical bars in red, summary bars as brackets and milestones as diamonds;
+  - link arrows routed at right angles;
+  - the baseline as a thin bar beneath.
+- **Interactions:**
+  - drag a bar to move it, and drag its end to change its length; the tasks after it move live while dragging;
+  - drag from the dot at a bar's end onto another bar to link them;
+  - click a link to change its type and lag, or remove it;
+  - double-click a row or press Enter to open the task.
+- **Keyboard.** The arrows move between rows. Enter opens the task, Insert adds a task below, Tab and Shift+Tab indent and outdent, Delete removes, and Ctrl+Z undoes.
+- **Arabic.** The whole chart mirrors: time runs right to left, and the grid sits on the right.
+
+### 3.3 The task sheet
+
+One sheet, opened from the plan, from Tasks and from the board, shows:
+- the name;
+- assignees, each with their load;
+- start, finish and duration;
+- scheduling mode and constraint;
+- deadline;
+- predecessors and successors, each with its type and lag;
+- % complete and status;
+- notes and comments;
+- who changed what, and when.
+
+### 3.4 Phone
+
+The plan becomes an outline:
+- phases with their tasks;
+- each row with its dates, a small bar against the project span, its progress, and a red edge when critical.
+
+Tapping a row opens the task sheet. Editing works through the sheet. Drawing links needs a wider screen, and the sheet's predecessor field covers it.
+
+## 4. Tasks
+
+**Tabs:** My tasks, List, Board, Workload. Workload is for the manager and co-manager only.
+
+- **My tasks.** Every task assigned to me across the project, grouped as:
+  - late;
+  - due today;
+  - this week;
+  - next week;
+  - later;
+  - no date.
+  Each task shows whether it is **ready** (everything before it is done) or **waiting**, and on whom. Ticking a task done sets it to 100%.
+- **List.** Every task, grouped by phase (the plan's summary tasks).
+  - Columns: name, assignee, start, due, status and progress.
+  - Filters: mine, late, critical, unassigned, waiting.
+  - Adding a task here adds it to the plan, at the end of the phase.
+- **Board.** Columns: not started, in progress, done.
+  - A card shows the assignee, the due date, waiting or ready, and a red edge when critical.
+  - Dragging a card changes its status. Done sets 100%, and back to not started sets 0%.
+- **Workload.** People down the side, weeks across the top. Each cell:
+  - shows the working days assigned against the person's capacity that week, with a bar;
+  - turns amber from 80% and red above 100%, with the number written, never colour alone;
+  - opens on click to list the tasks in it, each of which opens the task sheet to reassign.
+
+## 5. Working together
+
+- **Live updates.** When anyone changes the plan or a task, everyone with the project open sees it within a second:
+  - a server-sent event stream per project;
+  - PostgreSQL `LISTEN/NOTIFY` across server instances;
+  - the changed rows glow briefly.
+- **Presence.** The avatars of who has the plan open.
+- **Comments** on every task, with live updates.
+- **History.** Every change is in the audit log, and a task's history is shown in its sheet.
+- **Conflicts.** Every task and link carries a version. A change made against an old version is refused with "Changed by someone else just now", and the latest is shown. Moves are small, so this is rare.
+
+## 6. Who may do what
+
+| | Manager, co-manager | Team member | Sponsor | Client, vendor, observer; organisation owner, admin or portfolio lead without a project role |
+|---|---|---|---|---|
+| See the plan and tasks | Yes | Yes | Yes | No (later: what the manager shares) |
+| Edit the plan, assign tasks, save a baseline | Yes | No | No | No |
+| Update their own tasks (status, %, comments) | Yes | Yes | No | No |
+| Comment on tasks | Yes | Yes | Yes | No |
+| See the workload | Yes | Their own load only | No | No |
+
+All of this is enforced by row-level security and tested, like everything else.

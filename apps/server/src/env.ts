@@ -25,6 +25,8 @@ const schema = z.object({
   FILE_SIGNING_SECRET: z.string().min(32, 'FILE_SIGNING_SECRET must be at least 32 characters'),
   /** Set to 0 to run the server without the background worker (for example, when a separate worker process runs it). */
   ALMODEER_WORKER: z.enum(['0', '1']).default('1'),
+  /** Development and tests only: the date the plan treats as today, so screenshots and tests do not change by the day. */
+  ALMODEER_TODAY: z.iso.date().optional(),
 });
 
 export type Env = z.infer<typeof schema> & { devSignIn: boolean };
@@ -34,6 +36,9 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   const devSignIn = parsed.ALMODEER_DEV_SIGNIN === '1';
   if (devSignIn && parsed.NODE_ENV === 'production') {
     throw new Error('ALMODEER_DEV_SIGNIN is set in production. Remove it: development sign-in must never run in production.');
+  }
+  if (parsed.ALMODEER_TODAY && parsed.NODE_ENV === 'production') {
+    throw new Error('ALMODEER_TODAY is set in production. Remove it: the plan must judge progress against the real date.');
   }
   return { ...parsed, devSignIn };
 }
