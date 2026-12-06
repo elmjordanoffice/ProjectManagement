@@ -78,6 +78,19 @@ export const confidence = pgEnum('confidence', CONFIDENCE_LEVELS);
 export const meetingWith = pgEnum('meeting_with', MEETING_WITH);
 export const peoplePromptKind = pgEnum('people_prompt_kind', PEOPLE_PROMPT_KINDS);
 export const peoplePromptStatus = pgEnum('people_prompt_status', PEOPLE_PROMPT_STATUSES);
+export const dueKind = pgEnum('due_kind', ['duty', 'report', 'meeting']);
+export const dueMode = pgEnum('due_mode', ['once', 'repeats', 'on_event', 'ongoing']);
+export const dueUnit = pgEnum('due_unit', ['calendar_days', 'working_days', 'weeks', 'months', 'hours']);
+export const dueDirection = pgEnum('due_direction', ['before', 'after']);
+export const dueAnchor = pgEnum('due_anchor', ['fact', 'task_start', 'task_finish', 'date']);
+export const dueEvent = pgEnum('due_event', ['delivery', 'request', 'other']);
+export const dueMarkStatus = pgEnum('due_mark_status', ['done', 'not_needed']);
+export const acceptanceStatus = pgEnum('acceptance_status', ['delivered', 'defects', 'accepted', 'deemed']);
+export const acceptanceEvidence = pgEnum('acceptance_evidence', ['in_app', 'letter', 'email', 'signed_form', 'minutes', 'other']);
+export const outgoingKind = pgEnum('outgoing_kind', ['payment_request', 'change_request', 'report', 'minutes']);
+export const outgoingStatus = pgEnum('outgoing_status', ['draft', 'approved', 'sent', 'cancelled']);
+export const outgoingOutcome = pgEnum('outgoing_outcome', ['paid', 'signed', 'declined', 'withdrawn']);
+export const assistantEvent = pgEnum('assistant_event', ['approved', 'rejected', 'superseded']);
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const timestamps = {
@@ -311,7 +324,7 @@ export const citation = pgTable('citation', {
   id: uuid('id').primaryKey(),
   orgId: uuid('org_id').notNull(),
   projectId: uuid('project_id').notNull(),
-  subjectType: text('subject_type').notNull().$type<'contract_item' | 'finding' | 'question'>(),
+  subjectType: text('subject_type').notNull().$type<'contract_item' | 'finding' | 'question' | 'contract_setup' | 'due_rule'>(),
   subjectId: uuid('subject_id').notNull(),
   passageId: uuid('passage_id').notNull(),
   quote: text('quote').notNull(),
@@ -587,4 +600,185 @@ export const peoplePrompt = pgTable('people_prompt', {
   status: peoplePromptStatus('status').notNull().default('open'),
   answeredAt: ts('answered_at'),
   ...timestamps,
+});
+
+/**
+ * A link to a confirmed fact (docs/living-plans.md 4.4): its id, the key that finds it again in a new
+ * reading, a fingerprint of its fields, and its label. All four columns are set, or none.
+ */
+const factLink = <P extends string>(prefix: P) =>
+  ({
+    [`${prefix}FactId`]: uuid(`${prefix}_fact_id`),
+    [`${prefix}FactKey`]: text(`${prefix}_fact_key`),
+    [`${prefix}FactHash`]: char(`${prefix}_fact_hash`, { length: 64 }),
+    [`${prefix}FactLabel`]: text(`${prefix}_fact_label`),
+  }) as {
+    [K in `${P}FactId`]: ReturnType<typeof uuid>;
+  } & { [K in `${P}FactKey` | `${P}FactLabel`]: ReturnType<typeof text> } & { [K in `${P}FactHash`]: ReturnType<typeof char> };
+
+export const contractSetup = pgTable('contract_setup', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  clientPartyId: uuid('client_party_id').notNull(),
+  feeMinor: bigint('fee_minor', { mode: 'bigint' }),
+  currency: char('currency', { length: 3 }),
+  minorDigits: smallint('minor_digits'),
+  vatBasis: text('vat_basis').$type<'excluded' | 'included' | 'not_stated'>(),
+  feeCitationId: uuid('fee_citation_id'),
+  vatCitationId: uuid('vat_citation_id'),
+  ...factLink('pay'),
+  confirmedBy: uuid('confirmed_by').notNull(),
+  confirmedAt: ts('confirmed_at').notNull().defaultNow(),
+  ...versioned,
+});
+
+export const dueRule = pgTable('due_rule', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  kind: dueKind('kind').notNull().default('duty'),
+  mode: dueMode('mode'),
+  label: text('label').notNull(),
+  owedBy: text('owed_by').notNull().$type<'client' | 'supplier' | 'both' | 'other'>(),
+  source: text('source').notNull().$type<'fact' | 'clause' | 'manager'>(),
+  ...factLink('fact'),
+  citationId: uuid('citation_id'),
+  anchor: dueAnchor('anchor'),
+  ...factLink('anchor'),
+  anchorTaskId: uuid('anchor_task_id'),
+  anchorOn: date('anchor_on', { mode: 'string' }),
+  offsetN: integer('offset_n'),
+  offsetUnit: dueUnit('offset_unit'),
+  offsetDirection: dueDirection('offset_direction'),
+  everyN: smallint('every_n'),
+  everyUnit: dueUnit('every_unit'),
+  firstOn: date('first_on', { mode: 'string' }),
+  untilOn: date('until_on', { mode: 'string' }),
+  eventKind: dueEvent('event_kind'),
+  onSilence: text('on_silence').notNull().default('nothing').$type<'nothing' | 'deemed_accepted'>(),
+  ...factLink('silence'),
+  remindDays: smallint('remind_days').notNull().default(5),
+  status: text('status').notNull().default('active').$type<'active' | 'stopped' | 'off_calendar'>(),
+  note: text('note'),
+  confirmedBy: uuid('confirmed_by').notNull(),
+  confirmedOn: date('confirmed_on', { mode: 'string' }).notNull(),
+  confirmedAt: ts('confirmed_at').notNull().defaultNow(),
+  ...versioned,
+});
+
+export const dueMark = pgTable('due_mark', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  ruleId: uuid('rule_id').notNull(),
+  occursOn: date('occurs_on', { mode: 'string' }).notNull(),
+  status: dueMarkStatus('status').notNull(),
+  note: text('note'),
+  markedBy: uuid('marked_by').notNull(),
+  markedAt: ts('marked_at').notNull().defaultNow(),
+});
+
+export const acceptance = pgTable('acceptance', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  taskId: uuid('task_id').notNull(),
+  partyId: uuid('party_id').notNull(),
+  round: smallint('round').notNull().default(1),
+  deliveredOn: date('delivered_on', { mode: 'string' }).notNull(),
+  reviewRuleId: uuid('review_rule_id'),
+  reviewDue: date('review_due', { mode: 'string' }),
+  status: acceptanceStatus('status').notNull().default('delivered'),
+  sharedAt: ts('shared_at'),
+  sharedBy: uuid('shared_by'),
+  acceptedOn: date('accepted_on', { mode: 'string' }),
+  evidence: acceptanceEvidence('evidence'),
+  evidenceNote: text('evidence_note'),
+  defectsOn: date('defects_on', { mode: 'string' }),
+  defectsNote: text('defects_note'),
+  answeredBy: uuid('answered_by'),
+  answeredAt: ts('answered_at'),
+  deemedOn: date('deemed_on', { mode: 'string' }),
+  ...factLink('deemed'),
+  ...factLink('pay'),
+  recordedBy: uuid('recorded_by').notNull(),
+  ...versioned,
+});
+
+export const outgoing = pgTable('outgoing', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  kind: outgoingKind('kind').notNull(),
+  sequence: integer('sequence').notNull(),
+  title: text('title').notNull(),
+  language: locale('language').notNull(),
+  toPartyId: uuid('to_party_id'),
+  sharedWithRoles: projectRole('shared_with_roles').array().notNull().default(sql`'{}'`),
+  acceptanceId: uuid('acceptance_id'),
+  ...factLink('trigger'),
+  triggerOn: date('trigger_on', { mode: 'string' }),
+  triggerNote: text('trigger_note'),
+  content: jsonb('content').notNull().$type<Record<string, unknown>>(),
+  contentHash: char('content_hash', { length: 64 }).notNull(),
+  status: outgoingStatus('status').notNull().default('draft'),
+  approvedBy: uuid('approved_by'),
+  approvedAt: ts('approved_at'),
+  sentBy: uuid('sent_by'),
+  sentAt: ts('sent_at'),
+  sentOn: date('sent_on', { mode: 'string' }),
+  invoiceReceivedOn: date('invoice_received_on', { mode: 'string' }),
+  dueOn: date('due_on', { mode: 'string' }),
+  outcome: outgoingOutcome('outcome'),
+  outcomeOn: date('outcome_on', { mode: 'string' }),
+  outcomeBy: uuid('outcome_by'),
+  createdBy: uuid('created_by').notNull(),
+  ...versioned,
+});
+
+export const outgoingApproval = pgTable('outgoing_approval', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  outgoingId: uuid('outgoing_id').notNull(),
+  contentHash: char('content_hash', { length: 64 }).notNull(),
+  approvedBy: uuid('approved_by').notNull(),
+  approvedAt: ts('approved_at').notNull().defaultNow(),
+});
+
+/** The Deputy jobs gate 3a logs, and what each is about (the check assistant_action_3a keeps it so). */
+export type AssistantTask = 'read_documents' | 'draft_plan' | 'challenge_plan' | 'draft_kickoff' | 'draft_progress' | 'brief_topic';
+export type AssistantSubject = 'extraction_run' | 'plan_run' | 'kickoff_draft' | 'progress_draft' | 'meeting_brief';
+
+export const assistantAction = pgTable('assistant_action', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  jobId: uuid('job_id'),
+  task: text('task').notNull().$type<AssistantTask>(),
+  subjectType: text('subject_type').notNull().$type<AssistantSubject>(),
+  subjectId: uuid('subject_id').notNull(),
+  requestedBy: uuid('requested_by').notNull(),
+  model: text('model'),
+  promptVersion: text('prompt_version'),
+  inputKey: char('input_key', { length: 64 }).notNull(),
+  status: text('status').notNull().$type<'succeeded' | 'failed'>(),
+  error: text('error'),
+  proposal: jsonb('proposal').$type<Record<string, unknown>>(),
+  kept: integer('kept').notNull().default(0),
+  dropped: integer('dropped').notNull().default(0),
+  ...usage,
+  authority: deputyAuthority('authority').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const assistantActionEvent = pgTable('assistant_action_event', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  actionId: uuid('action_id').notNull(),
+  event: assistantEvent('event').notNull(),
+  actorUserId: uuid('actor_user_id').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
 });

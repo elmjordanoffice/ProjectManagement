@@ -28,6 +28,15 @@ export const OTHER = {
   draft: '01a2309f-0000-7000-8000-000000000013',
   brief: '01a2309f-0000-7000-8000-000000000014',
   prompt: '01a2309f-0000-7000-8000-000000000015',
+  contractSetup: '01a2309f-0000-7000-8000-000000000016',
+  rule: '01a2309f-0000-7000-8000-000000000017',
+  mark: '01a2309f-0000-7000-8000-000000000018',
+  acceptance: '01a2309f-0000-7000-8000-000000000019',
+  outgoing: '01a2309f-0000-7000-8000-00000000001a',
+  approval: '01a2309f-0000-7000-8000-00000000001b',
+  action: '01a2309f-0000-7000-8000-00000000001c',
+  actionEvent: '01a2309f-0000-7000-8000-00000000001d',
+  clientParty: '01a2309f-0000-7000-8000-00000000001e',
 } as const;
 
 /** A reading of the demo contract written by the test harness (not by Deputy), so access rules have rows to act on. */
@@ -127,6 +136,7 @@ export async function prepareTestDatabase(): Promise<void> {
     await insertPlan(c);
     await insertPlanSet(c);
     await insertCommitments(c);
+    await insertLiving(c);
     const p = await c.query('select id, text from passage where document_id = $1 and length(text) > 40 order by ordinal limit 1', [DEMO.docContract]);
     READING.passage = p.rows[0].id;
     READING.quote = (p.rows[0].text as string).slice(0, 30);
@@ -206,6 +216,53 @@ async function insertCommitments(c: pg.Client): Promise<void> {
     "insert into people_prompt (id, org_id, project_id, owner_user_id, person_id, kind, signal_key, facts) values ($1, $2, $3, $4, $5, 'quiet', 'quiet:2027-03-01', '{}')",
     [OTHER.prompt, OTHER.org, OTHER.project, OTHER.pm.id, OTHER.person],
   );
+}
+
+/**
+ * One row of each table of the contract's dates and money for the other organisation: its contract
+ * basics, a rule with a mark, a delivery, an approved payment request and Deputy's log.
+ */
+async function insertLiving(c: pg.Client): Promise<void> {
+  const link = (prefix: string) => [`${prefix}:other`, 'f'.repeat(64), `Other ${prefix}`];
+  await c.query("insert into party (id, org_id, project_id, name, kind) values ($1, $2, $3, 'Other client', 'client')", [OTHER.clientParty, OTHER.org, OTHER.project]);
+  // No fee yet: a fee would need its quote, and these rows only need to exist.
+  await c.query(
+    "insert into contract_setup (id, org_id, project_id, client_party_id, vat_basis, confirmed_by) values ($1, $2, $3, $4, 'not_stated', $5)",
+    [OTHER.contractSetup, OTHER.org, OTHER.project, OTHER.clientParty, OTHER.pm.id],
+  );
+  await c.query(
+    `insert into due_rule (id, org_id, project_id, mode, label, owed_by, source, anchor, anchor_on, offset_n, offset_unit, offset_direction,
+       confirmed_by, confirmed_on)
+     values ($1, $2, $3, 'once', 'Other rule', 'supplier', 'manager', 'date', '2027-03-01', 5, 'working_days', 'after', $4, '2027-03-01')`,
+    [OTHER.rule, OTHER.org, OTHER.project, OTHER.pm.id],
+  );
+  await c.query("insert into due_mark (id, org_id, project_id, rule_id, occurs_on, status, marked_by) values ($1, $2, $3, $4, '2027-03-08', 'done', $5)", [
+    OTHER.mark, OTHER.org, OTHER.project, OTHER.rule, OTHER.pm.id,
+  ]);
+  await c.query(
+    `insert into acceptance (id, org_id, project_id, task_id, party_id, delivered_on, status, accepted_on, evidence, pay_fact_id, pay_fact_key, pay_fact_hash,
+       pay_fact_label, recorded_by)
+     values ($1, $2, $3, $4, $5, '2027-03-01', 'accepted', '2027-03-02', 'letter', $6, $7, $8, $9, $10)`,
+    [OTHER.acceptance, OTHER.org, OTHER.project, OTHER.taskA, OTHER.clientParty, OTHER.item, ...link('pay'), OTHER.pm.id],
+  );
+  await c.query(
+    `insert into outgoing (id, org_id, project_id, kind, title, language, to_party_id, acceptance_id, trigger_fact_id, trigger_fact_key,
+       trigger_fact_hash, trigger_fact_label, content, status, approved_by, approved_at, created_by)
+     values ($1, $2, $3, 'payment_request', 'Other payment request', 'en', $4, $5, $6, $7, $8, $9, $10, 'approved', $11, now(), $11)`,
+    [OTHER.outgoing, OTHER.org, OTHER.project, OTHER.clientParty, OTHER.acceptance, OTHER.item, ...link('trigger'), { kind: 'payment_request' }, OTHER.pm.id],
+  );
+  await c.query(
+    'insert into outgoing_approval (id, org_id, project_id, outgoing_id, content_hash, approved_by) select $1, org_id, project_id, id, content_hash, $2 from outgoing where id = $3',
+    [OTHER.approval, OTHER.pm.id, OTHER.outgoing],
+  );
+  await c.query(
+    `insert into assistant_action (id, org_id, project_id, task, subject_type, subject_id, requested_by, input_key, status)
+     values ($1, $2, $3, 'read_documents', 'extraction_run', $4, $5, $6, 'succeeded')`,
+    [OTHER.action, OTHER.org, OTHER.project, OTHER.run, OTHER.pm.id, 'e'.repeat(64)],
+  );
+  await c.query("insert into assistant_action_event (id, org_id, project_id, action_id, event, actor_user_id) values ($1, $2, $3, $4, 'approved', $5)", [
+    OTHER.actionEvent, OTHER.org, OTHER.project, OTHER.action, OTHER.pm.id,
+  ]);
 }
 
 export type Role = 'app' | 'auth' | 'owner';
@@ -291,6 +348,14 @@ export const TENANT_TABLES = [
   'commitment_checkin',
   'meeting_brief',
   'people_prompt',
+  'contract_setup',
+  'due_rule',
+  'due_mark',
+  'acceptance',
+  'outgoing',
+  'outgoing_approval',
+  'assistant_action',
+  'assistant_action_event',
 ] as const;
 
 export function orgColumn(table: (typeof TENANT_TABLES)[number]): string {

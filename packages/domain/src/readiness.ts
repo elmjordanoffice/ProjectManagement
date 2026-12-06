@@ -28,6 +28,10 @@ export interface ReadinessEvidence {
   clientEmailSent: boolean;
   /** The summary of each plan's approved version. */
   approved: Partial<Record<PlanKind, PlanSummary>>;
+  /** Deliveries recorded, and how many are not accepted yet: delivered and waiting for the client's answer, or with defects listed and waiting to be delivered again. */
+  acceptances: { recorded: number; waiting: number };
+  /** Payment requests due (acceptances with an instalment, and payment events entered) and how many of them were sent. */
+  payments: { due: number; sent: number };
 }
 
 export type ReadinessReason =
@@ -59,6 +63,12 @@ export type ReadinessReason =
   | 'communication_planned'
   | 'changes_missing'
   | 'changes_described'
+  | 'acceptance_recorded'
+  | 'acceptance_waiting'
+  | 'no_acceptance_yet'
+  | 'payments_claimed'
+  | 'payments_unclaimed'
+  | 'no_payments_yet'
   | 'marked_ready'
   | 'marked_not_applicable'
   | 'needs_your_mark';
@@ -143,6 +153,16 @@ const CHECKS: Record<string, (e: ReadinessEvidence) => Outcome> = {
     const scope = e.approved.scope;
     if (!scope) return missing('plan_not_approved', undefined, 'scope');
     return scope.changesDescribed ? ready('changes_described', undefined, 'scope') : missing('changes_missing', undefined, 'scope');
+  },
+  acceptanceEvidence: (e) => {
+    if (e.acceptances.recorded === 0) return missing('no_acceptance_yet');
+    if (e.acceptances.waiting > 0) return missing('acceptance_waiting', e.acceptances.waiting);
+    return ready('acceptance_recorded', e.acceptances.recorded);
+  },
+  finalPayments: (e) => {
+    if (e.payments.due === 0) return missing('no_payments_yet');
+    if (e.payments.sent < e.payments.due) return missing('payments_unclaimed', e.payments.due - e.payments.sent);
+    return ready('payments_claimed', e.payments.due);
   },
 };
 
