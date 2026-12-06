@@ -28,7 +28,7 @@ Dependencies point inward only: `domain` depends on nothing; `db`, `ai` and `doc
 | API | Hono with tRPC | Small, fast, runs anywhere; tRPC gives end-to-end types to the app with no generated client |
 | Validation | Zod | One schema for API input, AI output and forms |
 | Database | PostgreSQL 16, Drizzle ORM, drizzle-kit migrations | Typed queries, plain SQL when needed, row-level security for tenant isolation |
-| Background jobs | pg-boss (queue stored in PostgreSQL) | Durable, retryable, resumable jobs without another service to run |
+| Background jobs | Our own `job` table in PostgreSQL, claimed with a lease (`app.claim_job`, `app.finish_job`; section 14) | Durable, retryable, resumable jobs without another service to run. pg-boss was planned; a small table did the job with fewer moving parts |
 | Files | S3-compatible object storage; local disk driver in development | Signed, expiring links; encryption at rest; works on any cloud |
 | Sign-in | Better Auth: Google and Microsoft providers, organisations | Works on web and Expo; sessions in our own database (see section 2.1) |
 | AI | Claude through the official Anthropic TypeScript SDK, behind `packages/ai` | Owner decision 13. Provider and model are environment settings |
@@ -79,7 +79,7 @@ Every table carries `org_id`, `created_at` and, where it can change, `updated_at
 
 ### 3.4 What the contract says (Phase 1a)
 
-Each of these has the common review fields: `review_status` (`proposed`, `confirmed`, `corrected`, `rejected`), `origin` (`extracted`, `answered`, `manual`), the extraction run, and citations.
+The first six rows below, with the scope (what is included and what is excluded), were built as one `contract_item` table with a `kind` and validated `fields` (section 14). Each fact has the common review fields: `review_status` (`proposed`, `confirmed`, `corrected`, `rejected`), `origin` (`extracted`, `answered`, `manual`), the extraction run, and citations.
 
 | Table | Key fields |
 |---|---|
@@ -237,7 +237,7 @@ The server is the source of truth. The app keeps a persistent local cache of eve
 - Files are stored encrypted at rest. Every download is a signed link valid for five minutes, issued after a permission check.
 - Word exports use the `docx` library with right-to-left paragraphs for Arabic. PDF exports render an HTML template in headless Chromium, which shapes Arabic correctly.
 - Plan exports (`apps/server/src/plans/export.ts`, `routes.ts`) are laid out once (`layoutPlan`) and rendered to either format. The export link is signed for one version, format, language and person, and expires with the file links. When used, the version is read again under row-level security as the person it was signed for, so a link never outlives the right to read the plan. Each paragraph and cell takes its direction from its own first strong character, so an English clause reference stays left to right inside an Arabic document. IBM Plex Sans Arabic is embedded in the PDF; Chromium prints with scripts off, offline, and with every request refused. A table with more than eight columns (a responsibility matrix with many people) is printed across the page in both formats.
-- Nothing is emailed from the product until Phase 3, and even then only after an approval event.
+- Nothing is emailed from the product. Integrations with email, calendar and chat are Phase 5 (owner decision 15). Until then a draft is approved, copied or exported, and marked as sent by the person who sent it from their own mail.
 
 ## 9. Security and privacy
 

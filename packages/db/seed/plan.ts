@@ -21,7 +21,7 @@ const POSITION_GAP = 1024;
 type Who = 'layla' | 'hana' | 'yousef' | 'dana' | 'tariq' | 'sami' | 'lina' | 'rami' | 'salma';
 type Account = 'layla' | 'hana' | 'yousef' | 'salma' | 'rami';
 
-interface SeedTask {
+export interface SeedTask {
   key: string;
   parent: string | null;
   name: string;
@@ -36,9 +36,9 @@ interface SeedTask {
 }
 
 /** Outline order is the order here; a task's parent appears before it. */
-const TASKS: SeedTask[] = [
+export const TASKS: SeedTask[] = [
   { key: 'startup', parent: null, name: 'Start-up' },
-  { key: 'sponsor', parent: 'startup', name: 'Confirm the sponsor and single point of contact', duration: 5, who: ['layla'], percent: 100, notes: 'Clause 3.1: the client names them within five working days of the start.' },
+  { key: 'sponsor', parent: 'startup', name: 'Confirm the sponsor and single point of contact', duration: 5, who: ['layla'], percent: 100, notes: 'Clause 5.1: the client names them within five working days of the start.' },
   { key: 'mobilise', parent: 'startup', name: 'Mobilise the team and tools', duration: 5, who: ['hana'], percent: 100 },
   { key: 'kickoff', parent: 'startup', name: 'Project kick-off', duration: 0, who: ['layla'], constraint: ['SNET', '2027-01-17'], percent: 100, notes: 'Annex B, M1.', owedToClient: true },
 
@@ -46,7 +46,7 @@ const TASKS: SeedTask[] = [
   { key: 'workshops', parent: 'design', name: 'Requirements workshops', duration: 10, who: ['dana', 'yousef'], percent: 100 },
   { key: 'sdd', parent: 'design', name: 'Write the solution design document', duration: 15, who: ['yousef'], percent: 60 },
   { key: 'ux', parent: 'design', name: 'UX design and clickable prototype', duration: 15, who: ['dana'], percent: 50 },
-  { key: 'review', parent: 'design', name: 'Client review of the design', duration: 10, who: ['salma'], notes: 'Clause 5.2: ten working days to accept or list defects.' },
+  { key: 'review', parent: 'design', name: 'Client review of the design', duration: 10, who: ['salma'], notes: 'Clause 7.1: ten working days to accept or list defects.' },
   { key: 'm2', parent: 'design', name: 'Solution design accepted', duration: 0, who: ['layla'], deadline: '2027-03-07', notes: 'Annex B, M2. Triggers the 20% instalment (clause 8.2).', owedToClient: true },
 
   { key: 'build', parent: null, name: 'Build and integrate' },
@@ -56,11 +56,11 @@ const TASKS: SeedTask[] = [
   { key: 'messaging', parent: 'build', name: 'Build secure messaging', duration: 20, who: ['sami'] },
   { key: 'his', parent: 'build', name: 'Integrate with the hospital information system', duration: 40, who: ['sami', 'yousef'] },
   { key: 'm3', parent: 'build', name: 'Integration complete', duration: 0, who: ['yousef'], deadline: '2027-04-30', notes: 'Annex B, M3.', owedToClient: true },
-  { key: 'hosting', parent: 'build', name: 'Production environment ready', duration: 30, who: ['rami'], deadline: '2027-05-13', notes: 'Annex B: ready by 15 May 2027, a Saturday, so the last working day before it.' },
+  { key: 'hosting', parent: 'build', name: 'Production environment ready', duration: 30, who: ['rami'], deadline: '2027-05-13', notes: 'Annex B (B.5): ready by 15 May 2027, a Saturday, so the last working day before it.' },
 
   { key: 'testing', parent: null, name: 'Testing' },
   { key: 'system', parent: 'testing', name: 'System testing', duration: 30, who: ['lina'] },
-  { key: 'data', parent: 'testing', name: 'Anonymised test data from the client', duration: 5, who: ['salma'], constraint: ['ALAP', null], notes: 'Clause 3.3: at least ten working days before testing starts.' },
+  { key: 'data', parent: 'testing', name: 'Anonymised test data from the client', duration: 5, who: ['salma'], constraint: ['ALAP', null], notes: 'Clause 5.3: at least ten working days before testing starts.' },
   { key: 'm4', parent: 'testing', name: 'Release for user acceptance testing', duration: 0, who: ['yousef'], deadline: '2027-06-15', notes: 'Clause 4.3 says 15 June; Annex B says 22 June. Open issue with the client.', owedToClient: true },
   { key: 'uat', parent: 'testing', name: 'User acceptance testing', duration: 35, who: ['lina'] },
   { key: 'm5', parent: 'testing', name: 'User acceptance testing complete', duration: 0, who: ['lina'], deadline: '2027-08-03', notes: 'Annex B, M5.', owedToClient: true },
@@ -71,7 +71,7 @@ const TASKS: SeedTask[] = [
   { key: 'handbook', parent: 'golive', name: 'Write the operations handbook', duration: 10, who: ['yousef'] },
   { key: 'cutover', parent: 'golive', name: 'Migrate data and rehearse go-live', duration: 20, who: ['tariq', 'yousef'] },
   { key: 'oldline', parent: 'golive', name: 'Keep the phone booking line running', duration: 10, who: ['hana'], notes: 'Runs until the portal goes live (start-to-finish).' },
-  { key: 'm6', parent: 'golive', name: 'Go-live', duration: 0, who: ['layla'], deadline: '2027-08-31', notes: 'Clause 4.1: no later than 31 August 2027.', owedToClient: true },
+  { key: 'm6', parent: 'golive', name: 'Go-live', duration: 0, who: ['layla'], deadline: '2027-08-31', notes: 'Clause 4.4: no later than 31 August 2027.', owedToClient: true },
 
   { key: 'warranty', parent: null, name: 'Warranty and handover' },
   { key: 'hypercare', parent: 'warranty', name: 'Hypercare support', duration: 20, who: ['yousef', 'sami'] },
