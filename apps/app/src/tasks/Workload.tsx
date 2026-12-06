@@ -90,13 +90,9 @@ export function Workload({ snapshot }: { snapshot: PlanSnapshot }) {
                     const fill = level === 'over' ? t.c.red : level === 'near' ? t.c.amber : t.c.accentFill;
                     const selected = chosen?.personId === person.personId && chosen.week === i;
                     const percent = formatPercent(t.locale, cell.percent / 100);
-                    const label = interpolate(t.m.tasks.cellLabel, {
-                      name: person.name,
-                      date: day(t.locale, weeks[i]!.start),
-                      assigned: formatNumber(t.locale, cell.assignedDays),
-                      capacity: formatNumber(t.locale, cell.capacityDays),
-                      percent,
-                    });
+                    const days = interpolate(t.m.tasks.capacity, { assigned: formatNumber(t.locale, cell.assignedDays), capacity: formatNumber(t.locale, cell.capacityDays) });
+                    // The spoken name starts with what the cell shows, then says whose week it is.
+                    const label = interpolate(t.m.tasks.cellLabel, { percent, days, name: person.name, date: day(t.locale, weeks[i]!.start) });
                     return (
                       <Press
                         key={i}
@@ -120,18 +116,18 @@ export function Workload({ snapshot }: { snapshot: PlanSnapshot }) {
                             justifyContent: 'center',
                             // Numbers have no direction of their own; this keeps them at the start side in Arabic too.
                             alignItems: 'flex-start',
-                            backgroundColor: cell.assignedDays > 0 ? alpha(fill, level === 'ok' ? Math.min(0.12 + cell.percent / 400, 0.32) : 0.22) : 'transparent',
+                            backgroundColor: cell.assignedDays > 0 ? alpha(fill, level === 'ok' ? Math.min(0.1 + cell.percent / 500, 0.24) : 0.2) : 'transparent',
                             borderWidth: selected ? 2 : level === 'ok' ? 0 : 1,
                             borderColor: selected ? t.c.link : level === 'over' ? t.c.red : t.c.amberEdge,
                           }}
                         >
                           {cell.assignedDays > 0 ? (
                             <>
-                              <Text variant="footnote" weight="700" tabular style={level === 'over' ? { color: t.c.redInk } : undefined}>
+                              <Text variant="footnote" weight="700" tabular>
                                 {percent}
                               </Text>
-                              <Text variant="caption" tone="muted" tabular numberOfLines={1}>
-                                {interpolate(t.m.tasks.capacity, { assigned: formatNumber(t.locale, cell.assignedDays), capacity: formatNumber(t.locale, cell.capacityDays) })}
+                              <Text variant="caption" tabular numberOfLines={1}>
+                                {days}
                               </Text>
                             </>
                           ) : (

@@ -25,7 +25,7 @@ import {
 import { ChartBarHorizontalIcon, WarningCircleIcon } from '../ui/icons';
 import { usePlanActions } from './actions';
 import { CalendarSheet } from './CalendarSheet';
-import { useCalendar, usePlan, usePlanLive, visibleRows, type PlanFilter, type PlanSnapshot, type PlanTask } from './data';
+import { useCalendar, usePlan, usePlanLive, useSeesPlan, visibleRows, type PlanFilter, type PlanSnapshot, type PlanTask } from './data';
 import { GRID_MAX, GRID_MIN, GridHeader, GridRows } from './Grid';
 import { Outline } from './Outline';
 import { ROW_HEIGHT, makeScale, type Zoom } from './scale';
@@ -33,6 +33,7 @@ import { useTaskSheet } from './TaskSheet';
 import { LTR, TimelineBody, TimelineHeader } from './Timeline';
 import { Toolbar } from './Toolbar';
 import { PlanFacts } from './PlanFacts';
+import { PlanHidden } from './PlanHidden';
 
 function issueText(m: ReturnType<typeof useTheme>['m'], snapshot: PlanSnapshot, issue: PlanSnapshot['issues'][number]): string {
   const name = (id: string | undefined) => snapshot.tasks.find((x) => x.id === id)?.name ?? '';
@@ -51,10 +52,12 @@ function issueText(m: ReturnType<typeof useTheme>['m'], snapshot: PlanSnapshot, 
 
 export default function PlanScreen() {
   const t = useTheme();
+  const sees = useSeesPlan();
   const plan = usePlan();
   const { viewers } = usePlanLive();
   const snapshot = plan.data;
 
+  if (!sees) return <PlanHidden />;
   if (plan.isPending) return <PageSkeleton rows={6} />;
   if (!snapshot) return <ErrorState onRetry={() => void plan.refetch()} detail={plan.error?.message} />;
   if (t.layout === 'phone') return <Outline snapshot={snapshot} viewers={viewers} />;
@@ -373,6 +376,9 @@ function PlanDesk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: { us
                   showsHorizontalScrollIndicator
                   scrollEventThrottle={16}
                   onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: false })}
+                  // Focusable, so the timeline scrolls with the left and right arrow keys too.
+                  role="region"
+                  tabIndex={0}
                   aria-label={t.m.plan.timeline}
                 >
                   <TimelineBody

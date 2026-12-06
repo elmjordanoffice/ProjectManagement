@@ -56,8 +56,8 @@ export function DoneTick({ snapshot, task }: { snapshot: PlanSnapshot; task: Pla
   );
 }
 
-/** "Ready" when everything it waits for is done, otherwise what it is waiting for. */
-export function ReadyChip({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTask }) {
+/** "Ready" when everything it waits for is done, otherwise "Waiting" (the row or the task says on what). */
+export function ReadyChip({ task }: { task: PlanTask }) {
   const t = useTheme();
   if (task.status === 'done') return null;
   if (task.ready) {
@@ -70,13 +70,8 @@ export function ReadyChip({ snapshot, task }: { snapshot: PlanSnapshot; task: Pl
       </View>
     );
   }
-  const byId = new Map(snapshot.tasks.map((x) => [x.id, x.name]));
-  const waiting = task.waitingOn.map((id) => byId.get(id)).filter((n): n is string => !!n);
   return (
-    <View
-      aria-label={interpolate(t.m.tasks.waitingFor, { names: names(t.locale, waiting) })}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: space[2], height: 22, borderRadius: radius.pill, borderWidth: 1, borderColor: t.c.line }}
-    >
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: space[2], height: 22, borderRadius: radius.pill, borderWidth: 1, borderColor: t.c.line }}>
       <Icon icon={HourglassIcon} size={12} color={t.c.inkMuted} />
       <Text variant="caption" tone="muted">
         {t.m.tasks.waiting}
@@ -102,7 +97,6 @@ export function TaskRow({ snapshot, task, phase, showPeople = true }: { snapshot
       <DoneTick snapshot={snapshot} task={task} />
       <Press
         role="button"
-        aria-label={interpolate(t.m.plan.rowLabel, { row: task.row, name: task.name })}
         onPress={() => sheet.open(task.id)}
         ring="inner"
         style={({ hovered }) => ({
@@ -136,7 +130,7 @@ export function TaskRow({ snapshot, task, phase, showPeople = true }: { snapshot
             </Text>
           ) : null}
         </View>
-        {phone ? null : <ReadyChip snapshot={snapshot} task={task} />}
+        {phone ? null : <ReadyChip task={task} />}
         {showPeople && assignees.length > 0 && !phone ? <AvatarStack people={assignees.map((n) => ({ name: shortName(n) }))} size={24} max={3} /> : null}
         <Text variant="footnote" weight={late ? '600' : '400'} tone={late ? 'danger' : 'muted'} tabular style={{ minWidth: phone ? undefined : 92, textAlign: t.isRTL ? 'left' : 'right' }}>
           {interpolate(t.m.tasks.due, { date: day(t.locale, task.finish, 'short') })}

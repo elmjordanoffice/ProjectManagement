@@ -384,6 +384,21 @@ describe('live updates', () => {
     await reader.cancel();
   });
 
+  it('keeps telling the people still looking after someone else leaves, however late the leaving is noticed', async () => {
+    const seen: string[] = [];
+    const leaving = await created.events.subscribe(DEMO.org, DEMO.project, { userId: 'a', name: 'A' }, () => undefined);
+    leaving();
+    const staying = await created.events.subscribe(DEMO.org, DEMO.project, { userId: 'b', name: 'B' }, (event) => seen.push(event));
+    // The first stream is told to stop a second time, as a stream is when its keep-alive loop ends.
+    leaving();
+    const api = await as('layla');
+    const ux = await taskIn(api, 'ux');
+    await api.plan.updateTask.mutate({ taskId: ux.id, version: ux.version, notes: 'Checked after someone left' });
+    await expect.poll(() => seen.includes('plan'), { timeout: 5000 }).toBe(true);
+    expect(created.events.viewers(DEMO.project).map((v) => v.name)).toEqual(['B']);
+    staying();
+  });
+
   it('refuses people who do not see the plan, and anyone not signed in', async () => {
     expect((await open('salma')).status).toBe(403);
     expect((await open('layla', '01a2309f-0000-7000-8000-000000000001')).status).toBe(403);

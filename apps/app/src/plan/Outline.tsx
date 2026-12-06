@@ -134,6 +134,7 @@ function OutlineRow({
       <View style={{ width: space[2] + (task.level - 1) * 14 }} />
       {expandable ? (
         <Press
+          role="button"
           onPress={onToggle}
           aria-label={interpolate(collapsed ? t.m.plan.expand : t.m.plan.collapse, { name: task.name })}
           aria-expanded={!collapsed}
@@ -146,7 +147,6 @@ function OutlineRow({
       )}
       <Press
         role="button"
-        aria-label={interpolate(t.m.plan.rowLabel, { row: task.row, name: task.name })}
         onPress={onOpen}
         style={({ pressed }) => ({ flex: 1, paddingVertical: space[3], paddingEnd: space[4], gap: 6, backgroundColor: pressed ? t.c.fill : 'transparent' })}
       >

@@ -3,7 +3,7 @@
  * predecessors written as row numbers, people and percent done. Click a row to select it; double-
  * click a cell to change it; Enter opens the task. The last row adds a task by typing its name.
  */
-import { useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { TextInput, View } from 'react-native';
 import { formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import type { Calendar } from '@almodeer/schedule';
@@ -15,6 +15,7 @@ import { usePlanActions } from './actions';
 import type { PlanSnapshot, PlanTask } from './data';
 import { day, dayCompact, parseDay, parseDuration, parsePercent } from './format';
 import { HEADER_HEIGHT, ROW_HEIGHT, dayNumber, isoOf } from './scale';
+import { alpha } from './Timeline';
 
 export type ColumnKey = 'row' | 'name' | 'duration' | 'start' | 'finish' | 'predecessors' | 'people' | 'done';
 
@@ -95,6 +96,7 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, collapse
   const columns = columnsFor(width);
   const people = new Map(snapshot.people.map((p) => [p.id, p]));
   const hasChildren = new Set(snapshot.tasks.filter((x) => x.parentId).map((x) => x.parentId!));
+  const changed = useChangedRows(snapshot);
 
   const canEditCell = (task: PlanTask, column: ColumnKey) => {
     if (column === 'done') return !task.summary && (snapshot.canEdit || task.assignees.some((a) => a.personId === snapshot.myPersonId));
@@ -194,7 +196,7 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, collapse
                 height: ROW_HEIGHT,
                 flexDirection: 'row',
                 alignItems: 'center',
-                backgroundColor: selected ? t.c.glassSelected : 'transparent',
+                backgroundColor: changed.has(task.id) ? alpha(t.c.accentFill, 0.16) : selected ? t.c.glassSelected : 'transparent',
                 borderBottomWidth: 0.5,
                 borderColor: t.c.line,
               }}
@@ -243,6 +245,31 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, collapse
   );
 }
 
+/** Rows someone has just changed, here or elsewhere, light up for a moment so the change is seen. */
+function useChangedRows(snapshot: PlanSnapshot): Set<string> {
+  const seen = useRef<Map<string, number> | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [changed, setChanged] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    const previous = seen.current;
+    seen.current = new Map(snapshot.tasks.map((x) => [x.id, x.version]));
+    // The first snapshot is the plan as it was found, not a change.
+    if (!previous) return;
+    const ids = snapshot.tasks.filter((x) => previous.has(x.id) && previous.get(x.id) !== x.version).map((x) => x.id);
+    if (ids.length === 0) return;
+    setChanged(new Set(ids));
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setChanged(new Set()), 1600);
+  }, [snapshot]);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+  return changed;
+}
+
 function Cell({
   column,
   task,
@@ -280,6 +307,7 @@ function Cell({
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[1], paddingStart: (task.level - 1) * 16, minWidth: 0 }}>
           {expandable ? (
             <Press
+              role="button"
               onPress={onToggle}
               aria-label={interpolate(collapsed ? t.m.plan.expand : t.m.plan.collapse, { name: task.name })}
               aria-expanded={!collapsed}

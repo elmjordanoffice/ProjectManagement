@@ -13,11 +13,13 @@ import { DEMO, USERS, heading, setLanguage, signInAs } from './helpers';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
 test('the project manager asks Deputy to read the documents and reviews what it read', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/');
-  // Today's next step leads to the reading.
+  await signInAs(page, USERS.layla.email);
+  await setLanguage(page.request, 'en');
+  await page.goto('/overview');
+  // The overview's next step leads to the reading.
   await expect(page.getByRole('button', { name: 'Read the documents' })).toBeVisible();
   await page.getByRole('button', { name: 'Read the documents' }).click();
-  await expect(heading(page, 'Sources')).toBeVisible();
+  await expect(heading(page, 'Documents')).toBeVisible();
 
   await page.getByRole('button', { name: 'Read the documents' }).click();
   await expect(page.getByText('33 facts to review')).toBeVisible({ timeout: 60_000 });
@@ -72,15 +74,15 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await expect(page.getByText('Read the documents again to use your answers.')).toBeVisible();
   await expect(page.getByText(/Answered on/)).toBeVisible();
 
-  // Today now points at the facts still waiting.
-  await page.goto('/');
+  // The overview now points at the facts still waiting.
+  await page.goto('/overview');
   await expect(page.getByText('30 facts from the documents are waiting for you.')).toBeVisible();
 });
 
 test('a cited passage opens the document at that passage', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/documents/review');
   await page.getByRole('link', { name: /^Open in the document: Clause/ }).first().click();
-  await expect(page).toHaveURL(/\/sources\/[0-9a-f-]{36}\?passage=[0-9a-f-]{36}/);
+  await expect(page).toHaveURL(/\/documents\/[0-9a-f-]{36}\?passage=[0-9a-f-]{36}/);
   await expect(page.getByRole('heading', { level: 1, name: /Services agreement|Annex B/ })).toBeVisible();
 });
 
@@ -131,7 +133,7 @@ test('only the project manager and co-manager see Deputy’s reading', async ({ 
   await signInAs(page, USERS.yousef.email);
   await setLanguage(page.request, 'ar');
   await page.goto('/documents');
-  await expect(heading(page, 'المصادر')).toBeVisible();
+  await expect(heading(page, 'المستندات')).toBeVisible();
   await expect(page.getByRole('button', { name: 'أضف مستندًا' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'اقرأ المستندات' })).toHaveCount(0);
   await page.goto('/documents/review');

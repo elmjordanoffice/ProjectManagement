@@ -88,7 +88,6 @@ function BoardCard({ snapshot, task, status }: { snapshot: PlanSnapshot; task: P
     >
       <Press
         role="button"
-        aria-label={interpolate(t.m.plan.rowLabel, { row: task.row, name: task.name })}
         onPress={() => sheet.open(task.id)}
         ring="inner"
         style={({ hovered }) => ({ padding: space[3], gap: space[2], backgroundColor: hovered ? t.c.glassHover : 'transparent' })}
@@ -102,7 +101,7 @@ function BoardCard({ snapshot, task, status }: { snapshot: PlanSnapshot; task: P
           {task.name}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
-          <ReadyChip snapshot={snapshot} task={task} />
+          <ReadyChip task={task} />
           <View style={{ flex: 1 }} />
           {assignees.length > 0 ? <AvatarStack people={assignees.map((n) => ({ name: shortName(n) }))} size={22} max={3} /> : null}
           <Text variant="footnote" tone={late ? 'danger' : 'muted'} weight={late ? '600' : '400'} tabular>

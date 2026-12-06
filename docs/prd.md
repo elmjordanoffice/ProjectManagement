@@ -104,17 +104,21 @@ Use these words in the product, in both languages. No PMI process numbers or jar
 
 | English | Arabic | Meaning |
 |---|---|---|
-| Promise | وعد | Something one person or party owes another, with a date and a source |
-| Owner (of a promise) | المسؤول | Who owes it |
+| Commitment | التزام | Something one person or party owes another, with a date and a source. This document calls it a promise; the interface says commitment (owner request, 6 December 2026) |
+| Owner (of a commitment) | المسؤول | Who owes it |
 | Waiting on it | المنتظِر | Who receives it |
 | Confidence | الثقة | The owner's own estimate that it will land on time: sure, likely, at risk, will miss |
 | Source | المصدر | The passage, meeting or message a fact came from |
-| Path | المسار | The project's lifecycle and where it is now |
+| Project plan | خطة المشروع | The schedule: tasks, milestones, links and dates. The manager's home |
+| Tasks | المهام | Who does what: my tasks, all tasks, the board, the workload. A team member's home |
+| Overview | نظرة عامة | The project at a glance and the next step (was "Today") |
+| Documents | المستندات | The contract and other files, and Deputy's reading (was "Sources") |
+| Commitments | الالتزامات | Who owes what to whom (was "Promises" as a page name) |
+| Team | الفريق | The people and parties on the project (was "People") |
+| Stages | المراحل | The project's lifecycle and where it is now (was "Path") |
 | Readiness | الجاهزية | What a strong PM would have ready at this point |
 | Second opinion | رأي ثانٍ | Deputy's challenge of a drafted plan |
 | Deputy | النائب | The assistant |
-| Today | اليوم | The PM's home |
-| What matters now | ما يهمّ الآن | A team member's home |
 
 ## 6. Deputy
 

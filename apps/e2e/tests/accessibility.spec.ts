@@ -10,11 +10,16 @@ async function check(page: Page) {
 }
 
 const SCREENS: { path: string; title: { en: string; ar: string } }[] = [
-  { path: '/', title: { en: 'Today', ar: 'اليوم' } },
-  { path: '/stages', title: { en: 'Path', ar: 'المسار' } },
-  { path: '/commitments', title: { en: 'Promises', ar: 'الوعود' } },
-  { path: '/team', title: { en: 'People', ar: 'الأشخاص' } },
-  { path: '/documents', title: { en: 'Sources', ar: 'المصادر' } },
+  { path: '/plan', title: { en: 'Project plan', ar: 'خطة المشروع' } },
+  { path: '/tasks?view=mine', title: { en: 'Tasks', ar: 'المهام' } },
+  { path: '/tasks?view=list', title: { en: 'Tasks', ar: 'المهام' } },
+  { path: '/tasks?view=board', title: { en: 'Tasks', ar: 'المهام' } },
+  { path: '/tasks?view=workload', title: { en: 'Tasks', ar: 'المهام' } },
+  { path: '/overview', title: { en: 'Overview', ar: 'نظرة عامة' } },
+  { path: '/stages', title: { en: 'Stages', ar: 'المراحل' } },
+  { path: '/commitments', title: { en: 'Commitments', ar: 'الالتزامات' } },
+  { path: '/team', title: { en: 'Team', ar: 'الفريق' } },
+  { path: '/documents', title: { en: 'Documents', ar: 'المستندات' } },
   { path: '/documents/review', title: { en: 'Review', ar: 'المراجعة' } },
   { path: '/documents/review?tab=issues', title: { en: 'Review', ar: 'المراجعة' } },
   { path: '/documents/review?tab=questions', title: { en: 'Review', ar: 'المراجعة' } },

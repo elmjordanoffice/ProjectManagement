@@ -512,6 +512,8 @@ export const en = {
   },
   plan: {
     title: 'Project plan',
+    hiddenBody: 'The project plan and tasks are for the project team and the sponsor. The overview shows where the project stands.',
+    toOverview: 'Open the overview',
     finishes: 'Finishes {date}',
     contractFinish: 'Contract finish {date}',
     nothingLate: 'Nothing late',
@@ -801,7 +803,7 @@ export const en = {
     over: 'Over capacity',
     near: 'Full or nearly full',
     peak: 'Busiest day {percent}',
-    cellLabel: '{name}, week of {date}: {assigned} of {capacity} days, {percent}',
+    cellLabel: '{percent}, {days}: {name}, week of {date}',
     workloadEmptyTitle: 'No one is assigned yet',
     workloadEmptyBody: 'Assign people to tasks in the plan; their load appears here.',
     tasksThatWeek: 'Tasks that week',

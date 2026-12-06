@@ -110,6 +110,26 @@ Each of these has the common review fields: `review_status` (`proposed`, `confir
 | `plan_challenge` | plan version, section, weakness, why it matters, what usually goes wrong, suggested fix, response (`open`, `accepted`, `adjusted`, `dismissed`), reason, responded by |
 | `readiness_item` | phase, key, title, why it matters, status (`ready`, `missing`, `not_applicable`), evidence |
 
+### 3.6.1 Project plan and tasks (built ahead of Phase 1b, owner request of 6 December 2026)
+
+The schedule a manager edits directly, like MS Project. The design and the research behind it are in `docs/plan-and-tasks.md`.
+
+| Table | Key fields |
+|---|---|
+| `project` (added columns) | working weekdays, holidays, time zone: the project's calendar |
+| `plan_task` | parent (summary tasks are tasks with children), position among siblings, name, duration in working days (0 is a milestone), scheduling mode (`auto`, `manual` with its own start), date rule (`ASAP`, `ALAP`, start or finish no earlier or no later than, must start or finish on) with its date, deadline, % complete and status kept in step, notes, version |
+| `task_link` | predecessor, successor, type (`FS`, `SS`, `FF`, `SF`), lag or lead in working days or as a % of the predecessor's duration, version |
+| `task_assignment` | task, person, allocation (1 to 100% of their day) |
+| `task_comment` | task, author, body, edited at |
+| `plan_baseline` | saved by, saved at, every task's start, finish and duration at that moment |
+
+- **Dates are computed, not stored.** `packages/schedule` is a pure critical-path engine (forward and backward pass over the four link types, the date rules, the working calendar, slack, the critical path, baseline variance). The server runs it on every read of the plan; the app runs the same code to preview a drag before anything is saved.
+- **Who may do what** is enforced by row-level security (`app.sees_plan`, `app.manages_project`): the manager and co-manager change the plan; team members update the progress of their own tasks through `app.update_task_progress`, which allows nothing else; the sponsor reads; everyone else sees nothing. Tested in `packages/db/test/plan.test.ts` and `apps/server/test/plan.test.ts`.
+- **Every change is audited** by trigger (`app.audit_plan`), and a task's history is read through `app.task_history`.
+- **Conflicts.** Every task and link carries a version; a change against an old version is refused (`changedElsewhere`) and the app fetches the latest.
+- **Live updates.** A trigger (`app.notify_plan`) announces each change on the `almodeer_plan` channel, with ids only. Each server listens on one connection (`apps/server/src/live.ts`) and tells every open plan, over server-sent events, to fetch again with the viewer's own access. Who has the plan open is shared between servers on `almodeer_presence`.
+- **Workload** (`apps/server/src/plan/workload.ts`) adds up each person's assigned working days per week, against the working days in that week, from the computed dates and allocations. The manager and co-manager see everyone; a team member sees their own; the sponsor sees none.
+
 ### 3.7 Running the project
 
 | Table | Key fields |
@@ -232,7 +252,16 @@ The server is the source of truth. The app keeps a persistent local cache of eve
 - No TODOs, dead code or placeholder text in a finished phase.
 - Every user-facing string lives in `packages/i18n` in both languages, reviewed together.
 
-## 13. What Phase 1a built differently, and why
+## 13. What the Project plan and Tasks built differently, and why
+
+| Planned (`docs/plan-and-tasks.md`) | Built | Why |
+|---|---|---|
+| Drag a board card to change its status | Buttons on each card named for the next and previous column | The same action works by mouse, touch, keyboard and screen reader; a drag-only board fails the last two |
+| Tab and Shift+Tab indent and outdent in the plan | Alt+Shift+arrows indent, outdent and move; Tab moves between controls | Taking Tab would trap keyboard users inside the grid |
+| A "no date" group in My tasks | Every task has dates; a "Done recently" group shows the last eight finished tasks instead | A plan task always has a start and a finish |
+| Workload by remaining work | Workload by planned dates | Late, unfinished work stays where it was planned until the manager changes its dates. Said on the screen's design and in the status report |
+
+## 14. What Phase 1a built differently, and why
 
 | Planned | Built | Why |
 |---|---|---|

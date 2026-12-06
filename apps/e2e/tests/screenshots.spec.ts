@@ -6,13 +6,15 @@ import { USERS, ensureReading, presetLook, signInAs } from './helpers';
 /**
  * The screenshot matrix for the screen review (docs/design-system.md section 12): every screen at
  * phone, tablet and desktop sizes, in English and Arabic, in light and dark appearance.
- * Run with `pnpm --filter @almodeer/e2e screenshots`; set SHOTS_DIR to write elsewhere.
+ * Run with `pnpm --filter @almodeer/e2e screenshots`; set SHOTS_DIR to write elsewhere, and SHOTS to a
+ * comma-separated list of shot names to take only those.
  *
  * The review screens show the HAND-WRITTEN test answers in fixtures/demo-reading.ts, replayed through
  * the real reading pipeline. They are not model output.
  */
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const OUT = process.env.SHOTS_DIR ?? path.join(root, 'docs/design-review/phase-1a/after');
+const OUT = process.env.SHOTS_DIR ?? path.join(root, 'docs/design-review/plan-and-tasks/after');
+const ONLY = process.env.SHOTS ? new Set(process.env.SHOTS.split(',').map((x) => x.trim())) : null;
 
 const SIZES = {
   phone: { width: 390, height: 844 },
@@ -22,17 +24,51 @@ const SIZES = {
 
 const CONTRACT = '01a2309e-7608-7f97-b5f3-182256018489';
 
-type Shot = { name: string; signedIn: boolean; path: string; ready: (page: Page, ar: boolean) => Promise<void> };
+/** Shots are taken as the project manager unless `as` names someone else. */
+type Shot = { name: string; signedIn: boolean; path: string; as?: keyof typeof USERS; ready: (page: Page, ar: boolean) => Promise<void> };
 
 const h1 = (page: Page, en: string, ar: string, isAr: boolean) => expect(page.getByRole('heading', { level: 1, name: isAr ? ar : en })).toBeVisible();
 
+const SDD = 'Write the solution design document';
+
+/** The plan has drawn its rows (a phone shows the outline, which names the same task). */
+async function planReady(page: Page, ar: boolean) {
+  await h1(page, 'Project plan', 'خطة المشروع', ar);
+  await expect(page.getByText(SDD).first()).toBeVisible();
+}
+
+async function tasksReady(page: Page, ar: boolean, text: string) {
+  await h1(page, 'Tasks', 'المهام', ar);
+  await expect(page.getByText(text).first()).toBeVisible();
+}
+
 const SHOTS: Shot[] = [
   { name: 'sign-in', signedIn: false, path: '/sign-in', ready: (p, ar) => h1(p, 'Sign in to Almodeer', 'تسجيل الدخول إلى المدير', ar) },
-  { name: 'today', signedIn: true, path: '/', ready: (p, ar) => h1(p, 'Today', 'اليوم', ar) },
-  { name: 'path', signedIn: true, path: '/stages', ready: (p, ar) => h1(p, 'Path', 'المسار', ar) },
-  { name: 'promises', signedIn: true, path: '/commitments', ready: (p, ar) => h1(p, 'Promises', 'الوعود', ar) },
-  { name: 'people', signedIn: true, path: '/team', ready: (p, ar) => h1(p, 'People', 'الأشخاص', ar) },
-  { name: 'sources', signedIn: true, path: '/documents', ready: (p, ar) => h1(p, 'Sources', 'المصادر', ar) },
+  { name: 'plan', signedIn: true, path: '/plan', ready: (p, ar) => planReady(p, ar) },
+  {
+    name: 'plan-task',
+    signedIn: true,
+    path: '/plan',
+    ready: async (p, ar) => {
+      await planReady(p, ar);
+      // A phone shows the outline, whose rows open the task; wider screens have an open button in the row.
+      const phone = (p.viewportSize()?.width ?? 0) < 600;
+      if (phone) await p.getByRole('button', { name: new RegExp(`^${SDD}`) }).click();
+      else await p.getByRole('button', { name: ar ? `افتح: ${SDD}` : `Open: ${SDD}` }).click();
+      await expect(p.getByRole('dialog', { name: SDD })).toBeVisible();
+    },
+  },
+  { name: 'plan-sponsor', signedIn: true, as: 'omar', path: '/plan', ready: (p, ar) => planReady(p, ar) },
+  { name: 'tasks-mine', signedIn: true, path: '/tasks?view=mine', ready: (p, ar) => tasksReady(p, ar, SDD) },
+  { name: 'tasks-team-member', signedIn: true, as: 'yousef', path: '/tasks', ready: (p, ar) => tasksReady(p, ar, SDD) },
+  { name: 'tasks-all', signedIn: true, path: '/tasks?view=list', ready: (p, ar) => tasksReady(p, ar, SDD) },
+  { name: 'tasks-board', signedIn: true, path: '/tasks?view=board', ready: (p, ar) => tasksReady(p, ar, SDD) },
+  { name: 'tasks-workload', signedIn: true, path: '/tasks?view=workload', ready: (p, ar) => tasksReady(p, ar, 'Tariq Habib') },
+  { name: 'overview', signedIn: true, path: '/overview', ready: (p, ar) => h1(p, 'Overview', 'نظرة عامة', ar) },
+  { name: 'stages', signedIn: true, path: '/stages', ready: (p, ar) => h1(p, 'Stages', 'المراحل', ar) },
+  { name: 'commitments', signedIn: true, path: '/commitments', ready: (p, ar) => h1(p, 'Commitments', 'الالتزامات', ar) },
+  { name: 'team', signedIn: true, path: '/team', ready: (p, ar) => h1(p, 'Team', 'الفريق', ar) },
+  { name: 'documents', signedIn: true, path: '/documents', ready: (p, ar) => h1(p, 'Documents', 'المستندات', ar) },
   {
     name: 'document',
     signedIn: true,
@@ -48,9 +84,9 @@ const SHOTS: Shot[] = [
   {
     name: 'palette',
     signedIn: true,
-    path: '/',
+    path: '/overview',
     ready: async (p, ar) => {
-      await h1(p, 'Today', 'اليوم', ar);
+      await h1(p, 'Overview', 'نظرة عامة', ar);
       await p.keyboard.press('Control+k');
       await expect(p.getByRole('combobox')).toBeVisible();
     },
@@ -58,11 +94,11 @@ const SHOTS: Shot[] = [
   {
     name: 'deputy',
     signedIn: true,
-    path: '/',
+    path: '/overview',
     ready: async (p, ar) => {
-      await h1(p, 'Today', 'اليوم', ar);
+      await h1(p, 'Overview', 'نظرة عامة', ar);
       await p.keyboard.press('Control+j');
-      // The Today tile says the same thing, so look inside the panel (a side panel when wide, a sheet on a phone).
+      // The overview's tile says the same thing, so look inside the panel (a side panel when wide, a sheet on a phone).
       const panel = p.locator('[role="complementary"], [role="dialog"]');
       await expect(panel.getByText(ar ? /يقرأ النائب المستندات حين/ : /Deputy reads the documents when/)).toBeVisible();
     },
@@ -128,7 +164,7 @@ test.beforeAll(async ({ browser }) => {
   await ctx.close();
 });
 
-for (const shot of SHOTS) {
+for (const shot of SHOTS.filter((s) => !ONLY || ONLY.has(s.name))) {
   for (const [size, viewport] of Object.entries(SIZES)) {
     for (const locale of ['en', 'ar'] as const) {
       for (const appearance of ['light', 'dark'] as const) {
@@ -136,7 +172,7 @@ for (const shot of SHOTS) {
           const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: appearance, hasTouch: size === 'phone', reducedMotion: 'reduce' });
           const page = await ctx.newPage();
           await presetLook(page, locale, appearance);
-          if (shot.signedIn) await signInAs(page, USERS.layla.email, shot.path);
+          if (shot.signedIn) await signInAs(page, USERS[shot.as ?? 'layla'].email, shot.path);
           else await page.goto(shot.path);
           await shot.ready(page, locale === 'ar');
           await page.evaluate(() => document.fonts.ready);

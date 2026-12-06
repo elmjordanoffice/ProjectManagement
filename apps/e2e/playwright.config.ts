@@ -43,10 +43,12 @@ export default defineConfig({
       AI_PROVIDER: 'replay',
       AI_MODEL: 'hand-written-e2e-fixture',
       AI_RECORDINGS_DIR: path.resolve(here, '.data/ai'),
+      // The demo plan is dated around this day, so late tasks, this week's work and the workload stay the same in every run.
+      ALMODEER_TODAY: '2027-03-10',
     },
   },
   projects: [
-    { name: 'journeys', testMatch: /(journeys|reading)\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    { name: 'journeys', testMatch: /(journeys|reading|plan)\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     // Axe measures the settled page: entrance animations fade cards in, and text caught mid-fade reads as low contrast.
     { name: 'accessibility', testMatch: /accessibility\.spec\.ts/, use: { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },

@@ -3,16 +3,20 @@ import { USERS, heading, signInAs } from './helpers';
 
 /**
  * Phase 0 is done when a person can sign in, switch language and appearance, see the demo
- * project's path, parties, people and source passages, and invite a guest whose view is limited
- * by role (brief, section 9).
+ * project's stages, parties, people and source passages, and invite a guest whose view is limited
+ * by role (brief, section 9). Managers land on the project plan, the team on their tasks, and
+ * everyone else on the overview.
  */
 
-test('signs in from the sign-in screen and lands on Today', async ({ page }) => {
+test('signs in from the sign-in screen: a manager lands on the project plan', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveURL(/\/sign-in/);
   await expect(page.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible();
   await page.getByRole('button', { name: new RegExp(`^${USERS.layla.name}`) }).click();
-  await expect(heading(page, 'Today')).toBeVisible();
+  await expect(heading(page, 'Project plan')).toBeVisible();
+  await expect(page).toHaveURL(/\/plan/);
+  await page.getByRole('link', { name: 'Overview' }).click();
+  await expect(heading(page, 'Overview')).toBeVisible();
   await expect(page.getByText('Qamar patient portal').first()).toBeVisible();
   await expect(page.getByText('Your role: Project manager')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Read the documents' })).toBeVisible();
@@ -26,7 +30,8 @@ test('says plainly when Google or Microsoft sign-in is not set up', async ({ pag
 
 test('switches language and appearance, and remembers both on the account', async ({ page, browser }) => {
   await signInAs(page, USERS.yousef.email);
-  await expect(heading(page, 'Today')).toBeVisible();
+  // A team member lands on their tasks.
+  await expect(heading(page, 'Tasks')).toBeVisible();
 
   await page.getByRole('button', { name: /^Yousef Karim/ }).click();
   await page.getByRole('radio', { name: 'العربية' }).click();
@@ -35,36 +40,37 @@ test('switches language and appearance, and remembers both on the account', asyn
   await page.getByRole('radio', { name: 'داكن' }).click();
   await expect.poll(() => page.evaluate(() => document.documentElement.style.colorScheme)).toBe('dark');
   await page.keyboard.press('Escape');
-  await expect(heading(page, 'اليوم')).toBeVisible();
+  await expect(heading(page, 'المهام')).toBeVisible();
 
   // A new browser, signed in as the same person, opens in Arabic and dark.
   const other = await browser.newContext();
   const fresh = await other.newPage();
   await signInAs(fresh, USERS.yousef.email);
-  await expect(heading(fresh, 'اليوم')).toBeVisible();
+  await expect(heading(fresh, 'المهام')).toBeVisible();
   await expect.poll(() => fresh.evaluate(() => document.documentElement.style.colorScheme)).toBe('dark');
   await other.close();
 });
 
-test('shows the path: current stage, the monitoring band and what should be ready', async ({ page }) => {
+test('shows the stages: current stage, the monitoring band and what should be ready', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/stages');
-  await expect(heading(page, 'Path')).toBeVisible();
+  await expect(heading(page, 'Stages')).toBeVisible();
   await expect(page.getByRole('button', { name: /Starting up Now/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('The contract read and understood')).toBeVisible();
   await page.getByRole('button', { name: /Planning Ahead/ }).click();
   await expect(page.getByText('Acceptance criteria for every deliverable')).toBeVisible();
   await page.getByRole('button', { name: /^Keeping on course/ }).click();
-  await expect(page.getByText('Early warning on slipping promises')).toBeVisible();
+  await expect(page.getByText('Early warning on slipping commitments')).toBeVisible();
 });
 
 test('shows the parties and people on the project', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/team');
-  await expect(heading(page, 'People')).toBeVisible();
+  await expect(heading(page, 'Team')).toBeVisible();
   for (const party of ['Sarab Systems', 'Qamar Health Cluster', 'Bayan Hosting']) {
     await expect(page.getByRole('heading', { name: party })).toBeVisible();
   }
   await expect(page.getByText('Khalid Mansour')).toBeVisible();
-  await expect(page.getByText('No account yet')).toBeVisible();
+  // People on the team list who have not signed in yet.
+  await expect(page.getByText('No account yet').first()).toBeVisible();
 });
 
 test('reads source passages, filters them and finds them from the command palette', async ({ page }) => {
@@ -106,7 +112,7 @@ test('invites a client representative whose view is limited to what the client i
   await signInAs(g, guest, new URL(link).pathname);
   await expect(g.getByText(/Layla Haddad invited you to Qamar patient portal as Client representative/)).toBeVisible();
   await g.getByRole('button', { name: 'Accept invitation' }).click();
-  await expect(heading(g, 'Today')).toBeVisible();
+  await expect(heading(g, 'Overview')).toBeVisible();
   await expect(g.getByText('Your role: Client representative')).toBeVisible();
 
   // They see the client's side and ours, never the vendor.
@@ -133,6 +139,7 @@ test('a vendor representative sees only what is shared with their company', asyn
 
 test('an organisation owner without a project role sees the project and that the contract exists, not its text', async ({ page }) => {
   await signInAs(page, USERS.faris.email);
+  await expect(heading(page, 'Overview')).toBeVisible();
   await expect(page.getByText('Your organisation role: Owner')).toBeVisible();
   await expect(page.getByRole('button', { name: 'See where the project stands' })).toBeVisible();
   await page.goto('/documents');
@@ -144,7 +151,7 @@ test('an organisation owner without a project role sees the project and that the
 
 test('signing out forgets the session and the offline copy', async ({ page }) => {
   await signInAs(page, USERS.layla.email);
-  await expect(heading(page, 'Today')).toBeVisible();
+  await expect(heading(page, 'Project plan')).toBeVisible();
   await page.getByRole('button', { name: /^Layla Haddad/ }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/sign-in/);

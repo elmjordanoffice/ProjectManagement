@@ -12,7 +12,8 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Button, EmptyState, ErrorState, PageHeader, PageSkeleton, Segmented, Text, TextField } from '../ui';
 import { CheckSquareOffsetIcon, FunnelIcon, PlusIcon, UserPlusIcon } from '../ui/icons';
 import { usePlanActions } from '../plan/actions';
-import { usePlan, usePlanLive, type PlanSnapshot, type PlanTask } from '../plan/data';
+import { usePlan, usePlanLive, useSeesPlan, type PlanSnapshot, type PlanTask } from '../plan/data';
+import { PlanHidden } from '../plan/PlanHidden';
 import { Chip } from '../plan/TaskSheet';
 import { Board } from './Board';
 import { groupByDue } from './groups';
@@ -56,6 +57,7 @@ function GroupTitle({ title, count }: { title: string; count: number }) {
 
 export default function TasksScreen() {
   const t = useTheme();
+  const sees = useSeesPlan();
   const plan = usePlan();
   usePlanLive();
   const router = useRouter();
@@ -64,6 +66,7 @@ export default function TasksScreen() {
   const defaultView: TasksView = snapshot?.canEdit ? 'list' : 'mine';
   const view: TasksView = VIEWS.includes(params.view as TasksView) ? (params.view as TasksView) : defaultView;
 
+  if (!sees) return <PlanHidden />;
   if (plan.isPending) return <PageSkeleton rows={6} />;
   if (!snapshot) return <ErrorState onRetry={() => void plan.refetch()} detail={plan.error?.message} />;
   const canSeeWorkload = snapshot.myRole !== 'sponsor';

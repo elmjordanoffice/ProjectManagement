@@ -542,6 +542,8 @@ export const ar: Messages = {
   },
   plan: {
     title: 'خطة المشروع',
+    hiddenBody: 'خطة المشروع ومهامه لفريق المشروع وراعيه. وتعرض لك النظرة العامة أين يقف المشروع.',
+    toOverview: 'افتح النظرة العامة',
     finishes: 'ينتهي في {date}',
     contractFinish: 'نهاية العقد {date}',
     nothingLate: 'لا شيء متأخر',
@@ -839,7 +841,7 @@ export const ar: Messages = {
     over: 'فوق الطاقة',
     near: 'ممتلئ أو شبه ممتلئ',
     peak: 'أكثر الأيام انشغالًا {percent}',
-    cellLabel: '{name}، أسبوع {date}: أيام العمل المسندة {assigned} من أصل {capacity}، {percent}',
+    cellLabel: '{percent}، {days}: {name}، أسبوع {date}',
     workloadEmptyTitle: 'لم يُسنَد أحد بعد',
     workloadEmptyBody: 'أسند الأشخاص إلى المهام في الخطة، فيظهر عبؤهم هنا.',
     tasksThatWeek: 'مهام ذلك الأسبوع',

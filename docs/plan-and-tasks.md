@@ -128,7 +128,7 @@ The scheduling engine is `packages/schedule`: a pure TypeScript critical-path en
   - drag from the dot at a bar's end onto another bar to link them;
   - click a link to change its type and lag, or remove it;
   - double-click a row or press Enter to open the task.
-- **Keyboard.** The arrows move between rows. Enter opens the task, Insert adds a task below, Tab and Shift+Tab indent and outdent, Delete removes, and Ctrl+Z undoes.
+- **Keyboard.** The arrows move between rows. Enter opens the task, Insert adds a task below, Alt+Shift+arrows indent, outdent and move a task up or down, Delete removes (after a confirmation), Ctrl+Z undoes, and Escape stops linking. Tab is left to move between controls, as everywhere else in the app.
 - **Arabic.** The whole chart mirrors: time runs right to left, and the grid sits on the right.
 
 ### 3.3 The task sheet
@@ -154,7 +154,7 @@ Tapping a row opens the task sheet. Editing works through the sheet. Drawing lin
 
 ## 4. Tasks
 
-**Tabs:** My tasks, List, Board, Workload. Workload is for the manager and co-manager only.
+**Tabs:** My tasks, All tasks, Board, Workload. The manager and co-manager see everyone's workload, a team member sees their own, and the sponsor has no Workload tab. The manager and co-manager open on All tasks, everyone else on My tasks.
 
 - **My tasks.** Every task assigned to me across the project, grouped as:
   - late;
@@ -162,26 +162,27 @@ Tapping a row opens the task sheet. Editing works through the sheet. Drawing lin
   - this week;
   - next week;
   - later;
-  - no date.
-  Each task shows whether it is **ready** (everything before it is done) or **waiting**, and on whom. Ticking a task done sets it to 100%.
-- **List.** Every task, grouped by phase (the plan's summary tasks).
-  - Columns: name, assignee, start, due, status and progress.
-  - Filters: mine, late, critical, unassigned, waiting.
-  - Adding a task here adds it to the plan, at the end of the phase.
+  - done recently (the last eight).
+  Within a group, the tasks that can start now come first. Each task shows whether it is **ready** (everything before it is done) or **waiting**, and on what. Ticking a task done sets it to 100%, with Undo in the confirmation.
+- **All tasks.** Every task, grouped by phase (the plan's top-level summary tasks).
+  - Each row: a tick, the name, what it waits for, ready or waiting, who does it, and when it is due (red when late).
+  - Filters: all, mine, late, critical, no one assigned, waiting.
+  - Adding a task here, by typing its name, adds it to the plan at the end of the phase.
 - **Board.** Columns: not started, in progress, done.
-  - A card shows the assignee, the due date, waiting or ready, and a red edge when critical.
-  - Dragging a card changes its status. Done sets 100%, and back to not started sets 0%.
-- **Workload.** People down the side, weeks across the top. Each cell:
-  - shows the working days assigned against the person's capacity that week, with a bar;
+  - A card shows its phase, ready or waiting, the assignees and the due date (red when late).
+  - Buttons named for the next and previous column move a card ("In progress →"), so it works the same with a mouse, a finger, a keyboard or a screen reader. Done sets 100%, and back to not started sets 0%.
+- **Workload.** People down the side, eight weeks across the top, with earlier and later weeks a press away. Each cell:
+  - shows the working days assigned against the person's working days that week, and the percentage;
   - turns amber from 80% and red above 100%, with the number written, never colour alone;
-  - opens on click to list the tasks in it, each of which opens the task sheet to reassign.
+  - opens on press to list the tasks in it, with the busiest single day when that is over 100%; each task opens the task sheet to reassign.
+  - Known limit: the workload follows the planned dates. Work that is late and unfinished stays in the weeks it was planned for until someone changes its dates in the plan.
 
 ## 5. Working together
 
 - **Live updates.** When anyone changes the plan or a task, everyone with the project open sees it within a second:
   - a server-sent event stream per project;
   - PostgreSQL `LISTEN/NOTIFY` across server instances;
-  - the changed rows glow briefly.
+  - rows someone has just changed light up for a moment.
 - **Presence.** The avatars of who has the plan open.
 - **Comments** on every task, with live updates.
 - **History.** Every change is in the audit log, and a task's history is shown in its sheet.

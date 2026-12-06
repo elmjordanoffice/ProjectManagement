@@ -3,7 +3,9 @@ import { expect, type APIRequestContext, type Page } from '@playwright/test';
 export const USERS = {
   faris: { email: 'faris@sarab.example', name: 'Faris Nasser' },
   layla: { email: 'layla@sarab.example', name: 'Layla Haddad' },
+  hana: { email: 'hana@sarab.example', name: 'Hana Aziz' },
   yousef: { email: 'yousef@sarab.example', name: 'Yousef Karim' },
+  omar: { email: 'omar@sarab.example', name: 'Omar Saleh' },
   salma: { email: 'salma@qamar-health.example', name: 'Salma Rahman' },
   rami: { email: 'rami@bayan-hosting.example', name: 'Rami Aoun' },
 } as const;

@@ -118,21 +118,37 @@ export class PlanEvents {
     for (const projectId of this.subscribers.keys()) this.announce(projectId);
   }
 
-  /** Starts sending a plan's changes and presence; the returned function stops it. */
+  /**
+   * Starts sending a plan's changes and presence; the returned function stops it. Stopping twice is
+   * harmless: a stream stops once when the browser leaves and again when its loop ends, and by then
+   * someone else may have opened the plan.
+   */
   async subscribe(orgId: string, projectId: string, viewer: Viewer, send: Send): Promise<() => void> {
     await this.ensureListening();
     const subscriber: Subscriber = { orgId, projectId, viewer, send };
-    const set = this.subscribers.get(projectId) ?? new Set<Subscriber>();
-    set.add(subscriber);
-    this.subscribers.set(projectId, set);
+    let active = true;
+    this.subscribersOf(projectId).add(subscriber);
     this.announce(projectId);
     this.pushPresence(projectId);
     return () => {
+      if (!active) return;
+      active = false;
+      const set = this.subscribers.get(projectId);
+      if (!set) return;
       set.delete(subscriber);
       if (set.size === 0) this.subscribers.delete(projectId);
       this.announce(projectId);
       this.pushPresence(projectId);
     };
+  }
+
+  private subscribersOf(projectId: string): Set<Subscriber> {
+    let set = this.subscribers.get(projectId);
+    if (!set) {
+      set = new Set<Subscriber>();
+      this.subscribers.set(projectId, set);
+    }
+    return set;
   }
 
   async stop(): Promise<void> {
