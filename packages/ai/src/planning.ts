@@ -6,9 +6,10 @@
  * Everything Deputy sees is the planning brief: the facts the project manager confirmed, the
  * answers they gave, the issues found in the documents, the team and the plan's milestones, each
  * with a short number (F3, A1, G2, T4, M1). Deputy cites by number; code checks that every number
- * exists and drops the ones that do not. An entry with a number or date that is not in the sources
- * it cites is marked for the manager to check. Sections that come straight from the facts are
- * composed by code (packages/domain/src/planCompose.ts), never by the model.
+ * exists and drops the ones that do not. An entry whose text or reason has a number or date that is
+ * not in the sources it cites is marked for the manager to check, and a point of the second opinion
+ * lists any number or date that neither its sources nor the reviewed plan contain. Sections that come
+ * straight from the facts are composed by code (packages/domain/src/planCompose.ts), never by the model.
  */
 import { z } from 'zod';
 import { datesIn, numbersIn } from '@almodeer/documents';
@@ -334,14 +335,16 @@ class Builder {
     readonly newId: () => string,
   ) {}
 
+  /** The parts every entry of Deputy's has. Its reason is checked with its text: the manager reads both beside the same sources. */
   base(texts: string[], refNumbers: readonly string[], why: string) {
     const resolved = resolveRefs(refNumbers, this.rendered);
     this.stats.droppedRefs += resolved.unknown;
-    const check = unsupported(texts, resolved.sources) ? ('number_not_in_sources' as const) : null;
+    const reason = oneLine(why);
+    const kept = reason ? clip(reason, LIMITS.why) : null;
+    const check = unsupported(kept ? [...texts, kept] : texts, resolved.sources) ? ('number_not_in_sources' as const) : null;
     if (check) this.stats.checked++;
     this.stats.entries++;
-    const reason = oneLine(why);
-    return { origin: 'deputy' as const, refs: resolved.refs, why: reason ? clip(reason, LIMITS.why) : null, check };
+    return { origin: 'deputy' as const, refs: resolved.refs, why: kept, check };
   }
 
   text(out: z.infer<typeof TextOut>): TextSection {
@@ -433,7 +436,7 @@ export function applyDraft<K extends PlanKind>(kind: K, composed: PlanContent, o
       used.add(index);
       const r = rowsOut[index]!;
       const extra = b.base([], r.refs, r.why);
-      return { ...row, cells: lettersFor(r.cells), origin: 'deputy', why: extra.why, refs: mergeRefs(row.refs, extra.refs) };
+      return { ...row, cells: lettersFor(r.cells), origin: 'deputy', why: extra.why, check: extra.check, refs: mergeRefs(row.refs, extra.refs) };
     });
     rowsOut.forEach((r, i) => {
       if (used.has(i) || r.activity.trim() === '' || rows.length >= LIMITS.entries) return;
@@ -583,6 +586,8 @@ export interface ChallengePoint {
   usually: string | null;
   fix: string;
   refs: PlanRef[];
+  /** Numbers and dates in the point that neither its sources nor the plan it reviewed contain: shown for the manager to check. */
+  unverified: string[];
 }
 
 export function describeChecks(checks: PlanCheck[]): string {
@@ -598,29 +603,32 @@ export async function challengePlan(
   checks: PlanCheck[],
   settings: PlanningSettings,
 ): Promise<PlanningResult<ChallengePoint[]>> {
+  const plan = renderPlan(kind, content, rendered);
   const response = await provider.complete({
     task: 'challenge_plan',
     promptVersion: `${PLANNING_PROMPT_VERSIONS.challenge_plan}/${kind}`,
     system: PLANNING_SYSTEM,
     documents: rendered.text,
-    instruction: challengeInstruction(kind, renderPlan(kind, content, rendered), describeChecks(checks), content.language),
+    instruction: challengeInstruction(kind, plan, describeChecks(checks), content.language),
     schema: challengeOutput(kind),
     effort: settings.effort,
     maxTokens: MAX_TOKENS.challenge_plan,
   });
+  // The plan's words, without the reference numbers shown beside them, which are not figures from the plan.
+  const planWords = plan.replace(/ \[[FAG]\d+(?:, [FAG]\d+)*\]/g, '');
   const points = response.output.points
     .filter((p) => p.weakness.trim() !== '' && p.why.trim() !== '' && p.fix.trim() !== '')
     .slice(0, 6)
-    .map(
-      (p): ChallengePoint => ({
-        section: p.section,
-        weakness: clip(oneLine(p.weakness), 600),
-        why: clip(oneLine(p.why), 1000),
-        usually: p.usually.trim() === '' ? null : clip(oneLine(p.usually), 1000),
-        fix: clip(oneLine(p.fix), 1000),
-        refs: resolveRefs(p.refs, rendered).refs,
-      }),
-    );
+    .map((p): ChallengePoint => {
+      const resolved = resolveRefs(p.refs, rendered);
+      const weakness = clip(oneLine(p.weakness), 600);
+      const why = clip(oneLine(p.why), 1000);
+      const usually = p.usually.trim() === '' ? null : clip(oneLine(p.usually), 1000);
+      const fix = clip(oneLine(p.fix), 1000);
+      // A point may quote the plan it reviews as well as the facts it cites.
+      const pool = [...resolved.sources.map((s) => s.text), planWords].join('\n');
+      return { section: p.section, weakness, why, usually, fix, refs: resolved.refs, unverified: unverified([weakness, why, usually ?? '', fix], pool) };
+    });
   return { output: points, usage: response.usage, model: response.model, replayed: response.replayed };
 }
 
@@ -629,10 +637,9 @@ const OutlineOut = z.object({
 });
 const EmailOut = z.object({ subject: z.string(), body: z.string().describe('The whole email, greeting to sign-off, as plain text.'), refs: Refs });
 
-/** Numbers and dates written in a draft that the brief and the charter do not contain, for the manager to check. */
-function unverified(texts: string[], rendered: RenderedBrief, charter: string): string[] {
+/** Numbers and dates written in Deputy's text that the material it worked from does not contain, for the manager to check. */
+function unverified(texts: string[], pool: string): string[] {
   const written = texts.join('\n');
-  const pool = `${rendered.text}\n${charter}`;
   const known = numbersIn(pool);
   const knownDates = datesIn(pool);
   const out = new Set<string>();
@@ -689,8 +696,7 @@ export async function draftKickoffOutline(
     slides,
     unverified: unverified(
       slides.flatMap((s) => [s.title, ...s.points]),
-      rendered,
-      charterText,
+      `${rendered.text}\n${charterText}`,
     ),
   });
   return { output: outline, usage: response.usage, model: response.model, replayed: response.replayed };
@@ -715,7 +721,7 @@ export async function draftClientEmail(provider: AiProvider, rendered: RenderedB
     subject,
     body,
     refs: resolveRefs(response.output.refs, rendered).refs,
-    unverified: unverified([subject, body], rendered, charterText),
+    unverified: unverified([subject, body], `${rendered.text}\n${charterText}`),
   });
   return { output: email, usage: response.usage, model: response.model, replayed: response.replayed };
 }

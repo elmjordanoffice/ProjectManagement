@@ -479,6 +479,17 @@ export const ar: Messages = {
     preparedTitle: 'أُعدّ لك',
     briefsTitle: 'ملخصات الاجتماعات',
     briefsNone: 'لا ملخصات اجتماعات بعد. أعدّ ملخصًا قبل لقائك بالعميل أو الراعي أو الفريق أو أحد المورّدين.',
+    briefsNoneAhead: 'لا ملخصات للاجتماعات القادمة.',
+    briefsPastShow: {
+      zero: 'لا اجتماعات سابقة',
+      one: 'عرض اجتماع سابق واحد',
+      two: 'عرض اجتماعين سابقين',
+      few: 'عرض {count} اجتماعات سابقة',
+      many: 'عرض {count} اجتماعًا سابقًا',
+      other: 'عرض {count} اجتماع سابق',
+    },
+    briefsPastHide: 'إخفاء الاجتماعات السابقة',
+    briefsPastTitle: 'الاجتماعات السابقة',
     prepareMeeting: 'التحضير لاجتماع',
   },
   brief: {
@@ -498,7 +509,6 @@ export const ar: Messages = {
     create: 'إعداد الملخص',
     noParty: 'لا توجد بعد مؤسسة من هذا النوع في المشروع.',
     sections: { waiting: 'ما يُنتظر لصالح {who}', owe: 'ما عليك تجاه {who}', theyOwe: 'ما على {who} تجاهك', decisions: 'قرارات مفتوحة' },
-    teamWho: 'الفريق',
     nothing: 'لا شيء حاليًا.',
     more: {
       zero: 'ولا شيء آخر',
@@ -521,6 +531,7 @@ export const ar: Messages = {
     byRuleFailed: 'لم يتمكن النائب من الاختيار هذه المرة، فاختارت قاعدة بسيطة هذا الموضوع.',
     rules: {
       owed_late: 'إنه أكثر ما يُنتظر لصالحهم تأخرًا.',
+      owed_at_risk: 'إنه أكثر ما يُنتظر لصالحهم عُرضةً للخطر.',
       they_block: 'إنه شيء عليهم يعطّل المشروع.',
       open_issue: 'إنها أخطر مسألة مفتوحة.',
     },

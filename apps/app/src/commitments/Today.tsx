@@ -16,10 +16,11 @@ import { isRunning, usePlanList } from '../plans/data';
 import { useReadingState } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Avatar, Button, Card, DeputyStone, Icon, ListRow, Sheet, Skeleton, Text, TextField, useToast } from '../ui';
+import { Avatar, Button, Card, DeputyStone, ErrorState, Icon, ListRow, Sheet, Skeleton, Text, TextField, useToast } from '../ui';
 import { ArrowRightIcon, CalendarBlankIcon, LockSimpleIcon, PlusIcon } from '../ui/icons';
 import { day, names, parseDay } from '../plan/format';
 import { Chip } from '../plan/TaskSheet';
+import { briefTitle } from './briefWords';
 import { CommitmentRow } from './CommitmentsScreen';
 import { useCommitments, type BriefListItem, type CommitmentsData, type PeoplePrompt } from './data';
 
@@ -61,26 +62,56 @@ export function TodaySections() {
       .finally(() => setRefreshedFor(project.id));
   }, [project, pm, client, qc, trpc]);
   const promptsLoading = pm && prompts.data === undefined && !prompts.isError;
+  // A source that failed with nothing kept from before says so, rather than reading as empty.
+  const commitmentsFailed = commitments.isError && !commitments.data;
+  const promptsFailed = pm && prompts.isError && !prompts.data;
 
   const data = commitments.data;
   const promptList = prompts.data?.visible ? prompts.data.prompts : [];
   return (
     <View style={{ gap: space[6] }}>
-      <Decisions data={data} promptCount={promptList.length} pm={pm} loading={commitments.isLoading || promptsLoading} />
-      {data ? <AtRisk data={data} /> : null}
+      <Decisions
+        data={data}
+        promptCount={promptList.length}
+        pm={pm}
+        loading={commitments.isLoading || promptsLoading}
+        failed={commitmentsFailed || promptsFailed}
+        onRetry={() => {
+          if (commitmentsFailed) void commitments.refetch();
+          if (promptsFailed) void prompts.refetch();
+        }}
+      />
+      {data || commitmentsFailed ? <AtRisk data={data} onRetry={() => void commitments.refetch()} /> : null}
       <View style={{ gap: space[3] }}>
         <SectionTitle title={t.m.today.preparedTitle} />
-        <Briefs briefs={briefs.data ?? []} data={data} />
+        <Briefs briefs={briefs.data ?? []} failed={briefs.isError && !briefs.data} onRetry={() => void briefs.refetch()} data={data} />
         {pm && data && promptList.length > 0 ? <PeoplePrompts prompts={promptList} data={data} /> : null}
       </View>
     </View>
   );
 }
 
-function Decisions({ data, promptCount, pm, loading }: { data: CommitmentsData | undefined; promptCount: number; pm: boolean; loading: boolean }) {
+function Decisions({
+  data,
+  promptCount,
+  pm,
+  loading,
+  failed,
+  onRetry,
+}: {
+  data: CommitmentsData | undefined;
+  promptCount: number;
+  pm: boolean;
+  loading: boolean;
+  /** Commitments or people prompts did not load. */
+  failed: boolean;
+  onRetry: () => void;
+}) {
   const t = useTheme();
   const reading = useReadingState();
   const plans = usePlanList();
+  const readingFailed = reading.isError && !reading.data;
+  const plansFailed = plans.isError && !plans.data;
   const counts = reading.data?.counts;
   const planList = plans.data?.visible ? plans.data : null;
   const drafts = (planList?.plans ?? []).filter((p) => p.current?.status === 'draft');
@@ -100,7 +131,16 @@ function Decisions({ data, promptCount, pm, loading }: { data: CommitmentsData |
     <View style={{ gap: space[3] }}>
       <SectionTitle title={t.m.today.decisionsTitle} />
       <Card padding={space[2]}>
-        {loading || reading.isLoading || plans.isLoading ? (
+        {/* "Nothing is waiting" is said only when every source loaded. */}
+        {failed || readingFailed || plansFailed ? (
+          <ErrorState
+            onRetry={() => {
+              if (failed) onRetry();
+              if (readingFailed) void reading.refetch();
+              if (plansFailed) void plans.refetch();
+            }}
+          />
+        ) : loading || reading.isLoading || plans.isLoading ? (
           <View style={{ gap: space[3], padding: space[3] }} aria-busy>
             <Skeleton width="40%" />
             <Skeleton width="60%" />
@@ -128,11 +168,12 @@ function Decisions({ data, promptCount, pm, loading }: { data: CommitmentsData |
   );
 }
 
-function AtRisk({ data }: { data: CommitmentsData }) {
+/** The commitments at risk that matter most; without data, the load failed and it offers to try again. */
+function AtRisk({ data, onRetry }: { data: CommitmentsData | undefined; onRetry: () => void }) {
   const t = useTheme();
   const router = useRouter();
-  const people = new Map(data.people.map((p) => [p.id, p]));
-  const risky = data.commitments.filter(isAtRisk).sort(byRisk);
+  const people = new Map((data?.people ?? []).map((p) => [p.id, p]));
+  const risky = (data?.commitments ?? []).filter(isAtRisk).sort(byRisk);
   return (
     <View style={{ gap: space[3] }}>
       <SectionTitle
@@ -140,7 +181,9 @@ function AtRisk({ data }: { data: CommitmentsData }) {
         action={risky.length > 0 ? <Button label={t.m.today.seeAll} variant="quiet" size="small" icon={ArrowRightIcon} iconEnd iconDirectional onPress={() => router.push('/commitments?view=list&filter=risk')} /> : null}
       />
       <Card padding={space[2]}>
-        {risky.length === 0 ? (
+        {!data ? (
+          <ErrorState onRetry={onRetry} />
+        ) : risky.length === 0 ? (
           <Text variant="body" tone="muted" style={{ padding: space[3] }}>
             {t.m.today.atRiskNone}
           </Text>
@@ -158,17 +201,36 @@ function AtRisk({ data }: { data: CommitmentsData }) {
   );
 }
 
-/** "Meeting with Qamar Health Cluster", "Team meeting", or the brief's own title. */
-export function briefTitle(t: ReturnType<typeof useTheme>, b: { title: string | null; with: MeetingWith; partyName?: string | null; who?: string | null }): string {
-  if (b.title) return b.title;
-  if (b.with === 'team') return t.m.brief.titleTeam;
-  return interpolate(t.m.brief.titleWith, { who: b.who ?? b.partyName ?? t.m.brief.withLower[b.with] });
+/** The briefs listed as links to open them. */
+function BriefLinks({ briefs, label }: { briefs: BriefListItem[]; label: string }) {
+  const t = useTheme();
+  return (
+    <View role="list" aria-label={label}>
+      {briefs.map((b) => (
+        <View key={b.id} role="listitem">
+          <ListRow
+            leading={<Icon icon={CalendarBlankIcon} size={18} color={t.c.inkMuted} />}
+            title={briefTitle(t.locale, t.m, b)}
+            subtitle={`${t.m.brief.with[b.with]} · ${day(t.locale, b.meetsOn)}`}
+            href={`/overview/brief/${b.id}`}
+            trailing={<Icon icon={ArrowRightIcon} size={16} color={t.c.inkMuted} directional />}
+          />
+        </View>
+      ))}
+    </View>
+  );
 }
 
-function Briefs({ briefs, data }: { briefs: BriefListItem[]; data: CommitmentsData | undefined }) {
+/**
+ * Every brief for the meetings ahead, the soonest first. Briefs for meetings already held are a
+ * tap away, the latest first, so they can still be read or deleted.
+ */
+function Briefs({ briefs, failed, onRetry, data }: { briefs: BriefListItem[]; failed: boolean; onRetry: () => void; data: CommitmentsData | undefined }) {
   const t = useTheme();
   const [creating, setCreating] = useState(false);
+  const [showPast, setShowPast] = useState(false);
   const upcoming = briefs.filter((b) => !b.past);
+  const past = briefs.filter((b) => b.past);
   return (
     <Card deputy padding={space[4]}>
       <View style={{ gap: space[3] }}>
@@ -179,25 +241,27 @@ function Briefs({ briefs, data }: { briefs: BriefListItem[]; data: CommitmentsDa
           </Text>
           <Button label={t.m.today.prepareMeeting} size="small" variant="secondary" icon={PlusIcon} onPress={() => setCreating(true)} disabled={!data} />
         </View>
-        {upcoming.length === 0 ? (
+        {failed ? (
+          <ErrorState onRetry={onRetry} />
+        ) : upcoming.length === 0 ? (
           <Text variant="footnote" tone="muted">
-            {t.m.today.briefsNone}
+            {past.length > 0 ? t.m.today.briefsNoneAhead : t.m.today.briefsNone}
           </Text>
         ) : (
-          <View role="list" aria-label={t.m.today.briefsTitle}>
-            {upcoming.slice(0, 4).map((b) => (
-              <View key={b.id} role="listitem">
-                <ListRow
-                  leading={<Icon icon={CalendarBlankIcon} size={18} color={t.c.inkMuted} />}
-                  title={briefTitle(t, b)}
-                  subtitle={`${t.m.brief.with[b.with]} · ${day(t.locale, b.meetsOn)}`}
-                  href={`/overview/brief/${b.id}`}
-                  trailing={<Icon icon={ArrowRightIcon} size={16} color={t.c.inkMuted} directional />}
-                />
-              </View>
-            ))}
-          </View>
+          <BriefLinks briefs={upcoming} label={t.m.today.briefsTitle} />
         )}
+        {past.length > 0 ? (
+          <View style={{ alignItems: 'flex-start' }}>
+            <Button
+              label={showPast ? t.m.today.briefsPastHide : pluralise(t.locale, t.m.today.briefsPastShow, past.length)}
+              variant="quiet"
+              size="small"
+              aria-expanded={showPast}
+              onPress={() => setShowPast((v) => !v)}
+            />
+          </View>
+        ) : null}
+        {showPast && past.length > 0 ? <BriefLinks briefs={past} label={t.m.today.briefsPastTitle} /> : null}
       </View>
       {creating && data ? <PrepareBrief data={data} onClose={() => setCreating(false)} /> : null}
     </Card>

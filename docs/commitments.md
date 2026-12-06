@@ -8,7 +8,7 @@ A commitment is something one person owes others, by a date, with how sure they 
 
 - **The Project plan.** Every task that is not a summary and has someone assigned is a commitment.
   - **Owner:** the people assigned to the task. A task can be assigned to someone outside the team, such as the client's director or the hosting company's account manager, because they are people on the project.
-  - **Waiting on it:** the people assigned to the tasks that wait for it. A task waits for another through a finish-to-start or start-to-start link, which is the same rule My tasks uses for "waiting". A task can also be **owed to** a party outside the team: the client, for the contract's milestones. The manager sets this in the task sheet. When nobody is linked and nothing is owed outside, the project manager is waiting on it, because the plan is theirs.
+  - **Waiting on it:** the people assigned to the unfinished tasks that wait for it. A task waits for another through a finish-to-start or start-to-start link, which is the same rule My tasks uses for "waiting". A task can also be **owed to** a party outside the team: the client, for the contract's milestones. The manager sets this in the task sheet. When no unfinished task is linked after it and nothing is owed outside, the project manager is waiting on it, because the plan is theirs.
   - **Due:** the contract's deadline when the task has one. Otherwise it is the finish in the saved baseline, which is the date that was agreed. A plan with no baseline uses today's planned finish. The plan's current finish is shown beside the due date when they differ.
   - **Source:** the Project plan, with the task's notes, which name the clause where there is one.
 - **The contract.** Confirmed obligations from the reading, with their passages. They are commitments between the two sides: a report the supplier owes, data the client must provide. They have rules ("ten working days before testing starts") rather than dates. In this phase they appear in the meeting brief, where they matter most. The calendar of obligations and their notice periods is Phase 3.
@@ -20,7 +20,7 @@ Status follows the task. A finished task is **kept**. An unfinished task whose d
 - **What a check-in is.** It is the owner's own estimate that the commitment will land on its due date. There are four levels: sure, likely, at risk and will miss.
 - **One tap.** Tapping a level saves it. There is no form and no save button.
 - **Each owner has their own.** On a shared task, the commitment shows the lowest level among its owners.
-- **History is kept.** Check-ins are never changed or deleted, so the history is honest. A note can be added to a check-in on the day it is made, by the person who made it.
+- **History is kept.** Check-ins are never changed or deleted, so the history is honest, and a note cannot be added to one afterwards. In the app, a check-in carries a note when it confirms Deputy's progress draft, as drafted or as the owner changed it (section 3). To say why at any other time, the owner comments on the task: the manager reads it there, and Deputy drafts the next update from it.
 - **Honesty is safe.** Lowering confidence is thanked, in words, every time ("Thank you for saying so early. Layla will see it."). The manager sees the change as help: it appears under Today's commitments at risk with the date it was raised. No screen counts how often anyone lowered their confidence.
 - **People without an account.** The manager or co-manager can record what someone said at a stand-up. The check-in then says who recorded it, so it is never mistaken for the person's own tap.
 - **Dates.** Each check-in records the project's date (the same "today" as the plan), so it sorts and ages correctly when tests pin the date.
@@ -85,7 +85,7 @@ On the Overview, for the manager and co-manager, in this order:
    - commitments an owner says will miss, where the manager decides between a new date, a change to the plan, or accepting the slip;
    - people to talk to (manager only).
 
-   When nothing waits: "Nothing is waiting for your decision."
+   When nothing waits: "Nothing is waiting for your decision." That is said only when everything it reads from has loaded; when something did not load, the card says so and offers to try again, and so does "Commitments at risk".
 3. **Commitments at risk.** The five that matter most:
    - overdue first;
    - then those more people wait on;
@@ -93,7 +93,7 @@ On the Overview, for the manager and co-manager, in this order:
 
    Each shows the owner, the reason in words and the date the owner raised it. "See all" opens the Commitments list filtered to risk.
 4. **Prepared for you** (Deputy's colour):
-   - meeting briefs for the days ahead, and "Prepare for a meeting";
+   - every meeting brief for the days ahead, the soonest first, and "Prepare for a meeting". Briefs for meetings already held are one tap away ("Show 2 earlier meetings"), the latest first, so they can still be opened or deleted;
    - for the manager only, people prompts under a lock: "Only you can see these".
 5. **The project at a glance.** As now.
 
@@ -105,19 +105,22 @@ On the Overview, for the manager and co-manager, in this order:
   - the team;
   - the vendor.
 - **The brief is composed by code from current data**, so it is never stale.
-  - **What they are waiting for:** open commitments owed to them, by anyone on our side other than you.
+  - **What they are waiting for:** open commitments owed to them, by anyone on our side other than you. For the sponsor, that is what is owed to the sponsor's own party, even one with nobody on the project, and what is owed to the client, which the sponsor answers for.
   - **What you owe them:** the same, where you are the owner, and, for the client, our side's obligations in the contract, with their clauses.
   - **What they owe you:** open commitments their people own and, for the client, the client's obligations in the contract, with their clauses.
   - **Open decisions:** issues from the reading still open. For the team and the sponsor, this also includes commitments an owner says will miss.
   - **The one difficult topic.** Deputy chooses one item from the brief, says in at most two sentences why it is the hard one, and suggests how to open it. The suggestion is coaching, never a script sent anywhere. Code checks that the chosen item exists in the brief and that every number and date in Deputy's words appears in that item.
-- **When things change.** If the brief's items change after Deputy chose, the brief says so and offers "Choose again".
+- **When things change.** If the brief's items change after Deputy chose, the brief says so and offers "Choose again". Deputy's choice stays with the item it chose, wherever that item now sits in the brief; once the item has left the brief, no item is shown as the difficult one.
 - **Without Deputy**, the topic is chosen by rule, and the page says so plainly. The rule takes, in order:
   1. the most overdue item they are waiting for;
-  2. else an item they owe that blocks us;
-  3. else the most serious open issue.
+  2. else the item most at risk among what they are waiting for;
+  3. else an item they owe that blocks us;
+  4. else the most serious open issue.
+
+  The page says which of these chose the item, so it never calls an item overdue when it is not.
 
   There is no suggested opening, because that is Deputy's judgement.
-- **Section headings for a team or sponsor meeting** are worded for that audience. "They" becomes "the team" or the sponsor's name.
+- **Section headings for a team or sponsor meeting** are worded for that audience. "They" becomes "the team" or the sponsors' names, joined as the reader's language joins them, or "the sponsor" when the project names none.
 
 ## 8. People prompts
 
@@ -135,7 +138,7 @@ On the Overview, for the manager and co-manager, in this order:
   - "We talked" closes it.
   - "Not now" puts it away. The same signal does not return; a new signal in a later week can.
 - **Never a score.** There are no percentages, ranks, colours by person, counts of check-ins or league tables.
-- **How prompts are made.** They are created in the project manager's own transaction, when the project manager opens the Overview. They are read only from the table, so the privacy rule is the database's, not the screen's. A prompt is shown only while its signal still holds: when the plan changes and Tariq's April weeks fit again, his prompt goes away without anyone answering it.
+- **How prompts are made.** They are created in the project manager's own transaction, when the project manager opens the Overview. They are read only from the table, so the privacy rule is the database's, not the screen's. A prompt is shown only while its signal still holds: when the plan changes and Tariq's April weeks fit again, his prompt goes away without anyone answering it. While it holds, it shows the facts as they are now, so a week that drops from nine days of work to six reads six; the stored facts stay as the record of what first raised it.
 - **On a shared computer.** The app keeps an offline copy of what each person last read. When a different account signs in on the same browser, the app asks the server who is signed in before it shows any page, and forgets the earlier person's copy first. While online, if that check fails, the app shows an error with a retry, never the kept copy (`apps/e2e/tests/session.spec.ts`). A browser test proves the prompts never appear, even for a moment, when the co-manager signs in after the project manager (`apps/e2e/tests/commitments.spec.ts`).
 
 ## 9. Workload and focus

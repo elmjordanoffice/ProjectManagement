@@ -186,3 +186,59 @@ test('what the project manager saw stays with them when someone else signs in on
   await expect(page.getByRole('button', { name: /Hana Aziz/ })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { sawPrivate: boolean }).sawPrivate)).toBe(false);
 });
+
+test('when commitments do not load, the Overview says so and tries again, never that nothing is waiting', async ({ page }) => {
+  // The commitments answer fails; the rest of the same batch is answered as usual.
+  let failing = true;
+  await page.route(
+    (url) => url.pathname.includes('commitments.list'),
+    async (route) => {
+      const response = await route.fetch();
+      if (!failing) return route.fulfill({ response });
+      const procedures = decodeURIComponent(new URL(route.request().url()).pathname).split('/trpc/')[1]!.split(',');
+      const failed = { error: { json: { message: 'unavailable', code: -32603, data: { code: 'INTERNAL_SERVER_ERROR', httpStatus: 500, path: 'commitments.list' } } } };
+      const body = (await response.json()) as unknown;
+      const json = Array.isArray(body) ? body.map((item, i) => (procedures[i] === 'commitments.list' ? failed : item)) : failed;
+      await route.fulfill({ response, json });
+    },
+  );
+  await signInAs(page, USERS.layla.email, '/overview');
+  await expect(page.getByRole('heading', { name: 'Waiting for your decision' })).toBeVisible();
+  const alerts = page.getByRole('alert').filter({ hasText: 'This didn’t load' });
+  await expect(alerts).toHaveCount(2, { timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: 'Commitments at risk' })).toBeVisible();
+  await expect(page.getByText('Nothing is waiting for your decision.')).toHaveCount(0);
+
+  failing = false;
+  await alerts.first().getByRole('button', { name: 'Try again' }).click();
+  await expect(alerts).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Commitments at risk' }).getByRole('listitem').first()).toContainText(SDD);
+  await expect(decisions(page).getByText(/people to talk to/)).toBeVisible();
+});
+
+test('every brief for the meetings ahead is listed, and briefs for earlier meetings can still be opened and deleted', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/overview');
+  const create = (meetsOn: string, title: string) =>
+    trpc<{ id: string }>(page.request, 'briefs.create', { projectId: DEMO.project, with: 'team', meetsOn, title, language: 'en' }, 'mutation');
+  const ahead: { id: string }[] = [];
+  for (let day = 11; day <= 15; day += 1) ahead.push(await create(`2027-03-${day}`, `Stand-up ${day} March`));
+  await create('2027-03-01', 'Kick-off review');
+  try {
+    await page.reload();
+    const briefs = page.getByRole('list', { name: 'Meeting briefs' });
+    await expect(briefs.getByRole('listitem')).toHaveCount(5);
+    await expect(briefs.getByRole('link', { name: /Stand-up 15 March/ })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Earlier meetings' })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Show 1 earlier meeting' }).click();
+    await expect(page.getByRole('button', { name: 'Hide earlier meetings', expanded: true })).toBeVisible();
+    await page.getByRole('list', { name: 'Earlier meetings' }).getByRole('link', { name: /Kick-off review/ }).click();
+    await expect(heading(page, 'Kick-off review')).toBeVisible();
+    await page.getByRole('button', { name: 'Delete brief' }).click();
+    await page.getByRole('dialog', { name: 'Delete this brief?' }).getByRole('button', { name: 'Delete brief' }).click();
+    await expect(page).toHaveURL(/\/overview$/);
+    await expect(page.getByRole('button', { name: /earlier meeting/ })).toHaveCount(0);
+  } finally {
+    for (const b of ahead) await trpc(page.request, 'briefs.delete', { briefId: b.id }, 'mutation');
+  }
+});

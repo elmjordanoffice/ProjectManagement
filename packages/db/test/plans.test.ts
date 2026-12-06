@@ -308,6 +308,38 @@ describe('approving', () => {
       await expect(approve(q, OTHER.planVersion, 1, true)).rejects.toThrow(/plan not found/);
     });
   });
+
+  it('an edit saved while the project manager approves is refused as a conflict, not approved unseen', async () => {
+    const coManager = await Conn.open('app');
+    const owner = await Conn.open('owner');
+    const { doc, version } = await app.commitAs(U.layla.id, DEMO.org, (q) => draftCharter(q));
+    try {
+      const seen = await app.as(U.layla.id, DEMO.org, (q) => rowVersion(q, version));
+      let approval: Promise<unknown> | undefined;
+      await coManager.commitAs(U.hana.id, DEMO.org, async (q) => {
+        const edited = await q("update plan_version set content = jsonb_set(content, '{sections,purpose,text}', to_jsonb($3::text)), version = version + 1 where id = $1 and version = $2 returning id", [
+          version,
+          seen,
+          'An edit nobody reviewed',
+        ]);
+        expect(edited).toHaveLength(1);
+        // The project manager approves the version both of them read, before the co-manager's edit is committed.
+        approval = app.as(U.layla.id, DEMO.org, (q2) => approve(q2, version, seen, true));
+        approval.catch(() => undefined);
+        // Give the approval time to reach the version while the edit still holds it.
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      });
+      await expect(approval).rejects.toThrow(/version_conflict/);
+    } finally {
+      // Leave the demo as the other tests expect it: no charter, and nothing about it in the audit trail.
+      await owner.commitAs(null, null, async (q) => {
+        await q('delete from audit_event where subject_id = $1', [version]);
+        await q('delete from plan_document where id = $1', [doc]);
+      });
+      await coManager.close();
+      await owner.close();
+    }
+  });
 });
 
 describe('answering the second opinion', () => {

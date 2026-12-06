@@ -6,7 +6,7 @@
  * score; the app words them.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { peopleSignals, type PeopleFacts, type PeoplePromptKind, type PeopleSignal } from '@almodeer/domain';
+import { peopleSignals, type PeoplePromptKind, type PeopleSignal } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
@@ -69,23 +69,26 @@ export const peopleRouter = router({
 
   /**
    * The project manager's open prompts whose signal still holds, read from the table. For anyone
-   * else the answer is that there is nothing to see.
+   * else the answer is that there is nothing to see. Each is shown with the facts as they are now:
+   * the signal can hold while its numbers change, as when a task moves and an overloaded week has
+   * fewer days on it. The stored facts stay as the record of what first raised it.
    */
   prompts: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       if (!(await isProjectManager(tx, input.projectId))) return { visible: false as const, prompts: [] };
-      const holding = new Set((await currentSignals(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY)).map((s) => `${s.personId}|${s.kind}|${s.signalKey}`));
+      const holding = new Map((await currentSignals(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY)).map((s) => [`${s.personId}|${s.kind}|${s.signalKey}`, s.facts]));
       const rows = (
-        await tx.execute<{ id: string; person_id: string; kind: PeoplePromptKind; signal_key: string; facts: PeopleFacts; created_at: Date }>(
-          sql`select id, person_id, kind, signal_key, facts, created_at from people_prompt
+        await tx.execute<{ id: string; person_id: string; kind: PeoplePromptKind; signal_key: string; created_at: Date }>(
+          sql`select id, person_id, kind, signal_key, created_at from people_prompt
               where project_id = ${input.projectId} and status = 'open' order by created_at, id`,
         )
       ).rows;
       return {
         visible: true as const,
-        prompts: rows
-          .filter((r) => holding.has(`${r.person_id}|${r.kind}|${r.signal_key}`))
-          .map((r) => ({ id: r.id, personId: r.person_id, kind: r.kind, facts: r.facts, createdAt: new Date(r.created_at) })),
+        prompts: rows.flatMap((r) => {
+          const facts = holding.get(`${r.person_id}|${r.kind}|${r.signal_key}`);
+          return facts ? [{ id: r.id, personId: r.person_id, kind: r.kind, facts, createdAt: new Date(r.created_at) }] : [];
+        }),
       };
     }),
   ),

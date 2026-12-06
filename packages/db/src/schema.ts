@@ -40,7 +40,7 @@ import {
   SEVERITIES,
   STAGES,
 } from '@almodeer/domain';
-import type { ClientEmail, KickoffOutline, PlanContent, PlanRef, PlanSummary } from '@almodeer/domain';
+import type { BriefItemKey, ClientEmail, KickoffOutline, PlanContent, PlanRef, PlanSummary } from '@almodeer/domain';
 
 export const orgKind = pgEnum('org_kind', ['company', 'personal']);
 export const orgRole = pgEnum('org_role', ORG_ROLES);
@@ -479,6 +479,7 @@ export const planChallenge = pgTable('plan_challenge', {
   usually: text('usually'),
   fix: text('fix'),
   refs: jsonb('refs').notNull().default([]).$type<PlanRef[]>(),
+  unverified: jsonb('unverified').notNull().default([]).$type<string[]>(),
   response: challengeResponse('response').notNull().default('open'),
   reason: text('reason'),
   respondedBy: uuid('responded_by'),
@@ -563,7 +564,7 @@ export const meetingBrief = pgTable('meeting_brief', {
   partyId: uuid('party_id'),
   title: text('title'),
   topicStatus: runStatus('topic_status'),
-  topic: jsonb('topic').$type<{ ref: string; why: string; opening: string }>(),
+  topic: jsonb('topic').$type<{ ref: string; why: string; opening: string; item?: BriefItemKey }>(),
   topicFingerprint: text('topic_fingerprint'),
   topicLanguage: locale('topic_language'),
   topicModel: text('topic_model'),

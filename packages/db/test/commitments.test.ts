@@ -184,6 +184,16 @@ describe('what a client or vendor representative sees of the plan', () => {
     });
   });
 
+  it('counts nobody as waiting whose own task that waits for it is already done', async () => {
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      const m2 = (await q('select version from plan_task where id = $1', [planId('m2')]))[0]!;
+      await q("select app.update_task_progress($1, $2, 'done', null)", [planId('m2'), m2.version]);
+      await actAs(q, U.salma.id);
+      const review = (await q('select waiting from app.my_party_commitments($1) where task_id = $2', [DEMO.project, planId('review')]))[0]!;
+      expect(review.waiting).toEqual([]);
+    });
+  });
+
   it('the vendor sees its own commitment and what it waits on; our side gets nothing from this function', async () => {
     await app.as(U.rami.id, DEMO.org, async (q) => {
       const rows = await q('select task_id, relation from app.my_party_commitments($1) order by relation', [DEMO.project]);

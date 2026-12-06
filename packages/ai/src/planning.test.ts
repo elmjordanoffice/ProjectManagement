@@ -126,6 +126,38 @@ describe('drafting a plan', () => {
     expect(checkPlan('responsibilities', content).map((c) => [c.code, c.subject])).toEqual([['row_without_accountable', 'Solution design document']]);
   });
 
+  it('checks Deputy’s reason against the sources as well as its text', () => {
+    const composed = composePlan('risks', brief, words, newId);
+    const { content, stats } = applyDraft(
+      'risks',
+      composed,
+      {
+        risks: [
+          // F4 gives ten working days in words; the reason says 5.
+          { risk: 'Reviews run late', likelihood: 'high', impact: 'high', owner: 'T1', response: 'Book the reviews now', trigger: 'No comments in a week', refs: ['F4'], why: 'The client has only 5 working days to review (F4).' },
+          { risk: 'Testing slips', likelihood: 'medium', impact: 'high', owner: 'T1', response: 'Hold time back', trigger: 'Late builds', refs: ['F3'], why: 'Testing starts on 2027-06-15.' },
+        ],
+      },
+      rendered,
+      newId,
+    );
+    const rows = (content.sections.register as TableSection).rows;
+    expect(rows.map((r) => [r.why, r.check])).toEqual([
+      ['The client has only 5 working days to review (F4).', 'number_not_in_sources'],
+      ['Testing starts on 2027-06-15.', null],
+    ]);
+    expect(stats.checked).toBe(1);
+
+    const matrix = applyDraft(
+      'responsibilities',
+      composePlan('responsibilities', brief, words, newId),
+      { rows: [{ deliverable: 'F3', activity: '', cells: [{ person: 'T1', letter: 'A' }], refs: ['F3'], why: 'Due on 2027-07-01, so Layla answers for it.' }] },
+      rendered,
+      newId,
+    ).content.sections.matrix as MatrixSection;
+    expect(matrix.rows.find((r) => r.activity === 'Release for testing')).toMatchObject({ origin: 'deputy', check: 'number_not_in_sources' });
+  });
+
   it('names risk owners from the team, and leaves the owner blank when the number names no one', () => {
     const composed = composePlan('risks', brief, words, newId);
     const { content } = applyDraft(
@@ -188,6 +220,34 @@ describe('the second opinion', () => {
     expect(result.output[0]).toMatchObject({ usually: null, refs: [{ kind: 'finding', id: uuid(301) }] });
     expect(instruction).toContain('Section "included":\n- Build the patient portal [F1]');
     expect(instruction).toContain('- deliverables: deliverable without acceptance (Solution design document)');
+  });
+
+  it('lists the numbers and dates in a point that neither its sources nor the plan contain', async () => {
+    const composed = composePlan('scope', brief, words, newId);
+    const result = await challengePlan(
+      provider({
+        challenge_plan: () => ({
+          points: [
+            {
+              section: 'acceptance',
+              weakness: 'Review periods are not set out.',
+              why: 'The contract requires the monthly report by the 3rd and gives only 5 days to review.',
+              usually: '',
+              fix: 'Plan the release for testing on 2027-06-15 and the review after it.',
+              refs: ['F4'],
+            },
+            { section: 'deliverables', weakness: 'The release for testing is due 2027-06-15 with no review time.', why: 'Acceptance runs into go-live.', usually: '', fix: 'Hold back time.', refs: [] },
+          ],
+        }),
+      }),
+      rendered,
+      'scope',
+      composed,
+      [],
+      settings,
+    );
+    // 2027-06-15 is in the plan Deputy reviewed; 3 and 5 are in neither the cited fact nor the plan.
+    expect(result.output.map((p) => p.unverified)).toEqual([['3', '5'], []]);
   });
 
   it('refuses a point about a section the plan does not have', async () => {

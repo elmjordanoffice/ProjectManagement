@@ -22,7 +22,7 @@ import { useTaskSheet } from '../plan/TaskSheet';
 import { HandWrittenNote } from '../plans/Bits';
 import { CONFIDENCE_TONE, isManagerRole, WORKING_POLL_MS, type Brief, type BriefItem } from './data';
 import { DetailLine, type DetailPart } from './DetailLine';
-import { briefTitle } from './Today';
+import { briefTitle, briefWho } from './briefWords';
 
 const SEVERITY_TONE = { high: 'red', medium: 'amber', low: 'grey' } as const;
 
@@ -58,7 +58,7 @@ function BriefPage({ brief }: { brief: Brief }) {
   const qc = useQueryClient();
   const toast = useToast();
   const [confirm, setConfirm] = useState(false);
-  const who = brief.who ?? t.m.brief.teamWho;
+  const who = briefWho(t.locale, t.m, brief);
   const remove = useMutation({
     mutationFn: () => client.briefs.delete.mutate({ briefId: brief.id }),
     onSuccess: async () => {
@@ -76,7 +76,7 @@ function BriefPage({ brief }: { brief: Brief }) {
       </View>
       <PageHeader
         eyebrow={interpolate(t.m.brief.eyebrow, { date: day(t.locale, brief.meetsOn) })}
-        title={briefTitle(t, brief)}
+        title={briefTitle(t.locale, t.m, brief)}
         subtitle={interpolate(t.m.brief.composed, { date: day(t.locale, brief.today) })}
         action={<Button label={t.m.brief.delete} variant="quiet" size="small" icon={TrashIcon} onPress={() => setConfirm(true)} />}
       />

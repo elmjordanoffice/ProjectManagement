@@ -11,6 +11,7 @@ import {
   CONTRACT_ITEM_KINDS,
   parseItem,
   type BriefFact,
+  type BriefMilestone,
   type BriefPerson,
   type ComposeWords,
   type ContractItemKind,
@@ -62,6 +63,12 @@ export async function confirmedFactCount(tx: Tx, projectId: string): Promise<num
         where project_id = ${projectId} and review_status in ('confirmed', 'corrected') and (run_id = ${run} or origin = 'manual')`,
   );
   return rows.rows[0]?.n ?? 0;
+}
+
+/** The Project plan's milestones as it schedules them now: each one's deadline and the date it is planned for. */
+export async function loadMilestones(tx: Tx, projectId: string, userId: string, pinnedToday: string | undefined): Promise<BriefMilestone[]> {
+  const snapshot = await loadSnapshot(tx, projectId, userId, pinnedToday);
+  return snapshot.tasks.filter((t) => t.milestone).map((t) => ({ name: t.name, deadline: t.deadline, planned: t.finish }));
 }
 
 export async function loadBrief(tx: Tx, projectId: string, userId: string, language: Locale, pinnedToday: string | undefined): Promise<DeputyBrief> {
@@ -116,8 +123,7 @@ export async function loadBrief(tx: Tx, projectId: string, userId: string, langu
       ).rows
     : [];
 
-  const snapshot = await loadSnapshot(tx, projectId, userId, pinnedToday);
-  const milestones = snapshot.tasks.filter((t) => t.milestone).map((t) => ({ name: t.name, deadline: t.deadline, planned: t.finish }));
+  const milestones = await loadMilestones(tx, projectId, userId, pinnedToday);
 
   return {
     language,

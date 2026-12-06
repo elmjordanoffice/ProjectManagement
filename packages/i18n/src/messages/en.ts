@@ -344,6 +344,10 @@ export const en = {
     preparedTitle: 'Prepared for you',
     briefsTitle: 'Meeting briefs',
     briefsNone: 'No meeting briefs yet. Prepare one before you meet the client, the sponsor, the team or a vendor.',
+    briefsNoneAhead: 'No briefs for the meetings ahead.',
+    briefsPastShow: plural({ one: 'Show 1 earlier meeting', other: 'Show {count} earlier meetings' }),
+    briefsPastHide: 'Hide earlier meetings',
+    briefsPastTitle: 'Earlier meetings',
     prepareMeeting: 'Prepare for a meeting',
   },
   brief: {
@@ -363,7 +367,6 @@ export const en = {
     create: 'Prepare the brief',
     noParty: 'There is no organisation of that kind on this project yet.',
     sections: { waiting: 'What {who} is waiting for', owe: 'What you owe {who}', theyOwe: 'What {who} owes you', decisions: 'Open decisions' },
-    teamWho: 'the team',
     nothing: 'Nothing at the moment.',
     more: plural({ one: 'And 1 more', other: 'And {count} more' }),
     composed: 'Put together from the project as it is today, {date}.',
@@ -379,6 +382,7 @@ export const en = {
     byRuleFailed: 'Deputy could not choose this time, so a simple rule chose this.',
     rules: {
       owed_late: 'It is the most overdue thing they are waiting for.',
+      owed_at_risk: 'It is the most at risk of what they are waiting for.',
       they_block: 'It is something they owe that holds the project up.',
       open_issue: 'It is the most serious open issue.',
     },

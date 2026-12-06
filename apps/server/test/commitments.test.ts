@@ -213,7 +213,7 @@ describe('meeting briefs', () => {
     expect((await api('layla').briefs.get.query({ briefId })).topic).toEqual({ by: 'deputy', state: 'working' });
     await built.worker.drain();
     const brief = await api('hana').briefs.get.query({ briefId });
-    expect(brief).toMatchObject({ with: 'client', who: 'Qamar Health Cluster', meetsOn: '2027-03-12', today: TODAY });
+    expect(brief).toMatchObject({ with: 'client', who: ['Qamar Health Cluster'], meetsOn: '2027-03-12', today: TODAY });
     const names = (section: keyof typeof brief.sections) => brief.sections[section].map((i) => (i.source === 'commitment' ? i.name : i.ref));
     // They wait for the design work; Layla owes them the design acceptance; they owe the review and the test data.
     expect(names('waiting')).toEqual(expect.arrayContaining(['Write the solution design document', 'UX design and clickable prototype']));
@@ -236,12 +236,36 @@ describe('meeting briefs', () => {
     expect(language).toBe('ar');
   });
 
+  it('keeps Deputy’s topic on the item it chose, by what it is, and on no item once it has left the brief', async () => {
+    const review = task('Client review');
+    const refOf = (b: { sections: { theyOwe: { ref: string; source: string; name?: string }[] } }) =>
+      b.sections.theyOwe.find((i) => i.source === 'commitment' && i.name === 'Client review of the design')?.ref ?? null;
+    const before = await api('layla').briefs.get.query({ briefId });
+    expect(before.topic).toMatchObject({ by: 'deputy', state: 'chosen', ref: refOf(before) });
+    const stored = (await owner.query('select topic from meeting_brief where id = $1', [briefId])).rows[0].topic;
+    expect(stored.item).toEqual({ section: 'theyOwe', source: 'commitment', taskId: review });
+
+    // The review is finished: it leaves the brief, and the item now first in its section is not Deputy's.
+    const t = (await api('layla').plan.get.query({ projectId: P })).tasks.find((x) => x.id === review)!;
+    const { version } = await api('layla').tasks.updateProgress.mutate({ taskId: review, version: t.version, status: 'done' });
+    try {
+      const after = await api('layla').briefs.get.query({ briefId });
+      expect(refOf(after)).toBeNull();
+      expect(after.sections.theyOwe[0]?.ref).toBe(before.topic && 'ref' in before.topic ? before.topic.ref : undefined);
+      expect(after.topic).toMatchObject({ by: 'deputy', state: 'chosen', ref: null, outOfDate: true });
+    } finally {
+      await api('layla').tasks.updateProgress.mutate({ taskId: review, version, status: 'not_started' });
+    }
+    const back = await api('layla').briefs.get.query({ briefId });
+    expect(back.topic).toMatchObject({ ref: refOf(back), outOfDate: false });
+  });
+
   it('without Deputy, the topic is chosen by rule and the page can say so', async () => {
     deputyOff();
     const { id, deputy } = await api('hana').briefs.create.mutate({ projectId: P, with: 'team', meetsOn: '2027-03-11', language: 'en' });
     expect(deputy).toBe(false);
     const brief = await api('layla').briefs.get.query({ briefId: id });
-    expect(brief.who).toBeNull();
+    expect(brief.who).toEqual([]);
     expect(brief.topic).toMatchObject({ by: 'rule', deputyFailed: false });
     expect(brief.canChoose).toBe(false);
     await expect(api('layla').briefs.chooseTopic.mutate({ briefId: id, version: brief.version, language: 'en' })).rejects.toSatisfy((e) => message(e) === 'deputyOff');
@@ -250,6 +274,37 @@ describe('meeting briefs', () => {
     expect((await api('layla').briefs.list.query({ projectId: P })).map((b) => b.meetsOn)).toEqual(['2027-03-11', '2027-03-12']);
     await api('hana').briefs.delete.mutate({ briefId: id });
     expect((await api('layla').briefs.list.query({ projectId: P })).map((b) => b.id)).toEqual([briefId]);
+  });
+
+  it('for the sponsor: what is owed to the sponsor’s own party, with the sponsors by name for the app to word', async () => {
+    deputyOff();
+    // A sponsor party with nobody of its own on the project, which a task is owed to.
+    const sponsorParty = (await owner.query(`insert into party (id, org_id, project_id, name, kind) values (gen_random_uuid(), $1, $2, 'Steering board', 'sponsor') returning id`, [DEMO.org, P]))
+      .rows[0].id as string;
+    const booking = task('Build appointment booking');
+    const owed = async (partyId: string | null) => {
+      const t = (await api('layla').plan.get.query({ projectId: P })).tasks.find((x) => x.id === booking)!;
+      await api('layla').plan.updateTask.mutate({ taskId: booking, version: t.version, owedToPartyId: partyId });
+    };
+    await owed(sponsorParty);
+    const { id } = await api('layla').briefs.create.mutate({ projectId: P, with: 'sponsor', meetsOn: '2027-03-13', language: 'en' });
+    try {
+      const brief = await api('layla').briefs.get.query({ briefId: id });
+      expect(brief.sections.waiting.map((i) => i.source === 'commitment' && i.taskId)).toContain(booking);
+      // Names only: the app joins them and words "the sponsor" in the reader's language.
+      expect(brief.who).toEqual(['Omar Saleh']);
+      await owner.query(`update project_member set role = 'team' where project_id = $1 and person_id = $2`, [P, DEMO.people.omar]);
+      try {
+        expect((await api('layla').briefs.get.query({ briefId: id })).who).toEqual([]);
+      } finally {
+        await owner.query(`update project_member set role = 'sponsor' where project_id = $1 and person_id = $2`, [P, DEMO.people.omar]);
+      }
+    } finally {
+      await api('layla').briefs.delete.mutate({ briefId: id });
+      await owed(null);
+      await owner.query('delete from party where id = $1', [sponsorParty]);
+      deputyOn();
+    }
   });
 
   it('records only usage and outcome: the topic’s words are not in the audit log', async () => {
@@ -280,6 +335,18 @@ describe('people prompts', () => {
     const tariq = prompts.find((p) => p.personId === person('Tariq') && p.kind === 'overloaded')!;
     expect(tariq.facts.kind === 'overloaded' && tariq.facts.weeks[0]).toEqual({ start: '2027-03-14', assignedDays: 9, capacityDays: 5 });
     expect(JSON.stringify(prompts)).not.toMatch(/score|percent/i);
+  });
+
+  it('show the facts as they are now, while the stored ones stay as the record of what raised them', async () => {
+    const tariq = () => api('layla').people.prompts.query({ projectId: P }).then((r) => r.prompts.find((p) => p.personId === person('Tariq') && p.kind === 'overloaded')!);
+    const now = await tariq();
+    // The plan has changed since the prompt was raised: the record says twelve days that week.
+    await owner.query(`update people_prompt set facts = jsonb_set(facts, '{weeks,0,assignedDays}', '12') where id = $1`, [now.id]);
+    const shown = await tariq();
+    expect(shown.id).toBe(now.id);
+    expect(shown.facts).toEqual(now.facts);
+    expect(shown.facts.kind === 'overloaded' && shown.facts.weeks[0]!.assignedDays).toBe(9);
+    expect((await owner.query('select facts from people_prompt where id = $1', [now.id])).rows[0].facts.weeks[0].assignedDays).toBe(12);
   });
 
   it('"Not now" puts a prompt away, and the same signal does not return; nobody else can answer it', async () => {

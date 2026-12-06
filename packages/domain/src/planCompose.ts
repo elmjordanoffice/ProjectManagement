@@ -62,13 +62,35 @@ const facts = <K extends ContractItemKind>(brief: PlanningBrief, kind: K) => bri
 
 const norm = (s: string) => s.toLocaleLowerCase().replace(/\s+/g, ' ').trim();
 
-/** Criteria the contract ties to a deliverable by name. Criteria for every deliverable belong in the acceptance section instead. */
+/** `inner` is part of `outer` and not the whole of it. */
+const strictlyWithin = (inner: string, outer: string) => inner !== outer && outer.includes(inner);
+
+/**
+ * The deliverable name a criterion belongs to, among the deliverables' names, or null when it is not
+ * clear. A name given exactly wins. Otherwise a name that contains the criterion's, or is contained
+ * in it, is a candidate, and a candidate is dropped when another lies between it and the criterion's
+ * name ("Mobile app" gives way to "Mobile app user guide" for a criterion on "the mobile app user
+ * guide v2"). A criterion still matching two names is left out, so the deliverable shows no
+ * acceptance and the check asks for it, rather than showing terms the contract gave another one.
+ */
+function deliverableOfCriterion(named: string, titles: readonly string[]): string | null {
+  const d = norm(named);
+  if (d === '') return null;
+  const names = [...new Set(titles.map(norm))];
+  if (names.includes(d)) return d;
+  const candidates = names.filter((t) => t.includes(d) || d.includes(t));
+  const closest = candidates.filter((t) => !candidates.some((o) => (strictlyWithin(t, o) && d.includes(o)) || (strictlyWithin(o, t) && o.includes(d))));
+  return closest.length === 1 ? closest[0]! : null;
+}
+
+/**
+ * Criteria the contract ties to a deliverable by name, each given to one deliverable only. Criteria
+ * for every deliverable belong in the acceptance section instead.
+ */
 function criteriaFor(brief: PlanningBrief, title: string) {
+  const titles = facts(brief, 'deliverable').map((d) => d.fields.title);
   const t = norm(title);
-  return facts(brief, 'acceptance_criterion').filter((c) => {
-    const d = c.fields.deliverable ? norm(c.fields.deliverable) : '';
-    return d !== '' && (d === t || d.includes(t) || t.includes(d));
-  });
+  return facts(brief, 'acceptance_criterion').filter((c) => c.fields.deliverable !== null && deliverableOfCriterion(c.fields.deliverable, titles) === t);
 }
 
 /** A person's job title and project role, without saying the same thing twice ("Project manager · Project manager"). */
@@ -151,4 +173,22 @@ export function composePlan(kind: PlanKind, brief: PlanningBrief, words: Compose
     }
   }
   return content;
+}
+
+/**
+ * Whether a schedule's milestones give the Project plan's dates as they are now: the same contract
+ * and planned dates, milestone for milestone. Approving the schedule saves a baseline of the
+ * Project plan, so a schedule that disagreed with it would be approved showing one set of dates
+ * while later slips were measured against another. Names are not compared, since the manager may
+ * word a milestone differently in the schedule.
+ */
+export function scheduleMatchesPlan(content: PlanContent, milestones: readonly BriefMilestone[]): boolean {
+  const section = content.sections.milestones;
+  const rows = section?.block === 'table' ? section.rows : [];
+  // With no milestones in the Project plan, a planned date in the schedule would be one the baseline does not hold.
+  if (milestones.length === 0) return rows.every((r) => (r.cells.planned ?? '').trim() === '');
+  const pair = (contract: string, planned: string) => JSON.stringify([contract.trim(), planned.trim()]);
+  const plan = milestones.map((m) => pair(m.deadline ?? '', m.planned)).sort();
+  const schedule = rows.map((r) => pair(r.cells.contract ?? '', r.cells.planned ?? '')).sort();
+  return plan.length === schedule.length && plan.every((p, i) => p === schedule[i]);
 }

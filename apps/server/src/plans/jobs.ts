@@ -144,9 +144,9 @@ async function challenge(db: Db, ai: Extract<AiSetup, { available: true }>, job:
     if (!current || current.status !== 'draft' || current.version !== run.seen_version) return false;
     const start = (await tx.execute<{ n: number }>(sql`select count(*)::int as n from plan_challenge where run_id = ${job.subject_id}`)).rows[0]!.n;
     for (const [i, p] of result.output.entries()) {
-      await tx.execute(sql`insert into plan_challenge (id, org_id, project_id, run_id, plan_version_id, ordinal, origin, section, weakness, why, usually, fix, refs)
+      await tx.execute(sql`insert into plan_challenge (id, org_id, project_id, run_id, plan_version_id, ordinal, origin, section, weakness, why, usually, fix, refs, unverified)
                            values (app.uuidv7(), ${job.org_id}, ${run.project_id}, ${job.subject_id}, ${run.plan_version_id}, ${start + i}, 'deputy',
-                                   ${p.section}, ${p.weakness}, ${p.why}, ${p.usually}, ${p.fix}, ${JSON.stringify(p.refs)}::jsonb)`);
+                                   ${p.section}, ${p.weakness}, ${p.why}, ${p.usually}, ${p.fix}, ${JSON.stringify(p.refs)}::jsonb, ${JSON.stringify(p.unverified)}::jsonb)`);
     }
     await finishRun(tx, job.subject_id, result.model, ai.effort, `${PLANNING_PROMPT_VERSIONS.challenge_plan}/${kind}`, result.usage);
     return true;

@@ -14,6 +14,7 @@ import {
   PLAN_KINDS,
   parsePlanContent,
   planContentSchema,
+  scheduleMatchesPlan,
   sectionDef,
   summarisePlan,
   type ChallengeResponse,
@@ -27,7 +28,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated, requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
-import { composeWords, confirmedFactCount, loadBrief, newEntryId } from '../plans/brief';
+import { composeWords, confirmedFactCount, loadBrief, loadMilestones, newEntryId } from '../plans/brief';
 import { mergeSectionEdit } from '../plans/edit';
 import { EXPORT_FORMATS, signExportLink } from '../plans/export';
 import { saveBaseline } from './plan';
@@ -115,6 +116,8 @@ export interface ChallengeView {
   usually: string | null;
   fix: string | null;
   refs: PlanRef[];
+  /** Numbers and dates in Deputy's point that its sources and the plan do not contain. */
+  unverified: string[];
   response: ChallengeResponse;
   reason: string | null;
   respondedBy: string | null;
@@ -125,16 +128,16 @@ async function pointsOf(tx: Tx, runId: string): Promise<ChallengeView[]> {
   const rows = (
     await tx.execute<{
       id: string; version: number; origin: 'check' | 'deputy'; section: string; entry_id: string | null; code: PlanCheckCode | null; subject: string | null;
-      weakness: string | null; why: string | null; usually: string | null; fix: string | null; refs: PlanRef[]; response: ChallengeResponse; reason: string | null;
-      responder: string | null; responded_at: Date | null;
-    }>(sql`select c.id, c.version, c.origin, c.section, c.entry_id, c.code, c.subject, c.weakness, c.why, c.usually, c.fix, c.refs, c.response, c.reason,
+      weakness: string | null; why: string | null; usually: string | null; fix: string | null; refs: PlanRef[]; unverified: string[]; response: ChallengeResponse;
+      reason: string | null; responder: string | null; responded_at: Date | null;
+    }>(sql`select c.id, c.version, c.origin, c.section, c.entry_id, c.code, c.subject, c.weakness, c.why, c.usually, c.fix, c.refs, c.unverified, c.response, c.reason,
                   u.name as responder, c.responded_at
            from plan_challenge c left join app_user u on u.id = c.responded_by
            where c.run_id = ${runId} order by c.origin, c.ordinal, c.id`)
   ).rows;
   return rows.map((r) => ({
     id: r.id, rowVersion: r.version, origin: r.origin, section: r.section, entryId: r.entry_id, code: r.code, subject: r.subject, weakness: r.weakness,
-    why: r.why, usually: r.usually, fix: r.fix, refs: r.refs, response: r.response, reason: r.reason, respondedBy: r.responder,
+    why: r.why, usually: r.usually, fix: r.fix, refs: r.refs, unverified: r.unverified, response: r.response, reason: r.reason, respondedBy: r.responder,
     respondedAt: r.responded_at ? new Date(r.responded_at) : null,
   }));
 }
@@ -256,7 +259,7 @@ export const plansRouter = router({
       const chosenId = input.versionId ?? (roles.manages ? doc?.current_version_id : doc?.approved_version_id) ?? null;
       if (input.versionId && !versions.some((v) => v.id === input.versionId)) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       const base = { kind: input.kind, canManage: roles.manages, canApprove: roles.approves, documentId: doc?.id ?? null, versions };
-      if (!doc || !chosenId) return { ...base, version: null, draftRun: null, review: null, points: [], people: [] };
+      if (!doc || !chosenId) return { ...base, version: null, draftRun: null, review: null, points: [], people: [], scheduleOutOfDate: false };
 
       const v = (
         await tx.execute<{
@@ -269,6 +272,12 @@ export const plansRouter = router({
       ).rows[0];
       if (!v) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       const review = roles.manages ? ((await reviewsOf(tx, [{ id: v.id, version: v.version }])).get(v.id) ?? null) : null;
+      const content = parsePlanContent(input.kind, v.content);
+      // A schedule drafted before the Project plan's milestones moved cannot be approved until it shows their dates again.
+      const scheduleOutOfDate =
+        roles.manages && input.kind === 'schedule' && v.status === 'draft' && v.id === doc.current_version_id
+          ? !scheduleMatchesPlan(content, await loadMilestones(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY))
+          : false;
       return {
         ...base,
         version: {
@@ -276,7 +285,7 @@ export const plansRouter = router({
           number: v.number,
           status: v.status,
           rowVersion: v.version,
-          content: parsePlanContent(input.kind, v.content),
+          content,
           summary: v.summary,
           isCurrent: v.id === doc.current_version_id,
           createdAt: new Date(v.created_at),
@@ -288,6 +297,7 @@ export const plansRouter = router({
         review,
         points: review ? await pointsOf(tx, review.runId) : [],
         people: roles.manages ? await peopleOf(tx, input.projectId) : [],
+        scheduleOutOfDate,
       };
     }),
   ),
@@ -408,7 +418,8 @@ export const plansRouter = router({
   /**
    * Approves a draft. The project manager only. Refused while a point of the latest second opinion
    * is unanswered, and, unless the manager confirms, when the version never had one or changed
-   * since. Approving the schedule also saves a baseline of the Project plan.
+   * since. Approving the schedule also saves a baseline of the Project plan, so it is refused while
+   * the schedule's milestones no longer show the Project plan's dates.
    */
   approve: orgProcedure
     .input(z.object({ versionId: z.uuid(), rowVersion: z.number().int(), withoutReview: z.boolean().default(false) }))
@@ -433,10 +444,39 @@ export const plansRouter = router({
           if (r.code === '22023' && r.message === 'review_open') throw bad('reviewOpen');
           throw error;
         }
-        if (v.kind === 'schedule') await saveBaseline(tx, ctx.orgId, v.project_id, ctx.userId, ctx.config.ALMODEER_TODAY);
+        if (v.kind === 'schedule') {
+          // The version is locked now, so this is the content being approved.
+          const approved = (await tx.execute<{ content: unknown }>(sql`select content from plan_version where id = ${v.id}`)).rows[0]!;
+          const milestones = await loadMilestones(tx, v.project_id, ctx.userId, ctx.config.ALMODEER_TODAY);
+          if (!scheduleMatchesPlan(parsePlanContent('schedule', approved.content), milestones)) throw bad('scheduleOutOfDate');
+          await saveBaseline(tx, ctx.orgId, v.project_id, ctx.userId, ctx.config.ALMODEER_TODAY);
+        }
         return { documentRowVersion };
       }),
     ),
+
+  /**
+   * Takes a draft schedule's milestones from the Project plan as it is now, so the schedule can be
+   * approved with the baseline approving saves. The schedule's other sections are kept; the change
+   * means its second opinion no longer covers it.
+   */
+  refreshMilestones: orgProcedure.input(z.object({ versionId: z.uuid(), rowVersion: z.number().int() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const v = await versionFacts(tx, input.versionId);
+      await requireManager(tx, v.project_id);
+      requireEditable(v);
+      if (v.kind !== 'schedule') throw bad('invalid');
+      const content = parsePlanContent('schedule', v.content);
+      const brief = await loadBrief(tx, v.project_id, ctx.userId, content.language, ctx.config.ALMODEER_TODAY);
+      const composed = composePlan('schedule', brief, composeWords(content.language, brief.project.currency), newEntryId);
+      const saved = store({ ...content, sections: { ...content.sections, milestones: composed.sections.milestones! } }, 'schedule');
+      const rows = (
+        await tx.execute<{ version: number }>(sql`update plan_version set content = ${saved.content}::jsonb, summary = ${saved.summary}::jsonb, updated_at = now(), version = version + 1
+                                                  where id = ${v.id} and version = ${input.rowVersion} and status = 'draft' returning version`)
+      ).rows;
+      return { rowVersion: await expectUpdated(tx, rows, 'plan_version', v.id) };
+    }),
+  ),
 
   /**
    * Asks for a second opinion on a draft: Almodeer's checks now, Deputy's points in the background.
