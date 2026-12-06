@@ -42,7 +42,7 @@ export const DEMO = {
 type ReadingState = { canManage: boolean; run: { status: string } | null; counts: { proposed: number } | null };
 
 /** Calls a tRPC query or mutation over plain HTTP, as the person signed in on this request context. */
-async function trpc<T>(request: APIRequestContext, procedure: string, input: unknown, kind: 'query' | 'mutation'): Promise<T> {
+export async function trpc<T>(request: APIRequestContext, procedure: string, input: unknown, kind: 'query' | 'mutation'): Promise<T> {
   const headers = { 'x-almodeer-org': DEMO.org };
   const res =
     kind === 'query'
@@ -71,4 +71,67 @@ export async function ensureReading(request: APIRequestContext): Promise<void> {
     await trpc(request, 'reading.start', { projectId: DEMO.project }, 'mutation');
   }
   await expect.poll(async () => (await state()).run?.status, { timeout: 60_000, intervals: [500] }).toBe('succeeded');
+}
+
+type ReadingItem = { id: string; version: number; reviewStatus: string };
+
+/** Confirms every fact still waiting for review, so plans can be drafted from them. */
+export async function confirmFacts(request: APIRequestContext): Promise<void> {
+  const items = await trpc<ReadingItem[]>(request, 'reading.items', { projectId: DEMO.project }, 'query');
+  for (const item of items.filter((i) => i.reviewStatus === 'proposed')) {
+    await trpc(request, 'reading.review', { action: 'confirm', itemId: item.id, version: item.version }, 'mutation');
+  }
+}
+
+export const PLAN_KINDS = ['charter', 'scope', 'schedule', 'stakeholders', 'responsibilities', 'risks', 'communication'] as const;
+export type PlanKind = (typeof PLAN_KINDS)[number];
+
+type Run = { status: string } | null;
+type PlanList = { plans: { kind: PlanKind; current: { id: string; status: string } | null; draftRun: Run; review: Run }[] };
+type PlanPage = {
+  version: { id: string; status: string; rowVersion: number } | null;
+  review: { status: string; stale: boolean } | null;
+  points: { id: string; rowVersion: number; response: string }[];
+};
+
+const settled = (run: Run) => !run || (run.status !== 'queued' && run.status !== 'running');
+
+/**
+ * Brings the demo project's plan set to a known state through the API: the reading done and its
+ * facts confirmed, every plan drafted in English, and the plans named in `approve` challenged,
+ * every point accepted and approved. Deputy's parts come from the hand-written fixtures.
+ */
+export async function preparePlanSet(request: APIRequestContext, { approve = [], challenge = [] }: { approve?: readonly PlanKind[]; challenge?: readonly PlanKind[] } = {}): Promise<void> {
+  await ensureReading(request);
+  await confirmFacts(request);
+  const list = () => trpc<PlanList>(request, 'plans.list', { projectId: DEMO.project }, 'query');
+  const missing = (await list()).plans.filter((p) => !p.current).map((p) => p.kind);
+  if (missing.length > 0) await trpc(request, 'plans.draft', { projectId: DEMO.project, kinds: missing, language: 'en' }, 'mutation');
+  await expect.poll(async () => (await list()).plans.every((p) => settled(p.draftRun)), { timeout: 60_000, intervals: [500] }).toBe(true);
+
+  const page = (kind: PlanKind) => trpc<PlanPage>(request, 'plans.get', { projectId: DEMO.project, kind }, 'query');
+  for (const kind of new Set([...challenge, ...approve])) {
+    let plan = await page(kind);
+    if (plan.version?.status !== 'draft') continue;
+    if (!plan.review || plan.review.stale) await trpc(request, 'plans.challenge', { versionId: plan.version.id }, 'mutation');
+    await expect.poll(async () => settled((await page(kind)).review), { timeout: 60_000, intervals: [500] }).toBe(true);
+    if (!approve.includes(kind)) continue;
+    plan = await page(kind);
+    for (const point of plan.points.filter((p) => p.response === 'open')) {
+      await trpc(request, 'plans.respond', { challengeId: point.id, rowVersion: point.rowVersion, response: 'accepted' }, 'mutation');
+    }
+    plan = await page(kind);
+    await trpc(request, 'plans.approve', { versionId: plan.version!.id, rowVersion: plan.version!.rowVersion }, 'mutation');
+  }
+}
+
+type KickoffState = { visible: boolean; drafts: { kind: 'kickoff_outline' | 'client_email'; run: Run; draft: unknown }[] };
+
+/** Has Deputy draft whichever kickoff drafts are missing (the charter must be approved), and waits for them. */
+export async function prepareKickoff(request: APIRequestContext): Promise<void> {
+  const state = () => trpc<KickoffState>(request, 'kickoff.state', { projectId: DEMO.project }, 'query');
+  for (const d of (await state()).drafts.filter((x) => !x.draft && settled(x.run))) {
+    await trpc(request, 'kickoff.draft', { projectId: DEMO.project, kind: d.kind }, 'mutation');
+  }
+  await expect.poll(async () => (await state()).drafts.every((d) => settled(d.run) && d.draft), { timeout: 60_000, intervals: [500] }).toBe(true);
 }

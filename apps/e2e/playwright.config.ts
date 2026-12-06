@@ -19,7 +19,14 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 10_000 },
   globalSetup: './global-setup.ts',
-  use: { baseURL: `http://localhost:${PORT}`, trace: 'off', locale: 'en-GB', timezoneId: 'Asia/Riyadh' },
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    trace: 'off',
+    locale: 'en-GB',
+    timezoneId: 'Asia/Riyadh',
+    // A UTF-8 locale, as on a person's computer: without one, Chromium names a download with an Arabic name "download".
+    launchOptions: { env: { ...process.env, LANG: process.env.LANG || 'C.UTF-8' } },
+  },
   webServer: {
     command: 'pnpm --filter @almodeer/server exec tsx src/index.ts',
     url: `http://localhost:${PORT}/healthz`,
@@ -47,7 +54,7 @@ export default defineConfig({
     },
   },
   projects: [
-    { name: 'journeys', testMatch: /(journeys|reading|plan)\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    { name: 'journeys', testMatch: /(journeys|reading|plan|startup)\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     // Axe measures the settled page: entrance animations fade cards in, and text caught mid-fade reads as low contrast.
     { name: 'accessibility', testMatch: /accessibility\.spec\.ts/, use: { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },

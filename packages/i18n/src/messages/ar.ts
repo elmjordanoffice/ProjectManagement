@@ -1050,7 +1050,6 @@ export const ar: Messages = {
     hiddenTitle: 'لا نسخة معتمدة بعد',
     hiddenBody: 'تظهر لك كل خطة بعد أن يعتمدها مدير المشروع.',
     readOnly: 'تقرأ النسخة المعتمدة. يحرّر الخططَ مديرُ المشروع والمديرُ المشارك.',
-    open: 'افتح {plan}',
     edit: 'تحرير',
     editSection: 'حرّر {section}',
     save: 'حفظ',

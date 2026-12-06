@@ -991,7 +991,6 @@ export const en = {
     hiddenTitle: 'Not approved yet',
     hiddenBody: 'You see each plan once the project manager approves it.',
     readOnly: 'You are reading the approved version. The project manager and co-manager edit the plans.',
-    open: 'Open {plan}',
     edit: 'Edit',
     editSection: 'Edit {section}',
     save: 'Save',

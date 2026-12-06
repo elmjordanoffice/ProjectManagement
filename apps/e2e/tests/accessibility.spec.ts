@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { USERS, ensureReading, heading, presetLook, signInAs } from './helpers';
+import { USERS, ensureReading, heading, prepareKickoff, preparePlanSet, presetLook, signInAs } from './helpers';
 
 /** Automated accessibility checks (WCAG 2.2 AA rules in axe) on every screen, in both languages and appearances. */
 async function check(page: Page) {
@@ -23,14 +23,23 @@ const SCREENS: { path: string; title: { en: string; ar: string } }[] = [
   { path: '/documents/review', title: { en: 'Review', ar: 'المراجعة' } },
   { path: '/documents/review?tab=issues', title: { en: 'Review', ar: 'المراجعة' } },
   { path: '/documents/review?tab=questions', title: { en: 'Review', ar: 'المراجعة' } },
+  { path: '/plans', title: { en: 'Charter and plans', ar: 'الميثاق والخطط' } },
+  { path: '/plans/charter', title: { en: 'Charter', ar: 'ميثاق المشروع' } },
+  { path: '/plans/scope', title: { en: 'Scope statement', ar: 'بيان النطاق' } },
+  { path: '/plans/responsibilities', title: { en: 'Responsibility matrix', ar: 'مصفوفة المسؤوليات' } },
+  { path: '/plans/kickoff', title: { en: 'Kickoff drafts', ar: 'مسودات الانطلاق' } },
 ];
 
-// The review screens need Deputy's reading (hand-written answers, fixtures/demo-reading.ts).
+// The review screens need Deputy's reading, and the plan screens a drafted plan set with an approved
+// charter, a second opinion on the scope and the kickoff drafts (hand-written answers, fixtures/).
 test.beforeAll(async ({ browser }) => {
+  test.setTimeout(180_000);
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   await signInAs(page, USERS.layla.email, '/');
   await ensureReading(page.request);
+  await preparePlanSet(page.request, { approve: ['charter'], challenge: ['scope'] });
+  await prepareKickoff(page.request);
   await ctx.close();
 });
 

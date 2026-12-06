@@ -37,7 +37,7 @@ function PlanTile({ plan, manages }: { plan: PlanItem; manages: boolean }) {
   const failed = plan.draftRun?.status === 'failed';
   const open = plan.review?.open ?? 0;
   return (
-    <Tile href={`/plans/${plan.kind}`} padding={space[5]} style={{ flex: 1 }} aria-label={interpolate(t.m.plans.open, { plan: t.m.planKinds[plan.kind] })}>
+    <Tile href={`/plans/${plan.kind}`} padding={space[5]} style={{ flex: 1 }}>
       <View style={{ flex: 1, gap: space[3] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
           <View style={{ flex: 1 }}>

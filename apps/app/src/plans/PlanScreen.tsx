@@ -119,7 +119,8 @@ function Versions({ page, shownId, onShow }: { page: PlanPage; shownId: string; 
                 <Text variant="footnote" weight={shown ? '600' : '500'} tabular style={{ flex: 1 }}>
                   {interpolate(t.m.plans.version, { number: formatNumber(t.locale, v.number) })}
                 </Text>
-                <Text variant="caption" tone="muted">
+                {/* Grey text is too faint on the dark selected fill, so the shown version's line is in full ink. */}
+                <Text variant="caption" tone={shown ? 'primary' : 'muted'}>
                   {`${t.m.plans.versionStatuses[v.status]} · ${formatDate(t.locale, v.approvedAt ?? v.createdAt)}`}
                 </Text>
               </Press>
