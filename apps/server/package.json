@@ -10,7 +10,9 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@almodeer/ai": "workspace:*",
     "@almodeer/db": "workspace:*",
+    "@almodeer/documents": "workspace:*",
     "@almodeer/domain": "workspace:*",
     "@hono/node-server": "^2.1.11",
     "@hono/trpc-server": "^0.4.2",

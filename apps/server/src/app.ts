@@ -7,18 +7,32 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type pg from 'pg';
 import { createDb, DEMO } from '@almodeer/db';
+import { aiFromEnv, type AiSetup } from '@almodeer/ai';
 import { createAuth } from './auth';
 import type { Env } from './env';
+import { LocalEncryptedStore, type FileStore } from './files';
 import { appRouter } from './router';
+import { fileRoutes } from './uploads';
+import { Worker } from './worker';
 
 export const ORG_HEADER = 'x-almodeer-org';
 
 /** People in the demo organisation, offered on the development sign-in screen. */
 const DEV_USERS = Object.values(DEMO.users).map((u) => ({ email: u.email, name: u.name, orgRole: u.orgRole, projectRole: u.projectRole }));
 
-export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }) {
+export interface AppOptions {
+  /** The AI provider; by default chosen from the AI_* environment settings. */
+  ai?: () => AiSetup;
+  files?: FileStore;
+}
+
+export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, options: AppOptions = {}) {
   const db = createDb(pools.app);
   const auth = createAuth(env, pools.auth);
+  const files = options.files ?? new LocalEncryptedStore(env.FILE_STORAGE_DIR, env.FILE_ENCRYPTION_KEY);
+  const fromEnv = aiFromEnv(process.env);
+  const ai = options.ai ?? (() => fromEnv);
+  const worker = new Worker(db, files, ai);
   const app = new Hono();
 
   app.use(
@@ -39,7 +53,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }) {
     }),
   );
   // The development web server runs on another port; production serves the app from this origin.
-  app.use('/api/*', cors({ origin: env.APP_ORIGIN, credentials: true }));
+  app.use('/api/*', cors({ origin: env.APP_ORIGIN, credentials: true, allowHeaders: ['content-type', ORG_HEADER] }));
   app.use('/trpc/*', cors({ origin: env.APP_ORIGIN, credentials: true, allowHeaders: ['content-type', ORG_HEADER] }));
 
   app.get('/healthz', (c) => c.json({ ok: true }));
@@ -57,6 +71,12 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }) {
 
   app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
 
+  const session = async (headers: Headers) => {
+    const s = await auth.api.getSession({ headers });
+    return s ? { userId: s.user.id } : null;
+  };
+  app.route('/', fileRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));
+
   app.use(
     '/trpc/*',
     trpcServer({
@@ -70,6 +90,8 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }) {
           config: env,
           userId: session?.user.id ?? null,
           orgId: org && /^[0-9a-f-]{36}$/.test(org) ? org : null,
+          ai,
+          files,
         };
       },
     }),
@@ -82,5 +104,5 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }) {
     app.get('*', async (c) => c.html(await readFile(path.join(root, 'index.html'), 'utf8')));
   }
 
-  return { app, auth };
+  return { app, auth, worker };
 }

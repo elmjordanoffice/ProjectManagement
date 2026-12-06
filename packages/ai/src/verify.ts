@@ -88,9 +88,19 @@ function confirmationNeeded(item: AnyItem, citations: VerifiedCitation[]): Confi
   return null;
 }
 
+/** JSON with object keys sorted, so the same value always gives the same text (Postgres jsonb reorders keys). */
+export function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`;
+  }
+  return JSON.stringify(value ?? null);
+}
+
 /** A key that treats two items as the same when their kind and fields match after folding. */
-function sameItemKey(item: AnyItem): string {
-  return `${item.kind}:${foldPlain(JSON.stringify(item.fields)).toLowerCase()}`;
+export function itemKey(item: AnyItem): string {
+  return `${item.kind}:${foldPlain(canonicalJson(item.fields)).toLowerCase()}`;
 }
 
 export function verifyItems(raw: (AnyItem & { citations: RawCitation[] })[], rendered: RenderedDocuments): { items: VerifiedItem[]; rejected: Rejection[] } {
@@ -114,7 +124,7 @@ export function verifyItems(raw: (AnyItem & { citations: RawCitation[] })[], ren
       rejected.push({ subject: item.kind, reason, raw: entry });
       continue;
     }
-    const key = sameItemKey(item as AnyItem);
+    const key = itemKey(item as AnyItem);
     const existing = byKey.get(key);
     if (existing) {
       for (const c of citations) if (!existing.citations.some((e) => e.passageId === c.passageId && e.start === c.start)) existing.citations.push(c);

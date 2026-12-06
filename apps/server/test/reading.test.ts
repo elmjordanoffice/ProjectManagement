@@ -1,0 +1,365 @@
+/**
+ * Phase 1a on the server: upload, parse, read, review. The model is replaced by a hand-written
+ * test fixture (fixture-provider.ts); what it returns is never presented as Deputy's work.
+ */
+import pg from 'pg';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AiError, type AiSetup } from '@almodeer/ai';
+import { createPool, DEMO } from '@almodeer/db';
+import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
+import { roleUrl } from '../../../packages/db/scripts/env';
+import { createApp, ORG_HEADER } from '../src/app';
+import { loadEnv } from '../src/env';
+import { LINK_LIFETIME_MS, LocalEncryptedStore, signFileLink, verifyFileLink } from '../src/files';
+import { titleFromFileName } from '../src/uploads';
+import { DEMO_ANSWERS, FixtureProvider } from './fixture-provider';
+import { baseEnv, client as clientFor, code, message, signIn as signInTo } from './helpers';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const fixture = (name: string) => readFileSync(path.resolve(here, '../../../packages/documents/test/fixtures', name));
+
+let pools: { app: pg.Pool; auth: pg.Pool };
+let built: ReturnType<typeof createApp>;
+let owner: pg.Client;
+let provider: FixtureProvider;
+let ai: AiSetup = { available: false, reason: 'no_key', effort: 'high' };
+let layla: string;
+let yousef: string;
+let rami: string;
+
+beforeAll(async () => {
+  await prepareTestDatabase();
+  pools = { app: createPool(baseEnv.DATABASE_URL), auth: createPool(baseEnv.AUTH_DATABASE_URL) };
+  built = createApp(loadEnv(baseEnv), pools, { ai: () => ai });
+  owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
+  await owner.connect();
+  // The database harness seeds a reading of the demo project for its access tests; these tests start from none.
+  await owner.query('delete from extraction_run where project_id = $1', [DEMO.project]);
+  await owner.query('delete from job where org_id = $1', [DEMO.org]);
+  layla = await signInTo(built.app, DEMO.users.layla.email);
+  yousef = await signInTo(built.app, DEMO.users.yousef.email);
+  rami = await signInTo(built.app, DEMO.users.rami.email);
+}, 60_000);
+
+afterAll(async () => {
+  await owner?.end();
+  await pools?.app.end();
+  await pools?.auth.end();
+});
+
+const api = (cookie: string) => clientFor(built.app, cookie);
+
+function upload(cookie: string | null, file: Buffer, name: string, kind = 'contract', headers: Record<string, string> = {}) {
+  const form = new FormData();
+  form.set('file', new Blob([new Uint8Array(file)]), name);
+  form.set('kind', kind);
+  return built.app.fetch(
+    new Request(`http://localhost:8787/api/projects/${DEMO.project}/documents`, {
+      method: 'POST',
+      headers: { ...(cookie ? { cookie } : {}), [ORG_HEADER]: DEMO.org, origin: baseEnv.APP_ORIGIN, ...headers },
+      body: form,
+    }),
+  );
+}
+
+describe('files at rest and download links', () => {
+  const store = new LocalEncryptedStore(baseEnv.FILE_STORAGE_DIR, baseEnv.FILE_ENCRYPTION_KEY);
+
+  it('stores a file encrypted, once per organisation, and reads it back', async () => {
+    const bytes = new TextEncoder().encode('The Supplier shall deliver the design.');
+    const a = await store.put(DEMO.org, bytes);
+    const b = await store.put(DEMO.org, bytes);
+    expect(a).toEqual(b);
+    const onDisk = readFileSync(path.join(baseEnv.FILE_STORAGE_DIR, DEMO.org, `${a.sha256}.bin`));
+    expect(onDisk.includes(Buffer.from('Supplier'))).toBe(false);
+    expect(new TextDecoder().decode(await store.get(a.key))).toBe('The Supplier shall deliver the design.');
+  });
+
+  it('refuses a file moved under another organisation, or a different key', async () => {
+    const { key, sha256 } = await store.put(DEMO.org, new TextEncoder().encode('secret'));
+    const other = '01a2309f-0000-7000-8000-000000000001';
+    const { copyFileSync, mkdirSync } = await import('node:fs');
+    mkdirSync(path.join(baseEnv.FILE_STORAGE_DIR, other), { recursive: true });
+    copyFileSync(path.join(baseEnv.FILE_STORAGE_DIR, DEMO.org, `${sha256}.bin`), path.join(baseEnv.FILE_STORAGE_DIR, other, `${sha256}.bin`));
+    await expect(store.get(`${other}/${sha256}`)).rejects.toThrow();
+    await expect(new LocalEncryptedStore(baseEnv.FILE_STORAGE_DIR, Buffer.alloc(32, 9).toString('base64')).get(key)).rejects.toThrow();
+    await expect(store.get('../etc/passwd')).rejects.toThrow(/Invalid file key/);
+  });
+
+  it('signs links for one person and one document, for five minutes', () => {
+    const grant = { documentId: DEMO.docContract, userId: DEMO.users.layla.id, orgId: DEMO.org };
+    const now = Date.now();
+    const query = Object.fromEntries(new URL(`http://x${signFileLink(baseEnv.FILE_SIGNING_SECRET, grant, now)}`).searchParams);
+    expect(verifyFileLink(baseEnv.FILE_SIGNING_SECRET, DEMO.docContract, query, now)).toEqual(grant);
+    expect(verifyFileLink(baseEnv.FILE_SIGNING_SECRET, DEMO.docContract, query, now + LINK_LIFETIME_MS + 1)).toBeNull();
+    expect(verifyFileLink(baseEnv.FILE_SIGNING_SECRET, DEMO.docAnnex, query, now)).toBeNull();
+    expect(verifyFileLink(baseEnv.FILE_SIGNING_SECRET, DEMO.docContract, { ...query, u: DEMO.users.hana.id }, now)).toBeNull();
+    expect(verifyFileLink('another-secret-that-is-long-enough-too', DEMO.docContract, query, now)).toBeNull();
+  });
+
+  it('names a document from its file name', () => {
+    expect(titleFromFileName('C:\\Contracts\\Qamar_services_agreement v3.PDF')).toBe('Qamar services agreement v3');
+    expect(titleFromFileName('.pdf')).toBe('Document');
+  });
+});
+
+describe('uploading and parsing', () => {
+  let uploaded: string;
+
+  it('the PM uploads a PDF; the worker reads it into passages', async () => {
+    const res = await upload(layla, fixture('contract-en.pdf'), 'Hosting agreement.pdf');
+    expect(res.status).toBe(201);
+    uploaded = ((await res.json()) as { id: string }).id;
+    let docs = await api(layla).projects.documents.query({ projectId: DEMO.project });
+    expect(docs.find((d) => d.id === uploaded)).toMatchObject({ status: 'uploaded', title: 'Hosting agreement', fileName: 'Hosting agreement.pdf', hasFile: true });
+
+    await built.worker.drain();
+    docs = await api(layla).projects.documents.query({ projectId: DEMO.project });
+    const doc = docs.find((d) => d.id === uploaded)!;
+    expect(doc).toMatchObject({ status: 'parsed', pageCount: 3, language: 'en', refusalReason: null });
+    expect(doc.passageCount).toBeGreaterThan(5);
+  });
+
+  it('the same file is not uploaded twice', async () => {
+    const res = await upload(layla, fixture('contract-en.pdf'), 'again.pdf');
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'duplicate', documentId: uploaded });
+  });
+
+  it('a scan is refused with the pages that are images', async () => {
+    const res = await upload(layla, fixture('partly-scanned.pdf'), 'scan.pdf');
+    const { id } = (await res.json()) as { id: string };
+    await built.worker.drain();
+    const doc = (await api(layla).projects.documents.query({ projectId: DEMO.project })).find((d) => d.id === id)!;
+    expect(doc.status).toBe('refused');
+    expect(doc.refusalReason).toBe('scanned');
+    expect(doc.refusalPages.length).toBeGreaterThan(0);
+    expect(doc.passageCount).toBe(0);
+  });
+
+  it('refuses files it cannot read, and people who may not upload', async () => {
+    expect((await upload(layla, Buffer.from('just some text'), 'notes.txt')).status).toBe(415);
+    expect((await upload(yousef, fixture('contract-ar.pdf'), 'x.pdf')).status).toBe(403);
+    expect((await upload(null, fixture('contract-ar.pdf'), 'x.pdf')).status).toBe(401);
+    expect((await upload(layla, fixture('contract-ar.pdf'), 'x.pdf', 'answer')).status).toBe(400);
+    expect((await upload(layla, fixture('contract-ar.pdf'), 'x.pdf', 'contract', { origin: 'https://evil.example' })).status).toBe(403);
+  });
+
+  it('records the upload in the audit trail, with no file name or text', async () => {
+    const rows = (await owner.query('select action, details from audit_event where subject_id = $1', [uploaded])).rows;
+    expect(rows).toEqual([{ action: 'source_document.upload', details: { kind: 'contract', size: fixture('contract-en.pdf').length } }]);
+  });
+
+  it('the PM downloads the original through a five-minute link; others cannot', async () => {
+    const { path: link } = await api(layla).projects.fileLink.mutate({ documentId: uploaded });
+    const res = await built.app.fetch(new Request(`http://localhost:8787${link}`));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('application/pdf');
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+    expect(Buffer.from(await res.arrayBuffer()).equals(fixture('contract-en.pdf'))).toBe(true);
+
+    const altered = link.replace(/s=[^&]+/, 's=AAAA');
+    expect((await built.app.fetch(new Request(`http://localhost:8787${altered}`))).status).toBe(403);
+    await expect(api(rami).projects.fileLink.mutate({ documentId: uploaded })).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
+    // The seeded demo documents have no original file.
+    await expect(api(layla).projects.fileLink.mutate({ documentId: DEMO.docContract })).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
+  });
+
+  it('a link stops working when the person loses access', async () => {
+    const { path: link } = await api(layla).projects.fileLink.mutate({ documentId: uploaded });
+    await owner.query("update project_member set role = 'team' where user_id = $1", [DEMO.users.layla.id]);
+    try {
+      expect((await built.app.fetch(new Request(`http://localhost:8787${link}`))).status).toBe(404);
+    } finally {
+      await owner.query("update project_member set role = 'manager' where user_id = $1", [DEMO.users.layla.id]);
+    }
+  });
+
+  afterAll(async () => {
+    // Later tests read the demo contract and annex only.
+    await owner.query("delete from source_document where project_id = $1 and kind <> 'answer' and id not in ($2, $3)", [DEMO.project, DEMO.docContract, DEMO.docAnnex]);
+  });
+});
+
+describe('reading the documents', () => {
+  it('says plainly when the AI is not configured, and does not start', async () => {
+    ai = { available: false, reason: 'no_key', effort: 'high' };
+    const state = await api(layla).reading.state.query({ projectId: DEMO.project });
+    expect(state).toMatchObject({ canManage: true, ai: { available: false, reason: 'no_key' }, documents: { parsed: 2, pending: 0 }, run: null });
+    await expect(api(layla).reading.start.mutate({ projectId: DEMO.project })).rejects.toSatisfy((e) => message(e) === 'aiNotConfigured');
+  });
+
+  it('only the PM and co-manager can start or see a reading', async () => {
+    provider = new FixtureProvider(DEMO_ANSWERS);
+    ai = { available: true, provider, effort: 'high' };
+    expect((await api(yousef).reading.state.query({ projectId: DEMO.project })).canManage).toBe(false);
+    await expect(api(yousef).reading.start.mutate({ projectId: DEMO.project })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    await expect(api(yousef).reading.items.query({ projectId: DEMO.project })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+  });
+
+  it('reads the contract into verified facts, findings and questions', async () => {
+    const { runId } = await api(layla).reading.start.mutate({ projectId: DEMO.project });
+    await expect(api(layla).reading.start.mutate({ projectId: DEMO.project })).rejects.toSatisfy((e) => message(e) === 'readingInProgress');
+    expect((await api(layla).reading.state.query({ projectId: DEMO.project })).run).toMatchObject({ id: runId, status: 'queued', step: 'extract' });
+
+    await built.worker.drain();
+    expect(provider.calls).toEqual(['extract_contract', 'find_issues', 'ask_questions']);
+    const state = await api(layla).reading.state.query({ projectId: DEMO.project });
+    expect(state.run).toMatchObject({ status: 'succeeded', step: 'done', documentCount: 2, errorCode: null });
+    expect(state.counts).toEqual({ proposed: 4, confirmed: 0, corrected: 0, rejected: 0, needsConfirmation: 1, findingsOpen: 1, questionsOpen: 1 });
+
+    const items = await api(layla).reading.items.query({ projectId: DEMO.project });
+    expect(items.map((i) => i.kind)).toEqual(['deliverable', 'milestone', 'payment_term', 'obligation']);
+    const milestone = items.find((i) => i.kind === 'milestone')!;
+    expect(milestone.needsConfirmation).toBe('date_not_in_quote');
+    const deliverable = items[0]!;
+    const c = deliverable.citations[0]!;
+    expect(c).toMatchObject({ documentTitle: 'Services agreement: Qamar patient portal', clauseRef: '4.3', page: 2 });
+    expect(c.passageText.slice(c.start, c.end)).toBe(c.quote);
+
+    // The invented penalty never became a fact; the rejection is kept with the run for evaluation.
+    const rejections = (await owner.query('select subject, reason from extraction_rejection where run_id = $1 order by subject', [runId])).rows;
+    expect(rejections).toEqual(
+      expect.arrayContaining([
+        { subject: 'penalty', reason: 'quote_not_found' },
+        { subject: 'finding', reason: 'quote_not_found' },
+      ]),
+    );
+
+    const findings = await api(layla).reading.findings.query({ projectId: DEMO.project });
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.citations.map((x) => x.clauseRef)).toEqual(['4.3', 'B.2']);
+    const questions = await api(layla).reading.questions.query({ projectId: DEMO.project });
+    expect(questions.map((q) => q.status)).toEqual(['open']);
+  });
+
+  it('records the model and token use on the run, and nothing of the contract in it', async () => {
+    const run = (await owner.query("select model, effort, input_tokens, output_tokens, prompt_versions, error_code from extraction_run where status = 'succeeded' and project_id = $1", [DEMO.project])).rows[0];
+    expect(run).toMatchObject({ model: 'test-fixture', effort: 'high', input_tokens: 3000, output_tokens: 600, error_code: null });
+    expect(Object.keys(run.prompt_versions).sort()).toEqual(['ask_questions', 'extract_contract', 'find_issues']);
+  });
+});
+
+describe('reviewing', () => {
+  const items = () => api(layla).reading.items.query({ projectId: DEMO.project });
+
+  it('confirms a fact, and refuses a change made from an out-of-date copy', async () => {
+    const [item] = await items();
+    const { version } = await api(layla).reading.review.mutate({ action: 'confirm', itemId: item!.id, version: item!.version });
+    expect(version).toBe(item!.version + 1);
+    await expect(api(layla).reading.review.mutate({ action: 'reject', itemId: item!.id, version: item!.version, reason: 'duplicate' })).rejects.toSatisfy(
+      (e) => code(e) === 'CONFLICT',
+    );
+  });
+
+  it('a correction keeps what was read beside it; reopening restores the reading', async () => {
+    const milestone = (await items()).find((i) => i.kind === 'milestone')!;
+    const fields = { ...milestone.fields, date: '2027-06-15' };
+    let { version } = await api(layla).reading.review.mutate({ action: 'correct', itemId: milestone.id, version: milestone.version, fields, note: 'Agreed by email' });
+    let now = (await items()).find((i) => i.id === milestone.id)!;
+    expect(now).toMatchObject({ reviewStatus: 'corrected', fields: { date: '2027-06-15' }, extractedFields: { date: '2027-06-22' }, note: 'Agreed by email' });
+
+    ({ version } = await api(layla).reading.review.mutate({ action: 'reopen', itemId: milestone.id, version }));
+    now = (await items()).find((i) => i.id === milestone.id)!;
+    expect(now).toMatchObject({ reviewStatus: 'proposed', fields: { date: '2027-06-22' }, extractedFields: null, note: null });
+    expect(now.version).toBe(version);
+  });
+
+  it('a correction must be a sound value; saving the reading unchanged is a confirmation', async () => {
+    const payment = (await items()).find((i) => i.kind === 'payment_term')!;
+    await expect(
+      api(layla).reading.review.mutate({ action: 'correct', itemId: payment.id, version: payment.version, fields: { ...payment.fields, daysToPay: -3 } }),
+    ).rejects.toSatisfy((e) => message(e) === 'invalidFields');
+    await expect(api(layla).reading.review.mutate({ action: 'correct', itemId: payment.id, version: payment.version, fields: { trigger: 1 } })).rejects.toSatisfy(
+      (e) => message(e) === 'invalidFields',
+    );
+    await api(layla).reading.review.mutate({ action: 'correct', itemId: payment.id, version: payment.version, fields: payment.fields });
+    expect((await items()).find((i) => i.id === payment.id)!.reviewStatus).toBe('confirmed');
+  });
+
+  it('rejects a fact with a reason', async () => {
+    const obligation = (await items()).find((i) => i.kind === 'obligation')!;
+    await api(layla).reading.review.mutate({ action: 'reject', itemId: obligation.id, version: obligation.version, reason: 'not_relevant' });
+    expect((await items()).find((i) => i.id === obligation.id)).toMatchObject({ reviewStatus: 'rejected', rejectionReason: 'not_relevant' });
+  });
+
+  it('a team member cannot review', async () => {
+    const [item] = await items();
+    await expect(api(yousef).reading.review.mutate({ action: 'reopen', itemId: item!.id, version: item!.version + 1 })).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
+  });
+
+  it('resolves a finding with a note, and opens it again', async () => {
+    const [finding] = await api(layla).reading.findings.query({ projectId: DEMO.project });
+    const { version } = await api(layla).reading.setFinding.mutate({ findingId: finding!.id, version: finding!.version, status: 'resolved', note: 'Client chose 15 June' });
+    expect((await api(layla).reading.findings.query({ projectId: DEMO.project }))[0]).toMatchObject({ status: 'resolved', note: 'Client chose 15 June' });
+    await api(layla).reading.setFinding.mutate({ findingId: finding!.id, version, status: 'open' });
+    expect((await api(layla).reading.findings.query({ projectId: DEMO.project }))[0]).toMatchObject({ status: 'open', note: null });
+  });
+});
+
+describe('answering questions and reading again', () => {
+  it('an answer becomes a source document of its own', async () => {
+    const [question] = await api(layla).reading.questions.query({ projectId: DEMO.project });
+    const { documentId } = await api(layla).reading.answer.mutate({ questionId: question!.id, version: question!.version, answer: 'The client agreed to 15 June 2027 in writing.' });
+    expect((await api(layla).reading.questions.query({ projectId: DEMO.project }))[0]).toMatchObject({ status: 'answered', answer: 'The client agreed to 15 June 2027 in writing.' });
+    const docs = await api(layla).projects.documents.query({ projectId: DEMO.project });
+    expect(docs.find((d) => d.id === documentId)).toMatchObject({ kind: 'answer', status: 'parsed', passageCount: 1, hasFile: false });
+    await expect(api(layla).reading.answer.mutate({ questionId: question!.id, version: question!.version, answer: 'Again' })).rejects.toSatisfy((e) => code(e) === 'CONFLICT');
+  });
+
+  it('reading again includes the answers and keeps every decision on an item read the same way', async () => {
+    const before = await api(layla).reading.items.query({ projectId: DEMO.project });
+    provider.calls = [];
+    await api(layla).reading.start.mutate({ projectId: DEMO.project });
+    await built.worker.drain();
+    const state = await api(layla).reading.state.query({ projectId: DEMO.project });
+    expect(state.run).toMatchObject({ status: 'succeeded', documentCount: 3 });
+    const after = await api(layla).reading.items.query({ projectId: DEMO.project });
+    expect(after.map((i) => i.id)).not.toEqual(before.map((i) => i.id));
+    expect(after.map((i) => [i.kind, i.reviewStatus])).toEqual(before.map((i) => [i.kind, i.reviewStatus]));
+    expect(after.find((i) => i.kind === 'obligation')!.rejectionReason).toBe('not_relevant');
+  });
+});
+
+describe('when the AI fails', () => {
+  it('a passing outage is retried later, and the reading resumes where it stopped', async () => {
+    provider.calls = [];
+    provider.failures = [];
+    const realFind = provider.complete.bind(provider);
+    let failedOnce = false;
+    provider.complete = async (request) => {
+      if (request.task === 'find_issues' && !failedOnce) {
+        failedOnce = true;
+        provider.calls.push(request.task);
+        throw new AiError('unavailable', '529');
+      }
+      return realFind(request);
+    };
+    const { runId } = await api(layla).reading.start.mutate({ projectId: DEMO.project });
+    await built.worker.drain();
+    let run = (await owner.query('select status, step from extraction_run where id = $1', [runId])).rows[0];
+    expect(run).toEqual({ status: 'running', step: 'issues' });
+    const job = (await owner.query("select status, last_error, run_after > now() as later from job where subject_id = $1", [runId])).rows[0];
+    expect(job).toEqual({ status: 'queued', last_error: 'ai.unavailable', later: true });
+
+    await owner.query('update job set run_after = now() where subject_id = $1', [runId]);
+    await built.worker.drain();
+    run = (await owner.query('select status, step from extraction_run where id = $1', [runId])).rows[0];
+    expect(run).toEqual({ status: 'succeeded', step: 'done' });
+    expect(provider.calls).toEqual(['extract_contract', 'find_issues', 'find_issues', 'ask_questions']);
+    provider.complete = realFind;
+  });
+
+  it('a refusal stops the reading with a code the app can explain', async () => {
+    provider.failures = [new AiError('refused', 'cyber')];
+    const { runId } = await api(layla).reading.start.mutate({ projectId: DEMO.project });
+    await built.worker.drain();
+    const state = await api(layla).reading.state.query({ projectId: DEMO.project });
+    expect(state.run).toMatchObject({ id: runId, status: 'failed', errorCode: 'refused' });
+    // The last completed reading is still the one shown.
+    expect((await api(layla).reading.items.query({ projectId: DEMO.project })).length).toBe(4);
+  });
+});

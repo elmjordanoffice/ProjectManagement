@@ -1,25 +1,13 @@
-import { createTRPCClient, httpLink, TRPCClientError } from '@trpc/client';
-import superjson from 'superjson';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { roleUrl } from '../../../packages/db/scripts/env';
-import { createApp, ORG_HEADER } from '../src/app';
+import { createApp } from '../src/app';
 import { nameFromEmail } from '../src/auth';
 import { loadEnv } from '../src/env';
 import { sanitise } from '../src/logger';
-import type { AppRouter } from '../src/router';
-
-const baseEnv = {
-  NODE_ENV: 'test',
-  DATABASE_URL: roleUrl('app', TEST_DB),
-  AUTH_DATABASE_URL: roleUrl('auth', TEST_DB),
-  BETTER_AUTH_SECRET: 'test-secret-that-is-long-enough-for-better-auth',
-  BETTER_AUTH_URL: 'http://localhost:8787',
-  APP_ORIGIN: 'http://localhost:8787',
-  ALMODEER_DEV_SIGNIN: '1',
-};
+import { baseEnv, client as clientFor, code, signIn as signInTo } from './helpers';
 
 let pools: { app: pg.Pool; auth: pg.Pool };
 let app: ReturnType<typeof createApp>['app'];
@@ -35,33 +23,8 @@ afterAll(async () => {
   await pools?.auth.end();
 });
 
-async function signIn(email: string): Promise<string> {
-  const res = await app.fetch(
-    new Request('http://localhost:8787/api/auth/dev/sign-in', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', origin: baseEnv.APP_ORIGIN },
-      body: JSON.stringify({ email }),
-    }),
-  );
-  expect(res.status).toBe(200);
-  const cookies = res.headers.getSetCookie().map((c) => c.split(';')[0]);
-  return cookies.join('; ');
-}
-
-function client(cookie: string | null, orgId: string | null = DEMO.org) {
-  return createTRPCClient<AppRouter>({
-    links: [
-      httpLink({
-        url: 'http://localhost:8787/trpc',
-        transformer: superjson,
-        headers: () => ({ ...(cookie ? { cookie } : {}), ...(orgId ? { [ORG_HEADER]: orgId } : {}) }),
-        fetch: ((url: string, init?: RequestInit) => app.fetch(new Request(url, init))) as never,
-      }),
-    ],
-  });
-}
-
-const code = (e: unknown) => (e instanceof TRPCClientError ? (e.data as { code?: string })?.code : undefined);
+const signIn = (email: string) => signInTo(app, email);
+const client = (cookie: string | null, orgId: string | null = DEMO.org) => clientFor(app, cookie, orgId);
 
 describe('configuration and sign-in', () => {
   it('reports which sign-in methods are available', async () => {
@@ -131,7 +94,7 @@ describe('the PM\'s view', () => {
     const [project] = await api.projects.list.query();
     expect(project).toMatchObject({ code: 'QPP', myRole: 'manager', clientName: 'Qamar Health Cluster' });
     const detail = await api.projects.get.query({ projectId: DEMO.project });
-    expect(detail.can).toEqual({ invite: true, readContent: true });
+    expect(detail.can).toEqual({ invite: true, readContent: true, manage: true });
     const people = await api.projects.people.query({ projectId: DEMO.project });
     expect(people.parties.map((p) => p.kind)).toEqual(['internal', 'client', 'vendor']);
     const docs = await api.projects.documents.query({ projectId: DEMO.project });

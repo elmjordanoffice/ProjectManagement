@@ -15,6 +15,16 @@ const schema = z.object({
   MICROSOFT_TENANT_ID: z.string().default('common'),
   ALMODEER_DEV_SIGNIN: z.string().optional(),
   WEB_DIST: z.string().optional(),
+  /** Where uploaded files are kept, encrypted. */
+  FILE_STORAGE_DIR: z.string().min(1).default('.data/files'),
+  /** 32 random bytes, base64: the AES-256-GCM key for files at rest. */
+  FILE_ENCRYPTION_KEY: z
+    .string()
+    .refine((v) => Buffer.from(v, 'base64').length === 32, 'FILE_ENCRYPTION_KEY must be 32 random bytes in base64 (openssl rand -base64 32)'),
+  /** Signs the five-minute download links. */
+  FILE_SIGNING_SECRET: z.string().min(32, 'FILE_SIGNING_SECRET must be at least 32 characters'),
+  /** Set to 0 to run the server without the background worker (for example, when a separate worker process runs it). */
+  ALMODEER_WORKER: z.enum(['0', '1']).default('1'),
 });
 
 export type Env = z.infer<typeof schema> & { devSignIn: boolean };

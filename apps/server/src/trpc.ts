@@ -2,7 +2,9 @@ import { initTRPC, TRPCError } from '@trpc/server';
 import superjson from 'superjson';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import type { OrgRole } from '@almodeer/domain';
+import type { AiSetup } from '@almodeer/ai';
 import type { Env } from './env';
+import type { FileStore } from './files';
 import { log } from './logger';
 
 export interface Context {
@@ -11,6 +13,9 @@ export interface Context {
   userId: string | null;
   /** The organisation chosen in the app, sent in the x-almodeer-org header. */
   orgId: string | null;
+  /** The AI provider as configured now (docs/architecture.md section 5.1). */
+  ai: () => AiSetup;
+  files: FileStore;
 }
 
 /** Maps database refusals to API errors, so a row-level security refusal reads as "not allowed", not "server error". */

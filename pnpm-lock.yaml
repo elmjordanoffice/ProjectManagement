@@ -168,9 +168,15 @@ importers:
 
   apps/server:
     dependencies:
+      '@almodeer/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
       '@almodeer/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@almodeer/documents':
+        specifier: workspace:*
+        version: link:../../packages/documents
       '@almodeer/domain':
         specifier: workspace:*
         version: link:../../packages/domain

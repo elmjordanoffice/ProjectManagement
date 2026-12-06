@@ -2,7 +2,11 @@ import { sql } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import type { DeliveryApproach, DocumentKind, PartyKind, ProjectRole, Stage } from '@almodeer/domain';
+import type { RefusalReason } from '@almodeer/documents';
+
+export type DocumentStatus = 'uploaded' | 'parsing' | 'parsed' | 'refused' | 'failed';
 import { orgProcedure, router } from '../trpc';
+import { signFileLink } from '../files';
 
 const projectInput = z.object({ projectId: z.uuid() });
 
@@ -43,10 +47,10 @@ export const projectsRouter = router({
       const r = (
         await tx.execute<{
           id: string; name: string; code: string; phase: Stage; approach: DeliveryApproach; starts_on: string | null;
-          finishes_on: string | null; currency: string; my_role: ProjectRole | null; runs: boolean; client_name: string | null;
+          finishes_on: string | null; currency: string; my_role: ProjectRole | null; runs: boolean; manages: boolean; client_name: string | null;
           documents: number; people: number;
         }>(sql`select p.id, p.name, p.code, p.phase, p.approach, p.starts_on::text, p.finishes_on::text, p.currency,
-                      app.project_role(p.id) as my_role, app.runs_project(p.id) as runs,
+                      app.project_role(p.id) as my_role, app.runs_project(p.id) as runs, app.manages_project(p.id) as manages,
                       (select pa.name from party pa where pa.project_id = p.id and pa.kind = 'client' order by pa.created_at limit 1) as client_name,
                       (select count(*)::int from source_document d where d.project_id = p.id) as documents,
                       (select count(*)::int from person pe where pe.project_id = p.id) as people
@@ -57,7 +61,7 @@ export const projectsRouter = router({
         id: r.id, name: r.name, code: r.code, phase: r.phase, approach: r.approach, startsOn: r.starts_on,
         finishesOn: r.finishes_on, currency: r.currency, myRole: r.my_role, clientName: r.client_name,
         documentCount: r.documents, peopleCount: r.people,
-        can: { invite: r.runs, readContent: r.my_role !== null },
+        can: { invite: r.runs, readContent: r.my_role !== null, manage: r.manages },
       };
     }),
   ),
@@ -109,15 +113,19 @@ export const projectsRouter = router({
     ctx.run(async (tx) => {
       const rows = await tx.execute<{
         id: string; kind: DocumentKind; title: string; language: 'en' | 'ar'; page_count: number | null;
-        status: string; created_at: Date; access: 'content' | 'metadata'; passages: number;
-      }>(sql`select d.id, d.kind, d.title, d.language, d.page_count, d.status, d.created_at,
+        status: DocumentStatus; refusal_reason: RefusalReason | null; refusal_pages: number[]; file_name: string | null; file_size: number | null;
+        has_file: boolean; created_at: Date; access: 'content' | 'metadata'; passages: number;
+      }>(sql`select d.id, d.kind, d.title, d.language, d.page_count, d.status, d.refusal_reason, d.refusal_pages, d.file_name, d.file_size,
+                    d.file_key is not null as has_file, d.created_at,
                     app.document_access(d.id) as access,
                     (select count(*)::int from passage p where p.document_id = d.id) as passages
              from source_document d where d.project_id = ${input.projectId}
              order by array_position(array['contract','annex','rfp','proposal']::document_kind[], d.kind) nulls last, d.created_at`);
       return rows.rows.map((r) => ({
         id: r.id, kind: r.kind, title: r.title, language: r.language, pageCount: r.page_count,
-        status: r.status, createdAt: new Date(r.created_at), access: r.access, passageCount: r.passages,
+        status: r.status, refusalReason: r.refusal_reason, refusalPages: r.refusal_pages, fileName: r.file_name,
+        fileSize: r.file_size === null ? null : Number(r.file_size), hasFile: r.has_file,
+        createdAt: new Date(r.created_at), access: r.access, passageCount: r.passages,
       }));
     }),
   ),
@@ -142,6 +150,19 @@ export const projectsRouter = router({
         pageCount: doc.page_count, access: doc.access,
         passages: passages.map((p) => ({ id: p.id, ordinal: p.ordinal, page: p.page_start, clauseRef: p.clause_ref, heading: p.heading, text: p.text })),
       };
+    }),
+  ),
+
+  /** A five-minute link to download the original file, for people who may read the document. */
+  fileLink: orgProcedure.input(z.object({ documentId: z.uuid() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const doc = (
+        await tx.execute<{ access: string; has_file: boolean }>(
+          sql`select app.document_access(id) as access, file_key is not null as has_file from source_document where id = ${input.documentId}`,
+        )
+      ).rows[0];
+      if (!doc || doc.access !== 'content' || !doc.has_file) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      return { path: signFileLink(ctx.config.FILE_SIGNING_SECRET, { documentId: input.documentId, userId: ctx.userId, orgId: ctx.orgId }) };
     }),
   ),
 

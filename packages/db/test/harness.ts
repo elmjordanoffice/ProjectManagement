@@ -43,7 +43,7 @@ async function insertReading(
   quote: string,
   user: string,
 ): Promise<void> {
-  await c.query("insert into extraction_run (id, org_id, project_id, document_ids, language, status, step, requested_by) values ($1, $2, $3, $4, 'en', 'succeeded', 'done', $5)", [
+  await c.query("insert into extraction_run (id, org_id, project_id, document_ids, language, status, step, requested_by, started_at, finished_at) values ($1, $2, $3, $4, 'en', 'succeeded', 'done', $5, now(), now())", [
     ids.run,
     org,
     project,

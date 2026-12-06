@@ -36,6 +36,9 @@ export default defineConfig({
       APP_ORIGIN: `http://localhost:${PORT}`,
       ALMODEER_DEV_SIGNIN: '1',
       WEB_DIST: path.resolve(here, '../app/dist'),
+      FILE_STORAGE_DIR: path.resolve(here, '.data/files'),
+      FILE_ENCRYPTION_KEY: Buffer.alloc(32, 5).toString('base64'),
+      FILE_SIGNING_SECRET: 'e2e-signing-secret-that-is-long-enough',
     },
   },
   projects: [
