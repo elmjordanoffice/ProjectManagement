@@ -1,0 +1,217 @@
+/**
+ * A payment request laid out for Word, PDF or copying (docs/living-plans.md 6.2). The document
+ * holds citation ids; the quotes are read when it is laid out, under the reader's own access, and a
+ * quote the reader may not read shows as its clause number only. Every figure is formatted from the
+ * whole minor units code computed, never from a floating-point number.
+ */
+import type { OutgoingContent } from '@almodeer/domain';
+import { formatDate, formatMoneyMinor, interpolate, intlTag, messages, pluralise, type Locale } from '@almodeer/i18n';
+import type { ExportBlock, ExportDoc } from '../exports/render';
+
+export interface QuoteView {
+  /** Null when the reader may not read the passage. */
+  quote: string | null;
+  clause: string | null;
+}
+
+/**
+ * What the layout reads of a document: everything but the links to the facts it rests on, whose keys
+ * and labels carry the reading's words. Readers who are not managers get the content without them
+ * (app.shared_outgoing), so the layout never needs them.
+ */
+export type LaidOutContent = Omit<OutgoingContent, 'basis' | 'due'> & {
+  basis: Omit<OutgoingContent['basis'], 'instalment'>;
+  due: Omit<OutgoingContent['due'], 'term'>;
+};
+
+export interface OutgoingSource {
+  sequence: number;
+  title: string;
+  status: 'draft' | 'approved' | 'sent' | 'cancelled';
+  approvedBy: string | null;
+  approvedAt: Date | null;
+  sentOn: string | null;
+  invoiceReceivedOn: string | null;
+  dueOn: string | null;
+  /** Whether the due date falls on a day the project does not work. */
+  dueNonWorking: boolean;
+  project: { name: string; code: string };
+  organisation: string;
+  client: string;
+  /**
+   * The person who sent it, for a reader who may not read its quotes: their copy has the full text.
+   * Null for the managers, who read every quote.
+   */
+  sentBy: string | null;
+  content: LaidOutContent;
+  quotes: ReadonlyMap<string, QuoteView>;
+}
+
+function percent(locale: Locale, value: number): string {
+  return new Intl.NumberFormat(intlTag(locale), { style: 'percent', maximumFractionDigits: 4 }).format(value / 100);
+}
+
+export function layoutOutgoing(src: OutgoingSource, language: Locale): ExportDoc {
+  const m = messages(language).outgoingDoc;
+  const { content } = src;
+  const money = (minor: string) => formatMoneyMinor(language, minor, content.basis.digits, content.basis.currency);
+  const date = (iso: string) => formatDate(language, iso, 'long');
+  const clauseOf = (id: string | null) => (id ? (src.quotes.get(id)?.clause ?? null) : null);
+  // A passage without a clause number is named as the contract itself, in words written for that case.
+  const quoted = (ids: readonly string[]): ExportBlock[] =>
+    ids.map((id) => {
+      const q = src.quotes.get(id);
+      const clause = q?.clause ?? null;
+      const text = q?.quote
+        ? clause
+          ? interpolate(m.clauseQuote, { clause, quote: q.quote })
+          : interpolate(m.contractQuote, { quote: q.quote })
+        : clause
+          ? interpolate(m.clause, { clause })
+          : m.contract;
+      return { type: 'paragraph', text, sources: null };
+    });
+  // A reader who may not read a quote is told where its full text is.
+  const withheld = [...src.quotes.values()].some((q) => q.quote === null);
+
+  const sections: ExportDoc['sections'] = [];
+  if (content.event) {
+    sections.push({
+      heading: m.event,
+      blocks: [
+        { type: 'paragraph', text: content.event.note || src.title, sources: null },
+        { type: 'note', text: interpolate(m.eventOn, { date: date(content.event.on) }) },
+      ],
+    });
+  } else if (content.acceptance) {
+    const a = content.acceptance;
+    const silenceClause = clauseOf(a.silenceCitationIds[0] ?? null);
+    const how =
+      a.status === 'deemed'
+        ? silenceClause
+          ? interpolate(m.deemed, { date: date(a.on), clause: silenceClause })
+          : interpolate(m.deemedNoClause, { date: date(a.on) })
+        : a.evidence === 'in_app' && a.answeredBy
+          ? interpolate(m.acceptedInApp, { date: date(a.on), name: a.answeredBy })
+          : interpolate(m.acceptedWith, { date: date(a.on), evidence: m.evidence[a.evidence] });
+    sections.push({
+      heading: m.milestone,
+      blocks: [
+        ...(content.milestone ? [{ type: 'paragraph' as const, text: content.milestone.label, sources: null }] : []),
+        { type: 'paragraph', text: how, sources: null },
+        ...(a.status === 'deemed' ? quoted(a.silenceCitationIds) : []),
+      ],
+    });
+  }
+
+  sections.push({
+    heading: m.basis,
+    blocks: [
+      ...quoted([...content.basis.instalmentCitationIds, content.basis.feeCitationId]),
+      ...(withheld && src.sentBy ? [{ type: 'note' as const, text: interpolate(m.fullTextWithSender, { name: src.sentBy }) }] : []),
+    ],
+  });
+
+  const vatClause = clauseOf(content.vat.citationId);
+  const vat =
+    content.vat.basis === 'excluded'
+      ? vatClause
+        ? interpolate(m.vatExcluded, { clause: vatClause })
+        : m.vatExcludedNoClause
+      : content.vat.basis === 'included'
+        ? vatClause
+          ? interpolate(m.vatIncluded, { clause: vatClause })
+          : m.vatIncludedNoClause
+        : m.vatNotStated;
+  sections.push({
+    heading: m.amount,
+    blocks: [
+      {
+        type: 'fields',
+        rows: [
+          { label: m.totalFee, value: money(content.basis.feeMinor) },
+          {
+            label: m.instalment,
+            value: content.basis.method === 'percentage' && content.basis.percentage !== null ? percent(language, content.basis.percentage) : m.fixedAmount,
+          },
+          { label: m.amountDue, value: money(content.amountMinor) },
+          { label: m.vat, value: vat },
+        ],
+      },
+      ...(content.rounded ? [{ type: 'note' as const, text: m.rounded }] : []),
+    ],
+  });
+
+  const due = content.due;
+  const when: ExportBlock[] = [];
+  if (src.dueOn && src.invoiceReceivedOn) {
+    when.push({ type: 'paragraph', text: interpolate(src.dueNonWorking ? m.dueByNonWorking : m.dueBy, { date: formatDate(language, src.dueOn, 'full') }), sources: null });
+    when.push({ type: 'note', text: interpolate(m.invoiceReceived, { client: src.client, date: date(src.invoiceReceivedOn) }) });
+  } else {
+    const template = due.unit === 'working_days' ? m.dueAfterReceiptWorking : m.dueAfterReceipt;
+    when.push({ type: 'paragraph', text: pluralise(language, template, due.days, { client: src.client }), sources: null });
+  }
+  sections.push({ heading: m.due, blocks: [...when, ...quoted(due.citationIds)] });
+
+  if (content.note.trim()) sections.push({ heading: m.note, blocks: [{ type: 'paragraph', text: content.note.trim(), sources: null }] });
+  sections.push({
+    heading: m.signature,
+    blocks: [
+      { type: 'note', text: m.notTaxInvoice },
+      {
+        type: 'signatures',
+        parties: [{ heading: interpolate(m.signatureFor, { organisation: src.organisation }), lines: [m.signatureName, m.signaturePosition, m.signatureSign, m.signatureDate] }],
+      },
+    ],
+  });
+
+  const status =
+    src.status === 'sent' && src.sentOn
+      ? interpolate(m.sent, { date: date(src.sentOn) })
+      : src.status === 'approved' && src.approvedAt
+        ? interpolate(m.approved, { name: src.approvedBy ?? '', date: formatDate(language, src.approvedAt, 'long') })
+        : m.draft;
+  return {
+    language,
+    title: interpolate(m.paymentRequest, { number: src.sequence }),
+    meta: [
+      `${m.project}: ${src.project.name} (${src.project.code})`,
+      `${m.from}: ${src.organisation}`,
+      `${m.to}: ${src.client}`,
+      status,
+    ],
+    sections,
+    footer: messages(language).exports.preparedWith,
+    landscape: false,
+  };
+}
+
+/** The same document as plain text, for copying into an email the project manager sends themselves. */
+export function outgoingText(doc: ExportDoc): string {
+  const lines: string[] = [doc.title, ...doc.meta, ''];
+  for (const section of doc.sections) {
+    lines.push(section.heading);
+    for (const block of section.blocks) {
+      switch (block.type) {
+        case 'paragraph':
+        case 'note':
+          lines.push(block.text);
+          break;
+        case 'list':
+          for (const item of block.items) lines.push(`- ${item.text}`);
+          break;
+        case 'table':
+          lines.push(block.header.join(' | '), ...block.rows.map((r) => r.join(' | ')));
+          break;
+        case 'fields':
+          for (const row of block.rows) lines.push(`${row.label}: ${row.value}`);
+          break;
+        case 'signatures':
+          for (const party of block.parties) lines.push(party.heading, ...party.lines.map((line) => `${line}:`));
+          break;
+      }
+    }
+    lines.push('');
+  }
+  return lines.join('\n').trimEnd();
+}

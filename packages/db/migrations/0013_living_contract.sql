@@ -9,6 +9,7 @@
 -- Who may do what (enforced here and tested in test/living-contract.test.ts):
 --   about the contract (fee, VAT, payment term):   the project manager confirms; the co-manager reads
 --   contract dates, rules and marks:               manager, co-manager
+--   keep a fact off the calendar:                  the project manager only
 --   record a delivery, or an answer received
 --     outside the app:                             manager, co-manager
 --   ask the client to answer in the app, count a
@@ -86,7 +87,10 @@ create table contract_setup (
 );
 
 -- A rule of the contract's calendar. It stores how a date follows from its source, never the date.
--- `confirmed_on` is the project's date when it was confirmed: dates before it are "Earlier".
+-- `confirmed_on` is the project's date when the rule's dates, as they stand, were confirmed, and
+-- `confirmed_by` the manager who confirmed them: dates before it are "Earlier". A change that leaves
+-- the dates as they were (the label, who owes it, the reminder) keeps both, so a date already missed
+-- stays missed.
 -- A rule from a clause (source 'clause') keeps its sentence as a citation with subject_type 'due_rule',
 -- stored before the rule, and `citation_id` names the sentence it rests on now: every date names its
 -- source, and an edited rule leaves no doubt which sentence that is.
@@ -246,6 +250,8 @@ create table acceptance (
     and (pay_fact_id is null) = (pay_fact_label is null))
 );
 create index acceptance_project_idx on acceptance(project_id);
+-- An instalment is released by one delivery at most: the client is never asked to pay it twice.
+create unique index acceptance_instalment_idx on acceptance(project_id, pay_fact_key) where pay_fact_key is not null;
 
 -- A document that leaves the project. Composed by code (payment requests) or drafted, edited as a
 -- draft, approved by the project manager, exported or copied, and marked sent: Almodeer sends
@@ -314,6 +320,8 @@ create table outgoing (
 create index outgoing_project_idx on outgoing(project_id, status);
 -- One live payment request per acceptance: composing again on a second visit does nothing.
 create unique index outgoing_acceptance_idx on outgoing(acceptance_id) where status <> 'cancelled' and acceptance_id is not null;
+-- One live payment request per instalment, found by its key so a new reading cannot claim it again.
+create unique index outgoing_instalment_idx on outgoing(project_id, trigger_fact_key) where status <> 'cancelled' and kind = 'payment_request';
 
 -- Every approval of an outgoing document, with the fingerprint of exactly what was approved.
 -- Append-only, and written only by app.approve_outgoing.
@@ -333,7 +341,7 @@ create index outgoing_approval_outgoing_idx on outgoing_approval(outgoing_id, ap
 
 -- What Deputy did: one row per job, written in the step that stores its result. Usage and outcome
 -- only: never the text sent or received. `input_key` is a fingerprint of the input, which proves what
--- was sent without keeping it. `proposal` is the checked answer as shown (gate 3b tasks), with
+-- was sent without keeping it; a job that stopped before Deputy was asked sent nothing and has none. `proposal` is the checked answer as shown (gate 3b tasks), with
 -- citations as passage ids and offsets. Append-only.
 create table assistant_action (
   id uuid primary key,
@@ -348,7 +356,7 @@ create table assistant_action (
   requested_by uuid not null references app_user(id),
   model text check (length(model) between 1 and 100),
   prompt_version text check (length(prompt_version) between 1 and 100),
-  input_key char(64) not null check (input_key ~ '^[0-9a-f]{64}$'),
+  input_key char(64) check (input_key ~ '^[0-9a-f]{64}$'),
   status text not null check (status in ('succeeded', 'failed')),
   error text check (error ~ '^[a-z_]{1,40}$'),
   proposal jsonb check (jsonb_typeof(proposal) = 'object' and octet_length(proposal::text) <= 100000),
@@ -364,6 +372,8 @@ create table assistant_action (
   foreign key (org_id, project_id) references project(org_id, id) on delete cascade,
   unique (org_id, id),
   unique (project_id, id),
+  -- A job that succeeded asked Deputy, so it proves what it sent.
+  check (status = 'failed' or input_key is not null),
   -- Gate 3a logs the jobs that already exist; their answers are stored where they are used, not here.
   constraint assistant_action_3a check (
     task in ('read_documents', 'draft_plan', 'challenge_plan', 'draft_kickoff', 'draft_progress', 'brief_topic')
@@ -419,6 +429,23 @@ create trigger contract_setup_own_citations before insert or update on contract_
 create trigger due_rule_own_citations before insert or update on due_rule
   for each row execute function app.check_own_citations('citation_id');
 
+-- Confirming a rule's dates again is done as oneself: whoever moves `confirmed_on` or `confirmed_by`
+-- becomes the one who confirmed it, now. Pointing a rule's links at a new reading's ids changes
+-- neither, so any manager opening the project may do that for a rule someone else confirmed.
+create function app.check_rule_confirmation() returns trigger
+language plpgsql set search_path = pg_catalog, public, pg_temp as $$
+begin
+  if (new.confirmed_by, new.confirmed_on) is distinct from (old.confirmed_by, old.confirmed_on) then
+    if new.confirmed_by is distinct from app.user_id() then
+      raise exception 'a rule is confirmed by the person confirming it' using errcode = '42501';
+    end if;
+    new.confirmed_at := now();
+  end if;
+  return new;
+end $$;
+create trigger due_rule_confirmation before update on due_rule
+  for each row execute function app.check_rule_confirmation();
+
 -- The client of "About the contract" is a client party of the project: payment requests go to it.
 create function app.check_client_party() returns trigger
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -431,6 +458,34 @@ begin
 end $$;
 create trigger contract_setup_client_party before insert or update of client_party_id on contract_setup
   for each row execute function app.check_client_party();
+
+-- An instalment is claimed once: by the delivery that releases it and that delivery's payment
+-- request, or by a payment request for an event. A delivery may not pick an instalment another
+-- live payment request claims, and a request may not claim an instalment that another delivery
+-- releases. Both checks take the lock app.outgoing_sequence takes, one per project, so two people
+-- recording at the same time cannot both pass.
+create function app.check_instalment_claim() returns trigger
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+begin
+  perform pg_advisory_xact_lock(hashtextextended(new.project_id::text || 'payment_request', 0));
+  if tg_table_name = 'acceptance' then
+    if exists (
+      select 1 from public.outgoing o
+      where o.project_id = new.project_id and o.kind = 'payment_request' and o.status <> 'cancelled'
+        and o.trigger_fact_key = new.pay_fact_key and o.acceptance_id is distinct from new.id) then
+      raise exception 'duplicate' using errcode = '23505';
+    end if;
+  elsif exists (
+      select 1 from public.acceptance a
+      where a.project_id = new.project_id and a.pay_fact_key = new.trigger_fact_key and a.id is distinct from new.acceptance_id) then
+    raise exception 'duplicate' using errcode = '23505';
+  end if;
+  return new;
+end $$;
+create trigger acceptance_instalment_claim before insert or update of pay_fact_key on acceptance
+  for each row when (new.pay_fact_key is not null) execute function app.check_instalment_claim();
+create trigger outgoing_instalment_claim before insert or update of trigger_fact_key, status on outgoing
+  for each row when (new.kind = 'payment_request' and new.status <> 'cancelled') execute function app.check_instalment_claim();
 
 -- The fingerprint an approval must match: the text form of jsonb is canonical, so equal content
 -- always gives the same fingerprint. Computed on every write, so it never disagrees with the content.
@@ -1038,13 +1093,16 @@ create policy contract_setup_update on contract_setup for update
 create policy citation_insert_contract_setup on citation as restrictive for insert with check (
   subject_type <> 'contract_setup' or app.is_project_manager(project_id));
 
--- Rules are confirmed by the manager or co-manager. They are stopped, never deleted.
+-- Rules are confirmed by the manager or co-manager. They are stopped, never deleted. Keeping a fact
+-- off the calendar sets aside something the contract binds a party to, so that decision, and
+-- changing or stopping it later, is the project manager's alone (docs/living-plans.md 1.1).
 create policy due_rule_select on due_rule for select using (org_id = app.org_id() and app.manages_project(project_id));
 create policy due_rule_insert on due_rule for insert with check (
-  org_id = app.org_id() and app.manages_project(project_id) and confirmed_by = app.user_id());
+  org_id = app.org_id() and app.manages_project(project_id) and confirmed_by = app.user_id()
+  and (status <> 'off_calendar' or app.is_project_manager(project_id)));
 create policy due_rule_update on due_rule for update
-  using (org_id = app.org_id() and app.manages_project(project_id))
-  with check (org_id = app.org_id() and app.manages_project(project_id));
+  using (org_id = app.org_id() and app.manages_project(project_id) and (status <> 'off_calendar' or app.is_project_manager(project_id)))
+  with check (org_id = app.org_id() and app.manages_project(project_id) and (status <> 'off_calendar' or app.is_project_manager(project_id)));
 
 create policy due_mark_select on due_mark for select using (org_id = app.org_id() and app.manages_project(project_id));
 create policy due_mark_insert on due_mark for insert with check (
@@ -1096,11 +1154,13 @@ $$;
 -- those addressed to the caller's party (docs/living-plans.md 7 and 13). The links to the facts the
 -- document rests on are left out of the content, because their keys and labels carry the reading's
 -- words, and each quote it cites comes back as its clause number only: "Clause 8.1" without the words.
+-- The name of the person who sent it comes with it, so the reader knows whose copy has the full text.
 create function app.shared_outgoing(p_project uuid)
 returns table (id uuid, kind outgoing_kind, sequence integer, title text, language locale, to_party_id uuid, sent_on date,
-  invoice_received_on date, due_on date, outcome outgoing_outcome, outcome_on date, content jsonb, clauses jsonb)
+  sent_by_name text, invoice_received_on date, due_on date, outcome outgoing_outcome, outcome_on date, content jsonb, clauses jsonb)
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select o.id, o.kind, o.sequence, o.title, o.language, o.to_party_id, o.sent_on, o.invoice_received_on, o.due_on,
+  select o.id, o.kind, o.sequence, o.title, o.language, o.to_party_id, o.sent_on,
+    (select u.name from public.app_user u where u.id = o.sent_by), o.invoice_received_on, o.due_on,
     o.outcome, o.outcome_on, o.content #- '{basis,instalment}' #- '{due,term}',
     (select coalesce(jsonb_object_agg(c.id, p.clause_ref), '{}'::jsonb)
      from public.citation c join public.passage p on p.id = c.passage_id
@@ -1250,7 +1310,7 @@ grant select, insert, update (client_party_id, fee_minor, currency, minor_digits
 grant select, insert, update (label, owed_by, mode, citation_id, anchor, anchor_fact_id, anchor_fact_key, anchor_fact_hash, anchor_fact_label,
   anchor_task_id, anchor_on, offset_n, offset_unit, offset_direction, every_n, every_unit, first_on, until_on, event_kind,
   on_silence, silence_fact_id, silence_fact_key, silence_fact_hash, silence_fact_label, fact_fact_id, fact_fact_key,
-  fact_fact_hash, fact_fact_label, remind_days, status, note, updated_at, version) on due_rule to almodeer_app;
+  fact_fact_hash, fact_fact_label, remind_days, status, note, confirmed_by, confirmed_on, updated_at, version) on due_rule to almodeer_app;
 grant select, insert, delete on due_mark to almodeer_app;
 grant select, insert, delete, update (delivered_on, round, review_rule_id, review_due, status, accepted_on, evidence,
   evidence_note, defects_on, defects_note, pay_fact_id, pay_fact_key, pay_fact_hash, pay_fact_label, updated_at, version)

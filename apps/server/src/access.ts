@@ -2,9 +2,18 @@
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 
-/** The project's manager or co-manager, or an organisation owner or admin. */
+/** The project's manager or co-manager (app.manages_project): an organisation role alone does not count. */
 export async function requireManager(tx: Tx, projectId: string): Promise<void> {
   const ok = (await tx.execute<{ ok: boolean }>(sql`select app.manages_project(${projectId}) as ok`)).rows[0]?.ok;
+  if (!ok) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
+}
+
+/**
+ * The project manager alone: the acts that are theirs to decide, such as approving a document,
+ * marking it sent, or counting a delivery as accepted (docs/living-plans.md 13).
+ */
+export async function requireProjectManager(tx: Tx, projectId: string): Promise<void> {
+  const ok = (await tx.execute<{ ok: boolean }>(sql`select app.is_project_manager(${projectId}) as ok`)).rows[0]?.ok;
   if (!ok) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
 }
 

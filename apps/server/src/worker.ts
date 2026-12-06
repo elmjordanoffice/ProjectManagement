@@ -13,6 +13,8 @@ import { failDailyJob, runDailyJob } from './commitments/jobs';
 /** Longer than the longest step (a full extraction can take several minutes), so a live job keeps its lease. */
 const LEASE_SECONDS = 20 * 60;
 const IDLE_MS = 2000;
+/** The error a job of an unknown kind finishes with. */
+export const UNKNOWN_KIND = 'job.unknown_kind';
 
 export class Worker {
   private running = false;
@@ -27,26 +29,45 @@ export class Worker {
     private readonly today?: string,
   ) {}
 
-  private run(job: ClaimedJob): Promise<JobOutcome> {
+  /**
+   * Each kind goes to its own runner. A kind this version does not know (queued by a newer server,
+   * or written by hand) is refused, never handed to a runner that would read its subject as
+   * something else.
+   */
+  private async run(job: ClaimedJob): Promise<JobOutcome> {
     switch (job.kind) {
       case 'parse_document':
         return runParse(this.db, this.files, job);
       case 'read_documents':
         return runReading(this.db, this.ai(), job);
+      case 'draft_plan':
+      case 'challenge_plan':
+      case 'draft_kickoff':
+        return runPlanJob(this.db, this.ai(), job, this.today);
       case 'draft_progress':
       case 'brief_topic':
         return runDailyJob(this.db, this.ai(), job, this.today);
       default:
-        return runPlanJob(this.db, this.ai(), job, this.today);
+        log('warn', 'job.unknown_kind', { kind: job.kind, job: job.id });
+        return { outcome: 'failed', error: UNKNOWN_KIND };
     }
   }
 
   /** After the last attempt, what the job was working on is marked as stopped, so the PM sees it. */
   private async giveUp(job: ClaimedJob): Promise<void> {
-    if (job.kind === 'parse_document') await markParseFailed(this.db, job);
-    else if (job.kind === 'read_documents') await failRun(this.db, job, 'internal');
-    else if (job.kind === 'draft_progress' || job.kind === 'brief_topic') await failDailyJob(this.db, job, 'internal');
-    else await failPlanRun(this.db, job, 'internal');
+    switch (job.kind) {
+      case 'parse_document':
+        return markParseFailed(this.db, job);
+      case 'read_documents':
+        return failRun(this.db, job, 'internal');
+      case 'draft_plan':
+      case 'challenge_plan':
+      case 'draft_kickoff':
+        return failPlanRun(this.db, job, 'internal');
+      case 'draft_progress':
+      case 'brief_topic':
+        return failDailyJob(this.db, job, 'internal');
+    }
   }
 
   /** Runs the next job, if there is one. Returns whether a job ran. */

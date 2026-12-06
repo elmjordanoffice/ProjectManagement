@@ -11,6 +11,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated } from '../access';
 import { orgProcedure, router } from '../trpc';
+import { recordEvent } from '../living/actions';
 import { loadCommitments, myEvidence, myPerson, projectToday, readCheckins } from '../commitments/load';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -86,6 +87,7 @@ export const commitmentsRouter = router({
                   ${input.percent ?? null}::smallint, ${input.note || null}, ${input.draftId ?? null}::uuid, ${today}::date)`,
           )
         ).rows[0]!;
+        if (input.draftId) await recordEvent(tx, { type: 'progress_draft', id: input.draftId }, 'approved');
         return { checkinId: row.checkin_id, taskVersion: row.task_version };
       }),
     ),
@@ -166,7 +168,9 @@ export const commitmentsRouter = router({
               where id = ${input.draftId} and version = ${input.version} and status = 'succeeded' and outcome is null returning version`,
         )
       ).rows;
-      return { version: await expectUpdated(tx, rows, 'progress_draft', input.draftId) };
+      const version = await expectUpdated(tx, rows, 'progress_draft', input.draftId);
+      await recordEvent(tx, { type: 'progress_draft', id: input.draftId }, 'rejected');
+      return { version };
     }),
   ),
 

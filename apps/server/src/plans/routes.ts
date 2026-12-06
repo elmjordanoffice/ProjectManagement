@@ -8,7 +8,9 @@ import { messages } from '@almodeer/i18n';
 import { parsePlanContent, type PlanKind } from '@almodeer/domain';
 import type { Env } from '../env';
 import { log } from '../logger';
-import { layoutPlan, MEDIA_TYPES, renderDocx, renderHtml, verifyExportLink, type PdfRenderer } from './export';
+import { MEDIA_TYPES } from '../exports/links';
+import { renderDocx, renderHtml, type PdfRenderer } from '../exports/render';
+import { layoutPlan, verifyExportLink } from './export';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 

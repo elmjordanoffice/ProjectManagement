@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { direction, formatDate, formatMoney, interpolate, pluralise } from './format';
+import { direction, formatDate, formatMoney, formatMoneyMinor, interpolate, pluralise } from './format';
 
 describe('formatting', () => {
   it('sets direction by language', () => {
@@ -13,6 +13,19 @@ describe('formatting', () => {
     expect(ar).toMatch(/2027/);
     expect(ar).toMatch(/أغسطس|اغسطس/);
     expect(formatMoney('ar', 4_800_000, 'SAR')).toMatch(/4,800,000|4٬800٬000/);
+  });
+
+  it('writes amounts held in minor units exactly, with every minor digit', () => {
+    // Intl puts a no-break space between the currency code and the figure.
+    const money = (...args: Parameters<typeof formatMoneyMinor>) => formatMoneyMinor(...args).replace(/\u00a0/g, ' ');
+    expect(money('en', 96_000_000n, 2, 'SAR')).toBe('SAR 960,000.00');
+    expect(money('en', '480000000', 2, 'SAR')).toBe('SAR 4,800,000.00');
+    // Beyond what a floating-point number holds exactly.
+    expect(money('en', 1_234_567_890_123_456_789n, 2, 'SAR')).toBe('SAR 12,345,678,901,234,567.89');
+    expect(money('en', 1005n, 3, 'KWD')).toBe('KWD 1.005');
+    expect(money('en', 7n, 2, 'SAR')).toBe('SAR 0.07');
+    expect(money('en', 500n, 0, 'JPY')).toBe('JPY 500');
+    expect(money('ar', 96_000_000n, 2, 'SAR')).toContain('960,000.00');
   });
 
   it('chooses Arabic plural forms', () => {

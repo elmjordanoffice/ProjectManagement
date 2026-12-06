@@ -486,6 +486,9 @@ export interface PlanningResult<T> {
   usage: Usage;
   model: string;
   replayed: boolean;
+  /** How many parts of the answer were kept, and how many were dropped because they were empty, too many or named nothing (for the log of what Deputy did). */
+  kept: number;
+  dropped: number;
 }
 
 export async function draftPlan<K extends PlanKind>(
@@ -506,7 +509,9 @@ export async function draftPlan<K extends PlanKind>(
     effort: settings.effort,
     maxTokens: MAX_TOKENS.draft_plan,
   });
-  return { output: applyDraft(kind, composed, response.output, rendered, newId), usage: response.usage, model: response.model, replayed: response.replayed };
+  const output = applyDraft(kind, composed, response.output, rendered, newId);
+  const { stats } = output;
+  return { output, usage: response.usage, model: response.model, replayed: response.replayed, kept: stats.entries, dropped: stats.droppedRefs + stats.droppedPeople };
 }
 
 /** A plan as Deputy reads it for a review: section by section, entry by entry. */
@@ -621,7 +626,7 @@ export async function challengePlan(
         refs: resolveRefs(p.refs, rendered).refs,
       }),
     );
-  return { output: points, usage: response.usage, model: response.model, replayed: response.replayed };
+  return { output: points, usage: response.usage, model: response.model, replayed: response.replayed, kept: points.length, dropped: response.output.points.length - points.length };
 }
 
 const OutlineOut = z.object({
@@ -693,7 +698,7 @@ export async function draftKickoffOutline(
       charterText,
     ),
   });
-  return { output: outline, usage: response.usage, model: response.model, replayed: response.replayed };
+  return { output: outline, usage: response.usage, model: response.model, replayed: response.replayed, kept: slides.length, dropped: response.output.slides.length - slides.length };
 }
 
 export async function draftClientEmail(provider: AiProvider, rendered: RenderedBrief, charter: PlanContent, settings: PlanningSettings): Promise<PlanningResult<ClientEmail>> {
@@ -717,5 +722,5 @@ export async function draftClientEmail(provider: AiProvider, rendered: RenderedB
     refs: resolveRefs(response.output.refs, rendered).refs,
     unverified: unverified([subject, body], rendered, charterText),
   });
-  return { output: email, usage: response.usage, model: response.model, replayed: response.replayed };
+  return { output: email, usage: response.usage, model: response.model, replayed: response.replayed, kept: 1, dropped: 0 };
 }

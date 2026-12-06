@@ -1,0 +1,96 @@
+/**
+ * The payment request's layout for what the database tests cannot reach with the demo contract,
+ * whose every passage has a clause number: a passage without one is named as the contract itself,
+ * and a reader who may not read the quotes is told whose copy has the full text.
+ */
+import { describe, expect, it } from 'vitest';
+import type { ExportDoc } from '../exports/render';
+import { layoutOutgoing, type OutgoingSource, type QuoteView } from './export';
+
+const ID = {
+  task: '01a2309e-0000-7000-8000-000000000001',
+  acceptance: '01a2309e-0000-7000-8000-000000000002',
+  silence: '01a2309e-0000-7000-8000-000000000003',
+  instalment: '01a2309e-0000-7000-8000-000000000004',
+  fee: '01a2309e-0000-7000-8000-000000000005',
+  vat: '01a2309e-0000-7000-8000-000000000006',
+  due: '01a2309e-0000-7000-8000-000000000007',
+};
+
+function source(quotes: Record<string, QuoteView>, change: Partial<OutgoingSource> = {}, vat: 'excluded' | 'included' = 'excluded'): OutgoingSource {
+  return {
+    sequence: 3,
+    title: 'Release accepted',
+    status: 'sent',
+    approvedBy: 'Layla Haddad',
+    approvedAt: new Date('2027-03-09T09:00:00Z'),
+    sentOn: '2027-03-10',
+    invoiceReceivedOn: null,
+    dueOn: null,
+    dueNonWorking: false,
+    project: { name: 'Qamar patient portal', code: 'QPP' },
+    organisation: 'Sarab Systems',
+    client: 'Qamar Health Cluster',
+    sentBy: null,
+    content: {
+      kind: 'payment_request',
+      milestone: { taskId: ID.task, label: 'Release accepted' },
+      acceptance: { id: ID.acceptance, status: 'deemed', on: '2027-03-08', evidence: 'other', answeredBy: null, silenceCitationIds: [ID.silence] },
+      event: null,
+      basis: { method: 'percentage', percentage: 30, instalmentCitationIds: [ID.instalment], feeMinor: '480000000', currency: 'SAR', digits: 2, feeCitationId: ID.fee },
+      amountMinor: '144000000',
+      rounded: false,
+      vat: { basis: vat, citationId: ID.vat },
+      due: { days: 45, unit: 'calendar_days', citationIds: [ID.due] },
+      note: '',
+    },
+    quotes: new Map(Object.entries(quotes)),
+    ...change,
+  };
+}
+
+/** Every passage of the contract without a clause number, read in full. */
+const unnumbered = Object.fromEntries(Object.values(ID).map((id) => [id, { quote: `the words of ${id.slice(-1)}`, clause: null }]));
+
+function texts(doc: ExportDoc): string[] {
+  return doc.sections.flatMap((s) =>
+    s.blocks.flatMap((b) => {
+      if (b.type === 'paragraph' || b.type === 'note') return [b.text];
+      if (b.type === 'fields') return b.rows.map((r) => `${r.label}: ${r.value}`);
+      return [];
+    }),
+  );
+}
+
+describe('a payment request whose passages have no clause number', () => {
+  it('names the contract instead of a clause, in English and Arabic', () => {
+    const en = texts(layoutOutgoing(source(unnumbered), 'en'));
+    expect(en).toEqual(
+      expect.arrayContaining([
+        'Counted as accepted on 8 March 2027 under the contract',
+        'The contract: “the words of 3”',
+        'The contract: “the words of 4”',
+        'VAT: Excluding VAT, as the contract states',
+      ]),
+    );
+    expect(en.join('\n')).not.toContain('Clause');
+    expect(texts(layoutOutgoing(source(unnumbered, {}, 'included'), 'en'))).toContain('VAT: Including VAT, as the contract states');
+    const ar = texts(layoutOutgoing(source(unnumbered), 'ar'));
+    expect(ar).toEqual(expect.arrayContaining(['العقد: «the words of 4»', 'ضريبة القيمة المضافة: غير شامل ضريبة القيمة المضافة، كما ينص العقد']));
+    expect(texts(layoutOutgoing(source(unnumbered, {}, 'included'), 'ar'))).toContain('ضريبة القيمة المضافة: شامل ضريبة القيمة المضافة، كما ينص العقد');
+  });
+
+  it('shows a reader who may not read the quotes where each comes from, and whose copy has the full text', () => {
+    const withheld = Object.fromEntries(Object.values(ID).map((id) => [id, { quote: null, clause: id === ID.instalment ? '8.2' : null }]));
+    const en = texts(layoutOutgoing(source(withheld, { sentBy: 'Layla Haddad' }), 'en'));
+    expect(en).toEqual(expect.arrayContaining(['Clause 8.2', 'The contract', 'The full text is in the copy Layla Haddad sent you.']));
+    expect(en.join('\n')).not.toContain('the words of');
+    expect(texts(layoutOutgoing(source(withheld, { sentBy: 'Layla Haddad' }), 'ar'))).toContain('النص الكامل في النسخة المُرسَلة إليك من Layla Haddad.');
+    // The managers read every quote, so their copy says nothing of the kind.
+    expect(texts(layoutOutgoing(source(unnumbered, { sentBy: null }), 'en')).join('\n')).not.toContain('full text');
+  });
+
+  it('titles the request «طلب دفعة» in Arabic, with Western digits', () => {
+    expect(layoutOutgoing(source(unnumbered), 'ar').title).toBe('طلب دفعة رقم 3');
+  });
+});

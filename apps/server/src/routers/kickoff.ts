@@ -10,6 +10,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated, requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
+import { recordEvent } from '../living/actions';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const kindInput = z.enum(KICKOFF_DRAFTS);
@@ -171,7 +172,9 @@ export const kickoffRouter = router({
         await tx.execute<{ version: number }>(sql`update kickoff_draft set sent_by = app.user_id(), sent_at = now(), updated_at = now(), version = version + 1
                                                   where id = ${row.id} and version = ${input.rowVersion} and sent_at is null returning version`)
       ).rows;
-      return { rowVersion: await expectUpdated(tx, rows, 'kickoff_draft', row.id) };
+      const rowVersion = await expectUpdated(tx, rows, 'kickoff_draft', row.id);
+      await recordEvent(tx, { type: 'kickoff_draft', id: row.id }, 'approved');
+      return { rowVersion };
     }),
   ),
 });

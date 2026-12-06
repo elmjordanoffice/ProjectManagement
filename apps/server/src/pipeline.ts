@@ -23,6 +23,7 @@ import {
 import type { AnyItem, ConfirmationReason, ContractItemKind, DocumentKind, ReviewStatus } from '@almodeer/domain';
 import type { schema } from '@almodeer/db';
 import type { FileStore } from './files';
+import { recordAction } from './living/actions';
 
 export type ClaimedJob = {
   id: string;
@@ -104,6 +105,7 @@ type RunRow = {
   language: 'en' | 'ar';
 };
 
+/** The documents of a reading with their passages, in the run's order. */
 async function loadDocuments(tx: Tx, ids: string[]): Promise<{ documents: SourceDocument[]; ready: boolean }> {
   const docs = (
     await tx.execute<{ id: string; title: string; kind: DocumentKind; language: 'en' | 'ar'; status: string }>(
@@ -179,6 +181,39 @@ async function insertRejections(tx: Tx, job: ClaimedJob, projectId: string, reje
     await tx.execute(sql`insert into extraction_rejection (id, org_id, project_id, run_id, subject, reason, raw)
                          values (app.uuidv7(), ${job.org_id}, ${projectId}, ${job.subject_id}, ${r.subject}, ${r.reason}, ${JSON.stringify(r.raw ?? null)}::jsonb)`);
   }
+}
+
+/**
+ * Logs the reading in what Deputy did, with its totals over every step: what it kept (facts,
+ * issues and questions) and what failed verification. `input` is the documents as rendered for
+ * Deputy, fingerprinted and never stored; undefined when Deputy was never asked.
+ */
+async function logReading(tx: Tx, job: ClaimedJob, input: string | undefined, status: 'succeeded' | 'failed', error: string | null) {
+  const run = (
+    await tx.execute<{
+      project_id: string; model: string | null; prompt_versions: Record<string, string>; input_tokens: number; output_tokens: number;
+      cache_read_tokens: number; cache_write_tokens: number; kept: number; dropped: number;
+    }>(sql`select r.project_id, r.model, r.prompt_versions, r.input_tokens, r.output_tokens, r.cache_read_tokens, r.cache_write_tokens,
+                  (select count(*)::int from contract_item i where i.run_id = r.id) + (select count(*)::int from finding f where f.run_id = r.id)
+                    + (select count(*)::int from question q where q.run_id = r.id) as kept,
+                  (select count(*)::int from extraction_rejection x where x.run_id = r.id) as dropped
+           from extraction_run r where r.id = ${job.subject_id}`)
+  ).rows[0]!;
+  await recordAction(tx, {
+    jobId: job.id,
+    projectId: run.project_id,
+    task: 'read_documents',
+    subjectType: 'extraction_run',
+    subjectId: job.subject_id,
+    model: run.model,
+    promptVersion: Object.values(run.prompt_versions ?? {}).join('+') || null,
+    input,
+    status,
+    error,
+    kept: run.kept,
+    dropped: run.dropped,
+    usage: { inputTokens: run.input_tokens, outputTokens: run.output_tokens, cacheReadTokens: run.cache_read_tokens, cacheWriteTokens: run.cache_write_tokens },
+  });
 }
 
 async function recordStep(tx: Tx, runId: string, next: Step, model: string, effort: string, usage: Usage) {
@@ -302,6 +337,7 @@ export async function runReading(db: Db, ai: AiSetup, job: ClaimedJob): Promise<
           }
           await insertRejections(tx, job, projectId, result.rejected);
           await recordStep(tx, job.subject_id, 'done', result.model, ai.effort, result.usage);
+          await logReading(tx, job, rendered.text, 'succeeded', null);
         });
         step = 'done';
       }
@@ -310,17 +346,27 @@ export async function runReading(db: Db, ai: AiSetup, job: ClaimedJob): Promise<
   } catch (error) {
     if (error instanceof AiError) {
       if (error.retryable && job.attempts < MAX_ATTEMPTS) return { outcome: 'retry', error: `ai.${error.code}`, delaySeconds: backoff(job.attempts) };
-      await failRun(db, job, error.code);
+      await failRun(db, job, error.code, rendered.text);
       return { outcome: 'failed', error: `ai.${error.code}` };
     }
     throw error;
   }
 }
 
-/** Records why a reading stopped: a short code the app explains, never the model's text. */
-export async function failRun(db: Db, job: ClaimedJob, code: string): Promise<void> {
-  await withContext(db, asJob(job), (tx) =>
-    tx.execute(sql`update extraction_run set status = 'failed', error_code = ${code}, finished_at = now(), updated_at = now(), version = version + 1
-                   where id = ${job.subject_id} and status in ('queued', 'running')`),
-  );
+/**
+ * Records why a reading stopped: a short code the app explains, never the model's text. `asked` is
+ * the documents as sent, when Deputy was asked and failed. Otherwise the documents count as sent only
+ * when an earlier step was answered; a reading that never reached Deputy logs no fingerprint.
+ */
+export async function failRun(db: Db, job: ClaimedJob, code: string, asked?: string): Promise<void> {
+  await withContext(db, asJob(job), async (tx) => {
+    const stopped = (
+      await tx.execute<{ document_ids: string[]; model: string | null }>(sql`update extraction_run set status = 'failed', error_code = ${code}, finished_at = now(),
+                                                                              updated_at = now(), version = version + 1
+                                                                            where id = ${job.subject_id} and status in ('queued', 'running') returning document_ids, model`)
+    ).rows[0];
+    if (!stopped) return;
+    const input = asked ?? (stopped.model ? renderDocuments((await loadDocuments(tx, stopped.document_ids)).documents).text : undefined);
+    await logReading(tx, job, input, 'failed', code);
+  });
 }

@@ -762,7 +762,8 @@ export const assistantAction = pgTable('assistant_action', {
   requestedBy: uuid('requested_by').notNull(),
   model: text('model'),
   promptVersion: text('prompt_version'),
-  inputKey: char('input_key', { length: 64 }).notNull(),
+  /** Null when the job stopped before Deputy was asked. */
+  inputKey: char('input_key', { length: 64 }),
   status: text('status').notNull().$type<'succeeded' | 'failed'>(),
   error: text('error'),
   proposal: jsonb('proposal').$type<Record<string, unknown>>(),

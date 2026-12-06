@@ -195,6 +195,8 @@ A rule says how a date follows from its source. It stores no computed dates. Dat
 
 **Confirming.** Nothing reaches the calendar until the manager or co-manager confirms it. Confirming dates is shared work. Deciding, approving and sending are the project manager's alone.
 
+A rule keeps who confirmed its dates and on which day; dates before that day are "Earlier". Changing when its dates fall, or putting a fact kept off the calendar back on it, confirms it again, by whoever makes the change and on that day. A change that leaves the dates as they were, such as the label, who owes it or the reminder, keeps both, so a date already missed stays red rather than moving to "Earlier".
+
 ### 4.3 How a rule is proposed
 
 Code reads the fact's due rule, recurrence and notice period with a closed grammar in English and Arabic. Nothing is read by the model.
@@ -283,7 +285,7 @@ Almodeer prepares work **when the manager or co-manager opens the project**, as 
 
 It does three things in 3a:
 1. refreshes each rule's links to facts after a new reading;
-2. composes the payment request for an acceptance the client gave in the app, which a client representative cannot do;
+2. composes the payment request for an acceptance the client gave in the app, which a client representative cannot do. A request the project manager cancelled is not composed again on opening: cancelling is their decision, and they compose it again by hand when they want it;
 3. nothing else. Reminders, review windows and due dates are computed when read.
 
 3b adds two more:
@@ -368,6 +370,7 @@ Payment requests (3a), and change requests, reports and minutes (3b), are **outg
 - **The sources must still hold.** Approving and marking sent are refused with "A fact this relies on changed. Check it again." when a fact the document relies on has changed or gone.
 - **Quotes are not stored in the document.** It refers to quotes by citation, and they are filled in when the document is shown or exported, under the reader's own access. The project manager's export carries the quotes, because sending it is their own act. A sponsor or client representative opening it in the app sees "Clause 8.1" without the words, and the note "The full text is in the copy Layla sent you."
 - **Exports:** Word and PDF, in English or Arabic, with the plan export machinery. Two new blocks: label and value pairs, and signature blocks. Download links are signed for five minutes and checked again when used. The links for plans do not change.
+- **Names are not part of the fingerprint.** The names of the organisation, the project, the party it is addressed to and the people who approved and sent it are read when the document is shown or exported, as the plan exports do. They say who the parties are, not what is asked of them: renaming a party changes how it is written, never the amount, the basis, the quotes or the dates the approval covers.
 - **Marking sent** records the date and who may read it in the app:
   - the party it is addressed to;
   - the team, the sponsor or observers, when the project manager ticks them.

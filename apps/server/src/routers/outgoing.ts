@@ -1,0 +1,395 @@
+/**
+ * Documents that leave the project (docs/living-plans.md 7): payment requests in gate 3a. The
+ * manager and co-manager edit drafts and compose them again; only the project manager approves,
+ * reopens, cancels, marks sent and records what followed. Copy, export and "Mark as sent" need the
+ * latest approval to match the document exactly, and approving and marking sent need every fact the
+ * document rests on to be as it was. The product sends nothing: the project manager does.
+ */
+import { isIsoDate, OUTCOMES_BY_KIND, OUTGOING_OUTCOMES, outgoingFactLinks, paymentDue, resolveFactLink, type OutgoingStatus } from '@almodeer/domain';
+import { sql, type Tx } from '@almodeer/db';
+import { TRPCError } from '@trpc/server';
+import { z } from 'zod';
+import { expectUpdated, requireManager, requireProjectManager } from '../access';
+import { orgProcedure, router } from '../trpc';
+import { EXPORT_FORMATS, signLink } from '../exports/links';
+import { layoutOutgoing, outgoingText } from '../living/export';
+import { currentFacts, factById, linkFrom, projectCalendar, todayOf, type LiveFact } from '../living/load';
+import { approvalMatches, readOutgoing, readShared, sharedSource, sourceFor, type OutgoingRow } from '../living/outgoing';
+import { composeFromAcceptance, composeFromEvent, instalmentClaimed, recompose } from '../living/payments';
+import { refreshLinks } from '../living/prepare';
+
+const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
+const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
+const rowInput = z.object({ id: z.uuid(), version: z.number().int() });
+const languageInput = z.enum(['en', 'ar']);
+const methodInput = z.enum(['percentage', 'amount']);
+/** Who besides the client may read a sent document in the app, ticked by the project manager. */
+const SHARE_ROLES = ['team', 'sponsor', 'observer'] as const;
+
+async function mustRead(tx: Tx, id: string): Promise<OutgoingRow> {
+  // Only the managers read the row itself (RLS); to anyone else it does not exist.
+  const row = await readOutgoing(tx, id);
+  if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+  return row;
+}
+
+
+async function isProjectManager(tx: Tx, projectId: string): Promise<boolean> {
+  return (await tx.execute<{ ok: boolean }>(sql`select app.is_project_manager(${projectId}) as ok`)).rows[0]?.ok ?? false;
+}
+
+/** Each fact the document rests on, with whether it still says what it said. */
+function sourceStates(row: OutgoingRow, facts: readonly LiveFact[]) {
+  return outgoingFactLinks(row.content, linkFrom(row, 'deemed')).map((link) => ({ fact: link, state: resolveFactLink(link, facts).state }));
+}
+
+async function requireSourcesHold(tx: Tx, row: OutgoingRow): Promise<void> {
+  if (sourceStates(row, await currentFacts(tx, row.project_id)).some((s) => s.state !== 'current')) throw bad('evidenceChanged');
+}
+
+/** Copy, export and "Mark as sent" need the latest approval to be of exactly this content. */
+function requireApprovalMatches(row: OutgoingRow): void {
+  if (approvalMatches(row)) return;
+  throw bad(row.status === 'approved' || row.status === 'sent' ? 'approvalStale' : 'notApproved');
+}
+
+/** What the person may do with the document now. */
+function actionsFor(row: OutgoingRow, pm: boolean) {
+  const draft = row.status === 'draft';
+  const matches = approvalMatches(row);
+  return {
+    edit: draft,
+    composeAgain: draft,
+    approve: pm && draft,
+    reopen: pm && row.status === 'approved',
+    cancel: pm && (draft || row.status === 'approved'),
+    markSent: pm && row.status === 'approved' && matches,
+    invoiceReceived: pm && row.status === 'sent' && row.invoice_received_on === null,
+    outcome: pm && row.status === 'sent' && row.outcome === null,
+    export: matches,
+  };
+}
+
+
+/**
+ * The project's date of the latest approval. A clock pinned for development or tests can stand
+ * before the moment the approval was recorded; the approval then counts as given today.
+ */
+async function approvedOn(tx: Tx, row: OutgoingRow, today: string): Promise<string | null> {
+  const on = (
+    await tx.execute<{ on: string | null }>(
+      sql`select (o.approved_at at time zone p.time_zone)::date::text as on from outgoing o join project p on p.id = o.project_id where o.id = ${row.id}`,
+    )
+  ).rows[0]?.on;
+  return on ? (on < today ? on : today) : null;
+}
+
+/** The due date, computed from the invoice receipt, the payment period and the project's calendar. */
+async function dueFrom(tx: Tx, row: OutgoingRow, receivedOn: string) {
+  return paymentDue(receivedOn, row.content.due.days, row.content.due.unit, await projectCalendar(tx, row.project_id));
+}
+
+export const outgoingRouter = router({
+  /**
+   * The managers' list of every document, or for everyone else the sent documents shared with them
+   * ("Sent" in Documents).
+   */
+  list: orgProcedure.input(z.object({ projectId: z.uuid(), view: z.enum(['outgoing', 'sent']) })).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      if (input.view === 'sent') {
+        return (await readShared(tx, input.projectId)).map((r) => ({
+          id: r.id,
+          sequence: r.sequence,
+          title: r.title,
+          status: 'sent' as OutgoingStatus,
+          amount: { minor: r.content.amountMinor, digits: r.content.basis.digits, currency: r.content.basis.currency },
+          sentOn: r.sent_on as string | null,
+          invoiceReceivedOn: r.invoice_received_on,
+          dueOn: r.due_on,
+          outcome: r.outcome,
+          outcomeOn: r.outcome_on,
+          approvalMatches: true,
+          version: null as number | null,
+        }));
+      }
+      await requireManager(tx, input.projectId);
+      const ids = (
+        await tx.execute<{ id: string }>(
+          sql`select id from outgoing where project_id = ${input.projectId} order by kind, sequence desc`,
+        )
+      ).rows;
+      const rows = await Promise.all(ids.map((r) => mustRead(tx, r.id)));
+      return rows.map((r) => ({
+        id: r.id,
+        sequence: r.sequence,
+        title: r.title,
+        status: r.status,
+        amount: { minor: r.content.amountMinor, digits: r.content.basis.digits, currency: r.content.basis.currency },
+        sentOn: r.sent_on,
+        invoiceReceivedOn: r.invoice_received_on,
+        dueOn: r.due_on,
+        outcome: r.outcome,
+        outcomeOn: r.outcome_on,
+        approvalMatches: approvalMatches(r),
+        version: r.version as number | null,
+      }));
+    }),
+  ),
+
+  /**
+   * One document laid out as it will be exported. The managers get its quotes, the state of each fact
+   * it rests on, what they may do, and the dates the forms are bounded by: no date after today, a sent
+   * date no earlier than the approval, and a payment no earlier than the day it was sent. Everyone else
+   * gets a sent document shared with them, with each quote as its clause number only.
+   */
+  get: orgProcedure.input(z.object({ projectId: z.uuid(), id: z.uuid(), language: languageInput.optional() })).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const manages = (await tx.execute<{ ok: boolean }>(sql`select app.manages_project(${input.projectId}) as ok`)).rows[0]?.ok ?? false;
+      if (!manages) {
+        const shared = (await readShared(tx, input.projectId, input.id))[0];
+        if (!shared) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+        return {
+          view: 'shared' as const,
+          id: shared.id,
+          status: 'sent' as OutgoingStatus,
+          title: shared.title,
+          language: shared.language,
+          doc: layoutOutgoing(await sharedSource(tx, input.projectId, shared), input.language ?? shared.language),
+          sources: [],
+          actions: null,
+          version: null,
+          sentOn: shared.sent_on as string | null,
+        };
+      }
+      const row = await mustRead(tx, input.id);
+      if (row.project_id !== input.projectId) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      const facts = await currentFacts(tx, row.project_id);
+      const now = await todayOf(tx, row.project_id, ctx.config.ALMODEER_TODAY);
+      return {
+        view: 'manager' as const,
+        id: row.id,
+        status: row.status,
+        title: row.title,
+        language: row.language,
+        doc: layoutOutgoing(await sourceFor(tx, row), input.language ?? row.language),
+        sources: sourceStates(row, facts),
+        method: row.content.basis.method,
+        note: row.content.note,
+        actions: actionsFor(row, await isProjectManager(tx, row.project_id)),
+        version: row.version,
+        today: now,
+        approvedOn: row.status === 'approved' || row.status === 'sent' ? await approvedOn(tx, row, now) : null,
+        sentOn: row.sent_on,
+      };
+    }),
+  ),
+
+  /** Changes a draft: its title, its note, or for the project manager's choice, a percentage or an amount. */
+  edit: orgProcedure
+    .input(
+      rowInput.extend({
+        patch: z.object({ title: z.string().trim().min(1).max(300).optional(), note: z.string().trim().max(2000).optional(), method: methodInput.optional() }),
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        const row = await mustRead(tx, input.id);
+        await requireManager(tx, row.project_id);
+        if (row.status !== 'draft') throw bad('notDraft');
+        // A term whose percentage and amount disagree: which one the request uses is the project manager's choice.
+        if (input.patch.method) await requireProjectManager(tx, row.project_id);
+        let content = { ...row.content, note: input.patch.note ?? row.content.note };
+        let trigger = linkFrom(row, 'trigger')!;
+        if (input.patch.method && input.patch.method !== row.content.basis.method) {
+          const again = await recompose(tx, row, await currentFacts(tx, row.project_id), { method: input.patch.method, note: content.note });
+          if (!again.ok) return { ok: false as const, problem: again.problem };
+          content = again.content;
+          trigger = again.trigger;
+        }
+        const rows = (
+          await tx.execute<{ version: number }>(sql`
+            update outgoing set title = ${input.patch.title ?? row.title}, content = ${JSON.stringify(content)}::jsonb,
+              trigger_fact_id = ${trigger.id}, trigger_fact_key = ${trigger.key}, trigger_fact_hash = ${trigger.hash}, trigger_fact_label = ${trigger.label},
+              updated_at = now(), version = version + 1
+            where id = ${row.id} and version = ${input.version} and status = 'draft' returning version`)
+        ).rows;
+        return { ok: true as const, version: await expectUpdated(tx, rows, 'outgoing', row.id) };
+      }),
+    ),
+
+  /** Composes a draft again from the contract as it stands now, keeping its note and method. */
+  composeAgain: orgProcedure.input(rowInput).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const row = await mustRead(tx, input.id);
+      await requireManager(tx, row.project_id);
+      if (row.status !== 'draft') throw bad('notDraft');
+      const again = await recompose(tx, row, await currentFacts(tx, row.project_id), {});
+      if (!again.ok) return { ok: false as const, problem: again.problem };
+      const rows = (
+        await tx.execute<{ version: number }>(sql`
+          update outgoing set content = ${JSON.stringify(again.content)}::jsonb, trigger_fact_id = ${again.trigger.id},
+            trigger_fact_key = ${again.trigger.key}, trigger_fact_hash = ${again.trigger.hash}, trigger_fact_label = ${again.trigger.label},
+            updated_at = now(), version = version + 1
+          where id = ${row.id} and version = ${input.version} and status = 'draft' returning version`)
+      ).rows;
+      return { ok: true as const, version: await expectUpdated(tx, rows, 'outgoing', row.id) };
+    }),
+  ),
+
+  /**
+   * The project manager approves. Every fact the document rests on must still say what it said; the
+   * database then checks the amount and what happened again, and keeps the approval's fingerprint.
+   */
+  approve: orgProcedure.input(rowInput).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const before = await mustRead(tx, input.id);
+      await requireProjectManager(tx, before.project_id);
+      if (before.status !== 'draft') throw bad('notDraft');
+      // A new reading gives the same facts new ids: the draft follows them first, so the database's checks by id find them.
+      await refreshLinks(tx, before.project_id, await currentFacts(tx, before.project_id));
+      await requireSourcesHold(tx, await mustRead(tx, input.id));
+      const version = (await tx.execute<{ v: number }>(sql`select app.approve_outgoing(${input.id}, ${input.version}) as v`)).rows[0]!.v;
+      return { version };
+    }),
+  ),
+
+  /** Back to a draft, to be changed and approved again. The project manager only. */
+  reopen: orgProcedure.input(rowInput).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const row = await mustRead(tx, input.id);
+      await requireProjectManager(tx, row.project_id);
+      return { version: (await tx.execute<{ v: number }>(sql`select app.reopen_outgoing(${row.id}, ${input.version}) as v`)).rows[0]!.v };
+    }),
+  ),
+
+  cancel: orgProcedure.input(rowInput).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const row = await mustRead(tx, input.id);
+      await requireProjectManager(tx, row.project_id);
+      return { version: (await tx.execute<{ v: number }>(sql`select app.cancel_outgoing(${row.id}, ${input.version}) as v`)).rows[0]!.v };
+    }),
+  ),
+
+  /**
+   * The project manager sent it from their own mail: the date, who may read it in the app, and the
+   * invoice receipt when it is known, from which code computes the due date.
+   */
+  markSent: orgProcedure
+    .input(rowInput.extend({ sentOn: isoDate, share: z.array(z.enum(SHARE_ROLES)).max(3), invoiceReceivedOn: isoDate.nullable().optional() }))
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        const row = await mustRead(tx, input.id);
+        await requireProjectManager(tx, row.project_id);
+        requireApprovalMatches(row);
+        const now = await todayOf(tx, row.project_id, ctx.config.ALMODEER_TODAY);
+        const received = input.invoiceReceivedOn ?? null;
+        // Sent no later than today, and not before it was approved: nothing leaves before the project manager approves it.
+        if (input.sentOn > now || (received !== null && received > now)) throw bad('dateInFuture');
+        const approved = await approvedOn(tx, row, now);
+        if (approved !== null && input.sentOn < approved) throw bad('beforeApproval');
+        await requireSourcesHold(tx, row);
+        const due = received ? await dueFrom(tx, row, received) : null;
+        const version = (
+          await tx.execute<{ v: number }>(
+            sql`select app.mark_outgoing_sent(${row.id}, ${input.version}, ${input.sentOn}::date, ${sql.param([...new Set(input.share)])}::project_role[],
+                                              ${received}::date, ${due?.on ?? null}::date) as v`,
+          )
+        ).rows[0]!.v;
+        return { version, dueOn: due?.on ?? null, dueNonWorking: due?.nonWorking ?? false };
+      }),
+    ),
+
+  /** The client received the invoice: code computes the due date from it. Recorded once. */
+  invoiceReceived: orgProcedure.input(rowInput.extend({ on: isoDate })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const row = await mustRead(tx, input.id);
+      await requireProjectManager(tx, row.project_id);
+      if (input.on > (await todayOf(tx, row.project_id, ctx.config.ALMODEER_TODAY))) throw bad('dateInFuture');
+      const due = await dueFrom(tx, row, input.on);
+      const version = (
+        await tx.execute<{ v: number }>(sql`select app.set_invoice_received(${row.id}, ${input.version}, ${input.on}::date, ${due.on}::date) as v`)
+      ).rows[0]!.v;
+      return { version, dueOn: due.on, dueNonWorking: due.nonWorking };
+    }),
+  ),
+
+  /** Paid on a date (a change request's outcomes come with gate 3b). Recorded once. */
+  outcome: orgProcedure.input(rowInput.extend({ outcome: z.enum(OUTGOING_OUTCOMES), on: isoDate })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const row = await mustRead(tx, input.id);
+      await requireProjectManager(tx, row.project_id);
+      if (!OUTCOMES_BY_KIND[row.kind].includes(input.outcome)) throw bad('invalid');
+      if (input.on > (await todayOf(tx, row.project_id, ctx.config.ALMODEER_TODAY))) throw bad('dateInFuture');
+      if (row.sent_on !== null && input.on < row.sent_on) throw bad('beforeSent');
+      const version = (
+        await tx.execute<{ v: number }>(sql`select app.set_outgoing_outcome(${row.id}, ${input.version}, ${input.outcome}::outgoing_outcome, ${input.on}::date) as v`)
+      ).rows[0]!.v;
+      return { version };
+    }),
+  ),
+
+  /**
+   * A five-minute download link in Word or PDF, in English or Arabic, while the approval matches. A
+   * mutation, like plans.export: signing a link grants access, so it is never a cacheable read.
+   */
+  exportLink: orgProcedure.input(z.object({ id: z.uuid(), format: z.enum(EXPORT_FORMATS), language: languageInput })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const row = await mustRead(tx, input.id);
+      await requireManager(tx, row.project_id);
+      requireApprovalMatches(row);
+      return {
+        url: signLink(ctx.config.FILE_SIGNING_SECRET, 'outgoing', { id: row.id, format: input.format, language: input.language, userId: ctx.userId, orgId: ctx.orgId }),
+      };
+    }),
+  ),
+
+  /**
+   * The document as plain text, for the project manager to paste into their own email, while the
+   * approval matches. A mutation, so the text with its quotes travels in a POST response that no
+   * browser or proxy caches, and is never fetched ahead by a page that has not asked for it.
+   */
+  text: orgProcedure.input(z.object({ id: z.uuid(), language: languageInput })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const row = await mustRead(tx, input.id);
+      await requireManager(tx, row.project_id);
+      requireApprovalMatches(row);
+      return { text: outgoingText(layoutOutgoing(await sourceFor(tx, row), input.language)) };
+    }),
+  ),
+});
+
+export const paymentsRouter = router({
+  /**
+   * The payment request for an instalment no acceptance releases: the project manager enters the day
+   * the event happened, with a note saying what happened (docs/living-plans.md 6.3). An instalment a
+   * delivery releases, or a live request already claims, is refused.
+   */
+  fromEvent: orgProcedure
+    .input(z.object({ projectId: z.uuid(), payFactId: z.uuid(), on: isoDate, note: z.string().trim().min(1).max(500), method: methodInput.optional() }))
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        await requireProjectManager(tx, input.projectId);
+        if (input.on > (await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY))) throw bad('dateInFuture');
+        const facts = await currentFacts(tx, input.projectId);
+        const instalment = factById(facts, input.payFactId, ['payment_term']);
+        if (await instalmentClaimed(tx, input.projectId, instalment.link, null)) throw new TRPCError({ code: 'CONFLICT', message: 'instalmentClaimed' });
+        return composeFromEvent(tx, input.projectId, instalment, { on: input.on, note: input.note }, facts, input.method);
+      }),
+    ),
+
+  /**
+   * The payment request for an accepted delivery that could not be composed at once: after "About
+   * the contract" is confirmed, or with the project manager's choice of a percentage or an amount.
+   */
+  fromAcceptance: orgProcedure.input(z.object({ acceptanceId: z.uuid(), method: methodInput.optional() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const a = (await tx.execute<{ project_id: string }>(sql`select project_id from acceptance where id = ${input.acceptanceId}`)).rows[0];
+      if (!a) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      await requireManager(tx, a.project_id);
+      if (input.method) await requireProjectManager(tx, a.project_id);
+      const facts = await currentFacts(tx, a.project_id);
+      await refreshLinks(tx, a.project_id, facts);
+      return composeFromAcceptance(tx, input.acceptanceId, facts, input.method);
+    }),
+  ),
+});

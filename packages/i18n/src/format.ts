@@ -54,6 +54,26 @@ export function formatMoney(locale: Locale, amount: number, currency: string): s
   return new Intl.NumberFormat(intlTag(locale), { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount);
 }
 
+/**
+ * An amount held in whole minor units (halalas, fils) as money, with every minor digit the currency
+ * has: 96000000n halalas is "SAR 960,000.00". The figure is formatted from its decimal digits, never
+ * through a floating-point number, so a large amount is written exactly as computed.
+ */
+export function formatMoneyMinor(locale: Locale, minor: bigint | string, digits: number, currency: string): string {
+  const whole = BigInt(minor);
+  const sign = whole < 0n ? '-' : '';
+  const plain = (whole < 0n ? -whole : whole).toString().padStart(digits + 1, '0');
+  const decimal = digits === 0 ? plain : `${plain.slice(0, -digits)}.${plain.slice(-digits)}`;
+  const format = new Intl.NumberFormat(intlTag(locale), {
+    style: 'currency',
+    currency,
+    currencyDisplay: 'code',
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+  return format.format(`${sign}${decimal}` as Intl.StringNumericLiteral);
+}
+
 export function formatPercent(locale: Locale, fraction: number): string {
   return new Intl.NumberFormat(intlTag(locale), { style: 'percent', maximumFractionDigits: 0 }).format(fraction);
 }

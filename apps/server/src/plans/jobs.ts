@@ -12,11 +12,14 @@ import {
   draftKickoffOutline,
   draftPlan,
   PLANNING_PROMPT_VERSIONS,
+  NO_USAGE,
   renderBrief,
+  renderPlan,
   type AiSetup,
   type Usage,
 } from '@almodeer/ai';
 import { checkPlan, parsePlanContent, summarisePlan, type KickoffDraftKind, type PlanKind } from '@almodeer/domain';
+import { recordAction, recordEvent, type ActionRecord, type Sent } from '../living/actions';
 import { backoff, MAX_ATTEMPTS, type ClaimedJob, type JobOutcome } from '../pipeline';
 import { loadBrief, newEntryId } from './brief';
 
@@ -50,12 +53,54 @@ async function finishRun(tx: Tx, runId: string, model: string, effort: string, p
                        where id = ${runId}`);
 }
 
-/** Records why a run stopped: a short code the app explains, never the model's text. */
-export async function failPlanRun(db: Db, job: ClaimedJob, code: string): Promise<void> {
-  await withContext(db, asJob(job), (tx) =>
-    tx.execute(sql`update plan_run set status = 'failed', error_code = ${code}, finished_at = now(), updated_at = now(), version = version + 1
-                   where id = ${job.subject_id} and status in ('queued', 'running')`),
-  );
+type JobTask = Extract<ActionRecord['task'], 'draft_plan' | 'challenge_plan' | 'draft_kickoff'>;
+
+/** What a plan-set job is about in the log of what Deputy did: the run, or for a kickoff draft the draft itself. */
+async function logPlanJob(
+  tx: Tx,
+  job: ClaimedJob,
+  r: Pick<ActionRecord, 'model' | 'promptVersion' | 'input' | 'status' | 'error' | 'kept' | 'dropped' | 'usage'> & { projectId: string; kickoffDraftId?: string | null },
+): Promise<void> {
+  const { kickoffDraftId, ...rest } = r;
+  await recordAction(tx, {
+    jobId: job.id,
+    task: job.kind as JobTask,
+    ...(kickoffDraftId ? { subjectType: 'kickoff_draft', subjectId: kickoffDraftId } : { subjectType: 'plan_run', subjectId: job.subject_id }),
+    ...rest,
+  });
+}
+
+/**
+ * Records why a run stopped: a short code the app explains, never the model's text. `sent` is what
+ * the job sent to Deputy, when it stopped after asking.
+ */
+export async function failPlanRun(db: Db, job: ClaimedJob, code: string, sent: Sent = {}): Promise<void> {
+  await withContext(db, asJob(job), async (tx) => {
+    const run = (
+      await tx.execute<{ project_id: string; model: string | null; prompt_version: string | null; kickoff_kind: KickoffDraftKind | null }>(
+        sql`update plan_run set status = 'failed', error_code = ${code}, finished_at = now(), updated_at = now(), version = version + 1
+            where id = ${job.subject_id} and status in ('queued', 'running') returning project_id, model, prompt_version, kickoff_kind`,
+      )
+    ).rows[0];
+    if (!run) return;
+    // A kickoff draft that already exists is what the job was about; the first one that failed leaves only its run.
+    const draft = run.kickoff_kind
+      ? (await tx.execute<{ id: string }>(sql`select id from kickoff_draft where project_id = ${run.project_id} and kind = ${run.kickoff_kind}`)).rows[0]
+      : undefined;
+    await logPlanJob(tx, job, {
+      projectId: run.project_id,
+      kickoffDraftId: draft?.id ?? null,
+      model: sent.model ?? run.model,
+      promptVersion: sent.promptVersion ?? run.prompt_version,
+      // A job that stopped before asking Deputy sent nothing, and its row has no fingerprint.
+      input: sent.input,
+      status: 'failed',
+      error: code,
+      kept: 0,
+      dropped: 0,
+      usage: sent.usage ?? NO_USAGE,
+    });
+  });
 }
 
 /** Runs one of Deputy's plan-set jobs. `today` is the pinned date in development and tests. */
@@ -70,14 +115,15 @@ export async function runPlanJob(db: Db, ai: AiSetup, job: ClaimedJob, today: st
   await withContext(db, asJob(job), (tx) =>
     tx.execute(sql`update plan_run set status = 'running', started_at = coalesce(started_at, now()), updated_at = now() where id = ${job.subject_id}`),
   );
+  const sent: Sent = {};
   try {
-    if (job.kind === 'draft_plan') return await draft(db, ai, job, run, today);
-    if (job.kind === 'challenge_plan') return await challenge(db, ai, job, run, today);
-    return await kickoff(db, ai, job, run, today);
+    if (job.kind === 'draft_plan') return await draft(db, ai, job, run, today, sent);
+    if (job.kind === 'challenge_plan') return await challenge(db, ai, job, run, today, sent);
+    return await kickoff(db, ai, job, run, today, sent);
   } catch (error) {
     if (error instanceof AiError) {
       if (error.retryable && job.attempts < MAX_ATTEMPTS) return { outcome: 'retry', error: `ai.${error.code}`, delaySeconds: backoff(job.attempts) };
-      await failPlanRun(db, job, error.code);
+      await failPlanRun(db, job, error.code, sent);
       return { outcome: 'failed', error: `ai.${error.code}` };
     }
     throw error;
@@ -85,8 +131,8 @@ export async function runPlanJob(db: Db, ai: AiSetup, job: ClaimedJob, today: st
 }
 
 /** The plan changed under the job (drafted again, edited or replaced): its result no longer applies. */
-async function planChanged(db: Db, job: ClaimedJob): Promise<JobOutcome> {
-  await failPlanRun(db, job, 'plan_changed');
+async function planChanged(db: Db, job: ClaimedJob, sent: Sent = {}): Promise<JobOutcome> {
+  await failPlanRun(db, job, 'plan_changed', sent);
   return { outcome: 'failed', error: 'run.plan_changed' };
 }
 
@@ -95,7 +141,7 @@ async function planChanged(db: Db, job: ClaimedJob): Promise<JobOutcome> {
  * facts were stored when the draft was made; editing is refused while the run is open, so the
  * draft is the one Deputy was asked to complete.
  */
-async function draft(db: Db, ai: Extract<AiSetup, { available: true }>, job: ClaimedJob, run: RunRow, today: string | undefined): Promise<JobOutcome> {
+async function draft(db: Db, ai: Extract<AiSetup, { available: true }>, job: ClaimedJob, run: RunRow, today: string | undefined, sent: Sent): Promise<JobOutcome> {
   const kind = run.plan_kind!;
   const loaded = await withContext(db, asJob(job), async (tx) => {
     const version = (
@@ -109,7 +155,10 @@ async function draft(db: Db, ai: Extract<AiSetup, { available: true }>, job: Cla
   if (!loaded) return planChanged(db, job);
   const rendered = renderBrief(loaded.brief);
   const composed = parsePlanContent(kind, loaded.version.content);
+  const promptVersion = `${PLANNING_PROMPT_VERSIONS.draft_plan}/${kind}`;
+  Object.assign(sent, { input: { kind, documents: rendered.text, composed }, model: ai.provider.model, promptVersion });
   const result = await draftPlan(ai.provider, rendered, kind, composed, { effort: ai.effort }, newEntryId);
+  Object.assign(sent, { model: result.model, usage: result.usage });
   const content = parsePlanContent(kind, result.output.content);
   const saved = await withContext(db, asJob(job), async (tx) => {
     const rows = await tx.execute(
@@ -119,14 +168,18 @@ async function draft(db: Db, ai: Extract<AiSetup, { available: true }>, job: Cla
           returning id`,
     );
     if (rows.rows.length === 0) return false;
-    await finishRun(tx, job.subject_id, result.model, ai.effort, `${PLANNING_PROMPT_VERSIONS.draft_plan}/${kind}`, result.usage);
+    await finishRun(tx, job.subject_id, result.model, ai.effort, promptVersion, result.usage);
+    await logPlanJob(tx, job, {
+      projectId: run.project_id, model: result.model, promptVersion, input: sent.input,
+      status: 'succeeded', error: null, kept: result.kept, dropped: result.dropped, usage: result.usage,
+    });
     return true;
   });
-  return saved ? DONE : planChanged(db, job);
+  return saved ? DONE : planChanged(db, job, sent);
 }
 
 /** Deputy's part of a second opinion. Almodeer's own checks were stored when it was asked for. */
-async function challenge(db: Db, ai: Extract<AiSetup, { available: true }>, job: ClaimedJob, run: RunRow, today: string | undefined): Promise<JobOutcome> {
+async function challenge(db: Db, ai: Extract<AiSetup, { available: true }>, job: ClaimedJob, run: RunRow, today: string | undefined, sent: Sent): Promise<JobOutcome> {
   const kind = run.plan_kind!;
   const loaded = await withContext(db, asJob(job), async (tx) => {
     const version = (
@@ -138,7 +191,11 @@ async function challenge(db: Db, ai: Extract<AiSetup, { available: true }>, job:
   if (!loaded) return planChanged(db, job);
   const rendered = renderBrief(loaded.brief);
   const content = parsePlanContent(kind, loaded.version.content);
-  const result = await challengePlan(ai.provider, rendered, kind, content, checkPlan(kind, content), { effort: ai.effort });
+  const checks = checkPlan(kind, content);
+  const promptVersion = `${PLANNING_PROMPT_VERSIONS.challenge_plan}/${kind}`;
+  Object.assign(sent, { input: { kind, documents: rendered.text, plan: renderPlan(kind, content, rendered), checks }, model: ai.provider.model, promptVersion });
+  const result = await challengePlan(ai.provider, rendered, kind, content, checks, { effort: ai.effort });
+  Object.assign(sent, { model: result.model, usage: result.usage });
   const saved = await withContext(db, asJob(job), async (tx) => {
     const current = (await tx.execute<{ version: number; status: string }>(sql`select version, status from plan_version where id = ${run.plan_version_id} for update`)).rows[0];
     if (!current || current.status !== 'draft' || current.version !== run.seen_version) return false;
@@ -148,14 +205,18 @@ async function challenge(db: Db, ai: Extract<AiSetup, { available: true }>, job:
                            values (app.uuidv7(), ${job.org_id}, ${run.project_id}, ${job.subject_id}, ${run.plan_version_id}, ${start + i}, 'deputy',
                                    ${p.section}, ${p.weakness}, ${p.why}, ${p.usually}, ${p.fix}, ${JSON.stringify(p.refs)}::jsonb)`);
     }
-    await finishRun(tx, job.subject_id, result.model, ai.effort, `${PLANNING_PROMPT_VERSIONS.challenge_plan}/${kind}`, result.usage);
+    await finishRun(tx, job.subject_id, result.model, ai.effort, promptVersion, result.usage);
+    await logPlanJob(tx, job, {
+      projectId: run.project_id, model: result.model, promptVersion, input: sent.input,
+      status: 'succeeded', error: null, kept: result.kept, dropped: result.dropped, usage: result.usage,
+    });
     return true;
   });
-  return saved ? DONE : planChanged(db, job);
+  return saved ? DONE : planChanged(db, job, sent);
 }
 
 /** The kickoff deck outline or the first client email, from the approved charter. */
-async function kickoff(db: Db, ai: Extract<AiSetup, { available: true }>, job: ClaimedJob, run: RunRow, today: string | undefined): Promise<JobOutcome> {
+async function kickoff(db: Db, ai: Extract<AiSetup, { available: true }>, job: ClaimedJob, run: RunRow, today: string | undefined, sent: Sent): Promise<JobOutcome> {
   const kind = run.kickoff_kind!;
   const loaded = await withContext(db, asJob(job), async (tx) => {
     const charter = (
@@ -173,28 +234,41 @@ async function kickoff(db: Db, ai: Extract<AiSetup, { available: true }>, job: C
   }
   const rendered = renderBrief(loaded.brief);
   const settings = { effort: ai.effort };
+  const promptVersion = kind === 'kickoff_outline' ? PLANNING_PROMPT_VERSIONS.draft_kickoff_outline : PLANNING_PROMPT_VERSIONS.draft_client_email;
+  Object.assign(sent, { input: { kind, documents: rendered.text, charter: loaded.charter }, model: ai.provider.model, promptVersion });
   const result =
     kind === 'kickoff_outline'
       ? await draftKickoffOutline(ai.provider, rendered, loaded.charter, settings, newEntryId)
       : await draftClientEmail(ai.provider, rendered, loaded.charter, settings);
-  const promptVersion = kind === 'kickoff_outline' ? PLANNING_PROMPT_VERSIONS.draft_kickoff_outline : PLANNING_PROMPT_VERSIONS.draft_client_email;
+  Object.assign(sent, { model: result.model, usage: result.usage });
   const saved = await withContext(db, asJob(job), async (tx) => {
     const existing = (
       await tx.execute<{ id: string; sent_at: Date | null }>(sql`select id, sent_at from kickoff_draft where project_id = ${run.project_id} and kind = ${kind} for update`)
     ).rows[0];
     if (existing?.sent_at) return false;
     const content = JSON.stringify(result.output);
+    let draftId: string;
     if (existing) {
+      // The earlier answer is replaced by this one.
+      await recordEvent(tx, { type: 'kickoff_draft', id: existing.id }, 'superseded');
       await tx.execute(sql`update kickoff_draft set content = ${content}::jsonb, run_id = ${job.subject_id}, updated_at = now(), version = version + 1 where id = ${existing.id}`);
+      draftId = existing.id;
     } else {
-      await tx.execute(sql`insert into kickoff_draft (id, org_id, project_id, kind, content, run_id, created_by)
-                           values (app.uuidv7(), ${job.org_id}, ${run.project_id}, ${kind}, ${content}::jsonb, ${job.subject_id}, app.user_id())`);
+      draftId = (
+        await tx.execute<{ id: string }>(sql`insert into kickoff_draft (id, org_id, project_id, kind, content, run_id, created_by)
+                                             values (app.uuidv7(), ${job.org_id}, ${run.project_id}, ${kind}, ${content}::jsonb, ${job.subject_id}, app.user_id())
+                                             returning id`)
+      ).rows[0]!.id;
     }
     await finishRun(tx, job.subject_id, result.model, ai.effort, promptVersion, result.usage);
+    await logPlanJob(tx, job, {
+      projectId: run.project_id, kickoffDraftId: draftId, model: result.model, promptVersion, input: sent.input,
+      status: 'succeeded', error: null, kept: result.kept, dropped: result.dropped, usage: result.usage,
+    });
     return true;
   });
   if (!saved) {
-    await failPlanRun(db, job, 'email_sent');
+    await failPlanRun(db, job, 'email_sent', sent);
     return { outcome: 'failed', error: 'run.email_sent' };
   }
   return DONE;

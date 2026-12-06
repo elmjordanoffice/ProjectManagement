@@ -179,6 +179,8 @@ const linkValues = (f: Fact | null) => (f ? [f.id, f.key, f.hash, f.label] : [nu
 
 const INSTALMENT = { trigger: 'on acceptance of the solution design document', amount: null, currency: null, percentage: 20, daysToPay: null };
 const SIGNATURE = { trigger: 'on signature', amount: null, currency: null, percentage: 10, daysToPay: null };
+const GO_LIVE = { trigger: 'on Go-live', amount: null, currency: null, percentage: 30, daysToPay: null };
+const WARRANTY = { trigger: 'at the end of the warranty period', amount: null, currency: null, percentage: 10, daysToPay: null };
 const PERIOD = { trigger: 'on receipt of a valid invoice', amount: null, currency: null, percentage: null, daysToPay: 45 };
 const SILENCE = { deliverable: null, criterion: 'A deliverable is deemed accepted if the Client does not respond within the review period', measurable: true };
 const OBLIGATION = { owedBy: 'supplier', kind: 'report', description: 'Report progress', dueRule: null, recurrence: null, noticeDays: null };
@@ -775,7 +777,9 @@ describe('row-level security, role by role (docs/living-plans.md section 13)', (
         expect([role, await shared()]).toEqual([role, [w.sent]]);
       }
       await actAsRole(q, 'manager');
-      const draft = await compose(q, { triggerOn: '2027-08-31', instalment: w.facts.signature });
+      // The world's draft claims the signature instalment; a second document claims another one.
+      const goLive = await fact(q, 'payment_term', GO_LIVE, { quote: ['8.2', '30% on Go-live'] });
+      const draft = await compose(q, { triggerOn: '2027-08-31', instalment: goLive });
       await approve(q, draft, 1);
       await actAsRole(q, 'sponsor');
       expect(await shared()).toEqual([w.sent]);
@@ -843,8 +847,10 @@ describe('what people who are not managers read (docs/living-plans.md 7 and 13)'
         expect([role, rows.length]).toEqual([role, 1]);
         const [row] = rows as { id: string; content: Content; clauses: Record<string, string | null> }[];
         expect(Object.keys(row!).sort()).toEqual(
-          ['clauses', 'content', 'due_on', 'id', 'invoice_received_on', 'kind', 'language', 'outcome', 'outcome_on', 'sent_on', 'sequence', 'title', 'to_party_id'].sort(),
+          ['clauses', 'content', 'due_on', 'id', 'invoice_received_on', 'kind', 'language', 'outcome', 'outcome_on', 'sent_by_name', 'sent_on', 'sequence', 'title', 'to_party_id'].sort(),
         );
+        // Who sent it, so the reader knows whose copy has the full text.
+        expect([role, (row as { sent_by_name?: string }).sent_by_name]).toEqual([role, 'Layla Haddad']);
         expect([role, 'instalment' in row!.content.basis, 'term' in row!.content.due]).toEqual([role, false, false]);
         const text = JSON.stringify(row);
         for (const trace of forbidden) expect([role, trace, text.includes(trace)]).toEqual([role, trace, false]);
@@ -1176,9 +1182,11 @@ describe('approving an outgoing document', () => {
       const q = guarded(raw);
       const f = await facts(q);
       const setup = await confirmContract(q);
+      // Each draft refused at approval is cancelled: an instalment is claimed by one live request at a time.
       for (const [i, wrong] of ['95999999', '96000001'].entries()) {
         const id = await compose(q, { triggerOn: `2027-03-0${i + 1}`, instalment: f.instalment, figures: { amountMinor: wrong } });
         await expect(approve(q, id, 1)).rejects.toThrow(/amountMismatch/);
+        await cancel(q, id, 1);
       }
       const exact = await compose(q, { triggerOn: '2027-03-03', instalment: f.instalment });
       expect((await q("select content->>'amountMinor' as amount from outgoing where id = $1", [exact]))[0]!.amount).toBe('96000000');
@@ -1188,9 +1196,11 @@ describe('approving an outgoing document', () => {
       const eighth = await fact(q, 'payment_term', { ...INSTALMENT, percentage: 12.5 });
       const down = await compose(q, { triggerOn: '2027-03-04', instalment: eighth, figures: { amountMinor: '41' } });
       await expect(approve(q, down, 1)).rejects.toThrow(/amountMismatch/);
+      await cancel(q, down, 1);
       // A rounded amount says so.
       const unsaid = await compose(q, { triggerOn: '2027-03-05', instalment: eighth, figures: { amountMinor: '42' }, edit: (c) => ({ ...c, rounded: false }) });
       await expect(approve(q, unsaid, 1)).rejects.toThrow(/amountMismatch/);
+      await cancel(q, unsaid, 1);
       const up = await compose(q, { triggerOn: '2027-03-06', instalment: eighth, figures: { amountMinor: '42' } });
       expect((await q("select content->'rounded' as rounded from outgoing where id = $1", [up]))[0]!.rounded).toBe(true);
       await approve(q, up, 1);
@@ -1312,15 +1322,17 @@ describe('approving an outgoing document', () => {
       await expect(approve(q, moved, 2)).rejects.toThrow(/evidenceChanged/);
       await setContent(q, moved, await paymentContent(q, { ...claim, triggerOn: '2027-01-11' }));
       expect((await approve(q, moved, 3))[0]!.v).toBe(4);
-      // Addressed to someone other than the client of "About the contract".
-      const vendor = await compose(q, { ...claim, triggerOn: '2027-01-12', to: DEMO.partyVendor });
+      // Addressed to someone other than the client of "About the contract" (the signature instalment is claimed, so another one).
+      const goLive = await fact(q, 'payment_term', GO_LIVE, { quote: ['8.2', '30% on Go-live'] });
+      const vendor = await compose(q, { triggerOn: '2027-01-12', instalment: goLive, to: DEMO.partyVendor });
       await expect(approve(q, vendor, 1)).rejects.toThrow(/evidenceChanged/);
       // An instalment that is not a confirmed payment term.
       for (const instalment of [await fact(q, 'payment_term', SIGNATURE, { status: 'proposed' }), await fact(q, 'acceptance_criterion', { ...SILENCE, percentage: 10 })]) {
         await expect(approve(q, await compose(q, { triggerOn: '2027-01-13', instalment }), 1)).rejects.toThrow(/amountMismatch/);
       }
       // The payment period is confirmed again as 30 days: a draft that says 45 is out of date.
-      const draft = await compose(q, { ...claim, triggerOn: '2027-01-14' });
+      const warranty = { triggerOn: '2027-01-14', instalment: await fact(q, 'payment_term', WARRANTY, { quote: ['8.2', '10% at the end of the warranty period'] }) };
+      const draft = await compose(q, warranty);
       const period = await fact(q, 'payment_term', { ...PERIOD, daysToPay: 30 }, { quote: PERIOD_QUOTE });
       await q('update contract_setup set pay_fact_id = $1, pay_fact_key = $2, pay_fact_hash = $3, pay_fact_label = $4, version = version + 1 where id = $5', [
         ...linkValues(period), setup.id,
@@ -1328,7 +1340,7 @@ describe('approving an outgoing document', () => {
       await expect(approve(q, draft, 1)).rejects.toThrow(/evidenceChanged/);
       // Without a payment period nothing can say when it is due.
       await q('update contract_setup set pay_fact_id = null, pay_fact_key = null, pay_fact_hash = null, pay_fact_label = null, version = version + 1 where id = $1', [setup.id]);
-      await setContent(q, draft, await paymentContent(q, { ...claim, triggerOn: '2027-01-14' }, { days: 30 }));
+      await setContent(q, draft, await paymentContent(q, warranty, { days: 30 }));
       await expect(approve(q, draft, 2)).rejects.toThrow(/evidenceChanged/);
     });
   });
@@ -1342,6 +1354,7 @@ describe('approving an outgoing document', () => {
       const claim = { triggerOn: '2027-03-01', instalment: third, figures: { amountMinor: '160000320' } };
       const unsaid = await compose(q, { ...claim, edit: (c) => ({ ...c, rounded: false }) });
       await expect(approve(q, unsaid, 1)).rejects.toThrow(/amountMismatch/);
+      await cancel(q, unsaid, 1);
       const said = await compose(q, { ...claim, triggerOn: '2027-03-02', edit: (c) => ({ ...c, rounded: true }) });
       expect((await approve(q, said, 1))[0]!.v).toBe(2);
     });
@@ -1527,7 +1540,7 @@ describe('marking a document sent', () => {
       expect(await count(q, 'select count(*) as n from outgoing_approval where outgoing_id = $1', [id])).toBe(2);
       await markSent(q, id, 4);
       await expect(cancel(q, id, 5)).rejects.toThrow(/is not cancelled/);
-      const other = await compose(q, { triggerOn: '2027-03-02', instalment: f.instalment });
+      const other = await compose(q, { triggerOn: '2027-03-02', instalment: f.signature });
       await cancel(q, other, 1);
       await expect(approve(q, other, 2)).rejects.toThrow(/notDraft/);
     });
@@ -1738,10 +1751,10 @@ describe('what Deputy did', () => {
     });
   });
 
-  it('keeps no text: an error is a code, and the input is a fingerprint', async () => {
+  it('keeps no text: an error is a code, and the input is a fingerprint, or nothing when Deputy was never asked', async () => {
     await app.as(U.layla.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
-      const insert = (inputKey: string, error: string | null) =>
+      const insert = (inputKey: string | null, error: string | null) =>
         q(
           "insert into assistant_action (id, org_id, project_id, task, subject_type, subject_id, requested_by, input_key, status, error) values (app.uuidv7(), $1, $2, 'read_documents', 'extraction_run', $3, $4, $5, 'failed', $6)",
           [DEMO.org, DEMO.project, READING.run, U.layla.id, inputKey, error],
@@ -1749,6 +1762,13 @@ describe('what Deputy did', () => {
       await expect(insert('The total fee is SAR 4,800,000'.padEnd(64, ' '), null)).rejects.toThrow(/check constraint/);
       await expect(insert('a'.repeat(64), 'The model said no')).rejects.toThrow(/check constraint/);
       await insert('a'.repeat(64), 'provider_unavailable');
+      // A job that stopped before Deputy was asked sent nothing and has no fingerprint; a job that succeeded always has one.
+      await insert(null, 'evidence_changed');
+      await expect(
+        q("insert into assistant_action (id, org_id, project_id, task, subject_type, subject_id, requested_by, input_key, status) values (app.uuidv7(), $1, $2, 'read_documents', 'extraction_run', $3, $4, null, 'succeeded')", [
+          DEMO.org, DEMO.project, READING.run, U.layla.id,
+        ]),
+      ).rejects.toThrow(/check constraint/);
       await expect(
         q("insert into assistant_action (id, org_id, project_id, task, subject_type, subject_id, requested_by, input_key, status) values (app.uuidv7(), $1, $2, 'send_email', 'outgoing', $3, $4, $5, 'succeeded')", [
           DEMO.org, DEMO.project, READING.run, U.layla.id, 'a'.repeat(64),
@@ -2029,14 +2049,90 @@ describe('the rules the tables keep', () => {
     });
   });
 
+  it('an instalment is claimed once: by one delivery and its request, or by one request for an event', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const f = await facts(q);
+      await confirmContract(q);
+      // Two deliveries cannot release the same instalment.
+      const design = await deliver(q, 'm2', { pay: f.instalment });
+      expect(await code(deliver(q, 'm3', { pay: f.instalment }))).toBe('23505');
+      // Nor can a request for an event, or for another delivery, claim it.
+      expect(await code(compose(q, { triggerOn: '2027-01-10', instalment: f.instalment }))).toBe('23505');
+      const integration = await deliver(q, 'm3');
+      expect(await code(compose(q, { acceptance: integration, instalment: f.instalment }))).toBe('23505');
+      // The delivery's own request does.
+      await compose(q, { acceptance: design, instalment: f.instalment });
+      // An instalment a live request for an event claims cannot be picked for a delivery, until that request is cancelled.
+      const signed = await compose(q, { triggerOn: '2027-01-10', instalment: f.signature });
+      expect(await code(compose(q, { triggerOn: '2027-01-11', instalment: f.signature }))).toBe('23505');
+      expect(await code(q('update acceptance set pay_fact_id = $1, pay_fact_key = $2, pay_fact_hash = $3, pay_fact_label = $4, version = version + 1 where id = $5', [
+        ...linkValues(f.signature), integration,
+      ]))).toBe('23505');
+      await cancel(q, signed, 1);
+      expect(await code(q('update acceptance set pay_fact_id = $1, pay_fact_key = $2, pay_fact_hash = $3, pay_fact_label = $4, version = version + 1 where id = $5', [
+        ...linkValues(f.signature), integration,
+      ]))).toBe('ok');
+    });
+  });
+
+  it('keeping a fact off the calendar, and changing or stopping that decision, is the project manager’s alone', async () => {
+    await app.as(U.hana.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const offCalendar = (by: string) =>
+        q(
+          `insert into due_rule (id, org_id, project_id, mode, label, owed_by, source, status, note, confirmed_by, confirmed_on)
+           values (app.uuidv7(), $1, $2, null, 'Operations handbook', 'supplier', 'manager', 'off_calendar', 'Covered by the warranty plan', $3, $4) returning id`,
+          [DEMO.org, DEMO.project, by, TODAY],
+        );
+      expect(await code(offCalendar(U.hana.id))).toBe('42501');
+      await actAs(q, U.layla.id);
+      const [row] = await offCalendar(U.layla.id);
+      await actAs(q, U.hana.id);
+      // The co-manager can neither stop the decision nor put the fact back on the calendar.
+      expect(await attempt(q, "update due_rule set status = 'stopped', version = version + 1 where id = $1 returning id", [row!.id])).toBe('none');
+      expect(
+        await attempt(q, "update due_rule set status = 'active', mode = 'ongoing', note = null, version = version + 1 where id = $1 returning id", [row!.id]),
+      ).toBe('none');
+      // Nor set a rule of their own aside.
+      const own = await reportRule(q, 'A report the co-manager confirmed');
+      expect(await code(q("update due_rule set status = 'off_calendar', mode = null, note = 'Not needed', version = version + 1 where id = $1", [own]))).toBe('42501');
+      await actAs(q, U.layla.id);
+      expect(
+        await attempt(q, "update due_rule set status = 'active', mode = 'ongoing', note = null, version = version + 1 where id = $1 returning id", [row!.id]),
+      ).toBe('ok');
+    });
+  });
+
+  it('confirming a rule’s dates again is done as oneself, and pointing its links at a new reading confirms nothing', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const id = await reportRule(q, 'A report Layla confirmed');
+      const confirmation = async () =>
+        (await q('select confirmed_by, confirmed_on::text, confirmed_at from due_rule where id = $1', [id]))[0] as { confirmed_by: string; confirmed_on: string; confirmed_at: Date };
+      const first = await confirmation();
+      await actAs(q, U.hana.id);
+      // The co-manager changes the label, or points the rule at another id: who confirmed it, and when, stay.
+      await q("update due_rule set label = 'A report', fact_fact_id = null, version = version + 1 where id = $1", [id]);
+      expect(await confirmation()).toEqual(first);
+      // Moving the day it was confirmed in another's name is refused; in their own name it is theirs, now.
+      expect(await code(q("update due_rule set confirmed_on = '2027-03-24' where id = $1", [id]))).toBe('42501');
+      expect(await code(q("update due_rule set confirmed_by = $2, confirmed_on = '2027-03-24' where id = $1", [id, U.yousef.id]))).toBe('42501');
+      await q("update due_rule set confirmed_by = app.user_id(), confirmed_on = '2027-03-24' where id = $1", [id]);
+      const again = await confirmation();
+      expect(again).toMatchObject({ confirmed_by: U.hana.id, confirmed_on: '2027-03-24' });
+      expect(again.confirmed_at.getTime()).toBeGreaterThanOrEqual(first.confirmed_at.getTime());
+    });
+  });
+
   it('a payment request is for an acceptance or a payment event, never both or neither, and its fingerprint follows its content', async () => {
     await app.as(U.layla.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
       const f = await facts(q);
       const accepted = await deliver(q, 'm2', { pay: f.instalment });
       await expect(compose(q, { acceptance: accepted, triggerOn: '2027-01-10', instalment: f.instalment })).rejects.toThrow(/check constraint/);
-      await expect(compose(q, { instalment: f.instalment })).rejects.toThrow(/check constraint/);
-      const claim = { triggerOn: '2027-01-10', instalment: f.instalment };
+      await expect(compose(q, { instalment: f.signature })).rejects.toThrow(/check constraint/);
+      const claim = { triggerOn: '2027-01-10', instalment: f.signature };
       const id = await compose(q, claim);
       const hash = async () => (await q('select content_hash from outgoing where id = $1', [id]))[0]!.content_hash as string;
       const firstHash = await hash();
@@ -2051,7 +2147,7 @@ describe('the rules the tables keep', () => {
           `insert into outgoing (id, org_id, project_id, kind, title, language, to_party_id, trigger_fact_id, trigger_fact_key, trigger_fact_hash, trigger_fact_label,
              trigger_on, content, status, approved_by, approved_at, created_by)
            values (app.uuidv7(), $1, $2, 'payment_request', 'Forged', 'en', $3, $4, $5, $6, $7, '2027-01-10', '{}', 'approved', $8, now(), $8)`,
-          [DEMO.org, DEMO.project, DEMO.partyClient, ...linkValues(f.instalment), U.layla.id],
+          [DEMO.org, DEMO.project, DEMO.partyClient, ...linkValues(f.signature), U.layla.id],
         ),
       ).rejects.toThrow(/row-level security/);
     });
@@ -2191,8 +2287,8 @@ describe('readiness', () => {
       const request = await compose(q, { acceptance: design, instalment: f.instalment });
       await approve(q, request, 1);
       await markSent(q, request, 2);
-      const signature = await compose(q, { triggerOn: '2027-01-10', instalment: f.signature });
       await cancel(q, await compose(q, { triggerOn: '2027-01-11', instalment: f.signature }), 1);
+      const signature = await compose(q, { triggerOn: '2027-01-10', instalment: f.signature });
       expect(await counts()).toEqual({ acceptances: { recorded: 2, waiting: 1 }, payments: { due: 2, sent: 1 } });
       await approve(q, signature, 1);
       await markSent(q, signature, 2);

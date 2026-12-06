@@ -4,6 +4,7 @@
  * recorded; an item left with no verified citation is rejected and never shown as a fact. Numbers
  * and dates must appear in a verified quote, or the item is marked as needing confirmation.
  */
+import { createHash } from 'node:crypto';
 import { dateAppears, findQuote, foldPlain, numberAppears } from '@almodeer/documents';
 import {
   fieldsAreValid,
@@ -61,7 +62,8 @@ const QUOTE_REASON: Record<'not_found' | 'too_short' | 'elided', RejectionReason
   elided: 'quote_elided',
 };
 
-function verifyCitations(raw: RawCitation[], rendered: RenderedDocuments, rejected: Rejection[]): VerifiedCitation[] {
+/** Keeps the citations whose quote is word for word in the passage they name; records why each other one was dropped. */
+export function verifyCitations(raw: RawCitation[], rendered: RenderedDocuments, rejected: Rejection[]): VerifiedCitation[] {
   const out: VerifiedCitation[] = [];
   for (const c of raw) {
     const passage = rendered.passages.get(c.passage.trim().toUpperCase());
@@ -101,6 +103,14 @@ export function canonicalJson(value: unknown): string {
 /** A key that treats two items as the same when their kind and fields match after folding. */
 export function itemKey(item: AnyItem): string {
   return `${item.kind}:${foldPlain(canonicalJson(item.fields)).toLowerCase()}`;
+}
+
+/**
+ * A fingerprint of a fact's fields exactly as they stand, in hex. A link to a fact keeps it, so a
+ * correction (which keeps the fact's id and key) shows as a change (docs/living-plans.md 4.4).
+ */
+export function factHash(item: AnyItem): string {
+  return createHash('sha256').update(canonicalJson({ kind: item.kind, fields: item.fields })).digest('hex');
 }
 
 export function verifyItems(raw: (AnyItem & { citations: RawCitation[] })[], rendered: RenderedDocuments): { items: VerifiedItem[]; rejected: Rejection[] } {

@@ -18,16 +18,34 @@ export interface Context {
   files: FileStore;
 }
 
+/**
+ * The refusals of the contract's money and acceptance functions (migration 0013) that the app
+ * explains one by one. Each is a fixed code the database raises, never text from a row; any other
+ * refusal of that kind reads as "no longer valid".
+ */
+const NAMED_REFUSALS = new Set([
+  'notDraft',
+  'notApproved',
+  'approvalStale',
+  'amountMismatch',
+  'evidenceChanged',
+  'reviewNotEnded',
+  'deemedNeedsClause',
+  'notShared',
+  'alreadyAnswered',
+]);
+
 /** Maps database refusals to API errors, so a row-level security refusal reads as "not allowed", not "server error". */
 function fromDatabase(error: unknown): TRPCError | null {
-  const code = (error as { code?: string; cause?: { code?: string } })?.code ?? (error as { cause?: { code?: string } })?.cause?.code;
-  switch (code) {
+  const found = error as { code?: string; message?: string; cause?: { code?: string; message?: string } } | undefined;
+  const pg = found?.code ? found : found?.cause;
+  switch (pg?.code) {
     case '42501':
       return new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
     case 'P0002':
       return new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
     case '22023':
-      return new TRPCError({ code: 'BAD_REQUEST', message: 'noLongerValid' });
+      return new TRPCError({ code: 'BAD_REQUEST', message: pg.message && NAMED_REFUSALS.has(pg.message) ? pg.message : 'noLongerValid' });
     case '23514':
     case '23503':
     case '23502':
