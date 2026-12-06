@@ -9,7 +9,8 @@
  *
  * It works on atoms rather than characters: an atom is a letter with the marks drawn on it, so a
  * mark always stays with its letter. Ligatures arrive as single presentation-form characters and
- * are expanded into letters only after reordering (see cleanText).
+ * are expanded into letters only after reordering (see cleanText); a ligature with a mark on it is
+ * one atom holding its letters in reading order.
  */
 import { ARABIC_LETTER } from './text';
 
@@ -27,7 +28,10 @@ function kindOf(atom: string): Kind {
 
 const MIRROR: Record<string, string> = { '(': ')', ')': '(', '[': ']', ']': '[', '{': '}', '}': '{', '<': '>', '>': '<', '«': '»', '»': '«' };
 
-/** Separators that join two digits into one number (common separators, and for Western digits + and -). */
+/**
+ * Separators that join two digits into one number: common separators always, + and - only between
+ * European numbers (Western digits that do not follow Arabic letters; see `followsArabic`).
+ */
 const JOINS_ANY = new Set([',', '.', ':', '/', '٫', '٬']);
 const JOINS_EUROPEAN = new Set(['+', '-']);
 /** Symbols that travel with a number: per cent, per mille, currency, degree. */
@@ -43,8 +47,23 @@ interface Unit {
   ltr: boolean;
 }
 
-/** Splits a visual right-to-left context into units: Latin runs, numbers, and single atoms. */
-function unitsOf(atoms: string[], kinds: Kind[]): Unit[] {
+/**
+ * Whether the number at `i` follows Arabic letters in reading order. To the bidi algorithm, Western
+ * digits there are Arabic numbers (rule W2), which a plus or minus sign does not join (W4), so
+ * "البند 5-1" is drawn with its digits in two runs, "1-5". The nearest strong letter before the number
+ * decides; at the start of the line it is the right-to-left paragraph itself, which is not Arabic.
+ * `before` is the side reading order comes from: +1 in a line in visual order, -1 in reading order.
+ */
+function followsArabic(atoms: string[], kinds: Kind[], i: number, before: 1 | -1): boolean {
+  for (let k = i + before; k >= 0 && k < atoms.length; k += before) {
+    if (kinds[k] === 'L') return false;
+    if (kinds[k] === 'R') return ARABIC_LETTER.test(atoms[k]!);
+  }
+  return false;
+}
+
+/** Splits a right-to-left context into units: Latin runs, numbers, and single atoms. */
+function unitsOf(atoms: string[], kinds: Kind[], before: 1 | -1): Unit[] {
   const units: Unit[] = [];
   let i = 0;
   while (i < atoms.length) {
@@ -62,6 +81,7 @@ function unitsOf(atoms: string[], kinds: Kind[]): Unit[] {
       units.push({ text: atoms.slice(i, end + 1).join(''), ltr: true });
       i = end + 1;
     } else if (isDigit(k) || (TRAVELS.test(atoms[i]!) && isDigit(kinds[i + 1]))) {
+      const european = !followsArabic(atoms, kinds, i, before);
       let j = i;
       while (j < atoms.length) {
         const a = atoms[j]!;
@@ -69,7 +89,7 @@ function unitsOf(atoms: string[], kinds: Kind[]): Unit[] {
           j++;
           continue;
         }
-        const joins = JOINS_ANY.has(a) || (JOINS_EUROPEAN.has(a) && kinds[j - 1] === 'EN' && kinds[j + 1] === 'EN');
+        const joins = JOINS_ANY.has(a) || (european && JOINS_EUROPEAN.has(a) && kinds[j - 1] === 'EN' && kinds[j + 1] === 'EN');
         if (joins && isDigit(kinds[j - 1]) && isDigit(kinds[j + 1])) {
           j++;
           continue;
@@ -89,23 +109,28 @@ function unitsOf(atoms: string[], kinds: Kind[]): Unit[] {
   return units;
 }
 
-function reverseRtl(atoms: string[], kinds: Kind[]): string {
-  return unitsOf(atoms, kinds)
+/** Reverses a right-to-left context; `before` as for `followsArabic`. */
+function reverseRtl(atoms: string[], kinds: Kind[], before: 1 | -1): string {
+  return unitsOf(atoms, kinds, before)
     .reverse()
     .map((u) => (u.ltr ? u.text : (MIRROR[u.text] ?? u.text)))
     .join('');
 }
 
 /**
- * Converts a visual line, given as atoms, to logical order. Lines without right-to-left letters
- * are joined unchanged, unless `direction` says the run sits in a right-to-left line.
+ * Puts a run that sits in a right-to-left line, given in reading order, into the order it is drawn:
+ * the inverse of `reorder` for such a run.
  */
-export function reorder(atoms: string[], direction?: 'rtl'): string {
+export function drawnOrder(atoms: string[]): string {
+  return reverseRtl(atoms, atoms.map(kindOf), -1);
+}
+
+/** Converts a visual line, given as atoms, to logical order. Lines without right-to-left letters are joined unchanged. */
+export function reorder(atoms: string[]): string {
   const kinds = atoms.map(kindOf);
-  if (direction === 'rtl') return reverseRtl(atoms, kinds);
   if (!kinds.includes('R')) return atoms.join('');
   const strong = kinds.filter((k) => k === 'R' || k === 'L');
-  if (strong[strong.length - 1] === 'R' || strong[0] === 'R') return reverseRtl(atoms, kinds);
+  if (strong[strong.length - 1] === 'R' || strong[0] === 'R') return reverseRtl(atoms, kinds, 1);
   // A left-to-right line with Arabic inside it: reverse each Arabic stretch in place.
   let out = '';
   let i = 0;
@@ -117,7 +142,7 @@ export function reorder(atoms: string[], direction?: 'rtl'): string {
     }
     let end = i;
     for (let j = i + 1; j < atoms.length && kinds[j] !== 'L'; j++) if (kinds[j] === 'R') end = j;
-    out += reverseRtl(atoms.slice(i, end + 1), kinds.slice(i, end + 1));
+    out += reverseRtl(atoms.slice(i, end + 1), kinds.slice(i, end + 1), 1);
     i = end + 1;
   }
   return out;

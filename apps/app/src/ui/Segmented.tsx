@@ -76,7 +76,7 @@ export function Segmented<T extends string>({
               paddingHorizontal: space[3],
               borderRadius: radius.pill,
               justifyContent: 'center',
-              backgroundColor: selected ? t.c.raised : hovered ? t.c.surface : 'transparent',
+              backgroundColor: selected ? t.c.selectedFill : hovered ? t.c.surface : 'transparent',
               boxShadow: selected && t.appearance === 'light' ? '0 1px 2px rgba(29,29,31,0.12)' : undefined,
             })}
           >

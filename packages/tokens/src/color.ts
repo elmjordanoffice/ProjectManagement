@@ -26,6 +26,8 @@ export interface ColorRoles {
   bg: string;
   surface: string;
   raised: string;
+  /** The chosen segment of a segmented control, raised off its track. */
+  selectedFill: string;
   fill: string;
   ink: string;
   inkMuted: string;
@@ -68,6 +70,7 @@ export const light: ColorRoles = {
   bg: brand.white,
   surface: brand.cloud,
   raised: brand.white,
+  selectedFill: brand.white,
   fill: '#E8E8ED',
   ink: brand.ink,
   // Graphite (#6E6E73) measures 3.89:1 where the canvas light is strongest; #636366 is the nearest
@@ -102,6 +105,7 @@ export const dark: ColorRoles = {
   bg: brand.black,
   surface: brand.night,
   raised: '#2C2C2E',
+  selectedFill: '#636366',
   fill: '#2C2C2E',
   ink: brand.cloud,
   inkMuted: '#A1A1A6',

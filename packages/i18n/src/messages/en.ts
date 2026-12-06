@@ -280,6 +280,7 @@ export const en = {
     submit: 'Add document',
     added: 'Added. Almodeer is processing the file.',
     noFile: 'Choose a file first.',
+    none: 'No file chosen yet',
     tooLarge: 'The file is larger than 50 MB.',
     unsupported: 'Only PDF and Word (.docx) files can be added. Save older .doc files as .docx first.',
     duplicate: 'This file is already in the project.',

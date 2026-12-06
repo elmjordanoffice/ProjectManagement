@@ -119,7 +119,7 @@ export function UploadSheet({ open, onClose, projectId, hasContract }: { open: b
           <Icon icon={FileTextIcon} size={28} color={t.c.ink} weight="duotone" />
           <View style={{ flex: 1, gap: 2 }}>
             <Text variant="body" weight="500" autoDirection numberOfLines={2}>
-              {file ? file.name : t.m.upload.body}
+              {file ? file.name : t.m.upload.none}
             </Text>
             {file?.size ? (
               <Text variant="footnote" tone="muted" tabular>

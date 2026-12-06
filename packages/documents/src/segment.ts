@@ -39,9 +39,13 @@ function classify(p: Paragraph): Kind {
     const m = re.exec(t);
     if (m) {
       const rest = t.slice(m[0].length);
-      if (p.headingLevel !== undefined || rest === '' || looksLikeTitle(rest) || annex) {
+      // Annex titles run longer than clause headings ("Annex B – Delivery schedule and acceptance dates").
+      const annexTitle = annex && rest.length <= 120 && !/[.;،؛]["'”»)]?$/.test(rest);
+      if (p.headingLevel !== undefined || rest === '' || looksLikeTitle(rest) || annexTitle) {
         return { kind: 'heading', ref: m[1]!, title: rest || m[1]!, annex };
       }
+      // A sentence that begins with an annex's name ("Annex A forms part of this Agreement") is text.
+      if (annex) return { kind: 'body' };
       return { kind: 'clause', ref: m[1]!, body: m[0].length };
     }
   }

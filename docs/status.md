@@ -1,10 +1,74 @@
 # Almodeer: status
 
-Updated 5 December 2026 (version 2 redesign).
+Updated 6 December 2026 (Phase 1a built; the owner's project plan and tasks request started).
 
 ## Where we are
 
-Phase 0 (foundation) is complete and its gate is passed (report below). Phase 1a (contract to facts) is next. The owner can still redirect anything below, and the open decisions can be answered at any point.
+- **Phase 0** (foundation) is complete and its gate is passed.
+- **Phase 1a** (contract to facts) is built and tested end to end (report below). Its gate is **not passed** until the evaluation set is read by the live model, which needs the Anthropic key, and the owner agrees the thresholds.
+- **Owner request, 6 December:** clear page names, a Project plan page first (with the scheduling of MS Project), and task allocation based on Asana and improved. This is the work now in progress. It brings forward the schedule from Phase 1b and the workload view from Phase 2 (section "In progress").
+
+The owner can still redirect anything below, and the open decisions can be answered at any point.
+
+## Phase 1a report
+
+**What you can do now.**
+- **Add documents.** Add a PDF or Word contract, annex or other document to a project:
+  - Almodeer splits it into passages, clause by clause;
+  - it refuses scanned, password-protected, oversized or empty files with the reason;
+  - it recognises a file already in the project;
+  - the original can be downloaded through a link that expires after five minutes.
+- **Ask Deputy to read the documents.** From Sources, the project manager asks Deputy to read the documents. Deputy lists:
+  - the facts: scope, deliverables, acceptance criteria, milestones, payment terms, penalties and obligations, each with the exact passage it comes from;
+  - the issues: contradictions, gaps and ambiguities across the documents;
+  - the questions only the manager can answer.
+- **Review what it read.** One fact at a time, beside its passage. Confirm, correct or reject:
+  - a correction keeps what was read beside it;
+  - a fact whose date or number is not in its quoted words is marked for checking;
+  - issues are settled with a note;
+  - an answer to a question becomes a source of its own for the next reading.
+- **Today follows the reading.** Today's next step leads through the reading, from adding the contract to the last question.
+- **Who sees the reading.** Only the project manager and co-manager. The database refuses everyone else, and the tests prove it.
+
+**What proves it works.**
+- 355 unit and database tests, among them:
+  - quote verification: a fact whose quote is not word for word in its passage is never shown;
+  - parsing of English and Arabic PDF and Word files, including Arabic marks, kerning and clause numbers;
+  - row-level security for the reading.
+- 15 browser journeys. The 5 new ones cover:
+  - asking for a reading, then confirming, rejecting and correcting facts;
+  - settling an issue and answering a question;
+  - opening a cited passage;
+  - adding and downloading a Word file;
+  - refusing a scanned PDF;
+  - keeping a team member out, in Arabic.
+- Accessibility checks on every screen, including the three review tabs, in both languages and appearances (36 checks).
+- 192 screenshots reviewed (`design-review/phase-1a/`). The review found two faults, fixed: the chosen option was invisible in dark segmented controls, and the upload sheet repeated its own text.
+- An evaluation set of 12 fictional contracts (the demo, 6 English, 5 Arabic: hosting, fit-out, facilities, marketing, medical supply, research, maintenance, training, events, digital, cleaning), with hand-written expected facts, issues and passages, and a scorer.
+
+**What is honest to say about it.**
+- **No live model has read the evaluation set yet.** The scores, and so the Phase 1a gate, need the Anthropic key.
+  - The CI step "Contract reading evaluation" replays recorded responses. It fails until a live run has recorded them, as the brief's rule that "a regression fails the build" requires.
+  - I did not weaken that check.
+- **The demo reading in the browser journeys and screenshots is hand-written test data.** It is replayed through the real pipeline and labelled as hand-written wherever it appears. It is not Deputy's work and is not presented as such.
+- **Arabic PDFs.** One glyph in one Arabic test file (a combined shadda and fatha that the PDF maps to no character) cannot be recovered. The two marks are lost, and the letters around them are kept.
+
+**Thresholds to agree.** These are proposed, not agreed. A full evaluation run fails below any of them, or below the last recorded baseline.
+
+| Measure | Proposed |
+|---|---|
+| Precision (facts found that are right) | 0.85 |
+| Recall (expected facts found) | 0.80 |
+| Citation accuracy (quote verified and the expected passage) | 0.95 |
+| Issue recall (expected issues found) | 0.60 |
+| Recall for each kind with at least 5 expected facts | 0.60 |
+
+**To finish the Phase 1a gate.**
+1. Add `ANTHROPIC_API_KEY`:
+   - in this environment's settings ("ProjectManagement"), as a network secret for `api.anthropic.com`;
+   - as the GitHub repository secret for the nightly live evaluation.
+2. I then record the evaluation set with `pnpm --filter @almodeer/eval eval:record`, report the scores against the thresholds, and commit the recordings, so CI replays them.
+3. Server-side fallbacks are on (`fallbacks: "default"`): if a safety classifier declines a request, it is retried on another model, and the run records the model that answered.
 
 ## Phase 0 report
 
@@ -50,7 +114,19 @@ Phase 0 (foundation) is complete and its gate is passed (report below). Phase 1a
 
 ## In progress
 
-- Phase 1a: contract to facts.
+**Project plan and Tasks** (owner request, 6 December).
+- **Clear page names.** The project manager lands on the Project plan.
+- **Project plan.** A schedule that works like MS Project:
+  - summary tasks and milestones;
+  - finish-to-start, start-to-start, finish-to-finish and start-to-finish links, with lead and lag;
+  - automatic rescheduling when a date changes;
+  - date constraints, a working calendar, the critical path and slack, baselines and % complete;
+  - a Gantt chart to drag, stretch and link on;
+  - live updates while others edit.
+- **Tasks.** Based on Asana and improved:
+  - My tasks, a list and a board;
+  - a workload view that shows who is overloaded;
+  - one task in both the plan and the task list.
 
 ## Open decisions for the owner
 
@@ -59,6 +135,7 @@ Phase 0 (foundation) is complete and its gate is passed (report below). Phase 1a
 | 1 | On iPhone, the brief puts Deputy as a centre button in the tab bar. Apple's system tab bar (the one with real Liquid Glass) cannot hold a centre action | Put Deputy in the tab bar's bottom accessory: a glass strip above the tabs, tap to open, hold to talk (`design-system.md` 8.2) | Web and Android are built with the centre button as asked; iOS is decided before the store release gate |
 | 2 | Five brand colour uses fail contrast (`design-system.md` 3.3) | Use the proposed shade for each failing use only: link text #0066CC on light grounds, red text #FF6961 in dark, green text #167A39 / #30D158, an amber stone edge #9A6700, and muted text #636366 in light appearance. Version 2 widened that last use: graphite (#6E6E73) on the lit canvas measures 3.89:1, so all muted text in light appearance uses #636366 | The proposed shades are used |
 | 3 | The brief lists glass, blur, gradients and shadow as decoration among the things not to do; the owner's redesign request asks for a frosted-glass look | Keep version 2 as built: glass only on navigation and menus, content always on solid cards, every text colour measured over the worst point beneath it with the build failing below 4.5:1, and solid fallbacks under Reduce Transparency and Increase Contrast (`design-system.md` 2.1) | Version 2 is used |
+| 4 | The Phase 1a evaluation thresholds (Phase 1a report above) | Agree them as proposed; revisit after the first live run if a measure is far above or below | The proposed values are used |
 
 ## Decisions made, and why
 
@@ -81,7 +158,7 @@ Phase 0 (foundation) is complete and its gate is passed (report below). Phase 1a
 
 | Gap | Needed from | When |
 |---|---|---|
-| Anthropic API key for live AI calls and recording the evaluation set | Owner (added as a network secret for `api.anthropic.com`; I will ask through the secure form when Phase 1a needs it) | Phase 1a |
+| Anthropic API key for live AI calls and recording the evaluation set | Owner: add `ANTHROPIC_API_KEY` in this environment's settings ("ProjectManagement") as a network secret for `api.anthropic.com`, and as the GitHub repository secret `ANTHROPIC_API_KEY` for the nightly run | Now: the Phase 1a gate waits on it |
 | Google and Microsoft OAuth client IDs and secrets to test real sign-in | Owner (Google Cloud console, Microsoft Entra) | Before the first deployment; development sign-in covers tests until then |
 | Apple Developer Program and Google Play accounts | Owner | Store release gate |
 | An iPhone or iOS simulator to verify glass, morphing and gestures | Expo cloud builds plus the owner's device | Store release gate |

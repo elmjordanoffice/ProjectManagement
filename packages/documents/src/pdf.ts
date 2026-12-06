@@ -7,12 +7,12 @@
  */
 import { getDocument, OPS, PasswordResponses } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { TextItem } from 'pdfjs-dist/types/src/display/api';
-import { atomsOf, reorder } from './bidi';
+import { atomsOf, drawnOrder, reorder } from './bidi';
 import type { Paragraph, Refusal } from './types';
 import { MAX_PAGES } from './types';
-import { cleanText } from './text';
+import { ARABIC_LETTER, cleanText } from './text';
 
-interface Line {
+export interface Line {
   text: string;
   page: number;
   /** Baseline height from the bottom of the page. */
@@ -26,42 +26,92 @@ const IMAGE_OPS = new Set<number>([OPS.paintImageXObject, OPS.paintInlineImageXO
 
 /** A clause number, a lettered item or a heading word at the start of a line starts a new paragraph. */
 const STARTS_BLOCK =
-  /^(?:\(?(?:\d+|[٠-٩]+)(?:[.\-](?:\d+|[٠-٩]+))*[.)]?\s|\(?[a-z]\)\s|\([ivx]+\)\s|\([أ-ي]\)\s|(?:Article|Clause|Section|Annex|Schedule|Appendix|المادة|البند|الملحق|ملحق)\s)/i;
+  /^(?:\(?(?:\d+|[٠-٩]+)(?:[.\-](?:\d+|[٠-٩]+))*[.)]?\s|(?:[A-Z]|[أ-ي])(?:[.\-](?:\d+|[٠-٩]+))+\s|\(?[a-z]\)\s|\([ivx]+\)\s|\([أ-ي]\)\s|(?:Article|Clause|Section|Annex|Schedule|Appendix|المادة|البند|الملحق|ملحق)\s)/;
 
 const MARKS_ONLY = /^\p{M}+$/u;
 const ARABIC_MARK = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/;
+/** How far a mark may sit from its letter's pen position, as a share of the type size. */
+const MARK_NUDGE = 0.05;
 
-/** Builds the page's lines, each in reading order. */
-function linesOfPage(items: TextItem[], page: number): Line[] {
-  const glyphs = items
-    // pdf.js sometimes adds a zero-width space beside a mark; it is not a word break.
-    .filter((it) => it.str.length > 0 && it.transform && !(it.str.trim() === '' && it.width < 0.5))
-    .map((it) => ({
-      // pdf.js returns right-to-left runs in reading order; turn them back into the order they are drawn.
-      atoms: it.dir === 'rtl' ? atomsOf(reorder(atomsOf(it.str), 'rtl')) : atomsOf(it.str),
+interface Glyph {
+  atoms: string[];
+  x: number;
+  y: number;
+  w: number;
+  size: number;
+  /** Its place in the order the page draws its text. */
+  order: number;
+}
+
+type Mark = Omit<Glyph, 'atoms' | 'w'> & { text: string };
+
+/**
+ * Adds a mark to the atom it sits over. A ligature is spelt out so that the mark follows the letter under
+ * it; `at` is where the mark sits across the glyph, from 0 at its left edge to 1 at its right.
+ */
+function withMark(atom: string, mark: string, at: number): string {
+  const letters = atomsOf(atom.normalize('NFKC'));
+  if (letters.length < 2) return atom + mark;
+  // An Arabic ligature's letters run from its right edge.
+  const along = ARABIC_LETTER.test(letters[0]!) ? 1 - at : at;
+  letters[Math.min(letters.length - 1, Math.max(0, Math.floor(along * letters.length)))] += mark;
+  return letters.join('');
+}
+
+/**
+ * Puts each mark on the letter it is drawn over. A mark is drawn from its letter's pen position, give or
+ * take a small nudge: the letter's left edge in right-to-left text (which is drawn in visual order), its
+ * right edge in left-to-right text. Of the glyphs under that point, the mark takes the one drawn closest
+ * to it in the page's drawing order, since a mark is drawn just before or after its letter; that keeps a
+ * mark raised or lowered toward the next line on its own line.
+ */
+function attachMarks(marks: Mark[], glyphs: Glyph[]): void {
+  for (const mark of marks) {
+    const probe = mark.x + (ARABIC_MARK.test(mark.text) ? 1 : -1) * mark.size * MARK_NUDGE;
+    const off = (g: Glyph) => Math.max(0, g.x - probe, probe - g.x - g.w);
+    const apart = (g: Glyph) => Math.abs(g.order - mark.order);
+    let base: Glyph | undefined;
+    for (const g of glyphs) {
+      if (Math.abs(g.y - mark.y) > g.size) continue;
+      if (!base || off(g) < off(base) || (off(g) === off(base) && apart(g) < apart(base))) base = g;
+    }
+    if (!base || off(base) > mark.size) continue;
+    const across = base.w > 0 ? Math.min(Math.max((probe - base.x) / base.w, 0), 1) * base.atoms.length : 0;
+    let index = -1;
+    base.atoms.forEach((a, i) => {
+      if (a.trim() !== '' && (index < 0 || Math.abs(i + 0.5 - across) < Math.abs(index + 0.5 - across))) index = i;
+    });
+    base.atoms[index] = withMark(base.atoms[index]!, mark.text, Math.min(Math.max(across - index, 0), 1));
+  }
+}
+
+/** Builds the page's lines, each in reading order. Exported for its tests. */
+export function linesOfPage(items: TextItem[], page: number): Line[] {
+  const bases: Glyph[] = [];
+  const marks: Mark[] = [];
+  items.forEach((it, order) => {
+    // A glyph the PDF maps to no character comes back as U+0000 (a font's combined shadda and fatha, for
+    // one). What it stood for cannot be recovered, and it is not text.
+    const str = it.str.replaceAll('\u0000', '');
+    // pdf.js adds a space item wherever two glyphs stand a tenth of the type size apart, which kerning
+    // does inside a word (ـأ before ك in "تأكيد"). Word gaps are measured from the glyphs below instead.
+    if (!it.transform || str.trim() === '') return;
+    const at = {
       x: it.transform[4] as number,
       y: it.transform[5] as number,
-      w: it.width,
       size: Math.hypot(it.transform[2] as number, it.transform[3] as number) || it.height || 10,
-    }));
-  const bases = glyphs.filter((g) => !MARKS_ONLY.test(g.atoms.join('')));
-  // Marks (harakat, accents) are separate glyphs, sometimes on another baseline. An Arabic mark sits
-  // just left of its letter on the page; a Latin accent just right of its letter.
-  for (const mark of glyphs.filter((g) => MARKS_ONLY.test(g.atoms.join('')))) {
-    const row = bases.filter((b) => Math.abs(b.y - mark.y) <= b.size && b.atoms.join('').trim() !== '');
-    const arabic = ARABIC_MARK.test(mark.atoms.join(''));
-    const base = arabic
-      ? row.filter((b) => b.x >= mark.x - 1).sort((a, b) => a.x - b.x)[0]
-      : row.filter((b) => b.x <= mark.x + 0.5).sort((a, b) => b.x - a.x)[0];
-    if (!base || base.atoms.length === 0) continue;
-    const at = arabic ? 0 : base.atoms.length - 1;
-    base.atoms[at] += mark.atoms.join('');
-    const right = Math.max(base.x + base.w, mark.x + mark.w);
-    base.x = Math.min(base.x, mark.x);
-    base.w = right - base.x;
-  }
+      order,
+    };
+    // A mark (haraka, accent) is a glyph of its own, sometimes on another baseline, and pdf.js may put
+    // a space before it, carried over from the space glyph drawn just before it (" ً").
+    const mark = str.normalize('NFKC').replace(/\s/g, '');
+    if (MARKS_ONLY.test(mark)) marks.push({ ...at, text: mark });
+    // pdf.js returns right-to-left runs in reading order; turn them back into the order they are drawn.
+    else bases.push({ ...at, w: it.width, atoms: it.dir === 'rtl' ? atomsOf(drawnOrder(atomsOf(str))) : atomsOf(str) });
+  });
+  attachMarks(marks, bases);
   bases.sort((a, b) => b.y - a.y || a.x - b.x);
-  const rows: (typeof bases)[] = [];
+  const rows: Glyph[][] = [];
   for (const g of bases) {
     const row = rows.find((r) => Math.abs(r[0]!.y - g.y) <= Math.max(1.5, g.size * 0.3));
     if (row) row.push(g);
@@ -112,7 +162,8 @@ function median(values: number[]): number {
 
 const ENDS_SENTENCE = /[.:;؛!?؟]["'”»)]?$/;
 
-function paragraphsOf(pages: { lines: Line[]; height: number }[]): Paragraph[] {
+/** Joins a document's lines into paragraphs. Exported for its tests. */
+export function paragraphsOf(pages: { lines: Line[]; height: number }[]): Paragraph[] {
   const paragraphs: Paragraph[] = [];
   let current: Paragraph | null = null;
   let previous: Line | null = null;
@@ -122,15 +173,20 @@ function paragraphsOf(pages: { lines: Line[]; height: number }[]): Paragraph[] {
     const spacing = median(gaps.filter((g) => g > 0)) || 14;
     const widest = p.lines.reduce((m, l) => Math.max(m, l.right - l.left), 0);
     p.lines.forEach((line, index) => {
-      let breaks = current === null || STARTS_BLOCK.test(line.text);
+      let breaks = current === null;
       if (!breaks && previous) {
+        const ended = ENDS_SENTENCE.test(previous.text);
+        const shortPrevious = previous.right - previous.left < widest * 0.75;
         if (index === 0) {
-          // First line of a page: it continues the last paragraph only if that one did not end.
-          breaks = ENDS_SENTENCE.test(previous.text);
+          // First line of a page: it continues the last paragraph unless that one ended, the type size
+          // changed, or a heading left at the foot of the page (a short line) is followed by a clause.
+          breaks = ended || Math.abs(line.size - previous.size) > 1.5 || (shortPrevious && STARTS_BLOCK.test(line.text));
         } else {
           const gap = previous.y - line.y;
-          const shortPrevious = previous.right - previous.left < widest * 0.75;
-          breaks = gap > spacing * 1.3 || Math.abs(line.size - previous.size) > 1.5 || (shortPrevious && ENDS_SENTENCE.test(previous.text)) || (shortPrevious && !ENDS_SENTENCE.test(previous.text) && previous.text.length < 80);
+          breaks = gap > spacing * 1.3 || Math.abs(line.size - previous.size) > 1.5 || (shortPrevious && ended) || (shortPrevious && !ended && previous.text.length < 80);
+          // A clause number starts a new paragraph unless the line before ran on mid-sentence: a wrapped
+          // "…as set out in" / "Annex A." or "…under clause" / "4.2 of this Agreement" is one sentence.
+          if (!breaks && STARTS_BLOCK.test(line.text)) breaks = ended || shortPrevious;
         }
       }
       if (breaks) {
