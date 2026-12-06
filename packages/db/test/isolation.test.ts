@@ -367,6 +367,13 @@ describe('invitations', () => {
         expect(org).toBe(DEMO.org);
       });
     } finally {
+      // The acceptance above was rolled back; the invitation and the person were committed.
+      const owner = await Conn.open('owner');
+      await owner.commitAs(null, null, async (q) => {
+        await q('delete from invitation where email = $1', [email]);
+        await q('delete from app_user where id = $1', [person]);
+      });
+      await owner.close();
       await auth.close();
     }
   });

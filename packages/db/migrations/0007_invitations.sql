@@ -5,9 +5,11 @@
 --    through a Microsoft directory whose administrator typed it in) must not inherit it. Better
 --    Auth records whether the provider confirmed the address; the sign-in service now passes that
 --    through app.register_app_user, and app_user keeps it.
--- 2. Client and vendor representatives stay organisation guests. Accepting an invitation never
---    raises the organisation role of someone who represents a client or vendor on any project, so
---    a project manager elsewhere in the organisation cannot turn them into a member.
+-- 2. Client and vendor representatives who are organisation guests stay guests. Accepting an
+--    invitation never raises the organisation role of someone who represents a client or vendor on
+--    any project, so a project manager elsewhere in the organisation cannot turn them into a member.
+--    Accepting never lowers a role either: a member who accepts a client or vendor invitation stays
+--    a member, and point 3 still limits what they see on that project.
 -- 3. A representative's view of a project follows their project role, not only their organisation
 --    role: whoever represents a client or vendor on a project sees only their own party and ours
 --    there, and documents only when shared with their party, whatever their organisation role.
