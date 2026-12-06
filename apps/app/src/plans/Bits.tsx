@@ -1,0 +1,181 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { View } from 'react-native';
+import { radius, space } from '@almodeer/tokens';
+import type { EntryCheck, EntryOrigin, PlanRef } from '@almodeer/domain';
+import type { Locale } from '@almodeer/i18n';
+import { useTheme } from '../theme/ThemeProvider';
+import { Button, DeputyStone, Icon, Segmented, Sheet, Spinner, Status, Text, type IconComponent } from '../ui';
+import { ChartBarHorizontalIcon, FileTextIcon, InfoIcon, PencilSimpleIcon, UsersThreeIcon, WarningIcon } from '../ui/icons';
+import type { PlanItem } from './data';
+
+type NoticeTone = 'info' | 'warning' | 'deputy';
+
+/** A short notice inside a page or card: an icon, the words, and at most one action. */
+export function Notice({ tone = 'info', children, action, busy }: { tone?: NoticeTone; children: string; action?: ReactNode; busy?: boolean }) {
+  const t = useTheme();
+  const edge = tone === 'warning' ? t.c.amber : tone === 'deputy' ? t.c.deputy : t.c.controlLine;
+  return (
+    <View
+      role="note"
+      style={{
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: space[3],
+        alignItems: 'center',
+        paddingVertical: space[3],
+        paddingHorizontal: space[4],
+        borderRadius: radius.s,
+        backgroundColor: t.c.surface,
+        borderStartWidth: 3,
+        borderStartColor: edge,
+      }}
+    >
+      {busy ? (
+        <Spinner />
+      ) : tone === 'deputy' ? (
+        <DeputyStone size={14} />
+      ) : (
+        <Icon icon={tone === 'warning' ? WarningIcon : InfoIcon} size={18} color={tone === 'warning' ? t.c.amberEdge : t.c.inkMuted} weight="fill" />
+      )}
+      <Text variant="footnote" style={{ flex: 1, minWidth: 200 }}>
+        {children}
+      </Text>
+      {action}
+    </View>
+  );
+}
+
+/** Says the Deputy text on a screen is hand-written test text, never Deputy's work. */
+export function HandWrittenNote() {
+  const t = useTheme();
+  return <Notice tone="warning">{t.m.plans.handWritten}</Notice>;
+}
+
+const ORIGIN_ICONS: Record<Exclude<EntryOrigin, 'deputy'>, IconComponent> = {
+  contract: FileTextIcon,
+  plan: ChartBarHorizontalIcon,
+  team: UsersThreeIcon,
+  manager: PencilSimpleIcon,
+};
+
+/** Where an entry came from: Deputy's stone for its suggestions, an icon for the rest. */
+export function Origin({ origin }: { origin: EntryOrigin }) {
+  const t = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      {origin === 'deputy' ? <DeputyStone size={10} /> : <Icon icon={ORIGIN_ICONS[origin]} size={14} color={t.c.inkMuted} />}
+      <Text variant="footnote" tone={origin === 'deputy' ? 'deputy' : 'muted'} weight="500">
+        {t.m.plans.origins[origin]}
+      </Text>
+    </View>
+  );
+}
+
+/** The facts, answers and issues an entry relies on, as small labels in the language they were written in. */
+export function RefChips({ refs }: { refs: readonly PlanRef[] }) {
+  const t = useTheme();
+  if (refs.length === 0) return null;
+  return (
+    <View role="list" aria-label={t.m.plans.sources} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+      {refs.map((r) => (
+        <View
+          key={`${r.kind}:${r.id}`}
+          role="listitem"
+          aria-label={`${t.m.plans.refKinds[r.kind]}: ${r.label}`}
+          style={{ paddingHorizontal: space[2], paddingVertical: 2, borderRadius: radius.xs, borderWidth: 1, borderColor: t.c.controlLine, maxWidth: 280 }}
+        >
+          <Text variant="caption" tone="muted" autoDirection numberOfLines={1}>
+            {r.label}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Under an entry: where it came from, its sources, Deputy's reason and anything to check. */
+export function EntryMeta({ origin, refs, why, check }: { origin: EntryOrigin; refs: readonly PlanRef[]; why: string | null; check: EntryCheck | null }) {
+  const t = useTheme();
+  return (
+    <View style={{ gap: space[2] }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] }}>
+        <Origin origin={origin} />
+        <RefChips refs={refs} />
+      </View>
+      {why ? (
+        <Text variant="footnote" tone="muted" autoDirection>
+          {`${t.m.plans.why}: ${why}`}
+        </Text>
+      ) : null}
+      {check ? (
+        <View style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
+          <Icon icon={WarningIcon} size={16} color={t.c.amberEdge} weight="fill" />
+          <Text variant="footnote" style={{ flex: 1 }}>
+            {t.m.planChecks[check]}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const STATUS_TONE = { none: 'grey', draft: 'amber', approved: 'green', changes: 'ink' } as const;
+
+export function PlanStatus({ status }: { status: PlanItem['status'] }) {
+  const t = useTheme();
+  return <Status tone={STATUS_TONE[status]} label={t.m.plans.statuses[status]} />;
+}
+
+/**
+ * Asks Deputy to draft: what will happen, and the language to write in (the interface's language
+ * by default; a plan can be written in the other).
+ */
+export function DraftSheet({
+  open,
+  title,
+  body,
+  confirmLabel,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  open: boolean;
+  title: string;
+  body: string;
+  confirmLabel: string;
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: (language: Locale) => void;
+}) {
+  const t = useTheme();
+  const phone = t.layout === 'phone';
+  const [language, setLanguage] = useState<Locale>(t.locale);
+  useEffect(() => {
+    if (open) setLanguage(t.locale);
+  }, [open, t.locale]);
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={title}
+      description={body}
+      width={480}
+      footer={
+        <>
+          <Button label={t.m.common.cancel} onPress={onClose} block={phone} />
+          <Button label={confirmLabel} variant="primary" onPress={() => onConfirm(language)} loading={busy} block={phone} />
+        </>
+      }
+    >
+      <Segmented
+        label={t.m.plans.draftLanguage}
+        value={language}
+        onChange={setLanguage}
+        segments={[
+          { value: 'en', label: 'English', lang: 'en' },
+          { value: 'ar', label: 'العربية', lang: 'ar' },
+        ]}
+      />
+    </Sheet>
+  );
+}

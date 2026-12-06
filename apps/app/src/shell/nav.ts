@@ -7,15 +7,16 @@ import {
   FilesIcon,
   HandshakeIcon,
   PathIcon,
+  ScrollIcon,
   SquaresFourIcon,
   UsersThreeIcon,
 } from '../ui/icons';
 
-export type Section = 'plan' | 'tasks' | 'overview' | 'documents' | 'commitments' | 'team' | 'stages';
+export type Section = 'plan' | 'tasks' | 'overview' | 'documents' | 'plans' | 'commitments' | 'team' | 'stages';
 
 export interface NavItem {
   key: Section;
-  href: '/plan' | '/tasks' | '/overview' | '/documents' | '/commitments' | '/team' | '/stages';
+  href: '/plan' | '/tasks' | '/overview' | '/documents' | '/plans' | '/commitments' | '/team' | '/stages';
   icon: IconComponent;
   label: (m: Messages) => string;
   /** Pages only some project roles can open; the rest are open to everyone on the project. */
@@ -31,6 +32,8 @@ export const NAV: NavItem[] = [
   { key: 'tasks', href: '/tasks', icon: CheckSquareOffsetIcon, label: (m) => m.nav.tasks, roles: PLAN_ROLES },
   { key: 'overview', href: '/overview', icon: SquaresFourIcon, label: (m) => m.nav.overview },
   { key: 'documents', href: '/documents', icon: FilesIcon, label: (m) => m.nav.documents },
+  // After Documents: the plans are drafted from what the documents say (docs/plan-set.md).
+  { key: 'plans', href: '/plans', icon: ScrollIcon, label: (m) => m.nav.plans, roles: PLAN_ROLES },
   { key: 'commitments', href: '/commitments', icon: HandshakeIcon, label: (m) => m.nav.commitments },
   { key: 'team', href: '/team', icon: UsersThreeIcon, label: (m) => m.nav.team },
   { key: 'stages', href: '/stages', icon: PathIcon, label: (m) => m.nav.stages },
@@ -41,7 +44,7 @@ export function navFor(role: ProjectRole | null): NavItem[] {
 }
 
 /** On a phone, three pages sit beside Deputy; the rest are under More. */
-const PHONE_ORDER: readonly Section[] = ['plan', 'tasks', 'documents', 'overview', 'team', 'commitments', 'stages'];
+const PHONE_ORDER: readonly Section[] = ['plan', 'tasks', 'documents', 'overview', 'plans', 'team', 'commitments', 'stages'];
 
 export function phoneTabs(role: ProjectRole | null): { tabs: NavItem[]; more: NavItem[] } {
   const items = navFor(role).sort((a, b) => PHONE_ORDER.indexOf(a.key) - PHONE_ORDER.indexOf(b.key));

@@ -1,0 +1,267 @@
+import { useState, type ReactNode } from 'react';
+import { View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { radius, space } from '@almodeer/tokens';
+import { formatDate, formatNumber, interpolate, pluralise, type Locale } from '@almodeer/i18n';
+import { PLAN_KINDS, type PlanKind } from '@almodeer/domain';
+import { useTRPC } from '../lib/trpc';
+import { useSession } from '../state/session';
+import { useTheme } from '../theme/ThemeProvider';
+import { Bento, BentoItem, Button, DeputyStone, EmptyState, ErrorState, Eyebrow, Icon, PageHeader, PageSkeleton, Reveal, Spinner, Text, Tile, useToast } from '../ui';
+import { ArrowUpRightIcon, EnvelopeSimpleIcon, ListChecksIcon, LockSimpleIcon, PresentationIcon, ScrollIcon } from '../ui/icons';
+import { DraftSheet, Notice, PlanStatus } from './Bits';
+import { isRunning, planErrorText, runErrorText, usePlanList, type PlanItem } from './data';
+
+/** How much of a plan is written, as a thin bar. Decorative: the words beside it say the same. */
+function Filled({ filled, total }: { filled: number; total: number }) {
+  const t = useTheme();
+  return (
+    <View style={{ gap: space[2] }}>
+      <View aria-hidden style={{ height: 4, borderRadius: 2, backgroundColor: t.c.fill, overflow: 'hidden' }}>
+        <View style={{ width: `${total === 0 ? 0 : (filled / total) * 100}%`, height: 4, borderRadius: 2, backgroundColor: filled === total ? t.c.green : t.c.ink }} />
+      </View>
+      <Text variant="footnote" tone="muted" tabular>
+        {interpolate(t.m.plans.filled, { filled: formatNumber(t.locale, filled), total: formatNumber(t.locale, total) })}
+      </Text>
+    </View>
+  );
+}
+
+/** One plan of the set: its state, how far it is written, and what is waiting on it. */
+function PlanTile({ plan, manages }: { plan: PlanItem; manages: boolean }) {
+  const t = useTheme();
+  const current = plan.current;
+  const drafting = isRunning(plan.draftRun?.status);
+  const reviewing = isRunning(plan.review?.status);
+  const failed = plan.draftRun?.status === 'failed';
+  const open = plan.review?.open ?? 0;
+  return (
+    <Tile href={`/plans/${plan.kind}`} padding={space[5]} style={{ flex: 1 }} aria-label={interpolate(t.m.plans.open, { plan: t.m.planKinds[plan.kind] })}>
+      <View style={{ flex: 1, gap: space[3] }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+          <View style={{ flex: 1 }}>
+            <PlanStatus status={plan.status} />
+          </View>
+          {current ? (
+            <Text variant="caption" tone="muted" tabular>
+              {interpolate(t.m.plans.version, { number: formatNumber(t.locale, current.number) })}
+            </Text>
+          ) : null}
+          <Icon icon={ArrowUpRightIcon} size={16} color={t.c.inkMuted} directional />
+        </View>
+        <View style={{ gap: space[1] }}>
+          <Text variant="title2" level={2}>
+            {t.m.planKinds[plan.kind]}
+          </Text>
+          <Text variant="footnote" tone="muted">
+            {t.m.planKindSummaries[plan.kind]}
+          </Text>
+        </View>
+        <View style={{ flex: 1 }} />
+        {drafting ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+            <Spinner />
+            <Text variant="footnote" tone="deputy" weight="500">
+              {t.m.plans.drafting}
+            </Text>
+          </View>
+        ) : reviewing ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+            <Spinner />
+            <Text variant="footnote" tone="deputy" weight="500">
+              {t.m.secondOpinion.running}
+            </Text>
+          </View>
+        ) : null}
+        {manages && failed && plan.draftRun ? (
+          <Text variant="footnote" tone="danger">
+            {runErrorText(t.m, plan.draftRun.errorCode)}
+          </Text>
+        ) : null}
+        {manages && open > 0 && !reviewing ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+            <DeputyStone size={10} />
+            <Text variant="footnote" weight="600">
+              {pluralise(t.locale, t.m.secondOpinion.open, open)}
+            </Text>
+          </View>
+        ) : null}
+        {plan.status === 'approved' && plan.approved ? (
+          <Text variant="footnote" tone="muted">
+            {interpolate(t.m.plans.approvedOn, { date: formatDate(t.locale, plan.approved.approvedAt), name: plan.approved.approvedBy ?? '' })}
+          </Text>
+        ) : current ? (
+          <Filled filled={current.summary.filled} total={current.summary.sections} />
+        ) : (
+          <Text variant="footnote" tone="muted">
+            {manages ? t.m.plans.statuses.none : t.m.plans.hiddenTitle}
+          </Text>
+        )}
+      </View>
+    </Tile>
+  );
+}
+
+/** The two kickoff drafts, for the manager: open once the charter is approved. */
+function KickoffTile({ charterApproved }: { charterApproved: boolean }) {
+  const t = useTheme();
+  return (
+    <Tile href="/plans/kickoff" padding={space[5]} style={{ flex: 1 }} tone="deputy">
+      <View style={{ gap: space[3], flex: 1 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+          <Icon icon={PresentationIcon} size={20} color={t.c.ink} />
+          <Icon icon={EnvelopeSimpleIcon} size={20} color={t.c.ink} />
+          <View style={{ flex: 1 }} />
+          <Icon icon={ArrowUpRightIcon} size={16} color={t.c.inkMuted} directional />
+        </View>
+        <Text variant="title2" level={2}>
+          {t.m.kickoff.title}
+        </Text>
+        <Text variant="footnote" tone="muted">
+          {t.m.kickoff.intro}
+        </Text>
+        <View style={{ flex: 1 }} />
+        {charterApproved ? null : (
+          <Text variant="footnote" weight="500">
+            {t.m.kickoff.needsCharter}
+          </Text>
+        )}
+      </View>
+    </Tile>
+  );
+}
+
+/**
+ * Charter and plans: the documents the project is run by. Managers draft them from the confirmed
+ * facts and follow each to approval; the team and the sponsor read the approved versions.
+ */
+export default function PlansScreen() {
+  const t = useTheme();
+  const trpc = useTRPC();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const router = useRouter();
+  const { project } = useSession();
+  const list = usePlanList();
+  const [drafting, setDrafting] = useState<PlanKind[] | null>(null);
+  const phone = t.layout === 'phone';
+
+  const draft = useMutation(
+    trpc.plans.draft.mutationOptions({
+      onSuccess: (result) => {
+        setDrafting(null);
+        toast.success(result.deputy ? t.m.plans.draftStarted : t.m.plans.draftedNoDeputy);
+        void qc.invalidateQueries(trpc.plans.pathFilter());
+      },
+      onError: (e) => toast.error(planErrorText(t.m, e)),
+    }),
+  );
+
+  if (list.isPending) return <PageSkeleton rows={3} />;
+  if (!list.data) return <ErrorState onRetry={() => void list.refetch()} detail={list.error?.message} />;
+  const data = list.data;
+  if (!data.visible) {
+    return (
+      <>
+        <PageHeader title={t.m.plans.title} />
+        <EmptyState icon={LockSimpleIcon} title={t.m.plans.notSharedTitle} body={t.m.plans.notSharedBody} />
+      </>
+    );
+  }
+
+  const approved = data.plans.filter((p) => p.approved).length;
+  const missing = data.plans.filter((p) => !p.current).map((p) => p.kind);
+  const anyDrafted = missing.length < PLAN_KINDS.length;
+  const header = (action?: ReactNode) => (
+    <PageHeader
+      eyebrow={interpolate(t.m.plans.approvedCount, { approved: formatNumber(t.locale, approved), total: formatNumber(t.locale, PLAN_KINDS.length) })}
+      title={t.m.plans.title}
+      subtitle={t.m.plans.subtitle}
+      action={action}
+    />
+  );
+
+  if (data.canManage && data.factCount === 0 && !anyDrafted) {
+    return (
+      <>
+        {header()}
+        <EmptyState
+          icon={ListChecksIcon}
+          title={t.m.plans.noFactsTitle}
+          body={t.m.plans.noFactsBody}
+          action={{ label: t.m.plans.reviewFacts, onPress: () => router.push('/documents/review') }}
+        />
+      </>
+    );
+  }
+  if (!data.canManage && approved === 0) {
+    return (
+      <>
+        {header()}
+        <EmptyState icon={ScrollIcon} title={t.m.plans.hiddenTitle} body={t.m.plans.hiddenBody} />
+      </>
+    );
+  }
+
+  const draftAction =
+    data.canManage && missing.length > 0 ? (
+      <Button
+        label={anyDrafted ? t.m.plans.draftMissing : t.m.plans.draftAll}
+        variant="primary"
+        size={phone ? 'regular' : 'large'}
+        onPress={() => setDrafting(missing)}
+        block={phone}
+      />
+    ) : undefined;
+  const busy = data.plans.some((p) => isRunning(p.draftRun?.status));
+  const charter = data.plans.find((p) => p.kind === 'charter');
+  // Team members and the sponsor see approved plans only.
+  const shown = data.canManage ? data.plans : data.plans.filter((p) => p.approved);
+
+  return (
+    <View>
+      {header(draftAction)}
+      <View style={{ gap: space[3], marginBottom: space[5] }}>
+        {data.canManage && !data.ai.available ? <Notice>{t.m.plans.deputyOff}</Notice> : null}
+        {busy ? (
+          <Notice tone="deputy" busy>
+            {t.m.plans.draftingBody}
+          </Notice>
+        ) : null}
+        {!data.canManage ? <Notice>{t.m.plans.readOnly}</Notice> : null}
+      </View>
+      <Reveal order={0}>
+        <Bento minColumn={phone ? 260 : 300} max={3}>
+          {shown.map((plan) => (
+            <BentoItem key={plan.kind} style={{ minHeight: phone ? undefined : 240 }}>
+              <PlanTile plan={plan} manages={data.canManage} />
+            </BentoItem>
+          ))}
+          {data.canManage ? (
+            <BentoItem style={{ minHeight: phone ? undefined : 240 }}>
+              <KickoffTile charterApproved={Boolean(charter?.approved)} />
+            </BentoItem>
+          ) : null}
+        </Bento>
+      </Reveal>
+      {data.canManage ? (
+        <View style={{ marginTop: space[6], padding: space[4], borderRadius: radius.m, gap: space[2] }}>
+          <Eyebrow>{t.m.secondOpinion.title}</Eyebrow>
+          <Text variant="footnote" tone="muted" style={{ maxWidth: 720 }}>
+            {t.m.secondOpinion.intro}
+          </Text>
+        </View>
+      ) : null}
+      <DraftSheet
+        open={drafting !== null}
+        title={anyDrafted ? t.m.plans.draftMissing : t.m.plans.draftAll}
+        body={t.m.plans.draftAllWhy}
+        confirmLabel={anyDrafted ? t.m.plans.draftMissing : t.m.plans.draftAll}
+        busy={draft.isPending}
+        onClose={() => setDrafting(null)}
+        onConfirm={(language: Locale) => drafting && project && draft.mutate({ projectId: project.id, kinds: drafting, language })}
+      />
+    </View>
+  );
+}

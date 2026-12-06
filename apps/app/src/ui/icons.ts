@@ -74,3 +74,9 @@ export { WarningCircleIcon } from 'phosphor-react-native/src/icons/WarningCircle
 export { CalendarCheckIcon } from 'phosphor-react-native/src/icons/CalendarCheck';
 export { DotsSixVerticalIcon } from 'phosphor-react-native/src/icons/DotsSixVertical';
 export { EyeIcon } from 'phosphor-react-native/src/icons/Eye';
+export { ScrollIcon } from 'phosphor-react-native/src/icons/Scroll';
+export { SealCheckIcon } from 'phosphor-react-native/src/icons/SealCheck';
+export { EnvelopeSimpleIcon } from 'phosphor-react-native/src/icons/EnvelopeSimple';
+export { PresentationIcon } from 'phosphor-react-native/src/icons/Presentation';
+export { ArrowsClockwiseIcon } from 'phosphor-react-native/src/icons/ArrowsClockwise';
+export { MinusCircleIcon } from 'phosphor-react-native/src/icons/MinusCircle';

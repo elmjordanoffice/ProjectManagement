@@ -1,0 +1,341 @@
+import { ScrollView, View } from 'react-native';
+import { radius, space } from '@almodeer/tokens';
+import { formatDate, pluralise, type Messages } from '@almodeer/i18n';
+import {
+  isIsoDate,
+  RACI,
+  sectionIsEmpty,
+  type ColumnDef,
+  type Level,
+  type ListSection,
+  type MatrixSection,
+  type PlanKind,
+  type RaciLetter,
+  type SectionDef,
+  type SectionValue,
+  type TableSection,
+  type TextSection,
+} from '@almodeer/domain';
+import { useTheme } from '../theme/ThemeProvider';
+import { DeputyStone, IconButton, Status, Text } from '../ui';
+import { PencilSimpleIcon } from '../ui/icons';
+import { EntryMeta } from './Bits';
+
+export interface SectionWords {
+  title: string;
+  why: string;
+  columns?: Record<string, string>;
+}
+
+/** A section's heading, the line that says why it matters, and its column names. */
+export function sectionWords(m: Messages, kind: PlanKind, key: string): SectionWords {
+  return (m.planSections[kind] as Record<string, SectionWords>)[key]!;
+}
+
+const LEVEL_TONE = { high: 'red', medium: 'amber', low: 'green' } as const;
+
+/** A table cell as it reads: a level as a status, a date in the person's language, words as written. */
+function Cell({ column, value }: { column: ColumnDef; value: string }) {
+  const t = useTheme();
+  if (column.type === 'level') {
+    return value ? <Status tone={LEVEL_TONE[value as Level]} label={t.m.plans.levels[value as Level]} /> : <Text variant="footnote" tone="muted">{t.m.plans.notSet}</Text>;
+  }
+  if (column.type === 'date') {
+    return isIsoDate(value) ? (
+      <Text variant="body" tabular>
+        {formatDate(t.locale, value)}
+      </Text>
+    ) : (
+      <Text variant="footnote" tone="muted">
+        {t.m.plans.notSet}
+      </Text>
+    );
+  }
+  return (
+    <Text variant="body" autoDirection>
+      {value}
+    </Text>
+  );
+}
+
+function TextBlock({ value }: { value: TextSection }) {
+  return (
+    <View style={{ gap: space[3] }}>
+      <Text variant="body" autoDirection style={{ maxWidth: 720 }}>
+        {value.text}
+      </Text>
+      <EntryMeta origin={value.origin} refs={value.refs} why={value.why} check={value.check} />
+    </View>
+  );
+}
+
+function ListBlock({ value }: { value: ListSection }) {
+  const t = useTheme();
+  return (
+    <View role="list" style={{ gap: space[4] }}>
+      {value.items.map((item) => (
+        <View key={item.id} role="listitem" style={{ flexDirection: 'row', gap: space[3] }}>
+          <View aria-hidden style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: t.c.inkMuted, marginTop: 9 }} />
+          <View style={{ flex: 1, gap: space[2] }}>
+            <Text variant="body" autoDirection style={{ maxWidth: 720 }}>
+              {item.text}
+            </Text>
+            <EntryMeta origin={item.origin} refs={item.refs} why={item.why} check={item.check} />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const flexOf = (c: ColumnDef) => (c.type === 'longText' ? 2 : c.type === 'level' ? 0.8 : 1);
+
+/**
+ * A table: on a desktop, columns side by side; on narrower screens, each row as a small card with
+ * its column names, so nothing has to scroll sideways.
+ */
+function TableBlock({ value, columns, words }: { value: TableSection; columns: readonly ColumnDef[]; words: SectionWords }) {
+  const t = useTheme();
+  const name = (c: ColumnDef) => words.columns?.[c.key] ?? c.key;
+  if (t.layout !== 'desktop') {
+    return (
+      <View role="list" style={{ gap: space[3] }}>
+        {value.rows.map((row) => {
+          const [first, ...rest] = columns;
+          return (
+            <View key={row.id} role="listitem" style={{ gap: space[3], padding: space[4], borderRadius: radius.m, backgroundColor: t.c.surface }}>
+              {first ? (
+                <Text variant="headline" autoDirection>
+                  {row.cells[first.key] ?? ''}
+                </Text>
+              ) : null}
+              {rest
+                .filter((c) => (row.cells[c.key] ?? '') !== '' || c.type === 'level')
+                .map((c) => (
+                  <View key={c.key} style={{ gap: 2 }}>
+                    <Text variant="footnote" tone="muted">
+                      {name(c)}
+                    </Text>
+                    <Cell column={c} value={row.cells[c.key] ?? ''} />
+                  </View>
+                ))}
+              <EntryMeta origin={row.origin} refs={row.refs} why={row.why} check={row.check} />
+            </View>
+          );
+        })}
+      </View>
+    );
+  }
+  return (
+    <View role="table" aria-label={words.title} style={{ borderRadius: radius.m, borderWidth: 1, borderColor: t.c.cardEdge, overflow: 'hidden' }}>
+      <View role="row" style={{ flexDirection: 'row', backgroundColor: t.c.surface, borderBottomWidth: 1, borderBottomColor: t.c.cardEdge }}>
+        {columns.map((c) => (
+          <View key={c.key} role="columnheader" style={{ flex: flexOf(c), paddingVertical: space[2], paddingHorizontal: space[3] }}>
+            <Text variant="footnote" weight="600" tone="muted">
+              {name(c)}
+            </Text>
+          </View>
+        ))}
+      </View>
+      {value.rows.map((row, i) => (
+        <View key={row.id} style={{ borderTopWidth: i === 0 ? 0 : 1, borderTopColor: t.c.cardEdge }}>
+          <View role="row" style={{ flexDirection: 'row' }}>
+            {columns.map((c) => (
+              <View key={c.key} role="cell" style={{ flex: flexOf(c), paddingTop: space[3], paddingHorizontal: space[3] }}>
+                <Cell column={c} value={row.cells[c.key] ?? ''} />
+              </View>
+            ))}
+          </View>
+          <View style={{ paddingHorizontal: space[3], paddingTop: space[2], paddingBottom: space[3] }}>
+            <EntryMeta origin={row.origin} refs={row.refs} why={row.why} check={row.check} />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** A letter in the matrix: ink for accountable, a quieter fill for the rest. */
+export function Letter({ letter }: { letter: RaciLetter }) {
+  const t = useTheme();
+  const strong = letter === 'A';
+  return (
+    <View
+      aria-label={t.m.plans.raci[letter].name}
+      style={{
+        minWidth: 28,
+        height: 28,
+        paddingHorizontal: 6,
+        borderRadius: 14,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: strong ? t.c.button : letter === 'R' ? t.c.fill : 'transparent',
+        borderWidth: letter === 'C' || letter === 'I' ? 1 : 0,
+        borderColor: t.c.controlLine,
+      }}
+    >
+      <Text variant="footnote" weight="700" tone={strong ? 'onButton' : 'primary'}>
+        {t.m.plans.raci[letter].short}
+      </Text>
+    </View>
+  );
+}
+
+function Legend() {
+  const t = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[4] }}>
+      {RACI.map((l) => (
+        <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+          <Letter letter={l} />
+          <Text variant="footnote" tone="muted">
+            {`${t.m.plans.raci[l].name}: ${t.m.plans.raci[l].hint}`}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const ACTIVITY_WIDTH = 200;
+const PERSON_WIDTH = 72;
+
+/** The responsibility matrix: activities down, people across; on phones, each activity lists its people. */
+function MatrixBlock({ value, title }: { value: MatrixSection; title: string }) {
+  const t = useTheme();
+  if (t.layout === 'phone') {
+    return (
+      <View style={{ gap: space[4] }}>
+        <View role="list" style={{ gap: space[3] }}>
+          {value.rows.map((row) => (
+            <View key={row.id} role="listitem" style={{ gap: space[3], padding: space[4], borderRadius: radius.m, backgroundColor: t.c.surface }}>
+              <Text variant="headline" autoDirection>
+                {row.activity}
+              </Text>
+              {value.columns
+                .filter((c) => row.cells[c.id])
+                .map((c) => (
+                  <View key={c.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+                    <Letter letter={row.cells[c.id]!} />
+                    <Text variant="body" autoDirection style={{ flex: 1 }}>
+                      {c.name}
+                    </Text>
+                  </View>
+                ))}
+              <EntryMeta origin={row.origin} refs={row.refs} why={row.why} check={row.check} />
+            </View>
+          ))}
+        </View>
+        <Legend />
+      </View>
+    );
+  }
+  return (
+    <View style={{ gap: space[4] }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ flexGrow: 1 }}>
+        <View role="table" aria-label={title} style={{ flexGrow: 1, minWidth: ACTIVITY_WIDTH + value.columns.length * PERSON_WIDTH }}>
+          <View role="row" style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: t.c.cardEdge }}>
+            <View role="columnheader" style={{ width: ACTIVITY_WIDTH, flexGrow: 1, paddingVertical: space[2], paddingEnd: space[3] }}>
+              <Text variant="footnote" weight="600" tone="muted">
+                {t.m.plans.activity}
+              </Text>
+            </View>
+            {value.columns.map((c) => (
+              <View key={c.id} role="columnheader" style={{ width: PERSON_WIDTH, paddingVertical: space[2], paddingHorizontal: 4, alignItems: 'center' }}>
+                <Text variant="caption" weight="600" tone="muted" align="center" autoDirection numberOfLines={2}>
+                  {c.name}
+                </Text>
+              </View>
+            ))}
+          </View>
+          {value.rows.map((row) => (
+            <View key={row.id} style={{ borderBottomWidth: 1, borderBottomColor: t.c.cardEdge, paddingVertical: space[3], gap: space[2] }}>
+              <View role="row" style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <View role="rowheader" style={{ width: ACTIVITY_WIDTH, flexGrow: 1, paddingEnd: space[3] }}>
+                  <Text variant="body" weight="500" autoDirection>
+                    {row.activity}
+                  </Text>
+                </View>
+                {value.columns.map((c) => {
+                  const letter = row.cells[c.id];
+                  return (
+                    <View key={c.id} role="cell" aria-label={letter ? `${c.name}: ${t.m.plans.raci[letter].name}` : `${c.name}: ${t.m.plans.noLetter}`} style={{ width: PERSON_WIDTH, alignItems: 'center' }}>
+                      {letter ? <Letter letter={letter} /> : null}
+                    </View>
+                  );
+                })}
+              </View>
+              <View style={{ maxWidth: 720 }}>
+                <EntryMeta origin={row.origin} refs={row.refs} why={row.why} check={row.check} />
+              </View>
+            </View>
+          ))}
+        </View>
+      </ScrollView>
+      <Legend />
+    </View>
+  );
+}
+
+function Block({ def, value, words }: { def: SectionDef; value: SectionValue; words: SectionWords }) {
+  const t = useTheme();
+  if (sectionIsEmpty(value)) {
+    return (
+      <Text variant="body" tone="muted">
+        {t.m.plans.emptySection}
+      </Text>
+    );
+  }
+  switch (value.block) {
+    case 'text':
+      return <TextBlock value={value} />;
+    case 'list':
+      return <ListBlock value={value} />;
+    case 'table':
+      return <TableBlock value={value} columns={def.block === 'table' ? def.columns : []} words={words} />;
+    case 'matrix':
+      return <MatrixBlock value={value} title={words.title} />;
+  }
+}
+
+/** One section of a plan: its heading, why it matters, what it holds, and the open points about it. */
+export function SectionView({
+  kind,
+  def,
+  value,
+  openPoints,
+  onEdit,
+}: {
+  kind: PlanKind;
+  def: SectionDef;
+  value: SectionValue;
+  openPoints: number;
+  onEdit: (() => void) | null;
+}) {
+  const t = useTheme();
+  const words = sectionWords(t.m, kind, def.key);
+  return (
+    <View nativeID={`section-${def.key}`} style={{ gap: space[3] }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text variant="title2" level={2}>
+            {words.title}
+          </Text>
+          <Text variant="footnote" tone="muted" style={{ maxWidth: 640 }}>
+            {words.why}
+          </Text>
+        </View>
+        {openPoints > 0 ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <DeputyStone size={10} />
+            <Text variant="footnote" weight="600">
+              {pluralise(t.locale, t.m.secondOpinion.open, openPoints)}
+            </Text>
+          </View>
+        ) : null}
+        {onEdit ? <IconButton icon={PencilSimpleIcon} label={`${t.m.plans.edit}: ${words.title}`} onPress={onEdit} /> : null}
+      </View>
+      <Block def={def} value={value} words={words} />
+    </View>
+  );
+}

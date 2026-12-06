@@ -187,9 +187,10 @@ export function Shell({ children }: { children: ReactNode }) {
   const phone = t.layout === 'phone';
   const margin = phone ? space[4] : t.layout === 'tablet' ? space[6] : space[10];
   // The plan fills the window and scrolls inside its own grid and timeline; Tasks is wider than
-  // a reading page, for the board and the workload.
-  const fullBleed = !phone && pathname.startsWith('/plan');
-  const pageWidth = pathname.startsWith('/tasks') ? 1320 : 1080;
+  // a reading page, for the board and the workload, and a plan of the plan set has its second
+  // opinion beside it.
+  const fullBleed = !phone && (pathname === '/plan' || pathname.startsWith('/plan/'));
+  const pageWidth = pathname.startsWith('/tasks') ? 1320 : pathname.startsWith('/plans/') ? 1240 : 1080;
   const main = fullBleed ? (
     <View
       role="main"

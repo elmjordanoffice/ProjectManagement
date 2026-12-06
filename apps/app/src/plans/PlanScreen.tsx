@@ -1,0 +1,468 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { radius, space } from '@almodeer/tokens';
+import { formatDate, formatNumber, interpolate, pluralise, type Locale } from '@almodeer/i18n';
+import { emptySection, PLAN_KINDS, sectionsOf, type PlanKind, type SectionDef, type SectionValue } from '@almodeer/domain';
+import { openFileLink } from '../lib/files';
+import { errorCode, useTRPC } from '../lib/trpc';
+import { useSession } from '../state/session';
+import { useTheme } from '../theme/ThemeProvider';
+import { Button, Card, ConfirmDialog, Divider, EmptyState, ErrorState, PageHeader, PageSkeleton, Press, Segmented, Sheet, Text, useToast } from '../ui';
+import { ArrowLeftIcon, DownloadSimpleIcon, LockSimpleIcon, ScrollIcon, SealCheckIcon } from '../ui/icons';
+import { DraftSheet, HandWrittenNote, Notice, PlanStatus } from './Bits';
+import { isRunning, planErrorText, runErrorText, usePlanPage, type PlanPage, type PlanVersion } from './data';
+import { SecondOpinion } from './SecondOpinion';
+import { SectionEditor } from './SectionEditor';
+import { SectionView } from './Sections';
+
+type Format = 'docx' | 'pdf';
+
+/** Downloads a version as a Word document or a PDF, with headings in English or Arabic. */
+function ExportSheet({ open, plan, versionId, onClose }: { open: boolean; plan: string; versionId: string; onClose: () => void }) {
+  const t = useTheme();
+  const trpc = useTRPC();
+  const toast = useToast();
+  const phone = t.layout === 'phone';
+  const [format, setFormat] = useState<Format>('docx');
+  const [language, setLanguage] = useState<Locale>(t.locale);
+  const exportFile = useMutation(
+    trpc.plans.export.mutationOptions({
+      onSuccess: async ({ url }) => {
+        await openFileLink(url);
+        onClose();
+      },
+      onError: () => toast.error(t.m.plans.exportFailed),
+    }),
+  );
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={interpolate(t.m.plans.exportTitle, { plan })}
+      width={480}
+      footer={
+        <>
+          <Button label={t.m.common.cancel} onPress={onClose} block={phone} />
+          <Button
+            label={exportFile.isPending ? t.m.plans.exportPreparing : t.m.plans.exportGo}
+            icon={DownloadSimpleIcon}
+            variant="primary"
+            loading={exportFile.isPending}
+            block={phone}
+            onPress={() => exportFile.mutate({ versionId, format, language })}
+          />
+        </>
+      }
+    >
+      <View style={{ gap: space[2] }}>
+        <Text variant="footnote" weight="600">
+          {t.m.plans.exportFormat}
+        </Text>
+        <Segmented
+          label={t.m.plans.exportFormat}
+          value={format}
+          onChange={setFormat}
+          segments={[
+            { value: 'docx', label: t.m.plans.word },
+            { value: 'pdf', label: t.m.plans.pdf },
+          ]}
+        />
+      </View>
+      <View style={{ gap: space[2] }}>
+        <Text variant="footnote" weight="600">
+          {t.m.plans.exportLanguage}
+        </Text>
+        <Segmented
+          label={t.m.plans.exportLanguage}
+          value={language}
+          onChange={setLanguage}
+          segments={[
+            { value: 'en', label: t.m.plans.english },
+            { value: 'ar', label: t.m.plans.arabic },
+          ]}
+        />
+      </View>
+    </Sheet>
+  );
+}
+
+/** The versions of a plan, newest first. Choosing one shows it. */
+function Versions({ page, shownId, onShow }: { page: PlanPage; shownId: string; onShow: (id: string) => void }) {
+  const t = useTheme();
+  if (page.versions.length < 2) return null;
+  return (
+    <View style={{ gap: space[2] }}>
+      <Text variant="headline" level={3}>
+        {t.m.plans.versions}
+      </Text>
+      <View role="list" style={{ gap: 2 }}>
+        {page.versions.map((v) => {
+          const shown = v.id === shownId;
+          return (
+            <View role="listitem" key={v.id}>
+              <Press
+                role="link"
+                aria-current={shown ? 'page' : undefined}
+                onPress={() => onShow(v.id)}
+                style={({ hovered }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: space[2],
+                  minHeight: t.layout === 'phone' ? 44 : 36,
+                  paddingHorizontal: space[3],
+                  borderRadius: radius.s,
+                  backgroundColor: shown ? t.c.selectedFill : hovered ? t.c.surface : 'transparent',
+                })}
+              >
+                <Text variant="footnote" weight={shown ? '600' : '500'} tabular style={{ flex: 1 }}>
+                  {interpolate(t.m.plans.version, { number: formatNumber(t.locale, v.number) })}
+                </Text>
+                <Text variant="caption" tone="muted">
+                  {`${t.m.plans.versionStatuses[v.status]} · ${formatDate(t.locale, v.approvedAt ?? v.createdAt)}`}
+                </Text>
+              </Press>
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+type ApproveMode = 'normal' | 'unchallenged' | 'stale';
+
+/**
+ * One plan: its sections as a document, the version's state and approval beside it, and for managers
+ * the second opinion. A draft is edited section by section; an approved version is read, exported, or
+ * copied into a new version.
+ */
+export default function PlanScreen() {
+  const t = useTheme();
+  const trpc = useTRPC();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const router = useRouter();
+  const { project } = useSession();
+  const params = useLocalSearchParams<{ kind: string; version?: string }>();
+  const kind = (PLAN_KINDS as readonly string[]).includes(params.kind) ? (params.kind as PlanKind) : null;
+  const page = usePlanPage(kind ?? 'charter', params.version || undefined);
+  const [editing, setEditing] = useState<SectionDef | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [approving, setApproving] = useState<ApproveMode | null>(null);
+  const [redrafting, setRedrafting] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const phone = t.layout === 'phone';
+  const desktop = t.layout === 'desktop';
+
+  const refresh = () => {
+    void qc.invalidateQueries(trpc.plans.pathFilter());
+    void qc.invalidateQueries(trpc.readiness.pathFilter());
+  };
+  /** A change refused because the draft moved on: show the latest instead. */
+  const refusedAsStale = (e: unknown) => {
+    const code = errorCode(e);
+    return code === 'changedElsewhere' || code === 'noLongerValid' || code === 'drafting';
+  };
+
+  const edit = useMutation(
+    trpc.plans.editSection.mutationOptions({
+      onSuccess: () => {
+        setEditing(null);
+        toast.success(t.m.plans.saved);
+        refresh();
+      },
+      onError: (e) => {
+        if (refusedAsStale(e)) {
+          setEditing(null);
+          toast.error(planErrorText(t.m, e));
+          refresh();
+        } else setEditError(planErrorText(t.m, e));
+      },
+    }),
+  );
+  const approve = useMutation(
+    trpc.plans.approve.mutationOptions({
+      onSuccess: () => {
+        setApproving(null);
+        toast.success(interpolate(t.m.plans.approved, { plan: kind ? t.m.planKinds[kind] : '' }));
+        refresh();
+        void qc.invalidateQueries(trpc.plan.pathFilter());
+        void qc.invalidateQueries(trpc.kickoff.pathFilter());
+      },
+      onError: (e) => {
+        setApproving(null);
+        toast.error(planErrorText(t.m, e));
+        refresh();
+      },
+    }),
+  );
+  const newVersion = useMutation(
+    trpc.plans.newVersion.mutationOptions({
+      onSuccess: () => {
+        router.setParams({ version: undefined });
+        refresh();
+      },
+      onError: (e) => toast.error(planErrorText(t.m, e)),
+    }),
+  );
+  const draft = useMutation(
+    trpc.plans.draft.mutationOptions({
+      onSuccess: (result) => {
+        setRedrafting(false);
+        router.setParams({ version: undefined });
+        toast.success(result.deputy ? t.m.plans.draftStarted : t.m.plans.draftedNoDeputy);
+        refresh();
+      },
+      onError: (e) => toast.error(planErrorText(t.m, e)),
+    }),
+  );
+
+  const back = (
+    <View style={{ alignSelf: 'flex-start', marginBottom: space[2] }}>
+      <Button label={t.m.plans.title} icon={ArrowLeftIcon} iconDirectional variant="quiet" size="small" onPress={() => router.navigate('/plans')} />
+    </View>
+  );
+
+  if (!kind) {
+    return (
+      <>
+        {back}
+        <EmptyState icon={ScrollIcon} title={t.m.common.notFound} body={t.m.plans.subtitle} />
+      </>
+    );
+  }
+  const planName = t.m.planKinds[kind];
+  if (page.isPending) return <PageSkeleton rows={4} />;
+  if (!page.data) {
+    if (errorCode(page.error) === 'notAllowed' || errorCode(page.error) === 'FORBIDDEN') {
+      return (
+        <>
+          {back}
+          <EmptyState icon={LockSimpleIcon} title={t.m.plans.notSharedTitle} body={t.m.plans.notSharedBody} />
+        </>
+      );
+    }
+    return <ErrorState onRetry={() => void page.refetch()} detail={page.error?.message} />;
+  }
+  const data = page.data;
+  const header = <PageHeader title={planName} subtitle={t.m.planKindSummaries[kind]} />;
+  const draftSheet = (
+    <DraftSheet
+      open={redrafting}
+      title={data.version ? interpolate(t.m.plans.redraftTitle, { plan: planName }) : t.m.plans.draftOne}
+      body={data.version ? t.m.plans.redraftBody : t.m.plans.draftAllWhy}
+      confirmLabel={data.version ? t.m.plans.redraft : t.m.plans.draftOne}
+      busy={draft.isPending}
+      onClose={() => setRedrafting(false)}
+      onConfirm={(language) => project && draft.mutate({ projectId: project.id, kinds: [kind], language })}
+    />
+  );
+
+  if (!data.version) {
+    return (
+      <>
+        {back}
+        {header}
+        {data.canManage ? (
+          <EmptyState icon={ScrollIcon} title={t.m.plans.statuses.none} body={t.m.plans.draftAllWhy} action={{ label: t.m.plans.draftOne, onPress: () => setRedrafting(true) }} />
+        ) : (
+          <EmptyState icon={ScrollIcon} title={t.m.plans.hiddenTitle} body={t.m.plans.hiddenBody} />
+        )}
+        {draftSheet}
+      </>
+    );
+  }
+
+  const version: PlanVersion = data.version;
+  const review = data.review;
+  const drafting = isRunning(data.draftRun?.status);
+  const reviewRunning = isRunning(review?.status);
+  const isDraft = version.status === 'draft';
+  const editable = data.canManage && isDraft && version.isCurrent && !drafting;
+  const openPoints = review ? data.points.filter((p) => p.response === 'open') : [];
+  const defaultId = data.canManage
+    ? (data.versions.find((v) => v.status === 'draft') ?? data.versions.find((v) => v.status === 'approved'))?.id
+    : data.versions.find((v) => v.status === 'approved')?.id;
+  const viewingOther = Boolean(params.version) && version.id !== defaultId;
+  const status = isDraft ? (data.versions.some((v) => v.status === 'approved') ? 'changes' : 'draft') : version.status === 'approved' ? 'approved' : 'none';
+
+  const blockedReason = drafting
+    ? t.m.plans.errors.drafting
+    : reviewRunning
+      ? t.m.plans.errors.reviewRunning
+      : openPoints.length > 0
+        ? pluralise(t.locale, t.m.plans.approveBlocked, openPoints.length)
+        : null;
+  const approveMode: ApproveMode = !review ? 'unchallenged' : review.stale ? 'stale' : 'normal';
+  const approveBody = [
+    interpolate(t.m.plans.approveBody, { number: formatNumber(t.locale, version.number), plan: planName }),
+    kind === 'schedule' ? t.m.plans.approveScheduleBody : null,
+    approving === 'unchallenged' ? t.m.plans.approveUnchallenged : approving === 'stale' ? t.m.secondOpinion.stale : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const statusCard = (
+    <Card padding={phone ? space[4] : space[5]}>
+      <View style={{ gap: space[4] }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+          <View style={{ flex: 1 }}>
+            <PlanStatus status={version.status === 'superseded' ? 'none' : status} />
+          </View>
+          <Text variant="footnote" tone="muted" tabular>
+            {interpolate(t.m.plans.version, { number: formatNumber(t.locale, version.number) })}
+          </Text>
+        </View>
+        {version.status === 'superseded' ? (
+          <Text variant="footnote" tone="muted">
+            {t.m.plans.versionStatuses.superseded}
+          </Text>
+        ) : null}
+        <Text variant="footnote" tone="muted">
+          {version.approvedAt
+            ? interpolate(t.m.plans.approvedOn, { date: formatDate(t.locale, version.approvedAt), name: version.approvedBy ?? '' })
+            : interpolate(t.m.plans.updatedOn, { date: formatDate(t.locale, version.updatedAt) })}
+        </Text>
+        {data.canManage && isDraft && version.isCurrent ? (
+          data.canApprove ? (
+            <View style={{ gap: space[2] }}>
+              <Button
+                label={t.m.plans.approve}
+                icon={SealCheckIcon}
+                variant="primary"
+                block
+                disabled={blockedReason !== null}
+                onPress={() => setApproving(approveMode)}
+              />
+              {blockedReason ? (
+                <Text variant="footnote" tone="muted">
+                  {blockedReason}
+                </Text>
+              ) : approveMode === 'unchallenged' ? (
+                <Text variant="footnote" tone="muted">
+                  {t.m.plans.approveUnchallenged}
+                </Text>
+              ) : null}
+            </View>
+          ) : (
+            <Text variant="footnote" tone="muted">
+              {t.m.plans.approverOnly}
+            </Text>
+          )
+        ) : null}
+        {data.canManage && version.status === 'approved' && data.documentId && !data.versions.some((v) => v.status === 'draft') ? (
+          <View style={{ gap: space[2] }}>
+            <Button label={t.m.plans.newVersion} variant="primary" block loading={newVersion.isPending} onPress={() => data.documentId && newVersion.mutate({ documentId: data.documentId })} />
+            <Text variant="footnote" tone="muted">
+              {t.m.plans.newVersionBody}
+            </Text>
+          </View>
+        ) : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+          <Button label={t.m.plans.export} icon={DownloadSimpleIcon} size="small" onPress={() => setExporting(true)} />
+          {data.canManage && version.isCurrent && !drafting ? <Button label={t.m.plans.redraft} size="small" variant="quiet" onPress={() => setRedrafting(true)} /> : null}
+        </View>
+        <Versions page={data} shownId={version.id} onShow={(id) => router.setParams({ version: id === defaultId ? undefined : id })} />
+      </View>
+    </Card>
+  );
+
+  const sections = sectionsOf(kind);
+  const planDocument = (
+    <Card padding={phone ? space[4] : desktop ? space[8] : space[6]}>
+      <View style={{ gap: space[6] }}>
+        {sections.map((def, i) => {
+          const value: SectionValue = version.content.sections[def.key] ?? emptySection(def);
+          return (
+            <View key={def.key} style={{ gap: space[6] }}>
+              {i > 0 ? <Divider /> : null}
+              <SectionView
+                kind={kind}
+                def={def}
+                value={value}
+                openPoints={openPoints.filter((p) => p.section === def.key).length}
+                onEdit={
+                  editable
+                    ? () => {
+                        setEditError(null);
+                        setEditing(def);
+                      }
+                    : null
+                }
+              />
+            </View>
+          );
+        })}
+      </View>
+    </Card>
+  );
+
+  const secondOpinion =
+    data.canManage && isDraft && version.isCurrent ? (
+      <SecondOpinion kind={kind} versionId={version.id} review={review} points={data.points} canAsk={!drafting} canAnswer />
+    ) : null;
+
+  const notices = (
+    <View style={{ gap: space[3] }}>
+      {viewingOther ? (
+        <Notice action={<Button label={t.m.plans.backToCurrent} size="small" onPress={() => router.setParams({ version: undefined })} />}>
+          {interpolate(t.m.plans.viewing, { number: formatNumber(t.locale, version.number) })}
+        </Notice>
+      ) : null}
+      {drafting ? (
+        <Notice tone="deputy" busy>
+          {t.m.plans.draftingBody}
+        </Notice>
+      ) : null}
+      {data.draftRun?.status === 'failed' ? <Notice tone="warning">{`${t.m.plans.draftFailed} ${runErrorText(t.m, data.draftRun.errorCode)}`}</Notice> : null}
+      {data.draftRun?.handWritten && data.draftRun.status === 'succeeded' ? <HandWrittenNote /> : null}
+      {!data.canManage ? <Notice>{t.m.plans.readOnly}</Notice> : null}
+    </View>
+  );
+
+  return (
+    <View>
+      {back}
+      {header}
+      <View style={{ marginBottom: space[5] }}>{notices}</View>
+      {desktop ? (
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[6] }}>
+          <View style={{ flex: 1, minWidth: 0 }}>{planDocument}</View>
+          <View style={{ width: 380, gap: space[5] }}>
+            {statusCard}
+            {secondOpinion}
+          </View>
+        </View>
+      ) : (
+        <View style={{ gap: space[5] }}>
+          {statusCard}
+          {planDocument}
+          {secondOpinion}
+        </View>
+      )}
+      <SectionEditor
+        kind={kind}
+        def={editing}
+        value={editing ? (version.content.sections[editing.key] ?? emptySection(editing)) : null}
+        people={data.people}
+        busy={edit.isPending}
+        error={editError}
+        onClose={() => setEditing(null)}
+        onSave={(value) => editing && edit.mutate({ versionId: version.id, rowVersion: version.rowVersion, section: editing.key, value })}
+      />
+      <ConfirmDialog
+        open={approving !== null}
+        title={interpolate(t.m.plans.approveTitle, { plan: planName })}
+        body={approveBody}
+        confirmLabel={approving === 'unchallenged' ? t.m.plans.approveAnyway : approving === 'stale' ? t.m.plans.approveAsIs : t.m.plans.approve}
+        busy={approve.isPending}
+        onCancel={() => setApproving(null)}
+        onConfirm={() => approving && approve.mutate({ versionId: version.id, rowVersion: version.rowVersion, withoutReview: approving !== 'normal' })}
+      />
+      <ExportSheet open={exporting} plan={planName} versionId={version.id} onClose={() => setExporting(false)} />
+      {draftSheet}
+    </View>
+  );
+}
