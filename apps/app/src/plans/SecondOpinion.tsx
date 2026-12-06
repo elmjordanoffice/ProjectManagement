@@ -63,6 +63,7 @@ function PointView({ kind, point, canAnswer, busy, onAnswer }: { kind: PlanKind;
           <Part label={s.usually} text={point.usually} />
           <Part label={s.fix} text={point.fix} />
           <RefChips refs={point.refs} />
+          {point.unverified.length > 0 ? <Notice tone="warning">{interpolate(s.unverified, { values: point.unverified.join(t.locale === 'ar' ? '، ' : ', ') })}</Notice> : null}
         </View>
       )}
       {point.response !== 'open' ? (

@@ -7,6 +7,7 @@ import { radius, space } from '@almodeer/tokens';
 import { formatDate, formatNumber, interpolate } from '@almodeer/i18n';
 import { LIMITS, type ClientEmail, type KickoffOutline, type KickoffSlide } from '@almodeer/domain';
 import { errorCode, useTRPC } from '../lib/trpc';
+import { usePlanLive } from '../plan/data';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import {
@@ -229,17 +230,26 @@ export default function KickoffScreen() {
   const router = useRouter();
   const { project } = useSession();
   const state = useKickoff();
+  // The charter's approval and the other manager's edits show here without a reload.
+  usePlanLive();
   const phone = t.layout === 'phone';
   const [editingOutline, setEditingOutline] = useState<KickoffSlide[] | null>(null);
   const [editingEmail, setEditingEmail] = useState<{ subject: string; body: string } | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const [confirmSent, setConfirmSent] = useState(false);
+  const [redrafting, setRedrafting] = useState<'kickoff_outline' | 'client_email' | null>(null);
   const refresh = () => void qc.invalidateQueries(trpc.kickoff.pathFilter());
 
   const draft = useMutation(
     trpc.kickoff.draft.mutationOptions({
-      onSuccess: refresh,
-      onError: (e) => toast.error(planErrorText(t.m, e)),
+      onSuccess: () => {
+        setRedrafting(null);
+        refresh();
+      },
+      onError: (e) => {
+        setRedrafting(null);
+        toast.error(planErrorText(t.m, e));
+      },
     }),
   );
   const edit = useMutation(
@@ -304,6 +314,12 @@ export default function KickoffScreen() {
     toast.success(k.copied);
   };
   const startDraft = (kind: 'kickoff_outline' | 'client_email') => project && draft.mutate({ projectId: project.id, kind });
+  // Deputy's new draft replaces the old one in place, edits included, and no earlier copy is kept,
+  // so a draft that exists is replaced only once the manager says so.
+  const askToDraft = (kind: 'kickoff_outline' | 'client_email') => {
+    if ((kind === 'kickoff_outline' ? outline : email).draft) setRedrafting(kind);
+    else startDraft(kind);
+  };
   const saveOutline = () => {
     if (!editingOutline || !outline.draft?.outline || !project) return;
     const slides = editingOutline
@@ -334,7 +350,7 @@ export default function KickoffScreen() {
       canDraft={canDraft}
       canMarkSent={false}
       drafting={draft.isPending && draft.variables?.kind === 'kickoff_outline'}
-      onDraft={() => startDraft('kickoff_outline')}
+      onDraft={() => askToDraft('kickoff_outline')}
       onEdit={() => {
         setEditError(null);
         setEditingOutline(outline.draft?.outline?.slides ?? []);
@@ -351,7 +367,7 @@ export default function KickoffScreen() {
       canDraft={canDraft}
       canMarkSent={data.canMarkSent}
       drafting={draft.isPending && draft.variables?.kind === 'client_email'}
-      onDraft={() => startDraft('client_email')}
+      onDraft={() => askToDraft('client_email')}
       onEdit={() => {
         setEditError(null);
         setEditingEmail(email.draft?.email ? { subject: email.draft.email.subject, body: email.draft.email.body } : null);
@@ -425,6 +441,16 @@ export default function KickoffScreen() {
         busy={markSent.isPending}
         onCancel={() => setConfirmSent(false)}
         onConfirm={() => email.draft && project && markSent.mutate({ projectId: project.id, rowVersion: email.draft.rowVersion })}
+      />
+      <ConfirmDialog
+        open={redrafting !== null}
+        title={redrafting === 'client_email' ? k.redraftEmailTitle : k.redraftOutlineTitle}
+        body={k.redraftBody}
+        confirmLabel={k.redraft}
+        destructive
+        busy={draft.isPending}
+        onCancel={() => setRedrafting(null)}
+        onConfirm={() => redrafting && startDraft(redrafting)}
       />
     </View>
   );

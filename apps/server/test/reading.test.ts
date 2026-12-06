@@ -8,13 +8,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AiError, type AiSetup } from '@almodeer/ai';
-import { createPool, DEMO } from '@almodeer/db';
+import { createDb, createPool, DEMO } from '@almodeer/db';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { roleUrl } from '../../../packages/db/scripts/env';
 import { createApp, ORG_HEADER } from '../src/app';
 import { loadEnv } from '../src/env';
 import { LINK_LIFETIME_MS, LocalEncryptedStore, signFileLink, verifyFileLink } from '../src/files';
 import { titleFromFileName } from '../src/uploads';
+import { Worker } from '../src/worker';
 import { DEMO_ANSWERS, FixtureProvider } from './fixture-provider';
 import { baseEnv, client as clientFor, code, message, signIn as signInTo } from './helpers';
 
@@ -127,6 +128,23 @@ describe('uploading and parsing', () => {
     const res = await upload(layla, fixture('contract-en.pdf'), 'again.pdf');
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: 'duplicate', documentId: uploaded });
+  });
+
+  it('a file whose processing failed can be added again, and is processed afresh', async () => {
+    const first = await upload(layla, fixture('contract-ar.pdf'), 'عقد.pdf');
+    const { id } = (await first.json()) as { id: string };
+    // Every attempt failed, as when the file store was out of reach: the worker gave up.
+    await owner.query("update job set status = 'failed', last_error = 'internal' where subject_id = $1", [id]);
+    await owner.query("update source_document set status = 'failed' where id = $1", [id]);
+
+    const again = await upload(layla, fixture('contract-ar.pdf'), 'عقد.pdf');
+    expect(again.status).toBe(201);
+    expect(await again.json()).toEqual({ id });
+    let docs = await api(layla).projects.documents.query({ projectId: DEMO.project });
+    expect(docs.filter((d) => d.title === 'عقد')).toMatchObject([{ id, status: 'uploaded' }]);
+    await built.worker.drain();
+    docs = await api(layla).projects.documents.query({ projectId: DEMO.project });
+    expect(docs.find((d) => d.id === id)).toMatchObject({ status: 'parsed', language: 'ar' });
   });
 
   it('a scan is refused with the pages that are images', async () => {
@@ -361,5 +379,114 @@ describe('when the AI fails', () => {
     expect(state.run).toMatchObject({ id: runId, status: 'failed', errorCode: 'refused' });
     // The last completed reading is still the one shown.
     expect((await api(layla).reading.items.query({ projectId: DEMO.project })).length).toBe(4);
+  });
+});
+
+describe('while a reading runs', () => {
+  const items = () => api(layla).reading.items.query({ projectId: DEMO.project });
+  const files = new LocalEncryptedStore(baseEnv.FILE_STORAGE_DIR, baseEnv.FILE_ENCRYPTION_KEY);
+  const worker = (leaseSeconds?: number) => new Worker(createDb(pools.app), files, () => ai, undefined, leaseSeconds);
+
+  it('decisions made while a new reading runs are kept in it, and the reading it replaced takes no more', async () => {
+    provider.failures = [];
+    const real = provider.complete.bind(provider);
+    const before = await items();
+    const deliverable = before.find((i) => i.kind === 'deliverable')!;
+    const milestone = before.find((i) => i.kind === 'milestone')!;
+    expect([deliverable.reviewStatus, milestone.reviewStatus]).toEqual(['confirmed', 'proposed']);
+    const [finding] = await api(layla).reading.findings.query({ projectId: DEMO.project });
+    const [question] = await api(layla).reading.questions.query({ projectId: DEMO.project });
+
+    let corrected = 0;
+    provider.complete = async (request) => {
+      if (request.task === 'ask_questions' && !corrected) {
+        // The new reading's facts are stored; the PM is still reviewing the reading on screen.
+        corrected = (await api(layla).reading.review.mutate({ action: 'correct', itemId: milestone.id, version: milestone.version, fields: { ...milestone.fields, date: '2027-06-15' } })).version;
+        await api(layla).reading.review.mutate({ action: 'reopen', itemId: deliverable.id, version: deliverable.version });
+      }
+      return real(request);
+    };
+    try {
+      await api(layla).reading.start.mutate({ projectId: DEMO.project });
+      await built.worker.drain();
+    } finally {
+      provider.complete = real;
+    }
+
+    const after = await items();
+    expect(after.map((i) => i.id).filter((id) => before.some((b) => b.id === id))).toEqual([]);
+    expect(after.map((i) => [i.kind, i.reviewStatus])).toEqual([
+      ['deliverable', 'proposed'],
+      ['milestone', 'corrected'],
+      ['payment_term', 'confirmed'],
+      ['obligation', 'rejected'],
+    ]);
+    expect(after.find((i) => i.kind === 'milestone')).toMatchObject({ fields: { date: '2027-06-15' }, extractedFields: { date: '2027-06-22' } });
+    // Carried decisions are already in the audit trail, on the facts they were made on.
+    expect((await owner.query('select count(*)::int as n from audit_event where subject_id = any($1)', [after.map((i) => i.id)])).rows[0].n).toBe(0);
+
+    // A screen still showing the replaced reading is told it changed, rather than saving into it.
+    const stale = (e: unknown) => code(e) === 'CONFLICT' && message(e) === 'changedElsewhere';
+    await expect(api(layla).reading.review.mutate({ action: 'confirm', itemId: milestone.id, version: corrected })).rejects.toSatisfy(stale);
+    await expect(api(layla).reading.setFinding.mutate({ findingId: finding!.id, version: finding!.version, status: 'dismissed' })).rejects.toSatisfy(stale);
+    await expect(api(layla).reading.setQuestion.mutate({ questionId: question!.id, version: question!.version, status: 'dismissed' })).rejects.toSatisfy(stale);
+  });
+
+  it('a long reading keeps its worker: the lease is renewed while it runs', async () => {
+    const real = provider.complete.bind(provider);
+    let runId = '';
+    const seen: unknown[] = [];
+    provider.complete = async (request) => {
+      if (request.task === 'extract_contract' && seen.length === 0) {
+        // The model takes longer than the whole lease.
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        seen.push((await owner.query('select locked_until > now() as held from job where subject_id = $1', [runId])).rows[0].held);
+        seen.push(await built.worker.runOnce());
+      }
+      return real(request);
+    };
+    try {
+      ({ runId } = await api(layla).reading.start.mutate({ projectId: DEMO.project }));
+      await worker(2).runOnce();
+    } finally {
+      provider.complete = real;
+    }
+    // Still held, so another worker found nothing to take.
+    expect(seen).toEqual([true, false]);
+    expect((await owner.query('select status, attempts from job where subject_id = $1', [runId])).rows[0]).toEqual({ status: 'done', attempts: 1 });
+  });
+
+  it('a worker whose lease ran out stores nothing twice, and leaves the job to the worker that took it', async () => {
+    const real = provider.complete.bind(provider);
+    let runId = '';
+    let stalled = false;
+    provider.calls = [];
+    provider.complete = async (request) => {
+      if (request.task === 'extract_contract' && !stalled) {
+        stalled = true;
+        // The first worker is still waiting for the model when its lease runs out; a second worker takes the job and reads it all.
+        await owner.query("update job set locked_until = now() - interval '1 second' where subject_id = $1", [runId]);
+        await built.worker.drain();
+      }
+      return real(request);
+    };
+    try {
+      ({ runId } = await api(layla).reading.start.mutate({ projectId: DEMO.project }));
+      await worker().runOnce();
+    } finally {
+      provider.complete = real;
+    }
+    // The second worker's three steps, then the first worker's answer, which is dropped: nothing after it is asked twice.
+    expect(provider.calls).toEqual(['extract_contract', 'find_issues', 'ask_questions', 'extract_contract']);
+    const counts = (
+      await owner.query(
+        `select (select count(*)::int from contract_item where run_id = $1) as items, (select count(*)::int from finding where run_id = $1) as findings,
+                (select count(*)::int from question where run_id = $1) as questions`,
+        [runId],
+      )
+    ).rows[0];
+    expect(counts).toEqual({ items: 4, findings: 1, questions: 1 });
+    expect((await owner.query('select status, step from extraction_run where id = $1', [runId])).rows[0]).toEqual({ status: 'succeeded', step: 'done' });
+    expect((await owner.query('select status, attempts from job where subject_id = $1', [runId])).rows[0]).toEqual({ status: 'done', attempts: 2 });
   });
 });

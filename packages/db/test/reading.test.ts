@@ -155,6 +155,30 @@ describe('writing readings and reviews', () => {
     });
   });
 
+  it('decisions carried into a reading that has not finished are not audited again', async () => {
+    const run = '01a2309f-0000-7000-8000-0000000000a6';
+    const item = '01a2309f-0000-7000-8000-0000000000a7';
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      await q("insert into extraction_run (id, org_id, project_id, document_ids, language, status, step, requested_by) values ($1, $2, $3, $4, 'en', 'running', 'questions', $5)", [
+        run,
+        DEMO.org,
+        DEMO.project,
+        [DEMO.docContract],
+        U.layla.id,
+      ]);
+      await q(
+        "insert into contract_item (id, org_id, project_id, run_id, kind, fields, origin) values ($1, $2, $3, $4, 'obligation', '{\"description\": \"Report progress\"}', 'extracted')",
+        [item, DEMO.org, DEMO.project, run],
+      );
+      await q("update contract_item set review_status = 'confirmed', reviewed_by = $1, reviewed_at = now() - interval '1 day' where id = $2", [U.layla.id, item]);
+      await q("update extraction_run set status = 'succeeded', step = 'done', finished_at = now() where id = $1", [run]);
+      // Once the reading has finished, a decision on its fact is the PM's, and is audited.
+      await q("update contract_item set review_status = 'proposed', reviewed_by = null, reviewed_at = null where id = $1", [item]);
+      await actAs(q, U.faris.id);
+      expect((await q('select action from audit_event where subject_id = $1', [item])).map((a) => a.action)).toEqual(['contract_item.reopen']);
+    });
+  });
+
   it('the database keeps review states consistent', async () => {
     const bad = [
       "review_status = 'rejected', reviewed_at = now()",
@@ -249,11 +273,11 @@ describe('the job queue', () => {
       expect(claimed.map((j) => [j.id, j.kind, j.requested_by, j.attempts])).toEqual([['01a2309f-0000-7000-8000-0000000000b2', 'parse_document', U.layla.id, 1]]);
       expect(await app.commitAs(null, null, (q) => q('select * from app.claim_job(60)'))).toEqual([]);
 
-      await app.commitAs(null, null, (q) => q("select app.finish_job($1, 'retry', 'ai.unavailable', 0)", ['01a2309f-0000-7000-8000-0000000000b2']));
+      await app.commitAs(null, null, (q) => q("select app.finish_job($1, 1, 'retry', 'ai.unavailable', 0)", ['01a2309f-0000-7000-8000-0000000000b2']));
       const again = await app.commitAs(null, null, (q) => q('select * from app.claim_job(60)'));
       expect(again.map((j) => j.attempts)).toEqual([2]);
 
-      await app.commitAs(null, null, (q) => q("select app.finish_job($1, 'done', null, null)", ['01a2309f-0000-7000-8000-0000000000b2']));
+      await app.commitAs(null, null, (q) => q("select app.finish_job($1, 2, 'done', null, null)", ['01a2309f-0000-7000-8000-0000000000b2']));
       expect(await app.commitAs(null, null, (q) => q('select * from app.claim_job(60)'))).toEqual([]);
     } finally {
       await owner.commitAs(null, null, (q) => q("delete from job where id = '01a2309f-0000-7000-8000-0000000000b2'"));
@@ -273,6 +297,35 @@ describe('the job queue', () => {
     try {
       const claimed = await app.commitAs(null, null, (q) => q('select * from app.claim_job(60)'));
       expect(claimed.map((j) => [j.id, j.attempts])).toEqual([[id, 2]]);
+    } finally {
+      await owner.commitAs(null, null, (q) => q('delete from job where id = $1', [id]));
+    }
+  });
+
+  it('a running job keeps its lease while its worker renews it, and only that worker can end it', async () => {
+    const id = '01a2309f-0000-7000-8000-0000000000b4';
+    await owner.commitAs(null, null, (q) =>
+      q("insert into job (id, org_id, kind, subject_id, requested_by, status, attempts, locked_until) values ($1, $2, 'parse_document', $3, $4, 'running', 1, now() - interval '1 second')", [
+        id,
+        DEMO.org,
+        DEMO.docContract,
+        U.layla.id,
+      ]),
+    );
+    const job = () => owner.as(null, null, async (q) => (await q('select status, attempts, locked_until > now() as held from job where id = $1', [id]))[0]);
+    try {
+      // The first worker stalled past its lease, and a second worker took the job.
+      expect((await app.commitAs(null, null, (q) => q('select * from app.claim_job(60)'))).map((j) => j.attempts)).toEqual([2]);
+      // The first worker can neither keep nor end it; the second keeps it as long as it renews.
+      expect(await app.commitAs(null, null, (q) => q('select app.renew_job($1, 1, 600) as held', [id]))).toEqual([{ held: false }]);
+      expect(await app.commitAs(null, null, (q) => q("select app.finish_job($1, 1, 'done', null, null) as ended", [id]))).toEqual([{ ended: false }]);
+      expect(await job()).toEqual({ status: 'running', attempts: 2, held: true });
+      await owner.commitAs(null, null, (q) => q("update job set locked_until = now() + interval '1 second' where id = $1", [id]));
+      expect(await app.commitAs(null, null, (q) => q('select app.renew_job($1, 2, 600) as held', [id]))).toEqual([{ held: true }]);
+      expect(await owner.as(null, null, async (q) => (await q("select locked_until > now() + interval '5 minutes' as renewed from job where id = $1", [id]))[0])).toEqual({ renewed: true });
+      expect(await app.commitAs(null, null, (q) => q('select * from app.claim_job(60)'))).toEqual([]);
+      expect(await app.commitAs(null, null, (q) => q("select app.finish_job($1, 2, 'done', null, null) as ended", [id]))).toEqual([{ ended: true }]);
+      expect(await job()).toMatchObject({ status: 'done', attempts: 2 });
     } finally {
       await owner.commitAs(null, null, (q) => q('delete from job where id = $1', [id]));
     }

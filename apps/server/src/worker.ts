@@ -10,7 +10,11 @@ import { MAX_ATTEMPTS, backoff, failRun, markParseFailed, runParse, runReading, 
 import { failPlanRun, runPlanJob } from './plans/jobs';
 import { failDailyJob, runDailyJob } from './commitments/jobs';
 
-/** Longer than the longest step (a full extraction can take several minutes), so a live job keeps its lease. */
+/**
+ * How long a job stays with a worker that has stopped renewing its lease. A running job renews its
+ * lease every quarter of it, so a long reading keeps its worker, and a job whose worker stopped is
+ * claimed again once the lease runs out.
+ */
 const LEASE_SECONDS = 20 * 60;
 const IDLE_MS = 2000;
 
@@ -25,7 +29,15 @@ export class Worker {
     private readonly ai: () => AiSetup,
     /** The pinned date in development and tests (ALMODEER_TODAY), which plans read milestones against. */
     private readonly today?: string,
+    /** Tests shorten the lease to see it renewed. */
+    private readonly leaseSeconds = LEASE_SECONDS,
   ) {}
+
+  /** Extends the lease on a job this worker holds. Returns whether it still holds the job: false once another worker has claimed it. */
+  private async renew(job: ClaimedJob): Promise<boolean> {
+    const rows = (await this.db.execute<{ held: boolean }>(sql`select app.renew_job(${job.id}, ${job.attempts}, ${this.leaseSeconds}) as held`)).rows;
+    return rows[0]?.held === true;
+  }
 
   private run(job: ClaimedJob): Promise<JobOutcome> {
     switch (job.kind) {
@@ -51,19 +63,29 @@ export class Worker {
 
   /** Runs the next job, if there is one. Returns whether a job ran. */
   async runOnce(): Promise<boolean> {
-    const job = (await this.db.execute<ClaimedJob>(sql`select * from app.claim_job(${LEASE_SECONDS})`)).rows[0];
+    const job = (await this.db.execute<ClaimedJob>(sql`select * from app.claim_job(${this.leaseSeconds})`)).rows[0];
     if (!job) return false;
+    const heartbeat = setInterval(() => {
+      this.renew(job).catch(() => log('warn', 'job.renew_failed', { kind: job.kind, job: job.id }));
+    }, (this.leaseSeconds * 1000) / 4);
     let outcome: JobOutcome;
     try {
       outcome = await this.run(job);
     } catch (error) {
       log('error', 'job.error', { kind: job.kind, job: job.id, error: error instanceof Error ? error.name : 'unknown' });
       outcome = job.attempts < MAX_ATTEMPTS ? { outcome: 'retry', error: 'internal', delaySeconds: backoff(job.attempts) } : { outcome: 'failed', error: 'internal' };
+    } finally {
+      clearInterval(heartbeat);
+    }
+    // A worker whose lease ran out, and whose job another worker took, leaves the job to that worker.
+    if (!(await this.renew(job))) {
+      log('warn', 'job.lost', { kind: job.kind, job: job.id, attempts: job.attempts });
+      return true;
     }
     if (outcome.outcome === 'failed' && outcome.error === 'internal') await this.giveUp(job);
     const error = outcome.outcome === 'done' ? null : outcome.error;
     const delay = outcome.outcome === 'retry' ? outcome.delaySeconds : null;
-    await this.db.execute(sql`select app.finish_job(${job.id}, ${outcome.outcome}, ${error}, ${delay})`);
+    await this.db.execute(sql`select app.finish_job(${job.id}, ${job.attempts}, ${outcome.outcome}, ${error}, ${delay})`);
     log('info', 'job.finish', { kind: job.kind, job: job.id, outcome: outcome.outcome, error, attempts: job.attempts });
     return true;
   }

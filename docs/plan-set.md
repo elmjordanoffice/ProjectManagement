@@ -45,7 +45,8 @@ Every heading, explanation and template below is written in our own words (`docs
   - Deputy (with its reason, in at most two sentences);
   - or the manager.
 - **Facts come from code.** Sections that come from facts are composed by code (`packages/domain/src/planCompose.ts`), not written by the model. A plan drafted while Deputy is not set up still has all of them.
-- **Deputy cites by number.** Deputy refers to facts, answers and issues by the numbers they carry in its brief (F3, A1, G2). Code checks that each number exists. An entry with an unknown number loses that reference. An entry with a number or date that is not in its sources is marked for the manager to check.
+- **Acceptance goes to one deliverable.** A criterion the contract gives for a named deliverable goes to the deliverable with that exact name, or else to the closest name. A criterion that could belong to two deliverables goes to neither, so the check asks for acceptance instead of showing terms the contract gave another deliverable.
+- **Deputy cites by number.** Deputy refers to facts, answers and issues by the numbers they carry in its brief (F3, A1, G2). Code checks that each number exists. An entry with an unknown number loses that reference. An entry with a number or date, in its text or in Deputy's reason for it, that is not in its sources is marked for the manager to check. A point of the second opinion lists the numbers and dates that neither its sources nor the plan contain, for the manager to check before acting on it.
 - **Only confirmed facts are used.** These are facts the manager confirmed or corrected, and answers the manager gave. Deputy never sees an unreviewed fact.
 
 ## 4. Editing, versions and approval
@@ -55,7 +56,9 @@ Every heading, explanation and template below is written in our own words (`docs
   - A **draft** version is edited freely.
   - **Approving** it freezes it as an approved version. Editing an approved plan starts the next draft, and the approved version stays in force until the new one is approved.
 - **Who may do what.** The project manager approves; the co-manager edits. Team members and the sponsor read approved versions only.
-- **Approving the schedule** also saves a baseline of the Project plan, so later slips are measured against what was approved.
+- **What is approved is what was seen.** Approval names the version as the project manager saw it. An edit saved meanwhile, even one still being saved, makes the approval fail as a conflict, and the latest text is shown.
+- **Approving the schedule** also saves a baseline of the Project plan, so later slips are measured against what was approved. For the two to agree, the schedule is approved only while its milestones show the Project plan's contract and planned dates. When those dates have moved, the page says so, and "Update the milestones" copies them in again. Like any edit, that calls for a new second opinion, or a confirmation to approve without one.
+- **Live.** An open plan, the Charter and plans page and the kickoff drafts refresh when someone else edits, approves or answers, on the Project plan's live channel.
 
 ## 5. Second opinion
 
@@ -94,6 +97,7 @@ Every answer is kept with the version. Approving with a point still unanswered i
 - **Later stages are confirmed by the manager.** Their evidence arrives in later phases (commitments, decisions, reports), so until then the manager marks those items with a note.
 - **Not applying.** Any item can be marked as not applying, with a note. An item that is checked automatically cannot be marked ready by hand.
 - **What the evidence holds.** It is counts and approved plans only, read through one database function, so everyone on our side of the project sees the same readiness without seeing the contract. Client and vendor representatives do not see it: readiness is the manager's own checklist.
+- **When it does not load.** The Stages page says so and offers to try again. It never shows the checklist as if nothing were checked.
 - **Moving stage.** The project manager moves the project to the next stage from the Stages page. When items are still missing, the move asks for confirmation first.
 
 ## 7. Drafts for the kickoff
@@ -104,6 +108,8 @@ From Charter and plans, Deputy drafts two things:
 
 Both are drafts. Almodeer sends neither. The manager copies the email and sends it from their own mail. "Mark as sent" records that, which counts as raising the gaps with the client.
 
+Drafting one again replaces it, with any edits the manager made, and no earlier copy is kept, so Almodeer asks first.
+
 ## 8. Exports
 
 Each version exports to Word and to PDF, with headings in English or Arabic.
@@ -111,7 +117,8 @@ Each version exports to Word and to PDF, with headings in English or Arabic.
 - **Word.** Built with the `docx` library. Arabic paragraphs are right to left.
 - **PDF.** An HTML page printed by headless Chromium, which shapes Arabic correctly, with IBM Plex Sans Arabic embedded.
 - **Direction.** Each paragraph takes its direction from its own text, so English facts in an Arabic export read correctly.
-- **Downloads.** A download is a signed link valid for five minutes. It is issued after a permission check and checked again when used.
+- **Downloads.** A download is a signed link valid for five minutes. It is issued after a permission check and checked again when used. On the web the file is fetched before it is saved, so a link that fails shows a message and the plan stays open.
+- **The PDF printer.** One Chromium is kept for printing. If it stops, the next export starts a new one.
 
 ## 9. In tests
 

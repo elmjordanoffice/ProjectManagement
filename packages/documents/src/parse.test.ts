@@ -16,6 +16,7 @@ import {
   TableRow,
   TextRun,
 } from 'docx';
+import { strToU8, zipSync } from 'fflate';
 import type { TextItem } from 'pdfjs-dist/types/src/display/api';
 import { describe, expect, it } from 'vitest';
 import { dateAppears, findQuote, parseDocument, segment, visualToLogical, MAX_BYTES, type ParseResult, type ParsedDocument } from './index';
@@ -116,6 +117,13 @@ async function docx(children: (Paragraph | Table)[], numbering: NonNullable<Numb
   return new Uint8Array(await Packer.toBuffer(doc));
 }
 
+/** A Word file written by hand, for the page marks Word itself writes and the docx library does not. */
+function wordXml(body: string): Uint8Array {
+  const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`;
+  return zipSync({ 'word/document.xml': strToU8(xml) });
+}
+const pages = (doc: ParsedDocument) => doc.passages.map((p) => [p.clauseRef, p.pageStart, p.pageEnd]);
+
 describe('Word', () => {
   it('rebuilds automatic clause numbers, which are not stored as text', async () => {
     const bytes = await docx([
@@ -156,6 +164,49 @@ describe('Word', () => {
     const doc = parsed(await parseDocument(bytes));
     expect(doc.passages[0]).toMatchObject({ clauseRef: '1.1', pageStart: 1, text: 'The Client shall pay within thirty (30) days of receipt.' });
     expect(doc.passages[1]).toMatchObject({ clauseRef: '1.2', pageStart: 2 });
+    expect(doc.pageCount).toBe(2);
+  });
+
+  it('cites a clause that starts a page on that page, as Word marks it', async () => {
+    // Word marks where each page began when it last laid the document out, inside the first run on that page.
+    const bytes = wordXml(
+      [
+        '<w:p><w:r><w:t>1. The Supplier shall deliver the portal.</w:t></w:r></w:p>',
+        '<w:p><w:r><w:lastRenderedPageBreak/><w:t>2. The Client shall pay 30% of the fee on acceptance.</w:t></w:r></w:p>',
+        '<w:p><w:r><w:t>3. Either party may end this Agreement by notice, and the notice</w:t></w:r><w:r><w:lastRenderedPageBreak/><w:t xml:space="preserve"> takes effect after ninety days.</w:t></w:r></w:p>',
+        '<w:p><w:pPr><w:pageBreakBefore/></w:pPr><w:r><w:lastRenderedPageBreak/><w:t>4. The laws of the Kingdom govern this Agreement.</w:t></w:r></w:p>',
+        '<w:tbl><w:tr><w:tc><w:p><w:r><w:lastRenderedPageBreak/><w:t>Go-live</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>30%</w:t></w:r></w:p></w:tc></w:tr></w:tbl>',
+        '<w:sectPr/>',
+      ].join(''),
+    );
+    const doc = parsed(await parseDocument(bytes));
+    expect(pages(doc)).toEqual([
+      ['1', 1, 1],
+      ['2', 2, 2],
+      ['3', 2, 3],
+      ['4', 4, 5],
+    ]);
+    expect(doc.pageCount).toBe(5);
+  });
+
+  it('a continuous section break stays on the page; a new-page section starts the next one', async () => {
+    // As Word writes it: how a section starts is kept in that section's own properties, which close it.
+    const bytes = wordXml(
+      [
+        '<w:p><w:r><w:t>1. The Supplier shall deliver the portal.</w:t></w:r></w:p>',
+        '<w:p><w:pPr><w:sectPr><w:cols w:space="720"/></w:sectPr></w:pPr></w:p>',
+        '<w:p><w:r><w:t>2. The parties sign below.</w:t></w:r></w:p>',
+        '<w:p><w:pPr><w:sectPr><w:type w:val="continuous"/><w:cols w:num="2" w:space="720"/></w:sectPr></w:pPr></w:p>',
+        '<w:p><w:r><w:lastRenderedPageBreak/><w:t>3. Annex A lists the service levels.</w:t></w:r></w:p>',
+        '<w:sectPr><w:type w:val="nextPage"/></w:sectPr>',
+      ].join(''),
+    );
+    const doc = parsed(await parseDocument(bytes));
+    expect(pages(doc)).toEqual([
+      ['1', 1, 1],
+      ['2', 1, 1],
+      ['3', 2, 2],
+    ]);
     expect(doc.pageCount).toBe(2);
   });
 

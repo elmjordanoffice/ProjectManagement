@@ -11,6 +11,7 @@ import {
   Button,
   ConfirmDialog,
   DeputyStone,
+  ErrorState,
   Icon,
   IconButton,
   MenuItem,
@@ -203,7 +204,10 @@ export function ReadinessPanel({ stage, current }: { stage: Shown; current: Stag
     );
   }
   const data = readiness.data;
-  if (!data?.visible) {
+  // Without the server's answer there is nothing true to show. The guest list would show the project
+  // manager nothing checked and no way to mark or move, when readiness only failed to load.
+  if (!data) return <ErrorState onRetry={() => void readiness.refetch()} detail={readiness.error?.message} />;
+  if (!data.visible) {
     return (
       <View style={{ gap: space[5] }}>
         <StaticList stage={stage} />

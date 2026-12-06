@@ -1,7 +1,8 @@
 /**
  * Background work on documents (docs/architecture.md section 6). Each job acts as the person who
  * asked for it, under row-level security, and each step commits its results with the step it
- * reached, so a job that stops resumes from the last completed step.
+ * reached, so a job that stops resumes from the last completed step. A step is committed once: a
+ * worker that finishes a step another worker has already committed drops its results.
  */
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { parseDocument } from '@almodeer/documents';
@@ -190,52 +191,79 @@ async function recordStep(tx: Tx, runId: string, next: Step, model: string, effo
                        where id = ${runId}`);
 }
 
-interface PriorReview {
-  status: ReviewStatus;
-  fields: unknown;
-  rejectionReason: string | null;
-  note: string | null;
-  reviewedBy: string | null;
-  reviewedAt: Date | null;
+/** Raised inside a step's transaction when another worker committed the step first, so what this one stored is rolled back. */
+class StepTaken extends Error {}
+
+/**
+ * Commits a step's results with the step reached, if the run still stands at that step. Returns
+ * false when another worker committed it first (its lease had run out while this one still
+ * worked): the results are then dropped rather than stored twice.
+ */
+async function commitStep(db: Db, job: ClaimedJob, at: Step, store: (tx: Tx) => Promise<void>): Promise<boolean> {
+  try {
+    await withContext(db, asJob(job), async (tx) => {
+      // Locked, so two workers committing the same step take turns and the second sees the first's step.
+      const run = (await tx.execute<{ step: Step; status: string }>(sql`select step, status from extraction_run where id = ${job.subject_id} for update`)).rows[0];
+      if (run?.step !== at || (run.status !== 'queued' && run.status !== 'running')) throw new StepTaken();
+      await store(tx);
+    });
+    return true;
+  } catch (error) {
+    if (error instanceof StepTaken) return false;
+    throw error;
+  }
+}
+
+/** Where the run stands now: 'done' once it has finished or stopped. */
+async function stepNow(db: Db, job: ClaimedJob): Promise<Step> {
+  const run = await withContext(db, asJob(job), async (tx) => {
+    const rows = await tx.execute<{ step: Step; status: string }>(sql`select step, status from extraction_run where id = ${job.subject_id}`);
+    return rows.rows[0];
+  });
+  return !run || run.status === 'succeeded' || run.status === 'failed' ? 'done' : run.step;
+}
+
+async function storeItems(tx: Tx, job: ClaimedJob, run: RunRow, items: VerifiedItem[], answerDocs: Set<string>) {
+  for (const [i, item] of items.entries()) {
+    const id = (await tx.execute<{ id: string }>(sql`select app.uuidv7() as id`)).rows[0]!.id;
+    const origin = item.citations.some((c) => answerDocs.has(c.documentId)) ? 'answered' : 'extracted';
+    await tx.execute(sql`insert into contract_item (id, org_id, project_id, run_id, kind, ordinal, fields, origin, needs_confirmation)
+                         values (${id}, ${job.org_id}, ${run.project_id}, ${job.subject_id}, ${item.kind}, ${i}, ${JSON.stringify(item.fields)}::jsonb, ${origin}, ${item.needsConfirmation})`);
+    await insertCitations(tx, job, run.project_id, 'contract_item', id, item.citations);
+  }
 }
 
 /**
- * The PM's decisions on the project's previous reading, by what was read. Reading again (after
- * answering questions, say) keeps every decision whose item is read the same way again.
+ * Carries the PM's decisions on the project's previous reading into this one, by what was read:
+ * reading again (after answering questions, say) keeps every decision whose fact is read the same
+ * way again. It runs in the transaction that finishes the reading, so decisions made while the
+ * reading ran are kept too. The previous reading's facts are locked first: a decision being saved
+ * on one of them is waited for, and one made after this reading replaces it is refused
+ * (reading.review), because no screen shows the previous reading any more.
  */
-async function priorReviews(tx: Tx, projectId: string, runId: string): Promise<Map<string, PriorReview>> {
-  const rows = (
+async function carryReviews(tx: Tx, projectId: string, runId: string): Promise<void> {
+  const prior = (
     await tx.execute<{
       kind: ContractItemKind; read: unknown; fields: unknown; review_status: ReviewStatus; rejection_reason: string | null;
       review_note: string | null; reviewed_by: string | null; reviewed_at: Date | null;
     }>(sql`select ci.kind, coalesce(ci.extracted_fields, ci.fields) as read, ci.fields, ci.review_status, ci.rejection_reason, ci.review_note, ci.reviewed_by, ci.reviewed_at
            from contract_item ci
-           where ci.review_status <> 'proposed' and ci.run_id = (
+           where ci.run_id = (
              select r.id from extraction_run r where r.project_id = ${projectId} and r.status = 'succeeded' and r.id <> ${runId}
-             order by r.finished_at desc nulls last limit 1)`)
+             order by r.finished_at desc nulls last limit 1)
+           for update of ci`)
   ).rows;
-  return new Map(
-    rows.map((r) => [
-      itemKey({ kind: r.kind, fields: r.read } as AnyItem),
-      { status: r.review_status, fields: r.fields, rejectionReason: r.rejection_reason, note: r.review_note, reviewedBy: r.reviewed_by, reviewedAt: r.reviewed_at },
-    ]),
-  );
-}
-
-async function storeItems(tx: Tx, job: ClaimedJob, run: RunRow, items: VerifiedItem[], answerDocs: Set<string>) {
-  const prior = await priorReviews(tx, run.project_id, job.subject_id);
-  for (const [i, item] of items.entries()) {
-    const id = (await tx.execute<{ id: string }>(sql`select app.uuidv7() as id`)).rows[0]!.id;
-    const origin = item.citations.some((c) => answerDocs.has(c.documentId)) ? 'answered' : 'extracted';
-    const p = prior.get(itemKey(item));
-    const corrected = p?.status === 'corrected';
-    await tx.execute(sql`insert into contract_item (id, org_id, project_id, run_id, kind, ordinal, fields, extracted_fields, origin, review_status,
-                           needs_confirmation, rejection_reason, review_note, reviewed_by, reviewed_at)
-                         values (${id}, ${job.org_id}, ${run.project_id}, ${job.subject_id}, ${item.kind}, ${i},
-                           ${JSON.stringify(corrected ? p.fields : item.fields)}::jsonb, ${corrected ? JSON.stringify(item.fields) : null}::jsonb,
-                           ${origin}, ${p?.status ?? 'proposed'}, ${item.needsConfirmation}, ${p?.rejectionReason ?? null}, ${p?.note ?? null},
-                           ${p?.reviewedBy ?? null}, ${p?.reviewedAt ?? null})`);
-    await insertCitations(tx, job, run.project_id, 'contract_item', id, item.citations);
+  const decisions = new Map(prior.filter((r) => r.review_status !== 'proposed').map((r) => [itemKey({ kind: r.kind, fields: r.read } as AnyItem), r]));
+  if (decisions.size === 0) return;
+  const items = (await tx.execute<{ id: string; kind: ContractItemKind; fields: unknown }>(sql`select id, kind, fields from contract_item where run_id = ${runId}`)).rows;
+  for (const item of items) {
+    const p = decisions.get(itemKey({ kind: item.kind, fields: item.fields } as AnyItem));
+    if (!p) continue;
+    const corrected = p.review_status === 'corrected';
+    await tx.execute(sql`update contract_item set review_status = ${p.review_status},
+                           fields = ${JSON.stringify(corrected ? p.fields : item.fields)}::jsonb, extracted_fields = ${corrected ? JSON.stringify(item.fields) : null}::jsonb,
+                           rejection_reason = ${p.rejection_reason}, review_note = ${p.review_note}, reviewed_by = ${p.reviewed_by}, reviewed_at = ${p.reviewed_at}, updated_at = now()
+                         where id = ${item.id}`);
   }
 }
 
@@ -270,16 +298,16 @@ export async function runReading(db: Db, ai: AiSetup, job: ClaimedJob): Promise<
     while (step !== 'done') {
       if (step === 'extract') {
         const result = await extractContract(ai.provider, rendered, settings);
-        await withContext(db, asJob(job), async (tx) => {
+        const stored = await commitStep(db, job, 'extract', async (tx) => {
           await storeItems(tx, job, run, result.results, answerDocs);
           await insertRejections(tx, job, projectId, result.rejected);
           await recordStep(tx, job.subject_id, 'issues', result.model, ai.effort, result.usage);
         });
-        step = 'issues';
+        step = stored ? 'issues' : await stepNow(db, job);
       } else if (step === 'issues') {
         const items = await withContext(db, asJob(job), (tx) => loadItems(tx, job.subject_id));
         const result = await findIssues(ai.provider, rendered, items, run.language, settings);
-        await withContext(db, asJob(job), async (tx) => {
+        const stored = await commitStep(db, job, 'issues', async (tx) => {
           for (const [i, f] of result.results.entries()) {
             const id = (await tx.execute<{ id: string }>(sql`select app.uuidv7() as id`)).rows[0]!.id;
             await tx.execute(sql`insert into finding (id, org_id, project_id, run_id, ordinal, kind, severity, title, explanation)
@@ -289,11 +317,11 @@ export async function runReading(db: Db, ai: AiSetup, job: ClaimedJob): Promise<
           await insertRejections(tx, job, projectId, result.rejected);
           await recordStep(tx, job.subject_id, 'questions', result.model, ai.effort, result.usage);
         });
-        step = 'questions';
+        step = stored ? 'questions' : await stepNow(db, job);
       } else {
         const [items, findings] = await withContext(db, asJob(job), async (tx) => [await loadItems(tx, job.subject_id), await loadFindings(tx, job.subject_id)] as const);
         const result = await askQuestions(ai.provider, rendered, items, findings, run.language, settings);
-        await withContext(db, asJob(job), async (tx) => {
+        const stored = await commitStep(db, job, 'questions', async (tx) => {
           for (const [i, q] of result.results.entries()) {
             const id = (await tx.execute<{ id: string }>(sql`select app.uuidv7() as id`)).rows[0]!.id;
             await tx.execute(sql`insert into question (id, org_id, project_id, run_id, ordinal, text, why)
@@ -301,9 +329,10 @@ export async function runReading(db: Db, ai: AiSetup, job: ClaimedJob): Promise<
             await insertCitations(tx, job, projectId, 'question', id, q.citations);
           }
           await insertRejections(tx, job, projectId, result.rejected);
+          await carryReviews(tx, projectId, job.subject_id);
           await recordStep(tx, job.subject_id, 'done', result.model, ai.effort, result.usage);
         });
-        step = 'done';
+        step = stored ? 'done' : await stepNow(db, job);
       }
     }
     return DONE;

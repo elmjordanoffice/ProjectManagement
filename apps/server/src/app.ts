@@ -59,7 +59,8 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
     }),
   );
   // The development web server runs on another port; production serves the app from this origin.
-  app.use('/api/*', cors({ origin: env.APP_ORIGIN, credentials: true, allowHeaders: ['content-type', ORG_HEADER] }));
+  // A download's name is in Content-Disposition, which a page on another origin can read only when it is exposed.
+  app.use('/api/*', cors({ origin: env.APP_ORIGIN, credentials: true, allowHeaders: ['content-type', ORG_HEADER], exposeHeaders: ['content-disposition'] }));
   app.use('/trpc/*', cors({ origin: env.APP_ORIGIN, credentials: true, allowHeaders: ['content-type', ORG_HEADER] }));
 
   app.get('/healthz', (c) => c.json({ ok: true }));

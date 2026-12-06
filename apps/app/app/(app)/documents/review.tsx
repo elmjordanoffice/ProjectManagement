@@ -12,7 +12,7 @@ import { FindingCard, QuestionCard, SettleSheet, type Finding, type Question } f
 import { ReadingPanel, useStartReading } from '../../../src/screens/reading/ReadingPanel';
 import { useSession } from '../../../src/state/session';
 import { useTheme } from '../../../src/theme/ThemeProvider';
-import { Button, Card, EmptyState, ErrorState, IconButton, PageHeader, PageSkeleton, Press, Segmented, Text, domProps, useToast } from '../../../src/ui';
+import { Button, Card, EmptyState, ErrorState, IconButton, PageHeader, PageSkeleton, Press, Segmented, Skeleton, Text, domProps, useToast } from '../../../src/ui';
 import { ArrowLeftIcon, CaretLeftIcon, CaretRightIcon, CheckCircleIcon, ListChecksIcon, LockSimpleIcon, QuestionIcon, WarningIcon } from '../../../src/ui/icons';
 
 type Tab = 'facts' | 'issues' | 'questions';
@@ -29,6 +29,17 @@ function Progress({ done, total }: { done: number; total: number }) {
       <View style={{ height: 6, borderRadius: 3, backgroundColor: t.c.fill, overflow: 'hidden' }}>
         <View style={{ width: `${share * 100}%`, height: 6, borderRadius: 3, backgroundColor: t.c.green }} />
       </View>
+    </View>
+  );
+}
+
+/** Stands in for a tab's cards while they load, so an empty tab is never shown before its answer. */
+function TabSkeleton() {
+  const t = useTheme();
+  return (
+    <View aria-busy aria-label={t.m.common.loading} role="progressbar" style={{ gap: space[4] }}>
+      <Skeleton height={120} round={radius.l} />
+      <Skeleton height={120} round={radius.l} />
     </View>
   );
 }
@@ -208,6 +219,13 @@ export default function Review() {
   const busy = s.run?.status === 'queued' || s.run?.status === 'running';
   const hasReading = s.counts !== null;
   if (items.isPending && hasReading) return <PageSkeleton rows={4} />;
+  // A list that did not load is never shown as empty: "every fact is reviewed" or "no issues found"
+  // would be claims Deputy never made. A list loaded earlier stays on screen if a refresh fails.
+  const failed = (q: { isError: boolean; data?: unknown; error: { message: string } | null; refetch: () => unknown }) =>
+    q.isError && !q.data ? <ErrorState onRetry={() => void q.refetch()} detail={q.error?.message} /> : null;
+  const factsFailed = failed(items);
+  const findingsFailed = failed(findings);
+  const questionsFailed = failed(questions);
 
   const openFindings = (findings.data ?? []).filter((f) => f.status === 'open').length;
   const openQuestions = (questions.data ?? []).filter((q) => q.status === 'open').length;
@@ -260,7 +278,8 @@ export default function Review() {
               <Segmented label={t.m.review.title} value={tab} segments={segments} onChange={(v) => router.setParams({ tab: v })} />
             </View>
 
-            {tab === 'facts' ? (
+            {tab === 'facts' ? factsFailed : null}
+            {tab === 'facts' && !factsFailed ? (
               <View style={{ gap: space[6] }}>
                 <View {...domProps({ id: 'fact-stack' })} style={{ gap: space[4] }}>
                   <View style={{ flexDirection: phone ? 'column' : 'row', alignItems: phone ? 'stretch' : 'flex-end', gap: space[4] }}>
@@ -306,11 +325,15 @@ export default function Review() {
             ) : null}
 
             {tab === 'issues' ? (
-              (findings.data ?? []).length === 0 ? (
+              findingsFailed ? (
+                findingsFailed
+              ) : !findings.data ? (
+                <TabSkeleton />
+              ) : findings.data.length === 0 ? (
                 <EmptyState icon={WarningIcon} title={t.m.findings.emptyTitle} body={t.m.findings.emptyBody} />
               ) : (
                 <View role="list" style={{ gap: space[4] }}>
-                  {(findings.data ?? []).map((f) => (
+                  {findings.data.map((f) => (
                     <View key={f.id} role="listitem">
                       <FindingCard
                         finding={f}
@@ -336,11 +359,15 @@ export default function Review() {
                     </View>
                   </Card>
                 ) : null}
-                {(questions.data ?? []).length === 0 ? (
+                {questionsFailed ? (
+                  questionsFailed
+                ) : !questions.data ? (
+                  <TabSkeleton />
+                ) : questions.data.length === 0 ? (
                   <EmptyState icon={QuestionIcon} title={t.m.questions.emptyTitle} body={t.m.questions.emptyBody} />
                 ) : (
                   <View role="list" style={{ gap: space[4] }}>
-                    {(questions.data ?? []).map((q: Question) => (
+                    {questions.data.map((q: Question) => (
                       <View key={q.id} role="listitem">
                         <QuestionCard
                           question={q}

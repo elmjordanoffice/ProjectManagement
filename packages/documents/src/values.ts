@@ -40,6 +40,11 @@ const DAY_MONTH_YEAR = new RegExp(`(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${M
 const MONTH_DAY_YEAR = new RegExp(`(${MONTH_NAMES})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})`, 'giu');
 const NUMERIC_DMY = /(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/g;
 const ISO = /(\d{4})-(\d{2})-(\d{2})/g;
+/**
+ * The Hijri mark that can follow a date, with or without a space: "هـ", "هجري" or "هجرية", or a
+ * lone "ه". Unicode-aware, because `\b` does not see where an Arabic word ends.
+ */
+const HIJRI_MARK = /^\s?(?:هـ|هجري|ه(?![\p{L}\p{M}]))/u;
 
 function iso(y: number, m: number, d: number): string | null {
   if (m < 1 || m > 12 || d < 1 || d > 31) return null;
@@ -61,7 +66,7 @@ export function datesIn(text: string): Set<string> {
   for (const m of plain.matchAll(MONTH_DAY_YEAR)) add(iso(Number(m[3]), MONTHS[m[1]!.toLowerCase()]!, Number(m[2])));
   for (const m of plain.matchAll(ISO)) add(iso(Number(m[1]), Number(m[2]), Number(m[3])));
   for (const m of plain.matchAll(NUMERIC_DMY)) {
-    if (/هـ|ه\b/.test(plain.slice(m.index! + m[0].length, m.index! + m[0].length + 3))) continue;
+    if (HIJRI_MARK.test(plain.slice(m.index! + m[0].length))) continue;
     add(iso(Number(m[3]), Number(m[2]), Number(m[1])));
   }
   return found;

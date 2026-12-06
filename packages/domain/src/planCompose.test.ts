@@ -76,8 +76,9 @@ describe('a schedule against the Project plan', () => {
 
   it('agrees while the plan’s milestones keep the dates the schedule shows, whatever the schedule calls them', () => {
     expect(scheduleMatchesPlan(drafted, plan)).toBe(true);
-    const renamed = structuredClone(drafted);
-    (renamed.sections.milestones as TableSection).rows[0]!.cells.milestone = 'Portal live in every clinic';
+    const rows = (drafted.sections.milestones as TableSection).rows;
+    const renamedRows = rows.map((r, i) => (i === 0 ? { ...r, cells: { ...r.cells, milestone: 'Portal live in every clinic' } } : r));
+    const renamed = { ...drafted, sections: { ...drafted.sections, milestones: { block: 'table' as const, rows: renamedRows } } };
     expect(scheduleMatchesPlan(renamed, [...plan].reverse())).toBe(true);
   });
 

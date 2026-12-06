@@ -214,14 +214,14 @@ Every Deputy action is idempotent (keyed by task, subject and input hash), writt
 
 ## 6. Document pipeline
 
-1. **Upload.** The file goes to object storage under its SHA-256; the same file uploaded twice is stored once. Maximum 50 MB and 600 pages per file.
+1. **Upload.** The file goes to object storage under its SHA-256; the same file uploaded twice is stored once, and a project refuses it as already there, unless its processing failed: then it is processed again. Maximum 50 MB and 600 pages per file.
 2. **Parse** (background job, resumable):
    - **PDF:** pdf.js reads the text layer page by page with positions. A page with no text layer marks the document as scanned; the document is refused with the explanation "This file is a scan. Almodeer needs a digital PDF or Word file." Right-to-left runs are reordered into logical order before storage, and checked against a known Arabic sample in tests.
    - **Word:** the document XML is read directly so that automatic clause numbering ("4.2", "المادة 5") is reconstructed exactly, which plain-text converters lose.
 3. **Segment:** clause headings and numbering patterns in both languages split the text into passages; each keeps page, clause reference and offsets.
 4. **Extract** (background job): AI tasks run over the passages; results are verified (section 5.2) and stored as `proposed` for review.
 
-Each step records its state, so a failed job resumes from the last completed step instead of starting again.
+Each step records its state, so a failed job resumes from the last completed step instead of starting again. A step is committed once: a worker that finishes a step another worker has already committed drops its results. Reading again keeps the project manager's decisions on every fact read the same way; they are carried over in the transaction that finishes the new reading, so decisions made while it ran are kept, and a decision on the reading it replaced is refused as out of date.
 
 ## 7. Offline and sync
 
@@ -286,7 +286,7 @@ The server is the source of truth. The app keeps a persistent local cache of eve
 | Planned | Built | Why |
 |---|---|---|
 | A table per kind of fact | One `contract_item` table with a `kind` and validated `fields` (jsonb), checked against the Zod schemas in `packages/domain/src/contract.ts`; a correction keeps what was read in `extracted_fields` | Seven kinds share review status, versions, citations and corrections. One table keeps one review path and one set of row-level security policies |
-| A job library | Our own `job` table, claimed with `for update skip locked` and a lease (`app.claim_job`, `app.finish_job`) | Two job kinds (parse a file, read the documents). A table in the same database keeps the job under the same backups and needs no extra service |
+| A job library | Our own `job` table, claimed with `for update skip locked` and a lease (`app.claim_job`, `app.finish_job`). A running job renews its lease (`app.renew_job`), and only the worker holding the claim, named by its attempt number, can end it | Two job kinds (parse a file, read the documents). A table in the same database keeps the job under the same backups and needs no extra service |
 | The reading visible to everyone on the project | Only the project manager and co-manager see the reading, the facts, issues and questions (`app.manages_project`, enforced by row-level security and tested) | Unreviewed facts are drafts. From Phase 1b, team members and the sponsor see a confirmed fact once the project manager approves a plan that holds it |
 | Output read with the SDK's parse helper | The response's `stop_reason` is checked for `refusal` and `max_tokens` first, then the text is parsed and validated with the Zod schema (`packages/ai/src/anthropic.ts`) | A refusal or a cut-off answer is reported as such instead of as a schema error |
 | Quotes matched after NFC | NFC, whitespace folding and tatweel removal as planned, plus Arabic presentation forms expanded where the PDF text uses them | PDFs printed from Word often store Arabic as presentation forms; without this, true quotes failed to match |

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEMO, USERS, heading, setLanguage, signInAs } from './helpers';
+import { DEMO, USERS, ensureReading, heading, setLanguage, signInAs } from './helpers';
 
 /**
  * Phase 1a journeys: the project manager asks Deputy to read the documents, reviews the facts,
@@ -84,6 +84,44 @@ test('a cited passage opens the document at that passage', async ({ page }) => {
   await page.getByRole('link', { name: /^Open in the document: Clause/ }).first().click();
   await expect(page).toHaveURL(/\/documents\/[0-9a-f-]{36}\?passage=[0-9a-f-]{36}/);
   await expect(page.getByRole('heading', { level: 1, name: /Services agreement|Annex B/ })).toBeVisible();
+});
+
+test('when the facts or issues do not load, the review says so and tries again, never that there are none', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, null);
+  await ensureReading(page.request);
+  // The facts and issues answers fail; the rest of the same batch is answered as usual.
+  let failing = ['reading.items', 'reading.findings'];
+  await page.route(
+    (url) => url.pathname.includes('reading.items') || url.pathname.includes('reading.findings'),
+    async (route) => {
+      const response = await route.fetch();
+      const procedures = decodeURIComponent(new URL(route.request().url()).pathname).split('/trpc/')[1]!.split(',');
+      if (!procedures.some((p) => failing.includes(p))) return route.fulfill({ response });
+      const failed = (path: string) => ({ error: { json: { message: 'unavailable', code: -32603, data: { code: 'INTERNAL_SERVER_ERROR', httpStatus: 500, path } } } });
+      const body = (await response.json()) as unknown;
+      const json = Array.isArray(body) ? body.map((item, i) => (failing.includes(procedures[i]!) ? failed(procedures[i]!) : item)) : failed(procedures[0]!);
+      await route.fulfill({ response, json });
+    },
+  );
+  await page.goto('/documents/review?tab=issues');
+  await expect(heading(page, 'Review')).toBeVisible();
+  const alert = page.getByRole('alert').filter({ hasText: 'This didn’t load' });
+  await expect(alert).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('No issues found')).toHaveCount(0);
+  await page.getByRole('radio', { name: /^Facts/ }).click();
+  await expect(alert).toBeVisible();
+  await expect(page.getByText('Every fact is reviewed')).toHaveCount(0);
+  await expect(page.getByText(/reviewed$/)).toHaveCount(0);
+
+  // Once the server answers, each tab shows what it holds.
+  failing = [];
+  await alert.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText(/^\d+ of 33 reviewed$/)).toBeVisible();
+  await expect(alert).toHaveCount(0);
+  await page.getByRole('radio', { name: /^Issues/ }).click();
+  await alert.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Two dates for the testing release' })).toBeVisible();
+  await expect(alert).toHaveCount(0);
 });
 
 test('the project manager adds a Word file, which is processed into passages, and downloads the original', async ({ page }) => {

@@ -186,6 +186,8 @@ describe('the second opinion and approval', () => {
     expect(charter.review).toMatchObject({ status: 'succeeded', open: 3, total: 3, errorCode: null });
     expect(charter.points[2]).toMatchObject({ origin: 'deputy', section: 'purpose', response: 'open', weakness: 'It does not say which of the two testing dates applies.' });
     expect(charter.points[2]!.refs.map((r) => r.kind)).toEqual(['finding']);
+    // Deputy's "23 working days" is in neither the issue it cites nor the charter, so the manager is asked to check it.
+    expect(charter.points[2]!.unverified).toEqual(['23']);
   });
 
   it('approval waits for every answer, and is the project manager’s alone', async () => {
@@ -232,6 +234,44 @@ describe('the second opinion and approval', () => {
     expect((await owner.query('select count(*)::int as n from plan_baseline where project_id = $1', [P])).rows[0].n).toBe(before + 1);
     const audit = (await owner.query("select details from audit_event where action = 'plan.approve' and subject_id = $1", [schedule.id])).rows[0];
     expect(audit.details).toMatchObject({ reviewed: false });
+  });
+
+  it('a schedule whose milestones no longer show the Project plan’s dates is not approved until they are taken from it again', async () => {
+    const { documentId } = await plan('layla', 'schedule');
+    await api('layla').plans.newVersion.mutate({ documentId: documentId! });
+    const baselines = async () => (await owner.query('select count(*)::int as n from plan_baseline where project_id = $1', [P])).rows[0].n as number;
+    const uatDone = async () => (await api('layla').plan.get.query({ projectId: P })).tasks.find((t) => t.name === 'User acceptance testing complete')!;
+    const before = await uatDone();
+    // The contract date of a milestone moves in the Project plan after the schedule was drafted.
+    await api('layla').plan.updateTask.mutate({ taskId: before.id, version: before.version, deadline: '2027-08-10' });
+    try {
+      let schedule = await plan('layla', 'schedule');
+      expect(schedule.scheduleOutOfDate).toBe(true);
+      const count = await baselines();
+      await expect(api('layla').plans.approve.mutate({ versionId: schedule.version!.id, rowVersion: schedule.version!.rowVersion, withoutReview: true })).rejects.toSatisfy(
+        (e) => message(e) === 'scheduleOutOfDate',
+      );
+      expect(await baselines()).toBe(count);
+      expect((await plan('layla', 'schedule')).version).toMatchObject({ status: 'draft' });
+
+      // Taking the milestones from the Project plan again keeps the rest of the schedule.
+      await expect(api('yousef').plans.refreshMilestones.mutate({ versionId: schedule.version!.id, rowVersion: schedule.version!.rowVersion })).rejects.toSatisfy(
+        (e) => code(e) === 'NOT_FOUND' || code(e) === 'FORBIDDEN',
+      );
+      const { rowVersion } = await api('hana').plans.refreshMilestones.mutate({ versionId: schedule.version!.id, rowVersion: schedule.version!.rowVersion });
+      const refreshed = await plan('layla', 'schedule');
+      expect(refreshed.scheduleOutOfDate).toBe(false);
+      const rows = refreshed.version!.content.sections.milestones!;
+      expect(rows.block === 'table' && rows.rows.find((r) => r.cells.milestone === 'User acceptance testing complete')!.cells.contract).toBe('2027-08-10');
+      expect(refreshed.version!.content.sections.approach).toEqual(schedule.version!.content.sections.approach);
+      await api('layla').plans.approve.mutate({ versionId: schedule.version!.id, rowVersion, withoutReview: true });
+      expect(await baselines()).toBe(count + 1);
+      schedule = await plan('layla', 'schedule');
+      expect(schedule.version).toMatchObject({ number: 2, status: 'approved' });
+    } finally {
+      const after = await uatDone();
+      await api('layla').plan.updateTask.mutate({ taskId: after.id, version: after.version, deadline: before.deadline });
+    }
   });
 
   it('changing an approved plan starts the next version; the approved one stays in force', async () => {
@@ -327,9 +367,12 @@ describe('exports', () => {
     expect(res.headers.get('cache-control')).toBe('private, no-store');
     const bytes = new Uint8Array(await res.arrayBuffer());
     const xml = strFromU8(unzipSync(bytes)['word/document.xml']!);
-    expect(xml).toContain(messages('ar').planKinds.charter);
-    expect(xml).toContain('<w:bidi/>');
-    expect(xml).toContain('Release for user acceptance testing');
+    const paragraphs = xml.match(/<w:p[ >][\s\S]*?<\/w:p>/g) ?? [];
+    const holding = (text: string) => paragraphs.find((p) => p.includes(text));
+    // The Arabic title reads right to left; the English deliverable in the same document reads left to right.
+    expect(holding(messages('ar').planKinds.charter)).toContain('<w:bidi/>');
+    expect(holding('Release for user acceptance testing')).toBeDefined();
+    expect(holding('Release for user acceptance testing')).not.toMatch(/<w:bidi\/>|<w:rtl\/>/);
     const parsed = await parseDocument(bytes);
     expect(parsed.ok && parsed.text).toContain('Release for user acceptance testing');
   });
@@ -348,6 +391,17 @@ describe('exports', () => {
       expect(parsed.text).toContain(messages(language).planKinds.charter);
       expect(parsed.text).toContain('Release for user acceptance testing');
     }
+  }, 60_000);
+
+  it('starts a new browser for the next PDF when the one it kept has gone', async () => {
+    const v = (await plan('layla', 'charter')).version!;
+    const print = async () => download((await api('layla').plans.export.mutate({ versionId: v.id, format: 'pdf', language: 'en' })).url);
+    expect((await print()).status).toBe(200);
+    // The kept browser stops, as it would if the system ended it.
+    await (await built.pdf['browser'])!.close();
+    const res = await print();
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('application/pdf');
   }, 60_000);
 
   it('prints a matrix with many people across the page, and other plans upright', async () => {

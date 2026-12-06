@@ -229,6 +229,28 @@ export function readDocx(bytes: Uint8Array): { paragraphs: Paragraph[]; pageCoun
   const paragraphs: Paragraph[] = [];
   let page = 1;
   let justBroke = false;
+  // The page of the first visible text in the paragraph or table row being read. Word marks a page
+  // that begins with a paragraph inside that paragraph's first run, so the page in effect when the
+  // paragraph opens can be the previous one.
+  let firstText: number | null = null;
+
+  // How each section starts, in document order, the body's own last. Word stores a section's start
+  // (a new page, or continuing on the same page) in that section's properties, so the break at the
+  // end of a section takes its kind from the section after it.
+  const sectionStarts: string[] = [];
+  const collectSections = (nodes: Node[]) => {
+    for (const n of nodes) {
+      const tag = tagOf(n);
+      if (tag === 'w:p') {
+        const sectPr = child(child(n, 'w:pPr'), 'w:sectPr');
+        if (sectPr) sectionStarts.push(attr(child(sectPr, 'w:type'), 'w:val') ?? 'nextPage');
+      } else if (tag === 'w:sdt') collectSections(kids(child(n, 'w:sdtContent') ?? n));
+      else if (tag === 'w:customXml' || tag === 'w:ins' || tag === 'w:moveTo') collectSections(kids(n));
+    }
+  };
+  collectSections(kids(body));
+  sectionStarts.push(attr(child(child(body, 'w:sectPr'), 'w:type'), 'w:val') ?? 'nextPage');
+  let section = 0;
 
   const runText = (nodes: Node[]): string => {
     let out = '';
@@ -238,7 +260,10 @@ export function readDocx(bytes: Uint8Array): { paragraphs: Paragraph[]; pageCoun
       switch (tag) {
         case 'w:t':
           out += textOf(n);
-          if (textOf(n).trim()) justBroke = false;
+          if (textOf(n).trim()) {
+            justBroke = false;
+            firstText ??= page;
+          }
           break;
         case 'w:tab':
         case 'w:ptab':
@@ -269,14 +294,18 @@ export function readDocx(bytes: Uint8Array): { paragraphs: Paragraph[]; pageCoun
 
   const paragraph = (p: Node) => {
     const pPr = child(p, 'w:pPr');
-    if (child(pPr, 'w:pageBreakBefore') && paragraphs.length > 0 && !justBroke) page++;
+    if (child(pPr, 'w:pageBreakBefore') && paragraphs.length > 0 && !justBroke) {
+      page++;
+      justBroke = true;
+    }
     const styleId = attr(child(pPr, 'w:pStyle'), 'w:val');
     const numPr = child(pPr, 'w:numPr');
     const numId = attr(child(numPr, 'w:numId'), 'w:val') ?? fromStyle(styles, styleId, 'numId');
     const ilvlRaw = attr(child(numPr, 'w:ilvl'), 'w:val');
     const ilvl = ilvlRaw !== undefined ? Number(ilvlRaw) : (fromStyle(styles, styleId, 'ilvl') ?? 0);
-    const pageStart = page;
+    firstText = null;
     const body = runText(kids(p));
+    const pageStart = firstText ?? page;
     const text = cleanText(body);
     const numberingLabel = numId && numId !== '0' && text ? counters.next(numId, ilvl) : null;
     if (text) {
@@ -292,8 +321,14 @@ export function readDocx(bytes: Uint8Array): { paragraphs: Paragraph[]; pageCoun
       });
     }
     if (child(pPr, 'w:sectPr')) {
-      page++;
-      justBroke = true;
+      section++;
+      const start = sectionStarts[section] ?? 'nextPage';
+      if (start !== 'continuous' && start !== 'nextColumn') {
+        page++;
+        // A section that must start on an odd or even page leaves a blank page when the next one has the other parity.
+        if ((start === 'oddPage' && page % 2 === 0) || (start === 'evenPage' && page % 2 === 1)) page++;
+        justBroke = true;
+      }
     }
   };
 
@@ -303,6 +338,7 @@ export function readDocx(bytes: Uint8Array): { paragraphs: Paragraph[]; pageCoun
       if (tag === 'w:p') paragraph(n);
       else if (tag === 'w:tbl') {
         for (const row of kids(n).filter((k) => tagOf(k) === 'w:tr')) {
+          firstText = null;
           const cells = kids(row)
             .filter((k) => tagOf(k) === 'w:tc')
             .map((cell) =>
@@ -314,7 +350,7 @@ export function readDocx(bytes: Uint8Array): { paragraphs: Paragraph[]; pageCoun
               ),
             )
             .filter(Boolean);
-          if (cells.length > 0) paragraphs.push({ text: cells.join(' | '), pageStart: page, pageEnd: page, row: true });
+          if (cells.length > 0) paragraphs.push({ text: cells.join(' | '), pageStart: firstText ?? page, pageEnd: page, row: true });
         }
       } else if (tag === 'w:sdt') block(kids(child(n, 'w:sdtContent') ?? n));
       else if (tag === 'w:customXml' || tag === 'w:ins' || tag === 'w:moveTo') block(kids(n));

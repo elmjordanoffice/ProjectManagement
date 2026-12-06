@@ -6,6 +6,7 @@ import { radius, space } from '@almodeer/tokens';
 import { formatDate, formatNumber, interpolate, pluralise, type Locale } from '@almodeer/i18n';
 import { PLAN_KINDS, type PlanKind } from '@almodeer/domain';
 import { useTRPC } from '../lib/trpc';
+import { usePlanLive } from '../plan/data';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Bento, BentoItem, Button, DeputyStone, EmptyState, ErrorState, Eyebrow, Icon, PageHeader, PageSkeleton, Reveal, Spinner, Text, Tile, useToast } from '../ui';
@@ -140,6 +141,8 @@ export default function PlansScreen() {
   const router = useRouter();
   const { project } = useSession();
   const list = usePlanList();
+  // Someone else drafting or approving changes what this page shows.
+  usePlanLive();
   const [drafting, setDrafting] = useState<PlanKind[] | null>(null);
   const phone = t.layout === 'phone';
 

@@ -58,6 +58,16 @@ async function latestRun(tx: Tx, projectId: string, succeeded: boolean): Promise
   return rows.rows[0]?.id ?? null;
 }
 
+/**
+ * Refuses a decision on a fact, issue or question of a reading that a newer one has replaced. The
+ * screen that shows it is out of date, and nothing reads a replaced reading, so the decision would
+ * be lost. A fact the PM added by hand belongs to no reading.
+ */
+async function requireLatestReading(tx: Tx, projectId: string, runId: string | null): Promise<void> {
+  if (runId === null) return;
+  if ((await latestRun(tx, projectId, true)) !== runId) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
+}
+
 async function citationsFor(tx: Tx, type: 'contract_item' | 'finding' | 'question', ids: string[]): Promise<Map<string, CitationView[]>> {
   const out = new Map<string, CitationView[]>();
   if (ids.length === 0) return out;
@@ -190,12 +200,15 @@ export const readingRouter = router({
   /** Confirms, corrects, rejects or reopens one fact. A correction keeps what was read beside it. */
   review: orgProcedure.input(reviewInput).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
+      // Locked first, so a reading finishing now waits for this decision and carries it into the new
+      // reading; once that reading has replaced this one, the check below refuses the decision.
       const item = (
-        await tx.execute<{ project_id: string; kind: ContractItemKind; fields: unknown; extracted_fields: unknown }>(
-          sql`select project_id, kind, fields, extracted_fields from contract_item where id = ${input.itemId}`,
+        await tx.execute<{ project_id: string; run_id: string | null; kind: ContractItemKind; fields: unknown; extracted_fields: unknown }>(
+          sql`select project_id, run_id, kind, fields, extracted_fields from contract_item where id = ${input.itemId} for update`,
         )
       ).rows[0];
       if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      await requireLatestReading(tx, item.project_id, item.run_id);
       const read = JSON.stringify(item.extracted_fields ?? item.fields);
       const base = sql`version = version + 1, updated_at = now()`;
       let change;
@@ -243,6 +256,8 @@ export const readingRouter = router({
     .input(z.object({ findingId: z.uuid(), version: z.number().int(), status: z.enum(['open', 'resolved', 'dismissed']), note: z.string().trim().max(2000).optional() }))
     .mutation(({ ctx, input }) =>
       ctx.run(async (tx) => {
+        const finding = (await tx.execute<{ project_id: string; run_id: string }>(sql`select project_id, run_id from finding where id = ${input.findingId}`)).rows[0];
+        if (finding) await requireLatestReading(tx, finding.project_id, finding.run_id);
         const closing = input.status !== 'open';
         const rows = (
           await tx.execute<{ version: number }>(sql`update finding set status = ${input.status}, resolution_note = ${closing ? (input.note ?? null) : null},
@@ -303,6 +318,8 @@ export const readingRouter = router({
     .input(z.object({ questionId: z.uuid(), version: z.number().int(), status: z.enum(['open', 'dismissed']) }))
     .mutation(({ ctx, input }) =>
       ctx.run(async (tx) => {
+        const question = (await tx.execute<{ project_id: string; run_id: string }>(sql`select project_id, run_id from question where id = ${input.questionId}`)).rows[0];
+        if (question) await requireLatestReading(tx, question.project_id, question.run_id);
         const from = input.status === 'open' ? 'dismissed' : 'open';
         const rows = (
           await tx.execute<{ version: number }>(sql`update question set status = ${input.status}, version = version + 1, updated_at = now()

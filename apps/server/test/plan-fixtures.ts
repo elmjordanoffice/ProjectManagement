@@ -110,7 +110,7 @@ export const PLAN_ANSWERS: FixtureAnswers = {
         section: FIRST_SECTION[kindOf(request)],
         weakness: 'It does not say which of the two testing dates applies.',
         why: 'The client and the team may plan for different dates.',
-        usually: 'Testing starts late and the dispute surfaces at acceptance.',
+        usually: 'Testing starts 23 working days late and the dispute surfaces at acceptance.',
         fix: 'Name the agreed date once the client confirms it.',
         refs: [numberOf(d, 'G', 'Two dates')],
       },

@@ -7,9 +7,10 @@ import { formatDate, formatNumber, interpolate, pluralise, type Locale } from '@
 import { emptySection, PLAN_KINDS, sectionsOf, type PlanKind, type SectionDef, type SectionValue } from '@almodeer/domain';
 import { openFileLink } from '../lib/files';
 import { errorCode, useTRPC } from '../lib/trpc';
+import { usePlanLive } from '../plan/data';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, ConfirmDialog, Divider, EmptyState, ErrorState, PageHeader, PageSkeleton, Press, Segmented, Sheet, Text, useToast } from '../ui';
+import { Button, Card, ConfirmDialog, Divider, EmptyState, ErrorState, PageHeader, PageSkeleton, Press, Segmented, Sheet, Status, Text, useToast } from '../ui';
 import { ArrowDownIcon, ArrowLeftIcon, DownloadSimpleIcon, LockSimpleIcon, ScrollIcon, SealCheckIcon } from '../ui/icons';
 import { DraftSheet, HandWrittenNote, Notice, PlanStatus } from './Bits';
 import { isRunning, planErrorText, runErrorText, usePlanPage, type PlanPage, type PlanVersion } from './data';
@@ -30,8 +31,13 @@ function ExportSheet({ open, plan, versionId, onClose }: { open: boolean; plan: 
   const exportFile = useMutation(
     trpc.plans.export.mutationOptions({
       onSuccess: async ({ url }) => {
-        await openFileLink(url);
-        onClose();
+        // The link is signed; the file itself is made when it is fetched, and that can still fail.
+        try {
+          await openFileLink(url);
+          onClose();
+        } catch {
+          toast.error(t.m.plans.exportFailed);
+        }
       },
       onError: () => toast.error(t.m.plans.exportFailed),
     }),
@@ -158,6 +164,8 @@ export default function PlanScreen() {
   const params = useLocalSearchParams<{ kind: string; version?: string }>();
   const kind = (PLAN_KINDS as readonly string[]).includes(params.kind) ? (params.kind as PlanKind) : null;
   const page = usePlanPage(kind ?? 'charter', params.version || undefined);
+  // An edit, approval or answer by the other manager shows here at once, not only when it refuses the next change.
+  usePlanLive();
   const [editing, setEditing] = useState<SectionDef | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const [approving, setApproving] = useState<ApproveMode | null>(null);
@@ -215,6 +223,18 @@ export default function PlanScreen() {
         refresh();
       },
       onError: (e) => toast.error(planErrorText(t.m, e)),
+    }),
+  );
+  const refreshMilestones = useMutation(
+    trpc.plans.refreshMilestones.mutationOptions({
+      onSuccess: () => {
+        toast.success(t.m.plans.milestonesRefreshed);
+        refresh();
+      },
+      onError: (e) => {
+        toast.error(planErrorText(t.m, e));
+        refresh();
+      },
     }),
   );
   const draft = useMutation(
@@ -297,7 +317,7 @@ export default function PlanScreen() {
     ? (data.versions.find((v) => v.status === 'draft') ?? data.versions.find((v) => v.status === 'approved'))?.id
     : data.versions.find((v) => v.status === 'approved')?.id;
   const viewingOther = Boolean(params.version) && version.id !== defaultId;
-  const status = isDraft ? (data.versions.some((v) => v.status === 'approved') ? 'changes' : 'draft') : version.status === 'approved' ? 'approved' : 'none';
+  const status = isDraft ? (data.versions.some((v) => v.status === 'approved') ? 'changes' : 'draft') : 'approved';
 
   const blockedReason = drafting
     ? t.m.plans.errors.drafting
@@ -305,7 +325,9 @@ export default function PlanScreen() {
       ? t.m.plans.errors.reviewRunning
       : openPoints.length > 0
         ? pluralise(t.locale, t.m.plans.approveBlocked, openPoints.length)
-        : null;
+        : data.scheduleOutOfDate
+          ? t.m.plans.errors.scheduleOutOfDate
+          : null;
   const approveMode: ApproveMode = !review ? 'unchallenged' : review.stale ? 'stale' : 'normal';
   const approveBody = [
     interpolate(t.m.plans.approveBody, { number: formatNumber(t.locale, version.number), plan: inSentence }),
@@ -320,17 +342,13 @@ export default function PlanScreen() {
       <View style={{ gap: space[4] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
           <View style={{ flex: 1 }}>
-            <PlanStatus status={version.status === 'superseded' ? 'none' : status} />
+            {/* A replaced version was approved once; "Not drafted" would say it never existed. */}
+            {version.status === 'superseded' ? <Status tone="grey" label={t.m.plans.versionStatuses.superseded} /> : <PlanStatus status={status} />}
           </View>
           <Text variant="footnote" tone="muted" tabular>
             {interpolate(t.m.plans.version, { number: formatNumber(t.locale, version.number) })}
           </Text>
         </View>
-        {version.status === 'superseded' ? (
-          <Text variant="footnote" tone="muted">
-            {t.m.plans.versionStatuses.superseded}
-          </Text>
-        ) : null}
         <Text variant="footnote" tone="muted">
           {version.approvedAt
             ? interpolate(t.m.plans.approvedOn, { date: formatDate(t.locale, version.approvedAt), name: version.approvedBy ?? '' })
@@ -436,6 +454,21 @@ export default function PlanScreen() {
       ) : null}
       {data.draftRun?.status === 'failed' ? <Notice tone="warning">{`${t.m.plans.draftFailed} ${runErrorText(t.m, data.draftRun.errorCode)}`}</Notice> : null}
       {handWritten ? <HandWrittenNote /> : null}
+      {data.scheduleOutOfDate && editable ? (
+        <Notice
+          tone="warning"
+          action={
+            <Button
+              label={t.m.plans.refreshMilestones}
+              size="small"
+              loading={refreshMilestones.isPending}
+              onPress={() => refreshMilestones.mutate({ versionId: version.id, rowVersion: version.rowVersion })}
+            />
+          }
+        >
+          {t.m.plans.scheduleOutOfDate}
+        </Notice>
+      ) : null}
       {!data.canManage ? <Notice>{t.m.plans.readOnly}</Notice> : null}
     </View>
   );

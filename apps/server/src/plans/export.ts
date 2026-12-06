@@ -392,7 +392,8 @@ footer{margin-top:18pt;color:#${MUTED};font-size:8.5pt}
 /**
  * Prints HTML to PDF in headless Chromium. One browser is started on first use and kept; each
  * export gets its own page, with scripts off and every network request refused, so the page can
- * only show what it was given.
+ * only show what it was given. A browser that crashes or is killed is forgotten, and the next
+ * export starts another, so one lost browser does not stop every export until the server restarts.
  */
 export class PdfRenderer {
   private browser: Promise<Browser> | null = null;
@@ -400,15 +401,37 @@ export class PdfRenderer {
   constructor(private readonly executablePath?: string) {}
 
   private launch(): Promise<Browser> {
-    this.browser ??= chromium.launch({ executablePath: this.executablePath, args: ['--no-sandbox'] }).catch((error: unknown) => {
-      this.browser = null;
-      throw error;
-    });
-    return this.browser;
+    if (this.browser) return this.browser;
+    const launching: Promise<Browser> = chromium.launch({ executablePath: this.executablePath, args: ['--no-sandbox'] }).then(
+      (browser) => {
+        browser.on('disconnected', () => this.forget(launching));
+        return browser;
+      },
+      (error: unknown) => {
+        this.forget(launching);
+        throw error;
+      },
+    );
+    this.browser = launching;
+    return launching;
+  }
+
+  /** Drops a browser that is gone, unless another has already taken its place. */
+  private forget(browser: Promise<Browser>) {
+    if (this.browser === browser) this.browser = null;
+  }
+
+  /** The kept browser, or a new one when the kept one is no longer connected. */
+  private async connected(): Promise<Browser> {
+    const launching = this.launch();
+    const browser = await launching;
+    if (browser.isConnected()) return browser;
+    this.forget(launching);
+    return this.launch();
   }
 
   async render(html: string): Promise<Buffer> {
-    const browser = await this.launch();
+    const browser = await this.connected();
     const context = await browser.newContext({ javaScriptEnabled: false, offline: true });
     try {
       const page = await context.newPage();

@@ -44,7 +44,8 @@ const POLL_MS = 15_000;
 /**
  * Keeps the plan current while it is open: the server says when it changed, and the plan, the
  * open task's comments and history, the workload, and the commitments, people prompts and meeting
- * briefs composed from them are fetched again. Returns who else is looking.
+ * briefs composed from them are fetched again, as are the plan set, the kickoff drafts and the
+ * readiness checklist, which share the channel. Returns who else is looking.
  */
 export function usePlanLive(): { viewers: Viewer[]; live: boolean } {
   const trpc = useTRPC();
@@ -67,6 +68,10 @@ export function usePlanLive(): { viewers: Viewer[]; live: boolean } {
         void qc.invalidateQueries(trpc.commitments.pathFilter());
         void qc.invalidateQueries(trpc.people.pathFilter());
         void qc.invalidateQueries(trpc.briefs.pathFilter());
+        // Someone else's edit, approval or answer in the plan set, or a change it is checked against.
+        void qc.invalidateQueries(trpc.plans.pathFilter());
+        void qc.invalidateQueries(trpc.kickoff.pathFilter());
+        void qc.invalidateQueries(trpc.readiness.pathFilter());
       }, 120);
     };
     if (typeof EventSource === 'undefined') {
