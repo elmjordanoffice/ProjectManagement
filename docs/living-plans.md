@@ -1,0 +1,731 @@
+# Living plans (Phase 3)
+
+`docs/prd.md` section 7 lists Phase 3 but gives it no "Done when". This note supplies one and designs the build. The brief asks for six things:
+
+1. an obligation calendar with early reminders for notice periods;
+2. a scope guard: a client request is checked against the contract, the clause is shown, and a change request is drafted;
+3. a communication plan that drafts reports and minutes on schedule, for approval;
+4. a decision log and a searchable project memory;
+5. decision support and follow-up: options and their consequences, the choice and its reason, then how it turned out;
+6. payment paperwork prepared when a milestone is accepted.
+
+Phase 3 is built in two halves under this one note. Each half has its own gate, review, journeys and status report.
+
+- **3a, Contract dates and money:** the calendar, acceptance, payment requests, the machinery every outgoing document shares, and the log of what Deputy did. It adds no Deputy task.
+- **3b, Running the project:** decisions, the scope guard and change requests, reports and minutes, and project memory. It adds four Deputy tasks.
+
+Why two halves: the features of 3a are worked out by code from the contract and the plan, and everything in 3b stands on them. The review window decides when a payment falls due, the calendar schedules reports, and the outgoing documents carry change requests, reports and minutes. Shipping 3a first puts the dates and the approval machinery in front of the owner before Deputy writes anything new.
+
+## 1. Done when
+
+Both gates are checked on the seeded Qamar patient portal contract. Today is pinned to Wednesday 10 March 2027, and Deputy answers from hand-written fixtures.
+
+### 1.1 Gate 3a: contract dates and money
+
+1. **Every confirmed obligation and deliverable has a place.** It is in one of these:
+   - dated by a rule the manager or co-manager confirmed;
+   - under "When it happens";
+   - under "Always applies";
+   - kept off the calendar by the project manager, with a note.
+
+   Every date names its source: the clause and its quote, the Project plan, or the person who entered it.
+2. **Contradictions stay visible.** The release for user acceptance testing shows "15 June 2027 (clause 4.3) or 22 June 2027 (Annex B, B.2)" while that issue is open. Its reminder starts on 8 June 2027, from the earlier date.
+3. **The client's test data is dated from the plan.** Clause 5.3 is dated ten working days before User acceptance testing starts in the Project plan. The manager picks that task once. On the seeded plan the date is Monday 24 May 2027 and the reminder starts on 17 May 2027. Moving the task moves the date.
+4. **Reminders are honest.**
+   - A date that falls on a non-working day is flagged, never moved.
+   - Dates that fell before a rule was confirmed are listed under "Earlier", without reminders and without red.
+   - Overview → Coming up shows each date from the day its reminder starts.
+5. **Acceptance to payment.**
+   - Layla records the solution design as delivered on 10 March 2027. The review ends on Wednesday 24 March 2027.
+   - Salma accepts it in the app.
+   - On Layla's next visit, Payment request 1 is composed. It shows SAR 960,000.00: 20% (clause 8.2) of the SAR 4,800,000.00 fee, excluding VAT (clause 8.1), with both quotes.
+   - Layla approves it, downloads it in Word and PDF, in English and Arabic, and marks it sent. She records that Qamar received the invoice on 10 March 2027. The payment is due on Saturday 24 April 2027, flagged as not a working day.
+   - Counting a delivery as accepted because the client stayed silent is the project manager's act. It needs clause 7.3 cited and a date after the review ended. A server test proves both.
+6. **Nothing leaves without approval.** Export, copy and "Mark as sent" are refused unless the latest approval matches the document exactly. The database computes the amount again at approval and refuses a mismatch.
+7. **What Deputy did** lists every Deputy job, the Phase 1 and Phase 2 jobs included. It holds no prompt, quote or contract text.
+8. Readiness checks acceptance evidence and payments claimed automatically.
+
+### 1.2 Gate 3b: running the project
+
+1. **Scope guard.**
+   - The manager or co-manager records a client request. It is checked against the contract, and the clauses that apply are quoted word for word.
+   - Only the project manager decides, with a reason.
+   - A change composes a change request. The project manager enters its effect on scope, dates and fee, then approves it, exports it, marks it sent and later marks it signed.
+   - The assessment date comes from clause 10.1 (24 March 2027 for a request received on 10 March). With no such clause, the screen says "no response time in the contract" and the manager enters a date.
+2. **Reports on schedule.** A scheduled report row drafts its report when its reminder starts. A server test moves the pinned date week by week and finds the 11 March and 25 March reports drafted exactly once each. A week nobody opened shows as a late report in readiness.
+3. **Minutes from notes.** Minutes drafted from the project manager's notes put their decisions in the log and, where the manager ticks them, their actions in the plan. An action has a due date only when the cited note itself gives a date with a year.
+4. **Decisions** show, in order:
+   - the options and their consequences;
+   - the choice and the reason;
+   - what happened since;
+   - what has changed since the decision;
+   - how it turned out.
+
+   Deputy never recommends an option. The two reporting rhythms (6.2 and B.3) are decided from three options worded by code, each citing both clauses.
+5. **Memory** finds passages, decisions, reports, minutes, comments and issues in Arabic and English. It works whatever the hamza, the article or a conjunction prefix, and each person finds only what they may read.
+6. Readiness checks decisions logged, reports on time, changes handled and requests checked automatically.
+7. Every sentence Deputy wrote passed the code checks, and every feature works without Deputy.
+
+### 1.3 For both gates
+
+- Every new screen works in English and Arabic (right to left), in light and dark, on phone, tablet and desktop web. Desktop web is the reference.
+- Every new screen passes axe with no violations and is in the screenshot matrix.
+- RLS tests cover every new table for every role.
+- The journeys in section 15 pass.
+- The design review is in `docs/design-review/`, and the report is in `docs/status.md`.
+
+A failure in any of these fails the build.
+
+## 2. Rules this phase keeps
+
+- **Nothing invented.** Every date, amount, clause and obligation comes from one of four sources:
+  - a confirmed fact;
+  - a quoted passage;
+  - the Project plan;
+  - something the manager entered.
+
+  When a source is unclear, the screen says so and asks. It never guesses.
+- **Code computes dates and amounts.** Deputy's answers have no number or date fields. Deputy's words are checked before anyone sees them: every reference must exist, and every number and date in its words must appear in what it cites.
+- **The project manager decides.** Only the project manager decides, approves, marks a document sent or counts a delivery as accepted. The co-manager prepares: confirms dates, records requests, edits drafts.
+- **Deputy gives options and consequences.** Its reasoning is at most two sentences. It never decides, never recommends, and never writes as the project manager.
+- **Almodeer sends nothing.** Integrations are Phase 5 (owner decision 15). The project manager approves a draft, copies or exports it in Word or PDF, in English or Arabic, sends it from their own mail, and marks it sent, as with the first email to the client.
+- **Privacy.**
+  - RLS enforces tenant and role access, and tests prove it.
+  - Only the manager and co-manager see clause text from the reading.
+  - Logs hold no contract text, and audit rows hold ids only.
+  - Nothing scores individuals.
+- **Postgres only.** There is no scheduler, no email and no new service.
+
+## 3. Where it lives
+
+| Where | Who | What | Gate |
+|---|---|---|---|
+| **Commitments → Contract dates** (`/commitments?view=dates`) | Manager, co-manager | The calendar, and "About the contract" | 3a |
+| **Overview** | Manager, co-manager | Coming up; new rows under "Waiting for your decision"; the next step extended | 3a, more rows in 3b |
+| **Overview** | Client representative | Waiting for your answer: deliveries to accept | 3a |
+| **Overview** | Team member, sponsor | For you: their decisions and the documents shared with them | 3b |
+| **Task sheet**, on milestones owed to a party | Manager, co-manager | Delivery and acceptance | 3a |
+| **Documents → Outgoing** (`/documents?view=outgoing`) | Manager, co-manager | Every outgoing document, by status | 3a |
+| **Documents → Sent** (`/documents?view=sent`) | Everyone else on the project | The sent documents they may read. A guest sees those addressed to their organisation. | 3a |
+| **Document page** (`/documents/outgoing/[id]`) | As the lists | Draft, approve, export, copy, mark sent, outcome | 3a |
+| **Deputy panel → What Deputy did** | Everyone, filtered by RLS | The log of Deputy's jobs | 3a |
+| **Decisions** (`/decisions`) and the **decision page** (`/decisions/[id]`) | Manager, co-manager, team member, sponsor | Open decisions, client requests, slips, the log | 3b |
+| **Meeting brief** | Manager, co-manager | A Minutes block | 3b |
+| **Charter and plans → Communication plan** | Manager, co-manager | "Schedule this row" | 3b |
+| **Command palette** | Everyone, filtered by RLS | Memory results; "Check a client request" and "Record a decision" for managers | 3b |
+
+**Navigation.**
+- 3a adds no page. Contract dates is a view of Commitments, and Outgoing and Sent are views of Documents.
+- 3b adds **Decisions** «القرارات», after Commitments and before Team, for the plan roles. On phone it sits under More (`PHONE_ORDER` gains `'decisions'` after `'commitments'`).
+- Landing does not change.
+
+**The Overview for the manager and co-manager,** in this order:
+
+1. **Next step.** As now. Then, when nothing earlier applies, the first of these:
+   1. "Set the contract's dates", while a confirmed fact has no place;
+   2. "Approve Payment request 1" or another draft waiting for approval (manager only);
+   3. "Mark Solution design accepted as done", when an accepted milestone is still open in the plan;
+   4. "Check the client's request", for the oldest request not yet decided (3b).
+2. **Waiting for your decision.** The Phase 2 rows stay. New rows appear only when there is something:
+   - "{n} dates to set";
+   - "{n} documents to approve" (manager only);
+   - "{n} deliveries the client did not answer in time" (manager only);
+   - from 3b: "{n} client requests to check", "{n} decisions to make", "{n} decisions to look back on".
+
+   The rows for documents composed by code are not in Deputy's orange. Orange marks Deputy only.
+3. **Commitments at risk.** As now.
+4. **Coming up** «المواعيد القادمة». Up to five dates whose reminder has started, and dates that passed unmarked. "See all" opens Contract dates.
+5. **Prepared for you.** As now. From 3b it also holds a **Reports and minutes** card for drafts waiting for approval.
+6. **The project at a glance.** As now.
+
+**Rejected:**
+- Separate Calendar, Requests, Reports and Memory pages. That is four more items in the sidebar, and two would repeat lists that exist.
+- A month grid. Most squares would be empty, and the manager acts on reminders, not squares.
+
+## 4. The contract's calendar
+
+### 4.1 What the view shows
+
+The header reads, for the demo: "Working days: Sunday to Thursday. Holidays entered on the plan's calendar: none." Beside it is the **About the contract** button.
+
+The groups, in order:
+
+| Group | What is in it |
+|---|---|
+| **Coming up** | Dates whose reminder has started, and dates that passed and are not marked. A passed date is red until it is marked. |
+| **Later** | Future dates, by month. Each row shows the date in words with its weekday, what is due, who owes it (us, the client or both), its source, and when its reminder starts. |
+| **Earlier** «سابقًا» | Dates that fell before their rule was confirmed. They take no reminder and are never red. The manager can mark them. |
+| **When it happens** «عند وقوعه» | Rules that run from an event, in words: "Within 24 hours of becoming aware of it". A review window or a payment due date appears here once its event is recorded. The instalments of clause 8.2 are listed here with their triggers. |
+| **Always applies** «سارٍ دائمًا» | Duties with no date, such as confidentiality |
+| **Needs a date** «يحتاج إلى موعد» | Confirmed obligations and deliverables with no rule yet, and rules whose anchor is missing |
+
+Rows come from four places:
+- confirmed rules;
+- milestones in the Project plan that are owed to a party, read-only and labelled "From the Project plan". Their date follows the commitments rule: the contract deadline, else the baseline;
+- review windows from recorded deliveries;
+- payment due dates from payment requests marked sent.
+
+Each row can be marked **Done** or **Not needed**, with an optional note. **Undo** removes the mark. Plan milestones are marked done in the plan, and payments are marked paid on their payment request.
+
+### 4.2 Rules
+
+A rule says how a date follows from its source. It stores no computed dates. Dates are computed whenever the calendar is read, so a new reading of the contract or a change to the plan never leaves a stale date behind.
+
+| Kind of rule | Example | What it needs |
+|---|---|---|
+| **Once** | "Within five working days of the Start Date" | An anchor and an offset |
+| **Repeats** | "Every two weeks" | A first date the manager types, and a step of weeks or months |
+| **When it happens** | "Within ten working days of receipt" | An event and an offset |
+| **Always applies** | "During the agreement and for five years after" | Nothing more |
+
+- **Anchors.** An anchor is one of four things:
+  - another confirmed fact's date, such as the Start Date;
+  - the start of a Project plan task;
+  - the finish of a Project plan task;
+  - a date the manager typed.
+- **Offsets.** An offset is an amount with a unit (calendar days, working days, weeks, months, or hours for events only) and a direction (before or after).
+- **Events.**
+  - **A delivery:** recorded in the task sheet (section 6).
+  - **A client request:** recorded with the request (section 8).
+  - **Anything else:** listed only.
+
+  A delivery rule may say what silence means. "Counts as accepted" links the clause that says so, clause 7.3 in the demo. The manager picks that clause from the confirmed acceptance criteria. Nothing is picked for them.
+- **The reminder** starts a number of working days before the date. The default is five, and the manager can change it.
+- **A rule from a clause.** Some rules have no fact behind them. Clause 10.1 gives the supplier ten working days to assess a change, but the reading holds no fact for it. The manager opens the clause, selects the sentence, and confirms the rule. The sentence is stored as a verified quote, so its source is the clause itself.
+
+**Confirming.** Nothing reaches the calendar until the manager or co-manager confirms it. Confirming dates is shared work. Deciding, approving and sending are the project manager's alone.
+
+### 4.3 How a rule is proposed
+
+Code reads the fact's due rule, recurrence and notice period with a closed grammar in English and Arabic. Nothing is read by the model.
+
+| Words | Proposal |
+|---|---|
+| "within N (working) days of X" «خلال N (أيام عمل) من X» | Once, N units after X |
+| "at least N working days before X" «قبل X بـ N أيام عمل على الأقل» | Once, N working days before X |
+| "N days after X" «بعد N يومًا من X» | Once, N calendar days after X |
+| "every two weeks", "fortnightly", "weekly", "monthly" «كل أسبوعين»، «أسبوعيًا»، «شهريًا» | Repeats |
+| "within N hours of …" «خلال N ساعة من» | When it happens, N hours |
+| "of receipt", "on delivery" «من الاستلام» | When it happens, after a delivery |
+| "during the agreement", "for N years after" «طوال مدة الاتفاقية» | Always applies |
+| A date on the fact itself | Once, on that date |
+
+- **Numbers** are read as digits, Western or Arabic-Indic, or as words up to ninety in either language. When a clause gives a word and digits that disagree, such as "ten (11)", no number is proposed and the sheet says so.
+- **The anchor.** A phrase naming another fact is matched only when it is that fact's title exactly, after folding and dropping "the". "The Start Date" matches the milestone "Start Date". Anything else, such as "testing starts", leaves the anchor empty for the manager to choose. Code never matches anchors by similar words.
+- **What could not be read** is shown as "Almodeer could not read this part", and the field stays empty.
+- **The rule sheet** shows the fact's quote, the proposal, and a live preview of the next three dates computed by the same code.
+
+A deliverable with no date in the contract can be dated by **"Follows the Project plan"**: the finish of the task the manager picks.
+
+### 4.4 How dates are computed
+
+- **Calendar days, weeks:** add days.
+- **Working days:** counted on the project's working calendar, the one the schedule uses. The anchor day is not counted. "Within five working days of 10 January 2027" is Sunday 17 January.
+- **Months:** the same day number in the target month, clamped to its last day. A repeating rule always counts from its first date, so clamping never drifts.
+- **Hours:** shown as a duration, never as a date.
+- **A non-working day:** the date is shown as computed, with "(a Saturday, not a working day)". The contract does not say whether such a date moves, so code does not move it. The reminder counts back from the working day before.
+- **A disputed date.**
+  - A date is disputed when its fact, or its anchor's fact, cites a passage that an open contradiction or ambiguity issue also cites.
+  - The candidates are the dates code finds in that issue's quotes.
+  - The row shows every candidate with its clause, and links to the issue. The reminder runs from the earliest.
+  - Code never picks a candidate. The dispute ends when the manager settles the issue in the reading review.
+- **When the source changes.** A rule keeps a link to each fact it relies on: the fact's id, its key and a fingerprint of its fields. After a new reading, or a correction, the link is one of three:
+  - **current:** the same fact, unchanged;
+  - **changed:** found again by key, but its fields differ. The row shows "Check again" and keeps its reminder, because a dropped reminder is worse than a doubtful one;
+  - **gone:** not among the confirmed facts. The rule moves to "Needs a date" with "Needs a new source".
+- **Holidays.** Clause 1.3 of the demo excludes Saudi public holidays from working days. Holidays count only once entered on the plan's calendar, and the header says how many are entered.
+
+### 4.5 About the contract
+
+The project manager confirms these once. The co-manager can read them.
+
+- **The client party.** It is pre-set when the project has one client party.
+- **The fee.** Code looks for an amount next to a currency code in the contract's passages. In the demo it finds clause 8.1: "The total fee is SAR 4,800,000". Every match is listed with its quote, and the manager picks one. Code never picks. The quote is stored as a verified citation. When nothing is found, the screen says so.
+- **VAT.** Excluded, included or not stated, read from the same passage ("excluding VAT"). No rate is asked for, because the contract gives none.
+- **The payment period.** The payment term that gives days to pay: clause 8.3, 45 days.
+
+This adds nothing to the reading. The demo still has 33 facts, 4 issues and 3 questions.
+
+### 4.6 The demo's dates
+
+All dates use the project calendar: Sunday to Thursday, no holidays entered. They are the dates as they stand after journey J1 (section 15).
+
+| Clause | What, and who owes it | Rule confirmed | Date | Where |
+|---|---|---|---|---|
+| 5.1 | Name a sponsor and a single point of contact (client) | 5 working days after the Start Date | Sunday 17 January 2027 | Earlier |
+| 5.2 | Access to test environments (client) | 20 working days after the Start Date | Sunday 7 February 2027 | Earlier |
+| 4.2 | Solution design document (us) | 45 calendar days after the Start Date | Wednesday 24 February 2027 | Earlier |
+| 4.3, B.2 | Release for user acceptance testing (us) | The date on the fact | 15 June 2027 or 22 June 2027: the issue is open | Later; reminder from 8 June 2027 |
+| 5.3 | Anonymised test data (client) | 10 working days before User acceptance testing starts in the plan (7 June 2027) | Monday 24 May 2027 | Later; reminder from 17 May 2027 |
+| 6.2 | Written progress report (us) | Every 2 weeks from 11 March 2027, typed by Layla | Thursday 11 March, Thursday 25 March… | Coming up, with the two rhythms notice |
+| B.3 | Progress to the steering committee (us) | Monthly from 31 March 2027, typed by Layla | Wednesday 31 March, Friday 30 April (not a working day)… | Later, with the two rhythms notice |
+| 7.1, 7.3 | Review each deliverable (client); silence counts as accepted | 10 working days after a delivery | For the design delivered on 10 March: review ends Wednesday 24 March 2027 | When it happens; reminder from 17 March 2027 |
+| 10.1 | Assess a requested change (us) | 10 working days after a request is received, from the clause | For a request received on 10 March: 24 March 2027 | When it happens |
+| 11.3 | Notify a personal data breach (us) | Within 24 hours of becoming aware of it | | When it happens |
+| 13.1 | Confidentiality (both) | During the agreement and for five years after | | Always applies |
+| 8.3 | Pay Payment request 1 (client) | 45 calendar days after the client receives the invoice (10 March 2027) | Saturday 24 April 2027, not a working day | Later; reminder from 15 April 2027 |
+
+The production release, the training materials and the operations handbook follow the Project plan. Clause B.5's 15 May 2027 (hosting ready, a Saturday) is not an obligation in the reading, so it is not on the calendar. The plan's hosting task carries it.
+
+**The two rhythms.** Clauses 6.2 and B.3 are both cited by the open issue "Two reporting rhythms". Rows that rely on them say so and link to it: "The contract gives two reporting rhythms (clauses 6.2 and B.3). This issue is still open." Nothing is chosen for the manager. Section 10.4 shows how it is decided.
+
+**Rejected:**
+- Letting the model turn due rules into dates.
+- Confirming rules automatically.
+- Moving dates off weekends.
+- Storing computed dates, which go stale after a new reading or a plan change.
+- Matching the 5.3 anchor by words. "Testing starts" could match the release deliverable or the testing task, and a wrong anchor would be quietly wrong.
+- A calendar file export. Calendar integration is Phase 5.
+
+## 5. When things are prepared
+
+Almodeer prepares work **when the manager or co-manager opens the project**, as people prompts and progress drafts do now. Opening the Overview or Contract dates runs one step that is safe to repeat. It runs as the person who opened, so the database checks it like any other request.
+
+It does three things in 3a:
+1. refreshes each rule's links to facts after a new reading;
+2. composes the payment request for an acceptance the client gave in the app, which a client representative cannot do;
+3. nothing else. Reminders, review windows and due dates are computed when read.
+
+3b adds two more:
+
+4. **Reports.** For each report rule, it takes each date whose reminder has started, that is no more than one step before today, and that is on or after the day the rule was confirmed. There is no catching up on older dates. It composes the report and, when Deputy is set up, asks Deputy for a summary.
+5. **Meetings.** For each meeting rule, it prepares the meeting brief within the reminder window, as "Prepare for a meeting" does.
+
+Unique keys make two managers opening at once harmless: the second does nothing and starts nothing.
+
+**An honest limit.** Nothing is drafted while nobody opens the project. Readiness counts a report as late from its due date, not from its draft, so a missed week still shows. `docs/status.md` will say this.
+
+**Rejected:**
+- A background tick. It would need a system user to write rows under RLS, and would spend model calls on projects nobody opens.
+- Jobs scheduled for later, which go stale when a rule changes.
+- `pg_cron`, an extension that would still need a system user.
+
+## 6. Acceptance and payment paperwork (3a)
+
+### 6.1 Delivery and acceptance
+
+The task sheet of a milestone owed to a party gains **Delivery and acceptance**.
+
+1. **Recording the delivery.** The manager or co-manager records:
+   - **Delivered on:** a date they enter. From 3b it defaults to the day the delivering task was marked done;
+   - **Review rule:** pre-set when there is exactly one active delivery rule (clause 7.1);
+   - **Instalment:** the payment term this acceptance releases. All the payment terms are listed with their quotes, and the manager picks one. Nothing is pre-picked.
+
+   Code computes **Review ends**. For the demo that is Wednesday 24 March 2027.
+2. **Asking the client in the app.** The project manager can tap **"Ask Qamar to answer in Almodeer"**. Until then, the client sees nothing.
+3. **The client answers.** Salma Rahman sees it under **Waiting for your answer** on her Overview. She taps **Accept** or **List defects**, with a note. Her answer is recorded through a database function that checks that she represents the party the milestone is owed to. It records only her answer. It changes nothing in the plan and creates no document.
+4. **Answers received outside the app.** The manager or co-manager can record an acceptance with its evidence (a letter, an email, a signed form, minutes or other), or defects with a note. When the work is delivered again, the new delivery date replaces the old one, and the audit keeps the history.
+5. **Counting a delivery as accepted.** Once the review has ended with no answer, the project manager sees "Qamar did not answer by 24 March 2027. Clause 7.3: 'the deliverable is deemed accepted'." **Record it** asks for the date, which must be after the review ended and no later than today. It needs the rule to link clause 7.3. Code never records it alone, and never picks the day.
+
+**After an acceptance:**
+- the payment request is composed, at once when a manager recorded it, or on the manager's next visit when the client answered in the app;
+- the next step offers "Mark Solution design accepted as done". The plan stays the project manager's own edit.
+
+An acceptance is frozen once its payment request is approved.
+
+### 6.2 The payment request, composed by code
+
+| Block | Content |
+|---|---|
+| Heading | "Payment request 1", the project, from our organisation to the client party |
+| Milestone | Its name, with "Accepted on 10 March 2027 in Almodeer by Salma Rahman", or the evidence, or "Counted as accepted on {date} under clause 7.3" with the quote |
+| Basis | The instalment's quote (8.2: "20% on acceptance of the solution design document") and the fee's quote (8.1) |
+| Amount | Total fee SAR 4,800,000.00; instalment 20%; amount SAR 960,000.00; "Excluding VAT (clause 8.1)" |
+| When it is due | The quote from 8.3. Before the invoice is received: "Due 45 days after Qamar receives the valid invoice". After: "Due by Saturday 24 April 2027 (not a working day)" |
+| Signature | One block, for our organisation |
+
+- **The amount** is computed in whole halalas with exact integer arithmetic: 480,000,000 halalas × 20% = 96,000,000 halalas. A percentage is kept to four decimal places, and rounding is half up to the smallest unit. A rounded amount says so.
+- **A fixed amount** in the contract's currency is used as stated. When a term gives a percentage and an amount that disagree, both are shown and the project manager chooses which the request uses.
+- **VAT** is shown as the contract states it. No VAT figure is computed.
+- **The due date.** Clause 8.3 runs from the client's receipt of a valid invoice. So the date counts from the day the project manager records that Qamar received the invoice. It uses calendar days unless the quote says working days. A non-working day is flagged, not moved.
+- **The draft says plainly:** "This is a payment request, not a tax invoice. Issue the invoice from your finance system."
+- **The database checks the amount again** when the project manager approves. It refuses the approval if the fee, the instalment or the amount no longer agree ("The amount no longer matches the contract. Compose it again.").
+
+### 6.3 Payments not tied to an acceptance
+
+The signature, Go-live and end-of-warranty instalments have no acceptance. The project manager opens the instalment under "When it happens" and taps **Prepare the payment request**. They enter the date the event happened, with a note. Code never computes such a date: clause 4.4, for example, sets Go-live "no later than 31 August 2027", which is a deadline, not a day it happened.
+
+### 6.4 Lifecycle
+
+Draft → approved → sent (with the invoice receipt date, now or later) → paid on a date. Or cancelled.
+
+**Rejected:**
+- Deputy drafting payment paperwork. It is all figures and quotes.
+- Issuing invoices. Tax invoicing belongs to the finance system.
+- A VAT rate entered by the manager. The contract gives none.
+- A fee kind of fact. It would change the reading and its tested counts. The fee is quoted from clause 8.1 directly.
+- The client's answer marking the milestone done. Only the milestone's owner or the manager may change the plan.
+
+## 7. Documents that leave the project
+
+Payment requests (3a), and change requests, reports and minutes (3b), are **outgoing documents**. They share one lifecycle and one page.
+
+- **Statuses:** draft → approved → sent, or cancelled.
+- **Who does what:**
+  - the manager and co-manager edit drafts and "Compose again";
+  - only the project manager approves, reopens an approved document as a draft, cancels, marks sent and records the outcome. Each is a database function that checks the role, the status and the version.
+- **The approval matches the document.** Approving stores a fingerprint of exactly what was approved. Copy, export and "Mark as sent" are refused unless the latest approval's fingerprint equals the document's current one. A document is edited only as a draft, so an approved document that needs a change is reopened, changed and approved again.
+- **The sources must still hold.** Approving and marking sent are refused with "A fact this relies on changed. Check it again." when a fact the document relies on has changed or gone.
+- **Quotes are not stored in the document.** It refers to quotes by citation, and they are filled in when the document is shown or exported, under the reader's own access. The project manager's export carries the quotes, because sending it is their own act. A sponsor or client representative opening it in the app sees "Clause 8.1" without the words, and the note "The full text is in the copy Layla sent you."
+- **Exports:** Word and PDF, in English or Arabic, with the plan export machinery. Two new blocks: label and value pairs, and signature blocks. Download links are signed for five minutes and checked again when used. The links for plans do not change.
+- **Marking sent** records the date and who may read it in the app:
+  - the party it is addressed to;
+  - the team, the sponsor or observers, when the project manager ticks them.
+
+**Sent** in Documents lists, for everyone who is not a manager, the sent documents they may read. A guest sees those addressed to their organisation, read-only.
+
+## 8. Scope guard and change requests (3b)
+
+### 8.1 The flow
+
+1. **Recording the request.** "Check a client request" is in the command palette and on Decisions, for the manager and co-manager. The sheet asks for:
+   - the request, pasted as received (up to 4,000 characters);
+   - the day it was received (today by default);
+   - who it is from (optional).
+
+   A request is not filed as a document. The reading reads every parsed document, so a request filed as one would be read as part of the contract.
+2. **The assessment date.** When a rule from a clause runs from a client request (10.1 in the demo), code computes the date: 24 March 2027 for a request received on 10 March. Otherwise the request shows "No response time in the contract", and the manager enters a date.
+3. **The check.** A request decision opens with three options from code. When Deputy is set up, it is asked to check the request (section 12).
+4. **The decision page shows:**
+   - the request, quoted;
+   - **What the contract says about scope:** the confirmed scope facts with their quotes;
+   - Deputy's reading, in orange: "Deputy reads this as a change", with the clauses it relies on quoted word for word, its reason in at most two sentences, and the clauses on how changes are agreed;
+   - the options.
+5. **Deciding.** Only the project manager decides, with a reason. The co-manager can record the request, ask Deputy and prepare the options.
+6. **A change.** Choosing "Treat it as a change" composes the change request in the same step.
+
+### 8.2 The options, worded by code
+
+| Option | Consequence |
+|---|---|
+| Treat it as in scope | "The work is done under the contract, with no change to the fee or the dates." |
+| Treat it as a change | "Almodeer drafts a change request for you to complete and approve." Then the approved scope plan's text on how changes are agreed, labelled "From our scope plan" |
+| Ask the client first | "The request waits for the client's answer. Nothing is agreed yet." |
+
+Deputy's reading marks one option "Deputy reads it this way". The project manager may choose any option. When the client answers an "Ask the client first", **Decide again** opens a new decision that replaces the first.
+
+**Two figures, side by side.** The demo's scope plan says changes are assessed in five working days. Clause 10.1 says "ten (10) working days". Both are shown with their sources, and nothing reconciles them. The assessment date uses the rule the manager confirmed from the clause.
+
+### 8.3 The change request
+
+| Block | Content |
+|---|---|
+| Heading | "Change request 1", the project, from our organisation to the client party |
+| The request | From whom, received on what day, and the request quoted |
+| Why it is a change | The clause quotes with their numbers, and the project manager's reason |
+| The change | Deputy's checked summary, or else the request; the manager can edit it |
+| Effect on scope, dates and fee | Three fields the project manager types. **All three are required before approval.** A fee figure is formatted, never computed. |
+| How changes are agreed | The procedure quotes (10.1, 10.2), when Deputy cited them; else the scope plan's text, labelled; else nothing |
+| Signatures | One block for our organisation and one for the client |
+
+Lifecycle: draft → approved → sent → signed, declined or withdrawn. Updating the plan after signature is the project manager's own edit.
+
+### 8.4 The demo
+
+| Request | Deputy's fixture reads it as | Clauses quoted |
+|---|---|---|
+| "Please train 60 of our staff as trainers before go-live." | A change | 2.3 "train up to forty (40) Client staff as trainers before Go-live"; 2.4 "is outside the scope of this Agreement and may be added only through clause 10"; procedure 10.1 "Either party may request a change in writing" and 10.2 "No change is binding until both parties have signed a change order" |
+| "Connect the portal to our pharmacy stock system so patients can see if a medicine is available." | Unclear | 2.2 "through the interfaces listed in Annex A"; 1.1 "described in Annex A". Annex A is missing. |
+| "Patients should be able to request prescription renewals from the app." | In scope | 2.1 "prescription renewal requests" |
+
+**Without Deputy,** the request still gets the scope facts with their quotes, the three options, the decision with its reason, and the change request.
+
+**Rejected:**
+- A separate change request table. The classification is a decision and the paper is an outgoing document.
+- Deputy drafting the change request. Every part of it is a quote, the manager's words or the manager's figures.
+- Classifying without the project manager.
+
+## 9. The communication plan drafts reports and minutes (3b)
+
+### 9.1 Scheduling the plan's rows
+
+Each row of the approved communication plan has **Schedule this row**. It opens the rule sheet already filled in:
+
+| Field | Filled from |
+|---|---|
+| Kind | A meeting when the row's channel or name says meeting or committee («اجتماع», «لجنة»); otherwise a report. The manager can change it. |
+| For whom | The party whose name the audience names |
+| How often | The row's frequency, read by the grammar of section 4.3 |
+| Prepared by | The person the row names |
+| First date | **Required**, typed by the manager |
+| Reminder | Five working days, or what the manager sets |
+| Language | The project's language |
+
+When the row cites an obligation that already has a rule, the two become one rule. The demo's progress report row and clause 6.2 share the rule Layla confirmed in 3a.
+
+A row can be kept off the calendar, such as the daily stand-up, or the breach notice that applies only when it happens. When the plan is approved again without the row, its rule says "This row is no longer in the approved communication plan", and the manager can stop it.
+
+### 9.2 What a report holds, composed by code
+
+1. **Heading:** the project, the party it is for, the period, who prepared it, the language.
+2. **Milestones:** those finished in the period, by the day each was marked done, and the next two open milestones owed to that party, each with its due date and planned date.
+3. **What we owe you:** open commitments owed to that party, and our contract duties dated in the next two periods. They are shown by name and clause number, never with quotes.
+4. **What we need from you:** open commitments that party's people own, and their contract duties in the same window, overdue first.
+5. **Decisions and changes in the period:** change requests sent, signed or declined, and decisions from minutes of meetings with that party. For a report to our own side, every decision made in the period.
+
+Each line is numbered E1… for Deputy. While the report is a draft, "Compose again" brings the lines up to date. Deputy's summary then offers "Draft again", because the lines it cited have changed.
+
+### 9.3 Deputy's part
+
+Deputy adds a summary and up to four points. Each must cite E lines, and each number and date in them must appear in the lines it cites. Deputy writes impersonally: no "I", no signature, never as the project manager. Without Deputy, the report is the code sections, and the manager can add a summary.
+
+### 9.4 Minutes from the project manager's notes
+
+The meeting brief gains a **Minutes** block, for the manager and co-manager:
+- the attendees, picked from the people on the project;
+- a notes field that saves as the manager types;
+- **Draft the minutes**, or **Write the minutes** when Deputy is not set up.
+
+The notes stay on the brief, which only managers can read. The minutes hold only what is approved, so raw notes never reach anyone else.
+
+Deputy returns a summary, decisions with their reasons, and actions with an owner, each citing the note lines. An action's due date is taken by code, never by Deputy: only when the cited note lines contain exactly one date, and that date includes its year. A note that says "by Sunday" or "14 March" gives no due date, and the manager can add one.
+
+### 9.5 Approving minutes
+
+The project manager approves. In the same step:
+- each decision joins the log as decided on the meeting day, with the attendees as the people involved, and its reason, or "Recorded in the minutes of {date}";
+- each action ticked **Add as a task** becomes a plan task, named for the action, assigned to its owner, from today to its due date (or for one day), with the note "From the minutes of {date}". An action with an owner is ticked by default.
+
+**Rejected:**
+- Reports written wholly by the model. The facts in a report are data, and code states them better.
+- A blank template, which means typing progress from nothing.
+- Minutes from uploaded files, which would be read as part of the contract.
+
+## 10. Decisions: the log, support and follow-up (3b)
+
+### 10.1 What a decision holds
+
+- the question and its context;
+- optionally a task, and the people involved;
+- a "decide by" date, set by the manager, or the assessment date for a request;
+- options, each with consequences and the sources they cite;
+- Deputy's reading, for requests only;
+- once decided: the option chosen, **the reason (required)**, who agreed, who decided and on which day, and a date to look back on;
+- later: how it turned out (as expected, better, worse or mixed), with a note;
+- the decision it replaces, if any.
+
+An open decision can be deleted, and the deletion is audited. A decided decision is frozen: only its outcome and its look-back date can change. A later decision can replace it.
+
+### 10.2 Kinds
+
+| Kind | Started by | Options |
+|---|---|---|
+| **General** | "Record a decision", or "Decide this issue" on an open issue from the reading | The manager's own, and Deputy's on request |
+| **Request** | A client request (section 8) | The three of section 8.2 |
+| **Slip** | An owner says a commitment will miss. The Phase 2 row now opens Decisions. | Move the date (the manager types it), change the plan, or accept the slip. Each shows, from code, how many commitments wait on it, whether it is on the critical path, and its contract deadline and clause. |
+
+Decisions from approved minutes are general decisions.
+
+### 10.3 Options from code, Deputy and the manager
+
+Each option records where it came from: code, Deputy or the manager.
+
+**Ask Deputy for options** gives two to four options with consequences, and up to three questions worth asking first. Deputy's options sit beside the others in orange.
+- **No option is recommended.** The answer has no field for a recommendation.
+- **An option is dropped** when it uses words that judge: "recommend", "you should", "best option", «نوصي», «الأفضل», «ننصح». Words such as "accepted" or "approved" are allowed only when the evidence it cites already says so.
+
+### 10.4 Issues decided with options worded by code
+
+"Decide this issue" on an open contradiction or ambiguity composes options from what code can read in the issue's quotes.
+
+- **Two rhythms** (6.2 every two weeks, B.3 monthly). Each option cites both clauses:
+  - "Keep both: a written report every two weeks (clause 6.2) and progress to the steering committee each month (B.3)." Consequence: "Two report schedules to keep."
+  - "One report every two weeks." Consequence: "Clause B.3 asks for monthly progress to the steering committee. Using the two-weekly report for it means asking Qamar to agree."
+  - "One report each month." Consequence: "Clause 6.2 asks for a report every two weeks. Sending one monthly means asking Qamar to agree."
+- **Two dates** (4.3 on 15 June 2027, B.2 on 22 June 2027): work to 15 June; work to 22 June; ask the client to confirm in writing.
+
+After deciding, **Settle the issue with this decision** fills in the issue's resolution in the reading review for the manager to confirm. Code does not settle it alone.
+
+### 10.5 Deciding
+
+Only the project manager decides, through one database function. It checks the version and the option, requires a reason of 1 to 2,000 characters, and records who agreed and the look-back date. It also keeps a snapshot of the evidence: the facts the options cite, the contract dates and the task dates.
+
+### 10.6 After the decision
+
+**What happened since,** composed by code when read:
+
+| Kind | What is shown |
+|---|---|
+| A change | The change request's status and dates |
+| A slip | The task's progress and finish against the new date |
+| From minutes | The tasks the minutes created, and their progress |
+| With a task | That task's progress |
+
+**What has changed since you decided** «ما تغيّر منذ قرارك» compares the snapshot with today, for example:
+- a fact that changed or is gone after a new reading;
+- a contract date that moved;
+- a task finish that moved.
+
+It says what changed, not what to do.
+
+**Looking back.** A decided decision whose look-back date has come and that has no outcome is listed under "Decisions to look back on". A slip's look-back date defaults to the day after its new date. The manager picks the outcome and adds a note. The decision then shows **How it turned out** «ما آل إليه».
+
+The meeting brief's open decisions gain open decisions as a fourth source, after issues and will-miss commitments.
+
+**Rejected:**
+- A free-text log, from which nothing can be learned.
+- Deputy recommending an option.
+- Editing a decided decision.
+- Moving the issues' resolutions here. They stay in the reading review.
+
+## 11. Project memory (3b)
+
+Memory is full-text search in Postgres, reached from the command palette, including the search button in the phone header.
+
+- **Arabic is folded by our own functions:**
+  - hamza forms become alif;
+  - alif maqsura becomes ya, and ta marbuta becomes ha;
+  - diacritics and tatweel are removed;
+  - Arabic-Indic digits become Western digits.
+
+  A light stemmer then strips one common prefix (و، ال، بال، لل…) and one common suffix (ات، ون، ين…) when at least three letters remain. English uses Postgres's English stemming.
+- **Postgres's own Arabic stemmer is not used.** It was checked on our database: it turns «بيانات» into «يانا» and «البيانات» into «بيان», so the same word in its common forms would not match.
+- **What is searched:**
+  - passages;
+  - decisions: the question, the context, the request, the choice, the reason, the outcome;
+  - outgoing documents;
+  - task comments;
+  - issues from the reading.
+- **Access.** Each search runs as the person searching, so the database filters every result. Passages follow document sharing; issues, requests and change and payment requests reach managers only; reports and minutes reach those they were shared with.
+- **Results** come five to a group, with "Show more", and a snippet around the words found.
+
+**Limits, stated in `docs/status.md`.** Broken plurals such as «مواعيد» and «موعد» do not share a stem. Prefix search finds most other forms.
+
+**Rejected:**
+- `pg_trgm` and `unaccent`, which do not handle Arabic word forms and are extensions.
+- Embeddings, which need an outside service and cannot show why something matched.
+- A question-and-answer chat over memory, whose answers could not be checked as citations are.
+
+## 12. What Deputy does
+
+3a adds no Deputy task. 3b adds four, and reuses the Phase 2 brief topic for scheduled meetings.
+
+| Task | Input | Output | Checked by code | Without Deputy |
+|---|---|---|---|---|
+| `check_request` | The latest reading's passages, numbered P1… in the same order as the reading, so the cached part is reused; the request, fenced as data; the confirmed scope facts, numbered S1… | A reading (in scope, a change, unclear); a reason; the clauses it relies on and the clauses on agreeing changes, each a passage and a quote; a summary of the change | Each quote is word for word in its passage. At least one clause, or nothing is shown. Numbers and dates in the reason and summary appear in the request, the quotes or the clause numbers. At most two sentences. No judging words, no first person. A failing part is dropped. | The scope facts with quotes and the three options |
+| `decision_options` | The question and context, fenced; facts F…, issues G…, answers A…; contract dates C… computed by code; tasks T…; earlier decisions D…; the options already listed | Two to four options, each with a reason and consequences that cite references; up to three questions | References exist. Numbers and dates appear in what is cited. A consequence without a reference is dropped, and an option left with none is dropped. Judging words drop the option. Fewer than two options and nothing is shown. | Options from code (requests, slips, issues) or the manager's own |
+| `draft_report` | The report's lines E…, the party, the period, the language | A summary and up to four points, each citing E lines | References exist. Numbers and dates appear in the cited lines. Words like "accepted" only when a cited line says so. Impersonal. | The code sections |
+| `draft_minutes` | The notes, numbered N1… by line; the people, T…; the meeting day, the party, the language | A summary; decisions with reasons; actions with an owner | References exist. Numbers and dates appear in the cited notes. The owner exists. The due date is taken by code from the notes. | The manager fills in the same fields |
+| `brief_topic` (Phase 2) | Unchanged, for briefs prepared from a meeting rule | Unchanged | Unchanged | The Phase 2 rule |
+
+**Common to all four:**
+- Answers have no number or date fields.
+- Each task runs as a background job, as the person who asked, and records usage and outcome only, never the text sent or received.
+- A part that fails a check is dropped, and the screen says how many were dropped.
+- In end-to-end tests the answers come from hand-written fixtures, labelled as such wherever they appear.
+
+### 12.1 What Deputy did
+
+Every Deputy job writes one row to an append-only log, in the same step that stores its result:
+- the task, and what it was about;
+- who asked;
+- the model and prompt version;
+- a fingerprint of the input, which proves what was sent without keeping it;
+- the outcome, how much was kept and how much dropped, and the token counts;
+- the project's Deputy authority setting at that moment.
+
+For the 3b tasks the log also keeps the checked answer as it was shown, with citations as passage ids and offsets, never as quote text.
+
+The jobs that already exist write to it too: reading the documents, drafting and challenging plans, the kickoff drafts, progress drafts and meeting topics. Events record what became of an answer: approved, rejected, or replaced by a later answer.
+
+**What Deputy did** «ما فعله النائب», in the Deputy panel, lists the latest 50. Each shows the task in words ("Checked a client request"), a link to what it was about, the date, "Kept 4, dropped 1", what became of it, and the hand-written note for test answers. It shows no prompt text and no scores.
+
+**Deputy's authority** (suggest, act after approval, act alone on routine internal items) is recorded with each action, but the setting is not shown yet. Nothing in Phase 3 acts on its own: every answer waits for the manager. The setting arrives with the first action that does something, in Phase 5.
+
+## 13. Who sees what
+
+| | Project manager | Co-manager | Team member | Sponsor | Client representative | Vendor representative | Observer | Owner, admin, portfolio lead without a project role |
+|---|---|---|---|---|---|---|---|---|
+| About the contract | Confirms | Reads | – | – | – | – | – | – |
+| Contract dates, rules and marks | All | All | – | – | – | – | – | – |
+| The reading's facts, issues and quotes | All | All | – | – | – | – | – | – |
+| Delivery and acceptance | All; asks the client; counts as accepted | Records deliveries and answers | – | – | Deliveries they were asked about; accepts or lists defects | – | – | – |
+| Payment requests | All; approves and sends | Drafts | When shared | When shared | Sent to their party | – | When shared | – |
+| Change requests (3b) | All; approves and sends | Drafts | When shared | When shared | Sent to their party | – | When shared | – |
+| Reports and minutes (3b) | All; approves and sends | Drafts | When shared | When shared | Sent to their party | Sent to their party | When shared | – |
+| Client requests (3b) | All; decides | Records; asks Deputy | – | – | – | – | – | – |
+| Other decisions (3b) | All; decides | Prepares; records outcomes | Those involving them, read-only | Those involving them, read-only | – | – | – | – |
+| Meeting notes (3b) | All | All | – | – | – | – | – | – |
+| Memory results (3b) | What they may read | Same | Same | Same | Same | Same | Same | – |
+| What Deputy did | All | All | Their own | Their own | – | – | – | – |
+| Readiness | As now | As now | As now | As now | – | – | As now | As now |
+
+All of this is enforced by RLS and tested for every role.
+- Documents keep their own sharing. A team member, sponsor or guest reads a contract passage only where that document is shared with them, as now.
+- A quote inside an outgoing document is shown only to the manager and co-manager. Everyone else sees the clause number.
+- Team members and sponsors see no calendar rows, because the rows carry fact titles and clause numbers from the reading.
+- No one outside the project roles reads decisions, requests or drafts. The portfolio lead's count of open decisions arrives with the portfolio view in Phase 5.
+
+## 14. Readiness that becomes automatic
+
+Readiness keeps one database function that returns counts only, so the people who see readiness learn no content. A mark of "not applying" still wins over a check, and a ready mark already saved on these keys stops counting once the key is checked, as for every checked key.
+
+| Key | Gate | Ready when | Otherwise |
+|---|---|---|---|
+| Acceptance evidence for every deliverable | 3a | At least one delivery is recorded, and every recorded delivery is accepted or counted as accepted | How many are waiting for an answer, or none recorded yet |
+| Final payments claimed | 3a | Every acceptance with an instalment, and every payment event entered, has its payment request sent | How many are not yet sent |
+| Decisions recorded with their reasons | 3b | At least one decision is decided, and no open decision is past its "decide by" date | How many are past their date, or none decided yet |
+| Reports going out on schedule | 3b | A report schedule exists, every report due since it was confirmed has been sent, and the latest was sent by its date | How many are unsent, or the latest went late, or no schedule yet |
+| Changes handled as changes | 3b | Every request decided as a change has its change request sent | How many are not yet sent |
+| Requests checked against the contract | 3b | No request is open past its assessment date, and every open request has one | How many are late, and how many have no date |
+
+There are no thresholds that Almodeer chose. Every date comes from a clause, a schedule or the manager.
+
+**Still marked by the manager:** commitments tracked, early warning, risks reviewed, handover and lessons.
+
+**Tests that change with 3b:** two tests mark "Decisions recorded with their reasons" ready by hand, which the server will then refuse.
+- `apps/e2e/tests/startup.spec.ts` lines 220 to 231 mark "Commitments tracked with honest confidence" instead.
+- `packages/domain/src/plans.test.ts` lines 187 to 194 move to the monitoring stage and mark "Risks reviewed on their dates".
+
+## 15. Demo data and journeys
+
+**The seed** changes in two ways:
+1. One decided decision, in 3b: "How do we run the client's design review?"
+   - for the task "Client review of the design", involving Layla Haddad and Yousef Karim;
+   - two options: "One review workshop with the client" and "Written comments on each section";
+   - decided by Layla on 24 February 2027 for "One review workshop with the client", with the reason "A workshop gathers all comments in one sitting, inside the ten working days clause 7.1 allows.";
+   - to look back on, on 10 March 2027.
+2. Nothing else. The seed confirms no contract content. The reading exists only after the fixture runs, and rules, contract basics, deliveries and requests are created in the journeys, or by test helpers through the same API.
+
+The clause references in the plan's task notes were already corrected. The hosting question is not seeded as decided, because the reading's open question asks whether Qamar has approved Bayan Hosting in writing.
+
+**Journeys** (`apps/e2e/tests/living.spec.ts`):
+
+| Journey | Gate | What it proves |
+|---|---|---|
+| J1, contract dates | 3a | Layla confirms the contract basics and each proposed rule, picks User acceptance testing for 5.3, adds 10.1 from the clause, and types the first dates for 6.2 and B.3. The release shows both dates; 5.3 shows 24 May 2027; 5.1, 5.2 and 4.2 sit under Earlier, and she marks 5.1 and 5.2 done; the breach notice is under When it happens and confidentiality under Always applies; the 11 March report is under Coming up. |
+| J2, acceptance to payment | 3a | Layla marks the design document done and records its delivery on m2 on 10 March; the review ends on 24 March. She asks Qamar to answer, and Salma accepts. Layla's next visit composes Payment request 1 for SAR 960,000.00; she approves it, downloads Word and PDF in both languages, and marks it sent with the invoice received on 10 March; it is due on Saturday 24 April 2027, flagged, and on the calendar. Salma sees it under Sent. |
+| J3, privacy for 3a | 3a | Hana confirms rules but sees no Approve, Mark as sent, Ask Qamar or Record it, and a direct call is refused. Yousef and Omar see no Contract dates. Rami sees no acceptance and no payment request. |
+| J4, request to signed change | 3b | Hana records the training request; Deputy's fixture reads it as a change, quoting 2.3 and 2.4; the assessment date is 24 March 2027. Layla decides "change" with a reason, enters the three effects, approves, exports, marks sent, then signed. The pharmacy request reads as unclear and is logged as "Ask the client first"; the renewals request reads as in scope. |
+| J5, report on schedule | 3b | Layla schedules the progress report row, which joins the 6.2 rule. The two rhythms notice shows. The 11 March report is drafted with Deputy's summary; Hana edits it; Layla approves and marks it sent, shared with the team. Yousef sees it under For you, and Salma under Sent. |
+| J6, minutes to decisions and tasks | 3b | Layla prepares a brief for a sponsor meeting today, picks the attendees and types the notes. The minutes have one decision and two actions; the action whose note gives 14 March 2027 has that due date, the other has none. She approves with one action as a task. The decision is in the log, the task is in the plan, and Omar sees the minutes. |
+| J7, options and looking back | 3b | Layla records how the seeded decision turned out. She decides the two rhythms from the three code options. She records the hosting decision, asks Deputy for options (three, with consequences, and the question about written approval) and decides. Yousef, who is involved, sees it; Rami does not. A will-miss check-in becomes a slip decision. |
+| J8, memory | 3b | "Annex" finds the passages and the issue for Layla. An Arabic decision is found with «الاشعار», typed without the hamza, and «الاستضافه». Yousef finds no issues and no change requests; Rami finds no decisions. |
+| J9, privacy for 3b | 3b | Hana sees no Decide, Approve or Mark as sent, and direct calls are refused. Salma and Rami see no Decisions page and no requests; their calls return nothing. Salma reads the sent change request without clause text. |
+
+The demo still shows 33 facts to review.
+
+## 16. What is left out, and why
+
+| Left out | Why |
+|---|---|
+| Sending email, or any other channel | Owner decision 15 puts integrations in Phase 5 |
+| A background tick and push notifications | Work is prepared on open (section 5). A tick needs a system user; notifications need the store apps |
+| The Deputy authority setting | Nothing in Phase 3 acts on its own |
+| A sponsor approving in the app, and the co-manager approving for the project manager | The PRD allows approval to be delegated. Until a delegation exists, approval stays with the project manager |
+| Client views beyond acceptance and sent documents | The client sees what reaches them. Guest workflows such as answering a change request in the app need an agreed process first |
+| Recording other events, such as a data breach | Listed under When it happens with their rule, so the duty is visible |
+| Risk review dates | The risk register holds no dates yet; "Risks reviewed" stays a manager's mark |
+| A calendar grid and calendar file export | Calendar integration is Phase 5 |
+| A memory chat | Not in the brief, and its answers could not be checked |
+| Deputy drafting change or payment requests | Every part is a quote, a figure or the manager's words |
+| New kinds of fact in the reading | The reading and its 33 tested facts stay as they are |
+| A scored evaluation of request checking | It needs recordings from the live model. It will be added when the key exists, as for the Phase 1b and Phase 2 tasks |
+| Approving or deciding while offline | Both need the server. The offline copy shows what was last read |
+
+**Honest limits, for `docs/status.md`:**
+- Nothing is drafted while nobody opens the project.
+- Working days follow the plan's calendar, and the demo has no holidays entered. 10 March 2027 falls in the expected Eid al-Fitr period, which the demo calendar does not hold.
+- The light stemmer misses broken plurals.
+- Our organisation is assumed to be the supplier, as in Phase 2. A project manager on the client's side would need the sides swapped.
+- Milestone m2 is due on 7 March 2027 and accepted on 10 March. It shows as late, which is correct.
