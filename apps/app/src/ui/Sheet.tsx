@@ -20,6 +20,7 @@ export function Sheet({
   children,
   footer,
   width = 520,
+  placement = 'center',
 }: {
   open: boolean;
   onClose: () => void;
@@ -28,10 +29,13 @@ export function Sheet({
   children?: ReactNode;
   footer?: ReactNode;
   width?: number;
+  /** `end`: a full-height panel at the end edge on wider screens, so the page beside it stays in view. */
+  placement?: 'center' | 'end';
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const phone = t.layout === 'phone';
+  const side = placement === 'end' && !phone;
   return (
     <Modal
       visible={open}
@@ -40,19 +44,27 @@ export function Sheet({
       onRequestClose={onClose}
       {...domProps({ 'aria-label': title })}
     >
-      <View style={{ flex: 1, justifyContent: phone ? 'flex-end' : 'center', alignItems: 'center', padding: phone ? 0 : space[6] }}>
+      <View
+        style={{
+          flex: 1,
+          justifyContent: phone ? 'flex-end' : 'center',
+          alignItems: side ? 'flex-end' : 'center',
+          padding: phone ? 0 : side ? space[3] : space[6],
+        }}
+      >
         <Pressable
           aria-hidden
           tabIndex={-1}
           focusable={false}
           onPress={onClose}
-          style={{ position: 'absolute', inset: 0, backgroundColor: t.c.scrim }}
+          style={{ position: 'absolute', inset: 0, backgroundColor: side ? 'transparent' : t.c.scrim }}
         />
         <View
           style={{
             width: phone ? '100%' : width,
             maxWidth: '100%',
-            maxHeight: phone ? '92%' : '86%',
+            maxHeight: phone ? '92%' : side ? '100%' : '86%',
+            height: side ? '100%' : undefined,
             backgroundColor: t.c.raised,
             borderRadius: phone ? 0 : radius.l,
             borderTopStartRadius: phone ? radius.xl : radius.l,

@@ -111,7 +111,7 @@ export function InviteSheet({ open, onClose, projectId, parties }: { open: boole
   const copy = async () => {
     if (!link) return;
     await Clipboard.setStringAsync(link);
-    toast.success(t.m.people.linkCopied);
+    toast.success(t.m.team.linkCopied);
   };
 
   if (link) {
@@ -124,7 +124,7 @@ export function InviteSheet({ open, onClose, projectId, parties }: { open: boole
         footer={
           <>
             <Button label={t.m.common.done} onPress={close} block={t.layout === 'phone'} />
-            <Button label={t.m.people.copyLink} icon={CopyIcon} variant="primary" onPress={() => void copy()} block={t.layout === 'phone'} />
+            <Button label={t.m.team.copyLink} icon={CopyIcon} variant="primary" onPress={() => void copy()} block={t.layout === 'phone'} />
           </>
         }
       >

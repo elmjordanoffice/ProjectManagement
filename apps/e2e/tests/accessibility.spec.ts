@@ -11,13 +11,13 @@ async function check(page: Page) {
 
 const SCREENS: { path: string; title: { en: string; ar: string } }[] = [
   { path: '/', title: { en: 'Today', ar: 'اليوم' } },
-  { path: '/path', title: { en: 'Path', ar: 'المسار' } },
-  { path: '/promises', title: { en: 'Promises', ar: 'الوعود' } },
-  { path: '/people', title: { en: 'People', ar: 'الأشخاص' } },
-  { path: '/sources', title: { en: 'Sources', ar: 'المصادر' } },
-  { path: '/sources/review', title: { en: 'Review', ar: 'المراجعة' } },
-  { path: '/sources/review?tab=issues', title: { en: 'Review', ar: 'المراجعة' } },
-  { path: '/sources/review?tab=questions', title: { en: 'Review', ar: 'المراجعة' } },
+  { path: '/stages', title: { en: 'Path', ar: 'المسار' } },
+  { path: '/commitments', title: { en: 'Promises', ar: 'الوعود' } },
+  { path: '/team', title: { en: 'People', ar: 'الأشخاص' } },
+  { path: '/documents', title: { en: 'Sources', ar: 'المصادر' } },
+  { path: '/documents/review', title: { en: 'Review', ar: 'المراجعة' } },
+  { path: '/documents/review?tab=issues', title: { en: 'Review', ar: 'المراجعة' } },
+  { path: '/documents/review?tab=questions', title: { en: 'Review', ar: 'المراجعة' } },
 ];
 
 // The review screens need Deputy's reading (hand-written answers replayed, fixtures/demo-reading.ts).

@@ -101,7 +101,7 @@ export function useToast() {
   const show = useContext(ToastContext);
   return useMemo(
     () => ({
-      success: (message: string) => show({ tone: 'success', message }),
+      success: (message: string, action?: ToastItem['action']) => show({ tone: 'success', message, action }),
       error: (message: string, action?: ToastItem['action']) => show({ tone: 'error', message, action }),
     }),
     [show],

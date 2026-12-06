@@ -40,7 +40,7 @@ export default function InvitePage() {
             <Text variant="body" tone="muted">
               {t.m.invitation.notFound}
             </Text>
-            {me.data.organisations.length > 0 ? <Button label={t.m.invitation.goToday} variant="primary" onPress={() => router.replace('/')} /> : null}
+            {me.data.organisations.length > 0 ? <Button label={t.m.invitation.openProject} variant="primary" onPress={() => router.replace('/')} /> : null}
           </>
         )}
       </View>

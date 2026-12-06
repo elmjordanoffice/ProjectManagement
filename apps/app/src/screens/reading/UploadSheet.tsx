@@ -143,7 +143,7 @@ export function UploadSheet({ open, onClose, projectId, hasContract }: { open: b
                 size="small"
                 onPress={() => {
                   close();
-                  router.push(`/sources/${duplicateOf}`);
+                  router.push(`/documents/${duplicateOf}`);
                 }}
               />
             </View>

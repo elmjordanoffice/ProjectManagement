@@ -18,7 +18,7 @@ import {
   UserPlusIcon,
   UsersThreeIcon,
 } from '../ui/icons';
-import { NAV } from './nav';
+import { navFor } from './nav';
 
 interface Item {
   id: string;
@@ -106,7 +106,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const items = useMemo<Item[]>(() => {
     const m = t.m;
     const list: Item[] = [];
-    for (const n of NAV) {
+    for (const n of navFor(session.projectRole)) {
       if (matches(q, n.label(m))) list.push({ id: `nav-${n.key}`, group: m.palette.goTo, label: n.label(m), icon: n.icon, run: go(n.href) });
     }
     const actions: Item[] = [
@@ -118,14 +118,14 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       { id: 'system', group: m.palette.actions, label: m.palette.useSystem, icon: DesktopIcon, run: act(() => t.setAppearancePref('system')) },
     ];
     if (project && (runsProject(project.myRole) || session.orgRole === 'owner' || session.orgRole === 'admin')) {
-      actions.push({ id: 'invite', group: m.palette.actions, label: m.people.invite, icon: UserPlusIcon, run: go('/people?invite=1') });
+      actions.push({ id: 'invite', group: m.palette.actions, label: m.team.invite, icon: UserPlusIcon, run: go('/team?invite=1') });
     }
     list.push(...actions.filter((a) => matches(q, a.label)));
     for (const d of documents.data ?? []) {
       if (matches(q, d.title)) {
         list.push({
           id: `doc-${d.id}`, group: m.palette.documents, label: d.title, detail: m.documentKinds[d.kind], icon: FileTextIcon,
-          lang: d.language, run: go(`/sources/${d.id}`),
+          lang: d.language, run: go(`/documents/${d.id}`),
         });
       }
     }
@@ -133,7 +133,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       for (const party of people.data?.parties ?? []) {
         for (const p of party.people) {
           if (matches(q, p.name, p.roleTitle, party.name)) {
-            list.push({ id: `person-${p.id}`, group: m.palette.people, label: p.name, detail: party.name, icon: UsersThreeIcon, run: go('/people') });
+            list.push({ id: `person-${p.id}`, group: m.palette.people, label: p.name, detail: party.name, icon: UsersThreeIcon, run: go('/team') });
           }
         }
       }
@@ -141,7 +141,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         list.push({
           id: `passage-${p.id}`, group: m.palette.passages, label: p.text.length > 120 ? `${p.text.slice(0, 117)}…` : p.text,
           detail: p.clauseRef ? `${p.documentTitle} · ${p.clauseRef}` : p.documentTitle, icon: FileTextIcon,
-          run: go(`/sources/${p.documentId}?passage=${p.id}`),
+          run: go(`/documents/${p.documentId}?passage=${p.id}`),
         });
       }
     }

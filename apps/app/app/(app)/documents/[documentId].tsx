@@ -46,7 +46,7 @@ export default function DocumentScreen() {
   const download = useMutation(
     trpc.projects.fileLink.mutationOptions({
       onSuccess: (link) => void openFileLink(link.path),
-      onError: () => toast.error(t.m.sources.downloadFailed),
+      onError: () => toast.error(t.m.documents.downloadFailed),
     }),
   );
   const [query, setQuery] = useState('');
@@ -68,12 +68,12 @@ export default function DocumentScreen() {
 
   const back = (
     <Button
-      label={t.m.nav.sources}
+      label={t.m.nav.documents}
       icon={ArrowLeftIcon}
       iconDirectional
       variant="quiet"
       size="small"
-      onPress={() => router.navigate('/sources')}
+      onPress={() => router.navigate('/documents')}
     />
   );
 
@@ -83,7 +83,7 @@ export default function DocumentScreen() {
       <View style={{ gap: space[4] }}>
         {back}
         {errorCode(doc.error) === 'notFound' ? (
-          <EmptyState title={t.m.common.notFound} body={t.m.sources.emptyBody} />
+          <EmptyState title={t.m.common.notFound} body={t.m.documents.emptyBody} />
         ) : (
           <ErrorState onRetry={() => void doc.refetch()} detail={doc.error?.message} />
         )}
@@ -100,20 +100,20 @@ export default function DocumentScreen() {
       <PageHeader
         eyebrow={[
           t.m.documentKinds[d.kind],
-          d.pageCount ? pluralise(t.locale, t.m.sources.pages, d.pageCount) : null,
-          d.access === 'content' ? pluralise(t.locale, t.m.sources.passages, d.passages.length) : null,
+          d.pageCount ? pluralise(t.locale, t.m.documents.pages, d.pageCount) : null,
+          d.access === 'content' ? pluralise(t.locale, t.m.documents.passages, d.passages.length) : null,
         ]
           .filter(Boolean)
           .join(' · ')}
         title={d.title}
         action={
           d.hasFile && d.access === 'content' ? (
-            <Button label={t.m.sources.download} icon={DownloadSimpleIcon} onPress={() => download.mutate({ documentId: d.id })} loading={download.isPending} />
+            <Button label={t.m.documents.download} icon={DownloadSimpleIcon} onPress={() => download.mutate({ documentId: d.id })} loading={download.isPending} />
           ) : undefined
         }
       />
       {d.access !== 'content' ? (
-        <EmptyState icon={LockSimpleIcon} title={t.m.sources.notShared} body={t.m.sources.metadataOnly} />
+        <EmptyState icon={LockSimpleIcon} title={t.m.documents.notShared} body={t.m.documents.metadataOnly} />
       ) : d.status !== 'parsed' ? (
         <Card>
           <DocumentState doc={d} />
@@ -122,9 +122,9 @@ export default function DocumentScreen() {
         <View style={{ gap: space[4] }}>
           <View style={{ maxWidth: 420 }}>
             <TextField
-              label={t.m.sources.filter}
+              label={t.m.documents.filter}
               labelHidden
-              placeholder={t.m.sources.filter}
+              placeholder={t.m.documents.filter}
               value={query}
               onChangeText={setQuery}
               leading={<Icon icon={MagnifyingGlassIcon} size={16} color={t.c.inkMuted} />}
@@ -133,7 +133,7 @@ export default function DocumentScreen() {
           </View>
           {shown.length === 0 ? (
             <Text variant="body" tone="muted" role="status">
-              {interpolate(t.m.sources.noMatches, { query: q })}
+              {interpolate(t.m.documents.noMatches, { query: q })}
             </Text>
           ) : (
             <Card padding={0}>
@@ -168,14 +168,14 @@ export default function DocumentScreen() {
                         <Tag
                           label={
                             p.clauseRef
-                              ? interpolate(t.m.sources.clause, {
+                              ? interpolate(t.m.documents.clause, {
                                   ref: p.clauseRef,
                                 })
-                              : t.m.sources.opening
+                              : t.m.documents.opening
                           }
                         />
                         <Text variant="caption" tone="muted" tabular>
-                          {interpolate(t.m.sources.page, { page: p.page })}
+                          {interpolate(t.m.documents.page, { page: p.page })}
                         </Text>
                       </View>
                       <View

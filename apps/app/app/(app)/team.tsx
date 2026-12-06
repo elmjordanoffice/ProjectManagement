@@ -61,7 +61,7 @@ export default function People() {
     trpc.invitations.revoke.mutationOptions({
       onSuccess: async () => {
         setWithdrawing(null);
-        toast.success(t.m.people.withdrawn);
+        toast.success(t.m.team.withdrawn);
         await qc.invalidateQueries(trpc.invitations.list.queryFilter());
       },
       onError: () => toast.error(t.m.common.errorTitle),
@@ -80,14 +80,14 @@ export default function People() {
       <PageHeader
         eyebrow={`${pluralise(
           t.locale,
-          t.m.people.count,
+          t.m.team.count,
           parties.reduce((n, p) => n + p.people.length, 0),
-        )} · ${pluralise(t.locale, t.m.people.parties, parties.length)}`}
-        title={t.m.people.title}
-        subtitle={t.m.people.intro}
+        )} · ${pluralise(t.locale, t.m.team.parties, parties.length)}`}
+        title={t.m.team.title}
+        subtitle={t.m.team.intro}
         action={
           canInvite ? (
-            <Button label={t.m.people.invite} icon={UserPlusIcon} variant="primary" onPress={() => setInviteOpen(true)} block={phone} />
+            <Button label={t.m.team.invite} icon={UserPlusIcon} variant="primary" onPress={() => setInviteOpen(true)} block={phone} />
           ) : undefined
         }
       />
@@ -133,13 +133,13 @@ export default function People() {
                   {party.name}
                 </Text>
                 <Text variant="footnote" tone="muted">
-                  {`${t.m.partyKinds[party.kind]} · ${pluralise(t.locale, t.m.people.count, party.people.length)}`}
+                  {`${t.m.partyKinds[party.kind]} · ${pluralise(t.locale, t.m.team.count, party.people.length)}`}
                 </Text>
               </View>
             </View>
             {party.people.length === 0 ? (
               <Text variant="body" tone="muted">
-                {t.m.people.emptyParty}
+                {t.m.team.emptyParty}
               </Text>
             ) : (
               <View role="list">
@@ -178,8 +178,8 @@ export default function People() {
                                 flexWrap: 'wrap',
                               }}
                             >
-                              {person.email === myEmail ? <Tag label={t.m.people.you} /> : null}
-                              {!person.hasAccount ? <Tag label={t.m.people.noAccount} outline /> : null}
+                              {person.email === myEmail ? <Tag label={t.m.team.you} /> : null}
+                              {!person.hasAccount ? <Tag label={t.m.team.noAccount} outline /> : null}
                             </View>
                           ) : null}
                         </View>
@@ -196,7 +196,7 @@ export default function People() {
       {canInvite && invitations.data && invitations.data.length > 0 ? (
         <View style={{ gap: space[3], marginTop: space[3] }}>
           <Text variant="title2" level={2} display>
-            {t.m.people.pendingTitle}
+            {t.m.team.pendingTitle}
           </Text>
           <Card padding={space[1]}>
             <View role="list">
@@ -209,7 +209,7 @@ export default function People() {
                     subtitle={[
                       t.m.projectRoles[inv.projectRole],
                       inv.partyName,
-                      interpolate(t.m.people.expires, {
+                      interpolate(t.m.team.expires, {
                         date: formatDate(t.locale, inv.expiresAt, 'medium'),
                       }),
                     ]
@@ -219,12 +219,12 @@ export default function People() {
                       <View style={{ flexDirection: 'row', gap: space[1] }}>
                         <IconButton
                           icon={CopyIcon}
-                          label={`${t.m.people.copyLink}: ${inv.email}`}
-                          onPress={() => void Clipboard.setStringAsync(inv.link).then(() => toast.success(t.m.people.linkCopied))}
+                          label={`${t.m.team.copyLink}: ${inv.email}`}
+                          onPress={() => void Clipboard.setStringAsync(inv.link).then(() => toast.success(t.m.team.linkCopied))}
                         />
                         <IconButton
                           icon={TrashIcon}
-                          label={`${t.m.people.withdraw}: ${inv.email}`}
+                          label={`${t.m.team.withdraw}: ${inv.email}`}
                           onPress={() => setWithdrawing({ id: inv.id, email: inv.email })}
                         />
                       </View>
@@ -240,11 +240,11 @@ export default function People() {
       {canInvite ? <InviteSheet open={inviteOpen} onClose={() => setInviteOpen(false)} projectId={projectId} parties={parties} /> : null}
       <ConfirmDialog
         open={withdrawing !== null}
-        title={interpolate(t.m.people.withdrawTitle, {
+        title={interpolate(t.m.team.withdrawTitle, {
           email: withdrawing?.email ?? '',
         })}
-        body={t.m.people.withdrawBody}
-        confirmLabel={t.m.people.withdraw}
+        body={t.m.team.withdrawBody}
+        confirmLabel={t.m.team.withdraw}
         destructive
         busy={revoke.isPending}
         onCancel={() => setWithdrawing(null)}

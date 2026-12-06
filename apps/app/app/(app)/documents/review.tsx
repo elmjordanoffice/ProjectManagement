@@ -190,7 +190,7 @@ export default function Review() {
   );
 
   const back = (
-    <Button label={t.m.review.back} icon={ArrowLeftIcon} iconDirectional variant="quiet" size="small" onPress={() => router.navigate('/sources')} />
+    <Button label={t.m.review.back} icon={ArrowLeftIcon} iconDirectional variant="quiet" size="small" onPress={() => router.navigate('/documents')} />
   );
 
   if (state.isPending) return <PageSkeleton rows={4} />;
@@ -252,7 +252,7 @@ export default function Review() {
         {busy || s.run?.status === 'failed' ? <ReadingPanel state={s} showReview={false} /> : null}
         {!hasReading ? (
           busy ? null : (
-            <EmptyState icon={ListChecksIcon} title={t.m.review.nothingTitle} body={t.m.review.nothingBody} action={{ label: t.m.review.goSources, onPress: () => router.navigate('/sources') }} />
+            <EmptyState icon={ListChecksIcon} title={t.m.review.nothingTitle} body={t.m.review.nothingBody} action={{ label: t.m.review.goDocuments, onPress: () => router.navigate('/documents') }} />
           )
         ) : (
           <>

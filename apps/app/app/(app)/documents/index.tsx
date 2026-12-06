@@ -120,10 +120,10 @@ export default function Sources() {
   return (
     <View>
       <PageHeader
-        eyebrow={pluralise(t.locale, t.m.sources.documents, docs.length)}
-        title={t.m.sources.title}
-        subtitle={t.m.sources.intro}
-        action={canManage && docs.length > 0 ? <Button label={t.m.sources.add} icon={UploadSimpleIcon} onPress={add} /> : undefined}
+        eyebrow={pluralise(t.locale, t.m.documents.documents, docs.length)}
+        title={t.m.documents.title}
+        subtitle={t.m.documents.intro}
+        action={canManage && docs.length > 0 ? <Button label={t.m.documents.add} icon={UploadSimpleIcon} onPress={add} /> : undefined}
       />
       {canManage && reading.data && docs.length > 0 ? (
         <View style={{ marginBottom: space[6] }}>
@@ -132,9 +132,9 @@ export default function Sources() {
       ) : null}
       {docs.length === 0 ? (
         canManage ? (
-          <EmptyState icon={FilesIcon} title={t.m.sources.emptyManagerTitle} body={t.m.sources.emptyManagerBody} action={{ label: t.m.sources.add, onPress: add }} />
+          <EmptyState icon={FilesIcon} title={t.m.documents.emptyManagerTitle} body={t.m.documents.emptyManagerBody} action={{ label: t.m.documents.add, onPress: add }} />
         ) : (
-          <EmptyState icon={FilesIcon} title={t.m.sources.emptyTitle} body={t.m.sources.emptyBody} />
+          <EmptyState icon={FilesIcon} title={t.m.documents.emptyTitle} body={t.m.documents.emptyBody} />
         )
       ) : (
         <View role="list">
@@ -144,14 +144,14 @@ export default function Sources() {
               const parsed = d.status === 'parsed';
               const facts = [
                 t.m.documentKinds[d.kind],
-                d.pageCount ? pluralise(t.locale, t.m.sources.pages, d.pageCount) : null,
-                !readable ? t.m.sources.notShared : parsed ? pluralise(t.locale, t.m.sources.passages, d.passageCount) : null,
+                d.pageCount ? pluralise(t.locale, t.m.documents.pages, d.pageCount) : null,
+                !readable ? t.m.documents.notShared : parsed ? pluralise(t.locale, t.m.documents.passages, d.passageCount) : null,
               ].filter(Boolean);
               return (
                 <BentoItem key={d.id}>
                   <View role="listitem" style={{ flex: 1 }}>
                     <Reveal order={i} style={{ flex: 1 }}>
-                      <Tile href={`/sources/${d.id}`} padding={space[3]} style={{ flex: 1 }}>
+                      <Tile href={`/documents/${d.id}`} padding={space[3]} style={{ flex: 1 }}>
                         <Paper locked={!readable} index={i} />
                         <View
                           style={{

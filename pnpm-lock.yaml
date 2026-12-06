@@ -35,6 +35,9 @@ importers:
       '@almodeer/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@almodeer/schedule':
+        specifier: workspace:*
+        version: link:../../packages/schedule
       '@almodeer/tokens':
         specifier: workspace:*
         version: link:../../packages/tokens

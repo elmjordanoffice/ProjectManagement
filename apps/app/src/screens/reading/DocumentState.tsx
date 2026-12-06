@@ -15,20 +15,20 @@ export function DocumentState({ doc }: { doc: Pick<DocumentRow, 'status' | 'refu
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }} role="status">
         <Spinner />
         <Text variant="footnote" tone="muted">
-          {t.m.sources.processing}
+          {t.m.documents.processing}
         </Text>
       </View>
     );
   }
   if (doc.status === 'refused' || doc.status === 'failed') {
-    const reason = doc.status === 'refused' && doc.refusalReason ? t.m.sources.refusals[doc.refusalReason] : t.m.sources.failedBody;
+    const reason = doc.status === 'refused' && doc.refusalReason ? t.m.documents.refusals[doc.refusalReason] : t.m.documents.failedBody;
     const pages =
       doc.refusalReason === 'scanned' && doc.refusalPages.length > 0
-        ? pluralise(t.locale, t.m.sources.scannedPages, doc.refusalPages.length, { pages: doc.refusalPages.slice(0, 8).join(', ') })
+        ? pluralise(t.locale, t.m.documents.scannedPages, doc.refusalPages.length, { pages: doc.refusalPages.slice(0, 8).join(', ') })
         : null;
     return (
       <View style={{ gap: space[1] }}>
-        <Status tone="red" label={doc.status === 'refused' ? t.m.sources.refused : t.m.sources.failed} />
+        <Status tone="red" label={doc.status === 'refused' ? t.m.documents.refused : t.m.documents.failed} />
         <Text variant="footnote" tone="muted">
           {pages ? `${reason} ${pages}` : reason}
         </Text>

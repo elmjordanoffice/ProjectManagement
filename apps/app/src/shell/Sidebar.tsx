@@ -27,7 +27,7 @@ import {
 } from '../ui';
 import { CaretLeftIcon, CaretUpDownIcon, MagnifyingGlassIcon, MoonIcon } from '../ui/icons';
 import { AccountMenu } from './AccountMenu';
-import { NAV, sectionFor } from './nav';
+import { navFor, sectionFor, type Section } from './nav';
 import { useShell } from './ShellContext';
 
 export const MOD_KEY = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform ?? '') ? '⌘' : 'Ctrl';
@@ -413,10 +413,10 @@ export function Sidebar({
   const people = usePeople();
   const documents = useDocuments();
   const peopleCount = people.data?.parties.reduce((n, p) => n + p.people.length, 0);
-  const badges: Partial<Record<(typeof NAV)[number]['key'], ReactNode>> = {
-    today: s.me.pending.length > 0 ? <Badge count={s.me.pending.length} strong /> : null,
-    people: peopleCount ? <Badge count={peopleCount} /> : null,
-    sources: documents.data?.length ? <Badge count={documents.data.length} /> : null,
+  const badges: Partial<Record<Section, ReactNode>> = {
+    overview: s.me.pending.length > 0 ? <Badge count={s.me.pending.length} strong /> : null,
+    team: peopleCount ? <Badge count={peopleCount} /> : null,
+    documents: documents.data?.length ? <Badge count={documents.data.length} /> : null,
   };
   const width = rail ? RAIL_WIDTH : SIDEBAR_WIDTH;
   return (
@@ -446,7 +446,7 @@ export function Sidebar({
         <SearchRow rail={rail} />
         <View role="navigation" aria-label={t.m.nav.mainNavigation} style={{ gap: 2 }}>
           <SectionLabel rail={rail}>{t.m.nav.projectSections}</SectionLabel>
-          {NAV.map((item) => (
+          {navFor(s.projectRole).map((item) => (
             <NavRow
               key={item.key}
               icon={item.icon}

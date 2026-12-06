@@ -12,6 +12,7 @@
   "dependencies": {
     "@almodeer/domain": "workspace:*",
     "@almodeer/i18n": "workspace:*",
+    "@almodeer/schedule": "workspace:*",
     "@almodeer/tokens": "workspace:*",
     "@expo-google-fonts/ibm-plex-sans-arabic": "^0.4.2",
     "@expo-google-fonts/inter": "^0.4.2",

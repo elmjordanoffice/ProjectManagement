@@ -23,13 +23,13 @@ export function Passage({ citation }: { citation: Citation }) {
   const t = useTheme();
   const [before, quote, after] = parts(citation);
   const lang = citation.language;
-  const where = citation.clauseRef ? interpolate(t.m.sources.clause, { ref: citation.clauseRef }) : t.m.sources.opening;
+  const where = citation.clauseRef ? interpolate(t.m.documents.clause, { ref: citation.clauseRef }) : t.m.documents.opening;
   return (
     <View style={{ gap: space[2] }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space[2] }}>
         <Tag label={where} />
         <Text variant="caption" tone="muted" autoDirection numberOfLines={1} style={{ flexShrink: 1 }}>
-          {`${citation.documentTitle} · ${interpolate(t.m.sources.page, { page: citation.page })}`}
+          {`${citation.documentTitle} · ${interpolate(t.m.documents.page, { page: citation.page })}`}
         </Text>
       </View>
       <Text variant="body" lang={lang} selectable style={{ lineHeight: lang === 'ar' ? 30 : 25 }}>
@@ -48,7 +48,7 @@ export function Passage({ citation }: { citation: Citation }) {
       </Text>
       <View style={{ flexDirection: 'row' }}>
         <PressLink
-          href={`/sources/${citation.documentId}?passage=${citation.passageId}`}
+          href={`/documents/${citation.documentId}?passage=${citation.passageId}`}
           aria-label={`${t.m.review.openInDocument}: ${where}, ${citation.documentTitle}`}
           style={{ minHeight: 32, justifyContent: 'center' }}
         >

@@ -7,6 +7,8 @@ import { local } from '../lib/local';
 import { useOnline } from '../lib/query';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
+import { PlanActionsProvider } from '../plan/actions';
+import { TaskSheetProvider } from '../plan/TaskSheet';
 import { Canvas, DeputyStone, Dot, GlowFrame, IconButton, Kbd, OfflineBanner, Press, Text, domProps, isWeb } from '../ui';
 import { MagnifyingGlassIcon } from '../ui/icons';
 import { AboutSheet } from './About';
@@ -184,7 +186,20 @@ export function Shell({ children }: { children: ReactNode }) {
 
   const phone = t.layout === 'phone';
   const margin = phone ? space[4] : t.layout === 'tablet' ? space[6] : space[10];
-  const main = (
+  // The plan fills the window and scrolls inside its own grid and timeline; Tasks is wider than
+  // a reading page, for the board and the workload.
+  const fullBleed = !phone && pathname.startsWith('/plan');
+  const pageWidth = pathname.startsWith('/tasks') ? 1320 : 1080;
+  const main = fullBleed ? (
+    <View
+      role="main"
+      nativeID="main"
+      {...domProps({ id: 'main', tabIndex: -1 })}
+      style={{ flex: 1, minWidth: 0, minHeight: 0, paddingHorizontal: t.layout === 'tablet' ? space[4] : space[6], paddingBottom: space[3] }}
+    >
+      {children}
+    </View>
+  ) : (
     <View role="main" nativeID="main" {...domProps({ id: 'main', tabIndex: -1 })} style={{ flex: 1, minWidth: 0 }}>
       <ScrollView
         ref={scroll}
@@ -194,7 +209,7 @@ export function Shell({ children }: { children: ReactNode }) {
           paddingBottom: phone ? TAB_BAR_HEIGHT + insets.bottom + space[10] : space[16],
         }}
       >
-        <View style={{ width: '100%', maxWidth: 1080, alignSelf: 'center' }}>{children}</View>
+        <View style={{ width: '100%', maxWidth: pageWidth, alignSelf: 'center' }}>{children}</View>
       </ScrollView>
     </View>
   );
@@ -215,98 +230,102 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <ShellContext.Provider value={controls}>
-      <View style={{ flex: 1, backgroundColor: t.c.canvas, paddingTop: insets.top }}>
-        <Canvas />
-        <SkipLink />
-        {online ? null : <OfflineBanner />}
-        {t.layout === 'desktop' ? (
-          <View style={{ flex: 1, flexDirection: 'row' }}>
-            <View style={{ padding: space[3], paddingEnd: 0, zIndex: 2 }}>
-              <Sidebar rail={rail} onToggleRail={toggleSidebar} />
-            </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              {toolbar(<Crumb />)}
-              {main}
-            </View>
-            {deputyOpen ? (
-              <View style={{ padding: space[3], paddingStart: 0 }}>
-                <DeputyPanel onClose={toggleDeputy} />
+      <PlanActionsProvider>
+        <TaskSheetProvider>
+          <View style={{ flex: 1, backgroundColor: t.c.canvas, paddingTop: insets.top }}>
+            <Canvas />
+            <SkipLink />
+            {online ? null : <OfflineBanner />}
+            {t.layout === 'desktop' ? (
+              <View style={{ flex: 1, flexDirection: 'row' }}>
+                <View style={{ padding: space[3], paddingEnd: 0, zIndex: 2 }}>
+                  <Sidebar rail={rail} onToggleRail={toggleSidebar} />
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  {toolbar(<Crumb />)}
+                  {main}
+                </View>
+                {deputyOpen ? (
+                  <View style={{ padding: space[3], paddingStart: 0 }}>
+                    <DeputyPanel onClose={toggleDeputy} />
+                  </View>
+                ) : null}
               </View>
-            ) : null}
-          </View>
-        ) : t.layout === 'tablet' ? (
-          <View style={{ flex: 1, flexDirection: 'row' }}>
-            <View style={{ padding: space[3], paddingEnd: 0, zIndex: 2 }}>
-              <Sidebar rail onToggleRail={toggleSidebar} />
-            </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              {toolbar(<Crumb />)}
-              {main}
-            </View>
-            {tabletSidebar ? (
-              <>
-                <Press
-                  aria-hidden
-                  tabIndex={-1}
-                  onPress={() => setTabletSidebar(false)}
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    backgroundColor: t.c.scrim,
-                    zIndex: 3,
-                  }}
-                />
+            ) : t.layout === 'tablet' ? (
+              <View style={{ flex: 1, flexDirection: 'row' }}>
+                <View style={{ padding: space[3], paddingEnd: 0, zIndex: 2 }}>
+                  <Sidebar rail onToggleRail={toggleSidebar} />
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  {toolbar(<Crumb />)}
+                  {main}
+                </View>
+                {tabletSidebar ? (
+                  <>
+                    <Press
+                      aria-hidden
+                      tabIndex={-1}
+                      onPress={() => setTabletSidebar(false)}
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        backgroundColor: t.c.scrim,
+                        zIndex: 3,
+                      }}
+                    />
+                    <View
+                      style={{
+                        position: 'absolute',
+                        top: space[3],
+                        bottom: space[3],
+                        start: space[3],
+                        zIndex: 4,
+                      }}
+                    >
+                      <Sidebar onToggleRail={toggleSidebar} onNavigate={() => setTabletSidebar(false)} />
+                    </View>
+                  </>
+                ) : null}
+                <DeputySheet open={deputyOpen} onClose={toggleDeputy} />
+              </View>
+            ) : (
+              <View style={{ flex: 1 }}>
                 <View
                   style={{
-                    position: 'absolute',
-                    top: space[3],
-                    bottom: space[3],
-                    start: space[3],
-                    zIndex: 4,
+                    height: 56,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: space[1],
+                    paddingHorizontal: space[4],
                   }}
                 >
-                  <Sidebar onToggleRail={toggleSidebar} onNavigate={() => setTabletSidebar(false)} />
+                  <View
+                    style={{
+                      flex: 1,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: space[2],
+                      minWidth: 0,
+                    }}
+                  >
+                    {session.project ? <Dot color={identityFor(session.project.id)} /> : null}
+                    <Text variant="headline" numberOfLines={1} style={{ flex: 1 }} autoDirection>
+                      {session.project?.name ?? ''}
+                    </Text>
+                  </View>
+                  <IconButton icon={MagnifyingGlassIcon} label={t.m.nav.search} onPress={controls.openPalette} />
+                  <AccountMenu variant="compact" />
                 </View>
-              </>
-            ) : null}
-            <DeputySheet open={deputyOpen} onClose={toggleDeputy} />
-          </View>
-        ) : (
-          <View style={{ flex: 1 }}>
-            <View
-              style={{
-                height: 56,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: space[1],
-                paddingHorizontal: space[4],
-              }}
-            >
-              <View
-                style={{
-                  flex: 1,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: space[2],
-                  minWidth: 0,
-                }}
-              >
-                {session.project ? <Dot color={identityFor(session.project.id)} /> : null}
-                <Text variant="headline" numberOfLines={1} style={{ flex: 1 }} autoDirection>
-                  {session.project?.name ?? ''}
-                </Text>
+                {main}
+                <TabBar />
+                <DeputySheet open={deputyOpen} onClose={toggleDeputy} />
               </View>
-              <IconButton icon={MagnifyingGlassIcon} label={t.m.nav.search} onPress={controls.openPalette} />
-              <AccountMenu variant="compact" />
-            </View>
-            {main}
-            <TabBar />
-            <DeputySheet open={deputyOpen} onClose={toggleDeputy} />
+            )}
+            <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+            <AboutSheet open={aboutOpen} onClose={() => setAboutOpen(false)} />
           </View>
-        )}
-        <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
-        <AboutSheet open={aboutOpen} onClose={() => setAboutOpen(false)} />
-      </View>
+        </TaskSheetProvider>
+      </PlanActionsProvider>
     </ShellContext.Provider>
   );
 }

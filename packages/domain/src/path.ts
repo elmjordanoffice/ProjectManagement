@@ -29,7 +29,7 @@ export function monitoringActive(current: Stage): boolean {
 export const READINESS: Record<Stage | 'monitoring', readonly string[]> = {
   initiating: ['contractUnderstood', 'objectiveStated', 'sponsorNamed', 'partiesKnown', 'gapsRaised'],
   planning: ['acceptanceCriteria', 'scheduleBuffer', 'responsibilities', 'topRisks', 'communication', 'changeControl'],
-  executing: ['promisesTracked', 'decisionsLogged', 'reportsOnTime', 'changesHandled'],
+  executing: ['commitmentsTracked', 'decisionsLogged', 'reportsOnTime', 'changesHandled'],
   monitoring: ['earlyWarning', 'scopeChecked', 'risksReviewed'],
   closing: ['acceptanceEvidence', 'finalPayments', 'handover', 'lessons'],
 };

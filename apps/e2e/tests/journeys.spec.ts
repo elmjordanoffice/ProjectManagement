@@ -47,7 +47,7 @@ test('switches language and appearance, and remembers both on the account', asyn
 });
 
 test('shows the path: current stage, the monitoring band and what should be ready', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/path');
+  await signInAs(page, USERS.layla.email, '/stages');
   await expect(heading(page, 'Path')).toBeVisible();
   await expect(page.getByRole('button', { name: /Starting up Now/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('The contract read and understood')).toBeVisible();
@@ -58,7 +58,7 @@ test('shows the path: current stage, the monitoring band and what should be read
 });
 
 test('shows the parties and people on the project', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/people');
+  await signInAs(page, USERS.layla.email, '/team');
   await expect(heading(page, 'People')).toBeVisible();
   for (const party of ['Sarab Systems', 'Qamar Health Cluster', 'Bayan Hosting']) {
     await expect(page.getByRole('heading', { name: party })).toBeVisible();
@@ -68,7 +68,7 @@ test('shows the parties and people on the project', async ({ page }) => {
 });
 
 test('reads source passages, filters them and finds them from the command palette', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/sources');
+  await signInAs(page, USERS.layla.email, '/documents');
   await page.getByRole('link', { name: /Services agreement/ }).click();
   await expect(heading(page, 'Services agreement: Qamar patient portal')).toBeVisible();
   await expect(page.getByText('The release for user acceptance testing is due on 15 June 2027.')).toBeVisible();
@@ -88,7 +88,7 @@ test('reads source passages, filters them and finds them from the command palett
 
 test('invites a client representative whose view is limited to what the client is shown', async ({ page, browser }) => {
   const guest = 'nadia.karam@qamar-health.example';
-  await signInAs(page, USERS.layla.email, '/people');
+  await signInAs(page, USERS.layla.email, '/team');
   await page.getByRole('button', { name: 'Invite someone' }).click();
   const sheet = page.getByRole('dialog');
   await sheet.getByRole('textbox', { name: 'Email address' }).fill(guest);
@@ -110,23 +110,23 @@ test('invites a client representative whose view is limited to what the client i
   await expect(g.getByText('Your role: Client representative')).toBeVisible();
 
   // They see the client's side and ours, never the vendor.
-  await g.goto('/people');
+  await g.goto('/team');
   await expect(g.getByRole('heading', { name: 'Qamar Health Cluster' })).toBeVisible();
   await expect(g.getByRole('heading', { name: 'Sarab Systems' })).toBeVisible();
   await expect(g.getByRole('heading', { name: 'Bayan Hosting' })).toHaveCount(0);
   await expect(g.getByRole('button', { name: 'Invite someone' })).toHaveCount(0);
 
   // The contract is shared with the client, so they can read it.
-  await g.goto('/sources');
+  await g.goto('/documents');
   await expect(g.getByText('Contract · 4 pages · 38 passages')).toBeVisible();
   await ctx.close();
 });
 
 test('a vendor representative sees only what is shared with their company', async ({ page }) => {
-  await signInAs(page, USERS.rami.email, '/sources');
+  await signInAs(page, USERS.rami.email, '/documents');
   await expect(page.getByRole('link', { name: /Annex B: delivery schedule/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /Services agreement/ })).toHaveCount(0);
-  await page.goto('/people');
+  await page.goto('/team');
   await expect(page.getByRole('heading', { name: 'Bayan Hosting' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Qamar Health Cluster' })).toHaveCount(0);
 });
@@ -135,7 +135,7 @@ test('an organisation owner without a project role sees the project and that the
   await signInAs(page, USERS.faris.email);
   await expect(page.getByText('Your organisation role: Owner')).toBeVisible();
   await expect(page.getByRole('button', { name: 'See where the project stands' })).toBeVisible();
-  await page.goto('/sources');
+  await page.goto('/documents');
   await expect(page.getByText('Contract · 4 pages · Text not shared with you')).toBeVisible();
   await page.getByRole('link', { name: /Services agreement/ }).click();
   await expect(page.getByText('You can see that this document exists, but not its text.')).toBeVisible();
@@ -148,7 +148,7 @@ test('signing out forgets the session and the offline copy', async ({ page }) =>
   await page.getByRole('button', { name: /^Layla Haddad/ }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/sign-in/);
-  await page.goto('/people');
+  await page.goto('/team');
   await expect(page).toHaveURL(/\/sign-in/);
   const cached = await page.evaluate(
     () =>

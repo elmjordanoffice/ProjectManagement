@@ -29,20 +29,20 @@ const h1 = (page: Page, en: string, ar: string, isAr: boolean) => expect(page.ge
 const SHOTS: Shot[] = [
   { name: 'sign-in', signedIn: false, path: '/sign-in', ready: (p, ar) => h1(p, 'Sign in to Almodeer', 'تسجيل الدخول إلى المدير', ar) },
   { name: 'today', signedIn: true, path: '/', ready: (p, ar) => h1(p, 'Today', 'اليوم', ar) },
-  { name: 'path', signedIn: true, path: '/path', ready: (p, ar) => h1(p, 'Path', 'المسار', ar) },
-  { name: 'promises', signedIn: true, path: '/promises', ready: (p, ar) => h1(p, 'Promises', 'الوعود', ar) },
-  { name: 'people', signedIn: true, path: '/people', ready: (p, ar) => h1(p, 'People', 'الأشخاص', ar) },
-  { name: 'sources', signedIn: true, path: '/sources', ready: (p, ar) => h1(p, 'Sources', 'المصادر', ar) },
+  { name: 'path', signedIn: true, path: '/stages', ready: (p, ar) => h1(p, 'Path', 'المسار', ar) },
+  { name: 'promises', signedIn: true, path: '/commitments', ready: (p, ar) => h1(p, 'Promises', 'الوعود', ar) },
+  { name: 'people', signedIn: true, path: '/team', ready: (p, ar) => h1(p, 'People', 'الأشخاص', ar) },
+  { name: 'sources', signedIn: true, path: '/documents', ready: (p, ar) => h1(p, 'Sources', 'المصادر', ar) },
   {
     name: 'document',
     signedIn: true,
-    path: `/sources/${CONTRACT}`,
+    path: `/documents/${CONTRACT}`,
     ready: (p) => expect(p.getByRole('heading', { level: 1, name: /Services agreement/ })).toBeVisible(),
   },
   {
     name: 'invite',
     signedIn: true,
-    path: '/people?invite=1',
+    path: '/team?invite=1',
     ready: (p, ar) => expect(p.getByRole('heading', { name: ar ? 'دعوة شخص' : 'Invite someone', level: 2 })).toBeVisible(),
   },
   {
@@ -70,13 +70,13 @@ const SHOTS: Shot[] = [
   {
     name: 'upload',
     signedIn: true,
-    path: '/sources?add=1',
+    path: '/documents?add=1',
     ready: (p, ar) => expect(p.getByRole('heading', { name: ar ? 'أضف مستندًا' : 'Add a document', level: 2 })).toBeVisible(),
   },
   {
     name: 'review',
     signedIn: true,
-    path: '/sources/review',
+    path: '/documents/review',
     ready: async (p, ar) => {
       await h1(p, 'Review', 'المراجعة', ar);
       await expect(p.getByRole('progressbar')).toBeVisible();
@@ -85,7 +85,7 @@ const SHOTS: Shot[] = [
   {
     name: 'review-all',
     signedIn: true,
-    path: '/sources/review',
+    path: '/documents/review',
     ready: async (p, ar) => {
       await h1(p, 'Review', 'المراجعة', ar);
       await p.getByRole('radio', { name: ar ? 'الكل' : 'All', exact: true }).click();
@@ -95,7 +95,7 @@ const SHOTS: Shot[] = [
   {
     name: 'review-correct',
     signedIn: true,
-    path: '/sources/review',
+    path: '/documents/review',
     ready: async (p, ar) => {
       await h1(p, 'Review', 'المراجعة', ar);
       await p.getByRole('button', { name: ar ? 'صحِّح' : 'Correct', exact: true }).click();
@@ -105,13 +105,13 @@ const SHOTS: Shot[] = [
   {
     name: 'review-issues',
     signedIn: true,
-    path: '/sources/review?tab=issues',
+    path: '/documents/review?tab=issues',
     ready: (p) => expect(p.getByRole('heading', { level: 2, name: 'Two dates for the testing release' })).toBeVisible(),
   },
   {
     name: 'review-questions',
     signedIn: true,
-    path: '/sources/review?tab=questions',
+    path: '/documents/review?tab=questions',
     ready: async (p, ar) => {
       await h1(p, 'Review', 'المراجعة', ar);
       await expect(p.getByText(/Annex A/).first()).toBeVisible();

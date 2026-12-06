@@ -78,14 +78,14 @@ test('the project manager asks Deputy to read the documents and reviews what it 
 });
 
 test('a cited passage opens the document at that passage', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/sources/review');
+  await signInAs(page, USERS.layla.email, '/documents/review');
   await page.getByRole('link', { name: /^Open in the document: Clause/ }).first().click();
   await expect(page).toHaveURL(/\/sources\/[0-9a-f-]{36}\?passage=[0-9a-f-]{36}/);
   await expect(page.getByRole('heading', { level: 1, name: /Services agreement|Annex B/ })).toBeVisible();
 });
 
 test('the project manager adds a Word file, which is processed into passages, and downloads the original', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/sources');
+  await signInAs(page, USERS.layla.email, '/documents');
   await page.getByRole('button', { name: 'Add a document' }).click();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose a file' }).click();
@@ -104,7 +104,7 @@ test('the project manager adds a Word file, which is processed into passages, an
   expect((await download).suggestedFilename()).toBe('en-04-marketing-1.docx');
 
   // The same file again is recognised.
-  await page.goto('/sources');
+  await page.goto('/documents');
   await page.getByRole('button', { name: 'Add a document' }).click();
   const again = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose a file' }).click();
@@ -114,7 +114,7 @@ test('the project manager adds a Word file, which is processed into passages, an
 });
 
 test('a scanned PDF is refused, and says why', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/sources');
+  await signInAs(page, USERS.layla.email, '/documents');
   await page.getByRole('button', { name: 'Add a document' }).click();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose a file' }).click();
@@ -130,11 +130,11 @@ test('only the project manager and co-manager see Deputy’s reading', async ({ 
   // Yousef, a team member, reads in Arabic.
   await signInAs(page, USERS.yousef.email);
   await setLanguage(page.request, 'ar');
-  await page.goto('/sources');
+  await page.goto('/documents');
   await expect(heading(page, 'المصادر')).toBeVisible();
   await expect(page.getByRole('button', { name: 'أضف مستندًا' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'اقرأ المستندات' })).toHaveCount(0);
-  await page.goto('/sources/review');
+  await page.goto('/documents/review');
   await expect(page.getByText('لا يرى قراءة النائب إلا مدير المشروع ونائبه.')).toBeVisible();
 
   // The server refuses too, whatever the app shows.

@@ -125,9 +125,9 @@ export default function PathScreen() {
   const selected: Shown = shown ?? current;
   const wide = t.layout !== 'phone';
   const stateWord = {
-    done: t.m.path.done,
-    current: t.m.path.now,
-    upcoming: t.m.path.ahead,
+    done: t.m.stagesPage.done,
+    current: t.m.stagesPage.now,
+    upcoming: t.m.stagesPage.ahead,
   } as const;
   const stateTone = {
     done: 'green',
@@ -159,7 +159,7 @@ export default function PathScreen() {
         })}
       >
         <Text variant="caption" tone="muted" tabular align={wide ? 'center' : 'auto'}>
-          {interpolate(t.m.path.stageOf, {
+          {interpolate(t.m.stagesPage.stageOf, {
             index: i + 1,
             total: STAGES.length,
           })}
@@ -205,7 +205,7 @@ export default function PathScreen() {
         {t.m.stages.monitoring}
       </Text>
       <Text variant="footnote" tone="muted" style={{ flex: 1 }}>
-        {t.m.path.band}
+        {t.m.stagesPage.band}
       </Text>
     </Press>
   );
@@ -214,9 +214,9 @@ export default function PathScreen() {
   return (
     <View>
       <PageHeader
-        eyebrow={`${interpolate(t.m.path.stageOf, { index: currentIndex + 1, total: STAGES.length })} · ${t.m.stages[current]}`}
-        title={t.m.path.title}
-        subtitle={t.m.path.intro}
+        eyebrow={`${interpolate(t.m.stagesPage.stageOf, { index: currentIndex + 1, total: STAGES.length })} · ${t.m.stages[current]}`}
+        title={t.m.stagesPage.title}
+        subtitle={t.m.stagesPage.intro}
       />
       <Reveal order={0}>
         <Card padding={wide ? space[5] : space[4]}>
@@ -275,7 +275,7 @@ export default function PathScreen() {
             <View style={{ flex: wide ? 2 : undefined, gap: space[2] }}>
               <Eyebrow>{t.m.stages[selected]}</Eyebrow>
               <Text variant="title1" level={2} display>
-                {t.m.path.readyTitle}
+                {t.m.stagesPage.readyTitle}
               </Text>
               <Text variant="body" tone="muted">
                 {t.m.stageSummaries[selected]}
@@ -317,7 +317,7 @@ export default function PathScreen() {
           >
             <DeputyStone size={16} />
             <Text variant="footnote" tone="muted" style={{ flex: 1 }}>
-              {t.m.path.readyNote}
+              {t.m.stagesPage.readyNote}
             </Text>
           </View>
         </Card>

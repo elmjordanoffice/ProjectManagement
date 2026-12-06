@@ -44,7 +44,7 @@ export function InvitationCard({ invitation }: { invitation: Pending }) {
           {line}
         </Text>
         <Text variant="footnote" tone="muted">
-          {interpolate(t.m.people.expires, { date: formatDate(t.locale, invitation.expiresAt, 'long') })}
+          {interpolate(t.m.team.expires, { date: formatDate(t.locale, invitation.expiresAt, 'long') })}
         </Text>
         <View style={{ marginTop: space[2] }}>
           <Button
