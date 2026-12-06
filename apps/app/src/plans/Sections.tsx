@@ -51,6 +51,14 @@ function Cell({ column, value }: { column: ColumnDef; value: string }) {
       </Text>
     );
   }
+  // A "when" is the contract's own words ("45 days after the start date") or an exact date, which reads in the person's language, as in the exports.
+  if (column.type === 'when' && isIsoDate(value)) {
+    return (
+      <Text variant="body" tabular>
+        {formatDate(t.locale, value)}
+      </Text>
+    );
+  }
   return (
     <Text variant="body" autoDirection>
       {value}

@@ -233,7 +233,7 @@ export const en = {
   commitments: {
     title: 'Commitments',
     emptyTitle: 'No commitments yet',
-    emptyBody: 'A commitment is something one person or party owes another, with a date and a source. Commitments appear here once the plan is approved.',
+    emptyBody: 'A commitment is something one person or party owes another, with a date and a source. Almodeer does not track commitments yet. Until it does, the contract says who owes what.',
     emptyAction: 'Open the contract',
   },
   team: {
@@ -998,6 +998,7 @@ export const en = {
     conflict: 'Someone else changed this plan. It now shows their version.',
     addItem: 'Add an item',
     addRow: 'Add a row',
+    matrixColumns: 'Columns',
     addPerson: 'Add a column',
     remove: 'Remove',
     removeLabel: 'Remove {name}',
@@ -1013,6 +1014,7 @@ export const en = {
     approveBody: 'Version {number} becomes the approved version of {plan}. The team and the sponsor can read it.',
     approveScheduleBody: 'A baseline of the Project plan is saved with it, so later slips are measured against what you approved.',
     approveUnchallenged: 'This version hasn’t had a second opinion.',
+    toSecondOpinion: 'Go to the second opinion',
     approveAnyway: 'Approve without one',
     approveBlocked: plural({ one: 'Answer the open point in the second opinion first.', other: 'Answer the {count} open points in the second opinion first.' }),
     approved: 'You approved {plan}.',

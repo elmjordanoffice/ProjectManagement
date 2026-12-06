@@ -270,7 +270,7 @@ export const ar: Messages = {
   commitments: {
     title: 'الالتزامات',
     emptyTitle: 'لا التزامات بعد',
-    emptyBody: 'الالتزام شيء يدين به شخص أو طرف لآخر، وله موعد ومصدر. تظهر الالتزامات هنا بعد اعتماد الخطة.',
+    emptyBody: 'الالتزام شيء يدين به شخص أو طرف لآخر، وله موعد ومصدر. لا تُتابَع الالتزامات هنا بعد، وحتى ذلك الحين يبيّن العقد من يلتزم بماذا.',
     emptyAction: 'افتح العقد',
   },
   team: {
@@ -1057,6 +1057,7 @@ export const ar: Messages = {
     conflict: 'غيّر شخص آخر هذه الخطة، وهي تعرض الآن نسخته.',
     addItem: 'أضف بندًا',
     addRow: 'أضف صفًا',
+    matrixColumns: 'الأعمدة',
     addPerson: 'أضف عمودًا',
     remove: 'إزالة',
     removeLabel: 'أزل {name}',
@@ -1072,6 +1073,7 @@ export const ar: Messages = {
     approveBody: 'تصبح النسخة {number} النسخةَ المعتمدة من {plan}، ويستطيع الفريق والراعي قراءتها.',
     approveScheduleBody: 'تُحفظ معها خطة أساس لخطة المشروع، فيُقاس أي تأخر لاحق على ما اعتمدته.',
     approveUnchallenged: 'لم تحصل هذه النسخة على رأي ثانٍ.',
+    toSecondOpinion: 'انتقل إلى الرأي الثاني',
     approveAnyway: 'اعتمدها دون رأي ثانٍ',
     approveBlocked: {
       zero: 'أجب عن النقاط المفتوحة في الرأي الثاني أولًا.',

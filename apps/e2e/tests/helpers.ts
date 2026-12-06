@@ -11,10 +11,10 @@ export const USERS = {
 } as const;
 
 /** Signs in through the development endpoint (cookies land in the page's context) and opens a path. */
-export async function signInAs(page: Page, email: string, path = '/'): Promise<void> {
+export async function signInAs(page: Page, email: string, path: string | null = '/'): Promise<void> {
   const res = await page.request.post('/api/auth/dev/sign-in', { data: { email } });
   expect(res.ok()).toBe(true);
-  await page.goto(path);
+  if (path !== null) await page.goto(path);
 }
 
 /** Sets the language and appearance before the app starts, as a returning person would have them. */
@@ -80,6 +80,20 @@ export async function confirmFacts(request: APIRequestContext): Promise<void> {
   const items = await trpc<ReadingItem[]>(request, 'reading.items', { projectId: DEMO.project }, 'query');
   for (const item of items.filter((i) => i.reviewStatus === 'proposed')) {
     await trpc(request, 'reading.review', { action: 'confirm', itemId: item.id, version: item.version }, 'mutation');
+  }
+}
+
+type Settleable = { id: string; version: number; status: string };
+
+/** Settles every open issue in the documents with a note, and sets aside every open question. */
+export async function settleDocuments(request: APIRequestContext): Promise<void> {
+  const findings = await trpc<Settleable[]>(request, 'reading.findings', { projectId: DEMO.project }, 'query');
+  for (const f of findings.filter((x) => x.status === 'open')) {
+    await trpc(request, 'reading.setFinding', { findingId: f.id, version: f.version, status: 'resolved', note: 'To raise with the client in the first email.' }, 'mutation');
+  }
+  const questions = await trpc<Settleable[]>(request, 'reading.questions', { projectId: DEMO.project }, 'query');
+  for (const q of questions.filter((x) => x.status === 'open')) {
+    await trpc(request, 'reading.setQuestion', { questionId: q.id, version: q.version, status: 'dismissed' }, 'mutation');
   }
 }
 

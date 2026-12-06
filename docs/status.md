@@ -1,15 +1,90 @@
 # Almodeer: status
 
-Updated 6 December 2026 (the Project plan and Tasks built and tested; Phase 1a waits on the Anthropic key).
+Updated 6 December 2026 (Phase 1b, facts to plan, built and tested end to end; Phases 1a and 1b wait on the Anthropic key).
 
 ## Where we are
 
 - **Phase 0** (foundation) is complete and its gate is passed.
 - **Phase 1a** (contract to facts) is built and tested end to end (report below). Its gate is **not passed** until the evaluation set is read by the live model, which needs the Anthropic key, and the owner agrees the thresholds.
 - **Owner request, 6 December:** clear page names, a Project plan page first (with the scheduling of MS Project), and task allocation based on Asana and improved. **Built and tested end to end** (report below). It brings forward the schedule from Phase 1b and the workload view from Phase 2.
-- **Next:** Phase 1b, facts to plan: Deputy drafts the plan set from the confirmed facts, including a first schedule the manager then edits on the Project plan.
+- **Phase 1b** (facts to plan) is built and tested end to end (report below). In the tests, hand-written answers stand in for Deputy. Its gate is **not passed** until Deputy drafts and challenges the demo's plan set with the live model, which needs the Anthropic key, and you have read the result.
+- **Next:** with the key, run Phases 1a and 1b on the live model and agree the thresholds. Then the store gate and Phase 2, where commitments are tracked.
 
 The owner can still redirect anything below, and the open decisions can be answered at any point.
+
+## Phase 1b report
+
+**What you can do now.**
+- **Charter and plans**, a new page after Documents. Once the facts are reviewed, one button has Deputy draft all seven plans, in English or Arabic:
+  - the charter;
+  - the scope statement;
+  - the schedule;
+  - the stakeholder register;
+  - the responsibility matrix;
+  - the risk register;
+  - the communication plan.
+
+  The page shows each plan's state at a glance: not drafted, draft, approved, or approved with a new version in draft. It also shows how many sections are written and how many second-opinion points wait for you.
+- **Nothing invented.** Sections that come straight from the contract, the team list or the Project plan are filled by code from confirmed facts, so they exist even with Deputy switched off. Every entry says where it came from: "From the contract" with the clause, "From the Project plan", "From the team list", "Suggested by Deputy" with its reason, or "Edited by hand". Deputy sees only facts you confirmed and answers you gave.
+- **Each plan is a document you edit section by section.** Text is edited as text. Lists and tables are edited entry by entry, and the matrix row by row, with a choice of none, R, A, C or I for each person. An edited entry becomes yours.
+- **Versions and approval.** Only the project manager approves. The co-manager edits and starts new versions. An approved version is read-only and stays in force until the next one is approved, and every earlier version can be opened. Approving the schedule also saves a baseline of the Project plan.
+- **A second opinion on every plan.** It has two parts:
+  - **Almodeer's checks.** These are certain, such as a deliverable with no acceptance criteria or a matrix row without exactly one person accountable.
+  - **Deputy's points.** Each one says the weak point, why it matters, what usually goes wrong and a suggested fix, with the facts it relies on.
+
+  You accept, adjust or dismiss each point. Adjusting or dismissing needs a reason, and every answer is kept with the version. Approval waits until every point is answered. It asks you to confirm when the plan never had a second opinion, or changed after its last one.
+- **Word and PDF**, in English or Arabic, for any version. Arabic reads right to left, and English facts inside an Arabic document keep their own direction. A download link is checked when issued and again when used, and lasts five minutes.
+- **Readiness on Stages.** The list for each stage is checked against the project itself. For Starting up and Planning it uses:
+  - the reading and its review;
+  - the issues and questions settled, or the first client email marked sent;
+  - a sponsor on the team;
+  - the approved plans, such as acceptance criteria for every deliverable, time held back in the schedule, and one person accountable on every row.
+
+  Later stages are marked by you, with a note. Any item can be marked as not applying, with a note. The project manager moves the stage, and is warned about what is still missing.
+- **Kickoff drafts.** Once the charter is approved, Deputy drafts an outline for the kickoff deck and the first email to the client, raising the issues and questions only the client can settle. Almodeer sends nothing. You edit the draft, copy it, and send it from your own mail. "Mark as sent" records that you did.
+- **The Overview's next step** now leads through the plans: draft them, answer the second opinion, then approve.
+- **Who sees what.** The manager and co-manager see everything here. Team members and the sponsor read approved versions only. Client and vendor representatives see no plans. The database enforces this, and tests prove it.
+
+**What proves it works.**
+- 638 unit and database tests, 105 more than at the last gate. They cover:
+  - the plan contents, how they are composed from facts, and the checks (`packages/domain/src/plans.test.ts`);
+  - row-level security, version locking, approval, readiness and the audit trail (`packages/db/test/plans.test.ts`);
+  - the API, drafting, the second opinion, kickoff drafts and the exports (`apps/server/test/plans.test.ts`);
+  - Deputy's planning tasks and their schemas (`packages/ai/src/planning.test.ts`).
+- 33 browser journeys. The 9 new ones take the demo contract to an approved plan set:
+  - drafting all seven plans;
+  - editing sections;
+  - answering a second opinion with accept, adjust and dismiss, including a dismissal refused without a reason;
+  - every plan challenged and then approved;
+  - a Word export in English and a PDF in Arabic, downloaded through the app and checked: the file type, the file name in each language, and the Arabic font embedded in the PDF;
+  - the kickoff drafts, copied and marked as sent;
+  - readiness that turns ready as the plans are approved, and a stage move;
+  - what a team member, the co-manager and a client representative may do;
+  - on a phone, the link from the status card to the second opinion;
+  - the plans in Arabic.
+- Accessibility checks on every signed-in screen in both languages and appearances, now including Charter and plans, three plan pages and the kickoff drafts (76 checks).
+- Every plan was exported in both formats and both languages, 28 files. All 14 Word files open in LibreOffice and match their PDFs page for page. An Arabic page was read by eye: right to left, with the table columns in the right order.
+- 180 screenshots reviewed (`design-review/phase-1b/`, with the five questions answered for every screen in `review.md`). The earlier versions of the Overview, Stages and Commitments are in `before/`.
+
+**Found and fixed while testing.**
+- **Text spilled out of narrow fields.** On a phone, a long entry in a narrow field ran past its border and covered the button beside it. Fields now keep their text inside them, everywhere in the app.
+- **Dates in plan tables showed as 2027-06-15.** They now read as "15 Jun 2027" in English and in Arabic, as the exports already did.
+- **The matrix editor** listed its columns under the label "Add a column", and a chosen "none" looked unchosen on a white card. The columns now sit under "Columns", a chosen "none" is filled, and each row's move and remove buttons sit on their own line so the activity has the full width.
+- **On a phone, the second opinion was far from the button it blocks.** It comes after the whole document, while the status card at the top says to answer it first. The card now offers "Go to the second opinion".
+- **Accessibility.**
+  - The plan tiles now take their spoken name from what they show.
+  - The selected version's grey date was too faint in dark appearance; it now uses full ink.
+- **Exports with Arabic names downloaded as "download"** in the test browser. That browser had no language set, so the tests now give it one, as a person's computer has. The server's file names were right.
+- **The test note showed twice** on a plan page. It now shows once.
+
+**What is honest to say about it.**
+- **Deputy's drafts and second opinions have only been seen as hand-written test answers.** They are labelled as test text on every screen where they appear. With the key, the same pipeline calls the live model. Its schemas and checks are tested, but its writing has not been read yet.
+- Four plans are in the backlog, as the design note explains (`plan-set.md` section 2):
+  - budget and cash flow, and the resource plan, which need rates and costs Almodeer does not hold;
+  - the quality plan, which needs the standards the work is held to;
+  - change control, which is a section of the scope statement until then.
+- Commitments are still empty. The PRD tracks them from Phase 2. The Phase 0 report was wrong to say a Phase 1b approval would fill them, and the page now says plainly that they are not tracked yet.
+- On test servers, approvals carry the real date while the demo's "today" is pinned to 10 March 2027, so an approval can look older than the project's start. A real server uses the real date for both.
 
 ## Project plan and Tasks report
 
@@ -114,6 +189,9 @@ The owner can still redirect anything below, and the open decisions can be answe
    - as the GitHub repository secret for the nightly live evaluation.
 2. I then record the evaluation set with `pnpm --filter @almodeer/eval eval:record`, report the scores against the thresholds, and commit the recordings, so CI replays them.
 3. Server-side fallbacks are on (`fallbacks: "default"`): if a safety classifier declines a request, it is retried on another model, and the run records the model that answered.
+4. Until the recordings exist, CI's "Contract reading evaluation" step stays red. It was left as it is, not weakened.
+
+**To finish the Phase 1b gate.** With the key in place, I have Deputy draft and challenge the demo's plan set and its kickoff drafts with the live model, check every number and date against the facts, and give you the drafts and second opinions to read.
 
 ## Phase 0 report
 
@@ -141,7 +219,7 @@ Page names here are as they were then; they were renamed on 6 December (Project 
 - Real Google and Microsoft sign-in needs the owner's keys.
 - Email sending: invitations give you a link to send yourself.
 - Deputy says when it will start, and does nothing else yet.
-- Promises are empty until Phase 1b approves a plan.
+- Promises are empty until Phase 1b approves a plan. (Corrected in the Phase 1b report: commitments are tracked from Phase 2.)
 
 ## Done
 
@@ -160,10 +238,11 @@ Page names here are as they were then; they were renamed on 6 December (Project 
   - Before and after screenshots and the five-question review: `design-review/phase-0/`.
 - Phase 1a, contract to facts: built and tested; its gate waits on the Anthropic key (Phase 1a report).
 - The owner's request of 6 December: clear page names, the Project plan and Tasks, built and tested (`plan-and-tasks.md`, `design-review/plan-and-tasks/`).
+- Phase 1b, facts to plan: built and tested; its gate waits on the Anthropic key (Phase 1b report, `plan-set.md`, `design-review/phase-1b/`).
 
 ## In progress
 
-Nothing is half-built. Next is Phase 1b (facts to plan).
+Nothing is half-built. The gates of Phases 1a and 1b wait on the Anthropic key; after them come the store gate and Phase 2.
 
 ## Open decisions for the owner
 
@@ -195,7 +274,7 @@ Nothing is half-built. Next is Phase 1b (facts to plan).
 
 | Gap | Needed from | When |
 |---|---|---|
-| Anthropic API key for live AI calls and recording the evaluation set | Owner: add `ANTHROPIC_API_KEY` in this environment's settings ("ProjectManagement") as a network secret for `api.anthropic.com`, and as the GitHub repository secret `ANTHROPIC_API_KEY` for the nightly run | Now: the Phase 1a gate waits on it |
+| Anthropic API key for live AI calls and recording the evaluation set | Owner: add `ANTHROPIC_API_KEY` in this environment's settings ("ProjectManagement") as a network secret for `api.anthropic.com`, and as the GitHub repository secret `ANTHROPIC_API_KEY` for the nightly run | Now: the Phase 1a and 1b gates wait on it |
 | Google and Microsoft OAuth client IDs and secrets to test real sign-in | Owner (Google Cloud console, Microsoft Entra) | Before the first deployment; development sign-in covers tests until then |
 | Apple Developer Program and Google Play accounts | Owner | Store release gate |
 | An iPhone or iOS simulator to verify glass, morphing and gestures | Expo cloud builds plus the owner's device | Store release gate |

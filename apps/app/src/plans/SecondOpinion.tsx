@@ -118,6 +118,7 @@ export function SecondOpinion({
   points,
   canAsk,
   canAnswer,
+  pageSaysHandWritten,
 }: {
   kind: PlanKind;
   versionId: string;
@@ -125,6 +126,8 @@ export function SecondOpinion({
   points: Point[];
   canAsk: boolean;
   canAnswer: boolean;
+  /** The page already says its text is hand-written test text, so the panel need not say it again. */
+  pageSaysHandWritten: boolean;
 }) {
   const t = useTheme();
   const s = t.m.secondOpinion;
@@ -210,7 +213,7 @@ export function SecondOpinion({
         {review?.stale ? <Notice tone="warning">{s.stale}</Notice> : null}
         {review?.status === 'failed' ? <Notice tone="warning">{s.failed}</Notice> : null}
         {review?.errorCode === 'not_configured' && review.status === 'succeeded' ? <Notice>{s.deputyOff}</Notice> : null}
-        {review?.handWritten && deputy.length > 0 ? <HandWrittenNote /> : null}
+        {review?.handWritten && deputy.length > 0 && !pageSaysHandWritten ? <HandWrittenNote /> : null}
         {review ? (
           <>
             <Group title={s.checks} icon="checks">

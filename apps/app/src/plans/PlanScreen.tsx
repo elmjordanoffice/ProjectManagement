@@ -10,7 +10,7 @@ import { errorCode, useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, ConfirmDialog, Divider, EmptyState, ErrorState, PageHeader, PageSkeleton, Press, Segmented, Sheet, Text, useToast } from '../ui';
-import { ArrowLeftIcon, DownloadSimpleIcon, LockSimpleIcon, ScrollIcon, SealCheckIcon } from '../ui/icons';
+import { ArrowDownIcon, ArrowLeftIcon, DownloadSimpleIcon, LockSimpleIcon, ScrollIcon, SealCheckIcon } from '../ui/icons';
 import { DraftSheet, HandWrittenNote, Notice, PlanStatus } from './Bits';
 import { isRunning, planErrorText, runErrorText, usePlanPage, type PlanPage, type PlanVersion } from './data';
 import { SecondOpinion } from './SecondOpinion';
@@ -133,6 +133,15 @@ function Versions({ page, shownId, onShow }: { page: PlanPage; shownId: string; 
 }
 
 type ApproveMode = 'normal' | 'unchallenged' | 'stale';
+
+/** Brings the second opinion into view, below the bar along the top of the page. */
+function scrollToSecondOpinion(reduceMotion: boolean) {
+  if (typeof document === 'undefined') return;
+  const panel = document.getElementById('second-opinion');
+  if (!panel) return;
+  panel.style.scrollMarginTop = '96px';
+  panel.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
+}
 
 /**
  * One plan: its sections as a document, the version's state and approval beside it, and for managers
@@ -354,6 +363,12 @@ export default function PlanScreen() {
             </Text>
           )
         ) : null}
+        {/* Below a desktop's width the second opinion comes after the whole document, so the way to it is offered here. */}
+        {data.canManage && isDraft && version.isCurrent && !desktop && !drafting && !reviewRunning && (openPoints.length > 0 || approveMode !== 'normal') ? (
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Button label={t.m.plans.toSecondOpinion} icon={ArrowDownIcon} size="small" variant="quiet" onPress={() => scrollToSecondOpinion(t.prefs.reduceMotion)} />
+          </View>
+        ) : null}
         {data.canManage && version.status === 'approved' && data.documentId && !data.versions.some((v) => v.status === 'draft') ? (
           <View style={{ gap: space[2] }}>
             <Button label={t.m.plans.newVersion} variant="primary" block loading={newVersion.isPending} onPress={() => data.documentId && newVersion.mutate({ documentId: data.documentId })} />
@@ -401,9 +416,10 @@ export default function PlanScreen() {
     </Card>
   );
 
+  const handWritten = Boolean(data.draftRun?.handWritten && data.draftRun.status === 'succeeded');
   const secondOpinion =
     data.canManage && isDraft && version.isCurrent ? (
-      <SecondOpinion kind={kind} versionId={version.id} review={review} points={data.points} canAsk={!drafting} canAnswer />
+      <SecondOpinion kind={kind} versionId={version.id} review={review} points={data.points} canAsk={!drafting} canAnswer pageSaysHandWritten={handWritten} />
     ) : null;
 
   const notices = (
@@ -419,7 +435,7 @@ export default function PlanScreen() {
         </Notice>
       ) : null}
       {data.draftRun?.status === 'failed' ? <Notice tone="warning">{`${t.m.plans.draftFailed} ${runErrorText(t.m, data.draftRun.errorCode)}`}</Notice> : null}
-      {data.draftRun?.handWritten && data.draftRun.status === 'succeeded' ? <HandWrittenNote /> : null}
+      {handWritten ? <HandWrittenNote /> : null}
       {!data.canManage ? <Notice>{t.m.plans.readOnly}</Notice> : null}
     </View>
   );

@@ -4,7 +4,7 @@ import { useTheme } from '../../src/theme/ThemeProvider';
 import { EmptyState, PageHeader } from '../../src/ui';
 import { HandshakeIcon } from '../../src/ui/icons';
 
-/** Promises arrive with the approved plan (Phase 1b). Until then the screen explains what will be here. */
+/** Commitments are tracked from Phase 2 (docs/prd.md). Until then the page says what a commitment is and where to find them: the contract. */
 export default function Promises() {
   const t = useTheme();
   const router = useRouter();

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { DEMO, PLAN_KINDS, USERS, confirmFacts, ensureReading, heading, setLanguage, signInAs, trpc } from './helpers';
+import { DEMO, PLAN_KINDS, USERS, confirmFacts, ensureReading, heading, setLanguage, settleDocuments, signInAs, trpc } from './helpers';
 
 /**
  * Phase 1b journeys: the demo contract becomes an approved plan set. The project manager drafts the
@@ -59,14 +59,7 @@ test('the project manager drafts the plan set, answers each second opinion and a
   const baselineBefore = (await trpc<Snapshot>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).baseline?.savedAt ?? null;
 
   // Every fact is reviewed and every issue settled: the overview's next step is drafting.
-  const findings = await trpc<{ id: string; version: number; status: string }[]>(page.request, 'reading.findings', { projectId: DEMO.project }, 'query');
-  for (const f of findings.filter((x) => x.status === 'open')) {
-    await trpc(page.request, 'reading.setFinding', { findingId: f.id, version: f.version, status: 'resolved', note: 'To raise with the client in the first email.' }, 'mutation');
-  }
-  const questions = await trpc<{ id: string; version: number; status: string }[]>(page.request, 'reading.questions', { projectId: DEMO.project }, 'query');
-  for (const q of questions.filter((x) => x.status === 'open')) {
-    await trpc(page.request, 'reading.setQuestion', { questionId: q.id, version: q.version, status: 'dismissed' }, 'mutation');
-  }
+  await settleDocuments(page.request);
   await page.goto('/overview');
   await expect(page.getByText('The facts are reviewed. Deputy can draft the charter and the other plans from them.')).toBeVisible();
   await page.getByRole('button', { name: 'Draft the plans' }).click();
@@ -267,6 +260,19 @@ test('the co-manager starts a new version and edits it, but only the project man
   await expect(page.getByRole('button', { name: /^Edit: / }).first()).toBeVisible();
   await page.goto('/plans');
   await expect(page.getByText('Approved, new version in draft')).toBeVisible();
+});
+
+test('on a phone, the status card leads to the second opinion below the document', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signInAs(page, USERS.layla.email);
+  await setLanguage(page.request, 'en');
+  // The co-manager's new version of the scope has not had a second opinion yet.
+  await page.goto('/plans/scope');
+  await expect(heading(page, 'Scope statement')).toBeVisible();
+  const title = page.getByRole('heading', { level: 2, name: 'Second opinion' });
+  await expect(title).not.toBeInViewport();
+  await page.getByRole('button', { name: 'Go to the second opinion' }).click();
+  await expect(title).toBeInViewport();
 });
 
 test('a client representative is not shown the plans', async ({ page }) => {

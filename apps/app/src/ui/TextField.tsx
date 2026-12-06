@@ -72,6 +72,8 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextFieldPro
           style={[
             {
               flex: 1,
+              // A web input is about twenty characters wide unless allowed to shrink, and would spill out of a narrow field.
+              minWidth: 0,
               fontSize: body.fontSize,
               lineHeight: body.lineHeight,
               fontFamily: familyFor(t.locale, '400'),

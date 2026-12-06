@@ -93,7 +93,7 @@ function LetterPicker({ label, value, onChange }: { label: string; value: RaciLe
               borderWidth: 1,
               // Choosing no letter is quiet: a filled chip, not the ink of a chosen letter.
               borderColor: selected && o !== 'none' ? t.c.ink : selected ? 'transparent' : t.c.controlLine,
-              backgroundColor: selected ? (o === 'none' ? t.c.selectedFill : t.c.button) : hovered ? t.c.surface : 'transparent',
+              backgroundColor: selected ? (o === 'none' ? t.c.fill : t.c.button) : hovered ? t.c.surface : 'transparent',
             })}
           >
             <Text variant="footnote" weight="600" tone={selected && o !== 'none' ? 'onButton' : 'primary'}>
@@ -223,7 +223,7 @@ function MatrixForm({ value, people, onChange }: { value: MatrixValue; people: P
     <View style={{ gap: space[5] }}>
       <View style={{ gap: space[2] }}>
         <Text variant="footnote" weight="600">
-          {t.m.plans.addPerson}
+          {t.m.plans.matrixColumns}
         </Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
           {value.columns.map((c) => (
@@ -274,17 +274,19 @@ function MatrixForm({ value, people, onChange }: { value: MatrixValue; people: P
         const name = row.activity.trim() || interpolate(t.m.plans.rowLabel, { number: i + 1 });
         return (
           <View key={row.id} role="group" aria-label={name} style={{ gap: space[3], padding: space[4], borderRadius: radius.m, borderWidth: 1, borderColor: t.c.cardEdge }}>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space[2] }}>
-              <View style={{ flex: 1 }}>
-                <TextField
-                  label={t.m.plans.activity}
-                  value={row.activity}
-                  onChangeText={(activity) => setRows(value.rows.map((x) => (x.id === row.id ? { ...x, activity } : x)))}
-                  maxLength={LIMITS.cell}
-                />
-              </View>
+            {/* The row's tools sit on a line of their own, as in a table, so the activity has the full width. */}
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Text variant="footnote" weight="600" style={{ flex: 1 }}>
+                {interpolate(t.m.plans.rowLabel, { number: i + 1 })}
+              </Text>
               <EntryTools index={i} count={value.rows.length} name={name} onMove={(d) => setRows(move(value.rows, i, d))} onRemove={() => setRows(value.rows.filter((x) => x.id !== row.id))} />
             </View>
+            <TextField
+              label={t.m.plans.activity}
+              value={row.activity}
+              onChangeText={(activity) => setRows(value.rows.map((x) => (x.id === row.id ? { ...x, activity } : x)))}
+              maxLength={LIMITS.cell}
+            />
             {value.columns.map((c) => (
               <View key={c.id} style={{ flexDirection: t.layout === 'phone' ? 'column' : 'row', alignItems: t.layout === 'phone' ? 'stretch' : 'center', gap: space[2] }}>
                 <Text variant="body" autoDirection style={{ flex: t.layout === 'phone' ? undefined : 1 }}>
