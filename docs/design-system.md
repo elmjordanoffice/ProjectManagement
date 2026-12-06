@@ -308,7 +308,7 @@ Every component has these states designed and tested where they apply: default, 
 ## 11. Right-to-left
 
 - Layout uses logical sides only (`start` and `end`, `marginStart`, `paddingEnd`, `borderStartWidth`), never left and right. A lint rule rejects `left`/`right` style keys in app code.
-- On the web the document direction follows the language. On iOS and Android, switching language changes the layout direction and reloads the app, which the platform requires.
+- On the web the document direction follows the language. On iOS and Android, switching language must also change the layout direction and reload the app, which the platform requires. That is not built yet: it comes with the native builds at the store release gate, and until then native layouts stay left to right (`status.md`, known gaps).
 - Directional icons mirror (back, forward, chevrons, the Deputy panel slide); icons of real objects do not (clock, check mark, document, phone).
 - The path and timelines read in the language's direction: stages run right to left in Arabic.
 - User content of unknown direction is isolated (`dir="auto"` on the web, Unicode isolates in native text) so an English clause reference inside an Arabic sentence, or an Arabic party name in an English list, stays in order. Isolated text still aligns to the interface's start side, so an English name in an Arabic list sits on the right with the Arabic around it. Long passages in another language (a contract read in Arabic) keep their own alignment.

@@ -9,7 +9,7 @@ import { clearLocalData } from '../src/lib/query';
 import { Logo } from '../src/shell/Logo';
 import { markJustSignedIn } from '../src/state/session';
 import { useTheme } from '../src/theme/ThemeProvider';
-import { Avatar, Button, Canvas, Card, Divider, ListRow, Segmented, Spinner, Text, TextField, web } from '../src/ui';
+import { Avatar, Button, Canvas, Card, Divider, ListRow, Segmented, Spinner, Text, TextField, useDocumentTitle, web } from '../src/ui';
 import { ArrowRightIcon } from '../src/ui/icons';
 import { Icon } from '../src/ui/Icon';
 
@@ -23,7 +23,8 @@ function safeNext(next: string | undefined): string {
 export default function SignIn() {
   const t = useTheme();
   const router = useRouter();
-  const params = useLocalSearchParams<{ next?: string }>();
+  // A Google or Microsoft sign-in that fails or is cancelled comes back here with an error code.
+  const params = useLocalSearchParams<{ next?: string; error?: string }>();
   const next = safeNext(params.next);
   const config = useQuery({
     queryKey: ['serverConfig'],
@@ -39,9 +40,12 @@ export default function SignIn() {
   });
   const [otherEmail, setOtherEmail] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  const [returnedError, setReturnedError] = useState(params.error ?? null);
   const [busy, setBusy] = useState<string | null>(null);
+  useDocumentTitle(t.m.signIn.title);
 
   if (session.data?.data?.user) return <Redirect href={next as Href} />;
+  const shownNotice = notice ?? (returnedError ? (returnedError === 'access_denied' ? t.m.signIn.cancelled : t.m.signIn.failed) : null);
 
   const social = async (provider: Provider) => {
     const name = provider === 'google' ? 'Google' : 'Microsoft';
@@ -50,11 +54,16 @@ export default function SignIn() {
       return;
     }
     setBusy(provider);
+    setReturnedError(null);
+    // Whatever this device kept is forgotten before the sign-in starts, so it can never be shown
+    // to whoever signs in next.
+    await clearLocalData();
     markJustSignedIn();
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
     const result = await authClient.signIn.social({
       provider,
       callbackURL: `${origin}${next}`,
+      errorCallbackURL: `${origin}/sign-in?next=${encodeURIComponent(next)}`,
     });
     if (result.error) {
       setBusy(null);
@@ -159,9 +168,9 @@ export default function SignIn() {
                 </View>
                 <Button label={t.m.signIn.google} size="large" block onPress={() => void social('google')} loading={busy === 'google'} />
                 <Button label={t.m.signIn.microsoft} size="large" block onPress={() => void social('microsoft')} loading={busy === 'microsoft'} />
-                {notice ? (
+                {shownNotice ? (
                   <Text variant="footnote" tone="danger" role="alert">
-                    {notice}
+                    {shownNotice}
                   </Text>
                 ) : null}
               </View>

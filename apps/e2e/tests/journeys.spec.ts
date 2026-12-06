@@ -153,7 +153,7 @@ test('signing out forgets the session and the offline copy', async ({ page }) =>
   await signInAs(page, USERS.layla.email);
   await expect(heading(page, 'Project plan')).toBeVisible();
   await page.getByRole('button', { name: /^Layla Haddad/ }).click();
-  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/sign-in/);
   await page.goto('/team');
   await expect(page).toHaveURL(/\/sign-in/);

@@ -9,14 +9,16 @@ import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { PlanActionsProvider } from '../plan/actions';
 import { TaskSheetProvider } from '../plan/TaskSheet';
-import { Canvas, DeputyStone, Dot, GlowFrame, IconButton, Kbd, OfflineBanner, Press, Text, domProps, isWeb } from '../ui';
+import { Canvas, DeputyStone, Dot, GlowFrame, IconButton, Kbd, OfflineBanner, Press, Text, domProps, isWeb, useDocumentTitle } from '../ui';
 import { MagnifyingGlassIcon } from '../ui/icons';
 import { AboutSheet } from './About';
 import { AccountMenu } from './AccountMenu';
 import { CommandPalette } from './CommandPalette';
 import { DeputyPanel, DeputySheet } from './Deputy';
+import { NAV, sectionFor } from './nav';
 import { ShellContext, useShell, type ShellControls } from './ShellContext';
 import { MOD_KEY, Sidebar } from './Sidebar';
+import { ContextSwitcher } from './Switchers';
 import { TAB_BAR_HEIGHT, TabBar } from './TabBar';
 
 /** Moves keyboard focus past the navigation to the page itself. First stop for keyboard users. */
@@ -178,6 +180,9 @@ export function Shell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKey, true);
   }, [toggleDeputy, toggleSidebar]);
 
+  const page = NAV.find((n) => n.key === sectionFor(pathname))?.label(t.m);
+  useDocumentTitle(page, session.project?.name, t.m.common.appName);
+
   // A new page starts at its top, and the tablet sidebar closes once you have chosen.
   useEffect(() => {
     scroll.current?.scrollTo({ y: 0, animated: false });
@@ -300,20 +305,7 @@ export function Shell({ children }: { children: ReactNode }) {
                     paddingHorizontal: space[4],
                   }}
                 >
-                  <View
-                    style={{
-                      flex: 1,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: space[2],
-                      minWidth: 0,
-                    }}
-                  >
-                    {session.project ? <Dot color={identityFor(session.project.id)} /> : null}
-                    <Text variant="headline" numberOfLines={1} style={{ flex: 1 }} autoDirection>
-                      {session.project?.name ?? ''}
-                    </Text>
-                  </View>
+                  <ContextSwitcher />
                   <IconButton icon={MagnifyingGlassIcon} label={t.m.nav.search} onPress={controls.openPalette} />
                   <AccountMenu variant="compact" />
                 </View>

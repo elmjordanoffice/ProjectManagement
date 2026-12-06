@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import superjson from 'superjson';
 import { kv } from './kv';
 import { local } from './local';
-import { httpStatus } from './trpc';
+import { httpStatus, setRequestOrg } from './trpc';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -47,10 +47,29 @@ export const CACHE_VERSION = 'phase0-1';
 
 export async function clearLocalData(): Promise<void> {
   queryClient.clear();
+  local.set('cacheOrg', null);
   if (persister) await persister.removeClient();
 }
 
 const isAccount = (q: Query) => JSON.stringify(q.queryKey[0]) === JSON.stringify(['me', 'get']);
+
+/**
+ * Makes requests act in an organisation. Answers are kept under keys that do not name the
+ * organisation, so when it changes everything but the person's own account is forgotten first:
+ * one organisation's projects are never shown, or sent back, under another's name. The
+ * organisation the kept answers belong to is remembered, so a reload in the same one keeps them.
+ */
+export function actIn(orgId: string): void {
+  const kept = local.get('cacheOrg');
+  if (kept !== orgId) {
+    if (kept !== null) {
+      queryClient.removeQueries({ predicate: (q) => !isAccount(q) });
+      if (persister) void persister.removeClient();
+    }
+    local.set('cacheOrg', orgId);
+  }
+  setRequestOrg(orgId);
+}
 
 /** Whose answers this device is keeping, or null before anyone has signed in on it. */
 export function cacheOwner(): string | null {

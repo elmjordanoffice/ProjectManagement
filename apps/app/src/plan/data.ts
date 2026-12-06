@@ -148,10 +148,6 @@ export function previewSchedule(snapshot: PlanSnapshot, calendar: Calendar, prev
   return schedule(inputFor(snapshot, calendar, preview));
 }
 
-export function peopleById(snapshot: PlanSnapshot): Map<string, PlanPerson> {
-  return new Map(snapshot.people.map((p) => [p.id, p]));
-}
-
 /** "Layla H." for tight spaces. */
 export function shortName(name: string): string {
   const parts = name.trim().split(/\s+/);

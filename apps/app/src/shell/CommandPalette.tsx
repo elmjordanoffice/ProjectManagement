@@ -9,10 +9,12 @@ import { useSession } from '../state/session';
 import { familyFor, useTheme } from '../theme/ThemeProvider';
 import { Icon, Material, Press, Text, domProps, web, type IconComponent } from '../ui';
 import {
+  BuildingsIcon,
   FileTextIcon,
   MagnifyingGlassIcon,
   MoonIcon,
   DesktopIcon,
+  StackIcon,
   SunIcon,
   TranslateIcon,
   UserPlusIcon,
@@ -43,8 +45,8 @@ const matches = (q: string, ...texts: (string | null | undefined)[]) =>
   !q || texts.some((s) => s?.toLocaleLowerCase().includes(q.toLocaleLowerCase()));
 
 /**
- * Go anywhere and do anything from the keyboard: sections, documents, people, passages and
- * actions. Opens with ⌘K or Ctrl+K and drops from the top centre.
+ * Go anywhere and do anything from the keyboard: sections, other projects and organisations,
+ * documents, people, passages and actions. Opens with ⌘K or Ctrl+K and drops from the top centre.
  */
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useTheme();
@@ -121,6 +123,17 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       actions.push({ id: 'invite', group: m.palette.actions, label: m.team.invite, icon: UserPlusIcon, run: go('/team?invite=1') });
     }
     list.push(...actions.filter((a) => matches(q, a.label)));
+    for (const p of session.projects) {
+      if (p.id !== project?.id && matches(q, p.name, p.code)) {
+        list.push({ id: `project-${p.id}`, group: m.palette.projects, label: p.name, detail: p.code, icon: StackIcon, run: act(() => session.setProject(p.id)) });
+      }
+    }
+    for (const o of session.me.organisations) {
+      const name = o.kind === 'personal' ? m.account.personal : o.name;
+      if (o.id !== session.org.id && matches(q, name)) {
+        list.push({ id: `org-${o.id}`, group: m.palette.organisations, label: name, icon: BuildingsIcon, run: act(() => session.setOrg(o.id)) });
+      }
+    }
     for (const d of documents.data ?? []) {
       if (matches(q, d.title)) {
         list.push({
@@ -146,7 +159,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       }
     }
     return list;
-  }, [q, t, project, session.orgRole, documents.data, people.data, passages.data, go, act]);
+  }, [q, t, project, session, documents.data, people.data, passages.data, go, act]);
 
   useEffect(() => setActive(0), [q]);
   const current = items[Math.min(active, items.length - 1)];

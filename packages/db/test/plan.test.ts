@@ -344,6 +344,32 @@ describe("who updates progress", () => {
     });
   });
 
+  it("two updates made against the same version at the same moment: the second is refused, not saved over the first", async () => {
+    const other = await Conn.open("app");
+    const task = planId("booking");
+    try {
+      const v = await app.as(U.layla.id, DEMO.org, (q) => versionOf(q, task));
+      let second: Promise<unknown> | undefined;
+      await app.commitAs(U.layla.id, DEMO.org, async (q) => {
+        await progress(q, task, v, "in_progress", 40);
+        // The co-manager's update starts before the first commits, from the version both read.
+        second = other.as(U.hana.id, DEMO.org, (q2) =>
+          progress(q2, task, v, "in_progress", 50),
+        );
+        second.catch(() => undefined);
+        // Give it time to reach the task while the first update still holds it.
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      });
+      await expect(second).rejects.toThrow(/version_conflict/);
+    } finally {
+      await other.close();
+      // Put the task back as the seed has it, for the tests after this one.
+      await app.commitAs(U.layla.id, DEMO.org, async (q) => {
+        await progress(q, task, await versionOf(q, task), null, 0);
+      });
+    }
+  });
+
   it("another organisation cannot reach the demo tasks at all", async () => {
     await app.as(OTHER.pm.id, OTHER.org, async (raw) => {
       const q = guarded(raw);

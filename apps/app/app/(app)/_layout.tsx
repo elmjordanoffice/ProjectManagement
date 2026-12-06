@@ -24,11 +24,13 @@ export default function SignedInLayout() {
   const trpc = useTRPC();
   const online = useOnline();
   // Who is signed in is always asked afresh: the account kept on this device may not be theirs.
-  // An answer restored from this device is older than this screen; only one fetched since counts.
+  // An answer restored from this device is older than this screen; only one fetched since counts,
+  // or being offline, when the kept copy is all there is. A failed request leaves the restored
+  // answer in place, so a failure confirms nothing.
   const [openedAt] = useState(Date.now);
   const me = useQuery(trpc.me.get.queryOptions(undefined, { refetchOnMount: 'always' }));
   const userId = me.data?.user.id;
-  const confirmed = me.dataUpdatedAt >= openedAt || me.errorUpdatedAt >= openedAt || !online;
+  const confirmed = me.dataUpdatedAt >= openedAt || !online;
   const [owner, setOwner] = useState(cacheOwner);
   useEffect(() => {
     if (!userId || !confirmed || owner === userId) return;
@@ -37,17 +39,16 @@ export default function SignedInLayout() {
 
   if (me.isPending) return <Launch />;
   if (me.error && httpStatus(me.error) === 401) return <SignedOut />;
-  if (!me.data) {
-    if (me.error) {
-      return (
-        <Centered>
-          <ErrorState onRetry={() => void me.refetch()} detail={me.error.message} />
-        </Centered>
-      );
-    }
-    return <Redirect href="/sign-in" />;
+  if (me.error && (!confirmed || !me.data)) {
+    return (
+      <Centered>
+        <ErrorState onRetry={() => void me.refetch()} detail={me.error.message} />
+      </Centered>
+    );
   }
-  if (!confirmed || owner !== me.data.user.id) return <Launch />;
+  if (!confirmed) return <Launch />;
+  if (!me.data) return <Redirect href="/sign-in" />;
+  if (owner !== me.data.user.id) return <Launch />;
   if (me.data.organisations.length === 0) {
     return (
       <Centered>

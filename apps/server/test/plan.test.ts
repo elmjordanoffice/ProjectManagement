@@ -236,28 +236,80 @@ describe('links', () => {
     await api.plan.updateLink.mutate({ linkId: id, version: link.version, type: 'SS', lag: 50, lagUnit: '%' });
     link = (await plan(api)).links.find((l) => l.id === id)!;
     expect(link).toMatchObject({ type: 'SS', lag: 50, lagUnit: '%' });
-    await api.plan.removeLink.mutate({ linkId: id });
+    // Undoing the change that added a link removes it only while it is as that change left it.
+    expect(await refusal(api.plan.removeLink.mutate({ linkId: id, version: link.version - 1 }))).toEqual({ code: 'CONFLICT', message: 'changedElsewhere' });
+    await api.plan.removeLink.mutate({ linkId: id, version: link.version });
     expect((await plan(api)).links.find((l) => l.id === id)).toBeUndefined();
+    const again = await api.plan.addLink.mutate({ predecessorId: planId('handbook'), successorId: planId('handover') });
+    await api.plan.removeLink.mutate({ linkId: again.id });
+    expect((await plan(api)).links.find((l) => l.id === again.id)).toBeUndefined();
 
     expect(await refusal(api.plan.addLink.mutate({ predecessorId: planId('handover'), successorId: planId('kickoff') }))).toEqual({ code: 'BAD_REQUEST', message: 'wouldLoop' });
     expect(await refusal(api.plan.addLink.mutate({ predecessorId: planId('design'), successorId: planId('booking') }))).toEqual({ code: 'BAD_REQUEST', message: 'summaryLink' });
     expect((await refusal((await as('yousef')).plan.addLink.mutate({ predecessorId: planId('handbook'), successorId: planId('handover') }))).code).toBe('FORBIDDEN');
   });
 
-  it('sets predecessors from MS Project notation, and says what is wrong with a bad entry', async () => {
+  it('replaces the links into a task by task id, and says what is wrong with a bad entry', async () => {
     const api = await as('layla');
     const p = await plan(api);
     const row = (key: string) => p.tasks.find((t) => t.id === planId(key))!.row;
     const handover = planId('handover');
-    expect(await api.plan.setPredecessors.mutate({ taskId: handover, text: `${row('hypercare')}, ${row('handbook')}FF+2d` })).toEqual({ ok: true });
-    expect((await taskIn(api, 'handover')).predecessors).toBe(`${row('hypercare')}, ${row('handbook')}FF+2d`);
-    expect(await api.plan.setPredecessors.mutate({ taskId: handover, text: `${row('hypercare')}` })).toEqual({ ok: true });
-    expect((await plan(api)).links.filter((l) => l.successorId === handover)).toHaveLength(1);
+    const into = async (taskId: string) =>
+      (await plan(api)).links.filter((l) => l.successorId === taskId).map(({ predecessorId, type, lag, lagUnit }) => ({ predecessorId, type, lag, lagUnit }));
+    const fs = (key: string) => ({ predecessorId: planId(key), type: 'FS' as const, lag: 0, lagUnit: 'd' as const });
 
-    expect(await api.plan.setPredecessors.mutate({ taskId: handover, text: '3XX' })).toEqual({ ok: false, error: 'syntax', at: '3XX' });
-    expect(await api.plan.setPredecessors.mutate({ taskId: handover, text: '999' })).toEqual({ ok: false, error: 'unknown_row', at: '999' });
-    expect(await api.plan.setPredecessors.mutate({ taskId: planId('kickoff'), text: `${row('handover')}` })).toEqual({ ok: false, error: 'loop', at: String(row('handover')) });
-    expect(await api.plan.setPredecessors.mutate({ taskId: handover, text: `${row('design')}` })).toEqual({ ok: false, error: 'summary', at: String(row('design')) });
+    const before = await into(handover);
+    const links = [fs('hypercare'), { predecessorId: planId('handbook'), type: 'FF' as const, lag: 2, lagUnit: 'd' as const }];
+    expect(await api.plan.setPredecessors.mutate({ taskId: handover, links, expected: before })).toEqual({ ok: true });
+    expect((await taskIn(api, 'handover')).predecessors).toBe(`${row('hypercare')}, ${row('handbook')}FF+2d`);
+    expect(await api.plan.setPredecessors.mutate({ taskId: handover, links: [fs('hypercare')], expected: links })).toEqual({ ok: true });
+    expect(await into(handover)).toHaveLength(1);
+
+    expect(await api.plan.setPredecessors.mutate({ taskId: handover, links: [fs('handover')], expected: [fs('hypercare')] })).toEqual({
+      ok: false,
+      error: 'self',
+      predecessorId: handover,
+    });
+    expect(await api.plan.setPredecessors.mutate({ taskId: planId('kickoff'), links: [fs('handover')], expected: await into(planId('kickoff')) })).toEqual({
+      ok: false,
+      error: 'loop',
+      predecessorId: handover,
+    });
+    expect(await api.plan.setPredecessors.mutate({ taskId: handover, links: [fs('design')], expected: [fs('hypercare')] })).toEqual({
+      ok: false,
+      error: 'summary',
+      predecessorId: planId('design'),
+    });
+    expect((await refusal(api.plan.setPredecessors.mutate({ taskId: handover, links: [fs('handbook'), fs('handbook')], expected: [fs('hypercare')] }))).code).toBe(
+      'BAD_REQUEST',
+    );
+
+    // Put the demo plan back as it was.
+    expect(await api.plan.setPredecessors.mutate({ taskId: handover, links: before, expected: [fs('hypercare')] })).toEqual({ ok: true });
+  });
+
+  it('refuses to replace links someone else changed since the person saw them, or that point to a task no longer there', async () => {
+    const layla = await as('layla');
+    const hana = await as('hana');
+    const handover = planId('handover');
+    const into = async () =>
+      (await plan(layla)).links.filter((l) => l.successorId === handover).map(({ predecessorId, type, lag, lagUnit }) => ({ predecessorId, type, lag, lagUnit }));
+    const seen = await into();
+    // The co-manager changes the same task's links first.
+    const hanaLinks = [...seen, { predecessorId: planId('handbook'), type: 'FS' as const, lag: 0, lagUnit: 'd' as const }];
+    expect(await hana.plan.setPredecessors.mutate({ taskId: handover, links: hanaLinks, expected: seen })).toEqual({ ok: true });
+    // Layla's edit, made against what she saw before, is refused and the co-manager's stands.
+    expect(await refusal(layla.plan.setPredecessors.mutate({ taskId: handover, links: [], expected: seen }))).toEqual({ code: 'CONFLICT', message: 'changedElsewhere' });
+    expect(await into()).toHaveLength(hanaLinks.length);
+
+    // A task deleted meanwhile cannot be linked, whatever row it had.
+    const { id: gone, version } = await layla.plan.addTask.mutate({ projectId: DEMO.project, name: 'Short-lived task' });
+    await layla.plan.deleteTask.mutate({ taskId: gone, version });
+    expect(
+      await refusal(layla.plan.setPredecessors.mutate({ taskId: handover, links: [{ predecessorId: gone, type: 'FS', lag: 0, lagUnit: 'd' }], expected: hanaLinks })),
+    ).toEqual({ code: 'CONFLICT', message: 'changedElsewhere' });
+
+    expect(await layla.plan.setPredecessors.mutate({ taskId: handover, links: seen, expected: hanaLinks })).toEqual({ ok: true });
   });
 });
 
@@ -268,13 +320,24 @@ describe('assigning and workload', () => {
     const tariq = busy.find((b) => b.personId === DEMO.people.tariq)!;
     // Tariq builds appointment booking over the same weeks.
     expect(tariq.peakPercent).toBe(100);
-    await api.plan.assign.mutate({ taskId: planId('results'), assignees: [{ personId: DEMO.people.sami, allocation: 50 }, { personId: DEMO.people.tariq, allocation: 50 }] });
-    expect((await taskIn(api, 'results')).assignees).toEqual(
-      expect.arrayContaining([{ personId: DEMO.people.sami, allocation: 50 }, { personId: DEMO.people.tariq, allocation: 50 }]),
-    );
-    await api.plan.assign.mutate({ taskId: planId('results'), assignees: [{ personId: DEMO.people.tariq, allocation: 100 }] });
+    const seen = (await taskIn(api, 'results')).assignees;
+    const shared = [{ personId: DEMO.people.sami, allocation: 50 }, { personId: DEMO.people.tariq, allocation: 50 }];
+    await api.plan.assign.mutate({ taskId: planId('results'), assignees: shared, expected: seen });
+    expect((await taskIn(api, 'results')).assignees).toEqual(expect.arrayContaining(shared));
+    await api.plan.assign.mutate({ taskId: planId('results'), assignees: [{ personId: DEMO.people.tariq, allocation: 100 }], expected: [...shared].reverse() });
     expect((await taskIn(api, 'results')).assignees).toEqual([{ personId: DEMO.people.tariq, allocation: 100 }]);
-    expect((await refusal(api.plan.assign.mutate({ taskId: planId('build'), assignees: [] }))).message).toBe('summaryRollsUp');
+    expect((await refusal(api.plan.assign.mutate({ taskId: planId('build'), assignees: [], expected: [] }))).message).toBe('summaryRollsUp');
+  });
+
+  it('refuses an assignment made against people someone else has changed since', async () => {
+    const layla = await as('layla');
+    const hana = await as('hana');
+    const seen = (await taskIn(layla, 'results')).assignees;
+    const hanas = [...seen, { personId: DEMO.people.sami, allocation: 25 }];
+    await hana.plan.assign.mutate({ taskId: planId('results'), assignees: hanas, expected: seen });
+    expect(await refusal(layla.plan.assign.mutate({ taskId: planId('results'), assignees: [], expected: seen }))).toEqual({ code: 'CONFLICT', message: 'changedElsewhere' });
+    expect((await taskIn(layla, 'results')).assignees).toEqual(expect.arrayContaining(hanas));
+    await layla.plan.assign.mutate({ taskId: planId('results'), assignees: seen, expected: hanas });
   });
 
   it('counts workload in working days and flags the overload', async () => {

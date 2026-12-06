@@ -28,9 +28,9 @@ import {
 } from '../ui';
 import { CheckIcon, MagnifyingGlassIcon, PencilSimpleIcon, PlusIcon, TrashIcon, XIcon } from '../ui/icons';
 import { CommitmentSection } from '../commitments/CommitmentSection';
-import { usePlanActions } from './actions';
+import { usePlanActions, type Saved } from './actions';
 import { calendarOf, usePlan, type PlanLink, type PlanSnapshot, type PlanTask } from './data';
-import { day, linkCode, linkLabel, names, parseDay, parseDuration, parsePercent } from './format';
+import { dateTime, day, durationToFinish, linkCode, linkLabel, names, parseDay, parseDuration, parseLag, parsePercent } from './format';
 
 interface TaskSheetControls {
   open: (taskId: string) => void;
@@ -67,10 +67,19 @@ export function canUpdateProgress(snapshot: PlanSnapshot, task: PlanTask): boole
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 
-/** A field that saves when you leave it or press Enter, and says what is wrong if it cannot. */
+/**
+ * A field that saves when you leave it or press Enter, and says what is wrong if it cannot.
+ *
+ * It saves once per edit. Pressing Enter also leaves the field, and that second commit, which would
+ * send the same change against a version that has just moved on, is skipped. While it has focus it
+ * keeps the text and the version it started from: leaving it unchanged saves nothing, even if the
+ * task changed elsewhere meanwhile, and a change is saved against that version, so a teammate's
+ * change that arrived during the edit is refused rather than silently overwritten.
+ */
 function SaveField<T>({
   label,
   value,
+  version,
   parse,
   onSave,
   help,
@@ -80,8 +89,11 @@ function SaveField<T>({
 }: {
   label: string;
   value: string;
+  /** The task's version now; the edit is saved against the version it had when the edit began. */
+  version: number;
   parse: (text: string) => Parsed<T>;
-  onSave: (value: T) => Promise<unknown>;
+  /** Resolves with null when the change was refused. */
+  onSave: (value: T, version: number) => Promise<Saved | null>;
   help?: string;
   editable?: boolean;
   multiline?: boolean;
@@ -90,6 +102,11 @@ function SaveField<T>({
   const [text, setText] = useState(value);
   const [error, setError] = useState<string | null>(null);
   const focused = useRef(false);
+  // What the field held, and the task's version, when this edit began.
+  const start = useRef<{ value: string; version: number } | null>(null);
+  const saving = useRef(false);
+  const latest = useRef(value);
+  latest.current = value;
   useEffect(() => {
     if (!focused.current) {
       setText(value);
@@ -97,8 +114,12 @@ function SaveField<T>({
     }
   }, [value]);
   const commit = async () => {
-    if (text.trim() === value.trim()) {
+    if (saving.current) return;
+    const from = start.current ?? { value, version };
+    if (text.trim() === from.value.trim()) {
       setError(null);
+      // Untouched: show what the task holds now, which may have changed elsewhere meanwhile.
+      if (!focused.current) setText(latest.current);
       return;
     }
     const parsed = parse(text);
@@ -107,7 +128,16 @@ function SaveField<T>({
       return;
     }
     setError(null);
-    await onSave(parsed.value);
+    saving.current = true;
+    try {
+      const saved = await onSave(parsed.value, from.version);
+      // Refused because the task changed during the edit: show what it holds now; the refusal has said why.
+      if (saved === null && !focused.current) setText(latest.current);
+    } finally {
+      saving.current = false;
+      // Still in the field (Enter on a platform that keeps focus): the next edit starts afresh.
+      if (focused.current) start.current = null;
+    }
   };
   return (
     <TextField
@@ -116,10 +146,13 @@ function SaveField<T>({
       onChangeText={setText}
       onFocus={() => {
         focused.current = true;
+        start.current = { value, version };
       }}
       onBlur={() => {
         focused.current = false;
-        void commit();
+        void commit().finally(() => {
+          start.current = null;
+        });
       }}
       onSubmitEditing={multiline ? undefined : () => void commit()}
       error={error}
@@ -206,11 +239,12 @@ function TaskSheet({ taskId, onClose }: { taskId: string; onClose: () => void })
         <SaveField
           label={t.m.task.notes}
           value={task.notes ?? ''}
+          version={task.version}
           multiline
           editable={snapshot.canEdit}
           placeholder={t.m.task.notesPlaceholder}
           parse={(text) => ({ ok: true, value: text.trim() || null })}
-          onSave={(notes) => actions.updateTask(task, { notes })}
+          onSave={(notes, version) => actions.updateTask({ ...task, version }, { notes })}
         />
       </Section>
       <Divider />
@@ -289,11 +323,12 @@ function ProgressSection({ snapshot, task }: { snapshot: PlanSnapshot; task: Pla
             <SaveField
               label={t.m.task.percent}
               value={String(task.percentComplete)}
+              version={task.version}
               parse={(text) => {
                 const n = parsePercent(text);
                 return n === null ? { ok: false, error: t.m.plan.errors.badPercent } : { ok: true, value: n };
               }}
-              onSave={(percent) => actions.setProgress(task, { percent })}
+              onSave={(percent, version) => actions.setProgress({ ...task, version }, { percent })}
             />
           )}
         </>
@@ -342,36 +377,38 @@ function WhenSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTas
           <SaveField
             label={t.m.task.start}
             value={day(t.locale, task.start)}
+            version={task.version}
             editable={editable}
             parse={dateParse}
-            onSave={(start) => actions.updateTask(task, { start })}
+            onSave={(start, version) => actions.updateTask({ ...task, version }, { start })}
           />
         </View>
         <View style={{ flex: 1 }}>
           <SaveField
             label={t.m.task.finish}
             value={day(t.locale, task.finish)}
+            version={task.version}
             editable={editable && !task.milestone}
             parse={(text) => {
               const iso = parseDay(text);
-              if (!iso) return { ok: false, error: t.m.plan.errors.badDate };
-              const length = calendar.workdaysBetween(task.start, iso) + 1;
-              return length < 1 ? { ok: false, error: t.m.plan.errors.badDate } : { ok: true, value: length };
+              const length = iso ? durationToFinish(calendar, task.start, iso) : null;
+              return length === null ? { ok: false, error: t.m.plan.errors.badDate } : { ok: true, value: length };
             }}
-            onSave={(duration) => actions.updateTask(task, { duration })}
+            onSave={(duration, version) => actions.updateTask({ ...task, version }, { duration })}
           />
         </View>
       </View>
       <SaveField
         label={t.m.task.duration}
         value={String(task.duration)}
+        version={task.version}
         editable={editable}
         help={editable ? t.m.task.durationHint : undefined}
         parse={(text) => {
           const n = parseDuration(text);
           return n === null ? { ok: false, error: t.m.plan.errors.badNumber } : { ok: true, value: n };
         }}
-        onSave={(duration) => actions.updateTask(task, { duration })}
+        onSave={(duration, version) => actions.updateTask({ ...task, version }, { duration })}
       />
       {editable ? (
         <View style={{ gap: space[3] }}>
@@ -417,8 +454,9 @@ function WhenSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTas
                 <SaveField
                   label={t.m.task.ruleDate}
                   value={task.constraint.date ? day(t.locale, task.constraint.date) : ''}
+                  version={task.version}
                   parse={dateParse}
-                  onSave={(date) => actions.updateTask(task, { constraint: { type: task.constraint.type, date } })}
+                  onSave={(date, version) => actions.updateTask({ ...task, version }, { constraint: { type: task.constraint.type, date } })}
                 />
               ) : null}
             </View>
@@ -429,6 +467,7 @@ function WhenSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTas
         <SaveField
           label={t.m.task.deadline}
           value={task.deadline ? day(t.locale, task.deadline) : ''}
+          version={task.version}
           editable={snapshot.canEdit}
           placeholder={t.m.task.noDeadline}
           help={snapshot.canEdit ? t.m.task.deadlineHint : undefined}
@@ -437,7 +476,7 @@ function WhenSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTas
             const iso = parseDay(text);
             return iso ? { ok: true, value: iso } : { ok: false, error: t.m.plan.errors.badDate };
           }}
-          onSave={(deadline) => actions.updateTask(task, { deadline })}
+          onSave={(deadline, version) => actions.updateTask({ ...task, version }, { deadline })}
         />
         {snapshot.canEdit && task.deadline ? (
           <View style={{ alignItems: 'flex-start' }}>
@@ -616,7 +655,7 @@ function PeopleSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanT
                       {t.m.task.allocation}
                     </Text>
                     <Segmented
-                      label={interpolate(t.m.task.allocationOf, { percent: person.name })}
+                      label={interpolate(t.m.task.allocationFor, { name: person.name })}
                       value={(ALLOCATIONS.find((a) => Number(a) === allocation) ?? '100') as (typeof ALLOCATIONS)[number]}
                       segments={ALLOCATIONS.map((a) => ({ value: a, label: formatPercent(t.locale, Number(a) / 100) }))}
                       onChange={(a) => setAllocation(person.id, Number(a))}
@@ -803,12 +842,12 @@ export function LinkEditor({ link, otherName, onDone }: { link: PlanLink; otherN
   const [unit, setUnit] = useState(link.lagUnit);
   const [error, setError] = useState<string | null>(null);
   const save = async () => {
-    const text = lagText.trim().replace(/^\+/, '') || '0';
-    if (!/^-?\d{1,4}$/.test(text)) {
+    const lag = parseLag(lagText);
+    if (lag === null) {
       setError(unit === '%' ? t.m.plan.errors.badPercent : t.m.plan.errors.badNumber);
       return;
     }
-    if (await actions.updateLink(link, { type, lag: Number(text), lagUnit: unit })) onDone();
+    if (await actions.updateLink(link, { type, lag, lagUnit: unit })) onDone();
   };
   return (
     <View style={{ gap: space[3], padding: space[3], borderRadius: radius.m, backgroundColor: t.c.surface }}>
@@ -922,10 +961,6 @@ export function LinkGlyph({ type }: { type: PlanLink['type'] }) {
   );
 }
 
-function when(locale: string, at: Date | string): string {
-  return new Intl.DateTimeFormat(locale === 'ar' ? 'ar' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(at));
-}
-
 function CommentsSection({ task, myPersonId }: { task: PlanTask; myPersonId: string | null }) {
   const t = useTheme();
   const trpc = useTRPC();
@@ -977,7 +1012,7 @@ function CommentsSection({ task, myPersonId }: { task: PlanTask; myPersonId: str
                 {c.authorName ?? t.m.task.someone}
               </Text>
               <Text variant="caption" tone="muted">
-                {when(t.locale, c.createdAt)}
+                {dateTime(t.locale, c.createdAt)}
                 {c.editedAt ? ` · ${t.m.task.edited}` : ''}
               </Text>
               <View style={{ flex: 1 }} />
@@ -1062,7 +1097,7 @@ function HistorySection({ task }: { task: PlanTask }) {
       {entries.map((h, i) => (
         <View key={`${String(h.at)}-${i}`} style={{ flexDirection: 'row', gap: space[3], alignItems: 'baseline' }}>
           <Text variant="caption" tone="muted" tabular style={{ width: 96 }}>
-            {when(t.locale, h.at)}
+            {dateTime(t.locale, h.at)}
           </Text>
           <Text variant="footnote" style={{ flex: 1 }}>
             <Text variant="footnote" weight="600">

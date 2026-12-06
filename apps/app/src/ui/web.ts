@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Platform, type TextStyle, type ViewStyle } from 'react-native';
 
 /**
@@ -14,3 +15,15 @@ export function domProps(props: Record<string, string | number | boolean | undef
 }
 
 export const isWeb = Platform.OS === 'web';
+
+/**
+ * The browser tab's title, from the most specific part to the app's name ("Tasks · Qamar patient
+ * portal · Almodeer"). Each page has its own title in the interface language, so screen readers,
+ * history and open tabs tell pages apart (WCAG 2.4.2).
+ */
+export function useDocumentTitle(...parts: (string | null | undefined)[]): void {
+  const title = parts.filter(Boolean).join(' · ');
+  useEffect(() => {
+    if (isWeb && title) document.title = title;
+  }, [title]);
+}

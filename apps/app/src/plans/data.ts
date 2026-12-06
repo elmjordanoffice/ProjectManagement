@@ -21,7 +21,6 @@ export type Review = NonNullable<PlanPage['review']>;
 export type PlanPerson = PlanPage['people'][number];
 export type KickoffState = AppRouterOutputs['kickoff']['state'];
 export type KickoffDrafts = Extract<KickoffState, { visible: true }>['drafts'];
-export type ReadinessState = AppRouterOutputs['readiness']['get'];
 
 const POLL_MS = 2000;
 

@@ -4,7 +4,7 @@
  * enforces both (migration 0004); these procedures check first so the refusal reads clearly.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { constraintForMove, parsePredecessors, wouldCreateCycle } from '@almodeer/schedule';
+import { constraintForMove, wouldCreateCycle } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated, requireManager } from '../access';
@@ -25,6 +25,7 @@ const lag = z.number().int().min(-3650).max(3650);
 const lagUnit = z.enum(['d', '%']);
 /** A percentage lag is at most ten times the predecessor's length, as the database allows. */
 const lagFits = (l: { lag: number; lagUnit: 'd' | '%' }) => l.lagUnit === 'd' || Math.abs(l.lag) <= 1000;
+const assignee = z.object({ personId: z.uuid(), allocation: z.number().int().min(1).max(100) });
 
 type TaskFacts = {
   id: string;
@@ -118,7 +119,36 @@ const taskPatch = z.object({
   owedToPartyId: z.uuid().nullable().optional(),
 });
 
-export type PredecessorError = 'syntax' | 'unknown_row' | 'duplicate_row' | 'self' | 'summary' | 'loop';
+/** Why a task cannot take the predecessors asked for; the app names the row from `predecessorId`. */
+export type PredecessorError = 'self' | 'summary' | 'loop';
+
+/** One link into a task, by the id of the task it waits for. */
+const incomingLink = z.object({ predecessorId: z.uuid(), type: z.enum(LINK_TYPES), lag, lagUnit }).refine(lagFits, { message: 'lag' });
+type IncomingLink = z.infer<typeof incomingLink>;
+
+/** Whether two lists hold the same links, in any order. */
+function sameLinks(a: readonly IncomingLink[], b: readonly IncomingLink[]): boolean {
+  const key = (l: IncomingLink) => `${l.predecessorId}|${l.type}|${l.lag}|${l.lagUnit}`;
+  const left = a.map(key).sort();
+  const right = b.map(key).sort();
+  return left.length === right.length && left.every((k, i) => k === right[i]);
+}
+
+/** Whether two lists hold the same people with the same allocations, in any order. */
+function sameAssignees(a: readonly { personId: string; allocation: number }[], b: readonly { personId: string; allocation: number }[]): boolean {
+  const key = (x: { personId: string; allocation: number }) => `${x.personId}|${x.allocation}`;
+  const left = a.map(key).sort();
+  const right = b.map(key).sort();
+  return left.length === right.length && left.every((k, i) => k === right[i]);
+}
+
+/**
+ * Locks the task's row until the transaction ends, so two people replacing its links or its people
+ * at the same moment take turns, and the second sees what the first saved.
+ */
+async function lockTask(tx: Tx, taskId: string): Promise<void> {
+  await tx.execute(sql`select id from plan_task where id = ${taskId} for update`);
+}
 
 export const planRouter = router({
   /** The whole plan, scheduled, with what the person may do with it. */
@@ -154,12 +184,12 @@ export const planRouter = router({
         const position = await slotAfter(tx, input.projectId, parentId, input.afterTaskId ?? null);
         const duration = input.milestone ? 0 : (input.duration ?? 1);
         const row = (
-          await tx.execute<{ id: string }>(sql`insert into plan_task (id, org_id, project_id, parent_id, position, name, duration, created_by)
+          await tx.execute<{ id: string; version: number }>(sql`insert into plan_task (id, org_id, project_id, parent_id, position, name, duration, created_by)
                                                values (app.uuidv7(), ${ctx.orgId}, ${input.projectId}, ${parentId}, ${position}, ${input.name}, ${duration}, ${ctx.userId})
-                                               returning id`)
+                                               returning id, version`)
         ).rows[0]!;
         const removedLinks = await dropLinksToAncestors(tx, input.projectId);
-        return { id: row.id, removedLinks };
+        return { id: row.id, version: row.version, removedLinks };
       }),
     ),
 
@@ -319,11 +349,11 @@ export const planRouter = router({
         const graph = await linkGraph(tx, before.project_id);
         if (wouldCreateCycle(graph.links, before.id, after.id, graph.tasks)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'wouldLoop' });
         const row = (
-          await tx.execute<{ id: string }>(sql`insert into task_link (id, org_id, project_id, predecessor_id, successor_id, type, lag, lag_unit)
+          await tx.execute<{ id: string; version: number }>(sql`insert into task_link (id, org_id, project_id, predecessor_id, successor_id, type, lag, lag_unit)
                                                values (app.uuidv7(), ${ctx.orgId}, ${before.project_id}, ${before.id}, ${after.id}, ${input.type}, ${input.lag}, ${input.lagUnit})
-                                               returning id`)
+                                               returning id, version`)
         ).rows[0]!;
-        return { id: row.id };
+        return { id: row.id, version: row.version };
       }),
     ),
 
@@ -343,67 +373,93 @@ export const planRouter = router({
       }),
     ),
 
-  removeLink: orgProcedure.input(z.object({ linkId: z.uuid() })).mutation(({ ctx, input }) =>
+  /** Removes a link. With a version, only if the link is still at that version (undoing the change that added it). */
+  removeLink: orgProcedure.input(z.object({ linkId: z.uuid(), version: z.number().int().optional() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const link = (await tx.execute<{ project_id: string }>(sql`select project_id from task_link where id = ${input.linkId}`)).rows[0];
       if (!link) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       await requireManager(tx, link.project_id);
-      await tx.execute(sql`delete from task_link where id = ${input.linkId}`);
+      const removed = await tx.execute(
+        input.version === undefined
+          ? sql`delete from task_link where id = ${input.linkId} returning id`
+          : sql`delete from task_link where id = ${input.linkId} and version = ${input.version} returning id`,
+      );
+      if (!removed.rows[0]) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
       return { ok: true as const };
     }),
   ),
 
   /**
-   * Sets a task's predecessors from MS Project notation ("3, 5SS+2d, 7FF-1d"), by row number.
-   * Answers with the first problem instead of failing, so the cell can say what to fix.
+   * Replaces the links into a task. The app reads the MS Project notation the person typed ("3,
+   * 5SS+2d, 7FF-1d") against the rows they see and sends task ids, so a row that renumbered in the
+   * meantime cannot link the wrong task. `expected` is the links the person saw: when they differ
+   * now, someone else changed them and nothing is saved. Answers with the first problem instead of
+   * failing, so the cell can say what to fix.
    */
-  setPredecessors: orgProcedure.input(z.object({ taskId: z.uuid(), text: z.string().max(2000) })).mutation(({ ctx, input }) =>
-    ctx.run(async (tx): Promise<{ ok: true } | { ok: false; error: PredecessorError; at: string }> => {
-      const task = await taskFacts(tx, input.taskId);
-      await requireManager(tx, task.project_id);
-      const snapshot = await loadSnapshot(tx, task.project_id, ctx.userId, ctx.config.ALMODEER_TODAY);
-      const byRow = new Map(snapshot.tasks.map((t) => [t.row, t]));
-      const parsed = parsePredecessors(input.text, (row) => byRow.get(row)?.id);
-      if (!parsed.ok) return { ok: false, error: parsed.error.code, at: parsed.error.at };
-      if (task.has_children && parsed.links.length > 0) return { ok: false, error: 'summary', at: input.text.trim() };
-      const rowOf = new Map(snapshot.tasks.map((t) => [t.id, t.row]));
-      const others = snapshot.links.filter((l) => l.successorId !== task.id).map((l) => ({ predecessorId: l.predecessorId, successorId: l.successorId }));
-      const parents = snapshot.tasks.map((t) => ({ id: t.id, parentId: t.parentId }));
-      for (const link of parsed.links) {
-        const at = String(rowOf.get(link.predecessorId));
-        if (link.predecessorId === task.id) return { ok: false, error: 'self', at };
-        if (snapshot.tasks.find((t) => t.id === link.predecessorId)?.summary) return { ok: false, error: 'summary', at };
-        if (wouldCreateCycle(others, link.predecessorId, task.id, parents)) return { ok: false, error: 'loop', at };
-        others.push({ predecessorId: link.predecessorId, successorId: task.id });
-      }
-      const current = new Map(snapshot.links.filter((l) => l.successorId === task.id).map((l) => [l.predecessorId, l]));
-      const wanted = new Set(parsed.links.map((l) => l.predecessorId));
-      for (const [predecessorId, link] of current) {
-        if (!wanted.has(predecessorId)) await tx.execute(sql`delete from task_link where id = ${link.id}`);
-      }
-      for (const link of parsed.links) {
-        const existing = current.get(link.predecessorId);
-        if (!existing) {
-          await tx.execute(sql`insert into task_link (id, org_id, project_id, predecessor_id, successor_id, type, lag, lag_unit)
-                               values (app.uuidv7(), ${ctx.orgId}, ${task.project_id}, ${link.predecessorId}, ${task.id}, ${link.type}, ${link.lag.value}, ${link.lag.unit})`);
-        } else if (existing.type !== link.type || existing.lag !== link.lag.value || existing.lagUnit !== link.lag.unit) {
-          await tx.execute(sql`update task_link set type = ${link.type}, lag = ${link.lag.value}, lag_unit = ${link.lag.unit}, version = version + 1, updated_at = now()
-                               where id = ${existing.id}`);
+  setPredecessors: orgProcedure
+    .input(
+      z.object({
+        taskId: z.uuid(),
+        links: z
+          .array(incomingLink)
+          .max(200)
+          .refine((list) => new Set(list.map((l) => l.predecessorId)).size === list.length, { message: 'duplicate' }),
+        expected: z.array(incomingLink).max(200),
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx): Promise<{ ok: true } | { ok: false; error: PredecessorError; predecessorId: string | null }> => {
+        const task = await taskFacts(tx, input.taskId);
+        await requireManager(tx, task.project_id);
+        await lockTask(tx, task.id);
+        const snapshot = await loadSnapshot(tx, task.project_id, ctx.userId, ctx.config.ALMODEER_TODAY);
+        const incoming = snapshot.links.filter((l) => l.successorId === task.id);
+        if (!sameLinks(incoming, input.expected)) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
+        if (task.has_children && input.links.length > 0) return { ok: false, error: 'summary', predecessorId: null };
+        const byId = new Map(snapshot.tasks.map((t) => [t.id, t]));
+        const others = snapshot.links.filter((l) => l.successorId !== task.id).map((l) => ({ predecessorId: l.predecessorId, successorId: l.successorId }));
+        const parents = snapshot.tasks.map((t) => ({ id: t.id, parentId: t.parentId }));
+        for (const link of input.links) {
+          const before = byId.get(link.predecessorId);
+          // Deleted, or never in this plan: the row the person typed is no longer the task they saw.
+          if (!before) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
+          if (link.predecessorId === task.id) return { ok: false, error: 'self', predecessorId: link.predecessorId };
+          if (before.summary) return { ok: false, error: 'summary', predecessorId: link.predecessorId };
+          if (wouldCreateCycle(others, link.predecessorId, task.id, parents)) return { ok: false, error: 'loop', predecessorId: link.predecessorId };
+          others.push({ predecessorId: link.predecessorId, successorId: task.id });
         }
-      }
-      return { ok: true };
-    }),
-  ),
+        const current = new Map(incoming.map((l) => [l.predecessorId, l]));
+        const wanted = new Set(input.links.map((l) => l.predecessorId));
+        for (const [predecessorId, link] of current) {
+          if (!wanted.has(predecessorId)) await tx.execute(sql`delete from task_link where id = ${link.id}`);
+        }
+        for (const link of input.links) {
+          const existing = current.get(link.predecessorId);
+          if (!existing) {
+            await tx.execute(sql`insert into task_link (id, org_id, project_id, predecessor_id, successor_id, type, lag, lag_unit)
+                                 values (app.uuidv7(), ${ctx.orgId}, ${task.project_id}, ${link.predecessorId}, ${task.id}, ${link.type}, ${link.lag}, ${link.lagUnit})`);
+          } else if (existing.type !== link.type || existing.lag !== link.lag || existing.lagUnit !== link.lagUnit) {
+            await tx.execute(sql`update task_link set type = ${link.type}, lag = ${link.lag}, lag_unit = ${link.lagUnit}, version = version + 1, updated_at = now()
+                                 where id = ${existing.id}`);
+          }
+        }
+        return { ok: true };
+      }),
+    ),
 
-  /** Sets who works on a task, each with an allocation (100% is full time). */
+  /**
+   * Sets who works on a task, each with an allocation (100% is full time). `expected` is who the
+   * person saw on it: when that differs now, someone else changed it and nothing is saved.
+   */
   assign: orgProcedure
     .input(
       z.object({
         taskId: z.uuid(),
         assignees: z
-          .array(z.object({ personId: z.uuid(), allocation: z.number().int().min(1).max(100) }))
+          .array(assignee)
           .max(20)
           .refine((list) => new Set(list.map((a) => a.personId)).size === list.length, { message: 'duplicate' }),
+        expected: z.array(assignee).max(20),
       }),
     )
     .mutation(({ ctx, input }) =>
@@ -411,6 +467,11 @@ export const planRouter = router({
         const task = await taskFacts(tx, input.taskId);
         await requireManager(tx, task.project_id);
         if (task.has_children) throw new TRPCError({ code: 'BAD_REQUEST', message: 'summaryRollsUp' });
+        await lockTask(tx, task.id);
+        const current = (
+          await tx.execute<{ person_id: string; allocation: number }>(sql`select person_id, allocation from task_assignment where task_id = ${task.id}`)
+        ).rows.map((r) => ({ personId: r.person_id, allocation: r.allocation }));
+        if (!sameAssignees(current, input.expected)) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
         const keep = input.assignees.map((a) => a.personId);
         await tx.execute(
           keep.length > 0

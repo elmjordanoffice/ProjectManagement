@@ -1,108 +1,94 @@
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
-import { radius, space } from '@almodeer/tokens';
+import { identityFor, radius, space } from '@almodeer/tokens';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Icon, MenuItem, MenuSection, Popover, Press, Text, type PressRef } from '../ui';
+import { Dot, Icon, MenuItem, MenuSection, Popover, Press, Text, type PressRef } from '../ui';
 import { CaretDownIcon } from '../ui/icons';
 
-function Switcher({
-  caption,
-  value,
-  options,
-  selected,
-  onSelect,
-}: {
-  caption: string;
-  value: string;
-  options: { id: string; label: string }[];
-  selected: string | undefined;
-  onSelect: (id: string) => void;
-}) {
+/**
+ * The phone top bar's title: the current project, or the organisation when it has no project yet.
+ * Someone with more than one project or organisation opens a menu from it to switch, as the
+ * sidebar lets them on wider screens.
+ */
+export function ContextSwitcher() {
   const t = useTheme();
+  const s = useSession();
   const anchor = useRef<PressRef>(null);
   const [open, setOpen] = useState(false);
-  const many = options.length > 1;
-  const body = (
-    <View style={{ flex: 1 }}>
-      <Text variant="caption" tone="muted">
-        {caption}
+  const orgName = (o: { name: string; kind: 'company' | 'personal' }) => (o.kind === 'personal' ? t.m.account.personal : o.name);
+  const orgs = s.me.organisations;
+  const manyOrgs = orgs.length > 1;
+  const manyProjects = s.projects.length > 1;
+  const title = s.project?.name ?? orgName(s.org);
+  const face = (
+    <>
+      {s.project ? <Dot color={identityFor(s.project.id)} /> : null}
+      <Text variant="headline" numberOfLines={1} style={{ flexShrink: 1 }} autoDirection>
+        {title}
       </Text>
-      <Text variant="body" weight="600" numberOfLines={1} autoDirection>
-        {value}
-      </Text>
-    </View>
+    </>
   );
-  if (!many) return <View style={{ paddingHorizontal: space[2], paddingVertical: space[1] }}>{body}</View>;
+  const row = { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[2], minWidth: 0 } as const;
+  if (!manyOrgs && !manyProjects) return <View style={row}>{face}</View>;
+
+  const menuLabel = manyOrgs && manyProjects ? t.m.shell.switcher : manyOrgs ? t.m.account.organisation : t.m.shell.projects;
   return (
     <>
       <Press
         ref={anchor}
         role="button"
-        aria-label={`${caption}: ${value}`}
+        // The visible title leads the name, so a voice command that says it reaches the button (WCAG 2.5.3).
+        aria-label={`${title}, ${menuLabel}`}
         aria-haspopup="menu"
         aria-expanded={open}
         onPress={() => setOpen(true)}
+        ring="inner"
         style={({ hovered, pressed }) => ({
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: space[2],
-          paddingHorizontal: space[2],
-          paddingVertical: space[1],
+          ...row,
+          minHeight: 44,
+          paddingHorizontal: space[1],
           borderRadius: radius.s,
           backgroundColor: hovered || pressed ? t.c.fill : 'transparent',
         })}
       >
-        {body}
-        <Icon icon={CaretDownIcon} size={16} />
+        {face}
+        <Icon icon={CaretDownIcon} size={16} color={t.c.inkMuted} />
       </Press>
-      <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} label={caption} width={260}>
-        <View role="menu" aria-label={caption}>
-          <MenuSection>
-            {options.map((o) => (
-              <MenuItem
-                key={o.id}
-                label={o.label}
-                checked={o.id === selected}
-                onPress={() => {
-                  setOpen(false);
-                  onSelect(o.id);
-                }}
-              />
-            ))}
-          </MenuSection>
+      <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} label={menuLabel} width={300}>
+        <View role="menu" aria-label={menuLabel}>
+          {manyOrgs ? (
+            <MenuSection title={t.m.account.organisation}>
+              {orgs.map((o) => (
+                <MenuItem
+                  key={o.id}
+                  label={orgName(o)}
+                  checked={o.id === s.org.id}
+                  onPress={() => {
+                    setOpen(false);
+                    s.setOrg(o.id);
+                  }}
+                />
+              ))}
+            </MenuSection>
+          ) : null}
+          {manyProjects ? (
+            <MenuSection title={t.m.shell.projects}>
+              {s.projects.map((p) => (
+                <MenuItem
+                  key={p.id}
+                  label={p.name}
+                  checked={p.id === s.project?.id}
+                  onPress={() => {
+                    setOpen(false);
+                    s.setProject(p.id);
+                  }}
+                />
+              ))}
+            </MenuSection>
+          ) : null}
         </View>
       </Popover>
     </>
-  );
-}
-
-export function OrgSwitcher() {
-  const t = useTheme();
-  const s = useSession();
-  const name = (o: { name: string; kind: 'company' | 'personal' }) => (o.kind === 'personal' ? t.m.account.personal : o.name);
-  return (
-    <Switcher
-      caption={t.m.account.organisation}
-      value={name(s.org)}
-      selected={s.org.id}
-      options={s.me.organisations.map((o) => ({ id: o.id, label: name(o) }))}
-      onSelect={s.setOrg}
-    />
-  );
-}
-
-export function ProjectSwitcher() {
-  const t = useTheme();
-  const s = useSession();
-  if (!s.project) return null;
-  return (
-    <Switcher
-      caption={t.m.account.project}
-      value={s.project.name}
-      selected={s.project.id}
-      options={s.projects.map((p) => ({ id: p.id, label: p.name }))}
-      onSelect={s.setProject}
-    />
   );
 }

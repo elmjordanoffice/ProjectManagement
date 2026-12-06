@@ -86,38 +86,40 @@ function Row({ item, mark, canMark, onMark, onClear }: {
         <>
           <IconButton ref={anchor} icon={DotsThreeIcon} label={interpolate(p.itemActions, { item: label })} aria-haspopup="menu" onPress={() => setMenu(true)} />
           <Popover open={menu} onClose={() => setMenu(false)} anchor={anchor} label={interpolate(p.itemActions, { item: label })} width={260}>
-            <MenuSection>
-              {canReady ? (
-                <MenuItem
-                  icon={CheckCircleIcon}
-                  label={p.markReady}
-                  onPress={() => {
-                    setMenu(false);
-                    onMark('ready');
-                  }}
-                />
-              ) : null}
-              {canNotApply ? (
-                <MenuItem
-                  icon={MinusCircleIcon}
-                  label={p.markNotApplicable}
-                  onPress={() => {
-                    setMenu(false);
-                    onMark('not_applicable');
-                  }}
-                />
-              ) : null}
-              {hasMark ? (
-                <MenuItem
-                  icon={CircleIcon}
-                  label={p.clearMark}
-                  onPress={() => {
-                    setMenu(false);
-                    onClear();
-                  }}
-                />
-              ) : null}
-            </MenuSection>
+            <View role="menu" aria-label={interpolate(p.itemActions, { item: label })}>
+              <MenuSection>
+                {canReady ? (
+                  <MenuItem
+                    icon={CheckCircleIcon}
+                    label={p.markReady}
+                    onPress={() => {
+                      setMenu(false);
+                      onMark('ready');
+                    }}
+                  />
+                ) : null}
+                {canNotApply ? (
+                  <MenuItem
+                    icon={MinusCircleIcon}
+                    label={p.markNotApplicable}
+                    onPress={() => {
+                      setMenu(false);
+                      onMark('not_applicable');
+                    }}
+                  />
+                ) : null}
+                {hasMark ? (
+                  <MenuItem
+                    icon={CircleIcon}
+                    label={p.clearMark}
+                    onPress={() => {
+                      setMenu(false);
+                      onClear();
+                    }}
+                  />
+                ) : null}
+              </MenuSection>
+            </View>
           </Popover>
         </>
       ) : null}

@@ -6,7 +6,6 @@ import {
   isUuid,
   monitoringActive,
   orgRoleForProjectInvite,
-  partyVisibleToGuest,
   stageState,
   uuidv7,
   uuidv7Time,
@@ -85,13 +84,5 @@ describe('path', () => {
     expect(monitoringActive('planning')).toBe(true);
     expect(monitoringActive('executing')).toBe(true);
     expect(monitoringActive('closing')).toBe(false);
-  });
-});
-
-describe('guest visibility of parties', () => {
-  it('shows a guest their own party and our side only', () => {
-    expect(partyVisibleToGuest({ id: 'c', kind: 'client' }, 'c')).toBe(true);
-    expect(partyVisibleToGuest({ id: 'v', kind: 'vendor' }, 'c')).toBe(false);
-    expect(partyVisibleToGuest({ id: 'us', kind: 'internal' }, 'c')).toBe(true);
   });
 });

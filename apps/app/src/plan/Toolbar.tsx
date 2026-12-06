@@ -24,6 +24,11 @@ import {
 import type { PlanFilter, PlanSnapshot } from './data';
 import type { Zoom } from './scale';
 
+/** The arrow that indents follows the reading direction: right in English, left in Arabic. */
+export function outlineKeys(rtl: boolean): { indent: string; outdent: string } {
+  return rtl ? { indent: 'ArrowLeft', outdent: 'ArrowRight' } : { indent: 'ArrowRight', outdent: 'ArrowLeft' };
+}
+
 export const ToolButton = forwardRef<
   PressRef,
   {
@@ -36,7 +41,7 @@ export const ToolButton = forwardRef<
     primary?: boolean;
     shortcut?: string;
     directional?: boolean;
-    haspopup?: boolean;
+    haspopup?: 'menu' | 'dialog';
   }
 >(function ToolButton({ icon, label, showLabel, onPress, active, disabled, primary, shortcut, directional, haspopup }, ref) {
   const t = useTheme();
@@ -47,7 +52,7 @@ export const ToolButton = forwardRef<
       role="button"
       aria-label={label}
       aria-pressed={active === undefined ? undefined : active}
-      aria-haspopup={haspopup ? 'menu' : undefined}
+      aria-haspopup={haspopup}
       aria-keyshortcuts={shortcut}
       disabled={disabled}
       onPress={onPress}
@@ -119,6 +124,7 @@ export function Toolbar(p: ToolbarProps) {
     { value: 'critical', label: t.m.plan.filterCritical },
   ];
   const baseline = p.snapshot.baseline;
+  const keys = outlineKeys(t.isRTL);
 
   const group = (children: ReactNode) => <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>{children}</View>;
 
@@ -131,8 +137,8 @@ export function Toolbar(p: ToolbarProps) {
                 <ToolButton icon={PlusIcon} label={t.m.plan.addTask} showLabel primary onPress={p.onAddTask} shortcut="Insert" />
                 <ToolButton icon={DiamondIcon} label={t.m.plan.addMilestone} onPress={p.onAddMilestone} />
                 <Gap />
-                <ToolButton icon={TextOutdentIcon} label={t.m.plan.outdent} onPress={p.onOutdent} disabled={!selected} directional shortcut="Alt+Shift+ArrowLeft" />
-                <ToolButton icon={TextIndentIcon} label={t.m.plan.indent} onPress={p.onIndent} disabled={!selected} directional shortcut="Alt+Shift+ArrowRight" />
+                <ToolButton icon={TextOutdentIcon} label={t.m.plan.outdent} onPress={p.onOutdent} disabled={!selected} directional shortcut={`Alt+Shift+${keys.outdent}`} />
+                <ToolButton icon={TextIndentIcon} label={t.m.plan.indent} onPress={p.onIndent} disabled={!selected} directional shortcut={`Alt+Shift+${keys.indent}`} />
                 <ToolButton icon={ArrowUpIcon} label={t.m.plan.moveUp} onPress={() => p.onMove('up')} disabled={!selected} shortcut="Alt+Shift+ArrowUp" />
                 <ToolButton icon={ArrowDownIcon} label={t.m.plan.moveDown} onPress={() => p.onMove('down')} disabled={!selected} shortcut="Alt+Shift+ArrowDown" />
                 <ToolButton
@@ -168,32 +174,35 @@ export function Toolbar(p: ToolbarProps) {
               label={p.filter === 'all' ? t.m.plan.show : (filters.find((f) => f.value === p.filter)?.label ?? t.m.plan.show)}
               showLabel={!p.compact || p.filter !== 'all'}
               active={p.filter !== 'all'}
-              haspopup
+              haspopup="menu"
               onPress={() => setShowOpen(true)}
             />
-            <ToolButton ref={moreRef} icon={DotsThreeIcon} label={t.m.plan.more} haspopup onPress={() => setMoreOpen(true)} />
+            {/* Someone who cannot change the plan finds only the baseline's details here, not a menu. */}
+            <ToolButton ref={moreRef} icon={DotsThreeIcon} label={t.m.plan.more} haspopup={edit ? 'menu' : 'dialog'} onPress={() => setMoreOpen(true)} />
           </>,
         )}
       </View>
       <Popover open={showOpen} onClose={() => setShowOpen(false)} anchor={showRef} label={t.m.plan.show} width={240}>
-        <MenuSection title={t.m.plan.show}>
-          {filters.map((f) => (
-            <MenuItem
-              key={f.value}
-              label={f.label}
-              checked={p.filter === f.value}
-              onPress={() => {
-                setShowOpen(false);
-                p.onFilter(f.value);
-              }}
-            />
-          ))}
-        </MenuSection>
+        <View role="menu" aria-label={t.m.plan.show}>
+          <MenuSection title={t.m.plan.show}>
+            {filters.map((f) => (
+              <MenuItem
+                key={f.value}
+                label={f.label}
+                checked={p.filter === f.value}
+                onPress={() => {
+                  setShowOpen(false);
+                  p.onFilter(f.value);
+                }}
+              />
+            ))}
+          </MenuSection>
+        </View>
       </Popover>
       <Popover open={moreOpen} onClose={() => setMoreOpen(false)} anchor={moreRef} label={t.m.plan.more} width={300}>
-        <MenuSection>
-          {edit ? (
-            <>
+        {edit ? (
+          <View role="menu" aria-label={t.m.plan.more}>
+            <MenuSection>
               <MenuItem
                 icon={FlagBannerIcon}
                 label={t.m.plan.saveBaseline}
@@ -210,14 +219,15 @@ export function Toolbar(p: ToolbarProps) {
                   p.onCalendar();
                 }}
               />
-            </>
-          ) : null}
-          <Text variant="caption" tone="muted" style={{ paddingHorizontal: space[2], paddingVertical: space[2] }}>
-            {baseline
-              ? interpolate(t.m.plan.baselineInfo, { date: formatDate(t.locale, baseline.savedAt, 'medium', 'local'), name: baseline.savedBy ?? t.m.task.someone })
-              : t.m.plan.noBaseline}
-          </Text>
-        </MenuSection>
+            </MenuSection>
+          </View>
+        ) : null}
+        {/* About the baseline, not a choice: it sits beside the menu, not in it. */}
+        <Text variant="caption" tone="muted" style={{ paddingHorizontal: space[2], paddingVertical: space[2] }}>
+          {baseline
+            ? interpolate(t.m.plan.baselineInfo, { date: formatDate(t.locale, baseline.savedAt, 'medium', 'local'), name: baseline.savedBy ?? t.m.task.someone })
+            : t.m.plan.noBaseline}
+        </Text>
       </Popover>
     </Material>
   );

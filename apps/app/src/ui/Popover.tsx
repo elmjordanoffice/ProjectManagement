@@ -4,7 +4,7 @@ import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import type { PressRef } from './Press';
 import { Material } from './Surface';
-import { domProps } from './web';
+import { domProps, isWeb } from './web';
 
 interface Rect {
   x: number;
@@ -12,6 +12,29 @@ interface Rect {
   width: number;
   height: number;
 }
+
+const MENU_ITEMS = '[role="menuitem"],[role="menuitemradio"],[role="menuitemcheckbox"]';
+
+/**
+ * In a menu, the arrow keys, Home and End move between its items, as a screen reader tells the
+ * person they will (the WAI-ARIA menu pattern). Other keys, and keys pressed outside a menu
+ * item (on a segmented control, say), are left alone.
+ */
+const menuKeys = isWeb
+  ? {
+      onKeyDown: (e: { key: string; currentTarget: unknown; preventDefault: () => void }) => {
+        const items = Array.from((e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(MENU_ITEMS));
+        const at = items.indexOf(document.activeElement as HTMLElement);
+        if (at < 0) return;
+        const last = items.length - 1;
+        const moves: Record<string, number> = { ArrowDown: at === last ? 0 : at + 1, ArrowUp: at === 0 ? last : at - 1, Home: 0, End: last };
+        const next = moves[e.key];
+        if (next === undefined) return;
+        e.preventDefault();
+        items[next]?.focus();
+      },
+    }
+  : {};
 
 /**
  * A panel anchored to the control that opened it, on the glass material. It opens below the control
@@ -49,6 +72,7 @@ export function Popover({
     <Modal visible transparent animationType="fade" onRequestClose={onClose} {...domProps({ 'aria-label': label })}>
       <Pressable aria-hidden tabIndex={-1} focusable={false} onPress={onClose} style={{ position: 'absolute', inset: 0 }} />
       <View
+        {...(menuKeys as object)}
         style={{
           position: 'absolute',
           start,

@@ -69,8 +69,9 @@ function BoardCard({ snapshot, task, status }: { snapshot: PlanSnapshot; task: P
   const phase = phaseOf(snapshot, task)?.name;
   const late = task.progress === 'late';
   const move = async (to: Column) => {
-    const ok = await actions.setProgress(task, { status: to });
-    if (ok && to === 'done') toast.success(interpolate(t.m.tasks.doneToast, { name: task.name }), { label: t.m.plan.undo, run: () => void actions.undo() });
+    const saved = await actions.setProgress(task, { status: to });
+    // The toast's Undo reverts this move, even if other cards were moved since.
+    if (saved && to === 'done') toast.success(interpolate(t.m.tasks.doneToast, { name: task.name }), { label: t.m.plan.undo, run: saved.undo });
   };
   const back = COLUMNS[index - 1];
   const forward = COLUMNS[index + 1];

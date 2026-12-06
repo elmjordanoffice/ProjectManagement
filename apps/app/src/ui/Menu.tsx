@@ -8,7 +8,11 @@ import { Press } from './Press';
 import { Text } from './Text';
 import { domProps } from './web';
 
-/** One choice in a menu. Text on glass is always primary ink. */
+/**
+ * One choice in a menu. Text on glass is always primary ink. In a panel that is not a menu (the
+ * account panel, which also holds the language and appearance controls) the same row is a plain
+ * button, since screen readers expect a menu to hold menu items only.
+ */
 export function MenuItem({
   label,
   icon,
@@ -17,6 +21,7 @@ export function MenuItem({
   trailing,
   lang,
   destructive,
+  role = 'menuitem',
 }: {
   label: string;
   icon?: IconComponent;
@@ -25,12 +30,13 @@ export function MenuItem({
   trailing?: ReactNode;
   lang?: 'en' | 'ar';
   destructive?: boolean;
+  role?: 'menuitem' | 'button';
 }) {
   const t = useTheme();
   return (
     <Press
-      role="menuitem"
-      {...domProps(checked === undefined ? {} : { role: 'menuitemradio', 'aria-checked': checked })}
+      role={role}
+      {...domProps(checked === undefined || role !== 'menuitem' ? {} : { role: 'menuitemradio', 'aria-checked': checked })}
       aria-label={label}
       onPress={onPress}
       ring="inner"

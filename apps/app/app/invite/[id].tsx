@@ -6,7 +6,7 @@ import { httpStatus, useTRPC } from '../../src/lib/trpc';
 import { InvitationCard } from '../../src/screens/Invitation';
 import { Centered, Launch } from '../../src/shell/Launch';
 import { useTheme } from '../../src/theme/ThemeProvider';
-import { Button, ErrorState, Text } from '../../src/ui';
+import { Button, ErrorState, Text, useDocumentTitle } from '../../src/ui';
 
 /** The link someone was sent. Signed out, it asks them to sign in first and brings them back here. */
 export default function InvitePage() {
@@ -14,8 +14,11 @@ export default function InvitePage() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const trpc = useTRPC();
-  const me = useQuery(trpc.me.get.queryOptions());
-  if (me.isPending) return <Launch />;
+  // Asked afresh: an account answer kept from before the invitation was sent would not list it.
+  const me = useQuery(trpc.me.get.queryOptions(undefined, { refetchOnMount: 'always' }));
+  useDocumentTitle(t.m.invitation.title, t.m.common.appName);
+  const invitation = me.data?.pending.find((p) => p.id === id);
+  if (me.isPending || (me.isFetching && !invitation)) return <Launch />;
   if ((me.error && httpStatus(me.error) === 401) || (!me.error && !me.data)) {
     return <Redirect href={{ pathname: '/sign-in', params: { next: `/invite/${id}` } }} />;
   }
@@ -26,7 +29,6 @@ export default function InvitePage() {
       </Centered>
     );
   }
-  const invitation = me.data.pending.find((p) => p.id === id);
   return (
     <Centered>
       <View style={{ gap: space[4] }}>

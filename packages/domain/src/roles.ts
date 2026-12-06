@@ -22,11 +22,6 @@ export function isGuestProjectRole(role: ProjectRole): boolean {
   return GUEST_PROJECT_ROLES.includes(role);
 }
 
-/** Organisation roles that see every project in the organisation (metadata and health, never private items). */
-export function seesAllProjects(role: OrgRole): boolean {
-  return role === 'owner' || role === 'admin' || role === 'portfolio_lead';
-}
-
 /** Organisation roles that can manage members and invitations for the whole organisation. */
 export function managesOrganisation(role: OrgRole): boolean {
   return role === 'owner' || role === 'admin';

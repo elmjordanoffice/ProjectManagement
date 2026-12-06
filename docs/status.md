@@ -342,6 +342,7 @@ Phase 3, living plans: the design note comes first (`living-plans.md`), then the
 | Google and Microsoft OAuth client IDs and secrets to test real sign-in | Owner (Google Cloud console, Microsoft Entra) | Before the first deployment; development sign-in covers tests until then |
 | Apple Developer Program and Google Play accounts | Owner | Store release gate |
 | An iPhone or iOS simulator to verify glass, morphing and gestures | Expo cloud builds plus the owner's device | Store release gate |
+| Right-to-left layout on iOS and Android, and settings kept between launches there. Today native layouts stay left to right, and the language, organisation and project a person picks are kept only while the app runs (the web keeps them). Needs a native key-value store and the I18nManager direction switch with a reload, checked on a device | Native builds and a device | Store release gate |
 | Exact wording of the six PMBOK principles | A copy of the guide | Before any principle is quoted (none is quoted today) |
 | Manual screen reader passes (VoiceOver on macOS and iOS, NVDA on Windows) to add to the automated axe checks | A Mac and a Windows machine; I can script VoiceOver on a Mac attached to this session | Phase 0 report |
 

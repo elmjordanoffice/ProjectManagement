@@ -80,6 +80,9 @@ export function createAuth(env: Env, authPool: pg.Pool) {
     socialProviders,
     account: { accountLinking: { enabled: true, trustedProviders: ['google', 'microsoft'] } },
     session: { expiresIn: 60 * 60 * 24 * 14, updateAge: 60 * 60 * 24 },
+    // A sign-in that fails after leaving for Google or Microsoft returns to the app's own sign-in
+    // screen, which explains it in the person's language, never to the library's English error page.
+    onAPIError: { errorURL: `${env.APP_ORIGIN}/sign-in` },
     advanced: {
       database: { generateId: () => uuidv7() },
       cookiePrefix: 'almodeer',

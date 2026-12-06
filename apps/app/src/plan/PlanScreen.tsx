@@ -31,7 +31,7 @@ import { Outline } from './Outline';
 import { ROW_HEIGHT, makeScale, type Zoom } from './scale';
 import { useTaskSheet } from './TaskSheet';
 import { LTR, TimelineBody, TimelineHeader } from './Timeline';
-import { Toolbar } from './Toolbar';
+import { Toolbar, outlineKeys } from './Toolbar';
 import { PlanFacts } from './PlanFacts';
 import { PlanHidden } from './PlanHidden';
 
@@ -120,6 +120,7 @@ function PlanDesk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: { us
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [viewport, setViewport] = useState(0);
   const timeline = useRef<ComponentRef<typeof ScrollView>>(null);
+  const rowsArea = useRef<ComponentRef<typeof View>>(null);
   const body = useRef<ComponentRef<typeof ScrollView>>(null);
   const scrollX = useRef(new Animated.Value(0)).current;
   const scrolledFor = useRef<string | null>(null);
@@ -193,11 +194,16 @@ function PlanDesk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: { us
     [linkFrom, snapshot.tasks, actions, toast, t],
   );
 
-  // The keyboard works the plan as it does in MS Project, while focus is not in a text field.
+  // The keyboard works the plan as it does in MS Project, while focus is not in a text field. The
+  // keys that act on the selected row (arrows, Enter, Delete) do so only while focus is on the task
+  // list or the timeline, or nowhere in particular: on a toolbar button or a link they keep their
+  // usual meaning, so Enter presses the button rather than opening the task.
   const keys = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keys.current = (e: KeyboardEvent) => {
     const target = e.target as HTMLElement | null;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+    const area = rowsArea.current as unknown as HTMLElement | null;
+    const onRows = !target || target === document.body || target === document.documentElement || !!area?.contains(target);
     if (sheet.openId || calendarOpen || confirmDelete || document.querySelector('[aria-modal="true"]')) return;
     const mod = e.metaKey || e.ctrlKey;
     const index = rows.findIndex((r) => r.id === selectedId);
@@ -212,10 +218,9 @@ function PlanDesk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: { us
       return;
     }
     if (e.altKey && e.shiftKey && selected && snapshot.canEdit) {
-      const forward = t.isRTL ? 'ArrowLeft' : 'ArrowRight';
-      const back = t.isRTL ? 'ArrowRight' : 'ArrowLeft';
-      if (e.key === forward) void actions.indent(selected);
-      else if (e.key === back) void actions.outdent(selected);
+      const outline = outlineKeys(t.isRTL);
+      if (e.key === outline.indent) void actions.indent(selected);
+      else if (e.key === outline.outdent) void actions.outdent(selected);
       else if (e.key === 'ArrowUp') void actions.move(selected, 'up');
       else if (e.key === 'ArrowDown') void actions.move(selected, 'down');
       else return;
@@ -223,6 +228,12 @@ function PlanDesk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: { us
       return;
     }
     if (e.altKey || mod) return;
+    if (e.key === 'Insert' && snapshot.canEdit) {
+      e.preventDefault();
+      void addTask(false);
+      return;
+    }
+    if (!onRows) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       const next = rows[Math.max(0, Math.min(rows.length - 1, index + (e.key === 'ArrowDown' ? 1 : -1)))] ?? rows[0];
@@ -231,9 +242,6 @@ function PlanDesk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: { us
       e.preventDefault();
       e.stopPropagation();
       sheet.open(selected.id);
-    } else if (e.key === 'Insert' && snapshot.canEdit) {
-      e.preventDefault();
-      void addTask(false);
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && selected && snapshot.canEdit) {
       e.preventDefault();
       setConfirmDelete(selected);
@@ -324,6 +332,7 @@ function PlanDesk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: { us
         </View>
       ) : (
         <View
+          ref={rowsArea}
           style={{
             flex: 1,
             minHeight: 0,

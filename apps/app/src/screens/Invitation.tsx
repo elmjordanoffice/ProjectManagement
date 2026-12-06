@@ -1,13 +1,15 @@
+import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { space } from '@almodeer/tokens';
 import { formatDate, interpolate } from '@almodeer/i18n';
 import { local } from '../lib/local';
+import { actIn } from '../lib/query';
 import { errorCode, useTRPC } from '../lib/trpc';
-import type { Me } from '../state/session';
+import { endSession, type Me } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, Text, useToast } from '../ui';
+import { Button, Card, Segmented, Text, useDocumentTitle, useToast } from '../ui';
 
 type Pending = Me['pending'][number];
 
@@ -23,6 +25,9 @@ export function InvitationCard({ invitation }: { invitation: Pending }) {
       onSuccess: async ({ orgId }) => {
         local.set('org', orgId);
         if (invitation.projectId) local.set(`project:${orgId}`, invitation.projectId);
+        // The organisation just joined opens next: the answers kept for the one open before are
+        // forgotten first, so its projects never show under the new organisation's name.
+        actIn(orgId);
         await qc.invalidateQueries(trpc.me.get.queryFilter());
         router.replace('/');
       },
@@ -60,11 +65,34 @@ export function InvitationCard({ invitation }: { invitation: Pending }) {
   );
 }
 
-/** For someone who belongs to no organisation yet but has invitations waiting. */
+/**
+ * For someone who belongs to no organisation yet but has invitations waiting. They can still
+ * change the language, or sign out if this is not the account they meant to use.
+ */
 export function PendingOnly({ me }: { me: Me }) {
   const t = useTheme();
+  const router = useRouter();
+  const [leaving, setLeaving] = useState(false);
+  useDocumentTitle(t.m.invitation.title, t.m.common.appName);
+  const signOut = async () => {
+    setLeaving(true);
+    await endSession();
+    router.replace('/sign-in');
+  };
   return (
     <View style={{ gap: space[4] }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space[3] }}>
+        <Segmented
+          label={t.m.account.language}
+          value={t.locale}
+          onChange={t.setLocale}
+          segments={[
+            { value: 'en', label: 'English', lang: 'en' },
+            { value: 'ar', label: 'العربية', lang: 'ar' },
+          ]}
+        />
+        <Button label={t.m.account.signOut} variant="quiet" loading={leaving} onPress={() => void signOut()} />
+      </View>
       <Text variant="title1" level={1} display>
         {t.m.invitation.title}
       </Text>

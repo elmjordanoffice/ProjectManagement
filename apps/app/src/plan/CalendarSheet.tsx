@@ -7,13 +7,8 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Button, Sheet, Text, TextField } from '../ui';
 import { usePlanActions } from './actions';
 import type { PlanSnapshot } from './data';
-import { parseDay } from './format';
+import { parseDay, weekdayName } from './format';
 import { Chip } from './TaskSheet';
-
-function weekdayName(locale: string, weekday: number): string {
-  // 2023-01-01 was a Sunday.
-  return new Intl.DateTimeFormat(locale === 'ar' ? 'ar' : 'en-GB', { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2023, 0, 1 + weekday)));
-}
 
 export function CalendarSheet({ snapshot, open, onClose }: { snapshot: PlanSnapshot; open: boolean; onClose: () => void }) {
   const t = useTheme();

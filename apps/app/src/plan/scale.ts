@@ -3,7 +3,7 @@
  * for Arabic, where time runs right to left), the labels above it, and the elbows of link arrows.
  * Pure functions, so they are tested without a screen.
  */
-import type { Locale } from '@almodeer/i18n';
+import { intlTag, type Locale } from '@almodeer/i18n';
 
 export type Zoom = 'weeks' | 'months' | 'quarters';
 
@@ -100,7 +100,7 @@ export interface Tick {
 }
 
 function fmt(locale: Locale, day: number, options: Intl.DateTimeFormatOptions): string {
-  return new Intl.DateTimeFormat(locale === 'ar' ? 'ar' : 'en-GB', { ...options, timeZone: 'UTC' }).format(utc(day));
+  return new Intl.DateTimeFormat(intlTag(locale), { ...options, timeZone: 'UTC' }).format(utc(day));
 }
 
 function units(scale: Scale, next: (day: number) => number, label: (day: number) => string, start = scale.first): Tick[] {

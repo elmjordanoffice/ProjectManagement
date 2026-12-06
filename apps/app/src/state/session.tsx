@@ -1,11 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import type { OrgRole, ProjectRole } from '@almodeer/domain';
 import type { AppRouterOutputs as Outputs } from '@almodeer/server/router';
 import { authClient } from '../lib/auth';
 import { local } from '../lib/local';
-import { clearLocalData } from '../lib/query';
+import { actIn, clearLocalData } from '../lib/query';
 import { setRequestOrg, useTRPC } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
 
@@ -33,10 +33,17 @@ export function markJustSignedIn(): void {
   local.set('justSignedIn', '1');
 }
 
-function pickOrg(me: Me): Organisation {
-  const stored = local.get('org');
+/** Ends the session on the server and forgets everything this device kept for the person. */
+export async function endSession(): Promise<void> {
+  await authClient.signOut();
+  setRequestOrg(null);
+  await clearLocalData();
+}
+
+/** The organisation to open: the one chosen last, else the first company, else the personal one. */
+function pickOrg(me: Me, chosen: string | null): Organisation {
   return (
-    me.organisations.find((o) => o.id === stored) ??
+    me.organisations.find((o) => o.id === chosen) ??
     me.organisations.find((o) => o.kind === 'company') ??
     me.organisations[0]!
   );
@@ -44,12 +51,16 @@ function pickOrg(me: Me): Organisation {
 
 export function SessionProvider({ me, children }: { me: Me; children: ReactNode }) {
   const trpc = useTRPC();
-  const qc = useQueryClient();
   const router = useRouter();
   const theme = useTheme();
-  const org = useMemo(() => pickOrg(me), [me]);
+  // The choices are held in state as well as on the device, so choosing re-renders at once. A
+  // refetched account that has not changed keeps the same object, so nothing derived from it
+  // alone would ever see a new choice.
+  const [chosenOrg, setChosenOrg] = useState(() => local.get('org'));
+  const [chosenProjects, setChosenProjects] = useState<Record<string, string>>({});
+  const org = useMemo(() => pickOrg(me, chosenOrg), [me, chosenOrg]);
   // Requests carry the organisation from the first render, before any query runs.
-  setRequestOrg(org.id);
+  actIn(org.id);
 
   const savePrefs = useMutation(trpc.me.updatePreferences.mutationOptions());
   const synced = useRef(false);
@@ -76,35 +87,32 @@ export function SessionProvider({ me, children }: { me: Me; children: ReactNode 
 
   const projectsQuery = useQuery(trpc.projects.list.queryOptions());
   const projects = useMemo(() => projectsQuery.data ?? [], [projectsQuery.data]);
-  const storedProject = local.get(`project:${org.id}`);
+  const storedProject = chosenProjects[org.id] ?? local.get(`project:${org.id}`);
   const project = projects.find((p) => p.id === storedProject) ?? projects[0] ?? null;
 
   const setOrg = useCallback(
     (id: string) => {
       if (id === org.id) return;
       local.set('org', id);
-      setRequestOrg(id);
-      // Answers belong to one organisation: drop everything but the person's own account.
-      qc.removeQueries({ predicate: (q) => JSON.stringify(q.queryKey[0]) !== JSON.stringify(['me', 'get']) });
-      void qc.invalidateQueries(trpc.me.get.queryFilter());
+      // Forgets the old organisation's answers before anything is asked in the new one.
+      actIn(id);
+      setChosenOrg(id);
       router.replace('/');
     },
-    [org.id, qc, router, trpc],
+    [org.id, router],
   );
 
   const setProject = useCallback(
     (id: string) => {
       local.set(`project:${org.id}`, id);
-      void qc.invalidateQueries(trpc.projects.list.queryFilter());
+      setChosenProjects((chosen) => ({ ...chosen, [org.id]: id }));
       router.replace('/');
     },
-    [org.id, qc, router, trpc],
+    [org.id, router],
   );
 
   const signOut = useCallback(async () => {
-    await authClient.signOut();
-    setRequestOrg(null);
-    await clearLocalData();
+    await endSession();
     router.replace('/sign-in');
   }, [router]);
 

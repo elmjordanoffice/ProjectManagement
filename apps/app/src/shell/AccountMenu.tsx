@@ -55,7 +55,7 @@ export function AccountMenu({ variant = 'card' }: { variant?: 'card' | 'rail' | 
         {...domProps({
           'aria-description': named ? t.m.account.menu : undefined,
         })}
-        aria-haspopup="menu"
+        aria-haspopup="dialog"
         aria-expanded={open}
         onPress={() => setOpen(true)}
         ring="inner"
@@ -87,8 +87,9 @@ export function AccountMenu({ variant = 'card' }: { variant?: 'card' | 'rail' | 
           </>
         ) : null}
       </Press>
+      {/* A labelled panel, not a menu: it holds the language and appearance controls as well as actions. */}
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} label={t.m.account.menu} width={300}>
-        <View role="menu" aria-label={t.m.account.menu} style={{ gap: space[2] }}>
+        <View style={{ gap: space[2] }}>
           <View style={{ gap: space[2], padding: space[2] }}>
             <Text variant="caption" weight="600">
               {t.m.account.language}
@@ -119,6 +120,7 @@ export function AccountMenu({ variant = 'card' }: { variant?: 'card' | 'rail' | 
           <Divider />
           <MenuSection>
             <MenuItem
+              role="button"
               icon={InfoIcon}
               label={t.m.account.about}
               onPress={() => {
@@ -127,6 +129,7 @@ export function AccountMenu({ variant = 'card' }: { variant?: 'card' | 'rail' | 
               }}
             />
             <MenuItem
+              role="button"
               icon={SignOutIcon}
               label={t.m.account.signOut}
               onPress={() => {

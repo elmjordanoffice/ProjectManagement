@@ -2,6 +2,10 @@
  * The task list beside the timeline, as in MS Project: row number, outline, length, dates,
  * predecessors written as row numbers, people and percent done. Click a row to select it; double-
  * click a cell to change it; Enter opens the task. The last row adds a task by typing its name.
+ *
+ * A cell being edited keeps the task as it was when the edit began. Leaving it unchanged saves
+ * nothing, and a change is saved against that version, so a teammate's change that arrived during
+ * the edit is refused rather than silently overwritten.
  */
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { TextInput, View } from 'react-native';
@@ -11,10 +15,10 @@ import { radius, space } from '@almodeer/tokens';
 import { familyFor, useTheme } from '../theme/ThemeProvider';
 import { Avatar, Icon, IconButton, Press, Text, useToast, web } from '../ui';
 import { CaretDownIcon, CaretRightIcon, ChatCircleIcon, DiamondIcon, PlusIcon, SidebarSimpleIcon } from '../ui/icons';
-import { usePlanActions } from './actions';
+import { incomingLinks, usePlanActions } from './actions';
 import type { PlanSnapshot, PlanTask } from './data';
-import { day, dayCompact, parseDay, parseDuration, parsePercent } from './format';
-import { HEADER_HEIGHT, ROW_HEIGHT, dayNumber, isoOf } from './scale';
+import { day, dayCompact, durationToFinish, parseDay, parseDuration, parsePercent } from './format';
+import { HEADER_HEIGHT, ROW_HEIGHT } from './scale';
 import { alpha } from './Timeline';
 
 export type ColumnKey = 'row' | 'name' | 'duration' | 'start' | 'finish' | 'predecessors' | 'people' | 'done';
@@ -68,6 +72,7 @@ function columnLabels(m: ReturnType<typeof useTheme>['m']): Record<ColumnKey, st
   };
 }
 
+/** The column names, for sighted readers; each cell also carries its column's name for screen readers. */
 export function GridHeader({ width }: { width: number }) {
   const t = useTheme();
   const labels = columnLabels(t.m);
@@ -85,13 +90,17 @@ export function GridHeader({ width }: { width: number }) {
 }
 
 const DOUBLE_MS = 350;
+
+/** Read by screen readers, not shown: the column a cell belongs to, since the header row is drawn for the eye only. */
+const HIDDEN = [{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 } as const, web({ clipPath: 'inset(50%)', whiteSpace: 'nowrap' })];
 const EDITABLE: ColumnKey[] = ['name', 'duration', 'start', 'finish', 'predecessors', 'done'];
 
 export function GridRows({ snapshot, calendar, rows, width, selectedId, collapsed, linkFrom, onSelect, onOpen, onToggle, onLinkTo }: GridProps) {
   const t = useTheme();
   const actions = usePlanActions();
   const toast = useToast();
-  const [editing, setEditing] = useState<{ taskId: string; column: ColumnKey } | null>(null);
+  // The task, and the links into it, as they were when the edit began.
+  const [editing, setEditing] = useState<{ column: ColumnKey; base: PlanTask; seen: ReturnType<typeof incomingLinks> } | null>(null);
   const lastPress = useRef<{ key: string; at: number } | null>(null);
   const columns = columnsFor(width);
   const people = new Map(snapshot.people.map((p) => [p.id, p]));
@@ -118,48 +127,54 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, collapse
     onSelect(task.id);
     if (!double) return;
     lastPress.current = null;
-    if (canEditCell(task, column)) setEditing({ taskId: task.id, column });
+    if (canEditCell(task, column)) setEditing({ column, base: task, seen: incomingLinks(snapshot.links, task.id) });
     else onOpen(task.id);
   };
 
-  const commit = async (task: PlanTask, column: ColumnKey, text: string) => {
+  const commit = async (edit: NonNullable<typeof editing>, text: string) => {
     setEditing(null);
+    const { base, column } = edit;
     const value = text.trim();
+    // Left as it was: nothing to save, even if the task changed elsewhere meanwhile.
+    if (value === initial(base, column).trim()) return;
+    // The task as it is now, saved against the version the edit started from.
+    const now = snapshot.tasks.find((x) => x.id === base.id);
+    if (!now) return;
+    const task = { ...now, version: base.version };
     const bad = (message: string) => toast.error(message);
     switch (column) {
       case 'name':
-        if (value && value !== task.name) await actions.updateTask(task, { name: value });
+        if (value && value !== base.name) await actions.updateTask(task, { name: value });
         return;
       case 'duration': {
         const n = parseDuration(value);
         if (n === null) return bad(t.m.plan.errors.badNumber);
-        if (n !== task.duration) await actions.updateTask(task, { duration: n });
+        if (n !== base.duration) await actions.updateTask(task, { duration: n });
         return;
       }
       case 'start': {
         const iso = parseDay(value);
         if (!iso) return bad(t.m.plan.errors.badDate);
-        if (iso !== task.start) await actions.updateTask(task, { start: iso });
+        if (iso !== base.start) await actions.updateTask(task, { start: iso });
         return;
       }
       case 'finish': {
         const iso = parseDay(value);
         if (!iso) return bad(t.m.plan.errors.badDate);
-        const duration = calendar.workdaysBetween(task.start, isoOf(dayNumber(iso) + 1));
-        if (duration < 1) return bad(t.m.plan.errors.badDate);
-        if (duration !== task.duration) await actions.updateTask(task, { duration });
+        const duration = durationToFinish(calendar, now.start, iso);
+        if (duration === null) return bad(t.m.plan.errors.badDate);
+        if (duration !== base.duration) await actions.updateTask(task, { duration });
         return;
       }
       case 'predecessors': {
-        if (value === task.predecessors) return;
-        const result = await actions.setPredecessors(task, value);
+        const result = await actions.setPredecessors(task, value, edit.seen);
         if (!result.ok) bad(result.message);
         return;
       }
       case 'done': {
         const n = parsePercent(value);
         if (n === null) return bad(t.m.plan.errors.badPercent);
-        if (n !== task.percentComplete) await actions.setProgress(task, { percent: n });
+        if (n !== base.percentComplete) await actions.setProgress(task, { percent: n });
         return;
       }
       default:
@@ -202,14 +217,14 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, collapse
               }}
             >
               {columns.map((c) => {
-                const isEditing = editing?.taskId === task.id && editing.column === c.key;
+                const edit = editing?.base.id === task.id && editing.column === c.key ? editing : null;
                 return (
                   <View key={c.key} style={{ width: c.width, height: ROW_HEIGHT, justifyContent: 'center' }}>
-                    {isEditing ? (
+                    {edit ? (
                       <CellEditor
-                        initial={initial(task, c.key)}
+                        initial={initial(edit.base, c.key)}
                         label={interpolate(t.m.plan.editCell, { column: columnLabels(t.m)[c.key], name: task.name })}
-                        onCommit={(text) => void commit(task, c.key, text)}
+                        onCommit={(text) => void commit(edit, text)}
                         onCancel={() => setEditing(null)}
                       />
                     ) : (
@@ -220,6 +235,7 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, collapse
                         ring="inner"
                         style={[{ flex: 1, height: ROW_HEIGHT, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space[2], gap: space[1] }, web({ userSelect: 'none' })]}
                       >
+                        {c.key === 'name' ? null : <Text style={HIDDEN}>{`${interpolate(t.m.plan.cellOf, { column: columnLabels(t.m)[c.key] })} `}</Text>}
                         <Cell
                           column={c.key}
                           task={task}
@@ -331,9 +347,7 @@ function Cell({
               </Text>
             </View>
           ) : null}
-          <View style={{ opacity: selected ? 1 : 0.0001 }}>
-            <IconButton icon={SidebarSimpleIcon} label={`${t.m.plan.open}: ${task.name}`} onPress={onOpen} size={26} />
-          </View>
+          <OpenButton name={task.name} selected={selected} onOpen={onOpen} />
         </View>
       );
     case 'duration':
@@ -384,6 +398,28 @@ function Cell({
         </Text>
       );
   }
+}
+
+/**
+ * Opens the task. Shown on the selected row; on the others it stays out of the Tab order (the row
+ * itself opens with Enter) and appears whenever it has focus, so focus is never on something unseen.
+ */
+function OpenButton({ name, selected, onOpen }: { name: string; selected: boolean; onOpen: () => void }) {
+  const t = useTheme();
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={{ opacity: selected || focused ? 1 : 0.0001 }}>
+      <IconButton
+        icon={SidebarSimpleIcon}
+        label={`${t.m.plan.open}: ${name}`}
+        onPress={onOpen}
+        size={26}
+        tabIndex={selected ? 0 : -1}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+      />
+    </View>
+  );
 }
 
 function CellEditor({ initial, label, onCommit, onCancel }: { initial: string; label: string; onCommit: (text: string) => void; onCancel: () => void }) {
