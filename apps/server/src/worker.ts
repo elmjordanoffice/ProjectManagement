@@ -8,6 +8,7 @@ import type { FileStore } from './files';
 import { log } from './logger';
 import { MAX_ATTEMPTS, backoff, failRun, markParseFailed, runParse, runReading, type ClaimedJob, type JobOutcome } from './pipeline';
 import { failPlanRun, runPlanJob } from './plans/jobs';
+import { failDailyJob, runDailyJob } from './commitments/jobs';
 
 /** Longer than the longest step (a full extraction can take several minutes), so a live job keeps its lease. */
 const LEASE_SECONDS = 20 * 60;
@@ -32,6 +33,9 @@ export class Worker {
         return runParse(this.db, this.files, job);
       case 'read_documents':
         return runReading(this.db, this.ai(), job);
+      case 'draft_progress':
+      case 'brief_topic':
+        return runDailyJob(this.db, this.ai(), job, this.today);
       default:
         return runPlanJob(this.db, this.ai(), job, this.today);
     }
@@ -41,6 +45,7 @@ export class Worker {
   private async giveUp(job: ClaimedJob): Promise<void> {
     if (job.kind === 'parse_document') await markParseFailed(this.db, job);
     else if (job.kind === 'read_documents') await failRun(this.db, job, 'internal');
+    else if (job.kind === 'draft_progress' || job.kind === 'brief_topic') await failDailyJob(this.db, job, 'internal');
     else await failPlanRun(this.db, job, 'internal');
   }
 

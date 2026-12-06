@@ -766,6 +766,7 @@ export const en = {
       outline: 'moved it in the outline',
       order: 'moved it up or down',
       notes: 'changed its notes',
+      owedTo: 'changed who it is owed to',
       linkAdded: 'added a link',
       linkChanged: 'changed a link',
       linkRemoved: 'removed a link',

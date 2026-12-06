@@ -4,6 +4,7 @@
  * path come from packages/schedule on every read, so they never disagree with the links.
  */
 import { sql, type Tx } from '@almodeer/db';
+import type { PartyKind } from '@almodeer/domain';
 import {
   createCalendar,
   formatPredecessors,
@@ -38,6 +39,7 @@ export type TaskRow = {
   percent_complete: number;
   status: TaskStatus;
   notes: string | null;
+  owed_to_party_id: string | null;
   version: number;
   comments: number;
 };
@@ -62,9 +64,13 @@ type PersonRow = {
   id: string;
   name: string;
   role_title: string | null;
+  party_id: string;
   party_name: string;
+  party_kind: PartyKind;
   user_id: string | null;
 };
+
+type PartyRow = { id: string; name: string; kind: PartyKind };
 
 type ProjectRow = {
   starts_on: string | null;
@@ -91,7 +97,10 @@ export interface PlanData {
   links: LinkRow[];
   assignments: AssignmentRow[];
   people: PersonRow[];
+  parties: PartyRow[];
   baseline: BaselineRow | null;
+  /** The project manager's person record. */
+  managerPersonId: string | null;
   myUserId: string;
 }
 
@@ -102,20 +111,24 @@ export async function readPlan(tx: Tx, projectId: string, myUserId: string): Pro
                                      from project where id = ${projectId} and app.sees_plan(id)`)
   ).rows[0];
   if (!project) return null;
-  const [tasks, links, assignments, people, baseline] = await Promise.all([
+  const [tasks, links, assignments, people, parties, baseline, manager] = await Promise.all([
     tx.execute<TaskRow>(sql`select t.id, t.parent_id, t.position, t.name, t.duration, t.mode, t.manual_start::text, t.constraint_type,
-                                   t.constraint_date::text, t.deadline::text, t.percent_complete, t.status, t.notes, t.version,
+                                   t.constraint_date::text, t.deadline::text, t.percent_complete, t.status, t.notes, t.owed_to_party_id, t.version,
                                    (select count(*)::int from task_comment c where c.task_id = t.id) as comments
                             from plan_task t where t.project_id = ${projectId} order by t.parent_id nulls first, t.position, t.created_at`),
     tx.execute<LinkRow>(sql`select id, predecessor_id, successor_id, type, lag, lag_unit, version from task_link
                             where project_id = ${projectId} order by created_at, id`),
     tx.execute<AssignmentRow>(sql`select task_id, person_id, allocation from task_assignment where project_id = ${projectId} order by created_at, id`),
-    tx.execute<PersonRow>(sql`select pe.id, pe.name, pe.role_title, pa.name as party_name, pe.user_id
+    tx.execute<PersonRow>(sql`select pe.id, pe.name, pe.role_title, pe.party_id, pa.name as party_name, pa.kind as party_kind, pe.user_id
                               from person pe join party pa on pa.id = pe.party_id
                               where pe.project_id = ${projectId}
                               order by array_position(array['internal','sponsor','client','vendor','partner']::party_kind[], pa.kind), pe.name`),
+    tx.execute<PartyRow>(sql`select id, name, kind from party where project_id = ${projectId}
+                             order by array_position(array['internal','sponsor','client','vendor','partner']::party_kind[], kind), name`),
     tx.execute<BaselineRow>(sql`select b.saved_at, u.name as saved_by, b.tasks from plan_baseline b left join app_user u on u.id = b.saved_by
                                 where b.project_id = ${projectId} order by b.saved_at desc limit 1`),
+    tx.execute<{ person_id: string }>(sql`select pe.id as person_id from project_member m join person pe on pe.project_id = m.project_id and pe.user_id = m.user_id
+                                          where m.project_id = ${projectId} and m.role = 'manager' limit 1`),
   ]);
   return {
     projectId,
@@ -124,7 +137,9 @@ export async function readPlan(tx: Tx, projectId: string, myUserId: string): Pro
     links: links.rows,
     assignments: assignments.rows,
     people: people.rows,
+    parties: parties.rows,
     baseline: baseline.rows[0] ?? null,
+    managerPersonId: manager.rows[0]?.person_id ?? null,
     myUserId,
   };
 }
@@ -178,6 +193,8 @@ export interface PlanTaskView {
   /** The tasks it still waits for. */
   waitingOn: string[];
   commentCount: number;
+  /** The party outside the team the task is owed to, such as the client for a contract milestone. */
+  owedToPartyId: string | null;
   version: number;
 }
 
@@ -195,8 +212,16 @@ export interface PlanPerson {
   id: string;
   name: string;
   roleTitle: string | null;
+  partyId: string;
   partyName: string;
+  partyKind: PartyKind;
   hasAccount: boolean;
+}
+
+export interface PlanParty {
+  id: string;
+  name: string;
+  kind: PartyKind;
 }
 
 export interface PlanSnapshot {
@@ -214,6 +239,9 @@ export interface PlanSnapshot {
   tasks: PlanTaskView[];
   links: PlanLinkView[];
   people: PlanPerson[];
+  parties: PlanParty[];
+  /** The project manager's person record, who waits on what nobody else does. */
+  managerPersonId: string | null;
   criticalPath: string[];
   issues: Issue[];
   baseline: { savedAt: Date; savedBy: string | null } | null;
@@ -316,6 +344,7 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       ready: !summary && row.status !== 'done' && waitingOn.length === 0,
       waitingOn,
       commentCount: row.comments,
+      owedToPartyId: summary ? null : row.owed_to_party_id,
       version: row.version,
     };
   });
@@ -347,7 +376,17 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       lagUnit: l.lag_unit,
       version: l.version,
     })),
-    people: data.people.map((p) => ({ id: p.id, name: p.name, roleTitle: p.role_title, partyName: p.party_name, hasAccount: p.user_id !== null })),
+    people: data.people.map((p) => ({
+      id: p.id,
+      name: p.name,
+      roleTitle: p.role_title,
+      partyId: p.party_id,
+      partyName: p.party_name,
+      partyKind: p.party_kind,
+      hasAccount: p.user_id !== null,
+    })),
+    parties: data.parties,
+    managerPersonId: data.managerPersonId,
     criticalPath: result.criticalPath,
     issues: result.issues,
     baseline: data.baseline ? { savedAt: new Date(data.baseline.saved_at), savedBy: data.baseline.saved_by } : null,

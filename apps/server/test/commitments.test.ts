@@ -1,0 +1,293 @@
+/**
+ * Phase 2 on the server: commitments, check-ins, progress drafts, owed-to, meeting briefs and people
+ * prompts, over the demo project on its pinned date. Deputy is replaced by hand-written test fixtures
+ * (daily-fixtures.ts), never shown as its work.
+ */
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { AiSetup } from '@almodeer/ai';
+import { createPool, DEMO } from '@almodeer/db';
+import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
+import { roleUrl } from '../../../packages/db/scripts/env';
+import { createApp } from '../src/app';
+import { loadEnv } from '../src/env';
+import { FixtureProvider } from './fixture-provider';
+import { DAILY_ANSWERS, dailyMode, PROGRESS_NOTE, TOPIC_OPENING, TOPIC_WHY } from './daily-fixtures';
+import { baseEnv, client as clientFor, code, message, signIn } from './helpers';
+
+const TODAY = '2027-03-10';
+const P = DEMO.project;
+let pools: { app: pg.Pool; auth: pg.Pool };
+let built: ReturnType<typeof createApp>;
+let owner: pg.Client;
+const provider = new FixtureProvider(DAILY_ANSWERS);
+let ai: AiSetup = { available: true, provider, effort: 'high' };
+const deputyOff = () => (ai = { available: false, reason: 'off', effort: 'high' });
+const deputyOn = () => (ai = { available: true, provider, effort: 'high' });
+
+const WHO = ['layla', 'hana', 'yousef', 'omar', 'salma', 'rami', 'faris'] as const;
+type Who = (typeof WHO)[number];
+const cookies = {} as Record<Who, string>;
+const api = (who: Who) => clientFor(built.app, cookies[who]);
+
+/** Ids of the demo's tasks and people, by name. */
+let task: (name: string) => string;
+let person: (name: string) => string;
+let clientParty: string;
+let internalParty: string;
+
+beforeAll(async () => {
+  await prepareTestDatabase();
+  pools = { app: createPool(baseEnv.DATABASE_URL), auth: createPool(baseEnv.AUTH_DATABASE_URL) };
+  built = createApp(loadEnv({ ...baseEnv, ALMODEER_TODAY: TODAY }), pools, { ai: () => ai });
+  owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
+  await owner.connect();
+  await owner.query('delete from job where org_id = $1', [DEMO.org]);
+  for (const who of WHO) cookies[who] = await signIn(built.app, DEMO.users[who].email);
+  const list = await api('layla').commitments.list.query({ projectId: P });
+  task = (name) => list.commitments.find((c) => c.name.startsWith(name))!.taskId;
+  person = (name) => list.people.find((p) => p.name.startsWith(name))!.id;
+  clientParty = list.parties.find((p) => p.kind === 'client')!.id;
+  internalParty = list.parties.find((p) => p.kind === 'internal')!.id;
+}, 90_000);
+
+afterAll(async () => {
+  await built?.pdf.stop();
+  await owner?.end();
+  await pools?.app.end();
+  await pools?.auth.end();
+});
+
+describe('the commitments on the project', () => {
+  it('builds every commitment from the plan, with its owners, who waits on it and why it is at risk', async () => {
+    const list = await api('layla').commitments.list.query({ projectId: P });
+    expect(list.today).toBe(TODAY);
+    const sdd = list.commitments.find((c) => c.taskId === task('Write the solution design'))!;
+    expect(sdd).toMatchObject({ owners: [{ personId: person('Yousef'), confidence: 'likely', checkedOn: '2027-03-02' }], overdue: true, reasons: ['overdue'], waitingSource: 'linked' });
+    expect(sdd.waiting.sort()).toEqual([person('Salma'), person('Tariq')].sort());
+    const review = list.commitments.find((c) => c.taskId === task('Client review'))!;
+    expect(review).toMatchObject({ owners: [{ personId: person('Salma'), confidence: 'sure' }], blockedBy: sdd.taskId });
+    // The design acceptance is owed to the client.
+    expect(list.commitments.find((c) => c.taskId === task('Solution design accepted'))!.owedToPartyId).toBe(clientParty);
+    // Two chains, each from a commitment at risk that nothing earlier explains.
+    expect(list.chains.map((c) => c.steps[0])).toEqual([sdd.taskId, task('UX design')]);
+    expect(list.chains[0]!.steps.slice(0, 3)).toEqual([sdd.taskId, review.taskId, task('Solution design accepted')]);
+    expect(list.canRecordFor).toBe(true);
+    // Layla's own: the design acceptance comes first, being overdue and owed to the client.
+    expect(list.mine?.next).toBe(task('Solution design accepted'));
+  });
+
+  it('a team member sees What matters now for themselves', async () => {
+    const list = await api('yousef').commitments.list.query({ projectId: P });
+    expect(list.canRecordFor).toBe(false);
+    expect(list.mine!.next).toBe(task('Write the solution design'));
+    expect(list.mine!.waitingOnMe.map((w) => w.personId)).toContain(person('Salma'));
+  });
+
+  it('the sponsor sees the commitments; client and vendor representatives see only what is between their party and ours', async () => {
+    await expect(api('omar').commitments.list.query({ projectId: P })).resolves.toMatchObject({ canRecordFor: false });
+    await expect(api('salma').commitments.list.query({ projectId: P })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    const party = await api('salma').commitments.party.query({ projectId: P });
+    expect(party.myPersonId).toBe(person('Salma'));
+    const review = party.commitments.find((c) => c.name === 'Client review of the design')!;
+    expect(review).toMatchObject({ relation: 'owes', overdue: true, owners: [{ name: 'Salma Rahman', confidence: 'sure' }] });
+    // Salma waits on the design work; our side's confidence is not shown to her.
+    const ux = party.commitments.find((c) => c.name.startsWith('UX design'))!;
+    expect(ux).toMatchObject({ relation: 'waits_on', owners: [{ name: 'Dana Yassin', confidence: null }] });
+    expect(party.commitments.find((c) => c.name === 'Solution design accepted')?.relation).toBe('owed');
+    // Nothing between ours alone.
+    expect(party.commitments.some((c) => c.name.startsWith('Build appointment booking'))).toBe(false);
+    const vendor = await api('rami').commitments.party.query({ projectId: P });
+    expect(vendor.commitments.map((c) => [c.name, c.relation])).toContainEqual(['Production environment ready', 'owes']);
+    expect(vendor.commitments.some((c) => c.name === 'Client review of the design')).toBe(false);
+  });
+});
+
+describe('progress drafted from evidence', () => {
+  it('without Deputy, nothing is drafted and the check-in still works', async () => {
+    deputyOff();
+    await expect(api('yousef').commitments.prepareDrafts.mutate({ projectId: P })).resolves.toEqual({ deputy: false, queued: 0 });
+    deputyOn();
+  });
+
+  it('drafts once from the owner’s comments since their last check-in, and the owner confirms it with one tap', async () => {
+    await expect(api('yousef').commitments.prepareDrafts.mutate({ projectId: P })).resolves.toEqual({ deputy: true, queued: 1 });
+    // The same evidence is drafted once.
+    await expect(api('yousef').commitments.prepareDrafts.mutate({ projectId: P })).resolves.toEqual({ deputy: true, queued: 0 });
+    expect(await api('yousef').commitments.drafts.query({ projectId: P })).toMatchObject([{ taskId: task('Write the solution design'), state: 'working' }]);
+    await built.worker.drain();
+    const [draft] = await api('yousef').commitments.drafts.query({ projectId: P });
+    expect(draft).toMatchObject({ state: 'ready', note: PROGRESS_NOTE, percent: null, cited: 2 });
+    // Drafts are the owner's to act on: the manager's own list has none.
+    expect(await api('layla').commitments.drafts.query({ projectId: P })).toEqual([]);
+
+    await api('yousef').commitments.checkIn.mutate({ projectId: P, taskId: draft!.taskId, personId: person('Yousef'), confidence: 'likely', note: PROGRESS_NOTE, draftId: draft!.id });
+    const history = await api('layla').commitments.history.query({ projectId: P, taskId: draft!.taskId });
+    expect(history[0]).toMatchObject({ confidence: 'likely', note: PROGRESS_NOTE, noteSource: 'draft', checkedOn: TODAY, recordedBy: null });
+    expect(await api('yousef').commitments.drafts.query({ projectId: P })).toEqual([]);
+  });
+
+  it('a draft with a number nobody wrote is never shown', async () => {
+    await api('yousef').tasks.addComment.mutate({ taskId: task('Write the solution design'), body: 'Section 5 is written and out for review.' });
+    dailyMode.progress = 'invented';
+    await api('yousef').commitments.prepareDrafts.mutate({ projectId: P });
+    await built.worker.drain();
+    dailyMode.progress = 'good';
+    expect(await api('yousef').commitments.drafts.query({ projectId: P })).toEqual([]);
+    const row = (await owner.query(`select status, error_code, note from progress_draft where task_id = $1 order by created_at desc limit 1`, [task('Write the solution design')])).rows[0];
+    expect(row).toEqual({ status: 'failed', error_code: 'unsupported_value', note: null });
+  });
+
+  it('a draft set aside does not return for the same comments', async () => {
+    await api('yousef').tasks.addComment.mutate({ taskId: task('Write the solution design'), body: 'Section 5 has a first full draft.' });
+    await api('yousef').commitments.prepareDrafts.mutate({ projectId: P });
+    await built.worker.drain();
+    const [draft] = await api('yousef').commitments.drafts.query({ projectId: P });
+    expect(draft).toMatchObject({ state: 'ready' });
+    await api('yousef').commitments.setAsideDraft.mutate({ draftId: draft!.id, version: draft!.version });
+    expect(await api('yousef').commitments.drafts.query({ projectId: P })).toEqual([]);
+    await expect(api('yousef').commitments.prepareDrafts.mutate({ projectId: P })).resolves.toEqual({ deputy: true, queued: 0 });
+  });
+});
+
+describe('check-ins', () => {
+  it('one tap records the owner’s confidence, dated with the project’s today', async () => {
+    const m4 = task('Release for user acceptance testing');
+    await api('yousef').commitments.checkIn.mutate({ projectId: P, taskId: m4, personId: person('Yousef'), confidence: 'at_risk' });
+    const c = (await api('layla').commitments.list.query({ projectId: P })).commitments.find((x) => x.taskId === m4)!;
+    expect(c).toMatchObject({ confidence: 'at_risk', owners: [{ confidence: 'at_risk', checkedOn: TODAY, raisedOn: TODAY }] });
+    expect(c.reasons).toContain('at_risk');
+  });
+
+  it('only the owner checks in; the managers record for someone without an account, and it says who recorded it', async () => {
+    const envs = task('Set up development');
+    await expect(api('yousef').commitments.checkIn.mutate({ projectId: P, taskId: envs, personId: person('Tariq'), confidence: 'sure' })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    await expect(api('omar').commitments.checkIn.mutate({ projectId: P, taskId: task('Write the solution design'), personId: person('Yousef'), confidence: 'sure' })).rejects.toSatisfy(
+      (e) => code(e) === 'FORBIDDEN',
+    );
+    const result = await api('hana').commitments.checkIn.mutate({ projectId: P, taskId: envs, personId: person('Tariq'), confidence: 'likely', percent: 70 });
+    expect(result.taskVersion).toBeGreaterThan(1);
+    expect((await api('layla').commitments.history.query({ projectId: P, taskId: envs }))[0]).toMatchObject({ confidence: 'likely', percent: 70, recordedBy: 'Hana Aziz' });
+    expect((await api('layla').plan.get.query({ projectId: P })).tasks.find((t) => t.id === envs)).toMatchObject({ percentComplete: 70, status: 'in_progress' });
+  });
+
+  it('a client representative checks in on what their party owes', async () => {
+    await api('salma').commitments.checkIn.mutate({ projectId: P, taskId: task('Client review'), personId: person('Salma'), confidence: 'at_risk', note: 'Two reviewers are away until next week.' });
+    const review = (await api('salma').commitments.party.query({ projectId: P })).commitments.find((c) => c.name === 'Client review of the design')!;
+    expect(review.owners[0]).toMatchObject({ confidence: 'at_risk', checkedOn: TODAY });
+  });
+});
+
+describe('who a task is owed to', () => {
+  it('the managers set it; only a party outside the team, only on a task that is not a summary', async () => {
+    const booking = task('Build appointment booking');
+    const plan = await api('layla').plan.get.query({ projectId: P });
+    const t = plan.tasks.find((x) => x.id === booking)!;
+    expect(plan.parties.map((p) => p.kind)).toContain('client');
+    await expect(api('yousef').plan.updateTask.mutate({ taskId: booking, version: t.version, owedToPartyId: clientParty })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    await expect(api('layla').plan.updateTask.mutate({ taskId: booking, version: t.version, owedToPartyId: internalParty })).rejects.toSatisfy((e) => message(e) === 'invalid');
+    const summary = plan.tasks.find((x) => x.summary)!;
+    await expect(api('layla').plan.updateTask.mutate({ taskId: summary.id, version: summary.version, owedToPartyId: clientParty })).rejects.toSatisfy((e) => message(e) === 'summaryRollsUp');
+    await api('layla').plan.updateTask.mutate({ taskId: booking, version: t.version, owedToPartyId: clientParty });
+    expect((await api('layla').plan.get.query({ projectId: P })).tasks.find((x) => x.id === booking)!.owedToPartyId).toBe(clientParty);
+    expect((await api('layla').tasks.history.query({ taskId: booking }))[0]!.changes).toEqual(['owedTo']);
+    const after = (await api('layla').plan.get.query({ projectId: P })).tasks.find((x) => x.id === booking)!;
+    await api('layla').plan.updateTask.mutate({ taskId: booking, version: after.version, owedToPartyId: null });
+  });
+});
+
+describe('meeting briefs', () => {
+  let briefId = '';
+
+  it('are for the manager and co-manager only', async () => {
+    await expect(api('yousef').briefs.list.query({ projectId: P })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    await expect(api('omar').briefs.create.mutate({ projectId: P, with: 'sponsor', meetsOn: '2027-03-12', language: 'en' })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    await expect(api('layla').briefs.create.mutate({ projectId: P, with: 'client', meetsOn: '2027-03-12', language: 'en' })).rejects.toSatisfy((e) => message(e) === 'invalid');
+    await expect(api('layla').briefs.create.mutate({ projectId: P, with: 'vendor', partyId: clientParty, meetsOn: '2027-03-12', language: 'en' })).rejects.toSatisfy((e) => message(e) === 'invalid');
+  });
+
+  it('composes the brief from current data and Deputy chooses the one difficult topic', async () => {
+    const created = await api('layla').briefs.create.mutate({ projectId: P, with: 'client', partyId: clientParty, meetsOn: '2027-03-12', language: 'en' });
+    expect(created.deputy).toBe(true);
+    briefId = created.id;
+    expect((await api('layla').briefs.get.query({ briefId })).topic).toEqual({ by: 'deputy', state: 'working' });
+    await built.worker.drain();
+    const brief = await api('hana').briefs.get.query({ briefId });
+    expect(brief).toMatchObject({ with: 'client', who: 'Qamar Health Cluster', meetsOn: '2027-03-12', today: TODAY });
+    const names = (section: keyof typeof brief.sections) => brief.sections[section].map((i) => (i.source === 'commitment' ? i.name : i.ref));
+    // They wait for the design work; Layla owes them the design acceptance; they owe the review and the test data.
+    expect(names('waiting')).toEqual(expect.arrayContaining(['Write the solution design document', 'UX design and clickable prototype']));
+    expect(names('owe')).toContain('Solution design accepted');
+    expect(names('theyOwe')).toEqual(['Client review of the design', 'Anonymised test data from the client']);
+    const review = brief.sections.theyOwe[0]!;
+    expect(brief.topic).toEqual({ by: 'deputy', state: 'chosen', ref: review.ref, why: TOPIC_WHY, opening: TOPIC_OPENING, outOfDate: false });
+    expect(brief.canChoose).toBe(true);
+  });
+
+  it('says when the brief changed after Deputy chose, and Deputy chooses again', async () => {
+    const t = (await api('layla').plan.get.query({ projectId: P })).tasks.find((x) => x.id === task('Anonymised test data'))!;
+    await api('layla').plan.updateTask.mutate({ taskId: t.id, version: t.version, deadline: '2027-05-01' });
+    const changed = await api('layla').briefs.get.query({ briefId });
+    expect(changed.topic).toMatchObject({ by: 'deputy', state: 'chosen', outOfDate: true });
+    await api('layla').briefs.chooseTopic.mutate({ briefId, version: changed.version, language: 'ar' });
+    await built.worker.drain();
+    expect((await api('layla').briefs.get.query({ briefId })).topic).toMatchObject({ by: 'deputy', state: 'chosen', outOfDate: false });
+    const language = (await owner.query('select topic_language from meeting_brief where id = $1', [briefId])).rows[0].topic_language;
+    expect(language).toBe('ar');
+  });
+
+  it('without Deputy, the topic is chosen by rule and the page can say so', async () => {
+    deputyOff();
+    const { id, deputy } = await api('hana').briefs.create.mutate({ projectId: P, with: 'team', meetsOn: '2027-03-11', language: 'en' });
+    expect(deputy).toBe(false);
+    const brief = await api('layla').briefs.get.query({ briefId: id });
+    expect(brief.who).toBeNull();
+    expect(brief.topic).toMatchObject({ by: 'rule', deputyFailed: false });
+    expect(brief.canChoose).toBe(false);
+    await expect(api('layla').briefs.chooseTopic.mutate({ briefId: id, version: brief.version, language: 'en' })).rejects.toSatisfy((e) => message(e) === 'deputyOff');
+    deputyOn();
+    // The coming meetings first, the soonest first.
+    expect((await api('layla').briefs.list.query({ projectId: P })).map((b) => b.meetsOn)).toEqual(['2027-03-11', '2027-03-12']);
+    await api('hana').briefs.delete.mutate({ briefId: id });
+    expect((await api('layla').briefs.list.query({ projectId: P })).map((b) => b.id)).toEqual([briefId]);
+  });
+
+  it('records only usage and outcome: the topic’s words are not in the audit log', async () => {
+    const audit = (await owner.query(`select action, details::text from audit_event where subject_id = $1`, [briefId])).rows;
+    expect(audit.map((a) => a.action)).toEqual(expect.arrayContaining(['meeting_brief.prepare', 'meeting_brief.topic']));
+    expect(audit.some((a) => a.details.includes('design review'))).toBe(false);
+  });
+});
+
+describe('people prompts', () => {
+  it('are made and read by the project manager alone', async () => {
+    for (const who of ['hana', 'yousef', 'omar', 'salma', 'faris'] as const) {
+      await expect(api(who).people.refresh.mutate({ projectId: P })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+      await expect(api(who).people.prompts.query({ projectId: P })).resolves.toEqual({ visible: false, prompts: [] });
+    }
+  });
+
+  it('hold the facts that raised them, never a score, once per signal', async () => {
+    const { created } = await api('layla').people.refresh.mutate({ projectId: P });
+    expect(created).toBeGreaterThanOrEqual(4);
+    await expect(api('layla').people.refresh.mutate({ projectId: P })).resolves.toEqual({ created: 0 });
+    const { prompts } = await api('layla').people.prompts.query({ projectId: P });
+    const byPerson = (name: string) => prompts.filter((p) => p.personId === person(name)).map((p) => p.kind);
+    expect(byPerson('Tariq')).toContain('overloaded');
+    // Salma checked in today, lowering her confidence: no longer quiet, but worth a conversation.
+    expect(prompts.find((p) => p.personId === person('Salma'))!.facts).toMatchObject({ kind: 'conversation', reason: 'lowered', previous: 'sure', checkedOn: TODAY });
+    expect(byPerson('Dana')).toEqual(['conversation']);
+    const tariq = prompts.find((p) => p.personId === person('Tariq') && p.kind === 'overloaded')!;
+    expect(tariq.facts.kind === 'overloaded' && tariq.facts.weeks[0]).toEqual({ start: '2027-03-14', assignedDays: 9, capacityDays: 5 });
+    expect(JSON.stringify(prompts)).not.toMatch(/score|percent/i);
+  });
+
+  it('"Not now" puts a prompt away, and the same signal does not return; nobody else can answer it', async () => {
+    const { prompts } = await api('layla').people.prompts.query({ projectId: P });
+    const dana = prompts.find((p) => p.personId === person('Dana'))!;
+    await expect(api('hana').people.answer.mutate({ promptId: dana.id, answer: 'talked' })).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
+    await api('layla').people.answer.mutate({ promptId: dana.id, answer: 'not_now' });
+    await expect(api('layla').people.refresh.mutate({ projectId: P })).resolves.toEqual({ created: 0 });
+    expect((await api('layla').people.prompts.query({ projectId: P })).prompts.some((p) => p.id === dana.id)).toBe(false);
+  });
+});

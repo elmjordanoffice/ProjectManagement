@@ -114,6 +114,8 @@ const taskPatch = z.object({
   constraint: constraintInput.optional(),
   deadline: date.nullable().optional(),
   notes: z.string().trim().max(10000).nullable().optional(),
+  /** The party outside the team the task is owed to, or null for none. */
+  owedToPartyId: z.uuid().nullable().optional(),
 });
 
 export type PredecessorError = 'syntax' | 'unknown_row' | 'duplicate_row' | 'self' | 'summary' | 'loop';
@@ -168,11 +170,19 @@ export const planRouter = router({
       await requireManager(tx, task.project_id);
       const scheduling = input.duration !== undefined || input.start !== undefined || input.mode !== undefined || input.constraint !== undefined;
       if (task.has_children && scheduling) throw new TRPCError({ code: 'BAD_REQUEST', message: 'summaryRollsUp' });
+      if (input.owedToPartyId) {
+        if (task.has_children) throw new TRPCError({ code: 'BAD_REQUEST', message: 'summaryRollsUp' });
+        const party = (
+          await tx.execute<{ kind: string }>(sql`select kind from party where id = ${input.owedToPartyId} and project_id = ${task.project_id}`)
+        ).rows[0];
+        if (!party || party.kind === 'internal') throw new TRPCError({ code: 'BAD_REQUEST', message: 'invalid' });
+      }
 
       const set = [sql`version = version + 1`, sql`updated_at = now()`];
       if (input.name !== undefined) set.push(sql`name = ${input.name}`);
       if (input.notes !== undefined) set.push(sql`notes = ${input.notes || null}`);
       if (input.deadline !== undefined) set.push(sql`deadline = ${input.deadline}`);
+      if (input.owedToPartyId !== undefined) set.push(sql`owed_to_party_id = ${input.owedToPartyId}`);
       if (input.duration !== undefined) set.push(sql`duration = ${input.duration}`);
       const mode = input.mode ?? task.mode;
       if (input.mode === 'auto') set.push(sql`mode = 'auto', manual_start = null`);

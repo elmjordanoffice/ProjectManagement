@@ -38,9 +38,9 @@ Nobody types progress from nothing.
 - **Nothing invented.** Code checks Deputy's draft:
   - every comment it cites must exist;
   - every number and date in the note must appear in those comments or in the plan;
-  - a percent below the last reported one needs a comment that says why.
+  - a percent must be one a cited comment states, unless it is the percent already reported. So a lower percent is always one the owner wrote down.
 
-  A draft that fails a check is not shown.
+  A draft that fails a check is not shown. Deputy sees the comments in order, without their dates, so it never mixes the dates comments were written with the plan's dates.
 - **Without Deputy.** When Deputy is not set up, the check-in still works with the confidence levels and a percent stepper that starts at the current value. Nothing has to be typed.
 
 ## 4. Commitments at risk, and blocked chains
@@ -135,7 +135,7 @@ On the Overview, for the manager and co-manager, in this order:
   - "We talked" closes it.
   - "Not now" puts it away. The same signal does not return; a new signal in a later week can.
 - **Never a score.** There are no percentages, ranks, colours by person, counts of check-ins or league tables.
-- **How prompts are made.** They are created in the project manager's own transaction, when the project manager opens the Overview. They are read only from the table, so the privacy rule is the database's, not the screen's.
+- **How prompts are made.** They are created in the project manager's own transaction, when the project manager opens the Overview. They are read only from the table, so the privacy rule is the database's, not the screen's. A prompt is shown only while its signal still holds: when the plan changes and Tariq's April weeks fit again, his prompt goes away without anyone answering it.
 
 ## 9. Workload and focus
 
@@ -147,7 +147,7 @@ The workload (Tasks → Workload) already counts working days against capacity. 
 
 | Task | Input | Output | Checked by code |
 |---|---|---|---|
-| `draft_progress` | The task, its dates, the last check-in, and the owner's comments since then, numbered C1, C2… | A percent or none, a note, the comments cited | Comments exist; numbers and dates appear in the evidence; a lower percent is explained |
+| `draft_progress` | The task, its dates, the last check-in, and the owner's comments since then, numbered C1, C2… | A percent or none, a note, the comments cited | Comments exist; numbers and dates appear in the evidence; a changed percent is one a cited comment states |
 | `brief_topic` | The brief's items, numbered W1… (waiting), O1… (you owe), T1… (they owe), D1… (decisions) | The chosen item, why it is hard, a suggested opening | The item exists; numbers and dates appear in that item |
 
 Both run as background jobs, as the person who asked, and record only usage and outcome, never the text sent or received. In end-to-end tests they answer from hand-written fixtures, labelled as such wherever they appear.

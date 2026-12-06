@@ -14,7 +14,7 @@ const taskInput = z.object({ taskId: z.uuid() });
 
 /** What a change in a task's history was, by field name only: the audit log never holds names or notes. */
 export type HistoryChange =
-  | 'created' | 'deleted' | 'name' | 'duration' | 'dates' | 'constraint' | 'deadline' | 'progress' | 'outline' | 'order' | 'notes'
+  | 'created' | 'deleted' | 'name' | 'duration' | 'dates' | 'constraint' | 'deadline' | 'progress' | 'outline' | 'order' | 'notes' | 'owedTo'
   | 'linkAdded' | 'linkChanged' | 'linkRemoved' | 'assigned' | 'allocationChanged' | 'unassigned' | 'commented' | 'commentDeleted';
 
 function historyChanges(action: string, details: Record<string, unknown>): HistoryChange[] {
@@ -24,9 +24,9 @@ function historyChanges(action: string, details: Record<string, unknown>): Histo
     case 'plan_task.delete':
       return ['deleted'];
     case 'plan_task.update':
-      return ((details.changed as string[] | undefined) ?? []).filter((c): c is HistoryChange =>
-        ['name', 'duration', 'dates', 'constraint', 'deadline', 'progress', 'outline', 'order', 'notes'].includes(c),
-      );
+      return ((details.changed as string[] | undefined) ?? [])
+        .map((c) => (c === 'owed_to' ? 'owedTo' : c))
+        .filter((c): c is HistoryChange => ['name', 'duration', 'dates', 'constraint', 'deadline', 'progress', 'outline', 'order', 'notes', 'owedTo'].includes(c));
     case 'task_link.insert':
       return ['linkAdded'];
     case 'task_link.update':

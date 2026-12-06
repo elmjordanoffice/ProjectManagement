@@ -818,6 +818,7 @@ export const ar: Messages = {
       outline: 'نقلها في الهيكل',
       order: 'نقلها لأعلى أو لأسفل',
       notes: 'غيّر ملاحظاتها',
+      owedTo: 'غيّر الجهة المستحقة لها',
       linkAdded: 'أضاف رابطًا',
       linkChanged: 'غيّر رابطًا',
       linkRemoved: 'حذف رابطًا',

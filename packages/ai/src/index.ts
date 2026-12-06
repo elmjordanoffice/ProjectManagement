@@ -7,3 +7,4 @@ export * from './tasks';
 export * from './verify';
 export { FixtureProvider, FIXTURE_MODEL, type FixtureSet } from './fixture';
 export * from './planning';
+export * from './daily';
