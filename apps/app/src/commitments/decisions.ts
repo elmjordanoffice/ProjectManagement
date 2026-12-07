@@ -85,14 +85,17 @@ export function decisionRows(
   // The contract's rows come after the plan set's and before the commitments' (docs/living-plans.md 3).
   if (contract) {
     add({ key: 'dates', count: contract.datesToSet, label: pluralise(locale, m.today.datesToSet, contract.datesToSet), hint: m.today.datesToSetHint, href: '/commitments?view=dates' });
-    add({ key: 'documents', count: contract.draftDocuments, label: pluralise(locale, m.today.documentsToApprove, contract.draftDocuments), href: '/documents?view=outgoing' });
-    add({
-      key: 'unanswered',
-      count: contract.unanswered,
-      label: pluralise(locale, m.today.unanswered, contract.unanswered),
-      hint: m.today.unansweredHint,
-      task: contract.unansweredTask ?? undefined,
-    });
+    // The project manager alone approves documents and answers for a silent review: a co-manager sees neither row.
+    if (pm) {
+      add({ key: 'documents', count: contract.draftDocuments, label: pluralise(locale, m.today.documentsToApprove, contract.draftDocuments), href: '/documents?view=outgoing' });
+      add({
+        key: 'unanswered',
+        count: contract.unanswered,
+        label: pluralise(locale, m.today.unanswered, contract.unanswered),
+        hint: m.today.unansweredHint,
+        task: contract.unansweredTask ?? undefined,
+      });
+    }
   }
   add({ key: 'willMiss', count: willMiss, label: pluralise(locale, m.today.willMiss, willMiss), hint: m.today.willMissHint, href: '/commitments?view=list&filter=risk' });
   // Private to the project manager, and opened on the Overview itself, where the prompts are.

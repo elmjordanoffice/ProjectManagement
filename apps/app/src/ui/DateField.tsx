@@ -11,9 +11,11 @@ export function dayInWords(locale: 'en' | 'ar', iso: string): string {
 
 /**
  * A date typed as text and read by code: "2027-03-24", "24/3/2027" or "24 March 2027", with Western
- * or Arabic-Indic digits. What was read is echoed back in words under the field; text that is not
- * one calendar day says so once the person leaves the field. There is no native picker, so the
- * field behaves the same on every device.
+ * or Arabic-Indic digits. Until a day is read, the help under the field gives an example of what it
+ * reads, so nobody learns the format from an error, and a screen reader hears it with the label.
+ * What was read is then echoed back in words in its place; text that is not one calendar day says so
+ * once the person leaves the field. There is no native picker, so the field behaves the same on
+ * every device.
  */
 export function DateField({
   label,
@@ -45,7 +47,7 @@ export function DateField({
       onBlur={() => setLeft(true)}
       autoCapitalize="none"
       autoCorrect={false}
-      help={[echo, help].filter(Boolean).join(' · ') || undefined}
+      help={[echo ?? t.m.common.dateHint, help].filter(Boolean).join(' · ')}
       error={error ?? (unreadable ? t.m.dates.rule.errors.anchorDate : null)}
     />
   );

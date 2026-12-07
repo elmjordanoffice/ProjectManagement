@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CalendarRow } from '@almodeer/domain';
 import { planId } from '../../../packages/db/seed/plan';
 import { message } from './helpers';
-import { confirmContract, confirmJ1Rules, instalment, P, readAndConfirm, startLiving, stopLiving, type J1, type Living } from './living-setup';
+import { confirmContract, confirmJ1Rules, fact, instalment, P, readAndConfirm, startLiving, stopLiving, type J1, type Living } from './living-setup';
 
 let l: Living;
 let rules: J1;
@@ -127,5 +127,26 @@ describe('the calendar, week by week', () => {
     expect(ruleRows(await view(), rules['B.3']).find((r) => r.on === '2027-04-30')).toMatchObject({ state: 'passed' });
     // Only a date the rule gives can be marked.
     await expect(l.api('layla').dates.mark.mutate({ ruleId: rules['B.3'], occursOn: '2027-04-29', status: 'done' })).rejects.toSatisfy((e) => message(e) === 'invalid');
+  });
+});
+
+describe('a date counted from a milestone in the passage an open issue cites', () => {
+  it('counts from M5’s own date: the issue in Annex B.2 quotes M4’s date, not M5’s', async () => {
+    const counted = (factId: string) =>
+      l.api('layla').dates.preview.query({
+        projectId: P,
+        rule: {
+          mode: 'once', label: 'Operations handbook', owedBy: 'supplier', source: 'manager', factId: null, anchor: { kind: 'fact', factId },
+          offset: { n: 10, unit: 'working_days', direction: 'after' }, every: null, firstOn: null, untilOn: null, event: null,
+          onSilence: 'nothing', silenceFactId: null, remindDays: 5,
+        },
+      });
+    const fromM5 = await counted((await fact(l, 'milestone', 'M5 User acceptance testing complete')).id);
+    expect(fromM5.map((o) => ({ on: o.on, candidates: o.candidates, remindFrom: o.remindFrom, issueIds: o.issueIds }))).toEqual([
+      { on: '2027-08-17', candidates: null, remindFrom: '2027-08-10', issueIds: [] },
+    ]);
+    // M4, whose date the issue quotes, still gives both candidates.
+    const fromM4 = await counted((await fact(l, 'milestone', 'M4 Release for user acceptance testing')).id);
+    expect(fromM4[0]!.candidates!.map((c) => c.date)).toEqual(['2027-06-29', '2027-07-06']);
   });
 });

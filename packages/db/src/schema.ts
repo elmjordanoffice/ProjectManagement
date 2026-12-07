@@ -731,6 +731,7 @@ export const outgoing = pgTable('outgoing', {
   ...factLink('trigger'),
   triggerOn: date('trigger_on', { mode: 'string' }),
   triggerNote: text('trigger_note'),
+  methodChoice: text('method_choice'),
   content: jsonb('content').notNull().$type<Record<string, unknown>>(),
   contentHash: char('content_hash', { length: 64 }).notNull(),
   status: outgoingStatus('status').notNull().default('draft'),

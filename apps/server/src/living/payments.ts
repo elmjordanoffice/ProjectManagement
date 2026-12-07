@@ -7,8 +7,11 @@
 import {
   composePaymentRequest,
   dueUnitFromQuote,
+  isAccepted,
+  methodChoice,
   resolveFactLink,
   type AcceptanceEvidence,
+  type AcceptanceStatus,
   type ComposeProblem,
   type FactLink,
   type OutgoingContent,
@@ -27,6 +30,27 @@ import { linkFrom, type LiveFact } from './load';
 export type PaymentProblem = ComposeProblem | 'no_setup' | 'instalment_changed' | 'payment_period_changed' | 'payment_period_unclear' | 'duplicate';
 
 export type ComposeOutcome = { ok: true; id: string | null } | { ok: false; problem: PaymentProblem };
+
+/**
+ * The two figures the project manager chooses between when the instalment's percentage and amount
+ * disagree, each in minor units of the fee's currency, or null when it cannot be used as it stands.
+ */
+export interface MethodChoice {
+  percent: number;
+  percentage: string | null;
+  amount: string | null;
+  currency: string;
+  digits: number;
+}
+
+/** What there is to choose between for an instalment, with the fee confirmed now; null when there is nothing to choose. */
+function choiceOf(setup: SetupRow | undefined, instalment: LiveFact): MethodChoice | null {
+  if (!setup || setup.fee_minor === null || setup.currency === null || setup.minor_digits === null || instalment.item.kind !== 'payment_term') return null;
+  const { amount, currency, percentage } = instalment.item.fields;
+  const figures = methodChoice({ feeMinor: BigInt(setup.fee_minor), digits: setup.minor_digits, currency: setup.currency, term: { amount, currency, percentage } });
+  if (!figures || percentage === null) return null;
+  return { percent: percentage, percentage: figures.percentage?.toString() ?? null, amount: figures.amount?.toString() ?? null, currency: setup.currency, digits: setup.minor_digits };
+}
 
 export type SetupRow = {
   id: string;
@@ -165,7 +189,7 @@ type AcceptanceRow = {
   project_id: string;
   task_id: string;
   task_name: string;
-  status: string;
+  status: AcceptanceStatus;
   accepted_on: string | null;
   evidence: AcceptanceEvidence | null;
   answered_by_name: string | null;
@@ -217,13 +241,15 @@ const insertRequest = (
     triggerOn: string | null;
     triggerNote: string | null;
     content: OutgoingContent;
+    /** The project manager's choice between the percentage and the amount, when they made one. */
+    methodChoice: 'percentage' | 'amount' | null;
   },
 ) =>
   tx.execute<{ id: string }>(sql`
     insert into outgoing (id, org_id, project_id, kind, title, language, to_party_id, acceptance_id, trigger_fact_id, trigger_fact_key,
-                          trigger_fact_hash, trigger_fact_label, trigger_on, trigger_note, content, created_by)
+                          trigger_fact_hash, trigger_fact_label, trigger_on, trigger_note, method_choice, content, created_by)
     values (app.uuidv7(), app.org_id(), ${r.projectId}, 'payment_request', ${r.title}, ${r.language}::locale, ${r.toPartyId}, ${r.acceptanceId}::uuid,
-            ${r.trigger.id}, ${r.trigger.key}, ${r.trigger.hash}, ${r.trigger.label}, ${r.triggerOn}::date, ${r.triggerNote},
+            ${r.trigger.id}, ${r.trigger.key}, ${r.trigger.hash}, ${r.trigger.label}, ${r.triggerOn}::date, ${r.triggerNote}, ${r.methodChoice},
             ${JSON.stringify(r.content)}::jsonb, app.user_id())
     on conflict (acceptance_id) where status <> 'cancelled' and acceptance_id is not null do nothing
     returning id`);
@@ -241,7 +267,7 @@ export async function composeFromAcceptance(
   const a = await readAcceptance(tx, acceptanceId);
   // Nothing to request: not accepted, or no instalment was picked for this delivery.
   const link = a ? linkFrom(a, 'pay') : null;
-  if (!a || !link || (a.status !== 'accepted' && a.status !== 'deemed')) return { ok: true, id: null };
+  if (!a || !link || !isAccepted(a.status)) return { ok: true, id: null };
   const instalment = exactly(link, facts);
   if (!instalment) return { ok: false, problem: 'instalment_changed' };
   if (await instalmentClaimed(tx, a.project_id, instalment.link, a.id)) return { ok: false, problem: 'duplicate' };
@@ -258,6 +284,7 @@ export async function composeFromAcceptance(
     triggerOn: null,
     triggerNote: null,
     content: composed.content,
+    methodChoice: method ?? null,
   });
   return { ok: true, id: inserted.rows[0]?.id ?? null };
 }
@@ -265,7 +292,12 @@ export async function composeFromAcceptance(
 /**
  * The payment request for an instalment no acceptance releases (signature, Go-live, the end of the
  * warranty): the project manager enters the day the event happened, with a note. Code never
- * computes that day.
+ * computes that day. When the instalment's percentage and amount disagree, the answer carries both
+ * figures for the project manager to choose between.
+ *
+ * Its title is the project manager's note, as an accepted delivery's is its milestone: the
+ * instalment's own label holds the reading's words, which only the managers read, and the title is
+ * shown to everyone the request is shared with once it is sent.
  */
 export async function composeFromEvent(
   tx: Tx,
@@ -274,13 +306,13 @@ export async function composeFromEvent(
   event: { on: string; note: string },
   facts: readonly LiveFact[],
   method?: 'percentage' | 'amount',
-): Promise<{ ok: true; id: string } | { ok: false; problem: PaymentProblem }> {
+): Promise<{ ok: true; id: string } | { ok: false; problem: PaymentProblem; choice?: MethodChoice | null }> {
   const setup = await readSetup(tx, projectId);
   const composed = await compose(tx, facts, setup, instalment, { milestone: null, acceptance: null, event }, { method, note: '' });
-  if (!composed.ok) return composed;
+  if (!composed.ok) return composed.problem === 'choose_method' ? { ...composed, choice: choiceOf(setup, instalment) } : composed;
   const inserted = await insertRequest(tx, {
     projectId,
-    title: instalment.link.label.slice(0, 300),
+    title: event.note.trim().slice(0, 300),
     language: await myLanguage(tx),
     toPartyId: setup!.client_party_id,
     acceptanceId: null,
@@ -288,6 +320,7 @@ export async function composeFromEvent(
     triggerOn: event.on,
     triggerNote: event.note || null,
     content: composed.content,
+    methodChoice: method ?? null,
   });
   return { ok: true, id: inserted.rows[0]!.id };
 }
@@ -305,11 +338,32 @@ export type DraftRow = {
   content: OutgoingContent;
 };
 
+/** The project manager's choice between the percentage and the amount for a draft, when they made one. */
+async function chosenMethod(tx: Tx, id: string): Promise<'percentage' | 'amount' | undefined> {
+  const row = (await tx.execute<{ method_choice: 'percentage' | 'amount' | null }>(sql`select method_choice from outgoing where id = ${id}`)).rows[0];
+  return row?.method_choice ?? undefined;
+}
+
+/** What the project manager chooses between for a draft's instalment as it stands now; null when there is nothing to choose. */
+export async function methodChoiceFor(
+  tx: Tx,
+  row: Pick<DraftRow, 'id' | 'project_id' | 'trigger_fact_id' | 'trigger_fact_key' | 'trigger_fact_hash' | 'trigger_fact_label'>,
+  facts: readonly LiveFact[],
+): Promise<(MethodChoice & { chosen: 'percentage' | 'amount' | null }) | null> {
+  const instalment = resolveFactLink(linkFrom(row, 'trigger')!, facts).fact;
+  const choice = instalment ? choiceOf(await readSetup(tx, row.project_id), instalment) : null;
+  return choice ? { ...choice, chosen: (await chosenMethod(tx, row.id)) ?? null } : null;
+}
+
 /**
  * A draft composed again from the data as it stands now: "Compose again", or the project manager's
  * choice between a percentage and an amount. A fact corrected since keeps its place, so the draft
  * picks up the correction and its links are current again; a fact that is gone cannot be claimed.
  * The delivery's own link to its instalment follows, so the approval finds them in agreement.
+ *
+ * Only a choice the project manager made carries over. A method code worked out, because the term
+ * gave one figure or both came to the same amount, is worked out again, so a percentage and an
+ * amount that no longer agree go back to the project manager.
  */
 export async function recompose(
   tx: Tx,
@@ -318,13 +372,13 @@ export async function recompose(
   options: { method?: 'percentage' | 'amount'; note?: string },
 ): Promise<{ ok: true; content: OutgoingContent; trigger: FactLink } | { ok: false; problem: PaymentProblem }> {
   const setup = await readSetup(tx, row.project_id);
-  const method = options.method ?? row.content.basis.method;
+  const method = options.method ?? (await chosenMethod(tx, row.id));
   const note = options.note ?? row.content.note;
   if (row.acceptance_id) {
     const a = await readAcceptance(tx, row.acceptance_id);
     const stored = a ? linkFrom(a, 'pay') : null;
     const instalment = stored ? resolveFactLink(stored, facts).fact : null;
-    if (!a || !instalment || (a.status !== 'accepted' && a.status !== 'deemed')) return { ok: false, problem: 'instalment_changed' };
+    if (!a || !instalment || !isAccepted(a.status)) return { ok: false, problem: 'instalment_changed' };
     const composed = await compose(tx, facts, setup, instalment, await acceptanceTrigger(tx, a), { method, note });
     if (!composed.ok) return composed;
     if (stored!.id !== instalment.id || stored!.hash !== instalment.hash) {

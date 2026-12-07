@@ -279,13 +279,26 @@ interface Dispute {
   dates: DateCandidate[];
 }
 
+/** A fact as a dispute sees it: the passages it cites and its own date. */
+type CitedFact = Pick<DueFact, 'spans' | 'date'>;
+
 /**
- * Every open contradiction or ambiguity that cites one of these passages, and the dates in all of
+ * Whether an open contradiction or ambiguity concerns a fact. A citation names no part of its
+ * passage finer than the passage, and one passage can hold several dates (Annex B.2 holds three
+ * milestones), so an issue whose quotes hold dates concerns a dated fact only when the fact's own
+ * date is among them.
+ */
+function concerns(issue: OpenIssue, fact: CitedFact): boolean {
+  if (issue.kind === 'gap' || !issue.spans.some((s) => fact.spans.some((f) => f.passageId === s.passageId))) return false;
+  return fact.date === null || issue.quoteDates.length === 0 || issue.quoteDates.some((d) => d.date === fact.date);
+}
+
+/**
+ * Every open contradiction or ambiguity that concerns one of these facts, and the dates in all of
  * their quotes. All of them count, so no date drops out because of the order the issues came in.
  */
-function disputeOf(spans: readonly CitedSpan[], issues: readonly OpenIssue[]): Dispute {
-  const passages = new Set(spans.map((s) => s.passageId));
-  const citing = issues.filter((i) => i.kind !== 'gap' && i.spans.some((s) => passages.has(s.passageId)));
+function disputeOf(facts: readonly CitedFact[], issues: readonly OpenIssue[]): Dispute {
+  const citing = issues.filter((i) => facts.some((f) => concerns(i, f)));
   const unique = new Map<string, DateCandidate>();
   for (const issue of citing) for (const d of issue.quoteDates) unique.set(`${d.date}|${d.document ?? ''}|${d.clause ?? ''}`, d);
   const ids = (withDates: boolean) =>
@@ -293,15 +306,16 @@ function disputeOf(spans: readonly CitedSpan[], issues: readonly OpenIssue[]): D
   return { issueIds: [...ids(true), ...ids(false)], dates: [...unique.values()].sort(byCandidateDate) };
 }
 
-/** The passages of a fact link, when the fact is still among the confirmed facts. */
-function spansOf(link: FactLink | null, facts: readonly DueFact[]): readonly CitedSpan[] {
-  return link ? (resolveFactLink(link, facts).fact?.spans ?? []) : [];
+/** The fact a link names, when it is still among the confirmed facts. */
+function factsOf(link: FactLink | null, facts: readonly DueFact[]): DueFact[] {
+  const fact = link ? resolveFactLink(link, facts).fact : null;
+  return fact ? [fact] : [];
 }
 
-/** The open issues a rule relies on: those citing its own fact, its anchor's fact or its silence clause. */
+/** The open issues a rule relies on: those concerning its own fact, its anchor's fact or its silence clause. */
 function ruleIssueIds(rule: DueRule, ctx: DueContext): string[] {
   const anchor = rule.anchor?.kind === 'fact' ? rule.anchor.link : null;
-  return disputeOf([rule.fact, anchor, rule.silence].flatMap((l) => spansOf(l, ctx.facts)), ctx.issues).issueIds;
+  return disputeOf([rule.fact, anchor, rule.silence].flatMap((l) => factsOf(l, ctx.facts)), ctx.issues).issueIds;
 }
 
 /** The state of every fact link a rule relies on, the worst first. */
@@ -334,7 +348,7 @@ export function anchorDate(
     case 'fact': {
       const { state, fact } = resolveFactLink(anchor.link, ctx.facts);
       if (!fact) return { on: null, candidates: null, linkState: state, issueIds: [] };
-      const dispute = disputeOf(fact.spans, ctx.issues);
+      const dispute = disputeOf([fact], ctx.issues);
       const candidates = dispute.dates.length > 0 ? dispute.dates : null;
       return { on: candidates ? candidates[0]!.date : fact.date, candidates, linkState: state, issueIds: dispute.issueIds };
     }
@@ -451,7 +465,8 @@ export function occurrences(rule: DueRule, ctx: DueContext, window: { from: stri
 // The calendar view
 // ---------------------------------------------------------------------------------------------
 
-const EVERYTHING = { from: '0001-01-01', to: '9999-12-31' };
+/** A window for occurrences() that holds every date a rule gives. */
+export const ALL_DATES: Readonly<{ from: string; to: string }> = { from: '0001-01-01', to: '9999-12-31' };
 
 function sourceLabelOf(rule: DueRule): SourceLabel {
   return rule.source === 'manager' ? { kind: 'manager', personName: rule.confirmedByName } : { kind: 'clause', clause: rule.clause };
@@ -502,7 +517,7 @@ export function calendarView(rules: readonly DueRule[], unplaced: readonly Unpla
     groups.needs_a_date.push({
       group: 'needs_a_date', month: null, source: 'fact', occurrence: null, rule: null, fact: u.fact, label: u.fact.label, owedBy: u.owedBy,
       sourceLabel: { kind: 'clause', clause: u.clause }, planTask: null, needs: 'rule',
-      linkState: resolveFactLink(u.fact, ctx.facts).state, issueIds: disputeOf(spansOf(u.fact, ctx.facts), ctx.issues).issueIds,
+      linkState: resolveFactLink(u.fact, ctx.facts).state, issueIds: disputeOf(factsOf(u.fact, ctx.facts), ctx.issues).issueIds,
     });
   }
   const push = (rule: DueRule, group: CalendarGroup, occurrence: Occurrence | null, needs: NeedsReason | null, source: CalendarRow['source'] = 'rule') => {
@@ -524,7 +539,7 @@ export function calendarView(rules: readonly DueRule[], unplaced: readonly Unpla
       push(rule, 'always', null, null);
       continue;
     }
-    const dates = occurrences(rule, ctx, EVERYTHING);
+    const dates = occurrences(rule, ctx, ALL_DATES);
     if (rule.mode === 'on_event') {
       push(rule, 'when_it_happens', null, null);
       for (const o of dates) push(rule, place(o, 'when_it_happens', ctx.today), o, null, o.subject?.kind === 'acceptance' ? 'review' : 'rule');

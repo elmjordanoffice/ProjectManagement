@@ -211,7 +211,8 @@ describe('drafting a plan', () => {
     expect(result.model).toBe(FIXTURE_MODEL);
     expect((result.output.content.sections.approach as TextSection).origin).toBe('deputy');
     // One entry kept; the empty buffer is not an entry.
-    expect(result).toMatchObject({ kept: result.output.stats.entries, dropped: 0 });
+    expect(result).toMatchObject({ kept: 1, dropped: 0 });
+    expect(result.output.stats.entries).toBe(1);
   });
 });
 

@@ -69,4 +69,26 @@ describe('what waits for the manager’s decision', () => {
     const nothing = { datesToSet: 0, draftDocuments: 0, unanswered: 0, unansweredTask: null };
     expect(decisionRows(en, 'en', { counts: null, plans: undefined, data: undefined, promptCount: 0, pm: true, contract: nothing })).toEqual([]);
   });
+
+  it('opens the contract’s dates and the outgoing documents, and keeps the project manager’s rows from the co-manager', () => {
+    const contract = { datesToSet: 3, draftDocuments: 1, unanswered: 2, unansweredTask: 'task-m2' };
+    const pm = decisionRows(en, 'en', { counts: null, plans: undefined, data: undefined, promptCount: 0, pm: true, contract });
+    expect(pm.map((r) => [r.key, r.label, r.href, r.task])).toEqual([
+      ['dates', '3 dates to set', '/commitments?view=dates', undefined],
+      ['documents', '1 document to approve', '/documents?view=outgoing', undefined],
+      ['unanswered', '2 deliveries the client did not answer in time', undefined, 'task-m2'],
+    ]);
+    // The row counts more than facts with no rule: rules that lost their source or what they count from are in it too.
+    expect(pm[0]!.hint).toBe('Confirmed obligations and deliverables with no rule yet, and rules that can’t be dated.');
+    // Both managers set dates; only the project manager approves documents and answers for a silent review,
+    // so a co-manager never sees those two rows, even when counts for them arrive.
+    const coManager = decisionRows(en, 'en', { counts: null, plans: undefined, data: undefined, promptCount: 0, pm: false, contract });
+    expect(coManager.map((r) => r.key)).toEqual(['dates']);
+  });
+
+  it('words the contract’s rows in Arabic with the right plural form', () => {
+    const contract = { datesToSet: 3, draftDocuments: 11, unanswered: 2, unansweredTask: 'task-m2' };
+    const rows = decisionRows(ar, 'ar', { counts: null, plans: undefined, data: undefined, promptCount: 0, pm: true, contract });
+    expect(rows.map((r) => r.label)).toEqual(['3 مواعيد للتحديد', '11 مستندًا للاعتماد', 'تسليمان لم يردّ عليهما العميل في المهلة']);
+  });
 });

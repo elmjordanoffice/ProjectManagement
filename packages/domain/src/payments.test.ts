@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { minorToDecimal } from './money';
-import { dueUnitFromQuote, instalmentAmount, paymentDue, percentOf, type InstalmentInput } from './payments';
+import { dueUnitFromQuote, instalmentAmount, methodChoice, paymentDue, percentOf, type InstalmentInput } from './payments';
 import { saudiCalendar } from './test/saudiCalendar';
 import { weekdayOf } from './workCalendar';
 
@@ -99,6 +99,17 @@ describe('an instalment', () => {
     expect(instalmentAmount({ ...both, method: 'amount' })).toEqual({ ok: true, method: 'amount', minor: 96_000_000n, rounded: false });
     expect(instalmentAmount({ ...both, method: 'percentage' })).toEqual({ ok: false, reason: 'no_basis' });
     expect(() => percentOf(FEE, 1e-7)).toThrow(RangeError);
+  });
+
+  it('shows the project manager both figures when they must choose', () => {
+    // 20% of the fee is SAR 960,000; the term states SAR 900,000.
+    expect(methodChoice(fee({ term: { amount: 900000, currency: 'SAR', percentage: 20 } }))).toEqual({ percentage: 96_000_000n, amount: 90_000_000n });
+    // An amount that cannot be used as stated is still a choice, with no figure of its own.
+    expect(methodChoice(fee({ term: { amount: 1000, currency: 'USD', percentage: 20 } }))).toEqual({ percentage: 96_000_000n, amount: null });
+    // Nothing to choose: one figure, both the same, or no fee to work from.
+    expect(methodChoice(fee())).toBeNull();
+    expect(methodChoice(fee({ term: { amount: 960000, currency: 'SAR', percentage: 20 } }))).toBeNull();
+    expect(methodChoice(fee({ feeMinor: null, term: { amount: 900000, currency: 'SAR', percentage: 20 } }))).toBeNull();
   });
 
   it('says what is missing', () => {

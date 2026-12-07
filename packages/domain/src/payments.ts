@@ -117,6 +117,22 @@ export function instalmentAmount(input: InstalmentInput): InstalmentAmount {
 }
 
 /**
+ * The two figures the project manager chooses between when the term's percentage and amount
+ * disagree, so the choice shows both. Each is in minor units of the fee's currency, or null when
+ * that figure cannot be used as it stands (an amount in another currency, say). Null when there is
+ * nothing to choose: the term gives one figure, or both come to the same amount.
+ */
+export function methodChoice(input: Omit<InstalmentInput, 'method'>): { percentage: bigint | null; amount: bigint | null } | null {
+  const derived = instalmentAmount(input);
+  if (derived.ok || derived.reason !== 'choose_method') return null;
+  const figure = (method: 'percentage' | 'amount') => {
+    const result = instalmentAmount({ ...input, method });
+    return result.ok ? result.minor : null;
+  };
+  return { percentage: figure('percentage'), amount: figure('amount') };
+}
+
+/**
  * Whether a payment period counts calendar or working days, read from the period the quote counts
  * ("within forty-five (45) days of receipt"), never from another mention of working days ("if
  * that day is not a working day"). Null, for the project manager to choose, when the quote counts

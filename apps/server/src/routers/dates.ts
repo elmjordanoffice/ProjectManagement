@@ -5,6 +5,7 @@
  * project manager's call. Dates are computed on every read and never stored.
  */
 import {
+  ALL_DATES,
   calendarView,
   comingUp,
   DUE_DIRECTIONS,
@@ -33,7 +34,7 @@ import { expectUpdated, requireManager, requireProjectManager } from '../access'
 import { orgProcedure, router } from '../trpc';
 import { citationsFor } from '../reading/shared';
 import { clauseOf, currentFacts, factById, loadDue, todayOf, type LiveFact } from '../living/load';
-import { prepare } from '../living/prepare';
+import { prepare, refreshReviewEnds } from '../living/prepare';
 import { exactQuote, passageOf, storeQuote } from '../living/quotes';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -108,8 +109,6 @@ function draftRule(input: RuleInput, facts: readonly LiveFact[], today: string):
   };
 }
 
-const EVERYTHING = { from: '0001-01-01', to: '9999-12-31' };
-
 /** The next three dates a rule gives from today; for a single date already past, that date, so the manager sees where it fell. */
 function preview(rule: Partial<DueRule>, ctx: DueContext): Occurrence[] {
   if (!rule.mode) return [];
@@ -135,7 +134,7 @@ function preview(rule: Partial<DueRule>, ctx: DueContext): Occurrence[] {
     confirmedByName: '',
     clause: null,
   };
-  const dated = occurrences(full, ctx, EVERYTHING).filter((o) => o.on !== null);
+  const dated = occurrences(full, ctx, ALL_DATES).filter((o) => o.on !== null);
   const next = dated.filter((o) => o.on! >= ctx.today).slice(0, 3);
   return next.length > 0 ? next : dated.slice(-1);
 }
@@ -303,7 +302,11 @@ export const datesRouter = router({
                 remind_days = ${r.remindDays}::smallint, status = 'active', note = null, ${confirmed} updated_at = now(), version = version + 1
               where id = ${input.id} and version = ${input.version ?? -1} returning version`)
           ).rows;
-          return { id: input.id, version: await expectUpdated(tx, rows, 'due_rule', input.id) };
+          const version = await expectUpdated(tx, rows, 'due_rule', input.id);
+          // A review rule's new length moves the end of each review still waiting for the client's
+          // answer, and the client's list shows the stored end, so it is stored again now.
+          await refreshReviewEnds(tx, input.projectId);
+          return { id: input.id, version };
         }
 
         const id = (await tx.execute<{ id: string }>(sql`select app.uuidv7() as id`)).rows[0]!.id;

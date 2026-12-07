@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addOffset,
+  ALL_DATES,
   anchorDate,
   calendarView,
   candidateDocument,
@@ -166,7 +167,7 @@ function context(over: Partial<DueContext> = {}): DueContext {
 }
 
 const dates = (rows: readonly CalendarRow[]) => rows.map((r) => [r.label, r.occurrence?.on ?? null]);
-const only = (r: DueRule, ctx = context()) => occurrences(r, ctx, { from: '0001-01-01', to: '9999-12-31' });
+const only = (r: DueRule, ctx = context()) => occurrences(r, ctx, ALL_DATES);
 
 describe('the document a candidate date comes from', () => {
   it('names an annex by the short name its title gives, and the main agreement not at all', () => {
@@ -314,6 +315,20 @@ describe('the demo’s dates (docs/living-plans.md 4.6)', () => {
     const ready = rule('Confirm the hosting is ready', { anchor: { kind: 'fact', link: hosting.link }, offset: wd(5, 'before') });
     const [occurrence] = only(ready, context({ facts: [...Object.values(F), hosting] }));
     expect(occurrence).toMatchObject({ on: '2027-05-09', candidates: null, issueIds: [] }); // Thursday 13 May is the first working day before
+  });
+
+  it('takes no candidates for another date in the same passage: a rule counted from M5 keeps M5’s date', () => {
+    // Annex B.2 holds M4, M5 and M6 in one passage; the open issue quotes M4's date and clause 4.3's.
+    const m4 = fact('M4 Release for user acceptance testing', 'B.2', '2027-06-22');
+    const m5 = fact('M5 User acceptance testing complete', 'B.2', '2027-08-03');
+    const ctx = context({ facts: [...Object.values(F), m4, m5] });
+    const handbook = rule('Operations handbook', { owedBy: 'supplier', anchor: { kind: 'fact', link: m5.link }, offset: wd(10) });
+    expect(only(handbook, ctx)).toEqual([expect.objectContaining({ on: '2027-08-17', candidates: null, remindFrom: '2027-08-10', issueIds: [] })]);
+    expect(calendarView([handbook], [], ctx).groups.later.find((r) => r.rule?.id === handbook.id)).toMatchObject({ issueIds: [] });
+    // M4, whose date the issue quotes, still shows both.
+    const prepare = rule('Prepare the test release', { anchor: { kind: 'fact', link: m4.link }, offset: wd(0) });
+    expect(only(prepare, ctx)[0]).toMatchObject({ on: '2027-06-15', issueIds: [releaseIssue!.findingId] });
+    expect(only(prepare, ctx)[0]!.candidates!.map((c) => c.date)).toEqual(['2027-06-15', '2027-06-22']);
   });
 
   it('shows the same candidates and issues whatever order the open issues come in', () => {

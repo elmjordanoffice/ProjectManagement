@@ -236,23 +236,20 @@ function RuleFields({
   return (
     <>
       <TextField label={r.label} value={form.label} onChangeText={(label) => set({ label })} maxLength={200} error={error('label')} />
-      <ChipRow label={r.owedBy} value={form.owedBy} options={SIDES.map((s) => ({ value: s, label: r.sides[s] }))} onChange={(owedBy) => set({ owedBy })} />
+      <ChipRow label={r.owedBy} value={form.owedBy} options={SIDES.map((s) => ({ value: s, label: r.sides[s] }))} onChange={(owedBy) => set({ owedBy })} error={error('owedBy')} />
       <ChipRow
         label={r.mode}
         value={form.mode}
         options={MODES.map((m) => ({ value: m, label: r.modes[m] }))}
-        onChange={(mode) => set({ mode, unit: mode !== 'on_event' && form.unit === 'hours' ? 'calendar_days' : form.unit })}
+        onChange={(mode) => set({ mode, unit: mode !== 'on_event' && form.unit === 'hours' ? null : form.unit })}
         error={error('mode')}
       />
 
       {form.mode === 'once' ? (
         <>
           <NumberStepper label={r.offset} value={form.offsetN} onChange={(offsetN) => set({ offsetN })} help={r.offsetOnDay} error={error(['offset', 'hours'])} />
-          <ChipRow label={r.unit} value={form.unit} options={ONCE_UNITS.map((u) => ({ value: u, label: r.units[u] }))} onChange={(unit) => set({ unit })} />
-          <View style={{ gap: space[2] }}>
-            <FieldLabel>{r.direction}</FieldLabel>
-            <Segmented label={r.direction} value={form.direction} onChange={(direction) => set({ direction })} segments={(['before', 'after'] as const).map((d) => ({ value: d, label: r.directions[d] }))} />
-          </View>
+          <ChipRow label={r.unit} value={form.unit} options={ONCE_UNITS.map((u) => ({ value: u, label: r.units[u] }))} onChange={(unit) => set({ unit })} error={error('unit')} />
+          <ChipRow label={r.direction} value={form.direction} options={(['before', 'after'] as const).map((d) => ({ value: d, label: r.directions[d] }))} onChange={(direction) => set({ direction })} error={error('direction')} />
           <ChipRow label={r.anchor} value={form.anchorKind} options={ANCHOR_KINDS.map((k) => ({ value: k, label: r.anchorKinds[k] }))} onChange={(anchorKind) => set({ anchorKind })} />
           {form.anchorKind === 'fact' ? (
             <AnchorFacts anchors={anchors} loading={items.isPending} value={form.anchorFactId} onChange={(anchorFactId) => set({ anchorFactId })} matched={!!anchorMatched && form.anchorFactId === initial.anchorFactId} />
@@ -279,7 +276,7 @@ function RuleFields({
       {form.mode === 'repeats' ? (
         <>
           <NumberStepper label={r.every} value={form.everyN} min={1} onChange={(everyN) => set({ everyN })} error={error('every')} />
-          <Segmented label={r.every} value={form.everyUnit} onChange={(everyUnit) => set({ everyUnit })} segments={(['weeks', 'months'] as const).map((u) => ({ value: u, label: r.everyUnits[u] }))} />
+          <ChipRow label={r.unit} value={form.everyUnit} options={(['weeks', 'months'] as const).map((u) => ({ value: u, label: r.everyUnits[u] }))} onChange={(everyUnit) => set({ everyUnit })} error={error('everyUnit')} />
           <DateField label={r.firstOn} value={form.firstOn} onChangeText={(firstOn) => set({ firstOn })} error={error('firstOn')} />
           <DateField label={r.untilOn} value={form.untilOn} onChangeText={(untilOn) => set({ untilOn })} error={error('untilOn')} />
         </>
@@ -289,7 +286,7 @@ function RuleFields({
         <>
           <RadioGroup label={r.event} value={form.event} options={DUE_EVENTS.map((e) => ({ value: e, label: r.events[e] }))} onChange={(event) => set({ event })} error={error('event')} />
           <NumberStepper label={r.offset} value={form.offsetN} onChange={(offsetN) => set({ offsetN })} error={error('offset')} />
-          <ChipRow label={r.unit} value={form.unit} options={EVENT_UNITS.map((u) => ({ value: u, label: r.units[u] }))} onChange={(unit) => set({ unit })} />
+          <ChipRow label={r.unit} value={form.unit} options={EVENT_UNITS.map((u) => ({ value: u, label: r.units[u] }))} onChange={(unit) => set({ unit })} error={error('unit')} />
           {form.event === 'delivery' ? (
             <>
               <View style={{ gap: space[2] }}>
@@ -394,11 +391,18 @@ function RemindStepper({ value, onChange }: { value: number; onChange: (n: numbe
   );
 }
 
+/** What the preview waits for: the kind of date, a unit or direction still to choose, or what the date counts from. */
+function previewWaits(r: ReturnType<typeof useTheme>['m']['dates']['rule'], problem: RuleProblem): string {
+  if (problem === 'mode') return r.previewMode;
+  if (problem === 'unit' || problem === 'direction' || problem === 'everyUnit') return r.errors[problem];
+  return r.previewNone;
+}
+
 function Preview({ built, preview }: { built: ReturnType<typeof ruleFromForm>; preview: { isPending: boolean; isError: boolean; error: unknown; data: Proposal['preview'] | undefined } }) {
   const t = useTheme();
   const r = t.m.dates.rule;
   let body: ReactNode;
-  if (!built.ok) body = <Text variant="footnote" tone="muted">{built.problem === 'mode' ? r.previewMode : r.previewNone}</Text>;
+  if (!built.ok) body = <Text variant="footnote" tone="muted">{previewWaits(r, built.problem)}</Text>;
   else if (built.rule.mode === 'ongoing') body = <Text variant="footnote" tone="muted">{r.previewAlways}</Text>;
   else if (built.rule.mode === 'on_event') body = <Text variant="footnote" tone="muted">{built.rule.offset?.unit === 'hours' ? r.previewHours : r.previewEvent}</Text>;
   else if (preview.isPending) body = <Spinner />;

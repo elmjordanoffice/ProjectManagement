@@ -406,6 +406,60 @@ describe('invitations', () => {
       await owner.close();
     }
   });
+  it('a client or vendor representative is invited as a guest, whatever the inviter asks for', async () => {
+    await expect(
+      app.as(U.layla.id, DEMO.org, (q) =>
+        insertInvite(q, U.layla.id, { email: 'member.rep@qamar-health.example', orgRole: 'member', projectId: DEMO.project, projectRole: 'client_rep', partyId: DEMO.partyClient }),
+      ),
+    ).rejects.toThrow(/violates check constraint/);
+  });
+
+  it('only an owner or administrator raises an organisation role through an invitation', async () => {
+    const auth = await Conn.open('auth');
+    const owner = await Conn.open('owner');
+    const person = '01a230a0-0000-7000-8000-00000000fffe';
+    const email = 'outside.auditor@example.test';
+    const project = '01a230a0-0000-7000-8000-0000000000b3';
+    const party = '01a230a0-0000-7000-8000-0000000000b4';
+    try {
+      // An outside auditor, a guest of the organisation, observes the demo project. Hana manages a
+      // second project, and Maha is an administrator.
+      await auth.commitAs(null, null, (q) => q('select app.register_app_user($1, $2, $3, true)', [person, email, 'Outside Auditor']));
+      const [byManager, byAdmin] = await owner.commitAs(null, null, async (q) => {
+        await q("insert into membership (id, org_id, user_id, role) values (app.uuidv7(), $1, $2, 'guest')", [DEMO.org, person]);
+        await q("insert into project (id, org_id, name, code) values ($1, $2, 'Second project', 'SEC')", [project, DEMO.org]);
+        await q("insert into party (id, org_id, project_id, name, kind) values ($1, $2, $3, 'Sarab Systems', 'internal')", [party, DEMO.org, project]);
+        await q("insert into project_member (id, org_id, project_id, user_id, role, party_id) values (app.uuidv7(), $1, $2, $3, 'manager', $4)", [DEMO.org, project, U.hana.id, party]);
+        const invite = async (inviter: string) =>
+          (
+            await q(
+              `insert into invitation (id, org_id, email, org_role, project_id, project_role, party_id, invited_by, expires_at)
+               values (app.uuidv7(), $1, $2, 'member', $3, 'team', $4, $5, now() + interval '14 days') returning id`,
+              [DEMO.org, email, project, party, inviter],
+            )
+          )[0]!.id as string;
+        return [await invite(U.hana.id), await invite(U.maha.id)];
+      });
+      const roleAfter = (id: string) =>
+        app.as(person, null, async (q) => {
+          await q('select app.accept_invitation($1)', [id]);
+          return (await q('select role from membership where org_id = $1 and user_id = $2', [DEMO.org, person]))[0]!.role as string;
+        });
+      // The project manager's invitation adds the auditor to the project and leaves them a guest.
+      expect(await roleAfter(byManager)).toBe('guest');
+      // The administrator's raises them to member.
+      expect(await roleAfter(byAdmin)).toBe('member');
+    } finally {
+      await owner.commitAs(null, null, async (q) => {
+        await q('delete from project where id = $1', [project]);
+        await q('delete from invitation where email = $1', [email]);
+        await q('delete from membership where user_id = $1', [person]);
+        await q('delete from app_user where id = $1', [person]);
+      });
+      await owner.close();
+      await auth.close();
+    }
+  });
 });
 
 describe('function privileges', () => {

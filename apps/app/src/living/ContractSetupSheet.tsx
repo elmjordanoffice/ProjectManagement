@@ -117,7 +117,7 @@ function SetupSummary({ data }: { data: ContractSetup }) {
               </>
             ) : (
               <Text variant="body" tone="muted">
-                {c.feeNone}
+                {c.feeNoneChosen}
               </Text>
             )}
           </Part>
@@ -137,7 +137,7 @@ function SetupSummary({ data }: { data: ContractSetup }) {
               </>
             ) : (
               <Text variant="body" tone="muted">
-                {c.paymentNone}
+                {c.paymentNoneChosen}
               </Text>
             )}
           </Part>

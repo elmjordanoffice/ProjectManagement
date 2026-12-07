@@ -6,7 +6,7 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useQueries } from '@tanstack/react-query';
-import { interpolate } from '@almodeer/i18n';
+import { formatNumber, interpolate } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useDocuments } from '../screens/hooks';
@@ -16,10 +16,7 @@ import { Button, EmptyState, ErrorState, Press, RadioGroup, Sheet, Skeleton, Tag
 import { ScrollIcon } from '../ui/icons';
 import { livingErrorText, type Proposal } from './data';
 import { ProposalNotes, RuleEditor } from './RuleSheet';
-import { formFromRule, sentencesOf } from './rules';
-
-/** How many passages the picker lists at once; the filter narrows a long contract. */
-const SHOWN = 40;
+import { formFromRule, passagesFor, retryFailed, sentencesOf } from './rules';
 
 interface PickedPassage {
   id: string;
@@ -63,7 +60,7 @@ export function ClauseRuleSheet({ onClose }: { onClose: () => void }) {
       <RuleEditor
         title={interpolate(t.m.dates.rule.clauseTitle, { clause: reading.clause ?? t.m.dates.clause.opening })}
         description={t.m.dates.rule.shared}
-        initial={formFromRule({ mode: p.mode, offset: p.offset, every: p.every, event: p.event, owedBy: 'other' })}
+        initial={formFromRule({ mode: p.mode, offset: p.offset, every: p.every, event: p.event })}
         base={{ source: 'clause', factId: null }}
         citation={{ passageId: passage.id, quote: reading.quote }}
         top={
@@ -146,8 +143,7 @@ function PassagePicker({ onPick }: { onPick: (p: PickedPassage) => void }) {
       ),
     [docs],
   );
-  const needle = filter.trim().toLowerCase();
-  const shown = all.filter((p) => !needle || (p.clauseRef ?? '').toLowerCase().startsWith(needle) || p.text.toLowerCase().includes(needle) || (p.heading ?? '').toLowerCase().includes(needle));
+  const { shown, matched } = passagesFor(all, filter);
 
   if (loading) {
     return (
@@ -158,7 +154,7 @@ function PassagePicker({ onPick }: { onPick: (p: PickedPassage) => void }) {
       </View>
     );
   }
-  if (failed) return <ErrorState onRetry={() => void documents.refetch()} />;
+  if (failed) return <ErrorState onRetry={() => retryFailed([documents, ...docs])} />;
   if (all.length === 0) return <EmptyState icon={ScrollIcon} title={c.chooseClause} body={c.noPassages} />;
   return (
     <View style={{ gap: space[3] }}>
@@ -172,7 +168,7 @@ function PassagePicker({ onPick }: { onPick: (p: PickedPassage) => void }) {
         </Text>
       ) : (
         <View role="list" style={{ gap: 2 }}>
-          {shown.slice(0, SHOWN).map((p) => {
+          {shown.map((p) => {
             const where = p.clauseRef ? interpolate(t.m.documents.clause, { ref: p.clauseRef }) : c.opening;
             const first = (p.heading ? `${p.heading} · ` : '') + p.text.replace(/\s+/g, ' ').slice(0, 140);
             return (
@@ -206,6 +202,11 @@ function PassagePicker({ onPick }: { onPick: (p: PickedPassage) => void }) {
           })}
         </View>
       )}
+      {matched > shown.length ? (
+        <Text variant="footnote" tone="muted">
+          {interpolate(c.more, { shown: formatNumber(t.locale, shown.length), count: formatNumber(t.locale, matched) })}
+        </Text>
+      ) : null}
     </View>
   );
 }

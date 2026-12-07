@@ -237,8 +237,8 @@ function contractShots(): Shot[] {
       await expect(p.getByRole('heading', { level: 2, name: ar ? 'الحالة' : 'Status' })).toBeVisible();
     }),
     shot('mark-sent', withSignatureRequest('approved', (id) => `/documents/outgoing/${id}`), async (p, ar) => {
-      await p.getByRole('button', { name: ar ? 'سِمه بأنه أُرسل' : 'Mark as sent' }).click();
-      await expect(p.getByRole('dialog', { name: ar ? /^وسم .+ بأنه أُرسل$/ : /^Mark .+ as sent$/ })).toBeVisible();
+      await p.getByRole('button', { name: ar ? 'تعليمه مُرسَلًا' : 'Mark as sent' }).click();
+      await expect(p.getByRole('dialog', { name: ar ? /^تعليم .+ مُرسَلًا$/ : /^Mark .+ as sent$/ })).toBeVisible();
     }),
     shot('deputy-log', '/overview', async (p, ar) => {
       await h1(p, 'Overview', 'نظرة عامة', ar);

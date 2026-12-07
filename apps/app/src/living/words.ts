@@ -3,7 +3,7 @@
  * on a day the project does not work; a disputed date with every candidate and its clause; where a
  * date comes from; and a rule as a sentence. Everything here only words what code computed.
  */
-import type { CalendarRow, DueRule, Occurrence, Offset, SourceLabel } from '@almodeer/domain';
+import { weekdayOf, type CalendarRow, type DueRule, type Occurrence, type Offset, type SourceLabel } from '@almodeer/domain';
 import { formatDate, formatMoneyMinor, intlTag, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 
 /** A calendar date as words with its weekday: "Wednesday 24 March 2027". */
@@ -73,8 +73,7 @@ export function occurrenceWords(locale: Locale, m: Messages, o: Pick<Occurrence,
 
 /** "(a Saturday, not a working day)". */
 export function nonWorkingWords(locale: Locale, m: Messages, iso: string): string {
-  const weekday = new Date(`${iso}T00:00:00Z`).getUTCDay();
-  return interpolate(m.dates.nonWorking, { weekday: weekdayName(locale, weekday) });
+  return interpolate(m.dates.nonWorking, { weekday: weekdayName(locale, weekdayOf(iso)) });
 }
 
 /**

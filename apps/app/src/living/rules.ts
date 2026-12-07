@@ -1,8 +1,9 @@
 /**
  * The rule sheet's form, kept as the manager types it, and its translation into the rule the
  * server confirms (docs/living-plans.md 4.2). A field code could not read stays empty for the
- * manager; nothing is filled in by guessing. Also: the sentences of a clause, for choosing the one
- * that sets a time limit, and the Overview's next step on contract dates and money.
+ * manager; nothing is filled in by guessing. Also: the clause picker's passages and its retry, the
+ * sentences of a clause, for choosing the one that sets a time limit, and the Overview's next step
+ * on contract dates and money.
  */
 import {
   MAX_EVERY,
@@ -27,16 +28,16 @@ export type AnchorKind = DueAnchor['kind'];
 export interface RuleForm {
   mode: DueMode | null;
   label: string;
-  owedBy: Side;
+  owedBy: Side | null;
   offsetN: string;
-  unit: DueUnit;
-  direction: DueDirection;
+  unit: DueUnit | null;
+  direction: DueDirection | null;
   anchorKind: AnchorKind | null;
   anchorFactId: string | null;
   anchorTaskId: string | null;
   anchorOn: string;
   everyN: string;
-  everyUnit: 'weeks' | 'months';
+  everyUnit: 'weeks' | 'months' | null;
   firstOn: string;
   untilOn: string;
   event: DueEvent | null;
@@ -51,16 +52,16 @@ export function formFromRule(rule: Partial<DueRule>, fallbackLabel = ''): RuleFo
   return {
     mode: rule.mode ?? null,
     label: rule.label ?? fallbackLabel,
-    owedBy: rule.owedBy ?? 'other',
+    owedBy: rule.owedBy ?? null,
     offsetN: rule.offset ? String(rule.offset.n) : '',
-    unit: rule.offset?.unit ?? 'calendar_days',
-    direction: rule.offset?.direction ?? 'after',
+    unit: rule.offset?.unit ?? null,
+    direction: rule.offset?.direction ?? null,
     anchorKind: a?.kind ?? null,
     anchorFactId: a?.kind === 'fact' ? a.link.id : null,
     anchorTaskId: a?.kind === 'task_start' || a?.kind === 'task_finish' ? a.taskId : null,
     anchorOn: a?.kind === 'date' ? a.on : '',
     everyN: rule.every ? String(rule.every.n) : '',
-    everyUnit: rule.every?.unit ?? 'weeks',
+    everyUnit: rule.every?.unit ?? null,
     firstOn: rule.firstOn ?? '',
     untilOn: rule.untilOn ?? '',
     event: rule.event ?? null,
@@ -70,7 +71,22 @@ export function formFromRule(rule: Partial<DueRule>, fallbackLabel = ''): RuleFo
   };
 }
 
-export type RuleProblem = 'label' | 'mode' | 'offset' | 'hours' | 'anchor' | 'anchorDate' | 'firstOn' | 'untilOn' | 'every' | 'event' | 'silenceClause';
+export type RuleProblem =
+  | 'label'
+  | 'owedBy'
+  | 'mode'
+  | 'offset'
+  | 'unit'
+  | 'hours'
+  | 'direction'
+  | 'anchor'
+  | 'anchorDate'
+  | 'firstOn'
+  | 'untilOn'
+  | 'every'
+  | 'everyUnit'
+  | 'event'
+  | 'silenceClause';
 
 function wholeNumber(text: string, max: number, min = 0): number | null {
   const plain = westernDigits(text.trim());
@@ -86,9 +102,12 @@ function wholeNumber(text: string, max: number, min = 0): number | null {
 export function ruleFromForm(form: RuleForm, base: { source: DueRuleSource; factId: string | null }): { ok: true; rule: RuleInput } | { ok: false; problem: RuleProblem } {
   const label = form.label.trim();
   if (!label) return { ok: false, problem: 'label' };
+  // Who owes it, the unit, the direction and the rhythm are chosen like the kind of date: none is assumed.
+  const { owedBy, unit, direction } = form;
+  if (!owedBy) return { ok: false, problem: 'owedBy' };
   const common = {
     label,
-    owedBy: form.owedBy,
+    owedBy,
     source: base.source,
     factId: base.factId,
     anchor: null,
@@ -110,6 +129,7 @@ export function ruleFromForm(form: RuleForm, base: { source: DueRuleSource; fact
     case 'repeats': {
       const n = wholeNumber(form.everyN, MAX_EVERY, 1);
       if (n === null) return { ok: false, problem: 'every' };
+      if (!form.everyUnit) return { ok: false, problem: 'everyUnit' };
       const firstOn = parseDay(form.firstOn);
       if (!firstOn) return { ok: false, problem: 'firstOn' };
       let untilOn: string | null = null;
@@ -123,6 +143,7 @@ export function ruleFromForm(form: RuleForm, base: { source: DueRuleSource; fact
       if (!form.event) return { ok: false, problem: 'event' };
       const n = wholeNumber(form.offsetN, MAX_OFFSET);
       if (n === null) return { ok: false, problem: 'offset' };
+      if (!unit) return { ok: false, problem: 'unit' };
       const silent = form.event === 'delivery' && form.onSilence === 'deemed_accepted';
       if (silent && !form.silenceFactId) return { ok: false, problem: 'silenceClause' };
       return {
@@ -132,17 +153,19 @@ export function ruleFromForm(form: RuleForm, base: { source: DueRuleSource; fact
           mode: 'on_event',
           event: form.event,
           // An event's time limit always runs after it.
-          offset: { n, unit: form.unit, direction: 'after' },
+          offset: { n, unit, direction: 'after' },
           onSilence: silent ? 'deemed_accepted' : 'nothing',
           silenceFactId: silent ? form.silenceFactId : null,
         },
       };
     }
     case 'once': {
-      if (form.unit === 'hours') return { ok: false, problem: 'hours' };
+      if (unit === 'hours') return { ok: false, problem: 'hours' };
       // An empty offset is not "on the day": the manager types 0 for that, so no number is assumed.
       const n = wholeNumber(form.offsetN, MAX_OFFSET);
       if (n === null) return { ok: false, problem: 'offset' };
+      if (!unit) return { ok: false, problem: 'unit' };
+      if (!direction) return { ok: false, problem: 'direction' };
       let anchor: RuleInput['anchor'];
       if (form.anchorKind === 'fact' && form.anchorFactId) anchor = { kind: 'fact', factId: form.anchorFactId };
       else if ((form.anchorKind === 'task_start' || form.anchorKind === 'task_finish') && form.anchorTaskId) anchor = { kind: form.anchorKind, taskId: form.anchorTaskId };
@@ -151,18 +174,18 @@ export function ruleFromForm(form: RuleForm, base: { source: DueRuleSource; fact
         if (!on) return { ok: false, problem: 'anchorDate' };
         anchor = { kind: 'date', on };
       } else return { ok: false, problem: 'anchor' };
-      return { ok: true, rule: { ...common, mode: 'once', anchor, offset: { n, unit: form.unit, direction: form.direction } } };
+      return { ok: true, rule: { ...common, mode: 'once', anchor, offset: { n, unit, direction } } };
     }
   }
 }
 
 /**
- * The rule the live preview computes dates for. Its label plays no part in when the dates fall, so a
- * label not typed yet does not hold the preview back; confirming still asks for one. The stand-in is
- * the sheet's own title and is never saved.
+ * The rule the live preview computes dates for. Its label and who owes it play no part in when the
+ * dates fall, so neither holds the preview back while still empty; confirming still asks for both.
+ * The stand-ins (the sheet's own title, and "another party") are never saved.
  */
 export function previewFromForm(form: RuleForm, base: { source: DueRuleSource; factId: string | null }, standIn: string): ReturnType<typeof ruleFromForm> {
-  return ruleFromForm({ ...form, label: form.label.trim() || standIn }, base);
+  return ruleFromForm({ ...form, label: form.label.trim() || standIn, owedBy: form.owedBy ?? 'other' }, base);
 }
 
 /**
@@ -176,6 +199,32 @@ export function markTarget(row: Pick<CalendarRow, 'source' | 'rule' | 'occurrenc
   const on = row.occurrence?.on;
   if (!rule || !on || row.occurrence?.ruleId !== rule.id) return null;
   return { rule, on };
+}
+
+/** How many passages the clause picker lists at once; the filter narrows a long contract. */
+export const PASSAGES_SHOWN = 40;
+
+/**
+ * The passages the clause picker lists for what the manager typed in its filter: those whose clause
+ * number starts with it, or whose text or heading holds it, at most `max` of them. `matched` counts
+ * them all, so the list can say how to reach the ones it leaves out.
+ */
+export function passagesFor<P extends { clauseRef: string | null; heading: string | null; text: string }>(
+  all: readonly P[],
+  filter: string,
+  max = PASSAGES_SHOWN,
+): { shown: P[]; matched: number } {
+  const needle = filter.trim().toLowerCase();
+  const matching = all.filter((p) => !needle || (p.clauseRef ?? '').toLowerCase().startsWith(needle) || p.text.toLowerCase().includes(needle) || (p.heading ?? '').toLowerCase().includes(needle));
+  return { shown: matching.slice(0, max), matched: matching.length };
+}
+
+/**
+ * Retry in the clause picker: every query that failed is asked again, the list of documents or the
+ * passages of one document, so Retry clears whichever error is showing.
+ */
+export function retryFailed(queries: readonly { isError: boolean; refetch: () => unknown }[]): void {
+  for (const q of queries) if (q.isError) void q.refetch();
 }
 
 /**

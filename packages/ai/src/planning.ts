@@ -366,21 +366,25 @@ class Builder {
     readonly newId: () => string,
   ) {}
 
-  /** The parts every entry of Deputy's has. Its reason is checked with its text: the manager reads both beside the same sources. */
-  base(texts: string[], refNumbers: readonly string[], why: string) {
+  /**
+   * The parts every entry of Deputy's has. Its reason is checked with its text: the manager reads both beside the same sources.
+   * `entry`: whether it counts as an entry kept, for the log of what Deputy did.
+   */
+  base(texts: string[], refNumbers: readonly string[], why: string, entry = true) {
     const resolved = resolveRefs(refNumbers, this.rendered);
     this.stats.droppedRefs += resolved.unknown;
     const reason = oneLine(why);
     const kept = reason ? clip(reason, LIMITS.why) : null;
     const check = unsupported(kept ? [...texts, kept] : texts, resolved.sources) ? ('number_not_in_sources' as const) : null;
     if (check) this.stats.checked++;
-    this.stats.entries++;
+    if (entry) this.stats.entries++;
     return { origin: 'deputy' as const, refs: resolved.refs, why: kept, check };
   }
 
   text(out: z.infer<typeof TextOut>): TextSection {
     const text = clip(out.text.trim(), LIMITS.text);
-    return { block: 'text', text, ...this.base([text], out.refs, out.why) };
+    // A section Deputy left empty holds no entry, so the log does not count it as kept.
+    return { block: 'text', text, ...this.base([text], out.refs, out.why, text !== '') };
   }
 
   list(out: z.infer<typeof ListOut>): SectionValue {
@@ -521,7 +525,12 @@ export interface PlanningResult<T> {
   usage: Usage;
   model: string;
   replayed: boolean;
-  /** How many parts of the answer were kept, and how many were dropped because they were empty, too many or named nothing (for the log of what Deputy did). */
+  /**
+   * How many parts of the answer were kept and how many were left out, for the log of what Deputy
+   * did. For a drafted plan, what is left out is the references and people that named nothing; for
+   * the second opinion and the kickoff outline, it is the points or slides that were empty or over
+   * the limit.
+   */
   kept: number;
   dropped: number;
 }

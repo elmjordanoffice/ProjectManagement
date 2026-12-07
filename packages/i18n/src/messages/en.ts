@@ -6,6 +6,8 @@ const plural = (p: Plural): Plural => p;
 export const en = {
   common: {
     appName: 'Almodeer',
+    /** Under an empty date field: the forms it reads. */
+    dateHint: 'For example 24 March 2027 or 2027-03-24',
     tagline: 'Every project needs a manager.',
     cancel: 'Cancel',
     close: 'Close',
@@ -223,8 +225,8 @@ export const en = {
     draftingPlansWhy: 'Deputy is drafting the plans.',
     setDates: 'Set the contract’s dates',
     setDatesWhy: plural({
-      one: '1 confirmed fact from the contract has no place on the calendar yet.',
-      other: '{count} confirmed facts from the contract have no place on the calendar yet.',
+      one: '1 date from the contract has no place on the calendar yet.',
+      other: '{count} dates from the contract have no place on the calendar yet.',
     }),
     approveDocument: 'Approve {title}',
     approveDocumentWhy: '{title} is composed from the contract and waits for your approval.',
@@ -480,7 +482,7 @@ export const en = {
     willMissHint: 'Decide on a new date, a change to the plan, or accepting the slip.',
     people: plural({ one: '1 person to talk to', other: '{count} people to talk to' }),
     datesToSet: plural({ one: '1 date to set', other: '{count} dates to set' }),
-    datesToSetHint: 'Confirmed facts from the contract with no place on the calendar.',
+    datesToSetHint: 'Confirmed obligations and deliverables with no rule yet, and rules that can’t be dated.',
     documentsToApprove: plural({ one: '1 document to approve', other: '{count} documents to approve' }),
     unanswered: plural({ one: '1 delivery the client did not answer in time', other: '{count} deliveries the client did not answer in time' }),
     unansweredHint: 'Open the milestone to record the answer, or to count it as accepted under the contract.',
@@ -2123,9 +2125,9 @@ export const en = {
       couldNotRead: 'Almodeer could not read this part:',
       conflicts: {
         word_digit_mismatch: 'The words and the digits give different numbers, so no number is proposed. Enter it yourself.',
-        notice_period_differs: 'The notice period ({days} days) and the due rule give different numbers, so nothing is proposed. Enter it yourself.',
+        notice_period_differs: 'The notice period and the due rule give different numbers of days (the notice period: {days}), so nothing is proposed. Enter it yourself.',
       },
-      noticeMatches: 'The notice period ({days} days) agrees with this.',
+      noticeMatches: 'The notice period gives the same number of days as this rule: {days}.',
       preview: 'Next dates',
       previewNone: 'No date yet. Fill in what it counts from.',
       previewMode: 'Choose the kind of date to see its next dates.',
@@ -2138,14 +2140,18 @@ export const en = {
       shared: 'The manager or the co-manager confirms dates. Nothing reaches the calendar until then.',
       errors: {
         label: 'Say what is due.',
+        owedBy: 'Choose who owes it.',
         mode: 'Choose the kind of date.',
         offset: 'Enter a whole number, from 0 to 3,650.',
+        unit: 'Choose what it is counted in.',
         hours: 'Hours apply only to dates that run from an event.',
+        direction: 'Choose before or after.',
         anchor: 'Choose what it counts from.',
         anchorDate: 'Enter a date such as 24 March 2027.',
         firstOn: 'Enter the first date.',
         untilOn: 'The last date can’t be before the first.',
         every: 'Enter how often it repeats, from 1 to 52.',
+        everyUnit: 'Choose weeks or months.',
         event: 'Choose the event.',
         silenceClause: 'Choose the clause that says silence counts as accepted.',
       },
@@ -2157,6 +2163,7 @@ export const en = {
       filter: 'Filter by clause number or words',
       noPassages: 'No readable passages yet. Read the contract first.',
       noMatch: 'No clause matches.',
+      more: 'Showing the first {shown} of {count}. To find another, type its clause number or some of its words in the filter.',
       opening: 'Opening text',
       chooseSentence: 'Select the sentence that sets the time',
       otherClause: 'Choose another clause',
@@ -2167,7 +2174,7 @@ export const en = {
   /** "About the contract" (docs/living-plans.md 4.5): confirmed once by the project manager. */
   contractSetup: {
     title: 'About the contract',
-    intro: 'Code finds every candidate in the contract and lists it with its quote. You choose; nothing is chosen for you.',
+    intro: 'Almodeer finds every candidate in the contract and lists it with its quote. You choose; nothing is chosen for you.',
     readOnly: 'The project manager confirms these. You can read them.',
     notConfirmed: 'Not confirmed yet.',
     confirmFirst: 'Confirm what the contract says about the client, the fee, VAT and the payment period, so payment requests can be composed.',
@@ -2178,6 +2185,8 @@ export const en = {
     feeHint: 'Every amount next to a currency in the contract, with its sentence.',
     noFee: 'No amount next to a currency was found in the contract.',
     feeNone: 'None of these is the fee',
+    /** The confirmed setup's fee when the manager chose none of the amounts found. */
+    feeNoneChosen: 'No fee chosen from the contract',
     vat: 'VAT',
     vatHint: 'Where the contract says whether VAT is in the price.',
     vatNotStated: 'The contract doesn’t say',
@@ -2188,6 +2197,8 @@ export const en = {
     paymentWorkingDays: plural({ one: '1 working day to pay', other: '{count} working days to pay' }),
     noPayment: 'No confirmed payment term gives days to pay.',
     paymentNone: 'None of these',
+    /** The confirmed setup's payment period when the manager chose none of the payment terms. */
+    paymentNoneChosen: 'No payment period chosen from the contract',
     paymentChanged: 'This payment term changed in the latest reading. Check it again.',
     paymentGone: 'This payment term is no longer confirmed. Choose the payment period again.',
     inDocument: '{clause} · {document}',
@@ -2285,6 +2296,11 @@ export const en = {
   outgoing: {
     views: { sources: 'Sources', outgoing: 'Outgoing', sent: 'Sent' },
     viewsLabel: 'Show',
+    /** The Documents page's subtitle on the Outgoing and Sent views. */
+    intros: {
+      outgoing: 'Payment requests and other documents composed from the contract, to approve and then send by email.',
+      sent: 'Documents the project manager sent and shared with you.',
+    },
     statuses: { draft: 'Draft', approved: 'Approved', sent: 'Sent', cancelled: 'Cancelled' },
     groups: { draft: 'Drafts', approved: 'Approved, not sent yet', sent: 'Sent', cancelled: 'Cancelled' },
     sentOn: 'Sent on {date}',
@@ -2329,6 +2345,8 @@ export const en = {
     method: 'Which figure the request uses',
     methodBody: 'The payment term gives a percentage and an amount that disagree. Only the project manager chooses.',
     methods: { percentage: 'The percentage', amount: 'The amount' },
+    /** Each choice with the figure it puts on the request. */
+    methodChoices: { percentage: '{percent} of the total fee: {amount}', amount: 'The amount the payment term states: {amount}' },
     evidenceChanged: 'A fact this relies on changed. Check it again.',
     approvalStale: 'The document changed after it was approved. Approve it again before it is copied, downloaded or marked as sent.',
     documentLanguage: 'Show it in',
@@ -2371,7 +2389,7 @@ export const en = {
   /** Payment requests prepared by hand, and why one could not be composed (docs/living-plans.md 6.2, 6.3). */
   payment: {
     prepareTitle: 'Prepare the payment request for {label}',
-    prepareBody: 'Enter the day the event happened, with a note saying what happened. Code never works this day out.',
+    prepareBody: 'Enter the day the event happened, with a note saying what happened. Almodeer never works this day out.',
     happenedOn: 'It happened on',
     note: 'What happened',
     noteNeeded: 'Say what happened.',

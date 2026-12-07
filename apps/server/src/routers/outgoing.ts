@@ -15,7 +15,7 @@ import { EXPORT_FORMATS, signLink } from '../exports/links';
 import { layoutOutgoing, outgoingText } from '../living/export';
 import { currentFacts, factById, linkFrom, projectCalendar, todayOf, type LiveFact } from '../living/load';
 import { approvalDay, approvalMatches, readOutgoing, readShared, sharedSource, sourceFor, type OutgoingRow } from '../living/outgoing';
-import { composeFromAcceptance, composeFromEvent, instalmentClaimed, recompose } from '../living/payments';
+import { composeFromAcceptance, composeFromEvent, instalmentClaimed, methodChoiceFor, recompose } from '../living/payments';
 import { refreshLinks } from '../living/prepare';
 
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
@@ -167,6 +167,8 @@ export const outgoingRouter = router({
         doc: layoutOutgoing(source, input.language ?? row.language),
         sources: sourceStates(row, facts),
         method: row.content.basis.method,
+        // A percentage and an amount that disagree: both figures, and the project manager's choice if they made one.
+        methodChoice: row.status === 'draft' ? await methodChoiceFor(tx, row, facts) : null,
         note: row.content.note,
         actions: actionsFor(row, await isProjectManager(tx, row.project_id)),
         version: row.version,
@@ -200,7 +202,8 @@ export const outgoingRouter = router({
         if (input.patch.method) await requireProjectManager(tx, row.project_id);
         let content = { ...row.content, note: input.patch.note ?? row.content.note };
         let trigger = linkFrom(row, 'trigger')!;
-        if (input.patch.method && input.patch.method !== row.content.basis.method) {
+        // Composed even when it names the method the draft already uses: that method may be one code worked out.
+        if (input.patch.method) {
           const again = await recompose(tx, row, await currentFacts(tx, row.project_id), { method: input.patch.method, note: content.note });
           if (!again.ok) return { ok: false as const, problem: again.problem };
           content = again.content;
@@ -210,14 +213,14 @@ export const outgoingRouter = router({
           await tx.execute<{ version: number }>(sql`
             update outgoing set title = ${input.patch.title ?? row.title}, content = ${JSON.stringify(content)}::jsonb,
               trigger_fact_id = ${trigger.id}, trigger_fact_key = ${trigger.key}, trigger_fact_hash = ${trigger.hash}, trigger_fact_label = ${trigger.label},
-              updated_at = now(), version = version + 1
+              method_choice = coalesce(${input.patch.method ?? null}, method_choice), updated_at = now(), version = version + 1
             where id = ${row.id} and version = ${input.version} and status = 'draft' returning version`)
         ).rows;
         return { ok: true as const, version: await expectUpdated(tx, rows, 'outgoing', row.id) };
       }),
     ),
 
-  /** Composes a draft again from the contract as it stands now, keeping its note and method. */
+  /** Composes a draft again from the contract as it stands now, keeping its note and the project manager's choice of method. */
   composeAgain: orgProcedure.input(rowInput).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const row = await mustRead(tx, input.id);

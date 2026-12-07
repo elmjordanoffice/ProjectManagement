@@ -1,20 +1,34 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CalendarRow, DueRule } from '@almodeer/domain';
-import { formFromRule, livingNext, markTarget, previewFromForm, ruleFromForm, sentencesOf, type RuleForm } from './rules';
+import { formFromRule, livingNext, markTarget, PASSAGES_SHOWN, passagesFor, previewFromForm, retryFailed, ruleFromForm, sentencesOf, type RuleForm } from './rules';
 
 const FACT = '00000000-0000-4000-8000-000000000001';
 const TASK = '00000000-0000-4000-8000-000000000002';
 const CLAUSE = '00000000-0000-4000-8000-000000000003';
 const base = { source: 'fact' as const, factId: FACT };
 
+/** A form with the choices the manager makes on every rule already made, unless a test says otherwise. */
 function form(extra: Partial<RuleForm>): RuleForm {
-  return { ...formFromRule({}, 'Final report'), ...extra };
+  return { ...formFromRule({}, 'Final report'), owedBy: 'supplier', unit: 'calendar_days', direction: 'after', everyUnit: 'weeks', ...extra };
 }
 
 describe('the rule form', () => {
   it('starts empty where the rule says nothing', () => {
     const f = formFromRule({}, 'Monthly report');
-    expect(f).toMatchObject({ mode: null, label: 'Monthly report', owedBy: 'other', offsetN: '', anchorKind: null, firstOn: '', event: null, onSilence: 'nothing', remindDays: 5 });
+    expect(f).toMatchObject({
+      mode: null,
+      label: 'Monthly report',
+      owedBy: null,
+      offsetN: '',
+      unit: null,
+      direction: null,
+      anchorKind: null,
+      everyUnit: null,
+      firstOn: '',
+      event: null,
+      onSilence: 'nothing',
+      remindDays: 5,
+    });
   });
 
   it('reads back a confirmed rule', () => {
@@ -39,6 +53,23 @@ describe('the rule sent for confirming', () => {
 
   it('asks for the kind of date when code could not read one', () => {
     expect(ruleFromForm(form({ mode: null }), base)).toEqual({ ok: false, problem: 'mode' });
+  });
+
+  it('asks who owes it, and what the time is counted in, when nothing read says', () => {
+    // A clause read as a time limit after a request, with no number: the rest is the manager's to choose.
+    const read: RuleForm = { ...formFromRule({ mode: 'on_event', event: 'request' }), label: 'Assess a requested change', offsetN: '14' };
+    expect(ruleFromForm(read, { source: 'clause', factId: null })).toEqual({ ok: false, problem: 'owedBy' });
+    expect(ruleFromForm({ ...read, owedBy: 'supplier' }, { source: 'clause', factId: null })).toEqual({ ok: false, problem: 'unit' });
+    const chosen = ruleFromForm({ ...read, owedBy: 'supplier', unit: 'working_days' }, { source: 'clause', factId: null });
+    expect(chosen.ok && chosen.rule).toMatchObject({ owedBy: 'supplier', offset: { n: 14, unit: 'working_days', direction: 'after' } });
+  });
+
+  it('asks before or after, and weeks or months, rather than assuming either', () => {
+    const once: RuleForm = { ...formFromRule({ mode: 'once' }, 'Handover'), owedBy: 'supplier', offsetN: '14', unit: 'calendar_days', anchorKind: 'fact', anchorFactId: FACT };
+    expect(ruleFromForm(once, base)).toEqual({ ok: false, problem: 'direction' });
+    expect(ruleFromForm({ ...once, unit: null }, base)).toEqual({ ok: false, problem: 'unit' });
+    const repeats: RuleForm = { ...formFromRule({ mode: 'repeats' }, 'Progress report'), owedBy: 'supplier', everyN: '2', firstOn: '2027-03-11' };
+    expect(ruleFromForm(repeats, base)).toEqual({ ok: false, problem: 'everyUnit' });
   });
 
   it('sends a duty with no date without a time limit', () => {
@@ -110,6 +141,12 @@ describe('the live preview', () => {
     expect(ruleFromForm(timing, base)).toEqual({ ok: false, problem: 'label' });
   });
 
+  it('computes dates before who owes it is chosen, and confirming still asks', () => {
+    const timing: RuleForm = { ...formFromRule({ mode: 'once', offset: { n: 45, unit: 'calendar_days', direction: 'after' } }, 'Design report'), anchorKind: 'fact', anchorFactId: FACT };
+    expect(previewFromForm(timing, base, 'Sheet title').ok).toBe(true);
+    expect(ruleFromForm(timing, base)).toEqual({ ok: false, problem: 'owedBy' });
+  });
+
   it('keeps the label typed, and waits for what the timing still needs', () => {
     const typed = previewFromForm(form({ label: 'Design report', mode: 'ongoing' }), base, 'Sheet title');
     expect(typed.ok && typed.rule.label).toBe('Design report');
@@ -139,6 +176,33 @@ describe('marking a date', () => {
     expect(markTarget(row({ occurrence: null }))).toBeNull();
     expect(markTarget(row({ occurrence: { ruleId: 'r2', on: '2027-01-17' } as never }))).toBeNull();
     expect(markTarget(row({ rule: null }))).toBeNull();
+  });
+});
+
+describe('the clause picker', () => {
+  // 44 passages, as many as the demo contract has, with Annex B's five last.
+  const clauses = Array.from({ length: 39 }, (_, i) => `${Math.floor(i / 3) + 1}.${(i % 3) + 1}`);
+  const passages = [...clauses, 'B.1', 'B.2', 'B.3', 'B.4', 'B.5'].map((clauseRef) => ({ clauseRef, heading: null, text: `Text of clause ${clauseRef}` }));
+
+  it('lists the first passages and counts every match, so the list can say the rest are found by typing', () => {
+    const all = passagesFor(passages, '');
+    expect(all.shown).toHaveLength(PASSAGES_SHOWN);
+    expect(all.matched).toBe(44);
+    expect(all.shown.map((p) => p.clauseRef)).not.toContain('B.2');
+    const annex = passagesFor(passages, 'b.');
+    expect(annex).toEqual({ shown: passages.slice(39), matched: 5 });
+    expect(passagesFor(passages, ' 7.')).toMatchObject({ matched: 3 });
+  });
+
+  it('retries every query that failed, the passages of a document as well as the list of documents', () => {
+    const query = (isError: boolean) => ({ isError, refetch: vi.fn() });
+    const documents = query(false);
+    const passagesOk = query(false);
+    const passagesFailed = query(true);
+    retryFailed([documents, passagesOk, passagesFailed]);
+    expect(passagesFailed.refetch).toHaveBeenCalledTimes(1);
+    expect(documents.refetch).not.toHaveBeenCalled();
+    expect(passagesOk.refetch).not.toHaveBeenCalled();
   });
 });
 

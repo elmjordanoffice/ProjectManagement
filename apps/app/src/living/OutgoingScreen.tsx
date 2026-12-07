@@ -47,6 +47,7 @@ import {
 import { ArrowLeftIcon, ArrowsClockwiseIcon, CopyIcon, DotsThreeIcon, DownloadSimpleIcon, PencilSimpleIcon, SealCheckIcon, TrashIcon } from '../ui/icons';
 import { dayProblemText, livingErrorText, useRefreshLiving, type ManagerPage, type OutgoingPage } from './data';
 import { MarkSentSheet } from './MarkSentSheet';
+import { methodOptions } from './PaymentEventSheet';
 import { fullDay, occurrenceWords } from './words';
 
 type Doc = OutgoingPage['doc'];
@@ -696,14 +697,17 @@ function EditSheet({ page, onClose }: { page: ManagerPage; onClose: () => void }
   const phone = t.layout === 'phone';
   const [title, setTitle] = useState(page.title);
   const [note, setNote] = useState(page.note ?? '');
-  const [method, setMethod] = useState(page.method);
-  const choosesMethod = page.actions.approve && page.method !== null;
+  // Offered only when the term's percentage and amount disagree, and nothing is picked for the
+  // project manager: the method a draft uses may be one code worked out, which is not their choice.
+  const choice = page.methodChoice;
+  const [method, setMethod] = useState<'percentage' | 'amount' | null>(choice?.chosen ?? null);
+  const choosesMethod = page.actions.approve && choice !== null;
   const save = useMutation({
     mutationFn: () =>
       client.outgoing.edit.mutate({
         id: page.id,
         version: page.version,
-        patch: { title: title.trim() || undefined, note: note.trim(), method: choosesMethod && method && method !== page.method ? method : undefined },
+        patch: { title: title.trim() || undefined, note: note.trim(), method: choosesMethod && method && method !== choice.chosen ? method : undefined },
       }),
     onSuccess: async (r) => {
       if (!r.ok) {
@@ -736,7 +740,7 @@ function EditSheet({ page, onClose }: { page: ManagerPage; onClose: () => void }
           <Text variant="footnote" tone="muted">
             {o.methodBody}
           </Text>
-          <RadioGroup label={o.method} value={method} options={(['percentage', 'amount'] as const).map((m) => ({ value: m, label: o.methods[m] }))} onChange={setMethod} />
+          <RadioGroup label={o.method} value={method} options={methodOptions(t, choice)} onChange={setMethod} />
         </View>
       ) : null}
     </Sheet>

@@ -109,7 +109,7 @@ export default function Sources() {
   if (view !== 'sources') {
     return (
       <View>
-        <PageHeader title={t.m.documents.title} subtitle={t.m.documents.intro} />
+        <PageHeader title={t.m.documents.title} subtitle={t.m.outgoing.intros[view]} />
         {views}
         <OutgoingList view={view} />
       </View>

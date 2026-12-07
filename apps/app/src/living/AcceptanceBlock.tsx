@@ -290,7 +290,7 @@ function DeliveryView({ data, delivery: d }: { data: ForTask; delivery: Delivery
       ) : null}
       <ConfirmDialog
         open={removing}
-        title={interpolate(a.removeTitle, { task: data.task.name })}
+        title={interpolate(a.removeTitle, { task: isolate(data.task.name) })}
         body={a.removeBody}
         confirmLabel={a.remove}
         destructive

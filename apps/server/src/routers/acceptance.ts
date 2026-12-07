@@ -6,6 +6,7 @@
  */
 import {
   acceptanceActions,
+  deemedDateProblem,
   isIsoDate,
   RECORDED_EVIDENCE,
   resolveFactLink,
@@ -23,7 +24,7 @@ import { orgProcedure, router } from '../trpc';
 import { citationsFor } from '../reading/shared';
 import { clauseOf, currentFacts, factById, linkFrom, projectCalendar, readRules, todayOf, toDueRule, type LiveFact } from '../living/load';
 import { composeFromAcceptance, instalmentClaimed, type ComposeOutcome } from '../living/payments';
-import { refreshLinks } from '../living/prepare';
+import { refreshLinks, reviewEndNow } from '../living/prepare';
 
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
 const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
@@ -117,6 +118,7 @@ export const acceptanceRouter = router({
       const isProjectManager = (await tx.execute<{ ok: boolean }>(sql`select app.is_project_manager(${task.project_id}) as ok`)).rows[0]?.ok ?? false;
       const now = await todayOf(tx, task.project_id, ctx.config.ALMODEER_TODAY);
       const facts = await currentFacts(tx, task.project_id);
+      const calendar = await projectCalendar(tx, task.project_id);
       const rules = (await readRules(tx, task.project_id))
         .filter((r) => r.status === 'active' && r.mode === 'on_event' && r.event_kind === 'delivery' && r.offset_unit !== 'hours')
         .map((r) => toDueRule(r, facts));
@@ -134,14 +136,16 @@ export const acceptanceRouter = router({
         const silence = rule?.onSilence === 'deemed_accepted' && rule.silence ? resolveFactLink(rule.silence, facts) : null;
         const silenceQuotes = silence?.fact ? ((await citationsFor(tx, 'contract_item', [silence.fact.id])).get(silence.fact.id) ?? []) : [];
         const pay = linkFrom(a, 'pay');
+        // As the calendar counts it, from the rule as it stands now.
+        const due = reviewEndNow(a, rules, calendar);
         delivery = {
           id: a.id,
           version: a.version,
           round: a.round,
           deliveredOn: a.delivered_on,
           reviewRuleId: a.review_rule_id,
-          reviewDue: a.review_due,
-          reviewState: reviewState({ status: a.status, reviewDue: a.review_due }, now),
+          reviewDue: due,
+          reviewState: reviewState({ status: a.status, reviewDue: due }, now),
           status: a.status,
           shared: a.shared_at !== null,
           acceptedOn: a.accepted_on,
@@ -157,7 +161,7 @@ export const acceptanceRouter = router({
           actions: acceptanceActions(
             {
               status: a.status,
-              reviewDue: a.review_due,
+              reviewDue: due,
               shared: a.shared_at !== null,
               frozen: request !== undefined && request.status !== 'draft',
               silenceCounts: silence?.state === 'current',
@@ -189,14 +193,17 @@ export const acceptanceRouter = router({
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
       const now = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      // Review ends as the calendar counts them, from the rules as they stand now.
+      const rules = (await readRules(tx, input.projectId)).map((r) => toDueRule(r, []));
+      const calendar = await projectCalendar(tx, input.projectId);
       const rows = (
         await tx.execute<{
           id: string; task_id: string; task_name: string; task_done: boolean; party_name: string; round: number; status: AcceptanceStatus;
-          delivered_on: string; review_due: string | null; accepted_on: string | null; deemed_on: string | null; shared: boolean;
+          delivered_on: string; review_rule_id: string | null; review_due: string | null; accepted_on: string | null; deemed_on: string | null; shared: boolean;
           request_id: string | null; request_sequence: number | null; request_status: string | null;
         }>(
           sql`select a.id, a.task_id, t.name as task_name, t.status = 'done' as task_done, pa.name as party_name, a.round, a.status,
-                     a.delivered_on::text, a.review_due::text, a.accepted_on::text, a.deemed_on::text, a.shared_at is not null as shared,
+                     a.delivered_on::text, a.review_rule_id, a.review_due::text, a.accepted_on::text, a.deemed_on::text, a.shared_at is not null as shared,
                      o.id as request_id, o.sequence as request_sequence, o.status::text as request_status
               from acceptance a
               join plan_task t on t.id = a.task_id
@@ -207,20 +214,23 @@ export const acceptanceRouter = router({
               order by a.delivered_on, a.id`,
         )
       ).rows;
-      const deliveries = rows.map((r) => ({
-        id: r.id,
-        task: { id: r.task_id, name: r.task_name, done: r.task_done },
-        partyName: r.party_name,
-        round: r.round,
-        status: r.status,
-        deliveredOn: r.delivered_on,
-        reviewDue: r.review_due,
-        reviewState: reviewState({ status: r.status, reviewDue: r.review_due }, now),
-        shared: r.shared,
-        acceptedOn: r.accepted_on,
-        deemedOn: r.deemed_on,
-        request: r.request_id ? { id: r.request_id, sequence: r.request_sequence!, status: r.request_status! } : null,
-      }));
+      const deliveries = rows.map((r) => {
+        const due = reviewEndNow(r, rules, calendar);
+        return {
+          id: r.id,
+          task: { id: r.task_id, name: r.task_name, done: r.task_done },
+          partyName: r.party_name,
+          round: r.round,
+          status: r.status,
+          deliveredOn: r.delivered_on,
+          reviewDue: due,
+          reviewState: reviewState({ status: r.status, reviewDue: due }, now),
+          shared: r.shared,
+          acceptedOn: r.accepted_on,
+          deemedOn: r.deemed_on,
+          request: r.request_id ? { id: r.request_id, sequence: r.request_sequence!, status: r.request_status! } : null,
+        };
+      });
       return {
         today: now,
         deliveries,
@@ -338,19 +348,26 @@ export const acceptanceRouter = router({
 
   /**
    * The project manager counts a silent client as having accepted, under the clause that says so,
-   * on a date after the review ended and no later than today. Code never picks the day.
+   * on a date after the review ended and no later than today. Code never picks the day. The review
+   * ends as the calendar shows it now, which is stored with the delivery for the database to check.
    */
   countAsAccepted: orgProcedure.input(rowInput.extend({ deemedOn: isoDate })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const a = await mustRead(tx, input.id);
       await requireProjectManager(tx, a.project_id);
+      if (a.status !== 'delivered') throw bad('alreadyAnswered');
       const facts = await currentFacts(tx, a.project_id);
+      // A new reading gives the clause a new id: the rule follows it first, so the database's check by id finds it.
+      await refreshLinks(tx, a.project_id, facts);
       const rule = a.review_rule_id ? (await readRules(tx, a.project_id, a.review_rule_id))[0] : undefined;
       const silence = rule ? linkFrom(rule, 'silence') : null;
       // The clause must still say what it said when the rule was confirmed.
       if (silence && resolveFactLink(silence, facts).state !== 'current') throw bad('evidenceChanged');
       const now = await todayOf(tx, a.project_id, ctx.config.ALMODEER_TODAY);
-      if (input.deemedOn > now) throw bad('dateInFuture');
+      const due = reviewEndNow(a, rule ? [toDueRule(rule, facts)] : [], await projectCalendar(tx, a.project_id));
+      if (due !== a.review_due) await tx.execute(sql`update acceptance set review_due = ${due}::date, updated_at = now() where id = ${a.id} and status = 'delivered'`);
+      const problem = due === null ? 'review_not_ended' : deemedDateProblem(input.deemedOn, due, now);
+      if (problem) throw bad(problem === 'after_today' ? 'dateInFuture' : 'reviewNotEnded');
       const version = (
         await tx.execute<{ v: number }>(sql`select app.record_deemed_acceptance(${a.id}, ${input.version}, ${input.deemedOn}::date, ${now}::date) as v`)
       ).rows[0]!.v;
