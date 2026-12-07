@@ -14,6 +14,7 @@ import { USERS, ensureReading, preparePlanSet, presetLook, signInAs } from './he
  * - the date: the server's today is pinned (ALMODEER_TODAY), and the browser's clock starts at the
  *   same day, as the Overview's greeting reads the hour;
  * - motion: reduced motion is asked for, animations are stopped and the text caret is hidden;
+ * - pictures: each is drawn again once it has decoded (redrawImages);
  * - the time zone and language of the browser (playwright.config.ts).
  *
  * The plans are the hand-written answers in fixtures/demo-plans.ts, served through the real
@@ -211,6 +212,24 @@ async function appFontsLoaded(page: Page) {
   return (await notLoaded()).asked;
 }
 
+/**
+ * Draws every picture on the page again once it has decoded. React Native for Web shows an image as
+ * a CSS background, and Chromium sometimes paints one while it is still decoding, a pixel lower or
+ * narrower than when it paints it decoded (the sign-in logo did so on about one load in three).
+ */
+async function redrawImages(page: Page) {
+  await page.evaluate(async () => {
+    const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    await Promise.all([...document.images].map((image) => image.decode().catch(() => undefined)));
+    const pictures = [...document.querySelectorAll<HTMLElement>('[style*="background-image"]')].filter((el) => el.style.backgroundImage.startsWith('url('));
+    const sources = pictures.map((el) => el.style.backgroundImage);
+    for (const el of pictures) el.style.backgroundImage = 'none';
+    await frames();
+    pictures.forEach((el, i) => (el.style.backgroundImage = sources[i]!));
+    await frames();
+  });
+}
+
 // The plan screens need a drafted plan set: the charter approved and the scope's second opinion
 // waiting for answers. The Overview is opened once, so the people prompts it records exist before
 // any picture is taken.
@@ -251,6 +270,7 @@ for (const screen of SCREENS) {
       // An Arabic page is set in IBM Plex Sans Arabic throughout, so its regular weight is always among them.
       const faces = await appFontsLoaded(page);
       if (ar) expect(faces).toContain('IBMPlexSansArabic_400Regular');
+      await redrawImages(page);
       await expect(page).toHaveScreenshot(`${name}.png`, {
         ...TOLERANCE,
         animations: 'disabled',
