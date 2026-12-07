@@ -112,7 +112,7 @@ const SCREENS: Screen[] = [
     looks: [EN, AR, DARK, PHONE],
     ready: async (p, ar) => {
       // Today as it first opens (the redesign): "Today" on the phone, "Overview" wider, the next step and the decisions.
-      await expect(p.getByRole('heading', { level: 1, name: ar ? /^(اليوم|نظرة عامة)$/ : /^(Today|Overview)$/ })).toBeVisible();
+      await expect(p.getByRole('heading', { level: 1, name: ar ? /^(اليوم|نظرة عامة)/ : /^(Today|Overview)/ })).toBeVisible();
       await expect(p.getByTestId('next-step')).toBeVisible();
       await expect(p.getByRole('heading', { name: ar ? 'بانتظار قرارك' : 'Waiting for your decision' })).toBeVisible();
     },

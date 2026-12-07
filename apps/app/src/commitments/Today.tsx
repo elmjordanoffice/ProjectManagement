@@ -68,7 +68,8 @@ export function usePeoplePrompts() {
     asked.current = project.id;
     client.people.refresh
       .mutate({ projectId: project.id })
-      .then((r) => (r.created > 0 ? qc.invalidateQueries(trpc.people.prompts.pathFilter()) : undefined))
+      // Read again even when nothing new was recorded: the navigation's badge may have read the list before the refresh.
+      .then(() => qc.invalidateQueries(trpc.people.prompts.pathFilter()))
       .catch(() => undefined)
       .finally(() => setRefreshedFor(project.id));
   }, [project, pm, client, qc, trpc]);

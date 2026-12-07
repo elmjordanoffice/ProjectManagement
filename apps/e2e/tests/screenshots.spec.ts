@@ -71,9 +71,9 @@ type Shot = {
 };
 
 const h1 = (page: Page, en: string, ar: string, isAr: boolean) => expect(page.getByRole('heading', { level: 1, name: isAr ? ar : en })).toBeVisible();
-/** Today's title: "Today" on the phone, "Overview" on wider screens (the redesign). */
+/** Today's title: "Today" on the phone, "Overview · {date}" on wider screens (the redesign). */
 const todayTitle = (page: Page, isAr: boolean) =>
-  expect(page.getByRole('heading', { level: 1, name: isAr ? /^(اليوم|نظرة عامة)$/ : /^(Today|Overview)$/ })).toBeVisible();
+  expect(page.getByRole('heading', { level: 1, name: isAr ? /^(اليوم|نظرة عامة)/ : /^(Today|Overview)/ })).toBeVisible();
 
 const SDD = 'Write the solution design document';
 const UX = 'UX design and clickable prototype';
