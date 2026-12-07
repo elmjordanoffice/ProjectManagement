@@ -16,9 +16,20 @@ export interface PickedFile {
 
 const ACCEPT = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
 
-/** Opens the system's file chooser for one PDF or Word file. Null when the person cancels. */
-export async function pickDocument(): Promise<PickedFile | null> {
-  const result = await getDocumentAsync({ type: ACCEPT, multiple: false, copyToCacheDirectory: true });
+/**
+ * A plan to import: Microsoft Project's XML or an Excel workbook. Project's own .mpp files are
+ * offered too, so choosing one explains how to save it as XML rather than greying it out.
+ */
+export const PLAN_FILE_TYPES = [
+  'text/xml',
+  'application/xml',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-project',
+];
+
+/** Opens the system's file chooser for one file, a PDF or Word file unless other types are given. Null when the person cancels. */
+export async function pickDocument(types: string[] = ACCEPT): Promise<PickedFile | null> {
+  const result = await getDocumentAsync({ type: types, multiple: false, copyToCacheDirectory: true });
   const asset = result.canceled ? undefined : result.assets[0];
   if (!asset) return null;
   return { name: asset.name, size: asset.size ?? null, file: asset.file, uri: asset.uri, mimeType: asset.mimeType ?? null };

@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Text } from './Text';
+import { isWeb } from './web';
 
 export function initialsOf(name: string): string {
   return name
@@ -104,6 +105,19 @@ export function Badge({ count, strong }: { count: number; strong?: boolean }) {
   );
 }
 
+/**
+ * Words a screen reader reads after a control's name, kept out of sight: what a badge's count means
+ * ("4 waiting for your decision"). Point the control's aria-describedby at `id`. The control keeps
+ * the words on screen as its name, so voice control finds it by what people see (WCAG 2.5.3).
+ */
+export function Description({ id, children }: { id: string; children: string }) {
+  return isWeb ? (
+    <Text nativeID={id} style={{ display: 'none' }}>
+      {children}
+    </Text>
+  ) : null;
+}
+
 /** A coloured dot that tells things apart (a project, a party). Decorative. */
 export function Dot({ color, size = 8 }: { color: string; size?: number }) {
   return (
@@ -164,7 +178,8 @@ export function Status({ tone, label }: { tone: 'green' | 'amber' | 'red' | 'gre
           borderColor: t.c.amberEdge,
         }}
       />
-      <Text variant="footnote" weight="500">
+      {/* A long label wraps beside its dot rather than running past its container. */}
+      <Text variant="footnote" weight="500" style={{ flexShrink: 1 }}>
         {label}
       </Text>
     </View>

@@ -84,8 +84,8 @@ function LetterPicker({ label, value, onChange }: { label: string; value: RaciLe
               }
             }}
             style={({ hovered }) => ({
-              minWidth: t.layout === 'phone' ? 44 : 32,
-              height: t.layout === 'phone' ? 44 : 32,
+              minWidth: t.touch ? 44 : 32,
+              height: t.touch ? 44 : 32,
               paddingHorizontal: space[2],
               borderRadius: radius.pill,
               alignItems: 'center',

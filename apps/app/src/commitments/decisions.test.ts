@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import { ar, en } from '@almodeer/i18n';
+import type { PlanList } from '../plans/data';
+import type { CommitmentsData } from './data';
+import { decisionRows } from './decisions';
+
+type Review = { status: string; open: number; stale: boolean } | null;
+const plan = (kind: string, review: Review, draftRun: string | null = null) => ({ kind, current: { status: 'draft' }, approved: null, draftRun: draftRun ? { status: draftRun } : null, review });
+const plans = (...items: ReturnType<typeof plan>[]) => ({ visible: true, canManage: true, canApprove: true, factCount: 3, plans: items }) as unknown as PlanList;
+const none = { proposed: 0, findingsOpen: 0, questionsOpen: 0 };
+
+describe('what waits for the manager’s decision', () => {
+  it('gives each plan with open points its own row, opening that plan at its second opinion', () => {
+    const rows = decisionRows(en, 'en', { counts: none, plans: plans(plan('scope', { status: 'succeeded', open: 6, stale: false }), plan('responsibilities', { status: 'succeeded', open: 1, stale: false })), data: undefined, promptCount: 0, pm: true });
+    expect(rows.map((r) => [r.key, r.label, r.href])).toEqual([
+      ['second-scope', 'Scope statement: 6 review points', '/plans/scope?focus=second-opinion'],
+      ['second-responsibilities', 'Responsibility matrix: 1 review point', '/plans/responsibilities?focus=second-opinion'],
+    ]);
+  });
+
+  it('asks for a second opinion on drafts never reviewed or changed since, but not while one is being drafted or reviewed', () => {
+    const rows = decisionRows(en, 'en', {
+      counts: null,
+      plans: plans(plan('charter', null), plan('scope', { status: 'succeeded', open: 0, stale: true }), plan('risks', null, 'running'), plan('schedule', { status: 'running', open: 0, stale: true })),
+      data: undefined,
+      promptCount: 0,
+      pm: true,
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ key: 'review', count: 2, label: '2 plans waiting for a second opinion', href: '/plans' });
+    expect(rows[0]!.hint).toContain('Charter');
+  });
+
+  it('counts plans ready to approve only for the person who approves them', () => {
+    const list = plans(plan('charter', { status: 'succeeded', open: 0, stale: false }));
+    expect(decisionRows(en, 'en', { counts: null, plans: list, data: undefined, promptCount: 0, pm: true }).map((r) => r.key)).toEqual(['approve']);
+    const coManager = { ...list, canApprove: false } as PlanList;
+    expect(decisionRows(en, 'en', { counts: null, plans: coManager, data: undefined, promptCount: 0, pm: false })).toEqual([]);
+  });
+
+  it('keeps the reading’s rows first and the commitments’ after the plans', () => {
+    const data = { commitments: [{ kept: false, confidence: 'will_miss' }, { kept: true, confidence: 'will_miss' }] } as unknown as CommitmentsData;
+    const rows = decisionRows(en, 'en', { counts: { proposed: 4, findingsOpen: 2, questionsOpen: 0 }, plans: plans(plan('scope', { status: 'succeeded', open: 1, stale: false })), data, promptCount: 0, pm: true });
+    expect(rows.map((r) => r.key)).toEqual(['facts', 'issues', 'second-scope', 'willMiss']);
+    expect(rows.at(-1)).toMatchObject({ count: 1, href: '/commitments?view=list&filter=risk' });
+  });
+
+  it('opens the people prompts on the Overview itself, for the project manager alone, with the privacy note', () => {
+    const [people] = decisionRows(en, 'en', { counts: null, plans: undefined, data: undefined, promptCount: 3, pm: true });
+    expect(people).toMatchObject({ key: 'people', count: 3, label: '3 people to talk to', opens: 'people' });
+    expect(people!.href).toBeUndefined();
+    expect(people!.hint).toBe(en.peoplePrompts.private);
+    expect(decisionRows(en, 'en', { counts: null, plans: undefined, data: undefined, promptCount: 3, pm: false })).toEqual([]);
+  });
+
+  it('is worded in Arabic with the right plural form', () => {
+    const rows = decisionRows(ar, 'ar', { counts: null, plans: plans(plan('scope', { status: 'succeeded', open: 2, stale: false })), data: undefined, promptCount: 11, pm: true });
+    for (const row of rows) expect(row.label.replace(/\d+/g, '')).not.toMatch(/[A-Za-z]/);
+    expect(rows[0]!.label).not.toMatch(/[٠-٩]/);
+  });
+});

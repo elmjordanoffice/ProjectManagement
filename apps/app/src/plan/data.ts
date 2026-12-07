@@ -9,8 +9,9 @@ import { createCalendar, schedule, type Calendar, type PlanTaskInput, type Sched
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { API_URL } from '../lib/config';
 import { useTRPC } from '../lib/trpc';
-import { PLAN_ROLES } from '../shell/nav';
+import { PLAN_ROLES } from '../shell/navOrder';
 import { useSession } from '../state/session';
+import { lateOrBehind } from '../tasks/groups';
 import { isWeb } from '../ui';
 
 export type PlanSnapshot = AppRouterOutputs['plan']['get'];
@@ -218,7 +219,7 @@ export function visibleRows(tasks: PlanTask[], collapsed: Set<string>, filter: P
     (filter === 'mine'
       ? !!myPersonId && x.assignees.some((a) => a.personId === myPersonId)
       : filter === 'late'
-        ? x.progress === 'late' || x.progress === 'behind'
+        ? lateOrBehind(x)
         : x.critical);
   const byId = new Map(tasks.map((x) => [x.id, x]));
   const keep = new Set<string>();

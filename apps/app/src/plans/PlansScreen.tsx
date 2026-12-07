@@ -9,18 +9,22 @@ import { useTRPC } from '../lib/trpc';
 import { usePlanLive } from '../plan/data';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Bento, BentoItem, Button, DeputyStone, EmptyState, ErrorState, Eyebrow, Icon, PageHeader, PageSkeleton, Reveal, Spinner, Text, Tile, useToast } from '../ui';
-import { ArrowUpRightIcon, EnvelopeSimpleIcon, ListChecksIcon, LockSimpleIcon, PresentationIcon, ScrollIcon } from '../ui/icons';
+import { Bento, BentoItem, Button, EmptyState, ErrorState, Eyebrow, Icon, PageHeader, PageSkeleton, Reveal, Spinner, Text, Tile, useToast } from '../ui';
+import { ArrowRightIcon, ArrowUpRightIcon, EnvelopeSimpleIcon, ListChecksIcon, LockSimpleIcon, PresentationIcon, ScrollIcon } from '../ui/icons';
 import { DraftSheet, Notice, PlanStatus } from './Bits';
 import { isRunning, planErrorText, runErrorText, usePlanList, type PlanItem } from './data';
+import { byNextAction, planAction, planActionText, waitsOnYou } from './nextAction';
 
-/** How much of a plan is written, as a thin bar. Decorative: the words beside it say the same. */
+/**
+ * How much of a draft is written, as a thin bar in ink. Green is kept for approved plans, so a draft
+ * with every section written never looks finished (UX-50). Decorative: the words beside it say the same.
+ */
 function Filled({ filled, total }: { filled: number; total: number }) {
   const t = useTheme();
   return (
     <View style={{ gap: space[2] }}>
       <View aria-hidden style={{ height: 4, borderRadius: 2, backgroundColor: t.c.fill, overflow: 'hidden' }}>
-        <View style={{ width: `${total === 0 ? 0 : (filled / total) * 100}%`, height: 4, borderRadius: 2, backgroundColor: filled === total ? t.c.green : t.c.ink }} />
+        <View style={{ width: `${total === 0 ? 0 : (filled / total) * 100}%`, height: 4, borderRadius: 2, backgroundColor: t.c.ink }} />
       </View>
       <Text variant="footnote" tone="muted" tabular>
         {pluralise(t.locale, t.m.plans.filled, total, { filled: formatNumber(t.locale, filled), total: formatNumber(t.locale, total) })}
@@ -29,14 +33,15 @@ function Filled({ filled, total }: { filled: number; total: number }) {
   );
 }
 
-/** One plan of the set: its state, how far it is written, and what is waiting on it. */
-function PlanTile({ plan, manages }: { plan: PlanItem; manages: boolean }) {
+/** One plan of the set: its state, how far it is written, and at its foot the one thing it needs next (UX-50). */
+function PlanTile({ plan, manages, canApprove }: { plan: PlanItem; manages: boolean; canApprove: boolean }) {
   const t = useTheme();
   const current = plan.current;
-  const drafting = isRunning(plan.draftRun?.status);
-  const reviewing = isRunning(plan.review?.status);
   const failed = plan.draftRun?.status === 'failed';
-  const open = plan.review?.open ?? 0;
+  const action = planAction(plan, { canManage: manages, canApprove });
+  const running = action.key === 'drafting' || action.key === 'reviewing';
+  // When it was approved is said below, with who approved it.
+  const says = action.key !== 'approved' && action.key !== 'none';
   return (
     <Tile href={`/plans/${plan.kind}`} padding={space[5]} style={{ flex: 1 }}>
       <View style={{ flex: 1, gap: space[3] }}>
@@ -58,35 +63,18 @@ function PlanTile({ plan, manages }: { plan: PlanItem; manages: boolean }) {
           <Text variant="footnote" tone="muted">
             {t.m.planKindSummaries[plan.kind]}
           </Text>
+          {/* The Schedule is drawn from the Project plan, so its card says where its dates come from (UX-32). */}
+          {plan.kind === 'schedule' ? (
+            <Text variant="footnote" weight="500">
+              {t.m.plans.scheduleFrom}
+            </Text>
+          ) : null}
         </View>
         <View style={{ flex: 1 }} />
-        {drafting ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-            <Spinner />
-            <Text variant="footnote" tone="deputy" weight="500">
-              {t.m.plans.drafting}
-            </Text>
-          </View>
-        ) : reviewing ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-            <Spinner />
-            <Text variant="footnote" tone="deputy" weight="500">
-              {t.m.secondOpinion.running}
-            </Text>
-          </View>
-        ) : null}
         {manages && failed && plan.draftRun ? (
           <Text variant="footnote" tone="danger">
             {runErrorText(t.m, plan.draftRun.errorCode)}
           </Text>
-        ) : null}
-        {manages && open > 0 && !reviewing ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-            <DeputyStone size={10} />
-            <Text variant="footnote" weight="600">
-              {pluralise(t.locale, t.m.secondOpinion.open, open)}
-            </Text>
-          </View>
         ) : null}
         {plan.status === 'approved' && plan.approved ? (
           <Text variant="footnote" tone="muted">
@@ -94,6 +82,14 @@ function PlanTile({ plan, manages }: { plan: PlanItem; manages: boolean }) {
           </Text>
         ) : current ? (
           <Filled filled={current.summary.filled} total={current.summary.sections} />
+        ) : null}
+        {says ? (
+          <View testID={`plan-next-${plan.kind}`} style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], paddingTop: space[1] }}>
+            {running ? <Spinner /> : waitsOnYou(action) ? <Icon icon={ArrowRightIcon} size={14} color={t.c.ink} directional /> : null}
+            <Text variant="footnote" weight={waitsOnYou(action) ? '600' : '500'} tone={running ? 'deputy' : waitsOnYou(action) ? 'primary' : 'muted'} style={{ flex: 1 }}>
+              {planActionText(t.m, t.locale, action)}
+            </Text>
+          </View>
         ) : null}
       </View>
     </Tile>
@@ -176,7 +172,8 @@ export default function PlansScreen() {
     <PageHeader
       eyebrow={interpolate(t.m.plans.approvedCount, { approved: formatNumber(t.locale, approved), total: formatNumber(t.locale, PLAN_KINDS.length) })}
       title={t.m.plans.title}
-      subtitle={t.m.plans.subtitle}
+      // The charter is counted apart from the other plans, so the count is of the plans after it.
+      subtitle={pluralise(t.locale, data.canApprove ? t.m.plans.subtitle : t.m.plans.subtitleOther, PLAN_KINDS.length - 1)}
       action={action}
     />
   );
@@ -215,8 +212,9 @@ export default function PlansScreen() {
     ) : undefined;
   const busy = data.plans.some((p) => isRunning(p.draftRun?.status));
   const charter = data.plans.find((p) => p.kind === 'charter');
-  // Team members and the sponsor see approved plans only.
-  const shown = data.canManage ? data.plans : data.plans.filter((p) => p.approved);
+  // Team members and the sponsor see approved plans only. The plans that wait on the manager come first.
+  const roles = { canManage: data.canManage, canApprove: data.canApprove };
+  const shown = byNextAction(data.canManage ? data.plans : data.plans.filter((p) => p.approved), roles);
 
   return (
     <View>
@@ -234,7 +232,7 @@ export default function PlansScreen() {
         <Bento minColumn={phone ? 260 : 300} max={3}>
           {shown.map((plan) => (
             <BentoItem key={plan.kind} style={{ minHeight: phone ? undefined : 240 }}>
-              <PlanTile plan={plan} manages={data.canManage} />
+              <PlanTile plan={plan} manages={data.canManage} canApprove={data.canApprove} />
             </BentoItem>
           ))}
           {data.canManage ? (

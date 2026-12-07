@@ -1,7 +1,7 @@
 import { sql } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import type { DeliveryApproach, DocumentKind, PartyKind, ProjectRole, Stage } from '@almodeer/domain';
+import { DELIVERY_APPROACHES, type DeliveryApproach, type DeputyAuthority, type DocumentKind, type PartyKind, type ProjectRole, type Stage } from '@almodeer/domain';
 import type { RefusalReason } from '@almodeer/documents';
 
 export type DocumentStatus = 'uploaded' | 'parsing' | 'parsed' | 'refused' | 'failed';
@@ -49,9 +49,11 @@ export const projectsRouter = router({
         await tx.execute<{
           id: string; name: string; code: string; phase: Stage; approach: DeliveryApproach; starts_on: string | null;
           finishes_on: string | null; currency: string; time_zone: string; my_role: ProjectRole | null; runs: boolean; manages: boolean; client_name: string | null;
-          documents: number; people: number;
+          documents: number; people: number; deputy_authority: DeputyAuthority; version: number; is_pm: boolean;
         }>(sql`select p.id, p.name, p.code, p.phase, p.approach, p.starts_on::text, p.finishes_on::text, p.currency, p.time_zone,
+                      p.deputy_authority, p.version,
                       app.project_role(p.id) as my_role, app.runs_project(p.id) as runs, app.manages_project(p.id) as manages,
+                      app.is_project_manager(p.id) as is_pm,
                       (select pa.name from party pa where pa.project_id = p.id and pa.kind = 'client' order by pa.created_at limit 1) as client_name,
                       (select count(*)::int from source_document d where d.project_id = p.id) as documents,
                       (select count(*)::int from person pe where pe.project_id = p.id) as people
@@ -62,12 +64,45 @@ export const projectsRouter = router({
         id: r.id, name: r.name, code: r.code, phase: r.phase, approach: r.approach, startsOn: r.starts_on,
         finishesOn: r.finishes_on, currency: r.currency, myRole: r.my_role, clientName: r.client_name,
         documentCount: r.documents, peopleCount: r.people,
+        // What Deputy may do on this project (Project settings shows it; only 'suggest' is in use).
+        deputyAuthority: r.deputy_authority,
+        // The project row's version, which a change to its details is made against.
+        version: r.version,
         // The project's own date, in its time zone: the same day the plan judges progress against.
         today: todayIn(r.time_zone, ctx.config.ALMODEER_TODAY),
-        can: { invite: r.runs, readContent: r.my_role !== null, manage: r.manages },
+        // The project's details are the project manager's alone; the working days are the plan's (manage).
+        can: { invite: r.runs, readContent: r.my_role !== null, manage: r.manages, editDetails: r.is_pm },
       };
     }),
   ),
+
+  /**
+   * Changes the project's name, client, start, contract date and approach, as one change made
+   * against the row version the person saw. The project manager only: the database refuses anyone
+   * else. Changing the start moves the plan, which starts on that day.
+   */
+  updateDetails: orgProcedure
+    .input(
+      projectInput.extend({
+        version: z.number().int(),
+        name: z.string().trim().min(1).max(160),
+        client: z.string().trim().max(200).nullable(),
+        startsOn: z.iso.date().nullable(),
+        finishesOn: z.iso.date().nullable(),
+        approach: z.enum(DELIVERY_APPROACHES),
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        const version = (
+          await tx.execute<{ version: number }>(
+            sql`select app.update_project_details(${input.projectId}, ${input.name}, ${input.client}, ${input.startsOn}::date, ${input.finishesOn}::date,
+                                                  ${input.approach}::delivery_approach, ${input.version}) as version`,
+          )
+        ).rows[0]!.version;
+        return { version };
+      }),
+    ),
 
   people: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
@@ -117,11 +152,30 @@ export const projectsRouter = router({
       const rows = await tx.execute<{
         id: string; kind: DocumentKind; title: string; language: 'en' | 'ar'; page_count: number | null;
         status: DocumentStatus; refusal_reason: RefusalReason | null; refusal_pages: number[]; file_name: string | null; file_size: number | null;
-        has_file: boolean; created_at: Date; access: 'content' | 'metadata'; passages: number;
-      }>(sql`select d.id, d.kind, d.title, d.language, d.page_count, d.status, d.refusal_reason, d.refusal_pages, d.file_name, d.file_size,
+        has_file: boolean; created_at: Date; access: 'content' | 'metadata'; passages: number; shared_with: string[] | null;
+        facts: number; facts_confirmed: number; read_at: Date | null;
+      }>(sql`with latest as (
+               select id from extraction_run where project_id = ${input.projectId} and status = 'succeeded' order by finished_at desc nulls last limit 1
+             ),
+             -- The facts of the latest reading (and those added by hand) each document is cited for, as the review lists them.
+             -- Row security leaves out what the reader may not see, so the counts are of their own facts.
+             cited as (
+               select distinct p.document_id, ci.id, ci.review_status
+               from contract_item ci
+               join citation c on c.subject_type = 'contract_item' and c.subject_id = ci.id
+               join passage p on p.id = c.passage_id
+               where ci.project_id = ${input.projectId} and ci.review_status <> 'rejected'
+                 and (ci.run_id = (select id from latest) or ci.origin = 'manual')
+             )
+             select d.id, d.kind, d.title, d.language, d.page_count, d.status, d.refusal_reason, d.refusal_pages, d.file_name, d.file_size,
                     d.file_key is not null as has_file, d.created_at,
                     app.document_access(d.id) as access,
-                    (select count(*)::int from passage p where p.document_id = d.id) as passages
+                    case when app.manages_project(d.project_id) then d.shared_with_parties end as shared_with,
+                    (select count(*)::int from passage p where p.document_id = d.id) as passages,
+                    (select count(*)::int from cited where cited.document_id = d.id) as facts,
+                    (select count(*)::int from cited where cited.document_id = d.id and cited.review_status in ('confirmed', 'corrected')) as facts_confirmed,
+                    (select max(r.finished_at) from extraction_run r
+                      where r.project_id = d.project_id and r.status = 'succeeded' and d.id = any(r.document_ids)) as read_at
              from source_document d where d.project_id = ${input.projectId}
              order by array_position(array['contract','annex','rfp','proposal']::document_kind[], d.kind) nulls last, d.created_at`);
       return rows.rows.map((r) => ({
@@ -129,6 +183,11 @@ export const projectsRouter = router({
         status: r.status, refusalReason: r.refusal_reason, refusalPages: r.refusal_pages, fileName: r.file_name,
         fileSize: r.file_size === null ? null : Number(r.file_size), hasFile: r.has_file,
         createdAt: new Date(r.created_at), access: r.access, passageCount: r.passages,
+        // For the compact rows of the Documents page (UX-65): the facts read from it, how many are confirmed, and when Deputy last read it.
+        facts: { total: r.facts, confirmed: r.facts_confirmed },
+        readAt: r.read_at ? new Date(r.read_at) : null,
+        // Which parties outside the team may read it, for those who manage the project and decide it (a party's page lists them).
+        sharedWithParties: r.shared_with,
       }));
     }),
   ),
@@ -171,20 +230,4 @@ export const projectsRouter = router({
       return { path: signFileLink(ctx.config.FILE_SIGNING_SECRET, { documentId: input.documentId, userId: ctx.userId, orgId: ctx.orgId }) };
     }),
   ),
-
-  /** Finds passages by words they contain, for the command palette. Row-level security limits results to readable documents. */
-  searchPassages: orgProcedure
-    .input(z.object({ projectId: z.uuid(), query: z.string().trim().min(2).max(100) }))
-    .query(({ ctx, input }) =>
-      ctx.run(async (tx) => {
-        const pattern = `%${input.query.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-        const rows = await tx.execute<{ id: string; document_id: string; title: string; clause_ref: string | null; text: string }>(
-          sql`select p.id, p.document_id, d.title, p.clause_ref, p.text from passage p
-              join source_document d on d.id = p.document_id
-              where d.project_id = ${input.projectId} and (p.text ilike ${pattern} or p.clause_ref ilike ${pattern})
-              order by d.created_at, p.ordinal limit 12`,
-        );
-        return rows.rows.map((r) => ({ id: r.id, documentId: r.document_id, documentTitle: r.title, clauseRef: r.clause_ref, text: r.text }));
-      }),
-    ),
 });

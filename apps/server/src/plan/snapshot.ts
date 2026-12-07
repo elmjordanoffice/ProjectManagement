@@ -36,6 +36,9 @@ export type TaskRow = {
   constraint_type: ConstraintType;
   constraint_date: string | null;
   deadline: string | null;
+  deadline_source: string | null;
+  alt_deadline: string | null;
+  alt_deadline_source: string | null;
   percent_complete: number;
   status: TaskStatus;
   notes: string | null;
@@ -113,7 +116,7 @@ export async function readPlan(tx: Tx, projectId: string, myUserId: string): Pro
   if (!project) return null;
   // One connection answers one query at a time, so these run in turn.
   const tasks = await tx.execute<TaskRow>(sql`select t.id, t.parent_id, t.position, t.name, t.duration, t.mode, t.manual_start::text, t.constraint_type,
-                                 t.constraint_date::text, t.deadline::text, t.percent_complete, t.status, t.notes, t.owed_to_party_id, t.version,
+                                 t.constraint_date::text, t.deadline::text, t.deadline_source, t.alt_deadline::text, t.alt_deadline_source, t.percent_complete, t.status, t.notes, t.owed_to_party_id, t.version,
                                  (select count(*)::int from task_comment c where c.task_id = t.id) as comments
                           from plan_task t where t.project_id = ${projectId} order by t.parent_id nulls first, t.position, t.created_at`);
   const links = await tx.execute<LinkRow>(sql`select id, predecessor_id, successor_id, type, lag, lag_unit, version from task_link
@@ -169,6 +172,10 @@ export interface PlanTaskView {
   duration: number;
   constraint: { type: ConstraintType; date: string | null };
   deadline: string | null;
+  /** Where the contract sets the deadline, such as "Clause 4.4". */
+  deadlineSource: string | null;
+  /** A second date the contract gives for the same deadline, open with the client until settled. */
+  altDeadline: { date: string; source: string | null } | null;
   percentComplete: number;
   status: TaskStatus;
   notes: string | null;
@@ -246,6 +253,14 @@ export interface PlanSnapshot {
   criticalPath: string[];
   issues: Issue[];
   baseline: { savedAt: Date; savedBy: string | null } | null;
+  /**
+   * The milestone that carries the contract's finish date (its deadline is the project's "finishes
+   * on" date), such as Go-live: the date the header leads with. Null when no milestone carries it.
+   */
+  keyDate: { taskId: string; name: string; deadline: string; source: string | null; planned: string; late: boolean } | null;
+  /** Where the plan's own work ends, and the top-level phase that ends last there. */
+  planEnd: { finish: string; phase: string | null };
+  /** Waiting tasks are not counted as behind: what they wait for is (UX-13). */
   counts: { tasks: number; late: number; behind: number; critical: number; deadlinesMissed: number; done: number };
 }
 
@@ -335,6 +350,8 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       duration: s.duration,
       constraint: { type: row.constraint_type, date: row.constraint_date },
       deadline: row.deadline,
+      deadlineSource: row.deadline ? row.deadline_source : null,
+      altDeadline: row.alt_deadline ? { date: row.alt_deadline, source: row.alt_deadline_source } : null,
       percentComplete: s.percentComplete,
       status: summary ? (s.percentComplete >= 100 ? 'done' : s.percentComplete > 0 ? 'in_progress' : 'not_started') : row.status,
       notes: row.notes,
@@ -364,12 +381,18 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
 
   const leaves = tasks.filter((t) => !t.summary);
   const me = data.people.find((p) => p.user_id === data.myUserId);
+  const contractFinish = data.project.finishes_on;
+  // The last-planned milestone due on the contract's finish date, when there are several.
+  const key = contractFinish
+    ? leaves.filter((t) => t.milestone && t.deadline === contractFinish).sort((a, b) => b.finish.localeCompare(a.finish))[0]
+    : undefined;
+  const lastPhase = tasks.filter((t) => t.parentId === null && t.finish === result.projectFinish).at(-1);
   const snapshot: PlanSnapshot = {
     projectId: data.projectId,
     today,
     projectStart: result.projectStart,
     projectFinish: result.projectFinish,
-    contractFinish: data.project.finishes_on,
+    contractFinish,
     calendar: {
       workingWeekdays: [...data.project.working_weekdays].sort((a, b) => a - b),
       holidays: data.project.holidays,
@@ -404,10 +427,14 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
     criticalPath: result.criticalPath,
     issues: result.issues,
     baseline: data.baseline ? { savedAt: new Date(data.baseline.saved_at), savedBy: data.baseline.saved_by } : null,
+    keyDate: key
+      ? { taskId: key.id, name: key.name, deadline: key.deadline!, source: key.deadlineSource, planned: key.finish, late: key.finish > key.deadline! }
+      : null,
+    planEnd: { finish: result.projectFinish, phase: lastPhase?.name ?? null },
     counts: {
       tasks: leaves.length,
       late: leaves.filter((t) => t.progress === 'late').length,
-      behind: leaves.filter((t) => t.progress === 'behind').length,
+      behind: leaves.filter((t) => t.progress === 'behind' && t.waitingOn.length === 0).length,
       critical: leaves.filter((t) => t.critical).length,
       deadlinesMissed: tasks.filter((t) => t.deadlineMissed).length,
       done: leaves.filter((t) => t.status === 'done').length,

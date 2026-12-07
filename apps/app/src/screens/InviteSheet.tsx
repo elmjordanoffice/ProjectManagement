@@ -37,15 +37,32 @@ function partiesFor(role: ProjectRole, parties: Party[]): Party[] {
  * Invites someone to the project with a role. Nothing is emailed: the inviter gets a link and sends
  * it themselves, so nothing reaches anyone outside without the person choosing to send it.
  */
-export function InviteSheet({ open, onClose, projectId, parties }: { open: boolean; onClose: () => void; projectId: string; parties: Party[] }) {
+export function InviteSheet({
+  open,
+  onClose,
+  projectId,
+  parties,
+  start,
+}: {
+  open: boolean;
+  onClose: () => void;
+  projectId: string;
+  parties: Party[];
+  /** Someone already on a party, invited from their person sheet (UX-18): their address and side are filled in. */
+  start?: { email: string; partyId: string };
+}) {
   const t = useTheme();
   const trpc = useTRPC();
   const qc = useQueryClient();
   const toast = useToast();
   const session = useSession();
-  const [email, setEmail] = useState('');
-  const [role, setRole] = useState<ProjectRole>('team');
-  const [partyId, setPartyId] = useState<string | null>(null);
+  const startParty = start ? parties.find((p) => p.id === start.partyId) : undefined;
+  // A person on the client's side is invited as its representative, a vendor's or partner's as theirs; anyone else to the team.
+  const sideRole: ProjectRole = startParty?.kind === 'client' ? 'client_rep' : startParty?.kind === 'vendor' || startParty?.kind === 'partner' ? 'vendor_rep' : 'team';
+  const startRole: ProjectRole = canInviteToProject({ orgRole: session.orgRole, projectRole: session.projectRole }, sideRole) ? sideRole : 'team';
+  const [email, setEmail] = useState(start?.email ?? '');
+  const [role, setRole] = useState<ProjectRole>(startRole);
+  const [partyId, setPartyId] = useState<string | null>(startParty && startRole !== 'team' ? startParty.id : null);
   const [errors, setErrors] = useState<{ email?: string; party?: string }>({});
   const [link, setLink] = useState<string | null>(null);
 

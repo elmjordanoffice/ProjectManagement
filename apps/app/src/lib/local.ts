@@ -20,4 +20,14 @@ export const local = {
     } else if (value === null) memory.delete(k);
     else memory.set(k, value);
   },
+  /** Removes every setting whose key starts with `prefix`: what one person kept, forgotten when they sign out. */
+  forget(prefix: string): void {
+    const start = `almodeer.${prefix}`;
+    const keys = storage ? Array.from({ length: storage.length }, (_, i) => storage.key(i)) : [...memory.keys()];
+    for (const k of keys) {
+      if (!k?.startsWith(start)) continue;
+      if (storage) storage.removeItem(k);
+      else memory.delete(k);
+    }
+  },
 };

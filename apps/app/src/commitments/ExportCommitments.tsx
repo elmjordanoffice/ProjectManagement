@@ -1,0 +1,38 @@
+/**
+ * The commitments the reader may see, as a spreadsheet (UX-41): the team gets every commitment on
+ * the project, a client's or vendor's representative only their own side. The server decides which
+ * from who asks, through a link signed for them that lasts five minutes.
+ */
+import { View } from 'react-native';
+import { useMutation } from '@tanstack/react-query';
+import { openFileLink } from '../lib/files';
+import { useTRPC } from '../lib/trpc';
+import { useSession } from '../state/session';
+import { useTheme } from '../theme/ThemeProvider';
+import { Button, useToast } from '../ui';
+import { DownloadSimpleIcon } from '../ui/icons';
+
+export function ExportCommitments() {
+  const t = useTheme();
+  const trpc = useTRPC();
+  const toast = useToast();
+  const { project } = useSession();
+  const link = useMutation(
+    trpc.transfer.commitmentsExportLink.mutationOptions({
+      onSuccess: ({ url }) => openFileLink(url),
+      onError: () => toast.error(t.m.transfer.failed),
+    }),
+  );
+  return (
+    <View style={{ alignItems: 'flex-start' }}>
+      <Button
+        label={t.m.transfer.exportCommitments}
+        variant="secondary"
+        size={t.layout === 'phone' ? undefined : 'small'}
+        icon={DownloadSimpleIcon}
+        loading={link.isPending}
+        onPress={() => project && link.mutate({ projectId: project.id, language: t.locale })}
+      />
+    </View>
+  );
+}

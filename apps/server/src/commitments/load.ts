@@ -26,17 +26,18 @@ type CheckinRow = {
   checked_on: string;
   created_at: Date;
   recorded_by: string | null;
+  expected_on: string | null;
 };
 
 /** Every check-in on the project the caller may see, with who recorded it when that was not the owner. */
-export async function readCheckins(tx: Tx, projectId: string, taskId?: string): Promise<CheckinInput[]> {
+export async function readCheckins(tx: Tx, projectId: string): Promise<CheckinInput[]> {
   const rows = await tx.execute<CheckinRow>(
-    sql`select c.id, c.task_id, c.person_id, c.confidence, c.percent_complete, c.note, c.note_source, c.checked_on::text, c.created_at,
+    sql`select c.id, c.task_id, c.person_id, c.confidence, c.percent_complete, c.note, c.note_source, c.checked_on::text, c.created_at, c.expected_on::text,
                case when c.created_by is distinct from pe.user_id then u.name end as recorded_by
         from commitment_checkin c
         join person pe on pe.id = c.person_id
         left join app_user u on u.id = c.created_by
-        where c.project_id = ${projectId} ${taskId ? sql`and c.task_id = ${taskId}` : sql``}
+        where c.project_id = ${projectId}
         order by c.checked_on, c.created_at, c.id`,
   );
   return rows.rows.map((r) => ({
@@ -50,6 +51,7 @@ export async function readCheckins(tx: Tx, projectId: string, taskId?: string): 
     checkedOn: r.checked_on,
     createdAt: new Date(r.created_at).toISOString(),
     recordedBy: r.recorded_by,
+    expectedOn: r.expected_on,
   }));
 }
 

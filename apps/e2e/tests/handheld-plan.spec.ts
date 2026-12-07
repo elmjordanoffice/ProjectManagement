@@ -1,0 +1,306 @@
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { DEMO, USERS, heading, preparePlanSet, presetLook, setLanguage, signInAs, trpc } from './helpers';
+
+/**
+ * The plan, the tasks and Overview on a phone and a tablet: the outline opens at today's work with
+ * finished phases folded, a task is added from the header, the task panel opens at half height with
+ * its sections folded to one line each, dates are picked on a calendar that says what a change would
+ * move, the board and the workload fit a narrow screen, and an upright tablet gets the outline.
+ *
+ * Every test puts back what it changes, so the screens shot later show the demo plan.
+ */
+
+const PHONE = { width: 390, height: 844 };
+const UPRIGHT_TABLET = { width: 820, height: 1180 };
+const SDD = 'Write the solution design document';
+const TODAY = '2027-03-10';
+
+interface Task {
+  id: string;
+  name: string;
+  version: number;
+  parentId: string | null;
+  summary: boolean;
+  status: string;
+  start: string;
+  deadline: string | null;
+  constraint: { type: string; date: string | null };
+  assignees: { personId: string }[];
+}
+
+async function planTasks(request: APIRequestContext): Promise<Task[]> {
+  return (await trpc<{ tasks: Task[] }>(request, 'plan.get', { projectId: DEMO.project }, 'query')).tasks;
+}
+
+/** The outline's row for a task: the button that opens it. */
+const rowButton = (page: Page, name: string) => page.getByRole('list', { name: 'Task list' }).getByRole('button', { name: new RegExp(`^${name}`) });
+
+test.describe('on a phone', () => {
+  test.use({ viewport: PHONE });
+
+  test('the outline opens at today’s work, finished phases fold to one line, and Today comes back to it', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, null);
+    const tasks = await planTasks(page.request);
+    // Today's work: the first unfinished task that should have started by now.
+    const leaves = tasks.filter((t) => !t.summary);
+    const target = leaves.find((t) => t.status !== 'done' && t.start <= TODAY)!;
+    expect(target.name).toBe(SDD);
+
+    await page.goto('/plan');
+    await expect(heading(page, 'Project plan')).toBeVisible();
+    await expect(rowButton(page, SDD)).toBeInViewport();
+
+    // Start-up is finished: it reads as one line, and its tasks are folded away until it is opened.
+    await expect(page.getByRole('button', { name: /^Start-up\s*· Done · 3 tasks$/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Show the tasks under Start-up' })).toHaveAttribute('aria-expanded', 'false');
+    await expect(rowButton(page, 'Project kick-off')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Show the tasks under Start-up' }).click();
+    await expect(rowButton(page, 'Project kick-off')).toBeVisible();
+
+    // Back at the top of the page, Today scrolls the outline to today's work again.
+    await page.mouse.wheel(0, -20_000);
+    await expect(heading(page, 'Project plan')).toBeInViewport();
+    const before = (await rowButton(page, SDD).boundingBox())!.y;
+    await page.getByRole('button', { name: 'Go to today’s work' }).click();
+    await expect.poll(async () => (await rowButton(page, SDD).boundingBox())!.y).toBeLessThan(before - 100);
+    await expect(rowButton(page, SDD)).toBeInViewport();
+  });
+
+  test('the project manager adds a task from the header with its phase, person and due date, in one sheet', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/plan');
+    await expect(heading(page, 'Project plan')).toBeVisible();
+    await page.mouse.wheel(0, -20_000);
+    await page.getByRole('button', { name: 'Add task', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Add a task' });
+    await expect(sheet.getByText('Planned to start on or after 10 Mar 2027.', { exact: false })).toBeVisible();
+
+    // A name is needed first.
+    await sheet.getByRole('button', { name: 'Add task' }).click();
+    await expect(sheet.getByText('Give the task a name.')).toBeVisible();
+
+    const name = 'Phone quick add check';
+    await sheet.getByRole('textbox', { name: 'Task name' }).fill(name);
+    // The phase today's work is in is offered first.
+    await expect(sheet.getByRole('radiogroup', { name: 'Phase' }).getByRole('radio', { name: 'Design' })).toHaveAttribute('aria-checked', 'true');
+    await sheet.getByRole('radiogroup', { name: 'Who does it' }).getByRole('radio', { name: USERS.yousef.name }).click();
+
+    // The due date is picked on a calendar, not typed: Tomorrow is one tap.
+    await sheet.getByRole('button', { name: 'Due date: No due date' }).click();
+    const calendar = page.getByRole('dialog', { name: 'Due date' });
+    await calendar.getByRole('button', { name: /^Tomorrow, / }).click();
+    await calendar.getByRole('button', { name: 'Choose' }).click();
+    await expect(sheet.getByRole('button', { name: 'Due date: 11 Mar 2027' })).toBeVisible();
+
+    await sheet.getByRole('button', { name: 'Add task' }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByText(`Added “${name}”`)).toBeVisible();
+    await expect(rowButton(page, name)).toBeInViewport();
+
+    const tasks = await planTasks(page.request);
+    const added = tasks.find((t) => t.name === name)!;
+    const design = tasks.find((t) => t.name === 'Design')!;
+    expect(added.parentId).toBe(design.id);
+    expect(added.start).toBe(TODAY);
+    expect(added.deadline).toBe('2027-03-11');
+    expect(added.assignees).toHaveLength(1);
+    await trpc(page.request, 'plan.deleteTasks', { projectId: DEMO.project, tasks: [{ taskId: added.id, version: added.version }] }, 'mutation');
+  });
+
+  test('the task panel opens at half height with each section folded to a line, and says what a date change moves', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/plan');
+    await rowButton(page, SDD).click();
+    const panel = page.getByRole('dialog', { name: SDD });
+
+    // Half height first, with the handle at its top to show the rest; the handle is a fingertip high.
+    const handle = panel.getByRole('button', { name: 'Show all of the panel' });
+    await expect(handle).toHaveAttribute('aria-expanded', 'false');
+    const half = (await handle.boundingBox())!;
+    expect(half.height).toBeGreaterThanOrEqual(44);
+    expect(half.y).toBeGreaterThan(PHONE.height * 0.3);
+    await expect(panel.getByRole('heading', { name: 'Status', exact: true })).toBeInViewport();
+    await handle.click();
+    const shorter = panel.getByRole('button', { name: 'Show less of the panel' });
+    await expect(shorter).toHaveAttribute('aria-expanded', 'true');
+    await expect.poll(async () => (await shorter.boundingBox())!.y).toBeLessThan(PHONE.height * 0.15);
+
+    // The comment box stays at the bottom of the panel.
+    await expect(panel.getByRole('combobox', { name: 'Write a comment' })).toBeInViewport();
+
+    // When, People and the links are one line each until opened.
+    const when = panel.getByRole('button', { name: /^When/ });
+    await expect(when).toHaveAttribute('aria-expanded', 'false');
+    await expect(when).toContainText('·');
+    await expect(panel.getByRole('button', { name: /^People/ })).toHaveAttribute('aria-expanded', 'false');
+    await expect(panel.getByRole('button', { name: /^Waits for/ })).toContainText('Requirements workshops');
+    await when.click();
+    await expect(when).toHaveAttribute('aria-expanded', 'true');
+
+    // A new start date is picked on the calendar, which says what it would move before it is saved.
+    const before = await planTasks(page.request);
+    await panel.getByRole('button', { name: /^Start: / }).click();
+    const picker = page.getByRole('dialog', { name: 'Start' });
+    await picker.getByRole('button', { name: /^\+1 week, / }).click();
+    await expect(picker.getByTestId('date-effect')).toHaveText(/^Moves \d+ later tasks · Go-live (stays|moves to) /);
+    await picker.getByRole('button', { name: 'Cancel' }).click();
+    await expect(picker).toHaveCount(0);
+
+    // The duration has a minus and a plus, and the same line before saving.
+    await panel.getByRole('button', { name: 'One working day longer' }).click();
+    await expect(panel.getByRole('textbox', { name: 'Duration' })).toHaveValue('16');
+    await expect(panel.getByTestId('date-effect')).toHaveText(/^Moves \d+ later tasks?/);
+    await panel.getByRole('button', { name: 'Cancel' }).click();
+    await expect(panel.getByRole('textbox', { name: 'Duration' })).toHaveValue('15');
+    expect(await planTasks(page.request)).toEqual(before);
+  });
+
+  test('the board shows one column at a time, picked from a switch with the counts', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/tasks?view=board');
+    const columns = page.getByRole('radiogroup', { name: 'Column' });
+    await expect(columns.getByRole('radio', { name: /^In progress \d+$/ })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('list', { name: 'In progress' }).getByText(SDD)).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Not started' })).toHaveCount(0);
+    await columns.getByRole('radio', { name: /^Not started \d+$/ }).click();
+    await expect(page.getByRole('list', { name: 'Not started' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'In progress' })).toHaveCount(0);
+  });
+
+  test('the workload lists the people for one week, most loaded first; a team member sees their own weeks', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/tasks?view=workload');
+    await page.getByRole('radiogroup', { name: 'Week' }).getByRole('radio', { name: 'Week of 14 Mar 2027' }).click();
+    const people = page.getByRole('list', { name: 'Week of 14 Mar 2027' }).getByRole('button');
+    await expect(people.filter({ hasText: 'Tariq Habib' })).toHaveAccessibleName(/^Tariq Habib( [^%]+)? 180% 9 days · 5 free$/);
+    // Each row shows its load on a line of its own: a percent, or Full at exactly 100%.
+    const percents = (await people.allInnerTexts()).map((text) => {
+      const shown = /^(\d+)%$|^(Full)$/m.exec(text);
+      return shown?.[2] ? 100 : Number(shown?.[1] ?? -1);
+    });
+    expect(percents).not.toContain(-1);
+    expect(percents.length).toBeGreaterThan(1);
+    expect(percents).toEqual([...percents].sort((a, b) => b - a));
+    await people.filter({ hasText: 'Tariq Habib' }).click();
+    await expect(page.getByRole('heading', { name: 'Tariq Habib · Week of 14 Mar 2027' })).toBeVisible();
+
+    await page.context().clearCookies();
+    await signInAs(page, USERS.yousef.email, '/tasks?view=workload');
+    await expect(page.getByRole('list', { name: 'Your weeks' }).getByRole('button', { name: /^Week of 7 Mar 2027 (\d+%|Full) / })).toBeVisible();
+    await expect(page.getByRole('radiogroup', { name: 'Week' })).toHaveCount(0);
+  });
+
+  test('a plan section’s title takes the full width, with the pencil on the line below', async ({ page }) => {
+    test.setTimeout(150_000);
+    await signInAs(page, USERS.layla.email, null);
+    await preparePlanSet(page.request);
+    await page.goto('/plans/scope');
+    await expect(heading(page, 'Scope statement')).toBeVisible();
+    const edit = page.getByRole('button', { name: /^Edit: / }).first();
+    const title = (await edit.getAttribute('aria-label'))!.replace(/^Edit: /, '');
+    const head = (await page.getByRole('heading', { level: 2, name: title, exact: true }).boundingBox())!;
+    const pencil = (await edit.boundingBox())!;
+    expect(pencil.y).toBeGreaterThan(head.y + head.height);
+  });
+
+  for (const locale of ['en', 'ar'] as const) {
+    test(`the Deputy tab’s label sits on the same line as the other tabs’ labels (${locale})`, async ({ page }) => {
+      await presetLook(page, locale, 'light');
+      await signInAs(page, USERS.layla.email, '/overview');
+      const words = locale === 'en' ? { nav: 'Main navigation', deputy: 'Deputy', other: 'Overview' } : { nav: 'التنقل الرئيسي', deputy: 'النائب', other: 'نظرة عامة' };
+      try {
+        const nav = page.getByRole('navigation', { name: words.nav });
+        const deputy = (await nav.getByText(words.deputy, { exact: true }).boundingBox())!;
+        const other = (await nav.getByText(words.other, { exact: true }).boundingBox())!;
+        expect(Math.abs(deputy.y + deputy.height / 2 - (other.y + other.height / 2))).toBeLessThanOrEqual(1);
+      } finally {
+        // The app keeps the language on the account; the journeys after this one read in English.
+        await setLanguage(page.request, 'en');
+      }
+    });
+  }
+});
+
+test.describe('on an upright tablet', () => {
+  test.use({ viewport: UPRIGHT_TABLET });
+
+  test('the plan opens as the outline, with a switch to the timeline that is remembered', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/plan');
+    await expect(heading(page, 'Project plan')).toBeVisible();
+    const view = page.getByRole('radiogroup', { name: 'Show the plan as' });
+    await expect(view.getByRole('radio', { name: 'Outline' })).toHaveAttribute('aria-checked', 'true');
+    await expect(rowButton(page, SDD)).toBeInViewport();
+    await view.getByRole('radio', { name: 'Timeline' }).click();
+    await expect(page.getByRole('listitem', { name: `Row 7, ${SDD}` })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('radiogroup', { name: 'Show the plan as' }).getByRole('radio', { name: 'Timeline' })).toHaveAttribute('aria-checked', 'true');
+
+    // A smaller tablet on its side (an iPad mini's 1024 points) opens the timeline and keeps its own
+    // choice; a larger one on its side is wide enough for the desktop plan.
+    await page.setViewportSize({ width: 1024, height: 768 });
+    const wide = page.getByRole('radiogroup', { name: 'Show the plan as' });
+    await expect(wide.getByRole('radio', { name: 'Timeline' })).toHaveAttribute('aria-checked', 'true');
+    await wide.getByRole('radio', { name: 'Outline' }).click();
+    await expect(rowButton(page, SDD)).toBeVisible();
+    await page.setViewportSize(UPRIGHT_TABLET);
+    await expect(page.getByRole('radiogroup', { name: 'Show the plan as' }).getByRole('radio', { name: 'Timeline' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  test('Overview puts what waits for a decision beside what was prepared', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/overview');
+    const decisions = page.getByRole('heading', { name: 'Waiting for your decision' });
+    const prepared = page.getByRole('heading', { name: 'Prepared for you' });
+    await expect(decisions).toBeVisible();
+    await expect(prepared).toBeVisible();
+    // Both are measured at once: the lines above them can still be arriving and push both down.
+    const boxes = async () => Promise.all([decisions.boundingBox(), prepared.boundingBox()]);
+    await expect.poll(async () => {
+      const [d, p] = await boxes();
+      return Math.abs(d!.y - p!.y);
+    }).toBeLessThanOrEqual(4);
+    const [d, p] = await boxes();
+    expect(p!.x).toBeGreaterThan(d!.x + d!.width);
+  });
+
+  test('a meeting brief’s day is the next working day, picked on a calendar that marks days with a brief', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, null);
+    const brief = await trpc<{ id: string }>(page.request, 'briefs.create', { projectId: DEMO.project, with: 'team', meetsOn: '2027-03-16', title: 'Tablet calendar check', language: 'en' }, 'mutation');
+    try {
+      await page.goto('/overview');
+      await page.getByRole('button', { name: 'Prepare for a meeting' }).click();
+      const sheet = page.getByRole('dialog', { name: 'Prepare for a meeting' });
+      // Wednesday 10 March, so the next working day is Thursday 11 March.
+      await expect(sheet.getByRole('textbox', { name: 'Day of the meeting' })).toHaveValue('11 Mar 2027');
+      await sheet.getByRole('button', { name: 'Choose on a calendar: Day of the meeting' }).click();
+      const calendar = page.getByRole('dialog', { name: 'Day of the meeting' });
+      await expect(calendar.getByRole('button', { name: 'Tuesday, 16 March 2027, has a meeting brief' })).toBeVisible();
+      await expect(calendar.getByRole('button', { name: 'Friday, 12 March 2027, day off' })).toBeVisible();
+      await calendar.getByRole('button', { name: 'Cancel' }).click();
+      await expect(sheet.getByRole('button', { name: 'Prepare the brief' })).toBeVisible();
+    } finally {
+      await trpc(page.request, 'briefs.delete', { briefId: brief.id }, 'mutation');
+    }
+  });
+});
+
+test.describe('on a touch tablet held sideways', () => {
+  test.use({ viewport: { width: 1180, height: 820 }, hasTouch: true });
+
+  test('controls are sized for a finger, the key toolbar buttons are labelled, and tapping a task name opens it', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/plan');
+    await expect(heading(page, 'Project plan')).toBeVisible();
+    const add = page.getByRole('toolbar').getByRole('button', { name: 'Add task', exact: true });
+    await expect(add).toHaveText('Add task');
+    const box = (await add.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    // The rarer actions are in More.
+    await expect(page.getByRole('toolbar').getByRole('button', { name: 'Add milestone' })).toHaveCount(0);
+    await expect(page.getByRole('toolbar').getByRole('button', { name: 'Critical path' })).toHaveCount(0);
+    await page.getByRole('toolbar').getByRole('button', { name: 'More' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Add milestone' })).toBeVisible();
+    await expect(page.getByRole('menuitemcheckbox', { name: 'Critical path' })).toHaveAttribute('aria-checked', 'false');
+    // The popover takes Escape once it has faded in and become a dialog.
+    await expect(page.getByRole('dialog', { name: 'More' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu', { name: 'More' })).toHaveCount(0);
+
+    await page.getByRole('listitem', { name: `Row 7, ${SDD}` }).getByText(SDD, { exact: true }).click();
+    await expect(page.getByRole('dialog', { name: SDD })).toBeVisible();
+  });
+});

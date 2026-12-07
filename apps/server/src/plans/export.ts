@@ -4,7 +4,7 @@
  * downloaded through a link signed for one person (exports/links.ts).
  */
 import { isIsoDate, sectionsOf, type ColumnType, type PlanContent, type PlanKind, type PlanRef } from '@almodeer/domain';
-import { formatDate, interpolate, messages, type Locale } from '@almodeer/i18n';
+import { formatDate, interpolate, messages, pluralise, type Locale } from '@almodeer/i18n';
 import { signLink, verifyLink, type ExportFormat } from '../exports/links';
 import { WIDE_TABLE, type ExportBlock, type ExportDoc } from '../exports/render';
 
@@ -47,6 +47,11 @@ export interface ExportSource {
   project: { name: string; code: string; client: string | null };
   /** The date the export is made, as YYYY-MM-DD. */
   today: string;
+  /**
+   * For a Schedule, how many unfinished tasks the Project plan still has before today: its dates
+   * then assume that work catches up, and the document says so. 0 or absent: no warning.
+   */
+  lateWork?: number;
 }
 
 const sourcesOf = (refs: readonly PlanRef[]) => (refs.length > 0 ? refs.map((r) => r.label).join('; ') : null);
@@ -126,6 +131,7 @@ export function layoutPlan(src: ExportSource, language: Locale): ExportDoc {
       `${interpolate(m.plans.version, { number: src.number })} · ${status}`,
       interpolate(m.exports.exportedOn, { date: formatDate(language, src.today) }),
     ],
+    warning: src.lateWork ? `${m.plans.lateWarning} ${pluralise(language, m.plans.lateDetail, src.lateWork)}` : null,
     sections,
     footer: m.exports.preparedWith,
     landscape: sections.some((s) => s.blocks.some((b) => b.type === 'table' && b.header.length > WIDE_TABLE)),

@@ -1,4 +1,4 @@
-import type { inferRouterOutputs } from '@trpc/server';
+import type { inferRouterInputs, inferRouterOutputs } from '@trpc/server';
 import { router } from './trpc';
 import { meRouter } from './routers/me';
 import { projectsRouter } from './routers/projects';
@@ -17,6 +17,8 @@ import { datesRouter } from './routers/dates';
 import { acceptanceRouter } from './routers/acceptance';
 import { outgoingRouter, paymentsRouter } from './routers/outgoing';
 import { deputyRouter } from './routers/deputy';
+import { transferRouter } from './routers/transfer';
+import { searchRouter } from './routers/search';
 
 export const appRouter = router({
   me: meRouter,
@@ -37,9 +39,14 @@ export const appRouter = router({
   outgoing: outgoingRouter,
   payments: paymentsRouter,
   deputy: deputyRouter,
+  transfer: transferRouter,
+  search: searchRouter,
 });
 
 export type AppRouter = typeof appRouter;
 
 /** What each procedure returns, for the app's types. */
 export type AppRouterOutputs = inferRouterOutputs<AppRouter>;
+
+/** What each procedure takes, for the app's types. */
+export type AppRouterInputs = inferRouterInputs<AppRouter>;

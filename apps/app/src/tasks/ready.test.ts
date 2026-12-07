@@ -1,0 +1,18 @@
+import { describe, expect, it } from 'vitest';
+import { readyWord } from './ready';
+
+describe('readyWord (UX-46)', () => {
+  it('says Ready when nothing it waits for is unfinished, and Waiting when something is', () => {
+    expect(readyWord({ status: 'not_started', ready: true, progress: 'on_track' })).toBe('ready');
+    expect(readyWord({ status: 'not_started', ready: false, progress: 'behind' })).toBe('waiting');
+  });
+
+  it('says nothing for a late task that could start, nor for a finished one', () => {
+    expect(readyWord({ status: 'in_progress', ready: true, progress: 'late' })).toBeNull();
+    expect(readyWord({ status: 'done', ready: true, progress: 'done' })).toBeNull();
+  });
+
+  it('still says Waiting for a late task held up by unfinished work', () => {
+    expect(readyWord({ status: 'not_started', ready: false, progress: 'late' })).toBe('waiting');
+  });
+});

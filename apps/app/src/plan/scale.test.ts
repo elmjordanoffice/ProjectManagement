@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { arrowPath, dayNumber, isoOf, makeScale, route, ticks } from './scale';
-import { linkCode, names, parseDay, parseDuration, parsePercent } from './format';
+import { joinList, linkCode, names, parseDay, parseDuration, parsePercent } from './format';
 
 describe('timeline scale', () => {
   const base = { from: '2027-01-17', to: '2027-03-10', weekStart: 0 };
@@ -121,6 +121,6 @@ describe('lists of names', () => {
   });
 
   it('keeps a space after the Arabic "and" before a name in Latin letters', () => {
-    expect(names('ar', ['Design', 'UX prototype'])).toBe('Design و UX prototype');
+    expect(joinList('ar', ['Design', 'UX prototype'])).toBe('Design و UX prototype');
   });
 });

@@ -593,6 +593,15 @@ describe('deadlines', () => {
     expect(get(r, 'B').deadlineMissed).toBe(false);
   });
 
+  it('counts a deadline as missed once the status date passes it with the work unfinished', () => {
+    const tasks = [task('M', 0, { deadline: '2027-01-04' }), task('D', 0, { deadline: '2027-01-04', percentComplete: 100 })];
+    // Planned on the 3rd, before the deadline; by the 6th, M is still not done, D is.
+    expect(get(plan(tasks, [], '2027-01-03'), 'M').deadlineMissed).toBe(false);
+    expect(get(plan(tasks, [], '2027-01-04'), 'M').deadlineMissed).toBe(false);
+    expect(get(plan(tasks, [], '2027-01-06'), 'M').deadlineMissed).toBe(true);
+    expect(get(plan(tasks, [], '2027-01-06'), 'D').deadlineMissed).toBe(false);
+  });
+
   it('flags a summary that finishes after its own deadline', () => {
     const r = plan([task('S', 0, { deadline: '2027-01-05' }), task('A', 4, { parentId: 'S' })]);
     expect(get(r, 'S').deadlineMissed).toBe(true);

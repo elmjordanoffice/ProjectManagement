@@ -338,6 +338,58 @@ describe('the second opinion and approval', () => {
     expect(after.review).toMatchObject({ status: 'succeeded', errorCode: 'not_configured' });
     deputyOn();
   });
+
+  it('a check that names something missing is accepted only once the plan has it, with the contract’s criterion offered to start from', async () => {
+    deputyOff();
+    await owner.query(
+      `insert into contract_item (id, org_id, project_id, kind, fields, origin, review_status, reviewed_at)
+       values (app.uuidv7(), $1, $2, 'acceptance_criterion', $3, 'manual', 'confirmed', now())`,
+      [DEMO.org, P, JSON.stringify({ deliverable: 'Release for user acceptance testing', criterion: 'The client signs the acceptance form.', measurable: true })],
+    );
+    let scope = await plan('layla', 'scope');
+    await api('layla').plans.challenge.mutate({ versionId: scope.version!.id });
+    scope = await plan('layla', 'scope');
+    expect(scope.acceptance).toEqual([
+      { id: expect.any(String), deliverable: 'Release for user acceptance testing', text: 'The client signs the acceptance form.', label: messages('en').plans.labels.manual },
+    ]);
+    // Only the managers are offered the contract's words for a draft.
+    expect((await plan('yousef', 'scope')).acceptance).toEqual([]);
+
+    const gap = scope.points.find((p) => p.code === 'deliverable_without_acceptance')!;
+    await expect(api('layla').plans.respond.mutate({ challengeId: gap.id, rowVersion: gap.rowVersion, response: 'accepted' })).rejects.toSatisfy((e) => message(e) === 'stillMissing');
+    await expect(api('layla').plans.respondAll.mutate({ challengeIds: [gap.id], response: 'accepted' })).rejects.toSatisfy((e) => message(e) === 'stillMissing');
+
+    const deliverables = scope.version!.content.sections.deliverables!;
+    if (deliverables.block !== 'table') throw new Error('table');
+    const fill = (text: string) => ({ ...deliverables, rows: deliverables.rows.map((r) => (r.id === gap.entryId ? { ...r, cells: { ...r.cells, acceptance: text } } : r)) });
+    const edited = await api('layla').plans.editSection.mutate({ versionId: scope.version!.id, rowVersion: scope.version!.rowVersion, section: 'deliverables', value: fill(scope.acceptance[0]!.text) });
+    await api('layla').plans.respond.mutate({ challengeId: gap.id, rowVersion: gap.rowVersion, response: 'accepted' });
+    expect((await plan('layla', 'scope')).points.find((p) => p.id === gap.id)).toMatchObject({ response: 'accepted', respondedBy: 'Layla Haddad' });
+
+    // Emptied again and checked again, the gap is open again: the earlier "accepted" no longer holds.
+    await api('layla').plans.editSection.mutate({ versionId: scope.version!.id, rowVersion: edited.rowVersion, section: 'deliverables', value: fill('') });
+    await api('layla').plans.challenge.mutate({ versionId: scope.version!.id });
+    expect((await plan('layla', 'scope')).points.find((p) => p.code === 'deliverable_without_acceptance')).toMatchObject({ response: 'open' });
+    deputyOn();
+  });
+
+  it('one answer settles a group of identical points, leaving those answered one by one as they were', async () => {
+    const scope = await plan('layla', 'scope');
+    const empties = scope.points.filter((p) => p.code === 'empty_section' && p.response === 'open');
+    expect(empties.length).toBeGreaterThan(2);
+    const [first, ...rest] = empties;
+    await api('hana').plans.respond.mutate({ challengeId: first!.id, rowVersion: first!.rowVersion, response: 'adjusted', reason: 'We will write it with the client at the kickoff.' });
+    const ids = empties.map((p) => p.id);
+    await expect(api('layla').plans.respondAll.mutate({ challengeIds: ids, response: 'dismissed' })).rejects.toSatisfy((e) => message(e) === 'reasonRequired');
+    await expect(api('yousef').plans.respondAll.mutate({ challengeIds: ids, response: 'dismissed', reason: 'x' })).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
+    const risksPoint = (await plan('layla', 'risks')).points[0]!;
+    await expect(api('layla').plans.respondAll.mutate({ challengeIds: [first!.id, risksPoint.id], response: 'dismissed', reason: 'x' })).rejects.toSatisfy((e) => message(e) === 'invalid');
+
+    expect(await api('layla').plans.respondAll.mutate({ challengeIds: ids, response: 'dismissed', reason: 'Deputy drafts these once it is set up.' })).toEqual({ answered: rest.length });
+    const after = (await plan('layla', 'scope')).points.filter((p) => ids.includes(p.id));
+    expect(after.find((p) => p.id === first!.id)).toMatchObject({ response: 'adjusted', respondedBy: 'Hana Aziz' });
+    expect(after.filter((p) => p.id !== first!.id).every((p) => p.response === 'dismissed' && p.reason === 'Deputy drafts these once it is set up.' && p.respondedBy === 'Layla Haddad')).toBe(true);
+  });
 });
 
 describe('exports', () => {

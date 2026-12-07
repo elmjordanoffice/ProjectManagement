@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ar, en, intlTag } from '@almodeer/i18n';
 import { SAUDI_WEEK, createCalendar } from '@almodeer/schedule';
-import { dateTime, dayCompact, durationToFinish, linkLabel, names, parseLag, readPredecessors, weekdayName } from './format';
+import { countOf, dateTime, dayCompact, durationToFinish, isolate, joinList, linkLabel, names, parseLag, personName, readPredecessors, taskNames, weekdayName } from './format';
 import { makeScale, ticks } from './scale';
 
 describe('how a link reads in words', () => {
@@ -74,7 +74,7 @@ describe('plan dates use the app’s locale tag: Western digits and the Gregoria
 
   it('for the grid’s dates, comment times, weekday names, timeline labels and lists of names', () => {
     const dates = vi.spyOn(Intl, 'DateTimeFormat');
-    dayCompact('ar', '2027-03-10');
+    dayCompact('ar', '2027-03-10', '2027-03-10');
     dateTime('ar', '2027-03-10T10:00:00Z');
     weekdayName('ar', 0);
     ticks(makeScale({ zoom: 'months', from: '2027-01-10', to: '2027-03-10', rtl: true, weekStart: 0 }), 'ar', 0);
@@ -82,15 +82,73 @@ describe('plan dates use the app’s locale tag: Western digits and the Gregoria
     expect(new Set(localesOf(dates))).toEqual(new Set([intlTag('ar')]));
 
     if (typeof Intl.ListFormat === 'function') {
+      // Arabic lists are joined by hand (see joinList); English ones use the platform's list format.
       const lists = vi.spyOn(Intl, 'ListFormat');
-      names('ar', ['Layla', 'Omar']);
-      expect(localesOf(lists)).toEqual([intlTag('ar')]);
+      names('en', ['Layla', 'Omar']);
+      expect(localesOf(lists)).toEqual([intlTag('en')]);
     }
   });
 
   it('so the digits are Western even where an engine would write bare Arabic with Arabic-Indic digits', () => {
-    expect(dayCompact('ar', '2027-03-10')).toMatch(/10/);
-    expect(dayCompact('ar', '2027-03-10')).not.toMatch(/[٠-٩]/);
+    expect(dayCompact('ar', '2027-03-10', '2027-03-10')).toMatch(/10/);
+    expect(dayCompact('ar', '2028-03-10', '2027-03-10')).not.toMatch(/[٠-٩]/);
+  });
+
+  it('leaves out this year and writes any other year in full, never as two digits', () => {
+    expect(dayCompact('en', '2027-01-10', '2027-03-10')).toBe('10 Jan');
+    expect(dayCompact('en', '2028-01-10', '2027-03-10')).toBe('10 Jan 2028');
+    expect(dayCompact('ar', '2027-01-10', '2027-03-10')).toBe('10 يناير');
+    expect(dayCompact('ar', '2028-01-10', '2027-03-10')).toBe('10 يناير 2028');
+  });
+});
+
+describe('names inside a sentence (UX-49)', () => {
+  const FSI = '\u2068';
+  const PDI = '\u2069';
+
+  it('isolates a name only where its direction differs from the page', () => {
+    expect(isolate('ar', 'Build secure messaging')).toBe(`${FSI}Build secure messaging${PDI}`);
+    expect(isolate('ar', 'بناء الرسائل')).toBe('بناء الرسائل');
+    expect(isolate('en', 'Build secure messaging')).toBe('Build secure messaging');
+    expect(isolate('en', 'ريم عون')).toBe(`${FSI}ريم عون${PDI}`);
+  });
+
+  it('keeps a person’s name on one line on an Arabic page', () => {
+    expect(personName('ar', 'Rami Aoun')).toBe(`${FSI}Rami\u00A0Aoun${PDI}`);
+    expect(personName('en', 'Rami Aoun')).toBe('Rami Aoun');
+    expect(names('en', ['Layla Haddad', 'Omar Saleh', 'Sara Ali'])).toBe('Layla Haddad, Omar Saleh and Sara Ali');
+    expect(names('ar', ['Layla Haddad', 'Omar Saleh'])).toBe(`${FSI}Layla\u00A0Haddad${PDI} و ${FSI}Omar\u00A0Saleh${PDI}`);
+    expect(names('ar', ['ليلى', 'عمر', 'سارة'])).toBe('ليلى، عمر وسارة');
+  });
+
+  it('quotes task names «…» in Arabic, attaches "و", and joins a choice with "أم"', () => {
+    const a = `«${FSI}UX design${PDI}»`;
+    const b = `«${FSI}Write the SDD${PDI}»`;
+    const c = `«${FSI}Build messaging${PDI}»`;
+    expect(taskNames('ar', ['UX design', 'Write the SDD'])).toBe(`${a} و${b}`);
+    expect(taskNames('ar', ['UX design', 'Write the SDD', 'Build messaging'])).toBe(`${a}، ${b} و${c}`);
+    expect(taskNames('ar', ['UX design', 'Write the SDD'], 'or')).toBe(`${a} أم ${b}`);
+    expect(taskNames('ar', ['UX design'])).toBe(a);
+    expect(taskNames('en', ['UX design', 'Write the SDD', 'Build messaging'], 'or')).toBe('UX design, Write the SDD or Build messaging');
+    expect(joinList('en', ['A', 'B'])).toBe('A and B');
+  });
+});
+
+describe('a count out of a total (UX-70)', () => {
+  const words = { of: ar.commitments.atRiskCount, ofTwo: ar.commitments.atRiskOfTwo };
+
+  it('says "of the two" in Arabic when the total is two, and "of them" otherwise', () => {
+    expect(countOf('ar', words, 1, 2)).toBe('واحد منهما في خطر');
+    expect(countOf('ar', words, 2, 2)).toBe('كلاهما في خطر');
+    expect(countOf('ar', words, 1, 3)).toBe('واحد منها في خطر');
+    expect(countOf('ar', words, 3, 5)).toBe('3 منها في خطر');
+  });
+
+  it('reads naturally in English too', () => {
+    const english = { of: en.commitments.atRiskCount, ofTwo: en.commitments.atRiskOfTwo };
+    expect(countOf('en', english, 1, 2)).toBe('1 of them at risk');
+    expect(countOf('en', english, 2, 2)).toBe('both at risk');
+    expect(countOf('en', english, 3, 5)).toBe('3 of them at risk');
   });
 });
 

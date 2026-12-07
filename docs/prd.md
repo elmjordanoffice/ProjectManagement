@@ -264,6 +264,30 @@ Use these words in the product, in both languages. No PMI process numbers or jar
 | Finish forecast | توقّع موعد الانتهاء | The likely finish date with its spread, against the contract date, with the method in plain words |
 | Deputy | النائب | The assistant |
 
+**Arabic glossary (UX-28, UX-29, UX-07, UX-71).** One Arabic word for each idea, on every page. `packages/i18n/src/glossary.test.ts` turns down the words in the last column, so a new string cannot bring a second name back.
+
+| English | Arabic | Not |
+|---|---|---|
+| Fact | معلومة (معلومات) | حقيقة، حقائق |
+| Issue (found in reading) | مسألة (مسائل) | |
+| Check-in (an owner's own estimate) | تقدير (التقديرات); "لا تقدير بعد" | تحديث |
+| Progress update (Deputy's draft from comments) | تحديث التقدم | |
+| Meeting brief | إحاطة (إحاطات الاجتماعات) | ملخص, which reads as minutes. "محضر الاجتماع" is kept for the Phase 3 minutes |
+| Second-opinion point | ملاحظة (ملاحظات) | نقطة، نقاط (kept only for the kickoff deck's talking points) |
+| Milestone | معلَم (معالم) | معلم without its vowel, مرحلة رئيسية |
+| Draft | مسودة (مسودات) | مسوّدة |
+| Slack | الفائض الزمني | فسحة، هامش |
+| Buffer | هامش | |
+| Due (the agreed date) | الاستحقاق {date}; planned: المخطط {date} | مستحقة في {date} |
+| Past its date | فات موعده; "فات موعده منذ 3 أيام" | تجاوز موعد استحقاقه، تجاوز موعده بـ3 أيام |
+| Owed by (a contract obligation) | الملتزم به, on the review card and in the brief alike | على: |
+| Our side of a contract, where a general word is needed | مزوّد الخدمة, or better, our organisation's name | المورّد, which is kept for a vendor |
+| The client, named | العميل (Qamar Health Cluster) | |
+| Plans, beside the Documents page | الخطط | الوثائق |
+| Management stage | مرحلة الإدارة | |
+
+Buttons and labels are verbal nouns ("إضافة مهمة", "قراءة العقد"), never commands; the same test checks this. Lines about a person put the name first or use the passive ("اعتُمدت في 6 ديسمبر 2026 · Layla Haddad", "بلا حساب بعد"), so no line guesses anyone's gender. The rest of the Arabic style is in [design-system.md](design-system.md).
+
 ## 6. Deputy
 
 - **Jobs**, in order of importance: coach (think ahead, challenge, prepare the PM for conversations, explain the why); prepare (drafts); watch (promises, deadlines, obligations, silence).

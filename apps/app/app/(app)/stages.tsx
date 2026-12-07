@@ -4,9 +4,11 @@ import { radius, space } from '@almodeer/tokens';
 import { interpolate } from '@almodeer/i18n';
 import { STAGES, monitoringActive, stageState, type Stage } from '@almodeer/domain';
 import { useProject } from '../../src/screens/hooks';
+import { useSession } from '../../src/state/session';
 import { useTheme } from '../../src/theme/ThemeProvider';
+import { useReadiness } from '../../src/plans/data';
 import { ReadinessPanel } from '../../src/plans/Readiness';
-import { Card, ErrorState, Eyebrow, Icon, PageHeader, PageSkeleton, Press, Reveal, Status, Text, web } from '../../src/ui';
+import { Card, ErrorState, Icon, PageHeader, PageSkeleton, Press, Reveal, Status, Text, web } from '../../src/ui';
 import { CheckIcon } from '../../src/ui/icons';
 
 type Shown = Stage | 'monitoring';
@@ -114,11 +116,21 @@ function Link({ walked, vertical }: { walked: boolean; vertical?: boolean }) {
   );
 }
 
-/** The project's path: four stages on a rail, the band that keeps it on course, and what should be ready. */
+/**
+ * The project's path: four stages on a rail, the band that keeps it on course, and what should be
+ * ready. Someone who does not see the project's readiness (any guest, a client or vendor
+ * representative) gets the strip alone: the stages are not buttons for them, because choosing one
+ * only changes the readiness list below it.
+ */
 export default function PathScreen() {
   const t = useTheme();
   const project = useProject();
+  const { orgRole, projectRole } = useSession();
+  const readiness = useReadiness();
   const [shown, setShown] = useState<Shown | null>(null);
+  // The rule the database applies (app.sees_readiness), known before the list loads, so a guest never
+  // sees stage buttons that later stop working.
+  const stripOnly = orgRole === 'guest' || projectRole === 'client_rep' || projectRole === 'vendor_rep' || readiness.data?.visible === false;
   if (project.isPending) return <PageSkeleton rows={2} />;
   if (!project.data) return <ErrorState onRetry={() => void project.refetch()} detail={project.error?.message} />;
 
@@ -140,6 +152,30 @@ export default function PathScreen() {
   const stageButton = (s: Stage, i: number) => {
     const state = stageState(s, current);
     const isSelected = selected === s;
+    const face = (
+      <>
+        <Text variant="caption" tone="muted" tabular align={wide ? 'center' : 'auto'}>
+          {interpolate(t.m.stagesPage.stageOf, {
+            index: i + 1,
+            total: STAGES.length,
+          })}
+        </Text>
+        <Text variant="title2" display align={wide ? 'center' : 'auto'}>
+          {t.m.stages[s]}
+        </Text>
+        <Status tone={stateTone[state]} label={stateWord[state]} />
+        <Text variant="footnote" tone="muted" align={wide ? 'center' : 'auto'}>
+          {t.m.stageSummaries[s]}
+        </Text>
+      </>
+    );
+    if (stripOnly) {
+      return (
+        <View key={s} style={{ flex: wide ? 1 : undefined, gap: space[2], padding: space[4], alignItems: wide ? 'center' : 'flex-start' }}>
+          {face}
+        </View>
+      );
+    }
     return (
       <Press
         key={s}
@@ -159,25 +195,42 @@ export default function PathScreen() {
           boxShadow: isSelected ? '0 8px 24px rgba(0,0,0,0.10)' : 'none',
         })}
       >
-        <Text variant="caption" tone="muted" tabular align={wide ? 'center' : 'auto'}>
-          {interpolate(t.m.stagesPage.stageOf, {
-            index: i + 1,
-            total: STAGES.length,
-          })}
-        </Text>
-        <Text variant="title2" display align={wide ? 'center' : 'auto'}>
-          {t.m.stages[s]}
-        </Text>
-        <Status tone={stateTone[state]} label={stateWord[state]} />
-        <Text variant="footnote" tone="muted" align={wide ? 'center' : 'auto'}>
-          {t.m.stageSummaries[s]}
-        </Text>
+        {face}
       </Press>
     );
   };
 
   const bandActive = monitoringActive(current);
-  const band = (
+  const bandFace = (
+    <>
+      <Text variant="body" weight="600">
+        {t.m.stages.monitoring}
+      </Text>
+      <Text variant="footnote" tone="muted" style={{ flex: 1 }}>
+        {t.m.stagesPage.band}
+      </Text>
+    </>
+  );
+  const band = stripOnly ? (
+    <View
+      style={[
+        {
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: space[3],
+          paddingVertical: space[3],
+          paddingHorizontal: space[5],
+          borderRadius: radius.pill,
+          borderWidth: 1.5,
+          borderStyle: bandActive ? 'solid' : 'dashed',
+          borderColor: t.c.controlLine,
+        },
+        bandActive ? web({ backgroundImage: `repeating-linear-gradient(135deg, transparent 0 10px, ${t.c.glassHover} 10px 20px)` }) : null,
+      ]}
+    >
+      {bandFace}
+    </View>
+  ) : (
     <Press
       role="button"
       aria-pressed={selected === 'monitoring'}
@@ -202,21 +255,17 @@ export default function PathScreen() {
           : null,
       ]}
     >
-      <Text variant="body" weight="600">
-        {t.m.stages.monitoring}
-      </Text>
-      <Text variant="footnote" tone="muted" style={{ flex: 1 }}>
-        {t.m.stagesPage.band}
-      </Text>
+      {bandFace}
     </Press>
   );
 
   return (
     <View>
       <PageHeader
-        eyebrow={`${interpolate(t.m.stagesPage.stageOf, { index: currentIndex + 1, total: STAGES.length })} · ${t.m.stages[current]}`}
+        // "Management stage", so a stage is not mistaken for a phase of the Project plan (UX-32).
+        eyebrow={`${interpolate(t.m.stagesPage.managementStageOf, { index: currentIndex + 1, total: STAGES.length })} · ${t.m.stages[current]}`}
         title={t.m.stagesPage.title}
-        subtitle={t.m.stagesPage.intro}
+        subtitle={stripOnly ? t.m.stagesPage.introGuest : t.m.stagesPage.intro}
       />
       <Reveal order={0}>
         <Card padding={wide ? space[5] : space[4]}>
@@ -264,29 +313,28 @@ export default function PathScreen() {
         </Card>
       </Reveal>
 
-      <Reveal order={1}>
-        <Card style={{ marginTop: space[5] }} padding={wide ? space[8] : space[5]}>
-          <View
-            style={{
-              flexDirection: wide ? 'row' : 'column',
-              gap: wide ? space[8] : space[5],
-            }}
-          >
-            <View style={{ flex: wide ? 2 : undefined, gap: space[2] }}>
-              <Eyebrow>{t.m.stages[selected]}</Eyebrow>
-              <Text variant="title1" level={2} display>
-                {t.m.stagesPage.readyTitle}
-              </Text>
-              <Text variant="body" tone="muted">
-                {t.m.stageSummaries[selected]}
-              </Text>
+      {stripOnly ? null : (
+        <Reveal order={1}>
+          <Card style={{ marginTop: space[5] }} padding={wide ? space[8] : space[5]}>
+            <View
+              style={{
+                flexDirection: wide ? 'row' : 'column',
+                gap: wide ? space[8] : space[5],
+              }}
+            >
+              {/* The stage's name and summary are on its card above; the readiness header names the stage again with its count. */}
+              <View style={{ flex: wide ? 2 : undefined, gap: space[2] }}>
+                <Text variant="title1" level={2} display>
+                  {t.m.stagesPage.readyTitle}
+                </Text>
+              </View>
+              <View style={{ flex: wide ? 3 : undefined }}>
+                <ReadinessPanel stage={selected} current={current as Stage} />
+              </View>
             </View>
-            <View style={{ flex: wide ? 3 : undefined }}>
-              <ReadinessPanel stage={selected} current={current as Stage} />
-            </View>
-          </View>
-        </Card>
-      </Reveal>
+          </Card>
+        </Reveal>
+      )}
     </View>
   );
 }

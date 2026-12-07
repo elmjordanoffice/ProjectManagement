@@ -29,6 +29,10 @@ export interface SeedTask {
   who?: Who[];
   constraint?: [ConstraintType, string | null];
   deadline?: string;
+  /** Where the contract sets the deadline. */
+  deadlineSource?: string;
+  /** A second date the contract gives for the same deadline, and where, while it is open with the client. */
+  altDeadline?: [string, string];
   percent?: number;
   notes?: string;
   /** Owed to the client: the contract's milestones and what the contract says the client receives. */
@@ -47,7 +51,7 @@ export const TASKS: SeedTask[] = [
   { key: 'sdd', parent: 'design', name: 'Write the solution design document', duration: 15, who: ['yousef'], percent: 60 },
   { key: 'ux', parent: 'design', name: 'UX design and clickable prototype', duration: 15, who: ['dana'], percent: 50 },
   { key: 'review', parent: 'design', name: 'Client review of the design', duration: 10, who: ['salma'], notes: 'Clause 7.1: ten working days to accept or list defects.' },
-  { key: 'm2', parent: 'design', name: 'Solution design accepted', duration: 0, who: ['layla'], deadline: '2027-03-07', notes: 'Annex B, M2. Triggers the 20% instalment (clause 8.2).', owedToClient: true },
+  { key: 'm2', parent: 'design', name: 'Solution design accepted', duration: 0, who: ['layla'], deadline: '2027-03-07', deadlineSource: 'Annex B, M2', notes: 'Annex B, M2. Triggers the 20% instalment (clause 8.2).', owedToClient: true },
 
   { key: 'build', parent: null, name: 'Build and integrate' },
   { key: 'envs', parent: 'build', name: 'Set up development and test environments', duration: 10, who: ['tariq'] },
@@ -55,15 +59,15 @@ export const TASKS: SeedTask[] = [
   { key: 'results', parent: 'build', name: 'Build test results and prescription renewals', duration: 30, who: ['tariq'] },
   { key: 'messaging', parent: 'build', name: 'Build secure messaging', duration: 20, who: ['sami'] },
   { key: 'his', parent: 'build', name: 'Integrate with the hospital information system', duration: 40, who: ['sami', 'yousef'] },
-  { key: 'm3', parent: 'build', name: 'Integration complete', duration: 0, who: ['yousef'], deadline: '2027-04-30', notes: 'Annex B, M3.', owedToClient: true },
-  { key: 'hosting', parent: 'build', name: 'Production environment ready', duration: 30, who: ['rami'], deadline: '2027-05-13', notes: 'Annex B (B.5): ready by 15 May 2027, a Saturday, so the last working day before it.' },
+  { key: 'm3', parent: 'build', name: 'Integration complete', duration: 0, who: ['yousef'], deadline: '2027-04-30', deadlineSource: 'Annex B, M3', notes: 'Annex B, M3.', owedToClient: true },
+  { key: 'hosting', parent: 'build', name: 'Production environment ready', duration: 30, who: ['rami'], deadline: '2027-05-13', deadlineSource: 'Annex B, B.5', notes: 'Annex B (B.5): ready by 15 May 2027, a Saturday, so the last working day before it.' },
 
   { key: 'testing', parent: null, name: 'Testing' },
   { key: 'system', parent: 'testing', name: 'System testing', duration: 30, who: ['lina'] },
   { key: 'data', parent: 'testing', name: 'Anonymised test data from the client', duration: 5, who: ['salma'], constraint: ['ALAP', null], notes: 'Clause 5.3: at least ten working days before testing starts.' },
-  { key: 'm4', parent: 'testing', name: 'Release for user acceptance testing', duration: 0, who: ['yousef'], deadline: '2027-06-15', notes: 'Clause 4.3 says 15 June; Annex B says 22 June. Open issue with the client.', owedToClient: true },
+  { key: 'm4', parent: 'testing', name: 'Release for user acceptance testing', duration: 0, who: ['yousef'], deadline: '2027-06-15', deadlineSource: 'Clause 4.3', altDeadline: ['2027-06-22', 'Annex B, M4'], notes: 'Clause 4.3 says 15 June; Annex B says 22 June. Open issue with the client.', owedToClient: true },
   { key: 'uat', parent: 'testing', name: 'User acceptance testing', duration: 35, who: ['lina'] },
-  { key: 'm5', parent: 'testing', name: 'User acceptance testing complete', duration: 0, who: ['lina'], deadline: '2027-08-03', notes: 'Annex B, M5.', owedToClient: true },
+  { key: 'm5', parent: 'testing', name: 'User acceptance testing complete', duration: 0, who: ['lina'], deadline: '2027-08-03', deadlineSource: 'Annex B, M5', notes: 'Annex B, M5.', owedToClient: true },
 
   { key: 'golive', parent: null, name: 'Training and go-live' },
   { key: 'materials', parent: 'golive', name: 'Prepare the training materials', duration: 20, who: ['dana'] },
@@ -71,7 +75,7 @@ export const TASKS: SeedTask[] = [
   { key: 'handbook', parent: 'golive', name: 'Write the operations handbook', duration: 10, who: ['yousef'] },
   { key: 'cutover', parent: 'golive', name: 'Migrate data and rehearse go-live', duration: 20, who: ['tariq', 'yousef'] },
   { key: 'oldline', parent: 'golive', name: 'Keep the phone booking line running', duration: 10, who: ['hana'], notes: 'Runs until the portal goes live (start-to-finish).' },
-  { key: 'm6', parent: 'golive', name: 'Go-live', duration: 0, who: ['layla'], deadline: '2027-08-31', notes: 'Clause 4.4: no later than 31 August 2027.', owedToClient: true },
+  { key: 'm6', parent: 'golive', name: 'Go-live', duration: 0, who: ['layla'], deadline: '2027-08-31', deadlineSource: 'Clause 4.4', notes: 'Clause 4.4: no later than 31 August 2027.', owedToClient: true },
 
   { key: 'warranty', parent: null, name: 'Warranty and handover' },
   { key: 'hypercare', parent: 'warranty', name: 'Hypercare support', duration: 20, who: ['yousef', 'sami'] },
@@ -155,8 +159,9 @@ export async function seedPlan(
     positions.set(t.parent, position + POSITION_GAP);
     const percent = t.percent ?? 0;
     await client.query(
-      `insert into plan_task (id, org_id, project_id, parent_id, position, name, duration, constraint_type, constraint_date, deadline, percent_complete, status, notes, created_by, owed_to_party_id)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+      `insert into plan_task (id, org_id, project_id, parent_id, position, name, duration, constraint_type, constraint_date, deadline, percent_complete, status, notes, created_by, owed_to_party_id,
+                              deadline_source, alt_deadline, alt_deadline_source)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
       [
         planId(t.key),
         ids.org,
@@ -173,6 +178,9 @@ export async function seedPlan(
         t.notes ?? null,
         ids.createdBy,
         t.owedToClient ? ids.clientParty : null,
+        t.deadlineSource ?? null,
+        t.altDeadline?.[0] ?? null,
+        t.altDeadline?.[1] ?? null,
       ],
     );
     for (const who of t.who ?? []) {

@@ -29,6 +29,9 @@ const WHO = ['layla', 'hana', 'yousef', 'omar', 'salma', 'rami', 'faris'] as con
 type Who = (typeof WHO)[number];
 const cookies = {} as Record<Who, string>;
 const api = (who: Who) => clientFor(built.app, cookies[who]);
+/** The check-ins on a task, newest first, as its activity lists them. */
+const checkinsOn = async (who: Who, taskId: string) =>
+  (await api(who).tasks.activity.query({ taskId })).items.flatMap((i) => (i.kind === 'checkin' ? [i] : [])).reverse();
 
 /** Ids of the demo's tasks and people, by name. */
 let task: (name: string) => string;
@@ -77,6 +80,20 @@ describe('the commitments on the project', () => {
     expect(list.mine?.next).toBe(task('Solution design accepted'));
   });
 
+  it('says whose estimate a confidence is and when it was given, and that it is out of date once the due date has passed', async () => {
+    const list = await api('layla').commitments.list.query({ projectId: P });
+    const review = list.commitments.find((c) => c.taskId === task('Client review'))!;
+    // Salma said "Sure" on 17 February; the review was due on 28 February and has not started.
+    expect(review).toMatchObject({ confidence: 'sure', confidenceOn: '2027-02-17', overdue: true, expectedOn: null, stale: true });
+    // What holds it up is named: the design document, its owner and how late it is.
+    expect(review.heldUpBy).toMatchObject({ taskId: task('Write the solution design'), owners: [person('Yousef')] });
+    expect(review.heldUpBy!.lateBy).toBeGreaterThan(0);
+    expect(review.reasons).toContain('held_up');
+    expect(review.reasons).not.toContain('behind');
+    // The root of the chain is held up by nothing earlier.
+    expect(list.commitments.find((c) => c.taskId === task('Write the solution design'))!.heldUpBy).toBeNull();
+  });
+
   it('a team member sees What matters now for themselves', async () => {
     const list = await api('yousef').commitments.list.query({ projectId: P });
     expect(list.canRecordFor).toBe(false);
@@ -91,7 +108,7 @@ describe('the commitments on the project', () => {
     expect(party.myPersonId).toBe(person('Salma'));
     const review = party.commitments.find((c) => c.name === 'Client review of the design')!;
     expect(review).toMatchObject({ relation: 'owes', overdue: true, owners: [{ name: 'Salma Rahman', confidence: 'sure' }] });
-    // Salma waits on the design work; our side's confidence is not shown to her.
+    // Salma waits on the design work; our side's confidence is not shown to them.
     const ux = party.commitments.find((c) => c.name.startsWith('UX design'))!;
     expect(ux).toMatchObject({ relation: 'waits_on', owners: [{ name: 'Dana Yassin', confidence: null }] });
     expect(party.commitments.find((c) => c.name === 'Solution design accepted')?.relation).toBe('owed');
@@ -100,6 +117,26 @@ describe('the commitments on the project', () => {
     const vendor = await api('rami').commitments.party.query({ projectId: P });
     expect(vendor.commitments.map((c) => [c.name, c.relation])).toContainEqual(['Production environment ready', 'owes']);
     expect(vendor.commitments.some((c) => c.name === 'Client review of the design')).toBe(false);
+  });
+
+  it('tells a client or vendor representative their party’s name and how the commitments on their page wait on one another', async () => {
+    const party = await api('salma').commitments.party.query({ projectId: P });
+    expect(party.partyName).toBe('Qamar Health Cluster');
+    const named = (id: string) => party.commitments.find((c) => c.taskId === id)!.name;
+    const links = party.links.map((l) => `${named(l.predecessorId)} > ${named(l.successorId)}`);
+    expect(links).toEqual(
+      expect.arrayContaining([
+        'Write the solution design document > Client review of the design',
+        'UX design and clickable prototype > Client review of the design',
+        'Client review of the design > Solution design accepted',
+      ]),
+    );
+    // Both ends of every link are rows already on their page.
+    const ids = new Set(party.commitments.map((c) => c.taskId));
+    expect(party.links.every((l) => ids.has(l.predecessorId) && ids.has(l.successorId))).toBe(true);
+    const vendor = await api('rami').commitments.party.query({ projectId: P });
+    expect(vendor.partyName).toBe('Bayan Hosting');
+    expect(vendor.links).toEqual([{ predecessorId: task('Integrate with the hospital information system'), successorId: task('Production environment ready') }]);
   });
 });
 
@@ -122,7 +159,7 @@ describe('progress drafted from evidence', () => {
     expect(await api('layla').commitments.drafts.query({ projectId: P })).toEqual([]);
 
     await api('yousef').commitments.checkIn.mutate({ projectId: P, taskId: draft!.taskId, personId: person('Yousef'), confidence: 'likely', note: PROGRESS_NOTE, draftId: draft!.id });
-    const history = await api('layla').commitments.history.query({ projectId: P, taskId: draft!.taskId });
+    const history = await checkinsOn('layla', draft!.taskId);
     expect(history[0]).toMatchObject({ confidence: 'likely', note: PROGRESS_NOTE, noteSource: 'draft', checkedOn: TODAY, recordedBy: null });
     expect(await api('yousef').commitments.drafts.query({ projectId: P })).toEqual([]);
   });
@@ -167,14 +204,26 @@ describe('check-ins', () => {
     );
     const result = await api('hana').commitments.checkIn.mutate({ projectId: P, taskId: envs, personId: person('Tariq'), confidence: 'likely', percent: 70 });
     expect(result.taskVersion).toBeGreaterThan(1);
-    expect((await api('layla').commitments.history.query({ projectId: P, taskId: envs }))[0]).toMatchObject({ confidence: 'likely', percent: 70, recordedBy: 'Hana Aziz' });
+    expect((await checkinsOn('layla', envs))[0]).toMatchObject({ confidence: 'likely', percent: 70, recordedBy: 'Hana Aziz' });
     expect((await api('layla').plan.get.query({ projectId: P })).tasks.find((t) => t.id === envs)).toMatchObject({ percentComplete: 70, status: 'in_progress' });
+    // The commitment itself says it was told to Hana, so it is never read as Tariq's own tap.
+    const told = (await api('layla').commitments.list.query({ projectId: P })).commitments.find((c) => c.taskId === envs)!;
+    expect(told.owners[0]).toMatchObject({ personId: person('Tariq'), confidence: 'likely', recordedBy: 'Hana Aziz' });
   });
 
-  it('a client representative checks in on what their party owes', async () => {
-    await api('salma').commitments.checkIn.mutate({ projectId: P, taskId: task('Client review'), personId: person('Salma'), confidence: 'at_risk', note: 'Two reviewers are away until next week.' });
-    const review = (await api('salma').commitments.party.query({ projectId: P })).commitments.find((c) => c.name === 'Client review of the design')!;
-    expect(review.owners[0]).toMatchObject({ confidence: 'at_risk', checkedOn: TODAY });
+  it('a client representative checks in on what their party owes, says what would help, and the project manager reads it beside the check-in', async () => {
+    const help = 'Two reviewers are away until next week.';
+    await api('salma').commitments.checkIn.mutate({ projectId: P, taskId: task('Client review'), personId: person('Salma'), confidence: 'at_risk', note: help });
+    const party = await api('salma').commitments.party.query({ projectId: P });
+    // The thank-you names the project manager, who reads the check-in.
+    expect(party.managerName).toBe('Layla Haddad');
+    const review = party.commitments.find((c) => c.name === 'Client review of the design')!;
+    expect(review.owners[0]).toMatchObject({ confidence: 'at_risk', checkedOn: TODAY, note: help });
+    const pm = (await api('layla').commitments.list.query({ projectId: P })).commitments.find((c) => c.taskId === task('Client review'))!;
+    expect(pm.owners[0]).toMatchObject({ personId: person('Salma'), confidence: 'at_risk', raisedOn: TODAY, note: help, recordedBy: null });
+    // Another party never reads it.
+    const vendor = await api('rami').commitments.party.query({ projectId: P });
+    expect(JSON.stringify(vendor)).not.toContain(help);
   });
 });
 
@@ -190,7 +239,7 @@ describe('who a task is owed to', () => {
     await expect(api('layla').plan.updateTask.mutate({ taskId: summary.id, version: summary.version, owedToPartyId: clientParty })).rejects.toSatisfy((e) => message(e) === 'summaryRollsUp');
     await api('layla').plan.updateTask.mutate({ taskId: booking, version: t.version, owedToPartyId: clientParty });
     expect((await api('layla').plan.get.query({ projectId: P })).tasks.find((x) => x.id === booking)!.owedToPartyId).toBe(clientParty);
-    expect((await api('layla').tasks.history.query({ taskId: booking }))[0]!.changes).toEqual(['owedTo']);
+    expect((await api('layla').tasks.activity.query({ taskId: booking })).items.filter((i) => i.kind === 'change').at(-1)).toMatchObject({ changes: ['owedTo'] });
     const after = (await api('layla').plan.get.query({ projectId: P })).tasks.find((x) => x.id === booking)!;
     await api('layla').plan.updateTask.mutate({ taskId: booking, version: after.version, owedToPartyId: null });
   });
@@ -211,9 +260,14 @@ describe('meeting briefs', () => {
     expect(created.deputy).toBe(true);
     briefId = created.id;
     expect((await api('layla').briefs.get.query({ briefId })).topic).toEqual({ by: 'deputy', state: 'working' });
+    // The list says what Deputy is doing for each brief, for the Deputy panel.
+    expect((await api('layla').briefs.list.query({ projectId: P })).find((b) => b.id === briefId)?.topic).toBe('working');
     await built.worker.drain();
+    expect((await api('layla').briefs.list.query({ projectId: P })).find((b) => b.id === briefId)?.topic).toBe('chosen');
     const brief = await api('hana').briefs.get.query({ briefId });
     expect(brief).toMatchObject({ with: 'client', who: ['Qamar Health Cluster'], meetsOn: '2027-03-12', today: TODAY });
+    // Who owes an obligation is named, not described by the contract's role words (UX-07).
+    expect(brief.sides).toEqual({ supplier: 'Sarab Systems', client: 'Qamar Health Cluster' });
     const names = (section: keyof typeof brief.sections) => brief.sections[section].map((i) => (i.source === 'commitment' ? i.name : i.ref));
     // They wait for the design work; Layla owes them the design acceptance; they owe the review and the test data.
     expect(names('waiting')).toEqual(expect.arrayContaining(['Write the solution design document', 'UX design and clickable prototype']));
@@ -266,12 +320,17 @@ describe('meeting briefs', () => {
     expect(deputy).toBe(false);
     const brief = await api('layla').briefs.get.query({ briefId: id });
     expect(brief.who).toEqual([]);
+    // A brief with the team still names the client, from the project's parties.
+    expect(brief.sides).toEqual({ supplier: 'Sarab Systems', client: 'Qamar Health Cluster' });
     expect(brief.topic).toMatchObject({ by: 'rule', deputyFailed: false });
     expect(brief.canChoose).toBe(false);
     await expect(api('layla').briefs.chooseTopic.mutate({ briefId: id, version: brief.version, language: 'en' })).rejects.toSatisfy((e) => message(e) === 'deputyOff');
     deputyOn();
-    // The coming meetings first, the soonest first.
-    expect((await api('layla').briefs.list.query({ projectId: P })).map((b) => b.meetsOn)).toEqual(['2027-03-11', '2027-03-12']);
+    // The coming meetings first, the soonest first. A topic chosen by rule is not Deputy's work.
+    expect((await api('layla').briefs.list.query({ projectId: P })).map((b) => [b.meetsOn, b.topic])).toEqual([
+      ['2027-03-11', null],
+      ['2027-03-12', 'chosen'],
+    ]);
     await api('hana').briefs.delete.mutate({ briefId: id });
     expect((await api('layla').briefs.list.query({ projectId: P })).map((b) => b.id)).toEqual([briefId]);
   });
@@ -329,7 +388,7 @@ describe('people prompts', () => {
     const { prompts } = await api('layla').people.prompts.query({ projectId: P });
     const byPerson = (name: string) => prompts.filter((p) => p.personId === person(name)).map((p) => p.kind);
     expect(byPerson('Tariq')).toContain('overloaded');
-    // Salma checked in today, lowering her confidence: no longer quiet, but worth a conversation.
+    // Salma checked in today, lowering their confidence: no longer quiet, but worth a conversation.
     expect(prompts.find((p) => p.personId === person('Salma'))!.facts).toMatchObject({ kind: 'conversation', reason: 'lowered', previous: 'sure', checkedOn: TODAY });
     expect(byPerson('Dana')).toEqual(['conversation']);
     const tariq = prompts.find((p) => p.personId === person('Tariq') && p.kind === 'overloaded')!;
@@ -356,5 +415,32 @@ describe('people prompts', () => {
     await api('layla').people.answer.mutate({ promptId: dana.id, answer: 'not_now' });
     await expect(api('layla').people.refresh.mutate({ projectId: P })).resolves.toEqual({ created: 0 });
     expect((await api('layla').people.prompts.query({ projectId: P })).prompts.some((p) => p.id === dana.id)).toBe(false);
+  });
+});
+
+// Last, so the check-in it records does not change what the people prompts above are raised from.
+describe('when overdue work will land', () => {
+  it('the owner of overdue work says when it will land: a date of their own, today or later, kept apart from the plan', async () => {
+    const review = task('Client review');
+    const salma = person('Salma');
+    const planBefore = (await api('layla').plan.get.query({ projectId: P })).tasks.find((t) => t.id === review)!;
+    await expect(api('salma').commitments.expectLanding.mutate({ projectId: P, taskId: review, personId: salma, expectedOn: '2027-03-09' })).rejects.toSatisfy(
+      (e) => message(e) === 'expectedInPast',
+    );
+    // Only the owner says it, as for a check-in.
+    for (const who of ['yousef', 'omar'] as const) {
+      await expect(api(who).commitments.expectLanding.mutate({ projectId: P, taskId: review, personId: salma, expectedOn: '2027-03-24' })).rejects.toSatisfy(
+        (e) => code(e) === 'FORBIDDEN',
+      );
+    }
+    await api('salma').commitments.expectLanding.mutate({ projectId: P, taskId: review, personId: salma, expectedOn: '2027-03-24', note: 'Two reviewers are back on the 15th.' });
+    const theirs = (await api('salma').commitments.party.query({ projectId: P })).commitments.find((c) => c.taskId === review)!;
+    expect(theirs.owners[0]).toMatchObject({ confidence: 'will_miss', checkedOn: TODAY, expectedOn: '2027-03-24', stale: false });
+    const ours = (await api('layla').commitments.list.query({ projectId: P })).commitments.find((c) => c.taskId === review)!;
+    expect(ours).toMatchObject({ expectedOn: '2027-03-24', stale: false });
+    expect((await checkinsOn('layla', review))[0]).toMatchObject({ confidence: 'will_miss', expectedOn: '2027-03-24' });
+    // The plan keeps its own dates until the project manager chooses to use the owner's.
+    const planAfter = (await api('layla').plan.get.query({ projectId: P })).tasks.find((t) => t.id === review)!;
+    expect([planAfter.start, planAfter.finish, planAfter.duration]).toEqual([planBefore.start, planBefore.finish, planBefore.duration]);
   });
 });

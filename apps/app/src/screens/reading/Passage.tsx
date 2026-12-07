@@ -50,7 +50,7 @@ export function Passage({ citation }: { citation: Citation }) {
         <PressLink
           href={`/documents/${citation.documentId}?passage=${citation.passageId}`}
           aria-label={`${t.m.review.openInDocument}: ${where}, ${citation.documentTitle}`}
-          style={{ minHeight: 32, justifyContent: 'center' }}
+          style={{ minHeight: t.touch ? 44 : 32, justifyContent: 'center' }}
         >
           <Text variant="footnote" tone="link" weight="500">
             {t.m.review.openInDocument}

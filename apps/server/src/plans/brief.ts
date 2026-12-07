@@ -66,6 +66,44 @@ export async function confirmedFactCount(tx: Tx, projectId: string): Promise<num
   return rows.rows[0]?.n ?? 0;
 }
 
+/** The citation a fact is read from, the contract before its annexes, then the earliest passage. */
+const factSource = sql`(select json_build_object('clause', p.clause_ref, 'page', p.page_start, 'title', d.title, 'kind', d.kind)
+                        from citation c join passage p on p.id = c.passage_id join source_document d on d.id = p.document_id
+                        where c.subject_type = 'contract_item' and c.subject_id = ci.id
+                        order by array_position(array['contract','annex','rfp','proposal','minutes','message','other','answer']::document_kind[], d.kind), p.ordinal, c.start_offset
+                        limit 1)`;
+
+export interface AcceptanceFact {
+  id: string;
+  /** The deliverable the contract ties it to, or null when it applies to every deliverable. */
+  deliverable: string | null;
+  text: string;
+  /** Where it is in the contract, such as "Clause 7.2", in the plan's language. */
+  label: string;
+}
+
+/**
+ * The confirmed acceptance criteria of the latest reading (and any the manager added). Offered as a
+ * starting text when the manager fills in a deliverable's acceptance (UX-58); nothing is written
+ * until they choose it and save.
+ */
+export async function acceptanceFacts(tx: Tx, projectId: string, language: Locale): Promise<AcceptanceFact[]> {
+  const run = await latestReading(tx, projectId);
+  const rows = (
+    await tx.execute<{ id: string; fields: unknown; source: FactSource | null }>(
+      sql`select ci.id, ci.fields, ${factSource} as source
+          from contract_item ci
+          where ci.project_id = ${projectId} and ci.kind = 'acceptance_criterion' and ci.review_status in ('confirmed', 'corrected')
+            and (ci.run_id = ${run} or ci.origin = 'manual')
+          order by ci.origin = 'manual', ci.ordinal, ci.id`,
+    )
+  ).rows;
+  return rows.map((r) => {
+    const item = parseItem('acceptance_criterion', r.fields) as { fields: { deliverable: string | null; criterion: string } };
+    return { id: r.id, deliverable: item.fields.deliverable, text: item.fields.criterion, label: factLabel(r.source, language) };
+  });
+}
+
 /** The milestones in a reading of the Project plan: each one's deadline and the date it is planned for. */
 export function milestonesOf(snapshot: PlanSnapshot): BriefMilestone[] {
   return snapshot.tasks.filter((t) => t.milestone).map((t) => ({ name: t.name, deadline: t.deadline, planned: t.finish }));
@@ -89,12 +127,7 @@ export async function loadBrief(tx: Tx, projectId: string, userId: string, langu
 
   const factRows = (
     await tx.execute<{ id: string; kind: ContractItemKind; fields: unknown; source: FactSource | null }>(
-      sql`select ci.id, ci.kind, ci.fields,
-                 (select json_build_object('clause', p.clause_ref, 'page', p.page_start, 'title', d.title, 'kind', d.kind)
-                  from citation c join passage p on p.id = c.passage_id join source_document d on d.id = p.document_id
-                  where c.subject_type = 'contract_item' and c.subject_id = ci.id
-                  order by array_position(array['contract','annex','rfp','proposal','minutes','message','other','answer']::document_kind[], d.kind), p.ordinal, c.start_offset
-                  limit 1) as source
+      sql`select ci.id, ci.kind, ci.fields, ${factSource} as source
           from contract_item ci
           where ci.project_id = ${projectId} and ci.review_status in ('confirmed', 'corrected') and (ci.run_id = ${run} or ci.origin = 'manual')
           order by array_position(${sql.param(CONTRACT_ITEM_KINDS)}::text[], ci.kind::text), ci.origin = 'manual', ci.ordinal, ci.id`,

@@ -4,7 +4,7 @@ import { DEMO, USERS, heading, presetLook, signInAs, trpc } from './helpers';
 
 /**
  * The frame around every page: signing in and out, which organisation and project a person is
- * in, and switching between them on any screen size or in two tabs at once, the account panel,
+ * in, and switching between them on any screen size or in two tabs at once, the account menu,
  * and each page's title.
  * People in two organisations are made fresh in each test: someone who signs up alone gets a
  * personal organisation, then the project manager invites them to the demo project.
@@ -155,11 +155,9 @@ test('two tabs of one browser stay in different organisations without undoing ea
   page.on('request', (r) => {
     if (r.url().includes('/trpc/')) asked.push(new URL(r.url()).pathname.slice('/trpc/'.length));
   });
-  await page.getByRole('button', { name: /^Tala Mansour/ }).click();
   const saved = page.waitForResponse((r) => r.url().includes('me.updatePreferences'));
-  await page.getByRole('dialog', { name: 'Account and settings' }).getByRole('radio', { name: 'Dark' }).click();
+  await page.getByRole('switch', { name: 'Dark appearance' }).click();
   await saved;
-  await page.keyboard.press('Escape');
   await page.waitForTimeout(1500);
   expect(asked).toEqual(['me.updatePreferences']);
   await expect(heading(page, 'Tasks')).toBeVisible();
@@ -241,7 +239,7 @@ test('a Google or Microsoft sign-in that is cancelled or fails comes back to the
   await expect(page.getByRole('alert')).toHaveText('لهذا البريد الإلكتروني حساب هنا أُنشئ بطريقة دخول أخرى. سجّل الدخول بالطريقة التي استخدمتها من قبل.');
 });
 
-test('the account panel is a labelled dialog, not a menu holding other controls', async ({ page, browser }) => {
+test('the account menu is a menu of choices only; the language and appearance controls are in Settings', async ({ page, browser }) => {
   const email = 'panel.check@example.test';
   const id = (await invite(browser, email)).split('/').pop();
   await signInAs(page, email, null);
@@ -249,17 +247,30 @@ test('the account panel is a labelled dialog, not a menu holding other controls'
   await page.goto('/');
   await expect(heading(page, 'Tasks')).toBeVisible();
 
-  await page.getByRole('button', { name: /^Panel Check/ }).click();
+  const account = page.getByRole('button', { name: /^Panel Check/ });
+  await expect(account).toHaveAttribute('aria-haspopup', 'menu');
+  await account.click();
+  // The labelled layer the menu opens in; it takes the dialog role once it has faded in.
   const panel = page.getByRole('dialog', { name: 'Account and settings' });
-  await expect(panel.getByRole('radiogroup', { name: 'Language' })).toBeVisible();
-  await expect(panel.getByRole('button', { name: 'Sign out' })).toBeVisible();
-  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(panel).toBeVisible();
+  const menu = panel.getByRole('menu', { name: 'Account and settings' });
+  await expect(menu.getByRole('menuitem', { name: 'Settings' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Keyboard shortcuts' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Sign out' })).toBeVisible();
+  // A menu holds menu items only: no radio groups, as a screen reader expects.
+  await expect(panel.getByRole('radiogroup')).toHaveCount(0);
   const result = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   expect(result.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
-  // A tap outside the panel closes it, and focus goes back to the control that opened it.
+  // A tap outside the menu closes it, and focus goes back to the control that opened it.
   await page.mouse.click(720, 450);
   await expect(panel).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Panel Check/ })).toBeFocused();
+  await expect(account).toBeFocused();
+
+  await account.click();
+  await menu.getByRole('menuitem', { name: 'Settings' }).click();
+  await expect(heading(page, 'Settings')).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Language' })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Appearance' })).toBeVisible();
 });
 
 test('every page has its own title, in the interface language', async ({ page, browser }) => {
@@ -281,9 +292,16 @@ test('every page has its own title, in the interface language', async ({ page, b
   await expect(page).toHaveTitle('Charter · Qamar patient portal · Almodeer');
 
   await page.getByRole('button', { name: /^Title Check/ }).click();
+  await page.getByRole('menuitem', { name: 'Settings' }).click();
+  // The person's own Settings belong to no project, so the title names none.
+  await expect(page).toHaveTitle('Settings · Almodeer');
+  // Saved to the account before the next page loads, so the reload keeps Arabic.
+  const saved = page.waitForResponse((r) => r.url().includes('me.updatePreferences'));
   await page.getByRole('radio', { name: 'العربية' }).click();
-  await page.keyboard.press('Escape');
+  await saved;
+  await expect(page).toHaveTitle('الإعدادات · المدير');
+  await page.goto('/plans/charter');
   await expect(page).toHaveTitle('ميثاق المشروع · Qamar patient portal · المدير');
-  await page.getByRole('link', { name: 'الفريق' }).click();
+  await page.getByRole('link', { name: 'الفريق', exact: true }).click();
   await expect(page).toHaveTitle('الفريق · Qamar patient portal · المدير');
 });

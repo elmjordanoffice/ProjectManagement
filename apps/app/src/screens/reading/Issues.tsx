@@ -7,11 +7,11 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { Button, Card, DeputyStone, Sheet, Status, Tag, Text, TextField } from '../../ui';
 import { ArrowCounterClockwiseIcon, CheckIcon } from '../../ui/icons';
 import { PassageList } from './Passage';
+import { ANSWER_TONE, LEVEL_TONE } from '../../ui/statusColours';
 
 export type Finding = AppRouterOutputs['reading']['findings'][number];
 export type Question = AppRouterOutputs['reading']['questions'][number];
 
-const SEVERITY_TONE = { high: 'red', medium: 'amber', low: 'grey' } as const;
 
 function Said({ children }: { children: string }) {
   return (
@@ -46,8 +46,8 @@ export function FindingCard({
       <View style={{ gap: space[4] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space[3] }}>
           <Tag label={t.m.findings.kinds[finding.kind]} />
-          <Status tone={SEVERITY_TONE[finding.severity]} label={t.m.findings.severity[finding.severity]} />
-          {!open ? <Status tone={finding.status === 'resolved' ? 'green' : 'grey'} label={t.m.findings.statuses[finding.status]} /> : null}
+          <Status tone={LEVEL_TONE[finding.severity]} label={t.m.findings.severity[finding.severity]} />
+          {!open ? <Status tone={ANSWER_TONE[finding.status]} label={t.m.findings.statuses[finding.status]} /> : null}
         </View>
         <Text variant="title2" level={2} autoDirection>
           {finding.title}
@@ -140,7 +140,8 @@ export function QuestionCard({
     <Card deputy={open} padding={phone ? space[5] : space[6]}>
       <View style={{ gap: space[4] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-          <Status tone={question.status === 'answered' ? 'green' : question.status === 'open' ? 'amber' : 'grey'} label={t.m.questions.statuses[question.status]} />
+          {/* An open question is waiting, a neutral state: grey, not amber (UX-46). */}
+          <Status tone={ANSWER_TONE[question.status]} label={t.m.questions.statuses[question.status]} />
         </View>
         <Said>{question.text}</Said>
         <View style={{ gap: 2 }}>

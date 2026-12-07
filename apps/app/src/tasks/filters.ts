@@ -1,0 +1,203 @@
+/**
+ * The one filter bar of All tasks, the Board and the Commitments list (UX-45): who, which party,
+ * which phase, what status, when it is due, and four switches (late, critical, waiting, at risk)
+ * that combine, so "Tariq's late work in Build" is three choices rather than a search. What is
+ * chosen lives in the page's address, so a filtered list can be reloaded, shared or reached with
+ * Back, and is kept apart from the router here so it can be tested on its own.
+ */
+import { isAtRisk } from '@almodeer/domain';
+import type { Commitment } from '../commitments/data';
+import type { PlanSnapshot, PlanTask } from '../plan/data';
+import { agreedDate } from '../plan/due';
+import { dayNumber } from '../plan/scale';
+import { lateOrBehind } from './groups';
+
+export const SWITCHES = ['late', 'critical', 'waiting', 'risk'] as const;
+export type Switch = (typeof SWITCHES)[number];
+
+export const DUE_WINDOWS = ['overdue', 'thisWeek', 'twoWeeks'] as const;
+export type DueWindow = (typeof DUE_WINDOWS)[number];
+
+export const STATUSES = ['not_started', 'in_progress', 'done'] as const;
+export type Status = (typeof STATUSES)[number];
+
+export const GROUPINGS = ['person', 'phase'] as const;
+/** How the Board is split into rows besides its status columns. */
+export type Grouping = (typeof GROUPINGS)[number];
+
+/** In the Person choice: work with nobody assigned to it. */
+export const NOBODY = 'none';
+
+export interface Filters {
+  /** Person ids, or NOBODY; work matches any one of them. */
+  people: string[];
+  party: string | null;
+  /** A top-level phase's task id. */
+  phase: string | null;
+  status: Status | null;
+  due: DueWindow | null;
+  /** Every switch that is on must hold. */
+  switches: Switch[];
+  /** The Board's rows; no other page has them. */
+  group: Grouping | null;
+}
+
+export const NO_FILTERS: Filters = { people: [], party: null, phase: null, status: null, due: null, switches: [], group: null };
+
+/** The address's parameters for a filter. `filter` keeps its old meaning: `?filter=risk` still opens what is at risk. */
+export const FILTER_KEYS = ['people', 'party', 'phase', 'status', 'due', 'filter', 'group'] as const;
+export type FilterKey = (typeof FILTER_KEYS)[number];
+type Params = Partial<Record<string, string | string[] | undefined>>;
+
+const one = (value: string | string[] | undefined): string | undefined => (Array.isArray(value) ? value[0] : value) || undefined;
+const list = (value: string | string[] | undefined): string[] => (one(value) ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+const pick = <T extends string>(allowed: readonly T[], value: string | undefined): T | null => allowed.find((a) => a === value) ?? null;
+
+/** The filter in an address, or null when the address names none, so the page can fall back to the last one used. */
+export function filtersFrom(params: Params): Filters | null {
+  if (!FILTER_KEYS.some((k) => one(params[k]) !== undefined)) return null;
+  return {
+    people: [...new Set(list(params.people))],
+    party: one(params.party) ?? null,
+    phase: one(params.phase) ?? null,
+    status: pick(STATUSES, one(params.status)),
+    due: pick(DUE_WINDOWS, one(params.due)),
+    switches: SWITCHES.filter((s) => list(params.filter).includes(s)),
+    group: pick(GROUPINGS, one(params.group)),
+  };
+}
+
+/** Every filter parameter, those not chosen as undefined so the address loses them. */
+export function paramsOf(f: Filters): Record<FilterKey, string | undefined> {
+  return {
+    people: f.people.length > 0 ? f.people.join(',') : undefined,
+    party: f.party ?? undefined,
+    phase: f.phase ?? undefined,
+    status: f.status ?? undefined,
+    due: f.due ?? undefined,
+    filter: f.switches.length > 0 ? SWITCHES.filter((s) => f.switches.includes(s)).join(',') : undefined,
+    group: f.group ?? undefined,
+  };
+}
+
+/** How many choices narrow the list; the Board's rows narrow nothing. */
+export function activeCount(f: Filters): number {
+  return f.people.length + Number(!!f.party) + Number(!!f.phase) + Number(!!f.status) + Number(!!f.due) + f.switches.length;
+}
+
+export function sameFilters(a: Filters, b: Filters): boolean {
+  const left = paramsOf(a);
+  const right = paramsOf(b);
+  return FILTER_KEYS.every((k) => k === 'people' ? [...a.people].sort().join(',') === [...b.people].sort().join(',') : left[k] === right[k]);
+}
+
+/** A stored filter read back, or null when it is not one: anything kept on the device may be from an older version. */
+export function filtersParse(text: string | null): Filters | null {
+  if (!text) return null;
+  try {
+    const value = JSON.parse(text) as Record<string, unknown>;
+    if (!value || typeof value !== 'object') return null;
+    const strings = (v: unknown) => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : []);
+    const text1 = (v: unknown) => (typeof v === 'string' && v ? v : null);
+    return {
+      people: strings(value.people),
+      party: text1(value.party),
+      phase: text1(value.phase),
+      status: pick(STATUSES, text1(value.status) ?? undefined),
+      due: pick(DUE_WINDOWS, text1(value.due) ?? undefined),
+      switches: SWITCHES.filter((s) => strings(value.switches).includes(s)),
+      group: pick(GROUPINGS, text1(value.group) ?? undefined),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** What one task or commitment is, in the terms the filter compares. */
+export interface Filterable {
+  /** Person ids of who does it or owes it. */
+  people: string[];
+  /** Their parties, and the party it is owed to. */
+  parties: string[];
+  phase: string | null;
+  status: Status;
+  /** The date it is due: the agreed date, or else the plan's. */
+  due: string;
+  late: boolean;
+  critical: boolean;
+  waiting: boolean;
+  risk: boolean;
+}
+
+/**
+ * Whether a due date falls in a window. Overdue is past and not done; this week runs from today to
+ * the end of the working week (as My tasks groups it); the next two weeks are today and the 13 days
+ * after it. Work that is done is never due.
+ */
+export function inWindow(window: DueWindow, due: string, done: boolean, today: string, weekStart: number): boolean {
+  if (done) return false;
+  const d = dayNumber(due);
+  const now = dayNumber(today);
+  if (window === 'overdue') return d < now;
+  if (d < now) return false;
+  if (window === 'twoWeeks') return d < now + 14;
+  const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
+  return d < now + ((weekStart - weekday + 7) % 7 || 7);
+}
+
+/** Whether something passes every choice in the filter. */
+export function keeps(item: Filterable, f: Filters, today: string, weekStart: number): boolean {
+  if (f.people.length > 0 && !f.people.some((p) => (p === NOBODY ? item.people.length === 0 : item.people.includes(p)))) return false;
+  if (f.party && !item.parties.includes(f.party)) return false;
+  if (f.phase && item.phase !== f.phase) return false;
+  if (f.status && item.status !== f.status) return false;
+  if (f.due && !inWindow(f.due, item.due, item.status === 'done', today, weekStart)) return false;
+  return f.switches.every((s) => item[s]);
+}
+
+/**
+ * Reads tasks and commitments in the filter's terms, from the plan. `atRisk` holds the tasks that
+ * are commitments at risk, so "At risk" means the same on All tasks as on Commitments.
+ */
+export function filterFacts(snapshot: Pick<PlanSnapshot, 'tasks' | 'people'>, atRisk: ReadonlySet<string>) {
+  const byId = new Map(snapshot.tasks.map((x) => [x.id, x]));
+  const partyOf = new Map(snapshot.people.map((p) => [p.id, p.partyId]));
+  const phaseOf = (id: string): string | null => {
+    let top: string | null = null;
+    for (let p = byId.get(byId.get(id)?.parentId ?? ''); p; p = p.parentId ? byId.get(p.parentId) : undefined) top = p.id;
+    return top;
+  };
+  const partiesOf = (people: string[], owedTo: string | null) => [...new Set([...people.map((id) => partyOf.get(id)), owedTo].filter((p): p is string => !!p))];
+  const waiting = (x: PlanTask) => x.status !== 'done' && !x.ready;
+  return {
+    task(x: PlanTask): Filterable {
+      const people = x.assignees.map((a) => a.personId);
+      return {
+        people,
+        parties: partiesOf(people, x.owedToPartyId),
+        phase: phaseOf(x.id),
+        status: x.status,
+        due: agreedDate(x) ?? x.finish,
+        late: lateOrBehind(x),
+        critical: x.critical,
+        waiting: waiting(x),
+        risk: atRisk.has(x.id),
+      };
+    },
+    commitment(c: Commitment): Filterable {
+      const x = byId.get(c.taskId);
+      const people = c.owners.map((o) => o.personId);
+      return {
+        people,
+        parties: partiesOf(people, c.owedToPartyId),
+        phase: phaseOf(c.taskId),
+        status: x?.status ?? (c.kept ? 'done' : 'not_started'),
+        due: c.due,
+        late: c.overdue,
+        critical: x?.critical ?? false,
+        waiting: x ? waiting(x) : false,
+        risk: isAtRisk(c),
+      };
+    },
+  };
+}

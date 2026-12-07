@@ -1,31 +1,36 @@
 /**
  * Today, for the manager and co-manager (docs/commitments.md section 6, docs/living-plans.md 3):
- * what waits for their decision, the commitments at risk that matter most, the contract dates coming
- * up, and what was prepared for them: meeting briefs and, for the project manager alone, people
- * prompts. Opening it as the project manager
- * records any new prompt in their own transaction, so the database decides who may hold them.
+ * what waits for their decision, their own commitments in one line (UX-38), the commitments at risk
+ * that matter most, the contract dates coming up, the top risks and open contract issues (UX-51),
+ * the project at a glance, and what was prepared for them: meeting briefs and, for the project
+ * manager alone, people prompts. Opening it as the project manager records any new prompt in their
+ * own transaction, so the database decides who may hold them.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { byRisk, isAtRisk, MEETING_WITH, type MeetingWith } from '@almodeer/domain';
-import { formatNumber, interpolate, pluralise } from '@almodeer/i18n';
+import { interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
-import { isRunning, usePlanList } from '../plans/data';
+import { RisksCard } from '../overview/RisksCard';
+import { usePlanList } from '../plans/data';
 import { useReadingState } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Avatar, Button, Card, DeputyStone, ErrorState, Icon, ListRow, Sheet, Skeleton, Text, TextField, useToast } from '../ui';
+import { Avatar, Button, Card, DeputyStone, ErrorState, Icon, ListRow, Sheet, Skeleton, Text, TextField, domProps, isWeb, useToast } from '../ui';
 import { ArrowRightIcon, CalendarBlankIcon, LockSimpleIcon, PlusIcon } from '../ui/icons';
-import { day, names, parseDay } from '../plan/format';
+import { countOf, day, days, taskNames } from '../plan/format';
 import { Chip, useTaskSheet } from '../plan/TaskSheet';
+import { useCalendar, usePlan } from '../plan/data';
+import { DateField, weekStartOf } from '../plan/DatePicker';
 import { ComingUp } from '../living/ComingUp';
 import { useDatesView, useDeliveries, useOutgoing, usePrepareOnOpen } from '../living/data';
 import { briefTitle } from './briefWords';
 import { CommitmentRow } from './CommitmentsScreen';
 import { useCommitments, type BriefListItem, type CommitmentsData, type PeoplePrompt } from './data';
+import { decisionRows, type DecisionRow } from './decisions';
 
 const AT_RISK_SHOWN = 5;
 
@@ -40,7 +45,14 @@ function SectionTitle({ title, action }: { title: string; action?: React.ReactNo
   );
 }
 
-export function TodaySections() {
+/** Where the people prompts start on the page, so the decision row can bring them into view. */
+const PEOPLE_ID = 'people-to-talk-to';
+
+/**
+ * `glance` is the project at a glance (the project card and its tiles), placed after the risks and
+ * before what was prepared, so where the project stands is on the first screens (UX-12).
+ */
+export function TodaySections({ glance }: { glance?: ReactNode }) {
   const t = useTheme();
   const trpc = useTRPC();
   const client = useTRPCClient();
@@ -73,33 +85,81 @@ export function TodaySections() {
 
   const data = commitments.data;
   const promptList = prompts.data?.visible ? prompts.data.prompts : [];
+  const [peopleSheet, setPeopleSheet] = useState(false);
+  // On a phone the prompts are far below, so they open in a sheet; elsewhere the page scrolls to them.
+  const openPeople = () => {
+    const target = isWeb && t.layout !== 'phone' ? document.getElementById(PEOPLE_ID) : null;
+    if (!target) {
+      setPeopleSheet(true);
+      return;
+    }
+    target.scrollIntoView({ block: 'start', behavior: t.prefs.reduceMotion ? 'auto' : 'smooth' });
+    target.focus({ preventScroll: true });
+  };
+  const decisions = (
+    <Decisions
+      data={data}
+      promptCount={promptList.length}
+      onPeople={openPeople}
+      pm={pm}
+      loading={commitments.isLoading || promptsLoading}
+      failed={commitmentsFailed || promptsFailed}
+      onRetry={() => {
+        if (commitmentsFailed) void commitments.refetch();
+        if (promptsFailed) void prompts.refetch();
+      }}
+    />
+  );
+  const prepared = (
+    <View style={{ gap: space[3] }}>
+      <SectionTitle title={t.m.today.preparedTitle} />
+      <Briefs briefs={briefs.data ?? []} failed={briefs.isError && !briefs.data} onRetry={() => void briefs.refetch()} data={data} commitmentsFailed={commitmentsFailed} />
+    </View>
+  );
+  const people = pm && data && promptList.length > 0 ? <PeoplePrompts prompts={promptList} data={data} /> : null;
+  // A tablet has room for what waits on the manager and what was prepared for them side by side,
+  // so both are in view on opening (UX-53); the people prompts follow, two to a row.
+  const tablet = t.layout === 'tablet';
   return (
     <View style={{ gap: space[6] }}>
-      <Decisions
-        data={data}
-        promptCount={promptList.length}
-        pm={pm}
-        loading={commitments.isLoading || promptsLoading}
-        failed={commitmentsFailed || promptsFailed}
-        onRetry={() => {
-          if (commitmentsFailed) void commitments.refetch();
-          if (promptsFailed) void prompts.refetch();
-        }}
-      />
+      {tablet ? (
+        <View style={{ gap: space[3] }}>
+          <View style={{ flexDirection: 'row', gap: space[4], alignItems: 'flex-start' }}>
+            <View style={{ flex: 1, minWidth: 0 }}>{decisions}</View>
+            <View style={{ flex: 1, minWidth: 0 }}>{prepared}</View>
+          </View>
+          {people}
+        </View>
+      ) : (
+        decisions
+      )}
+      {data ? <YourCommitments data={data} /> : null}
       {data || commitmentsFailed ? <AtRisk data={data} /> : null}
       <ComingUp />
-      <View style={{ gap: space[3] }}>
-        <SectionTitle title={t.m.today.preparedTitle} />
-        <Briefs briefs={briefs.data ?? []} failed={briefs.isError && !briefs.data} onRetry={() => void briefs.refetch()} data={data} commitmentsFailed={commitmentsFailed} />
-        {pm && data && promptList.length > 0 ? <PeoplePrompts prompts={promptList} data={data} /> : null}
-      </View>
+      <RisksCard />
+      {glance}
+      {tablet ? null : (
+        <View style={{ gap: space[3] }}>
+          {prepared}
+          {people}
+        </View>
+      )}
+      {pm && data ? (
+        <Sheet open={peopleSheet} onClose={() => setPeopleSheet(false)} title={t.m.peoplePrompts.title}>
+          <PeoplePrompts prompts={promptList} data={data} inSheet />
+        </Sheet>
+      ) : null}
     </View>
   );
 }
 
+/** A decision row; one that opens a task, such as a delivery left unanswered, does so when pressed. */
+type DecisionAction = DecisionRow & { onPress?: () => void };
+
 function Decisions({
   data,
   promptCount,
+  onPeople,
   pm,
   loading,
   failed,
@@ -107,6 +167,8 @@ function Decisions({
 }: {
   data: CommitmentsData | undefined;
   promptCount: number;
+  /** Brings the people prompts into view. */
+  onPeople: () => void;
   pm: boolean;
   loading: boolean;
   /** Commitments or people prompts did not load. */
@@ -122,35 +184,27 @@ function Decisions({
   const deliveries = useDeliveries();
   // A source that is not asked for (dates and deliveries for a manager only) never counts as failed.
   const failedSources = [reading, plans, dates, outgoing, deliveries].filter((q) => q.isError && !q.data);
-  const counts = reading.data?.counts;
-  const planList = plans.data?.visible ? plans.data : null;
-  const drafts = (planList?.plans ?? []).filter((p) => p.current?.status === 'draft');
-  const secondOpinion = drafts.reduce((n, p) => n + (p.review?.open ?? 0), 0);
-  const toApprove = planList?.canApprove ? drafts.filter((p) => p.review && !p.review.stale && p.review.open === 0 && !isRunning(p.review.status)).length : 0;
-  const willMiss = (data?.commitments ?? []).filter((c) => !c.kept && c.confidence === 'will_miss').length;
   const datesToSet = dates.data?.groups.needs_a_date.length ?? 0;
   const draftDocuments = pm ? (outgoing.data ?? []).filter((d) => d.status === 'draft').length : 0;
   const unanswered = pm ? (deliveries.data?.unansweredInTime ?? 0) : 0;
   // The milestone to open: the first delivery whose review ended without an answer.
   const firstUnanswered = deliveries.data?.deliveries.find((d) => d.reviewState === 'ended');
-  const rows: { key: string; label: string; hint?: string; href?: Href; onPress?: () => void }[] = [];
-  if (counts?.proposed) rows.push({ key: 'facts', label: pluralise(t.locale, t.m.today.facts, counts.proposed), href: '/documents/review' });
-  if (counts?.findingsOpen) rows.push({ key: 'issues', label: pluralise(t.locale, t.m.today.issues, counts.findingsOpen), href: '/documents/review?tab=issues' });
-  if (counts?.questionsOpen) rows.push({ key: 'questions', label: pluralise(t.locale, t.m.today.questions, counts.questionsOpen), href: '/documents/review?tab=questions' });
-  if (secondOpinion > 0) rows.push({ key: 'second', label: pluralise(t.locale, t.m.today.secondOpinion, secondOpinion), href: '/plans' });
-  if (toApprove > 0) rows.push({ key: 'approve', label: pluralise(t.locale, t.m.today.plansToApprove, toApprove), href: '/plans' });
-  if (willMiss > 0) rows.push({ key: 'willMiss', label: pluralise(t.locale, t.m.today.willMiss, willMiss), hint: t.m.today.willMissHint, href: '/commitments?view=list&filter=risk' });
-  if (datesToSet > 0) rows.push({ key: 'dates', label: pluralise(t.locale, t.m.today.datesToSet, datesToSet), hint: t.m.today.datesToSetHint, href: '/commitments?view=dates' });
-  if (draftDocuments > 0) rows.push({ key: 'documents', label: pluralise(t.locale, t.m.today.documentsToApprove, draftDocuments), href: '/documents?view=outgoing' });
+  const contract: DecisionAction[] = [];
+  if (datesToSet > 0) contract.push({ key: 'dates', count: datesToSet, label: pluralise(t.locale, t.m.today.datesToSet, datesToSet), hint: t.m.today.datesToSetHint, href: '/commitments?view=dates' });
+  if (draftDocuments > 0) contract.push({ key: 'documents', count: draftDocuments, label: pluralise(t.locale, t.m.today.documentsToApprove, draftDocuments), href: '/documents?view=outgoing' });
   if (unanswered > 0) {
-    rows.push({
+    contract.push({
       key: 'unanswered',
+      count: unanswered,
       label: pluralise(t.locale, t.m.today.unanswered, unanswered),
       hint: t.m.today.unansweredHint,
       onPress: firstUnanswered ? () => sheet.open(firstUnanswered.task.id) : undefined,
     });
   }
-  if (pm && promptCount > 0) rows.push({ key: 'people', label: pluralise(t.locale, t.m.today.people, promptCount), hint: t.m.today.peopleHint });
+  const shared = decisionRows(t.m, t.locale, { counts: reading.data?.counts, plans: plans.data, data, promptCount, pm });
+  // The contract's rows go after the plan set's and before the commitments' and the people prompts.
+  const at = shared.findIndex((r) => r.key === 'willMiss' || r.key === 'people');
+  const rows: DecisionAction[] = at < 0 ? [...shared, ...contract] : [...shared.slice(0, at), ...contract, ...shared.slice(at)];
 
   return (
     <View style={{ gap: space[3] }}>
@@ -181,8 +235,8 @@ function Decisions({
                   title={r.label}
                   subtitle={r.hint}
                   href={r.href as string | undefined}
-                  onPress={r.onPress}
-                  trailing={r.href || r.onPress ? <Icon icon={ArrowRightIcon} size={16} color={t.c.inkMuted} directional /> : undefined}
+                  onPress={r.opens === 'people' ? onPeople : r.onPress}
+                  trailing={r.href || r.opens || r.onPress ? <Icon icon={ArrowRightIcon} size={16} color={t.c.inkMuted} directional /> : undefined}
                 />
               </View>
             ))}
@@ -194,11 +248,44 @@ function Decisions({
 }
 
 /**
- * The commitments at risk that matter most. Without data, the load failed: it says so, and leaves
- * trying again to the decisions card above, which always offers it then, so the page has one
- * primary button rather than two for the same failure.
+ * Managers owe work too: "Your commitments: 2 open · next Train forty client staff (18 Jul)", opening
+ * My tasks, where their check-ins are. Shown only when they own something still open.
  */
-function AtRisk({ data }: { data: CommitmentsData | undefined }) {
+function YourCommitments({ data }: { data: CommitmentsData }) {
+  const t = useTheme();
+  const mine = data.mine;
+  if (!mine || mine.mine.length === 0) return null;
+  const index = new Map(data.commitments.map((c) => [c.taskId, c]));
+  const open = mine.mine.map((id) => index.get(id)).filter((c) => c !== undefined);
+  const late = open.filter((c) => c.overdue).length;
+  const next = mine.next ? index.get(mine.next) : undefined;
+  const subtitle = [
+    pluralise(t.locale, t.m.today.yourOpen, open.length),
+    late > 0 ? countOf(t.locale, { of: t.m.today.yourPast, ofTwo: t.m.today.yourPastOfTwo }, late, open.length) : null,
+    next ? interpolate(t.m.today.yourNext, { name: next.name, date: day(t.locale, next.due, 'short') }) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <Card padding={space[2]}>
+      <ListRow
+        title={t.m.today.yourCommitments}
+        subtitle={subtitle}
+        href="/tasks?view=mine"
+        trailing={<Icon icon={ArrowRightIcon} size={16} color={t.c.inkMuted} directional />}
+      />
+    </Card>
+  );
+}
+
+/**
+ * The commitments at risk that matter most. Without data, the load failed: it says so. On Today it
+ * leaves trying again to the decisions card above, which always offers it then, so the page has one
+ * primary button rather than two for the same failure; where no such card is above it, `onRetry`
+ * offers it here. The sponsor sees the same list on their Overview (UX-12): it opens the
+ * commitments they can already read, and changes nothing.
+ */
+export function AtRisk({ data, onRetry }: { data: CommitmentsData | undefined; onRetry?: () => void }) {
   const t = useTheme();
   const router = useRouter();
   const people = new Map((data?.people ?? []).map((p) => [p.id, p]));
@@ -211,7 +298,7 @@ function AtRisk({ data }: { data: CommitmentsData | undefined }) {
       />
       <Card padding={space[2]}>
         {!data ? (
-          <ErrorState />
+          <ErrorState onRetry={onRetry} />
         ) : risky.length === 0 ? (
           <Text variant="body" tone="muted" style={{ padding: space[3] }}>
             {t.m.today.atRiskNone}
@@ -269,8 +356,16 @@ function Briefs({
   commitmentsFailed: boolean;
 }) {
   const t = useTheme();
+  const router = useRouter();
+  const params = useLocalSearchParams<{ brief?: string }>();
   const [creating, setCreating] = useState(false);
   const [showPast, setShowPast] = useState(false);
+  // "Prepare for a meeting" from the command palette arrives as ?brief=new: the sheet opens once the commitments it reads have loaded.
+  useEffect(() => {
+    if (params.brief !== 'new' || !data) return;
+    setCreating(true);
+    router.setParams({ brief: undefined });
+  }, [params.brief, data, router]);
   const upcoming = briefs.filter((b) => !b.past);
   const past = briefs.filter((b) => b.past);
   return (
@@ -310,13 +405,16 @@ function Briefs({
         ) : null}
         {showPast && past.length > 0 ? <BriefLinks briefs={past} label={t.m.today.briefsPastTitle} /> : null}
       </View>
-      {creating && data ? <PrepareBrief data={data} onClose={() => setCreating(false)} /> : null}
+      {creating && data ? <PrepareBrief data={data} briefs={briefs} onClose={() => setCreating(false)} /> : null}
     </Card>
   );
 }
 
-/** Asks who the meeting is with and when, then opens the brief. */
-function PrepareBrief({ data, onClose }: { data: CommitmentsData; onClose: () => void }) {
+/**
+ * Asks who the meeting is with and when, then opens the brief. The day is chosen on a calendar that
+ * starts on the next working day and marks the days that already have a brief (UX-54).
+ */
+function PrepareBrief({ data, briefs, onClose }: { data: CommitmentsData; briefs: BriefListItem[]; onClose: () => void }) {
   const t = useTheme();
   const router = useRouter();
   const client = useTRPCClient();
@@ -327,31 +425,28 @@ function PrepareBrief({ data, onClose }: { data: CommitmentsData; onClose: () =>
   const [withKind, setWith] = useState<MeetingWith>('client');
   const choices = data.parties.filter((p) => p.kind === withKind);
   const [partyId, setPartyId] = useState<string | null>(null);
-  const [date, setDate] = useState(data.today);
+  const plan = usePlan();
+  const calendar = useCalendar(plan.data);
+  // Briefs are prepared ahead: the next working day, unless another day is chosen.
+  const [chosenDate, setDate] = useState<string | null>(null);
+  const date = chosenDate ?? (calendar ? calendar.nextWorkday(data.today) : data.today);
+  const briefDays = useMemo(() => new Set(briefs.map((b) => b.meetsOn)), [briefs]);
   const [title, setTitle] = useState('');
-  const [error, setError] = useState<string | null>(null);
   const needsParty = withKind === 'client' || withKind === 'vendor';
   const chosenParty = needsParty ? (choices.find((p) => p.id === partyId) ?? (choices.length === 1 ? choices[0] : undefined)) : undefined;
 
   const create = useMutation({
-    mutationFn: async () => {
-      const meetsOn = parseDay(date);
-      if (!meetsOn) {
-        setError(t.m.brief.badDate);
-        return null;
-      }
-      setError(null);
-      return client.briefs.create.mutate({
+    // The day goes with the press, so a day typed and then left by pressing the button is the one used.
+    mutationFn: (meetsOn: string) =>
+      client.briefs.create.mutate({
         projectId: project!.id,
         with: withKind,
         partyId: chosenParty?.id ?? null,
         meetsOn,
         title: title.trim() || null,
         language: t.locale,
-      });
-    },
+      }),
     onSuccess: async (r) => {
-      if (!r) return;
       await qc.invalidateQueries(trpc.briefs.pathFilter());
       onClose();
       router.push(`/overview/brief/${r.id}`);
@@ -366,10 +461,11 @@ function PrepareBrief({ data, onClose }: { data: CommitmentsData; onClose: () =>
       title={t.m.brief.createTitle}
       description={t.m.brief.createBody}
       footer={
-        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: space[2] }}>
-          <Button label={t.m.common.cancel} variant="secondary" onPress={onClose} />
-          <Button label={t.m.brief.create} loading={create.isPending} disabled={needsParty && !chosenParty} onPress={() => create.mutate()} />
-        </View>
+        <>
+          <Button label={t.m.common.cancel} variant="secondary" onPress={onClose} block={t.layout === 'phone'} />
+          {/* The step the sheet is for, so the main button (UX-54). */}
+          <Button label={t.m.brief.create} variant="primary" loading={create.isPending} disabled={needsParty && !chosenParty} onPress={() => create.mutate(date)} block={t.layout === 'phone'} />
+        </>
       }
     >
       <View style={{ gap: space[2] }}>
@@ -409,7 +505,18 @@ function PrepareBrief({ data, onClose }: { data: CommitmentsData; onClose: () =>
           )}
         </View>
       ) : null}
-      <TextField label={t.m.brief.dateLabel} value={date} onChangeText={setDate} help={t.m.brief.dateHelp} error={error} />
+      <DateField
+        label={t.m.brief.dateLabel}
+        value={date}
+        onChange={(iso) => iso && setDate(iso)}
+        help={t.touch ? undefined : t.m.brief.dateHelp}
+        days={{
+          today: data.today,
+          weekStart: plan.data ? weekStartOf(plan.data.calendar.workingWeekdays) : 0,
+          workday: calendar ? (iso) => calendar.isWorkday(iso) : undefined,
+          marked: { days: briefDays, label: t.m.handheld.hasBrief },
+        }}
+      />
       <TextField label={t.m.brief.titleLabel} value={title} onChangeText={setTitle} maxLength={200} />
     </Sheet>
   );
@@ -423,11 +530,13 @@ function promptWords(t: ReturnType<typeof useTheme>, p: PeoplePrompt, taskName: 
     const w = f.weeks[0]!;
     const reason = interpolate(t.m.peoplePrompts.overloaded, {
       date: day(t.locale, w.start),
-      days: formatNumber(t.locale, w.assignedDays),
-      capacity: formatNumber(t.locale, w.capacityDays),
+      days: days(t.locale, t.m, w.assignedDays),
+      capacity: days(t.locale, t.m, w.capacityDays),
     });
     const more = f.weeks.length > 1 ? ` ${pluralise(t.locale, t.m.peoplePrompts.overloadedMore, f.weeks.length - 1)}` : '';
-    return { reason: reason + more, opening: interpolate(o.overloaded, { tasks: names(t.locale, f.taskIds.slice(0, 3).map(taskName)) }) };
+    const asked = f.taskIds.slice(0, 3).map(taskName);
+    // The question offers a choice, so the names are joined with "or" ("أم" in Arabic) before the question mark.
+    return { reason: reason + more, opening: pluralise(t.locale, o.overloaded, asked.length, { tasks: taskNames(t.locale, asked, 'or') }) };
   }
   if (f.kind === 'quiet') {
     return {
@@ -443,12 +552,13 @@ function promptWords(t: ReturnType<typeof useTheme>, p: PeoplePrompt, taskName: 
     };
   }
   return {
-    reason: pluralise(t.locale, t.m.peoplePrompts.overdue, f.taskIds.length, { tasks: names(t.locale, f.taskIds.map(taskName)) }),
+    reason: pluralise(t.locale, t.m.peoplePrompts.overdue, f.taskIds.length, { tasks: taskNames(t.locale, f.taskIds.map(taskName)) }),
     opening: o.overdue,
   };
 }
 
-function PeoplePrompts({ prompts, data }: { prompts: PeoplePrompt[]; data: CommitmentsData }) {
+/** In a sheet, which carries the title, the prompts follow the privacy line directly. */
+function PeoplePrompts({ prompts, data, inSheet }: { prompts: PeoplePrompt[]; data: CommitmentsData; inSheet?: boolean }) {
   const t = useTheme();
   const trpc = useTRPC();
   const client = useTRPCClient();
@@ -456,7 +566,8 @@ function PeoplePrompts({ prompts, data }: { prompts: PeoplePrompt[]; data: Commi
   const toast = useToast();
   const people = new Map(data.people.map((p) => [p.id, p]));
   const tasks = new Map(data.commitments.map((c) => [c.taskId, c.name]));
-  const wide = t.layout === 'desktop';
+  // Side by side where there is room: two to a row on a tablet (UX-53), as many as fit on a desktop.
+  const wide = t.layout !== 'phone' && !inSheet;
   const answer = useMutation({
     mutationFn: (input: { promptId: string; answer: 'talked' | 'not_now' }) => client.people.answer.mutate(input),
     onSuccess: async () => {
@@ -465,60 +576,74 @@ function PeoplePrompts({ prompts, data }: { prompts: PeoplePrompt[]; data: Commi
     },
     onError: () => toast.error(t.m.plan.errors.generic),
   });
+  const privacy = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
+      <Icon icon={LockSimpleIcon} size={14} color={t.c.inkMuted} />
+      <Text variant="footnote" tone="muted">
+        {t.m.peoplePrompts.private}
+      </Text>
+    </View>
+  );
+  const list = (
+    <View role="list" aria-label={t.m.peoplePrompts.title} style={{ flexDirection: wide ? 'row' : 'column', flexWrap: wide ? 'wrap' : 'nowrap', gap: space[3] }}>
+      {prompts.map((p) => {
+        const name = people.get(p.personId)?.name ?? '';
+        const words = promptWords(t, p, (id) => tasks.get(id) ?? '');
+        return (
+          <View
+            key={p.id}
+            role="listitem"
+            style={{ gap: space[2], padding: space[3], borderRadius: radius.m, backgroundColor: t.c.surface, flexGrow: 1, flexBasis: wide ? (t.layout === 'tablet' ? 280 : 360) : 'auto' }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+              <Avatar name={name} size={32} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text variant="body" weight="600" numberOfLines={1} autoDirection>
+                  {name}
+                </Text>
+                <Text variant="footnote" tone="muted">
+                  {t.m.peoplePrompts.kinds[p.kind]}
+                </Text>
+              </View>
+            </View>
+            <Text variant="footnote" autoDirection>
+              {words.reason}
+            </Text>
+            <View style={{ gap: 2 }}>
+              <Text variant="caption" weight="600" tone="muted">
+                {t.m.peoplePrompts.suggestion}
+              </Text>
+              <Text variant="footnote" autoDirection>
+                {words.opening}
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap', marginTop: 'auto' }}>
+              <Button label={t.m.peoplePrompts.talked} size="small" variant="secondary" disabled={answer.isPending} onPress={() => answer.mutate({ promptId: p.id, answer: 'talked' })} />
+              <Button label={t.m.peoplePrompts.notNow} size="small" variant="quiet" disabled={answer.isPending} onPress={() => answer.mutate({ promptId: p.id, answer: 'not_now' })} />
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+  if (inSheet) {
+    return (
+      <View style={{ gap: space[3] }}>
+        {privacy}
+        {list}
+      </View>
+    );
+  }
   return (
     <Card padding={space[4]}>
-      <View role="region" aria-label={t.m.peoplePrompts.title} style={{ gap: space[3] }}>
+      <View role="region" aria-label={t.m.peoplePrompts.title} nativeID={PEOPLE_ID} {...domProps({ tabIndex: -1 })} style={{ gap: space[3] }}>
         <View style={{ gap: space[1] }}>
           <Text variant="headline" level={3}>
             {t.m.peoplePrompts.title}
           </Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
-            <Icon icon={LockSimpleIcon} size={14} color={t.c.inkMuted} />
-            <Text variant="footnote" tone="muted">
-              {t.m.peoplePrompts.private}
-            </Text>
-          </View>
+          {privacy}
         </View>
-        <View role="list" style={{ flexDirection: wide ? 'row' : 'column', flexWrap: wide ? 'wrap' : 'nowrap', gap: space[3] }}>
-          {prompts.map((p) => {
-            const name = people.get(p.personId)?.name ?? '';
-            const words = promptWords(t, p, (id) => tasks.get(id) ?? '');
-            return (
-              <View
-                key={p.id}
-                role="listitem"
-                style={{ gap: space[2], padding: space[3], borderRadius: radius.m, backgroundColor: t.c.surface, flexGrow: 1, flexBasis: wide ? 360 : 'auto' }}
-              >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-                  <Avatar name={name} size={32} />
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text variant="body" weight="600" numberOfLines={1} autoDirection>
-                      {name}
-                    </Text>
-                    <Text variant="footnote" tone="muted">
-                      {t.m.peoplePrompts.kinds[p.kind]}
-                    </Text>
-                  </View>
-                </View>
-                <Text variant="footnote" autoDirection>
-                  {words.reason}
-                </Text>
-                <View style={{ gap: 2 }}>
-                  <Text variant="caption" weight="600" tone="muted">
-                    {t.m.peoplePrompts.suggestion}
-                  </Text>
-                  <Text variant="footnote" autoDirection>
-                    {words.opening}
-                  </Text>
-                </View>
-                <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap', marginTop: 'auto' }}>
-                  <Button label={t.m.peoplePrompts.talked} size="small" variant="secondary" disabled={answer.isPending} onPress={() => answer.mutate({ promptId: p.id, answer: 'talked' })} />
-                  <Button label={t.m.peoplePrompts.notNow} size="small" variant="quiet" disabled={answer.isPending} onPress={() => answer.mutate({ promptId: p.id, answer: 'not_now' })} />
-                </View>
-              </View>
-            );
-          })}
-        </View>
+        {list}
       </View>
     </Card>
   );

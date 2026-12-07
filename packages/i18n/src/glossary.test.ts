@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import { ar } from './index';
+
+/**
+ * One Arabic word for each idea, on every page (UX-28). The glossary itself is in docs/prd.md
+ * ("Vocabulary"); this check flags a word the glossary turned down, so a new string cannot bring
+ * back a second name for the same thing.
+ */
+function leaves(obj: unknown, prefix = ''): [string, string][] {
+  return Object.entries(obj as Record<string, unknown>).flatMap(([k, v]) => {
+    const key = prefix ? `${prefix}.${k}` : k;
+    return typeof v === 'string' ? [[key, v] as [string, string]] : leaves(v, key);
+  });
+}
+
+interface Rule {
+  /** The idea, in English, and the Arabic word kept for it. */
+  idea: string;
+  use: string;
+  /** The words turned down for it. */
+  rejects: RegExp;
+  /** Where the turned-down word is right after all: another idea that shares it. */
+  allowed?: (key: string, value: string) => boolean;
+}
+
+const RULES: Rule[] = [
+  { idea: 'fact', use: 'معلومة', rejects: /حقيقة|حقائق|حقيقت/ },
+  // "ملخص" is a summary written after a meeting; a plan's own Summary section is one.
+  { idea: 'meeting brief', use: 'إحاطة', rejects: /ملخص/, allowed: (key) => key.startsWith('planSections.') },
+  // Deputy's drafts are progress updates; an owner's own answer is a check-in.
+  { idea: 'check-in', use: 'تقدير', rejects: /تحديث/, allowed: (_, value) => !/تحديث/.test(value.replace(/تحديث(?:ات|ًا)? (?:ال|لل)تقدم/g, '')) },
+  // The kickoff deck has talking points of its own.
+  { idea: 'second-opinion point', use: 'ملاحظة', rejects: /(?<![\u0621-\u064A])(?:ال|لل|و|ب)?(?:نقطة|نقطت|نقاط)/, allowed: (key) => key === 'kickoff.points' || key === 'kickoff.pointsHelp' },
+  { idea: 'milestone', use: 'معلَم، معالم', rejects: /معلم(?!َ)|مرحلة رئيسية|مراحل رئيسية/ },
+  { idea: 'draft', use: 'مسودة، مسودات', rejects: /مسوّد/ },
+  { idea: 'slack', use: 'الفائض الزمني', rejects: /فسحة/ },
+  { idea: 'slack, never the buffer’s word', use: 'الفائض الزمني', rejects: /هامش/, allowed: (key) => !/^(plan\.slack|plan\.noSlack|task\.slackLine)/.test(key) },
+  { idea: 'due date, one form', use: 'الاستحقاق {date}', rejects: /مستحق[ةا]? في \{/ },
+  // "Past its date" is one short phrase; "تجاوز موعد استحقاقه" read as a word-for-word translation (UX-69).
+  // "لا يتجاوز" in the scheduling constraints is a different idea ("no later than") and is not matched.
+  { idea: 'past its date', use: 'فات موعده', rejects: /(?:^|\s)تجاوز[تا]?\s[^.،:]*موعد/ },
+  // The review card names who owes an obligation "الملتزم به"; a bare "على:" said the same thing another way.
+  { idea: 'owed by', use: 'الملتزم به', rejects: /^على: / },
+  { idea: 'our side of the contract', use: 'مزوّد الخدمة', rejects: /المورّد|المورد/, allowed: (key) => !key.startsWith('itemValues.owedBy.') },
+  { idea: 'a plan, beside the Documents page', use: 'خطة، المستندات', rejects: /وثائق|وثيقة/ },
+];
+
+/** Commands that open a button's label; buttons are verbal nouns ("إضافة مهمة", not "أضف مهمة") (UX-20). */
+const COMMANDS = [
+  'أضف', 'اقرأ', 'اعرض', 'افتح', 'أرسل', 'احذف', 'أعد', 'اطلب', 'راجع', 'عدّل', 'اختر', 'انسخ', 'أكّد', 'صحّح', 'صحِّح', 'ارفض',
+  'اعتمد', 'صدّر', 'حمّل', 'نزّل', 'ابدأ', 'أنشئ', 'ادعُ', 'حدّث', 'أغلق', 'انقل', 'غيّر', 'اكتب', 'احفظ', 'اعرف', 'أجب', 'اجعله',
+  'اجعل', 'ضع', 'أزل', 'استخدم', 'اسأل', 'أظهر', 'اذهب', 'تابع', 'جرّب', 'اقبل', 'ارجع', 'اربط', 'ابحث', 'اطبع', 'أوقف', 'شارك',
+  'ألصق', 'استورد', 'أدرج', 'أزِح', 'صُغ', 'حرّر', 'عالجه', 'علّم', 'سجّل',
+];
+const opensWithCommand = new RegExp(`^(${COMMANDS.join('|')})( |$)`);
+/** A sentence (help, an error, a coaching line) may tell the reader what to do; a label may not. */
+const isSentence = (value: string) => /[.؟:…]$/.test(value.trim()) || /\. /.test(value);
+/** Hints inside or beside a field, which are instructions rather than buttons. */
+const isHint = (key: string) => /placeholder|Placeholder|tapTo|Hint|hint|Help|help/.test(key);
+
+describe('the Arabic glossary', () => {
+  const strings = leaves(ar);
+
+  it.each(RULES)('calls a $idea "$use" everywhere', (rule) => {
+    const wrong = strings.filter(([key, value]) => rule.rejects.test(value) && !(rule.allowed?.(key, value) ?? false));
+    expect(wrong.map(([key, value]) => `${key}: ${value}`)).toEqual([]);
+  });
+
+  it('words buttons and labels as verbal nouns, not commands', () => {
+    const commands = strings.filter(([key, value]) => opensWithCommand.test(value) && !isSentence(value) && !isHint(key));
+    expect(commands.map(([key, value]) => `${key}: ${value}`)).toEqual([]);
+  });
+
+  it('would catch the words it was written against', () => {
+    // A check that passes on everything proves nothing: each rule turns down what was there before.
+    const before: [string, string][] = [
+      ['stagesPage.facts', 'حقائق مؤكدة'],
+      ['today.briefsTitle', 'ملخصات الاجتماعات'],
+      ['commitments.noCheckin', 'لا تحديث بعد'],
+      ['overview.answerReview', 'أجب عن 6 نقاط'],
+      ['plan.addMilestone', 'أضف مرحلة رئيسية'],
+      ['deputy.intro', 'مسوّدات'],
+      ['task.slackLine', 'الفسحة'],
+      ['plan.slack.zero', 'لا هامش'],
+      ['tasks.due', 'مستحقة في {date}'],
+      ['commitments.yourPast.one', 'واحد منها تجاوز موعد استحقاقه'],
+      ['overview.ownMilestoneWhy.few', '«{name}» من مسؤوليتك، وقد تجاوز موعده بـ{count} أيام.'],
+      ['brief.owedBy', 'على: {side}'],
+      ['itemValues.owedBy.supplier', 'المورّد'],
+      ['plans.subtitle', 'الوثائق التي يُدار بها المشروع'],
+    ];
+    for (const [key, value] of before) {
+      expect(RULES.some((rule) => rule.rejects.test(value) && !(rule.allowed?.(key, value) ?? false)), value).toBe(true);
+    }
+    expect(opensWithCommand.test('أضف مهمة')).toBe(true);
+    expect(opensWithCommand.test('إضافة مهمة')).toBe(false);
+  });
+});

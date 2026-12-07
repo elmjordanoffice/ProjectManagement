@@ -54,7 +54,7 @@ function draft(d: string, kind: PlanKind) {
         dependencies: [{ text: 'Access to the client’s test environment.', ...none }],
       };
     case 'stakeholders':
-      return { people: [{ person: salma, needs: 'A portal her staff can use from day one.', influence: 'high', engagement: 'A short meeting every two weeks.', refs: [], why: '' }] };
+      return { people: [{ person: salma, needs: 'A portal their staff can use from day one.', influence: 'high', engagement: 'A short meeting every two weeks.', refs: [], why: '' }] };
     case 'responsibilities':
       return {
         rows: [

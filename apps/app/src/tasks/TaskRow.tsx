@@ -1,14 +1,18 @@
 /** One task in a list: tick it done, see when it is due, whether it can start, and who does it. */
-import { View } from 'react-native';
+import { useState } from 'react';
+import { View, type GestureResponderEvent } from 'react-native';
 import { interpolate } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { AvatarStack, Icon, Press, Text, useToast } from '../ui';
-import { CheckIcon, DiamondIcon, HourglassIcon } from '../ui/icons';
+import { AvatarStack, Icon, Press, Status, Text, useToast, Tooltip } from '../ui';
+import { CheckIcon, CheckSquareIcon, DiamondIcon, HourglassIcon, SquareIcon } from '../ui/icons';
 import { usePlanActions } from '../plan/actions';
 import { shortName, type PlanSnapshot, type PlanTask } from '../plan/data';
-import { day, names } from '../plan/format';
+import { readyWord } from './ready';
+import { taskNames } from '../plan/format';
 import { canUpdateProgress, useTaskSheet } from '../plan/TaskSheet';
+import { agreedDate, dueParts } from '../plan/due';
+import { DetailLine } from '../commitments/DetailLine';
 
 /** The round tick of a task; checked when it is done. */
 export function DoneTick({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTask }) {
@@ -17,7 +21,9 @@ export function DoneTick({ snapshot, task }: { snapshot: PlanSnapshot; task: Pla
   const toast = useToast();
   const done = task.status === 'done';
   const can = canUpdateProgress(snapshot, task);
-  const size = t.layout === 'phone' ? 26 : 22;
+  const size = t.touch ? 26 : 22;
+  // The circle stays small; on a touch screen the area around it that takes the tap is a fingertip wide (UX-35).
+  const box = t.touch ? 44 : size + 12;
   return (
     <Press
       role="checkbox"
@@ -30,8 +36,8 @@ export function DoneTick({ snapshot, task }: { snapshot: PlanSnapshot; task: Pla
         if (saved && !done) toast.success(interpolate(t.m.tasks.doneToast, { name: task.name }), { label: t.m.plan.undo, run: saved.undo });
       }}
       style={({ hovered }) => ({
-        width: size + 12,
-        height: size + 12,
+        width: box,
+        height: box,
         alignItems: 'center',
         justifyContent: 'center',
         opacity: can ? 1 : 0.5,
@@ -39,20 +45,26 @@ export function DoneTick({ snapshot, task }: { snapshot: PlanSnapshot; task: Pla
         backgroundColor: hovered && can ? t.c.fill : 'transparent',
       })}
     >
-      <View
-        style={{
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          borderWidth: done ? 0 : 1.5,
-          borderColor: t.c.controlLine,
-          backgroundColor: done ? t.c.green : 'transparent',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        {done ? <Icon icon={CheckIcon} size={size - 8} color="#FFFFFF" weight="bold" /> : null}
-      </View>
+      {({ hovered, focusVisible }) => (
+        <>
+          <View
+            style={{
+              width: size,
+              height: size,
+              borderRadius: size / 2,
+              borderWidth: done ? 0 : 1.5,
+              borderColor: t.c.controlLine,
+              backgroundColor: done ? t.c.green : 'transparent',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {done ? <Icon icon={CheckIcon} size={size - 8} color="#FFFFFF" weight="bold" /> : null}
+          </View>
+          {/* A circle alone does not say what it does: its name shows on hover and focus (UX-34). */}
+          {can ? <Tooltip label={interpolate(done ? t.m.tasks.reopen : t.m.tasks.markDone, { name: task.name })} show={hovered || focusVisible} /> : null}
+        </>
+      )}
     </Press>
   );
 }
@@ -60,11 +72,12 @@ export function DoneTick({ snapshot, task }: { snapshot: PlanSnapshot; task: Pla
 /** "Ready" when everything it waits for is done, otherwise "Waiting" (the row or the task says on what). */
 export function ReadyChip({ task }: { task: PlanTask }) {
   const t = useTheme();
-  if (task.status === 'done') return null;
-  if (task.ready) {
+  const word = readyWord(task);
+  if (!word) return null;
+  if (word === 'ready') {
+    // Neutral, not green: green means done, approved, confirmed or sure (docs/design-system.md, 3.2).
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: space[2], height: 22, borderRadius: radius.pill, backgroundColor: t.c.fill }}>
-        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: t.c.green }} />
         <Text variant="caption" weight="600">
           {t.m.tasks.ready}
         </Text>
@@ -81,20 +94,91 @@ export function ReadyChip({ task }: { task: PlanTask }) {
   );
 }
 
-export function TaskRow({ snapshot, task, phase, showPeople = true }: { snapshot: PlanSnapshot; task: PlanTask; phase?: string | null; showPeople?: boolean }) {
+/** The viewer's own word on a task they owe, as a coloured dot and its level (UX-15). */
+export interface RowEstimate {
+  tone: 'green' | 'amber' | 'red' | 'grey' | 'ink';
+  label: string;
+}
+
+/** Choosing the row for a change to several tasks at once (UX-60), on All tasks for those who change the plan. */
+export interface RowChoice {
+  chosen: boolean;
+  /** Shown without hovering: on a tablet, where there is no hover, or once any row is chosen. */
+  always: boolean;
+  onPress: (event: GestureResponderEvent) => void;
+}
+
+/**
+ * The box that chooses a row. On a desktop it appears while the pointer is over the row or it has
+ * focus, so the list stays quiet until a manager wants it; it is always in the Tab order, so focus
+ * is never on something unseen.
+ */
+export function ChooseBox({ name, choice, hovered }: { name: string; choice: RowChoice; hovered: boolean }) {
   const t = useTheme();
+  const shown = choice.always || choice.chosen || hovered;
+  return (
+    <Press
+      role="checkbox"
+      aria-checked={choice.chosen}
+      aria-label={interpolate(t.m.plan.bulk.choose, { name })}
+      onPress={choice.onPress}
+      style={({ hovered: over, focused }) => ({
+        width: t.touch ? 44 : 32,
+        height: t.touch ? 44 : 32,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: radius.s,
+        opacity: shown || focused ? 1 : 0.0001,
+        backgroundColor: over ? t.c.fill : 'transparent',
+      })}
+    >
+      {({ hovered: over, focusVisible }) => (
+        <>
+          <Icon icon={choice.chosen ? CheckSquareIcon : SquareIcon} size={20} weight={choice.chosen ? 'fill' : 'regular'} color={choice.chosen ? t.c.link : t.c.inkMuted} />
+          <Tooltip label={interpolate(t.m.plan.bulk.choose, { name })} show={over || focusVisible} />
+        </>
+      )}
+    </Press>
+  );
+}
+
+export function TaskRow({
+  snapshot,
+  task,
+  phase,
+  showPeople = true,
+  estimate,
+  choice,
+}: {
+  snapshot: PlanSnapshot;
+  task: PlanTask;
+  phase?: string | null;
+  showPeople?: boolean;
+  /** On My tasks: how sure the viewer said they are, so the list need not repeat the check-in's controls. */
+  estimate?: RowEstimate | null;
+  choice?: RowChoice;
+}) {
+  const t = useTheme();
+  const [hovered, setHovered] = useState(false);
   const sheet = useTaskSheet();
   const people = new Map(snapshot.people.map((p) => [p.id, p.name]));
   const assignees = task.assignees.map((a) => people.get(a.personId)).filter((n): n is string => !!n);
   const byId = new Map(snapshot.tasks.map((x) => [x.id, x.name]));
   const waiting = task.waitingOn.map((id) => byId.get(id)).filter((n): n is string => !!n);
-  const late = task.progress === 'late';
+  const due = agreedDate(task);
+  const dates = dueParts(t.locale, t.m.tasks, due, task.finish, task.status !== 'done' && (due ?? task.finish) < snapshot.today);
   const phone = t.layout === 'phone';
-  const detail = [phase, !task.ready && task.status !== 'done' ? interpolate(t.m.tasks.waitingFor, { names: names(t.locale, waiting) }) : null]
+  const detail = [phase, !task.ready && task.status !== 'done' ? interpolate(t.m.tasks.waitingFor, { names: taskNames(t.locale, waiting) }) : null]
     .filter(Boolean)
     .join(' · ');
   return (
-    <View role="listitem" style={{ flexDirection: 'row', alignItems: 'center', gap: space[1], minHeight: 52 }}>
+    <View
+      role="listitem"
+      onPointerEnter={choice ? () => setHovered(true) : undefined}
+      onPointerLeave={choice ? () => setHovered(false) : undefined}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: space[1], minHeight: 52, borderRadius: radius.s, backgroundColor: choice?.chosen ? t.c.fill : 'transparent' }}
+    >
+      {choice ? <ChooseBox name={task.name} choice={choice} hovered={hovered} /> : null}
       <DoneTick snapshot={snapshot} task={task} />
       <Press
         role="button"
@@ -130,12 +214,18 @@ export function TaskRow({ snapshot, task, phase, showPeople = true }: { snapshot
               {detail}
             </Text>
           ) : null}
+          {/* On a phone the dates go under the name, where "Due · planned" has room. */}
+          {phone ? <DetailLine parts={dates} numberOfLines={1} /> : null}
+          {phone && estimate ? <Status tone={estimate.tone} label={estimate.label} /> : null}
         </View>
+        {phone || !estimate ? null : <Status tone={estimate.tone} label={estimate.label} />}
         {phone ? null : <ReadyChip task={task} />}
         {showPeople && assignees.length > 0 && !phone ? <AvatarStack people={assignees.map((n) => ({ name: shortName(n) }))} size={24} max={3} /> : null}
-        <Text variant="footnote" weight={late ? '600' : '400'} tone={late ? 'danger' : 'muted'} tabular style={{ minWidth: phone ? undefined : 92, textAlign: t.isRTL ? 'left' : 'right' }}>
-          {interpolate(t.m.tasks.due, { date: day(t.locale, task.finish, 'short') })}
-        </Text>
+        {phone ? null : (
+          <View style={{ minWidth: 92, alignItems: 'flex-end' }}>
+            <DetailLine parts={dates} numberOfLines={1} />
+          </View>
+        )}
       </Press>
     </View>
   );

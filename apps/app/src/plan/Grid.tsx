@@ -2,6 +2,8 @@
  * The task list beside the timeline, as in MS Project: row number, outline, length, dates,
  * predecessors written as row numbers, people and percent done. Click a row to select it; double-
  * click a cell to change it; Enter opens the task. The last row adds a task by typing its name.
+ * Shift-click chooses the rows from the selected one to the one clicked, and Ctrl or Cmd-click adds
+ * or takes out one row, for a manager to change several at once.
  *
  * A cell being edited keeps the task, and the rows, as they were when the edit began. Leaving it
  * unchanged saves nothing. A change goes on top of the task as it is now while the cell's own value
@@ -10,42 +12,21 @@
  * changes do not count: see versions.ts). Typed row numbers are read against the rows as they were.
  */
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { TextInput, View } from 'react-native';
+import { TextInput, View, type GestureResponderEvent } from 'react-native';
 import { formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import type { Calendar } from '@almodeer/schedule';
 import { radius, space } from '@almodeer/tokens';
 import { familyFor, useTheme } from '../theme/ThemeProvider';
-import { Avatar, Icon, IconButton, Press, Text, isWeb, useToast, web } from '../ui';
+import { Avatar, Icon, IconButton, Press, Text, isWeb, useToast, web, Tooltip } from '../ui';
 import { CaretDownIcon, CaretRightIcon, ChatCircleIcon, DiamondIcon, PlusIcon, SidebarSimpleIcon } from '../ui/icons';
+import { behindOwnWork } from '../tasks/groups';
 import { incomingLinks, usePlanActions, type PredecessorsEdit } from './actions';
+import { milestoneTone } from './barTone';
+import { columnsFor, type ColumnKey } from './columns';
 import { usePlan, type PlanSnapshot, type PlanTask } from './data';
 import { day, dayCompact, durationToFinish, parseDay, parseDuration, parsePercent } from './format';
 import { HEADER_HEIGHT, ROW_HEIGHT } from './scale';
 import { alpha } from './Timeline';
-
-export type ColumnKey = 'row' | 'name' | 'duration' | 'start' | 'finish' | 'predecessors' | 'people' | 'done';
-
-const FIXED: { key: Exclude<ColumnKey, 'name'>; width: number; from: number }[] = [
-  { key: 'row', width: 44, from: 0 },
-  { key: 'duration', width: 72, from: 0 },
-  { key: 'start', width: 96, from: 440 },
-  { key: 'finish', width: 96, from: 530 },
-  { key: 'predecessors', width: 100, from: 660 },
-  { key: 'people', width: 92, from: 760 },
-  { key: 'done', width: 64, from: 840 },
-];
-const ORDER: ColumnKey[] = ['row', 'name', 'duration', 'start', 'finish', 'predecessors', 'people', 'done'];
-
-/** The columns that fit in the list's width; the name takes what is left. */
-export function columnsFor(width: number): { key: ColumnKey; width: number }[] {
-  const fixed = FIXED.filter((c) => width >= c.from);
-  const used = fixed.reduce((sum, c) => sum + c.width, 0);
-  const all: { key: ColumnKey; width: number }[] = [...fixed, { key: 'name', width: Math.max(140, width - used) }];
-  return ORDER.flatMap((key) => all.filter((c) => c.key === key));
-}
-
-export const GRID_MIN = 360;
-export const GRID_MAX = 940;
 
 interface GridProps {
   snapshot: PlanSnapshot;
@@ -53,12 +34,29 @@ interface GridProps {
   rows: PlanTask[];
   width: number;
   selectedId: string | null;
+  /** The rows chosen together, when there are several. */
+  picked: ReadonlySet<string>;
   collapsed: Set<string>;
   linkFrom: string | null;
-  onSelect: (taskId: string) => void;
+  /** While the critical path is shown, a critical milestone's diamond is red; otherwise only a late one is. */
+  showCritical?: boolean;
+  onSelect: (taskId: string, how: PickHow) => void;
   onOpen: (taskId: string) => void;
   onToggle: (taskId: string) => void;
   onLinkTo: (taskId: string) => void;
+}
+
+/** How a click chooses rows: this row alone, the rows from the selected one to it (Shift), or this one added or taken out (Ctrl or Cmd). */
+export type PickHow = 'only' | 'range' | 'toggle';
+
+type ClickLike = GestureResponderEvent & { shiftKey?: boolean; metaKey?: boolean; ctrlKey?: boolean };
+
+/** What a click with these keys held does to the selection. */
+export function pickHow(event: GestureResponderEvent | undefined): PickHow {
+  const e = event as ClickLike | undefined;
+  if (e?.shiftKey) return 'range';
+  if (e?.metaKey || e?.ctrlKey) return 'toggle';
+  return 'only';
 }
 
 function columnLabels(m: ReturnType<typeof useTheme>['m']): Record<ColumnKey, string> {
@@ -104,7 +102,7 @@ const HIDDEN = [
 ];
 const EDITABLE: ColumnKey[] = ['name', 'duration', 'start', 'finish', 'predecessors', 'done'];
 
-export function GridRows({ snapshot, calendar, rows, width, selectedId, collapsed, linkFrom, onSelect, onOpen, onToggle, onLinkTo }: GridProps) {
+export function GridRows({ snapshot, calendar, rows, width, selectedId, picked, collapsed, linkFrom, showCritical = false, onSelect, onOpen, onToggle, onLinkTo }: GridProps) {
   const t = useTheme();
   const actions = usePlanActions();
   const toast = useToast();
@@ -126,16 +124,30 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, collapse
     return EDITABLE.includes(column);
   };
 
-  const press = (task: PlanTask, column: ColumnKey) => {
+  const press = (task: PlanTask, column: ColumnKey, event?: GestureResponderEvent) => {
     if (linkFrom && linkFrom !== task.id) {
       onLinkTo(task.id);
+      return;
+    }
+    const how = pickHow(event);
+    if (how !== 'only') {
+      // Choosing rows, not opening one: a quick second click with a key held edits nothing.
+      lastPress.current = null;
+      onSelect(task.id, how);
+      return;
+    }
+    // On a touch screen a tap on the task's name opens it, as a finger cannot aim for the small open button (UX-53).
+    if (t.touch && column === 'name') {
+      lastPress.current = null;
+      onSelect(task.id, 'only');
+      onOpen(task.id);
       return;
     }
     const key = `${task.id}:${column}`;
     const now = Date.now();
     const double = lastPress.current?.key === key && now - lastPress.current.at < DOUBLE_MS;
     lastPress.current = { key, at: now };
-    onSelect(task.id);
+    onSelect(task.id, 'only');
     if (!double) return;
     lastPress.current = null;
     if (canEditCell(task, column)) {
@@ -218,18 +230,24 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, collapse
       <View role="list" aria-label={t.m.plan.grid}>
         {rows.map((task) => {
           const selected = task.id === selectedId;
-          const accent = task.progress === 'late' ? t.c.red : task.progress === 'behind' ? t.c.amber : null;
+          const chosen = picked.size > 1 && picked.has(task.id);
+          const accent = task.progress === 'late' ? t.c.red : behindOwnWork(task) ? t.c.amber : null;
+          const diamond = { done: t.c.green, late: t.c.redInk, critical: t.c.red, plain: t.c.ink }[milestoneTone(task, showCritical)];
+          const rowLabel = interpolate(t.m.plan.rowLabel, { row: task.row, name: task.name });
+          // A list item cannot carry aria-selected, so a chosen row says so in its name.
+          const label = chosen ? interpolate(t.m.plan.bulk.chosenRow, { label: rowLabel }) : rowLabel;
           return (
             <View
               key={task.id}
               role="listitem"
               aria-current={selected ? true : undefined}
-              aria-label={interpolate(t.m.plan.rowLabel, { row: task.row, name: task.name })}
+              aria-label={label}
               style={{
                 height: ROW_HEIGHT,
                 flexDirection: 'row',
                 alignItems: 'center',
-                backgroundColor: changed.has(task.id) ? alpha(t.c.accentFill, 0.16) : selected ? t.c.glassSelected : 'transparent',
+                // Chosen rows take the solid fill: the selected row's glass is white on the white grid in light appearance.
+                backgroundColor: changed.has(task.id) ? alpha(t.c.accentFill, 0.16) : chosen ? t.c.fill : selected ? t.c.glassSelected : 'transparent',
                 borderBottomWidth: 0.5,
                 borderColor: t.c.line,
               }}
@@ -247,24 +265,31 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, collapse
                       />
                     ) : (
                       <Press
-                        onPress={() => press(task, c.key)}
+                        onPress={(e) => press(task, c.key, e)}
                         tabIndex={c.key === 'name' && (selected || (!selectedId && task.row === 1)) ? 0 : -1}
-                        aria-label={c.key === 'name' ? interpolate(t.m.plan.rowLabel, { row: task.row, name: task.name }) : undefined}
+                        aria-label={c.key === 'name' ? label : undefined}
                         ring="inner"
                         style={[{ flex: 1, height: ROW_HEIGHT, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space[2], gap: space[1] }, web({ userSelect: 'none' })]}
                       >
-                        {c.key === 'name' ? null : <Text style={HIDDEN}>{`${interpolate(t.m.plan.cellOf, { column: columnLabels(t.m)[c.key] })} `}</Text>}
-                        <Cell
-                          column={c.key}
-                          task={task}
-                          accent={accent}
-                          people={people}
-                          expandable={hasChildren.has(task.id)}
-                          collapsed={collapsed.has(task.id)}
-                          onToggle={() => onToggle(task.id)}
-                          onOpen={() => onOpen(task.id)}
-                          selected={selected}
-                        />
+                        {({ hovered, focusVisible }) => (
+                          <>
+                            {c.key === 'name' ? null : <Text style={HIDDEN}>{`${interpolate(t.m.plan.cellOf, { column: columnLabels(t.m)[c.key] })} `}</Text>}
+                            <Cell
+                              column={c.key}
+                              task={task}
+                              accent={accent}
+                              diamond={diamond}
+                              people={people}
+                              expandable={hasChildren.has(task.id)}
+                              collapsed={collapsed.has(task.id)}
+                              onToggle={() => onToggle(task.id)}
+                              onOpen={() => onOpen(task.id)}
+                              selected={selected}
+                              today={snapshot.today}
+                              hint={hovered || focusVisible}
+                            />
+                          </>
+                        )}
                       </Press>
                     )}
                   </View>
@@ -308,22 +333,29 @@ function Cell({
   column,
   task,
   accent,
+  diamond,
   people,
   expandable,
   collapsed,
   onToggle,
   onOpen,
   selected,
+  today,
+  hint,
 }: {
   column: ColumnKey;
   task: PlanTask;
   accent: string | null;
+  diamond: string;
   people: Map<string, PlanSnapshot['people'][number]>;
   expandable: boolean;
   collapsed: boolean;
   onToggle: () => void;
   onOpen: () => void;
   selected: boolean;
+  today: string;
+  /** The pointer rests on the cell or the keyboard is on it. */
+  hint: boolean;
 }) {
   const t = useTheme();
   switch (column) {
@@ -346,17 +378,21 @@ function Cell({
               aria-label={interpolate(collapsed ? t.m.plan.expand : t.m.plan.collapse, { name: task.name })}
               aria-expanded={!collapsed}
               tabIndex={-1}
-              style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center', borderRadius: 4 }}
+              // As tall as the row on a touch screen, so a finger finds it.
+              style={{ width: t.touch ? 32 : 18, height: t.touch ? ROW_HEIGHT : 18, alignItems: 'center', justifyContent: 'center', borderRadius: 4 }}
             >
-              <Icon icon={collapsed ? CaretRightIcon : CaretDownIcon} size={12} color={t.c.inkMuted} directional={collapsed} />
+              {({ hovered }) => (
+                <>
+                  <Icon icon={collapsed ? CaretRightIcon : CaretDownIcon} size={12} color={t.c.inkMuted} directional={collapsed} />
+                  <Tooltip label={interpolate(collapsed ? t.m.plan.expand : t.m.plan.collapse, { name: task.name })} show={hovered} />
+                </>
+              )}
             </Press>
           ) : (
-            <View style={{ width: 18 }} />
+            <View style={{ width: t.touch ? 32 : 18 }} />
           )}
-          {task.milestone ? <Icon icon={DiamondIcon} size={12} weight="fill" color={task.critical ? t.c.red : t.c.ink} /> : null}
-          <Text variant="footnote" weight={task.summary ? '600' : '400'} numberOfLines={1} style={{ flex: 1 }} autoDirection>
-            {task.name}
-          </Text>
+          {task.milestone ? <Icon icon={DiamondIcon} size={12} weight="fill" color={diamond} /> : null}
+          <TaskName name={task.name} summary={task.summary} hint={hint} />
           {task.commentCount > 0 ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
               <Icon icon={ChatCircleIcon} size={12} color={t.c.inkMuted} />
@@ -365,25 +401,26 @@ function Cell({
               </Text>
             </View>
           ) : null}
-          <OpenButton name={task.name} selected={selected} onOpen={onOpen} />
+          {t.touch ? null : <OpenButton name={task.name} selected={selected} onOpen={onOpen} />}
         </View>
       );
     case 'duration':
       return (
         <Text variant="footnote" tone={task.summary ? 'muted' : undefined} tabular numberOfLines={1}>
-          {pluralise(t.locale, t.m.plan.daysShort, task.duration)}
+          {/* A milestone marks a moment, so it says so instead of "0d" (UX-70). */}
+          {task.milestone ? t.m.plan.milestone : pluralise(t.locale, t.m.plan.daysShort, task.duration)}
         </Text>
       );
     case 'start':
       return (
         <Text variant="footnote" tabular numberOfLines={1}>
-          {dayCompact(t.locale, task.start)}
+          {dayCompact(t.locale, task.start, today)}
         </Text>
       );
     case 'finish':
       return (
         <Text variant="footnote" tabular numberOfLines={1} tone={task.deadlineMissed ? 'danger' : undefined}>
-          {dayCompact(t.locale, task.finish)}
+          {dayCompact(t.locale, task.finish, today)}
         </Text>
       );
     case 'predecessors':
@@ -416,6 +453,26 @@ function Cell({
         </Text>
       );
   }
+}
+
+/** The task's name on one line; when the column cuts it short, the whole name shows on hover and on keyboard focus (UX-33). */
+function TaskName({ name, summary, hint }: { name: string; summary: boolean; hint: boolean }) {
+  const box = useRef<ComponentRef<typeof View>>(null);
+  const [cut, setCut] = useState(false);
+  useEffect(() => {
+    if (!hint) return;
+    // Only a web page can say whether the line was cut; elsewhere there is no hover to show it on.
+    const line = (box.current as unknown as HTMLElement | null)?.firstElementChild;
+    setCut(!!line && line.scrollWidth > line.clientWidth + 1);
+  }, [hint, name]);
+  return (
+    <View ref={box} style={{ flex: 1, minWidth: 0 }}>
+      <Text variant="footnote" weight={summary ? '600' : '400'} numberOfLines={1} autoDirection>
+        {name}
+      </Text>
+      <Tooltip label={name} show={hint && cut} />
+    </View>
+  );
 }
 
 /**

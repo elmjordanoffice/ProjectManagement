@@ -11,6 +11,8 @@ import {
   CHALLENGE_RESPONSES,
   checkPlan,
   composePlan,
+  gapRemains,
+  isGapCheck,
   PLAN_KINDS,
   parsePlanContent,
   planContentSchema,
@@ -29,10 +31,11 @@ import { z } from 'zod';
 import { expectUpdated, requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { recordEvent } from '../living/actions';
-import { composeWords, confirmedFactCount, loadBrief, loadMilestones, milestonesOf, newEntryId } from '../plans/brief';
+import { acceptanceFacts, composeWords, confirmedFactCount, loadBrief, loadMilestones, milestonesOf, newEntryId } from '../plans/brief';
 import { mergeSectionEdit } from '../plans/edit';
 import { EXPORT_FORMATS } from '../exports/links';
 import { signExportLink } from '../plans/export';
+import { lateWorkIn } from '../plan/catchUp';
 import { loadSnapshot, saveBaseline } from './plan';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -185,6 +188,59 @@ function requireEditable(v: VersionFacts) {
 
 const store = (content: PlanContent, kind: PlanKind) => ({ content: JSON.stringify(content), summary: JSON.stringify(summarisePlan(kind, content)) });
 
+type AnswerablePoint = {
+  id: string;
+  project_id: string;
+  run_id: string;
+  plan_version_id: string;
+  status: string;
+  origin: 'check' | 'deputy';
+  section: string;
+  entry_id: string | null;
+  code: PlanCheckCode | null;
+  response: ChallengeResponse;
+  kind: PlanKind;
+  content: unknown;
+};
+
+/**
+ * The points about to be answered, each checked: it exists, its manager is asking, it belongs to the
+ * latest second opinion on a draft, and an "accepted" check that names something missing finds it
+ * filled in. Several points must all come from the same second opinion.
+ */
+async function answerablePoints(tx: Tx, ids: string[], response: ChallengeResponse): Promise<AnswerablePoint[]> {
+  const unique = [...new Set(ids)];
+  const points = (
+    await tx.execute<AnswerablePoint>(
+      sql`select c.id, c.project_id, c.run_id, c.plan_version_id, v.status, c.origin, c.section, c.entry_id, c.code, c.response, d.kind, v.content
+          from plan_challenge c join plan_version v on v.id = c.plan_version_id join plan_document d on d.id = v.document_id
+          where c.id = any(${sql.param(unique)}::uuid[])`,
+    )
+  ).rows;
+  if (points.length !== unique.length) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+  const first = points[0]!;
+  if (points.some((p) => p.run_id !== first.run_id)) throw bad('invalid');
+  await requireManager(tx, first.project_id);
+  if (first.status !== 'draft') throw bad('noLongerValid');
+  const latest = (
+    await tx.execute<{ id: string }>(sql`select id from plan_run where plan_version_id = ${first.plan_version_id} and kind = 'challenge' order by created_at desc, id desc limit 1`)
+  ).rows[0];
+  if (latest?.id !== first.run_id) throw bad('noLongerValid');
+  if (response === 'accepted') {
+    const content = parsePlanContent(first.kind, first.content);
+    const missing = points.some((p) => p.origin === 'check' && p.code && isGapCheck(p.code) && gapRemains(first.kind, content, { section: p.section, code: p.code, entryId: p.entry_id }));
+    if (missing) throw bad('stillMissing');
+  }
+  return points;
+}
+
+/** Adjusting or dismissing a point needs a reason, kept with the plan; accepting or reopening keeps none. */
+function reasonFor(response: ChallengeResponse, reason: string | undefined): string | null {
+  const needsReason = response === 'adjusted' || response === 'dismissed';
+  if (needsReason && !reason) throw bad('reasonRequired');
+  return needsReason ? reason! : null;
+}
+
 export const plansRouter = router({
   /** The plan set at a glance: each plan's state, for the Charter and plans page. */
   list: orgProcedure.input(projectInput).query(({ ctx, input }) =>
@@ -262,7 +318,10 @@ export const plansRouter = router({
       const chosenId = input.versionId ?? (roles.manages ? doc?.current_version_id : doc?.approved_version_id) ?? null;
       if (input.versionId && !versions.some((v) => v.id === input.versionId)) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       const base = { kind: input.kind, canManage: roles.manages, canApprove: roles.approves, documentId: doc?.id ?? null, versions };
-      if (!doc || !chosenId) return { ...base, version: null, draftRun: null, review: null, points: [], people: [], scheduleOutOfDate: false };
+      // The Schedule's dates come from the Project plan, which assumes late work catches up until the
+      // project manager moves it: the page says so while that is the case (UX-77).
+      const lateWork = input.kind === 'schedule' ? await lateWorkIn(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY) : 0;
+      if (!doc || !chosenId) return { ...base, version: null, draftRun: null, review: null, points: [], people: [], scheduleOutOfDate: false, lateWork, acceptance: [] };
 
       const v = (
         await tx.execute<{
@@ -301,6 +360,9 @@ export const plansRouter = router({
         points: review ? await pointsOf(tx, review.runId) : [],
         people: roles.manages ? await peopleOf(tx, input.projectId) : [],
         scheduleOutOfDate,
+        lateWork,
+        // The contract's confirmed acceptance criteria, offered as starting text when a deliverable has none (UX-58).
+        acceptance: roles.manages && input.kind === 'scope' && v.status === 'draft' ? await acceptanceFacts(tx, input.projectId, content.language) : [],
       };
     }),
   ),
@@ -527,7 +589,8 @@ export const plansRouter = router({
                                                returning id`)
         ).rows[0]!.id;
         const before = answered.get(keyOf({ section: check.section, code: check.code, entry_id: check.entryId, subject: check.subject?.slice(0, 1000) ?? null }));
-        if (before) {
+        // The check found the gap again, so an earlier "accepted" (filled in) no longer holds.
+        if (before && !(before.response === 'accepted' && isGapCheck(check.code))) {
           await tx.execute(sql`update plan_challenge set response = ${before.response}, reason = ${before.reason}, responded_by = app.user_id(), responded_at = ${before.responded_at},
                                  updated_at = now(), version = version + 1 where id = ${id}`);
         }
@@ -543,7 +606,10 @@ export const plansRouter = router({
     }),
   ),
 
-  /** The manager's answer to a point: accept, adjust (saying how) or dismiss (saying why), or reopen it. */
+  /**
+   * The manager's answer to a point: accept, adjust (saying how) or dismiss (saying why), or reopen
+   * it. A check that names something missing is accepted only once the plan has it (UX-58).
+   */
   respond: orgProcedure
     .input(
       z.object({
@@ -555,29 +621,43 @@ export const plansRouter = router({
     )
     .mutation(({ ctx, input }) =>
       ctx.run(async (tx) => {
-        const c = (
-          await tx.execute<{ id: string; project_id: string; run_id: string; plan_version_id: string; status: string }>(
-            sql`select c.id, c.project_id, c.run_id, c.plan_version_id, v.status from plan_challenge c join plan_version v on v.id = c.plan_version_id where c.id = ${input.challengeId}`,
-          )
-        ).rows[0];
-        if (!c) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
-        await requireManager(tx, c.project_id);
-        if (c.status !== 'draft') throw bad('noLongerValid');
-        const latest = (
-          await tx.execute<{ id: string }>(sql`select id from plan_run where plan_version_id = ${c.plan_version_id} and kind = 'challenge' order by created_at desc, id desc limit 1`)
-        ).rows[0];
-        if (latest?.id !== c.run_id) throw bad('noLongerValid');
-        const needsReason = input.response === 'adjusted' || input.response === 'dismissed';
-        if (needsReason && !input.reason) throw bad('reasonRequired');
-        const reason = needsReason ? input.reason! : null;
+        const [c] = await answerablePoints(tx, [input.challengeId], input.response);
+        const reason = reasonFor(input.response, input.reason);
         const open = input.response === 'open';
         const rows = (
           await tx.execute<{ version: number }>(sql`update plan_challenge set response = ${input.response}, reason = ${reason},
                                                       responded_by = ${open ? null : sql`app.user_id()`}, responded_at = ${open ? null : sql`now()`},
                                                       updated_at = now(), version = version + 1
-                                                    where id = ${c.id} and version = ${input.rowVersion} returning version`)
+                                                    where id = ${c!.id} and version = ${input.rowVersion} returning version`)
         ).rows;
-        return { rowVersion: await expectUpdated(tx, rows, 'plan_challenge', c.id) };
+        return { rowVersion: await expectUpdated(tx, rows, 'plan_challenge', c!.id) };
+      }),
+    ),
+
+  /**
+   * One answer for a group of identical points ("Answer all", UX-58), in one transaction. Points
+   * already answered one by one are left as they are, so the exceptions stand.
+   */
+  respondAll: orgProcedure
+    .input(
+      z.object({
+        challengeIds: z.array(z.uuid()).min(1).max(200),
+        response: z.enum(['accepted', 'adjusted', 'dismissed']),
+        reason: z.string().trim().max(1000).optional(),
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        const points = await answerablePoints(tx, input.challengeIds, input.response);
+        const reason = reasonFor(input.response, input.reason);
+        const ids = points.filter((p) => p.response === 'open').map((p) => p.id);
+        if (ids.length === 0) return { answered: 0 };
+        const rows = (
+          await tx.execute<{ id: string }>(sql`update plan_challenge set response = ${input.response}, reason = ${reason}, responded_by = app.user_id(), responded_at = now(),
+                                                 updated_at = now(), version = version + 1
+                                               where id = any(${sql.param(ids)}::uuid[]) and response = 'open' returning id`)
+        ).rows;
+        return { answered: rows.length };
       }),
     ),
 

@@ -6,13 +6,13 @@
  */
 import { sql } from '@almodeer/db';
 import { FIXTURE_MODEL } from '@almodeer/ai';
-import { blockedChains, CONFIDENCE_LEVELS, peopleLinks, whatMattersNow, type Confidence } from '@almodeer/domain';
+import { blockedChains, CONFIDENCE_LEVELS, lowNote, peopleLinks, whatMattersNow, type Confidence } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { recordEvent } from '../living/actions';
-import { loadCommitments, myEvidence, myPerson, projectToday, readCheckins } from '../commitments/load';
+import { loadCommitments, myEvidence, myPerson, projectToday } from '../commitments/load';
 
 const projectInput = z.object({ projectId: z.uuid() });
 
@@ -43,23 +43,6 @@ export const commitmentsRouter = router({
     }),
   ),
 
-  /** Every check-in on one commitment, newest first, with who recorded it when that was not the owner. */
-  history: orgProcedure.input(z.object({ projectId: z.uuid(), taskId: z.uuid() })).query(({ ctx, input }) =>
-    ctx.run(async (tx) => {
-      const rows = await readCheckins(tx, input.projectId, input.taskId);
-      return rows.reverse().map((c) => ({
-        id: c.id,
-        personId: c.personId,
-        confidence: c.confidence,
-        percent: c.percent,
-        note: c.note,
-        noteSource: c.noteSource,
-        checkedOn: c.checkedOn,
-        recordedBy: c.recordedBy,
-      }));
-    }),
-  ),
-
   /**
    * A check-in: one tap of a confidence level, with a percent and a note when the owner gives them,
    * or a progress draft confirmed. Only the owner checks in, or a manager for an owner without an
@@ -84,6 +67,40 @@ export const commitmentsRouter = router({
         const row = (
           await tx.execute<{ checkin_id: string; task_version: number }>(
             sql`select checkin_id, task_version from app.check_in(${input.taskId}, ${input.personId}, ${input.confidence}::confidence,
+                  ${input.percent ?? null}::smallint, ${input.note || null}, ${input.draftId ?? null}::uuid, ${today}::date)`,
+          )
+        ).rows[0]!;
+        if (input.draftId) await recordEvent(tx, { type: 'progress_draft', id: input.draftId }, 'approved');
+        return { checkinId: row.checkin_id, taskVersion: row.task_version };
+      }),
+    ),
+
+  /**
+   * For an overdue commitment: when its owner now expects it to land, with a note and progress when
+   * they give them. The same people may give it as may check in (app.expect_landing, which checks
+   * in through app.check_in). The plan keeps its dates until the manager uses this one.
+   */
+  expectLanding: orgProcedure
+    .input(
+      z.object({
+        projectId: z.uuid(),
+        taskId: z.uuid(),
+        personId: z.uuid(),
+        expectedOn: z.iso.date(),
+        percent: z.number().int().min(0).max(100).nullable().optional(),
+        note: z.string().trim().max(500).nullable().optional(),
+        /** The progress draft this confirms, as a check-in does. */
+        draftId: z.uuid().nullable().optional(),
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        const today = await projectToday(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+        if (!today) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+        if (input.expectedOn < today) throw new TRPCError({ code: 'BAD_REQUEST', message: 'expectedInPast' });
+        const row = (
+          await tx.execute<{ checkin_id: string; task_version: number }>(
+            sql`select checkin_id, task_version from app.expect_landing(${input.taskId}, ${input.personId}, ${input.expectedOn}::date,
                   ${input.percent ?? null}::smallint, ${input.note || null}, ${input.draftId ?? null}::uuid, ${today}::date)`,
           )
         ).rows[0]!;
@@ -177,6 +194,9 @@ export const commitmentsRouter = router({
   /**
    * For a client or vendor representative: what their people owe us, what is owed to their party,
    * and what their people wait on (app.my_party_commitments). Our side's confidence is not shown.
+   * The links are only those between these rows (app.my_party_links), so a guest learns how their
+   * own commitments wait on one another and nothing more of the plan. The party's name lets the
+   * page say plainly when one of the three groups is empty.
    */
   party: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
@@ -195,20 +215,59 @@ export const commitmentsRouter = router({
           version: number;
         }>(sql`select task_id, name, due::text, percent, status, relation, owners, waiting, version from app.my_party_commitments(${input.projectId})`)
       ).rows;
+      const links = (
+        await tx.execute<{ predecessor_id: string; successor_id: string }>(sql`select predecessor_id, successor_id from app.my_party_links(${input.projectId})`)
+      ).rows;
+      const party = (
+        await tx.execute<{ name: string }>(sql`select pa.name from party pa where pa.id = app.guest_party(${input.projectId})`)
+      ).rows[0];
+      // The project manager, whom a representative's check-in reaches: the thank-you names them.
+      // Our own side is visible to a representative, so this reads under their row-level security.
+      const manager = (
+        await tx.execute<{ name: string }>(
+          sql`select pe.name from project_member m join person pe on pe.project_id = m.project_id and pe.user_id = m.user_id
+              where m.project_id = ${input.projectId} and m.role = 'manager' limit 1`,
+        )
+      ).rows[0];
+      // Each of their own people's check-ins, oldest first: the date they last said overdue work will
+      // land, and what they said would help while their confidence is low. Row-level security shows
+      // a representative only their own party's check-ins, the same owners whose confidence they see.
+      const history = new Map<string, { confidence: Confidence; note: string | null; expectedOn: string | null }[]>();
+      if (rows.length > 0) {
+        for (const r of (
+          await tx.execute<{ task_id: string; person_id: string; confidence: Confidence; note: string | null; expected_on: string | null }>(
+            sql`select task_id, person_id, confidence, note, expected_on::text from commitment_checkin
+                where project_id = ${input.projectId} order by checked_on, created_at, id`,
+          )
+        ).rows) {
+          const key = `${r.task_id}:${r.person_id}`;
+          history.set(key, [...(history.get(key) ?? []), { confidence: r.confidence, note: r.note, expectedOn: r.expected_on }]);
+        }
+      }
       return {
         today,
         myPersonId: await myPerson(tx, input.projectId),
-        commitments: rows.map((r) => ({
-          taskId: r.task_id,
-          name: r.name,
-          due: r.due,
-          percentComplete: r.percent,
-          kept: r.status === 'done',
-          overdue: r.status !== 'done' && r.due !== null && r.due < today,
-          relation: r.relation,
-          owners: r.owners,
-          waiting: r.waiting,
-        })),
+        partyName: party?.name ?? null,
+        managerName: manager?.name ?? null,
+        links: links.map((l) => ({ predecessorId: l.predecessor_id, successorId: l.successor_id })),
+        commitments: rows.map((r) => {
+          const overdue = r.status !== 'done' && r.due !== null && r.due < today;
+          return {
+            taskId: r.task_id,
+            name: r.name,
+            due: r.due,
+            percentComplete: r.percent,
+            kept: r.status === 'done',
+            overdue,
+            relation: r.relation,
+            owners: r.owners.map((o) => {
+              const theirs = history.get(`${r.task_id}:${o.personId}`) ?? [];
+              const expectedOn = theirs.at(-1)?.expectedOn ?? null;
+              return { ...o, expectedOn, stale: overdue && o.confidence !== null && expectedOn === null, note: lowNote(theirs) };
+            }),
+            waiting: r.waiting,
+          };
+        }),
       };
     }),
   ),

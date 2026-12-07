@@ -4,6 +4,9 @@ import {
   checkPlan,
   composePlan,
   emptyPlan,
+  gapRemains,
+  GAP_CELLS,
+  isGapCheck,
   parsePlanContent,
   PLAN_KINDS,
   sectionsOf,
@@ -143,6 +146,21 @@ describe('checking a plan', () => {
     expect(checkPlan('responsibilities', plan).map((c) => `${c.code}:${c.subject}`)).toEqual(['row_with_several_accountable:Release']);
     expect(summarisePlan('responsibilities', plan).rowsWithoutOneAccountable).toBe(1);
   });
+
+  it('knows which checks name a missing cell, and whether the gap is still there', () => {
+    expect(['empty_section', 'row_without_accountable', 'deliverable_without_acceptance', 'risk_without_owner'].every((c) => isGapCheck(c as never))).toBe(true);
+    expect(isGapCheck('milestone_late')).toBe(false);
+    expect(isGapCheck('number_not_in_sources')).toBe(false);
+    expect(isGapCheck(null)).toBe(false);
+    expect(GAP_CELLS.deliverable_without_acceptance).toBe('acceptance');
+
+    const scope = composePlan('scope', brief, words, newId);
+    const gap = checkPlan('scope', scope).find((c) => c.code === 'deliverable_without_acceptance')!;
+    expect(gapRemains('scope', scope, gap)).toBe(true);
+    const row = table(scope, 'deliverables').rows.find((r) => r.id === gap.entryId)!;
+    row.cells.acceptance = 'Signed off by the client';
+    expect(gapRemains('scope', scope, gap)).toBe(false);
+  });
 });
 
 const evidence = (over: Partial<ReadinessEvidence> = {}): ReadinessEvidence => ({
@@ -182,6 +200,14 @@ describe('readiness', () => {
   it('treats gaps as raised once the first email to the client is marked as sent', () => {
     const e = evidence({ findings: { open: 2, total: 4 }, clientEmailSent: true });
     expect(assessReadiness('initiating', e, []).find((i) => i.key === 'gapsRaised')).toMatchObject({ status: 'ready', reason: 'email_sent' });
+  });
+
+  it('does not call the issues settled while the contract still gives two dates for a deadline', () => {
+    const gaps = (e: Parameters<typeof evidence>[0]) => assessReadiness('initiating', evidence(e), []).find((i) => i.key === 'gapsRaised');
+    const read = { reading: { finished: true, proposed: 0, confirmed: 30 } };
+    expect(gaps({ ...read, dateConflicts: 0 })).toMatchObject({ status: 'ready', reason: 'issues_settled' });
+    expect(gaps({ ...read, dateConflicts: 1 })).toMatchObject({ status: 'missing', reason: 'issues_open', count: 1 });
+    expect(gaps({ ...read, findings: { open: 2, total: 4 }, dateConflicts: 1 })).toMatchObject({ reason: 'issues_open', count: 3 });
   });
 
   it('leaves what Almodeer cannot see to the manager, and lets any item be marked as not applying, with a note', () => {

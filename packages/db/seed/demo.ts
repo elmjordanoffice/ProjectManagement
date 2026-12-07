@@ -120,6 +120,7 @@ export const AUDITED = [
   ['finding', 'finding_audit'],
   ['question', 'question_audit'],
   ['plan_task', 'plan_task_audit'],
+  ['plan_task', 'plan_task_deadline_terms_audit'],
   ['task_link', 'task_link_audit'],
   ['task_assignment', 'task_assignment_audit'],
   ['task_comment', 'task_comment_audit'],

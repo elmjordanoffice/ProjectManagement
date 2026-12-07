@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { radius, space } from '@almodeer/tokens';
-import { pluralise } from '@almodeer/i18n';
+import { formatDate, formatNumber, interpolate, pluralise } from '@almodeer/i18n';
+import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useManages } from '../../../src/living/data';
 import { OutgoingList } from '../../../src/living/OutgoingList';
 import { useDocuments, useReadingState } from '../../../src/screens/hooks';
@@ -11,87 +12,60 @@ import { ReadingPanel } from '../../../src/screens/reading/ReadingPanel';
 import { UploadSheet } from '../../../src/screens/reading/UploadSheet';
 import { useSession } from '../../../src/state/session';
 import { useTheme } from '../../../src/theme/ThemeProvider';
-import { Bento, BentoItem, Button, EmptyState, ErrorState, Icon, PageHeader, PageSkeleton, Reveal, Segmented, Tag, Text, Tile, web } from '../../../src/ui';
-import { FilesIcon, LockSimpleIcon, UploadSimpleIcon } from '../../../src/ui/icons';
+import { Button, Card, EmptyState, ErrorState, Icon, PageHeader, PageSkeleton, PressLink, Segmented, Tag, Text } from '../../../src/ui';
+import { FileTextIcon, FilesIcon, LockSimpleIcon, UploadSimpleIcon } from '../../../src/ui/icons';
 
+type DocumentItem = AppRouterOutputs['projects']['documents'][number];
 
 type DocumentsView = 'sources' | 'outgoing' | 'sent';
 
-const LINES = [0.92, 0.78, 0.86, 0.6, 0.9, 0.7, 0.82, 0.5];
-
-/** A small sheet of paper standing in for the document. Decorative; blurred when its text is not shared. */
-function Paper({ locked, index }: { locked: boolean; index: number }) {
+/**
+ * One document as a compact row (UX-65): what it is, its title, its pages and passages, how many
+ * of the facts read from it are confirmed, and when Deputy last read it. A file whose text is not
+ * shared with the reader carries a lock in place of the page icon.
+ */
+function DocumentRow({ doc }: { doc: DocumentItem }) {
   const t = useTheme();
-  const dark = t.appearance === 'dark';
-  const sheet = dark ? '#3A3A3C' : '#FFFFFF';
+  const readable = doc.access === 'content';
+  const parsed = doc.status === 'parsed';
+  const facts = [
+    t.m.documentKinds[doc.kind],
+    doc.pageCount ? pluralise(t.locale, t.m.documents.pages, doc.pageCount) : null,
+    !readable ? t.m.documents.notShared : parsed ? pluralise(t.locale, t.m.documents.passages, doc.passageCount) : null,
+    doc.facts.total > 0 ? pluralise(t.locale, t.m.documents.factsConfirmed, doc.facts.total, { confirmed: formatNumber(t.locale, doc.facts.confirmed) }) : null,
+    doc.readAt ? interpolate(t.m.documents.readOn, { date: formatDate(t.locale, doc.readAt, 'medium', 'local') }) : null,
+  ].filter(Boolean);
   return (
-    <View
-      aria-hidden
-      style={{
-        height: 150,
-        borderRadius: radius.m,
-        backgroundColor: t.c.surface,
-        overflow: 'hidden',
-        alignItems: 'center',
-        justifyContent: 'flex-end',
-      }}
+    <PressLink
+      href={`/documents/${doc.id}`}
+      ring="inner"
+      style={({ hovered }) => ({
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        gap: space[3],
+        minHeight: 56,
+        paddingHorizontal: space[3],
+        paddingVertical: space[3],
+        borderRadius: radius.s,
+        backgroundColor: hovered ? t.c.glassHover : 'transparent',
+      })}
     >
-      <View
-        style={{
-          width: '62%',
-          height: 128,
-          marginBottom: -12,
-          borderTopStartRadius: 8,
-          borderTopEndRadius: 8,
-          backgroundColor: sheet,
-          padding: space[4],
-          gap: 7,
-          boxShadow: dark ? '0 10px 30px rgba(0,0,0,0.5)' : '0 10px 30px rgba(0,0,0,0.14)',
-          transform: [{ rotate: `${index % 2 === 0 ? -2 : 2}deg` }, { translateY: 4 }],
-        }}
-      >
-        <View
-          style={{
-            width: '45%',
-            height: 7,
-            borderRadius: 4,
-            backgroundColor: t.c.ink,
-            opacity: 0.7,
-          }}
-        />
-        <View style={[{ gap: 6 }, locked ? web({ filter: 'blur(2.5px)' }) : null]}>
-          {LINES.map((w, i) => (
-            <View
-              key={i}
-              style={{
-                width: `${w * 100}%`,
-                height: 4,
-                borderRadius: 2,
-                backgroundColor: t.c.controlLine,
-                opacity: dark ? 0.9 : 0.45,
-              }}
-            />
-          ))}
-        </View>
+      <View aria-hidden style={{ width: 36, height: 36, borderRadius: radius.s, backgroundColor: t.c.fill, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon icon={readable ? FileTextIcon : LockSimpleIcon} size={18} color={t.c.inkMuted} />
       </View>
-      {locked ? (
-        <View
-          style={{
-            position: 'absolute',
-            top: space[3],
-            end: space[3],
-            width: 30,
-            height: 30,
-            borderRadius: 15,
-            backgroundColor: t.c.button,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Icon icon={LockSimpleIcon} size={16} color={t.c.onButton} weight="bold" />
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
+          <Text variant="body" weight="600" lang={doc.language} autoDirection style={{ flexShrink: 1 }}>
+            {doc.title}
+          </Text>
+          {doc.language !== t.locale ? <Tag label={doc.language === 'en' ? 'English' : 'العربية'} lang={doc.language} outline /> : null}
         </View>
-      ) : null}
-    </View>
+        <Text variant="footnote" tone="muted">
+          {facts.join(' · ')}
+        </Text>
+        <DocumentState doc={doc} />
+      </View>
+    </PressLink>
   );
 }
 
@@ -152,7 +126,8 @@ export default function Sources() {
         eyebrow={pluralise(t.locale, t.m.documents.documents, docs.length)}
         title={t.m.documents.title}
         subtitle={t.m.documents.intro}
-        action={canManage && docs.length > 0 ? <Button label={t.m.documents.add} icon={UploadSimpleIcon} onPress={add} /> : undefined}
+        // The page's one main action, in the same corner and style as Team's (UX-62).
+        action={canManage && docs.length > 0 ? <Button label={t.m.documents.add} icon={UploadSimpleIcon} variant="primary" onPress={add} /> : undefined}
       />
       {views}
       {canManage && reading.data && docs.length > 0 ? (
@@ -167,50 +142,15 @@ export default function Sources() {
           <EmptyState icon={FilesIcon} title={t.m.documents.emptyTitle} body={t.m.documents.emptyBody} />
         )
       ) : (
-        <View role="list">
-          <Bento minColumn={280}>
-            {docs.map((d, i) => {
-              const readable = d.access === 'content';
-              const parsed = d.status === 'parsed';
-              const facts = [
-                t.m.documentKinds[d.kind],
-                d.pageCount ? pluralise(t.locale, t.m.documents.pages, d.pageCount) : null,
-                !readable ? t.m.documents.notShared : parsed ? pluralise(t.locale, t.m.documents.passages, d.passageCount) : null,
-              ].filter(Boolean);
-              return (
-                <BentoItem key={d.id}>
-                  <View role="listitem" style={{ flex: 1 }}>
-                    <Reveal order={i} style={{ flex: 1 }}>
-                      <Tile href={`/documents/${d.id}`} padding={space[3]} style={{ flex: 1 }}>
-                        <Paper locked={!readable} index={i} />
-                        <View
-                          style={{
-                            gap: space[2],
-                            padding: space[3],
-                            paddingTop: space[4],
-                          }}
-                        >
-                          {d.language !== t.locale ? (
-                            <View style={{ flexDirection: 'row' }}>
-                              <Tag label={d.language === 'en' ? 'English' : 'العربية'} lang={d.language} outline />
-                            </View>
-                          ) : null}
-                          <Text variant="headline" lang={d.language} autoDirection>
-                            {d.title}
-                          </Text>
-                          <Text variant="footnote" tone="muted">
-                            {facts.join(' · ')}
-                          </Text>
-                          <DocumentState doc={d} />
-                        </View>
-                      </Tile>
-                    </Reveal>
-                  </View>
-                </BentoItem>
-              );
-            })}
-          </Bento>
-        </View>
+        <Card padding={space[1]}>
+          <View role="list" aria-label={t.m.documents.title}>
+            {docs.map((d, i) => (
+              <View key={d.id} role="listitem" style={i > 0 ? { borderTopWidth: 1, borderTopColor: t.c.line } : undefined}>
+                <DocumentRow doc={d} />
+              </View>
+            ))}
+          </View>
+        </Card>
       )}
       {canManage && project ? <UploadSheet open={adding} onClose={() => setAdding(false)} projectId={project.id} hasContract={hasContract} /> : null}
     </View>

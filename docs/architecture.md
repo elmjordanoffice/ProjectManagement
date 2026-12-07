@@ -106,6 +106,8 @@ Every table carries `org_id`, `created_at` and, where it can change, `updated_at
 | `party` | project, name, kind (`client`, `vendor`, `sponsor`, `internal`, `partner`), external or internal |
 | `person` | party, name, role title, email, optional linked user. People exist before they have accounts |
 
+- **The project's details** (name, client, start, contract date, approach) change through `app.update_project_details`, which only the project manager may call (`app.is_project_manager`): one change against the project row's version, the client party renamed in place (or added when there is none), an audit row naming what changed, and a notice that makes open plans refetch, since the plan starts on the project's start. Nobody holds a direct grant on those columns. A person changes the name on their own account (`app_user.name`, their row only); the names on each project's team stay the project manager's (UX-59).
+
 ### 3.3 Sources
 
 | Table | Key fields |

@@ -77,6 +77,11 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   // The overview now points at the facts still waiting.
   await page.goto('/overview');
   await expect(page.getByText('30 facts from the documents are waiting for you.')).toBeVisible();
+
+  // Each document is one compact row: its pages and passages, the facts confirmed from it, and when it was read (UX-65).
+  await page.goto('/documents');
+  const rows = page.getByRole('list', { name: 'Documents' }).getByRole('listitem');
+  await expect(rows.first().getByText(/^Contract · \d+ pages · \d+ passages · [1-9]\d* of \d+ facts confirmed · Read on /)).toBeVisible();
 });
 
 test('a cited passage opens the document at that passage', async ({ page }) => {
@@ -172,8 +177,8 @@ test('only the project manager and co-manager see Deputy’s reading', async ({ 
   await setLanguage(page.request, 'ar');
   await page.goto('/documents');
   await expect(heading(page, 'المستندات')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'أضف مستندًا' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'اقرأ المستندات' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'إضافة مستند' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'قراءة المستندات' })).toHaveCount(0);
   await page.goto('/documents/review');
   await expect(page.getByText('لا يرى قراءة النائب إلا مدير المشروع ونائبه.')).toBeVisible();
 

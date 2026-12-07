@@ -10,6 +10,7 @@ import type { Env } from '../env';
 import { log } from '../logger';
 import { MEDIA_TYPES } from '../exports/links';
 import { renderDocx, renderHtml, type PdfRenderer } from '../exports/render';
+import { lateWorkIn } from '../plan/catchUp';
 import { layoutPlan, verifyExportLink } from './export';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -31,13 +32,17 @@ export function exportRoutes({ env, db, pdf }: Deps) {
     const row = await withContext(db, { userId: grant.userId, orgId: grant.orgId }, async (tx) => {
       const rows = await tx.execute<{
         kind: PlanKind; number: number; status: 'draft' | 'approved' | 'superseded'; content: unknown; approved_at: Date | null; approver: string | null;
-        name: string; code: string; client: string | null;
-      }>(sql`select d.kind, v.number, v.status, v.content, v.approved_at, u.name as approver, p.name, p.code,
+        name: string; code: string; client: string | null; project_id: string;
+      }>(sql`select d.kind, v.number, v.status, v.content, v.approved_at, u.name as approver, p.name, p.code, p.id as project_id,
                     (select pa.name from party pa where pa.project_id = p.id and pa.kind = 'client' order by pa.created_at limit 1) as client
              from plan_version v join plan_document d on d.id = v.document_id join project p on p.id = v.project_id
              left join app_user u on u.id = v.approved_by
              where v.id = ${versionId}`);
-      return rows.rows[0];
+      const found = rows.rows[0];
+      if (!found) return undefined;
+      // The exported Schedule carries the same warning as its page while late work sits before today.
+      const lateWork = found.kind === 'schedule' ? await lateWorkIn(tx, found.project_id, grant.userId, env.ALMODEER_TODAY) : 0;
+      return { ...found, lateWork };
     });
     if (!row) return c.json({ error: 'not_found' }, 404);
     const doc = layoutPlan(
@@ -50,6 +55,7 @@ export function exportRoutes({ env, db, pdf }: Deps) {
         approvedAt: row.approved_at ? new Date(row.approved_at) : null,
         project: { name: row.name, code: row.code, client: row.client },
         today: env.ALMODEER_TODAY ?? new Date().toISOString().slice(0, 10),
+        lateWork: row.lateWork,
       },
       grant.language,
     );

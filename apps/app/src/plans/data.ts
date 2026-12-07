@@ -10,6 +10,7 @@ import type { PlanKind } from '@almodeer/domain';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
+import { isRunning } from './status';
 
 export type PlanList = AppRouterOutputs['plans']['list'];
 export type VisiblePlanList = Extract<PlanList, { visible: true }>;
@@ -24,7 +25,7 @@ export type KickoffDrafts = Extract<KickoffState, { visible: true }>['drafts'];
 
 const POLL_MS = 2000;
 
-export const isRunning = (status: string | null | undefined): boolean => status === 'queued' || status === 'running';
+export { isRunning };
 
 /** Fetches everything the plan set feeds once Deputy's work on it stops running. */
 function useRefreshWhenSettled(running: boolean) {

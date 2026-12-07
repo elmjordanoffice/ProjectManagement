@@ -2,33 +2,70 @@
  * A meeting brief (docs/commitments.md section 7): one page before a meeting, composed from the
  * project as it is now. The one difficult topic comes first: chosen by Deputy, with why it is hard
  * and a way to open it, or chosen by a simple rule when Deputy is not set up. Headings are worded
- * for who the meeting is with.
+ * for who the meeting is with. It prints or saves as PDF on the web, and copies as text (UX-41).
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import * as Clipboard from 'expo-clipboard';
 import { BRIEF_SECTIONS } from '@almodeer/domain';
-import { formatPercent, interpolate, pluralise } from '@almodeer/i18n';
+import { formatPercent, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
+import { canPrint, printHtml } from '../lib/print';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, ConfirmDialog, DeputyStone, EmptyState, ErrorState, PageHeader, PageSkeleton, Press, Spinner, Status, Tag, Text, useToast } from '../ui';
-import { ArrowLeftIcon, ArrowsClockwiseIcon, FileTextIcon, TrashIcon } from '../ui/icons';
+import { Button, Card, ConfirmDialog, DeputyStone, EmptyState, ErrorState, IconButton, MenuItem, PageHeader, PageSkeleton, Popover, Press, Spinner, Status, Tag, Text, useToast, type PressRef } from '../ui';
+import { ArrowLeftIcon, ArrowsClockwiseIcon, CopyIcon, DotsThreeIcon, FileTextIcon, PrinterIcon, TrashIcon } from '../ui/icons';
 import { usePlanLive } from '../plan/data';
 import { day, names } from '../plan/format';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { HandWrittenNote } from '../plans/Bits';
-import { CONFIDENCE_TONE, isManagerRole, WORKING_POLL_MS, type Brief, type BriefItem } from './data';
+import { isManagerRole, WORKING_POLL_MS, type Brief, type BriefItem } from './data';
 import { DetailLine, type DetailPart } from './DetailLine';
-import { briefTitle, briefWho } from './briefWords';
+import { commitmentDates, EstimateStatus, estimateStatus, reasonText } from './estimate';
+import { briefTitle, briefWho, owedBySide } from './briefWords';
+import { briefDocument, briefHtml, briefText, itemName, type ItemDetails } from './briefText';
+import { LEVEL_TONE } from '../ui/statusColours';
 
-const SEVERITY_TONE = { high: 'red', medium: 'amber', low: 'grey' } as const;
 
-/** The words an item is known by: the commitment's name, the obligation, or the issue's title. */
-function itemName(item: BriefItem): string {
-  return item.source === 'commitment' ? item.name : item.source === 'obligation' ? item.description : item.title;
+/** The two sides of the contract by name, as the brief gives them. */
+type Sides = Brief['sides'];
+
+/** The detail lines under an item's name. */
+function itemLines(locale: Locale, m: Messages, item: BriefItem, sides: Sides): DetailPart[][] {
+  const lines: DetailPart[][] = [];
+  if (item.source === 'commitment') {
+    lines.push([
+      names(locale, item.owners),
+      ...commitmentDates(locale, m, item),
+      interpolate(m.commitments.percentDone, { percent: formatPercent(locale, item.percentComplete / 100) }),
+    ]);
+    // The brief already carries the owners' names, so they read as themselves.
+    const reason = reasonText(locale, m, item, (name) => name);
+    if (reason) lines.push([reason]);
+  } else if (item.source === 'obligation') {
+    lines.push([interpolate(m.brief.owedBy, { side: owedBySide(locale, m, item.owedBy, sides) })]);
+    if (item.dueRule) lines.push([interpolate(m.brief.dueRule, { rule: item.dueRule })]);
+  }
+  return lines;
+}
+
+/** An item's lines and status as words, for printing and copying: the same the page shows. */
+function itemDetails(locale: Locale, m: Messages, item: BriefItem, sides: Sides): ItemDetails {
+  const lines = itemLines(locale, m, item, sides).map((parts) => parts.flatMap((p) => (!p ? [] : [typeof p === 'string' ? p : p.text])));
+  const status =
+    item.source === 'commitment'
+      ? item.confidence || item.expectedOn
+        ? estimateStatus(locale, m, item).label
+        : null
+      : item.source === 'obligation'
+        ? item.clause
+          ? interpolate(m.brief.clause, { clause: item.clause })
+          : null
+        : `${m.findings.kinds[item.kind]} · ${m.findings.severity[item.severity]}`;
+  return { lines, status };
 }
 
 export default function BriefScreen() {
@@ -58,7 +95,19 @@ function BriefPage({ brief }: { brief: Brief }) {
   const qc = useQueryClient();
   const toast = useToast();
   const [confirm, setConfirm] = useState(false);
+  const [more, setMore] = useState(false);
+  const moreRef = useRef<PressRef>(null);
   const who = briefWho(t.locale, t.m, brief);
+  const phone = t.layout === 'phone';
+  const asDocument = () => briefDocument(t.locale, t.m, brief, (item) => itemDetails(t.locale, t.m, item, brief.sides));
+  const copy = async () => {
+    try {
+      await Clipboard.setStringAsync(briefText(asDocument()));
+      toast.success(t.m.transfer.copied);
+    } catch {
+      toast.error(t.m.plan.errors.generic);
+    }
+  };
   const remove = useMutation({
     mutationFn: () => client.briefs.delete.mutate({ briefId: brief.id }),
     onSuccess: async () => {
@@ -78,7 +127,34 @@ function BriefPage({ brief }: { brief: Brief }) {
         eyebrow={interpolate(t.m.brief.eyebrow, { date: day(t.locale, brief.meetsOn) })}
         title={briefTitle(t.locale, t.m, brief)}
         subtitle={interpolate(t.m.brief.composed, { date: day(t.locale, brief.today) })}
-        action={<Button label={t.m.brief.delete} variant="quiet" size="small" icon={TrashIcon} onPress={() => setConfirm(true)} />}
+        action={
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+            {canPrint ? (
+              <Button
+                label={t.m.transfer.print}
+                variant="secondary"
+                size={phone ? undefined : 'small'}
+                icon={PrinterIcon}
+                onPress={() => printHtml(briefHtml(asDocument()), briefTitle(t.locale, t.m, brief))}
+              />
+            ) : null}
+            <Button label={t.m.transfer.copyText} variant="secondary" size={phone ? undefined : 'small'} icon={CopyIcon} onPress={() => void copy()} />
+            <IconButton ref={moreRef} icon={DotsThreeIcon} label={t.m.brief.actions} aria-haspopup="menu" onPress={() => setMore(true)} />
+            <Popover open={more} onClose={() => setMore(false)} anchor={moreRef} label={t.m.brief.actions} width={240}>
+              <View role="menu" aria-label={t.m.brief.actions}>
+                <MenuItem
+                  icon={TrashIcon}
+                  label={t.m.brief.delete}
+                  destructive
+                  onPress={() => {
+                    setMore(false);
+                    setConfirm(true);
+                  }}
+                />
+              </View>
+            </Popover>
+          </View>
+        }
       />
       <Topic brief={brief} />
       {BRIEF_SECTIONS.map((section) => {
@@ -99,7 +175,7 @@ function BriefPage({ brief }: { brief: Brief }) {
                 <View role="list" aria-label={heading}>
                   {items.map((item) => (
                     <View key={item.ref} role="listitem">
-                      <ItemRow item={item} chosen={brief.topic && 'ref' in brief.topic ? brief.topic.ref === item.ref : false} />
+                      <ItemRow item={item} chosen={brief.topic && 'ref' in brief.topic ? brief.topic.ref === item.ref : false} sides={brief.sides} />
                     </View>
                   ))}
                 </View>
@@ -127,26 +203,18 @@ function BriefPage({ brief }: { brief: Brief }) {
   );
 }
 
-function ItemRow({ item, chosen }: { item: BriefItem; chosen: boolean }) {
+function ItemRow({ item, chosen, sides }: { item: BriefItem; chosen: boolean; sides: Sides }) {
   const t = useTheme();
   const router = useRouter();
   const sheet = useTaskSheet();
   const open = item.source === 'commitment' ? () => sheet.open(item.taskId) : item.source === 'finding' ? () => router.push('/documents/review?tab=issues') : undefined;
-  const lines: DetailPart[][] = [];
-  if (item.source === 'commitment') {
-    lines.push([
-      names(t.locale, item.owners),
-      { text: interpolate(t.m.commitments.due, { date: day(t.locale, item.due, 'short') }), late: item.overdue },
-      interpolate(t.m.commitments.percentDone, { percent: formatPercent(t.locale, item.percentComplete / 100) }),
-    ]);
-    if (item.reasons[0]) lines.push([t.m.riskReasons[item.reasons[0]]]);
-  } else if (item.source === 'obligation') {
-    lines.push([interpolate(t.m.brief.owedBy, { side: t.m.itemValues.owedBy[item.owedBy] })]);
-    if (item.dueRule) lines.push([interpolate(t.m.brief.dueRule, { rule: item.dueRule })]);
-  }
+  const lines = itemLines(t.locale, t.m, item, sides);
+  // On a phone the status goes under the words, as in the commitments list: beside them, a long
+  // owner's estimate left the name a word wide.
+  const phone = t.layout === 'phone';
   const body = (
     <>
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+      <View style={{ flex: phone ? undefined : 1, alignSelf: phone ? 'stretch' : undefined, minWidth: 0, gap: 2 }}>
         <Text variant="body" weight={chosen ? '600' : '500'} autoDirection>
           {itemName(item)}
         </Text>
@@ -154,15 +222,15 @@ function ItemRow({ item, chosen }: { item: BriefItem; chosen: boolean }) {
           <DetailLine key={i} parts={parts} />
         ))}
       </View>
-      {item.source === 'commitment' && item.confidence ? <Status tone={CONFIDENCE_TONE[item.confidence]} label={t.m.confidence[item.confidence]} /> : null}
+      {item.source === 'commitment' && (item.confidence || item.expectedOn) ? <EstimateStatus c={item} /> : null}
       {item.source === 'obligation' && item.clause ? <Tag label={interpolate(t.m.brief.clause, { clause: item.clause })} /> : null}
-      {item.source === 'finding' ? <Status tone={SEVERITY_TONE[item.severity]} label={`${t.m.findings.kinds[item.kind]} · ${t.m.findings.severity[item.severity]}`} /> : null}
+      {item.source === 'finding' ? <Status tone={LEVEL_TONE[item.severity]} label={`${t.m.findings.kinds[item.kind]} · ${t.m.findings.severity[item.severity]}`} /> : null}
     </>
   );
   const style = {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: space[3],
+    flexDirection: phone ? ('column' as const) : ('row' as const),
+    alignItems: phone ? ('flex-start' as const) : ('center' as const),
+    gap: phone ? space[1] : space[3],
     paddingVertical: space[2],
     paddingHorizontal: space[3],
     borderRadius: radius.s,

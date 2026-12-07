@@ -19,8 +19,12 @@ export type PeoplePromptKind = (typeof PEOPLE_PROMPT_KINDS)[number];
 export const PEOPLE_PROMPT_STATUSES = ['open', 'talked', 'not_now'] as const;
 export type PeoplePromptStatus = (typeof PEOPLE_PROMPT_STATUSES)[number];
 
-/** Why a commitment is at risk, the most serious first. `waiting` is only ever a step in a chain. */
-export const RISK_REASONS = ['overdue', 'will_miss', 'lands_late', 'at_risk', 'behind'] as const;
+/**
+ * Why a commitment is at risk, the most serious first. `waiting` is only ever a step in a chain.
+ * `held_up`: an earlier commitment at risk explains the delay, so the reason names that one rather
+ * than calling this one behind.
+ */
+export const RISK_REASONS = ['overdue', 'will_miss', 'lands_late', 'at_risk', 'held_up', 'behind'] as const;
 export type RiskReason = (typeof RISK_REASONS)[number];
 
 /** The lower of two confidence levels: a shared commitment is only as sure as its least sure owner. */
@@ -79,6 +83,8 @@ export interface CheckinInput {
   createdAt: string;
   /** The name of whoever recorded it, when that was not the owner. */
   recordedBy: string | null;
+  /** For an overdue commitment, when the owner now expects it to land. */
+  expectedOn?: string | null;
 }
 
 export interface CommitmentOwner {
@@ -87,6 +93,20 @@ export interface CommitmentOwner {
   checkedOn: string | null;
   /** The date this owner last lowered their confidence to at risk or will miss, if their latest says so. */
   raisedOn: string | null;
+  /** When this owner's latest check-in says the overdue work will land. */
+  expectedOn: string | null;
+  /**
+   * The owner's confidence no longer answers anything: the due date has passed and they have not
+   * said when it will land. Shown greyed as out of date rather than as a live estimate.
+   */
+  stale: boolean;
+  /**
+   * While their confidence stays at risk or will miss, the latest note they gave with it: why, or
+   * what would help. A client's or vendor's "What would help?" reaches the manager this way.
+   */
+  note: string | null;
+  /** Who recorded the owner's latest check-in, when that was not the owner: the manager, "as told to" them. */
+  recordedBy: string | null;
 }
 
 export interface Commitment {
@@ -97,6 +117,12 @@ export interface Commitment {
   owners: CommitmentOwner[];
   /** The lowest of the owners' latest check-ins. */
   confidence: Confidence | null;
+  /** The date of the check-in that gave that confidence. */
+  confidenceOn: string | null;
+  /** The latest date an owner expects the overdue work to land, once one has said. */
+  expectedOn: string | null;
+  /** Past its due date with no owner's date for it: the confidence shown is out of date. */
+  stale: boolean;
   /** People who wait on it: those on the unfinished tasks that wait for it, or the project manager. */
   waiting: string[];
   /**
@@ -116,9 +142,13 @@ export interface Commitment {
   finish: string;
   kept: boolean;
   overdue: boolean;
+  /** Calendar days late: past the due date by today if overdue, else how late the plan lands it. */
+  lateBy: number;
   reasons: RiskReason[];
   /** The root of a blocked chain this commitment sits in, if something it waits on is at risk. */
   blockedBy: string | null;
+  /** For a commitment at risk because of that root: the root, its owners and how late it is. */
+  heldUpBy: { taskId: string; name: string; owners: string[]; lateBy: number } | null;
   /** How many unfinished commitments wait on it, directly or further on. */
   downstream: number;
   critical: boolean;
@@ -152,6 +182,25 @@ function raisedOn(history: readonly CheckinInput[]): string | null {
   return since;
 }
 
+/**
+ * While an owner's latest check-ins say at risk or will miss, the latest note among them: a later
+ * "still at risk" without a note does not lose the reason given when it was raised. Null once their
+ * confidence rises again. `history` is one owner's check-ins on one task, oldest first.
+ */
+export function lowNote(history: readonly Pick<CheckinInput, 'confidence' | 'note'>[]): string | null {
+  let note: string | null = null;
+  for (const c of history) {
+    if (!LOW.includes(c.confidence)) note = null;
+    else if (c.note) note = c.note;
+  }
+  return note;
+}
+
+/** Calendar days from one ISO date to a later one. */
+function daysFrom(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
 /** Links through which a task waits for another to finish or start: the rule My tasks uses. */
 const WAITS = new Set(['FS', 'SS']);
 
@@ -179,17 +228,28 @@ export function buildCommitments(input: {
   for (const t of input.tasks) {
     if (!isCommitment(t)) continue;
     const kept = t.status === 'done';
+    const due = t.deadline ?? t.baselineFinish ?? t.finish;
+    const dueSource = t.deadline ? 'deadline' : t.baselineFinish ? 'baseline' : 'plan';
+    const overdue = !kept && due < today;
     const owners: CommitmentOwner[] = t.assignees.map((personId) => {
       const key = `${t.id}:${personId}`;
       const l = history.get(key)?.at(-1) ?? null;
+      const expectedOn = l?.expectedOn ?? null;
       return {
         personId,
         confidence: l?.confidence ?? null,
         checkedOn: l?.checkedOn ?? null,
         raisedOn: l && LOW.includes(l.confidence) ? raisedOn(history.get(key) ?? []) : null,
+        expectedOn,
+        stale: overdue && l !== null && expectedOn === null,
+        note: lowNote(history.get(key) ?? []),
+        recordedBy: l?.recordedBy ?? null,
       };
     });
     const confidence = owners.reduce<Confidence | null>((low, o) => lowerConfidence(low, o.confidence), null);
+    // The latest check-in among the owners who gave that confidence.
+    const confidenceOn = owners.filter((o) => o.confidence === confidence && o.checkedOn).map((o) => o.checkedOn!).sort().at(-1) ?? null;
+    const expectedOn = owners.map((o) => o.expectedOn).filter((d): d is string => d !== null).sort().at(-1) ?? null;
     const next = (successors.get(t.id) ?? []).map((id) => byId.get(id)).filter(isCommitment);
     // Only someone whose own task is still to do waits: a finished task, as after a start-to-start
     // link, no longer waits for anything.
@@ -201,9 +261,6 @@ export function buildCommitments(input: {
       waitingSet.add(input.managerPersonId);
       waitingSource = 'manager';
     }
-    const due = t.deadline ?? t.baselineFinish ?? t.finish;
-    const dueSource = t.deadline ? 'deadline' : t.baselineFinish ? 'baseline' : 'plan';
-    const overdue = !kept && due < today;
     const reasons: RiskReason[] = [];
     if (!kept) {
       if (overdue) reasons.push('overdue');
@@ -219,6 +276,9 @@ export function buildCommitments(input: {
       milestone: t.milestone,
       owners,
       confidence,
+      confidenceOn,
+      expectedOn,
+      stale: overdue && confidence !== null && expectedOn === null,
       waiting: [...waitingSet],
       waitingSource,
       owedToPartyId: t.owedToPartyId,
@@ -232,8 +292,10 @@ export function buildCommitments(input: {
       finish: t.finish,
       kept,
       overdue,
+      lateBy: kept ? 0 : overdue ? daysFrom(due, today) : t.finish > due ? daysFrom(due, t.finish) : 0,
       reasons,
       blockedBy: null,
+      heldUpBy: null,
       downstream: 0,
       critical: t.critical,
       slack: t.totalSlack,
@@ -247,6 +309,15 @@ export function buildCommitments(input: {
   for (const c of list) c.downstream = downstreamOf(index, c.taskId).length;
   for (const root of chainRoots(list)) {
     for (const id of downstreamOf(index, root.taskId)) index.get(id)!.blockedBy ??= root.taskId;
+  }
+  // A commitment at risk only because what it waits for is late is held up, not behind: its reason
+  // names the root, so the manager chases the right person and its owners are not blamed.
+  for (const c of list) {
+    if (!c.blockedBy || !isAtRisk(c)) continue;
+    const root = index.get(c.blockedBy)!;
+    c.heldUpBy = { taskId: root.taskId, name: root.name, owners: root.owners.map((o) => o.personId), lateBy: root.lateBy };
+    const reasons: RiskReason[] = [...c.reasons.filter((r) => r !== 'behind'), 'held_up'];
+    c.reasons = reasons.sort((a, b) => RISK_REASONS.indexOf(a) - RISK_REASONS.indexOf(b));
   }
   return list;
 }
@@ -311,6 +382,56 @@ export function blockedChains(list: readonly Commitment[]): Chain[] {
     .sort((a, b) => b.downstream - a.downstream);
 }
 
+/**
+ * Blocked chains that meet, as one (UX-56). Two late commitments that feed the same path tell one
+ * story: both roots are named on top, each with the steps that lead from it to where the paths
+ * meet, then the shared path once. A chain that meets no other stays as it is.
+ */
+export interface MergedChain {
+  /** Where it is held up: each root at risk, then the steps from it to the shared path. */
+  roots: { taskId: string; via: string[] }[];
+  /** The path the roots hold up, shown once. */
+  steps: string[];
+  /** Unfinished commitments further on than the card shows. */
+  more: number;
+  /** Everything that waits on any of the roots, each counted once. */
+  downstream: number;
+}
+
+export function mergeChains(chains: readonly Chain[], list: readonly Commitment[]): MergedChain[] {
+  const index = new Map(list.map((c) => [c.taskId, c]));
+  const groups: { roots: { taskId: string; via: string[] }[]; steps: string[] }[] = [];
+  for (const chain of chains) {
+    const [root, ...path] = chain.steps;
+    if (!root) continue;
+    let joined = false;
+    for (const group of groups) {
+      const k = path.findIndex((id) => group.steps.includes(id));
+      if (k < 0) continue;
+      // Where the paths meet: the group's steps before it lead only from the roots already there.
+      const j = group.steps.indexOf(path[k]!);
+      const lead = group.steps.slice(0, j);
+      for (const r of group.roots) r.via = [...r.via, ...lead];
+      group.steps = group.steps.slice(j);
+      // The newcomer's path may run on further than the group's.
+      const tail = path.slice(k);
+      if (tail.length > group.steps.length && tail.slice(0, group.steps.length).every((id, i) => id === group.steps[i])) group.steps = tail;
+      group.roots.push({ taskId: root, via: path.slice(0, k) });
+      joined = true;
+      break;
+    }
+    if (!joined) groups.push({ roots: [{ taskId: root, via: [] }], steps: path });
+  }
+  return groups
+    .map((group) => {
+      const waiting = new Set(group.roots.flatMap((r) => downstreamOf(index, r.taskId)));
+      // A root can itself wait on another root, so the roots count as shown too.
+      const shown = new Set([...group.roots.flatMap((r) => [r.taskId, ...r.via]), ...group.steps].filter((id) => waiting.has(id)));
+      return { roots: group.roots, steps: group.steps, more: Math.max(0, waiting.size - shown.size), downstream: waiting.size };
+    })
+    .sort((a, b) => b.downstream - a.downstream);
+}
+
 // ---------------------------------------------------------------------------------------------
 // One person's view: What matters now, and the map of who waits on whom
 // ---------------------------------------------------------------------------------------------
@@ -356,6 +477,38 @@ export function whatMattersNow(list: readonly Commitment[], personId: string): W
     waitingOnMe: [...waiting.entries()].map(([p, taskIds]) => ({ personId: p, taskIds })).sort((a, b) => b.taskIds.length - a.taskIds.length),
     iWaitOn: [...upstream].map((id) => index.get(id)!).sort((a, b) => a.due.localeCompare(b.due) || a.row - b.row).map((c) => c.taskId),
   };
+}
+
+/** Why an owner's word on a commitment is wanted today, the most pressing first. */
+export const CHECK_IN_REASONS = ['overdue', 'low', 'soon', 'waited_on', 'quiet'] as const;
+export type CheckInReason = (typeof CHECK_IN_REASONS)[number];
+
+/** A commitment due within this many days asks for a word now. */
+export const CHECK_IN_SOON_DAYS = 28;
+/** An answer at least this many days old asks for a fresh one. */
+export const CHECK_IN_AGE_DAYS = 14;
+
+/**
+ * Whether an owner's check-in on a commitment is wanted today, and why: it is overdue, they said it
+ * is at risk or will miss, it is due within four weeks, someone else waits on it now, or their last
+ * answer is two weeks old. Anything else can wait under "Later commitments", where it can still be
+ * answered, so the daily check-in asks only what needs a word now. Null for a commitment they do
+ * not own, or one already kept.
+ *
+ * In a linked plan almost everything has someone further along it, so waiting counts only for work
+ * that can move now: under way, or with nothing unfinished before it. Work months off that cannot
+ * start yet, like hypercare after go-live, waits under "Later" until it is due or someone's wait
+ * really rests on it.
+ */
+export function checkInReason(c: Commitment, personId: string, today: string): CheckInReason | null {
+  const owner = c.owners.find((o) => o.personId === personId);
+  if (!owner || c.kept) return null;
+  if (c.overdue) return 'overdue';
+  if (owner.confidence === 'at_risk' || owner.confidence === 'will_miss') return 'low';
+  if (daysFrom(today, c.due) <= CHECK_IN_SOON_DAYS) return 'soon';
+  if (linkedWait(c, personId) && (c.waitsOn.length === 0 || c.percentComplete > 0)) return 'waited_on';
+  if (owner.checkedOn && daysFrom(owner.checkedOn, today) >= CHECK_IN_AGE_DAYS) return 'quiet';
+  return null;
 }
 
 export interface PersonLinks {

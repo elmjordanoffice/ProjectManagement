@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DueRule, FactLink } from '@almodeer/domain';
-import { ar, en } from '@almodeer/i18n';
+import { ar, en, FSI, PDI } from '@almodeer/i18n';
 import { calendarLine, listOf, logOutcome, moneyWords, monthWords, nonWorkingWords, occurrenceWords, reminderWords, rowTitle, rowWhen, ruleWords, sourceWords, workingDaysWords } from './words';
 
 const link: FactLink = { id: '00000000-0000-4000-8000-000000000001', key: 'milestone:start', hash: 'a'.repeat(64), label: 'Start Date' };
@@ -125,9 +125,10 @@ describe('where a date comes from', () => {
   it('calls a review window after its delivery, and a payment a payment', () => {
     expect(rowTitle(en, { label: 'Review', source: 'review', occurrence: { subject: { kind: 'acceptance', label: 'Design report' } } } as never)).toBe('Review of Design report');
     expect(rowTitle(en, { label: 'Monthly report', source: 'rule', occurrence: null } as never)).toBe('Monthly report');
-    // A payment request is titled like the milestone that released it, which has its own row.
+    // A payment request is titled like the milestone that released it, which has its own row. In an
+    // Arabic line the English title keeps its own direction.
     expect(rowTitle(en, { label: 'Solution design accepted', source: 'payment', occurrence: null } as never)).toBe('Payment for Solution design accepted');
-    expect(rowTitle(ar, { label: 'Solution design accepted', source: 'payment', occurrence: null } as never)).toBe('سداد دفعة «Solution design accepted»');
+    expect(rowTitle(ar, { label: 'Solution design accepted', source: 'payment', occurrence: null } as never)).toBe(`سداد دفعة «${FSI}Solution design accepted${PDI}»`);
   });
 });
 

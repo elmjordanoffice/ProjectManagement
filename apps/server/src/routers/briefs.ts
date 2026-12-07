@@ -21,12 +21,23 @@ export const briefsRouter = router({
       await requireManager(tx, input.projectId);
       const today = (await projectToday(tx, input.projectId, ctx.config.ALMODEER_TODAY))!;
       const rows = (
-        await tx.execute<{ id: string; meets_on: string; with_kind: (typeof MEETING_WITH)[number]; party_name: string | null; title: string | null }>(
-          sql`select b.id, b.meets_on::text, b.with_kind, pa.name as party_name, b.title
+        await tx.execute<{
+          id: string; meets_on: string; with_kind: (typeof MEETING_WITH)[number]; party_name: string | null; title: string | null; topic_status: string | null; has_topic: boolean;
+        }>(
+          sql`select b.id, b.meets_on::text, b.with_kind, pa.name as party_name, b.title, b.topic_status, b.topic is not null as has_topic
               from meeting_brief b left join party pa on pa.id = b.party_id
               where b.project_id = ${input.projectId} order by b.meets_on, b.created_at`,
         )
-      ).rows.map((r) => ({ id: r.id, meetsOn: r.meets_on, with: r.with_kind, partyName: r.party_name, title: r.title, past: r.meets_on < today }));
+      ).rows.map((r) => ({
+        id: r.id,
+        meetsOn: r.meets_on,
+        with: r.with_kind,
+        partyName: r.party_name,
+        title: r.title,
+        past: r.meets_on < today,
+        // Deputy's part, for the Deputy panel (UX-16): choosing the difficult topic, or chosen.
+        topic: r.topic_status === 'queued' || r.topic_status === 'running' ? ('working' as const) : r.topic_status === 'succeeded' && r.has_topic ? ('chosen' as const) : null,
+      }));
       return [...rows.filter((r) => !r.past), ...rows.filter((r) => r.past).reverse()];
     }),
   ),

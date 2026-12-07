@@ -9,16 +9,16 @@ import { Button, Card, DeputyStone, Icon, RadioGroup, Segmented, Sheet, Status, 
 import { ArrowCounterClockwiseIcon, CheckIcon, PencilSimpleIcon, WarningIcon, XIcon } from '../../ui/icons';
 import { enumLabel, fieldLabel, fieldRows, fieldSpecs, formatField, fromDraft, toDraft, type Draft, type DraftErrors } from './fields';
 import { PassageList } from './Passage';
+import { FACT_TONE } from '../../ui/statusColours';
 
 export type Fact = AppRouterOutputs['reading']['items'][number];
 
 export const asItem = (fact: Pick<Fact, 'kind' | 'fields'>): AnyItem => ({ kind: fact.kind, fields: fact.fields }) as AnyItem;
 
-const STATUS_TONE = { proposed: 'grey', confirmed: 'green', corrected: 'ink', rejected: 'red' } as const;
 
 export function FactStatus({ fact }: { fact: Fact }) {
   const t = useTheme();
-  return <Status tone={STATUS_TONE[fact.reviewStatus]} label={t.m.review.statuses[fact.reviewStatus]} />;
+  return <Status tone={FACT_TONE[fact.reviewStatus]} label={t.m.review.statuses[fact.reviewStatus]} />;
 }
 
 /** Who the fact comes from: Deputy's reading (with its stone), the PM's answer, or the PM. */

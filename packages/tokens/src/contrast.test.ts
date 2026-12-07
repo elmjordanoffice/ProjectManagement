@@ -68,6 +68,14 @@ describe.each(appearances)('%s appearance', (a) => {
     for (const ground of [c.bg, c.surface, c.card, c.canvas, c.fill]) expect(contrastRatio(c.redInk, ground)).toBeGreaterThanOrEqual(AA);
   });
 
+  it('plan bars, the part to do and the part done, stand out from the card at 3:1 or more (UX-21)', () => {
+    for (const fill of [c.bar, c.barDone, c.barCritical, c.barCriticalDone, c.barBehind, c.barBehindDone, c.green]) {
+      expect(contrastRatio(fill, c.card)).toBeGreaterThanOrEqual(3);
+    }
+    // A late bar's red end and its hatching past its finish are drawn in the red of red text.
+    expect(contrastRatio(c.redInk, c.card)).toBeGreaterThanOrEqual(3);
+  });
+
   it('green text passes on the surfaces it sits on (it is never on a chip)', () => {
     for (const ground of [c.bg, c.surface, c.card, c.canvas]) expect(contrastRatio(c.greenInk, ground)).toBeGreaterThanOrEqual(AA);
   });

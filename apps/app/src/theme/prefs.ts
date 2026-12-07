@@ -50,6 +50,16 @@ export function useAccessibilityPrefs(): AccessibilityPrefs {
   };
 }
 
+/**
+ * Whether the screen is worked with a finger: always in the phone and tablet apps, and in a browser
+ * whose main pointer is coarse (a tablet, or a phone held sideways). Touch sizes follow this, not
+ * the window's width, so a tablet gets fingertip targets and a narrow desktop window does not (UX-53).
+ */
+export function useCoarsePointer(): boolean {
+  const web = useMedia('(pointer: coarse)');
+  return Platform.OS === 'web' ? web : true;
+}
+
 /** Whether the person is moving through the page with the keyboard, so focus rings show only then. */
 export function useKeyboardModality(): boolean {
   const [keyboard, setKeyboard] = useState(false);

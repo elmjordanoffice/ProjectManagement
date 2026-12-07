@@ -1,13 +1,13 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { usePathname } from 'expo-router';
-import { identityFor, partyColor, radius, space } from '@almodeer/tokens';
+import { CHROME_MAX_FONT_SCALE, identityFor, partyColor, radius, space } from '@almodeer/tokens';
 import { formatNumber, pluralise } from '@almodeer/i18n';
-import { useDocuments, usePeople } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import {
   Badge,
+  Description,
   Dot,
   Icon,
   Kbd,
@@ -19,6 +19,8 @@ import {
   PressLink,
   Switch,
   Text,
+  Tooltip,
+  domProps,
   isWeb,
   web,
   type IconComponent,
@@ -27,13 +29,15 @@ import {
 } from '../ui';
 import { CaretLeftIcon, CaretUpDownIcon, MagnifyingGlassIcon, MoonIcon } from '../ui/icons';
 import { AccountMenu } from './AccountMenu';
-import { navFor, sectionFor, type Section } from './nav';
+import { useNavBadges, type NavBadge } from './badges';
+import { sectionFor, useNav } from './nav';
 import { useShell } from './ShellContext';
 
 export const MOD_KEY = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform ?? '') ? '⌘' : 'Ctrl';
 
 export const SIDEBAR_WIDTH = 264;
-export const RAIL_WIDTH = 76;
+/** Wide enough for each page's name under its icon. */
+export const RAIL_WIDTH = 96;
 
 /** In the rail, a label floats beside the icon on hover or keyboard focus. */
 function Tip({ label, show }: { label: string; show: boolean }) {
@@ -88,7 +92,33 @@ function rowLook(t: ReturnType<typeof useTheme>, selected: boolean, rail: boolea
   });
 }
 
-/** A navigation row: icon and label, or icon alone in the rail with the label as its name. */
+/** A small dot at an icon's top corner: in the rail, the page has something waiting. Its count is in the row's name. */
+function BadgeDot({ strong }: { strong: boolean }) {
+  const t = useTheme();
+  return (
+    <View
+      aria-hidden
+      style={{
+        position: 'absolute',
+        top: -3,
+        end: -5,
+        width: 10,
+        height: 10,
+        borderRadius: 5,
+        borderWidth: 2,
+        borderColor: t.c.card,
+        backgroundColor: strong ? t.c.button : t.c.inkMuted,
+      }}
+    />
+  );
+}
+
+/**
+ * A navigation row: icon and label with any badge beside it; in the rail, the icon with its name
+ * under it and a dot for a badge. Touch screens cannot hover, so the rail never hides the page
+ * names behind a tooltip. The row is named by the page's name alone, and a badge's meaning is read
+ * after it ("4 waiting for your decision"), so the count is never a bare number.
+ */
 function NavRow({
   icon,
   label,
@@ -102,32 +132,62 @@ function NavRow({
   label: string;
   href: string;
   selected: boolean;
-  badge?: ReactNode;
+  badge?: NavBadge;
   rail: boolean;
   onNavigate?: () => void;
 }) {
   const t = useTheme();
+  const describedBy = useId();
+  const glyph = <Icon icon={icon} size={20} weight={selected ? 'fill' : 'regular'} color={selected ? t.c.ink : t.c.inkMuted} />;
+  const look = rowLook(t, selected, false);
   return (
     <PressLink
       href={href}
       onPress={onNavigate}
       aria-current={selected ? 'page' : undefined}
-      aria-label={rail ? label : undefined}
+      {...domProps({ 'aria-describedby': badge ? describedBy : undefined })}
       ring="inner"
-      style={rowLook(t, selected, rail)}
+      style={
+        rail
+          ? (state: PressState) => [
+              look(state),
+              { flexDirection: 'column', justifyContent: 'center', gap: 2, height: undefined, minHeight: 48, paddingHorizontal: 2, paddingVertical: space[1] + 2, borderRadius: radius.m - 2 },
+            ]
+          : look
+      }
     >
-      {({ hovered, focusVisible }) => (
+      {rail ? (
         <>
-          <Icon icon={icon} size={20} weight={selected ? 'fill' : 'regular'} color={selected ? t.c.ink : t.c.inkMuted} />
-          {rail ? null : (
-            <Text variant="body" weight={selected ? '600' : '500'} style={{ flex: 1 }} numberOfLines={1}>
-              {label}
-            </Text>
-          )}
-          {rail ? null : badge}
-          <Tip label={label} show={rail && (hovered || focusVisible)} />
+          <View>
+            {glyph}
+            {badge ? <BadgeDot strong={badge.strong} /> : null}
+          </View>
+          <Text
+            variant="caption"
+            weight={selected ? '600' : '500'}
+            tone={selected ? 'primary' : 'muted'}
+            align="center"
+            numberOfLines={2}
+            maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}
+            style={{ alignSelf: 'stretch' }}
+          >
+            {label}
+          </Text>
+        </>
+      ) : (
+        <>
+          {glyph}
+          <Text variant="body" weight={selected ? '600' : '500'} style={{ flex: 1 }} numberOfLines={1}>
+            {label}
+          </Text>
+          {badge ? (
+            <View aria-hidden>
+              <Badge count={badge.count} strong={badge.strong} />
+            </View>
+          ) : null}
         </>
       )}
+      {badge ? <Description id={describedBy}>{badge.label}</Description> : null}
     </PressLink>
   );
 }
@@ -197,8 +257,9 @@ function OrgHeader({ rail }: { rail: boolean }) {
       <Text variant="headline" numberOfLines={1} autoDirection>
         {name(s.org)}
       </Text>
+      {/* A client or vendor is a guest in the supplier's organisation: to them it is the project team, not theirs. */}
       <Text variant="caption" tone="muted" numberOfLines={1}>
-        {t.m.account.organisation}
+        {s.orgRole === 'guest' ? t.m.account.projectTeam : t.m.account.organisation}
       </Text>
     </View>
   );
@@ -237,9 +298,14 @@ function OrgHeader({ rail }: { rail: boolean }) {
           backgroundColor: hovered ? t.c.glassHover : 'transparent',
         })}
       >
-        {tile}
-        {body}
-        {rail ? null : <Icon icon={CaretUpDownIcon} size={16} color={t.c.inkMuted} />}
+        {({ hovered, focusVisible }) => (
+          <>
+            {tile}
+            {body}
+            {/* On the rail the tile stands alone, so its name shows on hover and focus (UX-34). */}
+            {rail ? <Tip label={name(s.org)} show={hovered || focusVisible} /> : <Icon icon={CaretUpDownIcon} size={16} color={t.c.inkMuted} />}
+          </>
+        )}
       </Press>
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} label={t.m.account.organisation} width={260}>
         <View role="menu" aria-label={t.m.account.organisation}>
@@ -395,8 +461,9 @@ function ProjectRows({ rail, onNavigate, onExpand }: { rail: boolean; onNavigate
 }
 
 /**
- * The floating sidebar: the organisation, search, the project's sections with live counts, the
- * person's projects, the appearance switch and the account. Collapses to a rail of icons.
+ * The floating sidebar: the organisation, search, the pages this person's role is offered in its
+ * order with a badge where something needs their action, their projects, the appearance switch
+ * and the account. Collapses to a rail of icons, each with its page's name.
  */
 export function Sidebar({
   rail = false,
@@ -408,17 +475,28 @@ export function Sidebar({
   onNavigate?: () => void;
 }) {
   const t = useTheme();
-  const s = useSession();
   const section = sectionFor(usePathname());
-  const people = usePeople();
-  const documents = useDocuments();
-  const peopleCount = people.data?.parties.reduce((n, p) => n + p.people.length, 0);
-  const badges: Partial<Record<Section, ReactNode>> = {
-    overview: s.me.pending.length > 0 ? <Badge count={s.me.pending.length} strong /> : null,
-    team: peopleCount ? <Badge count={peopleCount} /> : null,
-    documents: documents.data?.length ? <Badge count={documents.data.length} /> : null,
-  };
+  const nav = useNav();
+  const badges = useNavBadges();
   const width = rail ? RAIL_WIDTH : SIDEBAR_WIDTH;
+  const edgeHit = t.touch ? 44 : 28;
+  const links = (
+    <View role="navigation" aria-label={t.m.nav.mainNavigation} style={{ gap: 2 }}>
+      <SectionLabel rail={rail}>{t.m.nav.projectSections}</SectionLabel>
+      {nav.pages.map((item) => (
+        <NavRow
+          key={item.key}
+          icon={item.icon}
+          label={item.label(t.m)}
+          href={item.href}
+          selected={item.key === section}
+          rail={rail}
+          onNavigate={onNavigate}
+          badge={badges[item.key]}
+        />
+      ))}
+    </View>
+  );
   return (
     <Material
       variant="floating"
@@ -436,29 +514,22 @@ export function Sidebar({
       <View
         style={{
           flex: 1,
-          paddingHorizontal: rail ? space[2] : space[3],
+          paddingHorizontal: rail ? space[1] : space[3],
           paddingTop: space[4],
           paddingBottom: space[3],
-          gap: space[4],
+          gap: rail ? space[3] : space[4],
         }}
       >
         <OrgHeader rail={rail} />
         <SearchRow rail={rail} />
-        <View role="navigation" aria-label={t.m.nav.mainNavigation} style={{ gap: 2 }}>
-          <SectionLabel rail={rail}>{t.m.nav.projectSections}</SectionLabel>
-          {navFor(s.projectRole).map((item) => (
-            <NavRow
-              key={item.key}
-              icon={item.icon}
-              label={item.label(t.m)}
-              href={item.href}
-              selected={item.key === section}
-              rail={rail}
-              onNavigate={onNavigate}
-              badge={badges[item.key]}
-            />
-          ))}
-        </View>
+        {rail ? (
+          // With a name under each icon, the pages can outgrow a short window (a tablet on its side), so they scroll.
+          <ScrollView style={{ flexGrow: 0, flexShrink: 1, minHeight: 0 }} showsVerticalScrollIndicator={false}>
+            {links}
+          </ScrollView>
+        ) : (
+          links
+        )}
         {rail ? (
           <>
             <ProjectRows rail onNavigate={onNavigate} onExpand={onToggleRail} />
@@ -493,25 +564,39 @@ export function Sidebar({
           aria-expanded={!rail}
           aria-keyshortcuts="Meta+Backslash Control+Backslash"
           onPress={onToggleRail}
-          style={({ hovered }) => ({
+          // The round button stays 28 wide; on a touch screen the area that takes the tap around it is a fingertip wide (UX-53).
+          style={{
             position: 'absolute',
-            top: space[5] + 6,
-            end: -14,
-            width: 28,
-            height: 28,
-            borderRadius: 14,
+            top: space[5] + 6 - (edgeHit - 28) / 2,
+            end: -14 - (edgeHit - 28) / 2,
+            width: edgeHit,
+            height: edgeHit,
+            borderRadius: edgeHit / 2,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: hovered ? t.c.button : t.c.card,
-            borderWidth: 1,
-            borderColor: t.c.cardEdge,
-            boxShadow: '0 2px 8px rgba(0,0,0,0.16)',
-          })}
+          }}
         >
-          {({ hovered }) => (
-            <View style={{ transform: [{ rotate: rail ? '180deg' : '0deg' }] }}>
-              <Icon icon={CaretLeftIcon} size={14} weight="bold" directional color={hovered ? t.c.onButton : t.c.ink} />
-            </View>
+          {({ hovered, focusVisible }) => (
+            <>
+              <View
+                style={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: 14,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: hovered ? t.c.button : t.c.card,
+                  borderWidth: 1,
+                  borderColor: t.c.cardEdge,
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.16)',
+                }}
+              >
+                <View style={{ transform: [{ rotate: rail ? '180deg' : '0deg' }] }}>
+                  <Icon icon={CaretLeftIcon} size={14} weight="bold" directional color={hovered ? t.c.onButton : t.c.ink} />
+                </View>
+              </View>
+              <Tooltip label={rail ? t.m.shell.expandSidebar : t.m.shell.collapseSidebar} shortcut="Meta+Backslash Control+Backslash" show={hovered || focusVisible} />
+            </>
           )}
         </Press>
       ) : null}

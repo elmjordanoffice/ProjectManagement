@@ -5,7 +5,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import type { AppRouterOutputs } from '@almodeer/server/router';
-import type { Confidence, RiskReason } from '@almodeer/domain';
+import type { Confidence } from '@almodeer/domain';
 import { useTRPC } from '../lib/trpc';
 import { useSeesPlan } from '../plan/data';
 import { useSession } from '../state/session';
@@ -56,13 +56,8 @@ export function isManagerRole(role: string | null): boolean {
   return role === 'manager' || role === 'co_manager';
 }
 
-/** Statuses' colours for a confidence level; no check-in is grey. */
-export const CONFIDENCE_TONE: Record<Confidence, 'green' | 'ink' | 'amber' | 'red'> = {
-  sure: 'green',
-  likely: 'ink',
-  at_risk: 'amber',
-  will_miss: 'red',
-};
+/** Statuses' colours for a confidence level, from the one map of status colours; no check-in is grey. */
+export { CONFIDENCE_TONE } from '../ui/statusColours';
 
 const LOW: readonly Confidence[] = ['at_risk', 'will_miss'];
 const ORDER: readonly Confidence[] = ['sure', 'likely', 'at_risk', 'will_miss'];
@@ -71,10 +66,6 @@ const ORDER: readonly Confidence[] = ['sure', 'likely', 'at_risk', 'will_miss'];
 export function lowersConfidence(previous: Confidence | null, next: Confidence): boolean {
   if (!LOW.includes(next)) return false;
   return previous === null || ORDER.indexOf(next) > ORDER.indexOf(previous);
-}
-
-export function firstReason(c: { reasons: readonly RiskReason[] }): RiskReason | null {
-  return c.reasons[0] ?? null;
 }
 
 /** The earliest date an owner raised this commitment, with who raised it. */

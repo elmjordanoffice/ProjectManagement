@@ -114,7 +114,9 @@ async function scrollToTop(page: Page, locator: ReturnType<Page['locator']>) {
 async function todayReady(page: Page, ar: boolean, pm = true) {
   await h1(page, 'Overview', 'نظرة عامة', ar);
   await expect(page.getByRole('list', { name: ar ? 'التزامات في خطر' : 'Commitments at risk' })).toBeVisible();
-  if (pm) await expect(page.getByText(ar ? 'لا يراها أحد غيرك.' : 'Only you can see these.')).toBeVisible();
+  // The decision row for the people says the same under its title, so look inside the prompts themselves.
+  const people = page.getByRole('region', { name: ar ? 'أشخاص للحديث معهم' : 'People to talk to' });
+  if (pm) await expect(people.getByText(ar ? 'لا يراها أحد غيرك.' : 'Only you can see these.')).toBeVisible();
 }
 
 /**
@@ -192,23 +194,23 @@ function contractShots(): Shot[] {
     shot('dates-rule-sheet', '/commitments?view=dates', async (p, ar) => {
       await datesReady(p, ar);
       await p.getByRole('button', { name: ar ? `إجراءات ${REPORT}` : `Actions for ${REPORT}` }).first().click();
-      await p.getByRole('menuitem', { name: ar ? 'عدّل القاعدة' : 'Change the rule' }).click();
+      await p.getByRole('menuitem', { name: ar ? 'تعديل القاعدة' : 'Change the rule' }).click();
       await expect(p.getByRole('dialog', { name: ar ? `تعديل قاعدة «${REPORT}»` : `Change the rule for “${REPORT}”` })).toBeVisible();
     }),
     shot('dates-clause-rule', '/commitments?view=dates', async (p, ar) => {
       await datesReady(p, ar);
-      await p.getByRole('button', { name: ar ? 'أضف موعدًا من بند' : 'Add a date from a clause' }).click();
-      const picker = p.getByRole('dialog', { name: ar ? 'أضف موعدًا من بند' : 'Add a date from a clause' });
+      await p.getByRole('button', { name: ar ? 'إضافة موعد من بند' : 'Add a date from a clause' }).click();
+      const picker = p.getByRole('dialog', { name: ar ? 'إضافة موعد من بند' : 'Add a date from a clause' });
       await picker.getByRole('textbox', { name: ar ? 'صفِّ برقم البند أو بكلمات منه' : 'Filter by clause number or words' }).fill('10.1');
       await picker.getByRole('button', { name: ar ? /^البند 10\.1(?![.\d])/ : /^Clause 10\.1(?![.\d])/ }).click();
       await picker.getByRole('radio', { name: CHANGE_QUOTE }).click();
-      await picker.getByRole('button', { name: ar ? 'استخدم هذه الجملة' : 'Use this sentence' }).click();
+      await picker.getByRole('button', { name: ar ? 'استخدام هذه الجملة' : 'Use this sentence' }).click();
       await expect(p.getByRole('dialog', { name: ar ? 'موعد من البند 10.1' : 'A date from clause 10.1' }).getByText(CHANGE_QUOTE)).toBeVisible();
     }),
     shot('contract-setup', '/commitments?view=dates', async (p, ar) => {
       await datesReady(p, ar);
       await p.getByRole('button', { name: ar ? 'عن العقد' : 'About the contract', exact: true }).click();
-      await expect(p.getByRole('dialog', { name: ar ? 'عن العقد' : 'About the contract' }).getByRole('button', { name: ar ? 'عدّل' : 'Change', exact: true })).toBeVisible();
+      await expect(p.getByRole('dialog', { name: ar ? 'عن العقد' : 'About the contract' }).getByRole('button', { name: ar ? 'تعديل' : 'Change', exact: true })).toBeVisible();
     }),
     // The solution design, accepted by the client in Almodeer, with the payment request it released.
     shot('task-acceptance', '/plan', async (p, ar) => {
@@ -254,7 +256,7 @@ function contractShots(): Shot[] {
 }
 
 const SHOTS: Shot[] = [
-  { name: 'sign-in', signedIn: false, path: '/sign-in', ready: (p, ar) => h1(p, 'Sign in to Almodeer', 'تسجيل الدخول إلى المدير', ar) },
+  { name: 'sign-in', signedIn: false, path: '/sign-in', ready: (p, ar) => h1(p, 'Sign in to Almodeer', 'تسجيل الدخول إلى «المدير»', ar) },
   { name: 'plan', signedIn: true, path: '/plan', ready: (p, ar) => planReady(p, ar) },
   {
     name: 'plan-task',
@@ -265,7 +267,7 @@ const SHOTS: Shot[] = [
       // A phone shows the outline, whose rows open the task; wider screens have an open button in the row.
       const phone = (p.viewportSize()?.width ?? 0) < 600;
       if (phone) await p.getByRole('button', { name: new RegExp(`^${SDD}`) }).click();
-      else await p.getByRole('button', { name: ar ? `افتح: ${SDD}` : `Open: ${SDD}` }).click();
+      else await p.getByRole('button', { name: ar ? `فتح: ${SDD}` : `Open: ${SDD}` }).click();
       await expect(p.getByRole('dialog', { name: SDD })).toBeVisible();
     },
   },
@@ -278,7 +280,7 @@ const SHOTS: Shot[] = [
       await h1(p, 'Commitments', 'الالتزامات', ar);
       await p.getByRole('button', { name: new RegExp(SDD) }).first().click();
       const panel = p.getByRole('dialog', { name: SDD });
-      await expect(panel.getByText(ar ? 'سلسلته' : 'Its chain', { exact: true })).toBeVisible();
+      await expect(panel.getByText(ar ? 'ما ينتظره' : 'What waits on it', { exact: true })).toBeVisible();
       await scrollToTop(p, panel.getByRole('heading', { name: ar ? 'الالتزام' : 'Commitment', exact: true }));
     },
   },
@@ -319,7 +321,7 @@ const SHOTS: Shot[] = [
     path: '/commitments',
     ready: async (p, ar) => {
       await h1(p, 'Commitments', 'الالتزامات', ar);
-      await expect(p.getByText(ar ? /يعطّل/ : /Holds up/).first()).toBeVisible();
+      await expect(p.getByText(ar ? /معطّل بسبب/ : /Held up by/).first()).toBeVisible();
     },
   },
   {
@@ -381,16 +383,16 @@ const SHOTS: Shot[] = [
     ready: async (p, ar) => {
       await h1(p, 'Overview', 'نظرة عامة', ar);
       await p.keyboard.press('Control+j');
-      // The overview's tile says the same thing, so look inside the panel (a side panel when wide, a sheet on a phone).
+      // The panel opens on Deputy's work for the person (a side panel when wide, a sheet on a phone).
       const panel = p.locator('[role="complementary"], [role="dialog"]');
-      await expect(panel.getByText(ar ? /يقرأ النائب المستندات حين/ : /Deputy reads the documents when/)).toBeVisible();
+      await expect(panel.getByRole('heading', { name: ar ? 'ما ينتظرك من النائب' : 'Waiting for you from Deputy' })).toBeVisible();
     },
   },
   {
     name: 'upload',
     signedIn: true,
     path: '/documents?add=1',
-    ready: (p, ar) => expect(p.getByRole('heading', { name: ar ? 'أضف مستندًا' : 'Add a document', level: 2 })).toBeVisible(),
+    ready: (p, ar) => expect(p.getByRole('heading', { name: ar ? 'إضافة مستند' : 'Add a document', level: 2 })).toBeVisible(),
   },
   {
     name: 'review',
@@ -417,8 +419,8 @@ const SHOTS: Shot[] = [
     path: '/documents/review',
     ready: async (p, ar) => {
       await h1(p, 'Review', 'المراجعة', ar);
-      await p.getByRole('button', { name: ar ? 'صحِّح' : 'Correct', exact: true }).click();
-      await expect(p.getByRole('heading', { name: ar ? 'صحّح هذه المعلومة' : 'Correct this fact', level: 2 })).toBeVisible();
+      await p.getByRole('button', { name: ar ? 'تصحيح' : 'Correct', exact: true }).click();
+      await expect(p.getByRole('heading', { name: ar ? 'تصحيح هذه المعلومة' : 'Correct this fact', level: 2 })).toBeVisible();
     },
   },
   {
@@ -443,7 +445,7 @@ const SHOTS: Shot[] = [
     prepare: confirmFacts,
     ready: async (p, ar) => {
       await h1(p, 'Charter and plans', 'الميثاق والخطط', ar);
-      await expect(p.getByRole('button', { name: ar ? 'صُغ الخطط' : 'Draft the plans' }).first()).toBeVisible();
+      await expect(p.getByRole('button', { name: ar ? 'صياغة الخطط' : 'Draft the plans' }).first()).toBeVisible();
     },
   },
   {
@@ -521,7 +523,7 @@ const SHOTS: Shot[] = [
       await planReadyAt(p, ar, 'Scope statement', 'بيان النطاق');
       const section = ar ? 'المُخرَجات ومعايير قبولها' : 'Deliverables and acceptance';
       await p.getByRole('button', { name: `${ar ? 'تحرير' : 'Edit'}: ${section}` }).click();
-      await expect(p.getByRole('dialog', { name: `${ar ? 'حرّر' : 'Edit'} ${section}` })).toBeVisible();
+      await expect(p.getByRole('dialog', { name: `${ar ? 'تحرير' : 'Edit'} ${section}` })).toBeVisible();
     },
   },
   {
@@ -533,7 +535,7 @@ const SHOTS: Shot[] = [
       await planReadyAt(p, ar, 'Responsibility matrix', 'مصفوفة المسؤوليات');
       const section = ar ? 'المصفوفة' : 'Matrix';
       await p.getByRole('button', { name: `${ar ? 'تحرير' : 'Edit'}: ${section}` }).click();
-      await expect(p.getByRole('dialog', { name: `${ar ? 'حرّر' : 'Edit'} ${section}` })).toBeVisible();
+      await expect(p.getByRole('dialog', { name: `${ar ? 'تحرير' : 'Edit'} ${section}` })).toBeVisible();
     },
   },
   {
@@ -576,7 +578,8 @@ const SHOTS: Shot[] = [
     prepare: planSet,
     ready: async (p, ar) => {
       await todayReady(p, ar);
-      await expect(p.getByText(ar ? 'أجب عن الرأي الثاني' : 'Answer the second opinion').first()).toBeVisible();
+      await expect(p.getByRole('list', { name: ar ? 'حالة المشروع' : 'Project status' })).toBeVisible();
+      await expect(p.getByTestId('next-step')).toBeVisible();
     },
   },
   {

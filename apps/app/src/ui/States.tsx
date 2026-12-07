@@ -1,14 +1,15 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Animated, Platform, View, type DimensionValue } from 'react-native';
 import { cardShadow, radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
+import { Description } from './Bits';
 import { Button } from './Button';
 import { Icon, type IconComponent } from './Icon';
 import { WarningIcon, WifiSlashIcon } from './icons';
 import { Press } from './Press';
 import { PressLink } from './PressLink';
 import { Text } from './Text';
-import { usePageTitle } from './web';
+import { domProps, usePageTitle } from './web';
 
 /** Teaches what belongs here and offers the one next step. */
 export function EmptyState({
@@ -192,17 +193,27 @@ export function Eyebrow({ children }: { children: string }) {
   );
 }
 
-/** A page's title row: an eyebrow, the title in the display face, a line under it and at most one primary action. */
+/**
+ * A page's title row, in one of two styles (UX-62). A reading page has an eyebrow, the title large
+ * in the display face and a line under it. A working page (the plan, Tasks, Commitments) is compact:
+ * a smaller title, its line, and a count of what it holds ("34 tasks · 5 late"), so the work starts
+ * higher. Either way the page's one main action sits in the top corner at the end.
+ */
 export function PageHeader({
   eyebrow,
   title,
   subtitle,
   action,
+  compact,
+  count,
 }: {
   eyebrow?: string;
   title: string;
   subtitle?: string;
   action?: ReactNode;
+  compact?: boolean;
+  /** On a compact header: what the page holds, such as "34 tasks · 5 late". */
+  count?: string;
 }) {
   const t = useTheme();
   const phone = t.layout === 'phone';
@@ -213,19 +224,24 @@ export function PageHeader({
     <View
       style={{
         flexDirection: phone ? 'column' : 'row',
-        alignItems: phone ? 'stretch' : 'flex-end',
-        gap: space[4],
-        marginBottom: space[8],
+        alignItems: phone ? 'stretch' : 'flex-start',
+        gap: compact ? space[3] : space[4],
+        marginBottom: compact ? space[4] : space[8],
       }}
     >
-      <View style={{ flex: phone ? undefined : 1, gap: space[2] }}>
+      <View style={{ flex: phone ? undefined : 1, gap: compact ? space[1] : space[2] }}>
         {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
-        <Text variant={phone ? 'largeTitle' : 'display'} level={1} display autoDirection>
+        <Text variant={phone ? 'largeTitle' : compact ? 'title1' : 'display'} level={1} display autoDirection>
           {title}
         </Text>
         {subtitle ? (
-          <Text variant={phone ? 'body' : 'headline'} weight="400" tone="muted" style={{ maxWidth: 640 }}>
+          <Text variant={phone || compact ? 'body' : 'headline'} weight="400" tone="muted" style={{ maxWidth: 640 }}>
             {subtitle}
+          </Text>
+        ) : null}
+        {compact && count ? (
+          <Text variant="footnote" weight="600" tabular>
+            {count}
           </Text>
         ) : null}
       </View>
@@ -243,6 +259,7 @@ export function ListRow({
   onPress,
   titleLang,
   href,
+  description,
 }: {
   leading?: ReactNode;
   title: string;
@@ -251,8 +268,12 @@ export function ListRow({
   onPress?: () => void;
   titleLang?: 'en' | 'ar';
   href?: string;
+  /** Words a screen reader reads after the row's title, such as what a count beside it means. */
+  description?: string;
 }) {
   const t = useTheme();
+  const describedBy = useId();
+  const described = description ? domProps({ 'aria-describedby': describedBy }) : {};
   const inner = (
     <>
       {leading}
@@ -267,6 +288,7 @@ export function ListRow({
         ) : null}
       </View>
       {trailing}
+      {description ? <Description id={describedBy}>{description}</Description> : null}
     </>
   );
   const rowStyle = {
@@ -286,14 +308,14 @@ export function ListRow({
   ];
   if (href) {
     return (
-      <PressLink href={href} ring="inner" style={pressStyle}>
+      <PressLink href={href} ring="inner" style={pressStyle} {...described}>
         {inner}
       </PressLink>
     );
   }
   if (!onPress) return <View style={rowStyle}>{inner}</View>;
   return (
-    <Press role="button" onPress={onPress} ring="inner" style={pressStyle}>
+    <Press role="button" onPress={onPress} ring="inner" style={pressStyle} {...described}>
       {inner}
     </Press>
   );

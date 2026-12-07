@@ -14,11 +14,13 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   help?: string;
   error?: string | null;
   leading?: React.ReactNode;
+  /** A control at the end of the field, such as the calendar beside a typed date. */
+  trailing?: React.ReactNode;
 }
 
 /** Label above, help below; an error replaces the help with an icon and words. */
 export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextFieldProps>(function TextField(
-  { label, labelHidden, help, error, leading, editable = true, onFocus, onBlur, ...rest },
+  { label, labelHidden, help, error, leading, trailing, editable = true, onFocus, onBlur, ...rest },
   ref,
 ) {
   const t = useTheme();
@@ -42,7 +44,7 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextFieldPro
           flexDirection: 'row',
           alignItems: 'center',
           gap: space[2],
-          minHeight: t.layout === 'phone' ? 44 : 36,
+          minHeight: t.touch ? 44 : 36,
           paddingHorizontal: space[3],
           borderRadius: radius.s,
           borderWidth: 1,
@@ -58,7 +60,9 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextFieldPro
           editable={editable}
           aria-labelledby={`${id}-label`}
           aria-invalid={error ? true : undefined}
-          {...domProps({ 'aria-describedby': describedBy })}
+          // Empty, the field takes the interface's direction, so a placeholder reads the right way round (UX-70);
+          // once typed in, the text's own direction decides.
+          {...domProps({ dir: rest.value ? 'auto' : t.dir, 'aria-describedby': describedBy })}
           placeholderTextColor={t.c.inkMuted}
           onFocus={(e) => {
             setFocused(true);
@@ -84,6 +88,7 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextFieldPro
             web({ outlineStyle: 'none' }),
           ]}
         />
+        {trailing}
       </View>
       {error ? (
         <View nativeID={describedBy} style={{ flexDirection: 'row', gap: space[1], alignItems: 'center' }}>
