@@ -14,11 +14,33 @@ Added to on 7 December 2026: the owner's six additions to the brief are designed
 - **Phase 3** (living plans) is in progress. The owner chose on 6 December to build it before the store release gate, because the store gate needs the owner's Expo, Apple Developer and Google Play accounts and cannot be built or run from the cloud session.
 - **The earlier phases were audited and fixed** (report below): 64 problems found by an independent audit, 58 fixed in the product, 5 where the documents were wrong and are now corrected, and 1 that needs the native app builds.
 - **The owner's six additions, 6 December:** the four spaces (Today, Plan, Run, Report), meetings anyone can propose, minutes from meetings, the project registers, the sponsor's view and the reporting tool, with their rule for showing data. They are designed and join Phase 3, which is now built in five steps: 3a contract dates and money (in progress), 3b spaces and registers, 3c reports and the sponsor, 3d meetings, and 3e minutes (`prd.md` section 7). The owner left the questions they raised to engineering; the decisions are in "Decisions made under the owner's delegation" below, and what they need from outside engineering is in "What needs the owner or the customer".
-- **Where step 3a stands (7 December 2026):** contract dates, acceptance and payment requests are built on their own branch, with every test passing there: 592 unit tests, 571 database and server tests, and 262 journeys and accessibility checks. Its gate is **not passed**. The final independent review raised 28 points: 8 checked as real so far (5 of them medium), 1 not a problem, and 19 still to check. The branch must also be merged with the audit fixes, which touch 18 of the same code files. Both are next.
-- **The UX pass (the 77 approved recommendations)** is built in nine of its eleven groups on its own branch; desktop visuals and settings are unfinished, and it is not merged yet.
+- **Where step 3a stands (7 December 2026):** contract dates, acceptance and payment requests are built and now merged into the main line with the audit fixes and the UX pass (report below, "Merging the three lines of work"). Every test passes on the merged code. Its gate is **not passed**: the final independent review raised 28 points, of which 8 are checked as real so far (5 of them medium), 1 is not a problem and 19 are still to check. Those are next.
+- **The UX pass (the 77 approved recommendations)** is built in all eleven groups and merged into the main line, settings included. What is left is the desktop visuals group's own screenshot review.
 - **Next:** finish Phase 3. With the key, run Phases 1a, 1b, 2 and 3 on the live model and agree the thresholds. The store gate follows when the accounts are ready.
 
 The owner can still redirect anything below, and the open decisions can be answered at any point.
+
+## Merging the three lines of work (report, 7 December 2026)
+
+Three lines of work were built side by side: the audit fixes to the earlier phases, step 3a (contract dates and money) and the UX pass. They are now one. The audit fixes and step 3a were merged first and tested on their own, then the UX pass joined them.
+
+**What the tests say.** On the merged code, every type check and lint rule passes, all __UNIT__ unit, database and server tests pass, and all __E2E__ journeys and accessibility checks pass in the browser. The visual baselines were made again from the merged screens, after the differences were looked at one by one.
+
+**Where the two sides met, and what was decided.**
+
+- **Deleting tasks and undoing it.** The UX pass made deleting tasks one change that Undo takes back. Step 3a added deliveries and date rules that point at tasks. Undo now also puts back a milestone's delivery, and points each contract date rule back at the task it counted from. A milestone whose delivery led to a payment request cannot be deleted: the request is a record of that delivery. The project manager is told so in plain words.
+- **The Overview.** The UX pass ranks the next step by delivery first (UX-10): the manager's own overdue contract milestone comes before setup work and before the contract's dates. So in the demo, Layla's next step is "Solution design accepted is yours and is 3 days past its due date." The contract's dates to set, the documents to approve and the deliveries waiting for the client's answer are now rows in "Waiting for your decision". The Overview's badge in the navigation counts the same rows, so the two always agree.
+- **The schedule.** Both sides had built the same button to bring a schedule's milestones up to date. The UX pass's words stay ("Use the plan's dates"); the other set of words was removed.
+- **Words.** Step 3a's new Arabic buttons now use verbal nouns, and its lines about people no longer assume anyone's gender, as the glossary asks. An English title inside an Arabic sentence is marked once to keep its own direction, not twice.
+- **Database changes.** The UX pass's changes to the database are numbered 0015 to 0018, after step 3a's 0013, so none share a number.
+- **Accessibility.** One fault came out of the merge: the items in Deputy's "Waiting for you" list were not the list's own items for a screen reader. Fixed.
+- **Tests.** Several journeys were written before UX-10 and expected setup work as the next step. They now take the setup work from its own page or from "Waiting for your decision". Two temporary screenshot tests left in the UX pass were removed.
+
+**Honest limits.**
+
+- The step 3a gate is not passed. The final review's 28 points come next: 8 confirmed so far, 1 not a problem, 19 still to check.
+- The desktop visuals group of the UX pass still needs its own screenshot review.
+- The demo database must be made again after this merge (`pnpm db:setup --reset`): the audit fixes changed an earlier database change (0008), and a database that already ran the old one keeps it.
 
 ## Audit of the earlier phases (report, 7 December 2026)
 
@@ -366,7 +388,7 @@ Page names here are as they were then; they were renamed on 6 December (Project 
 
 ## In progress
 
-Phase 3, living plans: the design note comes first (`living-plans.md`), then the build. The gates of Phases 1a, 1b and 2 wait on the Anthropic key; the store gate waits on the owner's accounts.
+Phase 3, living plans: step 3a (contract dates and money) is built and merged; its gate waits on the final review's open points. Step 3b starts when the owner says go. The gates of Phases 1a, 1b and 2 wait on the Anthropic key; the store gate waits on the owner's accounts.
 
 The owner's additions are designed in `prd.md` version 2 and in the design notes for the steps after 3a: `spaces-and-registers.md` (3b), `reports-and-sponsor.md` (3c), `meetings-and-minutes.md` (3d and 3e) and `speech-evaluation.md` (3e). The second half of Phase 3 that `living-plans.md` first planned is folded into steps 3b to 3e, so nothing is built twice; each of its sections that moved now opens with a line naming the step and the section that replaces it. Each note also lists the honest limits that its step's report here will state once the step is built (`living-plans.md` section 16, `spaces-and-registers.md` section 19, `reports-and-sponsor.md` section 19.1 and `meetings-and-minutes.md` section 17). Step 3b starts after the 3a gate.
 

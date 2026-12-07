@@ -29,7 +29,7 @@ export function useDocuments() {
 
 /**
  * Where Deputy's reading stands. While a file is processing or a reading runs, it refreshes; when a
- * reading finishes, the facts, issues and questions are fetched again.
+ * reading finishes, the facts, issues and questions are fetched again, with the documents' rows.
  */
 export function useReadingState() {
   const trpc = useTRPC();
@@ -53,7 +53,11 @@ export function useReadingState() {
   useEffect(() => {
     const before = seen.current;
     seen.current = { status, pending };
-    if ((before.status === 'queued' || before.status === 'running') && status !== before.status) void qc.invalidateQueries(trpc.reading.pathFilter());
+    if ((before.status === 'queued' || before.status === 'running') && status !== before.status) {
+      void qc.invalidateQueries(trpc.reading.pathFilter());
+      // Each document's row says how many of its facts are confirmed and when it was read (UX-65).
+      void qc.invalidateQueries(trpc.projects.documents.queryFilter());
+    }
     if (before.pending > 0 && pending < before.pending) void qc.invalidateQueries(trpc.projects.documents.queryFilter());
   }, [status, pending, qc, trpc]);
   return state;

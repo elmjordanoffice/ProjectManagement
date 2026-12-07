@@ -851,7 +851,7 @@ test('J3: only the managers see the contract’s dates', async ({ page }) => {
     await switchTo(page, who, '/commitments?view=dates');
     await expect(heading(page, 'Commitments')).toBeVisible();
     // Asked for the contract's dates, the page falls back to its first segment, drawn without them.
-    await expect(page.getByRole('radio', { name: 'Blocked chains', checked: true })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Holding others up', checked: true })).toBeVisible();
     await expect(page.getByRole('radio', { name: 'Contract dates' })).toHaveCount(0);
     expect(await trpcRefusal(page.request, 'dates.view', { projectId: DEMO.project }, 'query'), who).toEqual(REFUSED);
     // Their Overview lists no contract dates coming up: the project's card has drawn, and the list has not.

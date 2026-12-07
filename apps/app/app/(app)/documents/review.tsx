@@ -132,9 +132,15 @@ export default function Review() {
   const reviewed = facts.filter((f) => f.reviewStatus !== 'proposed').length;
 
   // The plans are drafted from the confirmed facts and readiness counts the settled issues, and the
-  // shell keeps the plan list for Deputy's count, so both are read again with the reading.
+  // shell keeps the plan list for Deputy's count, so both are read again with the reading, as is
+  // the Documents list, whose rows count each document's confirmed facts (UX-65).
   const refresh = () =>
-    Promise.all([qc.invalidateQueries(trpc.reading.pathFilter()), qc.invalidateQueries(trpc.plans.list.pathFilter()), qc.invalidateQueries(trpc.readiness.pathFilter())]);
+    Promise.all([
+      qc.invalidateQueries(trpc.reading.pathFilter()),
+      qc.invalidateQueries(trpc.plans.list.pathFilter()),
+      qc.invalidateQueries(trpc.readiness.pathFilter()),
+      qc.invalidateQueries(trpc.projects.documents.queryFilter()),
+    ]);
   const conflict = (e: unknown) => {
     const code = errorCode(e);
     if (code === 'changedElsewhere' || code === 'notFound') {
