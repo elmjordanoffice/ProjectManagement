@@ -164,7 +164,7 @@ export default function DocumentScreen() {
                         borderTopColor: t.c.cardEdge,
                         backgroundColor: target ? t.c.surface : 'transparent',
                         borderStartWidth: 3,
-                        borderStartColor: target ? t.c.accentFill : 'transparent',
+                        borderStartColor: target ? t.c.selectionFill : 'transparent',
                       }}
                     >
                       <View

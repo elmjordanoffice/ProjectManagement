@@ -40,8 +40,8 @@ export interface ColorRoles {
   onButton: string;
   /** Secondary text on the ink fill (the spotlight card). */
   onButtonMuted: string;
-  /** Blue fills: focus ring, selection, progress. Despite the name, not the accent, which is the orange `accent`. */
-  accentFill: string;
+  /** Blue fills: focus ring, selection, progress. Not the accent, which is the orange `accent`. */
+  selectionFill: string;
   /**
    * The one accent, Almodeer orange (decision D13): the fill of the one main action and the marker
    * of where you are (the current page, tab and segment). Its label is always `onAccent`.
@@ -102,7 +102,7 @@ export const light: ColorRoles = {
   button: brand.ink,
   onButton: brand.white,
   onButtonMuted: '#A1A1A6',
-  accentFill: brand.blue,
+  selectionFill: brand.blue,
   // Ink on orange measures 5.53:1; white measures 3.04:1, which fails, so labels on orange are ink.
   accent: brand.orange,
   // 4.85:1 with its ink label.
@@ -146,7 +146,7 @@ export const dark: ColorRoles = {
   button: brand.cloud,
   onButton: brand.ink,
   onButtonMuted: '#636366',
-  accentFill: '#409CFF',
+  selectionFill: '#409CFF',
   // The brighter orange, as Deputy's text already uses in dark appearance: 6.49:1 with its ink label.
   accent: brand.orangeBright,
   // 7.48:1 with its ink label.

@@ -59,7 +59,7 @@ export function Switch({
             borderRadius: h / 2,
             ...corner,
             padding: 2,
-            backgroundColor: value ? t.c.accentFill : t.c.fill,
+            backgroundColor: value ? t.c.selectionFill : t.c.fill,
             borderWidth: value ? 0 : 1,
             borderColor: t.c.controlLine,
             justifyContent: 'center',

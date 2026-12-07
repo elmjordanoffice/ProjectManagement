@@ -235,7 +235,7 @@ function ChainStep({
         height: 12,
         marginTop: across ? 5 : space[3] + 3,
         borderRadius: 6,
-        backgroundColor: root ? t.c.red : here ? t.c.accentFill : t.c.card,
+        backgroundColor: root ? t.c.red : here ? t.c.selectionFill : t.c.card,
         borderWidth: root || here ? 0 : 2,
         borderColor: t.c.controlLine,
       }}

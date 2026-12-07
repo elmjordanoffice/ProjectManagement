@@ -110,7 +110,7 @@ function Track({ startsOn, finishesOn, today, months }: { startsOn: string; fini
             borderRadius: 9,
             backgroundColor: t.c.card,
             borderWidth: 4,
-            borderColor: t.c.accentFill,
+            borderColor: t.c.selectionFill,
             boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
           }}
         />
