@@ -146,7 +146,7 @@ export const en = {
     accept: 'Accept invitation',
     notFound: 'This invitation isn’t for this account, or it has expired or been withdrawn.',
     unconfirmed: 'Your sign-in didn’t confirm that {email} is yours, so invitations sent to it can’t be opened. Ask the person who invited you to send the invitation to another address, one your Google or Microsoft sign-in confirms.',
-    staysGuest: 'You take part in this organisation for a client or vendor, so you can’t join it as a member. Ask {name} to invite you on behalf of your own organisation.',
+    staysGuest: 'You take part in this organisation for a client or vendor, so you can’t join it as a member. Ask {name} to invite you as a representative of your own organisation.',
     openProject: 'Open the project',
   },
   overview: {

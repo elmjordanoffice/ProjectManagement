@@ -103,7 +103,7 @@ for (const locale of ['en', 'ar'] as const) {
         await expect(heading(page, locale === 'en' ? 'Project plan' : 'خطة المشروع')).toBeVisible();
         for (const name of locale === 'en' ? ['Show', 'More'] : ['اعرض', 'المزيد']) {
           await page.getByRole('button', { name, exact: true }).click();
-          // Measured once the popover has faded in: only then is it a dialog, and only then does it take Escape.
+          // Measured once the popover has faded in, when it is a dialog.
           await expect(page.getByRole('dialog', { name })).toBeVisible();
           await expect(page.getByRole('menu', { name })).toBeVisible();
           await check(page);
