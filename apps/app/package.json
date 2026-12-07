@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@almodeer/charts": "workspace:*",
     "@almodeer/domain": "workspace:*",
     "@almodeer/i18n": "workspace:*",
     "@almodeer/schedule": "workspace:*",

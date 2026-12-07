@@ -19,6 +19,7 @@ export * from './PressLink';
 export * from './Canvas';
 export * from './Switch';
 export * from './Reveal';
+export * from './motion';
 export * from './Ring';
 export * from './Bento';
 export * from './DateField';

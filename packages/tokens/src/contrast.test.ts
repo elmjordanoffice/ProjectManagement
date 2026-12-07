@@ -60,6 +60,10 @@ describe.each(appearances)('%s appearance', (a) => {
     expect(contrastRatio(c.onButtonMuted, c.button)).toBeGreaterThanOrEqual(AA);
   });
 
+  it('ink labels on the accent pass: the main action, and the current page, tab and segment (D13)', () => {
+    for (const fill of [c.accent, c.accentHover]) expect(contrastRatio(c.onAccent, fill)).toBeGreaterThanOrEqual(AA);
+  });
+
   it('links pass on cards', () => {
     expect(contrastRatio(c.link, c.card)).toBeGreaterThanOrEqual(AA);
   });

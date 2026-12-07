@@ -24,7 +24,10 @@ export interface ButtonProps extends Omit<PressProps, 'children' | 'style'> {
   block?: boolean;
 }
 
-/** Buttons are pills. One primary (ink) button per screen; `inverse` is the primary button on the ink spotlight. */
+/**
+ * Buttons are pills. `primary` is the one main action, filled with the accent (decision D13): one per
+ * screen, or one per area where a screen has several. `inverse` is the button on the ink spotlight.
+ */
 export const Button = forwardRef<PressRef, ButtonProps>(function Button(
   { label, variant = 'secondary', size = 'regular', icon, iconEnd, iconDirectional, loading, block, disabled, ...rest },
   ref,
@@ -33,11 +36,7 @@ export const Button = forwardRef<PressRef, ButtonProps>(function Button(
   // On a touch screen every size is at least a fingertip tall (UX-35); small keeps its smaller text and padding.
   const height = size === 'large' ? 48 : t.touch ? 44 : size === 'small' ? 32 : 36;
   const colours = {
-    primary: {
-      bg: t.c.button,
-      bgHover: t.appearance === 'dark' ? '#FFFFFF' : '#000000',
-      fg: t.c.onButton,
-    },
+    primary: { bg: t.c.accent, bgHover: t.c.accentHover, fg: t.c.onAccent },
     // In dark appearance a sheet is the fill's own grey, so the button is a see-through grey that
     // shows on a sheet as well as on the page and on cards.
     secondary: {

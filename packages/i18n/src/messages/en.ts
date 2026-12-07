@@ -2785,6 +2785,89 @@ export const en = {
       keyMoves: '{name} moves to {date}',
     },
   },
+  /**
+   * The shared visuals (docs/design-system.md section 14.4): the words on their marks and their
+   * accessible names. Each visual's title, which states its answer, comes from the page it is on.
+   */
+  visuals: {
+    today: 'Today',
+    late: 'Late',
+    /** A mark's name followed by a word that needs attention ("Likelihood 3, impact 3: 2 risks · Overdue"). */
+    withWord: '{text} · {word}',
+    todayRing: {
+      /** In the ring's middle. */
+      value: '{handled} of {total}',
+      name: '{handled} of {total} handled today',
+    },
+    stack: {
+      more: plural({ one: 'Show 1 more', other: 'Show {count} more' }),
+      fewer: 'Show fewer',
+    },
+    workBar: {
+      done: 'Done {count}',
+      moving: 'Moving {count}',
+      stuck: 'Stuck {count}',
+      stuckDetail: '{late} late, {atRisk} at risk',
+      /** The two stuck parts, each named for screen readers and on hover. */
+      latePart: 'Late {count}',
+      atRiskPart: 'At risk {count}',
+      later: plural({ one: '1 starts later', other: '{count} start later' }),
+      summary: 'Done {done}, moving {moving}, stuck {stuck}: {late} late and {atRisk} at risk.',
+      summaryLater: plural({ one: '1 starts later.', other: '{count} start later.' }),
+      empty: 'No commitment has started yet. The bar fills as work starts.',
+    },
+    milestones: {
+      contract: 'Contract date · {date}',
+      contractClause: 'Contract date · {date} · clause {clause}',
+      done: '{name}: done, {date}',
+      now: '{name}: next, planned for {date}',
+      upcoming: '{name}: planned for {date}',
+      lateMark: '{name}: late, planned for {date}',
+      /** A milestone's row on a phone. */
+      planned: 'Planned {date}',
+      plannedDue: 'Planned {planned} · due {due}',
+      summary: plural({ one: '{done} of 1 milestone done.', other: '{done} of {count} milestones done.' }),
+      next: 'Next: {name}, planned for {date}.',
+      empty: 'No milestones in the schedule yet.',
+    },
+    people: {
+      name: '{name}: {load}',
+      nameWord: '{name}: {load} · {word}',
+      noLoad: 'No work this week',
+    },
+    timeBlocks: {
+      allDay: 'All day',
+      nothing: 'Nothing on this day',
+      block: '{time}, {title}',
+      span: '{start}–{end}',
+    },
+    chain: {
+      item: '{name}, {owner}, {date}',
+      itemNoDate: '{name}, {owner}',
+      itemLate: '{name}, {owner}, {date}: late',
+    },
+    lifecycle: {
+      title: 'Stage {index} of {total}, with {next} next.',
+      titleLast: 'Stage {index} of {total}, the last.',
+      stage: '{stage}: {state}',
+      stageReadiness: '{stage}: {state}, {readiness}',
+    },
+    riskMap: {
+      likelihood: 'Likelihood',
+      impact: 'Impact',
+      bands: { low: 'Low', medium: 'Medium', high: 'High' },
+      incomplete: 'Incomplete',
+      overdue: 'Overdue',
+      cell: plural({ one: 'Likelihood {likelihood}, impact {impact}: 1 risk', other: 'Likelihood {likelihood}, impact {impact}: {count} risks' }),
+      summary: plural({ one: '1 risk on the map.', other: '{count} risks on the map.' }),
+      numbered: '{number}. {title}',
+      empty: 'No risks in the register yet.',
+    },
+    thumbnails: {
+      tile: '{title}, {kind}, {state}',
+      tileNoState: '{title}, {kind}',
+    },
+  },
 };
 
 export type Messages = typeof en;

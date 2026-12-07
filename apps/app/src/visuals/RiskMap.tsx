@@ -1,0 +1,218 @@
+/**
+ * The risk map (docs/design-system.md section 14.4): likelihood by impact, likelihood rising upward
+ * and impact growing in the reading direction, each cell counting its risks in ink on the neutral
+ * fill. The corner where both are highest has a 1 px muted edge. A cell holding a risk with no owner
+ * or response has the amber inner edge and "Incomplete"; one past its review date the red inner edge
+ * and "Overdue", and red wins. 3 by 3 on a phone, 5 by 5 wider: the map follows the screen
+ * (section 14.3). On desktop the top three risks are numbered in their cells and named beside it.
+ */
+import { View } from 'react-native';
+import Svg, { Circle, Rect } from 'react-native-svg';
+import { formatNumber, interpolate } from '@almodeer/i18n';
+import { layoutRiskMap, MARK, SIZES, STROKE, type Dir, type RiskCell, type RiskScale } from '@almodeer/charts';
+import { space } from '@almodeer/tokens';
+import { useTheme } from '../theme/ThemeProvider';
+import { Text } from '../ui';
+import { Frame, LTR, ltrStyle, useLabelWidth } from './Frame';
+import { MarkTargets } from './Marks';
+import { riskCellName, riskStep, riskSummary } from './names';
+
+export interface MapRisk {
+  id: string;
+  title: string;
+  /** 1 (lowest) to the register's top step. */
+  likelihood: number;
+  impact: number;
+  /** No owner or no response. */
+  incomplete?: boolean;
+  /** Past its review date. */
+  overdue?: boolean;
+}
+
+const MARKER = 20;
+
+/** The inner edge of a cell that needs attention, and the top corner's edge. */
+function Edges({ cell }: { cell: RiskCell }) {
+  const t = useTheme();
+  const { x, y, size } = cell;
+  if (cell.attention === 'overdue') {
+    return <Rect x={x + 1} y={y + 1} width={size - 2} height={size - 2} rx={MARK.cellRadius - 1} fill="none" stroke={t.c.red} strokeWidth={STROKE.attention} />;
+  }
+  if (cell.attention === 'incomplete') {
+    // Amber carries the stone's darker 1 px line outside it, so its edge reaches 3:1 on the card.
+    return (
+      <>
+        <Rect x={x + 0.5} y={y + 0.5} width={size - 1} height={size - 1} rx={MARK.cellRadius} fill="none" stroke={t.c.amberEdge} strokeWidth={1} />
+        <Rect x={x + 2} y={y + 2} width={size - 4} height={size - 4} rx={MARK.cellRadius - 2} fill="none" stroke={t.c.amber} strokeWidth={STROKE.attention} />
+      </>
+    );
+  }
+  if (cell.corner) return <Rect x={x + 0.5} y={y + 0.5} width={size - 1} height={size - 1} rx={MARK.cellRadius} fill="none" stroke={t.c.inkMuted} strokeWidth={1} />;
+  return null;
+}
+
+function Drawn({
+  risks,
+  scale,
+  top,
+  width,
+  dir,
+  onCellPress,
+}: {
+  risks: readonly MapRisk[];
+  scale: RiskScale;
+  top: readonly string[];
+  width: number;
+  dir: Dir;
+  onCellPress?: (cell: { likelihood: number; impact: number; riskIds: string[] }) => void;
+}) {
+  const t = useTheme();
+  const labelWidth = useLabelWidth();
+  // The map follows the screen, not its own width.
+  const screen = t.layout;
+  const grid: RiskScale = screen === 'phone' ? 3 : 5;
+  const shown = Math.min(grid, scale) as RiskScale;
+  const steps = Array.from({ length: shown }, (_, i) => riskStep({ m: t.m, locale: t.locale }, i + 1, shown));
+  const axis = Math.max(...steps.map((s) => labelWidth(s, 'caption'))) + MARK.labelLine;
+  const numbered = screen === 'desktop' ? top.slice(0, 3) : [];
+  const options = { risks, scale, grid, cellMax: SIZES.riskCell[screen], axis, numbered, marker: MARKER, dir };
+  // The map takes the room its cells need and starts at the reading start; any room left holds the named risks.
+  const mapWidth = axis + layoutRiskMap({ ...options, width }).width;
+  const layout = layoutRiskMap({ ...options, width: mapWidth });
+  const cap = t.text('caption').lineHeight;
+  const title = cap + MARK.labelGap;
+  const height = title + layout.height + MARK.labelGap + cap + MARK.labelGap + cap;
+  const step = (n: number) => riskStep({ m: t.m, locale: t.locale }, n, layout.grid);
+  const name = (c: RiskCell) => riskCellName({ m: t.m, locale: t.locale }, { likelihood: step(c.likelihood), impact: step(c.impact), count: c.riskIds.length, attention: c.attention });
+  const axisX = dir === 'rtl' ? mapWidth - axis + MARK.labelLine : 0;
+  const byId = new Map(risks.map((r) => [r.id, r]));
+  // Reading order: the top row first, each row from the reading start.
+  const ordered = [...layout.cells].sort((a, b) => b.likelihood - a.likelihood || a.impact - b.impact);
+  const map = (
+    <View {...LTR} style={[ltrStyle, { width: mapWidth, height }]}>
+      <Svg width={mapWidth} height={height} style={{ position: 'absolute' }}>
+        {layout.cells.map((c) => (
+          <Rect key={`${c.likelihood}-${c.impact}`} x={c.x} y={title + c.y} width={c.size} height={c.size} rx={MARK.cellRadius} fill={t.c.fill} />
+        ))}
+        {layout.cells.map((c) => (
+          <Edges key={`e${c.likelihood}-${c.impact}`} cell={{ ...c, y: title + c.y }} />
+        ))}
+        {layout.cells.flatMap((c) => c.markers.map((m) => <Circle key={m.id} cx={m.cx} cy={title + m.cy} r={MARKER / 2} fill={t.c.ink} />))}
+      </Svg>
+      <Text variant="caption" tone="muted" style={{ position: 'absolute', top: 0, ...(dir === 'rtl' ? { end: 0 } : { start: 0 }) }}>
+        {t.m.visuals.riskMap.likelihood}
+      </Text>
+      {Array.from({ length: layout.grid }, (_, row) => (
+        <Text
+          key={`l${row}`}
+          variant="caption"
+          tone="muted"
+          tabular
+          style={{ position: 'absolute', start: axisX, width: axis - MARK.labelLine, top: title + row * (layout.size + layout.gap) + (layout.size - cap) / 2, textAlign: dir === 'rtl' ? 'left' : 'right' }}
+        >
+          {step(layout.grid - row)}
+        </Text>
+      ))}
+      {Array.from({ length: layout.grid }, (_, col) => {
+        const cell = layout.cells.find((c) => c.impact === col + 1)!;
+        return (
+          <Text key={`i${col}`} variant="caption" tone="muted" tabular align="center" style={{ position: 'absolute', start: cell.x, width: cell.size, top: title + layout.height + MARK.labelGap }}>
+            {step(col + 1)}
+          </Text>
+        );
+      })}
+      <Text variant="caption" tone="muted" align="center" style={{ position: 'absolute', start: layout.x, width: layout.width, top: title + layout.height + MARK.labelGap + cap + MARK.labelGap }}>
+        {t.m.visuals.riskMap.impact}
+      </Text>
+      {layout.cells.map((c) => {
+        if (c.riskIds.length === 0) return null;
+        const marked = c.markers.length > 0;
+        return (
+          <View
+            key={`c${c.likelihood}-${c.impact}`}
+            pointerEvents="none"
+            accessible={!onCellPress}
+            aria-label={onCellPress ? undefined : name(c)}
+            style={{ position: 'absolute', start: c.x, top: title + c.y, width: c.size, height: marked ? undefined : c.size, padding: marked ? space[1] : 0, alignItems: marked ? 'flex-start' : 'center', justifyContent: 'center' }}
+          >
+            <Text variant="footnote" weight="600" tabular>
+              {formatNumber(t.locale, c.riskIds.length)}
+            </Text>
+            {c.attention && c.wordFits && !marked ? (
+              <Text variant="caption" tone="mutedOnFill" align="center" numberOfLines={1}>
+                {t.m.visuals.riskMap[c.attention]}
+              </Text>
+            ) : null}
+          </View>
+        );
+      })}
+      {layout.cells.flatMap((c) =>
+        c.markers.map((m) => (
+          <Text
+            key={`n${m.id}`}
+            variant="caption"
+            weight="600"
+            tone="onButton"
+            align="center"
+            tabular
+            style={{ position: 'absolute', start: m.cx - MARKER / 2, width: MARKER, top: title + m.cy - cap / 2 }}
+          >
+            {formatNumber(t.locale, m.number)}
+          </Text>
+        )),
+      )}
+      {onCellPress ? (
+        <MarkTargets
+          marks={ordered.map((c) => ({
+            key: `${c.likelihood}-${c.impact}`,
+            label: name(c),
+            x: c.x,
+            y: title + c.y,
+            width: c.size,
+            height: c.size,
+            onPress: () => onCellPress({ likelihood: c.likelihood, impact: c.impact, riskIds: c.riskIds }),
+          }))}
+        />
+      ) : null}
+    </View>
+  );
+  if (numbered.length === 0) return map;
+  return (
+    <View style={{ flexDirection: 'row', gap: space[6], alignItems: 'flex-start' }}>
+      {map}
+      <View role="list" style={{ flex: 1, gap: space[2], paddingTop: title }}>
+        {numbered.map((id, i) => (
+          <Text key={id} role="listitem" variant="footnote" autoDirection>
+            {interpolate(t.m.visuals.riskMap.numbered, { number: formatNumber(t.locale, i + 1), title: byId.get(id)?.title ?? '' })}
+          </Text>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+export function RiskMap({
+  risks,
+  scale,
+  top = [],
+  title,
+  onCellPress,
+}: {
+  risks: readonly MapRisk[];
+  /** How many steps the register rates likelihood and impact on. */
+  scale: RiskScale;
+  /** The most serious risks, numbered in their cells and named beside the map on desktop. */
+  top?: readonly string[];
+  /** The visual's title, which states the answer; read before the summary. */
+  title: string;
+  /** Opens a cell's risks. */
+  onCellPress?: (cell: { likelihood: number; impact: number; riskIds: string[] }) => void;
+}) {
+  const t = useTheme();
+  const summary = riskSummary({ m: t.m, locale: t.locale }, risks.length);
+  return (
+    <Frame name={`${title} ${summary}`} group>
+      {(f) => <Drawn risks={risks} scale={scale} top={top} width={f.width} dir={f.dir} onCellPress={onCellPress} />}
+    </Frame>
+  );
+}

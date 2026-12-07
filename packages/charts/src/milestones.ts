@@ -1,0 +1,225 @@
+/**
+ * The milestone track (docs/design-system.md section 14.4, the timeline's milestones): done
+ * milestones, the one now, those upcoming and the contract date on one time axis, with today
+ * marked. Labels take up to four rows so none overlaps another; time runs right to left in Arabic.
+ */
+import { clamp, round } from './geometry';
+import { MARK, type Dir } from './sizes';
+import { dayNumber, isoOfDay, monthStarts } from './time';
+
+export type MilestoneState = 'done' | 'now' | 'upcoming';
+
+export interface MilestoneInput {
+  id: string;
+  /** ISO date. */
+  date: string;
+  done: boolean;
+  /** Past its date or its deadline: a red diamond with the word "Late". */
+  late?: boolean;
+  /** The key date, named at every size. */
+  key?: boolean;
+  /** How wide its label is. */
+  labelWidth: number;
+}
+
+export interface PlacedLabel {
+  /** Physical start of the label's box. */
+  x: number;
+  width: number;
+  row: number;
+}
+
+export interface MilestoneMark {
+  id: string;
+  date: string;
+  x: number;
+  state: MilestoneState;
+  late: boolean;
+  key: boolean;
+  /** Null when no row has room; the mark then carries its date in the list beneath. */
+  label: PlacedLabel | null;
+}
+
+export interface MilestoneTrackLayout {
+  width: number;
+  dir: Dir;
+  /** The axis: its first and last day, and the inset that keeps a diamond at either end whole. */
+  from: number;
+  to: number;
+  inset: number;
+  marks: MilestoneMark[];
+  today: { x: number; label: PlacedLabel | null } | null;
+  contract: { x: number; label: PlacedLabel | null } | null;
+  /** Rows of milestone labels beneath the marks, and of "Today" and contract labels above them. */
+  rows: number;
+  topRows: number;
+  /** Month starts, thinned so their labels never crowd. */
+  ticks: { day: number; x: number }[];
+}
+
+/** The milestones' states: done ones, the earliest still open (now), and the rest. */
+export function milestoneStates<T extends { date: string; done: boolean }>(milestones: readonly T[]): MilestoneState[] {
+  const open = milestones
+    .map((m, i) => ({ m, i }))
+    .filter(({ m }) => !m.done)
+    .sort((a, b) => dayNumber(a.m.date) - dayNumber(b.m.date) || a.i - b.i)[0];
+  return milestones.map((m, i) => (m.done ? 'done' : i === open?.i ? 'now' : 'upcoming'));
+}
+
+/**
+ * Places labels, in the order given (most important first), each centred on its mark and kept
+ * inside the width, in the first row where it overlaps nothing. A label with no room gets null.
+ */
+export function packLabels(
+  items: readonly { id: string; center: number; width: number }[],
+  width: number,
+  maxRows: number,
+  gap: number = MARK.labelLine,
+): Map<string, PlacedLabel | null> {
+  const rows: { start: number; end: number }[][] = [];
+  const out = new Map<string, PlacedLabel | null>();
+  for (const item of items) {
+    const w = Math.min(item.width, width);
+    const x = clamp(item.center - w / 2, 0, Math.max(0, width - w));
+    let placed: PlacedLabel | null = null;
+    for (let row = 0; row < maxRows; row++) {
+      const taken = (rows[row] ??= []);
+      if (taken.every((s) => x + w + gap <= s.start || x >= s.end + gap)) {
+        taken.push({ start: x, end: x + w });
+        placed = { x: round(x), width: w, row };
+        break;
+      }
+    }
+    out.set(item.id, placed);
+  }
+  return out;
+}
+
+/** Where a date falls on a track's axis; a date outside it sits at the nearer end. */
+export function trackX(layout: Pick<MilestoneTrackLayout, 'width' | 'dir' | 'from' | 'to' | 'inset'>, iso: string): number {
+  const { width, dir, from, to, inset } = layout;
+  const span = Math.max(0, width - 2 * inset);
+  const day = clamp(dayNumber(iso), from, to);
+  const along = to === from ? span / 2 : ((day - from) / (to - from)) * span;
+  return round(dir === 'rtl' ? width - inset - along : inset + along);
+}
+
+/** Month gridlines no closer than `minGap`: every month, else every second, third, sixth or twelfth. */
+export function monthTicks(from: number, to: number, scale: (day: number) => number, minGap: number): number[] {
+  const starts = monthStarts(from, to);
+  const perMonth = Math.abs(scale(from + 30.44) - scale(from));
+  const step = [1, 2, 3, 6, 12].find((s) => perMonth * s >= minGap) ?? 12;
+  return starts.filter((_, i) => i % step === 0);
+}
+
+export function layoutMilestoneTrack({
+  milestones,
+  today,
+  contractDate,
+  width,
+  dir = 'ltr',
+  maxRows = 4,
+  todayLabelWidth = 0,
+  contractLabelWidth = 0,
+  minTickGap = 56,
+}: {
+  milestones: readonly MilestoneInput[];
+  today?: string | null;
+  contractDate?: string | null;
+  width: number;
+  dir?: Dir;
+  maxRows?: number;
+  todayLabelWidth?: number;
+  contractLabelWidth?: number;
+  minTickGap?: number;
+}): MilestoneTrackLayout {
+  const days = [...milestones.map((m) => dayNumber(m.date)), ...(today ? [dayNumber(today)] : []), ...(contractDate ? [dayNumber(contractDate)] : [])];
+  const inset = MARK.diamond;
+  if (days.length === 0) return { width, dir, from: 0, to: 0, inset, marks: [], today: null, contract: null, rows: 0, topRows: 0, ticks: [] };
+  const axis = { width, dir, from: Math.min(...days), to: Math.max(...days), inset };
+  const { from, to } = axis;
+  const scale = (day: number) => trackX(axis, isoOfDay(day));
+  const states = milestoneStates(milestones);
+  const marks = milestones.map((m, i) => ({ m, x: scale(dayNumber(m.date)), state: states[i]! }));
+  // The key date first, then late ones, whose red needs its word beside it, then the one now, then
+  // the nearest upcoming, then the most recent done.
+  const rank = (m: MilestoneInput, state: MilestoneState) => (m.key ? 0 : m.late && state !== 'done' ? 1 : state === 'now' ? 2 : state === 'upcoming' ? 3 : 4);
+  const priority = marks
+    .map((mk, i) => ({ ...mk, i }))
+    .sort((a, b) => {
+      const r = rank(a.m, a.state) - rank(b.m, b.state);
+      if (r !== 0) return r;
+      const da = dayNumber(a.m.date);
+      const db = dayNumber(b.m.date);
+      return (a.state === 'done' ? db - da : da - db) || a.i - b.i;
+    });
+  const placed = packLabels(
+    priority.map((p) => ({ id: p.m.id, center: p.x, width: p.m.labelWidth })),
+    width,
+    maxRows,
+  );
+  const top = packLabels(
+    [
+      ...(today ? [{ id: 'today', center: scale(dayNumber(today)), width: todayLabelWidth }] : []),
+      ...(contractDate ? [{ id: 'contract', center: scale(dayNumber(contractDate)), width: contractLabelWidth }] : []),
+    ],
+    width,
+    2,
+  );
+  const usedRows = [...placed.values()].reduce((n, l) => (l ? Math.max(n, l.row + 1) : n), 0);
+  const usedTop = [...top.values()].reduce((n, l) => (l ? Math.max(n, l.row + 1) : n), 0);
+  return {
+    ...axis,
+    marks: marks.map(({ m, x, state }) => ({ id: m.id, date: m.date, x, state, late: m.late ?? false, key: m.key ?? false, label: placed.get(m.id) ?? null })),
+    today: today ? { x: scale(dayNumber(today)), label: top.get('today') ?? null } : null,
+    contract: contractDate ? { x: scale(dayNumber(contractDate)), label: top.get('contract') ?? null } : null,
+    rows: usedRows,
+    topRows: usedTop,
+    ticks: monthTicks(from, to, scale, minTickGap).map((day) => ({ day, x: scale(day) })),
+  };
+}
+
+export type MilestoneRow =
+  | { kind: 'milestone'; id: string; date: string; state: MilestoneState; late: boolean; key: boolean; y: number }
+  | { kind: 'contract'; date: string; y: number };
+
+/**
+ * The phone drawing: time running down, one row per milestone, a contract-date row after the key
+ * date (or at its own date when there is no key date), and today as a line between rows.
+ */
+export function layoutMilestoneList({
+  milestones,
+  today,
+  contractDate,
+  rowHeight,
+}: {
+  milestones: readonly Omit<MilestoneInput, 'labelWidth'>[];
+  today?: string | null;
+  contractDate?: string | null;
+  rowHeight: number;
+}): { rows: MilestoneRow[]; todayY: number | null; height: number } {
+  const states = milestoneStates(milestones);
+  const sorted = milestones
+    .map((m, i) => ({ m, i, state: states[i]! }))
+    .sort((a, b) => dayNumber(a.m.date) - dayNumber(b.m.date) || a.i - b.i);
+  type Row = { kind: 'milestone'; m: Omit<MilestoneInput, 'labelWidth'>; state: MilestoneState } | { kind: 'contract'; date: string };
+  const rows: Row[] = sorted.map(({ m, state }) => ({ kind: 'milestone', m, state }));
+  if (contractDate) {
+    const keyAt = rows.findIndex((r) => r.kind === 'milestone' && r.m.key);
+    const byDate = rows.findIndex((r) => r.kind === 'milestone' && dayNumber(r.m.date) > dayNumber(contractDate));
+    const at = keyAt >= 0 ? keyAt + 1 : byDate >= 0 ? byDate : rows.length;
+    rows.splice(at, 0, { kind: 'contract', date: contractDate });
+  }
+  const placed: MilestoneRow[] = rows.map((r, i) =>
+    r.kind === 'contract'
+      ? { kind: 'contract', date: r.date, y: i * rowHeight }
+      : { kind: 'milestone', id: r.m.id, date: r.m.date, state: r.state, late: r.m.late ?? false, key: r.m.key ?? false, y: i * rowHeight },
+  );
+  let todayY: number | null = null;
+  if (today) {
+    const t = dayNumber(today);
+    const after = placed.findIndex((r) => dayNumber(r.date) > t);
+    todayY = (after < 0 ? placed.length : after) * rowHeight;
+  }
+  return { rows: placed, todayY, height: placed.length * rowHeight };
+}

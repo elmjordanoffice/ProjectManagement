@@ -40,8 +40,17 @@ export interface ColorRoles {
   onButton: string;
   /** Secondary text on the ink fill (the spotlight card). */
   onButtonMuted: string;
-  /** Blue fills: focus ring, selection. */
+  /** Blue fills: focus ring, selection, progress. Despite the name, not the accent, which is the orange `accent`. */
   accentFill: string;
+  /**
+   * The one accent, Almodeer orange (decision D13): the fill of the one main action and the marker
+   * of where you are (the current page, tab and segment). Its label is always `onAccent`.
+   */
+  accent: string;
+  /** The accent while hovered or pressed. */
+  accentHover: string;
+  /** Labels and icons on the accent: ink in both appearances, as white fails on orange. */
+  onAccent: string;
   /** Blue text: links. */
   link: string;
   deputy: string;
@@ -94,6 +103,11 @@ export const light: ColorRoles = {
   onButton: brand.white,
   onButtonMuted: '#A1A1A6',
   accentFill: brand.blue,
+  // Ink on orange measures 5.53:1; white measures 3.04:1, which fails, so labels on orange are ink.
+  accent: brand.orange,
+  // 4.85:1 with its ink label.
+  accentHover: '#F25415',
+  onAccent: brand.ink,
   link: '#0066CC',
   deputy: brand.orange,
   deputyInk: brand.orangeDeep,
@@ -133,6 +147,11 @@ export const dark: ColorRoles = {
   onButton: brand.ink,
   onButtonMuted: '#636366',
   accentFill: '#409CFF',
+  // The brighter orange, as Deputy's text already uses in dark appearance: 6.49:1 with its ink label.
+  accent: brand.orangeBright,
+  // 7.48:1 with its ink label.
+  accentHover: '#FF8F5C',
+  onAccent: brand.ink,
   link: '#409CFF',
   deputy: brand.orange,
   deputyInk: brand.orangeBright,
@@ -168,8 +187,8 @@ export type Appearance = 'light' | 'dark';
 
 /**
  * Light on the canvas. Blue sits behind navigation (top start); Deputy's orange sits where Deputy
- * lives (bottom end), so orange still means Deputy. Alphas are the strongest point of each pool,
- * and every text colour that sits on the canvas was measured against it (section 3.3).
+ * lives (bottom end). Alphas are the strongest point of each pool, and every text colour that sits
+ * on the canvas was measured against it (section 3.3).
  */
 export const canvasLight = {
   light: { nav: 'rgba(0,113,227,0.11)', deputy: 'rgba(255,95,26,0.09)', deputyEdge: 'rgba(242,56,107,0.05)' },
@@ -178,7 +197,8 @@ export const canvasLight = {
 
 /**
  * Identity colours tell things apart (a party, a project); they carry no status.
- * Each passes 4.5:1 with white initials on it. None is orange (Deputy) or a status colour.
+ * Each passes 4.5:1 with white initials on it. None is orange (the accent and Deputy's mark) or a
+ * status colour.
  */
 export const identity = ['#0066CC', '#6E4BD8', '#0F766E', '#B4235A', '#5856D6', '#8944AB'] as const;
 

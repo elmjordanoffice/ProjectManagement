@@ -13,6 +13,7 @@ export type Tone =
   | 'success'
   | 'onButton'
   | 'onButtonMuted'
+  | 'onAccent'
   | 'inherit';
 
 export interface TextProps extends Omit<RNTextProps, 'style'> {
@@ -62,6 +63,7 @@ export function Text({
           success: t.c.greenInk,
           onButton: t.c.onButton,
           onButtonMuted: t.c.onButtonMuted,
+          onAccent: t.c.onAccent,
         }[tone];
   // Interface text runs in the interface's direction. Left alone, the web guesses from the first
   // letter, so an Arabic line that starts with an English name would be laid out left to right.

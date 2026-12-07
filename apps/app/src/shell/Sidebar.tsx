@@ -74,6 +74,7 @@ function Tip({ label, show }: { label: string; show: boolean }) {
   );
 }
 
+/** A row on the sidebar's glass. The current page is marked with the accent, as the current tab and segment are. */
 function rowLook(t: ReturnType<typeof useTheme>, selected: boolean, rail: boolean) {
   return ({ hovered, pressed }: PressState) => ({
     flexDirection: 'row' as const,
@@ -86,9 +87,8 @@ function rowLook(t: ReturnType<typeof useTheme>, selected: boolean, rail: boolea
     paddingHorizontal: rail ? 0 : space[3],
     borderRadius: rail ? radius.m - 2 : radius.s + 2,
     borderWidth: 1,
-    borderColor: selected ? t.c.glassSelectedEdge : 'transparent',
-    backgroundColor: selected ? t.c.glassSelected : hovered || pressed ? t.c.glassHover : 'transparent',
-    boxShadow: selected && t.appearance === 'light' ? '0 1px 3px rgba(29,29,31,0.08)' : 'none',
+    borderColor: 'transparent',
+    backgroundColor: selected ? (hovered || pressed ? t.c.accentHover : t.c.accent) : hovered || pressed ? t.c.glassHover : 'transparent',
   });
 }
 
@@ -138,7 +138,7 @@ function NavRow({
 }) {
   const t = useTheme();
   const describedBy = useId();
-  const glyph = <Icon icon={icon} size={20} weight={selected ? 'fill' : 'regular'} color={selected ? t.c.ink : t.c.inkMuted} />;
+  const glyph = <Icon icon={icon} size={20} weight={selected ? 'fill' : 'regular'} color={selected ? t.c.onAccent : t.c.inkMuted} />;
   const look = rowLook(t, selected, false);
   return (
     <PressLink
@@ -146,7 +146,8 @@ function NavRow({
       onPress={onNavigate}
       aria-current={selected ? 'page' : undefined}
       {...domProps({ 'aria-describedby': badge ? describedBy : undefined })}
-      ring="inner"
+      // A blue ring inside the orange row would be hard to see, so the current row's ring sits outside it.
+      ring={selected ? 'outer' : 'inner'}
       style={
         rail
           ? (state: PressState) => [
@@ -165,7 +166,7 @@ function NavRow({
           <Text
             variant="caption"
             weight={selected ? '600' : '500'}
-            tone={selected ? 'primary' : 'muted'}
+            tone={selected ? 'onAccent' : 'muted'}
             align="center"
             numberOfLines={2}
             maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}
@@ -177,7 +178,7 @@ function NavRow({
       ) : (
         <>
           {glyph}
-          <Text variant="body" weight={selected ? '600' : '500'} style={{ flex: 1 }} numberOfLines={1}>
+          <Text variant="body" weight={selected ? '600' : '500'} tone={selected ? 'onAccent' : 'primary'} style={{ flex: 1 }} numberOfLines={1}>
             {label}
           </Text>
           {badge ? (

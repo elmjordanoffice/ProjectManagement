@@ -3,7 +3,7 @@ import { usePathname, useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { pluralise } from '@almodeer/i18n';
-import { CHROME_MAX_FONT_SCALE, radius, space } from '@almodeer/tokens';
+import { CHROME_MAX_FONT_SCALE, corner, radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Badge, DeputyStone, Description, GlowFrame, Icon, ListRow, Material, Press, PressLink, Sheet, Text, domProps, type IconComponent } from '../ui';
 import { DotsThreeIcon } from '../ui/icons';
@@ -26,13 +26,14 @@ function TabFace({ icon, label, selected, badge, dot }: { icon: IconComponent; l
         height: TAB_BAR_HEIGHT - 12,
         paddingHorizontal: space[2],
         borderRadius: radius.pill,
-        backgroundColor: selected ? t.c.button : 'transparent',
+        ...corner,
+        backgroundColor: selected ? t.c.accent : 'transparent',
       }}
     >
       <View>
-        <Icon icon={icon} size={22} weight={selected ? 'fill' : 'regular'} color={selected ? t.c.onButton : t.c.ink} />
+        <Icon icon={icon} size={22} weight={selected ? 'fill' : 'regular'} color={selected ? t.c.onAccent : t.c.ink} />
         {badge ? (
-          // A ring in the card colour keeps the count apart from the selected tab's ink pill beneath it.
+          // A ring in the card colour keeps the count apart from the current tab's orange pill beneath it.
           <View aria-hidden style={{ position: 'absolute', top: -8, end: -16, borderRadius: radius.pill, borderWidth: 2, borderColor: t.c.card }}>
             <Badge count={badge.count} strong={badge.strong} />
           </View>
@@ -47,7 +48,7 @@ function TabFace({ icon, label, selected, badge, dot }: { icon: IconComponent; l
         variant="caption"
         weight={selected ? '600' : '500'}
         maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}
-        style={{ color: selected ? t.c.onButton : t.c.ink }}
+        style={{ color: selected ? t.c.onAccent : t.c.ink }}
         numberOfLines={1}
       >
         {label}

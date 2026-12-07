@@ -1,11 +1,15 @@
 import type { Appearance } from './color';
 
+/**
+ * docs/design-system.md section 6.1: content sits at level 0 or 1, controls that float on glass at
+ * 2 or 3, the command palette at 4. Nothing else casts a shadow.
+ */
 export type ElevationLevel = 0 | 1 | 2 | 3 | 4;
 
 /** CSS box-shadow strings per level (react-native-web passes them through; native maps them to boxShadow). */
 const lightShadows: Record<ElevationLevel, string> = {
   0: 'none',
-  1: '0 1px 2px rgba(29,29,31,0.06), 0 1px 1px rgba(29,29,31,0.04)',
+  1: '0 1px 2px rgba(29,29,31,0.04), 0 6px 18px rgba(29,29,31,0.06)',
   2: '0 1px 3px rgba(29,29,31,0.08), 0 6px 16px rgba(29,29,31,0.08)',
   3: '0 2px 6px rgba(29,29,31,0.08), 0 16px 40px rgba(29,29,31,0.14)',
   4: '0 4px 12px rgba(29,29,31,0.10), 0 28px 72px rgba(29,29,31,0.20)',
@@ -13,7 +17,7 @@ const lightShadows: Record<ElevationLevel, string> = {
 
 const darkShadows: Record<ElevationLevel, string> = {
   0: 'none',
-  1: 'none',
+  1: 'inset 0 1px 0 rgba(255,255,255,0.06), 0 8px 24px rgba(0,0,0,0.35)',
   2: 'inset 0 1px 0 rgba(255,255,255,0.06), 0 8px 24px rgba(0,0,0,0.5)',
   3: 'inset 0 1px 0 rgba(255,255,255,0.08), 0 8px 24px rgba(0,0,0,0.5)',
   4: 'inset 0 1px 0 rgba(255,255,255,0.10), 0 24px 64px rgba(0,0,0,0.6)',
@@ -52,8 +56,8 @@ export const floatingGlass = {
   },
 } as const;
 
-/** The resting and hovered shadow of a card on the canvas. */
+/** A card on the canvas: level 1 at rest, lifted under the pointer. */
 export function cardShadow(appearance: Appearance, raised = false): string {
-  if (appearance === 'dark') return raised ? 'inset 0 1px 0 rgba(255,255,255,0.07), 0 18px 40px rgba(0,0,0,0.55)' : 'inset 0 1px 0 rgba(255,255,255,0.06), 0 8px 24px rgba(0,0,0,0.35)';
-  return raised ? '0 2px 6px rgba(29,29,31,0.06), 0 18px 40px rgba(29,29,31,0.12)' : '0 1px 2px rgba(29,29,31,0.04), 0 6px 18px rgba(29,29,31,0.06)';
+  if (!raised) return shadow(1, appearance);
+  return appearance === 'dark' ? 'inset 0 1px 0 rgba(255,255,255,0.07), 0 18px 40px rgba(0,0,0,0.55)' : '0 2px 6px rgba(29,29,31,0.06), 0 18px 40px rgba(29,29,31,0.12)';
 }

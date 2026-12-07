@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
-import { brand, cardShadow, floatingGlass, glass, radius, shadow, space, type ElevationLevel } from '@almodeer/tokens';
+import { brand, cardShadow, corner, floatingGlass, glass, radius, shadow, space, type ElevationLevel } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Press, type PressProps } from './Press';
 import { PressLink } from './PressLink';
@@ -22,7 +22,7 @@ export function useCardStyle(tone: CardTone = 'plain', padding: number = space[5
   const fill = tone === 'spotlight' ? t.c.button : t.c.card;
   const shape: ViewStyle = {
     borderRadius: radius.l,
-    borderCurve: 'continuous',
+    ...corner,
     boxShadow: cardShadow(t.appearance),
   };
   if (tone === 'deputy' && isWeb) {
@@ -41,7 +41,7 @@ export function useCardStyle(tone: CardTone = 'plain', padding: number = space[5
         flex: 1,
         backgroundColor: fill,
         borderRadius: radius.l - GLOW_EDGE,
-        borderCurve: 'continuous',
+        ...corner,
         padding: padding - GLOW_EDGE,
         overflow: 'hidden',
       },
@@ -147,6 +147,7 @@ export function GlowFrame({
         style={[
           {
             borderRadius: r,
+            ...corner,
             borderWidth: GLOW_EDGE,
             borderColor: brand.orange,
             backgroundColor: fill,
@@ -160,13 +161,13 @@ export function GlowFrame({
   return (
     <View
       style={[
-        { borderRadius: r, padding: GLOW_EDGE },
+        { borderRadius: r, ...corner, padding: GLOW_EDGE },
         web({
           backgroundImage: `linear-gradient(120deg, ${brand.glow.join(', ')})`,
         }),
       ]}
     >
-      <View style={[{ borderRadius: r - GLOW_EDGE, backgroundColor: fill }, style]}>{children}</View>
+      <View style={[{ borderRadius: r - GLOW_EDGE, ...corner, backgroundColor: fill }, style]}>{children}</View>
     </View>
   );
 }
@@ -176,6 +177,7 @@ export function GlowFrame({
  * command palette; `floating` is the thicker glass of the sidebar, the Deputy panel and the tab bar.
  * iOS 26+ uses the system's Liquid Glass; earlier iOS uses the system blur; the web uses Almodeer
  * glass; Android and every reduced-transparency or more-contrast setting use a solid surface.
+ * Glass floats above content, so it casts the shadow of level 2 or higher (section 6.1).
  */
 export function Material({
   children,
@@ -192,9 +194,10 @@ export function Material({
 }) {
   const t = useTheme();
   const solid = t.prefs.reduceTransparency || t.prefs.moreContrast;
+  const lift = shadow(level < 2 ? 2 : level, t.appearance);
   const base: ViewStyle = {
     borderRadius,
-    borderCurve: 'continuous',
+    ...corner,
     overflow: 'hidden',
   };
   const spec = variant === 'floating' ? floatingGlass : glass;
@@ -226,7 +229,7 @@ export function Material({
           {
             overflow: 'visible',
             backgroundColor: spec.tint[t.appearance],
-            boxShadow: `${spec.edge[t.appearance]}, ${shadow(level, t.appearance)}`,
+            boxShadow: `${spec.edge[t.appearance]}, ${lift}`,
           },
           web({
             backdropFilter: `blur(${spec.blur}px) saturate(${spec.saturate}%)`,
@@ -249,7 +252,7 @@ export function Material({
           backgroundColor: t.c.raised,
           borderWidth: 1,
           borderColor: t.prefs.moreContrast ? t.c.controlLine : t.c.line,
-          boxShadow: shadow(level, t.appearance),
+          boxShadow: lift,
         },
         style,
       ]}

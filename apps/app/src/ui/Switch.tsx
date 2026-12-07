@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { motion, radius } from '@almodeer/tokens';
+import { corner, motion, radius } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Icon, type IconComponent } from './Icon';
 import { Press } from './Press';
@@ -57,6 +57,7 @@ export function Switch({
             width: w,
             height: h,
             borderRadius: h / 2,
+            ...corner,
             padding: 2,
             backgroundColor: value ? t.c.accentFill : t.c.fill,
             borderWidth: value ? 0 : 1,

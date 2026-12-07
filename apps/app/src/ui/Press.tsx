@@ -7,7 +7,7 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
-import { motion } from '@almodeer/tokens';
+import { corner, motion } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { web } from './web';
 
@@ -65,6 +65,8 @@ export const Press = forwardRef<PressRef, PressProps>(function Press(
             transitionTimingFunction: 'ease-out',
             userSelect: 'none',
           }),
+          // Every control is built on this, so each one's rounded corners are continuous where the platform draws them.
+          corner,
           own,
           state.focusVisible
             ? ring === 'outer'

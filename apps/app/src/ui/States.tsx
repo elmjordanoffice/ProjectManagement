@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Animated, Platform, View, type DimensionValue } from 'react-native';
-import { cardShadow, radius, space } from '@almodeer/tokens';
+import { cardShadow, corner, radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Description } from './Bits';
 import { Button } from './Button';
@@ -39,11 +39,11 @@ export function EmptyState({
             width: 72,
             height: 72,
             borderRadius: radius.l,
-            borderCurve: 'continuous',
+            ...corner,
             backgroundColor: t.c.card,
             borderWidth: 1,
             borderColor: t.c.cardEdge,
-            boxShadow: cardShadow(t.appearance, true),
+            boxShadow: cardShadow(t.appearance),
             alignItems: 'center',
             justifyContent: 'center',
             marginBottom: space[2],

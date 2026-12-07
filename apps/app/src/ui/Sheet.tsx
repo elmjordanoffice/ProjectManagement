@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Modal, PanResponder, Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { radius, shadow, space } from '@almodeer/tokens';
+import { corner, radius, shadow, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, IconButton } from './Button';
 import { Press } from './Press';
@@ -128,7 +128,7 @@ export function Sheet({
             borderRadius: phone ? 0 : radius.l,
             borderTopStartRadius: phone ? radius.xl : radius.l,
             borderTopEndRadius: phone ? radius.xl : radius.l,
-            borderCurve: 'continuous',
+            ...corner,
             boxShadow: shadow(3, t.appearance),
             paddingBottom: phone ? insets.bottom : 0,
           }}

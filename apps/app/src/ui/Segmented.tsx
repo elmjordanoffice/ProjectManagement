@@ -1,7 +1,10 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
-import { radius, space } from '@almodeer/tokens';
+import Animated from 'react-native-reanimated';
+import { corner, radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
+import { useMarkerSlide } from './motion';
+import { spanFromStart, type Rect } from './moves';
 import { Press, type PressRef } from './Press';
 import { Text } from './Text';
 
@@ -12,7 +15,12 @@ export interface Segment<T extends string> {
   lang?: 'en' | 'ar';
 }
 
-/** Two to four choices, one selected. Arrow keys move within it on the web (radio group semantics). */
+const INSET = 2;
+
+/**
+ * Two to four choices, one selected. Arrow keys move within it on the web (radio group semantics).
+ * The chosen segment is filled with the accent, which slides to a new choice.
+ */
 export function Segmented<T extends string>({
   label,
   value,
@@ -26,26 +34,56 @@ export function Segmented<T extends string>({
 }) {
   const t = useTheme();
   const refs = useRef<(PressRef | null)[]>([]);
+  const [track, setTrack] = useState(0);
+  const [laid, setLaid] = useState<Partial<Record<T, Rect>>>({});
+  // The chosen segment fills itself until the person first chooses another; from then on the
+  // marker beneath carries the fill, so it can slide. The marker is drawn a frame after it is
+  // measured, so carrying the fill from the start would leave that first frame without it.
+  const [sliding, setSliding] = useState(false);
   const index = segments.findIndex((s) => s.value === value);
+  const chosen = laid[value];
+  const marker = useMarkerSlide(value, chosen && track > 0 ? spanFromStart(chosen, track, 'x', t.isRTL) : null);
+  const choose = (next: T) => {
+    setSliding(true);
+    onChange(next);
+  };
   const move = (delta: number) => {
     const at = (index + delta + segments.length) % segments.length;
     const next = segments[at];
     if (!next) return;
-    onChange(next.value);
+    choose(next.value);
     refs.current[at]?.focus();
   };
   return (
     <View
       role="radiogroup"
       aria-label={label}
+      onLayout={(e) => setTrack(e.nativeEvent.layout.width)}
       style={{
         flexDirection: 'row',
-        padding: 2,
+        padding: INSET,
         borderRadius: radius.pill,
+        ...corner,
         backgroundColor: t.c.fill,
         alignSelf: 'flex-start',
       }}
     >
+      <Animated.View
+        aria-hidden
+        style={[
+          {
+            position: 'absolute',
+            start: 0,
+            top: INSET,
+            bottom: INSET,
+            borderRadius: radius.pill,
+            ...corner,
+            backgroundColor: t.c.accent,
+            pointerEvents: 'none',
+          },
+          marker,
+        ]}
+      />
       {segments.map((s, i) => {
         const selected = s.value === value;
         return (
@@ -58,7 +96,14 @@ export function Segmented<T extends string>({
             aria-checked={selected}
             aria-label={s.label}
             tabIndex={selected ? 0 : -1}
-            onPress={() => onChange(s.value)}
+            onPress={() => choose(s.value)}
+            onLayout={(e) => {
+              const box = e.nativeEvent.layout;
+              setLaid((was) => {
+                const old = was[s.value];
+                return old && old.x === box.x && old.width === box.width ? was : { ...was, [s.value]: box };
+              });
+            }}
             onKeyDown={(e: { nativeEvent: { key: string }; preventDefault?: () => void }) => {
               const k = e.nativeEvent.key;
               const forward = t.isRTL ? 'ArrowLeft' : 'ArrowRight';
@@ -76,11 +121,10 @@ export function Segmented<T extends string>({
               paddingHorizontal: space[3],
               borderRadius: radius.pill,
               justifyContent: 'center',
-              backgroundColor: selected ? t.c.selectedFill : hovered ? t.c.surface : 'transparent',
-              boxShadow: selected && t.appearance === 'light' ? '0 1px 2px rgba(29,29,31,0.12)' : undefined,
+              backgroundColor: selected ? (sliding ? 'transparent' : t.c.accent) : hovered ? t.c.surface : 'transparent',
             })}
           >
-            <Text variant="footnote" weight={selected ? '600' : '500'} lang={s.lang}>
+            <Text variant="footnote" weight={selected ? '600' : '500'} tone={selected ? 'onAccent' : 'primary'} lang={s.lang}>
               {s.label}
             </Text>
           </Press>

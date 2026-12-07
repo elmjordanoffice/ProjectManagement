@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { radius, shadow, space } from '@almodeer/tokens';
+import { corner, radius, shadow, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Icon } from './Icon';
 import { CheckIcon, WarningIcon } from './icons';
@@ -70,6 +70,7 @@ function ToastView({ item, onDone }: { item: ToastItem; onDone: () => void }) {
         paddingEnd: item.action ? space[2] : space[4],
         paddingVertical: space[2],
         borderRadius: radius.m,
+        ...corner,
         backgroundColor: t.c.button,
         boxShadow: shadow(2, t.appearance),
       }}

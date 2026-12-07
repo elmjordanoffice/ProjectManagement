@@ -29,6 +29,9 @@ importers:
 
   apps/app:
     dependencies:
+      '@almodeer/charts':
+        specifier: workspace:*
+        version: link:../../packages/charts
       '@almodeer/domain':
         specifier: workspace:*
         version: link:../../packages/domain
@@ -266,6 +269,12 @@ importers:
       '@types/node':
         specifier: ^22.20.7
         version: 22.20.7
+
+  packages/charts:
+    dependencies:
+      '@almodeer/tokens':
+        specifier: workspace:*
+        version: link:../tokens
 
   packages/db:
     dependencies:

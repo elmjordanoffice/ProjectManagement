@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { radius, space } from '@almodeer/tokens';
+import { corner, radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Text } from './Text';
 import { isWeb } from './web';
@@ -93,6 +93,7 @@ export function Badge({ count, strong }: { count: number; strong?: boolean }) {
         height: 20,
         paddingHorizontal: 6,
         borderRadius: radius.pill,
+        ...corner,
         backgroundColor: strong ? t.c.button : t.c.fill,
         alignItems: 'center',
         justifyContent: 'center',
@@ -143,6 +144,7 @@ export function Tag({ label, outline, lang }: { label: string; outline?: boolean
         paddingHorizontal: space[2],
         paddingVertical: 2,
         borderRadius: radius.xs,
+        ...corner,
         backgroundColor: outline ? 'transparent' : t.c.fill,
         borderWidth: outline ? 1 : 0,
         borderColor: t.c.controlLine,
@@ -197,6 +199,7 @@ export function Kbd({ children }: { children: string }) {
         height: 20,
         paddingHorizontal: 5,
         borderRadius: radius.xs,
+        ...corner,
         borderWidth: 1,
         borderColor: t.c.line,
         backgroundColor: t.c.surface,

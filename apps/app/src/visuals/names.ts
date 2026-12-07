@@ -1,0 +1,149 @@
+/**
+ * The words of the shared visuals: the values on their marks and the accessible names that state
+ * their answers (docs/design-system.md section 14.5). Kept apart from the drawing so they can be
+ * tested without a renderer.
+ */
+import { formatNumber, interpolate, intlTag, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { workloadRing, type MilestoneState, type StageState, type WorkCounts } from '@almodeer/charts';
+
+export interface Words {
+  m: Messages;
+  locale: Locale;
+}
+
+const n = (w: Words, value: number) => formatNumber(w.locale, value);
+
+export function todayRingWords(w: Words, handled: number, total: number): { value: string; name: string } {
+  const params = { handled: n(w, handled), total: n(w, total) };
+  return { value: interpolate(w.m.visuals.todayRing.value, params), name: interpolate(w.m.visuals.todayRing.name, params) };
+}
+
+export interface WorkBarWords {
+  done: string;
+  moving: string;
+  stuck: string;
+  stuckDetail: string;
+  late: string;
+  atRisk: string;
+  later: string | null;
+  /** "Done 4, moving 0, stuck 8: 6 late and 2 at risk. 16 start later." */
+  summary: string;
+}
+
+export function workBarWords(w: Words, counts: WorkCounts): WorkBarWords {
+  const v = w.m.visuals.workBar;
+  const stuck = counts.late + counts.atRisk;
+  const later = counts.later ?? 0;
+  const main = interpolate(v.summary, {
+    done: n(w, counts.done),
+    moving: n(w, counts.moving),
+    stuck: n(w, stuck),
+    late: n(w, counts.late),
+    atRisk: n(w, counts.atRisk),
+  });
+  return {
+    done: interpolate(v.done, { count: n(w, counts.done) }),
+    moving: interpolate(v.moving, { count: n(w, counts.moving) }),
+    stuck: interpolate(v.stuck, { count: n(w, stuck) }),
+    stuckDetail: interpolate(v.stuckDetail, { late: n(w, counts.late), atRisk: n(w, counts.atRisk) }),
+    late: interpolate(v.latePart, { count: n(w, counts.late) }),
+    atRisk: interpolate(v.atRiskPart, { count: n(w, counts.atRisk) }),
+    later: later > 0 ? pluralise(w.locale, v.later, later) : null,
+    summary: later > 0 ? `${main} ${pluralise(w.locale, v.summaryLater, later)}` : main,
+  };
+}
+
+export function milestoneName(w: Words, mark: { name: string; date: string; state: MilestoneState; late: boolean }): string {
+  const v = w.m.visuals.milestones;
+  const template = mark.state === 'done' ? v.done : mark.late ? v.lateMark : mark.state === 'now' ? v.now : v.upcoming;
+  return interpolate(template, { name: mark.name, date: mark.date });
+}
+
+export function milestoneSummary(w: Words, done: number, total: number, next?: { name: string; date: string } | null): string {
+  const v = w.m.visuals.milestones;
+  const count = pluralise(w.locale, v.summary, total, { done: n(w, done) });
+  return next ? `${count} ${interpolate(v.next, next)}` : count;
+}
+
+/** A person's name with their planned week, and a word when the week is full or over. */
+export function personWords(w: Words, person: { name: string; assigned?: number | null; capacity?: number | null; reason?: string | null }): { load: string | null; word: string | null; name: string } {
+  const v = w.m.visuals.people;
+  const known = person.assigned != null && person.capacity != null;
+  const ring = known ? workloadRing(person.assigned!, person.capacity!) : null;
+  const load = !known ? null : ring!.state === 'none' ? v.noLoad : pluralise(w.locale, w.m.tasks.capacity, person.assigned!, { capacity: n(w, person.capacity!) });
+  const word = ring?.state === 'over' ? w.m.tasks.over : ring?.state === 'full' ? w.m.tasks.full : null;
+  const base = load ? (word ? interpolate(v.nameWord, { name: person.name, load, word }) : interpolate(v.name, { name: person.name, load })) : person.name;
+  return { load, word, name: person.reason ? interpolate(w.m.visuals.withWord, { text: base, word: person.reason }) : base };
+}
+
+export function chainItemName(w: Words, item: { name: string; owner: string; date?: string | null; late?: boolean }): string {
+  const v = w.m.visuals.chain;
+  if (!item.date) return interpolate(v.itemNoDate, { name: item.name, owner: item.owner });
+  return interpolate(item.late ? v.itemLate : v.item, { name: item.name, owner: item.owner, date: item.date });
+}
+
+/** "Stage 2 of 4, with Delivering next." `current` counts from 0. */
+export function lifecycleTitle(w: Words, current: number, names: readonly string[]): string {
+  const v = w.m.visuals.lifecycle;
+  const index = Math.min(Math.max(current, 0), names.length - 1);
+  const next = names[index + 1];
+  const params = { index: n(w, index + 1), total: n(w, names.length) };
+  return next ? interpolate(v.title, { ...params, next }) : interpolate(v.titleLast, params);
+}
+
+export function stageWords(w: Words, stage: { name: string; state: StageState; readiness?: string | null }): string {
+  const state = { done: w.m.stagesPage.done, current: w.m.stagesPage.now, ahead: w.m.stagesPage.ahead }[stage.state];
+  return stage.readiness
+    ? interpolate(w.m.visuals.lifecycle.stageReadiness, { stage: stage.name, state, readiness: stage.readiness })
+    : interpolate(w.m.visuals.lifecycle.stage, { stage: stage.name, state });
+}
+
+/** The words for a step of the risk map's scales: low, medium and high on 3 by 3, the step's number on 5 by 5. */
+export function riskStep(w: Words, step: number, grid: 3 | 5): string {
+  if (grid === 5) return n(w, step);
+  const bands = w.m.visuals.riskMap.bands;
+  return step === 1 ? bands.low : step === 2 ? bands.medium : bands.high;
+}
+
+export function riskCellName(w: Words, cell: { likelihood: string; impact: string; count: number; attention: 'overdue' | 'incomplete' | null }): string {
+  const v = w.m.visuals.riskMap;
+  const text = pluralise(w.locale, v.cell, cell.count, { likelihood: cell.likelihood, impact: cell.impact });
+  return cell.attention ? interpolate(w.m.visuals.withWord, { text, word: v[cell.attention] }) : text;
+}
+
+export function riskSummary(w: Words, count: number): string {
+  return count === 0 ? w.m.visuals.riskMap.empty : pluralise(w.locale, w.m.visuals.riskMap.summary, count);
+}
+
+export function thumbnailName(w: Words, tile: { title: string; kind: string; state?: string | null }): string {
+  const v = w.m.visuals.thumbnails;
+  return tile.state ? interpolate(v.tile, { title: tile.title, kind: tile.kind, state: tile.state }) : interpolate(v.tileNoState, { title: tile.title, kind: tile.kind });
+}
+
+/** A time of day as the person reads it ("09:30"), from minutes after midnight. */
+export function clock(locale: Locale, minutes: number): string {
+  const date = new Date(Date.UTC(2000, 0, 1, Math.floor(minutes / 60), minutes % 60));
+  return new Intl.DateTimeFormat(intlTag(locale), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' }).format(date);
+}
+
+/** A day's short name ("Mon", «الاثنين»), for the heading of its column. */
+export function weekday(locale: Locale, iso: string): string {
+  return new Intl.DateTimeFormat(intlTag(locale), { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
+}
+
+export function timeBlockName(w: Words, item: { title: string; start?: number | null; end?: number | null }): string {
+  const v = w.m.visuals.timeBlocks;
+  const time =
+    item.start == null
+      ? v.allDay
+      : item.end != null && item.end > item.start
+        ? interpolate(v.span, { start: clock(w.locale, item.start), end: clock(w.locale, item.end) })
+        : clock(w.locale, item.start);
+  return interpolate(v.block, { time, title: item.title });
+}
+
+/** The cards a stack shows: the first `max` until it is opened, then all of them. */
+export function stackWindow<T>(items: readonly T[], max: number, open: boolean): { shown: T[]; hidden: number } {
+  const shown = open ? [...items] : items.slice(0, Math.max(0, max));
+  return { shown, hidden: items.length - shown.length };
+}

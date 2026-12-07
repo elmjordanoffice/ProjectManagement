@@ -1,0 +1,138 @@
+/**
+ * Chains of who waits on whom (docs/design-system.md section 14.4, chains; docs/redesign.md section
+ * 2, from Holding others up): each item a 10-radius box with its owner's avatar, its name and date,
+ * joined by connectors in the reading direction. Chains that meet are drawn once with their
+ * starting points on top; the longest chain is ink at 1.5 and the rest muted at 1. A link that makes
+ * a date late is red, with "Late" on the item it delays. Down on a phone; across, wrapping, wider.
+ */
+import { View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { layoutChain, MARK, SIZES, STROKE, type ChainLinkInput, type Dir, type Drawing } from '@almodeer/charts';
+import { space } from '@almodeer/tokens';
+import { useTheme } from '../theme/ThemeProvider';
+import { Avatar, domProps, Text } from '../ui';
+import { Frame, LTR, ltrStyle } from './Frame';
+import { MarkTargets } from './Marks';
+import { chainItemName } from './names';
+
+export interface ChainItem {
+  id: string;
+  name: string;
+  owner: { name: string; color?: string };
+  /** Its date as the page shows it ("10 Mar"). */
+  date?: string | null;
+}
+
+const ITEM_HEIGHT = { down: 56, across: 72 } as const;
+
+function Box({ item, late, width, height }: { item: ChainItem; late: boolean; width: number; height: number }) {
+  const t = useTheme();
+  // The box sits in the drawing's left-to-right space; its own avatar and words follow the interface's direction.
+  return (
+    <View {...domProps({ dir: t.dir })} style={{ direction: t.dir, width, height, borderRadius: MARK.boxRadius, borderCurve: 'continuous', backgroundColor: t.c.fill, padding: space[2], flexDirection: 'row', gap: space[2], alignItems: 'center' }}>
+      <Avatar name={item.owner.name} color={item.owner.color} size={28} />
+      <View style={{ flex: 1 }}>
+        <Text variant="footnote" weight="600" numberOfLines={height > 60 ? 2 : 1} autoDirection>
+          {item.name}
+        </Text>
+        <View style={{ flexDirection: 'row', gap: space[1] }}>
+          <Text variant="caption" tone="mutedOnFill" numberOfLines={1} style={{ flexShrink: 1 }} autoDirection>
+            {item.date ? `${item.owner.name} · ${item.date}` : item.owner.name}
+          </Text>
+          {late ? (
+            <Text variant="caption" tone="danger">
+              {t.m.visuals.late}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function Drawn({
+  items,
+  links,
+  width,
+  drawing,
+  dir,
+  onItemPress,
+}: {
+  items: readonly ChainItem[];
+  links: readonly ChainLinkInput[];
+  width: number;
+  drawing: Drawing;
+  dir: Dir;
+  onItemPress?: (id: string) => void;
+}) {
+  const t = useTheme();
+  const down = drawing === 'phone';
+  const itemHeight = down ? ITEM_HEIGHT.down : ITEM_HEIGHT.across;
+  const layout = layoutChain({
+    ids: items.map((i) => i.id),
+    links,
+    width,
+    drawing: down ? 'down' : 'across',
+    itemWidth: down ? width : SIZES.chainItem[drawing === 'desktop' ? 'desktop' : 'tablet'],
+    itemHeight,
+    dir,
+  });
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const name = (id: string, late: boolean) => {
+    const item = byId.get(id)!;
+    return chainItemName({ m: t.m, locale: t.locale }, { name: item.name, owner: item.owner.name, date: item.date, late });
+  };
+  // Reading order: by step along the chain, starting points first.
+  const ordered = [...layout.nodes].sort((a, b) => a.level - b.level || a.y - b.y);
+  return (
+    <View {...LTR} style={[ltrStyle, { width, height: layout.height }]}>
+      <Svg width={width} height={layout.height} style={{ position: 'absolute' }}>
+        {layout.links.map((l) => (
+          <Path
+            key={`${l.from}-${l.to}`}
+            d={l.path}
+            fill="none"
+            stroke={l.late ? t.c.red : l.longest ? t.c.ink : t.c.inkMuted}
+            strokeWidth={l.longest || l.late ? STROKE.connectorLongest : STROKE.connector}
+          />
+        ))}
+      </Svg>
+      {layout.nodes.map((n) => (
+        <View
+          key={n.id}
+          accessible={!onItemPress}
+          aria-label={onItemPress ? undefined : name(n.id, n.late)}
+          style={{ position: 'absolute', start: n.x, top: n.y }}
+        >
+          <Box item={byId.get(n.id)!} late={n.late} width={n.width} height={n.height} />
+        </View>
+      ))}
+      {onItemPress ? (
+        <MarkTargets
+          marks={ordered.map((n) => ({ key: n.id, label: name(n.id, n.late), x: n.x, y: n.y, width: n.width, height: n.height, onPress: () => onItemPress(n.id) }))}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+export function AvatarChain({
+  items,
+  links,
+  title,
+  onItemPress,
+}: {
+  items: readonly ChainItem[];
+  /** `to` waits on `from`; a late link makes `to` late. */
+  links: readonly ChainLinkInput[];
+  /** The visual's title, which states the answer ("Two of yours hold up five others."). */
+  title: string;
+  onItemPress?: (id: string) => void;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <Frame name={title} group>
+      {(f) => <Drawn items={items} links={links} width={f.width} drawing={f.drawing} dir={f.dir} onItemPress={onItemPress} />}
+    </Frame>
+  );
+}

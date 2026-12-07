@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { View } from 'react-native';
-import { radius, space } from '@almodeer/tokens';
+import { corner, radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Press, type PressRef } from './Press';
 import { Text } from './Text';
@@ -40,7 +40,7 @@ export function RadioGroup<T extends string>({
       <Text variant="footnote" weight="600">
         {label}
       </Text>
-      <View role="radiogroup" aria-label={label} style={{ borderWidth: 1, borderColor: error ? t.c.redInk : t.c.controlLine, borderRadius: radius.s, overflow: 'hidden' }}>
+      <View role="radiogroup" aria-label={label} style={{ borderWidth: 1, borderColor: error ? t.c.redInk : t.c.controlLine, borderRadius: radius.s, ...corner, overflow: 'hidden' }}>
         {options.map((o, i) => {
           const selected = o.value === value;
           return (
