@@ -70,7 +70,7 @@ const SCREENS: Screen[] = [
     signedIn: false,
     looks: [EN, AR, DARK],
     ready: async (p, ar) => {
-      await h1(p, 'Sign in to Almodeer', 'تسجيل الدخول إلى المدير', ar);
+      await h1(p, 'Sign in to Almodeer', 'تسجيل الدخول إلى «المدير»', ar);
       await expect(p.getByRole('img').first()).toBeVisible();
     },
   },
@@ -113,7 +113,7 @@ const SCREENS: Screen[] = [
     ready: async (p, ar) => {
       await h1(p, 'Overview', 'نظرة عامة', ar);
       await expect(p.getByRole('list', { name: ar ? 'التزامات في خطر' : 'Commitments at risk' })).toBeVisible();
-      await expect(p.getByText(ar ? 'لا يراها أحد غيرك.' : 'Only you can see these.')).toBeVisible();
+      await expect(p.getByText(ar ? 'لا يراها أحد غيرك.' : 'Only you can see these.').first()).toBeVisible();
     },
   },
   {
@@ -158,7 +158,8 @@ const SCREENS: Screen[] = [
     looks: [EN],
     ready: async (p, ar) => {
       await h1(p, 'Commitments', 'الالتزامات', ar);
-      await expect(p.getByText(ar ? /يعطّل/ : /Holds up/).first()).toBeVisible();
+      // The chains open on what holds the most up (UX-56).
+      await expect(p.getByText(ar ? /يعطّل/ : /^Held up by/).first()).toBeVisible();
     },
   },
   {
@@ -245,7 +246,7 @@ test.beforeAll(async ({ browser }) => {
   await ensureReading(page.request);
   await preparePlanSet(page.request, { approve: ['charter'], challenge: ['scope'] });
   await page.goto('/overview');
-  await expect(page.getByText('Only you can see these.')).toBeVisible();
+  await expect(page.getByText('Only you can see these.').first()).toBeVisible();
   await ctx.close();
 });
 

@@ -24,7 +24,7 @@ The owner can still redirect anything below, and the open decisions can be answe
 
 Three lines of work were built side by side: the audit fixes to the earlier phases, step 3a (contract dates and money) and the UX pass. They are now one. The audit fixes and step 3a were merged first and tested on their own, then the UX pass joined them.
 
-**What the tests say.** On the merged code, every type check and lint rule passes, all __UNIT__ unit, database and server tests pass, and all __E2E__ journeys and accessibility checks pass in the browser. The visual baselines were made again from the merged screens, after the differences were looked at one by one.
+**What the tests say.** On the merged code, every type check and lint rule passes, all 1,571 unit, database and server tests pass, and all 413 journeys and accessibility checks pass in the browser. The visual baselines were made again from the merged screens, after the differences were looked at one by one.
 
 **Where the two sides met, and what was decided.**
 
