@@ -491,6 +491,11 @@ test('a section open for editing keeps what the manager typed when the co-manage
   const edit = page.getByRole('dialog', { name: 'Edit Summary' });
   const field = edit.getByLabel('Summary', { exact: true });
   await field.fill('The portal, built in two releases, as half a sentence');
+  // The warning arrives while the manager types, so it goes in a live region that is already there:
+  // a screen reader announces a change to one, not a region that appears along with its text.
+  const region = edit.getByRole('status');
+  await expect(region).toBeAttached();
+  await expect(region).toHaveText('');
 
   await asHana(request);
   const draft = (await planOf(request, 'scope')).version;
@@ -501,7 +506,7 @@ test('a section open for editing keeps what the manager typed when the co-manage
     'mutation',
   );
 
-  const notice = edit.getByText(/^Someone else saved this section while you were editing it\./);
+  const notice = region.getByText(/^Someone else saved this section while you were editing it\./);
   await expect(notice).toBeVisible();
   await expect(field).toHaveValue('The portal, built in two releases, as half a sentence');
   await edit.getByRole('button', { name: 'Start from the saved version' }).click();

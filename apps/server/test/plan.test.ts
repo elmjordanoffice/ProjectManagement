@@ -2,6 +2,7 @@
  * The Project plan and Tasks through the API, as the app uses them: reading the computed
  * schedule, editing it the way MS Project does, progress, comments, workload and live updates.
  */
+import net from 'node:net';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
@@ -10,6 +11,7 @@ import { roleUrl } from '../../../packages/db/scripts/env';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { createApp } from '../src/app';
 import { loadEnv } from '../src/env';
+import { PlanEvents } from '../src/live';
 import { baseEnv, client as clientFor, code, message, signIn as signInTo } from './helpers';
 
 let pools: { app: pg.Pool; auth: pg.Pool };
@@ -540,6 +542,64 @@ describe('live updates', () => {
       outage.mockRestore();
       await reader.cancel();
       await fast.events.stop();
+    }
+  });
+
+  /**
+   * A relay to the database that can stop passing anything on without closing a connection, as when
+   * a failover takes the database host away: neither end hears of it until it next needs an answer.
+   */
+  async function relay(target: URL) {
+    const pairs: [net.Socket, net.Socket][] = [];
+    const server = net.createServer((near) => {
+      const far = net.connect(Number(target.port || 5432), target.hostname);
+      pairs.push([near, far]);
+      near.on('error', () => undefined).pipe(far);
+      far.on('error', () => undefined).pipe(near);
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const url = new URL(target.href);
+    url.hostname = '127.0.0.1';
+    url.port = String((server.address() as net.AddressInfo).port);
+    return {
+      url: url.href,
+      /** Every connection open now goes silent both ways; new connections still get through. */
+      silence() {
+        for (const [near, far] of pairs) {
+          near.unpipe(far).pause();
+          far.unpipe(near).pause();
+        }
+      },
+      async close() {
+        for (const pair of pairs) for (const socket of pair) socket.destroy();
+        await new Promise((resolve) => server.close(resolve));
+      },
+    };
+  }
+
+  it('notices a listening connection that went silent without closing, listens on another, and tells open plans to fetch', async () => {
+    const database = await relay(new URL(baseEnv.DATABASE_URL));
+    const pool = createPool(database.url);
+    const hub = new PlanEvents(pool, { firstMs: 50, maxMs: 200 }, { everyMs: 200, timeoutMs: 300 });
+    const seen: string[] = [];
+    try {
+      await hub.subscribe(DEMO.org, DEMO.project, { userId: 'd', name: 'D' }, (event) => seen.push(event));
+      seen.length = 0;
+      // While the connection answers, being asked again and again does not make the server drop it.
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      expect(seen).not.toContain('plan');
+      database.silence();
+      // Nothing on the plan changed, but whatever did while the connection was silent never reached the server.
+      await expect.poll(() => seen.includes('plan'), { timeout: 10_000 }).toBe(true);
+      seen.length = 0;
+      const api = await as('layla');
+      const ux = await taskIn(api, 'ux');
+      await api.plan.updateTask.mutate({ taskId: ux.id, version: ux.version, notes: 'Checked after a silent failover' });
+      await expect.poll(() => seen.includes('plan'), { timeout: 5000 }).toBe(true);
+    } finally {
+      await hub.stop();
+      await database.close();
+      await pool.end();
     }
   });
 

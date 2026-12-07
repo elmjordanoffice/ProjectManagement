@@ -5,7 +5,7 @@
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { roleUrl } from "../scripts/env";
-import { planId } from "../seed/plan";
+import { TASKS, planId } from "../seed/plan";
 import {
   Conn,
   DEMO,
@@ -77,6 +77,32 @@ const versionOf = async (q: Query, task: string) =>
     (await q("select version from plan_task where id = $1", [task]))[0]!
       .version,
   );
+
+describe("the demo plan", () => {
+  // The server lists a task's owners by when they were assigned, then by id. The demo is seeded in
+  // one transaction, so the times must still differ, or the order falls to the random part of the
+  // ids and the plan, the tasks and the visual regression pictures change with every seeding.
+  it("lists each task's owners in the order the seed gives them, by assignment time alone", async () => {
+    const shared = TASKS.filter((t) => (t.who?.length ?? 0) > 1);
+    expect(shared.length).toBeGreaterThan(1);
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      for (const t of shared) {
+        const rows = await q(
+          "select person_id, created_at from task_assignment where task_id = $1 order by created_at, id",
+          [planId(t.key)],
+        );
+        expect([t.key, rows.map((r) => r.person_id)]).toEqual([
+          t.key,
+          t.who!.map((w) => DEMO.people[w]),
+        ]);
+        expect([
+          t.key,
+          new Set(rows.map((r) => (r.created_at as Date).getTime())).size,
+        ]).toEqual([t.key, rows.length]);
+      }
+    });
+  });
+});
 
 describe("who sees the plan", () => {
   it("the manager, co-manager, team and sponsor see all of it", async () => {

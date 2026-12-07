@@ -27,7 +27,9 @@ begin
   if not app.is_project_manager(v.project_id) then
     raise exception 'only the project manager approves plans' using errcode = '42501';
   end if;
-  -- Locked in the order drafting takes them, the plan and then its version, so neither waits on the other.
+  -- Locked in the order drafting takes them, the plan and then its version, so the two cannot
+  -- deadlock. Waiting here is the point: a new draft or an edit that holds either lock commits
+  -- first, and the row version checked below then shows whether the manager saw it.
   perform 1 from public.plan_document d where d.id = v.document_id for update;
   select pv.id, pv.org_id, pv.project_id, pv.document_id, pv.status, pv.version into v
   from public.plan_version pv where pv.id = p_version

@@ -161,6 +161,18 @@ describe('drafting a plan', () => {
     expect(matrix.rows.find((r) => r.activity === 'Release for testing')).toMatchObject({ origin: 'deputy', check: 'number_not_in_sources' });
   });
 
+  it('checks the reason for a deliverable’s row against that deliverable’s fact, even when Deputy cites nothing else', () => {
+    const matrix = applyDraft(
+      'responsibilities',
+      composePlan('responsibilities', brief, words, newId),
+      { rows: [{ deliverable: 'F3', activity: '', cells: [{ person: 'T1', letter: 'A' }], refs: [], why: 'Due on 2027-06-15, so Layla answers for it.' }] },
+      rendered,
+      newId,
+    ).content.sections.matrix as MatrixSection;
+    // The row is F3's, and F3 gives 2027-06-15.
+    expect(matrix.rows.find((r) => r.activity === 'Release for testing')).toMatchObject({ origin: 'deputy', why: 'Due on 2027-06-15, so Layla answers for it.', check: null, refs: [{ id: uuid(3) }] });
+  });
+
   it('names risk owners from the team, and leaves the owner blank when the number names no one', () => {
     const composed = composePlan('risks', brief, words, newId);
     const { content } = applyDraft(
@@ -260,6 +272,39 @@ describe('the second opinion', () => {
     // 2027-06-15 is in the plan Deputy reviewed; 3 and 5 are in neither the cited fact nor the plan.
     // F4 and F3 name the facts the point relies on, so they are not figures to check.
     expect(result.output.map((p) => p.unverified)).toEqual([['3', '5'], [], []]);
+  });
+
+  it('counts the plan’s dates only as whole dates, so their days and months vouch for no number on its own', async () => {
+    const composed = composePlan('scope', brief, words, newId);
+    const plan = renderPlan('scope', composed, rendered);
+    expect(plan).toContain('2027-06-15');
+    expect(plan).toContain('45 days after the start date');
+    const result = await challengePlan(
+      provider({
+        challenge_plan: () => ({
+          points: [
+            {
+              section: 'deliverables',
+              weakness: 'The review of the release for testing is not planned.',
+              why: 'Its test report is due on the 15th, and the client reviews it in 6 days.',
+              usually: '',
+              fix: 'Keep the release on 2027-06-15 and the design 45 days after the start date, and plan the review between them.',
+              refs: [],
+            },
+            { section: 'deliverables', weakness: 'The design review has no date.', why: 'Acceptance waits on it.', usually: '', fix: 'Agree the review for 1448-12-20هـ.', refs: [] },
+          ],
+        }),
+      }),
+      rendered,
+      'scope',
+      composed,
+      [],
+      settings,
+    );
+    // 15 and 6 are only the day and month of 2027-06-15, which the plan holds and the point writes too.
+    // That date, and the 45 the plan gives outside any date, are in the plan. A Hijri date is not
+    // read as a date, so its figures are checked as numbers.
+    expect(result.output.map((p) => p.unverified)).toEqual([['15', '6'], ['1448', '12', '20']]);
   });
 
   it('refuses a point about a section the plan does not have', async () => {

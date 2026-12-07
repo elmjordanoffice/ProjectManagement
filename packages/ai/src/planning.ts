@@ -8,11 +8,12 @@
  * with a short number (F3, A1, G2, T4, M1). Deputy cites by number; code checks that every number
  * exists and drops the ones that do not. An entry whose text or reason has a number or date that is
  * not in the sources it cites is marked for the manager to check, and a point of the second opinion
- * lists any number or date that neither its sources nor the reviewed plan contain. Sections that come
- * straight from the facts are composed by code (packages/domain/src/planCompose.ts), never by the model.
+ * lists any number or date that neither its sources nor the reviewed plan contain (the plan's dates
+ * count only as whole dates). Sections that come straight from the facts are composed by code
+ * (packages/domain/src/planCompose.ts), never by the model.
  */
 import { z } from 'zod';
-import { datesIn, numbersIn } from '@almodeer/documents';
+import { asciiDigits, datesIn, numbersIn } from '@almodeer/documents';
 import {
   ClientEmail,
   KickoffOutline,
@@ -286,6 +287,28 @@ Write in ${LANGUAGE_NAMES[language]}. Keep each entry short: a sentence or two. 
 const REFERENCE = /(?<![A-Za-z0-9_])[FAGTM][0-9٠-٩۰-۹]+(?![A-Za-z0-9_٠-٩۰-۹])/g;
 const withoutReferences = (text: string) => text.replace(REFERENCE, '');
 
+/**
+ * Shapes a date is written in with digits: ISO, day/month/year, and a day and a year around a
+ * month's name. datesIn decides which matches really are dates; the others are left alone.
+ */
+const DATE_SHAPE =
+  /(?<!\d)(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?\p{L}+(?:\s\p{L}+)?\.?,?\s+\d{4}|\p{L}+(?:\s\p{L}+)?\.?\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4})(?!\d)/gu;
+
+/**
+ * The numbers written in a text outside its dates: a date's day, month and year are not figures of
+ * their own. A date that datesIn does not read as Gregorian where it stands, such as one marked
+ * Hijri, stays as numbers, so its figures are still checked.
+ */
+function numbersOutsideDates(text: string): Set<string> {
+  const plain = asciiDigits(text);
+  const gregorian = datesIn(plain);
+  const isDate = (m: string) => {
+    const found = datesIn(m);
+    return found.size > 0 && [...found].every((d) => gregorian.has(d));
+  };
+  return numbersIn(plain.replace(DATE_SHAPE, (m) => (isDate(m) ? ' ' : m)));
+}
+
 /** Numbers and dates in a text that its sources do not contain. */
 function unsupported(texts: string[], sources: Source[]): boolean {
   const written = withoutReferences(texts.join('\n'));
@@ -440,10 +463,11 @@ export function applyDraft<K extends PlanKind>(kind: K, composed: PlanContent, o
     const rows: MatrixRow[] = matrix.rows.map((row) => {
       const number = rendered.factNumbers.get(factOf(row) ?? '');
       const index = rowsOut.findIndex((r, i) => !used.has(i) && number !== undefined && r.deliverable.trim().toUpperCase() === number);
-      if (index < 0) return row;
+      if (index < 0 || number === undefined) return row;
       used.add(index);
       const r = rowsOut[index]!;
-      const extra = b.base([], r.refs, r.why);
+      // The row stands for its deliverable's fact, so Deputy's reason is checked against that fact too.
+      const extra = b.base([], [number, ...r.refs], r.why);
       return { ...row, cells: lettersFor(r.cells), origin: 'deputy', why: extra.why, check: extra.check, refs: mergeRefs(row.refs, extra.refs) };
     });
     rowsOut.forEach((r, i) => {
@@ -632,8 +656,8 @@ export async function challengePlan(
       const usually = p.usually.trim() === '' ? null : clip(oneLine(p.usually), 1000);
       const fix = clip(oneLine(p.fix), 1000);
       // A point may quote the plan it reviews as well as the facts it cites.
-      const pool = [...resolved.sources.map((s) => s.text), plan].join('\n');
-      return { section: p.section, weakness, why, usually, fix, refs: resolved.refs, unverified: unverified([weakness, why, usually ?? '', fix], pool) };
+      const cited = resolved.sources.map((s) => s.text).join('\n');
+      return { section: p.section, weakness, why, usually, fix, refs: resolved.refs, unverified: unverified([weakness, why, usually ?? '', fix], cited, plan) };
     });
   return { output: points, usage: response.usage, model: response.model, replayed: response.replayed };
 }
@@ -643,16 +667,22 @@ const OutlineOut = z.object({
 });
 const EmailOut = z.object({ subject: z.string(), body: z.string().describe('The whole email, greeting to sign-off, as plain text.'), refs: Refs });
 
-/** Numbers and dates written in Deputy's text that the material it worked from does not contain, for the manager to check. */
-function unverified(texts: string[], material: string): string[] {
+/**
+ * Numbers and dates written in Deputy's text that the material it worked from does not contain, for
+ * the manager to check. `uncited` is material Deputy saw but does not cite for this text, such as the
+ * whole plan a second opinion reviews. Its dates count only as whole dates: a plan is full of them,
+ * and their days and months would otherwise vouch for almost any small number, so "by the 3rd" would
+ * pass in any plan with a date in March.
+ */
+function unverified(texts: string[], material: string, uncited = ''): string[] {
   const written = withoutReferences(texts.join('\n'));
   const pool = withoutReferences(material);
-  const known = numbersIn(pool);
-  const knownDates = datesIn(pool);
+  const wide = withoutReferences(uncited);
+  const known = new Set([...numbersIn(pool), ...numbersOutsideDates(wide)]);
+  const knownDates = new Set([...datesIn(pool), ...datesIn(wide)]);
   const out = new Set<string>();
   for (const d of datesIn(written)) if (!knownDates.has(d)) out.add(d);
-  const dateParts = new Set([...datesIn(written)].flatMap((d) => d.split('-').map((p) => String(Number(p)))));
-  for (const n of numbersIn(written)) if (!known.has(n) && !dateParts.has(n)) out.add(n);
+  for (const n of numbersOutsideDates(written)) if (!known.has(n)) out.add(n);
   return [...out].slice(0, 20);
 }
 

@@ -28,10 +28,10 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated, requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
-import { composeWords, confirmedFactCount, loadBrief, loadMilestones, newEntryId } from '../plans/brief';
+import { composeWords, confirmedFactCount, loadBrief, loadMilestones, milestonesOf, newEntryId } from '../plans/brief';
 import { mergeSectionEdit } from '../plans/edit';
 import { EXPORT_FORMATS, signExportLink } from '../plans/export';
-import { saveBaseline } from './plan';
+import { loadSnapshot, saveBaseline } from './plan';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const kindInput = z.enum(PLAN_KINDS);
@@ -447,9 +447,11 @@ export const plansRouter = router({
         if (v.kind === 'schedule') {
           // The version is locked now, so this is the content being approved.
           const approved = (await tx.execute<{ content: unknown }>(sql`select content from plan_version where id = ${v.id}`)).rows[0]!;
-          const milestones = await loadMilestones(tx, v.project_id, ctx.userId, ctx.config.ALMODEER_TODAY);
-          if (!scheduleMatchesPlan(parsePlanContent('schedule', approved.content), milestones)) throw bad('scheduleOutOfDate');
-          await saveBaseline(tx, ctx.orgId, v.project_id, ctx.userId, ctx.config.ALMODEER_TODAY);
+          // One reading of the Project plan serves both the check and the baseline, so a task edit
+          // committed between two readings cannot leave a baseline that differs from this schedule.
+          const snapshot = await loadSnapshot(tx, v.project_id, ctx.userId, ctx.config.ALMODEER_TODAY);
+          if (!scheduleMatchesPlan(parsePlanContent('schedule', approved.content), milestonesOf(snapshot))) throw bad('scheduleOutOfDate');
+          await saveBaseline(tx, ctx.orgId, v.project_id, ctx.userId, ctx.config.ALMODEER_TODAY, snapshot);
         }
         return { documentRowVersion };
       }),

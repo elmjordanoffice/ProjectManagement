@@ -41,10 +41,15 @@ const MONTH_DAY_YEAR = new RegExp(`(${MONTH_NAMES})\\.?\\s+(\\d{1,2})(?:st|nd|rd
 const NUMERIC_DMY = /(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/g;
 const ISO = /(\d{4})-(\d{2})-(\d{2})/g;
 /**
- * The Hijri mark that can follow a date, with or without a space: "هـ", "هجري" or "هجرية", or a
- * lone "ه". Unicode-aware, because `\b` does not see where an Arabic word ends.
+ * The Hijri mark that can follow a date, with or without a space: "هـ", "هجري" or "هجرية",
+ * "للهجرة", or a lone "ه". Unicode-aware, because `\b` does not see where an Arabic word ends.
  */
-const HIJRI_MARK = /^\s?(?:هـ|هجري|ه(?![\p{L}\p{M}]))/u;
+const HIJRI_MARK = /^\s?(?:هـ|هجري|للهجرة|ه(?![\p{L}\p{M}]))/u;
+/**
+ * Hijri years now in use are in the 1400s, and the contracts this app reads are not dated before
+ * 1900 in the Gregorian calendar. A date with an earlier year is a Hijri date, however it is written.
+ */
+const EARLIEST_GREGORIAN_YEAR = 1900;
 
 function iso(y: number, m: number, d: number): string | null {
   if (m < 1 || m > 12 || d < 1 || d > 31) return null;
@@ -59,7 +64,9 @@ function iso(y: number, m: number, d: number): string | null {
  * date is marked for confirmation rather than trusted.
  */
 export function datesIn(text: string): Set<string> {
-  const plain = asciiDigits(text).replace(/\s+/g, ' ');
+  // NFKC turns Arabic presentation forms, which some PDFs and fonts produce ("ﻫـ"), into the
+  // ordinary letters the month names and the Hijri mark are written with.
+  const plain = asciiDigits(text.normalize('NFKC')).replace(/\s+/g, ' ');
   const found = new Set<string>();
   // A date followed by a Hijri mark is a Hijri date in any of the forms below, so it is never read
   // as Gregorian, whichever way round it is written.
@@ -72,7 +79,11 @@ export function datesIn(text: string): Set<string> {
   return found;
 }
 
-/** Whether an ISO date appears in any of the texts. */
+/**
+ * Whether an ISO date appears in any of the texts. A date before 1900 never does: it is a Hijri date
+ * put where a Gregorian one belongs, whether or not the text marks it as Hijri.
+ */
 export function dateAppears(value: string, texts: string[]): boolean {
+  if (Number(value.slice(0, 4)) < EARLIEST_GREGORIAN_YEAR) return false;
   return texts.some((t) => datesIn(t).has(value));
 }

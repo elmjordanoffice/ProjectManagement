@@ -148,6 +148,7 @@ export async function seedPlan(
   ids: { org: string; project: string; createdBy: string; people: Record<Who, string>; users: Record<Account, string>; clientParty: string },
 ): Promise<void> {
   const positions = new Map<string | null, number>();
+  let assigned = 0;
   for (const t of TASKS) {
     // Positions leave gaps, as the server does, so a task can be added between two without moving others.
     const position = positions.get(t.parent) ?? 0;
@@ -175,12 +176,13 @@ export async function seedPlan(
       ],
     );
     for (const who of t.who ?? []) {
-      await client.query('insert into task_assignment (id, org_id, project_id, task_id, person_id) values (app.uuidv7(), $1, $2, $3, $4)', [
-        ids.org,
-        ids.project,
-        planId(t.key),
-        ids.people[who],
-      ]);
+      // Owners are listed in the order they were assigned. Every row here shares the transaction's
+      // now(), so each is set a millisecond after the one before: otherwise the order would fall to
+      // the random part of the ids and change each time the demo is seeded.
+      await client.query(
+        "insert into task_assignment (id, org_id, project_id, task_id, person_id, created_at) values (app.uuidv7(), $1, $2, $3, $4, now() + $5 * interval '1 millisecond')",
+        [ids.org, ids.project, planId(t.key), ids.people[who], assigned++],
+      );
     }
   }
   for (const [pred, succ, type, lag] of LINKS) {

@@ -97,8 +97,15 @@ describe('numbers and dates in quotes', () => {
     for (const text of ['في 1448-06-15هـ', 'في 1448-06-15 ه', 'في 1448-06-15ه.', 'في 1448-06-15 هجري']) {
       expect([text, datesIn(text)]).toEqual([text, new Set()]);
     }
+    // "Of the Hijra" written out, and the mark in the presentation forms some PDFs and fonts produce.
+    for (const text of ['في 15/06/1448 للهجرة', 'في 15/06/1448للهجرة', 'في 15/06/1448ﻫـ', 'في 1448-06-15 ﻩ']) {
+      expect([text, datesIn(text)]).toEqual([text, new Set()]);
+    }
     expect(dateAppears('1448-06-15', ['يبدأ التنفيذ في 15/06/1448ه'])).toBe(false);
     expect(dateAppears('1448-06-15', ['يبدأ التنفيذ في 1448-06-15ه'])).toBe(false);
+    // A Hijri year is never a Gregorian date, even where the text does not mark it.
+    expect(dateAppears('1448-06-15', ['يبدأ التنفيذ في 15/06/1448'])).toBe(false);
+    expect(dateAppears('1448-06-15', ['يبدأ التنفيذ في 1448-06-15 من التقويم الهجري'])).toBe(false);
     // A Gregorian date followed by a word that starts with the same letter is still read.
     expect(datesIn('في 15/06/2027 هذا التاريخ')).toEqual(new Set(['2027-06-15']));
     expect(datesIn('في 2027-06-15 هذا التاريخ')).toEqual(new Set(['2027-06-15']));

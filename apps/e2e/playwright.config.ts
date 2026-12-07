@@ -58,5 +58,21 @@ export default defineConfig({
     // Axe measures the settled page: entrance animations fade cards in, and text caught mid-fade reads as low contrast.
     { name: 'accessibility', testMatch: /accessibility\.spec\.ts/, use: { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
+    // Visual regression, run on its own so it sees the freshly seeded demo (`pnpm --filter @almodeer/e2e visual`).
+    // Chromium sees only the fonts the app bundles (fonts/fonts.conf) and smooths text without hinting
+    // or colour fringes, so a picture made on one Linux machine matches the same picture made on another.
+    {
+      name: 'visual',
+      testMatch: /visual\.spec\.ts/,
+      snapshotPathTemplate: '{testDir}/{testFilePath}-snapshots/{arg}-{platform}{ext}',
+      use: {
+        viewport: { width: 1440, height: 900 },
+        reducedMotion: 'reduce',
+        launchOptions: {
+          env: { ...process.env, LANG: process.env.LANG || 'C.UTF-8', FONTCONFIG_FILE: path.join(here, 'fonts/fonts.conf') },
+          args: ['--font-render-hinting=none', '--disable-lcd-text'],
+        },
+      },
+    },
   ],
 });

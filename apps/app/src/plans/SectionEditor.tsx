@@ -396,12 +396,17 @@ export function SectionEditor({
         </>
       }
     >
-      {error ? <Notice tone="warning">{error}</Notice> : null}
-      {changedElsewhere ? (
-        <Notice tone="warning" action={<Button label={t.m.plans.startFromSaved} size="small" onPress={() => startFrom(value)} />}>
-          {t.m.plans.sectionChangedElsewhere}
-        </Notice>
-      ) : null}
+      {/* A live region that is there from the start, so a screen reader announces a warning that
+          arrives while the manager is typing, such as the co-manager saving this section. While it
+          is empty, its negative margin takes back the sheet's gap, so the fields do not move down. */}
+      <View role="status" aria-live="polite" accessibilityLiveRegion="polite" style={{ gap: space[4], marginBottom: error || changedElsewhere ? 0 : -space[4] }}>
+        {error ? <Notice tone="warning">{error}</Notice> : null}
+        {changedElsewhere ? (
+          <Notice tone="warning" action={<Button label={t.m.plans.startFromSaved} size="small" onPress={() => startFrom(value)} />}>
+            {t.m.plans.sectionChangedElsewhere}
+          </Notice>
+        ) : null}
+      </View>
       {def && working && words ? (
         working.block === 'text' ? (
           <TextField label={words.title} value={working.text} onChangeText={(text) => setWorking({ ...working, text })} multiline maxLength={LIMITS.text} />

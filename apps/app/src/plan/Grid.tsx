@@ -17,8 +17,8 @@ import { radius, space } from '@almodeer/tokens';
 import { familyFor, useTheme } from '../theme/ThemeProvider';
 import { Avatar, Icon, IconButton, Press, Text, isWeb, useToast, web } from '../ui';
 import { CaretDownIcon, CaretRightIcon, ChatCircleIcon, DiamondIcon, PlusIcon, SidebarSimpleIcon } from '../ui/icons';
-import { incomingLinks, usePlanActions } from './actions';
-import type { PlanSnapshot, PlanTask } from './data';
+import { incomingLinks, usePlanActions, type PredecessorsEdit } from './actions';
+import { usePlan, type PlanSnapshot, type PlanTask } from './data';
 import { day, dayCompact, durationToFinish, parseDay, parseDuration, parsePercent } from './format';
 import { HEADER_HEIGHT, ROW_HEIGHT } from './scale';
 import { alpha } from './Timeline';
@@ -108,13 +108,10 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, collapse
   const t = useTheme();
   const actions = usePlanActions();
   const toast = useToast();
-  // The task, the links into it and the rows (row number to task id), as they were when the edit began.
-  const [editing, setEditing] = useState<{
-    column: ColumnKey;
-    base: PlanTask;
-    seen: ReturnType<typeof incomingLinks>;
-    rows: ReadonlyMap<number, string>;
-  } | null>(null);
+  // When the plan shown here was fetched: `snapshot` is that plan.
+  const { dataUpdatedAt } = usePlan();
+  // The task, the links into it and the rows, as they were when the edit began.
+  const [editing, setEditing] = useState<{ column: ColumnKey; base: PlanTask; began: PredecessorsEdit } | null>(null);
   const lastPress = useRef<{ key: string; at: number } | null>(null);
   const columns = columnsFor(width);
   const people = new Map(snapshot.people.map((p) => [p.id, p]));
@@ -142,7 +139,11 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, collapse
     if (!double) return;
     lastPress.current = null;
     if (canEditCell(task, column)) {
-      setEditing({ column, base: task, seen: incomingLinks(snapshot.links, task.id), rows: new Map(snapshot.tasks.map((x) => [x.row, x.id])) });
+      setEditing({
+        column,
+        base: task,
+        began: { links: incomingLinks(snapshot.links, task.id), rows: new Map(snapshot.tasks.map((x) => [x.row, x.id])), shownAt: dataUpdatedAt },
+      });
     } else onOpen(task.id);
   };
 
@@ -184,7 +185,7 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, collapse
         return;
       }
       case 'predecessors': {
-        const result = await actions.setPredecessors(task, value, edit.seen, edit.rows);
+        const result = await actions.setPredecessors(task, value, edit.began);
         if (!result.ok && result.message) bad(result.message);
         return;
       }

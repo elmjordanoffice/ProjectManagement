@@ -55,9 +55,12 @@ export async function loadSnapshot(tx: Tx, projectId: string, userId: string, pi
   return computePlan(data, todayIn(data.project.time_zone, pinnedToday)).snapshot;
 }
 
-/** Saves the plan's dates as they are now, so later slips are measured against them. */
-export async function saveBaseline(tx: Tx, orgId: string, projectId: string, userId: string, pinnedToday: string | undefined): Promise<Date> {
-  const snapshot = await loadSnapshot(tx, projectId, userId, pinnedToday);
+/**
+ * Saves the plan's dates as they are now, so later slips are measured against them. A caller that has
+ * just checked the plan passes the reading it checked, so the baseline holds the dates it saw.
+ */
+export async function saveBaseline(tx: Tx, orgId: string, projectId: string, userId: string, pinnedToday: string | undefined, checked?: PlanSnapshot): Promise<Date> {
+  const snapshot = checked ?? (await loadSnapshot(tx, projectId, userId, pinnedToday));
   const tasks = Object.fromEntries(snapshot.tasks.map((t) => [t.id, { start: t.start, finish: t.finish, duration: t.duration }]));
   const row = (
     await tx.execute<{ saved_at: Date }>(sql`insert into plan_baseline (id, org_id, project_id, saved_by, tasks)

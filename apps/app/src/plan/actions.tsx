@@ -8,6 +8,8 @@
  * A change to a task is saved against the version the person saw, so the server refuses it when
  * someone else changed the task since. The person's own earlier changes are not someone else's:
  * changes to one task go one at a time, and each is saved past the ones made here (see versions.ts).
+ * Replacing a task's people or the links into it works the same way, against the list the person
+ * saw rather than a version.
  */
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -19,13 +21,24 @@ import { useToast } from '../ui';
 import type { PlanLink, PlanSnapshot, PlanTask } from './data';
 import { readPredecessors } from './format';
 import { UndoHistory, type Ref, type UndoStep } from './undo';
-import { OwnChanges } from './versions';
+import { OwnChanges, OwnLists } from './versions';
 
 type ConstraintType = PlanTask['constraint']['type'];
 type LinkType = PlanLink['type'];
 type LagUnit = PlanLink['lagUnit'];
 type Status = PlanTask['status'];
 type IncomingLink = Pick<PlanLink, 'predecessorId' | 'type' | 'lag' | 'lagUnit'>;
+type Assignee = PlanTask['assignees'][number];
+
+/** What a predecessors cell holds on to from when its edit began. */
+export interface PredecessorsEdit {
+  /** The links into the task. */
+  links: IncomingLink[];
+  /** Row number to task id. */
+  rows: ReadonlyMap<number, string>;
+  /** When the plan on screen was fetched. */
+  shownAt: number;
+}
 
 export interface TaskPatch {
   name?: string;
@@ -59,19 +72,16 @@ export interface PlanActions {
   updateLink: (link: PlanLink, change: { type: LinkType; lag: number; lagUnit: LagUnit }) => Promise<boolean>;
   removeLink: (link: PlanLink) => Promise<boolean>;
   /**
-   * Sets a task's predecessors from MS Project notation. `rows` (row number to task id) and `seen`
-   * (the links into the task) are as they were when the edit began; the row numbers typed are read
-   * against `rows`, and nothing is saved when one of them holds another task now. The message is
-   * null when the refusal has already been shown.
+   * Sets a task's predecessors from MS Project notation, as of when the edit began: the row numbers
+   * typed are read against the rows then, and nothing is saved when one of them holds another task
+   * now. The message is null when the refusal has already been shown.
    */
-  setPredecessors: (
-    task: PlanTask,
-    text: string,
-    seen: IncomingLink[],
-    rows: ReadonlyMap<number, string>,
-  ) => Promise<{ ok: true } | { ok: false; message: string | null }>;
-  /** Sets who works on the task, replacing `task.assignees` as the person saw them. */
-  assign: (task: PlanTask, assignees: { personId: string; allocation: number }[]) => Promise<boolean>;
+  setPredecessors: (task: PlanTask, text: string, began: PredecessorsEdit) => Promise<{ ok: true } | { ok: false; message: string | null }>;
+  /**
+   * Puts a person on the task with an allocation, or takes them off with null, starting from
+   * `task.assignees` as the person saw them.
+   */
+  assign: (task: PlanTask, personId: string, allocation: number | null) => Promise<boolean>;
   setProgress: (task: PlanTask, change: { status?: Status; percent?: number }) => Promise<Saved | null>;
   saveBaseline: () => Promise<boolean>;
   setCalendar: (workingWeekdays: number[], holidays: string[]) => Promise<boolean>;
@@ -108,12 +118,16 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
   const scope = `${org.id}:${projectId}`;
   const [history] = useState(() => new UndoHistory());
   const [own] = useState(() => new OwnChanges());
+  const [people] = useState(() => new OwnLists<Assignee>((a) => `${a.personId}|${a.allocation}`));
+  const [predecessors] = useState(() => new OwnLists<IncomingLink>((l) => `${l.predecessorId}|${l.type}|${l.lag}|${l.lagUnit}`));
   history.enter(scope);
 
   const latest = useCallback(
     () => qc.getQueryData<PlanSnapshot>(trpc.plan.get.queryKey({ projectId })),
     [qc, trpc, projectId],
   );
+  // When the plan on screen was fetched.
+  const shownAt = useCallback(() => qc.getQueryState(trpc.plan.get.queryKey({ projectId }))?.dataUpdatedAt ?? 0, [qc, trpc, projectId]);
 
   const refresh = useCallback(async () => {
     // Commitments, people prompts and briefs are composed from the plan, so they change with it.
@@ -213,7 +227,11 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
       attempt(() =>
         own.inTurn(task.id, async () => {
           const from = own.rebase(task.id, task.version);
-          const was = from === task.version ? task : (latest()?.tasks.find((x) => x.id === task.id && x.version === from) ?? task);
+          // Saved past a change made here that the plan on screen does not show yet: the undo must put
+          // the task back as that change left it, so it is read from the server.
+          const at = (snapshot?: PlanSnapshot) => snapshot?.tasks.find((x) => x.id === task.id && x.version === from);
+          const was =
+            from === task.version ? task : (at(latest()) ?? at(await client.plan.get.query({ projectId })) ?? task);
           const result = await send(from);
           own.record(task.id, result.version);
           const made = step({ from, was, result });
@@ -362,31 +380,37 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
         return true;
       },
 
-      setPredecessors: async (task, text, seen, rows) => {
+      setPredecessors: async (task, text, began) => {
         const now = new Map((latest()?.tasks ?? []).map((x) => [x.row, x.id]));
-        const rowOf = new Map([...rows].map(([row, id]) => [id, row]));
-        const parsed = readPredecessors(text, rows, now);
+        const rowOf = new Map([...began.rows].map(([row, id]) => [id, row]));
+        const parsed = readPredecessors(text, began.rows, now);
         const messages = t.m.plan.predecessorErrors;
         if (!parsed.ok) {
           const { code, at } = parsed.error;
           return { ok: false, message: interpolate(code === 'moved' ? t.m.plan.rowsMoved : messages[code], { at }) };
         }
         const links = parsed.links.map((l) => ({ predecessorId: l.predecessorId, type: l.type, lag: l.lag.value, lagUnit: l.lag.unit }));
-        const result = await attempt(async () => {
-          const set = await client.plan.setPredecessors.mutate({ taskId: task.id, links, expected: seen });
-          if (set.ok) {
-            keep({
-              before: null,
-              after: null,
-              revert: async () => {
-                const back = await client.plan.setPredecessors.mutate({ taskId: task.id, links: seen, expected: links });
-                if (!back.ok) throw new UndoRefused();
-                return null;
-              },
-            });
-          }
-          return set;
-        });
+        const result = await attempt(() =>
+          own.inTurn(task.id, async () => {
+            // Past the links this app set since the plan on screen was fetched, which it may not show yet.
+            const expected = predecessors.rebase(task.id, began.links, began.shownAt);
+            const set = await client.plan.setPredecessors.mutate({ taskId: task.id, links, expected: [...expected] });
+            if (set.ok) {
+              predecessors.record(task.id, expected, links);
+              keep({
+                before: null,
+                after: null,
+                revert: async () => {
+                  const back = await client.plan.setPredecessors.mutate({ taskId: task.id, links: [...expected], expected: links });
+                  if (!back.ok) throw new UndoRefused();
+                  predecessors.record(task.id, links, expected);
+                  return null;
+                },
+              });
+            }
+            return set;
+          }),
+        );
         // Refused, and attempt has already said why.
         if (!result) return { ok: false, message: null };
         if (!result.ok) {
@@ -396,20 +420,30 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
         return { ok: true };
       },
 
-      assign: async (task, assignees) => {
-        const before = task.assignees;
-        const ok = await attempt(async () => {
-          const assigned = await client.plan.assign.mutate({ taskId: task.id, assignees, expected: before });
-          keep({
-            before: null,
-            after: null,
-            revert: async () => {
-              await client.plan.assign.mutate({ taskId: task.id, assignees: before, expected: assignees });
-              return null;
-            },
-          });
-          return assigned;
-        });
+      assign: async (task, personId, allocation) => {
+        const seen = task.assignees.map((a) => ({ personId: a.personId, allocation: a.allocation }));
+        const since = shownAt();
+        const ok = await attempt(() =>
+          own.inTurn(task.id, async () => {
+            // Past the people this app set since the plan on screen was fetched, which it may not show yet.
+            const before = people.rebase(task.id, seen, since);
+            const after = [...before.filter((a) => a.personId !== personId), ...(allocation === null ? [] : [{ personId, allocation }])];
+            // Already so, by a change made here a moment ago (a second click before the plan caught up).
+            if (people.same(before, after)) return true;
+            await client.plan.assign.mutate({ taskId: task.id, assignees: after, expected: [...before] });
+            people.record(task.id, before, after);
+            keep({
+              before: null,
+              after: null,
+              revert: async () => {
+                await client.plan.assign.mutate({ taskId: task.id, assignees: [...before], expected: after });
+                people.record(task.id, after, before);
+                return null;
+              },
+            });
+            return true;
+          }),
+        );
         return ok !== null;
       },
 
@@ -443,7 +477,7 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
 
       undo,
     };
-  }, [attempt, client, history, own, projectId, refresh, scope, latest, t, toast]);
+  }, [attempt, client, history, own, people, predecessors, projectId, refresh, scope, latest, shownAt, t, toast]);
 
   return <Ctx.Provider value={actions}>{children}</Ctx.Provider>;
 }

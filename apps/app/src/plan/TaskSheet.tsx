@@ -110,8 +110,9 @@ function SaveField<T>({
   live.current = { ...live.current, value, version, parse, onSave };
   // What the field held, and the task's version, when this edit began.
   const start = useRef<{ value: string; version: number } | null>(null);
-  // While a save is on its way, what it sends: an edit begun meanwhile starts from it.
-  const sending = useRef<{ value: string; version: number } | null>(null);
+  // While a save is on its way, what it sends (an edit begun meanwhile starts from it), and the
+  // keystroke count when it was sent.
+  const sending = useRef<{ value: string; version: number; mark: number } | null>(null);
   // The field was left (or Enter pressed) again while a save was on its way.
   const again = useRef(false);
   // Counts keystrokes, to tell whether the person typed while a save was on its way.
@@ -121,7 +122,10 @@ function SaveField<T>({
     setText(next);
   };
   useEffect(() => {
-    if (!focused.current) {
+    // Typed into while a save is on its way: the end of that save decides what the field shows, and
+    // the plan coming back with that save's value must not wipe the newer text first.
+    const typedSince = sending.current !== null && typed.current !== sending.current.mark;
+    if (!focused.current && !typedSince) {
       live.current.text = value;
       setText(value);
       setError(null);
@@ -152,8 +156,8 @@ function SaveField<T>({
     }
     setError(null);
     const sent = { value: now.text, version: edit.version };
-    sending.current = sent;
     const mark = typed.current;
+    sending.current = { ...sent, mark };
     let saved: Saved | null = null;
     try {
       saved = await now.onSave(parsed.value, now.value === edit.value ? now.version : edit.version);
@@ -180,7 +184,8 @@ function SaveField<T>({
       }}
       onFocus={() => {
         focused.current = true;
-        start.current = sending.current ?? start.current ?? { value: live.current.value, version: live.current.version };
+        const from = sending.current;
+        start.current = from ? { value: from.value, version: from.version } : (start.current ?? { value: live.current.value, version: live.current.version });
       }}
       onBlur={() => {
         focused.current = false;
@@ -597,11 +602,7 @@ function PeopleSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanT
   const people = snapshot.people;
   const shown = choosing ? people : people.filter((p) => assigned.has(p.id));
 
-  const setAllocation = (personId: string, allocation: number | null) => {
-    const next = task.assignees.filter((a) => a.personId !== personId);
-    if (allocation !== null) next.push({ personId, allocation });
-    void actions.assign(task, next);
-  };
+  const setAllocation = (personId: string, allocation: number | null) => void actions.assign(task, personId, allocation);
 
   if (task.summary) return null;
   return (

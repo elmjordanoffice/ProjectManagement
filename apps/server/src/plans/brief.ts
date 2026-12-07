@@ -24,6 +24,7 @@ import {
 } from '@almodeer/domain';
 import { formatMoney, formatPercent, interpolate, messages, pluralise, type Locale } from '@almodeer/i18n';
 import { loadSnapshot } from '../routers/plan';
+import type { PlanSnapshot } from '../plan/snapshot';
 
 /** Ids for entries inside a plan. */
 export const newEntryId = () => randomUUID();
@@ -65,10 +66,14 @@ export async function confirmedFactCount(tx: Tx, projectId: string): Promise<num
   return rows.rows[0]?.n ?? 0;
 }
 
-/** The Project plan's milestones as it schedules them now: each one's deadline and the date it is planned for. */
-export async function loadMilestones(tx: Tx, projectId: string, userId: string, pinnedToday: string | undefined): Promise<BriefMilestone[]> {
-  const snapshot = await loadSnapshot(tx, projectId, userId, pinnedToday);
+/** The milestones in a reading of the Project plan: each one's deadline and the date it is planned for. */
+export function milestonesOf(snapshot: PlanSnapshot): BriefMilestone[] {
   return snapshot.tasks.filter((t) => t.milestone).map((t) => ({ name: t.name, deadline: t.deadline, planned: t.finish }));
+}
+
+/** The Project plan's milestones as it schedules them now. */
+export async function loadMilestones(tx: Tx, projectId: string, userId: string, pinnedToday: string | undefined): Promise<BriefMilestone[]> {
+  return milestonesOf(await loadSnapshot(tx, projectId, userId, pinnedToday));
 }
 
 export async function loadBrief(tx: Tx, projectId: string, userId: string, language: Locale, pinnedToday: string | undefined): Promise<DeputyBrief> {

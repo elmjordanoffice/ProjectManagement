@@ -3,9 +3,10 @@
  * (migration 0004: org and project ids only); this hub listens on one dedicated connection and
  * tells each open plan to refetch. If that connection drops, the hub keeps trying to listen again
  * while anyone has a plan open, then tells every open plan to refetch, because changes made in the
- * meantime were never announced to it. Presence (who has the plan open) is shared between server
- * instances on `almodeer_presence`, so it is right however many servers run. Each browser's stream
- * is held open by holdOpen, which a database outage does not end either.
+ * meantime were never announced to it. A connection that stops answering counts as dropped, since a
+ * failover can take the database host away without closing it. Presence (who has the plan open) is
+ * shared between server instances on `almodeer_presence`, so it is right however many servers run.
+ * Each browser's stream is held open by holdOpen, which a database outage does not end either.
  */
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
@@ -73,16 +74,47 @@ export interface Reconnect {
 }
 const RECONNECT: Reconnect = { firstMs: 1_000, maxMs: 30_000 };
 
+/**
+ * How the hub makes sure its listening connection still works. That connection only receives, so
+ * when a failover takes the database host away without closing it, nothing is ever sent that could
+ * fail and the connection looks open for good. So every everyMs it is asked a question, and one that
+ * does not answer within timeoutMs is treated as dropped. The same failover leaves idle connections
+ * in the pool just as silent, so starting to listen on one is given up after timeoutMs too.
+ */
+export interface ListenerCheck {
+  everyMs: number;
+  timeoutMs: number;
+}
+const LISTENER_CHECK: ListenerCheck = { everyMs: 30_000, timeoutMs: 10_000 };
+
+type Listener = { client: pg.PoolClient; release: (destroy: boolean) => void };
+
+/** Runs the query, failing if the connection errors or does not answer within ms. */
+async function ask(client: pg.PoolClient, text: string, ms: number): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(`the database did not answer "${text}" within ${ms} ms`)), ms);
+  });
+  try {
+    await Promise.race([client.query(text), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const answers = (client: pg.PoolClient, text: string, ms: number): Promise<boolean> => ask(client, text, ms).then(() => true, () => false);
+
 export class PlanEvents {
   private readonly instance = randomUUID();
   private readonly subscribers = new Map<string, Set<Subscriber>>();
   /** project → instance → who it has open there, and when it said so. */
   private readonly remote = new Map<string, Map<string, { viewers: Viewer[]; at: number }>>();
   /** The listening connection, and how to hand it back to the pool exactly once. */
-  private listener: { client: pg.PoolClient; release: (destroy: boolean) => void } | null = null;
+  private listener: Listener | null = null;
   private connecting: Promise<void> | null = null;
   private timer: NodeJS.Timeout | null = null;
   private retry: NodeJS.Timeout | null = null;
+  private nextCheck: NodeJS.Timeout | null = null;
   private retryMs: number;
   /**
    * Set while the listening connection is down. Changes announced meanwhile never reached this
@@ -94,6 +126,7 @@ export class PlanEvents {
   constructor(
     private readonly pool: pg.Pool,
     private readonly reconnect: Reconnect = RECONNECT,
+    private readonly check: ListenerCheck = LISTENER_CHECK,
   ) {
     this.retryMs = reconnect.firstMs;
   }
@@ -111,7 +144,7 @@ export class PlanEvents {
     const client = await this.pool.connect();
     // A dropped connection can report more than one error, and the pool refuses a second release.
     let released = false;
-    const listener = {
+    const listener: Listener = {
       client,
       release: (destroy: boolean) => {
         if (released) return;
@@ -123,15 +156,11 @@ export class PlanEvents {
     client.on('error', (error: Error & { code?: string }) => {
       if (released) return;
       log('warn', 'live.connection_lost', { code: error.code });
-      listener.release(true);
-      if (this.listener !== listener) return;
-      this.listener = null;
-      this.missed = true;
-      this.scheduleRetry();
+      this.lose(listener);
     });
     try {
-      await client.query('listen almodeer_plan');
-      await client.query('listen almodeer_presence');
+      await ask(client, 'listen almodeer_plan', this.check.timeoutMs);
+      await ask(client, 'listen almodeer_presence', this.check.timeoutMs);
       // The connection can drop in the same read as the answer to LISTEN. Its error handler has then
       // already run and, with no listener yet, scheduled nothing, so this attempt counts as failed.
       if (released) throw new Error('the listening connection dropped while it was starting');
@@ -140,9 +169,17 @@ export class PlanEvents {
       listener.release(true);
       throw error;
     }
+    // stop() was called while this connection was starting to listen. It has already cleared the
+    // timers and only waits for this attempt to end, so the connection is closed here and no timer
+    // is started.
+    if (this.stopped) {
+      listener.release(true);
+      return;
+    }
     this.listener = listener;
     this.retryMs = this.reconnect.firstMs;
     this.timer ??= setInterval(() => this.tick(), ANNOUNCE_MS);
+    this.scheduleCheck(listener);
     if (this.missed) {
       this.missed = false;
       for (const [projectId, set] of this.subscribers) {
@@ -150,6 +187,36 @@ export class PlanEvents {
         this.announce(projectId);
       }
     }
+  }
+
+  /**
+   * Gives back a listening connection that dropped and, if it was the one in use, tries to listen
+   * again on another.
+   */
+  private lose(listener: Listener) {
+    listener.release(true);
+    if (this.listener !== listener) return;
+    this.listener = null;
+    this.missed = true;
+    if (this.nextCheck) clearTimeout(this.nextCheck);
+    this.nextCheck = null;
+    this.scheduleRetry();
+  }
+
+  /**
+   * Asks the listening connection to LISTEN on a channel it already listens on: a no-op that still
+   * needs an answer, and that keeps the connection showing as the listener in pg_stat_activity.
+   */
+  private scheduleCheck(listener: Listener) {
+    this.nextCheck = setTimeout(() => {
+      this.nextCheck = null;
+      void answers(listener.client, 'listen almodeer_presence', this.check.timeoutMs).then((ok) => {
+        if (this.stopped || this.listener !== listener) return;
+        if (ok) return this.scheduleCheck(listener);
+        log('warn', 'live.connection_silent', { timeoutMs: this.check.timeoutMs });
+        this.lose(listener);
+      });
+    }, this.check.everyMs);
   }
 
   /** Tries to listen again while anyone has a plan open, until the database answers. */
@@ -261,12 +328,16 @@ export class PlanEvents {
     this.timer = null;
     if (this.retry) clearTimeout(this.retry);
     this.retry = null;
+    if (this.nextCheck) clearTimeout(this.nextCheck);
+    this.nextCheck = null;
     await this.connecting?.catch(() => undefined);
     const listener = this.listener;
     this.listener = null;
     if (listener) {
-      await listener.client.query('unlisten *').catch(() => undefined);
-      listener.release(false);
+      // A connection that does not stop listening, or stays silent, is closed instead of going back
+      // to the pool still listening, and shutting down does not wait on it.
+      const stopped = await answers(listener.client, 'unlisten *', this.check.timeoutMs);
+      listener.release(!stopped);
     }
   }
 }

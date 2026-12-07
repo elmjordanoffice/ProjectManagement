@@ -33,7 +33,11 @@ const SCREENS: { path: string; title: { en: string; ar: string } }[] = [
 ];
 
 const SDD = 'Write the solution design document';
+/** Someone with no account yet, invited to the demo project, who opens the invitation link. */
+const INVITEE = 'invited.reader@example.test';
 let briefId = '';
+let passageId = '';
+let invitationId = '';
 
 // The review screens need Deputy's reading, and the plan screens a drafted plan set with an approved
 // charter, a second opinion on the scope and the kickoff drafts (hand-written answers, fixtures/).
@@ -51,6 +55,14 @@ test.beforeAll(async ({ browser }) => {
   briefId = (await trpc<{ id: string }>(page.request, 'briefs.create', { projectId: DEMO.project, with: 'client', partyId: client.id, meetsOn: '2027-03-15', language: 'en' }, 'mutation')).id;
   type Topic = { by: string; state?: string } | null;
   await expect.poll(async () => (await trpc<{ topic: Topic }>(page.request, 'briefs.get', { briefId }, 'query')).topic?.state, { timeout: 60_000, intervals: [500] }).not.toBe('working');
+  // A passage of the contract that Deputy cites, which the reader opens marked; and an invitation
+  // (kept from an earlier start of this block, as one address can be invited only once).
+  const contract = await trpc<{ passages: { id: string; clauseRef: string | null }[] }>(page.request, 'projects.document', { documentId: DEMO.contract }, 'query');
+  passageId = contract.passages.filter((p) => p.clauseRef)[3]!.id;
+  const open = await trpc<{ id: string; email: string }[]>(page.request, 'invitations.list', { projectId: DEMO.project }, 'query');
+  invitationId =
+    open.find((i) => i.email === INVITEE)?.id ??
+    (await trpc<{ id: string }>(page.request, 'invitations.create', { email: INVITEE, orgRole: 'member', projectId: DEMO.project, projectRole: 'team' }, 'mutation')).id;
   await ctx.close();
 });
 
@@ -109,6 +121,31 @@ for (const locale of ['en', 'ar'] as const) {
       test('a team member’s check-ins', async ({ page }) => {
         await signInAs(page, USERS.yousef.email, '/tasks?view=mine');
         await expect(page.getByRole('region', { name: locale === 'en' ? 'How sure are you?' : 'ما مدى ثقتك؟' })).toBeVisible();
+        await check(page);
+      });
+
+      test('the document reader, at a cited passage and with a search', async ({ page }) => {
+        await signInAs(page, USERS.layla.email, `/documents/${DEMO.contract}?passage=${passageId}`);
+        await expect(page.getByRole('heading', { level: 1, name: /Services agreement/ })).toBeVisible();
+        await expect(page.locator(`#passage-${passageId}`)).toBeInViewport();
+        await check(page);
+        await page.getByRole('searchbox', { name: locale === 'en' ? 'Find in this document' : 'البحث في هذا المستند' }).fill('acceptance');
+        await expect(page.getByRole('listitem').filter({ hasText: /acceptance/i }).first()).toBeVisible();
+        await check(page);
+      });
+
+      test('an invitation, from its link and as the only thing waiting', async ({ page }) => {
+        const title = locale === 'en' ? 'You’ve been invited' : 'لديك دعوة';
+        const accept = page.getByRole('button', { name: locale === 'en' ? 'Accept invitation' : 'قبول الدعوة' });
+        await signInAs(page, INVITEE, `/invite/${invitationId}`);
+        await expect(heading(page, title)).toBeVisible();
+        await expect(accept).toBeVisible();
+        await check(page);
+        // Someone with no organisation yet lands on their invitations, with the language and sign-out beside them.
+        await page.goto('/');
+        await expect(heading(page, title)).toBeVisible();
+        await expect(page.getByRole('button', { name: locale === 'en' ? 'Sign out' : 'تسجيل الخروج' })).toBeVisible();
+        await expect(accept).toBeVisible();
         await check(page);
       });
 

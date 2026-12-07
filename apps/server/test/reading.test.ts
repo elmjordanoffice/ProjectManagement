@@ -140,13 +140,28 @@ describe('uploading and parsing', () => {
     // The PM and the co-manager add it again at the same moment. The row is held until both are
     // waiting to bring it back, so they meet: the first brings it back, the second finds a duplicate.
     const hana = await signInTo(built.app, DEMO.users.hana.email);
+    let adding: Promise<Response[]> | undefined;
     await owner.query('begin');
-    await owner.query('select 1 from source_document where id = $1 for update', [id]);
-    const adding = Promise.all([upload(layla, fixture('contract-ar.pdf'), 'عقد.pdf'), upload(hana, fixture('contract-ar.pdf'), 'عقد.pdf')]);
-    const waiting = () =>
-      owner.query('select count(*)::int as n from pg_locks l join pg_stat_activity a on a.pid = l.pid where not l.granted and a.datname = current_database()');
-    while ((await waiting()).rows[0].n < 2) await new Promise((resolve) => setTimeout(resolve, 20));
-    await owner.query('commit');
+    try {
+      await owner.query('select 1 from source_document where id = $1 for update', [id]);
+      adding = Promise.all([upload(layla, fixture('contract-ar.pdf'), 'عقد.pdf'), upload(hana, fixture('contract-ar.pdf'), 'عقد.pdf')]);
+      const deadline = Date.now() + 10_000;
+      for (;;) {
+        // PostgreSQL reads the activity view once per transaction. Clearing that copy before each look
+        // lets it see an upload whose connection opened after the first look.
+        await owner.query('select pg_stat_clear_snapshot()');
+        const { rows } = await owner.query(
+          'select count(*)::int as n from pg_locks l join pg_stat_activity a on a.pid = l.pid where not l.granted and a.datname = current_database()',
+        );
+        if (rows[0].n >= 2) break;
+        if (Date.now() > deadline) throw new Error('The two uploads never both waited for the held row');
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    } finally {
+      // The transaction only holds the row. Ending it whatever happened lets the uploads finish, and a
+      // failure here cannot leave the row held for the tests that follow.
+      await owner.query('commit');
+    }
     const answers = await Promise.all((await adding).map(async (r) => ({ status: r.status, body: await r.json() })));
     const won = answers.findIndex((a) => a.status === 201);
     expect(answers[won]).toEqual({ status: 201, body: { id } });

@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page, type Route } from '@playwright/test';
 import { DEMO, USERS, heading, presetLook, setLanguage, signInAs, trpc } from './helpers';
 
 /**
@@ -30,12 +30,36 @@ interface Task {
   finish: string;
   status: string;
   percentComplete: number;
+  assignees: { personId: string; allocation: number }[];
+}
+
+interface IncomingLink {
+  predecessorId: string;
+  successorId: string;
+  type: string;
+  lag: number;
+  lagUnit: string;
 }
 
 /** A task of the demo plan as the server has it now, read as the person signed in on `request`. */
 async function taskNamed(request: APIRequestContext, name: string): Promise<Task> {
   const plan = await trpc<{ tasks: Task[] }>(request, 'plan.get', { projectId: DEMO.project }, 'query');
   return plan.tasks.find((t) => t.name === name)!;
+}
+
+/** The links into a task as the server has them now. */
+async function linksInto(request: APIRequestContext, taskId: string): Promise<IncomingLink[]> {
+  const plan = await trpc<{ links: IncomingLink[] }>(request, 'plan.get', { projectId: DEMO.project }, 'query');
+  return plan.links.filter((l) => l.successorId === taskId);
+}
+
+const CONFLICT = 'Someone changed this a moment ago. The plan now shows the latest.';
+
+/** Holds the answers to some requests until `open` is called, as a slow network would. */
+function gate() {
+  let open: () => void = () => undefined;
+  const opened = new Promise<void>((resolve) => (open = resolve));
+  return { opened, open };
 }
 
 /** Changes a task as a teammate would, elsewhere, and waits until the page has fetched the plan again. */
@@ -270,6 +294,185 @@ test('moving straight from one field of the task panel to the next saves both, w
   } finally {
     const task = await now();
     await trpc(page.request, 'plan.updateTask', { taskId: task.id, version: task.version, duration: original.duration, deadline: original.deadline }, 'mutation');
+  }
+});
+
+test('text typed while a save is on its way survives the plan coming back before that save answers', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/plan');
+  await page.getByRole('button', { name: `Open: ${SDD}` }).click();
+  const panel = page.getByRole('dialog', { name: SDD });
+  const duration = panel.getByRole('textbox', { name: 'Duration' });
+  await expect(duration).toHaveValue('15');
+  const original = await taskNamed(page.request, SDD);
+  // The save reaches the server at once but its answer is held, and so is the plan, until the person
+  // has typed more and left the field. The plan, fetched again on the server's word that the task
+  // changed, then comes back first, as it can on a slow connection.
+  const answer = gate();
+  const plan = gate();
+  await page.route(
+    (url) => url.pathname.includes('plan.updateTask'),
+    async (route) => {
+      const response = await route.fetch();
+      await answer.opened;
+      await route.fulfill({ response });
+    },
+  );
+  await page.route(
+    (url) => url.pathname.includes('plan.get'),
+    async (route) => {
+      await plan.opened;
+      await route.continue();
+    },
+  );
+  try {
+    await duration.fill('30');
+    await duration.press('Tab');
+    await expect.poll(async () => (await taskNamed(page.request, SDD)).duration).toBe(30);
+    await duration.click();
+    await duration.press('End');
+    await duration.pressSequentially('1');
+    await duration.press('Tab');
+    plan.open();
+    await expect(row(page, 7, SDD)).toContainText('Duration: 30d');
+    answer.open();
+    await expect.poll(async () => (await taskNamed(page.request, SDD)).duration).toBe(301);
+    await expect(duration).toHaveValue('301');
+    await expect(page.getByText(CONFLICT)).toHaveCount(0);
+  } finally {
+    answer.open();
+    plan.open();
+    const task = await taskNamed(page.request, SDD);
+    await trpc(page.request, 'plan.updateTask', { taskId: task.id, version: task.version, duration: original.duration }, 'mutation');
+  }
+});
+
+test('undoing a change made straight after another, before the plan caught up, puts back what the first left', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/plan');
+  // Slow saves, so the finish is saved before the plan shows the new length.
+  await page.route(
+    (url) => url.pathname.includes('plan.updateTask'),
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      await route.continue();
+    },
+  );
+  await page.getByRole('button', { name: `Open: ${SDD}` }).click();
+  const panel = page.getByRole('dialog', { name: SDD });
+  const duration = panel.getByRole('textbox', { name: 'Duration' });
+  const finish = panel.getByRole('textbox', { name: 'Finish' });
+  const original = await taskNamed(page.request, SDD);
+  const now = () => taskNamed(page.request, SDD);
+  try {
+    // 15 days, then 20, then a finish that makes it 15 again.
+    await duration.fill('20');
+    await finish.click();
+    await finish.fill(original.finish);
+    await finish.press('Tab');
+    await expect.poll(async () => (await now()).version).toBe(original.version + 2);
+    expect((await now()).duration).toBe(original.duration);
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+
+    // The finish is undone first, back to the 20 days the length change left, then the length.
+    const undo = page.getByRole('button', { name: 'Undo', exact: true }).first();
+    await undo.click();
+    await expect.poll(async () => (await now()).duration).toBe(20);
+    await undo.click();
+    await expect.poll(async () => (await now()).duration).toBe(original.duration);
+    expect((await now()).version).toBe(original.version + 4);
+  } finally {
+    const task = await now();
+    if (task.duration !== original.duration) {
+      await trpc(page.request, 'plan.updateTask', { taskId: task.id, version: task.version, duration: original.duration }, 'mutation');
+    }
+  }
+});
+
+test('two people added in the task panel one straight after the other are both kept, with no false conflict', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/plan');
+  // A slow answer, so the second person is added before the panel shows the first.
+  await page.route(
+    (url) => url.pathname.includes('plan.assign'),
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      await route.continue();
+    },
+  );
+  await page.getByRole('button', { name: `Open: ${SDD}` }).click();
+  const panel = page.getByRole('dialog', { name: SDD });
+  const original = await taskNamed(page.request, SDD);
+  const people = async () => (await taskNamed(page.request, SDD)).assignees.length;
+  try {
+    await panel.getByRole('button', { name: 'Assign people' }).click();
+    await panel.getByRole('button', { name: 'Add Tariq Habib' }).click();
+    await panel.getByRole('button', { name: 'Add Sami Odeh' }).click();
+    await expect(panel.getByRole('button', { name: 'Remove Tariq Habib' })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Remove Sami Odeh' })).toBeVisible();
+    await expect.poll(people).toBe(original.assignees.length + 2);
+    await expect(page.getByText(CONFLICT)).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+
+    // Undo takes them off again, the last added first.
+    const undo = page.getByRole('button', { name: 'Undo', exact: true }).first();
+    await undo.click();
+    await expect.poll(people).toBe(original.assignees.length + 1);
+    await undo.click();
+    await expect.poll(people).toBe(original.assignees.length);
+    await expect(page.getByText('That can no longer be undone: it has changed since.')).toHaveCount(0);
+  } finally {
+    const task = await taskNamed(page.request, SDD);
+    if (task.assignees.length !== original.assignees.length) {
+      await trpc(page.request, 'plan.assign', { taskId: task.id, assignees: original.assignees, expected: task.assignees }, 'mutation');
+    }
+  }
+});
+
+test('a predecessors cell opened again before the list shows its last change saves on top of it, with no false conflict', async ({ page }) => {
+  await wideGrid(page);
+  await signInAs(page, USERS.layla.email, '/plan');
+  const sdd = row(page, 7, SDD);
+  await expect(sdd).toContainText('Predecessors: 6SS+5d');
+  const cell = page.getByRole('textbox', { name: `Edit Predecessors of ${SDD}` });
+  const original = await taskNamed(page.request, SDD);
+  const before = await linksInto(page.request, original.id);
+  // The plan comes back slowly, so the list still shows the old links when the cell is opened again.
+  const slow = async (route: Route) => {
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    await route.continue();
+  };
+  const isPlan = (url: URL) => url.pathname.includes('plan.get');
+  await page.route(isPlan, slow);
+  try {
+    await sdd.getByText('6SS+5d').dblclick();
+    await cell.fill('6SS+5d,4');
+    await cell.press('Enter');
+    await expect.poll(async () => (await linksInto(page.request, original.id)).length).toBe(2);
+    await expect(sdd).toContainText('Predecessors: 6SS+5d');
+    await sdd.getByText('6SS+5d').dblclick();
+    await expect(cell).toHaveValue('6SS+5d');
+    await cell.fill('6FF+2d');
+    await cell.press('Enter');
+    await expect(sdd).toContainText('Predecessors: 6FF+2d');
+    await expect(page.getByText(CONFLICT)).toHaveCount(0);
+    await page.unroute(isPlan, slow);
+
+    // Undo puts back the two links, then the one the plan began with.
+    const types = async () => (await linksInto(page.request, original.id)).map((l) => l.type).sort();
+    const undo = page.getByRole('button', { name: 'Undo', exact: true }).first();
+    await undo.click();
+    await expect.poll(types).toEqual(['FS', 'SS']);
+    await undo.click();
+    await expect.poll(types).toEqual(['SS']);
+    await expect(sdd).toContainText('Predecessors: 6SS+5d');
+    await expect(page.getByText('That can no longer be undone: it has changed since.')).toHaveCount(0);
+  } finally {
+    await page.unroute(isPlan, slow);
+    const links = await linksInto(page.request, original.id);
+    if (links.length !== 1 || links[0]!.type !== 'SS') {
+      const bare = (list: IncomingLink[]) => list.map(({ predecessorId, type, lag, lagUnit }) => ({ predecessorId, type, lag, lagUnit }));
+      await trpc(page.request, 'plan.setPredecessors', { taskId: original.id, links: bare(before), expected: bare(links) }, 'mutation');
+    }
   }
 });
 

@@ -1,8 +1,10 @@
 /**
  * The live-updates hub when its database connection drops: it keeps trying to listen again while
  * anyone has a plan open, gives back every connection it cannot use, and once it listens again
- * tells every open plan to fetch, because changes made meanwhile were never announced to it. And a
- * browser's stream, which an access check the database cannot answer does not end.
+ * tells every open plan to fetch, because changes made meanwhile were never announced to it. A
+ * connection that stops answering, as when a failover takes the database host away without closing
+ * it, counts as dropped. And a browser's stream, which an access check the database cannot answer
+ * does not end.
  */
 import { EventEmitter } from 'node:events';
 import type pg from 'pg';
@@ -12,17 +14,27 @@ import { holdOpen, PlanEvents } from './live';
 const ORG = 'org-1';
 const PROJECT = 'project-1';
 
-type Trouble = 'none' | 'failListen' | 'dropWhileListening';
+type Trouble = 'none' | 'failListen' | 'dropWhileListening' | 'silent';
 
 class FakeClient extends EventEmitter {
   readonly released: boolean[] = [];
-  constructor(private readonly trouble: Trouble) {
+  readonly asked: string[] = [];
+  /** The database host is gone but the connection was never closed: nothing errors, and nothing is answered. */
+  silent = false;
+  constructor(
+    private readonly trouble: Trouble,
+    private readonly listening: Promise<void>,
+  ) {
     super();
+    this.silent = trouble === 'silent';
   }
   query(text: string): Promise<{ rows: [] }> {
+    this.asked.push(text);
+    if (this.silent) return new Promise(() => undefined);
     if (this.trouble === 'failListen' && text.startsWith('listen')) return Promise.reject(Object.assign(new Error('the database is starting up'), { code: '57P03' }));
     // The answer to LISTEN and the news that the connection dropped arrive in the same read.
     if (this.trouble === 'dropWhileListening' && text === 'listen almodeer_presence') this.emit('error', dropped());
+    if (text.startsWith('listen')) return this.listening.then(() => ({ rows: [] }));
     return Promise.resolve({ rows: [] });
   }
   release(destroy?: boolean): void {
@@ -40,6 +52,9 @@ class FakePool {
   refuse = 0;
   failListen = 0;
   dropWhileListening = 0;
+  silent = 0;
+  /** When the database answers LISTEN; at once unless a test holds it back. */
+  listening: Promise<void> = Promise.resolve();
   connect(): Promise<FakeClient> {
     if (this.refuse > 0) {
       this.refuse--;
@@ -52,8 +67,11 @@ class FakePool {
     } else if (this.dropWhileListening > 0) {
       this.dropWhileListening--;
       trouble = 'dropWhileListening';
+    } else if (this.silent > 0) {
+      this.silent--;
+      trouble = 'silent';
     }
-    const client = new FakeClient(trouble);
+    const client = new FakeClient(trouble, this.listening);
     this.clients.push(client);
     return Promise.resolve(client);
   }
@@ -67,6 +85,7 @@ const changed = (client: FakeClient) => client.emit('notification', { channel: '
 
 let hub: PlanEvents | undefined;
 afterEach(async () => {
+  vi.useRealTimers();
   await hub?.stop();
   hub = undefined;
   vi.restoreAllMocks();
@@ -145,6 +164,83 @@ describe('when the listening connection drops', () => {
     seen.length = 0;
     changed(pool.clients[2]!);
     expect(seen).toEqual(['plan']);
+  });
+});
+
+describe('when the listening connection stops answering', () => {
+  it('treats it as dropped, listens on another, and tells every open plan to fetch what it missed', async () => {
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const pool = new FakePool();
+    hub = new PlanEvents(pool as unknown as pg.Pool, { firstMs: 10, maxMs: 40 }, { everyMs: 20, timeoutMs: 30 });
+    const seen: string[] = [];
+    await hub.subscribe(ORG, PROJECT, { userId: 'a', name: 'A' }, (event) => seen.push(event));
+    const first = pool.clients[0]!;
+
+    // While it answers, it is checked again and again and kept.
+    await vi.waitFor(() => expect(first.asked.length).toBeGreaterThanOrEqual(5), { timeout: 3000, interval: 10 });
+    expect(pool.clients).toHaveLength(1);
+    expect(first.released).toEqual([]);
+
+    // A failover takes the database host away without closing the connection: no error ever comes.
+    seen.length = 0;
+    first.silent = true;
+    await vi.waitFor(() => expect(pool.clients).toHaveLength(2), { timeout: 3000, interval: 10 });
+    expect(first.released).toEqual([true]);
+    await vi.waitFor(() => expect(seen).toContain('plan'), { timeout: 3000, interval: 10 });
+
+    // And it listens again: the next change reaches the open plan.
+    seen.length = 0;
+    changed(pool.clients[1]!);
+    expect(seen).toEqual(['plan']);
+  });
+
+  it('gives up on a connection from the pool that is just as silent, and listens on the next', async () => {
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const pool = new FakePool();
+    hub = new PlanEvents(pool as unknown as pg.Pool, { firstMs: 10, maxMs: 40 }, { everyMs: 60_000, timeoutMs: 30 });
+    const seen: string[] = [];
+    await hub.subscribe(ORG, PROJECT, { userId: 'a', name: 'A' }, (event) => seen.push(event));
+    // The connection drops, and the first one the pool hands out next went silent in the same failover.
+    pool.silent = 1;
+    pool.clients[0]!.emit('error', dropped());
+    await vi.waitFor(() => expect(pool.clients).toHaveLength(3), { timeout: 3000, interval: 10 });
+    expect(pool.clients[1]!.asked).toEqual(['listen almodeer_plan']);
+    expect(pool.clients[1]!.released).toEqual([true]);
+    await vi.waitFor(() => expect(seen).toContain('plan'), { timeout: 3000, interval: 10 });
+    seen.length = 0;
+    changed(pool.clients[2]!);
+    expect(seen).toEqual(['plan']);
+  });
+
+  it('closes it when stopping instead of waiting on it or handing it back to the pool still listening', async () => {
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const pool = new FakePool();
+    hub = new PlanEvents(pool as unknown as pg.Pool, undefined, { everyMs: 60_000, timeoutMs: 30 });
+    await hub.subscribe(ORG, PROJECT, { userId: 'a', name: 'A' }, () => undefined);
+    pool.clients[0]!.silent = true;
+    await hub.stop();
+    expect(pool.clients[0]!.asked).toContain('unlisten *');
+    expect(pool.clients[0]!.released).toEqual([true]);
+  });
+});
+
+describe('stopping while the connection is still starting to listen', () => {
+  it('gives that connection back and leaves no timer running', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const pool = new FakePool();
+    let answer!: () => void;
+    pool.listening = new Promise((resolve) => {
+      answer = resolve;
+    });
+    hub = new PlanEvents(pool as unknown as pg.Pool);
+    const subscribed = hub.subscribe(ORG, PROJECT, { userId: 'a', name: 'A' }, () => undefined);
+    await vi.waitFor(() => expect(pool.clients).toHaveLength(1));
+    const stopped = hub.stop();
+    answer();
+    await stopped;
+    await subscribed;
+    expect(pool.clients[0]!.released).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 

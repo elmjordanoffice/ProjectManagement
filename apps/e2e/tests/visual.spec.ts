@@ -1,0 +1,264 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { USERS, ensureReading, preparePlanSet, presetLook, signInAs } from './helpers';
+
+/**
+ * Visual regression for the core screens: each is compared with the picture committed beside this
+ * file (visual.spec.ts-snapshots/), and any change fails the build. Run the "visual" project on its
+ * own (`pnpm --filter @almodeer/e2e visual`), so the screens show the freshly seeded demo with no
+ * other test's changes. After a deliberate change, look at the new pictures and commit them:
+ * `pnpm --filter @almodeer/e2e visual --update-snapshots`.
+ *
+ * What would change a picture without the app changing is held still:
+ * - the fonts: the project gives Chromium only the faces the app bundles (fonts/fonts.conf), and
+ *   each test waits for the app's own web fonts before it compares;
+ * - the date: the server's today is pinned (ALMODEER_TODAY), and the browser's clock starts at the
+ *   same day, as the Overview's greeting reads the hour;
+ * - motion: reduced motion is asked for, animations are stopped and the text caret is hidden;
+ * - the time zone and language of the browser (playwright.config.ts).
+ *
+ * The plans are the hand-written answers in fixtures/demo-plans.ts, served through the real
+ * drafting pipeline, as in the other browser tests.
+ */
+
+/** The moment the demo is set at: ALMODEER_TODAY in playwright.config.ts, mid-morning in Riyadh. */
+const NOW = new Date('2027-03-10T10:00:00+03:00');
+
+/**
+ * How far a picture may drift before it fails. A pixel counts as changed when its colour moves by
+ * more than 0.02 on pixelmatch's 0 to 1 scale (about five steps of grey out of 255), and a picture
+ * fails when more than 0.05% of its pixels change (648 at the desktop size). The same Chromium
+ * build on another processor can round soft shadows and blurred glass a step or two differently,
+ * and smooth a few glyph edges differently; that is all this absorbs. A colour token moved by a few
+ * steps, a moved element or a line of text that wraps differently changes far more, and fails.
+ */
+const TOLERANCE = { threshold: 0.02, maxDiffPixelRatio: 0.0005 } as const;
+
+const SIZES = {
+  desktop: { width: 1440, height: 900 },
+  phone: { width: 390, height: 844 },
+} as const;
+
+type Look = { size: keyof typeof SIZES; locale: 'en' | 'ar'; appearance: 'light' | 'dark' };
+
+const EN: Look = { size: 'desktop', locale: 'en', appearance: 'light' };
+const AR: Look = { size: 'desktop', locale: 'ar', appearance: 'light' };
+const DARK: Look = { size: 'desktop', locale: 'en', appearance: 'dark' };
+const PHONE: Look = { size: 'phone', locale: 'en', appearance: 'light' };
+
+type Screen = {
+  name: string;
+  path: string;
+  signedIn: boolean;
+  looks: Look[];
+  /** The page has drawn what the picture is of. */
+  ready: (page: Page, ar: boolean) => Promise<void>;
+  /** Text that differs from one run to the next by its nature, such as the moment a job ran. */
+  mask?: (page: Page) => Locator[];
+};
+
+const h1 = (page: Page, en: string, ar: string, isAr: boolean) => expect(page.getByRole('heading', { level: 1, name: isAr ? ar : en })).toBeVisible();
+
+const SDD = 'Write the solution design document';
+
+const SCREENS: Screen[] = [
+  {
+    name: 'sign-in',
+    path: '/sign-in',
+    signedIn: false,
+    looks: [EN, AR, DARK],
+    ready: async (p, ar) => {
+      await h1(p, 'Sign in to Almodeer', 'تسجيل الدخول إلى المدير', ar);
+      await expect(p.getByRole('img').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'plan',
+    path: '/plan',
+    signedIn: true,
+    looks: [EN, AR, DARK],
+    ready: async (p, ar) => {
+      await h1(p, 'Project plan', 'خطة المشروع', ar);
+      await expect(p.getByText(SDD).first()).toBeVisible();
+    },
+  },
+  {
+    name: 'tasks-mine',
+    path: '/tasks?view=mine',
+    signedIn: true,
+    looks: [EN, AR, DARK, PHONE],
+    ready: async (p, ar) => {
+      await h1(p, 'Tasks', 'المهام', ar);
+      await expect(p.getByText('Hand over and close the project').first()).toBeVisible();
+      await expect(p.getByRole('region', { name: ar ? 'ما يهم الآن' : 'What matters now' })).toBeVisible();
+    },
+  },
+  {
+    name: 'tasks-board',
+    path: '/tasks?view=board',
+    signedIn: true,
+    looks: [EN],
+    ready: async (p, ar) => {
+      await h1(p, 'Tasks', 'المهام', ar);
+      await expect(p.getByText(SDD).first()).toBeVisible();
+    },
+  },
+  {
+    name: 'overview',
+    path: '/overview',
+    signedIn: true,
+    looks: [EN, AR, DARK, PHONE],
+    ready: async (p, ar) => {
+      await h1(p, 'Overview', 'نظرة عامة', ar);
+      await expect(p.getByRole('list', { name: ar ? 'التزامات في خطر' : 'Commitments at risk' })).toBeVisible();
+      await expect(p.getByText(ar ? 'لا يراها أحد غيرك.' : 'Only you can see these.')).toBeVisible();
+    },
+  },
+  {
+    name: 'documents',
+    path: '/documents',
+    signedIn: true,
+    looks: [EN],
+    ready: async (p, ar) => {
+      await h1(p, 'Documents', 'المستندات', ar);
+      await expect(p.getByText('Contract · 4 pages · 38 passages')).toBeVisible();
+    },
+    // The day the reading ran: the day of the test run.
+    mask: (p) => [p.getByText(/^Read on /)],
+  },
+  {
+    name: 'plans',
+    path: '/plans',
+    signedIn: true,
+    looks: [EN],
+    ready: async (p, ar) => {
+      await h1(p, 'Charter and plans', 'الميثاق والخطط', ar);
+      await expect(p.locator('a[href="/plans/communication"]')).toBeVisible();
+    },
+    // The day the charter was approved: the day of the test run.
+    mask: (p) => [p.getByText(/^Approved on /)],
+  },
+  {
+    name: 'plan-charter',
+    path: '/plans/charter',
+    signedIn: true,
+    looks: [EN],
+    ready: async (p, ar) => {
+      await h1(p, 'Charter', 'ميثاق المشروع', ar);
+      await expect(p.getByRole('heading', { level: 2 }).first()).toBeVisible();
+    },
+    mask: (p) => [p.getByText(/^Approved on /)],
+  },
+  {
+    name: 'commitments',
+    path: '/commitments',
+    signedIn: true,
+    looks: [EN],
+    ready: async (p, ar) => {
+      await h1(p, 'Commitments', 'الالتزامات', ar);
+      await expect(p.getByText(ar ? /يعطّل/ : /Holds up/).first()).toBeVisible();
+    },
+  },
+  {
+    name: 'team',
+    path: '/team',
+    signedIn: true,
+    looks: [EN],
+    ready: async (p, ar) => {
+      await h1(p, 'Team', 'الفريق', ar);
+      await expect(p.getByText('Dana Yassin').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'stages',
+    path: '/stages',
+    signedIn: true,
+    looks: [EN],
+    ready: async (p, ar) => {
+      await h1(p, 'Stages', 'المراحل', ar);
+      await expect(p.getByText(ar ? /من \S+ جاهزة/ : /of \d+ ready/).first()).toBeVisible();
+    },
+  },
+];
+
+/** The faces the app loads itself (apps/app/app/_layout.tsx); every other face comes from fonts/fonts.conf. */
+const APP_FONTS = [
+  'IBMPlexSansArabic_400Regular',
+  'IBMPlexSansArabic_500Medium',
+  'IBMPlexSansArabic_600SemiBold',
+  'IBMPlexSansArabic_700Bold',
+  'Inter_600SemiBold',
+  'Inter_700Bold',
+];
+
+/**
+ * Every one of the app's web fonts that the page's text asks for has loaded. A face loads when text
+ * first uses it, so an English page never loads the Arabic ones; one that failed would leave the text
+ * in a fallback face, and the page would still pass its other checks.
+ */
+async function appFontsLoaded(page: Page) {
+  const notLoaded = () =>
+    page.evaluate(async (appFonts) => {
+      await document.fonts.ready;
+      const asked = new Set<string>();
+      for (const el of document.querySelectorAll('body *')) {
+        if (![...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())) continue;
+        for (const family of getComputedStyle(el).fontFamily.split(',')) asked.add(family.trim().replace(/["']/g, ''));
+      }
+      const loaded = new Set([...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/["']/g, '')));
+      return { asked: appFonts.filter((f) => asked.has(f)), missing: appFonts.filter((f) => asked.has(f) && !loaded.has(f)) };
+    }, APP_FONTS);
+  await expect.poll(async () => (await notLoaded()).missing).toEqual([]);
+  return (await notLoaded()).asked;
+}
+
+// The plan screens need a drafted plan set: the charter approved and the scope's second opinion
+// waiting for answers. The Overview is opened once, so the people prompts it records exist before
+// any picture is taken.
+test.beforeAll(async ({ browser }) => {
+  test.setTimeout(180_000);
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await presetLook(page, 'en', 'light');
+  await signInAs(page, USERS.layla.email, null);
+  await ensureReading(page.request);
+  await preparePlanSet(page.request, { approve: ['charter'], challenge: ['scope'] });
+  await page.goto('/overview');
+  await expect(page.getByText('Only you can see these.')).toBeVisible();
+  await ctx.close();
+});
+
+for (const screen of SCREENS) {
+  for (const look of screen.looks) {
+    const name = `${screen.name}-${look.size}-${look.locale}-${look.appearance}`;
+    test(name, async ({ browser }) => {
+      const ctx = await browser.newContext({
+        viewport: SIZES[look.size],
+        deviceScaleFactor: 1,
+        colorScheme: look.appearance,
+        hasTouch: look.size === 'phone',
+        isMobile: false,
+        reducedMotion: 'reduce',
+      });
+      const page = await ctx.newPage();
+      // The clock starts at NOW and runs on from there: animations read the time as it passes.
+      await page.clock.install({ time: NOW });
+      await presetLook(page, look.locale, look.appearance);
+      if (screen.signedIn) await signInAs(page, USERS.layla.email, screen.path);
+      else await page.goto(screen.path);
+      const ar = look.locale === 'ar';
+      await expect(page.locator('html')).toHaveAttribute('dir', ar ? 'rtl' : 'ltr');
+      await screen.ready(page, ar);
+      // An Arabic page is set in IBM Plex Sans Arabic throughout, so its regular weight is always among them.
+      const faces = await appFontsLoaded(page);
+      if (ar) expect(faces).toContain('IBMPlexSansArabic_400Regular');
+      await expect(page).toHaveScreenshot(`${name}.png`, {
+        ...TOLERANCE,
+        animations: 'disabled',
+        caret: 'hide',
+        mask: screen.mask?.(page),
+      });
+      await ctx.close();
+    });
+  }
+}
+
