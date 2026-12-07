@@ -164,8 +164,11 @@ export function ruleFromForm(form: RuleForm, base: { source: DueRuleSource; fact
       // An empty offset is not "on the day": the manager types 0 for that, so no number is assumed.
       const n = wholeNumber(form.offsetN, MAX_OFFSET);
       if (n === null) return { ok: false, problem: 'offset' };
-      if (!unit) return { ok: false, problem: 'unit' };
-      if (!direction) return { ok: false, problem: 'direction' };
+      // Zero days is the anchor's own day, whatever it would be counted in, so nothing is asked;
+      // calendar days keep that day exactly, even when it is not a working day.
+      const counted = n === 0 ? { unit: unit ?? 'calendar_days', direction: direction ?? 'after' } : { unit, direction };
+      if (!counted.unit) return { ok: false, problem: 'unit' };
+      if (!counted.direction) return { ok: false, problem: 'direction' };
       let anchor: RuleInput['anchor'];
       if (form.anchorKind === 'fact' && form.anchorFactId) anchor = { kind: 'fact', factId: form.anchorFactId };
       else if ((form.anchorKind === 'task_start' || form.anchorKind === 'task_finish') && form.anchorTaskId) anchor = { kind: form.anchorKind, taskId: form.anchorTaskId };
@@ -174,7 +177,7 @@ export function ruleFromForm(form: RuleForm, base: { source: DueRuleSource; fact
         if (!on) return { ok: false, problem: 'anchorDate' };
         anchor = { kind: 'date', on };
       } else return { ok: false, problem: 'anchor' };
-      return { ok: true, rule: { ...common, mode: 'once', anchor, offset: { n, unit, direction } } };
+      return { ok: true, rule: { ...common, mode: 'once', anchor, offset: { n, unit: counted.unit, direction: counted.direction } } };
     }
   }
 }

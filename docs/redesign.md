@@ -9,7 +9,7 @@ Most of what the owner asks for is already designed in `docs/design-system.md`. 
 | Area | Today | After the redesign |
 |---|---|---|
 | Accent (decision D13) | Primary actions are ink pills; orange marks Deputy alone (principle 4) | Almodeer orange #FF5F1A is the one accent: the main action's fill and the marker of the current place (the current space, tab and segment). Labels on orange are ink: #1D1D1F on #FF5F1A measures 5.53:1, which passes AA, while white measures 3.04:1, which fails. Deputy is told apart by its stone mark and its name, and keeps its glow edge, which nothing else carries |
-| Corners | Rounded corners at the token radii | The same radii, drawn continuous (squircle) where the platform can: `borderCurve: 'continuous'` on iOS and Android; on the web, the rounded corner stays, since browsers draw no continuous corner yet |
+| Corners | Rounded corners at the token radii | The same radii, drawn continuous (squircle) where the platform can: `borderCurve: 'continuous'`, which React Native draws on iOS only; on Android and the web, the rounded corner stays |
 | Elevation | Five levels (6.1) | Unchanged, applied strictly: content on level 0 or 1, controls that float on glass at level 2 or 3, and no shadow anywhere else |
 | Motion | Springs and the reveal (7) | Unchanged, plus three moves the owner names: a card opens into its page (the page grows from the card's place), a ring fills from its last value, and a marker slides along its track. Each falls back to a 150 ms cross-fade under reduced motion |
 | Navigation | A list of pages per role (8.5, "until step 3b") | The four spaces (8.1 to 8.3), built in the redesign rather than in step 3b: phone tab bar, tablet rail, desktop sidebar, every page within two taps. The registers and other new pages of step 3b come with step 3b |
@@ -70,6 +70,6 @@ The table in `docs/second-additions.md` section 5.2 names each screen's question
 
 ## 6. Limits
 
-- Real system glass and continuous corners on the web wait on the platforms: the native iPhone app (store gate) for the glass, and browser support for the corners.
+- Real system glass waits on the native iPhone app (store gate); continuous corners show on iOS only, until Android and the browsers draw them.
 - The visuals that need data not yet built (health, budget, forecast, agile) come with their steps, as the table in section 2 says.
 - Beauty is judged by the owner on the screenshots. The tests check alignment to the grid, contrast, touch size, motion settings and both languages.

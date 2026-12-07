@@ -504,7 +504,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
     await expectAccessible(look);
     await block.getByRole('button', { name: m.common.cancel, exact: true }).click();
     await block.getByRole('button', { name: m.acceptance.remove, exact: true }).click();
-    const removing = look.getByRole('dialog', { name: interpolate(m.acceptance.removeTitle, { task: M2 }) });
+    const removing = look.getByRole('dialog', { name: interpolate(m.acceptance.removeTitle, { task: isolate(M2) }) });
     await expect(removing.getByText(m.acceptance.removeBody)).toBeVisible();
     // Only the confirmation on top is modal; the task panel under it stops claiming to be.
     await expect(removing).toHaveAttribute('aria-modal', 'true');
@@ -699,7 +699,7 @@ test('the payment request in the Arabic interface, and shown in Arabic', async (
 test('the project manager prepares a payment request for an event, with the day it happened', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/commitments?view=dates');
   await page.getByRole('button', { name: 'Prepare the payment request: Signature' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Prepare the payment request for Signature' });
+  const sheet = page.getByRole('dialog', { name: `Prepare the payment request for ${isolate('Signature')}` });
   await expect(sheet.getByRole('button', { name: 'Prepare' })).toBeDisabled();
   await sheet.getByRole('textbox', { name: 'It happened on' }).fill('2027-03-11');
   await expect(sheet.getByText('That day hasn’t come yet. Enter a date no later than today.')).toBeVisible();

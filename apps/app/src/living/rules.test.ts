@@ -72,6 +72,15 @@ describe('the rule sent for confirming', () => {
     expect(ruleFromForm(repeats, base)).toEqual({ ok: false, problem: 'everyUnit' });
   });
 
+  it('asks nothing more for a date on the anchor’s own day: zero days is that day, counted in any unit', () => {
+    const onTheDay: RuleForm = { ...formFromRule({ mode: 'once' }, 'Production release'), owedBy: 'supplier', offsetN: '0', anchorKind: 'fact', anchorFactId: FACT };
+    const r = ruleFromForm(onTheDay, base);
+    expect(r.ok && r.rule).toMatchObject({ mode: 'once', offset: { n: 0, unit: 'calendar_days', direction: 'after' } });
+    // A unit or direction the manager did choose is kept.
+    const chosen = ruleFromForm({ ...onTheDay, unit: 'working_days', direction: 'before' }, base);
+    expect(chosen.ok && chosen.rule).toMatchObject({ offset: { n: 0, unit: 'working_days', direction: 'before' } });
+  });
+
   it('sends a duty with no date without a time limit', () => {
     const r = ruleFromForm(form({ mode: 'ongoing', offsetN: '9' }), base);
     expect(r.ok && r.rule).toMatchObject({ mode: 'ongoing', offset: null, anchor: null, factId: FACT, source: 'fact' });
