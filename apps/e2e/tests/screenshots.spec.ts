@@ -264,14 +264,8 @@ const SHOTS: Shot[] = [
     name: 'plan-task',
     signedIn: true,
     path: '/plan',
-    ready: async (p, ar) => {
-      await planReady(p, ar);
-      // A phone shows the outline, whose rows open the task; wider screens have an open button in the row.
-      const phone = (p.viewportSize()?.width ?? 0) < 600;
-      if (phone) await p.getByRole('button', { name: new RegExp(`^${SDD}`) }).click();
-      else await p.getByRole('button', { name: ar ? `فتح: ${SDD}` : `Open: ${SDD}` }).click();
-      await expect(p.getByRole('dialog', { name: SDD })).toBeVisible();
-    },
+    // The grid's open button where the grid shows, the outline's row on a phone or an upright tablet.
+    ready: (p, ar) => openTaskPanel(p, ar, SDD),
   },
   { name: 'plan-sponsor', signedIn: true, as: 'omar', path: '/plan', ready: (p, ar) => planReady(p, ar) },
   {

@@ -17,7 +17,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Avatar, Button, byText, EmptyState, ErrorState, PageHeader, PageSkeleton, Press, Segmented, Table, Tag, Text, useTableRoom, type TableColumn } from '../ui';
 import { ArrowRightIcon, BuildingsIcon, FunnelIcon, HandshakeIcon, LinkBreakIcon, UsersThreeIcon } from '../ui/icons';
 import { usePlan, usePlanLive, useSeesPlan } from '../plan/data';
-import { countOf, day, joinList, names } from '../plan/format';
+import { countOf, day, joinList, names, taskNames } from '../plan/format';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { AvatarChain } from '../visuals';
 import { DatesView } from '../living/DatesView';
@@ -26,7 +26,7 @@ import { PersonButton } from '../people/PersonSheet';
 import { FilterBar, filterChoices } from '../tasks/FilterBar';
 import { filterFacts, keeps, NO_FILTERS } from '../tasks/filters';
 import { useFilters } from '../tasks/useFilters';
-import { chainDrawing } from './chainDrawing';
+import { chainDrawing, chainSentence } from './chainDrawing';
 import { CheckIn } from './CheckIn';
 import { DetailLine } from './DetailLine';
 import { linksBetween, type LinkedRow, type RowLinks } from './party';
@@ -402,14 +402,6 @@ function Chains({ data }: { data: CommitmentsData }) {
   );
 }
 
-/** "Write the solution design document and UX design hold up 19 commitments." */
-function chainSentence(t: ReturnType<typeof useTheme>, chain: MergedChain, nameOf: (id: string) => string): string {
-  const roots = chain.roots.map((r) => nameOf(r.taskId));
-  return roots.length === 1
-    ? pluralise(t.locale, t.m.commitments.chainHoldsUp, chain.downstream, { name: roots[0]! })
-    : pluralise(t.locale, t.m.commitments.chainsHoldUp, chain.downstream, { names: joinList(t.locale, roots) });
-}
-
 /**
  * One chain: its sentence, then the commitments as avatars joined in the order they wait on one
  * another, each opening its commitment, and how many more wait further on.
@@ -420,7 +412,8 @@ function ChainCard({ chain, data, first }: { chain: MergedChain; data: Commitmen
   const index = new Map(data.commitments.map((c) => [c.taskId, c]));
   const people = new Map(data.people.map((p) => [p.id, p]));
   const drawing = chainDrawing(chain, index);
-  const sentence = chainSentence(t, chain, (id) => index.get(id)?.name ?? '');
+  const nameOf = (id: string) => index.get(id)?.name ?? '';
+  const sentence = chainSentence(t.locale, t.m, chain, nameOf);
   const items = drawing.ids.map((id) => {
     const c = index.get(id)!;
     return {
@@ -432,8 +425,9 @@ function ChainCard({ chain, data, first }: { chain: MergedChain; data: Commitmen
     };
   });
   return (
-    <Panel label={interpolate(t.m.commitments.chainLabel, { names: joinList(t.locale, chain.roots.map((r) => index.get(r.taskId)?.name ?? '')) })}>
-      <Text variant={first ? 'title2' : 'headline'} level={2} autoDirection style={{ marginBottom: space[2] }}>
+    <Panel label={interpolate(t.m.commitments.chainLabel, { names: taskNames(t.locale, chain.roots.map((r) => nameOf(r.taskId))) })}>
+      {/* The app's own sentence, in the interface's direction, whatever the language of the names in it. */}
+      <Text variant={first ? 'title2' : 'headline'} level={2} style={{ marginBottom: space[2] }}>
         {sentence}
       </Text>
       <AvatarChain items={items} links={drawing.links} title={sentence} onItemPress={(id) => sheet.open(id)} />

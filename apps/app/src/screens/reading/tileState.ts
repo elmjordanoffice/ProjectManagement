@@ -1,9 +1,11 @@
 /**
  * The state each document's thumbnail carries as a stone and a word (docs/redesign.md section 3,
  * Documents). The contract's thumbnail carries where Deputy's reading stands, for the managers who
- * see it: waiting, reading, stopped, facts to review or all reviewed, or not read yet. Every other
- * thumbnail says what is known of that file: being processed, refused, not shared, or how many of
- * the facts read from it are confirmed.
+ * see it: not read yet, waiting, reading or stopped. Once the reading is done, each thumbnail,
+ * the contract's too, counts the facts read from its own file, as the list does: how many wait for
+ * the managers' review, or how many are confirmed. The reading's count across every file is the
+ * reading panel's, not one file's. A file also says first when it is being processed, could not be
+ * read or is not shared with the reader.
  */
 import { formatNumber, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import type { StatusTone } from '../../ui/statusColours';
@@ -18,7 +20,6 @@ export interface TileDocument {
 export interface TileReading {
   canManage: boolean;
   run: { status: 'queued' | 'running' | 'succeeded' | 'failed' } | null;
-  counts: { proposed: number; confirmed: number; corrected: number; rejected: number } | null;
 }
 
 export interface TileState {
@@ -37,12 +38,10 @@ export function tileState(locale: Locale, m: Messages, doc: TileDocument, readin
     if (run.status === 'queued') return { word: m.reading.queued, tone: 'grey' };
     if (run.status === 'running') return { word: m.reading.running, tone: 'grey' };
     if (run.status === 'failed') return { word: m.reading.failedTitle, tone: 'red' };
-    const c = reading.counts;
-    if (c) {
-      if (c.proposed > 0) return { word: pluralise(locale, m.reading.toReview, c.proposed), tone: 'ink' };
-      return { word: pluralise(locale, m.reading.reviewed, c.confirmed + c.corrected + c.rejected), tone: 'green' };
-    }
   }
+  // The facts of this file still waiting for review: those neither confirmed, corrected nor rejected.
+  const waiting = doc.facts.total - doc.facts.confirmed;
+  if (reading?.canManage && waiting > 0) return { word: pluralise(locale, m.reading.toReview, waiting), tone: 'ink' };
   if (doc.facts.total > 0) {
     const word = pluralise(locale, m.documents.factsConfirmed, doc.facts.total, { confirmed: formatNumber(locale, doc.facts.confirmed) });
     return { word, tone: doc.facts.confirmed === doc.facts.total ? 'green' : 'grey' };

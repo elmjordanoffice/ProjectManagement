@@ -18,6 +18,7 @@ import {
   ErrorState,
   Icon,
   IconButton,
+  PageBack,
   PageHeader,
   PageSkeleton,
   Sheet,
@@ -28,7 +29,7 @@ import {
   useToast,
   type IconComponent,
 } from '../ui';
-import { ArrowDownIcon, ArrowLeftIcon, ArrowUpIcon, CopyIcon, EnvelopeSimpleIcon, LockSimpleIcon, PencilSimpleIcon, PlusIcon, PresentationIcon, TrashIcon } from '../ui/icons';
+import { ArrowDownIcon, ArrowUpIcon, CopyIcon, EnvelopeSimpleIcon, LockSimpleIcon, PencilSimpleIcon, PlusIcon, PresentationIcon, TrashIcon } from '../ui/icons';
 import { HandWrittenNote, Notice, RefChips } from './Bits';
 import { isRunning, newId, planErrorText, runErrorText, useKickoff, type KickoffDrafts } from './data';
 
@@ -291,11 +292,7 @@ export default function KickoffScreen() {
     }),
   );
 
-  const back = (
-    <View style={{ alignSelf: 'flex-start', marginBottom: space[2] }}>
-      <Button label={t.m.plans.title} icon={ArrowLeftIcon} iconDirectional variant="quiet" size="small" onPress={() => router.navigate('/plans')} />
-    </View>
-  );
+  const back = <PageBack label={t.m.plans.title} onPress={() => router.navigate('/plans')} style={{ marginBottom: space[2] }} />;
   const header = <PageHeader title={k.title} subtitle={k.intro} />;
 
   if (state.isPending) return <PageSkeleton rows={3} />;

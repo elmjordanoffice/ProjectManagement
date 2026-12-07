@@ -23,9 +23,12 @@ export function ExportCommitments() {
       onError: () => toast.error(t.m.transfer.failed),
     }),
   );
-  const exportNow = () => project && link.mutate({ projectId: project.id, language: t.locale });
-  // On a phone the export is a button in the navigation bar, as iOS places a screen's share action.
-  const inBar = useBarActions([{ key: 'export', label: t.m.transfer.exportCommitments, icon: DownloadSimpleIcon, onPress: exportNow }]);
+  // One export at a time: a press while the link is being prepared would start another.
+  const exportNow = () => {
+    if (project && !link.isPending) link.mutate({ projectId: project.id, language: t.locale });
+  };
+  // On a phone the export is a button in the navigation bar, as iOS places a screen's share action, and it shows the same wait.
+  const inBar = useBarActions([{ key: 'export', label: t.m.transfer.exportCommitments, icon: DownloadSimpleIcon, onPress: exportNow, busy: link.isPending }]);
   if (inBar) return null;
   return (
     <View style={{ alignItems: 'flex-start' }}>

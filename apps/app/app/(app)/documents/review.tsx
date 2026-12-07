@@ -12,8 +12,8 @@ import { FindingCard, QuestionCard, SettleSheet, type Finding, type Question } f
 import { ReadingPanel, useStartReading } from '../../../src/screens/reading/ReadingPanel';
 import { useSession } from '../../../src/state/session';
 import { useTheme } from '../../../src/theme/ThemeProvider';
-import { Button, Card, EmptyState, ErrorState, Icon, IconButton, PageHeader, PageSkeleton, Press, Segmented, Skeleton, Text, domProps, useToast } from '../../../src/ui';
-import { ArrowLeftIcon, CaretLeftIcon, CaretRightIcon, CheckCircleIcon, ListChecksIcon, LockSimpleIcon, QuestionIcon, WarningIcon } from '../../../src/ui/icons';
+import { Button, Card, EmptyState, ErrorState, Icon, IconButton, PageBack, PageHeader, PageSkeleton, Press, Segmented, Skeleton, Text, domProps, useToast } from '../../../src/ui';
+import { CaretLeftIcon, CaretRightIcon, CheckCircleIcon, ListChecksIcon, LockSimpleIcon, QuestionIcon, WarningIcon } from '../../../src/ui/icons';
 
 type Tab = 'facts' | 'issues' | 'questions';
 
@@ -209,9 +209,7 @@ export default function Review() {
     }),
   );
 
-  const back = (
-    <Button label={t.m.review.back} icon={ArrowLeftIcon} iconDirectional variant="quiet" size="small" onPress={() => router.navigate('/documents')} />
-  );
+  const back = <PageBack label={t.m.review.back} onPress={() => router.navigate('/documents')} />;
 
   if (state.isPending) return <PageSkeleton rows={4} />;
   if (!state.data) return <ErrorState onRetry={() => void state.refetch()} detail={state.error?.message} />;
@@ -271,7 +269,7 @@ export default function Review() {
     <View style={{ gap: space[2] }}>
       {back}
       <PageHeader
-        eyebrow={finished ? interpolate(t.m.reading.readOn, { date: formatDate(t.locale, finished, 'long', 'local') }) : t.m.reading.eyebrow}
+        {...(finished ? { fact: interpolate(t.m.reading.readOn, { date: formatDate(t.locale, finished, 'long', 'local') }) } : { eyebrow: t.m.reading.eyebrow })}
         title={t.m.review.title}
         subtitle={t.m.review.intro}
       />

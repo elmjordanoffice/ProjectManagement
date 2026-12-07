@@ -11,7 +11,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { formatPercent, interpolate, pluralise } from '@almodeer/i18n';
-import { radius, space } from '@almodeer/tokens';
+import { radius, shadow, space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
 import {
@@ -857,6 +857,12 @@ function DurationStepper({ task, effect }: { task: PlanTask; effect: (duration: 
   );
 }
 
+/**
+ * One of a few choices as a pill: quick add's phase and person, who a commitment is owed to, a
+ * brief's people, a rule's terms. Neutral, as the segmented control is: the chosen chip is raised
+ * in the selected fill with an edge and its label in ink, the others sit on the grey fill. Orange
+ * stays for the screen's one main action and the current place.
+ */
 export function Chip({
   label,
   selected,
@@ -880,11 +886,12 @@ export function Chip({
         justifyContent: 'center',
         borderRadius: radius.pill,
         borderWidth: 1,
-        borderColor: selected ? t.c.accent : t.c.line,
-        backgroundColor: selected ? t.c.accent : hovered ? t.c.fill : 'transparent',
+        borderColor: selected || hovered || t.prefs.moreContrast ? t.c.controlLine : 'transparent',
+        backgroundColor: selected ? t.c.selectedFill : t.c.fill,
+        boxShadow: selected ? shadow(1, t.appearance) : undefined,
       })}
     >
-      <Text variant="footnote" weight={selected ? '600' : '500'} tone={selected ? 'onAccent' : 'primary'}>
+      <Text variant="footnote" weight={selected ? '600' : '500'} tone="primary">
         {label}
       </Text>
     </Press>

@@ -22,13 +22,17 @@ import { CaretRightIcon } from '../ui/icons';
 
 type Tone = 'red' | 'amber' | 'green' | 'grey' | 'ink';
 
-/** One fact in the strip: a link when it opens a page, plain words when there is nothing to open. */
+/**
+ * One fact in the strip: a link when it opens a page, plain words when there is nothing to open. A
+ * fact is a sentence the app writes, so it runs in the interface's direction even when it opens with
+ * a task's English name on an Arabic page; the name itself is isolated inside it.
+ */
 function Fact({ label, tone, href, testID }: { label: string; tone?: Tone; href?: Href; testID?: string }) {
   const t = useTheme();
   const face = tone ? (
     <Status tone={tone} label={label} />
   ) : (
-    <Text variant="footnote" weight="500" tabular autoDirection>
+    <Text variant="footnote" weight="500" tabular>
       {label}
     </Text>
   );
@@ -62,14 +66,14 @@ function Fact({ label, tone, href, testID }: { label: string; tone?: Tone; href?
   );
 }
 
-/** A fact as a row on a phone: its stone, its words and, where it opens a page, a chevron. */
+/** A fact as a row on a phone: its stone, its words and, where it opens a page, a chevron. Its words run as `Fact`'s do. */
 function PhoneFact({ label, tone, href, testID }: { label: string; tone?: Tone; href?: Href; testID: string }) {
   const t = useTheme();
   const fill = tone ? { red: t.c.red, amber: t.c.amber, green: t.c.green, grey: t.c.controlLine, ink: t.c.ink }[tone] : null;
   const face = (
     <>
       {fill ? <View aria-hidden style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: fill, borderWidth: tone === 'amber' ? 1 : 0, borderColor: t.c.amberEdge }} /> : null}
-      <Text variant="body" tabular autoDirection style={{ flex: 1 }}>
+      <Text variant="body" tabular style={{ flex: 1 }}>
         {label}
       </Text>
       {href ? <Icon icon={CaretRightIcon} size={14} weight="bold" directional color={t.c.inkMuted} /> : null}

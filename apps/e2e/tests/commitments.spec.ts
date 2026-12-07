@@ -550,6 +550,44 @@ test('the team and a client each export the commitments they see as a spreadshee
   expect(client.bytes.equals(team.bytes)).toBe(false);
 });
 
+test('on a phone, Export to Excel in the bar shows that it is preparing the file, and a second tap starts no second export', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let asked = 0;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(
+    (url) => url.pathname.includes('transfer.commitmentsExportLink'),
+    async (route) => {
+      asked += 1;
+      await held;
+      await route.abort();
+    },
+  );
+  await signInAs(page, USERS.layla.email, '/commitments');
+  await expect(heading(page, 'Commitments')).toBeVisible();
+  const exportButton = page.getByRole('button', { name: 'Export to Excel' });
+  await exportButton.click();
+  await expect(exportButton).toHaveAttribute('aria-busy', 'true');
+  await exportButton.click({ force: true });
+  await expect.poll(() => asked).toBe(1);
+  release();
+  await expect(page.getByText('The file couldn’t be prepared. Try again.')).toBeVisible();
+  await expect(exportButton).not.toHaveAttribute('aria-busy', 'true');
+  expect(asked).toBe(1);
+});
+
+test('a chosen chip is neutral, raised as the chosen segment is, and never the orange of the main action', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/commitments?view=list');
+  await page.getByRole('button', { name: new RegExp(SDD) }).first().click();
+  const owedTo = page.getByRole('dialog', { name: SDD }).getByRole('radiogroup', { name: 'Owed to' });
+  const chips = owedTo.getByRole('radio');
+  await expect(owedTo.getByRole('radio', { checked: true })).toHaveCount(1);
+  const looks = await chips.evaluateAll((els) => els.map((el) => ({ chosen: el.getAttribute('aria-checked') === 'true', fill: getComputedStyle(el).backgroundColor })));
+  // White, the chosen segment's fill in the light appearance; the others sit on the grey fill.
+  expect(looks.filter((l) => l.chosen).map((l) => l.fill)).toEqual(['rgb(255, 255, 255)']);
+  for (const look of looks) expect(look.fill).not.toBe('rgb(255, 95, 26)');
+});
+
 test('a meeting brief prints and copies as text with Deputy’s coaching line, and without people prompts', async ({ page }) => {
   // The print dialog is replaced in every frame, so the test sees the page that would print.
   await page.addInitScript(() => {

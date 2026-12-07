@@ -16,8 +16,8 @@ import { canPrint, printHtml } from '../lib/print';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, ConfirmDialog, DeputyStone, EmptyState, ErrorState, IconButton, MenuItem, PageHeader, PageSkeleton, Popover, Press, Spinner, Status, Tag, Text, useToast, type PressRef } from '../ui';
-import { ArrowLeftIcon, ArrowsClockwiseIcon, CopyIcon, DotsThreeIcon, FileTextIcon, PrinterIcon, TrashIcon } from '../ui/icons';
+import { Button, Card, ConfirmDialog, DeputyStone, EmptyState, ErrorState, IconButton, MenuItem, PageBack, PageHeader, PageSkeleton, Popover, Press, Spinner, Status, Tag, Text, useToast, type PressRef } from '../ui';
+import { ArrowsClockwiseIcon, CopyIcon, DotsThreeIcon, FileTextIcon, PrinterIcon, TrashIcon } from '../ui/icons';
 import { usePlanLive } from '../plan/data';
 import { day, names } from '../plan/format';
 import { useTaskSheet } from '../plan/TaskSheet';
@@ -120,11 +120,9 @@ function BriefPage({ brief }: { brief: Brief }) {
 
   return (
     <View style={{ gap: space[5] }}>
-      <View style={{ alignItems: 'flex-start', marginBottom: -space[4] }}>
-        <Button label={t.m.nav.overview} variant="quiet" size="small" icon={ArrowLeftIcon} iconDirectional onPress={() => router.push('/overview')} />
-      </View>
+      <PageBack label={t.m.nav.overview} onPress={() => router.push('/overview')} style={{ marginBottom: -space[4] }} />
       <PageHeader
-        eyebrow={interpolate(t.m.brief.eyebrow, { date: day(t.locale, brief.meetsOn) })}
+        fact={interpolate(t.m.brief.eyebrow, { date: day(t.locale, brief.meetsOn) })}
         title={briefTitle(t.locale, t.m, brief)}
         subtitle={interpolate(t.m.brief.composed, { date: day(t.locale, brief.today) })}
         action={

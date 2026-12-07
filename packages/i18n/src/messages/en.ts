@@ -318,6 +318,8 @@ export const en = {
     trackOn: '{key} is planned for its contract date.',
     trackNext: 'The next milestone, {name}, is planned for {date}.',
     trackEmpty: 'Add a milestone to see the timeline.',
+    /** The same, for those who cannot add one. */
+    trackNone: 'No milestones yet.',
     /** The people who need the reader: those waiting on their stuck commitments and, for the project manager alone, the people prompts. */
     peopleTitle: plural({ one: '1 person needs you.', other: '{count} people need you.' }),
     waitsOnYou: 'Waits on you',
@@ -348,6 +350,8 @@ export const en = {
     now: 'Now',
     done: 'Done',
     ahead: 'Ahead',
+    /** Keeping on course, the band beneath the stages it runs alongside, when it is chosen. */
+    band: 'Runs alongside Planning and Delivering.',
     readyTitle: 'What a strong project manager has ready',
     readyNote: 'Almodeer checks the first two stages against the project itself, and from delivery on it checks the acceptance evidence and the payments claimed. The rest are confirmed by the project manager until Almodeer can see their evidence.',
     managementStageOf: 'Management stage {index} of {total}',

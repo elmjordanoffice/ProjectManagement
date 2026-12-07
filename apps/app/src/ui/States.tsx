@@ -1,12 +1,12 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import { Animated, Platform, View, type DimensionValue } from 'react-native';
+import { Animated, Platform, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
 import { cardShadow, corner, radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { useBarActions } from './BarActions';
 import { Description } from './Bits';
 import { Button } from './Button';
 import { Icon, type IconComponent } from './Icon';
-import { WarningIcon, WifiSlashIcon } from './icons';
+import { ArrowLeftIcon, WarningIcon, WifiSlashIcon } from './icons';
 import { Press } from './Press';
 import { PressLink } from './PressLink';
 import { Text } from './Text';
@@ -202,16 +202,32 @@ export interface MainAction {
 }
 
 /**
+ * The link back to the page a deeper page belongs to ("← Documents"), above its title on a tablet or
+ * a computer. A phone has none: its navigation bar carries the one back button (docs/redesign.md
+ * section 4.1).
+ */
+export function PageBack({ label, onPress, style }: { label: string; onPress: () => void; style?: StyleProp<ViewStyle> }) {
+  const t = useTheme();
+  if (t.layout === 'phone') return null;
+  return (
+    <View style={[{ alignItems: 'flex-start' }, style]}>
+      <Button label={label} variant="quiet" size="small" icon={ArrowLeftIcon} iconDirectional onPress={onPress} />
+    </View>
+  );
+}
+
+/**
  * A page's title row, in one of two styles (UX-62). A reading page has an eyebrow, the title large
  * in the display face and a line under it. A working page (the plan, Tasks, Commitments) is compact:
  * a smaller title, its line, and a count of what it holds ("34 tasks · 5 late"), so the work starts
  * higher. Either way the page's one main action (`main`) sits in the top corner at the end. On a
  * phone the title is the large title under the navigation bar, the main action is a button in that
  * bar, and the eyebrow and the line of purpose are left out, as an iOS screen has neither; a working
- * page's count stays, because it says what the page holds.
+ * page's count stays, because it says what the page holds, and so does a `fact`.
  */
 export function PageHeader({
   eyebrow,
+  fact,
   title,
   subtitle,
   action,
@@ -220,6 +236,12 @@ export function PageHeader({
   count,
 }: {
   eyebrow?: string;
+  /**
+   * In place of `eyebrow`, a short line that carries a fact about what the page shows: a meeting's
+   * date, when a document was sent, how many plans are approved. Wider screens show it as the
+   * eyebrow; a phone shows it under the large title (docs/redesign.md section 4.4).
+   */
+  fact?: string;
   title: string;
   subtitle?: string;
   /** Other buttons in the corner, such as a document's Download. */
@@ -231,6 +253,7 @@ export function PageHeader({
 }) {
   const t = useTheme();
   const phone = t.layout === 'phone';
+  const top = fact ?? eyebrow;
   // A page's heading names it in the document title too, so a document, a brief or a plan opened
   // in two tabs is told apart there as well as on screen.
   usePageTitle(title);
@@ -246,10 +269,15 @@ export function PageHeader({
       }}
     >
       <View style={{ flex: phone ? undefined : 1, gap: compact ? space[1] : space[2] }}>
-        {eyebrow && !phone ? <Eyebrow>{eyebrow}</Eyebrow> : null}
+        {top && !phone ? <Eyebrow>{top}</Eyebrow> : null}
         <Text variant={phone ? 'largeTitle' : compact ? 'title1' : 'display'} level={1} display={!phone} autoDirection>
           {title}
         </Text>
+        {fact && phone ? (
+          <Text variant="footnote" tone="muted" tabular>
+            {fact}
+          </Text>
+        ) : null}
         {subtitle && !phone ? (
           <Text variant={compact ? 'body' : 'headline'} weight="400" tone="muted" style={{ maxWidth: 640 }}>
             {subtitle}

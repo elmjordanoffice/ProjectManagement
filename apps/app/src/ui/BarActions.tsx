@@ -20,6 +20,8 @@ export interface BarAction {
   icon?: IconComponent;
   onPress?: () => void;
   menu?: BarChoice[];
+  /** Still doing what its last press started, such as preparing an export: it shows a spinner and takes no press until done. */
+  busy?: boolean;
 }
 
 /**
@@ -39,7 +41,7 @@ export function useBarActions(actions: BarAction[] | null): boolean {
   const latest = useRef(actions);
   latest.current = actions;
   // What the bar shows: each button's name and its menu. A button keeps its icon for as long as it keeps its key.
-  const shown = actions?.map((a) => [a.key, a.label, a.menu?.map((c) => `${c.key}:${c.label}:${c.checked ? 1 : 0}`).join(',') ?? ''].join('|')).join(';') ?? null;
+  const shown = actions?.map((a) => [a.key, a.label, a.busy ? 'busy' : '', a.menu?.map((c) => `${c.key}:${c.label}:${c.checked ? 1 : 0}`).join(',') ?? ''].join('|')).join(';') ?? null;
   useLayoutEffect(() => {
     if (!set || shown === null || !latest.current) return;
     const find = (key: string) => latest.current?.find((a) => a.key === key);
@@ -49,6 +51,7 @@ export function useBarActions(actions: BarAction[] | null): boolean {
         key: a.key,
         label: a.label,
         icon: a.icon,
+        busy: a.busy,
         onPress: a.onPress ? () => find(a.key)?.onPress?.() : undefined,
         menu: a.menu?.map((c) => ({ ...c, onPress: () => find(a.key)?.menu?.find((x) => x.key === c.key)?.onPress() })),
       })),

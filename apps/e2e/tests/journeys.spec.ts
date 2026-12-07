@@ -438,6 +438,65 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   await expect(heading(page, 'Team')).toBeVisible();
 });
 
+test('on a phone, a deeper page has one back button, in the bar, keeps the facts its title needs, and Team reads out the word on a person’s tag', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signInAs(page, USERS.layla.email, null);
+  await setLanguage(page.request, 'en');
+  const backs = page.getByRole('link', { name: /^Back to / });
+  // A document goes back to Documents from the bar alone, and says under its title what kind of file it is.
+  await page.goto(`/documents/${DEMO.contract}`);
+  await expect(heading(page, /^Services agreement/)).toBeVisible();
+  await expect(backs).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'Back to Documents', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Documents', exact: true })).toHaveCount(0);
+  await expect(page.getByText(/^Contract · \d+ pages · \d+ passages$/)).toBeVisible();
+  // Charter and plans: how many are approved.
+  await page.goto('/plans');
+  await expect(heading(page, 'Charter and plans')).toBeVisible();
+  await expect(page.getByText(/^\d+ of 7 approved$/)).toBeVisible();
+  // Team: the tag at a row's end is read with the row, once.
+  await page.goto('/team');
+  await expect(heading(page, 'Team')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Sarab Systems' }).getByRole('button', { name: USERS.layla.name, exact: true })).toHaveAccessibleDescription(/ You$/);
+  await expect(page.getByRole('list', { name: 'Qamar Health Cluster' }).getByRole('button', { name: 'Khalid Mansour', exact: true })).toHaveAccessibleDescription(/ No account yet$/);
+  // A party: its kind and headcount under its name, and the bar's back button to Team as its only one.
+  await page.getByRole('link', { name: 'Qamar Health Cluster', exact: true }).click();
+  await expect(heading(page, 'Qamar Health Cluster')).toBeVisible();
+  await expect(page.getByText(/^Client · \d+ people$/)).toBeVisible();
+  await expect(backs).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'Back to Team', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Team', exact: true })).toHaveCount(0);
+});
+
+test('in Arabic, a sentence the app writes runs right to left even when it opens with an English task name', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signInAs(page, USERS.layla.email, null);
+  await setLanguage(page.request, 'ar');
+  /** The direction a line is laid out in, as the browser resolved it. */
+  const direction = (line: Locator) => line.evaluate((el) => getComputedStyle(el).direction);
+  try {
+    await page.goto('/overview');
+    await expect(heading(page, 'اليوم')).toBeVisible();
+    // The Next step: «Solution design accepted» من مسؤوليتك…
+    const step = page.getByTestId('next-step');
+    await expect(step).toHaveText(/^«\u2068Solution design accepted\u2069» من مسؤوليتك/);
+    await expect(step).toHaveAttribute('dir', 'rtl');
+    expect(await direction(step)).toBe('rtl');
+    // The key date in the status list, which opens with the milestone's name.
+    const key = page.getByTestId('status-key-date').getByText(/^«/);
+    await expect(key).toHaveAttribute('dir', 'rtl');
+    expect(await direction(key)).toBe('rtl');
+    // A task card's line of what it waits for.
+    await page.goto('/tasks?view=mine');
+    const waits = page.getByText(/تنتظر «/).first();
+    await expect(waits).toBeVisible();
+    await expect(waits).toHaveAttribute('dir', 'rtl');
+    expect(await direction(waits)).toBe('rtl');
+  } finally {
+    await setLanguage(page.request, 'en');
+  }
+});
+
 test('on a tablet, the rail names each space under its icon, and the row under the toolbar holds the space’s pages', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await signInAs(page, USERS.layla.email, '/team');

@@ -85,7 +85,7 @@ export function TaskTable({
               </Text>
             </Press>
             {!task.ready && task.status !== 'done' && waiting.length > 0 ? (
-              <Text variant="footnote" tone="muted" numberOfLines={1} autoDirection>
+              <Text variant="footnote" tone="muted" numberOfLines={1}>
                 {interpolate(t.m.tasks.waitingFor, { names: taskNames(t.locale, waiting) })}
               </Text>
             ) : null}
@@ -99,7 +99,7 @@ export function TaskTable({
       width: 150,
       compare: (a, b) => text(who(a), who(b)),
       cell: (task) => (
-        <Text variant="footnote" numberOfLines={2} autoDirection>
+        <Text variant="footnote" numberOfLines={2}>
           {who(task)}
         </Text>
       ),

@@ -59,6 +59,14 @@ export function milestoneName(w: Words, mark: { name: string; date: string; stat
   return interpolate(template, { name: mark.name, date: mark.date });
 }
 
+/**
+ * The milestone track's title while the Schedule has no milestone: those who edit the Schedule are
+ * asked to add one; everyone else, who cannot, reads that there is none yet.
+ */
+export function milestoneTrackEmpty(w: Words, canAdd: boolean): string {
+  return canAdd ? w.m.todayScreen.trackEmpty : w.m.todayScreen.trackNone;
+}
+
 export function milestoneSummary(w: Words, done: number, total: number, next?: { name: string; date: string } | null): string {
   const v = w.m.visuals.milestones;
   const count = pluralise(w.locale, v.summary, total, { done: n(w, done) });

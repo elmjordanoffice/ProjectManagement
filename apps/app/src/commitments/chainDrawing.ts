@@ -6,6 +6,8 @@
  * late work into work it makes late is the one drawn red.
  */
 import type { MergedChain, RiskReason } from '@almodeer/domain';
+import { pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { taskName, taskNames } from '../plan/format';
 
 export interface ChainSource {
   taskId: string;
@@ -55,4 +57,15 @@ export function chainDrawing(chain: MergedChain, index: ReadonlyMap<string, Chai
   steps.forEach(add);
   steps.slice(1).forEach((id, i) => join(steps[i]!, id));
   return { ids, links, late: new Set(ids.filter((id) => dateLate(index.get(id)!))) };
+}
+
+/**
+ * The chain's sentence: "Write the solution design document and UX design hold up 19 commitments."
+ * The names are task names, quoted and isolated on an Arabic page (docs/design-system.md section 11).
+ */
+export function chainSentence(locale: Locale, m: Messages, chain: MergedChain, nameOf: (id: string) => string): string {
+  const roots = chain.roots.map((r) => nameOf(r.taskId));
+  return roots.length === 1
+    ? pluralise(locale, m.commitments.chainHoldsUp, chain.downstream, { name: taskName(locale, roots[0]!) })
+    : pluralise(locale, m.commitments.chainsHoldUp, chain.downstream, { names: taskNames(locale, roots) });
 }

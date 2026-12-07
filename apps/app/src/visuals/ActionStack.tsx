@@ -14,6 +14,12 @@ import { stackWindow } from './names';
 export interface ActionCard {
   key: string;
   title: string;
+  /**
+   * The title is words a person typed, such as a task's name, whose direction is not known: it takes
+   * its direction from its first letter. A sentence the app writes runs in the interface's direction,
+   * even when it opens with an English name on an Arabic page (docs/design-system.md section 11).
+   */
+  userTitle?: boolean;
   /** A line above the title: what kind of thing this is, or whose. */
   eyebrow?: string;
   detail?: string;
@@ -65,7 +71,7 @@ function ActionCardView({ card, primary }: { card: ActionCard; primary: boolean 
           {card.eyebrow}
         </Text>
       ) : null}
-      <Text variant="headline" autoDirection testID={card.testID}>
+      <Text variant="headline" autoDirection={card.userTitle} testID={card.testID}>
         {card.title}
       </Text>
       {card.detail ? (

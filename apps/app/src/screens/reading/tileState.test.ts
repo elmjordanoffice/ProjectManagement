@@ -3,23 +3,33 @@ import { ar, en } from '@almodeer/i18n';
 import { tileState, type TileDocument, type TileReading } from './tileState';
 
 const contract: TileDocument = { kind: 'contract', status: 'parsed', access: 'content', facts: { total: 0, confirmed: 0 } };
-const reading = (run: TileReading['run'], counts: TileReading['counts'] = null): TileReading => ({ canManage: true, run, counts });
+const reading = (run: TileReading['run']): TileReading => ({ canManage: true, run });
 
 describe('the state on a document’s thumbnail', () => {
   it('puts where Deputy’s reading stands on the contract, for the managers', () => {
     expect(tileState('en', en, contract, reading(null), true)).toEqual({ word: 'Not read yet', tone: 'grey' });
     expect(tileState('en', en, contract, reading({ status: 'running' }), true)).toEqual({ word: 'Reading the documents', tone: 'grey' });
     expect(tileState('en', en, contract, reading({ status: 'failed' }), true)).toEqual({ word: 'The reading stopped', tone: 'red' });
-    const read = reading({ status: 'succeeded' }, { proposed: 12, confirmed: 3, corrected: 1, rejected: 0 });
-    expect(tileState('en', en, contract, read, true)).toEqual({ word: '12 facts to review', tone: 'ink' });
-    const reviewed = reading({ status: 'succeeded' }, { proposed: 0, confirmed: 14, corrected: 1, rejected: 1 });
-    expect(tileState('en', en, contract, reviewed, true)).toEqual({ word: '16 facts reviewed', tone: 'green' });
     expect(tileState('ar', ar, contract, reading(null), true)!.word).toBe(ar.documents.notRead);
+  });
+
+  it('counts each file’s own facts once the reading is done, never the whole reading’s', () => {
+    // The reading found 33 facts: 27 in the contract and 6 in Annex B.
+    const read = reading({ status: 'succeeded' });
+    const ownContract = { ...contract, facts: { total: 27, confirmed: 0 } };
+    const annex: TileDocument = { ...contract, kind: 'annex', facts: { total: 6, confirmed: 0 } };
+    expect(tileState('en', en, ownContract, read, true)).toEqual({ word: '27 facts to review', tone: 'ink' });
+    expect(tileState('en', en, annex, read, false)).toEqual({ word: '6 facts to review', tone: 'ink' });
+    // Partly reviewed: what is left of this file, not of the reading.
+    expect(tileState('en', en, { ...contract, facts: { total: 27, confirmed: 3 } }, read, true)).toEqual({ word: '24 facts to review', tone: 'ink' });
+    // All reviewed: the same words as the file's row in the list.
+    expect(tileState('en', en, { ...contract, facts: { total: 27, confirmed: 27 } }, read, true)).toEqual({ word: '27 of 27 facts confirmed', tone: 'green' });
+    expect(tileState('en', en, { ...annex, facts: { total: 5, confirmed: 5 } }, read, false)).toEqual({ word: '5 of 5 facts confirmed', tone: 'green' });
   });
 
   it('gives every other file what is known of it, and the contract the same for those who do not manage the reading', () => {
     const facts = { ...contract, facts: { total: 12, confirmed: 3 } };
-    expect(tileState('en', en, facts, { canManage: false, run: null, counts: null }, true)).toEqual({ word: '3 of 12 facts confirmed', tone: 'grey' });
+    expect(tileState('en', en, facts, { canManage: false, run: null }, true)).toEqual({ word: '3 of 12 facts confirmed', tone: 'grey' });
     expect(tileState('en', en, { ...facts, kind: 'annex', facts: { total: 2, confirmed: 2 } }, reading(null), false)).toEqual({ word: '2 of 2 facts confirmed', tone: 'green' });
     expect(tileState('en', en, { ...contract, kind: 'annex' }, reading(null), false)).toBeNull();
   });

@@ -170,7 +170,7 @@ export default function PlansScreen() {
   const anyDrafted = missing.length < PLAN_KINDS.length;
   const header = (main?: MainAction) => (
     <PageHeader
-      eyebrow={interpolate(t.m.plans.approvedCount, { approved: formatNumber(t.locale, approved), total: formatNumber(t.locale, PLAN_KINDS.length) })}
+      fact={interpolate(t.m.plans.approvedCount, { approved: formatNumber(t.locale, approved), total: formatNumber(t.locale, PLAN_KINDS.length) })}
       title={t.m.plans.title}
       // The charter is counted apart from the other plans, so the count is of the plans after it.
       subtitle={pluralise(t.locale, data.canApprove ? t.m.plans.subtitle : t.m.plans.subtitleOther, PLAN_KINDS.length - 1)}

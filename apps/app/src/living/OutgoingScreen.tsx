@@ -29,6 +29,7 @@ import {
   IconButton,
   MenuItem,
   MenuSection,
+  PageBack,
   PageHeader,
   PageSkeleton,
   Popover,
@@ -44,7 +45,7 @@ import {
   type IconComponent,
   type PressRef,
 } from '../ui';
-import { ArrowLeftIcon, ArrowsClockwiseIcon, CopyIcon, DotsThreeIcon, DownloadSimpleIcon, PencilSimpleIcon, SealCheckIcon, TrashIcon } from '../ui/icons';
+import { ArrowsClockwiseIcon, CopyIcon, DotsThreeIcon, DownloadSimpleIcon, PencilSimpleIcon, SealCheckIcon, TrashIcon } from '../ui/icons';
 import { dayProblemText, livingErrorText, useRefreshLiving, type ManagerPage, type OutgoingPage } from './data';
 import { MarkSentSheet } from './MarkSentSheet';
 import { methodOptions } from './PaymentEventSheet';
@@ -67,11 +68,7 @@ export default function OutgoingScreen() {
     trpc.outgoing.get.queryOptions({ projectId: project?.id ?? '', id: id ?? '', language: language ?? undefined }, { enabled: !!project && !!id, placeholderData: (prev) => prev }),
   );
   const manager = page.data?.view === 'manager';
-  const back = (
-    <View style={{ flexDirection: 'row', marginBottom: space[3] }}>
-      <Button label={t.m.outgoing.back} variant="quiet" size="small" icon={ArrowLeftIcon} iconDirectional onPress={() => router.push(manager ? '/documents?view=outgoing' : '/documents?view=sent')} />
-    </View>
-  );
+  const back = <PageBack label={t.m.outgoing.back} onPress={() => router.push(manager ? '/documents?view=outgoing' : '/documents?view=sent')} style={{ marginBottom: space[3] }} />;
   if (page.isPending) return <PageSkeleton rows={4} />;
   if (!page.data) {
     return (
@@ -90,7 +87,7 @@ export default function OutgoingScreen() {
         <ManagerDocument page={p} language={shownLanguage} onLanguage={setLanguage} />
       ) : (
         <>
-          <PageHeader eyebrow={p.sentOn ? interpolate(t.m.outgoing.sentOn, { date: fullDay(t.locale, p.sentOn) }) : t.m.outgoing.statuses.sent} title={p.title} />
+          <PageHeader fact={p.sentOn ? interpolate(t.m.outgoing.sentOn, { date: fullDay(t.locale, p.sentOn) }) : t.m.outgoing.statuses.sent} title={p.title} />
           <View style={{ gap: space[4] }}>
             <LanguageChoice value={shownLanguage} onChange={setLanguage} />
             <DocumentBody doc={p.doc} />
@@ -422,7 +419,7 @@ function ManagerDocument({ page, language, onLanguage }: { page: ManagerPage; la
     <>
       {/* The status already shows beside the title, so the eyebrow names the request instead. */}
       <PageHeader
-        eyebrow={interpolate(t.m.outgoingDoc.paymentRequest, { number: formatNumber(t.locale, page.sequence) })}
+        fact={interpolate(t.m.outgoingDoc.paymentRequest, { number: formatNumber(t.locale, page.sequence) })}
         title={page.title}
         action={
           <View style={{ flexDirection: 'row' }}>

@@ -10,8 +10,8 @@ import { markContractOpened } from '../../../src/overview/contractOpened';
 import { DocumentState } from '../../../src/screens/reading/DocumentState';
 import { useSession } from '../../../src/state/session';
 import { useTheme } from '../../../src/theme/ThemeProvider';
-import { Button, Card, EmptyState, ErrorState, Icon, PageHeader, PageSkeleton, Tag, Text, TextField, domProps, useToast } from '../../../src/ui';
-import { ArrowLeftIcon, DownloadSimpleIcon, LockSimpleIcon, MagnifyingGlassIcon } from '../../../src/ui/icons';
+import { Button, Card, EmptyState, ErrorState, Icon, PageBack, PageHeader, PageSkeleton, Tag, Text, TextField, domProps, useToast } from '../../../src/ui';
+import { DownloadSimpleIcon, LockSimpleIcon, MagnifyingGlassIcon } from '../../../src/ui/icons';
 
 /** Splits text around every case-insensitive occurrence of the query, so matches can be marked. */
 function split(text: string, query: string): { text: string; match: boolean }[] {
@@ -76,16 +76,7 @@ export default function DocumentScreen() {
     document.getElementById(`passage-${passage}`)?.scrollIntoView({ block: 'center' });
   }, [passage, doc.data]);
 
-  const back = (
-    <Button
-      label={t.m.nav.documents}
-      icon={ArrowLeftIcon}
-      iconDirectional
-      variant="quiet"
-      size="small"
-      onPress={() => router.navigate('/documents')}
-    />
-  );
+  const back = <PageBack label={t.m.nav.documents} onPress={() => router.navigate('/documents')} />;
 
   if (doc.isPending) return <PageSkeleton rows={6} />;
   if (!doc.data) {
@@ -108,7 +99,7 @@ export default function DocumentScreen() {
     <View style={{ gap: space[2] }}>
       {back}
       <PageHeader
-        eyebrow={[
+        fact={[
           t.m.documentKinds[d.kind],
           d.pageCount ? pluralise(t.locale, t.m.documents.pages, d.pageCount) : null,
           d.access === 'content' ? pluralise(t.locale, t.m.documents.passages, d.passages.length) : null,

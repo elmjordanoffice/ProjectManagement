@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { interpolate } from '@almodeer/i18n';
 import { CHROME_MAX_FONT_SCALE, glass, motion, radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { Description, Icon, MenuItem, MenuSection, Popover, Press, PressLink, Text, domProps, web, type BarAction, type PressRef } from '../ui';
+import { Description, Icon, MenuItem, MenuSection, Popover, Press, PressLink, Spinner, Text, domProps, web, type BarAction, type PressRef } from '../ui';
 import { CaretDownIcon, CaretLeftIcon, MagnifyingGlassIcon } from '../ui/icons';
 import { AccountMenu } from './AccountMenu';
 import { LANDING, phoneParent, type SpaceNav } from './navOrder';
@@ -21,6 +21,7 @@ function BarButton({ action }: { action: BarAction }) {
   const describedBy = useId();
   const tint = t.c.accentInk;
   const menu = action.menu;
+  const busy = !!action.busy;
   return (
     <>
       <Press
@@ -28,6 +29,9 @@ function BarButton({ action }: { action: BarAction }) {
         role="button"
         // An icon alone needs a name; a text button is named by its text.
         aria-label={action.icon ? action.label : undefined}
+        // While what it started is still running, a second press would start it again.
+        aria-busy={busy || undefined}
+        disabled={busy}
         aria-haspopup={menu ? 'menu' : undefined}
         aria-expanded={menu ? open : undefined}
         {...domProps({ 'aria-describedby': menu ? describedBy : undefined })}
@@ -45,13 +49,20 @@ function BarButton({ action }: { action: BarAction }) {
           opacity: pressed ? 0.5 : 1,
         })}
       >
-        {action.icon ? (
-          <Icon icon={action.icon} size={24} color={tint} />
-        ) : (
-          <Text variant="body" maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE} numberOfLines={1} style={{ color: tint, maxWidth: 180 }}>
-            {action.label}
-          </Text>
-        )}
+        <View style={{ opacity: busy ? 0 : 1 }}>
+          {action.icon ? (
+            <Icon icon={action.icon} size={24} color={tint} />
+          ) : (
+            <Text variant="body" maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE} numberOfLines={1} style={{ color: tint, maxWidth: 180 }}>
+              {action.label}
+            </Text>
+          )}
+        </View>
+        {busy ? (
+          <View style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center' }}>
+            <Spinner color={tint} />
+          </View>
+        ) : null}
         {menu ? <Icon icon={CaretDownIcon} size={14} weight="bold" color={tint} /> : null}
         {menu ? <Description id={describedBy}>{t.m.nav.views}</Description> : null}
       </Press>

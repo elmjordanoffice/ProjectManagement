@@ -114,7 +114,7 @@ export const ar: Messages = {
   stages: {
     initiating: 'الانطلاق',
     planning: 'التخطيط',
-    executing: 'التنفيذ',
+    executing: 'التسليم',
     closing: 'الإغلاق',
     monitoring: 'الحفاظ على المسار',
   },
@@ -446,6 +446,7 @@ export const ar: Messages = {
     trackOn: '«{key}» مخطط له في موعد العقد نفسه.',
     trackNext: 'المعلَم التالي «{name}» مخطط له في {date}.',
     trackEmpty: 'أضف معلَمًا لترى المخطط الزمني.',
+    trackNone: 'لا معالم بعد.',
     peopleTitle: {
       zero: 'لا أحد يحتاج إليك.',
       one: 'يحتاج إليك شخص واحد.',
@@ -454,7 +455,7 @@ export const ar: Messages = {
       many: 'يحتاج إليك {count} شخصًا.',
       other: 'يحتاج إليك {count} شخص.',
     },
-    waitsOnYou: 'ينتظرك',
+    waitsOnYou: 'بانتظارك',
     seeWorkload: 'فتح عبء العمل',
     nextTitle: 'التالي: «{what}»، {date}.',
     nextToday: 'التالي: «{what}»، اليوم.',
@@ -485,6 +486,7 @@ export const ar: Messages = {
     now: 'الآن',
     done: 'مكتملة',
     ahead: 'قادمة',
+    band: 'يرافق مرحلتَي التخطيط والتسليم.',
     readyTitle: 'ما يُجهّزه مدير المشروع المتمكّن',
     readyNote: 'تُفحص بنود المرحلتين الأوليين آليًا في المشروع نفسه، ومنذ بدء التسليم تُفحص إثباتات القبول والدفعات المطالَب بها. أما البقية فيؤكدها مدير المشروع إلى أن تتوفر أدلتها.',
     managementStageOf: 'مرحلة الإدارة {index} من {total}',
@@ -1726,7 +1728,7 @@ export const ar: Messages = {
     line: {
       join: '، ',
       doneOn: 'أُنجزت في {date}',
-      due: 'موعد التسليم {date}',
+      due: 'الاستحقاق {date}',
       planned: 'مخطط أن تنتهي في {date}',
       percent: 'أُنجز منها {percent}',
       ownerSays: 'ويرى المسؤول أنها {level}',

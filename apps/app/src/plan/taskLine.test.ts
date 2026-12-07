@@ -47,6 +47,6 @@ describe('taskLine (UX-46)', () => {
 
   it('reads as one Arabic sentence', () => {
     // The percent keeps its marks for the reading direction, as formatPercent gives it.
-    expect(taskLine('ar', ar, task, commitment).text).toBe(`متأخرة: موعد التسليم 10 فبراير، أُنجز منها ${formatPercent('ar', 0.5)}، ويرى المسؤول أنها في خطر`);
+    expect(taskLine('ar', ar, task, commitment).text).toBe(`متأخرة: الاستحقاق 10 فبراير، أُنجز منها ${formatPercent('ar', 0.5)}، ويرى المسؤول أنها في خطر`);
   });
 });

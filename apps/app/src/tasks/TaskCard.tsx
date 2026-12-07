@@ -12,7 +12,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { AvatarStack, Icon, Press, Status, Text } from '../ui';
 import { DiamondIcon } from '../ui/icons';
 import { shortName, type PlanSnapshot, type PlanTask } from '../plan/data';
-import { names, taskNames } from '../plan/format';
+import { isolate, names, taskNames } from '../plan/format';
 import { agreedDate, dueParts } from '../plan/due';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { DetailLine } from '../commitments/DetailLine';
@@ -57,7 +57,10 @@ export function TaskCard({
   const dates = dueParts(t.locale, t.m.tasks, due, task.finish, task.status !== 'done' && (due ?? task.finish) < snapshot.today);
   const done = task.status === 'done';
   const width = useContext(CardWidth);
-  const why = [detail, !task.ready && !done && waiting.length > 0 ? interpolate(t.m.tasks.waitingFor, { names: taskNames(t.locale, waiting) }) : null].filter(Boolean).join(' · ');
+  // The line under the name is the app's own: the phase's name, isolated, and what the task waits for.
+  const why = [detail ? isolate(t.locale, detail) : null, !task.ready && !done && waiting.length > 0 ? interpolate(t.m.tasks.waitingFor, { names: taskNames(t.locale, waiting) }) : null]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <View
       role="listitem"
@@ -109,7 +112,7 @@ export function TaskCard({
             </Text>
           </View>
           {why ? (
-            <Text variant="footnote" tone="muted" numberOfLines={1} autoDirection>
+            <Text variant="footnote" tone="muted" numberOfLines={1}>
               {why}
             </Text>
           ) : null}
@@ -118,7 +121,7 @@ export function TaskCard({
           {owners.length > 0 ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1], flexShrink: 1, minWidth: 0 }}>
               <AvatarStack people={owners.map((n) => ({ name: n }))} size={24} max={3} />
-              <Text variant="footnote" numberOfLines={1} autoDirection style={{ flexShrink: 1 }}>
+              <Text variant="footnote" numberOfLines={1} style={{ flexShrink: 1 }}>
                 {names(t.locale, owners.map(shortName))}
               </Text>
             </View>

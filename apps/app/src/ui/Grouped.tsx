@@ -54,6 +54,7 @@ export function RowIcon({ icon }: { icon: IconComponent }) {
  * A row in a group: a leading icon or avatar, the title and one secondary line, and a trailing
  * value, count or chevron. With `href` it is a link and with `onPress` a button, either with a
  * chevron. The row is named by its title; the secondary line and what a count means are read after it.
+ * The trailing element is drawn only: words in it ("You", a status) go in `description` as well.
  */
 export function GroupRow({
   title,
@@ -74,7 +75,7 @@ export function GroupRow({
   onPress?: () => void;
   /** How the row is marked when it leads to where the person is. */
   current?: 'page' | 'true';
-  /** Read after the title, such as what a count beside it means. */
+  /** Read after the title, such as what a count beside it means or the word on a trailing tag. */
   description?: string;
   titleLang?: 'en' | 'ar';
 }) {

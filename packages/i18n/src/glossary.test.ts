@@ -35,7 +35,12 @@ const RULES: Rule[] = [
   { idea: 'draft', use: 'مسودة، مسودات', rejects: /مسوّد/ },
   { idea: 'slack', use: 'الفائض الزمني', rejects: /فسحة/ },
   { idea: 'slack, never the buffer’s word', use: 'الفائض الزمني', rejects: /هامش/, allowed: (key) => !/^(plan\.slack|plan\.noSlack|task\.slackLine)/.test(key) },
-  { idea: 'due date, one form', use: 'الاستحقاق {date}', rejects: /مستحق[ةا]? في \{/ },
+  // «موعد التسليم» reads as the Delivering stage's date since that stage is «التسليم» (E23).
+  { idea: 'due date, one form', use: 'الاستحقاق {date}', rejects: /مستحق[ةا]? في \{|موعد التسليم \{/ },
+  // «التنفيذ» is the Run space (E11); the Delivering stage and the band that runs beside it say «التسليم» (E23).
+  { idea: 'the Delivering stage', use: 'التسليم', rejects: /التنفيذ/, allowed: (key) => !/^(stages|stageSummaries|stagesPage)\./.test(key) },
+  // A label under a person's avatar cannot know their gender: "ينتظرك" and "تنتظرك" each guess one.
+  { idea: 'someone waiting on you', use: 'بانتظارك', rejects: /^[يت]نتظرك$/ },
   // "Past its date" is one short phrase; "تجاوز موعد استحقاقه" read as a word-for-word translation (UX-69).
   // "لا يتجاوز" in the scheduling constraints is a different idea ("no later than") and is not matched.
   { idea: 'past its date', use: 'فات موعده', rejects: /(?:^|\s)تجاوز[تا]?\s[^.،:]*موعد/ },
@@ -66,6 +71,11 @@ describe('the Arabic glossary', () => {
     expect(wrong.map(([key, value]) => `${key}: ${value}`)).toEqual([]);
   });
 
+  it('gives no stage the name of a space', () => {
+    const spaces: string[] = Object.values(ar.nav.spaces);
+    expect(Object.entries(ar.stages).filter(([, name]) => spaces.includes(name))).toEqual([]);
+  });
+
   it('words buttons and labels as verbal nouns, not commands', () => {
     const commands = strings.filter(([key, value]) => opensWithCommand.test(value) && !isSentence(value) && !isHint(key));
     expect(commands.map(([key, value]) => `${key}: ${value}`)).toEqual([]);
@@ -88,6 +98,10 @@ describe('the Arabic glossary', () => {
       ['brief.owedBy', 'على: {side}'],
       ['itemValues.owedBy.supplier', 'المورّد'],
       ['plans.subtitle', 'الوثائق التي يُدار بها المشروع'],
+      ['task.line.due', 'موعد التسليم {date}'],
+      ['stages.executing', 'التنفيذ'],
+      ['stagesPage.band', 'تمتد على طول التخطيط والتنفيذ'],
+      ['todayScreen.waitsOnYou', 'ينتظرك'],
     ];
     for (const [key, value] of before) {
       expect(RULES.some((rule) => rule.rejects.test(value) && !(rule.allowed?.(key, value) ?? false)), value).toBe(true);

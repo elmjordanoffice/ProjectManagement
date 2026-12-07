@@ -197,7 +197,7 @@ export function TaskRow({
             </Text>
           </View>
           {detail ? (
-            <Text variant="footnote" tone="muted" numberOfLines={1} autoDirection>
+            <Text variant="footnote" tone="muted" numberOfLines={1}>
               {detail}
             </Text>
           ) : null}

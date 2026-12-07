@@ -77,9 +77,9 @@ export default function PathScreen() {
                 onStagePress={stripOnly ? undefined : (i) => setShown(STAGES[i]!)}
                 onBandPress={stripOnly ? undefined : () => setShown('monitoring')}
               />
-              {/* What the chosen stage is for, in a line. */}
+              {/* What the chosen stage is for, in a line; the band first says which stages it runs alongside. */}
               <Text variant="footnote" tone="muted">
-                {t.m.stageSummaries[selected]}
+                {selected === 'monitoring' ? `${t.m.stagesPage.band} ${t.m.stageSummaries.monitoring}` : t.m.stageSummaries[selected]}
               </Text>
             </View>
           </Card>

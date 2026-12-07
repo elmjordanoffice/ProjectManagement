@@ -8,6 +8,7 @@ import {
   lifecycleTitle,
   milestoneName,
   milestoneSummary,
+  milestoneTrackEmpty,
   personWords,
   riskCellName,
   riskStep,
@@ -67,6 +68,12 @@ describe('milestone names', () => {
     expect(milestoneSummary(EN, 1, 4, { name: 'Design', date: '1 Mar 2027' })).toBe('1 of 4 milestones done. Next: Design, planned for 1 Mar 2027.');
     expect(milestoneSummary(EN, 1, 1)).toBe('1 of 1 milestone done.');
     expect(milestoneSummary(AR, 2, 11)).toBe('المعالم المنجزة: 2 من 11.');
+  });
+
+  it('asks only those who can add a milestone to add one', () => {
+    expect(milestoneTrackEmpty(EN, true)).toBe('Add a milestone to see the timeline.');
+    expect(milestoneTrackEmpty(EN, false)).toBe('No milestones yet.');
+    expect(milestoneTrackEmpty(AR, false)).toBe('لا معالم بعد.');
   });
 });
 

@@ -557,6 +557,7 @@ export default function Today() {
   const ownCards: ActionCard[] = ownAtRisk.map((c) => ({
     key: c.taskId,
     title: c.name,
+    userTitle: true,
     detail: reasonText(t.locale, t.m, c, (id) => nameOf.get(id) ?? '') ?? undefined,
     flag: stuckAs(c) === 'late' ? { word: t.m.visuals.late, tone: 'red' } : { word: t.m.confidence.at_risk, tone: 'amber' },
     action: { label: t.m.overview.openTask, onPress: () => sheet.open(c.taskId) },

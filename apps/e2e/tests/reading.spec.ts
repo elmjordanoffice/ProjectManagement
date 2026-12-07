@@ -23,9 +23,11 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await expect(heading(page, 'Documents')).toBeVisible();
 
   await page.getByRole('button', { name: 'Read the documents' }).click();
-  // Deputy's card says what the reading found, and the contract's thumbnail carries the same state.
-  await expect(page.getByRole('link', { name: /^Services agreement: Qamar patient portal.*33 facts to review$/ })).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator('#main').getByText('33 facts to review')).toHaveCount(2);
+  // Deputy's card says what the reading found in every file; each thumbnail counts the facts read from its own file.
+  await expect(page.locator('#main').getByText('33 facts to review', { exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('link', { name: /^Services agreement: Qamar patient portal.*27 facts to review$/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Annex B: delivery schedule.*6 facts to review$/ })).toBeVisible();
+  await expect(page.locator('#main').getByText('33 facts to review')).toHaveCount(1);
   await expect(page.getByText(/4 open issues · 3 questions for you/)).toBeVisible();
   await page.getByRole('button', { name: 'Review', exact: true }).click();
 

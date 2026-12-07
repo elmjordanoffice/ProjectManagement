@@ -16,8 +16,8 @@ import { useTRPC } from '../lib/trpc';
 import { useDocuments, useProject } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Avatar, Button, Card, EmptyState, ErrorState, ListRow, PageHeader, PageSkeleton, Tag, Text } from '../ui';
-import { ArrowLeftIcon, BuildingsIcon, FileTextIcon } from '../ui/icons';
+import { Avatar, Card, EmptyState, ErrorState, ListRow, PageBack, PageHeader, PageSkeleton, Tag, Text } from '../ui';
+import { BuildingsIcon, FileTextIcon } from '../ui/icons';
 import { PartySides } from '../commitments/CommitmentsScreen';
 import { useCommitments } from '../commitments/data';
 import { usePlanLive, useSeesPlan } from '../plan/data';
@@ -28,11 +28,7 @@ export default function PartyScreen() {
   const t = useTheme();
   const router = useRouter();
   const sees = useSeesPlan();
-  const back = (
-    <View style={{ alignItems: 'flex-start', marginBottom: -space[4] }}>
-      <Button label={t.m.team.title} variant="quiet" size="small" icon={ArrowLeftIcon} iconDirectional onPress={() => router.push('/team')} />
-    </View>
-  );
+  const back = <PageBack label={t.m.team.title} onPress={() => router.push('/team')} style={{ marginBottom: -space[4] }} />;
   if (!sees) {
     return (
       <View style={{ gap: space[5] }}>
@@ -79,7 +75,7 @@ function PartyPage({ back }: { back: React.ReactNode }) {
     <View style={{ gap: space[5] }}>
       {back}
       <PageHeader
-        eyebrow={`${t.m.partyKinds[party.kind]} · ${pluralise(t.locale, t.m.team.count, party.people.length)}`}
+        fact={`${t.m.partyKinds[party.kind]} · ${pluralise(t.locale, t.m.team.count, party.people.length)}`}
         title={party.name}
         subtitle={interpolate(p.intro, { party: party.name })}
       />

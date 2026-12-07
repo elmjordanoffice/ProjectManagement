@@ -10,8 +10,8 @@ import { errorCode, useTRPC } from '../lib/trpc';
 import { usePlanLive } from '../plan/data';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, ConfirmDialog, Divider, EmptyState, ErrorState, PageHeader, PageSkeleton, Press, Segmented, Sheet, Status, Text, useToast } from '../ui';
-import { ArrowDownIcon, ArrowLeftIcon, DownloadSimpleIcon, LockSimpleIcon, ScrollIcon, SealCheckIcon } from '../ui/icons';
+import { Button, Card, ConfirmDialog, Divider, EmptyState, ErrorState, PageBack, PageHeader, PageSkeleton, Press, Segmented, Sheet, Status, Text, useToast } from '../ui';
+import { ArrowDownIcon, DownloadSimpleIcon, LockSimpleIcon, ScrollIcon, SealCheckIcon } from '../ui/icons';
 import { DraftSheet, HandWrittenNote, Notice, PlanStatus } from './Bits';
 import { isRunning, planErrorText, runErrorText, usePlanPage, type PlanPage, type PlanVersion, type Point } from './data';
 import { SecondOpinion } from './SecondOpinion';
@@ -292,11 +292,7 @@ export default function PlanScreen() {
     return () => cancelAnimationFrame(frame);
   }, [params.focus, ready, t.prefs.reduceMotion]);
 
-  const back = (
-    <View style={{ alignSelf: 'flex-start', marginBottom: space[2] }}>
-      <Button label={t.m.plans.title} icon={ArrowLeftIcon} iconDirectional variant="quiet" size="small" onPress={() => router.navigate('/plans')} />
-    </View>
-  );
+  const back = <PageBack label={t.m.plans.title} onPress={() => router.navigate('/plans')} style={{ marginBottom: space[2] }} />;
 
   if (!kind) {
     return (

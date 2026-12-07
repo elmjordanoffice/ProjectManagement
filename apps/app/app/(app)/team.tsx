@@ -241,18 +241,21 @@ export default function People() {
             <Group key={party.id} title={`${kindLabel(party.kind)} · ${pluralise(t.locale, t.m.team.count, party.people.length)}`} label={party.name} inset={PERSON_INSET}>
               <GroupRow title={party.name} leading={<PartyTile name={party.name} color={partyColor[party.kind]} size={36} />} href={partyLink(party)} />
               {party.people.length === 0 ? <GroupRow title={t.m.team.emptyParty} /> : null}
-              {party.people.map((person) => (
-                <GroupRow
-                  key={person.id}
-                  title={person.name}
-                  subtitle={roleLine(t.m, person.roleTitle, person.projectRole)}
-                  leading={<Avatar name={person.name} color={partyColor[party.kind]} size={36} />}
-                  trailing={
-                    person.email === myEmail ? <Tag label={t.m.team.you} /> : !person.hasAccount && !guest ? <Tag label={t.m.team.noAccount} outline /> : undefined
-                  }
-                  onPress={() => personSheet.open(person.id)}
-                />
-              ))}
+              {party.people.map((person) => {
+                // The tag at the row's end is drawn only, so its word is read after the name instead.
+                const tag = person.email === myEmail ? { label: t.m.team.you, outline: false } : !person.hasAccount && !guest ? { label: t.m.team.noAccount, outline: true } : null;
+                return (
+                  <GroupRow
+                    key={person.id}
+                    title={person.name}
+                    subtitle={roleLine(t.m, person.roleTitle, person.projectRole)}
+                    leading={<Avatar name={person.name} color={partyColor[party.kind]} size={36} />}
+                    trailing={tag ? <Tag label={tag.label} outline={tag.outline} /> : undefined}
+                    description={tag?.label}
+                    onPress={() => personSheet.open(person.id)}
+                  />
+                );
+              })}
             </Group>
           ))
         : null}
