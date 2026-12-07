@@ -40,7 +40,8 @@ function useCovered(open: boolean): boolean {
  *
  * On a phone the handle at its top can be dragged down to close it. A sheet with a `medium` detent
  * opens at about half the screen, enough for what is read first; dragging the handle up, or
- * pressing it, makes it full height, and dragging down again brings it back (UX-19).
+ * pressing it, makes it full height, and dragging down again brings it back (UX-19). A sheet with a
+ * `full` detent is a page of its own: it opens at full height whatever it holds.
  */
 export function Sheet({
   open,
@@ -67,8 +68,8 @@ export function Sheet({
   placement?: 'center' | 'end';
   /** The body is text alone that may scroll, such as a preview: it takes focus, so it can be scrolled from the keyboard. */
   bodyFocusable?: boolean;
-  /** On a phone, open at about half the screen's height rather than all of it. */
-  detent?: 'medium';
+  /** On a phone, open at about half the screen's height (`medium`), or at full height however little it holds (`full`). */
+  detent?: 'medium' | 'full';
   /** Kept in view under the scrolling body, such as a comment box. */
   pinned?: ReactNode;
   /**
@@ -123,7 +124,7 @@ export function Sheet({
             width: phone ? '100%' : width,
             maxWidth: '100%',
             maxHeight: phone ? '92%' : side ? '100%' : '86%',
-            height: side ? '100%' : medium ? (tall ? '92%' : '60%') : undefined,
+            height: side ? '100%' : medium ? (tall ? '92%' : '60%') : phone && detent === 'full' ? '92%' : undefined,
             backgroundColor: t.c.raised,
             borderRadius: phone ? 0 : radius.l,
             borderTopStartRadius: phone ? radius.xl : radius.l,
@@ -207,7 +208,7 @@ const DRAG_CLOSE = 80;
 /**
  * The sheet's panel. On a phone it carries the handle: dragged down it follows the finger and, let
  * go far enough down, closes the sheet or brings a tall one back to half height; dragged up it makes
- * a half-height sheet tall. With a detent the handle is also a button that does the same.
+ * a half-height sheet tall. With a medium detent the handle is also a button that does the same.
  */
 function Panel({
   phone,

@@ -5,9 +5,12 @@ import { radius, space } from '@almodeer/tokens';
 import { formatDate, formatNumber, interpolate, pluralise } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useManages } from '../../../src/living/data';
+import { ShowAsList, useShowAsList } from '../../../src/ui/ShowAsList';
+import { ThumbnailGrid } from '../../../src/visuals';
 import { OutgoingList } from '../../../src/living/OutgoingList';
 import { useDocuments, useReadingState } from '../../../src/screens/hooks';
 import { DocumentState } from '../../../src/screens/reading/DocumentState';
+import { tileState } from '../../../src/screens/reading/tileState';
 import { ReadingPanel } from '../../../src/screens/reading/ReadingPanel';
 import { UploadSheet } from '../../../src/screens/reading/UploadSheet';
 import { useSession } from '../../../src/state/session';
@@ -19,6 +22,15 @@ type DocumentItem = AppRouterOutputs['projects']['documents'][number];
 
 type DocumentsView = 'sources' | 'outgoing' | 'sent';
 
+/** What a document is: its kind, its pages, and its passages, or that its text is not shared with the reader. */
+function kindLine(t: ReturnType<typeof useTheme>, doc: DocumentItem): string[] {
+  return [
+    t.m.documentKinds[doc.kind],
+    doc.pageCount ? pluralise(t.locale, t.m.documents.pages, doc.pageCount) : null,
+    doc.access !== 'content' ? t.m.documents.notShared : doc.status === 'parsed' ? pluralise(t.locale, t.m.documents.passages, doc.passageCount) : null,
+  ].filter((part): part is string => !!part);
+}
+
 /**
  * One document as a compact row (UX-65): what it is, its title, its pages and passages, how many
  * of the facts read from it are confirmed, and when Deputy last read it. A file whose text is not
@@ -27,11 +39,8 @@ type DocumentsView = 'sources' | 'outgoing' | 'sent';
 function DocumentRow({ doc }: { doc: DocumentItem }) {
   const t = useTheme();
   const readable = doc.access === 'content';
-  const parsed = doc.status === 'parsed';
   const facts = [
-    t.m.documentKinds[doc.kind],
-    doc.pageCount ? pluralise(t.locale, t.m.documents.pages, doc.pageCount) : null,
-    !readable ? t.m.documents.notShared : parsed ? pluralise(t.locale, t.m.documents.passages, doc.passageCount) : null,
+    ...kindLine(t, doc),
     doc.facts.total > 0 ? pluralise(t.locale, t.m.documents.factsConfirmed, doc.facts.total, { confirmed: formatNumber(t.locale, doc.facts.confirmed) }) : null,
     doc.readAt ? interpolate(t.m.documents.readOn, { date: formatDate(t.locale, doc.readAt, 'medium', 'local') }) : null,
   ].filter(Boolean);
@@ -70,8 +79,10 @@ function DocumentRow({ doc }: { doc: DocumentItem }) {
 }
 
 /**
- * The documents the project is built on, including ones the person can see exist but cannot read.
- * The project manager also adds documents here and asks Deputy to read them. Beside them: the
+ * The documents the project is built on, including ones the person can see exist but cannot read:
+ * first as a grid of thumbnails, the contract's carrying where Deputy's reading stands, and one tap
+ * deeper as a list with each file's pages, passages and facts (docs/redesign.md section 3). The
+ * project manager also adds documents here and asks Deputy to read them. Beside them: the
  * documents that leave the project, all of them for the managers and those sent and shared with
  * them for everyone else.
  */
@@ -82,6 +93,7 @@ export default function Sources() {
   const documents = useDocuments();
   const reading = useReadingState();
   const params = useLocalSearchParams<{ add?: string; view?: string }>();
+  const asList = useShowAsList();
   const canManage = reading.data?.canManage === true;
   const manages = useManages();
   // The managers see every outgoing document; everyone else the ones sent and shared with them.
@@ -120,6 +132,8 @@ export default function Sources() {
   if (!documents.data) return <ErrorState onRetry={() => void documents.refetch()} detail={documents.error?.message} />;
   const docs = documents.data;
   const hasContract = docs.some((d) => d.kind === 'contract' && d.status !== 'refused' && d.status !== 'failed');
+  // The contract whose thumbnail carries the reading's state: the first one that was read.
+  const contractId = (docs.find((d) => d.kind === 'contract' && d.status === 'parsed') ?? docs.find((d) => d.kind === 'contract'))?.id;
   const add = () => setAdding(true);
   return (
     <View>
@@ -131,11 +145,6 @@ export default function Sources() {
         main={canManage && docs.length > 0 ? { label: t.m.documents.add, icon: UploadSimpleIcon, onPress: add } : undefined}
       />
       {views}
-      {canManage && reading.data && docs.length > 0 ? (
-        <View style={{ marginBottom: space[6] }}>
-          <ReadingPanel state={reading.data} />
-        </View>
-      ) : null}
       {docs.length === 0 ? (
         canManage ? (
           <EmptyState icon={FilesIcon} title={t.m.documents.emptyManagerTitle} body={t.m.documents.emptyManagerBody} action={{ label: t.m.documents.add, onPress: add }} />
@@ -143,16 +152,41 @@ export default function Sources() {
           <EmptyState icon={FilesIcon} title={t.m.documents.emptyTitle} body={t.m.documents.emptyBody} />
         )
       ) : (
-        <Card padding={space[1]}>
-          <View role="list" aria-label={t.m.documents.title}>
-            {docs.map((d, i) => (
-              <View key={d.id} role="listitem" style={i > 0 ? { borderTopWidth: 1, borderTopColor: t.c.line } : undefined}>
-                <DocumentRow doc={d} />
+        <View style={{ gap: space[3] }}>
+          <ShowAsList list={asList} toList={t.m.documents.showList} toVisual={t.m.documents.showThumbnails} />
+          {asList ? (
+            <Card padding={space[1]}>
+              <View role="list" aria-label={t.m.documents.title}>
+                {docs.map((d, i) => (
+                  <View key={d.id} role="listitem" style={i > 0 ? { borderTopWidth: 1, borderTopColor: t.c.line } : undefined}>
+                    <DocumentRow doc={d} />
+                  </View>
+                ))}
               </View>
-            ))}
-          </View>
-        </Card>
+            </Card>
+          ) : (
+            <Card padding={t.layout === 'phone' ? space[4] : space[6]}>
+              <ThumbnailGrid
+                title={pluralise(t.locale, t.m.documents.documents, docs.length)}
+                items={docs.map((d) => ({
+                  id: d.id,
+                  title: d.title,
+                  kind: kindLine(t, d).join(' · '),
+                  state: tileState(t.locale, t.m, d, reading.data ?? null, d.id === contractId),
+                  lang: d.language !== t.locale ? d.language : undefined,
+                  locked: d.access !== 'content',
+                }))}
+                onItemPress={(id) => router.push(`/documents/${id}`)}
+              />
+            </Card>
+          )}
+        </View>
       )}
+      {canManage && reading.data && docs.length > 0 ? (
+        <View style={{ marginTop: space[6] }}>
+          <ReadingPanel state={reading.data} />
+        </View>
+      ) : null}
       {canManage && project ? <UploadSheet open={adding} onClose={() => setAdding(false)} projectId={project.id} hasContract={hasContract} /> : null}
     </View>
   );

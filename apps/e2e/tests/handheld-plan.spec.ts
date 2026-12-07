@@ -3,9 +3,10 @@ import { DEMO, USERS, heading, presetLook, setLanguage, signInAs, trpc } from '.
 
 /**
  * The plan, the tasks and Overview on a phone and a tablet: the outline opens at today's work with
- * finished phases folded, a task is added from the header, the task panel opens at half height with
- * its sections folded to one line each, dates are picked on a calendar that says what a change would
- * move, the board and the workload fit a narrow screen, and an upright tablet gets the outline.
+ * finished phases folded, a task is added from the header, the task page opens at full height with
+ * its header first and its sections folded to one line each, dates are picked on a calendar that says
+ * what a change would move, the board and the workload fit a narrow screen, the filters are a sheet
+ * from the navigation bar, and an upright tablet gets the outline.
  *
  * Every test puts back what it changes, so the screens shot later show the demo plan.
  */
@@ -106,22 +107,21 @@ test.describe('on a phone', () => {
     await trpc(page.request, 'plan.deleteTasks', { projectId: DEMO.project, tasks: [{ taskId: added.id, version: added.version }] }, 'mutation');
   });
 
-  test('the task panel opens at half height with each section folded to a line, and says what a date change moves', async ({ page }) => {
+  test('the task page opens at full height with its header first and each section folded to a line, and says what a date change moves', async ({ page }) => {
     await signInAs(page, USERS.layla.email, '/plan');
     await rowButton(page, SDD).click();
     const panel = page.getByRole('dialog', { name: SDD });
 
-    // Half height first, with the handle at its top to show the rest; the handle is a fingertip high.
-    const handle = panel.getByRole('button', { name: 'Show all of the panel' });
-    await expect(handle).toHaveAttribute('aria-expanded', 'false');
-    const half = (await handle.boundingBox())!;
-    expect(half.height).toBeGreaterThanOrEqual(44);
-    expect(half.y).toBeGreaterThan(PHONE.height * 0.3);
+    // A page of its own (docs/redesign.md section 3): full height from the start, closed from its bar, a fingertip's size.
+    const close = panel.getByRole('button', { name: 'Close', exact: true });
+    await expect.poll(async () => (await close.boundingBox())!.y).toBeLessThan(PHONE.height * 0.15);
+    expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(panel.getByRole('button', { name: 'Show all of the panel' })).toHaveCount(0);
+    // Its header says first where the task stands, when it is due and how sure its owner is, in one
+    // sentence, and who owns it, beside their avatar.
+    await expect(panel.getByText(/^Late: due 14 Feb, \d+% done, owner (says|said|expects) /)).toBeInViewport();
+    await expect(panel.getByText(USERS.yousef.name, { exact: true }).first()).toBeInViewport();
     await expect(panel.getByRole('heading', { name: 'Status', exact: true })).toBeInViewport();
-    await handle.click();
-    const shorter = panel.getByRole('button', { name: 'Show less of the panel' });
-    await expect(shorter).toHaveAttribute('aria-expanded', 'true');
-    await expect.poll(async () => (await shorter.boundingBox())!.y).toBeLessThan(PHONE.height * 0.15);
 
     // The comment box stays at the bottom of the panel.
     await expect(panel.getByRole('combobox', { name: 'Write a comment' })).toBeInViewport();
@@ -151,6 +151,22 @@ test.describe('on a phone', () => {
     await panel.getByRole('button', { name: 'Cancel' }).click();
     await expect(panel.getByRole('textbox', { name: 'Duration' })).toHaveValue('15');
     expect(await planTasks(page.request)).toEqual(before);
+  });
+
+  test('the filters are a sheet from the navigation bar, not a row of chips, and say what they keep', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/tasks?view=board');
+    await expect(page.getByRole('group', { name: 'Filters' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Filters' });
+    await sheet.getByRole('switch', { name: 'Late' }).click();
+    await expect(sheet.getByRole('switch', { name: 'Late' })).toHaveAttribute('aria-checked', 'true');
+    await sheet.getByRole('button', { name: 'Done' }).click();
+    await expect(sheet).toHaveCount(0);
+    // The bar's button says how many are on, and the page what they keep, with a way to clear them.
+    await expect(page.getByRole('button', { name: 'Filters, 1 on', exact: true })).toBeVisible();
+    await expect(page.getByText(/^Showing \d+ of \d+$/)).toBeVisible();
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(page.getByRole('button', { name: 'Filters', exact: true })).toBeVisible();
   });
 
   test('the board shows one column at a time, picked from a switch with the counts', async ({ page }) => {

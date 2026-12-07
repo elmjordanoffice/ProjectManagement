@@ -158,8 +158,8 @@ const SCREENS: Screen[] = [
     looks: [EN],
     ready: async (p, ar) => {
       await h1(p, 'Commitments', 'الالتزامات', ar);
-      // The chains open on what holds the most up (UX-56).
-      await expect(p.getByText(ar ? /يعطّل/ : /^Held up by/).first()).toBeVisible();
+      // The chains open on what holds the most up (UX-56), with its sentence.
+      await expect(p.getByText(ar ? /يعطّل/ : /holds? up \d+ commitments?\.$/).first()).toBeVisible();
     },
   },
   {

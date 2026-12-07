@@ -1,7 +1,11 @@
 /**
  * One task, everything about it, beside the plan: progress, dates and the rule that holds them,
  * who does it and how busy they are then, what it waits for and what follows, notes, and one
- * activity list of comments, check-ins and changes. The same panel opens from the plan and from Tasks.
+ * activity list of comments, check-ins and changes. Its header says first where the task stands,
+ * when it is due and how sure its owner is, and who owns it (docs/redesign.md section 3). The same
+ * page opens from the plan, Tasks and Commitments: a panel at the window's end on a tablet or a
+ * desktop, and a sheet that opens at full height on a phone, closed from its bar or by dragging
+ * its handle down.
  */
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
@@ -12,6 +16,7 @@ import { useTRPC } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
 import {
   Avatar,
+  AvatarStack,
   Button,
   ConfirmDialog,
   Divider,
@@ -273,7 +278,7 @@ function TaskSheet({ taskId, onClose }: { taskId: string; onClose: () => void })
       width={480}
       title={task.name}
       description={[interpolate(t.m.task.wbs, { wbs: task.wbs }), kind].filter(Boolean).join(' · ')}
-      detent="medium"
+      detent="full"
       pinned={t.layout === 'phone' ? <Composer snapshot={snapshot} task={task} compact onSent={() => setActivityOpen(true)} /> : undefined}
     >
       <Overview snapshot={snapshot} task={task} />
@@ -364,8 +369,8 @@ function Overview({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTask }
   return (
     <View style={{ gap: space[2] }}>
       {/* The root of a delay comes first, before what the task waits for directly. */}
+      <TaskHead snapshot={snapshot} task={task} line={line} />
       <HeldUpLink task={task} />
-      <Status tone={line.tone} label={line.text} />
       {(task.critical && !task.summary) || deadlineTag ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], alignItems: 'center' }}>
           {task.critical && !task.summary ? <Tag label={t.m.task.critical} /> : null}
@@ -389,6 +394,33 @@ function Overview({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTask }
           {t.m.task.milestoneNote}
         </Text>
       ) : null}
+    </View>
+  );
+}
+
+/**
+ * The page's header: where the task stands, when it is due and how sure its owner is, in one plain
+ * sentence that starts with its state (UX-46), and who owns it, as avatars with their names.
+ */
+function TaskHead({ snapshot, task, line }: { snapshot: PlanSnapshot; task: PlanTask; line: ReturnType<typeof taskLine> }) {
+  const t = useTheme();
+  const people = new Map(snapshot.people.map((p) => [p.id, p.name]));
+  const owners = task.assignees.map((a) => people.get(a.personId)).filter((n): n is string => !!n);
+  return (
+    <View style={{ gap: space[2] }}>
+      <Status tone={line.tone} label={line.text} />
+      {task.summary ? null : owners.length > 0 ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+          <AvatarStack people={owners.map((n) => ({ name: n }))} size={28} max={4} />
+          <Text variant="footnote" weight="500" numberOfLines={2} autoDirection style={{ flexShrink: 1 }}>
+            {names(t.locale, owners)}
+          </Text>
+        </View>
+      ) : (
+        <Text variant="footnote" tone="muted">
+          {t.m.find.filters.nobody}
+        </Text>
+      )}
     </View>
   );
 }

@@ -1,5 +1,6 @@
 /**
- * The tasks as cards in three columns by status. Moving a card, from its menu, changes the task's
+ * The tasks as cards in three columns by status, each card with who does it, when it is due and
+ * how sure its owner is (docs/redesign.md section 3). Moving a card, from its menu, changes the task's
  * status. The filter bar can split the board into rows by person or by phase (UX-45), each row with
  * its own three columns; a task with two people on it is in both of their rows.
  *
@@ -11,20 +12,31 @@ import { View } from 'react-native';
 import { interpolate } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { AvatarStack, IconButton, MenuItem, Popover, Press, Segmented, Text, useToast, type PressRef } from '../ui';
+import { IconButton, MenuItem, Popover, Segmented, Text, useToast, type PressRef } from '../ui';
 import { DotsThreeIcon } from '../ui/icons';
 import { usePlanActions } from '../plan/actions';
-import { shortName, type PlanSnapshot, type PlanTask } from '../plan/data';
-import { canUpdateProgress, useTaskSheet } from '../plan/TaskSheet';
-import { phaseOf, ReadyChip } from './TaskRow';
+import type { PlanSnapshot, PlanTask } from '../plan/data';
+import { canUpdateProgress } from '../plan/TaskSheet';
+import { phaseOf } from './TaskRow';
 import type { Grouping } from './filters';
-import { agreedDate, dueParts } from '../plan/due';
-import { DetailLine } from '../commitments/DetailLine';
+import type { CardEstimate } from './estimates';
+import { TaskCard } from './TaskCard';
 
 const COLUMNS = ['not_started', 'in_progress', 'done'] as const;
 type Column = (typeof COLUMNS)[number];
 
-export function Board({ snapshot, tasks, group }: { snapshot: PlanSnapshot; tasks: PlanTask[]; group: Grouping | null }) {
+export function Board({
+  snapshot,
+  tasks,
+  group,
+  estimates,
+}: {
+  snapshot: PlanSnapshot;
+  tasks: PlanTask[];
+  group: Grouping | null;
+  /** How sure each commitment's owners are, by task. */
+  estimates: ReadonlyMap<string, CardEstimate>;
+}) {
   const t = useTheme();
   const count = (status: Column) => tasks.filter((x) => x.status === status).length;
   // On a phone, the column shown: work under way first, if there is any.
@@ -43,7 +55,7 @@ export function Board({ snapshot, tasks, group }: { snapshot: PlanSnapshot; task
     return (
       <View style={{ gap: space[3] }}>
         {switcher}
-        <Columns snapshot={snapshot} tasks={tasks} only={only} />
+        <Columns snapshot={snapshot} tasks={tasks} only={only} estimates={estimates} />
       </View>
     );
   const f = t.m.find.filters;
@@ -80,7 +92,7 @@ export function Board({ snapshot, tasks, group }: { snapshot: PlanSnapshot; task
                 </Text>
               ) : null}
             </View>
-            <Columns snapshot={snapshot} tasks={l.tasks} lane={l.title} counted={counted} only={only} />
+            <Columns snapshot={snapshot} tasks={l.tasks} lane={l.title} counted={counted} only={only} estimates={estimates} />
           </View>
         ))}
     </View>
@@ -94,6 +106,7 @@ function Columns({
   lane,
   counted = true,
   only,
+  estimates,
 }: {
   snapshot: PlanSnapshot;
   tasks: PlanTask[];
@@ -101,12 +114,13 @@ function Columns({
   counted?: boolean;
   /** On a phone, the one column shown. */
   only?: Column;
+  estimates: ReadonlyMap<string, CardEstimate>;
 }) {
   const columns = COLUMNS.filter((status) => !only || status === only).map((status) => ({ status, tasks: tasks.filter((x) => x.status === status) }));
   return (
     <View style={{ flexDirection: 'row', gap: space[3], alignItems: 'flex-start' }}>
       {columns.map((c) => (
-        <BoardColumn key={c.status} snapshot={snapshot} status={c.status} tasks={c.tasks} lane={lane} counted={counted} />
+        <BoardColumn key={c.status} snapshot={snapshot} status={c.status} tasks={c.tasks} lane={lane} counted={counted} estimates={estimates} />
       ))}
     </View>
   );
@@ -118,12 +132,14 @@ function BoardColumn({
   tasks,
   lane,
   counted,
+  estimates,
 }: {
   snapshot: PlanSnapshot;
   status: Column;
   tasks: PlanTask[];
   lane?: string;
   counted: boolean;
+  estimates: ReadonlyMap<string, CardEstimate>;
 }) {
   const t = useTheme();
   const name = lane ? `${lane}: ${t.m.task.statuses[status]}` : t.m.task.statuses[status];
@@ -147,7 +163,7 @@ function BoardColumn({
             {t.m.tasks.boardEmpty}
           </Text>
         ) : (
-          tasks.map((task) => <BoardCard key={task.id} snapshot={snapshot} task={task} status={status} />)
+          tasks.map((task) => <BoardCard key={task.id} snapshot={snapshot} task={task} status={status} estimate={estimates.get(task.id)} />)
         )}
       </View>
     </View>
@@ -155,23 +171,18 @@ function BoardColumn({
 }
 
 /**
- * One card: the task's name, then one line with who does it, when it is due and whether it can
- * start (UX-65). Its moves are in a menu behind the button in its corner, always in view, so a card
- * moves without dragging and without a row of buttons on every card.
+ * One card: the task's name, then who does it, when it is due, whether it can start and how sure
+ * its owner is (UX-65). Its moves are in a menu behind the button in its corner, always in view, so
+ * a card moves without dragging and without a row of buttons on every card.
  */
-function BoardCard({ snapshot, task, status }: { snapshot: PlanSnapshot; task: PlanTask; status: Column }) {
+function BoardCard({ snapshot, task, status, estimate }: { snapshot: PlanSnapshot; task: PlanTask; status: Column; estimate?: CardEstimate }) {
   const t = useTheme();
-  const sheet = useTaskSheet();
   const actions = usePlanActions();
   const toast = useToast();
   const [menu, setMenu] = useState(false);
   const anchor = useRef<PressRef>(null);
   const can = canUpdateProgress(snapshot, task);
   const index = COLUMNS.indexOf(status);
-  const people = new Map(snapshot.people.map((p) => [p.id, p.name]));
-  const assignees = task.assignees.map((a) => people.get(a.personId)).filter((n): n is string => !!n);
-  const due = agreedDate(task);
-  const dates = dueParts(t.locale, t.m.tasks, due, task.finish, task.status !== 'done' && (due ?? task.finish) < snapshot.today);
   const move = async (to: Column) => {
     setMenu(false);
     const saved = await actions.setProgress(task, { status: to });
@@ -182,52 +193,21 @@ function BoardCard({ snapshot, task, status }: { snapshot: PlanSnapshot; task: P
   const forward = COLUMNS[index + 1];
   const b = t.m.tasks.board;
   const menuLabel = interpolate(b.menu, { name: task.name });
-  const corner = t.touch ? 44 : 32;
   return (
-    <View
-      role="listitem"
-      style={{
-        borderRadius: radius.m,
-        borderCurve: 'continuous',
-        backgroundColor: t.c.card,
-        borderWidth: 1,
-        borderColor: t.c.cardEdge,
-      }}
-    >
-      <Press
-        role="button"
-        onPress={() => sheet.open(task.id)}
-        ring="inner"
-        style={({ hovered }) => ({
-          paddingVertical: space[2],
-          paddingStart: space[3],
-          // Room for the menu button in the corner, beside the name and never over it.
-          paddingEnd: can ? corner + space[2] : space[3],
-          gap: space[1],
-          borderRadius: radius.m,
-          backgroundColor: hovered ? t.c.glassHover : 'transparent',
-        })}
-      >
-        <Text variant="body" weight="600" numberOfLines={2} autoDirection>
-          {task.name}
-        </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
-          {assignees.length > 0 ? <AvatarStack people={assignees.map((n) => ({ name: shortName(n) }))} size={20} max={3} /> : null}
-          <DetailLine parts={dates} numberOfLines={1} />
-          <ReadyChip task={task} />
-        </View>
-      </Press>
-      {can ? (
-        <View style={{ position: 'absolute', top: t.touch ? 0 : space[1], end: t.touch ? 0 : space[1] }}>
-          <IconButton ref={anchor} icon={DotsThreeIcon} label={menuLabel} aria-haspopup="menu" onPress={() => setMenu(true)} />
-        </View>
-      ) : null}
+    <>
+      <TaskCard
+        snapshot={snapshot}
+        task={task}
+        estimate={estimate}
+        onFill
+        corner={can ? <IconButton ref={anchor} icon={DotsThreeIcon} label={menuLabel} aria-haspopup="menu" onPress={() => setMenu(true)} /> : undefined}
+      />
       <Popover open={menu} onClose={() => setMenu(false)} anchor={anchor} label={menuLabel} width={260}>
         <View role="menu" aria-label={menuLabel}>
           {forward ? <MenuItem label={forward === 'done' ? b.done : b.start} onPress={() => void move(forward)} /> : null}
           {back ? <MenuItem label={interpolate(b.back, { status: t.m.task.statuses[back] })} onPress={() => void move(back)} /> : null}
         </View>
       </Popover>
-    </View>
+    </>
   );
 }

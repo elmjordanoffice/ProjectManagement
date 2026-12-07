@@ -801,9 +801,9 @@ test('the sponsor sees the plan and the tasks, but not the team’s workload', a
   await expect(heading(page, 'Tasks')).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Workload' })).toHaveCount(0);
   // A link to the workload opens the sponsor's usual view, with its content, not a selected tab over
-  // an empty page. Nothing is assigned to the sponsor, so they get every task rather than an empty list of their own.
-  await expect(page.getByRole('radio', { name: 'All tasks' })).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByText('Every task by phase: who does it, and whether it can start.')).toBeVisible();
+  // an empty page. Nothing is assigned to the sponsor, so they get every task's card on the Board rather than an empty list of their own.
+  await expect(page.getByRole('radio', { name: 'Board' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('list', { name: 'In progress' }).getByText(SDD)).toBeVisible();
 });
 
 test('a team member not yet on the team list is not offered a workload that would only be refused', async ({ page, browser }) => {
@@ -820,12 +820,12 @@ test('a team member not yet on the team list is not offered a workload that woul
   await expect(heading(page, 'Overview')).toBeVisible();
   await openSpace(page, 'Run');
   await expect(heading(page, 'Tasks')).toBeVisible();
-  // Nothing can be assigned to them yet, so they start on every task.
-  await expect(page.getByRole('radio', { name: 'All tasks' })).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByRole('radio', { name: 'Board' })).toBeVisible();
+  // Nothing can be assigned to them yet, so they start on every task's card, on the Board.
+  await expect(page.getByRole('radio', { name: 'Board' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('radio', { name: 'All tasks' })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Workload' })).toHaveCount(0);
   await page.goto('/tasks?view=workload');
-  await expect(page.getByRole('radio', { name: 'All tasks' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('radio', { name: 'Board' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('radio', { name: 'Workload' })).toHaveCount(0);
   // My tasks says why it is empty.
   await page.getByRole('radio', { name: 'My tasks' }).click();

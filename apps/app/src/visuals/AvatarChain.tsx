@@ -21,6 +21,8 @@ export interface ChainItem {
   owner: { name: string; color?: string };
   /** Its date as the page shows it ("10 Mar"). */
   date?: string | null;
+  /** Its own date is late, whatever leads into it; it carries "Late" as an item a late link delays does. */
+  late?: boolean;
 }
 
 const ITEM_HEIGHT = { down: 56, across: 72 } as const;
@@ -88,6 +90,7 @@ function Drawn({
     const item = byId.get(id)!;
     return chainItemName({ m: t.m, locale: t.locale }, { name: item.name, owner: item.owner.name, date: item.date, late });
   };
+  const late = (n: { id: string; late: boolean }) => n.late || !!byId.get(n.id)?.late;
   // Reading order: by step along the chain, starting points first.
   const ordered = [...layout.nodes].sort((a, b) => a.level - b.level || a.y - b.y);
   return (
@@ -107,15 +110,15 @@ function Drawn({
         <View
           key={n.id}
           accessible={!onItemPress}
-          aria-label={onItemPress ? undefined : name(n.id, n.late)}
+          aria-label={onItemPress ? undefined : name(n.id, late(n))}
           style={{ position: 'absolute', start: n.x, top: n.y }}
         >
-          <Box item={byId.get(n.id)!} late={n.late} width={n.width} height={n.height} />
+          <Box item={byId.get(n.id)!} late={late(n)} width={n.width} height={n.height} />
         </View>
       ))}
       {onItemPress ? (
         <MarkTargets
-          marks={ordered.map((n) => ({ key: n.id, label: name(n.id, n.late), x: n.x, y: n.y, width: n.width, height: n.height, onPress: () => onItemPress(n.id) }))}
+          marks={ordered.map((n) => ({ key: n.id, label: name(n.id, late(n)), x: n.x, y: n.y, width: n.width, height: n.height, onPress: () => onItemPress(n.id) }))}
         />
       ) : null}
     </View>

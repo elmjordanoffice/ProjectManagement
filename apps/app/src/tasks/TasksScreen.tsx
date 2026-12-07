@@ -1,11 +1,14 @@
 /**
- * Tasks: who does what, and what can start now. My tasks opens with What matters now (the next
- * commitment, who waits on whom, and a one-tap check-in on each), then the tasks by when they are
- * due; all tasks by phase with filters, as a table on a wide screen; a board by status; and each
- * person's workload week by week, in working days, with an early warning of overload. On All tasks, a manager can choose
- * tasks and change them together from the same selection bar as the Project plan. All tasks and
- * the Board share the filter bar of Commitments (UX-45); each view is its own entry in the
- * browser's history, so Back returns to the view before.
+ * Tasks: who does what, and what can start now (docs/redesign.md section 3). The page answers with
+ * cards first: My tasks shows the person's own as cards by when they are due (who does each, the
+ * due date and how sure its owner is), then What matters now (the next commitment, who waits on
+ * whom, and a one-tap check-in on each); the Board shows the same cards in columns by status. All
+ * tasks is one tap deeper: every task by phase with filters, as a table on a wide screen, where a
+ * manager can choose tasks and change them together from the same selection bar as the Project
+ * plan. Workload shows each person's working days week by week, with an early warning of overload.
+ * All tasks and the Board share the filter bar of Commitments (UX-45), a sheet from the navigation
+ * bar on a phone; each view is its own entry in the browser's history, so Back returns to the view
+ * before.
  */
 import { useMemo, useRef, useState } from 'react';
 import { isAtRisk } from '@almodeer/domain';
@@ -18,24 +21,25 @@ import { Button, EmptyState, ErrorState, PageHeader, PageSkeleton, Segmented, Te
 import { CheckSquareOffsetIcon, FunnelIcon, PlusIcon, UserPlusIcon } from '../ui/icons';
 import { usePlanActions } from '../plan/actions';
 import { usePlan, usePlanLive, useSeesPlan, type PlanSnapshot, type PlanTask } from '../plan/data';
-import { day } from '../plan/format';
 import { PlanHidden } from '../plan/PlanHidden';
 import { pickHow } from '../plan/Grid';
 import { SelectionBar } from '../plan/SelectionBar';
 import { rangeOf, toggled } from '../plan/selection';
-import { CONFIDENCE_TONE, useCommitments } from '../commitments/data';
+import { useCommitments } from '../commitments/data';
 import { WhatMattersNow } from '../commitments/WhatMattersNow';
 import { Board } from './Board';
+import { commitmentEstimates, ownEstimates } from './estimates';
 import { FilterBar, filterChoices } from './FilterBar';
 import { activeCount, filterFacts, keeps, NOBODY, NO_FILTERS, sameFilters, type Filters } from './filters';
 import { groupByDue } from './groups';
-import { phaseOf, TaskRow, type RowEstimate } from './TaskRow';
+import { CardGrid, TaskCard } from './TaskCard';
+import { phaseOf, TaskRow } from './TaskRow';
 import { TaskTable } from './TaskTable';
 import { useFilters, type FilterPage } from './useFilters';
 import { Workload } from './Workload';
 
-type TasksView = 'mine' | 'list' | 'board' | 'workload';
-const VIEWS: TasksView[] = ['mine', 'list', 'board', 'workload'];
+type TasksView = 'mine' | 'board' | 'list' | 'workload';
+const VIEWS: TasksView[] = ['mine', 'board', 'list', 'workload'];
 
 function Card({ children }: { children: React.ReactNode }) {
   const t = useTheme();
@@ -77,10 +81,10 @@ export default function TasksScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ view?: string }>();
   const snapshot = plan.data;
-  // Those who edit the plan start on every task; others start on their own, unless nothing is
-  // assigned to them, when an empty My tasks would only be a dead end.
+  // Everyone starts on cards: their own, or the Board when nothing is assigned to them, as an empty
+  // My tasks would only be a dead end. Every task as a table is one tap deeper.
   const hasOwn = !!snapshot && myTasks(snapshot).length > 0;
-  const defaultView: TasksView = snapshot?.canEdit || !hasOwn ? 'list' : 'mine';
+  const defaultView: TasksView = hasOwn ? 'mine' : 'board';
   const asked: TasksView = VIEWS.includes(params.view as TasksView) ? (params.view as TasksView) : defaultView;
 
   if (!sees) return <PlanHidden />;
@@ -94,8 +98,8 @@ export default function TasksScreen() {
   const view: TasksView = asked === 'workload' && !canSeeWorkload ? defaultView : asked;
   const segments = [
     { value: 'mine' as const, label: t.m.tasks.tabs.mine },
-    { value: 'list' as const, label: t.m.tasks.tabs.list },
     { value: 'board' as const, label: t.m.tasks.tabs.board },
+    { value: 'list' as const, label: t.m.tasks.tabs.list },
     ...(canSeeWorkload ? [{ value: 'workload' as const, label: t.m.tasks.tabs.workload }] : []),
   ];
 
@@ -129,36 +133,24 @@ function MyTasks({ snapshot, onSeeAll }: { snapshot: PlanSnapshot; onSeeAll: () 
   const mine = useMemo(() => myTasks(snapshot), [snapshot]);
   const commitments = useCommitments().data;
   const seeAll = { label: t.m.tasks.seeAll, onPress: onSeeAll };
-  // The viewer's own last word on each task, so the lists show it as a dot rather than repeat the check-ins.
-  const estimates = new Map<string, RowEstimate>();
-  for (const c of commitments?.commitments ?? []) {
-    const own = c.owners.find((o) => o.personId === commitments?.myPersonId);
-    if (!own || c.kept) continue;
-    if (own.expectedOn) estimates.set(c.taskId, { tone: 'red', label: interpolate(t.m.commitments.expected, { date: day(t.locale, own.expectedOn, 'short') }) });
-    else if (own.confidence)
-      estimates.set(
-        c.taskId,
-        own.stale ? { tone: 'grey', label: `${t.m.confidence[own.confidence]} · ${t.m.commitments.outOfDate}` } : { tone: CONFIDENCE_TONE[own.confidence], label: t.m.confidence[own.confidence] },
-      );
-  }
+  // The viewer's own last word on each task, so the cards show it as a stone rather than repeat the check-ins.
+  const estimates = ownEstimates(t.locale, t.m, commitments?.commitments ?? [], commitments?.myPersonId ?? null);
   if (!snapshot.myPersonId) return <EmptyState icon={UserPlusIcon} title={t.m.tasks.notOnTeamTitle} body={t.m.tasks.notOnTeamBody} action={seeAll} />;
   if (mine.length === 0) return <EmptyState icon={CheckSquareOffsetIcon} title={t.m.tasks.emptyMineTitle} body={t.m.tasks.emptyMineBody} action={seeAll} />;
   const groups = groupByDue(mine, snapshot.today, weekStart);
   return (
-    <View style={{ gap: space[3] }}>
-      <WhatMattersNow />
+    <View style={{ gap: space[4] }}>
       {groups.map((g) => (
         <View key={g.group} style={{ gap: space[2] }}>
           <GroupTitle title={t.m.tasks.groups[g.group]} count={g.tasks.length} />
-          <Card>
-            <View role="list" aria-label={t.m.tasks.groups[g.group]}>
-              {g.tasks.map((task) => (
-                <TaskRow key={task.id} snapshot={snapshot} task={task} phase={phaseOf(snapshot, task)?.name} showPeople={false} estimate={estimates.get(task.id)} />
-              ))}
-            </View>
-          </Card>
+          <CardGrid label={t.m.tasks.groups[g.group]}>
+            {g.tasks.map((task) => (
+              <TaskCard key={task.id} snapshot={snapshot} task={task} detail={phaseOf(snapshot, task)?.name} estimate={estimates.get(task.id)} tick />
+            ))}
+          </CardGrid>
         </View>
       ))}
+      <WhatMattersNow />
     </View>
   );
 }
@@ -202,14 +194,17 @@ function NoMatch({ filters }: { filters: Filters }) {
 
 /** The Board with the filter bar; Status is left out, as the columns are the status. */
 function BoardView({ snapshot }: { snapshot: PlanSnapshot }) {
+  const t = useTheme();
   const { filters, kept, bar } = useTaskFilter(snapshot, 'board');
+  const commitments = useCommitments().data;
+  const estimates = useMemo(() => commitmentEstimates(t.locale, t.m, commitments?.commitments ?? []), [t.locale, t.m, commitments]);
   return (
     <View style={{ gap: space[3] }}>
       {bar}
       {activeCount(filters) > 0 && kept.length === 0 ? (
         <NoMatch filters={filters} />
       ) : (
-        <Board snapshot={snapshot} tasks={kept} group={filters.group} />
+        <Board snapshot={snapshot} tasks={kept} group={filters.group} estimates={estimates} />
       )}
     </View>
   );

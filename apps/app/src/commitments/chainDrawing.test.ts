@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import type { MergedChain } from '@almodeer/domain';
+import { chainDrawing, dateLate, type ChainSource } from './chainDrawing';
+
+const c = (taskId: string, facts: Partial<ChainSource> = {}): ChainSource => ({ taskId, kept: false, overdue: false, reasons: [], ...facts });
+
+describe('a chain of commitments as the avatar chain draws it', () => {
+  it('joins each root through its own steps to the shared path, the roots first', () => {
+    const chain: MergedChain = { roots: [{ taskId: 'r1', via: ['v1'] }, { taskId: 'r2', via: [] }], steps: ['s1', 's2'], more: 0, downstream: 3 };
+    const index = new Map(['r1', 'v1', 'r2', 's1', 's2'].map((id) => [id, c(id)]));
+    const drawn = chainDrawing(chain, index);
+    expect(drawn.ids).toEqual(['r1', 'v1', 'r2', 's1', 's2']);
+    expect(drawn.links.map((l) => `${l.from}>${l.to}`)).toEqual(['r1>v1', 'v1>s1', 'r2>s1', 's1>s2']);
+  });
+
+  it('draws red only the link from late work into work it makes late, and marks each late date', () => {
+    const chain: MergedChain = { roots: [{ taskId: 'root', via: [] }], steps: ['next', 'after'], more: 0, downstream: 2 };
+    const index = new Map([
+      ['root', c('root', { overdue: true, reasons: ['overdue'] })],
+      ['next', c('next', { reasons: ['lands_late', 'held_up'] })],
+      ['after', c('after', { reasons: ['held_up'] })],
+    ]);
+    const drawn = chainDrawing(chain, index);
+    expect(drawn.links).toEqual([
+      { from: 'root', to: 'next', late: true },
+      { from: 'next', to: 'after', late: false },
+    ]);
+    expect([...drawn.late]).toEqual(['root', 'next']);
+  });
+
+  it('leaves out what the reader cannot see and never draws a link twice', () => {
+    const chain: MergedChain = { roots: [{ taskId: 'a', via: ['gone'] }, { taskId: 'a', via: [] }], steps: ['b'], more: 0, downstream: 1 };
+    const drawn = chainDrawing(chain, new Map([['a', c('a')], ['b', c('b')]]));
+    expect(drawn.ids).toEqual(['a', 'b']);
+    expect(drawn.links).toEqual([{ from: 'a', to: 'b', late: false }]);
+  });
+
+  it('counts kept work as on time, however late it was', () => {
+    expect(dateLate(c('k', { kept: true, overdue: true, reasons: ['overdue'] }))).toBe(false);
+    expect(dateLate(c('l', { reasons: ['lands_late'] }))).toBe(true);
+    expect(dateLate(c('r', { reasons: ['at_risk'] }))).toBe(false);
+  });
+});

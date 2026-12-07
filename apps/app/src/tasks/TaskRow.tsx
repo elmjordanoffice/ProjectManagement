@@ -1,10 +1,10 @@
-/** One task in a list: tick it done, see when it is due, whether it can start, and who does it. */
+/** One task in a list (All tasks on a narrow screen, a week's tasks on Workload): tick it done, see when it is due, whether it can start, and who does it. */
 import { useState } from 'react';
 import { View, type GestureResponderEvent } from 'react-native';
 import { interpolate } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { AvatarStack, Icon, Press, Status, Text, useToast, Tooltip } from '../ui';
+import { AvatarStack, Icon, Press, Text, useToast, Tooltip } from '../ui';
 import { CheckIcon, CheckSquareIcon, DiamondIcon, HourglassIcon, SquareIcon } from '../ui/icons';
 import { usePlanActions } from '../plan/actions';
 import { shortName, type PlanSnapshot, type PlanTask } from '../plan/data';
@@ -94,12 +94,6 @@ export function ReadyChip({ task }: { task: PlanTask }) {
   );
 }
 
-/** The viewer's own word on a task they owe, as a coloured dot and its level (UX-15). */
-export interface RowEstimate {
-  tone: 'green' | 'amber' | 'red' | 'grey' | 'ink';
-  label: string;
-}
-
 /** Choosing the row for a change to several tasks at once (UX-60), on All tasks for those who change the plan. */
 export interface RowChoice {
   chosen: boolean;
@@ -145,17 +139,12 @@ export function ChooseBox({ name, choice, hovered }: { name: string; choice: Row
 export function TaskRow({
   snapshot,
   task,
-  phase,
   showPeople = true,
-  estimate,
   choice,
 }: {
   snapshot: PlanSnapshot;
   task: PlanTask;
-  phase?: string | null;
   showPeople?: boolean;
-  /** On My tasks: how sure the viewer said they are, so the list need not repeat the check-in's controls. */
-  estimate?: RowEstimate | null;
   choice?: RowChoice;
 }) {
   const t = useTheme();
@@ -168,9 +157,7 @@ export function TaskRow({
   const due = agreedDate(task);
   const dates = dueParts(t.locale, t.m.tasks, due, task.finish, task.status !== 'done' && (due ?? task.finish) < snapshot.today);
   const phone = t.layout === 'phone';
-  const detail = [phase, !task.ready && task.status !== 'done' ? interpolate(t.m.tasks.waitingFor, { names: taskNames(t.locale, waiting) }) : null]
-    .filter(Boolean)
-    .join(' · ');
+  const detail = !task.ready && task.status !== 'done' ? interpolate(t.m.tasks.waitingFor, { names: taskNames(t.locale, waiting) }) : null;
   return (
     <View
       role="listitem"
@@ -216,9 +203,7 @@ export function TaskRow({
           ) : null}
           {/* On a phone the dates go under the name, where "Due · planned" has room. */}
           {phone ? <DetailLine parts={dates} numberOfLines={1} /> : null}
-          {phone && estimate ? <Status tone={estimate.tone} label={estimate.label} /> : null}
         </View>
-        {phone || !estimate ? null : <Status tone={estimate.tone} label={estimate.label} />}
         {phone ? null : <ReadyChip task={task} />}
         {showPeople && assignees.length > 0 && !phone ? <AvatarStack people={assignees.map((n) => ({ name: shortName(n) }))} size={24} max={3} /> : null}
         {phone ? null : (

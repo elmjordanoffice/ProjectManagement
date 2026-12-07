@@ -23,7 +23,9 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await expect(heading(page, 'Documents')).toBeVisible();
 
   await page.getByRole('button', { name: 'Read the documents' }).click();
-  await expect(page.locator('#main').getByText('33 facts to review')).toBeVisible({ timeout: 60_000 });
+  // Deputy's card says what the reading found, and the contract's thumbnail carries the same state.
+  await expect(page.getByRole('link', { name: /^Services agreement: Qamar patient portal.*33 facts to review$/ })).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('#main').getByText('33 facts to review')).toHaveCount(2);
   await expect(page.getByText(/4 open issues · 3 questions for you/)).toBeVisible();
   await page.getByRole('button', { name: 'Review', exact: true }).click();
 
@@ -79,8 +81,10 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await page.goto('/overview');
   await expect(page.getByRole('list', { name: 'Waiting for your decision' }).getByText('30 facts to review', { exact: true })).toBeVisible();
 
-  // Each document is one compact row: its pages and passages, the facts confirmed from it, and when it was read (UX-65).
+  // Each document is one compact row of the list, one tap deeper than the thumbnails: its pages and
+  // passages, the facts confirmed from it, and when it was read (UX-65).
   await page.goto('/documents');
+  await page.getByRole('button', { name: 'Show as a list' }).click();
   const rows = page.getByRole('list', { name: 'Documents' }).getByRole('listitem');
   await expect(rows.first().getByText(/^Contract · \d+ pages · \d+ passages · [1-9]\d* of \d+ facts confirmed · Read on /)).toBeVisible();
 });
@@ -169,6 +173,8 @@ test('a scanned PDF is refused, and says why', async ({ page }) => {
   await page.getByRole('button', { name: 'Add document' }).click();
   const tile = page.getByRole('listitem').filter({ hasText: 'scan' });
   await expect(tile.getByText('Couldn’t be read')).toBeVisible({ timeout: 30_000 });
+  // Why is on its row of the list, one tap deeper than its thumbnail.
+  await page.getByRole('button', { name: 'Show as a list' }).click();
   await expect(tile.getByText(/This is a scanned or image-only file/)).toBeVisible();
 });
 

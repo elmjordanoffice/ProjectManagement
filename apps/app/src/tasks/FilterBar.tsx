@@ -1,16 +1,18 @@
 /**
  * The one filter bar of All tasks, the Board and the Commitments list (UX-45): Person (several at
  * once), Party, Phase, Status and Due as menus, and four switches (Late, Critical, Waiting, At
- * risk) that combine. Saved views sit under it as a row of shortcuts. On a phone the bar scrolls
- * sideways rather than taking half the screen, and every control is a full touch target.
+ * risk) that combine. Saved views sit under it as a row of shortcuts. On a phone there is no row of
+ * chips to scroll (docs/redesign.md section 4, rule 3): the filters are a sheet opened from a button
+ * in the navigation bar, each a row of an inset grouped list, and what they keep is said under the
+ * page's views with a way to clear them.
  */
 import { forwardRef, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { ScrollView, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { interpolate, pluralise } from '@almodeer/i18n';
-import { radius, space } from '@almodeer/tokens';
+import { corner, radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Icon, IconButton, MenuItem, MenuSection, Popover, Press, Text, TextField, useToast, type PressRef } from '../ui';
-import { BookmarkSimpleIcon, CaretDownIcon, CheckIcon, FunnelIcon, XIcon } from '../ui/icons';
+import { Button, Icon, IconButton, MenuItem, MenuSection, Popover, Press, Sheet, Switch, Text, TextField, useBarActions, useToast, type PressRef } from '../ui';
+import { BookmarkSimpleIcon, CaretDownIcon, CaretRightIcon, CheckIcon, FunnelIcon, XIcon } from '../ui/icons';
 import type { PlanSnapshot } from '../plan/data';
 import { activeCount, DUE_WINDOWS, GROUPINGS, NOBODY, NO_FILTERS, sameFilters, STATUSES, SWITCHES, type Filters } from './filters';
 import type { SavedView } from './useFilters';
@@ -82,6 +84,9 @@ export function FilterBar({
   const close = () => setOpen(null);
   const change = (next: Partial<Filters>) => onChange({ ...filters, ...next });
   const count = activeCount(filters);
+  // On a phone the filters are a sheet, opened from the navigation bar.
+  const [sheet, setSheet] = useState(false);
+  const inBar = useBarActions(phone ? [{ key: 'filters', label: count > 0 ? pluralise(t.locale, f.on, count) : f.label, icon: FunnelIcon, onPress: () => setSheet(true) }] : null);
   const nameOf = new Map(choices.people.map((p) => [p.id, p.name]));
   const personLabel = (id: string) => (id === NOBODY ? f.nobody : id === choices.myPersonId ? interpolate(f.you, { name: nameOf.get(id) ?? '' }) : (nameOf.get(id) ?? ''));
   // A person chosen who has since left the project still narrows the list, so is still named.
@@ -186,29 +191,17 @@ export function FilterBar({
   ].filter(Boolean);
 
   const row = (
-    <View role="group" aria-label={f.label} style={{ flexDirection: 'row', flexWrap: phone ? 'nowrap' : 'wrap', alignItems: 'center', gap: space[1] }}>
+    <View role="group" aria-label={f.label} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[1] }}>
       <Icon icon={FunnelIcon} size={16} color={t.c.inkMuted} />
       {controls}
     </View>
   );
+  const clear = () => onChange({ ...NO_FILTERS, group: filters.group });
+  const groupLabel = filters.group ? f.groups[filters.group] : f.groups.none;
 
-  return (
-    <View style={{ gap: space[2] }}>
-      {phone ? (
-        // The bar runs edge to edge and scrolls sideways; the page's own margin is kept at its start.
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space[4] }} contentContainerStyle={{ paddingHorizontal: space[4] }}>
-          {row}
-        </ScrollView>
-      ) : (
-        row
-      )}
-      {saved.length > 0 ? <SavedViews saved={saved} filters={filters} onApply={onChange} onRemove={onRemove} /> : null}
-      {count > 0 ? (
-        <Text variant="footnote" tone="muted" role="status" aria-live="polite" tabular>
-          {pluralise(t.locale, f.showing, shown, { total })}
-        </Text>
-      ) : null}
-
+  // The menus each filter opens, wherever its control is: in the bar off a phone, in the sheet on one.
+  const menus = (
+    <>
       <Popover open={open === 'people'} onClose={close} anchor={refs.people} label={f.person} width={300}>
         <View role="menu" aria-label={f.person}>
           <MenuSection>
@@ -253,6 +246,71 @@ export function FilterBar({
       {single('due', f.due, [{ value: null, label: f.any }, ...DUE_WINDOWS.map((w) => ({ value: w, label: f.windows[w] }))], filters.due, (due) => change({ due }))}
       {single('group', f.groupBy, [{ value: null, label: f.groups.none }, ...GROUPINGS.map((g) => ({ value: g, label: f.groups[g] }))], filters.group, (group) => change({ group }))}
       <SaveView open={open === 'save'} anchor={refs.save} onClose={close} onSave={onSave} />
+    </>
+  );
+  const sheetPart = (
+    <>
+      {inBar ? (
+        <Sheet open={sheet} onClose={() => setSheet(false)} title={f.label} footer={<Button label={t.m.common.done} variant="primary" block onPress={() => setSheet(false)} />}>
+          <SheetGroup label={f.label}>
+            <FilterRow ref={refs.people} label={f.person} value={people.length === 0 ? f.any : people.length === 1 ? personLabel(people[0]!) : pluralise(t.locale, f.somePeople, people.length)} onPress={() => setOpen('people')} />
+            {choices.parties.length > 1 ? <FilterRow ref={refs.party} label={f.party} value={partyName ?? f.any} onPress={() => setOpen('party')} /> : null}
+            {choices.phases.length > 0 ? <FilterRow ref={refs.phase} label={f.phase} value={phaseName ?? f.any} onPress={() => setOpen('phase')} /> : null}
+            {choices.status ? <FilterRow ref={refs.status} label={f.status} value={filters.status ? t.m.task.statuses[filters.status] : f.any} onPress={() => setOpen('status')} /> : null}
+            <FilterRow ref={refs.due} label={f.due} value={filters.due ? f.windows[filters.due] : f.any} onPress={() => setOpen('due')} />
+            {choices.group ? <FilterRow ref={refs.group} label={f.groupBy} value={groupLabel} onPress={() => setOpen('group')} /> : null}
+          </SheetGroup>
+          <SheetGroup label={f.label}>
+            {SWITCHES.map((sw) => (
+              <Switch
+                key={sw}
+                row
+                label={t.m.tasks.filters[sw]}
+                value={filters.switches.includes(sw)}
+                onChange={(on) => change({ switches: on ? [...filters.switches, sw] : filters.switches.filter((x) => x !== sw) })}
+              />
+            ))}
+          </SheetGroup>
+          {saved.length > 0 ? <SavedViews saved={saved} filters={filters} onApply={onChange} onRemove={onRemove} /> : null}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+            <Button ref={refs.save} label={f.save} variant="secondary" icon={BookmarkSimpleIcon} aria-haspopup="dialog" disabled={sameFilters(filters, NO_FILTERS)} onPress={() => setOpen('save')} />
+            {count > 0 ? <Button label={f.clear} variant="quiet" icon={XIcon} onPress={clear} /> : null}
+          </View>
+        </Sheet>
+      ) : null}
+    </>
+  );
+  // On a phone with nothing to say under the views, the page keeps no empty row for the filters.
+  if (inBar && count === 0) {
+    return (
+      <>
+        {sheetPart}
+        {menus}
+      </>
+    );
+  }
+  return (
+    <View style={{ gap: space[2] }}>
+      {inBar ? (
+        // On a phone, what the filters keep and a way to clear them, under the page's views.
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+          <Text variant="footnote" tone="muted" role="status" aria-live="polite" tabular style={{ flex: 1 }}>
+            {pluralise(t.locale, f.showing, shown, { total })}
+          </Text>
+          <Button label={f.clear} variant="quiet" icon={XIcon} onPress={clear} />
+        </View>
+      ) : (
+        row
+      )}
+      {saved.length > 0 && !inBar ? <SavedViews saved={saved} filters={filters} onApply={onChange} onRemove={onRemove} /> : null}
+      {count > 0 && !inBar ? (
+        <Text variant="footnote" tone="muted" role="status" aria-live="polite" tabular>
+          {pluralise(t.locale, f.showing, shown, { total })}
+        </Text>
+      ) : null}
+
+      {sheetPart}
+      {menus}
     </View>
   );
 }
@@ -386,3 +444,51 @@ function SaveView({ open, anchor, onClose, onSave }: { open: boolean; anchor: Re
     </Popover>
   );
 }
+
+/** A group of the filter sheet's rows, as an iOS inset grouped list draws one, set off from the sheet's own white. */
+function SheetGroup({ label, children }: { label: string; children: ReactNode }) {
+  const t = useTheme();
+  const rows = (Array.isArray(children) ? children : [children]).flat().filter(Boolean);
+  return (
+    <View role="group" aria-label={label} style={{ borderRadius: radius.m, ...corner, backgroundColor: t.c.surface, overflow: 'hidden' }}>
+      {rows.map((row, i) => (
+        <View key={i}>
+          {i > 0 ? <View aria-hidden style={{ height: StyleSheet.hairlineWidth, marginStart: space[4], backgroundColor: t.c.line }} /> : null}
+          {row}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** A filter in the sheet: its name, what it is set to, and the menu it opens. It is named by what it shows. */
+const FilterRow = forwardRef<PressRef, { label: string; value: string; onPress: () => void }>(function FilterRow({ label, value, onPress }, ref) {
+  const t = useTheme();
+  return (
+    <Press
+      ref={ref}
+      role="button"
+      aria-haspopup="menu"
+      onPress={onPress}
+      ring="inner"
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space[3],
+        minHeight: 44,
+        paddingHorizontal: space[4],
+        paddingVertical: space[2] + 2,
+        backgroundColor: pressed ? t.c.fill : 'transparent',
+      })}
+    >
+      <Text variant="body" style={{ flexShrink: 0 }}>
+        {label}
+      </Text>
+      <View style={{ flex: 1 }} />
+      <Text variant="body" tone="muted" numberOfLines={1} autoDirection style={{ flexShrink: 1 }}>
+        {value}
+      </Text>
+      <Icon icon={CaretRightIcon} size={14} weight="bold" directional color={t.c.inkMuted} />
+    </Press>
+  );
+});

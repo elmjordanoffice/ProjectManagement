@@ -1,9 +1,10 @@
 /**
- * Commitments (docs/commitments.md sections 4 and 5): what holds others up, every commitment with
- * the filter bar of All tasks and the Board (UX-45), each outside party's commitments both ways,
- * and who waits on whom; for the manager and co-manager, the contract's dates too. Client and
- * vendor representatives see only the commitments between their side and ours, and check in on
- * their own. Anyone else is told why the page is not for them.
+ * Commitments (docs/commitments.md sections 4 and 5): what holds others up first, as chains of
+ * avatars with the chain holding the most up on top and its sentence (docs/redesign.md section 3);
+ * one tap deeper, every commitment with the filter bar of All tasks and the Board (UX-45), each
+ * outside party's commitments both ways, and who waits on whom; for the manager and co-manager, the
+ * contract's dates too. Client and vendor representatives see only the commitments between their
+ * side and ours, and check in on their own. Anyone else is told why the page is not for them.
  */
 import { useMemo } from 'react';
 import { View } from 'react-native';
@@ -13,17 +14,19 @@ import { formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Avatar, Button, byText, EmptyState, ErrorState, Icon, PageHeader, PageSkeleton, Press, Segmented, Table, Tag, Text, useTableRoom, type TableColumn } from '../ui';
+import { Avatar, Button, byText, EmptyState, ErrorState, PageHeader, PageSkeleton, Press, Segmented, Table, Tag, Text, useTableRoom, type TableColumn } from '../ui';
 import { ArrowRightIcon, BuildingsIcon, FunnelIcon, HandshakeIcon, LinkBreakIcon, UsersThreeIcon } from '../ui/icons';
 import { usePlan, usePlanLive, useSeesPlan } from '../plan/data';
 import { countOf, day, joinList, names } from '../plan/format';
 import { useTaskSheet } from '../plan/TaskSheet';
+import { AvatarChain } from '../visuals';
 import { DatesView } from '../living/DatesView';
 import { useManages } from '../living/data';
 import { PersonButton } from '../people/PersonSheet';
 import { FilterBar, filterChoices } from '../tasks/FilterBar';
 import { filterFacts, keeps, NO_FILTERS } from '../tasks/filters';
 import { useFilters } from '../tasks/useFilters';
+import { chainDrawing } from './chainDrawing';
 import { CheckIn } from './CheckIn';
 import { DetailLine } from './DetailLine';
 import { linksBetween, type LinkedRow, type RowLinks } from './party';
@@ -212,72 +215,33 @@ function ChainStep({
   people,
   root,
   here,
-  across,
   line,
 }: {
   c: Commitment;
   people: ReadonlyMap<string, CommitmentPerson>;
   root: boolean;
   here: boolean;
-  across: boolean;
-  /** Down the page, a line joins this step to the next one. */
+  /** A line joins this step to the next one. */
   line: boolean;
 }) {
   const t = useTheme();
   const sheet = useTaskSheet();
   const reason = root ? reasonText(t.locale, t.m, c, (pid) => people.get(pid)?.name ?? '') : null;
   const owners = names(t.locale, c.owners.map((o) => people.get(o.personId)?.name ?? ''));
-  const dot = (
-    <View
-      aria-hidden
-      style={{
-        width: 12,
-        height: 12,
-        marginTop: across ? 5 : space[3] + 3,
-        borderRadius: 6,
-        backgroundColor: root ? t.c.red : here ? t.c.selectionFill : t.c.card,
-        borderWidth: root || here ? 0 : 2,
-        borderColor: t.c.controlLine,
-      }}
-    />
-  );
-  const words = (
-    <>
-      <Text variant="body" weight={here || root ? '600' : '500'} autoDirection numberOfLines={2}>
-        {c.name}
-      </Text>
-      <DetailLine numberOfLines={across ? 3 : 2} parts={[owners, ...commitmentDates(t.locale, t.m, c), reason]} />
-    </>
-  );
-  if (across) {
-    // Across the page each step is a small card, so the shared path reads left to right (right to left in Arabic).
-    return (
-      <Press
-        role="button"
-        onPress={() => sheet.open(c.taskId)}
-        aria-current={here ? true : undefined}
-        style={({ hovered }) => ({
-          flexDirection: 'row',
-          gap: space[2],
-          width: 232,
-          minHeight: 72,
-          padding: space[3],
-          borderRadius: radius.m,
-          borderCurve: 'continuous',
-          borderWidth: 1,
-          borderColor: root ? t.c.red : t.c.line,
-          backgroundColor: hovered ? t.c.glassHover : t.c.card,
-        })}
-      >
-        {dot}
-        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>{words}</View>
-      </Press>
-    );
-  }
   return (
     <View style={{ flexDirection: 'row', gap: space[3] }}>
       <View aria-hidden style={{ width: 14, alignItems: 'center' }}>
-        {dot}
+        <View
+          style={{
+            width: 12,
+            height: 12,
+            marginTop: space[3] + 3,
+            borderRadius: 6,
+            backgroundColor: root ? t.c.red : here ? t.c.selectionFill : t.c.card,
+            borderWidth: root || here ? 0 : 2,
+            borderColor: t.c.controlLine,
+          }}
+        />
         {line ? <View style={{ flex: 1, width: 2, backgroundColor: t.c.line, marginTop: 2 }} /> : null}
       </View>
       <Press
@@ -296,19 +260,22 @@ function ChainStep({
           backgroundColor: here ? t.c.surface : hovered ? t.c.glassHover : 'transparent',
         })}
       >
-        {words}
+        <Text variant="body" weight={here || root ? '600' : '500'} autoDirection numberOfLines={2}>
+          {c.name}
+        </Text>
+        <DetailLine numberOfLines={2} parts={[owners, ...commitmentDates(t.locale, t.m, c), reason]} />
       </Press>
     </View>
   );
 }
 
 /**
- * What holds a path of commitments up, and the path (UX-56). Chains that meet are one card: each
- * commitment at risk that starts it on top, with any steps of its own before the paths join, then
- * the shared path once. On a wide screen the path runs across the page; elsewhere, and in the task
- * panel, down it. Every step opens its commitment; the one being looked at is marked.
+ * What holds a path of commitments up, and the path (UX-56), down the task panel. Chains that meet
+ * are one: each commitment at risk that starts it on top, with any steps of its own before the
+ * paths join, then the shared path once. Every step opens its commitment; the one being looked at
+ * is marked.
  */
-export function ChainView({ chain, data, current, across = false }: { chain: MergedChain; data: CommitmentsData; current?: string; across?: boolean }) {
+export function ChainView({ chain, data, current }: { chain: MergedChain; data: CommitmentsData; current?: string }) {
   const t = useTheme();
   const index = new Map(data.commitments.map((c) => [c.taskId, c]));
   const people = new Map(data.people.map((p) => [p.id, p]));
@@ -320,18 +287,16 @@ export function ChainView({ chain, data, current, across = false }: { chain: Mer
       <Text variant="caption" weight="600" tone="danger">
         {heldUpBy}
       </Text>
-      <View role="list" aria-label={heldUpBy} style={across ? { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] } : undefined}>
+      <View role="list" aria-label={heldUpBy}>
         {chain.roots.map((r) => {
           const root = index.get(r.taskId);
           if (!root) return null;
           const via = r.via.map((id) => index.get(id)).filter((c): c is Commitment => !!c);
           return (
-            <View key={r.taskId} role="listitem" style={across ? { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] } : undefined}>
-              <ChainStep c={root} people={people} root here={root.taskId === current} across={across} line={via.length > 0} />
+            <View key={r.taskId} role="listitem">
+              <ChainStep c={root} people={people} root here={root.taskId === current} line={via.length > 0} />
               {via.map((c, i) => (
-                <ChainLink key={c.taskId} across={across}>
-                  <ChainStep c={c} people={people} root={false} here={c.taskId === current} across={across} line={i < via.length - 1} />
-                </ChainLink>
+                <ChainStep key={c.taskId} c={c} people={people} root={false} here={c.taskId === current} line={i < via.length - 1} />
               ))}
             </View>
           );
@@ -342,36 +307,20 @@ export function ChainView({ chain, data, current, across = false }: { chain: Mer
           <Text variant="caption" weight="600" tone="muted" style={{ marginTop: space[1] }}>
             {waiting}
           </Text>
-          <View role="list" aria-label={waiting} style={across ? { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] } : undefined}>
+          <View role="list" aria-label={waiting}>
             {steps.map((c, i) => (
               <View key={c.taskId} role="listitem">
-                <ChainLink across={across && i > 0}>
-                  <ChainStep c={c} people={people} root={false} here={c.taskId === current} across={across} line={i < steps.length - 1 || chain.more > 0} />
-                </ChainLink>
+                <ChainStep c={c} people={people} root={false} here={c.taskId === current} line={i < steps.length - 1 || chain.more > 0} />
               </View>
             ))}
           </View>
         </>
       ) : null}
       {chain.more > 0 ? (
-        <Text variant="footnote" tone="muted" style={{ paddingStart: across ? 0 : 14 + space[3] + space[2], paddingTop: space[1] }}>
+        <Text variant="footnote" tone="muted" style={{ paddingStart: 14 + space[3] + space[2], paddingTop: space[1] }}>
           {pluralise(t.locale, t.m.commitments.moreFurther, chain.more)}
         </Text>
       ) : null}
-    </View>
-  );
-}
-
-/** Across the page, an arrow before a step says the one before holds it up; down the page the line does. */
-function ChainLink({ across, children }: { across: boolean; children: React.ReactNode }) {
-  const t = useTheme();
-  if (!across) return <>{children}</>;
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-      <View aria-hidden>
-        <Icon icon={ArrowRightIcon} size={16} color={t.c.inkMuted} directional />
-      </View>
-      {children}
     </View>
   );
 }
@@ -442,18 +391,58 @@ function TeamCommitments() {
 function Chains({ data }: { data: CommitmentsData }) {
   const t = useTheme();
   const chains = useMemo(() => mergeChains(data.chains, data.commitments), [data.chains, data.commitments]);
-  const index = new Map(data.commitments.map((c) => [c.taskId, c]));
   if (chains.length === 0) return <EmptyState icon={LinkBreakIcon} title={t.m.commitments.noChainsTitle} body={t.m.commitments.noChainsBody} />;
-  // The path runs across the page only where a few steps fit side by side.
-  const across = t.layout === 'desktop' && t.width >= 1100;
+  // The chain holding the most up comes first, and its sentence is the page's answer.
   return (
-    <View style={{ gap: space[3] }}>
-      {chains.map((chain) => (
-        <Panel key={chain.roots[0]!.taskId} label={interpolate(t.m.commitments.chainLabel, { names: joinList(t.locale, chain.roots.map((r) => index.get(r.taskId)?.name ?? '')) })}>
-          <ChainView chain={chain} data={data} across={across} />
-        </Panel>
+    <View style={{ gap: space[4] }}>
+      {chains.map((chain, i) => (
+        <ChainCard key={chain.roots[0]!.taskId} chain={chain} data={data} first={i === 0} />
       ))}
     </View>
+  );
+}
+
+/** "Write the solution design document and UX design hold up 19 commitments." */
+function chainSentence(t: ReturnType<typeof useTheme>, chain: MergedChain, nameOf: (id: string) => string): string {
+  const roots = chain.roots.map((r) => nameOf(r.taskId));
+  return roots.length === 1
+    ? pluralise(t.locale, t.m.commitments.chainHoldsUp, chain.downstream, { name: roots[0]! })
+    : pluralise(t.locale, t.m.commitments.chainsHoldUp, chain.downstream, { names: joinList(t.locale, roots) });
+}
+
+/**
+ * One chain: its sentence, then the commitments as avatars joined in the order they wait on one
+ * another, each opening its commitment, and how many more wait further on.
+ */
+function ChainCard({ chain, data, first }: { chain: MergedChain; data: CommitmentsData; first: boolean }) {
+  const t = useTheme();
+  const sheet = useTaskSheet();
+  const index = new Map(data.commitments.map((c) => [c.taskId, c]));
+  const people = new Map(data.people.map((p) => [p.id, p]));
+  const drawing = chainDrawing(chain, index);
+  const sentence = chainSentence(t, chain, (id) => index.get(id)?.name ?? '');
+  const items = drawing.ids.map((id) => {
+    const c = index.get(id)!;
+    return {
+      id,
+      name: c.name,
+      owner: { name: names(t.locale, c.owners.map((o) => people.get(o.personId)?.name ?? '')) },
+      date: day(t.locale, c.due, 'short'),
+      late: drawing.late.has(id),
+    };
+  });
+  return (
+    <Panel label={interpolate(t.m.commitments.chainLabel, { names: joinList(t.locale, chain.roots.map((r) => index.get(r.taskId)?.name ?? '')) })}>
+      <Text variant={first ? 'title2' : 'headline'} level={2} autoDirection style={{ marginBottom: space[2] }}>
+        {sentence}
+      </Text>
+      <AvatarChain items={items} links={drawing.links} title={sentence} onItemPress={(id) => sheet.open(id)} />
+      {chain.more > 0 ? (
+        <Text variant="footnote" tone="muted" style={{ marginTop: space[2] }}>
+          {pluralise(t.locale, t.m.commitments.moreFurther, chain.more)}
+        </Text>
+      ) : null}
+    </Panel>
   );
 }
 
@@ -480,9 +469,12 @@ function AllCommitments({ data }: { data: CommitmentsData }) {
     );
   return (
     <View style={{ gap: space[3] }}>
-      <Text variant="footnote" tone="muted">
-        {t.m.commitments.listIntro}
-      </Text>
+      {/* What the view is for; a phone has no line of purpose under a page's title (docs/redesign.md section 4). */}
+      {t.layout === 'phone' ? null : (
+        <Text variant="footnote" tone="muted">
+          {t.m.commitments.listIntro}
+        </Text>
+      )}
       <FilterBar
         choices={filterChoices(snapshot, { nobody: false, status: true, group: false })}
         filters={filters}

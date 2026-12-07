@@ -178,6 +178,8 @@ test('in Arabic the shortcuts sheet mirrors the outline arrows, and the hover la
 test('Team opens each person’s sheet and each outside party’s page, which lists both sides and the documents shared with them', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/team');
   await expect(heading(page, 'Team')).toBeVisible();
+  // The people with their roles and accounts are one tap deeper than their avatars.
+  await page.getByRole('button', { name: 'Show as a list' }).click();
   // A person's card is named by what it shows, so what is heard matches what is seen (WCAG 2.5.3).
   const khalid = page.getByRole('button', { name: /^Khalid Mansour/ });
   await expect(khalid).toHaveAccessibleName(/^Khalid Mansour.*Procurement manager.*No account/);

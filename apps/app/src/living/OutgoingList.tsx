@@ -2,13 +2,15 @@
  * Documents → Outgoing for the managers, by status, and Documents → Sent for everyone else
  * (docs/living-plans.md 7): the documents that leave the project, composed by code from the
  * contract. Amounts are formatted from whole minor units, never through a floating-point number.
+ * On a phone each group is an inset grouped list, as the phone draws one (docs/redesign.md
+ * section 3, Documents).
  */
 import { View } from 'react-native';
 import { formatMoneyMinor, formatNumber, interpolate } from '@almodeer/i18n';
 import { OUTGOING_STATUSES } from '@almodeer/domain';
 import { space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { Card, EmptyState, ErrorState, Icon, ListRow, Skeleton, Status, Text } from '../ui';
+import { Card, EmptyState, ErrorState, Group, GroupRow, Icon, ICON_INSET, ListRow, RowIcon, Skeleton, Status, Text } from '../ui';
 import { ArrowRightIcon, FileTextIcon } from '../ui/icons';
 import { livingErrorText, useOutgoing, type OutgoingRow } from './data';
 import { fullDay } from './words';
@@ -25,10 +27,32 @@ function rowLine(t: ReturnType<typeof useTheme>, r: OutgoingRow): string {
   return parts.join(' · ');
 }
 
-function Row({ r }: { r: OutgoingRow }) {
-  const t = useTheme();
+/** Its status as a stone and word: paid, or where it stands, or an approval the document has outgrown. */
+function rowStatus(t: ReturnType<typeof useTheme>, r: OutgoingRow): { tone: 'green' | 'amber' | 'red' | 'grey' | 'ink'; label: string } {
   const o = t.m.outgoing;
   const stale = (r.status === 'approved' || r.status === 'sent') && !r.approvalMatches;
+  return stale ? { tone: 'amber', label: o.staleApproval } : { tone: STATUS_TONE[r.status], label: r.outcome === 'paid' ? o.paidStatus : o.statuses[r.status] };
+}
+
+/** A row of a phone's grouped list: the document, its number, amount and date, and its status. */
+function PhoneRow({ r }: { r: OutgoingRow }) {
+  const t = useTheme();
+  const status = rowStatus(t, r);
+  return (
+    <GroupRow
+      leading={<RowIcon icon={FileTextIcon} />}
+      title={r.title}
+      subtitle={rowLine(t, r)}
+      trailing={<Status tone={status.tone} label={status.label} />}
+      description={status.label}
+      href={`/documents/outgoing/${r.id}`}
+    />
+  );
+}
+
+function Row({ r }: { r: OutgoingRow }) {
+  const t = useTheme();
+  const status = rowStatus(t, r);
   return (
     <View role="listitem">
       <ListRow
@@ -38,7 +62,7 @@ function Row({ r }: { r: OutgoingRow }) {
         href={`/documents/outgoing/${r.id}`}
         trailing={
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-            {stale ? <Status tone="amber" label={o.staleApproval} /> : <Status tone={STATUS_TONE[r.status]} label={r.outcome === 'paid' ? o.paidStatus : o.statuses[r.status]} />}
+            <Status tone={status.tone} label={status.label} />
             <Icon icon={ArrowRightIcon} size={16} color={t.c.inkMuted} directional />
           </View>
         }
@@ -64,11 +88,21 @@ export function OutgoingList({ view }: { view: 'outgoing' | 'sent' }) {
   }
   if (!list.data) return <ErrorState message={livingErrorText(t, list.error)} onRetry={() => void list.refetch()} />;
   const rows = list.data;
+  const phone = t.layout === 'phone';
   if (rows.length === 0) {
     return view === 'outgoing' ? (
       <EmptyState icon={FileTextIcon} title={o.emptyOutgoingTitle} body={o.emptyOutgoingBody} />
     ) : (
       <EmptyState icon={FileTextIcon} title={o.emptySentTitle} body={o.emptySentBody} />
+    );
+  }
+  if (view === 'sent' && phone) {
+    return (
+      <Group label={o.views.sent} inset={ICON_INSET}>
+        {rows.map((r) => (
+          <PhoneRow key={r.id} r={r} />
+        ))}
+      </Group>
     );
   }
   if (view === 'sent') {
@@ -87,6 +121,17 @@ export function OutgoingList({ view }: { view: 'outgoing' | 'sent' }) {
       {OUTGOING_STATUSES.map((status) => {
         const group = rows.filter((r) => r.status === status);
         if (group.length === 0) return null;
+        if (phone) {
+          return (
+            <View key={status} role="region" aria-label={o.groups[status]}>
+              <Group title={o.groups[status]} inset={ICON_INSET}>
+                {group.map((r) => (
+                  <PhoneRow key={r.id} r={r} />
+                ))}
+              </Group>
+            </View>
+          );
+        }
         return (
           <View key={status} role="region" aria-label={o.groups[status]} style={{ gap: space[2] }}>
             <Text variant="title2" level={2}>

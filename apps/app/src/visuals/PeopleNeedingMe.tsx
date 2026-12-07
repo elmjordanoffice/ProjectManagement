@@ -5,13 +5,14 @@
  * word. It shows planned capacity, never a score of a person. Rings fill from the week the person
  * last saw.
  */
+import { useId, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedProps, type SharedValue } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { layoutArcRing, layoutPeople, ringStroke, workloadRing, type Dir, type Drawing, type PlacedPerson } from '@almodeer/charts';
 import { space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { Avatar, Press, Text } from '../ui';
+import { Avatar, Description, domProps, Press, Text } from '../ui';
 import { Frame, LTR, ltrStyle } from './Frame';
 import { useRoving } from './Marks';
 import { personWords } from './names';
@@ -53,15 +54,14 @@ function WeekRing({ person, size, lastSeen, dir }: { person: PersonNeed; size: n
   const segment = ring.segments[0]!;
   return (
     <View {...LTR} style={[ltrStyle, { width: size, height: size, alignItems: 'center', justifyContent: 'center' }]}>
-      <Svg width={size} height={size} style={{ position: 'absolute' }}>
-        <Path d={segment.path} stroke={t.c.fill} strokeWidth={stroke} fill="none" />
-        {week ? (
-          <>
-            <Arc path={segment.path} length={segment.length} index={0} values={values} stroke={stroke} colour={t.c.ink} />
-            <Arc path={segment.path} length={segment.length} index={1} values={values} stroke={stroke} colour={t.c.red} />
-          </>
-        ) : null}
-      </Svg>
+      {/* A week the reader may not see draws no ring at all: an empty track would say the week is empty. */}
+      {week ? (
+        <Svg width={size} height={size} style={{ position: 'absolute' }}>
+          <Path d={segment.path} stroke={t.c.fill} strokeWidth={stroke} fill="none" />
+          <Arc path={segment.path} length={segment.length} index={0} values={values} stroke={stroke} colour={t.c.ink} />
+          <Arc path={segment.path} length={segment.length} index={1} values={values} stroke={stroke} colour={t.c.red} />
+        </Svg>
+      ) : null}
       <Avatar name={person.name} color={person.color} size={size - 2 * stroke - space[1]} />
     </View>
   );
@@ -88,6 +88,43 @@ function Slot({ person, place, lastSeen, dir }: { person: PersonNeed; place: Pla
         </Text>
       ) : null}
     </View>
+  );
+}
+
+/**
+ * A person who opens something. The button is named by what it shows, their name and any word
+ * beneath it, so what is heard matches what is seen (WCAG 2.5.3); their week is read after it.
+ */
+function PersonButton({
+  person,
+  place,
+  roving,
+  onPress,
+  children,
+}: {
+  person: PersonNeed;
+  place: PlacedPerson;
+  roving: ReturnType<ReturnType<typeof useRoving>>;
+  onPress: () => void;
+  children: ReactNode;
+}) {
+  const t = useTheme();
+  const describedBy = useId();
+  const words = personWords({ m: t.m, locale: t.locale }, person);
+  // What the slot does not show: the week's days, and why they need the reader when that is not beneath their name.
+  const reasonSeen = !!person.reason && (person.reason === words.word || place.attention);
+  const unseen = [words.load, person.reason && !reasonSeen ? person.reason : null].filter(Boolean).join(' · ');
+  return (
+    <Press
+      {...roving}
+      role="button"
+      onPress={onPress}
+      {...domProps({ 'aria-describedby': unseen ? describedBy : undefined })}
+      style={({ hovered }) => ({ borderRadius: space[3], backgroundColor: hovered ? t.c.glassHover : 'transparent', paddingVertical: space[1] })}
+    >
+      {children}
+      {unseen ? <Description id={describedBy}>{unseen}</Description> : null}
+    </Press>
   );
 }
 
@@ -119,25 +156,17 @@ function Drawn({
           {row.map(({ place, i }) => {
             const person = byId.get(place.id)!;
             const slot = <Slot person={person} place={place} lastSeen={lastSeen?.[place.id]} dir={dir} />;
-            const name = personWords({ m: t.m, locale: t.locale }, person).name;
             if (!onPersonPress) {
               return (
-                <View key={place.id} accessible aria-label={name}>
+                <View key={place.id} accessible aria-label={personWords({ m: t.m, locale: t.locale }, person).name}>
                   {slot}
                 </View>
               );
             }
             return (
-              <Press
-                key={place.id}
-                {...roving(i)}
-                role="button"
-                aria-label={name}
-                onPress={() => onPersonPress(place.id)}
-                style={({ hovered }) => ({ borderRadius: space[3], backgroundColor: hovered ? t.c.glassHover : 'transparent', paddingVertical: space[1] })}
-              >
+              <PersonButton key={place.id} person={person} place={place} roving={roving(i)} onPress={() => onPersonPress(place.id)}>
                 {slot}
-              </Press>
+              </PersonButton>
             );
           })}
         </View>
