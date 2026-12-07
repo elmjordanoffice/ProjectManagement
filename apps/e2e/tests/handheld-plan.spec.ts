@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, preparePlanSet, presetLook, setLanguage, signInAs, trpc } from './helpers';
+import { DEMO, USERS, heading, presetLook, setLanguage, signInAs, trpc } from './helpers';
 
 /**
  * The plan, the tasks and Overview on a phone and a tablet: the outline opens at today's work with
@@ -184,19 +184,6 @@ test.describe('on a phone', () => {
     await signInAs(page, USERS.yousef.email, '/tasks?view=workload');
     await expect(page.getByRole('list', { name: 'Your weeks' }).getByRole('button', { name: /^Week of 7 Mar 2027 (\d+%|Full) / })).toBeVisible();
     await expect(page.getByRole('radiogroup', { name: 'Week' })).toHaveCount(0);
-  });
-
-  test('a plan section’s title takes the full width, with the pencil on the line below', async ({ page }) => {
-    test.setTimeout(150_000);
-    await signInAs(page, USERS.layla.email, null);
-    await preparePlanSet(page.request);
-    await page.goto('/plans/scope');
-    await expect(heading(page, 'Scope statement')).toBeVisible();
-    const edit = page.getByRole('button', { name: /^Edit: / }).first();
-    const title = (await edit.getAttribute('aria-label'))!.replace(/^Edit: /, '');
-    const head = (await page.getByRole('heading', { level: 2, name: title, exact: true }).boundingBox())!;
-    const pencil = (await edit.boundingBox())!;
-    expect(pencil.y).toBeGreaterThan(head.y + head.height);
   });
 
   for (const locale of ['en', 'ar'] as const) {

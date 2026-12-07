@@ -696,3 +696,19 @@ test('an outline the co-manager changes while the project manager edits it is no
   await expect(page.getByText('Someone else changed this plan. It now shows their version.')).toBeVisible();
   expect((await outlineOf(page.request)).outline.slides[0]!.title).toBe('Hana’s welcome');
 });
+
+// On a phone (UX-72), once the journeys above have drafted the plan set: the phone checks in
+// handheld-plan.spec.ts run before them, and drafting there would leave nothing for them to draft.
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('a plan section’s title takes the full width, with the pencil on the line below', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/plans/scope');
+    await expect(heading(page, 'Scope statement')).toBeVisible();
+    const edit = page.getByRole('button', { name: /^Edit: / }).first();
+    const title = (await edit.getAttribute('aria-label'))!.replace(/^Edit: /, '');
+    const head = (await page.getByRole('heading', { level: 2, name: title, exact: true }).boundingBox())!;
+    const pencil = (await edit.boundingBox())!;
+    expect(pencil.y).toBeGreaterThan(head.y + head.height);
+  });
+});

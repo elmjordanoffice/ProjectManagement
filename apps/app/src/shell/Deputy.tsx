@@ -37,7 +37,7 @@ function WorkItem({ item, onLeave }: { item: DeputyItem; onLeave: () => void }) 
     else router.navigate(target.href);
   };
   return (
-    <View role="listitem" style={{ gap: space[2] }}>
+    <View style={{ gap: space[2] }}>
       <Status tone={item.state === 'ready' ? 'ink' : 'grey'} label={t.m.deputy.states[item.state]} />
       <Text variant="body" weight="600" level={3}>
         {item.title}
@@ -106,7 +106,8 @@ function DeputyBody({ onLeave }: { onLeave: () => void }) {
         ) : (
           <View role="list" aria-label={t.m.deputy.waitingTitle} style={{ gap: space[4] }}>
             {shown.map((item, i) => (
-              <View key={item.key} style={{ gap: space[4] }}>
+              // The item is the list's own child, with the line between items inside it.
+              <View key={item.key} role="listitem" style={{ gap: space[4] }}>
                 {i > 0 ? <Divider /> : null}
                 <WorkItem item={item} onLeave={onLeave} />
               </View>

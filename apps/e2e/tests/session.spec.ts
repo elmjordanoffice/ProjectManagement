@@ -183,7 +183,7 @@ test('two tabs of one browser stay in different organisations without undoing ea
 
 test('a failed check of who is signed in never falls back to what was kept for the person before', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/overview');
-  await expect(page.getByText('Only you can see these.')).toBeVisible();
+  await expect(page.getByText('Only you can see these.').first()).toBeVisible();
   // Wait until the offline copy holds the project manager's private people prompts.
   await expect.poll(() => keptCopy(page), { timeout: 10_000 }).toContain('"overloaded"');
 

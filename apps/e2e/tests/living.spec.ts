@@ -233,8 +233,9 @@ const inWords = (iso: string) => formatDate('en', `${iso}T00:00:00Z`, 'full');
 test('J1: the project manager confirms About the contract and every date the contract sets', async ({ page }) => {
   test.setTimeout(240_000);
   await signInAs(page, USERS.layla.email, '/overview');
-  // With the reading reviewed and the plans approved, the next step is the contract's dates.
-  await page.getByRole('button', { name: 'Set the contract’s dates' }).click();
+  // With the reading reviewed and the plans approved, the contract's dates wait for a decision. The
+  // next step still leads with Layla's overdue contract milestone (UX-10), so the way in is the row.
+  await page.getByRole('list', { name: 'Waiting for your decision' }).getByText(/^\d+ dates? to set$/).click();
   await expect(page).toHaveURL(/\/commitments\?view=dates/);
   await expect(page.getByRole('radio', { name: 'Contract dates', checked: true })).toBeVisible();
 

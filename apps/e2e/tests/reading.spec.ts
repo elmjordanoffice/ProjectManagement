@@ -16,9 +16,10 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await signInAs(page, USERS.layla.email);
   await setLanguage(page.request, 'en');
   await page.goto('/overview');
-  // The overview's next step leads to the reading.
-  await expect(page.getByRole('button', { name: 'Read the documents' })).toBeVisible();
-  await page.getByRole('button', { name: 'Read the documents' }).click();
+  // Reading the documents is setup work, which the Overview's next step ranks after the delivery:
+  // Layla's overdue contract milestone comes first (UX-10). The reading starts from Documents.
+  await expect(page.getByTestId('next-step')).toHaveText('Solution design accepted is yours and is 3 days past its due date.');
+  await page.getByRole('link', { name: 'Documents', exact: true }).click();
   await expect(heading(page, 'Documents')).toBeVisible();
 
   await page.getByRole('button', { name: 'Read the documents' }).click();

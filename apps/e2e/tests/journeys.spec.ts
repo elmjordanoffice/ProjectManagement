@@ -78,6 +78,8 @@ test('switches language and appearance in Settings, and remembers both on the ac
   await expect(heading(fresh, 'المهام')).toBeVisible();
   await expect.poll(() => fresh.evaluate(() => document.documentElement.style.colorScheme)).toBe('dark');
   await other.close();
+  // The account keeps both, and the journeys after this one read Yousef's pages in English.
+  await trpc(page.request, 'me.updatePreferences', { locale: 'en', appearance: 'system' }, 'mutation');
 });
 
 test('shows the stages: current stage, the monitoring band and what should be ready', async ({ page }) => {

@@ -536,7 +536,7 @@ test('a predecessors cell refuses a row number that moved while it was open, rat
     await expect(row(page, 8, SDD).getByText('7SS+5d')).toBeVisible();
   } finally {
     const visit = await taskNamed(page.request, 'Visit the hospital');
-    await trpc(page.request, 'plan.deleteTask', { taskId: added.id, version: visit.version }, 'mutation');
+    await trpc(page.request, 'plan.deleteTasks', { projectId: DEMO.project, tasks: [{ taskId: added.id, version: visit.version }] }, 'mutation');
   }
   await expect(row(page, 7, SDD).getByText('6SS+5d')).toBeVisible();
 });

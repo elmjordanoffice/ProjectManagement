@@ -326,7 +326,11 @@ for (const locale of ['en', 'ar'] as const) {
       };
 
       /** The start of the notice on a date that relies on an open issue, up to the issue's title. */
-      const reliesOn = (title: string) => m.dates.issueNotice.slice(0, m.dates.issueNotice.indexOf('{title}')) + title;
+      const reliesOn = (title: string) => {
+        // Worded as the app words it, with an English title marked to keep its direction in an Arabic line.
+        const notice = interpolate(m.dates.issueNotice, { title });
+        return notice.slice(0, notice.indexOf(title) + title.length);
+      };
 
       test('the contract dates while two issues of the reading are open', async ({ page }) => {
         await signInAs(page, USERS.layla.email, '/commitments?view=dates');

@@ -392,8 +392,8 @@ test('paths that meet are one card: both commitments holding it up on top, then 
 
 test('the Commitments list opens on what is at risk, with the same filter words as the plan and All tasks', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/commitments?view=list');
-  // The tab is "List": it never was every commitment, so it is not called "All".
-  await expect(page.getByRole('radiogroup', { name: 'Commitments' }).getByRole('radio')).toHaveText(['Holding others up', 'List', 'By party', 'Who waits on whom']);
+  // The tab is "List": it never was every commitment, so it is not called "All". The managers also have the contract's dates.
+  await expect(page.getByRole('radiogroup', { name: 'Commitments' }).getByRole('radio')).toHaveText(['Holding others up', 'List', 'By party', 'Who waits on whom', 'Contract dates']);
   await expect(page.getByRole('radio', { name: 'List', checked: true })).toBeVisible();
   await expect(page.getByText('Each task someone owes, with how sure its owners are and who waits on it.')).toBeVisible();
   // The filter bar of All tasks and the Board (UX-45): its switches combine, so Late and At risk keep what is both.
