@@ -19,6 +19,19 @@ export interface DecisionRow {
   href?: Href;
   /** The row opens the people prompts on the Overview itself, rather than another page. */
   opens?: 'people';
+  /** The row opens this task's sheet: the milestone whose delivery waits for an answer. */
+  task?: string;
+}
+
+/** The contract's dates and paperwork waiting for the managers (useContractDecisions). */
+export interface ContractCounts {
+  datesToSet: number;
+  /** Payment requests and other outgoing documents waiting for the project manager's approval. */
+  draftDocuments: number;
+  /** Deliveries whose review ended without the client's answer, for the project manager. */
+  unanswered: number;
+  /** The first such delivery's milestone, which the row opens. */
+  unansweredTask: string | null;
 }
 
 interface ReadingCounts {
@@ -37,9 +50,10 @@ export function decisionRows(
     /** People prompts, which only the project manager holds. */
     promptCount: number;
     pm: boolean;
+    contract?: ContractCounts;
   },
 ): DecisionRow[] {
-  const { counts, data, promptCount, pm } = sources;
+  const { counts, data, promptCount, pm, contract } = sources;
   const planList = sources.plans?.visible ? sources.plans : null;
   const drafts = (planList?.plans ?? []).filter((p) => p.current?.status === 'draft');
   // Drafts never reviewed, or changed since, while nothing is being drafted or reviewed (UX-50).
@@ -68,7 +82,18 @@ export function decisionRows(
     href: '/plans',
   });
   add({ key: 'approve', count: toApprove, label: pluralise(locale, m.today.plansToApprove, toApprove), href: '/plans' });
-  // Phase 3a adds its rows here, after the plan set's and before the commitments': the contract's dates to set and payment requests to approve.
+  // The contract's rows come after the plan set's and before the commitments' (docs/living-plans.md 3).
+  if (contract) {
+    add({ key: 'dates', count: contract.datesToSet, label: pluralise(locale, m.today.datesToSet, contract.datesToSet), hint: m.today.datesToSetHint, href: '/commitments?view=dates' });
+    add({ key: 'documents', count: contract.draftDocuments, label: pluralise(locale, m.today.documentsToApprove, contract.draftDocuments), href: '/documents?view=outgoing' });
+    add({
+      key: 'unanswered',
+      count: contract.unanswered,
+      label: pluralise(locale, m.today.unanswered, contract.unanswered),
+      hint: m.today.unansweredHint,
+      task: contract.unansweredTask ?? undefined,
+    });
+  }
   add({ key: 'willMiss', count: willMiss, label: pluralise(locale, m.today.willMiss, willMiss), hint: m.today.willMissHint, href: '/commitments?view=list&filter=risk' });
   // Private to the project manager, and opened on the Overview itself, where the prompts are.
   if (pm) add({ key: 'people', count: promptCount, label: pluralise(locale, m.today.people, promptCount), hint: m.peoplePrompts.private, opens: 'people' });

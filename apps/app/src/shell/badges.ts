@@ -11,6 +11,7 @@ import { pluralise } from '@almodeer/i18n';
 import { useTRPC } from '../lib/trpc';
 import { useCommitments, usePartyCommitments } from '../commitments/data';
 import { decisionRows } from '../commitments/decisions';
+import { useContractDecisions } from '../living/data';
 import { ownAtRisk } from '../commitments/party';
 import { useProject } from '../screens/hooks';
 import { useSession } from '../state/session';
@@ -40,6 +41,7 @@ export function useNavBadges(): Partial<Record<Section, NavBadge>> {
   const party = usePartyCommitments(guest);
   const canInvite = details.data?.can.invite ?? false;
   const invitations = useQuery(trpc.invitations.list.queryOptions({ projectId }, { enabled: !!project && canInvite }));
+  const contract = useContractDecisions(projectRole === 'manager');
 
   const badges: Partial<Record<Section, NavBadge>> = {};
   const set = (section: Section, count: number, label: string, strong = false) => {
@@ -48,7 +50,7 @@ export function useNavBadges(): Partial<Record<Section, NavBadge>> {
 
   if (manages) {
     const promptCount = prompts.data?.visible ? prompts.data.prompts.length : 0;
-    const rows = decisionRows(t.m, t.locale, { counts: reading.data?.counts, plans: plans.data, data: commitments.data, promptCount, pm: projectRole === 'manager' });
+    const rows = decisionRows(t.m, t.locale, { counts: reading.data?.counts, plans: plans.data, data: commitments.data, promptCount, pm: projectRole === 'manager', contract: contract.counts });
     const waiting = rows.reduce((n, r) => n + r.count, 0);
     set('overview', waiting, pluralise(t.locale, t.m.nav.badges.decisions, waiting), true);
   }

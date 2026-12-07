@@ -4,8 +4,9 @@
  *
  * The manager and co-manager: their own overdue contract milestone, then the root of the largest
  * blocked chain, then a meeting in the next two days, then a stage ready to move on (the project
- * manager alone moves it), then the setup and plan work. Phase 3a adds its steps ("Set the
- * contract's dates", "Approve Payment request 1") between the plan work and "Read the contract".
+ * manager alone moves it), then the setup and plan work. The contract's dates and money ("Set the
+ * contract's dates", "Approve Payment request 1") come between the plan work and "Read the contract";
+ * the Overview puts them there (livingStep), since they load from their own sources.
  * A team member: their next commitment. The sponsor: the key date against its deadline, or the
  * commitment most at risk. A client or vendor: what their side owes most urgently.
  *

@@ -26,11 +26,11 @@ import { Chip, useTaskSheet } from '../plan/TaskSheet';
 import { useCalendar, usePlan } from '../plan/data';
 import { DateField, weekStartOf } from '../plan/DatePicker';
 import { ComingUp } from '../living/ComingUp';
-import { useDatesView, useDeliveries, useOutgoing, usePrepareOnOpen } from '../living/data';
+import { useContractDecisions, usePrepareOnOpen } from '../living/data';
 import { briefTitle } from './briefWords';
 import { CommitmentRow } from './CommitmentsScreen';
 import { useCommitments, type BriefListItem, type CommitmentsData, type PeoplePrompt } from './data';
-import { decisionRows, type DecisionRow } from './decisions';
+import { decisionRows } from './decisions';
 
 const AT_RISK_SHOWN = 5;
 
@@ -154,8 +154,6 @@ export function TodaySections({ glance }: { glance?: ReactNode }) {
 }
 
 /** A decision row; one that opens a task, such as a delivery left unanswered, does so when pressed. */
-type DecisionAction = DecisionRow & { onPress?: () => void };
-
 function Decisions({
   data,
   promptCount,
@@ -179,32 +177,10 @@ function Decisions({
   const sheet = useTaskSheet();
   const reading = useReadingState();
   const plans = usePlanList();
-  const dates = useDatesView();
-  const outgoing = useOutgoing('outgoing', pm);
-  const deliveries = useDeliveries();
+  const contract = useContractDecisions(pm);
   // A source that is not asked for (dates and deliveries for a manager only) never counts as failed.
-  const failedSources = [reading, plans, dates, outgoing, deliveries].filter((q) => q.isError && !q.data);
-  const datesToSet = dates.data?.groups.needs_a_date.length ?? 0;
-  const draftDocuments = pm ? (outgoing.data ?? []).filter((d) => d.status === 'draft').length : 0;
-  const unanswered = pm ? (deliveries.data?.unansweredInTime ?? 0) : 0;
-  // The milestone to open: the first delivery whose review ended without an answer.
-  const firstUnanswered = deliveries.data?.deliveries.find((d) => d.reviewState === 'ended');
-  const contract: DecisionAction[] = [];
-  if (datesToSet > 0) contract.push({ key: 'dates', count: datesToSet, label: pluralise(t.locale, t.m.today.datesToSet, datesToSet), hint: t.m.today.datesToSetHint, href: '/commitments?view=dates' });
-  if (draftDocuments > 0) contract.push({ key: 'documents', count: draftDocuments, label: pluralise(t.locale, t.m.today.documentsToApprove, draftDocuments), href: '/documents?view=outgoing' });
-  if (unanswered > 0) {
-    contract.push({
-      key: 'unanswered',
-      count: unanswered,
-      label: pluralise(t.locale, t.m.today.unanswered, unanswered),
-      hint: t.m.today.unansweredHint,
-      onPress: firstUnanswered ? () => sheet.open(firstUnanswered.task.id) : undefined,
-    });
-  }
-  const shared = decisionRows(t.m, t.locale, { counts: reading.data?.counts, plans: plans.data, data, promptCount, pm });
-  // The contract's rows go after the plan set's and before the commitments' and the people prompts.
-  const at = shared.findIndex((r) => r.key === 'willMiss' || r.key === 'people');
-  const rows: DecisionAction[] = at < 0 ? [...shared, ...contract] : [...shared.slice(0, at), ...contract, ...shared.slice(at)];
+  const failedSources = [reading, plans, ...contract.queries].filter((q) => q.isError && !q.data);
+  const rows = decisionRows(t.m, t.locale, { counts: reading.data?.counts, plans: plans.data, data, promptCount, pm, contract: contract.counts });
 
   return (
     <View style={{ gap: space[3] }}>
@@ -218,7 +194,7 @@ function Decisions({
               for (const q of failedSources) void q.refetch();
             }}
           />
-        ) : loading || reading.isLoading || plans.isLoading || dates.isLoading || outgoing.isLoading || deliveries.isLoading ? (
+        ) : loading || reading.isLoading || plans.isLoading || contract.loading ? (
           <View style={{ gap: space[3], padding: space[3] }} aria-busy>
             <Skeleton width="40%" />
             <Skeleton width="60%" />
@@ -235,8 +211,8 @@ function Decisions({
                   title={r.label}
                   subtitle={r.hint}
                   href={r.href as string | undefined}
-                  onPress={r.opens === 'people' ? onPeople : r.onPress}
-                  trailing={r.href || r.opens || r.onPress ? <Icon icon={ArrowRightIcon} size={16} color={t.c.inkMuted} directional /> : undefined}
+                  onPress={r.opens === 'people' ? onPeople : r.task ? () => sheet.open(r.task!) : undefined}
+                  trailing={r.href || r.opens || r.task ? <Icon icon={ArrowRightIcon} size={16} color={t.c.inkMuted} directional /> : undefined}
                 />
               </View>
             ))}

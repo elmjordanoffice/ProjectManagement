@@ -52,6 +52,28 @@ export function useDeliveries() {
   return useQuery(trpc.acceptance.forProject.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && manages }));
 }
 
+/**
+ * The contract's dates and paperwork waiting for the managers, counted the same way for the Overview's
+ * list and its badge in the navigation. `pm`: the project manager, who alone approves documents and
+ * answers for silent reviews. `queries` are the sources, so a page can say when one failed to load.
+ */
+export function useContractDecisions(pm: boolean) {
+  const dates = useDatesView();
+  const outgoing = useOutgoing('outgoing', pm);
+  const deliveries = useDeliveries();
+  const unanswered = pm ? (deliveries.data?.deliveries ?? []).find((d) => d.reviewState === 'ended') : undefined;
+  return {
+    counts: {
+      datesToSet: dates.data?.groups.needs_a_date.length ?? 0,
+      draftDocuments: pm ? (outgoing.data ?? []).filter((d) => d.status === 'draft').length : 0,
+      unanswered: pm ? (deliveries.data?.unansweredInTime ?? 0) : 0,
+      unansweredTask: unanswered?.task.id ?? null,
+    },
+    queries: [dates, outgoing, deliveries] as const,
+    loading: dates.isLoading || outgoing.isLoading || deliveries.isLoading,
+  };
+}
+
 /** Everything composed from the contract's dates and paperwork, fetched again after a change. */
 export function refreshLiving(qc: QueryClient, trpc: ReturnType<typeof useTRPC>): Promise<unknown> {
   return Promise.all([

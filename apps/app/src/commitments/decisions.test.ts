@@ -58,4 +58,15 @@ describe('what waits for the manager’s decision', () => {
     for (const row of rows) expect(row.label.replace(/\d+/g, '')).not.toMatch(/[A-Za-z]/);
     expect(rows[0]!.label).not.toMatch(/[٠-٩]/);
   });
+
+  it('puts the contract’s dates and paperwork after the plan set’s rows and before the people, and opens a silent delivery’s milestone', () => {
+    const contract = { datesToSet: 2, draftDocuments: 1, unanswered: 1, unansweredTask: 'task-m2' };
+    const rows = decisionRows(en, 'en', { counts: null, plans: plans(plan('charter', { status: 'succeeded', open: 0, stale: false })), data: undefined, promptCount: 3, pm: true, contract });
+    expect(rows.map((r) => r.key)).toEqual(['approve', 'dates', 'documents', 'unanswered', 'people']);
+    expect(rows.find((r) => r.key === 'unanswered')).toMatchObject({ count: 1, task: 'task-m2' });
+    // Every row counts toward the badge in the navigation, which is the rows' total.
+    expect(rows.reduce((n, r) => n + r.count, 0)).toBe(1 + 2 + 1 + 1 + 3);
+    const nothing = { datesToSet: 0, draftDocuments: 0, unanswered: 0, unansweredTask: null };
+    expect(decisionRows(en, 'en', { counts: null, plans: undefined, data: undefined, promptCount: 0, pm: true, contract: nothing })).toEqual([]);
+  });
 });
