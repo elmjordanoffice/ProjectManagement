@@ -1647,8 +1647,6 @@ export const en = {
     scheduleOutOfDate: 'The Project plan’s milestone dates have changed since this draft. Use them before you approve it.',
     usePlanDates: 'Use the plan’s dates',
     planDatesUsed: 'The milestones now show the Project plan’s dates.',
-    refreshMilestones: 'Update the milestones',
-    milestonesRefreshed: 'The milestones now show the Project plan’s dates.',
     approveUnchallenged: 'This version hasn’t had a second opinion.',
     toSecondOpinion: 'Go to the second opinion',
     approveAnyway: 'Approve without one',

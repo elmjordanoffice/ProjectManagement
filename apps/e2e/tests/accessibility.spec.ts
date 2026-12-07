@@ -99,6 +99,12 @@ test.beforeAll(async ({ browser }) => {
   const page = await ctx.newPage();
   await signInAs(page, USERS.layla.email, '/');
   await ensureReading(page.request);
+  // The journeys before these approve every plan; the scope gets a new draft, so its second opinion has points to fix.
+  type Plan = { documentId: string; versions: { status: string }[] };
+  const scope = await trpc<Plan>(page.request, 'plans.get', { projectId: DEMO.project, kind: 'scope' }, 'query');
+  if (scope.versions.length > 0 && !scope.versions.some((v) => v.status === 'draft')) {
+    await trpc(page.request, 'plans.newVersion', { documentId: scope.documentId }, 'mutation');
+  }
   await preparePlanSet(page.request, { approve: ['charter'], challenge: ['scope'] });
   await prepareKickoff(page.request);
   const { parties } = await trpc<{ parties: { id: string; kind: string }[] }>(page.request, 'commitments.list', { projectId: DEMO.project }, 'query');

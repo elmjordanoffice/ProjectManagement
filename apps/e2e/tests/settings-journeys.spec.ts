@@ -139,7 +139,10 @@ test('the co-manager reads the details and changes the working days; a team memb
   expect(refused.status()).toBe(403);
 
   // A team member sees the project's name alone, and the palette offers only their own Settings.
-  await signInAs(page, USERS.yousef.email, '/tasks');
+  // Their pages read in English here, whatever an earlier journey left on their account.
+  await signInAs(page, USERS.yousef.email, null);
+  await trpc(page.request, 'me.updatePreferences', { locale: 'en' }, 'mutation');
+  await page.goto('/tasks');
   await expect(heading(page, 'Tasks')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Qamar patient portal, / })).toHaveCount(0);
   await page.keyboard.press('Control+k');

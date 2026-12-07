@@ -23,7 +23,7 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await expect(heading(page, 'Documents')).toBeVisible();
 
   await page.getByRole('button', { name: 'Read the documents' }).click();
-  await expect(page.getByText('33 facts to review')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('#main').getByText('33 facts to review')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/4 open issues · 3 questions for you/)).toBeVisible();
   await page.getByRole('button', { name: 'Review', exact: true }).click();
 

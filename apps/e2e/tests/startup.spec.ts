@@ -442,7 +442,8 @@ test('when readiness doesn’t load, the project manager is told and can try aga
   failing = false;
   await alert.getByRole('button', { name: 'Try again' }).click();
   await expect(alert).toHaveCount(0);
-  await expect(page.getByText(/^\d+ of \d+ ready$/)).toBeVisible();
+  // The count reads after the stage's name, and after "is ready." once every item is (UX-25).
+  await expect(page.getByText(/\d+ of \d+ ready$/)).toBeVisible();
 });
 
 test('the team reads the approved plans without changing them', async ({ page }) => {
@@ -581,12 +582,12 @@ test('a schedule whose milestones have moved in the Project plan is brought up t
   try {
     await page.goto('/plans/schedule');
     await expect(heading(page, 'Schedule')).toBeVisible();
-    const notice = page.getByText(/^This schedule’s milestones no longer match the dates in the Project plan\./);
+    const notice = page.getByText(/^The Project plan’s milestone dates have changed since this draft\./);
     await expect(notice).toBeVisible();
     await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeDisabled();
-    await expect(page.getByText('The milestones no longer show the Project plan’s dates. Update them first.')).toBeVisible();
+    await expect(page.getByText('The Project plan’s milestone dates have changed. Use them in the schedule first.')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Update the milestones' }).click();
+    await page.getByRole('button', { name: 'Use the plan’s dates' }).click();
     await expect(page.getByText('The milestones now show the Project plan’s dates.')).toBeVisible();
     await expect(notice).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeEnabled();

@@ -2004,8 +2004,6 @@ export const ar: Messages = {
     scheduleOutOfDate: 'تغيّرت تواريخ المعالم في خطة المشروع منذ هذه المسودة. استخدمها قبل أن تعتمدها.',
     usePlanDates: 'استخدام تواريخ الخطة',
     planDatesUsed: 'تعرض المعالم الآن تواريخ خطة المشروع.',
-    refreshMilestones: 'مطابقة المعالم لخطة المشروع',
-    milestonesRefreshed: 'تعرض المعالم الآن تواريخ خطة المشروع.',
     approveUnchallenged: 'لم تحصل هذه النسخة على رأي ثانٍ.',
     toSecondOpinion: 'الانتقال إلى الرأي الثاني',
     approveAnyway: 'الاعتماد دون رأي ثانٍ',

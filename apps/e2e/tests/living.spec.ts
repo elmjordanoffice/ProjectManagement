@@ -550,9 +550,12 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   // The thanks show only to the person who answered, where they answered, so they are checked here, in English and light.
   await expectAccessible(page);
 
-  // Opening the project composes the request once; the next step is to approve it.
+  // Opening the project composes the request once, and it waits for the project manager's approval.
+  // The next step still leads with Layla's overdue milestone (UX-10), so the way in is the decision row.
   await switchTo(page, 'layla', '/overview');
-  await page.getByRole('button', { name: 'Approve Payment request 1' }).click();
+  await page.getByRole('list', { name: 'Waiting for your decision' }).getByText('1 document to approve', { exact: true }).click();
+  await expect(page).toHaveURL(/\/documents\?view=outgoing/);
+  await page.locator('#main').getByRole('listitem').filter({ hasText: M2 }).first().click();
   await expect(page).toHaveURL(/\/documents\/outgoing\/[0-9a-f-]+$/);
   requestId = page.url().split('/').pop()!;
   await expect(heading(page, M2)).toBeVisible();
