@@ -108,16 +108,17 @@ A done bar uses `green`. A late bar keeps its colour and ends in `red`, with a r
 - An estimate says whose it is and when it was given, "Owner says: Sure · 17 Feb"; once the due date has passed without the owner's own date it turns grey with "Out of date", and overdue work shows the owner's own date, "Expected 18 Mar".
 - Green is only for what is true today: "No deadline missed", never "Every deadline met".
 
-### 3.3 Contrast findings and proposed shades (for owner approval)
+### 3.3 Contrast findings and proposed shades
 
-Every text pairing was measured (WCAG 2.2 relative luminance). These brand uses fail, and each has a proposed shade for that use only. Until the owner decides, the product uses the proposed shade, and `docs/status.md` lists the decision as open.
+Every text pairing was measured (WCAG 2.2 relative luminance). These brand uses fail, and each has a proposed shade for that use only. The owner approved the light red text shade #C42532 and the bar orange #B33C0D on 7 December 2026. The other proposed shades are used until the owner decides, and `docs/status.md` lists them as open.
 
 | Use | Brand value | Measured | Proposed for this use | Measured |
 |---|---|---|---|---|
 | Link text on `surface` (light) | #0071E3 | 4.31:1 on #F5F5F7 | #0066CC for all blue text on light grounds (fills, focus ring and buttons keep #0071E3) | 5.11:1 on #F5F5F7, 5.57:1 on white |
 | Muted text in light appearance (version 2): on the canvas where its light is strongest, on floating glass, and on `fill` | #6E6E73 (graphite) | 3.89:1 on the canvas at its strongest light; 4.15:1 on #E8E8ED | #636366 for all muted text in light appearance (graphite stays the brand's colour everywhere else) | 4.5:1 or more at every measured point; 4.90:1 on #E8E8ED |
 | Red text in dark appearance (error messages) | #D92D3A | 3.55:1 on #1C1C1E | #FF6961 for red text on dark grounds (the stone and button fill keep #D92D3A) | 6.03:1 |
-| Red text in light appearance (a date past due, error messages) on `surface` and `fill` | #D92D3A | 4.39:1 on #F5F5F7 | #C42532 for red text on light grounds (the stone and button fill keep #D92D3A) | 5.27:1 on #F5F5F7, 4.70:1 on #E8E8ED, 5.74:1 on white |
+| Red text in light appearance (a date past due, error messages) on `surface` and `fill` (approved 7 December 2026) | #D92D3A | 4.39:1 on #F5F5F7 | #C42532 for red text on light grounds (the stone and button fill keep #D92D3A) | 5.27:1 on #F5F5F7, 4.70:1 on #E8E8ED, 5.74:1 on white |
+| Orange text and icons on the phone's glass bars, light appearance (approved 7 December 2026) | #FF5F1A | under 4.5:1 over the bar's glass when a dark card scrolls beneath it | #B33C0D (`accentInk`) for orange text and icons on the bars; the main button's fill keeps #FF5F1A with its ink label | 4.5:1 or more over the glass with any card beneath (contrast tests in `packages/tokens`) |
 | Green text (rare: "Confirmed") | #1E9E4A | 3.47:1 on white | #167A39 light, #30D158 dark | 5.42:1, 8.42:1 |
 | Amber stone as a graphic | #E8A100 | 2.20:1 on white | The stone keeps #E8A100 and gains a 1 px inner edge of #9A6700, so its outline reaches 4.87:1. Amber is never text; the "At risk" label is ink | 4.87:1 |
 
