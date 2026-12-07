@@ -9,12 +9,17 @@
 5. decision support and follow-up: options and their consequences, the choice and its reason, then how it turned out;
 6. payment paperwork prepared when a milestone is accepted.
 
-Phase 3 is built in two halves under this one note. Each half has its own gate, review, journeys and status report.
+Phase 3 is built in five steps (`docs/prd.md` section 7). Each step has its own gate, review, journeys and status report.
 
-- **3a, Contract dates and money:** the calendar, acceptance, payment requests, the machinery every outgoing document shares, and the log of what Deputy did. It adds no Deputy task.
-- **3b, Running the project:** decisions, the scope guard and change requests, reports and minutes, and project memory. It adds four Deputy tasks.
+- **3a, Contract dates and money:** the calendar, acceptance, payment requests, the machinery every outgoing document shares, and the log of what Deputy did. It adds no Deputy task. This note designs it.
+- **3b, Spaces and registers:** Today, Plan, Run and Report; the registers and their gap checks; the scope guard and change requests; decisions; and project memory (`docs/spaces-and-registers.md`).
+- **3c, Reports and the sponsor:** reports prepared from the communication plan, the sponsor's home and the Report space (`docs/reports-and-sponsor.md`).
+- **3d, Meetings:** meetings anyone on the project can propose (`docs/meetings-and-minutes.md`).
+- **3e, Minutes:** minutes from notes, transcripts and recordings (`docs/meetings-and-minutes.md` and `docs/speech-evaluation.md`).
 
-Why two halves: the features of 3a are worked out by code from the contract and the plan, and everything in 3b stands on them. The review window decides when a payment falls due, the calendar schedules reports, and the outgoing documents carry change requests, reports and minutes. Shipping 3a first puts the dates and the approval machinery in front of the owner before Deputy writes anything new.
+This note first planned Phase 3 in two halves: 3a, and a second half called 3b, "Running the project" (decisions, the scope guard and change requests, reports and minutes, and project memory, with four Deputy tasks). The owner's additions of 6 December 2026 folded that second half into steps 3b to 3e, so nothing is built twice. Its designs are kept below. Each section the additions moved opens with a line naming the step that now builds it and the section that supersedes it, and text the new notes changed is marked as superseded. Throughout this note, "3b" on its own means that old second half; "step 3b" means the new step.
+
+Why 3a comes first: its features are worked out by code from the contract and the plan, and everything after it stands on them. The review window decides when a payment falls due, the calendar schedules reports, and the outgoing documents carry change requests, reports and minutes. Shipping 3a first puts the dates and the approval machinery in front of the owner before Deputy writes anything new.
 
 ## 1. Done when
 
@@ -39,13 +44,15 @@ Both gates are checked on the seeded Qamar patient portal contract. Today is pin
    - Layla records the solution design as delivered on 10 March 2027. The review ends on Wednesday 24 March 2027.
    - Salma accepts it in the app.
    - On Layla's next visit, Payment request 1 is composed. It shows SAR 960,000.00: 20% (clause 8.2) of the SAR 4,800,000.00 fee, excluding VAT (clause 8.1), with both quotes.
-   - Layla approves it, downloads it in Word and PDF, in English and Arabic, and marks it sent. She records that Qamar received the invoice on 10 March 2027. The payment is due on Saturday 24 April 2027, flagged as not a working day.
+   - Layla approves it, downloads it in Word and PDF, in English and Arabic, and marks it sent. They record that Qamar received the invoice on 10 March 2027. The payment is due on Saturday 24 April 2027, flagged as not a working day.
    - Counting a delivery as accepted because the client stayed silent is the project manager's act. It needs clause 7.3 cited and a date after the review ended. A server test proves both.
 6. **Nothing leaves without approval.** Export, copy and "Mark as sent" are refused unless the latest approval matches the document exactly. The database computes the amount again at approval and refuses a mismatch.
 7. **What Deputy did** lists every Deputy job, the Phase 1 and Phase 2 jobs included. It holds no prompt, quote or contract text.
 8. Readiness checks acceptance evidence and payments claimed automatically.
 
 ### 1.2 Gate 3b: running the project
+
+> **Where this now lives.** This was the gate of the old second half. Items 1, 4 and 5, and item 6 apart from reports, are passed in step 3b (`docs/spaces-and-registers.md` section 1.3). Item 2, and the reports part of item 6, are passed in step 3c (`docs/reports-and-sponsor.md` sections 1, 12.9 and 17). Item 3 is passed in step 3e (`docs/meetings-and-minutes.md` sections 1.2 and 12).
 
 1. **Scope guard.**
    - The manager or co-manager records a client request. It is checked against the contract, and the clauses that apply are quoted word for word.
@@ -68,6 +75,8 @@ Both gates are checked on the seeded Qamar patient portal contract. Today is pin
 
 ### 1.3 For both gates
 
+> These checks now apply to every step of Phase 3, 3a to 3e (`docs/prd.md` section 7).
+
 - Every new screen works in English and Arabic (right to left), in light and dark, on phone, tablet and desktop web. Desktop web is the reference.
 - Every new screen passes axe with no violations and is in the screenshot matrix.
 - RLS tests cover every new table for every role.
@@ -78,6 +87,8 @@ A failure in any of these fails the build.
 
 ## 2. Rules this phase keeps
 
+> **Where this now lives.** Three rules below changed with the additions, as the table of rules that change in `docs/prd.md` section 7 sets out, and are marked where they appear: "Almodeer sends nothing" (step 3d), "Postgres only" (steps 3d and 3e), and "The project manager decides", which from step 3c also lets the sponsor approve, decide and comment on what is addressed to them. The other rules stand for every step.
+
 - **Nothing invented.** Every date, amount, clause and obligation comes from one of four sources:
   - a confirmed fact;
   - a quoted passage;
@@ -86,40 +97,42 @@ A failure in any of these fails the build.
 
   When a source is unclear, the screen says so and asks. It never guesses.
 - **Code computes dates and amounts.** Deputy's answers have no number or date fields. Deputy's words are checked before anyone sees them: every reference must exist, and every number and date in its words must appear in what it cites.
-- **The project manager decides.** Only the project manager decides, approves, marks a document sent or counts a delivery as accepted. The co-manager prepares: confirms dates, records requests, edits drafts.
+- **The project manager decides.** Only the project manager decides, approves, marks a document sent or counts a delivery as accepted. The co-manager prepares: confirms dates, records requests, edits drafts. *(Superseded in part from step 3c: the sponsor also approves, decides and comments on what is addressed to them; approving a document that leaves the project stays the project manager's, `docs/prd.md` section 7.)*
 - **Deputy gives options and consequences.** Its reasoning is at most two sentences. It never decides, never recommends, and never writes as the project manager.
-- **Almodeer sends nothing.** Integrations are Phase 5 (owner decision 15). The project manager approves a draft, copies or exports it in Word or PDF, in English or Arabic, sends it from their own mail, and marks it sent, as with the first email to the client.
+- **Almodeer sends nothing.** Integrations are Phase 5 (owner decision 15). The project manager approves a draft, copies or exports it in Word or PDF, in English or Arabic, sends it from their own mail, and marks it sent, as with the first email to the client. *(Superseded in part from step 3d: Microsoft 365 sends the Teams invitation when Almodeer creates the event after the proposer confirms. Email and chat stay in Phase 5, `docs/prd.md` section 7.)*
 - **Privacy.**
   - RLS enforces tenant and role access, and tests prove it.
   - Only the manager and co-manager see clause text from the reading.
   - Logs hold no contract text, and audit rows hold ids only.
   - Nothing scores individuals.
-- **Postgres only.** There is no scheduler, no email and no new service.
+- **Postgres only.** There is no scheduler, no email and no new service. *(Superseded from steps 3d and 3e: Microsoft Graph and a speech service are added, each behind an interface with a fake provider for tests and the demo. There is still no scheduler and no email service, `docs/prd.md` section 7.)*
 
 ## 3. Where it lives
+
+> **Where this now lives.** The 3a rows stand, and their pages move into the spaces in step 3b (`docs/spaces-and-registers.md` section 3.4). The rows marked 3b, and the navigation below, are superseded by the four spaces: there is no Decisions page, open decisions are on Run → Decisions and the whole log on Plan → Decisions and lessons (`docs/spaces-and-registers.md` sections 3.3, 3.4 and 10). The Overview becomes Today. The Minutes block is on the meeting page from step 3e (`docs/meetings-and-minutes.md` sections 3 and 10.2), and "Schedule this row" comes with reports in step 3c (`docs/reports-and-sponsor.md` sections 3 and 12.9).
 
 | Where | Who | What | Gate |
 |---|---|---|---|
 | **Commitments → Contract dates** (`/commitments?view=dates`) | Manager, co-manager | The calendar, and "About the contract" | 3a |
 | **Overview** | Manager, co-manager | Coming up; new rows under "Waiting for your decision"; the next step extended | 3a, more rows in 3b |
 | **Overview** | Client representative | Waiting for your answer: deliveries to accept | 3a |
-| **Overview** | Team member, sponsor | For you: their decisions and the documents shared with them | 3b |
+| **Overview** | Team member, sponsor | For you: their decisions and the documents shared with them | 3b; superseded: the team member's Today from step 3b and the sponsor's home from step 3c |
 | **Task sheet**, on milestones owed to a party | Manager, co-manager | Delivery and acceptance | 3a |
 | **Documents → Outgoing** (`/documents?view=outgoing`) | Manager, co-manager | Every outgoing document, by status | 3a |
 | **Documents → Sent** (`/documents?view=sent`) | Everyone else on the project | The sent documents they may read. A guest sees those addressed to their organisation. | 3a |
 | **Document page** (`/documents/outgoing/[id]`) | As the lists | Draft, approve, export, copy, mark sent, outcome | 3a |
 | **Deputy panel → What Deputy did** | Everyone, filtered by RLS | The log of Deputy's jobs | 3a |
-| **Decisions** (`/decisions`) and the **decision page** (`/decisions/[id]`) | Manager, co-manager, team member, sponsor | Open decisions, client requests, slips, the log | 3b |
-| **Meeting brief** | Manager, co-manager | A Minutes block | 3b |
-| **Charter and plans → Communication plan** | Manager, co-manager | "Schedule this row" | 3b |
+| **Decisions** (`/decisions`) and the **decision page** (`/decisions/[id]`) | Manager, co-manager, team member, sponsor | Open decisions, client requests, slips, the log | 3b; superseded in step 3b: Run → Decisions, Plan → Decisions and lessons, and Plan → Scope and quality → Changes |
+| **Meeting brief** | Manager, co-manager | A Minutes block | 3b; superseded: the meeting page's Minutes block in step 3e |
+| **Charter and plans → Communication plan** | Manager, co-manager | "Schedule this row" | 3b; superseded: Plan → Stakeholders → Communication plan in step 3c |
 | **Command palette** | Everyone, filtered by RLS | Memory results; "Check a client request" and "Record a decision" for managers | 3b |
 
 **Navigation.**
 - 3a adds no page. Contract dates is a view of Commitments, and Outgoing and Sent are views of Documents.
-- 3b adds **Decisions** «القرارات», after Commitments and before Team, for the plan roles. On phone it sits under More (`PHONE_ORDER` gains `'decisions'` after `'commitments'`).
-- Landing does not change.
+- 3b adds **Decisions** «القرارات», after Commitments and before Team, for the plan roles. On phone it sits under More (`PHONE_ORDER` gains `'decisions'` after `'commitments'`). *(Superseded in step 3b: the four spaces replace the sidebar and the phone's More, `docs/spaces-and-registers.md` section 3.)*
+- Landing does not change. *(Superseded in step 3b: everyone lands on Today, `docs/prd.md` E1.)*
 
-**The Overview for the manager and co-manager,** in this order:
+**The Overview for the manager and co-manager,** in this order. *(Superseded in step 3b: the Overview becomes Today, `docs/spaces-and-registers.md` sections 3.4 and 4.)*
 
 1. **Next step.** As now. Then, when nothing earlier applies, the first of these:
    1. "Set the contract's dates", while a confirmed fact has no place;
@@ -139,7 +152,7 @@ A failure in any of these fails the build.
 6. **The project at a glance.** As now.
 
 **Rejected:**
-- Separate Calendar, Requests, Reports and Memory pages. That is four more items in the sidebar, and two would repeat lists that exist.
+- Separate Calendar, Requests, Reports and Memory pages. That is four more items in the sidebar, and two would repeat lists that exist. *(Superseded in part: client requests are listed on Plan → Scope and quality → Changes from step 3b, and reports on Report → Reports from step 3c.)*
 - A month grid. Most squares would be empty, and the manager acts on reminders, not squares.
 
 ## 4. The contract's calendar
@@ -275,9 +288,11 @@ The production release, the training materials and the operations handbook follo
 - Moving dates off weekends.
 - Storing computed dates, which go stale after a new reading or a plan change.
 - Matching the 5.3 anchor by words. "Testing starts" could match the release deliverable or the testing task, and a wrong anchor would be quietly wrong.
-- A calendar file export. Calendar integration is Phase 5.
+- A calendar file export. Calendar integration is Phase 5. *(Changed from step 3d: Microsoft 365 calendar integration moves to step 3d, for meetings, as section 16 records.)*
 
 ## 5. When things are prepared
+
+> **Where this now lives.** Items 1 to 3 (step 3a) stand, and so does item 5, which no new note redesigns. Item 4, reports, is superseded by step 3c: a sweep every 15 minutes queues a job for each report due in the project's own today, run as the manager who confirmed the rule, and preparing on open stays as the catch-up (`docs/reports-and-sponsor.md` section 12.9; `docs/prd.md` E27). The honest limit and the rejected background tick below are answered there for reports. From step 3e the Teams transcript is also fetched by a job after the meeting (`docs/prd.md` section 7).
 
 Almodeer prepares work **when the manager or co-manager opens the project**, as people prompts and progress drafts do now. Opening the Overview or Contract dates runs one step that is safe to repeat. It runs as the person who opened, so the database checks it like any other request.
 
@@ -288,15 +303,15 @@ It does three things in 3a:
 
 3b adds two more:
 
-4. **Reports.** For each report rule, it takes each date whose reminder has started, that is no more than one step before today, and that is on or after the day the rule was confirmed. There is no catching up on older dates. It composes the report and, when Deputy is set up, asks Deputy for a summary.
+4. **Reports.** For each report rule, it takes each date whose reminder has started, that is no more than one step before today, and that is on or after the day the rule was confirmed. There is no catching up on older dates. It composes the report and, when Deputy is set up, asks Deputy for a summary. *(Superseded from step 3c by the sweep, with this step kept as the catch-up, `docs/reports-and-sponsor.md` section 12.9.)*
 5. **Meetings.** For each meeting rule, it prepares the meeting brief within the reminder window, as "Prepare for a meeting" does.
 
 Unique keys make two managers opening at once harmless: the second does nothing and starts nothing.
 
-**An honest limit.** Nothing is drafted while nobody opens the project. Readiness counts a report as late from its due date, not from its draft, so a missed week still shows. `docs/status.md` will say this.
+**An honest limit.** Nothing is drafted while nobody opens the project. Readiness counts a report as late from its due date, not from its draft, so a missed week still shows. `docs/status.md` will say this. *(Superseded for reports from step 3c: they are prepared without anyone opening the project, and a report counts as late from the day after its date, `docs/reports-and-sponsor.md` sections 12.9 and 17.)*
 
 **Rejected:**
-- A background tick. It would need a system user to write rows under RLS, and would spend model calls on projects nobody opens.
+- A background tick. It would need a system user to write rows under RLS, and would spend model calls on projects nobody opens. *(Answered for reports in step 3c: the sweep runs in the existing job queue, each job as the manager who confirmed the rule, so no system user is needed, and Deputy is asked only for reports the communication plan schedules, `docs/reports-and-sponsor.md` section 12.9.)*
 - Jobs scheduled for later, which go stale when a rule changes.
 - `pg_cron`, an extension that would still need a system user.
 
@@ -313,7 +328,7 @@ The task sheet of a milestone owed to a party gains **Delivery and acceptance**.
 
    Code computes **Review ends**. For the demo that is Wednesday 24 March 2027.
 2. **Asking the client in the app.** The project manager can tap **"Ask Qamar to answer in Almodeer"**. Until then, the client sees nothing.
-3. **The client answers.** Salma Rahman sees it under **Waiting for your answer** on her Overview. She taps **Accept** or **List defects**, with a note. Her answer is recorded through a database function that checks that she represents the party the milestone is owed to. It records only her answer. It changes nothing in the plan and creates no document.
+3. **The client answers.** Salma Rahman sees it under **Waiting for your answer** on their Overview. They tap **Accept** or **List defects**, with a note. Their answer is recorded through a database function that checks that they represent the party the milestone is owed to. It records only their answer. It changes nothing in the plan and creates no document.
 4. **Answers received outside the app.** The manager or co-manager can record an acceptance with its evidence (a letter, an email, a signed form, minutes or other), or defects with a note. When the work is delivered again, the new delivery date replaces the old one, and the audit keeps the history.
 5. **Counting a delivery as accepted.** Once the review has ended with no answer, the project manager sees "Qamar did not answer by 24 March 2027. Clause 7.3: 'the deliverable is deemed accepted'." **Record it** asks for the date, which must be after the review ended and no later than today. It needs the rule to link clause 7.3. Code never records it alone, and never picks the day.
 
@@ -358,7 +373,9 @@ Draft → approved → sent (with the invoice receipt date, now or later) → pa
 
 ## 7. Documents that leave the project
 
-Payment requests (3a), and change requests, reports and minutes (3b), are **outgoing documents**. They share one lifecycle and one page.
+> **Where this now lives.** The lifecycle and the approval fingerprint stand, built in step 3a. Change requests are outgoing documents from step 3b (`docs/spaces-and-registers.md` section 9), reports from step 3c (`docs/reports-and-sponsor.md` section 12.1, which widens the language to English, Arabic or both and adds the frozen list of recipients), and minutes from step 3e (`docs/meetings-and-minutes.md` section 12.7, which lets one set of minutes be addressed to more than one party and lets each attendee receive them in the app, `docs/prd.md` section 2.2, E38).
+
+Payment requests (3a), and change requests, reports and minutes (3b), are **outgoing documents**. *(Superseded in part: change requests from step 3b, reports from step 3c and minutes from step 3e.)* They share one lifecycle and one page.
 
 - **Statuses:** draft → approved → sent, or cancelled.
 - **Who does what:**
@@ -367,7 +384,7 @@ Payment requests (3a), and change requests, reports and minutes (3b), are **outg
 - **The approval matches the document.** Approving stores a fingerprint of exactly what was approved. Copy, export and "Mark as sent" are refused unless the latest approval's fingerprint equals the document's current one. A document is edited only as a draft, so an approved document that needs a change is reopened, changed and approved again.
 - **The sources must still hold.** Approving and marking sent are refused with "A fact this relies on changed. Check it again." when a fact the document relies on has changed or gone.
 - **Quotes are not stored in the document.** It refers to quotes by citation, and they are filled in when the document is shown or exported, under the reader's own access. The project manager's export carries the quotes, because sending it is their own act. A sponsor or client representative opening it in the app sees "Clause 8.1" without the words, and the note "The full text is in the copy Layla sent you."
-- **Exports:** Word and PDF, in English or Arabic, with the plan export machinery. Two new blocks: label and value pairs, and signature blocks. Download links are signed for five minutes and checked again when used. The links for plans do not change.
+- **Exports:** Word and PDF, in English or Arabic, with the plan export machinery. *(Reports add PowerPoint and both languages side by side from step 3c, `docs/reports-and-sponsor.md` section 12.7; minutes add both languages from step 3e.)* Two new blocks: label and value pairs, and signature blocks. Download links are signed for five minutes and checked again when used. The links for plans do not change.
 - **Marking sent** records the date and who may read it in the app:
   - the party it is addressed to;
   - the team, the sponsor or observers, when the project manager ticks them.
@@ -376,9 +393,11 @@ Payment requests (3a), and change requests, reports and minutes (3b), are **outg
 
 ## 8. Scope guard and change requests (3b)
 
+> **Where this now lives: step 3b**, `docs/spaces-and-registers.md` section 9, which reuses this section and supersedes it where they differ. Superseded here: "Check a client request" on Decisions, because requests are recorded on Plan → Scope and quality → Changes and each has its own page that holds its decision; and the rejected separate change request table, because a `change_request` row now holds each request, so the change log can list requests that have no outgoing document.
+
 ### 8.1 The flow
 
-1. **Recording the request.** "Check a client request" is in the command palette and on Decisions, for the manager and co-manager. The sheet asks for:
+1. **Recording the request.** "Check a client request" is in the command palette and on Decisions, for the manager and co-manager. *(Superseded: on Plan → Scope and quality → Changes, not on Decisions.)* The sheet asks for:
    - the request, pasted as received (up to 4,000 characters);
    - the day it was received (today by default);
    - who it is from (optional).
@@ -386,7 +405,7 @@ Payment requests (3a), and change requests, reports and minutes (3b), are **outg
    A request is not filed as a document. The reading reads every parsed document, so a request filed as one would be read as part of the contract.
 2. **The assessment date.** When a rule from a clause runs from a client request (10.1 in the demo), code computes the date: 24 March 2027 for a request received on 10 March. Otherwise the request shows "No response time in the contract", and the manager enters a date.
 3. **The check.** A request decision opens with three options from code. When Deputy is set up, it is asked to check the request (section 12).
-4. **The decision page shows:**
+4. **The decision page shows** *(superseded: the request's own page, which holds its decision)*:
    - the request, quoted;
    - **What the contract says about scope:** the confirmed scope facts with their quotes;
    - Deputy's reading, in orange: "Deputy reads this as a change", with the clauses it relies on quoted word for word, its reason in at most two sentences, and the clauses on how changes are agreed;
@@ -431,11 +450,13 @@ Lifecycle: draft → approved → sent → signed, declined or withdrawn. Updati
 **Without Deputy,** the request still gets the scope facts with their quotes, the three options, the decision with its reason, and the change request.
 
 **Rejected:**
-- A separate change request table. The classification is a decision and the paper is an outgoing document.
+- A separate change request table. The classification is a decision and the paper is an outgoing document. *(Superseded in step 3b: see the line at the top of this section.)*
 - Deputy drafting the change request. Every part of it is a quote, the manager's words or the manager's figures.
 - Classifying without the project manager.
 
 ## 9. The communication plan drafts reports and minutes (3b)
+
+> **Where this now lives.** Reports are built in step 3c and minutes in step 3e. Section 9.1 is reused and widened by `docs/reports-and-sponsor.md` section 12.9. The client progress report keeps the sections of 9.2 (same file, sections 12.2 and 12.3). Section 9.3 is widened by the same file's section 14, which applies where they differ. Sections 9.4 and 9.5 are reused by `docs/meetings-and-minutes.md` sections 10.2 and 12, which supersede them where they differ. The rejected "Minutes from uploaded files" is superseded: step 3e accepts a Teams transcript file (VTT), stored as a transcript and never as a source document (`docs/prd.md` section 7).
 
 ### 9.1 Scheduling the plan's rows
 
@@ -467,31 +488,39 @@ Each line is numbered E1… for Deputy. While the report is a draft, "Compose ag
 
 ### 9.3 Deputy's part
 
+> Widened in step 3c by `docs/reports-and-sponsor.md` section 14.
+
 Deputy adds a summary and up to four points. Each must cite E lines, and each number and date in them must appear in the lines it cites. Deputy writes impersonally: no "I", no signature, never as the project manager. Without Deputy, the report is the code sections, and the manager can add a summary.
 
 ### 9.4 Minutes from the project manager's notes
 
-The meeting brief gains a **Minutes** block, for the manager and co-manager:
+> Reused in step 3e by `docs/meetings-and-minutes.md` sections 10.2 and 12.
+
+The meeting brief gains a **Minutes** block, for the manager and co-manager *(superseded: from step 3e the Minutes block is on the meeting page, and the notes field also stays on the meeting brief, `docs/meetings-and-minutes.md` sections 3 and 10.2)*:
 - the attendees, picked from the people on the project;
 - a notes field that saves as the manager types;
 - **Draft the minutes**, or **Write the minutes** when Deputy is not set up.
 
 The notes stay on the brief, which only managers can read. The minutes hold only what is approved, so raw notes never reach anyone else.
 
-Deputy returns a summary, decisions with their reasons, and actions with an owner, each citing the note lines. An action's due date is taken by code, never by Deputy: only when the cited note lines contain exactly one date, and that date includes its year. A note that says "by Sunday" or "14 March" gives no due date, and the manager can add one.
+Deputy returns a summary, decisions with their reasons, and actions with an owner, each citing the note lines. *(Widened in step 3e: commitments in place of actions, and open questions and risks, each citing note lines or transcript moments, `docs/meetings-and-minutes.md` section 12.1.)* An action's due date is taken by code, never by Deputy: only when the cited note lines contain exactly one date, and that date includes its year. A note that says "by Sunday" or "14 March" gives no due date, and the manager can add one.
 
 ### 9.5 Approving minutes
 
+> Reused in step 3e by `docs/meetings-and-minutes.md` sections 12.4 and 12.5, which supersede the action rules below.
+
 The project manager approves. In the same step:
 - each decision joins the log as decided on the meeting day, with the attendees as the people involved, and its reason, or "Recorded in the minutes of {date}";
-- each action ticked **Add as a task** becomes a plan task, named for the action, assigned to its owner, from today to its due date (or for one day), with the note "From the minutes of {date}". An action with an owner is ticked by default.
+- each action ticked **Add as a task** becomes a plan task, named for the action, assigned to its owner, from today to its due date (or for one day), with the note "From the minutes of {date}". An action with an owner is ticked by default. *(Superseded in step 3e: actions are commitments; one is ticked by default only when it has an owner and a due date, and a due date is needed before it can be ticked, so there is no "or for one day"; it is planned from the approval day to its due date, `docs/meetings-and-minutes.md` sections 12.4 and 12.5.)*
 
 **Rejected:**
 - Reports written wholly by the model. The facts in a report are data, and code states them better.
 - A blank template, which means typing progress from nothing.
-- Minutes from uploaded files, which would be read as part of the contract.
+- Minutes from uploaded files, which would be read as part of the contract. *(Superseded in step 3e: an uploaded Teams transcript file is stored as a transcript, never as a source document, `docs/meetings-and-minutes.md` section 10.3.)*
 
 ## 10. Decisions: the log, support and follow-up (3b)
+
+> **Where this now lives: step 3b**, `docs/spaces-and-registers.md` section 10, which reuses this section and supersedes it where they differ. Superseded here: the Decisions page, because open decisions are on Run → Decisions and the whole log on Plan → Decisions and lessons; the slip row, which now opens the slip decision's page; and decisions from approved minutes, with the "From minutes" row of 10.6, which come with step 3e (`docs/meetings-and-minutes.md` section 12.5).
 
 ### 10.1 What a decision holds
 
@@ -512,9 +541,9 @@ An open decision can be deleted, and the deletion is audited. A decided decision
 |---|---|---|
 | **General** | "Record a decision", or "Decide this issue" on an open issue from the reading | The manager's own, and Deputy's on request |
 | **Request** | A client request (section 8) | The three of section 8.2 |
-| **Slip** | An owner says a commitment will miss. The Phase 2 row now opens Decisions. | Move the date (the manager types it), change the plan, or accept the slip. Each shows, from code, how many commitments wait on it, whether it is on the critical path, and its contract deadline and clause. |
+| **Slip** | An owner says a commitment will miss. The Phase 2 row now opens Decisions *(superseded: it opens the slip decision's page)*. | Move the date (the manager types it), change the plan, or accept the slip. Each shows, from code, how many commitments wait on it, whether it is on the critical path, and its contract deadline and clause. |
 
-Decisions from approved minutes are general decisions.
+Decisions from approved minutes are general decisions. *(Built in step 3e, `docs/meetings-and-minutes.md` section 12.5.)*
 
 ### 10.3 Options from code, Deputy and the manager
 
@@ -548,7 +577,7 @@ Only the project manager decides, through one database function. It checks the v
 |---|---|
 | A change | The change request's status and dates |
 | A slip | The task's progress and finish against the new date |
-| From minutes | The tasks the minutes created, and their progress |
+| From minutes (step 3e) | The tasks the minutes created, and their progress |
 | With a task | That task's progress |
 
 **What has changed since you decided** «ما تغيّر منذ قرارك» compares the snapshot with today, for example:
@@ -569,6 +598,8 @@ The meeting brief's open decisions gain open decisions as a fourth source, after
 - Moving the issues' resolutions here. They stay in the reading review.
 
 ## 11. Project memory (3b)
+
+> **Where this now lives: step 3b**, `docs/spaces-and-registers.md` section 11, which reuses this section. It adds register entries and stakeholders to what is searched; reports join in step 3c and minutes in step 3e.
 
 Memory is full-text search in Postgres, reached from the command palette, including the search button in the phone header.
 
@@ -598,7 +629,9 @@ Memory is full-text search in Postgres, reached from the command palette, includ
 
 ## 12. What Deputy does
 
-3a adds no Deputy task. 3b adds four, and reuses the Phase 2 brief topic for scheduled meetings.
+> **Where this now lives.** "3b adds four" is superseded. Step 3b adds `draft_registers` and keeps `check_request` and `decision_options` (`docs/spaces-and-registers.md` section 15). `draft_report` moves to step 3c, widened (`docs/reports-and-sponsor.md` section 14). `draft_minutes` moves to step 3e, widened to transcripts (`docs/meetings-and-minutes.md` section 14). Section 12.1, What Deputy did, stays in step 3a.
+
+3a adds no Deputy task. 3b adds four, and reuses the Phase 2 brief topic for scheduled meetings. *(Superseded: see the line above.)*
 
 | Task | Input | Output | Checked by code | Without Deputy |
 |---|---|---|---|---|
@@ -634,6 +667,8 @@ The jobs that already exist write to it too: reading the documents, drafting and
 
 ## 13. Who sees what
 
+> **Where this now lives.** The 3a rows stand. The rows marked 3b are superseded by `docs/spaces-and-registers.md` section 16 for step 3b, `docs/reports-and-sponsor.md` section 15 for reports, and `docs/meetings-and-minutes.md` section 15 for minutes and meeting notes. From step 3c the sponsor also approves, decides and comments on what is addressed to them (`docs/architecture.md` section 4.1).
+
 | | Project manager | Co-manager | Team member | Sponsor | Client representative | Vendor representative | Observer | Owner, admin, portfolio lead without a project role |
 |---|---|---|---|---|---|---|---|---|
 | About the contract | Confirms | Reads | – | – | – | – | – | – |
@@ -658,6 +693,8 @@ All of this is enforced by RLS and tested for every role.
 
 ## 14. Readiness that becomes automatic
 
+> **Where this now lives.** The 3a keys stand. Decisions recorded, changes handled and requests checked become automatic in step 3b (`docs/spaces-and-registers.md` section 17), and reports going out on schedule in step 3c (`docs/reports-and-sponsor.md` section 17), where a report counts as late from the day after its date. Superseded here: "risks reviewed" is checked automatically from step 3b, so the test this section moved to it moves again, to "Early warning on slipping commitments"; and from step 3b one rule Almodeer chose, which cells of the risk map need attention, decides which risks the top-risks key reads (`docs/spaces-and-registers.md` sections 6.2 and 17).
+
 Readiness keeps one database function that returns counts only, so the people who see readiness learn no content. A mark of "not applying" still wins over a check, and a ready mark already saved on these keys stops counting once the key is checked, as for every checked key.
 
 | Key | Gate | Ready when | Otherwise |
@@ -665,19 +702,21 @@ Readiness keeps one database function that returns counts only, so the people wh
 | Acceptance evidence for every deliverable | 3a | At least one delivery is recorded, and every recorded delivery is accepted or counted as accepted | How many are waiting for an answer, or none recorded yet |
 | Final payments claimed | 3a | Every acceptance with an instalment, and every payment event entered, has its payment request sent | How many are not yet sent |
 | Decisions recorded with their reasons | 3b | At least one decision is decided, and no open decision is past its "decide by" date | How many are past their date, or none decided yet |
-| Reports going out on schedule | 3b | A report schedule exists, every report due since it was confirmed has been sent, and the latest was sent by its date | How many are unsent, or the latest went late, or no schedule yet |
+| Reports going out on schedule | 3b; now step 3c | A report schedule exists, every report due since it was confirmed has been sent, and the latest was sent by its date | How many are unsent, or the latest went late, or no schedule yet |
 | Changes handled as changes | 3b | Every request decided as a change has its change request sent | How many are not yet sent |
 | Requests checked against the contract | 3b | No request is open past its assessment date, and every open request has one | How many are late, and how many have no date |
 
-There are no thresholds that Almodeer chose. Every date comes from a clause, a schedule or the manager.
+There are no thresholds that Almodeer chose. Every date comes from a clause, a schedule or the manager. *(Superseded in part from step 3b: see the line at the top of this section.)*
 
-**Still marked by the manager:** commitments tracked, early warning, risks reviewed, handover and lessons.
+**Still marked by the manager:** commitments tracked, early warning, risks reviewed, handover and lessons. *(Superseded: risks reviewed is checked from step 3b.)*
 
 **Tests that change with 3b:** two tests mark "Decisions recorded with their reasons" ready by hand, which the server will then refuse.
 - `apps/e2e/tests/startup.spec.ts` lines 220 to 231 mark "Commitments tracked with honest confidence" instead.
-- `packages/domain/src/plans.test.ts` lines 187 to 194 move to the monitoring stage and mark "Risks reviewed on their dates".
+- `packages/domain/src/plans.test.ts` lines 187 to 194 move to the monitoring stage and mark "Risks reviewed on their dates". *(Superseded: they mark "Early warning on slipping commitments" instead, `docs/spaces-and-registers.md` section 17.)*
 
 ## 15. Demo data and journeys
+
+> **Where this now lives.** J1 to J3 stand, in step 3a. The 3b journeys move: J4 becomes R6, J7 becomes R7, J8 becomes R8 and J9 becomes R11, in step 3b (`docs/spaces-and-registers.md` section 18.3), with the privacy of reports and minutes tested in steps 3c and 3e; J5 moves to step 3c (`docs/reports-and-sponsor.md` section 18.3); J6 becomes N1, on the meeting page, in step 3e (`docs/meetings-and-minutes.md` section 16.3). The seeded decision stays (`docs/spaces-and-registers.md` section 10).
 
 **The seed** changes in two ways:
 1. One decided decision, in 3b: "How do we run the client's design review?"
@@ -693,13 +732,13 @@ The clause references in the plan's task notes were already corrected. The hosti
 
 | Journey | Gate | What it proves |
 |---|---|---|
-| J1, contract dates | 3a | Layla confirms the contract basics and each proposed rule, picks User acceptance testing for 5.3, adds 10.1 from the clause, and types the first dates for 6.2 and B.3. The release shows both dates; 5.3 shows 24 May 2027; 5.1, 5.2 and 4.2 sit under Earlier, and she marks 5.1 and 5.2 done; the breach notice is under When it happens and confidentiality under Always applies; the 11 March report is under Coming up. |
-| J2, acceptance to payment | 3a | Layla marks the design document done and records its delivery on m2 on 10 March; the review ends on 24 March. She asks Qamar to answer, and Salma accepts. Layla's next visit composes Payment request 1 for SAR 960,000.00; she approves it, downloads Word and PDF in both languages, and marks it sent with the invoice received on 10 March; it is due on Saturday 24 April 2027, flagged, and on the calendar. Salma sees it under Sent. |
+| J1, contract dates | 3a | Layla confirms the contract basics and each proposed rule, picks User acceptance testing for 5.3, adds 10.1 from the clause, and types the first dates for 6.2 and B.3. The release shows both dates; 5.3 shows 24 May 2027; 5.1, 5.2 and 4.2 sit under Earlier, and they mark 5.1 and 5.2 done; the breach notice is under When it happens and confidentiality under Always applies; the 11 March report is under Coming up. |
+| J2, acceptance to payment | 3a | Layla marks the design document done and records its delivery on m2 on 10 March; the review ends on 24 March. They ask Qamar to answer, and Salma accepts. Layla's next visit composes Payment request 1 for SAR 960,000.00; they approve it, download Word and PDF in both languages, and mark it sent with the invoice received on 10 March; it is due on Saturday 24 April 2027, flagged, and on the calendar. Salma sees it under Sent. |
 | J3, privacy for 3a | 3a | Hana confirms rules but sees no Approve, Mark as sent, Ask Qamar or Record it, and a direct call is refused. Yousef and Omar see no Contract dates. Rami sees no acceptance and no payment request. |
 | J4, request to signed change | 3b | Hana records the training request; Deputy's fixture reads it as a change, quoting 2.3 and 2.4; the assessment date is 24 March 2027. Layla decides "change" with a reason, enters the three effects, approves, exports, marks sent, then signed. The pharmacy request reads as unclear and is logged as "Ask the client first"; the renewals request reads as in scope. |
-| J5, report on schedule | 3b | Layla schedules the progress report row, which joins the 6.2 rule. The two rhythms notice shows. The 11 March report is drafted with Deputy's summary; Hana edits it; Layla approves and marks it sent, shared with the team. Yousef sees it under For you, and Salma under Sent. |
-| J6, minutes to decisions and tasks | 3b | Layla prepares a brief for a sponsor meeting today, picks the attendees and types the notes. The minutes have one decision and two actions; the action whose note gives 14 March 2027 has that due date, the other has none. She approves with one action as a task. The decision is in the log, the task is in the plan, and Omar sees the minutes. |
-| J7, options and looking back | 3b | Layla records how the seeded decision turned out. She decides the two rhythms from the three code options. She records the hosting decision, asks Deputy for options (three, with consequences, and the question about written approval) and decides. Yousef, who is involved, sees it; Rami does not. A will-miss check-in becomes a slip decision. |
+| J5, report on schedule | 3b; now step 3c | Layla schedules the progress report row, which joins the 6.2 rule. The two rhythms notice shows. The 11 March report is drafted with Deputy's summary; Hana edits it; Layla approves and marks it sent, shared with the team. Yousef sees it under For you, and Salma under Sent. |
+| J6, minutes to decisions and tasks | 3b; now step 3e | Layla prepares a brief for a sponsor meeting today, picks the attendees and types the notes. The minutes have one decision and two actions; the action whose note gives 14 March 2027 has that due date, the other has none. They approve with one action as a task. The decision is in the log, the task is in the plan, and Omar sees the minutes. |
+| J7, options and looking back | 3b | Layla records how the seeded decision turned out. They decide the two rhythms from the three code options. They record the hosting decision, ask Deputy for options (three, with consequences, and the question about written approval) and decide. Yousef, who is involved, sees it; Rami does not. A will-miss check-in becomes a slip decision. |
 | J8, memory | 3b | "Annex" finds the passages and the issue for Layla. An Arabic decision is found with «الاشعار», typed without the hamza, and «الاستضافه». Yousef finds no issues and no change requests; Rami finds no decisions. |
 | J9, privacy for 3b | 3b | Hana sees no Decide, Approve or Mark as sent, and direct calls are refused. Salma and Rami see no Decisions page and no requests; their calls return nothing. Salma reads the sent change request without clause text. |
 
@@ -707,16 +746,18 @@ The demo still shows 33 facts to review.
 
 ## 16. What is left out, and why
 
+> **Where this now lives.** Five rows below change with the additions, as the table of rules that change in `docs/prd.md` section 7 sets out, and are marked: sending (the Teams invitation, step 3d), the background tick (the report sweep, step 3c), a sponsor approving in the app (step 3c), risk review dates (step 3b) and calendar integration (step 3d, for meetings, with no month grid and no calendar file export; its one calendar-like view is the two-week strip of meetings on Run → Meetings, `docs/meetings-and-minutes.md` section 3.1). Client views also grow: from step 3d client and vendor representatives propose meetings and answer the times offered (`docs/meetings-and-minutes.md` section 4.2). The honest limit "Nothing is drafted while nobody opens the project" no longer holds for reports from step 3c, or for the Teams transcript, fetched by a job after the meeting from step 3e.
+
 | Left out | Why |
 |---|---|
-| Sending email, or any other channel | Owner decision 15 puts integrations in Phase 5 |
-| A background tick and push notifications | Work is prepared on open (section 5). A tick needs a system user; notifications need the store apps |
+| Sending email, or any other channel | Owner decision 15 puts integrations in Phase 5. *(Changed from step 3d: Microsoft 365 sends the Teams invitation when Almodeer creates the event after the proposer confirms; email and chat stay in Phase 5.)* |
+| A background tick and push notifications | Work is prepared on open (section 5). A tick needs a system user; notifications need the store apps. *(Changed for reports from step 3c: a sweep in the job queue prepares them, each job as the manager who confirmed the rule. Push notifications still need the store apps.)* |
 | The Deputy authority setting | Nothing in Phase 3 acts on its own |
-| A sponsor approving in the app, and the co-manager approving for the project manager | The PRD allows approval to be delegated. Until a delegation exists, approval stays with the project manager |
-| Client views beyond acceptance and sent documents | The client sees what reaches them. Guest workflows such as answering a change request in the app need an agreed process first |
+| A sponsor approving in the app, and the co-manager approving for the project manager | The PRD allows approval to be delegated. Until a delegation exists, approval stays with the project manager. *(Changed from step 3c: the sponsor approves, decides and comments on what is addressed to them; approving a document that leaves the project stays the project manager's. The co-manager still does not approve for the project manager.)* |
+| Client views beyond acceptance and sent documents | The client sees what reaches them. Guest workflows such as answering a change request in the app need an agreed process first. *(Changed from step 3d: client representatives also propose meetings and answer the times offered.)* |
 | Recording other events, such as a data breach | Listed under When it happens with their rule, so the duty is visible |
-| Risk review dates | The risk register holds no dates yet; "Risks reviewed" stays a manager's mark |
-| A calendar grid and calendar file export | Calendar integration is Phase 5 |
+| Risk review dates | The risk register holds no dates yet; "Risks reviewed" stays a manager's mark. *(Changed in step 3b: each risk in the live register has a review date, and readiness checks it.)* |
+| A calendar grid and calendar file export | Calendar integration is Phase 5. *(Changed from step 3d: Microsoft 365 calendar integration moves to step 3d, for meetings. Step 3d draws the two-week strip of meetings on Run → Meetings (`docs/meetings-and-minutes.md` section 3.1). There is still no month grid, no calendar to browse beyond those two weeks or to edit, and no calendar file export; a booked meeting is moved or cancelled in Outlook.)* |
 | A memory chat | Not in the brief, and its answers could not be checked |
 | Deputy drafting change or payment requests | Every part is a quote, a figure or the manager's words |
 | New kinds of fact in the reading | The reading and its 33 tested facts stay as they are |
@@ -724,7 +765,7 @@ The demo still shows 33 facts to review.
 | Approving or deciding while offline | Both need the server. The offline copy shows what was last read |
 
 **Honest limits, for `docs/status.md`:**
-- Nothing is drafted while nobody opens the project.
+- Nothing is drafted while nobody opens the project. *(No longer true for reports from step 3c, or for the Teams transcript from step 3e.)*
 - Working days follow the plan's calendar, and the demo has no holidays entered. 10 March 2027 falls in the expected Eid al-Fitr period, which the demo calendar does not hold.
 - The light stemmer misses broken plurals.
 - Our organisation is assumed to be the supplier, as in Phase 2. A project manager on the client's side would need the sides swapped.

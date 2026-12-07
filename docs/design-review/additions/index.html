@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Navigation for the four spaces: design screens</title>
+<style>
+body{margin:0;padding:32px;font:15px/1.5 system-ui,sans-serif;color:#1d1d1f;background:#fff;max-width:1800px}
+h1{font-size:28px;line-height:34px;margin:0 0 8px}
+h2{font-size:22px;line-height:28px;margin:48px 0 4px;padding-top:16px;border-top:1px solid #e3e3e6}
+h3{font-size:15px;line-height:20px;margin:24px 0 8px;color:#55555a}
+p{margin:0 0 8px;max-width:820px}
+.note{color:#3a3a3e}
+nav a,p a{color:#0a5bd3}
+nav{margin:16px 0 0}
+nav a{margin-inline-end:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--w),1fr));gap:16px;align-items:start}
+figure{margin:0}
+img{display:block;width:100%;height:auto;border:1px solid #d9d9de;border-radius:8px}
+code{white-space:nowrap;font-size:13px}
+figcaption{font-size:13px;line-height:18px;color:#55555a;margin-top:6px}
+</style>
+</head>
+<body>
+<h1>Navigation for the four spaces: design screens</h1>
+<p>These are design screens drawn before feature code, at demo date 10 March 2027. They show step 3c’s pages, such as Report → Health and the sponsor’s home, and nothing from step 3d.</p>
+<p>Each screen is shown at three sizes, in English and Arabic, light and dark: 60 images, viewport only, at scale 1. The screens come from one page, <a href="navigation/mockup.html">navigation/mockup.html</a>, which takes <code>?screen=today|plan|run|report|sponsor&amp;lang=en|ar&amp;theme=light|dark</code>. Select an image to open it at full size.</p>
+<p>The <a href="review.md">screen review</a> answers the six questions of the design system for each screen and lists what an independent design review, and four later checks against the revised specifications, found and what changed. <code>before/</code> holds the 60 images as they were before that review.</p>
+<nav aria-label="Screens"><a href="#today">Today, for the project manager</a><a href="#plan">Plan</a><a href="#run">Run</a><a href="#report">Report</a><a href="#sponsor">The sponsor’s home</a></nav>
+<section id="today">
+<h2>Today, for the project manager</h2>
+<p class="note">Layla Haddad’s home. One sentence with a ring beside it that closes as today’s three items are handled, and the next step, then at most three things and Show more. Each row puts who, the due date and how sure the owner is side by side. The next meeting joins Show more only from step 3d, so the Show more caption does not name it. The Today badge, 38, counts 33 facts, 1 decision and 4 people.</p>
+<h3>Phone, 390 × 844</h3>
+<div class="grid" style="--w:200px">
+<figure><a href="today/phone-en-light.png"><img src="today/phone-en-light.png" alt="Today, for the project manager, phone, english, light" loading="lazy"></a><figcaption>English, light</figcaption></figure>
+<figure><a href="today/phone-en-dark.png"><img src="today/phone-en-dark.png" alt="Today, for the project manager, phone, english, dark" loading="lazy"></a><figcaption>English, dark</figcaption></figure>
+<figure><a href="today/phone-ar-light.png"><img src="today/phone-ar-light.png" alt="Today, for the project manager, phone, arabic, light" loading="lazy"></a><figcaption>Arabic, light</figcaption></figure>
+<figure><a href="today/phone-ar-dark.png"><img src="today/phone-ar-dark.png" alt="Today, for the project manager, phone, arabic, dark" loading="lazy"></a><figcaption>Arabic, dark</figcaption></figure>
+</div>
+<h3>Tablet, 820 × 1180</h3>
+<div class="grid" style="--w:240px">
+<figure><a href="today/tablet-en-light.png"><img src="today/tablet-en-light.png" alt="Today, for the project manager, tablet, english, light" loading="lazy"></a><figcaption>English, light</figcaption></figure>
+<figure><a href="today/tablet-en-dark.png"><img src="today/tablet-en-dark.png" alt="Today, for the project manager, tablet, english, dark" loading="lazy"></a><figcaption>English, dark</figcaption></figure>
+<figure><a href="today/tablet-ar-light.png"><img src="today/tablet-ar-light.png" alt="Today, for the project manager, tablet, arabic, light" loading="lazy"></a><figcaption>Arabic, light</figcaption></figure>
+<figure><a href="today/tablet-ar-dark.png"><img src="today/tablet-ar-dark.png" alt="Today, for the project manager, tablet, arabic, dark" loading="lazy"></a><figcaption>Arabic, dark</figcaption></figure>
+</div>
+<h3>Desktop, 1440 × 900</h3>
+<div class="grid" style="--w:420px">
+<figure><a href="today/desktop-en-light.png"><img src="today/desktop-en-light.png" alt="Today, for the project manager, desktop, english, light" loading="lazy"></a><figcaption>English, light</figcaption></figure>
+<figure><a href="today/desktop-en-dark.png"><img src="today/desktop-en-dark.png" alt="Today, for the project manager, desktop, english, dark" loading="lazy"></a><figcaption>English, dark</figcaption></figure>
+<figure><a href="today/desktop-ar-light.png"><img src="today/desktop-ar-light.png" alt="Today, for the project manager, desktop, arabic, light" loading="lazy"></a><figcaption>Arabic, light</figcaption></figure>
+<figure><a href="today/desktop-ar-dark.png"><img src="today/desktop-ar-dark.png" alt="Today, for the project manager, desktop, arabic, dark" loading="lazy"></a><figcaption>Arabic, dark</figcaption></figure>
+</div>
+</section>
+<section id="plan">
+<h2>Plan</h2>
+<p class="note">Plan’s home before journey R1 of docs/spaces-and-registers.md has run, so no register is started yet. The schedule is drawn horizontally on tablet and desktop and vertically on phone, with today marked. The contract date is a line and each milestone’s deadline a tick. The card’s title gives only how far Go-live sits from its contract date, because the sentence above it gives both dates. A note under the drawing says these are the Schedule’s planned dates and gives the moved and likely finish. Contract dates are as they stand after journey J1 of docs/living-plans.md.</p>
+<h3>Phone, 390 × 844</h3>
+<div class="grid" style="--w:200px">
+<figure><a href="plan/phone-en-light.png"><img src="plan/phone-en-light.png" alt="Plan, phone, english, light" loading="lazy"></a><figcaption>English, light</figcaption></figure>
+<figure><a href="plan/phone-en-dark.png"><img src="plan/phone-en-dark.png" alt="Plan, phone, english, dark" loading="lazy"></a><figcaption>English, dark</figcaption></figure>
+<figure><a href="plan/phone-ar-light.png"><img src="plan/phone-ar-light.png" alt="Plan, phone, arabic, light" loading="lazy"></a><figcaption>Arabic, light</figcaption></figure>
+<figure><a href="plan/phone-ar-dark.png"><img src="plan/phone-ar-dark.png" alt="Plan, phone, arabic, dark" loading="lazy"></a><figcaption>Arabic, dark</figcaption></figure>
+</div>
+<h3>Tablet, 820 × 1180</h3>
+<div class="grid" style="--w:240px">
+<figure><a href="plan/tablet-en-light.png"><img src="plan/tablet-en-light.png" alt="Plan, tablet, english, light" loading="lazy"></a><figcaption>English, light</figcaption></figure>
+<figure><a href="plan/tablet-en-dark.png"><img src="plan/tablet-en-dark.png" alt="Plan, tablet, english, dark" loading="lazy"></a><figcaption>English, dark</figcaption></figure>
+<figure><a href="plan/tablet-ar-light.png"><img src="plan/tablet-ar-light.png" alt="Plan, tablet, arabic, light" loading="lazy"></a><figcaption>Arabic, light</figcaption></figure>
+<figure><a href="plan/tablet-ar-dark.png"><img src="plan/tablet-ar-dark.png" alt="Plan, tablet, arabic, dark" loading="lazy"></a><figcaption>Arabic, dark</figcaption></figure>
+</div>
+<h3>Desktop, 1440 × 900</h3>
+<div class="grid" style="--w:420px">
+<figure><a href="plan/desktop-en-light.png"><img src="plan/desktop-en-light.png" alt="Plan, desktop, english, light" loading="lazy"></a><figcaption>English, light</figcaption></figure>
+<figure><a href="plan/desktop-en-dark.png"><img src="plan/desktop-en-dark.png" alt="Plan, desktop, english, dark" loading="lazy"></a><figcaption>English, dark</figcaption></figure>
+<figure><a href="plan/desktop-ar-light.png"><img src="plan/desktop-ar-light.png" alt="Plan, desktop, arabic, light" loading="lazy"></a><figcaption>Arabic, light</figcaption></figure>
+<figure><a href="plan/desktop-ar-dark.png"><img src="plan/desktop-ar-dark.png" alt="Plan, desktop, arabic, dark" loading="lazy"></a><figcaption>Arabic, dark</figcaption></figure>
+</div>
+</section>
+<section id="run">
+<h2>Run</h2>
+<p class="note">Work status as one stacked bar from the demo seed: done 4, moving 0, stuck 8 (6 late and 2 at risk, worked out with the domain engine), and 16 that start later. The card’s title says how many of the stuck are late: 6 of the 8. Then the three things: the people waiting on Layla’s own late commitment, and the two stuck commitments that hold up the most work. No decision is past its date, so none takes a place. Meetings is not offered before step 3d.</p>
+<h3>Phone, 390 × 844</h3>
+<div class="grid" style="--w:200px">
+<figure><a href="run/phone-en-light.png"><img src="run/phone-en-light.png" alt="Run, phone, english, light" loading="lazy"></a><figcaption>English, light</figcaption></figure>
+<figure><a href="run/phone-en-dark.png"><img src="run/phone-en-dark.png" alt="Run, phone, english, dark" loading="lazy"></a><figcaption>English, dark</figcaption></figure>
+<figure><a href="run/phone-ar-light.png"><img src="run/phone-ar-light.png" alt="Run, phone, arabic, light" loading="lazy"></a><figcaption>Arabic, light</figcaption></figure>
+<figure><a href="run/phone-ar-dark.png"><img src="run/phone-ar-dark.png" alt="Run, phone, arabic, dark" loading="lazy"></a><figcaption>Arabic, dark</figcaption></figure>
+</div>
+<h3>Tablet, 820 × 1180</h3>
+<div class="grid" style="--w:240px">
+<figure><a href="run/tablet-en-light.png"><img src="run/tablet-en-light.png" alt="Run, tablet, english, light" loading="lazy"></a><figcaption>English, light</figcaption></figure>
+<figure><a href="run/tablet-en-dark.png"><img src="run/tablet-en-dark.png" alt="Run, tablet, english, dark" loading="lazy"></a><figcaption>English, dark</figcaption></figure>
+<figure><a href="run/tablet-ar-light.png"><img src="run/tablet-ar-light.png" alt="Run, tablet, arabic, light" loading="lazy"></a><figcaption>Arabic, light</figcaption></figure>
+<figure><a href="run/tablet-ar-dark.png"><img src="run/tablet-ar-dark.png" alt="Run, tablet, arabic, dark" loading="lazy"></a><figcaption>Arabic, dark</figcaption></figure>
+</div>
+<h3>Desktop, 1440 × 900</h3>
+<div class="grid" style="--w:420px">
+<figure><a href="run/desktop-en-light.png"><img src="run/desktop-en-light.png" alt="Run, desktop, english, light" loading="lazy"></a><figcaption>English, light</figcaption></figure>
+<figure><a href="run/desktop-en-dark.png"><img src="run/desktop-en-dark.png" alt="Run, desktop, english, dark" loading="lazy"></a><figcaption>English, dark</figcaption></figure>
+<figure><a href="run/desktop-ar-light.png"><img src="run/desktop-ar-light.png" alt="Run, desktop, arabic, light" loading="lazy"></a><figcaption>Arabic, light</figcaption></figure>
+<figure><a href="run/desktop-ar-dark.png"><img src="run/desktop-ar-dark.png" alt="Run, desktop, arabic, dark" loading="lazy"></a><figcaption>Arabic, dark</figcaption></figure>
+</div>
+</section>
+<section id="report">
+<h2>Report</h2>
+<p class="note">Seven health rings in one row from tablet up, the reports card, the finish forecast against the contract date, and budget spent against work done. The stage is named in the eyebrow only. Readiness counts are left off, because they have no source yet.</p>
+<h3>Phone, 390 × 844</h3>
+<div class="grid" style="--w:200px">
+<figure><a href="report/phone-en-light.png"><img src="report/phone-en-light.png" alt="Report, phone, english, light" loading="lazy"></a><figcaption>English, light</figcaption></figure>
+<figure><a href="report/phone-en-dark.png"><img src="report/phone-en-dark.png" alt="Report, phone, english, dark" loading="lazy"></a><figcaption>English, dark</figcaption></figure>
+<figure><a href="report/phone-ar-light.png"><img src="report/phone-ar-light.png" alt="Report, phone, arabic, light" loading="lazy"></a><figcaption>Arabic, light</figcaption></figure>
+<figure><a href="report/phone-ar-dark.png"><img src="report/phone-ar-dark.png" alt="Report, phone, arabic, dark" loading="lazy"></a><figcaption>Arabic, dark</figcaption></figure>
+</div>
+<h3>Tablet, 820 × 1180</h3>
+<div class="grid" style="--w:240px">
+<figure><a href="report/tablet-en-light.png"><img src="report/tablet-en-light.png" alt="Report, tablet, english, light" loading="lazy"></a><figcaption>English, light</figcaption></figure>
+<figure><a href="report/tablet-en-dark.png"><img src="report/tablet-en-dark.png" alt="Report, tablet, english, dark" loading="lazy"></a><figcaption>English, dark</figcaption></figure>
+<figure><a href="report/tablet-ar-light.png"><img src="report/tablet-ar-light.png" alt="Report, tablet, arabic, light" loading="lazy"></a><figcaption>Arabic, light</figcaption></figure>
+<figure><a href="report/tablet-ar-dark.png"><img src="report/tablet-ar-dark.png" alt="Report, tablet, arabic, dark" loading="lazy"></a><figcaption>Arabic, dark</figcaption></figure>
+</div>
+<h3>Desktop, 1440 × 900</h3>
+<div class="grid" style="--w:420px">
+<figure><a href="report/desktop-en-light.png"><img src="report/desktop-en-light.png" alt="Report, desktop, english, light" loading="lazy"></a><figcaption>English, light</figcaption></figure>
+<figure><a href="report/desktop-en-dark.png"><img src="report/desktop-en-dark.png" alt="Report, desktop, english, dark" loading="lazy"></a><figcaption>English, dark</figcaption></figure>
+<figure><a href="report/desktop-ar-light.png"><img src="report/desktop-ar-light.png" alt="Report, desktop, arabic, light" loading="lazy"></a><figcaption>Arabic, light</figcaption></figure>
+<figure><a href="report/desktop-ar-dark.png"><img src="report/desktop-ar-dark.png" alt="Report, desktop, arabic, dark" loading="lazy"></a><figcaption>Arabic, dark</figcaption></figure>
+</div>
+</section>
+<section id="sponsor">
+<h2>The sponsor’s home</h2>
+<p class="note">Omar Saleh’s read-only home, in the order the additions set, at the seeded state: no risk is confirmed yet, so the risk block reads “No risk confirmed yet.” with the explanatory line of docs/reports-and-sponsor.md section 11.1, and the project manager has written no note, so no note is drawn. “Updated 10 March 2027, 09:00” is the time of the first status snapshot, which the demo seed writes. The milestones block is headed <span lang="ar">«ما أُنجز من المعالم وما يليها»</span> in Arabic, and its words agree with <span lang="ar">«معلَم»</span>, a milestone. The home draws no health rings, which are for the project manager and co-manager only. The Plan list offers only the sub-pages that hold an entry Omar may read, and Report offers Stages only, because no report has been sent to them yet.</p>
+<h3>Phone, 390 × 844</h3>
+<div class="grid" style="--w:200px">
+<figure><a href="sponsor/phone-en-light.png"><img src="sponsor/phone-en-light.png" alt="The sponsor’s home, phone, english, light" loading="lazy"></a><figcaption>English, light</figcaption></figure>
+<figure><a href="sponsor/phone-en-dark.png"><img src="sponsor/phone-en-dark.png" alt="The sponsor’s home, phone, english, dark" loading="lazy"></a><figcaption>English, dark</figcaption></figure>
+<figure><a href="sponsor/phone-ar-light.png"><img src="sponsor/phone-ar-light.png" alt="The sponsor’s home, phone, arabic, light" loading="lazy"></a><figcaption>Arabic, light</figcaption></figure>
+<figure><a href="sponsor/phone-ar-dark.png"><img src="sponsor/phone-ar-dark.png" alt="The sponsor’s home, phone, arabic, dark" loading="lazy"></a><figcaption>Arabic, dark</figcaption></figure>
+</div>
+<h3>Tablet, 820 × 1180</h3>
+<div class="grid" style="--w:240px">
+<figure><a href="sponsor/tablet-en-light.png"><img src="sponsor/tablet-en-light.png" alt="The sponsor’s home, tablet, english, light" loading="lazy"></a><figcaption>English, light</figcaption></figure>
+<figure><a href="sponsor/tablet-en-dark.png"><img src="sponsor/tablet-en-dark.png" alt="The sponsor’s home, tablet, english, dark" loading="lazy"></a><figcaption>English, dark</figcaption></figure>
+<figure><a href="sponsor/tablet-ar-light.png"><img src="sponsor/tablet-ar-light.png" alt="The sponsor’s home, tablet, arabic, light" loading="lazy"></a><figcaption>Arabic, light</figcaption></figure>
+<figure><a href="sponsor/tablet-ar-dark.png"><img src="sponsor/tablet-ar-dark.png" alt="The sponsor’s home, tablet, arabic, dark" loading="lazy"></a><figcaption>Arabic, dark</figcaption></figure>
+</div>
+<h3>Desktop, 1440 × 900</h3>
+<div class="grid" style="--w:420px">
+<figure><a href="sponsor/desktop-en-light.png"><img src="sponsor/desktop-en-light.png" alt="The sponsor’s home, desktop, english, light" loading="lazy"></a><figcaption>English, light</figcaption></figure>
+<figure><a href="sponsor/desktop-en-dark.png"><img src="sponsor/desktop-en-dark.png" alt="The sponsor’s home, desktop, english, dark" loading="lazy"></a><figcaption>English, dark</figcaption></figure>
+<figure><a href="sponsor/desktop-ar-light.png"><img src="sponsor/desktop-ar-light.png" alt="The sponsor’s home, desktop, arabic, light" loading="lazy"></a><figcaption>Arabic, light</figcaption></figure>
+<figure><a href="sponsor/desktop-ar-dark.png"><img src="sponsor/desktop-ar-dark.png" alt="The sponsor’s home, desktop, arabic, dark" loading="lazy"></a><figcaption>Arabic, dark</figcaption></figure>
+</div>
+</section>
+</body>
+</html>

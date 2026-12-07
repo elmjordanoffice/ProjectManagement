@@ -17,6 +17,8 @@ There is a new page, **Charter and plans** (الميثاق والخطط). It is 
   8. Stages
 - **Phone.** It is listed under More.
 
+**Names from step 3b.** The four spaces replace this sidebar (`docs/spaces-and-registers.md` section 3.4), and Charter and plans moves into Plan. The page called the Project plan becomes the **Schedule** «الجدول الزمني» inside Plan (`docs/prd.md` section 2.2, E11). So the plan this note first called Schedule is renamed the **Schedule baseline** «خط الأساس للجدول الزمني» (E22), and "Schedule" names only the page. Below, "Project plan" is the page's name as built in Phase 1b. The interface's names change in the step 3b build.
+
 ## 2. The seven plans
 
 Every heading, explanation and template below is written in our own words (`docs/pmi-alignment.md` section 3).
@@ -25,7 +27,7 @@ Every heading, explanation and template below is written in our own words (`docs
 |---|---|---|
 | Charter | purpose, objectives, scope in brief, deliverables, milestones, payments, who leads and decides, success, assumptions, constraints, main risks, authority | deliverables, milestones and payments from the facts; people from the team list; the rest by Deputy |
 | Scope statement | summary, included, excluded, deliverables with acceptance, how acceptance works, assumptions, constraints, how changes are agreed | included, excluded and deliverables from the facts; the rest by Deputy |
-| Schedule | approach, milestones (contract date against planned date), time held back, what the schedule waits on | milestones from the Project plan, or from the contract when the plan is empty; the rest by Deputy |
+| Schedule baseline ("Schedule" until step 3b) | approach, milestones (contract date against planned date), time held back, what the schedule waits on | milestones from the Project plan, or from the contract when the plan is empty; the rest by Deputy |
 | Stakeholder register | name, organisation, role, what they need, influence, how to engage them | people from the team list; needs, influence and engagement by Deputy |
 | Responsibility matrix | responsible, accountable, consulted and informed, for each deliverable and activity | columns are the team; rows are the deliverables; letters by Deputy |
 | Risk register | risk, likelihood, impact, owner, response, early sign | Deputy, from the facts and the issues found |
@@ -35,6 +37,8 @@ Every heading, explanation and template below is written in our own words (`docs
 - **Budget and cash flow, and the resource plan.** These need rates, costs and availability that Almodeer does not hold yet.
 - **Quality plan.** This needs the quality standards the work is held to.
 - **Change-control plan.** How changes are agreed is a section of the scope statement until then, so readiness can check it.
+
+From step 3b three of these find a home in the registers: budget and cost tracking takes the place of the budget part of the budget and cash flow plan, the quality and acceptance checklist the quality plan, and the change log with change requests the change-control plan (`docs/prd.md` section 7, step 3b). A cash-flow forecast and the resource plan stay in the backlog.
 
 ## 3. Nothing invented
 
@@ -55,9 +59,15 @@ Every heading, explanation and template below is written in our own words (`docs
 - **Two kinds of version.**
   - A **draft** version is edited freely.
   - **Approving** it freezes it as an approved version. Editing an approved plan starts the next draft, and the approved version stays in force until the new one is approved.
-- **Who may do what.** The project manager approves; the co-manager edits. Team members and the sponsor read approved versions only.
+- **Who may do what.** The project manager approves; the co-manager edits. Team members and the sponsor read approved versions only. From step 3b, team members read every approved version of the responsibility matrix and no version of the stakeholder register, the risk register or the communication plan, because those hold entries they may not read; they see their own entries in the risk register and the communication plan instead, and no stakeholder row at all (`docs/prd.md` section 2.2, E37). The sponsor reads no stakeholder register version approved before step 3b (`docs/prd.md` section 3.2; `docs/architecture.md` section 3.8.1).
 - **What is approved is what was seen.** Approval names the version as the project manager saw it when they chose Approve. An edit saved meanwhile, even one still being saved or one the page has since shown while the confirmation was open, stops the approval and the latest text is shown: as a conflict, or, when the version had a second opinion, as a plan that changed after its second opinion.
-- **Approving the schedule** also saves a baseline of the Project plan, so later slips are measured against what was approved. For the two to agree, the schedule is approved only while its milestones show the Project plan's contract and planned dates. When they no longer match, because the Project plan moved or because the schedule's milestone rows were edited, the page says so, and "Update the milestones" takes the rows from the Project plan again, replacing the schedule's own. Like any edit, that calls for a new second opinion, or a confirmation to approve without one.
+- **Approving the Schedule baseline** also saves a baseline of the Project plan, so later slips are measured against what was approved. For the two to agree, the Schedule baseline is approved only while its milestones show the Project plan's contract and planned dates. When they no longer match, because the Project plan moved or because the Schedule baseline's milestone rows were edited, the page says so, and "Update the milestones" takes the rows from the Project plan again, replacing the Schedule baseline's own. Like any edit, that calls for a new second opinion, or a confirmation to approve without one.
+- **Four plans drawn from the registers, from step 3b.** The stakeholder register, responsibility matrix, risk register and communication plan are drawn from the live registers, with a frozen copy kept at each approval (`docs/prd.md` section 7, step 3b; `docs/architecture.md` section 3.8.1; `docs/spaces-and-registers.md` section 13).
+  - They are edited in the registers, so these four plans lose their own editor, "Start a new version" and "Draft again".
+  - Opening one composes a draft version from the confirmed entries, in the same content schema, each row keeping its entry's id. The second opinion and approval work as in this section and section 5.
+  - The approved version is the frozen copy: it stays as it was approved while the registers move on, and the plan shows what has changed since.
+  - The stakeholder register's copy leaves out the assessments of people, and the influence and interest of people on our side, which only the managers read. The second opinion's engagement check reads the assessments instead, for the managers who run it.
+  - Readiness reads the live registers for these four plans and still asks for the plan to be approved (`docs/spaces-and-registers.md` section 17).
 - **Live.** An open plan, the Charter and plans page and the kickoff drafts refresh when someone else edits, approves or answers, on the Project plan's live channel. A section open for editing keeps what the manager has typed: if someone else saves that section meanwhile, the editor says so, in a live region that screen readers announce, and the manager either saves over it or starts from the saved version.
 
 ## 5. Second opinion
