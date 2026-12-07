@@ -355,6 +355,9 @@ const SHOTS: Shot[] = [
       await expect(p.getByRole('list', { name: ar ? 'ما على جانبكم' : 'What your side owes' })).toBeVisible();
     },
   },
+  // A space's home (the redesign): Plan opens with the milestone track, Run with the work bar.
+  { name: 'space-plan', signedIn: true, path: '/space/plan', ready: (p, ar) => h1(p, 'Plan', 'الخطة', ar) },
+  { name: 'space-run', signedIn: true, path: '/space/run', ready: (p, ar) => h1(p, 'Run', 'التنفيذ', ar) },
   { name: 'team', signedIn: true, path: '/team', ready: (p, ar) => h1(p, 'Team', 'الفريق', ar) },
   { name: 'documents', signedIn: true, path: '/documents', ready: (p, ar) => h1(p, 'Documents', 'المستندات', ar) },
   {
