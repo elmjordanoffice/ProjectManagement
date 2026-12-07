@@ -21,8 +21,8 @@ import { usePlan } from '../plan/data';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, Skeleton, Text } from '../ui';
-import { ArrowRightIcon } from '../ui/icons';
+import { Button, Card, Icon, Skeleton, Text } from '../ui';
+import { ArrowRightIcon, LockSimpleIcon } from '../ui/icons';
 import { MilestoneTrack, PeopleNeedingMe, TimeBlocks, WorkBar, type PersonNeed } from '../visuals';
 import { milestoneTrackEmpty } from '../visuals/names';
 import { clauseOf, daysFrom, nextTitle, stuckSentence, trackMilestones, trackTitle, upcoming, waitingOnMe, workState, type Dated, type WorkState } from './answers';
@@ -94,13 +94,13 @@ export function useWork(): { state: WorkState; waiting: { personId: string; task
   }, [data, snapshot, commitments.isLoading, plan.isLoading, projectRole]);
 }
 
-/** Where a part of the bar opens the commitments behind it. */
-const PART_LIST: Record<WorkPartKind, Href> = {
-  done: '/commitments?view=list&status=done',
-  moving: '/commitments?view=list&status=in_progress',
-  late: '/commitments?view=list&filter=risk',
-  atRisk: '/commitments?view=list&filter=risk',
-};
+/**
+ * Where a part of the bar opens the commitments behind it: the list kept to that part by the same
+ * rule the bar counts by (workPlace), so it holds exactly the commitments the part counts.
+ */
+export function partList(...parts: WorkPartKind[]): Href {
+  return `/commitments?view=list&work=${parts.join(',')}`;
+}
 
 /** The work bar, titled with how many of the commitments that have started are stuck: its answer, on Today and on Run's home. */
 export function WorkCard({ grow }: { grow?: boolean }) {
@@ -113,7 +113,7 @@ export function WorkCard({ grow }: { grow?: boolean }) {
   const title = stuckSentence(t.m, t.locale, state);
   return (
     <VisualCard title={title} testID="work-card" grow={grow}>
-      {state.started > 0 ? <WorkBar counts={state.counts} title={title} onPartPress={(kind) => router.push(PART_LIST[kind])} /> : null}
+      {state.started > 0 ? <WorkBar counts={state.counts} title={title} onPartPress={(kind) => router.push(partList(kind))} /> : null}
     </VisualCard>
   );
 }
@@ -162,19 +162,21 @@ export function PeopleCard({ prompts, grow }: { prompts: readonly PeoplePrompt[]
   const work = useWork();
   const manages = projectRole === 'manager' || projectRole === 'co_manager';
   const reads = manages || projectRole === 'team';
+  const plan = usePlan();
   const today = commitments.data?.today;
-  const week = useQuery(trpc.tasks.workload.queryOptions({ projectId: project?.id ?? '', from: today, weeks: 1 }, { enabled: !!project && reads && !!today }));
+  // Asked only of those the server gives a workload to, as Team asks it (workloadScope).
+  const week = useQuery(trpc.tasks.workload.queryOptions({ projectId: project?.id ?? '', from: today, weeks: 1 }, { enabled: !!project && reads && !!today && !!plan.data?.workload }));
   const data = commitments.data;
   if (!reads || work === null || !data) return null;
   if (work === 'loading') return <LoadingCard grow={grow} />;
   const byId = new Map(data.people.map((p) => [p.id, p]));
   const cells = new Map((week.data?.people ?? []).map((p) => [p.personId, p.cells[0]]));
-  const need = new Map<string, { count: number; reason: string }>();
-  for (const w of work.waiting) need.set(w.personId, { count: w.taskIds.length, reason: t.m.todayScreen.waitsOnYou });
+  const need = new Map<string, { count: number; reason: string; prompted: boolean }>();
+  for (const w of work.waiting) need.set(w.personId, { count: w.taskIds.length, reason: t.m.todayScreen.waitsOnYou, prompted: false });
   // People prompts are the project manager's alone; the server gives them to nobody else.
   for (const p of prompts) {
     const before = need.get(p.personId);
-    need.set(p.personId, { count: (before?.count ?? 0) + 1, reason: before?.reason ?? t.m.peoplePrompts.kinds[p.kind] });
+    need.set(p.personId, { count: (before?.count ?? 0) + 1, reason: before?.reason ?? t.m.peoplePrompts.kinds[p.kind], prompted: !before || before.prompted });
   }
   const people: PersonNeed[] = [...need.entries()].flatMap(([id, n]) => {
     const person = byId.get(id);
@@ -184,10 +186,26 @@ export function PeopleCard({ prompts, grow }: { prompts: readonly PeoplePrompt[]
   });
   if (people.length === 0) return null;
   const title = pluralise(t.locale, t.m.todayScreen.peopleTitle, people.length);
+  // A prompt's reason is the project manager's private word, so it carries the note that says so, as the prompts do everywhere.
+  const promptShown = people.some((p) => need.get(p.id)?.prompted);
   return (
     <VisualCard title={title} testID="people-card" grow={grow} more={manages ? { label: t.m.todayScreen.seeWorkload, onPress: () => router.push('/tasks?view=workload') } : undefined}>
       <PeopleNeedingMe people={people} title={title} onPersonPress={(id) => persons.open(id)} />
+      {promptShown ? <PrivateNote /> : null}
     </VisualCard>
+  );
+}
+
+/** "Only you can see these.", with the lock, wherever the people prompts' reasons show. */
+function PrivateNote() {
+  const t = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
+      <Icon icon={LockSimpleIcon} size={14} color={t.c.inkMuted} />
+      <Text variant="footnote" tone="muted">
+        {t.m.peoplePrompts.private}
+      </Text>
+    </View>
   );
 }
 

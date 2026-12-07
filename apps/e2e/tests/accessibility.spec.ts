@@ -597,6 +597,40 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
       });
 
+      // The redesign's phone screens: Today with the list its ring opens, the space homes, the filter sheet and the views menu in the navigation bar.
+      test('Today and its ring’s list, the space homes, the filter sheet and the views menu on a phone', async ({ page }) => {
+        const m = MESSAGES[locale];
+        await page.setViewportSize({ width: 390, height: 844 });
+        await signInAs(page, USERS.layla.email, '/overview');
+        await expect(heading(page, m.nav.spaces.today)).toBeVisible();
+        await expect(page.getByTestId('today-sentence')).toBeVisible();
+        await check(page);
+        const ringName = new RegExp(`^${m.visuals.todayRing.name.replace('{handled}', '\\d+').replace('{total}', '\\d+')}$`);
+        await page.getByRole('button', { name: ringName }).click();
+        const list = page.getByRole('dialog', { name: m.todayScreen.listTitle });
+        await settled(list);
+        await check(page);
+        await page.keyboard.press('Escape');
+        await expect(list).toHaveCount(0);
+        for (const home of ['plan', 'run'] as const) {
+          await page.goto(`/space/${home}`);
+          await expect(heading(page, m.nav.spaces[home])).toBeVisible();
+          await check(page);
+        }
+        await page.goto('/commitments?view=list');
+        await expect(heading(page, m.commitments.title)).toBeVisible();
+        const banner = page.getByRole('banner');
+        await banner.getByRole('button', { name: new RegExp(`^${m.find.filters.label}`) }).click();
+        const filters = page.getByRole('dialog', { name: m.find.filters.label });
+        await settled(filters);
+        await check(page);
+        await page.keyboard.press('Escape');
+        await expect(filters).toHaveCount(0);
+        await banner.locator('[aria-haspopup="menu"]').first().click();
+        await expect(page.getByRole('menu', { name: m.nav.views })).toBeVisible();
+        await check(page);
+      });
+
       // The phone and tablet layouts (UX-09, UX-19, UX-52, UX-53, UX-54).
       test('the outline, quick add, a task, the calendar, the board and the workload on a phone, and the upright tablet', async ({ page }) => {
         const en = locale === 'en';

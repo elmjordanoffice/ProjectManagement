@@ -1,17 +1,18 @@
 /**
  * The Overview's one-line status strip (UX-12), under the greeting for the project's own people:
- * the key date due against planned, the stage, late tasks and commitments at risk, each opening its
- * page. A count of zero is said plainly and opens nothing. People who do not see the plan (an
+ * the key date due against planned, the stage, late tasks and the stuck commitments, each opening
+ * its page. The commitments are counted and worded as the work bar counts them, late in red and at
+ * risk in amber, and open exactly those (docs/design-system.md section 14.2: one word for one thing).
+ * A count of zero is said plainly and opens nothing. People who do not see the plan (an
  * organisation owner or administrator with no role on the project) get the contract's date and the
  * stage alone, as the server gives them nothing more.
  */
 import { StyleSheet, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import type { Href } from 'expo-router';
-import { isAtRisk, type Stage } from '@almodeer/domain';
-import { interpolate, pluralise } from '@almodeer/i18n';
+import type { Stage } from '@almodeer/domain';
+import { formatNumber, interpolate, pluralise } from '@almodeer/i18n';
 import { corner, radius, space } from '@almodeer/tokens';
-import { useCommitments } from '../commitments/data';
 import { useTRPC } from '../lib/trpc';
 import { usePlan, useSeesPlan } from '../plan/data';
 import { day } from '../plan/format';
@@ -19,6 +20,7 @@ import { useNav } from '../shell/nav';
 import { useTheme } from '../theme/ThemeProvider';
 import { Icon, PressLink, Status, Text } from '../ui';
 import { CaretRightIcon } from '../ui/icons';
+import { partList, useWork } from './TodayVisuals';
 
 type Tone = 'red' | 'amber' | 'green' | 'grey' | 'ink';
 
@@ -99,9 +101,9 @@ export function StatusStrip({ projectId, finishesOn, stage }: { projectId: strin
   const nav = useNav();
   const key = useQuery(trpc.plan.keyDate.queryOptions({ projectId }, { enabled: sees })).data ?? null;
   const plan = usePlan();
-  const commitments = useCommitments();
+  const work = useWork();
   const late = plan.data?.counts.late;
-  const atRisk = commitments.data ? commitments.data.commitments.filter(isAtRisk).length : undefined;
+  const stuck = work && work !== 'loading' ? work.state.counts : null;
   const opens = (section: string) => nav.pages.some((n) => n.key === section);
 
   const facts: { testID: string; label: string; tone?: Tone; href?: Href }[] = [];
@@ -117,11 +119,19 @@ export function StatusStrip({ projectId, finishesOn, stage }: { projectId: strin
   if (sees && late !== undefined) {
     facts.push(late > 0 ? { testID: 'status-late', label: pluralise(t.locale, o.stripLate, late), tone: 'red', href: '/plan?filter=late' } : { testID: 'status-late', label: o.stripNoLate, tone: 'green' });
   }
-  if (sees && atRisk !== undefined) {
+  if (sees && stuck) {
+    const { late: lateCount, atRisk } = stuck;
     facts.push(
-      atRisk > 0
-        ? { testID: 'status-at-risk', label: pluralise(t.locale, o.stripAtRisk, atRisk), tone: 'amber', href: '/commitments?view=list&filter=risk' }
-        : { testID: 'status-at-risk', label: o.stripNoRisk, tone: 'green' },
+      lateCount > 0
+        ? {
+            testID: 'status-commitments',
+            label: atRisk > 0 ? pluralise(t.locale, o.stripLateAndRisk, lateCount, { atRisk: formatNumber(t.locale, atRisk) }) : pluralise(t.locale, o.stripLateOnly, lateCount),
+            tone: 'red',
+            href: atRisk > 0 ? partList('late', 'atRisk') : partList('late'),
+          }
+        : atRisk > 0
+          ? { testID: 'status-commitments', label: pluralise(t.locale, o.stripAtRisk, atRisk), tone: 'amber', href: partList('atRisk') }
+          : { testID: 'status-commitments', label: o.stripNoStuck, tone: 'green' },
     );
   }
 

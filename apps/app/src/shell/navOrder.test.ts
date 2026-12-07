@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjectRole } from '@almodeer/domain';
-import { LANDING, currentness, pagesFor, phoneHome, phoneParent, sectionFor, spaceHomeOf, spaceOf, spacesFor, tabsBeforeDeputy, type NavFacts, type Section, type Space } from './navOrder';
+import { LANDING, currentness, pagesFor, phoneHome, phoneParent, sectionFor, spaceHomeOf, spaceOf, spacesFor, type NavFacts, type Section, type Space } from './navOrder';
 
 const reads = { readsDocuments: true };
 const readsNone = { readsDocuments: false };
@@ -99,19 +99,6 @@ describe('the four spaces, for each role', () => {
   });
 });
 
-describe('the phone tab bar', () => {
-  it('keeps Deputy in the middle: two spaces before it, or one when there are only two', () => {
-    const before = (role: ProjectRole | null) => tabsBeforeDeputy(spacesFor(role, reads).length);
-    // Today, Plan, Deputy, Run, Report.
-    expect(before('manager')).toBe(2);
-    // Today, Plan, Deputy, Report.
-    expect(before('observer')).toBe(2);
-    // Today, Deputy, Plan.
-    expect(before(null)).toBe(1);
-    expect(tabsBeforeDeputy(1)).toBe(1);
-  });
-});
-
 describe('where a path belongs', () => {
   it('matches a page and the pages under it, and nothing else', () => {
     expect(sectionFor('/plan')).toBe('plan');
@@ -168,6 +155,10 @@ describe('on a phone', () => {
     expect(phoneParent('/plan', manager)).toEqual({ kind: 'space', space: 'plan', href: '/space/plan' });
     expect(phoneParent('/commitments', manager)).toEqual({ kind: 'space', space: 'run', href: '/space/run' });
     expect(phoneParent('/documents/abc', manager)).toEqual({ kind: 'page', section: 'documents', href: '/documents' });
+    // An outgoing document goes back to the view that lists it, not to the sources.
+    expect(phoneParent('/documents/outgoing/abc', manager, true)).toEqual({ kind: 'page', section: 'documents', href: '/documents?view=outgoing' });
+    expect(phoneParent('/documents/outgoing/abc', spacesFor('client_rep', reads), false)).toEqual({ kind: 'page', section: 'documents', href: '/documents?view=sent' });
+    expect(phoneParent('/documents/review', manager, true)).toEqual({ kind: 'page', section: 'documents', href: '/documents' });
     expect(phoneParent('/plans/charter', manager)).toEqual({ kind: 'page', section: 'plans', href: '/plans' });
     expect(phoneParent('/team/party', manager)).toEqual({ kind: 'page', section: 'team', href: '/team' });
     expect(phoneParent('/overview/brief/1', manager)).toEqual({ kind: 'space', space: 'today', href: '/overview' });

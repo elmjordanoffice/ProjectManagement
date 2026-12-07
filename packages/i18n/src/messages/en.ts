@@ -58,7 +58,8 @@ export const en = {
     mainNavigation: 'Main navigation',
     /** Read out after a page's name when its badge shows: only what needs the person's action. */
     badges: {
-      decisions: plural({ one: '1 waiting for your decision', other: '{count} waiting for your decision' }),
+      /** Today's count: the things that need the person today, the same count as Today's sentence and ring. */
+      today: plural({ one: '1 thing needs you today', other: '{count} things need you today' }),
       atRisk: plural({ one: '1 of yours at risk', other: '{count} of yours at risk' }),
       invitations: plural({ one: '1 invitation waiting to be accepted', other: '{count} invitations waiting to be accepted' }),
       /** Read out with a space when one of its sub-pages has a badge. */
@@ -255,8 +256,11 @@ export const en = {
     stripStage: 'Stage: {stage}',
     stripLate: plural({ one: '1 late task', other: '{count} late tasks' }),
     stripNoLate: 'No late tasks',
+    /** The stuck commitments in the work bar's words and colours: late, then at risk. */
     stripAtRisk: plural({ one: '1 commitment at risk', other: '{count} commitments at risk' }),
-    stripNoRisk: 'No commitments at risk',
+    stripLateOnly: plural({ one: '1 commitment late', other: '{count} commitments late' }),
+    stripLateAndRisk: plural({ one: '1 commitment late, {atRisk} at risk', other: '{count} commitments late, {atRisk} at risk' }),
+    stripNoStuck: 'No commitment late or at risk',
     stageReadyTile: 'Ready to move to {stage}',
     /** Next steps from the delivery itself, ranked above the setup work (UX-10). */
     ownMilestoneWhy: plural({ one: '{name} is yours and is 1 day past its due date.', other: '{name} is yours and is {count} days past its due date.' }),
@@ -306,9 +310,15 @@ export const en = {
     yourAtRisk: 'Your commitments at risk',
     /** How many of the commitments that have started are stuck: the work bar's title. */
     stuck: plural({ one: '{stuck} of the 1 commitment that has started is stuck.', other: '{stuck} of the {count} commitments that have started are stuck.' }),
+    /** One stuck, so the verb agrees with it. */
+    stuckOne: plural({ one: 'The one commitment that has started is stuck.', other: '1 of the {count} commitments that have started is stuck.' }),
     moving: plural({
       one: '{moving} of the 1 commitment that has started is moving, and none is stuck.',
       other: '{moving} of the {count} commitments that have started are moving, and none is stuck.',
+    }),
+    movingOne: plural({
+      one: 'The one commitment that has started is moving, and it is not stuck.',
+      other: '1 of the {count} commitments that have started is moving, and none is stuck.',
     }),
     nothingStarted: 'No commitment has started yet; the first starts on {date}.',
     noCommitments: 'No commitment has started yet.',
@@ -331,11 +341,14 @@ export const en = {
     nextNothing: 'No contract date or meeting brief is coming up.',
     showMore: 'Show more',
     showLess: 'Show less',
+    /** The sheet the Today ring opens: every item it counts, each opening what it is about. */
+    listTitle: 'What needs you today',
   },
   /** The sentence Plan's home opens with for those who read no Schedule, and so see no track (docs/spaces-and-registers.md section 3.2). */
   spaceHomes: {
     /** `sides` is the two parties, joined as the language joins a list ("Qamar Health Cluster and Sarab Systems"). */
     planGuest: plural({ one: '{open} of 1 commitment between {sides} is still open.', other: '{open} of {count} commitments between {sides} are still open.' }),
+    planGuestOne: plural({ one: 'The one commitment between {sides} is still open.', other: '1 of {count} commitments between {sides} is still open.' }),
     planGuestDone: 'Every commitment between {sides} is done.',
     planTeam: 'The project’s contract date is {finish}, and its team has {people} from {parties}.',
     planTeamNoDate: 'The team has {people} from {parties}.',
@@ -593,6 +606,8 @@ export const en = {
     /** Step 1 of UX-51: the approved register's top risks and the open contract issues, under the commitments at risk. */
     risksTitle: 'Risks and issues',
     risksTop: 'Top risks',
+    /** The risk map's title: the risk the approved register rates highest. */
+    riskMapTitle: 'The highest-rated risk: {risk}.',
     risksDraft: 'The risk register isn’t approved yet.',
     risksNoPlan: 'There is no risk register yet.',
     risksEmpty: 'The approved risk register lists no risks.',
@@ -2779,6 +2794,9 @@ export const en = {
       showing: plural({ one: 'Showing 1 of {total}', other: 'Showing {count} of {total}' }),
       /** The phone's filter button in the navigation bar, named with how many filters are on. */
       on: plural({ one: 'Filters, 1 on', other: 'Filters, {count} on' }),
+      /** The parts of the work bar a list was opened from: it keeps the commitments that part counts. */
+      workPart: 'Work bar: {parts}',
+      parts: { done: 'Done', moving: 'Moving', late: 'Late', atRisk: 'At risk' },
     },
     person: {
       role: 'Role',

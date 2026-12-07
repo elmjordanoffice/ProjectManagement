@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ar, en } from '@almodeer/i18n';
 import type { PlanList } from '../plans/data';
 import type { CommitmentsData } from './data';
-import { decisionRows } from './decisions';
+import { DECISION_KINDS, decisionAction, decisionRows } from './decisions';
 
 type Review = { status: string; open: number; stale: boolean } | null;
 const plan = (kind: string, review: Review, draftRun: string | null = null) => ({ kind, current: { status: 'draft' }, approved: null, draftRun: draftRun ? { status: draftRun } : null, review });
@@ -64,8 +64,8 @@ describe('what waits for the manager’s decision', () => {
     const rows = decisionRows(en, 'en', { counts: null, plans: plans(plan('charter', { status: 'succeeded', open: 0, stale: false })), data: undefined, promptCount: 3, pm: true, contract });
     expect(rows.map((r) => r.key)).toEqual(['approve', 'dates', 'documents', 'unanswered', 'people']);
     expect(rows.find((r) => r.key === 'unanswered')).toMatchObject({ count: 1, task: 'task-m2' });
-    // Every row counts toward the badge in the navigation, which is the rows' total.
-    expect(rows.reduce((n, r) => n + r.count, 0)).toBe(1 + 2 + 1 + 1 + 3);
+    // Each row is one thing that needs the manager: Today's ring, its sentence and the badge in the navigation count rows.
+    expect(rows).toHaveLength(5);
     const nothing = { datesToSet: 0, draftDocuments: 0, unanswered: 0, unansweredTask: null };
     expect(decisionRows(en, 'en', { counts: null, plans: undefined, data: undefined, promptCount: 0, pm: true, contract: nothing })).toEqual([]);
   });
@@ -90,5 +90,30 @@ describe('what waits for the manager’s decision', () => {
     const contract = { datesToSet: 3, draftDocuments: 11, unanswered: 2, unansweredTask: 'task-m2' };
     const rows = decisionRows(ar, 'ar', { counts: null, plans: undefined, data: undefined, promptCount: 0, pm: true, contract });
     expect(rows.map((r) => r.label)).toEqual(['3 مواعيد للتحديد', '11 مستندًا للاعتماد', 'تسليمان لم يردّ عليهما العميل في المهلة']);
+  });
+
+  it('gives every kind of row its own button, so none borrows another’s', () => {
+    const contract = { datesToSet: 1, draftDocuments: 1, unanswered: 1, unansweredTask: 'task-m2' };
+    const data = { commitments: [{ kept: false, confidence: 'will_miss' }] } as unknown as CommitmentsData;
+    const rows = [
+      ...decisionRows(en, 'en', { counts: { proposed: 1, findingsOpen: 1, questionsOpen: 1 }, plans: plans(plan('scope', { status: 'succeeded', open: 1, stale: false }), plan('charter', null), plan('risks', { status: 'succeeded', open: 0, stale: false })), data, promptCount: 1, pm: true, contract }),
+    ];
+    expect(new Set(rows.map((r) => r.kind))).toEqual(new Set(DECISION_KINDS));
+    expect(rows.map((r) => [r.key, decisionAction(en, r.kind)])).toEqual([
+      ['facts', 'Review the facts'],
+      ['issues', 'Settle the issues'],
+      ['questions', 'Answer the questions'],
+      ['second-scope', 'Open the second opinion'],
+      ['review', 'Ask for a second opinion'],
+      ['approve', 'Review and approve'],
+      ['dates', 'Set the dates'],
+      ['documents', 'Review and approve'],
+      ['unanswered', 'Open the milestone'],
+      ['willMiss', 'See the commitments'],
+      ['people', 'See who'],
+    ]);
+    // Every button the messages hold belongs to a kind, in both languages.
+    expect(Object.keys(en.todayScreen.cardActions).sort()).toEqual([...DECISION_KINDS].sort());
+    for (const kind of DECISION_KINDS) expect(decisionAction(ar, kind)).toBe(ar.todayScreen.cardActions[kind]);
   });
 });

@@ -32,7 +32,7 @@ import { useContractDecisions } from '../living/data';
 import { briefTitle } from './briefWords';
 import { CommitmentRow } from './CommitmentsScreen';
 import { useCommitments, type BriefListItem, type CommitmentsData, type PeoplePrompt } from './data';
-import { decisionRows, type DecisionRow } from './decisions';
+import { decisionAction, decisionRows, type DecisionRow } from './decisions';
 
 const AT_RISK_SHOWN = 5;
 
@@ -72,6 +72,14 @@ export function usePeoplePrompts() {
       .catch(() => undefined)
       .finally(() => setRefreshedFor(project.id));
   }, [project, pm, client, qc, trpc]);
+  return promptsState(pm, prompts);
+}
+
+/** The prompts as Today and the navigation's badge read them, from the prompts query. */
+export function promptsState(
+  pm: boolean,
+  prompts: { data?: { visible: boolean; prompts: PeoplePrompt[] }; isError: boolean; refetch: () => unknown },
+): { pm: boolean; list: PeoplePrompt[]; loading: boolean; failed: boolean; refetch: () => void } {
   return {
     pm,
     // Gated on the role as well as the server's answer, so nobody else ever sees a list kept from before.
@@ -83,7 +91,7 @@ export function usePeoplePrompts() {
   };
 }
 
-export type PeoplePromptsState = ReturnType<typeof usePeoplePrompts>;
+export type PeoplePromptsState = ReturnType<typeof promptsState>;
 
 /**
  * What waits for the manager's decision, row by row, the same rows as the navigation's badge, with
@@ -118,13 +126,6 @@ export function useDecisionRows(prompts: PeoplePromptsState) {
   };
 }
 
-/** Each row's one button, by what the row counts. */
-function actionLabel(m: ReturnType<typeof useTheme>['m'], key: string): string {
-  const a = m.todayScreen.cardActions;
-  if (key.startsWith('second-')) return a.secondOpinion;
-  return (a as Record<string, string>)[key] ?? a.facts;
-}
-
 /**
  * "Waiting for your decision" as a stack of cards, each row with its one button: a row that opens a
  * page links to it, one that opens a task (a delivery left unanswered) opens its sheet, and the
@@ -145,7 +146,7 @@ export function DecisionCards({ decisions, onPeople, primary }: { decisions: Ret
     key: r.key,
     title: r.label,
     detail: r.hint,
-    action: { label: actionLabel(t.m, r.key), onPress: () => open(r) },
+    action: { label: decisionAction(t.m, r.kind), onPress: () => open(r) },
     onOpen: () => open(r),
     opens: r.href ? 'link' : 'button',
   }));
