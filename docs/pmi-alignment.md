@@ -1,6 +1,6 @@
 # Almodeer and the PMBOK Guide, Eighth Edition
 
-Version 2, 6 December 2026, revised on 7 December 2026. Version 2 turns the seven health dials into seven health rings, first shown in step 3c, uses "commitments" where version 1 said "promises", and adds section 2.5, which maps the registers and the four spaces of step 3b to the domains and focus areas. The revision says, in section 2.1, which first versions step 3c pulls forward from Phase 4 and what Phase 4 still adds, as `docs/prd.md` sets it. This file records what was verified about the current PMBOK Guide and how Almodeer reflects it. Everything below is written in our own words. Almodeer does not reproduce PMI text, figures or tables, does not use PMI marks, and does not claim endorsement.
+Version 2, 6 December 2026, revised on 7 December 2026. Version 2 turns the seven health dials into seven health rings, first shown in step 3c, uses "commitments" where version 1 said "promises", and adds section 2.5, which maps the registers and the four spaces of step 3b to the domains and focus areas. The revision says, in section 2.1, which first versions step 3c pulls forward from Phase 4, what Phase 4 still adds and who sees the rings, as `docs/prd.md` sets it. This file records what was verified about the current PMBOK Guide and how Almodeer reflects it. Everything below is written in our own words. Almodeer does not reproduce PMI text, figures or tables, does not use PMI marks, and does not claim endorsement.
 
 ## 1. What was verified
 
@@ -26,7 +26,7 @@ The rigour stays under the surface. The PM never sees process names or numbers u
 ### 2.1 Seven domains become seven health rings (first versions in step 3c, deeper in Phase 4)
 
 The brief put the seven domain dials and probabilistic forecasts in Phase 4. The additions ask for seven health rings and a finish forecast in Report, so their first honest versions are pulled forward to step 3c (`docs/prd.md` section 2.3, item 6, and section 7):
-- **The seven health rings** «حلقات صحة المشروع», on the Health page «صحة المشروع» of the Report space, as seven segmented rings, not needle dials (`docs/design-system.md` section 14.4 draws them; section 14.5 rules out needle gauges). They are for the project manager and co-manager, on Report → Health and as the visual of their Report home, and appear in no report (`docs/reports-and-sponsor.md` sections 5 and 19). They always appear in the order of the table below.
+- **The seven health rings** «حلقات صحة المشروع», on the Health page «صحة المشروع» of the Report space, as seven segmented rings, not needle dials (`docs/design-system.md` section 14.4 draws them; section 14.5 rules out needle gauges). They are for the project manager and co-manager only, on Report → Health and as the visual of their Report home. They never appear on the sponsor's home or on What the sponsor sees, and they appear in no report or export, because some of their checks count what only the managers read, such as stakeholder engagement and workload (decision E30 in `docs/prd.md` section 2.2; `docs/reports-and-sponsor.md` sections 5 and 19). They always appear in the order of the table below.
 - **The finish forecast**, as a range against the contract date: the earliest date if the rest goes to plan, and the likely date at the pace so far, with the method in plain words and the basis stated (`docs/reports-and-sponsor.md` section 6). It gives no percentage.
 
 How the rings read:
@@ -44,7 +44,7 @@ The table lists the evidence each ring can draw on. Most of it comes from the re
 | Scope | Deliverables with no acceptance criteria, and checks not passed (quality and acceptance checklist); client requests still being assessed (change log) | – |
 | Schedule | Commitments at risk on the critical chain; slippage against milestones; buffer remaining before acceptance; dependencies past their needed-by date (dependency log) | Buffer remaining: how much is enough needs a threshold no source sets. The forecast shows the days between the likely finish and the contract date, and Phase 4's chances deepen it |
 | Finance | Budget spent against the work done (budget and cost tracking); lines over their budget; payment milestones reached but not yet requested; penalties exposed | Penalties exposed: the amount depends on how the contract's penalty clause is read, which no confirmed fact settles |
-| Stakeholders | Parties gone quiet; commitments owed to the client that are at risk; parties on the project that no message in the communication plan reaches; reports due and unsent (step 3c) | Parties gone quiet: it needs a measure of silence, which is Phase 4's silence radar |
+| Stakeholders | Parties gone quiet; commitments owed to the client that are at risk; parties on the project that no message in the communication plan reaches; people to manage closely who are less engaged than needed, as counts (stakeholder register); reports due and unsent (step 3c) | Parties gone quiet: it needs a measure of silence, which is Phase 4's silence radar |
 | Resources | Overload in the workload view; commitments without an owner; deliverables with nobody accountable, or two people accountable (responsibility matrix) | – |
 | Risk | Risks with no owner, no response or no review date, and risks past their review date (risk register); assumptions not verified by their date, or with no date to verify them by (assumption log); open issues with no owner or past their date (issue log) | – |
 
@@ -122,7 +122,7 @@ A focus area says when in the life cycle something matters most; a space is wher
 | Today | What needs me now? | All seven: it gathers what needs the person, whatever the domain | Every focus area |
 | Plan | What did we commit to, and how will we deliver it? | All seven, as planned and as they change: every register lives here | Initiating and planning, and monitoring and controlling for the registers kept current |
 | Run | How is the work going, and who needs me? | Schedule, resources and governance (the decisions to make and to look back on) | Executing, and monitoring and controlling |
-| Report | What do I tell people, and what do they see? | Stakeholders and governance, with the seven health rings and the finish forecast from step 3c | Monitoring and controlling, and closing; its path, on the Stages page, shows every focus area |
+| Report | What do I tell people, and what do they see? | Stakeholders and governance, with the finish forecast and, for the managers only, the seven health rings, from step 3c | Monitoring and controlling, and closing; its path, on the Stages page, shows every focus area |
 
 ## 3. Rules for writing guidance
 

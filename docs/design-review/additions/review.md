@@ -28,8 +28,10 @@ What was checked:
   - `docs/reports-and-sponsor.md`;
   - the owner's additions to the brief.
 - **A second check.** The specifications were revised on 7 December 2026, after this review, to settle the points it raised. A second check then compared the screens and this review with the revised specifications. It found six places where the screens still differed, and entries of this review that still called settled points open. Every one was true. While fixing them, two more differences of the same kind were found and fixed. The section "The second check" below lists each one.
+- **A third check.** A later revision of the specifications on 7 December 2026 settled three more points for the sponsor: the Arabic words of the milestones block on their home, which Report sub-pages they are offered on the seed, and that their home draws no health rings. The section "The third check" below lists each change. In the same check, every reason given in this review, in `index.html` and in the comments of the mockup's sources was made to cite the decision in `docs/prd.md` section 2.2, or the section of the specification that states the rule.
+- **A fourth check.** Later on 7 December 2026, Plan, Report and the sponsor's home were compared with the specifications once more. It found four places where the screens still differed, and two entries of this review that read as if Plan's milestones already took the right word. Every one was true. The section "The fourth check" below lists each change.
 - **The render.** It ran after every change. All 60 images rendered with no script error and no sideways scrolling at any size.
-- **The changed images.** Every changed image was opened and looked at. A full-page capture checked the parts of the phone screens that sit under the tab bar.
+- **The changed images.** Up to the third check, every changed image was opened and looked at. In the fourth check a sample was, named in its section, covering each changed screen, size and language. A full-page capture checked the parts of the phone screens that sit under the tab bar.
 - **Arabic.** In the Arabic screens, the page itself was measured to confirm that each «» pair sits on the correct side of the English name it holds.
 - **Not run.** Axe and the contrast tests did not run. They run on built pages, and these screens are not built yet.
 
@@ -60,34 +62,63 @@ Not changed, with the reason:
 - **The colour of the forecast band.** The reviewer asked for red on the miss marker only. `docs/design-system.md` section 14.4 and `docs/reports-and-sponsor.md` section 6.2 ask for more: when the likely date is past the contract date, the band beyond the contract line is red as well as the dot. The screens follow the specification.
 - **The project manager's note in Arabic.** The reviewer asked for the English note to keep its own direction. No note is drawn now, because the seed has none. `docs/design-system.md` section 11 already says a passage keeps its own direction, so the built note takes `dir="auto"`.
 
-Settled after the review. This review raised these points for the specifications. The integration rulings of 7 December 2026 settled each one, and the section named now holds the answer. The screens follow each answer, after the second check below:
-- **Today's cards.** Settled on 7 December 2026 by ruling R18. `docs/design-system.md` section 8.1, the Today row of the table, and section 14.1, point 3, now say three things, then Show more, on every screen size, Today included, and that Show more remembers whether the person left it open.
-- **Plan's opening sentence and the timeline's title.** Settled on 7 December 2026 by ruling R21. The sentence keeps the open commitments and the key date's contract and planned dates. The timeline's title gives only how far apart those dates are: "Go-live is planned 9 days before its contract date." (`docs/spaces-and-registers.md` sections 3.2, 6.9 and 12; `docs/design-system.md` sections 14.1 and 14.4).
-- **Plan and Report give two finish dates.** Settled on 7 December 2026 by ruling R21. The specifications adopt the muted note under the timeline that names the moved finish and, from step 3c, the likely finish, linking to Report → Health for the managers (`docs/spaces-and-registers.md` sections 6.9 and 12; `docs/design-system.md` section 14.4). The timeline itself keeps the planned dates.
-- **The timeline's marks.** Settled on 7 December 2026 by ruling R22. `docs/design-system.md` section 14.4 now names the contract-date line, a deadline tick on each milestone, and the key date named at every size with the next three milestones.
-- **Run's card title.** Settled on 7 December 2026 by ruling R21. The title says how many of the stuck commitments are late: "6 of the 8 stuck commitments are late." «تأخّر 6 من أصل 8 التزامات متعثّرة.» (`docs/spaces-and-registers.md` section 12, with every case and its Arabic; `docs/design-system.md` section 14.4).
-- **"Updated" on the sponsor's home.** Settled on 7 December 2026 by ruling R24. The demo seed writes the first status snapshot at 09:00 on Wednesday 10 March 2027, so every screen and journey shows "Updated 10 March 2027, 09:00" (`docs/reports-and-sponsor.md` section 18.1, item 2; `docs/design-system.md` section 14.4).
-- **The sponsor's empty blocks.** Settled on 7 December 2026 by ruling R25. `docs/reports-and-sponsor.md` section 11.1 now words each block with nothing to show. The risk block reads "No risk confirmed yet." with the line "Risks show here once the project manager confirms them in the risk register.", and with no note written, the note is absent.
-- **The Arabic risks title.** Settled on 7 December 2026 by ruling R19. The heading of the risks page becomes «المخاطر والمشكلات» in the step 3b build (`docs/prd.md` section 7, the step 3b list of changes to built work; `docs/spaces-and-registers.md` section 1.5).
-- **Arabic number agreement.** Settled on 7 December 2026 by ruling R26. Every Arabic pattern with a count takes the plural form the count needs, through the plural forms of `packages/i18n`, and a fixed plural is never put after every number (`docs/spaces-and-registers.md` sections 3.2 and 12). Where a label puts the word first, as «متعثّر 8», no plural form is needed (`docs/design-system.md` section 14.4).
+Settled after the review. This review raised these points for the specifications. The revision of the specifications on 7 December 2026 settled each one, and the section named now holds the answer. The screens follow each answer, after the second check below:
+- **Today's cards.** Settled on 7 December 2026. `docs/design-system.md` section 8.1, the Today row of the table, and section 14.1, point 3, now say three things, then Show more, on every screen size, Today included, and that Show more remembers whether the person left it open.
+- **Plan's opening sentence and the timeline's title.** Settled on 7 December 2026. The sentence keeps the open commitments and the key date's contract and planned dates. The timeline's title gives only how far apart those dates are: "Go-live is planned 9 days before its contract date." (`docs/spaces-and-registers.md` sections 3.2, 6.9 and 12; `docs/design-system.md` sections 14.1 and 14.4).
+- **Plan and Report give two finish dates.** Settled on 7 December 2026. The specifications adopt the muted note under the timeline that names the moved finish and, from step 3c, the likely finish, linking to Report → Health for the managers (`docs/spaces-and-registers.md` sections 6.9 and 12; `docs/design-system.md` section 14.4). The timeline itself keeps the planned dates.
+- **The timeline's marks.** Settled on 7 December 2026. `docs/design-system.md` section 14.4 now names the contract-date line, a deadline tick on each milestone, and the key date named at every size with the next three milestones.
+- **Run's card title.** Settled on 7 December 2026. The title says how many of the stuck commitments are late: "6 of the 8 stuck commitments are late." «تأخّر 6 من أصل 8 التزامات متعثّرة.» (`docs/spaces-and-registers.md` section 12, with every case and its Arabic; `docs/design-system.md` section 14.4).
+- **"Updated" on the sponsor's home.** Settled on 7 December 2026. The demo seed writes the first status snapshot at 09:00 on Wednesday 10 March 2027, so every screen and journey shows "Updated 10 March 2027, 09:00" (`docs/reports-and-sponsor.md` section 18.1, item 2; `docs/design-system.md` section 14.4).
+- **The sponsor's empty blocks.** Settled on 7 December 2026. `docs/reports-and-sponsor.md` section 11.1 now words each block with nothing to show. The risk block reads "No risk confirmed yet." with the line "Risks show here once the project manager confirms them in the risk register.", and with no note written, the note is absent.
+- **The Arabic risks title.** Settled on 7 December 2026. The heading of the risks page becomes «المخاطر والمشكلات» in the step 3b build (`docs/prd.md` section 7, the step 3b list of changes to built work; `docs/spaces-and-registers.md` section 1.5).
+- **Arabic number agreement.** Settled on 7 December 2026. Every Arabic pattern with a count takes the plural form the count needs, through the plural forms of `packages/i18n`, and a fixed plural is never put after every number (`docs/spaces-and-registers.md` sections 3.2 and 12). Where a label puts the word first, as «متعثّر 8», no plural form is needed (`docs/design-system.md` section 14.4).
 
-Nothing is left raised for the specifications.
+One point was raised for the specifications after the fourth check, and is now settled: the date on each row of the sponsor's block 5.
+- `docs/reports-and-sponsor.md` section 11.1 now words the date: "Needed by {date}" «مطلوب بحلول {date}» before it passes, and "Was needed by {date}" «كان مطلوبًا بحلول {date}» in its place once it has passed, in red text, because a date passed with the question still open is late.
+- `docs/design-system.md` section 14.4, item 5 of the sponsor home, now gives both dates the same way: "Needed by" in the muted text colour, and "Was needed by" in the red text of section 3.3, because amber is never text.
+- Section 11.1 also words the caption each row opens with: what is asked, "Decide" «قرار», "Approve" «موافقة» or "Escalated to you" «مُصعَّد إليك», then " · " and the date. On the seed the two rows read "Approve · Needed by Monday 15 March 2027" and "Escalated to you · Needed by Wednesday 24 March 2027".
+- The screens already drew these words. No row draws a passed date, because both seeded dates fall after the demo date of 10 March 2027. So the mockup needs no change, and no image changes. The comment in the mockup's source cites section 11.1 for both wordings.
+- All 60 images were rendered again into a separate folder and compared with the ones here: the same, byte for byte, with no script error and no sideways scrolling. A capture of block 5 alone, in English on desktop in light appearance and in Arabic on phone in dark, showed the captions and dates section 11.1 gives.
 
 **The second check**, on 7 December 2026. It compared the screens and this review with the revised specifications:
 
 | # | Where | What differed | Outcome |
 |---|---|---|---|
-| 1 | Plan, the timeline's title | It gave the planned date again: "Go-live is planned for 22 August 2027, 9 days before its contract date.", under a sentence that already gives 22 August 2027 | Fixed: "Go-live is planned 9 days before its contract date." «Go-live مخطط له قبل موعده في العقد بـ9 أيام.» (ruling R21; `docs/spaces-and-registers.md` section 12) |
-| 2 | Run, the work bar's title | It repeated the opening sentence: "8 of the 12 commitments that have started are stuck." | Fixed: "6 of the 8 stuck commitments are late." «تأخّر 6 من أصل 8 التزامات متعثّرة.» (ruling R21; `docs/spaces-and-registers.md` section 12) |
-| 3 | Run, the work bar's Arabic label | «6 متأخرة، 2 في خطر» put a fixed plural after each number, and so did the bar's spoken summary | Fixed: «متأخر 6، في خطر 2», the word before the number, in the label and the summary (ruling R26; `docs/design-system.md` section 14.4) |
+| 1 | Plan, the timeline's title | It gave the planned date again: "Go-live is planned for 22 August 2027, 9 days before its contract date.", under a sentence that already gives 22 August 2027 | Fixed: "Go-live is planned 9 days before its contract date." «Go-live مخطط له قبل موعده في العقد بـ9 أيام.» (`docs/spaces-and-registers.md` section 12) |
+| 2 | Run, the work bar's title | It repeated the opening sentence: "8 of the 12 commitments that have started are stuck." | Fixed: "6 of the 8 stuck commitments are late." «تأخّر 6 من أصل 8 التزامات متعثّرة.» (`docs/spaces-and-registers.md` section 12) |
+| 3 | Run, the work bar's Arabic label | «6 متأخرة، 2 في خطر» put a fixed plural after each number, and so did the bar's spoken summary | Fixed: «متأخر 6، في خطر 2», the word before the number, in the label and the summary (`docs/spaces-and-registers.md` section 3.2; `docs/design-system.md` section 14.4) |
 | 4 | The sponsor's Report sub-pages | Reports came before Stages | Fixed: Stages, then Reports, the order of `docs/spaces-and-registers.md` section 3.3. This row shows only on the sponsor's Report pages, so no image changes |
 | 5 | Run's sub-page row, for the managers | It offered Meetings, which arrives with step 3d | Fixed: Tasks, Commitments and Decisions (`docs/spaces-and-registers.md` section 3.3) |
-| 6 | The sponsor's risk block | The line under "No risk confirmed yet." was the screens' own | Fixed: the line of `docs/reports-and-sponsor.md` section 11.1, in both languages (ruling R25) |
+| 6 | The sponsor's risk block | The line under "No risk confirmed yet." was the screens' own | Fixed: the line of `docs/reports-and-sponsor.md` section 11.1, in both languages |
 | 7 | This review | It still listed as raised, or as unspecified, the points the revision settled, and said the seed writes no status snapshot | Fixed: the list above, and the Plan, Run and sponsor entries below |
 | 8 | Today, the Show more caption | Found while fixing the others. It named the next meeting at 10:00, which joins Today only from step 3d | Fixed: the caption names the five cards that are there (`docs/spaces-and-registers.md` section 4; `docs/design-system.md` section 8.1) |
 | 9 | The sponsor's status card, the Arabic line under the status | Found while fixing the others. «ينتظر منك مدير المشروع، Layla Haddad، أمرين» differed from the specified pattern | Fixed: «ما ينتظره منك مدير المشروع، Layla Haddad: أمران», as `docs/reports-and-sponsor.md` section 11.1 and `docs/design-system.md` section 14.4 word it, with the count in its plural form |
 
 Every count in the Arabic sentences of Run, and the distance in Plan's timeline title, now takes its plural form from the count, rather than a fixed word, so «12 التزامًا», «3 أشخاص», «بـ24 يومًا» and «19 التزامًا» are worked out, not typed. A count and its noun never break across lines. After the fixes, all 60 images were rendered again. The 12 images of Report did not change, because nothing on that screen changed. The changed screens were looked at in Arabic on phone in dark appearance and in English on desktop in light appearance, with full-page captures for the parts of the phone screens below the fold.
+
+**The third check**, on 7 December 2026. It compared the sponsor's screens, and the reasons this review gives, with the specifications as revised again that day:
+
+| # | Where | What differed | Outcome |
+|---|---|---|---|
+| 1 | The sponsor's home, the milestones block's Arabic heading | «ما أُنجز من المراحل الرئيسية وما يليها» used «المراحل», which names only the stages on Report → Stages | Fixed: «ما أُنجز من المعالم وما يليها», with a milestone «معلَم», plural «معالم» (`docs/reports-and-sponsor.md` section 11.1; `docs/design-system.md` section 14.4; `docs/spaces-and-registers.md` section 6.9) |
+| 2 | The sponsor's home, the milestones block's Arabic words | «متأخرة», «متوقَّعة بعد موعدها» and the title's «متأخرة، ويُتوقَّع إنجازها» were feminine, while «معلَم» is masculine | Fixed in this block: «متأخر», «متوقَّع بعد موعده» and «متأخر، ويُتوقَّع إنجازه في 4 أبريل 2027.», on the drawing at tablet and desktop and on the list at phone size (`docs/reports-and-sponsor.md` section 11.1). The block has its own words. On Plan, a late phase keeps «متأخرة», and since the fourth check a late milestone reads «متأخر» (`docs/spaces-and-registers.md` section 6.9) |
+| 3 | The sponsor's Report sub-pages | Stages and Reports were offered, though the seed sends no report to Omar Saleh | Fixed: Stages only. Reports is offered once a report has been sent to them (`docs/reports-and-sponsor.md` section 3; `docs/spaces-and-registers.md` sections 3.3 and 3.6). This row shows only on the sponsor's Report pages, so no image changes |
+| 4 | The sponsor's home, health rings | Checked against the rule that the rings are for the project manager and co-manager only | No change needed: the home draws no ring at any size. Report → Health and the managers' Report home keep them (decision E30 in `docs/prd.md` section 2.2; `docs/design-system.md` section 14.4) |
+| 5 | This review, `index.html` and the comments in the mockup's sources | Some reasons cited the working notes behind the revision, which are not part of the repository | Fixed: each reason now cites the decision in `docs/prd.md` section 2.2, or the section of the specification that states the rule |
+
+After these fixes the mockup was built again and all 60 images were rendered again, with no script error and no sideways scrolling. Six images changed: the sponsor's home in Arabic, at every size, light and dark. The other 54 are the same, byte for byte. The sponsor's English images among them did not change, because the English words are the same and the Report row is not drawn on the home. The sponsor's home was looked at in Arabic on phone in dark appearance and on desktop in light appearance, with full-page captures, and the phone's milestones list was captured again without the tab bar over it.
+
+**The fourth check**, on 7 December 2026. It compared Plan, Report and the sponsor's home with the specifications once more:
+
+| # | Where | What differed | Outcome |
+|---|---|---|---|
+| 1 | Plan, the late milestone's Arabic word | Solution design accepted was marked «متأخرة», on the drawing at tablet and desktop and on the list at phone size. That is feminine, while a milestone «معلَم» takes masculine words everywhere in the product | Fixed: «متأخر». A late phase keeps «متأخرة», the Schedule's word for a late task, so Design still reads «متأخرة» (`docs/spaces-and-registers.md` section 6.9; `docs/design-system.md` section 14.4) |
+| 2 | Report, the governance ring | It had three segments. `docs/reports-and-sponsor.md` section 5.2 sets two governance checks, and a ring has one segment per check (section 5.1; `docs/design-system.md` section 14.4) | Fixed: two segments, both fine on the seed, as section 5.4 reads it. The other six rings already had one segment per check: scope 3, schedule 6, finance 4, stakeholders 4, resources 3 and risk 4 |
+| 3 | Report, the Arabic words under the rings and the card's title | «4 تحتاج إلى انتباه», «2 بلا بيانات» and «4 من 7 حلقات تحتاج إلى انتباه.» put the count first with no counted noun. «واحدة تحتاج إلى انتباه» and «واحدة بلا بيانات» were feminine, while a check «فحص» is masculine | Fixed: the count after a colon, with its noun in the form the count needs, as `docs/reports-and-sponsor.md` sections 2, 4.3 and 5.1 word it. The rings read «بحاجة إلى انتباه: 4 فحوص», «بحاجة إلى انتباه: فحص واحد», «بلا بيانات: فحصان», «بلا بيانات: 3 فحوص» and «بلا بيانات: فحص واحد», and the title «تحتاج إلى انتباه: 4 حلقات من 7.» The words and the title are now worked out from the segments, not typed. Each part keeps its own line under the ring, so the separating dot of section 5.1 is not drawn, in either language |
+| 4 | The sponsor's home, the date on each row of block 5 | "Answer by" «الرد قبل», words no specification gives. `docs/reports-and-sponsor.md` section 11.1 calls this date the "decide by" date, and words it "Was needed by {date}" «كان مطلوبًا بحلول {date}» once it has passed | Fixed: "Needed by Monday 15 March 2027" «مطلوب بحلول الاثنين 15 مارس 2027», and the same for 24 March: the words section 11.1 gives for a passed date, before it passes. Settled since: section 11.1 now gives these words for the date before it passes, and the captions "Decide", "Approve" and "Escalated to you" (above) |
+| 5 | This review | The third check's row 2 and the sponsor's milestones entry said Plan's word for a late phase was unchanged, which read as if no milestone on Plan used «متأخرة» | Fixed: both now say that on Plan a late phase keeps «متأخرة» and a late milestone reads «متأخر» |
+
+After these fixes the mockup was built again and all 60 images were rendered again, with no script error and no sideways scrolling. Eighteen images changed: Plan in Arabic at every size, light and dark, and Report at every size, in both languages and both appearances, because the governance ring lost a segment. The other 42 are the same, byte for byte. Plan's English images did not change, because the English word is the same. The sponsor's images did not change either, because block 5 sits below the fold in every capture, so a capture of block 5 alone checked the new words in both languages on phone and desktop. The changed images were looked at: Plan in Arabic on phone in light appearance, on tablet in dark and on desktop in light, where the labels kept their places; Report in Arabic on phone in dark and on tablet and desktop in light, and in English on tablet in dark and on desktop in light. On tablet in Arabic the longer words wrap to one more line under some rings, and the rings stay in one row.
 
 The six questions:
 1. Purpose: what is this screen for, in one sentence?
@@ -134,12 +165,13 @@ What the reviewer found and what changed:
   - each milestone with a deadline has a thin line to a tick at its deadline: 7 March, 30 April, 15 June and 3 August. Go-live has no tick, because the contract line is its deadline;
   - Go-live is named at every size. On tablet the next three milestones and Go-live are named, and the rest are dated;
   - on phone, each milestone row reads "Planned 25 Apr · due 30 Apr", and a contract-date row follows Go-live.
-- **Plan and Report gave two answers to "when do we finish?".** A quiet note under the timeline now says: "These are the Schedule's planned dates. With unfinished work moved after today, Go-live lands on 26 September 2027; the likely finish in Report is 8 December 2027." The specifications have since adopted this note (ruling R21; `docs/spaces-and-registers.md` section 6.9).
+- **Plan and Report gave two answers to "when do we finish?".** A quiet note under the timeline now says: "These are the Schedule's planned dates. With unfinished work moved after today, Go-live lands on 26 September 2027; the likely finish in Report is 8 December 2027." The specifications have since adopted this note (`docs/spaces-and-registers.md` section 6.9).
 - **Progress on a phase bar was a faint change of tone.** The done part and the rest are now 2 points apart. The phase's label says "53% done · Late" under Design, and "Behind" under Build and integrate.
 - **The month label "Mar" was pushed off its column** to make room for the Today label. Month labels now stay on their columns. "Today" sits at the top of its line, above the milestones.
 - **The short Start-up phase looked like a point,** like a milestone. Phase bars are now at least 16 points long, with near-square ends when short.
 - **Placing the labels.** Milestone labels are now placed in up to four rows so that none overlaps another, and a label that crosses a line gets a background behind it. This is new in this review.
-- **After the second check, the card's title no longer repeats the planned date.** It read "Go-live is planned for 22 August 2027, 9 days before its contract date.", under a sentence that already gives 22 August 2027. It now gives only the distance, "Go-live is planned 9 days before its contract date." «Go-live مخطط له قبل موعده في العقد بـ9 أيام.», as ruling R21 and `docs/spaces-and-registers.md` section 12 set. The distance is worked out from the key date and its contract date, and the Arabic count takes its plural form. The sentence above keeps both dates, as section 3.2 words it.
+- **After the second check, the card's title no longer repeats the planned date.** It read "Go-live is planned for 22 August 2027, 9 days before its contract date.", under a sentence that already gives 22 August 2027. It now gives only the distance, "Go-live is planned 9 days before its contract date." «Go-live مخطط له قبل موعده في العقد بـ9 أيام.», as `docs/spaces-and-registers.md` section 12 sets. The distance is worked out from the key date and its contract date, and the Arabic count takes its plural form. The sentence above keeps both dates, as section 3.2 words it.
+- **After the fourth check, the late milestone's Arabic word agrees with «معلَم».** Solution design accepted was marked «متأخرة», which is feminine. It now reads «متأخر», on the drawing at tablet and desktop and on the phone's list, as `docs/spaces-and-registers.md` section 6.9 sets for every word that agrees with a milestone. A late phase keeps «متأخرة», so Design still reads «أُنجز 53% · متأخرة».
 
 The six questions:
 1. **Purpose.** What was committed to Qamar Health Cluster, and when the Schedule plans to deliver it.
@@ -162,7 +194,7 @@ The six questions:
 
 What the reviewer found and what changed:
 - **The work bar's card title was wrong.** It said 6 of the 8 stuck commitments were past their due date, but the seed has 5 past due and 1 landing late. The review first gave it the specification's words of the time, "8 of the 12 commitments that have started are stuck.", which repeated the opening sentence. After the second check:
-  - the title reads "6 of the 8 stuck commitments are late." «تأخّر 6 من أصل 8 التزامات متعثّرة.», as ruling R21 and `docs/spaces-and-registers.md` section 12 set. "Late" counts the reasons overdue, will miss and lands late, so the commitment landing late is counted correctly;
+  - the title reads "6 of the 8 stuck commitments are late." «تأخّر 6 من أصل 8 التزامات متعثّرة.», as `docs/spaces-and-registers.md` section 12 sets. "Late" counts the reasons overdue, will miss and lands late, so the commitment landing late is counted correctly;
   - the title takes the other cases of section 12 when the counts call for them: none late, all late, one stuck, none stuck;
   - the counts come from the 12 started commitments and their reasons, not from typed numbers;
   - the bar's label reads "6 late, 2 at risk", and in Arabic «متأخر 6، في خطر 2», the word before the number, as `docs/design-system.md` section 14.4 sets.
@@ -178,7 +210,7 @@ What the reviewer found and what changed:
 - **The Arabic name broke across lines.** «Solution design accepted» now stays on one line with its quotation marks.
 - **Touch targets.** "Open the commitment" has a 44-point hit area on phone and tablet.
 - **The days past due.** These are now on their own line in the stuck cards, so a separator no longer hangs at a line's end. This is new in this review.
-- **Arabic counts.** After the second check, every count in the Arabic sentence and cards takes its plural form from the count: «من أصل 12 التزامًا», «وينتظرك 3 أشخاص», «بـ24 يومًا», «يعطّل 19 التزامًا» (ruling R26).
+- **Arabic counts.** After the second check, every count in the Arabic sentence and cards takes its plural form from the count: «من أصل 12 التزامًا», «وينتظرك 3 أشخاص», «بـ24 يومًا», «يعطّل 19 التزامًا» (`docs/spaces-and-registers.md` section 3.2).
 
 The six questions:
 1. **Purpose.** How the work is going, and who needs Layla.
@@ -204,6 +236,8 @@ What the reviewer found and what changed:
   - the part of the band past the contract date is red, because the likely date is past it (section 14.4).
 - **Arabic money.** Amounts read «406,500.00 ريال». The sentence is the specification's: «أُنفق 406,500.00 ريال مقابل عمل قيمته 374,400.00 ريال.»
 - **The budget card** now opens with that sentence. The specification's second sentence and its three items follow, in both languages: "At the rate so far the work will cost SAR 3,908,653.85, against a budget of SAR 3,600,000.00."
+- **After the fourth check, the governance ring has two segments,** one for each governance check of `docs/reports-and-sponsor.md` section 5.2. It had three. Every ring now has one segment per check of that section.
+- **After the fourth check, the Arabic words under the rings take the specification's form.** The count follows a colon, with the noun «فحص» in the form the count needs: «بحاجة إلى انتباه: 4 فحوص», «بلا بيانات: فحصان», «بحاجة إلى انتباه: فحص واحد». The card's title reads «تحتاج إلى انتباه: 4 حلقات من 7.» (`docs/reports-and-sponsor.md` sections 4.3 and 5.1). The words and the title are worked out from the segments, so they cannot disagree with the drawing.
 
 The six questions:
 1. **Purpose.** What Layla tells people, and what they see: Omar Saleh sees the project at risk since 8 March 2027.
@@ -223,10 +257,12 @@ The six questions:
 ## The sponsor's home (`sponsor/`)
 
 What the reviewer found and what changed:
-- **Two demo states.** The risk map showed the state after journey R1. The risk block now reads "No risk confirmed yet.", then, after the second check, the line `docs/reports-and-sponsor.md` section 11.1 gives: "Risks show here once the project manager confirms them in the risk register." «لم يُؤكَّد أي خطر بعد. وستظهر المخاطر هنا بعد أن يؤكّدها مدير المشروع في سجل المخاطر.» (ruling R25).
-- **A note and a time that the seed did not hold.** The status card has no note, because the seed writes none, and with no note the note is absent (section 11.1). "Updated 10 March 2027, 09:00" is the time of the first status snapshot, which the demo seed writes at 09:00 on Wednesday 10 March 2027 (ruling R24; `docs/reports-and-sponsor.md` section 18.1).
+- **Two demo states.** The risk map showed the state after journey R1. The risk block now reads "No risk confirmed yet.", then, after the second check, the line `docs/reports-and-sponsor.md` section 11.1 gives: "Risks show here once the project manager confirms them in the risk register." «لم يُؤكَّد أي خطر بعد. وستظهر المخاطر هنا بعد أن يؤكّدها مدير المشروع في سجل المخاطر.»
+- **A note and a time that the seed did not hold.** The status card has no note, because the seed writes none, and with no note the note is absent (section 11.1). "Updated 10 March 2027, 09:00" is the time of the first status snapshot, which the demo seed writes at 09:00 on Wednesday 10 March 2027 (`docs/reports-and-sponsor.md` section 18.1).
 - **The Arabic line under the status.** After the second check it reads «ما ينتظره منك مدير المشروع، Layla Haddad: أمران», as section 11.1 words it, with the count in its plural form. The name and the count stay together on one line.
-- **The sponsor's Report sub-pages.** After the second check they are Stages, then Reports, in the order of `docs/spaces-and-registers.md` section 3.3. The row shows only on the sponsor's Report pages, so no image here changes.
+- **The sponsor's Report sub-pages.** After the second check they were Stages, then Reports, in the order of `docs/spaces-and-registers.md` section 3.3. After the third check the sponsor is offered Stages only. A sub-page is offered only while it holds something the person may read, so Reports is offered once a report has been sent to them, and the seed sends none (`docs/reports-and-sponsor.md` section 3; `docs/spaces-and-registers.md` sections 3.3 and 3.6). The row shows only on the sponsor's Report pages, so no image here changes.
+- **The milestones block in Arabic.** After the third check its heading reads «ما أُنجز من المعالم وما يليها». «المراحل» names only the stages on Report → Stages, and a milestone is «معلَم», plural «معالم». The words in the block agree with «معلَم», so they are masculine: "Late" is «متأخر», "Expected after its due date" is «متوقَّع بعد موعده», and the card's title says «متأخر، ويُتوقَّع إنجازه في 4 أبريل 2027.» after the milestone's name (`docs/reports-and-sponsor.md` section 11.1; `docs/design-system.md` section 14.4). The block has its own words. On Plan, a late phase keeps «متأخرة», and since the fourth check a late milestone reads «متأخر» (`docs/spaces-and-registers.md` section 6.9).
+- **No health rings.** The home draws no health ring at any size, and did not before. The rings are for the project manager and co-manager only, on Report → Health and as the visual of their Report home (decision E30 in `docs/prd.md` section 2.2; `docs/design-system.md` section 14.4).
 - **Lines crossed labels on the milestone track.** The Today line ran through "Due 30 Apr · Annex B, M3", and gridlines passed behind labels. Now:
   - labels have a background behind them;
   - a due label that would cross the Today line moves clear of it;
@@ -236,6 +272,7 @@ What the reviewer found and what changed:
   - Charter and plans is added.
   - Scope and quality, Risks and issues, and Stakeholders appear once the journeys confirm an entry in them.
 - **What Layla needs from Omar.** Each request now has one button, "Approve" or "Decide", as `docs/reports-and-sponsor.md` section 11.2 sets. This is new in this review.
+- **After the fourth check, each request's date reads "Needed by".** It read "Answer by Monday 15 March 2027" «الرد قبل الاثنين 15 مارس 2027», words no specification gives. It now reads "Needed by Monday 15 March 2027" «مطلوب بحلول الاثنين 15 مارس 2027», the words `docs/reports-and-sponsor.md` section 11.1 now gives before the date passes, and it becomes "Was needed by {date}" «كان مطلوبًا بحلول {date}» in red text, as the same section and `docs/design-system.md` section 14.4 word it, once the date passes. Each caption starts with what is asked, "Approve" «موافقة» or "Escalated to you" «مُصعَّد إليك» on the seed, as section 11.1 words it. Block 5 sits below the fold in every capture, so no image here changes.
 - **Arabic money and touch targets** are fixed as on Report. "Why" and "How this status is set" are 44 points high.
 
 The six questions:
@@ -246,7 +283,7 @@ The six questions:
 3. **Remove.** Nothing more. The risk map is not drawn until a risk is confirmed. "Since you last looked" says plainly that it has nothing yet.
 4. **Holds up.**
    - Every block has its seeded state: no risk, no note, and nothing since the last visit.
-   - In Arabic the status, the track and the requests read from the right, with English names and the whole dates in their place.
+   - In Arabic the status, the track and the requests read from the right, with English names and the whole dates in their place. The milestones block's words agree with «معلَم», a milestone.
    - In dark appearance the amber diamond keeps its darker edge, so it stays distinct from the card.
    - The track's labels are text, so a screen reader hears each milestone, its due date and when it is expected.
 5. **Craft.** Each request ends in one button, aligned to the card's padding. On the track, each row with a due date drops 8 points, so its due label sits above the line and clear of the diamond.
@@ -261,19 +298,19 @@ The six questions:
 
 | # | Where | Outcome |
 |---|---|---|
-| 1 | Run, work-bar title | Fixed: "6 of the 8 stuck commitments are late.", with counts worked out from the reasons (second check; ruling R21) |
+| 1 | Run, work-bar title | Fixed: "6 of the 8 stuck commitments are late.", with counts worked out from the reasons (second check; `docs/spaces-and-registers.md` section 12) |
 | 2 | Demo state across screens | Fixed: every screen at the seeded state |
-| 3 | Plan against Report, finish date | Note added under the timeline; the specifications adopted it (ruling R21) |
+| 3 | Plan against Report, finish date | Note added under the timeline; the specifications adopted it (`docs/spaces-and-registers.md` section 6.9) |
 | 4 | Plan timeline, contract date and Go-live | Fixed: contract line, deadline ticks, Go-live named at every size |
 | 5 | Report, lifecycle track | Fixed: removed from the home |
 | 6 | Run, the three things | Fixed: the specification's three, with no empty card |
-| 7 | Sponsor, note and "Updated" | Fixed: no note drawn; the seed writes the first snapshot at 09:00 (ruling R24) |
-| 8 | Today against the design system | Screens unchanged; the design system now says three things at every size (ruling R18) |
+| 7 | Sponsor, note and "Updated" | Fixed: no note drawn; the seed writes the first snapshot at 09:00 (`docs/reports-and-sponsor.md` section 18.1) |
+| 8 | Today against the design system | Screens unchanged; the design system now says three things at every size (`docs/design-system.md` sections 8.1 and 14.1) |
 | 9 | Phone touch targets | Fixed |
 | 10 | Today, "Likely" stone | Fixed |
 | 11 | Today, confidence beside the date | Fixed |
 | 12 | Today, ring beside its sentence | Fixed |
-| 13 | Plan, second sentence | Fixed in the second check: the sentence keeps both dates and the timeline's title gives only the distance (ruling R21) |
+| 13 | Plan, second sentence | Fixed in the second check: the sentence keeps both dates and the timeline's title gives only the distance (`docs/spaces-and-registers.md` sections 3.2 and 12) |
 | 14 | Plan, done and remaining parts | Fixed: 2-point gap and "53% done" |
 | 15 | Report, rings on tablet | Fixed: seven rings of 72 in one row |
 | 16 | Report, Risk ring action | Fixed |

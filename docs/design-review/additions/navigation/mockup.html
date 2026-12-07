@@ -444,8 +444,8 @@ const ICONS = {"SunHorizon":{"regular":"<path d=\"M240 152h-40.45a74 74 0 0 0 .4
   // Short date for marks: "17 Jan" / «17 يناير»; long date for text: "17 January 2027".
   const sd = (s) => { const m = +s.slice(5, 7) - 1, dd = +s.slice(8, 10); return AR ? `${dd} ${MON_AR[m]}` : `${dd} ${MON_EN[m].slice(0, 3)}`; };
   const monShort = (m) => (AR ? MON_AR[m] : MON_EN[m].slice(0, 3));
-  // Arabic counts take the plural form the count needs, as packages/i18n chooses it (ruling R26;
-  // spaces-and-registers 3.2): zero, one, two, few (3 to 10), many (11 to 99) and other. A fixed plural
+  // Arabic counts take the plural form the count needs, as packages/i18n chooses it (spaces-and-registers 3.2
+  // and 12; design-system 14.4): zero, one, two, few (3 to 10), many (11 to 99) and other. A fixed plural
   // is never put after every number. Each set below is written for the place the count stands in its sentence.
   const arForm = (n) => { const m = n % 100; return n === 0 ? 'zero' : n === 1 ? 'one' : n === 2 ? 'two' : m >= 3 && m <= 10 ? 'few' : m >= 11 ? 'many' : 'other'; };
   // A count and its noun never break across lines: «بـ9\u00a0أيام».
@@ -456,6 +456,9 @@ const ICONS = {"SunHorizon":{"regular":"<path d=\"M240 152h-40.45a74 74 0 0 0 .4
   const AR_BY_DAYS = { one: 'بيوم واحد', two: 'بيومين', few: 'بـ{n}\u00a0أيام', many: 'بـ{n}\u00a0يومًا', other: 'بـ{n}\u00a0يوم' };
   const AR_PEOPLE = { one: 'شخص واحد', two: 'شخصان', few: '{n}\u00a0أشخاص', many: '{n}\u00a0شخصًا', other: '{n}\u00a0شخص' };
   const AR_THINGS = { one: 'أمر واحد', two: 'أمران', few: '{n}\u00a0أمور', many: '{n}\u00a0أمرًا', other: '{n}\u00a0أمر' };
+  // Checks in one ring (at most 6) and rings (at most 7), as the count table of reports-and-sponsor section 2 gives them.
+  const AR_CHECKS = { one: 'فحص\u00a0واحد', two: 'فحصان', few: '{n}\u00a0فحوص', other: '{n}\u00a0فحص' };
+  const AR_RINGS = { one: 'حلقة\u00a0واحدة', two: 'حلقتان', few: '{n}\u00a0حلقات', other: '{n}\u00a0حلقة' };
   const enDays = (n) => `${n}\u00a0day${n === 1 ? '' : 's'}`;
 
   // ---------- Who is signed in ----------
@@ -487,10 +490,12 @@ const ICONS = {"SunHorizon":{"regular":"<path d=\"M240 152h-40.45a74 74 0 0 0 .4
     },
     {
       // Report's sub-pages keep one order for every role: Stages, Reports, Health, What the sponsor sees
-      // (spaces-and-registers 3.3). The sponsor has Stages and the reports sent to them (reports-and-sponsor 3).
+      // (spaces-and-registers 3.3). A sub-page is offered only while it holds something the person may read, so the
+      // sponsor is offered Reports once a report has been sent to them. The seed sends none, so on the seed the
+      // sponsor's Report holds Stages only (reports-and-sponsor 3; spaces-and-registers 3.3 and 3.6).
       key: 'report', icon: 'PresentationChart', name: L('Report', 'التقارير'),
       subs: SPONSOR
-        ? [[L('Stages', 'المراحل')], [L('Reports', 'تقارير المشروع')]]
+        ? [[L('Stages', 'المراحل')]]
         : [[L('Stages', 'المراحل')], [L('Reports', 'تقارير المشروع')], [L('Health', 'صحة المشروع')], [L('What the sponsor sees', 'ما يراه الراعي')]],
     },
   ];
@@ -687,7 +692,10 @@ const ICONS = {"SunHorizon":{"regular":"<path d=\"M240 152h-40.45a74 74 0 0 0 .4
   ];
   const CONTRACT = '2027-08-31';
   const TODAY = '2027-03-10';
+  // A phase is a Schedule task, so it keeps the Schedule's feminine word for a late task. A milestone's words agree
+  // with «معلَم», so they are masculine: a late milestone is «متأخر» (spaces-and-registers 6.9; design-system 14.4).
   const W_LATE = L('Late', 'متأخرة');
+  const W_LATE_MS = L('Late', 'متأخر');
   const W_BEHIND = L('Behind', 'متأخرة عن الخطة');
 
   // Timeline: tablet and desktop drawings, chosen by the width the visual is given (section 14.3).
@@ -718,7 +726,7 @@ const ICONS = {"SunHorizon":{"regular":"<path d=\"M240 152h-40.45a74 74 0 0 0 .4
       const done = new Set();
       order.forEach((m) => {
         const [lo, hi, x, xd] = spanOf(m);
-        const lateW = m.late ? ` · <span class="red-t w6">${W_LATE}</span>` : '';
+        const lateW = m.late ? ` · <span class="red-t w6">${W_LATE_MS}</span>` : '';
         const dueW = m.dl && !m.key ? ` · ${L(`due ${sd(m.dl)}`, `الموعد ${sd(m.dl)}`)}` : '';
         const full = `<span class="ink">${d(m.name)}</span> · ${sd(m.d)}${dueW}${lateW}`;
         const mid = `<span class="ink">${d(m.name)}</span> · ${sd(m.d)}${lateW}`;
@@ -823,7 +831,7 @@ const ICONS = {"SunHorizon":{"regular":"<path d=\"M240 152h-40.45a74 74 0 0 0 .4
       { t: 'ms', m: MILESTONES[0], word: L('Done', 'أُنجز') },
       { t: 'phase', p: PHASES[1], word: W_LATE, red: true },
       { t: 'phase', p: PHASES[2], word: W_BEHIND },
-      { t: 'ms', m: MILESTONES[1], word: W_LATE, red: true },
+      { t: 'ms', m: MILESTONES[1], word: W_LATE_MS, red: true },
       { t: 'today' },
       { t: 'ms', m: MILESTONES[2] },
       { t: 'phase', p: PHASES[3] },
@@ -878,7 +886,7 @@ const ICONS = {"SunHorizon":{"regular":"<path d=\"M240 152h-40.45a74 74 0 0 0 .4
   const WAITING = ['Tariq Habib', 'Sami Odeh', 'Yousef Karim'];
 
   // The work bar's title on Run's home says how many of the stuck are late, which the sentence above it does not
-  // (ruling R21; spaces-and-registers 12, with each case and its Arabic; design-system 14.4).
+  // (spaces-and-registers 3.2 and 12, with each case and its Arabic; design-system 14.4).
   function workTitle(w) {
     if (w.stuck === 0) return L(`${w.done} of the ${w.started} commitments that have started are done.`, `أُنجز ${w.done} من أصل ${arN(w.started, AR_COMMITMENTS_OF)} بدأ العمل عليها.`);
     if (w.stuck === 1) return w.late ? L('The stuck commitment is late.', 'الالتزام المتعثّر متأخر.') : L('The stuck commitment is at risk, and not late yet.', 'الالتزام المتعثّر في خطر، ولم يتأخّر بعد.');
@@ -958,7 +966,7 @@ ${showMore(L('Your commitments, Coming up, Risks and issues, the project at a gl
   }
 
   // The timeline's title on Plan's home gives only how far the key date sits from its contract date, because the
-  // sentence above it gives both dates (ruling R21; spaces-and-registers 6.9 and 12; design-system 14.1 and 14.4).
+  // sentence above it gives both dates (spaces-and-registers 3.2, 6.9 and 12; design-system 14.1 and 14.4).
   function timelineTitle() {
     const key = MILESTONES.find((m) => m.key);
     const gap = day(CONTRACT) - day(key.d);
@@ -1149,17 +1157,30 @@ ${showMore('')}`;
   const FORECAST_SENTENCE = L('Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (clause 4.4).', 'موعد الانتهاء المتوقَّع 8 ديسمبر 2027، أو 26 سبتمبر 2027 إذا سار باقي العمل وفق الخطة. وموعد العقد 31 أغسطس 2027 (البند 4.4).');
 
   function screenReport() {
-    // Each state in words, one part per line; a ring with no data asks for what would feed it (reports-and-sponsor 5.3).
+    // One segment per check of reports-and-sponsor 5.2, in the seeded states of 5.4: governance 2 checks, scope 3,
+    // schedule 6, finance 4, stakeholders 4, resources 3 and risk 4.
     const R = [
-      [L('Governance', 'الحوكمة'), ['fine', 'fine', 'fine'], [L('All fine', 'كلها سليمة')]],
-      [L('Scope', 'النطاق'), ['fine', 'none', 'none'], [L('All fine', 'كلها سليمة'), L('2 without data', '2 بلا بيانات')]],
-      [L('Schedule', 'الجدول الزمني'), ['red', 'red', 'amber', 'amber', 'none', 'none'], [L('4 need attention', '4 تحتاج إلى انتباه'), L('2 without data', '2 بلا بيانات')]],
-      [L('Finance', 'المالية'), ['red', 'fine', 'fine', 'fine'], [L('1 needs attention', 'واحدة تحتاج إلى انتباه')]],
-      [L('Stakeholders', 'أصحاب المصلحة'), ['amber', 'none', 'none', 'none'], [L('1 needs attention', 'واحدة تحتاج إلى انتباه'), L('3 without data', '3 بلا بيانات')]],
-      [L('Resources', 'الموارد'), ['red', 'fine', 'none'], [L('1 needs attention', 'واحدة تحتاج إلى انتباه'), L('1 without data', 'واحدة بلا بيانات')]],
-      [L('Risk', 'المخاطر'), ['none', 'none', 'none', 'none'], [L('Too little data', 'البيانات غير كافية')], L('Confirm the risk register to see this.', 'أكّد سجل المخاطر لترى هذا.')],
+      [L('Governance', 'الحوكمة'), ['fine', 'fine']],
+      [L('Scope', 'النطاق'), ['fine', 'none', 'none']],
+      [L('Schedule', 'الجدول الزمني'), ['red', 'red', 'amber', 'amber', 'none', 'none']],
+      [L('Finance', 'المالية'), ['red', 'fine', 'fine', 'fine']],
+      [L('Stakeholders', 'أصحاب المصلحة'), ['amber', 'none', 'none', 'none']],
+      [L('Resources', 'الموارد'), ['red', 'fine', 'none']],
+      [L('Risk', 'المخاطر'), ['none', 'none', 'none', 'none'], L('Confirm the risk register to see this.', 'أكّد سجل المخاطر لترى هذا.')],
     ];
-    const rings = (size, cls) => `<div class="rings ${cls}">${R.map(([n, c, st, act]) => `<div class="hring">${healthRing(size, c)}<div class="nm">${n}</div>${st.map((x) => `<div class="stt">${x}</div>`).join('')}${act ? `<a class="act hit">${act}</a>` : ''}</div>`).join('')}</div>`;
+    // Each state in words, worked out from the segments, one part per line, so no separator dot is drawn. The Arabic
+    // puts the count after a colon with its noun in the form the count needs (reports-and-sponsor 5.1). A ring with
+    // no data asks for what would feed it (reports-and-sponsor 5.3).
+    const attention = (c) => c.filter((k) => k === 'amber' || k === 'red').length;
+    const ringWords = (c) => {
+      const bad = attention(c), none = c.filter((k) => k === 'none').length;
+      if (none === c.length) return [L('Too little data', 'البيانات غير كافية')];
+      const first = bad ? L(`${bad} ${bad === 1 ? 'needs' : 'need'} attention`, `بحاجة إلى انتباه: ${arN(bad, AR_CHECKS)}`) : L('All fine', 'كلها سليمة');
+      return none ? [first, L(`${none} without data`, `بلا بيانات: ${arN(none, AR_CHECKS)}`)] : [first];
+    };
+    const needN = R.filter(([, c]) => attention(c) > 0).length;
+    const ringsTitle = needN ? L(`${needN} of 7 rings need attention.`, `تحتاج إلى انتباه: ${arN(needN, AR_RINGS)} من 7.`) : L('No ring needs attention.', 'لا تحتاج أي حلقة إلى انتباه.');
+    const rings = (size, cls) => `<div class="rings ${cls}">${R.map(([n, c, act]) => `<div class="hring">${healthRing(size, c)}<div class="nm">${n}</div>${ringWords(c).map((x) => `<div class="stt">${x}</div>`).join('')}${act ? `<a class="act hit">${act}</a>` : ''}</div>`).join('')}</div>`;
     return `
 ${subrow('no-t no-d')}
 ${toolbar()}
@@ -1167,7 +1188,7 @@ ${header(`${L('Report', 'التقارير')} · ${L('Stage 1 of 4', 'المرح�
 ${subrow('no-p no-d')}
 ${sentence(L(`${d('Omar Saleh')} sees <span style="white-space:nowrap"><span class="stone st-amber" style="margin:0 6px 2px 2px"></span>At risk</span>, since 8 March 2027.`, `يرى ${d('Omar Saleh')} حالة المشروع <span style="white-space:nowrap"><span class="stone st-amber" style="margin:0 2px 2px 6px"></span>«معرّض للخطر»</span> منذ 8 مارس 2027.`), L('No report is scheduled yet.', 'لم يُجدول أي تقرير بعد.'))}
 <div class="card mt20">
-  <h3 class="t-headline card-title">${L('4 of 7 rings need attention.', '4 من 7 حلقات تحتاج إلى انتباه.')}</h3>
+  <h3 class="t-headline card-title">${ringsTitle}</h3>
   ${rings(96, 'no-p no-t')}${rings(72, 'no-p no-d')}${rings(64, 'no-t no-d')}
 </div>
 <div class="card mt24" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
@@ -1200,7 +1221,10 @@ ${showMore('')}`;
     { name: 'Solution design accepted', due: '2027-03-07', src: 'Annex B, M2', exp: '2027-04-04', state: 'late' },
     { name: 'Integration complete', due: '2027-04-30', src: 'Annex B, M3', exp: '2027-05-30', state: 'after' },
   ];
-  const SM_WORD = { done: L('Done', 'أُنجز'), late: W_LATE, after: L('Expected after its due date', 'متوقَّعة بعد موعدها') };
+  // Block 2's words agree with «معلَم», a milestone, so they take the masculine: «متأخر», «متوقَّع بعد موعده»
+  // (reports-and-sponsor 11.1; design-system 14.4). Plan marks a late milestone with the same word, W_LATE_MS, and
+  // keeps W_LATE «متأخرة» for a late phase.
+  const SM_WORD = { done: L('Done', 'أُنجز'), late: L('Late', 'متأخر'), after: L('Expected after its due date', 'متوقَّع بعد موعده') };
   function drawMilestones(el) {
     const F = frame(el);
     const { W, X, lab, measure } = F;
@@ -1264,8 +1288,12 @@ ${showMore('')}`;
 
   function screenSponsor() {
     // Drawn at the seeded state (reports-and-sponsor 11.1 and 18.1): no risk is confirmed yet and no status note is
-    // written, so the note is absent. The seed writes the first status snapshot at 09:00 on 10 March 2027 (ruling R24),
-    // so "Updated" shows that time. Each empty block uses the wording of reports-and-sponsor 11.1 (ruling R25).
+    // written, so the note is absent. The seed writes the first status snapshot at 09:00 on 10 March 2027
+    // (reports-and-sponsor 18.1), so "Updated" shows that time. Each empty block uses the wording of
+    // reports-and-sponsor 11.1. The home draws no health rings: they are the managers' only (decision E30 in prd 2.2;
+    // design-system 14.4). Each row of block 5 opens with what is asked, then " · " and its "decide by" date,
+    // "Needed by {date}" «مطلوب بحلول {date}», which becomes "Was needed by {date}" «كان مطلوبًا بحلول {date}» once it
+    // passes, as reports-and-sponsor 11.1 words them.
     const greeting = `${L('Good morning, ', 'صباح الخير، ')}${d('Omar')}`;
     return `
 ${toolbar()}
@@ -1285,8 +1313,8 @@ ${toolbar()}
 </div>
 <div class="grid-sp mt16">
   <div class="card span2">
-    <div class="kind">${L('Milestones done and next', 'ما أُنجز من المراحل الرئيسية وما يليها')}</div>
-    <h3 class="t-headline mt8" style="margin-bottom:14px">${L(`${d('Solution design accepted')} is late, now expected on 4 April 2027.`, `${q('Solution design accepted')} متأخرة، ويُتوقَّع إنجازها في 4 أبريل 2027.`)}</h3>
+    <div class="kind">${L('Milestones done and next', 'ما أُنجز من المعالم وما يليها')}</div>
+    <h3 class="t-headline mt8" style="margin-bottom:14px">${L(`${d('Solution design accepted')} is late, now expected on 4 April 2027.`, `${q('Solution design accepted')} متأخر، ويُتوقَّع إنجازه في 4 أبريل 2027.`)}</h3>
     <div class="viz no-p" data-viz="milestones"></div>
     <div class="no-t no-d">${verticalMilestones()}</div>
   </div>
@@ -1306,13 +1334,13 @@ ${toolbar()}
     <div class="kind">${L(`What ${d('Layla Haddad')} needs from you`, `ما يحتاجه منك مدير المشروع، ${d('Layla Haddad')}`)}</div>
     <div class="mt12">
       <div class="ask">
-        <div class="t-cap muted">${L('Approve', 'موافقة')} · ${L('Answer by Monday 15 March 2027', 'الرد قبل الاثنين 15 مارس 2027')}</div>
+        <div class="t-cap muted">${L('Approve', 'موافقة')} · ${L('Needed by Monday 15 March 2027', 'مطلوب بحلول الاثنين 15 مارس 2027')}</div>
         <div class="t-headline mt4">${d('Add a second developer to the integration with the hospital information system for eight weeks.')}</div>
         <div class="t-foot muted mt4">${L('Why', 'لماذا')}: ${d('The integration now needs 40 working days, against 35 in the baseline.')}</div>
         <div class="btns"><a class="btn primary">${L('Approve', 'موافقة')}</a></div>
       </div>
       <div class="ask">
-        <div class="t-cap muted">${L('Escalated to you', 'مُصعَّد إليك')} · ${L('Answer by Wednesday 24 March 2027', 'الرد قبل الأربعاء 24 مارس 2027')}</div>
+        <div class="t-cap muted">${L('Escalated to you', 'مُصعَّد إليك')} · ${L('Needed by Wednesday 24 March 2027', 'مطلوب بحلول الأربعاء 24 مارس 2027')}</div>
         <div class="t-headline mt4">${d('Ask Qamar for the interface specification of the hospital information system.')}</div>
         <div class="t-foot muted mt4">${L('Why', 'لماذا')}: ${d('Section 5 of the solution design, the integration design, waits for it.')}</div>
         <div class="btns"><a class="btn secondary">${L('Decide', 'اتّخذ القرار')}</a></div>

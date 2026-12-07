@@ -288,7 +288,7 @@ The production release, the training materials and the operations handbook follo
 - Moving dates off weekends.
 - Storing computed dates, which go stale after a new reading or a plan change.
 - Matching the 5.3 anchor by words. "Testing starts" could match the release deliverable or the testing task, and a wrong anchor would be quietly wrong.
-- A calendar file export. Calendar integration is Phase 5.
+- A calendar file export. Calendar integration is Phase 5. *(Changed from step 3d: Microsoft 365 calendar integration moves to step 3d, for meetings, as section 16 records.)*
 
 ## 5. When things are prepared
 
@@ -373,7 +373,7 @@ Draft → approved → sent (with the invoice receipt date, now or later) → pa
 
 ## 7. Documents that leave the project
 
-> **Where this now lives.** The lifecycle and the approval fingerprint stand, built in step 3a. Change requests are outgoing documents from step 3b (`docs/spaces-and-registers.md` section 9), reports from step 3c (`docs/reports-and-sponsor.md` section 12.1, which widens the language to English, Arabic or both and adds the frozen list of recipients), and minutes from step 3e (`docs/meetings-and-minutes.md` section 12.7, which lets one set of minutes be addressed to more than one party).
+> **Where this now lives.** The lifecycle and the approval fingerprint stand, built in step 3a. Change requests are outgoing documents from step 3b (`docs/spaces-and-registers.md` section 9), reports from step 3c (`docs/reports-and-sponsor.md` section 12.1, which widens the language to English, Arabic or both and adds the frozen list of recipients), and minutes from step 3e (`docs/meetings-and-minutes.md` section 12.7, which lets one set of minutes be addressed to more than one party and lets each attendee receive them in the app, `docs/prd.md` section 2.2, E38).
 
 Payment requests (3a), and change requests, reports and minutes (3b), are **outgoing documents**. *(Superseded in part: change requests from step 3b, reports from step 3c and minutes from step 3e.)* They share one lifecycle and one page.
 
@@ -738,7 +738,7 @@ The clause references in the plan's task notes were already corrected. The hosti
 | J4, request to signed change | 3b | Hana records the training request; Deputy's fixture reads it as a change, quoting 2.3 and 2.4; the assessment date is 24 March 2027. Layla decides "change" with a reason, enters the three effects, approves, exports, marks sent, then signed. The pharmacy request reads as unclear and is logged as "Ask the client first"; the renewals request reads as in scope. |
 | J5, report on schedule | 3b; now step 3c | Layla schedules the progress report row, which joins the 6.2 rule. The two rhythms notice shows. The 11 March report is drafted with Deputy's summary; Hana edits it; Layla approves and marks it sent, shared with the team. Yousef sees it under For you, and Salma under Sent. |
 | J6, minutes to decisions and tasks | 3b; now step 3e | Layla prepares a brief for a sponsor meeting today, picks the attendees and types the notes. The minutes have one decision and two actions; the action whose note gives 14 March 2027 has that due date, the other has none. They approve with one action as a task. The decision is in the log, the task is in the plan, and Omar sees the minutes. |
-| J7, options and looking back | 3b | Layla records how the seeded decision turned out. They decide the two rhythms from the three code options. They record the hosting decision, asks Deputy for options (three, with consequences, and the question about written approval) and decides. Yousef, who is involved, sees it; Rami does not. A will-miss check-in becomes a slip decision. |
+| J7, options and looking back | 3b | Layla records how the seeded decision turned out. They decide the two rhythms from the three code options. They record the hosting decision, ask Deputy for options (three, with consequences, and the question about written approval) and decide. Yousef, who is involved, sees it; Rami does not. A will-miss check-in becomes a slip decision. |
 | J8, memory | 3b | "Annex" finds the passages and the issue for Layla. An Arabic decision is found with «الاشعار», typed without the hamza, and «الاستضافه». Yousef finds no issues and no change requests; Rami finds no decisions. |
 | J9, privacy for 3b | 3b | Hana sees no Decide, Approve or Mark as sent, and direct calls are refused. Salma and Rami see no Decisions page and no requests; their calls return nothing. Salma reads the sent change request without clause text. |
 
