@@ -10,7 +10,7 @@
  */
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { AiError, AnthropicProvider, DEFAULT_MODEL, EFFORTS, RecordingProvider, ReplayProvider, type AiProvider, type Effort } from '@almodeer/ai';
+import { AiError, AnthropicProvider, EFFORTS, RecordingProvider, ReplayProvider, type AiProvider, type Effort } from '@almodeer/ai';
 import { CONTRACT_ITEM_KINDS } from '@almodeer/domain';
 import { evaluateContract, loadContracts, parseContract, RECORDINGS, ROOT, type ContractResult } from '../src/run';
 import { shortfalls, summarise, type SetScore, type Thresholds } from '../src/score';
@@ -19,13 +19,17 @@ const args = process.argv.slice(2);
 const record = args.includes('--record');
 const live = args.includes('--live');
 const only = args.filter((a) => !a.startsWith('--'));
-const model = process.env.AI_MODEL?.trim() || DEFAULT_MODEL;
+const model = process.env.AI_MODEL?.trim() ?? '';
 const effort = (process.env.AI_EFFORT?.trim() || 'high') as Effort;
 if (!EFFORTS.includes(effort)) throw new Error(`AI_EFFORT must be one of ${EFFORTS.join(', ')}`);
 
 const out = (line = '') => process.stdout.write(`${line}\n`);
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`.padStart(7);
 
+if (!model) {
+  out('AI_MODEL is not set. Set it in the environment to the model the recordings were made with, and run again.');
+  process.exit(1);
+}
 if ((record || live) && !process.env.ANTHROPIC_API_KEY) {
   out('ANTHROPIC_API_KEY is not set. A live run needs it; add it to the environment and run again.');
   process.exit(1);

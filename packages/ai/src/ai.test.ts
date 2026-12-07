@@ -228,10 +228,13 @@ describe('recordings', () => {
 describe('aiFromEnv', () => {
   it('reads the provider, model and effort from the environment', () => {
     expect(aiFromEnv({})).toMatchObject({ available: false, reason: 'no_key', effort: 'high' });
-    const live = aiFromEnv({ ANTHROPIC_API_KEY: 'test-key', AI_EFFORT: 'xhigh' });
+    // The model comes only from AI_MODEL: no model id is written in the code.
+    expect(aiFromEnv({ ANTHROPIC_API_KEY: 'test-key' })).toMatchObject({ available: false, reason: 'no_model' });
+    const live = aiFromEnv({ ANTHROPIC_API_KEY: 'test-key', AI_MODEL: 'test-model', AI_EFFORT: 'xhigh' });
     expect(live).toMatchObject({ available: true, effort: 'xhigh' });
-    if (live.available) expect([live.provider.name, live.provider.model]).toEqual(['anthropic', 'claude-opus-5-5']);
-    expect(aiFromEnv({ AI_PROVIDER: 'replay', AI_RECORDINGS_DIR: '/tmp/x', AI_MODEL: 'claude-sonnet-5-5' })).toMatchObject({ available: true, provider: { name: 'replay', model: 'claude-sonnet-5-5' } });
+    if (live.available) expect([live.provider.name, live.provider.model]).toEqual(['anthropic', 'test-model']);
+    expect(aiFromEnv({ AI_PROVIDER: 'replay', AI_RECORDINGS_DIR: '/tmp/x', AI_MODEL: 'other-test-model' })).toMatchObject({ available: true, provider: { name: 'replay', model: 'other-test-model' } });
+    expect(aiFromEnv({ AI_PROVIDER: 'replay', AI_RECORDINGS_DIR: '/tmp/x' })).toMatchObject({ available: false, reason: 'no_model' });
     expect(aiFromEnv({ AI_PROVIDER: 'replay' })).toMatchObject({ available: false, reason: 'no_recordings_dir' });
     expect(aiFromEnv({ AI_PROVIDER: 'off', ANTHROPIC_API_KEY: 'k' })).toMatchObject({ available: false, reason: 'off' });
     expect(aiFromEnv({ ANTHROPIC_API_KEY: 'k', AI_EFFORT: 'extreme' })).toMatchObject({ available: false, reason: 'bad_setting' });
@@ -243,7 +246,7 @@ function fakeApi(final: { text: string; stopReason: string; stopDetails?: object
   const requests: { url: string; headers: Headers; body: Record<string, unknown> }[] = [];
   const fetch = async (url: string | URL | Request, init?: RequestInit) => {
     requests.push({ url: String(url), headers: new Headers(init?.headers), body: JSON.parse(String(init?.body)) });
-    const model = final.model ?? 'claude-opus-5-5';
+    const model = final.model ?? 'test-model';
     const events = [
       ['message_start', { type: 'message_start', message: { id: 'msg_1', type: 'message', role: 'assistant', model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1200, output_tokens: 1, cache_read_input_tokens: 1000, cache_creation_input_tokens: 0 } } }],
       ['content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }],
@@ -272,13 +275,13 @@ const request: AiRequest<{ answer: string }> = {
 describe('AnthropicProvider', () => {
   it('streams a structured response with the fallback beta, effort and a cached document block', async () => {
     const api = fakeApi({ text: '{"answer":"42"}', stopReason: 'end_turn' });
-    const provider = new AnthropicProvider('claude-opus-5-5', new Anthropic({ apiKey: 'test-key', fetch: api.fetch, maxRetries: 0 }));
+    const provider = new AnthropicProvider('test-model', new Anthropic({ apiKey: 'test-key', fetch: api.fetch, maxRetries: 0 }));
     const response = await provider.complete(request);
-    expect(response).toMatchObject({ output: { answer: '42' }, model: 'claude-opus-5-5', usage: { inputTokens: 1200, outputTokens: 300, cacheReadTokens: 1000 } });
+    expect(response).toMatchObject({ output: { answer: '42' }, model: 'test-model', usage: { inputTokens: 1200, outputTokens: 300, cacheReadTokens: 1000 } });
     const sent = api.requests[0]!;
     expect(sent.headers.get('anthropic-beta')).toContain(FALLBACK_BETA);
     expect(sent.body).toMatchObject({
-      model: 'claude-opus-5-5',
+      model: 'test-model',
       max_tokens: 2000,
       stream: true,
       fallbacks: 'default',
@@ -290,7 +293,7 @@ describe('AnthropicProvider', () => {
   });
 
   it('reports a refusal, a cut-off answer and an answer that breaks the schema as errors, never as output', async () => {
-    const run = (final: Parameters<typeof fakeApi>[0]) => new AnthropicProvider('claude-opus-5-5', new Anthropic({ apiKey: 'k', fetch: fakeApi(final).fetch, maxRetries: 0 })).complete(request);
+    const run = (final: Parameters<typeof fakeApi>[0]) => new AnthropicProvider('test-model', new Anthropic({ apiKey: 'k', fetch: fakeApi(final).fetch, maxRetries: 0 })).complete(request);
     await expect(run({ text: '', stopReason: 'refusal', stopDetails: { type: 'refusal', category: 'cyber' } })).rejects.toMatchObject({ code: 'refused', detail: 'cyber' });
     await expect(run({ text: '{"answer":"4', stopReason: 'max_tokens' })).rejects.toMatchObject({ code: 'truncated' });
     await expect(run({ text: '{"wrong":1}', stopReason: 'end_turn' })).rejects.toBeInstanceOf(AiError);
@@ -298,7 +301,7 @@ describe('AnthropicProvider', () => {
 
   it('turns a rejected key into "not configured" and an overload into a retryable error', async () => {
     const failing = (status: number) =>
-      new AnthropicProvider('claude-opus-5-5', new Anthropic({ apiKey: 'k', maxRetries: 0, fetch: async () => new Response(JSON.stringify({ type: 'error', error: { type: 'x', message: 'x' } }), { status, headers: { 'content-type': 'application/json' } }) }));
+      new AnthropicProvider('test-model', new Anthropic({ apiKey: 'k', maxRetries: 0, fetch: async () => new Response(JSON.stringify({ type: 'error', error: { type: 'x', message: 'x' } }), { status, headers: { 'content-type': 'application/json' } }) }));
     await expect(failing(401).complete(request)).rejects.toMatchObject({ code: 'not_configured' });
     const overloaded = await failing(529).complete(request).catch((e: AiError) => e);
     expect(overloaded).toMatchObject({ code: 'unavailable' });

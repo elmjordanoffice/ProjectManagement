@@ -5,7 +5,7 @@
  *   AI_PROVIDER        anthropic (default) | replay | fixture | off. `fixture` answers from
  *                      hand-written test fixtures the server loads, and is accepted only when
  *                      NODE_ENV is development or test.
- *   AI_MODEL           claude-opus-5-5 (default)
+ *   AI_MODEL           the model id, required for anthropic and replay; it is never written in the code
  *   AI_EFFORT          high (default): effort for the document-reading tasks. They share one setting
  *                      on purpose: a different effort per request would invalidate the shared cache.
  *   AI_RECORDINGS_DIR  where recordings are read (replay) or written (AI_RECORD=1)
@@ -17,14 +17,12 @@ import { EFFORTS, type AiProvider, type Effort } from './provider';
 import { FixtureProvider, type FixtureSet } from './fixture';
 import { RecordingProvider, ReplayProvider } from './replay';
 
-export const DEFAULT_MODEL = 'claude-opus-5-5';
-
 export type AiSetup =
   | { available: true; provider: AiProvider; effort: Effort }
-  | { available: false; reason: 'off' | 'no_key' | 'no_recordings_dir' | 'no_fixtures' | 'bad_setting'; effort: Effort };
+  | { available: false; reason: 'off' | 'no_key' | 'no_model' | 'no_recordings_dir' | 'no_fixtures' | 'bad_setting'; effort: Effort };
 
 export function aiFromEnv(env: Record<string, string | undefined> = process.env, fixtures?: FixtureSet): AiSetup {
-  const model = env.AI_MODEL?.trim() || DEFAULT_MODEL;
+  const model = env.AI_MODEL?.trim();
   const effortSetting = (env.AI_EFFORT?.trim() || 'high') as Effort;
   const effort: Effort = EFFORTS.includes(effortSetting) ? effortSetting : 'high';
   if (!EFFORTS.includes(effortSetting)) return { available: false, reason: 'bad_setting', effort };
@@ -40,9 +38,11 @@ export function aiFromEnv(env: Record<string, string | undefined> = process.env,
       return { available: true, provider: new FixtureProvider(fixtures), effort };
     case 'replay':
       if (!dir) return { available: false, reason: 'no_recordings_dir', effort };
+      if (!model) return { available: false, reason: 'no_model', effort };
       return { available: true, provider: new ReplayProvider(model, dir), effort };
     case 'anthropic': {
       if (!env.ANTHROPIC_API_KEY) return { available: false, reason: 'no_key', effort };
+      if (!model) return { available: false, reason: 'no_model', effort };
       const live = new AnthropicProvider(model);
       if (env.AI_RECORD === '1') {
         if (!dir) return { available: false, reason: 'no_recordings_dir', effort };

@@ -1,7 +1,7 @@
 /**
  * The Claude adapter. Checked against the Anthropic TypeScript SDK (1.17) and its reference on
  * 6 December 2026:
- * - model `claude-opus-5-5`: thinking is always on and adaptive; depth is set with `effort`;
+ * - the model set in AI_MODEL: thinking is always on and adaptive; depth is set with `effort`;
  * - structured output: the JSON schema `betaZodOutputFormat` derives from a Zod schema. The response
  *   is parsed here, after the stop reason is checked, because a refusal carries no JSON to parse;
  * - server-side fallback (`fallbacks: 'default'`, beta `server-side-fallback-2026-07-01`) re-runs a

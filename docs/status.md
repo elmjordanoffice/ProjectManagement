@@ -303,6 +303,7 @@ The owner can still redirect anything below, and the open decisions can be answe
 1. Add `ANTHROPIC_API_KEY`:
    - in this environment's settings ("ProjectManagement"), as a network secret for `api.anthropic.com`;
    - as the GitHub repository secret for the nightly live evaluation.
+   Also set `AI_MODEL` to the model id: in the environment settings as a variable, and as the GitHub repository variable `AI_MODEL`. The code holds no model name; without this setting the AI features say they are unavailable.
 2. I then record the evaluation set with `pnpm --filter @almodeer/eval eval:record`, report the scores against the thresholds, and commit the recordings, so CI replays them.
 3. Server-side fallbacks are on (`fallbacks: "default"`): if a safety classifier declines a request, it is retried on another model, and the run records the model that answered.
 4. Until the recordings exist, CI's "Contract reading evaluation" step stays red. It was left as it is, not weakened.
@@ -393,7 +394,7 @@ Phase 3, living plans: the design note comes first (`living-plans.md`), then the
 
 | Gap | Needed from | When |
 |---|---|---|
-| Anthropic API key for live AI calls and recording the evaluation set | Owner: add `ANTHROPIC_API_KEY` in this environment's settings ("ProjectManagement") as a network secret for `api.anthropic.com`, and as the GitHub repository secret `ANTHROPIC_API_KEY` for the nightly run | Now: the Phase 1a, 1b and 2 gates wait on it |
+| Anthropic API key and model for live AI calls and recording the evaluation set | Owner: add `ANTHROPIC_API_KEY` in this environment's settings ("ProjectManagement") as a network secret for `api.anthropic.com`, and as the GitHub repository secret `ANTHROPIC_API_KEY` for the nightly run. Set `AI_MODEL` to the model id in the same two places (an environment variable, and a GitHub repository variable): the code names no model | Now: the Phase 1a, 1b and 2 gates wait on it |
 | Google and Microsoft OAuth client IDs and secrets to test real sign-in. In Microsoft Entra, the app registration also needs the optional ID-token claims `verified_primary_email` and `verified_secondary_email`: a Microsoft sign-in counts as confirming its address only when the token carries one of them (or `email_verified`), Entra sends none of these unless asked, and invitations open only on a confirmed address | Owner (Google Cloud console, Microsoft Entra) | Before the first deployment; development sign-in covers tests until then |
 | Apple Developer Program and Google Play accounts | Owner | Store release gate |
 | An iPhone or iOS simulator to verify glass, morphing and gestures | Expo cloud builds plus the owner's device | Store release gate |
@@ -417,4 +418,4 @@ Checked on 5 December 2026 against current documentation and the npm registry.
 | Cloud iOS builds | EAS Build runs iOS builds on macOS in the cloud; no Mac needed. Store builds need the Apple Developer Program | docs.expo.dev/build-reference/ios-builds | High |
 | Better Auth | 1.7.29 with `@better-auth/expo`; Google and Microsoft (Entra, with tenant) providers; on phones Microsoft uses the browser redirect flow | better-auth.com/docs | High |
 | Local-first options | Expo's guide still calls the area early; PowerSync web support beta; Zero has React Native support | docs.expo.dev/guides/local-first | Medium |
-| Claude API | Model `claude-opus-5-5`, adaptive thinking, default effort medium (we set it per task), structured outputs with Zod through `messages.parse`, server-side fallbacks (`fallbacks: "default"`), refusal stop reason checked before reading output, prompt caching | Anthropic SDK reference (TypeScript) | High |
+| Claude API | Model set only in `AI_MODEL` (never written in the code), adaptive thinking, default effort medium (we set it per task), structured outputs with Zod through `messages.parse`, server-side fallbacks (`fallbacks: "default"`), refusal stop reason checked before reading output, prompt caching | Anthropic SDK reference (TypeScript) | High |

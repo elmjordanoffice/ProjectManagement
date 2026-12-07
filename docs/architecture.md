@@ -186,11 +186,11 @@ What "private to the PM" covers, stated honestly: no other user of the product, 
 
 `packages/ai` exposes tasks, not prompts: `extractContract`, `findGapsAndContradictions`, `askQuestions`, `draftPlan`, `challengePlan`, `assessReadiness`, `draftEmail`, and later `briefMeeting`, `classifyRequest` and so on. Each task has a Zod input schema, a Zod output schema, a versioned prompt and an evaluation set. Feature code calls tasks; only the provider adapter knows about Claude.
 
-Settings come from the environment: `AI_PROVIDER=anthropic`, `AI_MODEL=claude-opus-5-5`, `AI_EFFORT` per task. The Anthropic SDK reads `ANTHROPIC_API_KEY` from the environment, never from code or the database.
+Settings come from the environment: `AI_PROVIDER=anthropic`, `AI_MODEL` (the model id; it is never written in the code, and the AI layer reports itself unavailable when it is missing), `AI_EFFORT` per task. The Anthropic SDK reads `ANTHROPIC_API_KEY` from the environment, never from code or the database.
 
 Current API facts (checked 5 December 2026 against the Anthropic SDK reference):
 
-- The model is `claude-opus-5-5`, with adaptive thinking. Its default effort is `medium`, so every task sets effort explicitly (extraction and plan challenges `high`; short drafts `medium`).
+- The model is the one set in `AI_MODEL`, with adaptive thinking. Its default effort is `medium`, so every task sets effort explicitly (extraction and plan challenges `high`; short drafts `medium`).
 - Responses are validated against a schema with structured outputs (`messages.parse` with a Zod schema), then validated again by our own code.
 - Requests enable server-side fallbacks (`fallbacks: "default"`), which retries on another model if a safety classifier declines a request. Every response is checked for a refusal before it is read.
 - Long documents are streamed, and the document part of the prompt is cached so several tasks over the same contract cost less.

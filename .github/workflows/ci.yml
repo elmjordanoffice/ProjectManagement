@@ -77,5 +77,8 @@ jobs:
 
       # Replays recorded model responses. It fails until recordings exist: they are made by a live
       # run with ANTHROPIC_API_KEY (pnpm --filter @almodeer/eval eval:record), then committed.
+      # AI_MODEL is a repository variable naming the model the recordings were made with.
       - name: Contract reading evaluation (recorded responses)
+        env:
+          AI_MODEL: ${{ vars.AI_MODEL }}
         run: pnpm eval
