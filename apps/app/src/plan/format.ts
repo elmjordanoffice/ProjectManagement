@@ -1,47 +1,14 @@
 /** Reading and writing the plan's dates, lengths and links the way people type them. */
 import { formatDate, formatPercent, interpolate, intlTag, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import { parsePredecessors, type Calendar, type PredecessorParse } from '@almodeer/schedule';
+import { westernDigits } from '../lib/dates';
 import type { PlanLink } from './data';
 import { dayNumber, isoOf } from './scale';
 
-const MONTHS: Record<string, number> = {
-  jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12,
-  يناير: 1, فبراير: 2, مارس: 3, أبريل: 4, ابريل: 4, مايو: 5, يونيو: 6, يوليو: 7, أغسطس: 8, اغسطس: 8, سبتمبر: 9, أكتوبر: 10, اكتوبر: 10, نوفمبر: 11, ديسمبر: 12,
-};
-
-/** Arabic-Indic and Persian digits to Western ones, so "٢٠٢٧-٠٢-٢١" reads too. */
-function westernDigits(text: string): string {
-  return text.replace(/[٠-٩۰-۹]/g, (d) => String((d.charCodeAt(0) & 0xf) % 10));
-}
+export { parseDay } from '../lib/dates';
 
 // Arabic text fields slip in direction marks the person cannot see; they carry no meaning in a number.
 const INVISIBLE = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
-
-function valid(y: number, m: number, d: number): string | null {
-  const date = new Date(Date.UTC(y, m - 1, d));
-  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return null;
-  return date.toISOString().slice(0, 10);
-}
-
-/** "2027-02-21", "21 Feb 2027", "21/2/2027" or "21 فبراير 2027" to "2027-02-21"; null when it is not a date. */
-export function parseDay(input: string): string | null {
-  const text = westernDigits(input.trim().toLowerCase()).replace(/[,،.]/g, ' ').replace(/\s+/g, ' ');
-  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text);
-  if (m) return valid(Number(m[1]), Number(m[2]), Number(m[3]));
-  m = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(text);
-  if (m) return valid(Number(m[3]), Number(m[2]), Number(m[1]));
-  m = /^(\d{1,2}) (\S+) (\d{4})$/.exec(text);
-  if (m) {
-    const month = MONTHS[m[2]!] ?? MONTHS[m[2]!.slice(0, 3)];
-    return month ? valid(Number(m[3]), month, Number(m[1])) : null;
-  }
-  m = /^(\S+) (\d{1,2}) (\d{4})$/.exec(text);
-  if (m) {
-    const month = MONTHS[m[1]!] ?? MONTHS[m[1]!.slice(0, 3)];
-    return month ? valid(Number(m[3]), month, Number(m[2])) : null;
-  }
-  return null;
-}
 
 /** "12", "12d" or "12 days" to 12; null otherwise. */
 export function parseDuration(input: string): number | null {

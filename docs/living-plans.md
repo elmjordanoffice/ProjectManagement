@@ -208,6 +208,8 @@ A rule says how a date follows from its source. It stores no computed dates. Dat
 
 **Confirming.** Nothing reaches the calendar until the manager or co-manager confirms it. Confirming dates is shared work. Deciding, approving and sending are the project manager's alone.
 
+A rule keeps who confirmed its dates and on which day; dates before that day are "Earlier". Changing when its dates fall, or putting a fact kept off the calendar back on it, confirms it again, by whoever makes the change and on that day. A change that leaves the dates as they were, such as the label, who owes it or the reminder, keeps both, so a date already missed stays red rather than moving to "Earlier".
+
 ### 4.3 How a rule is proposed
 
 Code reads the fact's due rule, recurrence and notice period with a closed grammar in English and Arabic. Nothing is read by the model.
@@ -261,7 +263,7 @@ This adds nothing to the reading. The demo still has 33 facts, 4 issues and 3 qu
 
 ### 4.6 The demo's dates
 
-All dates use the project calendar: Sunday to Thursday, no holidays entered. They are the dates as they stand after journey J1 (section 15).
+All dates use the project calendar: Sunday to Thursday, no holidays entered. They are the dates journey J1 shows while the reading's two issues about the release dates and the reporting rhythms are open (section 15).
 
 | Clause | What, and who owes it | Rule confirmed | Date | Where |
 |---|---|---|---|---|
@@ -298,7 +300,7 @@ Almodeer prepares work **when the manager or co-manager opens the project**, as 
 
 It does three things in 3a:
 1. refreshes each rule's links to facts after a new reading;
-2. composes the payment request for an acceptance the client gave in the app, which a client representative cannot do;
+2. composes the payment request for an acceptance the client gave in the app, which a client representative cannot do. A request the project manager cancelled is not composed again on opening: cancelling is their decision, and they compose it again by hand when they want it;
 3. nothing else. Reminders, review windows and due dates are computed when read.
 
 3b adds two more:
@@ -385,6 +387,7 @@ Payment requests (3a), and change requests, reports and minutes (3b), are **outg
 - **The sources must still hold.** Approving and marking sent are refused with "A fact this relies on changed. Check it again." when a fact the document relies on has changed or gone.
 - **Quotes are not stored in the document.** It refers to quotes by citation, and they are filled in when the document is shown or exported, under the reader's own access. The project manager's export carries the quotes, because sending it is their own act. A sponsor or client representative opening it in the app sees "Clause 8.1" without the words, and the note "The full text is in the copy Layla sent you."
 - **Exports:** Word and PDF, in English or Arabic, with the plan export machinery. *(Reports add PowerPoint and both languages side by side from step 3c, `docs/reports-and-sponsor.md` section 12.7; minutes add both languages from step 3e.)* Two new blocks: label and value pairs, and signature blocks. Download links are signed for five minutes and checked again when used. The links for plans do not change.
+- **Names are not part of the fingerprint.** The names of the organisation, the project, the party it is addressed to and the people who approved and sent it are read when the document is shown or exported, as the plan exports do. They say who the parties are, not what is asked of them: renaming a party changes how it is written, never the amount, the basis, the quotes or the dates the approval covers.
 - **Marking sent** records the date and who may read it in the app:
   - the party it is addressed to;
   - the team, the sponsor or observers, when the project manager ticks them.
@@ -728,13 +731,13 @@ There are no thresholds that Almodeer chose. Every date comes from a clause, a s
 
 The clause references in the plan's task notes were already corrected. The hosting question is not seeded as decided, because the reading's open question asks whether Qamar has approved Bayan Hosting in writing.
 
-**Journeys** (`apps/e2e/tests/living.spec.ts`):
+**Journeys** (gate 3a in `apps/e2e/tests/living.spec.ts`. Files in a Playwright project run in name order, which would put it before the reading and the plan set it builds on, so it is a second project also named journeys, listed after the first; `--project=journeys` runs both, in that order):
 
 | Journey | Gate | What it proves |
 |---|---|---|
-| J1, contract dates | 3a | Layla confirms the contract basics and each proposed rule, picks User acceptance testing for 5.3, adds 10.1 from the clause, and types the first dates for 6.2 and B.3. The release shows both dates; 5.3 shows 24 May 2027; 5.1, 5.2 and 4.2 sit under Earlier, and they mark 5.1 and 5.2 done; the breach notice is under When it happens and confidentiality under Always applies; the 11 March report is under Coming up. |
+| J1, contract dates | 3a | Layla confirms the contract basics and each proposed rule, picks User acceptance testing for 5.3, adds 10.1 from the clause, and types the first dates for 6.2 and B.3. The release shows both dates; 5.3 shows 24 May 2027; 5.1, 5.2 and 4.2 sit under Earlier, and Layla marks 5.1 and 5.2 done; the breach notice is under When it happens and confidentiality under Always applies; the 11 March report is under Coming up. The reading journey settled the two issues; J1 reopens them so the rules show both dates and the two rhythms notice, and ends by settling them again, so the release then shows 15 June 2027 alone. A later journey that needs an issue open, such as J5 or J7 in gate 3b, reopens it first. |
 | J2, acceptance to payment | 3a | Layla marks the design document done and records its delivery on m2 on 10 March; the review ends on 24 March. They ask Qamar to answer, and Salma accepts. Layla's next visit composes Payment request 1 for SAR 960,000.00; they approve it, download Word and PDF in both languages, and mark it sent with the invoice received on 10 March; it is due on Saturday 24 April 2027, flagged, and on the calendar. Salma sees it under Sent. |
-| J3, privacy for 3a | 3a | Hana confirms rules but sees no Approve, Mark as sent, Ask Qamar or Record it, and a direct call is refused. Yousef and Omar see no Contract dates. Rami sees no acceptance and no payment request. |
+| J3, privacy for 3a | 3a | Hana changes a rule, stops one and confirms a new one in its place, records the kick-off's delivery and edits a draft request, but sees no Approve, Mark as sent, Ask Qamar, Record it or Keep off the calendar, and a direct call is refused. Layla counts the silent kick-off review as accepted, on a day they enter. Yousef and Omar see no Contract dates. Rami sees no acceptance and no payment request. |
 | J4, request to signed change | 3b | Hana records the training request; Deputy's fixture reads it as a change, quoting 2.3 and 2.4; the assessment date is 24 March 2027. Layla decides "change" with a reason, enters the three effects, approves, exports, marks sent, then signed. The pharmacy request reads as unclear and is logged as "Ask the client first"; the renewals request reads as in scope. |
 | J5, report on schedule | 3b; now step 3c | Layla schedules the progress report row, which joins the 6.2 rule. The two rhythms notice shows. The 11 March report is drafted with Deputy's summary; Hana edits it; Layla approves and marks it sent, shared with the team. Yousef sees it under For you, and Salma under Sent. |
 | J6, minutes to decisions and tasks | 3b; now step 3e | Layla prepares a brief for a sponsor meeting today, picks the attendees and types the notes. The minutes have one decision and two actions; the action whose note gives 14 March 2027 has that due date, the other has none. They approve with one action as a task. The decision is in the log, the task is in the plan, and Omar sees the minutes. |

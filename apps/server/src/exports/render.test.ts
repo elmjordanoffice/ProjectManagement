@@ -1,0 +1,63 @@
+/**
+ * Exported documents keep a quote in the other language in its own order: an English clause in an
+ * Arabic payment request is a run of its own, left to right, in Word, and keeps its isolate marks in
+ * the page Chromium prints to PDF.
+ */
+import { strFromU8, unzipSync } from 'fflate';
+import { describe, expect, it } from 'vitest';
+import { isolate } from '@almodeer/i18n';
+import { isolatedParts, renderDocx, renderHtml, textDirection, type ExportDoc } from './render';
+
+const QUOTE = '10% on signature';
+const LINE = `البند 8.2: «${isolate(QUOTE)}»`;
+
+const doc: ExportDoc = {
+  language: 'ar',
+  title: 'طلب دفعة رقم 2',
+  meta: [],
+  sections: [{ heading: 'الأساس', blocks: [{ type: 'paragraph', text: LINE, sources: null }] }],
+  footer: 'أُعدّ في المدير',
+  landscape: false,
+};
+
+/** The runs of a Word document's body, each with its text and whether it runs right to left. */
+async function runs(bytes: Buffer): Promise<{ text: string; rtl: boolean }[]> {
+  const xml = strFromU8(unzipSync(new Uint8Array(bytes))['word/document.xml']!);
+  return [...xml.matchAll(/<w:r>(.*?)<\/w:r>/g)].map(([, inner]) => ({
+    text: [...inner!.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((t) => t[1]).join(''),
+    rtl: /<w:rtl\/>|<w:rtl w:val="(?:true|1|on)"\/>/.test(inner!),
+  }));
+}
+
+describe('a quote in the other language', () => {
+  it('does not decide the direction of the line it sits in', () => {
+    expect(textDirection(LINE, 'ltr')).toBe('rtl');
+    expect(textDirection(`${isolate('البند')} Clause 8.2`, 'rtl')).toBe('ltr');
+    // A line that is all quote falls back to the document's direction.
+    expect(textDirection(isolate(QUOTE), 'rtl')).toBe('rtl');
+  });
+
+  it('is cut out of its line with the marks left out', () => {
+    expect(isolatedParts(LINE)).toEqual([
+      { text: 'البند 8.2: «', isolated: false },
+      { text: QUOTE, isolated: true },
+      { text: '»', isolated: false },
+    ]);
+    expect(isolatedParts('No quote here')).toEqual([{ text: 'No quote here', isolated: false }]);
+  });
+
+  it('is a left-to-right run of its own in an Arabic Word paragraph', async () => {
+    const body = await runs(await renderDocx(doc));
+    const line = body.findIndex((r) => r.text === QUOTE);
+    expect(body.slice(line - 1, line + 2)).toEqual([
+      { text: 'البند 8.2: «', rtl: true },
+      { text: QUOTE, rtl: false },
+      { text: '»', rtl: true },
+    ]);
+    expect(body.map((r) => r.text).join('')).not.toMatch(/[\u2068\u2069]/);
+  });
+
+  it('keeps its marks in the page printed to PDF, in a right-to-left paragraph', () => {
+    expect(renderHtml(doc)).toContain(`<p dir="rtl">${LINE}</p>`);
+  });
+});

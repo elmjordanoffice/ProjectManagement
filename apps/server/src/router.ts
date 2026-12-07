@@ -12,6 +12,11 @@ import { readinessRouter } from './routers/readiness';
 import { commitmentsRouter } from './routers/commitments';
 import { briefsRouter } from './routers/briefs';
 import { peopleRouter } from './routers/people';
+import { contractRouter } from './routers/contract';
+import { datesRouter } from './routers/dates';
+import { acceptanceRouter } from './routers/acceptance';
+import { outgoingRouter, paymentsRouter } from './routers/outgoing';
+import { deputyRouter } from './routers/deputy';
 
 export const appRouter = router({
   me: meRouter,
@@ -26,6 +31,12 @@ export const appRouter = router({
   commitments: commitmentsRouter,
   briefs: briefsRouter,
   people: peopleRouter,
+  contract: contractRouter,
+  dates: datesRouter,
+  acceptance: acceptanceRouter,
+  outgoing: outgoingRouter,
+  payments: paymentsRouter,
+  deputy: deputyRouter,
 });
 
 export type AppRouter = typeof appRouter;

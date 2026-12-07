@@ -23,6 +23,20 @@ export function interpolate(template: string, params: Record<string, string | nu
   );
 }
 
+/** First strong isolate and pop directional isolate (the Unicode bidirectional algorithm, UAX #9). */
+export const ISOLATE_START = '\u2068';
+export const ISOLATE_END = '\u2069';
+
+/**
+ * Text set inside a sentence in the other language, such as an English contract quote in an Arabic
+ * line, keeps its own direction. Without the marks the sentence's direction reorders its numbers and
+ * stops: "10% on signature" in an Arabic line reads "on signature %10", and a quote's last full stop
+ * jumps to its other end. The marks are invisible, and screen readers pass over them.
+ */
+export function isolate(text: string): string {
+  return `${ISOLATE_START}${text}${ISOLATE_END}`;
+}
+
 export function pluralise(locale: Locale, message: Plural, count: number, params: Record<string, string | number> = {}): string {
   const rule = new Intl.PluralRules(intlTag(locale)).select(count);
   const template = message[rule] ?? message.other;
@@ -52,6 +66,26 @@ export function formatDate(locale: Locale, value: Date | string, style: keyof ty
 
 export function formatMoney(locale: Locale, amount: number, currency: string): string {
   return new Intl.NumberFormat(intlTag(locale), { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount);
+}
+
+/**
+ * An amount held in whole minor units (halalas, fils) as money, with every minor digit the currency
+ * has: 96000000n halalas is "SAR 960,000.00". The figure is formatted from its decimal digits, never
+ * through a floating-point number, so a large amount is written exactly as computed.
+ */
+export function formatMoneyMinor(locale: Locale, minor: bigint | string, digits: number, currency: string): string {
+  const whole = BigInt(minor);
+  const sign = whole < 0n ? '-' : '';
+  const plain = (whole < 0n ? -whole : whole).toString().padStart(digits + 1, '0');
+  const decimal = digits === 0 ? plain : `${plain.slice(0, -digits)}.${plain.slice(-digits)}`;
+  const format = new Intl.NumberFormat(intlTag(locale), {
+    style: 'currency',
+    currency,
+    currencyDisplay: 'code',
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+  return format.format(`${sign}${decimal}` as Intl.StringNumericLiteral);
 }
 
 export function formatPercent(locale: Locale, fraction: number): string {

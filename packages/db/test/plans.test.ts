@@ -444,6 +444,8 @@ describe('readiness', () => {
         sponsorNamed: true,
         clientEmailSent: false,
         approved: {},
+        acceptances: { recorded: 0, waiting: 0 },
+        payments: { due: 0, sent: 0 },
       });
       await q("update contract_item set review_status = 'confirmed', reviewed_by = $1, reviewed_at = now() where id = $2", [U.layla.id, READING.item]);
       const { version } = await draftCharter(q);

@@ -104,15 +104,40 @@ async function insertDocument(
   }
 }
 
-const AUDITED = [
+/**
+ * Every audit trigger in the schema (test/schema.test.ts checks the list against the database).
+ * All are paused while the old demo is removed, so no judgement is needed about which of them a
+ * cascading delete would fire.
+ */
+export const AUDITED = [
   ['membership', 'membership_audit'],
   ['project_member', 'project_member_audit'],
   ['invitation', 'invitation_audit'],
+  ['source_document', 'source_document_audit'],
+  ['source_document', 'source_document_again_audit'],
+  ['extraction_run', 'extraction_run_audit'],
+  ['contract_item', 'contract_item_audit'],
+  ['finding', 'finding_audit'],
+  ['question', 'question_audit'],
   ['plan_task', 'plan_task_audit'],
   ['task_link', 'task_link_audit'],
   ['task_assignment', 'task_assignment_audit'],
   ['task_comment', 'task_comment_audit'],
+  ['plan_baseline', 'plan_baseline_audit'],
+  ['plan_version', 'plan_version_audit'],
+  ['plan_run', 'plan_run_audit'],
+  ['plan_challenge', 'plan_challenge_audit'],
+  ['kickoff_draft', 'kickoff_draft_audit'],
+  ['readiness_mark', 'readiness_mark_audit'],
+  ['commitment_checkin', 'commitment_checkin_audit'],
+  ['progress_draft', 'progress_draft_audit'],
   ['meeting_brief', 'meeting_brief_audit'],
+  ['people_prompt', 'people_prompt_audit'],
+  ['contract_setup', 'contract_setup_audit'],
+  ['due_rule', 'due_rule_audit'],
+  ['due_mark', 'due_mark_audit'],
+  ['acceptance', 'acceptance_audit'],
+  ['outgoing', 'outgoing_audit'],
 ] as const;
 
 /** Replaces the demo organisation and its users. Safe to run repeatedly. */

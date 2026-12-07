@@ -1,0 +1,419 @@
+/**
+ * Writing an exported document: laid out first as plain blocks with headings in the chosen
+ * language, then written as a .docx with the `docx` library or printed to PDF by headless Chromium,
+ * which shapes Arabic correctly, with IBM Plex Sans Arabic embedded. Each paragraph and cell takes
+ * its direction from its own text, so an English fact in an Arabic document, or the reverse, reads
+ * correctly.
+ */
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import {
+  AlignmentType,
+  BorderStyle,
+  Document,
+  Footer,
+  HeadingLevel,
+  Packer,
+  PageNumber,
+  PageOrientation,
+  Paragraph,
+  ShadingType,
+  Table,
+  TableCell,
+  TableRow,
+  TextRun,
+  WidthType,
+} from 'docx';
+import { chromium, type Browser } from 'playwright-core';
+import { ISOLATE_END, ISOLATE_START, messages, type Locale } from '@almodeer/i18n';
+
+export type ExportBlock =
+  | { type: 'paragraph'; text: string; sources: string | null }
+  | { type: 'list'; items: { text: string; sources: string | null }[] }
+  | { type: 'table'; header: string[]; rows: string[][] }
+  | { type: 'note'; text: string }
+  /** Label and value pairs, such as the amount and the clause it rests on. */
+  | { type: 'fields'; rows: { label: string; value: string }[] }
+  /** A space for each party to sign, under its heading. */
+  | { type: 'signatures'; parties: { heading: string; lines: string[] }[] };
+
+export interface ExportDoc {
+  language: Locale;
+  title: string;
+  meta: string[];
+  sections: { heading: string; blocks: ExportBlock[] }[];
+  footer: string;
+  /** Printed across the page, for a table too wide to read upright (a matrix with many people). */
+  landscape: boolean;
+}
+
+/** Tables with more columns than this are printed in a smaller type, across the page. */
+export const WIDE_TABLE = 8;
+
+const STRONG_RTL = /[֐-ࣿיִ-﷿ﹰ-﻿]/;
+const STRONG_LTR = /[A-Za-zÀ-ɏ]/;
+
+/**
+ * The direction of a piece of text: that of its first letter, or the document's when it has none.
+ * Letters inside an isolated part, such as a quote in the other language, do not count, as in the
+ * Unicode bidirectional algorithm: an Arabic line that quotes an English clause stays an Arabic line.
+ */
+export function textDirection(text: string, fallback: 'ltr' | 'rtl'): 'ltr' | 'rtl' {
+  let depth = 0;
+  for (const ch of text) {
+    if (ch === ISOLATE_START) depth++;
+    else if (ch === ISOLATE_END) depth = Math.max(0, depth - 1);
+    else if (depth === 0 && STRONG_RTL.test(ch)) return 'rtl';
+    else if (depth === 0 && STRONG_LTR.test(ch)) return 'ltr';
+  }
+  return fallback;
+}
+
+const ISOLATED = new RegExp(`${ISOLATE_START}([^${ISOLATE_START}${ISOLATE_END}]*)${ISOLATE_END}`, 'g');
+
+/** A text cut where an isolated part starts and ends, the marks left out. */
+export function isolatedParts(text: string): { text: string; isolated: boolean }[] {
+  const parts: { text: string; isolated: boolean }[] = [];
+  let at = 0;
+  for (const found of text.matchAll(ISOLATED)) {
+    if (found.index > at) parts.push({ text: text.slice(at, found.index), isolated: false });
+    if (found[1]) parts.push({ text: found[1], isolated: true });
+    at = found.index + found[0].length;
+  }
+  if (at < text.length || parts.length === 0) parts.push({ text: text.slice(at), isolated: false });
+  return parts;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Word.
+
+const INK = '1B1B1F';
+const MUTED = '5B5B66';
+const RULE = 'D4D4DC';
+const HEAD_FILL = 'F1F1F4';
+
+function run(text: string, rtl: boolean, opts: { bold?: boolean; color?: string; size?: number } = {}) {
+  const size = opts.size ?? 21;
+  return new TextRun({
+    text,
+    rightToLeft: rtl,
+    bold: opts.bold,
+    boldComplexScript: opts.bold,
+    color: opts.color ?? INK,
+    size,
+    sizeComplexScript: size + 2,
+    font: { ascii: 'Calibri', hAnsi: 'Calibri', cs: 'Arial' },
+    language: { value: 'en-GB', bidirectional: 'ar-SA' },
+  });
+}
+
+/**
+ * A paragraph in its own direction. Word sets direction run by run, so an isolated part, such as an
+ * English quote in an Arabic paragraph, is a run of its own in its own direction, which keeps its
+ * numbers and stops in order.
+ */
+function para(text: string, base: 'ltr' | 'rtl', opts: { bold?: boolean; color?: string; size?: number; heading?: (typeof HeadingLevel)[keyof typeof HeadingLevel]; bullet?: boolean; before?: number; after?: number } = {}) {
+  const dir = textDirection(text, base);
+  return new Paragraph({
+    bidirectional: dir === 'rtl',
+    heading: opts.heading,
+    bullet: opts.bullet ? { level: 0 } : undefined,
+    spacing: { before: opts.before ?? 0, after: opts.after ?? 120 },
+    children: isolatedParts(text).map((part) => run(part.text, (part.isolated ? textDirection(part.text, dir) : dir) === 'rtl', opts)),
+  });
+}
+
+function sourcesPara(sources: string, base: 'ltr' | 'rtl', label: string) {
+  return para(`${label}: ${sources}`, base, { color: MUTED, size: 17 });
+}
+
+function docxTable(block: Extract<ExportBlock, { type: 'table' }>, base: 'ltr' | 'rtl') {
+  const border = { style: BorderStyle.SINGLE, size: 4, color: RULE };
+  const borders = { top: border, bottom: border, left: border, right: border };
+  const cellOf = (text: string, header: boolean) =>
+    new TableCell({
+      borders,
+      shading: header ? { type: ShadingType.CLEAR, fill: HEAD_FILL, color: 'auto' } : undefined,
+      margins: { top: 60, bottom: 60, left: 100, right: 100 },
+      children: [para(text, base, { bold: header, size: 19, after: 0 })],
+    });
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    visuallyRightToLeft: base === 'rtl',
+    rows: [
+      new TableRow({ tableHeader: true, children: block.header.map((h) => cellOf(h, true)) }),
+      ...block.rows.map((r) => new TableRow({ cantSplit: true, children: r.map((c) => cellOf(c, false)) })),
+    ],
+  });
+}
+
+/** Label and value pairs as a borderless two-column table, the label in muted type. */
+function docxFields(block: Extract<ExportBlock, { type: 'fields' }>, base: 'ltr' | 'rtl') {
+  const none = { style: BorderStyle.NONE, size: 0, color: 'auto' };
+  const borders = { top: none, bottom: none, left: none, right: none };
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    visuallyRightToLeft: base === 'rtl',
+    rows: block.rows.map(
+      (r) =>
+        new TableRow({
+          cantSplit: true,
+          children: [
+            new TableCell({ borders, width: { size: 35, type: WidthType.PERCENTAGE }, margins: { top: 40, bottom: 40, right: 100, left: 100 }, children: [para(r.label, base, { color: MUTED, size: 19, after: 0 })] }),
+            new TableCell({ borders, width: { size: 65, type: WidthType.PERCENTAGE }, margins: { top: 40, bottom: 40, right: 100, left: 100 }, children: [para(r.value, base, { size: 21, after: 0 })] }),
+          ],
+        }),
+    ),
+  });
+}
+
+/** One column per party, each with its heading and the lines to fill in by hand. */
+function docxSignatures(block: Extract<ExportBlock, { type: 'signatures' }>, base: 'ltr' | 'rtl') {
+  const none = { style: BorderStyle.NONE, size: 0, color: 'auto' };
+  const borders = { top: none, bottom: none, left: none, right: none };
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    visuallyRightToLeft: base === 'rtl',
+    rows: [
+      new TableRow({
+        cantSplit: true,
+        children: block.parties.map(
+          (party) =>
+            new TableCell({
+              borders,
+              margins: { top: 80, bottom: 80, right: 160, left: 160 },
+              children: [
+                para(party.heading, base, { bold: true, size: 21, after: 120 }),
+                ...party.lines.map((line) => para(`${line}: ______________________`, base, { size: 19, after: 200 })),
+              ],
+            }),
+        ),
+      }),
+    ],
+  });
+}
+
+export async function renderDocx(doc: ExportDoc): Promise<Buffer> {
+  const base = doc.language === 'ar' ? 'rtl' : 'ltr';
+  const sourceLabel = messages(doc.language).exports.source;
+  const children: (Paragraph | Table)[] = [
+    para(doc.title, base, { heading: HeadingLevel.TITLE, bold: true, size: 40, after: 160 }),
+    ...doc.meta.map((line) => para(line, base, { color: MUTED, size: 19, after: 40 })),
+  ];
+  for (const section of doc.sections) {
+    children.push(para(section.heading, base, { heading: HeadingLevel.HEADING_1, bold: true, size: 28, before: 280, after: 100 }));
+    for (const block of section.blocks) {
+      switch (block.type) {
+        case 'paragraph':
+          children.push(para(block.text, base));
+          if (block.sources) children.push(sourcesPara(block.sources, base, sourceLabel));
+          break;
+        case 'list':
+          for (const item of block.items) {
+            children.push(para(item.text, base, { bullet: true, after: item.sources ? 20 : 80 }));
+            if (item.sources) children.push(sourcesPara(item.sources, base, sourceLabel));
+          }
+          break;
+        case 'table':
+          children.push(docxTable(block, base), new Paragraph({ spacing: { after: 80 } }));
+          break;
+        case 'note':
+          children.push(para(block.text, base, { color: MUTED, size: 19 }));
+          break;
+        case 'fields':
+          children.push(docxFields(block, base), new Paragraph({ spacing: { after: 80 } }));
+          break;
+        case 'signatures':
+          children.push(docxSignatures(block, base));
+          break;
+      }
+    }
+  }
+  const document = new Document({
+    creator: 'Almodeer',
+    title: doc.title,
+    styles: { default: { document: { run: { font: { ascii: 'Calibri', hAnsi: 'Calibri', cs: 'Arial' } } } } },
+    sections: [
+      {
+        properties: {
+          page: {
+            size: { orientation: doc.landscape ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT },
+            margin: { top: 1134, bottom: 1134, left: 1077, right: 1077 },
+          },
+        },
+        footers: {
+          default: new Footer({
+            children: [
+              new Paragraph({
+                bidirectional: base === 'rtl',
+                alignment: AlignmentType.CENTER,
+                children: [run(`${doc.footer} · `, base === 'rtl', { color: MUTED, size: 16 }), new TextRun({ children: [PageNumber.CURRENT], color: MUTED, size: 16 })],
+              }),
+            ],
+          }),
+        },
+        children,
+      },
+    ],
+  });
+  return Packer.toBuffer(document);
+}
+
+// ---------------------------------------------------------------------------------------------
+// PDF.
+
+const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+const resolveModule = createRequire(import.meta.url);
+let fontFaces: string | null = null;
+
+/** IBM Plex Sans Arabic (SIL Open Font License), embedded so the PDF looks the same on every machine. It carries Latin letters too. */
+function fonts(): string {
+  if (fontFaces) return fontFaces;
+  const face = (weight: number, file: string) => {
+    const data = readFileSync(resolveModule.resolve(`@expo-google-fonts/ibm-plex-sans-arabic/${file}`)).toString('base64');
+    return `@font-face{font-family:'Plex Arabic';font-weight:${weight};src:url(data:font/ttf;base64,${data}) format('truetype');}`;
+  };
+  fontFaces = face(400, '400Regular/IBMPlexSansArabic_400Regular.ttf') + face(600, '600SemiBold/IBMPlexSansArabic_600SemiBold.ttf');
+  return fontFaces;
+}
+
+/** The page Chromium prints. An isolated part keeps its marks there: Chromium draws it in its own direction. */
+export function renderHtml(doc: ExportDoc): string {
+  const base = doc.language === 'ar' ? 'rtl' : 'ltr';
+  const sourceLabel = messages(doc.language).exports.source;
+  const dir = (text: string) => textDirection(text, base);
+  const p = (text: string, cls = '') => `<p dir="${dir(text)}"${cls ? ` class="${cls}"` : ''}>${escapeHtml(text)}</p>`;
+  const sources = (s: string | null) => (s ? `<p class="src" dir="${dir(s)}">${escapeHtml(sourceLabel)}: <span dir="${dir(s)}">${escapeHtml(s)}</span></p>` : '');
+  const body = doc.sections
+    .map((section) => {
+      const blocks = section.blocks
+        .map((b) => {
+          switch (b.type) {
+            case 'paragraph':
+              return p(b.text) + sources(b.sources);
+            case 'list':
+              return `<ul>${b.items.map((i) => `<li dir="${dir(i.text)}">${escapeHtml(i.text)}${sources(i.sources)}</li>`).join('')}</ul>`;
+            case 'table':
+              return `<table${b.header.length > WIDE_TABLE ? ' class="wide"' : ''}><thead><tr>${b.header.map((h) => `<th dir="${dir(h)}">${escapeHtml(h)}</th>`).join('')}</tr></thead><tbody>${b.rows
+                .map((r) => `<tr>${r.map((c) => `<td dir="${dir(c)}">${escapeHtml(c)}</td>`).join('')}</tr>`)
+                .join('')}</tbody></table>`;
+            case 'note':
+              return p(b.text, 'note');
+            case 'fields':
+              return `<table class="fields"><tbody>${b.rows
+                .map((r) => `<tr><th scope="row" dir="${dir(r.label)}">${escapeHtml(r.label)}</th><td dir="${dir(r.value)}">${escapeHtml(r.value)}</td></tr>`)
+                .join('')}</tbody></table>`;
+            case 'signatures':
+              return `<div class="signatures">${b.parties
+                .map(
+                  (party) =>
+                    `<div class="party"><p class="party-heading" dir="${dir(party.heading)}">${escapeHtml(party.heading)}</p>${party.lines
+                      .map((line) => `<p class="line" dir="${dir(line)}">${escapeHtml(line)}</p>`)
+                      .join('')}</div>`,
+                )
+                .join('')}</div>`;
+          }
+        })
+        .join('');
+      return `<section><h2 dir="${dir(section.heading)}">${escapeHtml(section.heading)}</h2>${blocks}</section>`;
+    })
+    .join('');
+  return `<!doctype html><html lang="${doc.language}" dir="${base}"><head><meta charset="utf-8"><title>${escapeHtml(doc.title)}</title><style>
+${fonts()}
+@page{size:A4${doc.landscape ? ' landscape' : ''};margin:18mm 17mm 20mm}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Plex Arabic',sans-serif;font-size:10.5pt;line-height:1.6;color:#${INK}}
+h1{font-size:22pt;font-weight:600;margin:0 0 6pt}
+h2{font-size:13.5pt;font-weight:600;margin:16pt 0 6pt;padding-bottom:3pt;border-bottom:1px solid #${RULE};break-after:avoid}
+p{margin:0 0 6pt;text-align:start}
+.meta{color:#${MUTED};font-size:9.5pt;margin:0 0 2pt}
+.note{color:#${MUTED}}
+.src{color:#${MUTED};font-size:8.5pt;margin:2pt 0 4pt}
+ul{margin:0 0 6pt;padding-inline-start:16pt}
+li{margin:0 0 4pt;text-align:start}
+table{width:100%;border-collapse:collapse;margin:4pt 0 8pt;font-size:9.5pt}
+th,td{border:1px solid #${RULE};padding:4pt 6pt;vertical-align:top;text-align:start}
+th{background:#${HEAD_FILL};font-weight:600}
+tr{break-inside:avoid}
+table.wide{font-size:8.5pt}
+table.wide th,table.wide td{padding:3pt 4pt;overflow-wrap:anywhere}
+table.fields th,table.fields td{border:0;padding:2pt 6pt 2pt 0;background:none}
+table.fields th{width:35%;color:#${MUTED};font-weight:400}
+.signatures{display:flex;gap:24pt;margin-top:12pt;break-inside:avoid}
+.party{flex:1}
+.party-heading{font-weight:600;margin-bottom:10pt}
+.line{border-bottom:1px solid #${INK};padding-bottom:14pt;margin-bottom:10pt;color:#${MUTED};font-size:9pt}
+footer{margin-top:18pt;color:#${MUTED};font-size:8.5pt}
+</style></head><body><h1 dir="${dir(doc.title)}">${escapeHtml(doc.title)}</h1>${doc.meta.map((line) => p(line, 'meta')).join('')}${body}<footer dir="${base}">${escapeHtml(doc.footer)}</footer></body></html>`;
+}
+
+/**
+ * Prints HTML to PDF in headless Chromium. One browser is started on first use and kept; each
+ * export gets its own page, with scripts off and every network request refused, so the page can
+ * only show what it was given. A browser that crashes or is killed is forgotten, and the next
+ * export starts another, so one lost browser does not stop every export until the server restarts.
+ */
+export class PdfRenderer {
+  private browser: Promise<Browser> | null = null;
+
+  constructor(private readonly executablePath?: string) {}
+
+  private launch(): Promise<Browser> {
+    if (this.browser) return this.browser;
+    const launching: Promise<Browser> = chromium.launch({ executablePath: this.executablePath, args: ['--no-sandbox'] }).then(
+      (browser) => {
+        browser.on('disconnected', () => this.forget(launching));
+        return browser;
+      },
+      (error: unknown) => {
+        this.forget(launching);
+        throw error;
+      },
+    );
+    this.browser = launching;
+    return launching;
+  }
+
+  /** Drops a browser that is gone, unless another has already taken its place. */
+  private forget(browser: Promise<Browser>) {
+    if (this.browser === browser) this.browser = null;
+  }
+
+  /** The kept browser, or a new one when the kept one is no longer connected. */
+  private async connected(): Promise<Browser> {
+    const launching = this.launch();
+    const browser = await launching;
+    if (browser.isConnected()) return browser;
+    this.forget(launching);
+    return this.launch();
+  }
+
+  async render(html: string): Promise<Buffer> {
+    const browser = await this.connected();
+    const context = await browser.newContext({ javaScriptEnabled: false, offline: true });
+    try {
+      const page = await context.newPage();
+      await page.route('**/*', (route) => route.abort());
+      await page.setContent(html, { waitUntil: 'load' });
+      return await page.pdf({
+        format: 'A4',
+        // The page's own @page rule decides between upright and across (renderHtml).
+        preferCSSPageSize: true,
+        printBackground: true,
+        displayHeaderFooter: true,
+        headerTemplate: '<span></span>',
+        footerTemplate: '<div style="width:100%;font-size:8px;color:#5b5b66;text-align:center"><span class="pageNumber"></span> / <span class="totalPages"></span></div>',
+        margin: { top: '18mm', bottom: '20mm', left: '17mm', right: '17mm' },
+      });
+    } finally {
+      await context.close();
+    }
+  }
+
+  async stop(): Promise<void> {
+    const browser = this.browser;
+    this.browser = null;
+    if (browser) await (await browser.catch(() => null))?.close();
+  }
+}

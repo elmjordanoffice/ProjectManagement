@@ -11,6 +11,15 @@ export async function requireManager(tx: Tx, projectId: string): Promise<void> {
   if (!ok) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
 }
 
+/**
+ * The project manager alone: the acts that are theirs to decide, such as approving a document,
+ * marking it sent, or counting a delivery as accepted (docs/living-plans.md 13).
+ */
+export async function requireProjectManager(tx: Tx, projectId: string): Promise<void> {
+  const ok = (await tx.execute<{ ok: boolean }>(sql`select app.is_project_manager(${projectId}) as ok`)).rows[0]?.ok;
+  if (!ok) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
+}
+
 /** Changes a row only if it is still at the version the person saw; otherwise says it changed elsewhere. */
 export async function expectUpdated(tx: Tx, rows: { version: number }[], table: string, id: string): Promise<number> {
   if (rows[0]) return rows[0].version;

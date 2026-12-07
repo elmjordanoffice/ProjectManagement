@@ -28,9 +28,11 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated, requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
+import { recordEvent } from '../living/actions';
 import { composeWords, confirmedFactCount, loadBrief, loadMilestones, milestonesOf, newEntryId } from '../plans/brief';
 import { mergeSectionEdit } from '../plans/edit';
-import { EXPORT_FORMATS, signExportLink } from '../plans/export';
+import { EXPORT_FORMATS } from '../exports/links';
+import { signExportLink } from '../plans/export';
 import { loadSnapshot, saveBaseline } from './plan';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -159,13 +161,14 @@ type VersionFacts = {
   status: 'draft' | 'approved' | 'superseded';
   version: number;
   content: unknown;
+  run_id: string | null;
   run_status: string | null;
 };
 
 async function versionFacts(tx: Tx, versionId: string): Promise<VersionFacts> {
   const row = (
     await tx.execute<VersionFacts>(
-      sql`select pv.id, pv.project_id, pv.document_id, d.kind, pv.status, pv.version, pv.content, r.status as run_status
+      sql`select pv.id, pv.project_id, pv.document_id, d.kind, pv.status, pv.version, pv.content, pv.run_id, r.status as run_status
           from plan_version pv join plan_document d on d.id = pv.document_id left join plan_run r on r.id = pv.run_id
           where pv.id = ${versionId}`,
     )
@@ -328,11 +331,13 @@ export const plansRouter = router({
             ).rows[0]!;
           }
           const draft = (
-            await tx.execute<{ id: string; run_status: string | null }>(
-              sql`select v.id, r.status as run_status from plan_version v left join plan_run r on r.id = v.run_id where v.document_id = ${doc.id} and v.status = 'draft'`,
+            await tx.execute<{ id: string; run_id: string | null; run_status: string | null }>(
+              sql`select v.id, v.run_id, r.status as run_status from plan_version v left join plan_run r on r.id = v.run_id
+                  where v.document_id = ${doc.id} and v.status = 'draft'`,
             )
           ).rows[0];
           if (isOpen(draft?.run_status)) throw bad('drafting');
+          if (draft?.run_id) await recordEvent(tx, { type: 'plan_run', id: draft.run_id }, 'superseded');
           const { content, summary } = store(composePlan(kind, brief, words, newEntryId), kind);
           const runId = ai.available
             ? (
@@ -444,6 +449,7 @@ export const plansRouter = router({
           if (r.code === '22023' && r.message === 'review_open') throw bad('reviewOpen');
           throw error;
         }
+        if (v.run_id) await recordEvent(tx, { type: 'plan_run', id: v.run_id }, 'approved');
         if (v.kind === 'schedule') {
           // The version is locked now, so this is the content being approved.
           const approved = (await tx.execute<{ content: unknown }>(sql`select content from plan_version where id = ${v.id}`)).rows[0]!;

@@ -210,6 +210,8 @@ describe('drafting a plan', () => {
     expect(seen).toEqual(['plan-draft-2026-12-06/schedule', 'brief']);
     expect(result.model).toBe(FIXTURE_MODEL);
     expect((result.output.content.sections.approach as TextSection).origin).toBe('deputy');
+    // One entry kept; the empty buffer is not an entry.
+    expect(result).toMatchObject({ kept: result.output.stats.entries, dropped: 0 });
   });
 });
 
@@ -232,6 +234,8 @@ describe('the second opinion', () => {
       settings,
     );
     expect(result.output.map((p) => p.weakness)).toEqual(['Weak 1', 'Weak 2', 'Weak 3', 'Weak 4', 'Weak 5', 'Weak 6']);
+    // The empty point and the seventh are dropped, for the log of what Deputy did.
+    expect(result).toMatchObject({ kept: 6, dropped: 2 });
     expect(result.output[0]).toMatchObject({ usually: null, refs: [{ kind: 'finding', id: uuid(301) }] });
     expect(instruction).toContain('Section "included":\n- Build the patient portal [F1]');
     expect(instruction).toContain('- deliverables: deliverable without acceptance (Solution design document)');
@@ -361,6 +365,7 @@ describe('kickoff drafts', () => {
     expect(result.output).toMatchObject({ language: 'en', subject: 'Patient portal: kickoff', refs: [{ id: uuid(3) }] });
     // The brief numbers its facts F1 to F5, but those are references, not figures: 3 is in none of its text.
     expect(result.output.unverified).toEqual(['2027-01-05', '17', '3']);
+    expect(result).toMatchObject({ kept: 1, dropped: 0 });
   });
 
   it('drafts the outline slide by slide', async () => {
@@ -379,6 +384,7 @@ describe('kickoff drafts', () => {
       newId,
     );
     expect(result.output.slides).toHaveLength(1);
+    expect(result).toMatchObject({ kept: 1, dropped: 1 });
     expect(result.output.slides[0]).toMatchObject({ title: 'Why we are here', points: ['One place for patients'], refs: [{ id: uuid(1) }] });
     expect(result.output.unverified).toEqual([]);
   });

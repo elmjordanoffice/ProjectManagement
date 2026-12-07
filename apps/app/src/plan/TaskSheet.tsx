@@ -28,6 +28,8 @@ import {
 } from '../ui';
 import { CheckIcon, MagnifyingGlassIcon, PencilSimpleIcon, PlusIcon, TrashIcon, XIcon } from '../ui/icons';
 import { CommitmentSection } from '../commitments/CommitmentSection';
+import { AcceptanceBlock } from '../living/AcceptanceBlock';
+import { useManages } from '../living/data';
 import { usePlanActions, type Saved } from './actions';
 import { calendarOf, usePlan, type PlanLink, type PlanSnapshot, type PlanTask } from './data';
 import { dateTime, day, durationToFinish, linkCode, linkLabel, names, parseDay, parseDuration, parseLag, parsePercent } from './format';
@@ -237,6 +239,8 @@ function TaskSheet({ taskId, onClose }: { taskId: string; onClose: () => void })
   const snapshot = plan.data;
   const task = snapshot?.tasks.find((x) => x.id === taskId);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Delivery and acceptance are the managers' to record (docs/living-plans.md 6.1).
+  const manages = useManages();
 
   // Deleted by someone else while open: there is nothing left to show.
   useEffect(() => {
@@ -266,6 +270,14 @@ function TaskSheet({ taskId, onClose }: { taskId: string; onClose: () => void })
           <Divider />
         </>
       )}
+      {task.milestone && task.owedToPartyId && manages ? (
+        <>
+          <Section title={t.m.acceptance.title}>
+            <AcceptanceBlock taskId={task.id} />
+          </Section>
+          <Divider />
+        </>
+      ) : null}
       <WhenSection snapshot={snapshot} task={task} />
       <Divider />
       <PeopleSection snapshot={snapshot} task={task} />

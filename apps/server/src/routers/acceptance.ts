@@ -1,0 +1,412 @@
+/**
+ * Delivery and acceptance of a milestone owed to a party (docs/living-plans.md 6.1). The manager or
+ * co-manager records deliveries and answers received outside the app; only the project manager asks
+ * the client to answer in the app or counts a silent client as having accepted; the client's
+ * representative answers for their own party. An accepted delivery gets its payment request at once.
+ */
+import {
+  acceptanceActions,
+  isIsoDate,
+  RECORDED_EVIDENCE,
+  resolveFactLink,
+  reviewDue,
+  reviewState,
+  unansweredInTime,
+  type AcceptanceEvidence,
+  type AcceptanceStatus,
+} from '@almodeer/domain';
+import { sql, type Tx } from '@almodeer/db';
+import { TRPCError } from '@trpc/server';
+import { z } from 'zod';
+import { expectUpdated, requireManager, requireProjectManager } from '../access';
+import { orgProcedure, router } from '../trpc';
+import { citationsFor } from '../reading/shared';
+import { clauseOf, currentFacts, factById, linkFrom, projectCalendar, readRules, todayOf, toDueRule, type LiveFact } from '../living/load';
+import { composeFromAcceptance, instalmentClaimed, type ComposeOutcome } from '../living/payments';
+import { refreshLinks } from '../living/prepare';
+
+const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
+const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
+const rowInput = z.object({ id: z.uuid(), version: z.number().int() });
+
+type AcceptanceRow = {
+  id: string;
+  project_id: string;
+  task_id: string;
+  party_id: string;
+  round: number;
+  delivered_on: string;
+  review_rule_id: string | null;
+  review_due: string | null;
+  status: AcceptanceStatus;
+  shared_at: Date | null;
+  accepted_on: string | null;
+  evidence: AcceptanceEvidence | null;
+  evidence_note: string | null;
+  defects_on: string | null;
+  defects_note: string | null;
+  answered_by_name: string | null;
+  deemed_on: string | null;
+  deemed_fact_id: string | null;
+  deemed_fact_key: string | null;
+  deemed_fact_hash: string | null;
+  deemed_fact_label: string | null;
+  pay_fact_id: string | null;
+  pay_fact_key: string | null;
+  pay_fact_hash: string | null;
+  pay_fact_label: string | null;
+  version: number;
+};
+
+async function readAcceptance(tx: Tx, where: { id: string } | { taskId: string }): Promise<AcceptanceRow | undefined> {
+  const filter = 'id' in where ? sql`a.id = ${where.id}` : sql`a.task_id = ${where.taskId}`;
+  return (
+    await tx.execute<AcceptanceRow>(
+      sql`select a.id, a.project_id, a.task_id, a.party_id, a.round, a.delivered_on::text, a.review_rule_id, a.review_due::text, a.status, a.shared_at,
+                 a.accepted_on::text, a.evidence, a.evidence_note, a.defects_on::text, a.defects_note, u.name as answered_by_name, a.deemed_on::text,
+                 a.deemed_fact_id, a.deemed_fact_key, a.deemed_fact_hash, a.deemed_fact_label,
+                 a.pay_fact_id, a.pay_fact_key, a.pay_fact_hash, a.pay_fact_label, a.version
+          from acceptance a left join app_user u on u.id = a.answered_by where ${filter}`,
+    )
+  ).rows[0];
+}
+
+async function mustRead(tx: Tx, id: string): Promise<AcceptanceRow> {
+  const row = await readAcceptance(tx, { id });
+  if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+  return row;
+}
+
+
+
+/** An active rule that runs from a delivery: the review window (clause 7.1 in the demo). */
+async function deliveryRule(tx: Tx, projectId: string, ruleId: string, facts: readonly LiveFact[]) {
+  const row = (await readRules(tx, projectId, ruleId))[0];
+  if (!row || row.status !== 'active' || row.mode !== 'on_event' || row.event_kind !== 'delivery' || row.offset_unit === 'hours') throw bad('invalid');
+  return toDueRule(row, facts);
+}
+
+/** The review window's last day, counted from the delivery on the project's calendar. */
+async function reviewEnds(tx: Tx, projectId: string, deliveredOn: string, ruleId: string | null, facts: readonly LiveFact[]): Promise<string | null> {
+  if (!ruleId) return null;
+  return reviewDue(deliveredOn, await deliveryRule(tx, projectId, ruleId, facts), await projectCalendar(tx, projectId));
+}
+
+/** After an acceptance: links pointed at the current facts, then the payment request composed. */
+async function afterAcceptance(tx: Tx, a: { id: string; project_id: string }): Promise<ComposeOutcome> {
+  const facts = await currentFacts(tx, a.project_id);
+  await refreshLinks(tx, a.project_id, facts);
+  return composeFromAcceptance(tx, a.id, facts);
+}
+
+export const acceptanceRouter = router({
+  /**
+   * The task sheet's Delivery and acceptance block: the delivery rules, the payment terms with their
+   * quotes, the delivery as it stands with what the person may do next, and its payment request.
+   */
+  forTask: orgProcedure.input(z.object({ taskId: z.uuid() })).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const task = (
+        await tx.execute<{ id: string; project_id: string; name: string; owed_to_party_id: string | null; party_name: string | null }>(
+          sql`select t.id, t.project_id, t.name, t.owed_to_party_id, pa.name as party_name
+              from plan_task t left join party pa on pa.id = t.owed_to_party_id where t.id = ${input.taskId}`,
+        )
+      ).rows[0];
+      if (!task) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      await requireManager(tx, task.project_id);
+      const isProjectManager = (await tx.execute<{ ok: boolean }>(sql`select app.is_project_manager(${task.project_id}) as ok`)).rows[0]?.ok ?? false;
+      const now = await todayOf(tx, task.project_id, ctx.config.ALMODEER_TODAY);
+      const facts = await currentFacts(tx, task.project_id);
+      const rules = (await readRules(tx, task.project_id))
+        .filter((r) => r.status === 'active' && r.mode === 'on_event' && r.event_kind === 'delivery' && r.offset_unit !== 'hours')
+        .map((r) => toDueRule(r, facts));
+      const terms = facts.filter((f) => f.kind === 'payment_term');
+      const termQuotes = await citationsFor(tx, 'contract_item', terms.map((t) => t.id));
+      const a = await readAcceptance(tx, { taskId: task.id });
+      let delivery = null;
+      if (a) {
+        const request = (
+          await tx.execute<{ id: string; sequence: number; status: string }>(
+            sql`select id, sequence, status from outgoing where acceptance_id = ${a.id} and status <> 'cancelled' order by created_at desc limit 1`,
+          )
+        ).rows[0];
+        const rule = a.review_rule_id ? rules.find((r) => r.id === a.review_rule_id) : undefined;
+        const silence = rule?.onSilence === 'deemed_accepted' && rule.silence ? resolveFactLink(rule.silence, facts) : null;
+        const silenceQuotes = silence?.fact ? ((await citationsFor(tx, 'contract_item', [silence.fact.id])).get(silence.fact.id) ?? []) : [];
+        const pay = linkFrom(a, 'pay');
+        delivery = {
+          id: a.id,
+          version: a.version,
+          round: a.round,
+          deliveredOn: a.delivered_on,
+          reviewRuleId: a.review_rule_id,
+          reviewDue: a.review_due,
+          reviewState: reviewState({ status: a.status, reviewDue: a.review_due }, now),
+          status: a.status,
+          shared: a.shared_at !== null,
+          acceptedOn: a.accepted_on,
+          evidence: a.evidence,
+          evidenceNote: a.evidence_note,
+          defectsOn: a.defects_on,
+          defectsNote: a.defects_note,
+          answeredBy: a.answered_by_name,
+          deemedOn: a.deemed_on,
+          instalment: pay ? { fact: pay, state: resolveFactLink(pay, facts).state } : null,
+          silence: silence?.fact ? { state: silence.state, clause: clauseOf(silence.fact), quotes: silenceQuotes } : null,
+          request: request ?? null,
+          actions: acceptanceActions(
+            {
+              status: a.status,
+              reviewDue: a.review_due,
+              shared: a.shared_at !== null,
+              frozen: request !== undefined && request.status !== 'draft',
+              silenceCounts: silence?.state === 'current',
+            },
+            now,
+            { manages: true, isProjectManager },
+          ),
+        };
+      }
+      return {
+        today: now,
+        task: { id: task.id, name: task.name, partyId: task.owed_to_party_id, partyName: task.party_name },
+        rules: rules.map((r) => ({ id: r.id, label: r.label, offset: r.offset, onSilence: r.onSilence, clause: r.clause })),
+        // Pre-set only when exactly one delivery rule applies; nothing else is picked for the manager.
+        presetRuleId: rules.length === 1 ? rules[0]!.id : null,
+        paymentTerms: terms.map((t) => ({ fact: t.link, clause: clauseOf(t), quotes: termQuotes.get(t.id) ?? [] })),
+        delivery,
+        isProjectManager,
+      };
+    }),
+  ),
+
+  /**
+   * Every delivery of the project with where it stands, for the Overview: the deliveries the client
+   * did not answer in time, and the accepted milestones still open in the Project plan, which the
+   * project manager may mark done. The managers only.
+   */
+  forProject: orgProcedure.input(z.object({ projectId: z.uuid() })).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await requireManager(tx, input.projectId);
+      const now = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      const rows = (
+        await tx.execute<{
+          id: string; task_id: string; task_name: string; task_done: boolean; party_name: string; round: number; status: AcceptanceStatus;
+          delivered_on: string; review_due: string | null; accepted_on: string | null; deemed_on: string | null; shared: boolean;
+          request_id: string | null; request_sequence: number | null; request_status: string | null;
+        }>(
+          sql`select a.id, a.task_id, t.name as task_name, t.status = 'done' as task_done, pa.name as party_name, a.round, a.status,
+                     a.delivered_on::text, a.review_due::text, a.accepted_on::text, a.deemed_on::text, a.shared_at is not null as shared,
+                     o.id as request_id, o.sequence as request_sequence, o.status::text as request_status
+              from acceptance a
+              join plan_task t on t.id = a.task_id
+              join party pa on pa.id = a.party_id
+              left join lateral (select id, sequence, status from outgoing where acceptance_id = a.id and status <> 'cancelled'
+                                 order by created_at desc limit 1) o on true
+              where a.project_id = ${input.projectId}
+              order by a.delivered_on, a.id`,
+        )
+      ).rows;
+      const deliveries = rows.map((r) => ({
+        id: r.id,
+        task: { id: r.task_id, name: r.task_name, done: r.task_done },
+        partyName: r.party_name,
+        round: r.round,
+        status: r.status,
+        deliveredOn: r.delivered_on,
+        reviewDue: r.review_due,
+        reviewState: reviewState({ status: r.status, reviewDue: r.review_due }, now),
+        shared: r.shared,
+        acceptedOn: r.accepted_on,
+        deemedOn: r.deemed_on,
+        request: r.request_id ? { id: r.request_id, sequence: r.request_sequence!, status: r.request_status! } : null,
+      }));
+      return {
+        today: now,
+        deliveries,
+        unansweredInTime: unansweredInTime(deliveries, now),
+        // "Mark Solution design accepted as done": the plan stays the project manager's own edit.
+        acceptedStillOpen: deliveries.filter((d) => (d.status === 'accepted' || d.status === 'deemed') && !d.task.done).map((d) => d.task),
+      };
+    }),
+  ),
+
+  /**
+   * Records a delivery of a milestone owed to a party, on a day that has come. Code computes when the
+   * review ends. The instalment it releases must not be claimed already, by another delivery or by a
+   * payment request for an event.
+   */
+  deliver: orgProcedure
+    .input(z.object({ taskId: z.uuid(), deliveredOn: isoDate, reviewRuleId: z.uuid().nullable(), payFactId: z.uuid().nullable() }))
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        const task = (
+          await tx.execute<{ project_id: string; owed_to_party_id: string | null }>(sql`select project_id, owed_to_party_id from plan_task where id = ${input.taskId}`)
+        ).rows[0];
+        if (!task) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+        await requireManager(tx, task.project_id);
+        // A milestone owed to nobody has no one to accept it.
+        if (!task.owed_to_party_id) throw bad('notOwedToParty');
+        // A delivery that has not happened would start a review window and, later, a payment request.
+        if (input.deliveredOn > (await todayOf(tx, task.project_id, ctx.config.ALMODEER_TODAY))) throw bad('dateInFuture');
+        const facts = await currentFacts(tx, task.project_id);
+        const pay = input.payFactId ? factById(facts, input.payFactId, ['payment_term']).link : null;
+        if (pay && (await instalmentClaimed(tx, task.project_id, pay, null))) throw new TRPCError({ code: 'CONFLICT', message: 'instalmentClaimed' });
+        const due = await reviewEnds(tx, task.project_id, input.deliveredOn, input.reviewRuleId, facts);
+        const row = (
+          await tx.execute<{ id: string; version: number }>(sql`
+            insert into acceptance (id, org_id, project_id, task_id, party_id, delivered_on, review_rule_id, review_due,
+              pay_fact_id, pay_fact_key, pay_fact_hash, pay_fact_label, recorded_by)
+            values (app.uuidv7(), app.org_id(), ${task.project_id}, ${input.taskId}, ${task.owed_to_party_id}, ${input.deliveredOn}::date,
+              ${input.reviewRuleId}::uuid, ${due}::date, ${pay?.id ?? null}::uuid, ${pay?.key ?? null}, ${pay?.hash ?? null}, ${pay?.label ?? null},
+              app.user_id())
+            returning id, version`)
+        ).rows[0]!;
+        return { id: row.id, version: row.version, reviewDue: due };
+      }),
+    ),
+
+  /**
+   * The work delivered again after defects: the next round, waiting for an answer, with its own review
+   * window. It is delivered after the defects were listed, and no later than today.
+   */
+  deliverAgain: orgProcedure.input(rowInput.extend({ deliveredOn: isoDate })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const a = await mustRead(tx, input.id);
+      await requireManager(tx, a.project_id);
+      if (a.status !== 'defects') throw bad('noLongerValid');
+      const now = await todayOf(tx, a.project_id, ctx.config.ALMODEER_TODAY);
+      if (input.deliveredOn > now) throw bad('dateInFuture');
+      if (a.defects_on !== null && input.deliveredOn < a.defects_on) throw bad('beforeDefects');
+      const due = await reviewEnds(tx, a.project_id, input.deliveredOn, a.review_rule_id, await currentFacts(tx, a.project_id));
+      const rows = (
+        await tx.execute<{ version: number }>(sql`
+          update acceptance set round = round + 1, status = 'delivered', delivered_on = ${input.deliveredOn}::date, review_due = ${due}::date,
+            updated_at = now(), version = version + 1
+          where id = ${a.id} and version = ${input.version} returning version`)
+      ).rows;
+      return { version: await expectUpdated(tx, rows, 'acceptance', a.id), reviewDue: due };
+    }),
+  ),
+
+  /**
+   * An answer received outside the app: an acceptance with its evidence, or defects with a note.
+   * An acceptance composes the payment request at once.
+   */
+  record: orgProcedure
+    .input(
+      rowInput.extend({
+        answer: z.discriminatedUnion('kind', [
+          z.object({ kind: z.literal('accepted'), on: isoDate, evidence: z.enum(RECORDED_EVIDENCE), note: z.string().trim().max(500).nullable() }),
+          z.object({ kind: z.literal('defects'), on: isoDate, note: z.string().trim().max(2000).nullable() }),
+        ]),
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        const a = await mustRead(tx, input.id);
+        await requireManager(tx, a.project_id);
+        if (a.status !== 'delivered') throw bad('alreadyAnswered');
+        const now = await todayOf(tx, a.project_id, ctx.config.ALMODEER_TODAY);
+        if (input.answer.on > now) throw bad('dateInFuture');
+        // An answer comes after the delivery it answers.
+        if (input.answer.on < a.delivered_on) throw bad('beforeDelivery');
+        const change =
+          input.answer.kind === 'accepted'
+            ? sql`status = 'accepted', accepted_on = ${input.answer.on}::date, evidence = ${input.answer.evidence}::acceptance_evidence,
+                  evidence_note = ${input.answer.note || null}`
+            : sql`status = 'defects', defects_on = ${input.answer.on}::date, defects_note = ${input.answer.note || null}`;
+        const rows = (
+          await tx.execute<{ version: number }>(sql`update acceptance set ${change}, updated_at = now(), version = version + 1
+                                                    where id = ${a.id} and version = ${input.version} and status = 'delivered' returning version`)
+        ).rows;
+        const version = await expectUpdated(tx, rows, 'acceptance', a.id);
+        const payment = input.answer.kind === 'accepted' ? await afterAcceptance(tx, a) : null;
+        return { version, payment };
+      }),
+    ),
+
+  /** The project manager asks the client to answer in the app. Until then the client sees nothing. */
+  share: orgProcedure.input(rowInput).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const a = await mustRead(tx, input.id);
+      await requireProjectManager(tx, a.project_id);
+      const version = (await tx.execute<{ v: number }>(sql`select app.share_acceptance(${a.id}, ${input.version}) as v`)).rows[0]!.v;
+      return { version };
+    }),
+  ),
+
+  /**
+   * The project manager counts a silent client as having accepted, under the clause that says so,
+   * on a date after the review ended and no later than today. Code never picks the day.
+   */
+  countAsAccepted: orgProcedure.input(rowInput.extend({ deemedOn: isoDate })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const a = await mustRead(tx, input.id);
+      await requireProjectManager(tx, a.project_id);
+      const facts = await currentFacts(tx, a.project_id);
+      const rule = a.review_rule_id ? (await readRules(tx, a.project_id, a.review_rule_id))[0] : undefined;
+      const silence = rule ? linkFrom(rule, 'silence') : null;
+      // The clause must still say what it said when the rule was confirmed.
+      if (silence && resolveFactLink(silence, facts).state !== 'current') throw bad('evidenceChanged');
+      const now = await todayOf(tx, a.project_id, ctx.config.ALMODEER_TODAY);
+      if (input.deemedOn > now) throw bad('dateInFuture');
+      const version = (
+        await tx.execute<{ v: number }>(sql`select app.record_deemed_acceptance(${a.id}, ${input.version}, ${input.deemedOn}::date, ${now}::date) as v`)
+      ).rows[0]!.v;
+      return { version, payment: await afterAcceptance(tx, a) };
+    }),
+  ),
+
+  /** Removes a delivery recorded in error, before it is accepted. The project manager only. */
+  remove: orgProcedure.input(rowInput).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const a = await mustRead(tx, input.id);
+      await requireProjectManager(tx, a.project_id);
+      if (a.status !== 'delivered' && a.status !== 'defects') throw bad('alreadyAnswered');
+      const rows = (
+        await tx.execute<{ id: string }>(sql`delete from acceptance where id = ${a.id} and version = ${input.version} and status in ('delivered', 'defects') returning id`)
+      ).rows;
+      if (rows.length === 0) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
+      return { ok: true };
+    }),
+  ),
+
+  /** For the client's representative: the deliveries they were asked about that wait for their answer. */
+  waiting: orgProcedure.input(z.object({ projectId: z.uuid() })).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const rows = (
+        await tx.execute<{ id: string; task_id: string; task_name: string; round: number; delivered_on: string; review_due: string | null; version: number }>(
+          sql`select id, task_id, task_name, round, delivered_on::text, review_due::text, version
+              from app.my_party_acceptances(${input.projectId}) where status = 'delivered'`,
+        )
+      ).rows;
+      return rows.map((r) => ({ id: r.id, taskId: r.task_id, taskName: r.task_name, round: r.round, deliveredOn: r.delivered_on, reviewDue: r.review_due, version: r.version }));
+    }),
+  ),
+
+  /**
+   * The client's representative accepts or lists defects, dated with the project's today. It records
+   * their answer and nothing else. A note with an acceptance is kept as its evidence note, which holds
+   * 500 characters; a list of defects holds 2,000.
+   */
+  answer: orgProcedure
+    .input(
+      rowInput
+        .extend({ projectId: z.uuid(), accept: z.boolean(), note: z.string().trim().max(2000).nullable() })
+        .refine((v) => !v.accept || (v.note ?? '').length <= 500, { path: ['note'], message: 'Too long for an acceptance (500 characters)' }),
+    )
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        // The day is the project's the delivery belongs to: the delivery must be one the caller was
+        // asked about in that project. Any other delivery gets no date, and the database refuses it
+        // for the reason that applies (not shared, not theirs, already answered).
+        const mine = (await tx.execute(sql`select 1 from app.my_party_acceptances(${input.projectId}) where id = ${input.id}`)).rows.length > 0;
+        const now = mine ? await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY) : null;
+        const version = (
+          await tx.execute<{ v: number }>(sql`select app.answer_acceptance(${input.id}, ${input.version}, ${input.accept}, ${input.note}, ${now}::date) as v`)
+        ).rows[0]!.v;
+        return { version };
+      }),
+    ),
+});

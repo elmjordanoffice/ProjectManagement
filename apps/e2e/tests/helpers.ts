@@ -1,3 +1,5 @@
+import { inflateRawSync } from 'node:zlib';
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
 export const USERS = {
@@ -10,11 +12,34 @@ export const USERS = {
   rami: { email: 'rami@bayan-hosting.example', name: 'Rami Aoun' },
 } as const;
 
+/** Signs in through the development endpoint on a request context; a page's request context shares its cookies with the page. */
+async function signInRequest(request: APIRequestContext, email: string): Promise<void> {
+  const res = await request.post('/api/auth/dev/sign-in', { data: { email } });
+  expect(res.ok()).toBe(true);
+}
+
 /** Signs in through the development endpoint (cookies land in the page's context) and opens a path. */
 export async function signInAs(page: Page, email: string, path: string | null = '/'): Promise<void> {
-  const res = await page.request.post('/api/auth/dev/sign-in', { data: { email } });
-  expect(res.ok()).toBe(true);
+  await signInRequest(page.request, email);
   if (path !== null) await page.goto(path);
+}
+
+/**
+ * Automated accessibility checks (the WCAG 2.2 AA rules in axe) on the page as it stands: no serious
+ * or critical violation. Sheets fade in over a moment, and a page can be visible before that ends;
+ * text caught mid-fade reads as low contrast, so axe waits until every animation that ends has ended
+ * (a spinner turns for as long as it shows).
+ */
+export async function expectAccessible(page: Page): Promise<void> {
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
+  // A sheet takes the dialog role, and holds focus, in the render after its fade ends; until then it is a sheet on its way in.
+  await page.waitForFunction(() => {
+    const top = [...document.querySelectorAll('[aria-modal="true"]')].at(-1);
+    return !top || top.getAttribute('role') === 'dialog';
+  });
+  const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  const serious = result.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(' | ')}`)).toEqual([]);
 }
 
 /** Sets the language and appearance before the app starts, as a returning person would have them. */
@@ -41,13 +66,17 @@ export const DEMO = {
 
 type ReadingState = { canManage: boolean; run: { status: string } | null; counts: { proposed: number } | null };
 
+/** A tRPC query or mutation over plain HTTP, in the demo organisation. */
+function call(request: APIRequestContext, procedure: string, input: unknown, kind: 'query' | 'mutation') {
+  const headers = { 'x-almodeer-org': DEMO.org };
+  return kind === 'query'
+    ? request.get(`/trpc/${procedure}?input=${encodeURIComponent(JSON.stringify({ json: input }))}`, { headers })
+    : request.post(`/trpc/${procedure}`, { data: { json: input }, headers });
+}
+
 /** Calls a tRPC query or mutation over plain HTTP, as the person signed in on this request context. */
 export async function trpc<T>(request: APIRequestContext, procedure: string, input: unknown, kind: 'query' | 'mutation'): Promise<T> {
-  const headers = { 'x-almodeer-org': DEMO.org };
-  const res =
-    kind === 'query'
-      ? await request.get(`/trpc/${procedure}?input=${encodeURIComponent(JSON.stringify({ json: input }))}`, { headers })
-      : await request.post(`/trpc/${procedure}`, { data: { json: input }, headers });
+  const res = await call(request, procedure, input, kind);
   expect(res.ok(), `${procedure}: ${res.status()}`).toBe(true);
   return ((await res.json()) as { result: { data: { json: T } } }).result.data.json;
 }
@@ -95,6 +124,17 @@ export async function settleDocuments(request: APIRequestContext): Promise<void>
   for (const q of questions.filter((x) => x.status === 'open')) {
     await trpc(request, 'reading.setQuestion', { questionId: q.id, version: q.version, status: 'dismissed' }, 'mutation');
   }
+}
+
+/** The reading's issues about the testing release's two dates and the two reporting rhythms (fixtures/demo-reading.ts). */
+export const CONTRACT_ISSUES = { release: 'Two dates for the testing release', rhythms: 'Two reporting rhythms' } as const;
+
+/** Opens or settles an issue of the reading, found by its title, as the project manager does in the reading review. */
+export async function setIssue(request: APIRequestContext, title: string, status: 'open' | 'resolved', note?: string): Promise<void> {
+  type Finding = { id: string; version: number; title: string; status: string };
+  const issue = (await trpc<Finding[]>(request, 'reading.findings', { projectId: DEMO.project }, 'query')).find((f) => f.title === title)!;
+  if (issue.status === status) return;
+  await trpc(request, 'reading.setFinding', { findingId: issue.id, version: issue.version, status, ...(note ? { note } : {}) }, 'mutation');
 }
 
 export const PLAN_KINDS = ['charter', 'scope', 'schedule', 'stakeholders', 'responsibilities', 'risks', 'communication'] as const;
@@ -148,4 +188,324 @@ export async function prepareKickoff(request: APIRequestContext): Promise<void> 
     await trpc(request, 'kickoff.draft', { projectId: DEMO.project, kind: d.kind }, 'mutation');
   }
   await expect.poll(async () => (await state()).drafts.every((d) => settled(d.run) && d.draft), { timeout: 60_000, intervals: [500] }).toBe(true);
+}
+
+/** Calls a tRPC procedure that may be refused, and returns the HTTP status it answered with. */
+export async function trpcStatus(request: APIRequestContext, procedure: string, input: unknown, kind: 'query' | 'mutation'): Promise<number> {
+  return (await call(request, procedure, input, kind)).status();
+}
+
+/** Calls a tRPC procedure that should be refused, and returns the status and the message key it was refused with ("notAllowed"). */
+export async function trpcRefusal(request: APIRequestContext, procedure: string, input: unknown, kind: 'query' | 'mutation'): Promise<{ status: number; message: string | null }> {
+  const res = await call(request, procedure, input, kind);
+  if (res.ok()) return { status: res.status(), message: null };
+  const body = (await res.json()) as { error?: { json?: { message?: string } } };
+  return { status: res.status(), message: body.error?.json?.message ?? null };
+}
+
+/**
+ * The text of one file in a zip archive, such as word/document.xml in a Word document: found through
+ * the archive's central directory, then read after its local header, stored or deflated.
+ */
+export function zipEntry(archive: Buffer, name: string): string | null {
+  const end = archive.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  if (end < 0) return null;
+  const count = archive.readUInt16LE(end + 10);
+  let at = archive.readUInt32LE(end + 16);
+  for (let i = 0; i < count; i++) {
+    const method = archive.readUInt16LE(at + 10);
+    const size = archive.readUInt32LE(at + 20);
+    const nameLength = archive.readUInt16LE(at + 28);
+    const local = archive.readUInt32LE(at + 42);
+    if (archive.toString('utf8', at + 46, at + 46 + nameLength) === name) {
+      const start = local + 30 + archive.readUInt16LE(local + 26) + archive.readUInt16LE(local + 28);
+      const data = archive.subarray(start, start + size);
+      return (method === 8 ? inflateRawSync(data) : data).toString('utf8');
+    }
+    at += 46 + nameLength + archive.readUInt16LE(at + 30) + archive.readUInt16LE(at + 32);
+  }
+  return null;
+}
+
+type CalendarRow = { label: string; fact: { id: string } | null; rule: { id: string; label: string } | null };
+type DatesState = {
+  setupConfirmed: boolean;
+  groups: Record<string, CalendarRow[]>;
+  instalments: { fact: { id: string; label: string }; requests: { id: string; status: string }[] }[];
+  offCalendar: { id: string; label: string }[];
+};
+type Fact = { id: string; kind: string; reviewStatus: string; fields: Record<string, unknown> };
+type ProposedRule = {
+  mode: string;
+  label: string;
+  owedBy: string;
+  source?: string;
+  fact?: { id: string } | null;
+  anchor?: { kind: 'fact'; link: { id: string } } | { kind: 'date'; on: string } | { kind: 'task_start' | 'task_finish'; taskId: string } | null;
+  offset?: unknown;
+  every?: unknown;
+  firstOn?: string | null;
+  untilOn?: string | null;
+  event?: string | null;
+  onSilence?: string;
+  silence?: { id: string } | null;
+  remindDays?: number;
+};
+type RuleChanges = Record<string, unknown>;
+
+const datesState = (request: APIRequestContext) => trpc<DatesState>(request, 'dates.view', { projectId: DEMO.project }, 'query');
+
+type PlanTask = { id: string; name: string; start: string; finish: string };
+
+/** The plan's tasks by name, with the days the schedule gives them, as the project manager reads them. */
+export async function planTasks(request: APIRequestContext): Promise<Map<string, PlanTask>> {
+  const plan = await trpc<{ tasks: PlanTask[] }>(request, 'plan.get', { projectId: DEMO.project }, 'query');
+  return new Map(plan.tasks.map((t) => [t.name, t]));
+}
+
+/**
+ * The reading reviewed and "About the contract" confirmed by the project manager from the candidates
+ * code found: the client, the fee of clause 8.1 with VAT as that clause states it, and the 45 days of
+ * clause 8.3. Each step is skipped once done.
+ */
+export async function setUpContract(request: APIRequestContext): Promise<void> {
+  await ensureReading(request);
+  await confirmFacts(request);
+  if ((await datesState(request)).setupConfirmed) return;
+  type Proposal = {
+    fees: { passageId: string; clause: string | null; quote: string; amount: string; currency: string }[];
+    vat: { passageId: string; clause: string | null; basis: string; quote: string }[];
+    clientParties: { id: string }[];
+    paymentPeriods: { fact: { id: string }; daysToPay: number | null }[];
+  };
+  const found = await trpc<Proposal>(request, 'contract.propose', { projectId: DEMO.project }, 'query');
+  const fee = found.fees.find((f) => f.clause === '8.1' && f.currency === 'SAR')!;
+  const vat = found.vat.find((v) => v.clause === '8.1')!;
+  await trpc(
+    request,
+    'contract.confirm',
+    {
+      projectId: DEMO.project,
+      clientPartyId: found.clientParties[0]!.id,
+      fee: { passageId: fee.passageId, quote: fee.quote, amount: fee.amount, currency: fee.currency },
+      vat: { basis: vat.basis, passageId: vat.passageId, quote: vat.quote },
+      payFactId: found.paymentPeriods.find((p) => p.daysToPay === 45)!.fact.id,
+    },
+    'mutation',
+  );
+}
+
+/** A proposed rule as the manager confirms it: links become fact ids; the rest as proposed, with the manager's changes. */
+function ruleInput(rule: ProposedRule, changes: RuleChanges = {}) {
+  const a = rule.anchor;
+  const anchor = !a ? null : a.kind === 'fact' ? { kind: 'fact', factId: a.link.id } : a.kind === 'date' ? { kind: 'date', on: a.on } : { kind: a.kind, taskId: a.taskId };
+  return {
+    mode: rule.mode,
+    label: rule.label,
+    owedBy: rule.owedBy,
+    source: rule.source ?? 'fact',
+    factId: rule.fact?.id ?? null,
+    anchor,
+    offset: rule.offset ?? null,
+    every: rule.every ?? null,
+    firstOn: rule.firstOn ?? null,
+    untilOn: rule.untilOn ?? null,
+    event: rule.event ?? null,
+    onSilence: rule.onSilence ?? 'nothing',
+    silenceFactId: rule.silence?.id ?? null,
+    remindDays: rule.remindDays ?? 5,
+    ...changes,
+  };
+}
+
+/** The sentence of clause 10.1 a rule from a clause keeps as its quote. */
+export const CHANGE_QUOTE = 'The Supplier shall assess its effect on scope, schedule and fees within ten (10) working days.';
+
+/**
+ * The rules of journey J1 (docs/living-plans.md 4.6), confirmed through the API for every fact still
+ * without one, as the project manager confirms what code proposes: the parts code could not read are
+ * filled in as the journey fills them, and the deliverables the contract gives no date follow the
+ * plan tasks that make them.
+ */
+export async function confirmDates(request: APIRequestContext): Promise<void> {
+  const state = await datesState(request);
+  const waiting = new Set(state.groups.needs_a_date!.filter((r) => r.fact && !r.rule).map((r) => r.fact!.id));
+  const facts = (await trpc<Fact[]>(request, 'reading.items', { projectId: DEMO.project }, 'query')).filter((f) => f.reviewStatus === 'confirmed' || f.reviewStatus === 'corrected');
+  const fact = (kind: string, words: string) => facts.find((f) => f.kind === kind && JSON.stringify(f.fields).includes(words))!;
+  const tasks = await planTasks(request);
+  const deemed = fact('acceptance_criterion', 'deemed accepted');
+  const proposed: [string, string, RuleChanges][] = [
+    ['obligation', 'Name a project sponsor', {}],
+    ['obligation', 'test environments', {}],
+    ['deliverable', 'Solution design document', {}],
+    ['deliverable', 'Release for user acceptance testing', {}],
+    // "Testing starts" names no fact exactly, so the manager picks the plan's testing task.
+    ['obligation', 'anonymised test data', { anchor: { kind: 'task_start', taskId: tasks.get('User acceptance testing')!.id } }],
+    ['obligation', 'written progress report', { firstOn: '2027-03-11' }],
+    ['obligation', 'steering committee', { firstOn: '2027-03-31' }],
+    // Clause 7.3 is picked by the manager from the confirmed acceptance criteria: nothing picks it for them.
+    ['obligation', 'Review each deliverable', { onSilence: 'deemed_accepted', silenceFactId: deemed.id }],
+    ['obligation', 'personal data breach', {}],
+    ['obligation', 'confidential information', {}],
+  ];
+  for (const [kind, words, changes] of proposed) {
+    const f = fact(kind, words);
+    if (!waiting.has(f.id)) continue;
+    const p = await trpc<{ proposal: { rule: ProposedRule } }>(request, 'dates.propose', { projectId: DEMO.project, factId: f.id }, 'query');
+    await trpc(request, 'dates.save', { projectId: DEMO.project, rule: ruleInput(p.proposal.rule, changes) }, 'mutation');
+  }
+  for (const [words, task] of FOLLOW_TASKS) {
+    const f = fact('deliverable', words);
+    if (!waiting.has(f.id)) continue;
+    const rule = { mode: 'once', label: words, owedBy: 'supplier', source: 'fact', fact: { id: f.id }, anchor: { kind: 'task_finish', taskId: tasks.get(task)!.id }, offset: { n: 0, unit: 'calendar_days', direction: 'after' } } as const;
+    await trpc(request, 'dates.save', { projectId: DEMO.project, rule: ruleInput(rule) }, 'mutation');
+  }
+  // Clause 10.1 has no fact behind it: its sentence is stored as a verified quote.
+  if (!Object.values(state.groups).some((rows) => rows.some((r) => r.rule?.label === 'Assess a requested change'))) {
+    const doc = await trpc<{ passages: { id: string; clauseRef: string | null }[] }>(request, 'projects.document', { documentId: DEMO.contract }, 'query');
+    const passageId = doc.passages.find((p) => p.clauseRef === '10.1')!.id;
+    const read = await trpc<{ quote: string; reading: { proposal: { offset: unknown } } }>(request, 'dates.fromClause', { projectId: DEMO.project, passageId, quote: CHANGE_QUOTE }, 'query');
+    const rule = { mode: 'on_event', label: 'Assess a requested change', owedBy: 'supplier', source: 'clause', offset: read.reading.proposal.offset, event: 'request' } as const;
+    await trpc(request, 'dates.save', { projectId: DEMO.project, rule: ruleInput(rule), citation: { passageId, quote: read.quote } }, 'mutation');
+  }
+}
+
+/** The deliverables the contract gives no date, and the plan task each one follows, from its finish. */
+export const FOLLOW_TASKS = [
+  ['Production release', 'Go-live'],
+  ['Training materials', 'Prepare the training materials'],
+  ['Operations handbook', 'Write the operations handbook'],
+] as const;
+
+type Delivery = { id: string; version: number; status: string; shared: boolean; actions: { share: boolean } };
+type ForTask = { rules: { id: string; clause: string | null }[]; delivery: Delivery | null };
+
+/**
+ * A plan task's delivery as the manager records it: delivered on the day given, reviewed under
+ * clause 7.1, releasing the instalment given or none. A delivery already recorded for the task is kept
+ * as it is. Tasks are found by name: the database keeps no keys for them.
+ */
+export async function recordDelivery(request: APIRequestContext, task: string, on: string, payFactId: string | null): Promise<Delivery> {
+  const taskId = (await planTasks(request)).get(task)!.id;
+  const forTask = () => trpc<ForTask>(request, 'acceptance.forTask', { taskId }, 'query');
+  const before = await forTask();
+  if (before.delivery) return before.delivery;
+  const reviewRuleId = before.rules.find((r) => r.clause === '7.1')!.id;
+  await trpc(request, 'acceptance.deliver', { taskId, deliveredOn: on, reviewRuleId, payFactId }, 'mutation');
+  return (await forTask()).delivery!;
+}
+
+type OutgoingListRow = { id: string; sequence: number; status: string; outcome: string | null; version: number };
+
+/** The documents that leave the project, as the managers list them. */
+export function outgoingList(request: APIRequestContext): Promise<OutgoingListRow[]> {
+  return trpc<OutgoingListRow[]>(request, 'outgoing.list', { projectId: DEMO.project, view: 'outgoing' }, 'query');
+}
+
+/** The instalment of clause 8.2 that the solution design's acceptance releases, and the milestone it is delivered on. */
+const DESIGN_SHARE = 'Acceptance of the solution design document';
+export const DESIGN_ACCEPTED = 'Solution design accepted';
+
+/**
+ * The one instalment event of the demo that has happened by 10 March 2027: the agreement was signed on
+ * the Start Date (clause 3.1). Go-live is due by 31 August 2027 (clause 4.4) and the warranty ends twelve
+ * months after it, so a request for either would record a day that has not come.
+ */
+const SIGNATURE = { label: 'Signature', on: '2027-01-10', note: 'The agreement was signed.' } as const;
+
+type Instalment = DatesState['instalments'][number];
+const instalment = async (request: APIRequestContext, label: string): Promise<Instalment> => (await datesState(request)).instalments.find((i) => i.fact.label === label)!;
+const liveRequest = (i: Instalment) => i.requests.find((r) => r.status !== 'cancelled');
+
+/**
+ * The first half of journey J2 through the API: the solution design delivered on 10 March 2027 under
+ * clause 7.1, releasing the instalment of clause 8.2, and the client asked to answer in Almodeer. It is
+ * the one delivery the demo's story has by that day; until the client answers, it waits for them.
+ */
+export async function prepareWaitingDesign(request: APIRequestContext): Promise<void> {
+  await setUpContract(request);
+  await confirmDates(request);
+  const delivery = await recordDelivery(request, DESIGN_ACCEPTED, '2027-03-10', (await instalment(request, DESIGN_SHARE)).fact.id);
+  if (delivery.actions.share) await trpc(request, 'acceptance.share', { id: delivery.id, version: delivery.version }, 'mutation');
+}
+
+/**
+ * Journey J2 through the API, for a run that starts from the seeded demo: the solution design
+ * delivered and the client asked (prepareWaitingDesign), the client accepting it in Almodeer, and the
+ * payment request it releases composed in English, approved and marked as sent that day, with the
+ * invoice received that day and shared with the team. Each step is skipped once done, so after the
+ * journeys the request is left as J2 left it. Returns the request's id.
+ */
+export async function prepareSentRequest(request: APIRequestContext): Promise<string> {
+  let share = await instalment(request, DESIGN_SHARE);
+  if (!liveRequest(share)) {
+    await prepareWaitingDesign(request);
+    // The client representative answers as themselves; the project manager is signed in again after.
+    await signInRequest(request, USERS.salma.email);
+    type Waiting = { id: string; taskName: string; version: number };
+    const asked = (await trpc<Waiting[]>(request, 'acceptance.waiting', { projectId: DEMO.project }, 'query')).find((w) => w.taskName === DESIGN_ACCEPTED);
+    if (asked) await trpc(request, 'acceptance.answer', { id: asked.id, version: asked.version, projectId: DEMO.project, accept: true, note: 'Thank you.' }, 'mutation');
+    await signInRequest(request, USERS.layla.email);
+    // The project manager's next visit composes the request, as opening the Overview does, in the
+    // language of their account, which the last screen they opened may have left in Arabic.
+    await setLanguage(request, 'en');
+    await trpc(request, 'dates.prepare', { projectId: DEMO.project }, 'mutation');
+    share = await instalment(request, DESIGN_SHARE);
+  }
+  const id = liveRequest(share)!.id;
+  let row = (await outgoingList(request)).find((r) => r.id === id)!;
+  if (row.status === 'draft') row = { ...row, status: 'approved', version: (await trpc<{ version: number }>(request, 'outgoing.approve', { id, version: row.version }, 'mutation')).version };
+  if (row.status === 'approved') {
+    await trpc(request, 'outgoing.markSent', { id, version: row.version, sentOn: '2027-03-10', share: ['team'], invoiceReceivedOn: '2027-03-10' }, 'mutation');
+  }
+  return id;
+}
+
+/**
+ * The payment request for the signature instalment, in the state asked for: prepared by the project
+ * manager in English with the day the agreement was signed, then approved, reopened as a draft or
+ * marked as sent (with no invoice received yet) to reach it. A sent request keeps its status, so once
+ * it is sent it is never a draft or approved again. Returns the request's id.
+ */
+export async function signatureRequest(request: APIRequestContext, state: 'draft' | 'approved' | 'sent'): Promise<string> {
+  await setUpContract(request);
+  const signature = await instalment(request, SIGNATURE.label);
+  let id = liveRequest(signature)?.id;
+  if (!id) {
+    // A request is written in the language of its composer's account, which the last screen opened may have left in Arabic.
+    await setLanguage(request, 'en');
+    const made = await trpc<{ ok: true; id: string } | { ok: false; problem: string }>(
+      request,
+      'payments.fromEvent',
+      { projectId: DEMO.project, payFactId: signature.fact.id, on: SIGNATURE.on, note: SIGNATURE.note },
+      'mutation',
+    );
+    if (!made.ok) throw new Error(made.problem);
+    id = made.id;
+  }
+  const row = () => outgoingList(request).then((rows) => rows.find((r) => r.id === id)!);
+  let now = await row();
+  if (now.status === 'sent' && state !== 'sent') throw new Error(`The signature's payment request is sent already; it cannot be ${state} again.`);
+  if (now.status === 'approved' && state === 'draft') await trpc(request, 'outgoing.reopen', { id, version: now.version }, 'mutation');
+  if (now.status === 'draft' && state !== 'draft') await trpc(request, 'outgoing.approve', { id, version: now.version }, 'mutation');
+  now = await row();
+  if (now.status === 'approved' && state === 'sent') await trpc(request, 'outgoing.markSent', { id, version: now.version, sentOn: '2027-03-10', share: [] }, 'mutation');
+  return id;
+}
+
+/**
+ * The contract's dates and money in a state every screen of them can show (docs/living-plans.md
+ * 4 to 7), whatever the journeys left: the reading reviewed, "About the contract" confirmed, the J1
+ * rules, and the solution design's payment request sent as in J2. The reading's two issues about the
+ * release dates and the reporting rhythms are open, as J1 shows them (section 4.6), so the release
+ * shows both its dates and the two rhythms carry their notice. The signature's payment request is put
+ * in the state each screen needs by `signatureRequest`. Each step is skipped once done.
+ */
+export async function prepareContractWork(request: APIRequestContext) {
+  await setUpContract(request);
+  await confirmDates(request);
+  const sent = await prepareSentRequest(request);
+  await setIssue(request, CONTRACT_ISSUES.release, 'open');
+  await setIssue(request, CONTRACT_ISSUES.rhythms, 'open');
+  return { sent };
 }

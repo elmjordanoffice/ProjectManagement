@@ -1,0 +1,341 @@
+/**
+ * Payment requests, composed entirely by code (docs/living-plans.md 6.2 and 6.3): the confirmed
+ * fee, the instalment the manager picked, the VAT basis and the payment period, with the citations
+ * they rest on. The document holds citation ids, never the quotes' words. The database computes
+ * the amount again when the project manager approves (app.approve_outgoing).
+ */
+import {
+  composePaymentRequest,
+  dueUnitFromQuote,
+  resolveFactLink,
+  type AcceptanceEvidence,
+  type ComposeProblem,
+  type FactLink,
+  type OutgoingContent,
+} from '@almodeer/domain';
+import { sql, type Tx } from '@almodeer/db';
+import { linkFrom, type LiveFact } from './load';
+
+/**
+ * Why a payment request cannot be composed now, beyond the instalment's own problems:
+ * - no_setup: "About the contract" is not confirmed;
+ * - instalment_changed: the instalment's fact changed or is gone since it was picked;
+ * - payment_period_changed: the payment term confirmed in "About the contract" changed or is gone;
+ * - payment_period_unclear: its quote does not say plainly how its days are counted;
+ * - duplicate: another delivery or another live payment request already claims the instalment.
+ */
+export type PaymentProblem = ComposeProblem | 'no_setup' | 'instalment_changed' | 'payment_period_changed' | 'payment_period_unclear' | 'duplicate';
+
+export type ComposeOutcome = { ok: true; id: string | null } | { ok: false; problem: PaymentProblem };
+
+export type SetupRow = {
+  id: string;
+  client_party_id: string;
+  fee_minor: string | null;
+  currency: string | null;
+  minor_digits: number | null;
+  vat_basis: 'excluded' | 'included' | 'not_stated' | null;
+  fee_citation_id: string | null;
+  vat_citation_id: string | null;
+  pay_fact_id: string | null;
+  pay_fact_key: string | null;
+  pay_fact_hash: string | null;
+  pay_fact_label: string | null;
+  confirmed_by: string;
+  version: number;
+};
+
+export async function readSetup(tx: Tx, projectId: string): Promise<SetupRow | undefined> {
+  return (
+    await tx.execute<SetupRow>(
+      sql`select id, client_party_id, fee_minor::text, currency, minor_digits, vat_basis, fee_citation_id, vat_citation_id,
+                 pay_fact_id, pay_fact_key, pay_fact_hash, pay_fact_label, confirmed_by, version
+          from contract_setup where project_id = ${projectId}`,
+    )
+  ).rows[0];
+}
+
+/** The quotes of a fact, by the id a link keeps, at most the four a document may cite. */
+async function quotesOf(tx: Tx, factId: string): Promise<{ id: string; quote: string }[]> {
+  return (
+    await tx.execute<{ id: string; quote: string }>(
+      sql`select c.id, c.quote from citation c join passage p on p.id = c.passage_id
+          where c.subject_type = 'contract_item' and c.subject_id = ${factId} order by p.ordinal, c.start_offset, c.id limit 4`,
+    )
+  ).rows;
+}
+
+/** The language a person reads in: a document they compose is written in it. */
+export async function myLanguage(tx: Tx): Promise<'en' | 'ar'> {
+  return (await tx.execute<{ locale: 'en' | 'ar' }>(sql`select locale from app_user where id = app.user_id()`)).rows[0]?.locale ?? 'en';
+}
+
+/**
+ * How the payment period's days are counted, read from the quotes of the payment term: calendar
+ * days unless a quote says working days. Null when no quote says plainly, or two disagree.
+ */
+export function dueUnitOf(quotes: readonly string[], days: number): 'calendar_days' | 'working_days' | null {
+  const units = new Set(quotes.map((q) => dueUnitFromQuote(q, days)).filter((u) => u !== null));
+  return units.size === 1 ? [...units][0]! : null;
+}
+
+/** A fact a link points to, when it is the same fact, unchanged, under the same id: what composing rests on. */
+function exactly(link: FactLink | null, facts: readonly LiveFact[]): LiveFact | null {
+  if (!link) return null;
+  const { state, fact } = resolveFactLink(link, facts);
+  return state === 'current' && fact?.id === link.id ? fact : null;
+}
+
+/**
+ * Whether an instalment is already claimed, other than by the delivery named: picked by another
+ * delivery, or claimed by a live payment request that is not that delivery's. The client is never
+ * asked to pay one instalment twice; the database refuses it too (app.check_instalment_claim).
+ */
+export async function instalmentClaimed(tx: Tx, projectId: string, link: Pick<FactLink, 'id' | 'key'>, acceptanceId: string | null): Promise<boolean> {
+  const rows = (
+    await tx.execute(sql`
+      select 1 from acceptance a
+      where a.project_id = ${projectId} and (a.pay_fact_key = ${link.key} or a.pay_fact_id = ${link.id}) and a.id is distinct from ${acceptanceId}::uuid
+      union all
+      select 1 from outgoing o
+      where o.project_id = ${projectId} and o.kind = 'payment_request' and o.status <> 'cancelled'
+        and (o.trigger_fact_key = ${link.key} or o.trigger_fact_id = ${link.id})
+        and (${acceptanceId}::uuid is null or o.acceptance_id is distinct from ${acceptanceId}::uuid)
+      limit 1`)
+  ).rows;
+  return rows.length > 0;
+}
+
+interface Trigger {
+  milestone: OutgoingContent['milestone'];
+  acceptance: OutgoingContent['acceptance'];
+  event: OutgoingContent['event'];
+}
+
+/** Composes the content from the confirmed contract basics and the instalment, as they stand now. */
+async function compose(
+  tx: Tx,
+  facts: readonly LiveFact[],
+  setup: SetupRow | undefined,
+  instalment: LiveFact,
+  trigger: Trigger,
+  options: { method?: 'percentage' | 'amount'; note: string },
+): Promise<{ ok: true; content: OutgoingContent } | { ok: false; problem: PaymentProblem }> {
+  if (!setup) return { ok: false, problem: 'no_setup' };
+  // The payment term as "About the contract" keeps it. After a new reading only the project manager
+  // who confirmed it points it at the fact's new id; until then the same fact, unchanged, found again
+  // by its key, is still the term confirmed, and the document cites it under the id the database
+  // checks the approval against.
+  const termLink = linkFrom(setup, 'pay');
+  const resolved = termLink ? resolveFactLink(termLink, facts) : null;
+  const term = resolved?.state === 'current' ? resolved.fact : null;
+  if (!termLink || !term || term.item.kind !== 'payment_term' || term.item.fields.daysToPay === null) return { ok: false, problem: 'payment_period_changed' };
+  const days = term.item.fields.daysToPay;
+  const termQuotes = await quotesOf(tx, termLink.id);
+  const unit = dueUnitOf(
+    termQuotes.map((q) => q.quote),
+    days,
+  );
+  if (!unit) return { ok: false, problem: 'payment_period_unclear' };
+  if (instalment.item.kind !== 'payment_term') return { ok: false, problem: 'instalment_changed' };
+  const fields = instalment.item.fields;
+  const result = composePaymentRequest({
+    ...trigger,
+    instalment: {
+      link: instalment.link,
+      citationIds: (await quotesOf(tx, instalment.id)).map((q) => q.id),
+      amount: fields.amount,
+      currency: fields.currency,
+      percentage: fields.percentage,
+    },
+    method: options.method,
+    fee:
+      setup.fee_minor !== null && setup.currency !== null && setup.minor_digits !== null && setup.fee_citation_id !== null
+        ? { minor: BigInt(setup.fee_minor), digits: setup.minor_digits, currency: setup.currency, citationId: setup.fee_citation_id }
+        : null,
+    vat: { basis: setup.vat_basis ?? 'not_stated', citationId: setup.vat_citation_id },
+    due: { term: termLink, days, unit, citationIds: termQuotes.map((q) => q.id) },
+    note: options.note,
+  });
+  return result.ok ? { ok: true, content: result.content } : { ok: false, problem: result.reason };
+}
+
+type AcceptanceRow = {
+  id: string;
+  project_id: string;
+  task_id: string;
+  task_name: string;
+  status: string;
+  accepted_on: string | null;
+  evidence: AcceptanceEvidence | null;
+  answered_by_name: string | null;
+  deemed_fact_id: string | null;
+  pay_fact_id: string | null;
+  pay_fact_key: string | null;
+  pay_fact_hash: string | null;
+  pay_fact_label: string | null;
+};
+
+async function readAcceptance(tx: Tx, acceptanceId: string): Promise<AcceptanceRow | undefined> {
+  return (
+    await tx.execute<AcceptanceRow>(
+      sql`select a.id, a.project_id, a.task_id, t.name as task_name, a.status, a.accepted_on::text, a.evidence, u.name as answered_by_name,
+                 a.deemed_fact_id, a.pay_fact_id, a.pay_fact_key, a.pay_fact_hash, a.pay_fact_label
+          from acceptance a join plan_task t on t.id = a.task_id left join app_user u on u.id = a.answered_by
+          where a.id = ${acceptanceId}`,
+    )
+  ).rows[0];
+}
+
+/** What the document says about the acceptance: how, when and by whom, and for a delivery counted as accepted, the clause. */
+async function acceptanceTrigger(tx: Tx, a: AcceptanceRow): Promise<Trigger> {
+  const deemed = a.status === 'deemed';
+  return {
+    milestone: { taskId: a.task_id, label: a.task_name.slice(0, 300) },
+    acceptance: {
+      id: a.id,
+      status: deemed ? 'deemed' : 'accepted',
+      on: a.accepted_on!,
+      // A delivery counted as accepted has no evidence of its own; the clause stands in for it.
+      evidence: a.evidence ?? 'other',
+      answeredBy: a.answered_by_name,
+      silenceCitationIds: deemed && a.deemed_fact_id ? (await quotesOf(tx, a.deemed_fact_id)).map((q) => q.id) : [],
+    },
+    event: null,
+  };
+}
+
+const insertRequest = (
+  tx: Tx,
+  r: {
+    projectId: string;
+    title: string;
+    language: 'en' | 'ar';
+    toPartyId: string;
+    acceptanceId: string | null;
+    trigger: FactLink;
+    triggerOn: string | null;
+    triggerNote: string | null;
+    content: OutgoingContent;
+  },
+) =>
+  tx.execute<{ id: string }>(sql`
+    insert into outgoing (id, org_id, project_id, kind, title, language, to_party_id, acceptance_id, trigger_fact_id, trigger_fact_key,
+                          trigger_fact_hash, trigger_fact_label, trigger_on, trigger_note, content, created_by)
+    values (app.uuidv7(), app.org_id(), ${r.projectId}, 'payment_request', ${r.title}, ${r.language}::locale, ${r.toPartyId}, ${r.acceptanceId}::uuid,
+            ${r.trigger.id}, ${r.trigger.key}, ${r.trigger.hash}, ${r.trigger.label}, ${r.triggerOn}::date, ${r.triggerNote},
+            ${JSON.stringify(r.content)}::jsonb, app.user_id())
+    on conflict (acceptance_id) where status <> 'cancelled' and acceptance_id is not null do nothing
+    returning id`);
+
+/**
+ * The payment request for an accepted delivery, composed as a draft. Two people composing at once
+ * leave one: the second insert meets the first on outgoing_acceptance_idx and does nothing.
+ */
+export async function composeFromAcceptance(
+  tx: Tx,
+  acceptanceId: string,
+  facts: readonly LiveFact[],
+  method?: 'percentage' | 'amount',
+): Promise<ComposeOutcome> {
+  const a = await readAcceptance(tx, acceptanceId);
+  // Nothing to request: not accepted, or no instalment was picked for this delivery.
+  const link = a ? linkFrom(a, 'pay') : null;
+  if (!a || !link || (a.status !== 'accepted' && a.status !== 'deemed')) return { ok: true, id: null };
+  const instalment = exactly(link, facts);
+  if (!instalment) return { ok: false, problem: 'instalment_changed' };
+  if (await instalmentClaimed(tx, a.project_id, instalment.link, a.id)) return { ok: false, problem: 'duplicate' };
+  const setup = await readSetup(tx, a.project_id);
+  const composed = await compose(tx, facts, setup, instalment, await acceptanceTrigger(tx, a), { method, note: '' });
+  if (!composed.ok) return composed;
+  const inserted = await insertRequest(tx, {
+    projectId: a.project_id,
+    title: a.task_name.slice(0, 300),
+    language: await myLanguage(tx),
+    toPartyId: setup!.client_party_id,
+    acceptanceId: a.id,
+    trigger: instalment.link,
+    triggerOn: null,
+    triggerNote: null,
+    content: composed.content,
+  });
+  return { ok: true, id: inserted.rows[0]?.id ?? null };
+}
+
+/**
+ * The payment request for an instalment no acceptance releases (signature, Go-live, the end of the
+ * warranty): the project manager enters the day the event happened, with a note. Code never
+ * computes that day.
+ */
+export async function composeFromEvent(
+  tx: Tx,
+  projectId: string,
+  instalment: LiveFact,
+  event: { on: string; note: string },
+  facts: readonly LiveFact[],
+  method?: 'percentage' | 'amount',
+): Promise<{ ok: true; id: string } | { ok: false; problem: PaymentProblem }> {
+  const setup = await readSetup(tx, projectId);
+  const composed = await compose(tx, facts, setup, instalment, { milestone: null, acceptance: null, event }, { method, note: '' });
+  if (!composed.ok) return composed;
+  const inserted = await insertRequest(tx, {
+    projectId,
+    title: instalment.link.label.slice(0, 300),
+    language: await myLanguage(tx),
+    toPartyId: setup!.client_party_id,
+    acceptanceId: null,
+    trigger: instalment.link,
+    triggerOn: event.on,
+    triggerNote: event.note || null,
+    content: composed.content,
+  });
+  return { ok: true, id: inserted.rows[0]!.id };
+}
+
+export type DraftRow = {
+  id: string;
+  project_id: string;
+  acceptance_id: string | null;
+  trigger_fact_id: string;
+  trigger_fact_key: string;
+  trigger_fact_hash: string;
+  trigger_fact_label: string;
+  trigger_on: string | null;
+  trigger_note: string | null;
+  content: OutgoingContent;
+};
+
+/**
+ * A draft composed again from the data as it stands now: "Compose again", or the project manager's
+ * choice between a percentage and an amount. A fact corrected since keeps its place, so the draft
+ * picks up the correction and its links are current again; a fact that is gone cannot be claimed.
+ * The delivery's own link to its instalment follows, so the approval finds them in agreement.
+ */
+export async function recompose(
+  tx: Tx,
+  row: DraftRow,
+  facts: readonly LiveFact[],
+  options: { method?: 'percentage' | 'amount'; note?: string },
+): Promise<{ ok: true; content: OutgoingContent; trigger: FactLink } | { ok: false; problem: PaymentProblem }> {
+  const setup = await readSetup(tx, row.project_id);
+  const method = options.method ?? row.content.basis.method;
+  const note = options.note ?? row.content.note;
+  if (row.acceptance_id) {
+    const a = await readAcceptance(tx, row.acceptance_id);
+    const stored = a ? linkFrom(a, 'pay') : null;
+    const instalment = stored ? resolveFactLink(stored, facts).fact : null;
+    if (!a || !instalment || (a.status !== 'accepted' && a.status !== 'deemed')) return { ok: false, problem: 'instalment_changed' };
+    const composed = await compose(tx, facts, setup, instalment, await acceptanceTrigger(tx, a), { method, note });
+    if (!composed.ok) return composed;
+    if (stored!.id !== instalment.id || stored!.hash !== instalment.hash) {
+      await tx.execute(sql`update acceptance set pay_fact_id = ${instalment.link.id}, pay_fact_key = ${instalment.link.key},
+                             pay_fact_hash = ${instalment.link.hash}, pay_fact_label = ${instalment.link.label}, updated_at = now(), version = version + 1
+                           where id = ${a.id}`);
+    }
+    return { ok: true, content: composed.content, trigger: instalment.link };
+  }
+  const instalment = resolveFactLink(linkFrom(row, 'trigger')!, facts).fact;
+  if (!instalment || !row.trigger_on) return { ok: false, problem: 'instalment_changed' };
+  const composed = await compose(tx, facts, setup, instalment, { milestone: null, acceptance: null, event: { on: row.trigger_on, note: row.trigger_note ?? '' } }, { method, note });
+  return composed.ok ? { ok: true, content: composed.content, trigger: instalment.link } : composed;
+}

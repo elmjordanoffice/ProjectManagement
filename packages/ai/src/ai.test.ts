@@ -10,7 +10,7 @@ import { renderDocuments, type SourceDocument } from './prompts';
 import { AiError, type AiProvider, type AiRequest, type AiResponse } from './provider';
 import { RecordingProvider, ReplayProvider } from './replay';
 import { describeItems, ExtractOutput, readDocuments, type ExtractOutput as Extracted } from './tasks';
-import { verifyFindings, verifyItems, verifyQuestions } from './verify';
+import { factHash, itemKey, verifyCitations, verifyFindings, verifyItems, verifyQuestions, type Rejection } from './verify';
 
 const DOCS: SourceDocument[] = [
   {
@@ -140,6 +140,56 @@ describe('verifyFindings and verifyQuestions', () => {
     expect(verifyQuestions([q], rendered).questions).toHaveLength(1);
     const bad = { ...q, citations: [{ passage: 'P2', quote: 'the Client project sponsor approves' }] };
     expect(verifyQuestions([bad], rendered).questions).toHaveLength(0);
+  });
+});
+
+describe('verifyCitations', () => {
+  it('keeps a quote found word for word in its passage and records why the others were dropped', () => {
+    const rejected: Rejection[] = [];
+    const kept = verifyCitations(
+      [
+        { passage: 'p1', quote: 'is due on 15 June 2027' },
+        { passage: 'P1', quote: 'is due on 16 June 2027' },
+        { passage: 'P99', quote: 'is due on 15 June 2027' },
+      ],
+      rendered,
+      rejected,
+    );
+    expect(kept.map((c) => c.quote)).toEqual(['is due on 15 June 2027']);
+    expect(rejected.map((r) => r.reason)).toEqual(['quote_not_found', 'unknown_passage']);
+  });
+});
+
+describe('factHash', () => {
+  const term = { kind: 'payment_term' as const, fields: { trigger: 'Acceptance of the design', amount: null, currency: null, percentage: 20, daysToPay: null } };
+
+  it('is the same whatever order the fields come in', () => {
+    const reordered = { kind: 'payment_term' as const, fields: { daysToPay: null, percentage: 20, currency: null, amount: null, trigger: 'Acceptance of the design' } };
+    expect(factHash(reordered)).toBe(factHash(term));
+    expect(factHash(term)).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('changes when a field changes', () => {
+    const corrected = { ...term, fields: { ...term.fields, percentage: 25 } };
+    expect(factHash(corrected)).not.toBe(factHash(term));
+    expect(factHash({ ...term, fields: { ...term.fields, trigger: 'Acceptance of the design.' } })).not.toBe(factHash(term));
+  });
+});
+
+describe('itemKey', () => {
+  const term = { kind: 'payment_term' as const, fields: { trigger: 'Acceptance of the design', amount: null, currency: null, percentage: 20, daysToPay: null } };
+
+  it('finds the same fact again whatever the order of its fields or the case of its words', () => {
+    const reread = { kind: 'payment_term' as const, fields: { daysToPay: null, percentage: 20, currency: null, amount: null, trigger: 'ACCEPTANCE OF THE DESIGN' } };
+    expect(itemKey(reread)).toBe(itemKey(term));
+  });
+
+  it('tells facts apart that differ in any field or in kind, so a link keeps the key of the fact as it was read', () => {
+    // A correction changes the fields, not the key a link holds: links key on the fields as read
+    // (extracted_fields), so a corrected fact is found again and shows as changed, never as gone.
+    expect(itemKey({ ...term, fields: { ...term.fields, percentage: 25 } })).not.toBe(itemKey(term));
+    expect(itemKey({ ...term, fields: { ...term.fields, trigger: 'Acceptance of the build' } })).not.toBe(itemKey(term));
+    expect(itemKey({ kind: 'obligation' as const, fields: term.fields } as unknown as typeof term)).not.toBe(itemKey(term));
   });
 });
 

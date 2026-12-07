@@ -61,7 +61,8 @@ test('the project manager runs the week from Overview: decisions, risk, a brief 
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'See all' }).click();
+  // Exactly this name: Coming up, lower on the page, has its own "See all contract dates".
+  await page.getByRole('button', { name: 'See all', exact: true }).click();
   await expect(page).toHaveURL(/\/commitments\?view=list&filter=risk/);
   await expect(heading(page, 'Commitments')).toBeVisible();
   await expect(page.getByRole('radio', { name: 'At risk', checked: true })).toBeVisible();

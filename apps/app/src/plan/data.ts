@@ -4,7 +4,7 @@
  * the same engine only to preview a drag before it is saved.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { createCalendar, schedule, type Calendar, type PlanTaskInput, type ScheduleResult } from '@almodeer/schedule';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { API_URL } from '../lib/config';
@@ -38,6 +38,31 @@ export function usePlan() {
   return useQuery(trpc.plan.get.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && sees }));
 }
 
+/**
+ * Fetches again everything read from the plan: the plan and the workload; the commitments, people
+ * prompts and meeting briefs composed from it on every read; and the contract dates, deliveries,
+ * payment requests and Deputy's log, because dates follow plan tasks, deliveries are recorded on
+ * milestones, and the Overview's next step asks for an accepted milestone to be marked done.
+ */
+export function refreshFromPlan(qc: QueryClient, trpc: ReturnType<typeof useTRPC>): Promise<unknown> {
+  return Promise.all([
+    qc.invalidateQueries(trpc.plan.pathFilter()),
+    qc.invalidateQueries(trpc.tasks.pathFilter()),
+    qc.invalidateQueries(trpc.commitments.pathFilter()),
+    qc.invalidateQueries(trpc.people.pathFilter()),
+    qc.invalidateQueries(trpc.briefs.pathFilter()),
+    // Someone else's edit, approval or answer in the plan set, or a change it is checked against.
+    qc.invalidateQueries(trpc.plans.pathFilter()),
+    qc.invalidateQueries(trpc.kickoff.pathFilter()),
+    qc.invalidateQueries(trpc.readiness.pathFilter()),
+    qc.invalidateQueries(trpc.dates.pathFilter()),
+    qc.invalidateQueries(trpc.acceptance.pathFilter()),
+    qc.invalidateQueries(trpc.outgoing.pathFilter()),
+    qc.invalidateQueries(trpc.contract.pathFilter()),
+    qc.invalidateQueries(trpc.deputy.actions.pathFilter()),
+  ]);
+}
+
 /** When the plan cannot stream changes (a native app without EventSource), it checks this often. */
 const POLL_MS = 15_000;
 /** How long to wait before opening the stream again after the server refused it; the wait doubles each time, up to a minute. */
@@ -46,9 +71,10 @@ const REOPEN_MAX_MS = 60_000;
 
 /**
  * Keeps the plan current while it is open: the server says when it changed, and the plan, the
- * open task's comments and history, the workload, and the commitments, people prompts and meeting
- * briefs composed from them are fetched again, as are the plan set, the kickoff drafts and the
- * readiness checklist, which share the channel. Returns who else is looking.
+ * open task's comments and history, the workload, and the commitments, people prompts, meeting
+ * briefs, contract dates, deliveries and outgoing documents composed from them are fetched again, as
+ * are the plan set, the kickoff drafts and the readiness checklist, which share the channel. Returns
+ * who else is looking.
  */
 export function usePlanLive(): { viewers: Viewer[]; live: boolean } {
   const trpc = useTRPC();
@@ -64,18 +90,7 @@ export function usePlanLive(): { viewers: Viewer[]; live: boolean } {
     const refresh = () => {
       if (timer.current) clearTimeout(timer.current);
       // Changes often come in bursts (a drag moves several tasks); fetch once after they settle.
-      timer.current = setTimeout(() => {
-        void qc.invalidateQueries(trpc.plan.pathFilter());
-        void qc.invalidateQueries(trpc.tasks.pathFilter());
-        // Composed from the plan and its check-ins on every read, so they change with it.
-        void qc.invalidateQueries(trpc.commitments.pathFilter());
-        void qc.invalidateQueries(trpc.people.pathFilter());
-        void qc.invalidateQueries(trpc.briefs.pathFilter());
-        // Someone else's edit, approval or answer in the plan set, or a change it is checked against.
-        void qc.invalidateQueries(trpc.plans.pathFilter());
-        void qc.invalidateQueries(trpc.kickoff.pathFilter());
-        void qc.invalidateQueries(trpc.readiness.pathFilter());
-      }, 120);
+      timer.current = setTimeout(() => void refreshFromPlan(qc, trpc), 120);
     };
     if (typeof EventSource === 'undefined') {
       const poll = setInterval(refresh, POLL_MS);

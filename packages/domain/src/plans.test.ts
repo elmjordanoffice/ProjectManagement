@@ -152,6 +152,8 @@ const evidence = (over: Partial<ReadinessEvidence> = {}): ReadinessEvidence => (
   sponsorNamed: true,
   clientEmailSent: false,
   approved: {},
+  acceptances: { recorded: 0, waiting: 0 },
+  payments: { due: 0, sent: 0 },
   ...over,
 });
 
@@ -196,5 +198,32 @@ describe('readiness', () => {
     // A manager cannot mark as ready what Almodeer checks itself.
     const planning = assessReadiness('planning', evidence(), [{ key: 'topRisks', status: 'ready', note: 'Trust me' }]);
     expect(planning.find((i) => i.key === 'topRisks')).toMatchObject({ status: 'missing', reason: 'plan_not_approved' });
+  });
+
+  it('checks acceptance evidence from the deliveries recorded and their answers', () => {
+    const item = (acceptances: ReadinessEvidence['acceptances']) => assessReadiness('closing', evidence({ acceptances }), []).find((i) => i.key === 'acceptanceEvidence');
+    expect(item({ recorded: 0, waiting: 0 })).toMatchObject({ status: 'missing', reason: 'no_acceptance_yet', count: null, auto: true });
+    expect(item({ recorded: 3, waiting: 2 })).toMatchObject({ status: 'missing', reason: 'acceptance_waiting', count: 2 });
+    expect(item({ recorded: 3, waiting: 0 })).toMatchObject({ status: 'ready', reason: 'acceptance_recorded', count: 3 });
+  });
+
+  it('checks that every payment due has its payment request sent', () => {
+    const item = (payments: ReadinessEvidence['payments']) => assessReadiness('closing', evidence({ payments }), []).find((i) => i.key === 'finalPayments');
+    expect(item({ due: 0, sent: 0 })).toMatchObject({ status: 'missing', reason: 'no_payments_yet', count: null, auto: true });
+    expect(item({ due: 2, sent: 1 })).toMatchObject({ status: 'missing', reason: 'payments_unclaimed', count: 1 });
+    expect(item({ due: 2, sent: 2 })).toMatchObject({ status: 'ready', reason: 'payments_claimed', count: 2 });
+  });
+
+  it('lets a not-applying mark win over the new checks, and ignores a ready mark on them', () => {
+    const items = assessReadiness('closing', evidence({ acceptances: { recorded: 1, waiting: 1 } }), [
+      { key: 'acceptanceEvidence', status: 'not_applicable', note: 'Accepted on paper before Almodeer was used' },
+      { key: 'finalPayments', status: 'ready', note: 'Claimed by finance' },
+    ]);
+    expect(items.map((i) => [i.key, i.status, i.reason, i.auto])).toEqual([
+      ['acceptanceEvidence', 'not_applicable', 'marked_not_applicable', true],
+      ['finalPayments', 'missing', 'no_payments_yet', true],
+      ['handover', 'missing', 'needs_your_mark', false],
+      ['lessons', 'missing', 'needs_your_mark', false],
+    ]);
   });
 });

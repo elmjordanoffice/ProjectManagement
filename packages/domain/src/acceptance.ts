@@ -1,0 +1,92 @@
+/**
+ * Delivery and acceptance of a milestone owed to a party (docs/living-plans.md 6.1). The client
+ * reviews a delivery within the window the contract gives; only the project manager may count a
+ * silent client as having accepted, after the window has ended, and only under the clause that
+ * says so. These functions say what may happen next; the database enforces the same rules.
+ */
+
+export const ACCEPTANCE_STATUSES = ['delivered', 'defects', 'accepted', 'deemed'] as const;
+export type AcceptanceStatus = (typeof ACCEPTANCE_STATUSES)[number];
+
+/** How an acceptance is evidenced. `in_app` is the client's own answer in Almodeer. */
+export const ACCEPTANCE_EVIDENCE = ['in_app', 'letter', 'email', 'signed_form', 'minutes', 'other'] as const;
+export type AcceptanceEvidence = (typeof ACCEPTANCE_EVIDENCE)[number];
+
+/** Evidence a manager may record for an answer received outside the app. */
+export const RECORDED_EVIDENCE = ['letter', 'email', 'signed_form', 'minutes', 'other'] as const satisfies readonly AcceptanceEvidence[];
+export type RecordedEvidence = (typeof RECORDED_EVIDENCE)[number];
+
+/** Accepted by the client, or counted as accepted under the contract: either releases the instalment. */
+export function isAccepted(status: AcceptanceStatus): boolean {
+  return status === 'accepted' || status === 'deemed';
+}
+
+/**
+ * Where the client's review stands on a date:
+ * - answered: accepted, counted as accepted, or defects listed;
+ * - no_window: delivered with no review rule, so there is no end to wait for;
+ * - open: the window runs past today;
+ * - ends_today: today is the window's last day, so silence does not count yet;
+ * - ended: the window closed with no answer.
+ */
+export type ReviewState = 'answered' | 'no_window' | 'open' | 'ends_today' | 'ended';
+
+export function reviewState(acceptance: { status: AcceptanceStatus; reviewDue: string | null }, today: string): ReviewState {
+  if (acceptance.status !== 'delivered') return 'answered';
+  if (acceptance.reviewDue === null) return 'no_window';
+  if (today < acceptance.reviewDue) return 'open';
+  return today === acceptance.reviewDue ? 'ends_today' : 'ended';
+}
+
+/**
+ * Why a date cannot be recorded as the day a silent client is counted as having accepted: it
+ * must come after the review ended and no later than today. Null when the date is acceptable.
+ */
+export function deemedDateProblem(deemedOn: string, reviewDue: string, today: string): 'review_not_ended' | 'after_today' | null {
+  if (deemedOn <= reviewDue) return 'review_not_ended';
+  if (deemedOn > today) return 'after_today';
+  return null;
+}
+
+export interface AcceptanceView {
+  status: AcceptanceStatus;
+  reviewDue: string | null;
+  /** Whether the project manager has asked the client to answer in the app. */
+  shared: boolean;
+  /** Whether its payment request has been approved or sent, which freezes it. */
+  frozen: boolean;
+  /** Whether its review rule says silence counts as accepted, citing a confirmed clause. */
+  silenceCounts: boolean;
+}
+
+export interface AcceptanceActions {
+  /** Ask the client to answer in Almodeer. Project manager only. */
+  share: boolean;
+  /** Record an acceptance or defects received outside the app. */
+  record: boolean;
+  /** Record that the work was delivered again after defects. */
+  deliverAgain: boolean;
+  /** Count a silent client as having accepted. Project manager only, from the day after the review ended. */
+  countAsAccepted: boolean;
+  /** Remove a delivery recorded in error. Project manager only. */
+  remove: boolean;
+}
+
+/** What the person may do next with a delivery, by their role and the date. */
+export function acceptanceActions(a: AcceptanceView, today: string, who: { manages: boolean; isProjectManager: boolean }): AcceptanceActions {
+  const none: AcceptanceActions = { share: false, record: false, deliverAgain: false, countAsAccepted: false, remove: false };
+  if (!who.manages || a.frozen) return none;
+  const delivered = a.status === 'delivered';
+  return {
+    share: who.isProjectManager && delivered && !a.shared,
+    record: delivered,
+    deliverAgain: a.status === 'defects',
+    countAsAccepted: who.isProjectManager && a.silenceCounts && reviewState(a, today) === 'ended',
+    remove: who.isProjectManager && (delivered || a.status === 'defects'),
+  };
+}
+
+/** How many deliveries the client did not answer in time: the manager's "{n} deliveries the client did not answer in time". */
+export function unansweredInTime(acceptances: readonly { status: AcceptanceStatus; reviewDue: string | null }[], today: string): number {
+  return acceptances.filter((a) => reviewState(a, today) === 'ended').length;
+}

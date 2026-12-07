@@ -1,7 +1,8 @@
 /**
- * Today, for the manager and co-manager (docs/commitments.md section 6): what waits for their
- * decision, the commitments at risk that matter most, and what was prepared for them: meeting
- * briefs and, for the project manager alone, people prompts. Opening it as the project manager
+ * Today, for the manager and co-manager (docs/commitments.md section 6, docs/living-plans.md 3):
+ * what waits for their decision, the commitments at risk that matter most, the contract dates coming
+ * up, and what was prepared for them: meeting briefs and, for the project manager alone, people
+ * prompts. Opening it as the project manager
  * records any new prompt in their own transaction, so the database decides who may hold them.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -19,7 +20,9 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Avatar, Button, Card, DeputyStone, ErrorState, Icon, ListRow, Sheet, Skeleton, Text, TextField, useToast } from '../ui';
 import { ArrowRightIcon, CalendarBlankIcon, LockSimpleIcon, PlusIcon } from '../ui/icons';
 import { day, names, parseDay } from '../plan/format';
-import { Chip } from '../plan/TaskSheet';
+import { Chip, useTaskSheet } from '../plan/TaskSheet';
+import { ComingUp } from '../living/ComingUp';
+import { useDatesView, useDeliveries, useOutgoing, usePrepareOnOpen } from '../living/data';
 import { briefTitle } from './briefWords';
 import { CommitmentRow } from './CommitmentsScreen';
 import { useCommitments, type BriefListItem, type CommitmentsData, type PeoplePrompt } from './data';
@@ -66,6 +69,8 @@ export function TodaySections() {
   const commitmentsFailed = commitments.isError && !commitments.data;
   const promptsFailed = pm && prompts.isError && !prompts.data;
 
+  usePrepareOnOpen();
+
   const data = commitments.data;
   const promptList = prompts.data?.visible ? prompts.data.prompts : [];
   return (
@@ -82,6 +87,7 @@ export function TodaySections() {
         }}
       />
       {data || commitmentsFailed ? <AtRisk data={data} /> : null}
+      <ComingUp />
       <View style={{ gap: space[3] }}>
         <SectionTitle title={t.m.today.preparedTitle} />
         <Briefs briefs={briefs.data ?? []} failed={briefs.isError && !briefs.data} onRetry={() => void briefs.refetch()} data={data} commitmentsFailed={commitmentsFailed} />
@@ -108,23 +114,42 @@ function Decisions({
   onRetry: () => void;
 }) {
   const t = useTheme();
+  const sheet = useTaskSheet();
   const reading = useReadingState();
   const plans = usePlanList();
-  const readingFailed = reading.isError && !reading.data;
-  const plansFailed = plans.isError && !plans.data;
+  const dates = useDatesView();
+  const outgoing = useOutgoing('outgoing', pm);
+  const deliveries = useDeliveries();
+  // A source that is not asked for (dates and deliveries for a manager only) never counts as failed.
+  const failedSources = [reading, plans, dates, outgoing, deliveries].filter((q) => q.isError && !q.data);
   const counts = reading.data?.counts;
   const planList = plans.data?.visible ? plans.data : null;
   const drafts = (planList?.plans ?? []).filter((p) => p.current?.status === 'draft');
   const secondOpinion = drafts.reduce((n, p) => n + (p.review?.open ?? 0), 0);
   const toApprove = planList?.canApprove ? drafts.filter((p) => p.review && !p.review.stale && p.review.open === 0 && !isRunning(p.review.status)).length : 0;
   const willMiss = (data?.commitments ?? []).filter((c) => !c.kept && c.confidence === 'will_miss').length;
-  const rows: { key: string; label: string; hint?: string; href?: Href }[] = [];
+  const datesToSet = dates.data?.groups.needs_a_date.length ?? 0;
+  const draftDocuments = pm ? (outgoing.data ?? []).filter((d) => d.status === 'draft').length : 0;
+  const unanswered = pm ? (deliveries.data?.unansweredInTime ?? 0) : 0;
+  // The milestone to open: the first delivery whose review ended without an answer.
+  const firstUnanswered = deliveries.data?.deliveries.find((d) => d.reviewState === 'ended');
+  const rows: { key: string; label: string; hint?: string; href?: Href; onPress?: () => void }[] = [];
   if (counts?.proposed) rows.push({ key: 'facts', label: pluralise(t.locale, t.m.today.facts, counts.proposed), href: '/documents/review' });
   if (counts?.findingsOpen) rows.push({ key: 'issues', label: pluralise(t.locale, t.m.today.issues, counts.findingsOpen), href: '/documents/review?tab=issues' });
   if (counts?.questionsOpen) rows.push({ key: 'questions', label: pluralise(t.locale, t.m.today.questions, counts.questionsOpen), href: '/documents/review?tab=questions' });
   if (secondOpinion > 0) rows.push({ key: 'second', label: pluralise(t.locale, t.m.today.secondOpinion, secondOpinion), href: '/plans' });
   if (toApprove > 0) rows.push({ key: 'approve', label: pluralise(t.locale, t.m.today.plansToApprove, toApprove), href: '/plans' });
   if (willMiss > 0) rows.push({ key: 'willMiss', label: pluralise(t.locale, t.m.today.willMiss, willMiss), hint: t.m.today.willMissHint, href: '/commitments?view=list&filter=risk' });
+  if (datesToSet > 0) rows.push({ key: 'dates', label: pluralise(t.locale, t.m.today.datesToSet, datesToSet), hint: t.m.today.datesToSetHint, href: '/commitments?view=dates' });
+  if (draftDocuments > 0) rows.push({ key: 'documents', label: pluralise(t.locale, t.m.today.documentsToApprove, draftDocuments), href: '/documents?view=outgoing' });
+  if (unanswered > 0) {
+    rows.push({
+      key: 'unanswered',
+      label: pluralise(t.locale, t.m.today.unanswered, unanswered),
+      hint: t.m.today.unansweredHint,
+      onPress: firstUnanswered ? () => sheet.open(firstUnanswered.task.id) : undefined,
+    });
+  }
   if (pm && promptCount > 0) rows.push({ key: 'people', label: pluralise(t.locale, t.m.today.people, promptCount), hint: t.m.today.peopleHint });
 
   return (
@@ -132,15 +157,14 @@ function Decisions({
       <SectionTitle title={t.m.today.decisionsTitle} />
       <Card padding={space[2]}>
         {/* "Nothing is waiting" is said only when every source loaded. */}
-        {failed || readingFailed || plansFailed ? (
+        {failed || failedSources.length > 0 ? (
           <ErrorState
             onRetry={() => {
               if (failed) onRetry();
-              if (readingFailed) void reading.refetch();
-              if (plansFailed) void plans.refetch();
+              for (const q of failedSources) void q.refetch();
             }}
           />
-        ) : loading || reading.isLoading || plans.isLoading ? (
+        ) : loading || reading.isLoading || plans.isLoading || dates.isLoading || outgoing.isLoading || deliveries.isLoading ? (
           <View style={{ gap: space[3], padding: space[3] }} aria-busy>
             <Skeleton width="40%" />
             <Skeleton width="60%" />
@@ -157,7 +181,8 @@ function Decisions({
                   title={r.label}
                   subtitle={r.hint}
                   href={r.href as string | undefined}
-                  trailing={r.href ? <Icon icon={ArrowRightIcon} size={16} color={t.c.inkMuted} directional /> : undefined}
+                  onPress={r.onPress}
+                  trailing={r.href || r.onPress ? <Icon icon={ArrowRightIcon} size={16} color={t.c.inkMuted} directional /> : undefined}
                 />
               </View>
             ))}

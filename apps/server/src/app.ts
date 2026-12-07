@@ -16,8 +16,9 @@ import { appRouter } from './router';
 import { fileRoutes } from './uploads';
 import { Worker } from './worker';
 import { holdOpen, PlanEvents } from './live';
-import { PdfRenderer } from './plans/export';
+import { PdfRenderer } from './exports/render';
 import { exportRoutes } from './plans/routes';
+import { outgoingRoutes } from './living/routes';
 
 export const ORG_HEADER = 'x-almodeer-org';
 
@@ -86,6 +87,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   };
   app.route('/', fileRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));
   app.route('/', exportRoutes({ env, db, pdf }));
+  app.route('/', outgoingRoutes({ env, db, pdf }));
 
   // Live updates for an open plan, as server-sent events. A browser's EventSource cannot send
   // headers, so the organisation comes in the query string; access is checked like any other read,

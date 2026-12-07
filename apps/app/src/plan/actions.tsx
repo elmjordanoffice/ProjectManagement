@@ -18,7 +18,7 @@ import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { useToast } from '../ui';
-import type { PlanLink, PlanSnapshot, PlanTask } from './data';
+import { refreshFromPlan, type PlanLink, type PlanSnapshot, type PlanTask } from './data';
 import { readPredecessors } from './format';
 import { UndoHistory, type Ref, type UndoStep } from './undo';
 import { OwnChanges, OwnLists } from './versions';
@@ -129,16 +129,9 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
   // When the plan on screen was fetched.
   const shownAt = useCallback(() => qc.getQueryState(trpc.plan.get.queryKey({ projectId }))?.dataUpdatedAt ?? 0, [qc, trpc, projectId]);
 
-  const refresh = useCallback(async () => {
-    // Commitments, people prompts and briefs are composed from the plan, so they change with it.
-    await Promise.all([
-      qc.invalidateQueries(trpc.plan.pathFilter()),
-      qc.invalidateQueries(trpc.tasks.pathFilter()),
-      qc.invalidateQueries(trpc.commitments.pathFilter()),
-      qc.invalidateQueries(trpc.people.pathFilter()),
-      qc.invalidateQueries(trpc.briefs.pathFilter()),
-    ]);
-  }, [qc, trpc]);
+  // The task sheet also opens from screens that don't follow the plan live, such as the Overview,
+  // whose next step must not keep asking for a milestone the person has just marked done.
+  const refresh = useCallback(() => refreshFromPlan(qc, trpc), [qc, trpc]);
 
   /**
    * Runs a change, then fetches the plan again; on refusal says why in words and shows the latest
