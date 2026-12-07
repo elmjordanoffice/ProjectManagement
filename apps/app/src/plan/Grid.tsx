@@ -247,7 +247,7 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, picked, 
                 flexDirection: 'row',
                 alignItems: 'center',
                 // Chosen rows take the solid fill: the selected row's glass is white on the white grid in light appearance.
-                backgroundColor: changed.has(task.id) ? alpha(t.c.accentFill, 0.16) : chosen ? t.c.fill : selected ? t.c.glassSelected : 'transparent',
+                backgroundColor: changed.has(task.id) ? alpha(t.c.selectionFill, 0.16) : chosen ? t.c.fill : selected ? t.c.glassSelected : 'transparent',
                 borderBottomWidth: 0.5,
                 borderColor: t.c.line,
               }}

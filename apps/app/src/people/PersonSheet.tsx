@@ -367,7 +367,7 @@ function PersonSheet({ personId, onClose }: { personId: string; onClose: () => v
                         {week}
                       </Text>
                       <View aria-hidden style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: t.c.fill, overflow: 'hidden' }}>
-                        <View style={{ width: `${share * 100}%`, height: '100%', borderRadius: 4, backgroundColor: over ? t.c.red : t.c.accentFill }} />
+                        <View style={{ width: `${share * 100}%`, height: '100%', borderRadius: 4, backgroundColor: over ? t.c.red : t.c.selectionFill }} />
                       </View>
                       <Text variant="footnote" tone={over ? 'danger' : 'muted'} tabular style={{ minWidth: 88 }} numberOfLines={1}>
                         {days}

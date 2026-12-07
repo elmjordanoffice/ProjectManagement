@@ -36,7 +36,7 @@ function Node({ index, state }: { index: number; state: State }) {
               width: 48,
               height: 48,
               borderRadius: 24,
-              backgroundColor: t.c.accentFill,
+              backgroundColor: t.c.selectionFill,
               opacity: 0.18,
             },
             t.prefs.reduceMotion

@@ -127,7 +127,7 @@ function BoardColumn({
 }) {
   const t = useTheme();
   const name = lane ? `${lane}: ${t.m.task.statuses[status]}` : t.m.task.statuses[status];
-  const tone = status === 'done' ? t.c.green : status === 'in_progress' ? t.c.accentFill : t.c.controlLine;
+  const tone = status === 'done' ? t.c.green : status === 'in_progress' ? t.c.selectionFill : t.c.controlLine;
   return (
     <View style={{ flex: 1, gap: space[2], padding: space[2], borderRadius: radius.l, backgroundColor: t.c.fill }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[2], paddingVertical: space[1] }}>

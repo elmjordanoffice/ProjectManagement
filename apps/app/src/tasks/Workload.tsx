@@ -317,7 +317,7 @@ function PhoneWorkload({ snapshot, data, onOffset }: { snapshot: PlanSnapshot; d
 function LoadRow({ title, detail, cell, selected, onPress }: { title: string; detail?: string | null; cell: Cell; selected: boolean; onPress: () => void }) {
   const t = useTheme();
   const level = loadLevel(cell);
-  const fill = level === 'over' ? t.c.red : level === 'full' ? t.c.inkMuted : t.c.accentFill;
+  const fill = level === 'over' ? t.c.red : level === 'full' ? t.c.inkMuted : t.c.selectionFill;
   const percent = level === 'full' ? t.m.tasks.full : formatPercent(t.locale, cell.percent / 100);
   const load = pluralise(t.locale, t.m.tasks.capacity, cell.assignedDays, { capacity: formatNumber(t.locale, cell.capacityDays) });
   return (
@@ -422,7 +422,7 @@ type Theme = ReturnType<typeof useTheme>;
 function levelLook(t: Theme, level: LoadLevel, percent: number): { fill: string; edge: string | null } {
   if (level === 'over') return { fill: alpha(t.c.red, 0.2), edge: t.c.red };
   if (level === 'full') return { fill: t.c.fill, edge: t.c.inkMuted };
-  if (level === 'room') return { fill: alpha(t.c.accentFill, Math.min(0.1 + percent / 500, 0.24)), edge: null };
+  if (level === 'room') return { fill: alpha(t.c.selectionFill, Math.min(0.1 + percent / 500, 0.24)), edge: null };
   return { fill: 'transparent', edge: null };
 }
 

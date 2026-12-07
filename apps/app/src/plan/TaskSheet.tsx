@@ -496,7 +496,7 @@ function ProgressBar({ percent }: { percent: number }) {
   const t = useTheme();
   return (
     <View aria-hidden style={{ height: 6, borderRadius: radius.pill, backgroundColor: t.c.fill, overflow: 'hidden' }}>
-      <View style={{ width: `${Math.max(0, Math.min(100, percent))}%`, height: '100%', backgroundColor: percent >= 100 ? t.c.green : t.c.accentFill }} />
+      <View style={{ width: `${Math.max(0, Math.min(100, percent))}%`, height: '100%', backgroundColor: percent >= 100 ? t.c.green : t.c.selectionFill }} />
     </View>
   );
 }
@@ -848,11 +848,11 @@ export function Chip({
         justifyContent: 'center',
         borderRadius: radius.pill,
         borderWidth: 1,
-        borderColor: selected ? t.c.button : t.c.line,
-        backgroundColor: selected ? t.c.button : hovered ? t.c.fill : 'transparent',
+        borderColor: selected ? t.c.accent : t.c.line,
+        backgroundColor: selected ? t.c.accent : hovered ? t.c.fill : 'transparent',
       })}
     >
-      <Text variant="footnote" weight={selected ? '600' : '500'} style={{ color: selected ? t.c.onButton : t.c.ink }}>
+      <Text variant="footnote" weight={selected ? '600' : '500'} tone={selected ? 'onAccent' : 'primary'}>
         {label}
       </Text>
     </Press>
@@ -1279,7 +1279,7 @@ export function LinkGlyph({ type }: { type: PlanLink['type'] }) {
   return (
     <View aria-hidden style={{ width: 34, height: 26 }}>
       <View style={[bar, a]} />
-      <View style={[bar, b, { backgroundColor: t.c.accentFill }]} />
+      <View style={[bar, b, { backgroundColor: t.c.selectionFill }]} />
       <View
         style={{
           position: 'absolute',

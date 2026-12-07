@@ -163,7 +163,7 @@ export function Toolbar(p: ToolbarProps) {
   const group = (children: ReactNode) => <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>{children}</View>;
 
   return (
-    <Material level={1} borderRadius={radius.pill} variant="floating" style={{ alignSelf: 'flex-start', maxWidth: '100%' }}>
+    <Material borderRadius={radius.pill} variant="floating" style={{ alignSelf: 'flex-start', maxWidth: '100%' }}>
       <View role="toolbar" aria-label={t.m.plan.title} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[1], padding: 4 }}>
         {edit && tidy
           ? group(
