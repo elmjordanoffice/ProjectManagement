@@ -1,14 +1,15 @@
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { brand, layout, radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Card, DeputyStone, IconButton, Material, Sheet, Text, web } from '../ui';
 import { XIcon } from '../ui/icons';
+import { DeputyLog } from '../living/DeputyLog';
 
 /**
- * Deputy in Phase 0: it says what it will do and that it has not started. Nothing here pretends to
- * have read the project.
+ * What Deputy will do, and the log of what it did on this project. Nothing here pretends to have
+ * read the project.
  */
-function DeputyBody() {
+function DeputyBody({ onClose }: { onClose: () => void }) {
   const t = useTheme();
   return (
     <View style={{ gap: space[4] }}>
@@ -32,6 +33,7 @@ function DeputyBody() {
       <Text variant="footnote" tone="muted">
         {t.m.deputy.promise}
       </Text>
+      <DeputyLog onOpen={onClose} />
     </View>
   );
 }
@@ -73,9 +75,10 @@ export function DeputyPanel({ onClose }: { onClose: () => void }) {
           </Text>
           <IconButton icon={XIcon} label={t.m.deputy.close} onPress={onClose} />
         </View>
-        <View style={{ paddingHorizontal: space[5], paddingTop: space[1] }}>
-          <DeputyBody />
-        </View>
+        {/* The log grows with the project, so the panel's body scrolls under its title. */}
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: space[5], paddingTop: space[1], paddingBottom: space[5] }}>
+          <DeputyBody onClose={onClose} />
+        </ScrollView>
       </View>
     </Material>
   );
@@ -86,7 +89,7 @@ export function DeputySheet({ open, onClose }: { open: boolean; onClose: () => v
   const t = useTheme();
   return (
     <Sheet open={open} onClose={onClose} title={t.m.deputy.title}>
-      <DeputyBody />
+      <DeputyBody onClose={onClose} />
     </Sheet>
   );
 }

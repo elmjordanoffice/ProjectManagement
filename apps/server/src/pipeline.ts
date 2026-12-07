@@ -23,7 +23,7 @@ import {
 import type { AnyItem, ConfirmationReason, ContractItemKind, DocumentKind, ReviewStatus } from '@almodeer/domain';
 import type { schema } from '@almodeer/db';
 import type { FileStore } from './files';
-import { recordAction } from './living/actions';
+import { recordAction, supersedeEarlier } from './living/actions';
 
 export type ClaimedJob = {
   id: string;
@@ -214,6 +214,8 @@ async function logReading(tx: Tx, job: ClaimedJob, input: string | undefined, st
     dropped: run.dropped,
     usage: { inputTokens: run.input_tokens, outputTokens: run.output_tokens, cacheReadTokens: run.cache_read_tokens, cacheWriteTokens: run.cache_write_tokens },
   });
+  // The facts are read from the latest reading, so a reading that succeeds replaces the earlier ones.
+  if (status === 'succeeded') await supersedeEarlier(tx, job.id, 'project');
 }
 
 async function recordStep(tx: Tx, runId: string, next: Step, model: string, effort: string, usage: Usage) {

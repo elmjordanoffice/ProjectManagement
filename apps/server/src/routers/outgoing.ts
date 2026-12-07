@@ -14,7 +14,7 @@ import { orgProcedure, router } from '../trpc';
 import { EXPORT_FORMATS, signLink } from '../exports/links';
 import { layoutOutgoing, outgoingText } from '../living/export';
 import { currentFacts, factById, linkFrom, projectCalendar, todayOf, type LiveFact } from '../living/load';
-import { approvalMatches, readOutgoing, readShared, sharedSource, sourceFor, type OutgoingRow } from '../living/outgoing';
+import { approvalDay, approvalMatches, readOutgoing, readShared, sharedSource, sourceFor, type OutgoingRow } from '../living/outgoing';
 import { composeFromAcceptance, composeFromEvent, instalmentClaimed, recompose } from '../living/payments';
 import { refreshLinks } from '../living/prepare';
 
@@ -70,19 +70,6 @@ function actionsFor(row: OutgoingRow, pm: boolean) {
   };
 }
 
-
-/**
- * The project's date of the latest approval. A clock pinned for development or tests can stand
- * before the moment the approval was recorded; the approval then counts as given today.
- */
-async function approvedOn(tx: Tx, row: OutgoingRow, today: string): Promise<string | null> {
-  const on = (
-    await tx.execute<{ on: string | null }>(
-      sql`select (o.approved_at at time zone p.time_zone)::date::text as on from outgoing o join project p on p.id = o.project_id where o.id = ${row.id}`,
-    )
-  ).rows[0]?.on;
-  return on ? (on < today ? on : today) : null;
-}
 
 /** The due date, computed from the invoice receipt, the payment period and the project's calendar. */
 async function dueFrom(tx: Tx, row: OutgoingRow, receivedOn: string) {
@@ -171,15 +158,21 @@ export const outgoingRouter = router({
         status: row.status,
         title: row.title,
         language: row.language,
-        doc: layoutOutgoing(await sourceFor(tx, row), input.language ?? row.language),
+        doc: layoutOutgoing(await sourceFor(tx, row, now), input.language ?? row.language),
         sources: sourceStates(row, facts),
         method: row.content.basis.method,
         note: row.content.note,
         actions: actionsFor(row, await isProjectManager(tx, row.project_id)),
         version: row.version,
         today: now,
-        approvedOn: row.status === 'approved' || row.status === 'sent' ? await approvedOn(tx, row, now) : null,
+        approvedOn: row.status === 'approved' || row.status === 'sent' ? approvalDay(row, now) : null,
         sentOn: row.sent_on,
+        // What followed the sending, so the page shows its whole status from one answer.
+        sequence: row.sequence,
+        invoiceReceivedOn: row.invoice_received_on,
+        dueOn: row.due_on,
+        outcome: row.outcome,
+        outcomeOn: row.outcome_on,
       };
     }),
   ),
@@ -285,7 +278,7 @@ export const outgoingRouter = router({
         const received = input.invoiceReceivedOn ?? null;
         // Sent no later than today, and not before it was approved: nothing leaves before the project manager approves it.
         if (input.sentOn > now || (received !== null && received > now)) throw bad('dateInFuture');
-        const approved = await approvedOn(tx, row, now);
+        const approved = approvalDay(row, now);
         if (approved !== null && input.sentOn < approved) throw bad('beforeApproval');
         await requireSourcesHold(tx, row);
         const due = received ? await dueFrom(tx, row, received) : null;
@@ -353,7 +346,8 @@ export const outgoingRouter = router({
       const row = await mustRead(tx, input.id);
       await requireManager(tx, row.project_id);
       requireApprovalMatches(row);
-      return { text: outgoingText(layoutOutgoing(await sourceFor(tx, row), input.language)) };
+      const now = await todayOf(tx, row.project_id, ctx.config.ALMODEER_TODAY);
+      return { text: outgoingText(layoutOutgoing(await sourceFor(tx, row, now), input.language)) };
     }),
   ),
 });

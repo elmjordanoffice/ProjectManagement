@@ -23,7 +23,7 @@ function source(quotes: Record<string, QuoteView>, change: Partial<OutgoingSourc
     title: 'Release accepted',
     status: 'sent',
     approvedBy: 'Layla Haddad',
-    approvedAt: new Date('2027-03-09T09:00:00Z'),
+    approvedOn: '2027-03-09',
     sentOn: '2027-03-10',
     invoiceReceivedOn: null,
     dueOn: null,
@@ -88,6 +88,13 @@ describe('a payment request whose passages have no clause number', () => {
     expect(texts(layoutOutgoing(source(withheld, { sentBy: 'Layla Haddad' }), 'ar'))).toContain('النص الكامل في النسخة المُرسَلة إليك من Layla Haddad.');
     // The managers read every quote, so their copy says nothing of the kind.
     expect(texts(layoutOutgoing(source(unnumbered, { sentBy: null }), 'en')).join('\n')).not.toContain('full text');
+  });
+
+  it('dates an approval with the project’s day it was given, not the day in UTC', () => {
+    // The day comes from the database in the project's time zone; the layout never moves it.
+    const approved = source(unnumbered, { status: 'approved', sentOn: null, approvedOn: '2027-03-10' });
+    expect(layoutOutgoing(approved, 'en').meta).toContain('Approved by Layla Haddad on 10 March 2027');
+    expect(layoutOutgoing(approved, 'ar').meta.join('\n')).toContain('2027');
   });
 
   it('titles the request «طلب دفعة» in Arabic, with Western digits', () => {

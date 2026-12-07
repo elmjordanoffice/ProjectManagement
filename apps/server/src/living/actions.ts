@@ -69,3 +69,19 @@ export async function recordEvent(tx: Tx, subject: { type: schema.AssistantSubje
     where a.subject_type = ${subject.type} and a.subject_id = ${subject.id} and a.status = 'succeeded'
       and not exists (select 1 from assistant_action_event e where e.action_id = a.id)`);
 }
+
+/**
+ * Records that a newer answer replaced the earlier ones, once the job's own answer is stored: a new
+ * reading replaces the project's earlier readings, and a brief's topic picked again replaces the
+ * brief's earlier topics (`scope` 'subject'). Only answers nothing has yet been recorded for are
+ * marked; ids are time-ordered, so "earlier" is a smaller id.
+ */
+export async function supersedeEarlier(tx: Tx, jobId: string, scope: 'project' | 'subject'): Promise<void> {
+  await tx.execute(sql`
+    insert into assistant_action_event (id, org_id, project_id, action_id, event, actor_user_id)
+    select app.uuidv7(), a.org_id, a.project_id, a.id, 'superseded'::assistant_event, app.user_id()
+    from assistant_action a join assistant_action n on n.job_id = ${jobId} and n.status = 'succeeded'
+    where a.project_id = n.project_id and a.subject_type = n.subject_type and a.id < n.id and a.status = 'succeeded'
+      ${scope === 'subject' ? sql`and a.subject_id = n.subject_id` : sql``}
+      and not exists (select 1 from assistant_action_event e where e.action_id = a.id)`);
+}

@@ -10,6 +10,7 @@ import { MEDIA_TYPES, verifyLink } from '../exports/links';
 import { renderDocx, renderHtml, type PdfRenderer } from '../exports/render';
 import { log } from '../logger';
 import { layoutOutgoing } from './export';
+import { todayOf } from './load';
 import { approvalMatches, readOutgoing, sourceFor } from './outgoing';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -26,7 +27,7 @@ export function outgoingRoutes({ env, db, pdf }: { env: Env; db: Db; pdf: PdfRen
       const row = await readOutgoing(tx, id);
       if (!row) return null;
       if (!approvalMatches(row)) return { stale: true as const };
-      return { stale: false as const, row, source: await sourceFor(tx, row) };
+      return { stale: false as const, row, source: await sourceFor(tx, row, await todayOf(tx, row.project_id, env.ALMODEER_TODAY)) };
     });
     if (!found) return c.json({ error: 'not_found' }, 404);
     if (found.stale) return c.json({ error: 'approval_stale' }, 409);

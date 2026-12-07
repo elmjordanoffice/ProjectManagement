@@ -43,8 +43,9 @@ const POLL_MS = 15_000;
 
 /**
  * Keeps the plan current while it is open: the server says when it changed, and the plan, the
- * open task's comments and history, the workload, and the commitments, people prompts and meeting
- * briefs composed from them are fetched again. Returns who else is looking.
+ * open task's comments and history, the workload, and the commitments, people prompts, meeting
+ * briefs, contract dates, deliveries and outgoing documents composed from them are fetched again.
+ * Returns who else is looking.
  */
 export function usePlanLive(): { viewers: Viewer[]; live: boolean } {
   const trpc = useTRPC();
@@ -67,6 +68,13 @@ export function usePlanLive(): { viewers: Viewer[]; live: boolean } {
         void qc.invalidateQueries(trpc.commitments.pathFilter());
         void qc.invalidateQueries(trpc.people.pathFilter());
         void qc.invalidateQueries(trpc.briefs.pathFilter());
+        // Contract dates follow plan tasks, deliveries are recorded on milestones, and payment
+        // requests and Deputy's log follow both.
+        void qc.invalidateQueries(trpc.dates.pathFilter());
+        void qc.invalidateQueries(trpc.acceptance.pathFilter());
+        void qc.invalidateQueries(trpc.outgoing.pathFilter());
+        void qc.invalidateQueries(trpc.contract.pathFilter());
+        void qc.invalidateQueries(trpc.deputy.actions.pathFilter());
       }, 120);
     };
     if (typeof EventSource === 'undefined') {

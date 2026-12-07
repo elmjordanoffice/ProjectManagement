@@ -29,7 +29,8 @@ export interface OutgoingSource {
   title: string;
   status: 'draft' | 'approved' | 'sent' | 'cancelled';
   approvedBy: string | null;
-  approvedAt: Date | null;
+  /** The day of the approval in the project's time zone, as the status timeline shows it. */
+  approvedOn: string | null;
   sentOn: string | null;
   invoiceReceivedOn: string | null;
   dueOn: string | null;
@@ -168,8 +169,8 @@ export function layoutOutgoing(src: OutgoingSource, language: Locale): ExportDoc
   const status =
     src.status === 'sent' && src.sentOn
       ? interpolate(m.sent, { date: date(src.sentOn) })
-      : src.status === 'approved' && src.approvedAt
-        ? interpolate(m.approved, { name: src.approvedBy ?? '', date: formatDate(language, src.approvedAt, 'long') })
+      : src.status === 'approved' && src.approvedOn
+        ? interpolate(m.approved, { name: src.approvedBy ?? '', date: date(src.approvedOn) })
         : m.draft;
   return {
     language,

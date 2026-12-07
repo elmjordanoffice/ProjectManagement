@@ -167,7 +167,10 @@ export const datesRouter = router({
         holidays: due.snapshot.calendar.holidays.length,
         groups: calendarView(due.rules, due.unplaced, due.ctx).groups,
         versions: Object.fromEntries(due.rows.map((r) => [r.id, r.version])),
-        offCalendar: due.rows.filter((r) => r.status === 'off_calendar').map((r) => ({ id: r.id, label: r.label, note: r.note, version: r.version })),
+        // With the fact as it stands now, so the project manager can put it back by confirming a rule for it.
+        offCalendar: due.rows
+          .filter((r) => r.status === 'off_calendar')
+          .map((r) => ({ id: r.id, label: r.label, note: r.note, version: r.version, factId: due.facts.find((f) => f.key === r.fact_fact_key)?.id ?? null })),
         // The payment terms, with their triggers, and the payment requests already composed for them.
         instalments: due.facts
           .filter((f) => f.kind === 'payment_term')

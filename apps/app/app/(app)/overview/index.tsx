@@ -30,6 +30,10 @@ import {
 } from '../../../src/ui';
 import { ArrowRightIcon, ArrowUpRightIcon, BuildingsIcon, FileTextIcon, LockSimpleIcon } from '../../../src/ui/icons';
 import { TodaySections } from '../../../src/commitments/Today';
+import { useDatesView, useDeliveries, useOutgoing } from '../../../src/living/data';
+import { livingNext } from '../../../src/living/rules';
+import { WaitingForAnswer } from '../../../src/living/WaitingForAnswer';
+import { useTaskSheet } from '../../../src/plan/TaskSheet';
 
 /** Morning from 4 until noon, afternoon until 5, evening otherwise, so a late night is still evening. */
 function greetingFor(hour: number, m: ReturnType<typeof useTheme>['m']): string {
@@ -153,6 +157,42 @@ function plansNext(t: ReturnType<typeof useTheme>, list: PlanListData): { title:
   return null;
 }
 
+/** What the contract's next step is read from: the dates to set, the drafts waiting, the accepted milestones still open. */
+function useContractWork() {
+  const { projectRole } = useSession();
+  const dates = useDatesView();
+  const outgoing = useOutgoing('outgoing', projectRole === 'manager' || projectRole === 'co_manager');
+  const deliveries = useDeliveries();
+  return {
+    datesToSet: dates.data?.groups.needs_a_date.length ?? 0,
+    isProjectManager: projectRole === 'manager',
+    drafts: (outgoing.data ?? []).filter((d) => d.status === 'draft'),
+    acceptedStillOpen: deliveries.data?.acceptedStillOpen ?? [],
+  };
+}
+
+function livingStep(
+  t: ReturnType<typeof useTheme>,
+  work: ReturnType<typeof useContractWork>,
+  openTask: (id: string) => void,
+  go: (href: Href) => void,
+): { title: string; why: string; go: () => void } | null {
+  const m = t.m.overview;
+  const step = livingNext(work);
+  if (!step) return null;
+  switch (step.kind) {
+    case 'setDates':
+      return { title: m.setDates, why: pluralise(t.locale, m.setDatesWhy, step.count), go: () => go('/commitments?view=dates') };
+    case 'approve': {
+      // Named as the document itself is titled, "Payment request 1", so it is clear which one waits.
+      const title = interpolate(t.m.outgoingDoc.paymentRequest, { number: formatNumber(t.locale, step.sequence) });
+      return { title: interpolate(m.approveDocument, { title }), why: interpolate(m.approveDocumentWhy, { title }), go: () => go(`/documents/outgoing/${step.id}`) };
+    }
+    case 'markAccepted':
+      return { title: interpolate(m.markAccepted, { task: step.name }), why: interpolate(m.markAcceptedWhy, { task: step.name }), go: () => openTask(step.taskId) };
+  }
+}
+
 /**
  * Today: a greeting, the one thing to do next, and for the manager and co-manager what waits for
  * their decision, the commitments at risk and what was prepared for them; then where the project
@@ -169,6 +209,8 @@ export default function Today() {
   const contract = useReadableContract();
   const reading = useReadingState();
   const plans = usePlanList();
+  const taskSheet = useTaskSheet();
+  const contractWork = useContractWork();
   const pending = session.me.pending;
   const now = new Date();
   const firstName = session.me.user.name.split(/\s+/)[0] ?? session.me.user.name;
@@ -198,8 +240,12 @@ export default function Today() {
   // The manager and co-manager run the project from here: decisions, commitments at risk and what was prepared.
   const manages = p.myRole === 'manager' || p.myRole === 'co_manager';
   const managerStep = reading.data?.canManage ? (managerNext(t, reading.data, documents.data ?? []) ?? (plans.data ? plansNext(t, plans.data) : null)) : null;
+  // When nothing earlier applies: the contract's dates and money (docs/living-plans.md 3).
+  const living = manages && !managerStep ? livingStep(t, contractWork, (id) => taskSheet.open(id), (href) => router.push(href)) : null;
   const next = managerStep
     ? { title: managerStep.title, why: managerStep.why, go: () => router.push(managerStep.href) }
+    : living
+    ? living
     : contract
     ? {
         title: t.m.overview.readContract,
@@ -320,6 +366,12 @@ export default function Today() {
       {manages ? (
         <Reveal order={3}>
           <TodaySections />
+        </Reveal>
+      ) : null}
+
+      {p.myRole === 'client_rep' ? (
+        <Reveal order={3}>
+          <WaitingForAnswer />
         </Reveal>
       ) : null}
 

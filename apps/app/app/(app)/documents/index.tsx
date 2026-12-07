@@ -3,15 +3,19 @@ import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { radius, space } from '@almodeer/tokens';
 import { pluralise } from '@almodeer/i18n';
+import { useManages } from '../../../src/living/data';
+import { OutgoingList } from '../../../src/living/OutgoingList';
 import { useDocuments, useReadingState } from '../../../src/screens/hooks';
 import { DocumentState } from '../../../src/screens/reading/DocumentState';
 import { ReadingPanel } from '../../../src/screens/reading/ReadingPanel';
 import { UploadSheet } from '../../../src/screens/reading/UploadSheet';
 import { useSession } from '../../../src/state/session';
 import { useTheme } from '../../../src/theme/ThemeProvider';
-import { Bento, BentoItem, Button, EmptyState, ErrorState, Icon, PageHeader, PageSkeleton, Reveal, Tag, Text, Tile, web } from '../../../src/ui';
+import { Bento, BentoItem, Button, EmptyState, ErrorState, Icon, PageHeader, PageSkeleton, Reveal, Segmented, Tag, Text, Tile, web } from '../../../src/ui';
 import { FilesIcon, LockSimpleIcon, UploadSimpleIcon } from '../../../src/ui/icons';
 
+
+type DocumentsView = 'sources' | 'outgoing' | 'sent';
 
 const LINES = [0.92, 0.78, 0.86, 0.6, 0.9, 0.7, 0.82, 0.5];
 
@@ -93,7 +97,9 @@ function Paper({ locked, index }: { locked: boolean; index: number }) {
 
 /**
  * The documents the project is built on, including ones the person can see exist but cannot read.
- * The project manager also adds documents here and asks Deputy to read them.
+ * The project manager also adds documents here and asks Deputy to read them. Beside them: the
+ * documents that leave the project, all of them for the managers and those sent and shared with
+ * them for everyone else.
  */
 export default function Sources() {
   const t = useTheme();
@@ -101,8 +107,12 @@ export default function Sources() {
   const { project } = useSession();
   const documents = useDocuments();
   const reading = useReadingState();
-  const params = useLocalSearchParams<{ add?: string }>();
+  const params = useLocalSearchParams<{ add?: string; view?: string }>();
   const canManage = reading.data?.canManage === true;
+  const manages = useManages();
+  // The managers see every outgoing document; everyone else the ones sent and shared with them.
+  const other: DocumentsView = manages ? 'outgoing' : 'sent';
+  const view: DocumentsView = params.view === other ? other : 'sources';
   const [adding, setAdding] = useState(false);
 
   useEffect(() => {
@@ -112,6 +122,25 @@ export default function Sources() {
     }
   }, [params.add, canManage, router]);
 
+  const views = (
+    <View style={{ marginTop: -space[4], marginBottom: space[6] }}>
+      <Segmented
+        label={t.m.outgoing.viewsLabel}
+        value={view}
+        segments={(['sources', other] as const).map((v) => ({ value: v, label: t.m.outgoing.views[v] }))}
+        onChange={(v) => router.setParams({ view: v === 'sources' ? undefined : v })}
+      />
+    </View>
+  );
+  if (view !== 'sources') {
+    return (
+      <View>
+        <PageHeader title={t.m.documents.title} subtitle={t.m.documents.intro} />
+        {views}
+        <OutgoingList view={view} />
+      </View>
+    );
+  }
   if (documents.isPending) return <PageSkeleton rows={2} />;
   if (!documents.data) return <ErrorState onRetry={() => void documents.refetch()} detail={documents.error?.message} />;
   const docs = documents.data;
@@ -125,6 +154,7 @@ export default function Sources() {
         subtitle={t.m.documents.intro}
         action={canManage && docs.length > 0 ? <Button label={t.m.documents.add} icon={UploadSimpleIcon} onPress={add} /> : undefined}
       />
+      {views}
       {canManage && reading.data && docs.length > 0 ? (
         <View style={{ marginBottom: space[6] }}>
           <ReadingPanel state={reading.data} />

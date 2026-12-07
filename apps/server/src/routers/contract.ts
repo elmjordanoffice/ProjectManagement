@@ -46,6 +46,10 @@ export const contractRouter = router({
       const facts = await currentFacts(tx, input.projectId);
       const pay = linkFrom(setup, 'pay');
       const resolved = pay ? resolveFactLink(pay, facts) : null;
+      // The days to pay as the fact gives them now, so the summary says "45 days to pay" and not only the term's trigger.
+      const payFact = resolved?.fact ?? null;
+      const days = payFact?.item.kind === 'payment_term' ? payFact.item.fields.daysToPay : null;
+      const payQuotes = payFact && days !== null ? ((await citationsFor(tx, 'contract_item', [payFact.id])).get(payFact.id) ?? []) : [];
       return {
         setup: {
           id: setup.id,
@@ -56,7 +60,10 @@ export const contractRouter = router({
               ? { minor: setup.fee_minor, digits: setup.minor_digits, currency: setup.currency, quote: quote(setup.fee_citation_id) }
               : null,
           vat: { basis: setup.vat_basis ?? 'not_stated', quote: quote(setup.vat_citation_id) },
-          payment: pay && resolved ? { fact: pay, state: resolved.state, clause: clauseOf(resolved.fact) } : null,
+          payment:
+            pay && resolved
+              ? { fact: pay, state: resolved.state, clause: clauseOf(resolved.fact), daysToPay: days, unit: days !== null ? dueUnitOf(payQuotes.map((q) => q.quote), days) : null }
+              : null,
         },
         clientParties: parties,
         canConfirm,

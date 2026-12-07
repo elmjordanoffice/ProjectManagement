@@ -692,7 +692,7 @@ There are no thresholds that Almodeer chose. Every date comes from a clause, a s
 
 The clause references in the plan's task notes were already corrected. The hosting question is not seeded as decided, because the reading's open question asks whether Qamar has approved Bayan Hosting in writing.
 
-**Journeys** (`apps/e2e/tests/living.spec.ts`):
+**Journeys** (gate 3a in `apps/e2e/tests/terms.spec.ts`, in the journeys project; files there run in name order, so it runs after the reading and the plan set it builds on):
 
 | Journey | Gate | What it proves |
 |---|---|---|

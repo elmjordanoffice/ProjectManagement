@@ -89,6 +89,22 @@ export interface OpenIssue {
 export interface DateCandidate {
   date: string;
   clause: string | null;
+  /**
+   * The document the clause is in when it is not the main agreement, by the short name its title
+   * gives ("Annex B" for "Annex B: delivery schedule"), so the candidate reads "Annex B, B.2".
+   */
+  document?: string | null;
+}
+
+/**
+ * How a candidate names the document its clause is in: nothing for the main agreement, whose clauses
+ * are named alone, and otherwise the short name the document's own title gives before its colon
+ * ("Annex B" for "Annex B: delivery schedule"), or the whole title when it has none.
+ */
+export function candidateDocument(kind: string, title: string): string | null {
+  if (kind === 'contract') return null;
+  const short = title.split(/[:：]/)[0]!.trim();
+  return short || title.trim() || null;
 }
 
 /** A candidate date as a row shows it: flagged, like any date, when it falls on a non-working day. */
@@ -253,7 +269,7 @@ export function reviewDue(deliveredOn: string, rule: DueRule, cal: WorkCalendar)
 
 function byCandidateDate(a: DateCandidate, b: DateCandidate): number {
   if (a.date !== b.date) return a.date < b.date ? -1 : 1;
-  return (a.clause ?? '').localeCompare(b.clause ?? '');
+  return (a.document ?? '').localeCompare(b.document ?? '') || (a.clause ?? '').localeCompare(b.clause ?? '');
 }
 
 interface Dispute {
@@ -271,7 +287,7 @@ function disputeOf(spans: readonly CitedSpan[], issues: readonly OpenIssue[]): D
   const passages = new Set(spans.map((s) => s.passageId));
   const citing = issues.filter((i) => i.kind !== 'gap' && i.spans.some((s) => passages.has(s.passageId)));
   const unique = new Map<string, DateCandidate>();
-  for (const issue of citing) for (const d of issue.quoteDates) unique.set(`${d.date}|${d.clause ?? ''}`, d);
+  for (const issue of citing) for (const d of issue.quoteDates) unique.set(`${d.date}|${d.document ?? ''}|${d.clause ?? ''}`, d);
   const ids = (withDates: boolean) =>
     [...new Set(citing.filter((i) => i.quoteDates.length > 0 === withDates).map((i) => i.findingId))].sort();
   return { issueIds: [...ids(true), ...ids(false)], dates: [...unique.values()].sort(byCandidateDate) };
@@ -397,7 +413,7 @@ export function occurrences(rule: DueRule, ctx: DueContext, window: { from: stri
       const anchor = anchorDate(rule, ctx);
       if (anchor.on === null) return [undated(rule, linkState, issueIds)];
       const offset = rule.offset ?? NO_OFFSET;
-      const candidates = anchor.candidates ? anchor.candidates.map((c) => ({ date: addOffset(c.date, offset, ctx.calendar), clause: c.clause })).sort(byCandidateDate) : null;
+      const candidates = anchor.candidates ? anchor.candidates.map((c) => ({ ...c, date: addOffset(c.date, offset, ctx.calendar) })).sort(byCandidateDate) : null;
       const on = candidates ? candidates[0]!.date : addOffset(anchor.on, offset, ctx.calendar);
       if (!inWindow(on)) return [];
       return [dated(ctx, { ...base, subject: null, on, candidates, mark: markFor(ctx, rule.id, on) })];

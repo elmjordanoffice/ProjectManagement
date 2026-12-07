@@ -5,7 +5,7 @@
  */
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { AiError, chooseTopic, DAILY_PROMPT_VERSIONS, draftProgress, NO_USAGE, type AiSetup, type Checked, type Usage } from '@almodeer/ai';
-import { recordAction, type Sent } from '../living/actions';
+import { recordAction, supersedeEarlier, type Sent } from '../living/actions';
 import { backoff, MAX_ATTEMPTS, type ClaimedJob, type JobOutcome } from '../pipeline';
 import { composeMeetingBrief, hasItems, readBrief } from './brief';
 import { loadCommitments, myEvidence } from './load';
@@ -40,6 +40,8 @@ async function logDailyJob(
     dropped: r.result.ok ? 0 : 1,
     usage: r.usage,
   });
+  // A brief keeps one topic: picked again, it replaces the topic picked before. Each progress draft is its own answer.
+  if (!progress && r.result.ok) await supersedeEarlier(tx, job.id, 'subject');
 }
 
 /**

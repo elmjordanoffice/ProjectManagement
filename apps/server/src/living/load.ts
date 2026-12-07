@@ -7,6 +7,7 @@
 import { datesIn } from '@almodeer/documents';
 import { factHash, itemKey } from '@almodeer/ai';
 import {
+  candidateDocument,
   CONTRACT_ITEM_KINDS,
   DEFAULT_REMIND_DAYS,
   itemTitle,
@@ -236,8 +237,9 @@ async function openIssues(tx: Tx, projectId: string): Promise<OpenIssue[]> {
   ).rows;
   if (findings.length === 0) return [];
   const quotes = (
-    await tx.execute<{ subject_id: string; passage_id: string; clause_ref: string | null; quote: string }>(
-      sql`select c.subject_id, c.passage_id, p.clause_ref, c.quote from citation c join passage p on p.id = c.passage_id
+    await tx.execute<{ subject_id: string; passage_id: string; clause_ref: string | null; quote: string; kind: string; title: string }>(
+      sql`select c.subject_id, c.passage_id, p.clause_ref, c.quote, d.kind, d.title
+          from citation c join passage p on p.id = c.passage_id join source_document d on d.id = p.document_id
           where c.subject_type = 'finding' and c.subject_id = any(${sql.param(findings.map((f) => f.id))}::uuid[])
           order by p.ordinal, c.start_offset`,
     )
@@ -249,7 +251,8 @@ async function openIssues(tx: Tx, projectId: string): Promise<OpenIssue[]> {
       title: f.title,
       kind: f.kind,
       spans: own.map((q) => ({ passageId: q.passage_id, clause: q.clause_ref })),
-      quoteDates: own.flatMap((q) => [...datesIn(q.quote)].map((date) => ({ date, clause: q.clause_ref }))),
+      // A date quoted from an annex names it, so a disputed date reads "22 June 2027 (Annex B, B.2)".
+      quoteDates: own.flatMap((q) => [...datesIn(q.quote)].map((date) => ({ date, clause: q.clause_ref, document: candidateDocument(q.kind, q.title) }))),
     };
   });
 }

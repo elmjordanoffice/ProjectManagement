@@ -3,6 +3,7 @@ import {
   addOffset,
   anchorDate,
   calendarView,
+  candidateDocument,
   comingUp,
   occurrences,
   proposeRule,
@@ -167,6 +168,15 @@ function context(over: Partial<DueContext> = {}): DueContext {
 const dates = (rows: readonly CalendarRow[]) => rows.map((r) => [r.label, r.occurrence?.on ?? null]);
 const only = (r: DueRule, ctx = context()) => occurrences(r, ctx, { from: '0001-01-01', to: '9999-12-31' });
 
+describe('the document a candidate date comes from', () => {
+  it('names an annex by the short name its title gives, and the main agreement not at all', () => {
+    expect(candidateDocument('annex', 'Annex B: delivery schedule')).toBe('Annex B');
+    expect(candidateDocument('annex', 'الملحق ب： جدول التسليم')).toBe('الملحق ب');
+    expect(candidateDocument('proposal', 'Technical proposal')).toBe('Technical proposal');
+    expect(candidateDocument('contract', 'Services agreement: Qamar patient portal')).toBeNull();
+  });
+});
+
 describe('moving a date by an offset', () => {
   it('counts calendar days, working days, weeks and months, in both directions', () => {
     expect(addOffset('2027-01-10', { n: 45, unit: 'calendar_days', direction: 'after' }, cal)).toBe('2027-02-24');
@@ -282,6 +292,21 @@ describe('the demo’s dates (docs/living-plans.md 4.6)', () => {
       { date: '2027-06-19', clause: 'B.2', nonWorking: true }, // a Saturday
     ]);
     expect(release!.nonWorking).toBe(false);
+  });
+
+  it('keeps the annex a candidate comes from, through an offset counted from the disputed date', () => {
+    const annexed = { ...releaseIssue!, quoteDates: [{ date: '2027-06-22', clause: 'B.2', document: 'Annex B' }, { date: '2027-06-15', clause: '4.3', document: null }] };
+    const [release] = only(R.release, context({ issues: [annexed] }));
+    expect(release!.candidates).toEqual([
+      { date: '2027-06-15', clause: '4.3', document: null, nonWorking: false },
+      { date: '2027-06-22', clause: 'B.2', document: 'Annex B', nonWorking: false },
+    ]);
+    const prepare = rule('Prepare the test release', { anchor: { kind: 'fact', link: F.release.link }, offset: wd(5, 'before') });
+    const [before] = only(prepare, context({ issues: [annexed] }));
+    expect(before!.candidates).toEqual([
+      { date: '2027-06-08', clause: '4.3', document: null, nonWorking: false },
+      { date: '2027-06-15', clause: 'B.2', document: 'Annex B', nonWorking: false },
+    ]);
   });
 
   it('takes no candidates from a gap issue, even when its quotes hold a date', () => {

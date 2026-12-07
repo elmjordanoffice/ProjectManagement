@@ -120,7 +120,7 @@ describe('About the contract', () => {
       clientPartyId: DEMO.partyClient,
       fee: { minor: '480000000', digits: 2, currency: 'SAR', quote: { quote: FEE_QUOTE, clauseRef: '8.1' } },
       vat: { basis: 'excluded' },
-      payment: { state: 'current', clause: '8.3' },
+      payment: { state: 'current', clause: '8.3', daysToPay: 45, unit: 'calendar_days' },
     });
     expect((await l.api('layla').contract.setup.query({ projectId: P })).canConfirm).toBe(true);
   });
@@ -170,9 +170,10 @@ describe('the contract dates', () => {
     expect(one('4.2')).toMatchObject({ group: 'earlier', on: '2027-02-24' });
     const release = one('4.3');
     expect(release).toMatchObject({ group: 'later', on: '2027-06-15', remindFrom: '2027-06-08' });
-    expect(release.rows[0]!.row.occurrence!.candidates!.map((c) => [c.date, c.clause])).toEqual([
-      ['2027-06-15', '4.3'],
-      ['2027-06-22', 'B.2'],
+    // The annex's date names the annex, from its title "Annex B: delivery schedule"; the agreement's clause stands alone.
+    expect(release.rows[0]!.row.occurrence!.candidates!.map((c) => [c.date, c.clause, c.document])).toEqual([
+      ['2027-06-15', '4.3', null],
+      ['2027-06-22', 'B.2', 'Annex B'],
     ]);
     expect(one('5.3')).toMatchObject({ group: 'later', on: '2027-05-24', remindFrom: '2027-05-17' });
     expect(rowsOf(groups, rules['5.3'])[0]!.row.planTask).toMatchObject({ id: planId('uat'), edge: 'start' });
@@ -242,6 +243,7 @@ describe('the contract dates', () => {
     expect(after.offCalendar.map((r) => [r.label, r.note])).toEqual([['Operations handbook', 'Covered by the warranty plan']]);
     // Reversing the decision is the project manager's too; there is no rule to stop, only one to confirm.
     const off = after.offCalendar[0]!;
+    expect(off.factId).toBe(needs[0]!.fact!.id);
     const back = { ...toyRule(), label: 'Operations handbook', source: 'fact' as const, factId: needs[0]!.fact!.id, anchor: { kind: 'date' as const, on: '2027-03-17' } };
     await expect(l.api('hana').dates.stop.mutate({ id: off.id, version: off.version })).rejects.toSatisfy((e) => message(e) === 'notAllowed');
     await expect(l.api('hana').dates.save.mutate({ projectId: P, id: off.id, version: off.version, rule: back })).rejects.toSatisfy((e) => message(e) === 'notAllowed');
@@ -530,6 +532,8 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     await expect(l.api('layla').outgoing.text.mutate({ id: requestId, language: 'en' })).rejects.toSatisfy((e) => message(e) === 'notApproved');
     await expect(l.api('hana').outgoing.approve.mutate({ id: requestId, version: doc.version })).rejects.toSatisfy((e) => message(e) === 'notAllowed');
     let version = (await l.api('layla').outgoing.approve.mutate({ id: requestId, version: doc.version })).version;
+    // Approved on the real calendar's today under a clock pinned to 10 March 2027: it counts as given on the pinned day.
+    expect(await managerDoc('layla', requestId)).toMatchObject({ status: 'approved', approvedOn: TODAY });
     await expect(l.api('layla').outgoing.approve.mutate({ id: requestId, version })).rejects.toSatisfy((e) => message(e) === 'notDraft');
     await expect(l.api('hana').outgoing.edit.mutate({ id: requestId, version, patch: { note: 'Changed after approval' } })).rejects.toSatisfy((e) => message(e) === 'notDraft');
 
@@ -588,16 +592,28 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     expect(doc.actions).toMatchObject({ markSent: true, export: true });
   });
 
+  it('dates the approval with the project’s day, in the document as on its page', async () => {
+    // Half past midnight on 10 March in Riyadh is still 9 March in UTC.
+    await l.owner.query("update outgoing set approved_at = '2027-03-09T21:30:00Z' where id = $1", [requestId]);
+    const doc = await managerDoc('layla', requestId);
+    expect(doc).toMatchObject({ status: 'approved', approvedOn: '2027-03-10' });
+    expect(docText(doc.doc)).toContain('Approved by Layla Haddad on 10 March 2027');
+    const copied = plain((await l.api('layla').outgoing.text.mutate({ id: requestId, language: 'en' })).text);
+    expect(copied).toContain('Approved by Layla Haddad on 10 March 2027');
+  });
+
   it('the project manager marks it sent; code computes the due date; readers it is shared with see it without the quotes', async () => {
     let doc = await managerDoc('layla', requestId);
     // The form's bounds: no later than today, and not before the day of the approval in the project's time zone.
     const approvedOn = (
-      await l.owner.query("select least((o.approved_at at time zone p.time_zone)::date, $2::date)::text as on from outgoing o join project p on p.id = o.project_id where o.id = $1", [
-        requestId,
-        TODAY,
-      ])
+      await l.owner.query(
+        `select case when (o.approved_at at time zone p.time_zone)::date = (now() at time zone p.time_zone)::date then $2::date
+                     else least((o.approved_at at time zone p.time_zone)::date, $2::date) end::text as on
+         from outgoing o join project p on p.id = o.project_id where o.id = $1`,
+        [requestId, TODAY],
+      )
     ).rows[0].on;
-    expect(doc).toMatchObject({ today: TODAY, approvedOn, sentOn: null });
+    expect(doc).toMatchObject({ today: TODAY, approvedOn, sentOn: null, sequence: 1, invoiceReceivedOn: null, dueOn: null, outcome: null });
     await expect(l.api('hana').outgoing.markSent.mutate({ id: requestId, version: doc.version, sentOn: '2027-03-10', share: ['sponsor'] })).rejects.toSatisfy(
       (e) => message(e) === 'notAllowed',
     );
@@ -632,7 +648,7 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     version = received.version;
     await expect(l.api('layla').outgoing.invoiceReceived.mutate({ id: requestId, version, on: '2027-03-10' })).rejects.toSatisfy((e) => message(e) === 'noLongerValid');
     doc = await managerDoc('layla', requestId);
-    expect(doc).toMatchObject({ approvedOn, sentOn: '2027-03-10' });
+    expect(doc).toMatchObject({ approvedOn, sentOn: '2027-03-10', invoiceReceivedOn: '2027-03-10', dueOn: '2027-04-24', outcome: null });
     expect(docText(doc.doc)).toEqual(expect.arrayContaining(['Sent on 10 March 2027', 'Due by Saturday, 24 April 2027 (not a working day)']));
     const payment = (await view()).later!.find((r) => r.source === 'payment')!;
     expect(payment.occurrence).toMatchObject({ on: '2027-04-24', nonWorking: true, remindFrom: '2027-04-15' });
@@ -665,6 +681,7 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     await expect(l.api('layla').outgoing.outcome.mutate({ id: requestId, version, outcome: 'paid', on: '2027-03-09' })).rejects.toSatisfy(because('beforeSent'));
     await expect(l.api('layla').outgoing.outcome.mutate({ id: requestId, version, outcome: 'paid', on: '2027-03-11' })).rejects.toSatisfy(because('dateInFuture'));
     version = (await l.api('layla').outgoing.outcome.mutate({ id: requestId, version, outcome: 'paid', on: '2027-03-10' })).version;
+    expect(await managerDoc('layla', requestId)).toMatchObject({ outcome: 'paid', outcomeOn: '2027-03-10' });
     await expect(l.api('layla').outgoing.outcome.mutate({ id: requestId, version, outcome: 'paid', on: '2027-03-10' })).rejects.toSatisfy((e) => message(e) === 'noLongerValid');
     expect(Object.values(await view()).flat().find((r) => r.source === 'payment')!.occurrence).toMatchObject({ state: 'marked' });
   });
@@ -893,7 +910,11 @@ describe('what Deputy did', () => {
     await l.built.worker.drain();
     const draft = (await l.api('yousef').commitments.drafts.query({ projectId: P })).find((x) => x.state === 'ready' && x.taskId === confirmed.taskId)!;
     await l.api('yousef').commitments.setAsideDraft.mutate({ draftId: draft.id, version: draft.version });
-    await l.api('layla').briefs.create.mutate({ projectId: P, with: 'team', meetsOn: '2027-03-11', language: 'en' });
+    // A brief's topic, picked again: the second answer replaces the first.
+    const brief = await l.api('layla').briefs.create.mutate({ projectId: P, with: 'team', meetsOn: '2027-03-11', language: 'en' });
+    await l.built.worker.drain();
+    const picked = await l.api('layla').briefs.get.query({ briefId: brief.id });
+    await l.api('layla').briefs.chooseTopic.mutate({ briefId: brief.id, version: picked.version, language: 'en' });
     await l.built.worker.drain();
 
     const actions = (
@@ -915,6 +936,7 @@ describe('what Deputy did', () => {
       ['draft_kickoff', 'kickoff_draft', 'succeeded'],
       ...actions.filter((a) => a.task === 'draft_progress').map(() => ['draft_progress', 'progress_draft', 'succeeded']),
       ['brief_topic', 'meeting_brief', 'succeeded'],
+      ['brief_topic', 'meeting_brief', 'succeeded'],
     ]);
     expect(actions.filter((a) => a.task === 'draft_progress').length).toBeGreaterThan(0);
     for (const a of actions) {
@@ -922,6 +944,9 @@ describe('what Deputy did', () => {
       expect(a.input_key).toMatch(/^[0-9a-f]{64}$/);
     }
     expect(actions.filter((a) => a.task === 'draft_plan').map((a) => a.events)).toEqual([['superseded'], ['approved']]);
+    // A reading and a brief's topic have no approval step: the latest stands, and each earlier one was replaced by it.
+    expect(actions.filter((a) => a.task === 'read_documents').map((a) => a.events)).toEqual([['superseded'], []]);
+    expect(actions.filter((a) => a.task === 'brief_topic').map((a) => a.events)).toEqual([['superseded'], []]);
     // The outline, untouched; the first email replaced by the second, which the project manager sent.
     expect(actions.filter((a) => a.task === 'draft_kickoff').map((a) => a.events)).toEqual([[], ['superseded'], ['approved']]);
     const progress = actions.filter((a) => a.subject_type === 'progress_draft' && a.events.length > 0).map((a) => a.events);
@@ -938,6 +963,8 @@ describe('what Deputy did', () => {
     const panel = await l.api('hana').deputy.actions.query({ projectId: P });
     expect(panel.actions).toHaveLength(actions.length);
     expect(panel.actions.every((a) => a.handWritten)).toBe(true);
+    // Each is dated with the project's day: run on the real calendar's today, under a clock pinned to 10 March 2027.
+    expect(new Set(panel.actions.map((a) => a.on))).toEqual(new Set([TODAY]));
     expect(panel.actions.find((a) => a.task === 'draft_plan' && a.outcome === 'approved')).toBeDefined();
     expect(JSON.stringify(panel)).not.toContain(FIXTURE_MODEL);
     expect(panel.nextCursor).toBeNull();

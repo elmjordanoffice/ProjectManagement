@@ -1,10 +1,10 @@
 /**
  * Commitments (docs/commitments.md sections 4 and 5): the blocked chains, every commitment, and
- * who waits on whom. Client and vendor representatives see only the commitments between their
+ * who waits on whom; for the manager and co-manager, the contract's dates too. Client and vendor representatives see only the commitments between their
  * side and ours, and check in on their own. Anyone else is told why the page is not for them.
  */
-import { useMemo } from 'react';
-import { View } from 'react-native';
+import { useMemo, useRef, type ComponentRef } from 'react';
+import { Platform, ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { byRisk, isAtRisk } from '@almodeer/domain';
 import { formatPercent, interpolate, pluralise } from '@almodeer/i18n';
@@ -16,6 +16,8 @@ import { FunnelIcon, HandshakeIcon, LinkBreakIcon, UsersThreeIcon } from '../ui/
 import { usePlanLive, useSeesPlan } from '../plan/data';
 import { day, names } from '../plan/format';
 import { Chip, useTaskSheet } from '../plan/TaskSheet';
+import { DatesView } from '../living/DatesView';
+import { useManages } from '../living/data';
 import { CheckIn } from './CheckIn';
 import { DetailLine } from './DetailLine';
 import {
@@ -31,8 +33,10 @@ import {
   type PartyCommitment,
 } from './data';
 
-type Tab = 'chains' | 'list' | 'people';
+type Tab = 'chains' | 'list' | 'people' | 'dates';
 const TABS: Tab[] = ['chains', 'list', 'people'];
+/** Contract dates are the managers' to keep (docs/living-plans.md 4). */
+const MANAGER_TABS: Tab[] = [...TABS, 'dates'];
 export type CommitmentFilter = 'open' | 'risk' | 'mine' | 'kept';
 const FILTERS: CommitmentFilter[] = ['open', 'risk', 'mine', 'kept'];
 
@@ -205,25 +209,54 @@ function TeamCommitments() {
   const router = useRouter();
   const list = useCommitments();
   usePlanLive();
+  const manages = useManages();
   const params = useLocalSearchParams<{ view?: string; filter?: string }>();
-  const tab: Tab = TABS.includes(params.view as Tab) ? (params.view as Tab) : 'chains';
+  const tabs = manages ? MANAGER_TABS : TABS;
+  const tab: Tab = tabs.includes(params.view as Tab) ? (params.view as Tab) : 'chains';
   const filter: CommitmentFilter = FILTERS.includes(params.filter as CommitmentFilter) ? (params.filter as CommitmentFilter) : 'open';
+  const tabsRow = useRef<ComponentRef<typeof ScrollView>>(null);
 
+  const header = (
+    <>
+      <PageHeader title={t.m.commitments.title} subtitle={t.m.commitments.subtitle} />
+      {/* Four segments run past a phone's edge: on a phone the row scrolls sideways. */}
+      <ScrollView
+        ref={tabsRow}
+        horizontal={t.layout === 'phone'}
+        scrollEnabled={t.layout === 'phone'}
+        showsHorizontalScrollIndicator={false}
+        style={{ marginTop: -space[4], flexGrow: 0 }}
+        onContentSizeChange={() => {
+          // Opened on the last tab (Contract dates, from the Overview), the row shows it rather than cutting it off.
+          // A browser counts a right-to-left scroll position below zero.
+          if (t.layout === 'phone' && tab === tabs.at(-1)) tabsRow.current?.scrollTo({ x: Platform.OS === 'web' && t.isRTL ? -10_000 : 10_000, animated: false });
+        }}
+      >
+        <Segmented
+          label={t.m.commitments.title}
+          value={tab}
+          segments={tabs.map((v) => ({ value: v, label: t.m.commitments.tabs[v] }))}
+          onChange={(v) => router.setParams({ view: v })}
+        />
+      </ScrollView>
+    </>
+  );
+  // Contract dates do not wait for the commitments list: they come from the contract, not the plan.
+  if (tab === 'dates') {
+    return (
+      <View style={{ gap: space[4] }}>
+        {header}
+        <DatesView />
+      </View>
+    );
+  }
   if (list.isPending) return <PageSkeleton rows={5} />;
   if (!list.data) return <ErrorState onRetry={() => void list.refetch()} detail={list.error?.message} />;
   const data = list.data;
 
   return (
     <View style={{ gap: space[4] }}>
-      <PageHeader title={t.m.commitments.title} subtitle={t.m.commitments.subtitle} />
-      <View style={{ marginTop: -space[4] }}>
-        <Segmented
-          label={t.m.commitments.title}
-          value={tab}
-          segments={TABS.map((v) => ({ value: v, label: t.m.commitments.tabs[v] }))}
-          onChange={(v) => router.setParams({ view: v })}
-        />
-      </View>
+      {header}
       {data.commitments.length === 0 ? (
         <EmptyState icon={HandshakeIcon} title={t.m.commitments.noneTitle} body={t.m.commitments.noneBody} />
       ) : tab === 'chains' ? (
