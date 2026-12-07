@@ -2,9 +2,13 @@
  * The project plan: the first page a project manager sees. The task list and the timeline side by
  * side, one row per task, kept current as others change it. On a phone, an outline of the plan
  * with each task's dates and progress; tapping a task opens it.
+ *
+ * A manager can choose several rows (Shift or Ctrl/Cmd and click, Shift and the arrow keys) and
+ * change them at once from the selection bar, and paste rows copied from a spreadsheet as new tasks.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Animated, PanResponder, ScrollView, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { local } from '../lib/local';
@@ -25,15 +29,23 @@ import {
 import { ChartBarHorizontalIcon, WarningCircleIcon } from '../ui/icons';
 import { usePlanActions } from './actions';
 import { CalendarSheet } from './CalendarSheet';
-import { useCalendar, usePlan, usePlanLive, useSeesPlan, visibleRows, type PlanFilter, type PlanSnapshot, type PlanTask } from './data';
-import { GRID_MAX, GRID_MIN, GridHeader, GridRows } from './Grid';
-import { Outline } from './Outline';
+import { MoveUnfinishedSheet } from './MoveUnfinished';
+import { PlanExportSheet, PlanImportSheet } from './Transfer';
+import { useCalendar, usePlan, usePlanLive, useSeesPlan, visibleRows, type PlanSnapshot, type PlanTask } from './data';
+import { usePlanFilter } from './usePlanFilter';
+import { GRID_MAX, GRID_MIN, defaultGridWidth } from './columns';
+import { GridHeader, GridRows, type PickHow } from './Grid';
+import { Outline, ViewSwitch } from './Outline';
+import { usePlanView, type PlanViewChoice } from './planView';
 import { ROW_HEIGHT, makeScale, type Zoom } from './scale';
 import { useTaskSheet } from './TaskSheet';
 import { LTR, TimelineBody, TimelineHeader } from './Timeline';
 import { Toolbar, outlineKeys } from './Toolbar';
 import { PlanFacts } from './PlanFacts';
 import { PlanHidden } from './PlanHidden';
+import { PasteSheet } from './PasteSheet';
+import { SelectionBar } from './SelectionBar';
+import { rangeOf, toggled, topMost } from './selection';
 
 function issueText(m: ReturnType<typeof useTheme>['m'], snapshot: PlanSnapshot, issue: PlanSnapshot['issues'][number]): string {
   const name = (id: string | undefined) => snapshot.tasks.find((x) => x.id === id)?.name ?? '';
@@ -51,7 +63,6 @@ function issueText(m: ReturnType<typeof useTheme>['m'], snapshot: PlanSnapshot, 
 }
 
 export default function PlanScreen() {
-  const t = useTheme();
   const sees = useSeesPlan();
   const plan = usePlan();
   const { viewers } = usePlanLive();
@@ -60,8 +71,15 @@ export default function PlanScreen() {
   if (!sees) return <PlanHidden />;
   if (plan.isPending) return <PageSkeleton rows={6} />;
   if (!snapshot) return <ErrorState onRetry={() => void plan.refetch()} detail={plan.error?.message} />;
-  if (t.layout === 'phone') return <Outline snapshot={snapshot} viewers={viewers} />;
-  return <PlanDesk snapshot={snapshot} viewers={viewers} />;
+  return <PlanView snapshot={snapshot} viewers={viewers} />;
+}
+
+/** The outline or the task list and timeline, as the screen and the reader's choice have it (UX-53). */
+function PlanView({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: { userId: string; name: string }[] }) {
+  const choice = usePlanView();
+  const switcher = choice.canSwitch ? choice : null;
+  if (choice.view === 'outline') return <Outline snapshot={snapshot} viewers={viewers} switcher={switcher} />;
+  return <PlanDesk snapshot={snapshot} viewers={viewers} switcher={switcher} />;
 }
 
 function Issues({ snapshot, onSelect }: { snapshot: PlanSnapshot; onSelect: (taskId: string) => void }) {
@@ -98,8 +116,19 @@ function Issues({ snapshot, onSelect }: { snapshot: PlanSnapshot; onSelect: (tas
 }
 
 const ZOOMS: Zoom[] = ['weeks', 'months', 'quarters'];
+const NONE: ReadonlySet<string> = new Set();
+/** Room under the last row for the selection bar that floats over the plan's foot. */
+const BAR_ROOM = 56;
+/** The toolbar fits on one row with every label from this width, and with icons alone from the next. */
+const TOOLBAR_LABELS = 1100;
+const TOOLBAR_ICONS = 820;
 
-function PlanDesk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: { userId: string; name: string }[] }) {
+/** Text pasted from a spreadsheet: tab-separated cells, or a single line, as plain text. */
+function pastedText(e: ClipboardEvent): string {
+  return e.clipboardData?.getData('text/plain') ?? '';
+}
+
+function PlanDesk({ snapshot, viewers, switcher }: { snapshot: PlanSnapshot; viewers: { userId: string; name: string }[]; switcher: PlanViewChoice | null }) {
   const t = useTheme();
   const actions = usePlanActions();
   const sheet = useTaskSheet();
@@ -108,16 +137,26 @@ function PlanDesk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: { us
   const [zoom, setZoom] = useState<Zoom>(() => (ZOOMS.includes(local.get('planZoom') as Zoom) ? (local.get('planZoom') as Zoom) : 'months'));
   const [gridWidth, setGridWidth] = useState(() => {
     const stored = Number(local.get('planGrid'));
-    return stored >= GRID_MIN && stored <= GRID_MAX ? stored : t.layout === 'tablet' ? 380 : 550;
+    return stored >= GRID_MIN && stored <= GRID_MAX ? stored : defaultGridWidth(t.layout, t.width);
   });
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Several rows chosen together; the row clicked first is where a Shift range starts.
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const anchor = useRef<string | null>(null);
+  const [deletingMany, setDeletingMany] = useState(false);
+  const [paste, setPaste] = useState<{ text: string; afterTaskId: string | null } | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const [filter, setFilter] = useState<PlanFilter>('all');
+  const [filter, setFilter] = usePlanFilter();
   const [showCritical, setShowCritical] = useState(false);
+  // The width the plan has beside the sidebar, for how much of the toolbar shows.
+  const [room, setRoom] = useState(0);
   const [showBaseline, setShowBaseline] = useState(false);
   const [linkFrom, setLinkFrom] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<PlanTask | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [viewport, setViewport] = useState(0);
   const timeline = useRef<ComponentRef<typeof ScrollView>>(null);
   const rowsArea = useRef<ComponentRef<typeof View>>(null);
@@ -127,6 +166,15 @@ function PlanDesk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: { us
 
   const rows = useMemo(() => visibleRows(snapshot.tasks, collapsed, filter, snapshot.myPersonId), [snapshot.tasks, collapsed, filter, snapshot.myPersonId]);
   const selected = snapshot.tasks.find((x) => x.id === selectedId) ?? null;
+  // Only rows still shown count as chosen: a row folded away, filtered out or deleted elsewhere drops out.
+  const chosen = useMemo(() => {
+    const shown = new Set(rows.map((r) => r.id));
+    const live = new Set([...picked].filter((id) => shown.has(id)));
+    return live.size > 1 ? live : NONE;
+  }, [picked, rows]);
+  // What the toolbar and the outline keys act on: the chosen rows, or the selected one.
+  const acting = useMemo(() => (chosen.size > 1 ? chosen : selectedId ? new Set([selectedId]) : NONE), [chosen, selectedId]);
+  const tops = topMost(snapshot.tasks, acting);
   const weekStart = snapshot.calendar.workingWeekdays.includes(0) ? 0 : 1;
   const scale = useMemo(() => {
     const dates = [snapshot.projectStart, snapshot.today, snapshot.projectFinish];
@@ -158,15 +206,56 @@ function PlanDesk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: { us
     scrollToDay(snapshot.today, false);
   }, [zoom, viewport, scrollToDay, snapshot.today]);
 
-  const selectRow = useCallback(
-    (id: string | null) => {
-      setSelectedId(id);
-      if (!id) return;
+  // "Go to today in the plan" from the command palette arrives as ?at=today, also while the plan is already open.
+  const params = useLocalSearchParams<{ at?: string }>();
+  const router = useRouter();
+  useEffect(() => {
+    if (params.at !== 'today' || !viewport) return;
+    scrollToDay(snapshot.today);
+    router.setParams({ at: undefined });
+  }, [params.at, viewport, scrollToDay, snapshot.today, router]);
+
+  const scrollToRow = useCallback(
+    (id: string) => {
       const index = rows.findIndex((r) => r.id === id);
       if (index >= 0) body.current?.scrollTo({ y: Math.max(0, index * ROW_HEIGHT - ROW_HEIGHT * 3), animated: true });
     },
     [rows],
   );
+
+  const selectRow = useCallback(
+    (id: string | null) => {
+      setSelectedId(id);
+      setPicked(new Set());
+      anchor.current = id;
+      if (id) scrollToRow(id);
+    },
+    [scrollToRow],
+  );
+
+  // Choosing several rows is for those who change the plan: nothing on the selection bar is open to anyone else.
+  const choose = useCallback(
+    (id: string, how: PickHow) => {
+      if (how === 'only' || !snapshot.canEdit) {
+        setSelectedId(id);
+        setPicked(new Set());
+        anchor.current = id;
+        return;
+      }
+      if (how === 'range') {
+        setPicked(new Set(rangeOf(rows.map((r) => r.id), anchor.current ?? selectedId, id)));
+        setSelectedId(id);
+        return;
+      }
+      const next = toggled(chosen.size > 1 ? chosen : selectedId ? new Set([selectedId]) : NONE, id);
+      setPicked(next);
+      setSelectedId(next.has(id) ? id : ([...next].pop() ?? null));
+      anchor.current = id;
+    },
+    [snapshot.canEdit, rows, selectedId, chosen],
+  );
+
+  const clearChosen = useCallback(() => setPicked(new Set()), []);
 
   const addTask = useCallback(
     async (milestone: boolean) => {
@@ -204,27 +293,41 @@ function PlanDesk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: { us
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
     const area = rowsArea.current as unknown as HTMLElement | null;
     const onRows = !target || target === document.body || target === document.documentElement || !!area?.contains(target);
-    if (sheet.openId || calendarOpen || confirmDelete || document.querySelector('[aria-modal="true"]')) return;
+    if (sheet.openId || calendarOpen || moveOpen || exportOpen || importOpen || confirmDelete || deletingMany || paste || document.querySelector('[aria-modal="true"]')) return;
     const mod = e.metaKey || e.ctrlKey;
+    const key = e.key.toLowerCase();
     const index = rows.findIndex((r) => r.id === selectedId);
     if (e.key === 'Escape') {
       if (linkFrom) setLinkFrom(null);
+      else if (chosen.size > 1) clearChosen();
       else setSelectedId(null);
       return;
     }
-    if (mod && !e.shiftKey && e.key.toLowerCase() === 'z' && snapshot.canEdit) {
+    // Redo is Ctrl+Shift+Z (Cmd+Shift+Z on a Mac) or Ctrl+Y, as in Office.
+    if (snapshot.canEdit && ((mod && e.shiftKey && key === 'z') || (e.ctrlKey && !e.shiftKey && key === 'y'))) {
+      e.preventDefault();
+      void actions.redo();
+      return;
+    }
+    if (mod && !e.shiftKey && key === 'z' && snapshot.canEdit) {
       e.preventDefault();
       void actions.undo();
       return;
     }
-    if (e.altKey && e.shiftKey && selected && snapshot.canEdit) {
+    if (e.altKey && e.shiftKey && tops.length > 0 && snapshot.canEdit) {
       const outline = outlineKeys(t.isRTL);
-      if (e.key === outline.indent) void actions.indent(selected);
-      else if (e.key === outline.outdent) void actions.outdent(selected);
-      else if (e.key === 'ArrowUp') void actions.move(selected, 'up');
-      else if (e.key === 'ArrowDown') void actions.move(selected, 'down');
+      if (e.key === outline.indent) void actions.indent(tops);
+      else if (e.key === outline.outdent) void actions.outdent(tops);
+      else if (e.key === 'ArrowUp') void actions.move(tops, 'up');
+      else if (e.key === 'ArrowDown') void actions.move(tops, 'down');
       else return;
       e.preventDefault();
+      return;
+    }
+    if (mod && !e.shiftKey && !e.altKey && key === 'a' && onRows && snapshot.canEdit && rows.length > 1) {
+      e.preventDefault();
+      setPicked(new Set(rows.map((r) => r.id)));
+      if (!selectedId) setSelectedId(rows[0]!.id);
       return;
     }
     if (e.altKey || mod) return;
@@ -237,14 +340,25 @@ function PlanDesk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: { us
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       const next = rows[Math.max(0, Math.min(rows.length - 1, index + (e.key === 'ArrowDown' ? 1 : -1)))] ?? rows[0];
-      if (next) selectRow(next.id);
+      if (!next) return;
+      if (e.shiftKey && snapshot.canEdit) {
+        // Shift and an arrow grows or shrinks the chosen rows from where the selection started.
+        setPicked(new Set(rangeOf(rows.map((r) => r.id), anchor.current ?? selectedId ?? next.id, next.id)));
+        setSelectedId(next.id);
+        scrollToRow(next.id);
+      } else selectRow(next.id);
     } else if (e.key === 'Enter' && selected) {
       e.preventDefault();
       e.stopPropagation();
       sheet.open(selected.id);
-    } else if ((e.key === 'Delete' || e.key === 'Backspace') && selected && snapshot.canEdit) {
-      e.preventDefault();
-      setConfirmDelete(selected);
+    } else if ((e.key === 'Delete' || e.key === 'Backspace') && snapshot.canEdit) {
+      if (chosen.size > 1) {
+        e.preventDefault();
+        setDeletingMany(true);
+      } else if (selected) {
+        e.preventDefault();
+        setConfirmDelete(selected);
+      }
     }
   };
   useEffect(() => {
@@ -253,6 +367,28 @@ function PlanDesk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: { us
     // Capture phase: Enter on a focused row opens the task rather than pressing the row.
     window.addEventListener('keydown', handler, true);
     return () => window.removeEventListener('keydown', handler, true);
+  }, []);
+
+  // Rows copied from Excel or another spreadsheet, pasted while the task list has focus, become new
+  // tasks after the selected row, once the manager has seen what they would add.
+  const pasted = useRef<(e: ClipboardEvent) => void>(() => undefined);
+  pasted.current = (e: ClipboardEvent) => {
+    if (!snapshot.canEdit) return;
+    const target = e.target as HTMLElement | null;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+    const area = rowsArea.current as unknown as HTMLElement | null;
+    const onRows = !target || target === document.body || target === document.documentElement || !!area?.contains(target);
+    if (!onRows || sheet.openId || paste || document.querySelector('[aria-modal="true"]')) return;
+    const text = pastedText(e);
+    if (!text.trim()) return;
+    e.preventDefault();
+    setPaste({ text, afterTaskId: selectedId });
+  };
+  useEffect(() => {
+    if (!isWeb) return;
+    const handler = (e: ClipboardEvent) => pasted.current(e);
+    document.addEventListener('paste', handler);
+    return () => document.removeEventListener('paste', handler);
   }, []);
 
   // Dragging the line between the list and the timeline changes how much each gets.
@@ -278,15 +414,26 @@ function PlanDesk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: { us
     [],
   );
 
-  const compact = t.layout === 'tablet' || t.width < 1280;
+  // The toolbar's labels go first, then Critical path, Baseline and Show move under More, by the room
+  // the page actually has, so it stays on one row (UX-47). Before the page is measured, the window decides.
+  const compact = t.layout === 'tablet' || (room > 0 ? room < TOOLBAR_LABELS : t.width < 1280);
+  const tight = !t.touch && room > 0 && room < TOOLBAR_ICONS;
   const linkSource = snapshot.tasks.find((x) => x.id === linkFrom);
 
   return (
-    <View style={{ flex: 1, gap: space[3], minHeight: 0 }}>
-      <PlanFacts snapshot={snapshot} viewers={viewers} />
+    <View style={{ flex: 1, gap: space[3], minHeight: 0 }} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
+      <PlanFacts
+        snapshot={snapshot}
+        viewers={viewers}
+        filter={filter}
+        onFilter={setFilter}
+        criticalShown={showCritical}
+        actions={switcher ? <ViewSwitch choice={switcher} /> : undefined}
+      />
       <Toolbar
         snapshot={snapshot}
         selectedId={selectedId}
+        picked={acting}
         zoom={zoom}
         onZoom={(z) => {
           setZoom(z);
@@ -301,15 +448,20 @@ function PlanDesk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: { us
         linking={!!linkFrom}
         onAddTask={() => void addTask(false)}
         onAddMilestone={() => void addTask(true)}
-        onIndent={() => selected && void actions.indent(selected)}
-        onOutdent={() => selected && void actions.outdent(selected)}
-        onMove={(direction) => selected && void actions.move(selected, direction)}
+        onIndent={() => void actions.indent(tops)}
+        onOutdent={() => void actions.outdent(tops)}
+        onMove={(direction) => void actions.move(tops, direction)}
         onLink={() => setLinkFrom((v) => (v ? null : selectedId))}
         onUndo={() => void actions.undo()}
+        onRedo={() => void actions.redo()}
         onToday={() => scrollToDay(snapshot.today)}
         onSaveBaseline={() => void actions.saveBaseline().then((ok) => ok && setShowBaseline(true))}
         onCalendar={() => setCalendarOpen(true)}
+        onMoveUnfinished={() => setMoveOpen(true)}
+        onExport={() => setExportOpen(true)}
+        onImport={() => setImportOpen(true)}
         compact={compact}
+        tight={tight}
       />
       {linkSource ? (
         <View role="status" style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], flexWrap: 'wrap' }}>
@@ -344,7 +496,7 @@ function PlanDesk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: { us
             overflow: 'hidden',
           }}
         >
-          <ScrollView ref={body} stickyHeaderIndices={[0]} contentContainerStyle={{ paddingBottom: space[6] }}>
+          <ScrollView ref={body} stickyHeaderIndices={[0]} contentContainerStyle={{ paddingBottom: chosen.size > 1 ? space[6] + BAR_ROOM : space[6] }}>
             <View style={{ flexDirection: 'row', backgroundColor: t.c.card, borderBottomWidth: 1, borderColor: t.c.line }}>
               <View style={{ width: gridWidth, borderEndWidth: 1, borderColor: t.c.line }}>
                 <GridHeader width={gridWidth} />
@@ -361,9 +513,11 @@ function PlanDesk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: { us
                   rows={rows}
                   width={gridWidth}
                   selectedId={selectedId}
+                  picked={chosen}
                   collapsed={collapsed}
                   linkFrom={linkFrom}
-                  onSelect={setSelectedId}
+                  showCritical={showCritical}
+                  onSelect={choose}
                   onOpen={sheet.open}
                   onToggle={(id) =>
                     setCollapsed((set) => {
@@ -398,8 +552,9 @@ function PlanDesk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: { us
                     showCritical={showCritical}
                     showBaseline={showBaseline}
                     selectedId={selectedId}
+                    picked={chosen}
                     linkFrom={linkFrom}
-                    onSelect={setSelectedId}
+                    onSelect={(id) => choose(id, 'only')}
                     onOpen={sheet.open}
                     onLinkTo={(id) => void linkTo(id)}
                   />
@@ -436,11 +591,23 @@ function PlanDesk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: { us
           setConfirmDelete(null);
           if (task) {
             setSelectedId(null);
-            void actions.deleteTask(task);
+            void actions.deleteTasks([task]);
           }
         }}
       />
+      {/* Floats over the foot of the plan, outside the task list, so the rows do not jump when it appears and its buttons keep their own keys. */}
+      {snapshot.canEdit && chosen.size > 1 ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', start: 0, end: 0, bottom: space[3], alignItems: 'center', paddingHorizontal: space[3] }}>
+          <SelectionBar snapshot={snapshot} selected={chosen} onClear={clearChosen} deleting={deletingMany} onDeleting={setDeletingMany} />
+        </View>
+      ) : null}
+      {paste ? <PasteSheet snapshot={snapshot} text={paste.text} afterTaskId={paste.afterTaskId} onClose={() => setPaste(null)} /> : null}
       {snapshot.canEdit ? <CalendarSheet snapshot={snapshot} open={calendarOpen} onClose={() => setCalendarOpen(false)} /> : null}
+      {snapshot.canEdit ? <MoveUnfinishedSheet open={moveOpen} onClose={() => setMoveOpen(false)} /> : null}
+      {exportOpen ? (
+        <PlanExportSheet open onClose={() => setExportOpen(false)} snapshot={snapshot} zoom={zoom} critical={showCritical} baseline={showBaseline} />
+      ) : null}
+      {snapshot.canEdit ? <PlanImportSheet open={importOpen} onClose={() => setImportOpen(false)} /> : null}
     </View>
   );
 }

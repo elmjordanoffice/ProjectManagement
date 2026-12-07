@@ -26,6 +26,11 @@ export interface ReadinessEvidence {
   questions: { open: number; total: number };
   sponsorNamed: boolean;
   clientEmailSent: boolean;
+  /**
+   * Deadlines the contract still gives two dates for, open with the client (app.open_date_conflicts).
+   * Each is an issue not yet settled.
+   */
+  dateConflicts?: number;
   /** The summary of each plan's approved version. */
   approved: Partial<Record<PlanKind, PlanSummary>>;
 }
@@ -102,7 +107,7 @@ const CHECKS: Record<string, (e: ReadinessEvidence) => Outcome> = {
   },
   gapsRaised: (e) => {
     if (!e.reading.finished) return missing('reading_not_done');
-    const open = e.findings.open + e.questions.open;
+    const open = e.findings.open + e.questions.open + (e.dateConflicts ?? 0);
     if (open === 0) return ready('issues_settled');
     if (e.clientEmailSent) return ready('email_sent');
     return missing('issues_open', open);

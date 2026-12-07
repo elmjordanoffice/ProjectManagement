@@ -1,7 +1,8 @@
 /**
  * Commitments and daily use (migration 0006): who checks in, who sees check-ins and drafts, what a
- * client or vendor representative sees, who prepares meeting briefs, and the proof that people
- * prompts are readable by the project manager who holds them and by no one else.
+ * client or vendor representative sees (and, from 0016, how the rows on their page link), who
+ * prepares meeting briefs, and the proof that people prompts are readable by the project manager
+ * who holds them and by no one else.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { planId } from '../seed/plan';
@@ -205,6 +206,33 @@ describe('what a client or vendor representative sees of the plan', () => {
       expect(await q('select * from app.my_party_commitments($1)', [DEMO.project])).toEqual([]);
       await actAs(q, U.faris.id);
       expect(await q('select * from app.my_party_commitments($1)', [DEMO.project])).toEqual([]);
+    });
+  });
+
+  it('links only the commitments already on a guest’s page, and gives nobody else any', async () => {
+    const pairs = (rows: Record<string, unknown>[]) => rows.map((r) => `${String(r.predecessor_id)} > ${String(r.successor_id)}`).sort();
+    const links = 'select predecessor_id, successor_id from app.my_party_links($1)';
+    await app.as(U.salma.id, DEMO.org, async (q) => {
+      // Our design work holds up the client's review, which holds up the milestone owed to the client;
+      // the training owed to them holds up the go-live owed to them. The milestone also holds up our
+      // booking and integration work, and cutover holds up go-live, but neither is on their page.
+      expect(pairs(await q(links, [DEMO.project]))).toEqual(
+        [
+          `${planId('review')} > ${planId('m2')}`,
+          `${planId('sdd')} > ${planId('review')}`,
+          `${planId('ux')} > ${planId('review')}`,
+          `${planId('training')} > ${planId('m6')}`,
+        ].sort(),
+      );
+      await actAs(q, U.rami.id);
+      expect(pairs(await q(links, [DEMO.project]))).toEqual([`${planId('his')} > ${planId('hosting')}`]);
+      for (const someone of [U.layla.id, U.yousef.id, U.omar.id, U.faris.id]) {
+        await actAs(q, someone);
+        expect(await q(links, [DEMO.project])).toEqual([]);
+      }
+    });
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => {
+      expect(await q(links, [DEMO.project])).toEqual([]);
     });
   });
 

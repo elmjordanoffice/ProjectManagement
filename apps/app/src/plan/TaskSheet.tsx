@@ -1,15 +1,14 @@
 /**
  * One task, everything about it, beside the plan: progress, dates and the rule that holds them,
- * who does it and how busy they are then, what it waits for and what follows, notes, comments and
- * what changed. The same panel opens from the plan and from Tasks.
+ * who does it and how busy they are then, what it waits for and what follows, notes, and one
+ * activity list of comments, check-ins and changes. The same panel opens from the plan and from Tasks.
  */
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
-import { useTRPC, useTRPCClient } from '../lib/trpc';
-import { useSession } from '../state/session';
+import { useTRPC } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
 import {
   Avatar,
@@ -17,6 +16,7 @@ import {
   ConfirmDialog,
   Divider,
   IconButton,
+  NumberInput,
   Press,
   Segmented,
   Sheet,
@@ -24,13 +24,22 @@ import {
   Tag,
   Text,
   TextField,
-  useToast,
 } from '../ui';
-import { CheckIcon, MagnifyingGlassIcon, PencilSimpleIcon, PlusIcon, TrashIcon, XIcon } from '../ui/icons';
-import { CommitmentSection } from '../commitments/CommitmentSection';
+import { CheckIcon, MagnifyingGlassIcon, MinusIcon, PencilSimpleIcon, PlusIcon, TrashIcon, XIcon } from '../ui/icons';
+import { PersonButton } from '../people/PersonSheet';
+import { PercentStepper } from '../commitments/CheckIn';
+import { CommitmentSection, HeldUpLink } from '../commitments/CommitmentSection';
+import { useCommitments } from '../commitments/data';
+import { readyWord } from '../tasks/ready';
+import { taskLine } from './taskLine';
 import { usePlanActions, type Saved } from './actions';
-import { calendarOf, usePlan, type PlanLink, type PlanSnapshot, type PlanTask } from './data';
-import { dateTime, day, durationToFinish, linkCode, linkLabel, names, parseDay, parseDuration, parseLag, parsePercent } from './format';
+import { calendarOf, previewSchedule, usePlan, type PlanLink, type PlanSnapshot, type PlanTask, type Preview } from './data';
+import { day, durationToFinish, linkCode, linkLabel, names, parseDay, parseDuration, parseLag, taskNames } from './format';
+import { DeadlineTerms } from './DeadlineTerms';
+import { ActivitySection, Composer } from './Activity';
+import { CalendarButton, DateButton, DatePickerSheet, weekStartOf, type PickerDays } from './DatePicker';
+import { dateEffect } from './effect';
+import { Fold } from './Fold';
 
 interface TaskSheetControls {
   open: (taskId: string) => void;
@@ -57,7 +66,7 @@ export function useTaskSheet(): TaskSheetControls {
   return controls;
 }
 
-export const PROGRESS_TONE = { not_started: 'grey', on_track: 'green', behind: 'amber', late: 'red', done: 'ink' } as const;
+export { PROGRESS_TONE } from './taskLine';
 
 /** Whether this person may tick the task done or set its percent (the database checks the same). */
 export function canUpdateProgress(snapshot: PlanSnapshot, task: PlanTask): boolean {
@@ -65,7 +74,7 @@ export function canUpdateProgress(snapshot: PlanSnapshot, task: PlanTask): boole
   return snapshot.canEdit || (snapshot.myPersonId !== null && task.assignees.some((a) => a.personId === snapshot.myPersonId));
 }
 
-type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
+export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 
 /**
  * A field that saves when you leave it or press Enter, and says what is wrong if it cannot.
@@ -76,7 +85,7 @@ type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
  * task changed elsewhere meanwhile, and a change is saved against that version, so a teammate's
  * change that arrived during the edit is refused rather than silently overwritten.
  */
-function SaveField<T>({
+export function SaveField<T>({
   label,
   value,
   version,
@@ -86,8 +95,14 @@ function SaveField<T>({
   editable = true,
   multiline,
   placeholder,
+  labelHidden,
+  trailing,
 }: {
   label: string;
+  /** A control at the end of the field, such as the calendar beside a date. */
+  trailing?: ReactNode;
+  /** For a field under a heading that already names it: the label is still read aloud, but not shown twice. */
+  labelHidden?: boolean;
   value: string;
   /** The task's version now; the edit is saved against the version it had when the edit began. */
   version: number;
@@ -142,6 +157,7 @@ function SaveField<T>({
   return (
     <TextField
       label={label}
+      labelHidden={labelHidden}
       value={text}
       onChangeText={setText}
       onFocus={() => {
@@ -160,23 +176,19 @@ function SaveField<T>({
       editable={editable}
       multiline={multiline}
       placeholder={placeholder}
+      trailing={trailing}
       numberOfLines={multiline ? 4 : undefined}
       textAlignVertical={multiline ? 'top' : undefined}
     />
   );
 }
 
-function Section({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
+/** A part of the panel under its heading; given a summary, it folds to one row on a phone (UX-19). */
+function Section({ title, children, action, summary }: { title: string; children: ReactNode; action?: ReactNode; summary?: string }) {
   return (
-    <View style={{ gap: space[3] }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: 32 }}>
-        <Text variant="headline" level={3} style={{ flex: 1 }}>
-          {title}
-        </Text>
-        {action}
-      </View>
+    <Fold title={title} summary={summary} action={action}>
       {children}
-    </View>
+    </Fold>
   );
 }
 
@@ -200,6 +212,8 @@ function TaskSheet({ taskId, onClose }: { taskId: string; onClose: () => void })
   const snapshot = plan.data;
   const task = snapshot?.tasks.find((x) => x.id === taskId);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // On a phone the comment box is pinned to the panel's foot; sending opens the activity it went into.
+  const [activityOpen, setActivityOpen] = useState(false);
 
   // Deleted by someone else while open: there is nothing left to show.
   useEffect(() => {
@@ -218,8 +232,20 @@ function TaskSheet({ taskId, onClose }: { taskId: string; onClose: () => void })
       width={480}
       title={task.name}
       description={[interpolate(t.m.task.wbs, { wbs: task.wbs }), kind].filter(Boolean).join(' · ')}
+      detent="medium"
+      pinned={t.layout === 'phone' ? <Composer snapshot={snapshot} task={task} compact onSent={() => setActivityOpen(true)} /> : undefined}
     >
       <Overview snapshot={snapshot} task={task} />
+      {snapshot.canEdit ? (
+        // The one place a task is renamed on a touch screen, where there is no double-click into the grid.
+        <SaveField
+          label={t.m.task.name}
+          value={task.name}
+          version={task.version}
+          parse={(text) => (text.trim() ? { ok: true, value: text.trim() } : { ok: false, error: t.m.handheld.quickAdd.nameNeeded })}
+          onSave={(name, version) => actions.updateTask({ ...task, version }, { name })}
+        />
+      ) : null}
       <Divider />
       <ProgressSection snapshot={snapshot} task={task} />
       <Divider />
@@ -238,6 +264,7 @@ function TaskSheet({ taskId, onClose }: { taskId: string; onClose: () => void })
       <Section title={t.m.task.notes}>
         <SaveField
           label={t.m.task.notes}
+          labelHidden
           value={task.notes ?? ''}
           version={task.version}
           multiline
@@ -248,9 +275,7 @@ function TaskSheet({ taskId, onClose }: { taskId: string; onClose: () => void })
         />
       </Section>
       <Divider />
-      <CommentsSection task={task} myPersonId={snapshot.myPersonId} />
-      <Divider />
-      <HistorySection task={task} />
+      <ActivitySection snapshot={snapshot} task={task} composer={t.layout !== 'phone'} open={t.layout === 'phone' ? activityOpen : undefined} onToggle={setActivityOpen} />
       {snapshot.canEdit ? (
         <>
           <Divider />
@@ -267,7 +292,7 @@ function TaskSheet({ taskId, onClose }: { taskId: string; onClose: () => void })
             onConfirm={() => {
               setConfirmDelete(false);
               onClose();
-              void actions.deleteTask(task);
+              void actions.deleteTasks([task]);
             }}
           />
         </>
@@ -280,17 +305,31 @@ function Overview({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTask }
   const t = useTheme();
   const byId = new Map(snapshot.tasks.map((x) => [x.id, x]));
   const waiting = task.waitingOn.map((id) => byId.get(id)?.name).filter((n): n is string => !!n);
+  const passed = task.deadline !== null && task.status !== 'done' && snapshot.today > task.deadline;
+  // A late task whose deadline has passed says so in the sentence; any other missed deadline gets its tag.
+  const deadlineTag = task.deadlineMissed && task.deadline && !(passed && task.progress === 'late') ? task.deadline : null;
+  const c = useCommitments().data?.commitments.find((x) => x.taskId === task.id) ?? null;
+  // One plain sentence first: "Late: due 10 Feb, 50% done, owner says at risk" (UX-46).
+  const line = taskLine(t.locale, t.m, task, c ? { ...c, owners: c.owners.length } : null);
+  const word = task.summary ? null : readyWord(task);
   return (
     <View style={{ gap: space[2] }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], alignItems: 'center' }}>
-        <Status tone={PROGRESS_TONE[task.progress]} label={t.m.plan.progress[task.progress]} />
-        {task.critical && !task.summary ? <Tag label={t.m.task.critical} /> : null}
-        {task.deadlineMissed && task.deadline ? <Tag label={interpolate(t.m.plan.deadlineMissed, { date: day(t.locale, task.deadline) })} /> : null}
-      </View>
-      {task.status !== 'done' && !task.summary ? (
-        <Text variant="footnote" tone={task.ready ? 'muted' : undefined}>
-          {task.ready ? t.m.task.ready : interpolate(t.m.task.waitingFor, { names: names(t.locale, waiting) })}
+      {/* The root of a delay comes first, before what the task waits for directly. */}
+      <HeldUpLink task={task} />
+      <Status tone={line.tone} label={line.text} />
+      {(task.critical && !task.summary) || deadlineTag ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], alignItems: 'center' }}>
+          {task.critical && !task.summary ? <Tag label={t.m.task.critical} /> : null}
+          {deadlineTag ? <Tag label={interpolate(passed ? t.m.plan.deadlinePassed : t.m.plan.deadlineMissed, { date: day(t.locale, deadlineTag) })} /> : null}
+        </View>
+      ) : null}
+      {/* "Ready to start" only while it is news: not on a late task, where it would read as good news. */}
+      {word === 'ready' && task.status === 'not_started' ? (
+        <Text variant="footnote" tone="muted">
+          {t.m.task.ready}
         </Text>
+      ) : word === 'waiting' ? (
+        <Text variant="footnote">{interpolate(t.m.task.waitingFor, { names: taskNames(t.locale, waiting) })}</Text>
       ) : null}
       {task.summary ? (
         <Text variant="footnote" tone="muted">
@@ -305,10 +344,69 @@ function Overview({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTask }
   );
 }
 
+/**
+ * The task's percent done, set with − and + or a quick value and saved a moment after the last
+ * press, so a run of presses is one change and one undo. Closing the panel saves a change still
+ * waiting. A save waits until the plan shows the previous one, so it is never sent against an old version.
+ */
+function usePercent(task: PlanTask): [number, (value: number) => void] {
+  const actions = usePlanActions();
+  const [value, setValue] = useState(task.percentComplete);
+  const latest = useRef({ task, value, actions });
+  latest.current = { task, value, actions };
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The version the last save was sent against, and when.
+  const sent = useRef<{ version: number; at: number } | null>(null);
+
+  useEffect(() => {
+    if (!timer.current) setValue(task.percentComplete);
+  }, [task.percentComplete]);
+
+  const commit = (now: boolean) => {
+    timer.current = null;
+    const { task: current, value: wanted, actions: act } = latest.current;
+    const waiting = sent.current && current.version <= sent.current.version && Date.now() - sent.current.at < 3000;
+    if (waiting && !now) {
+      timer.current = setTimeout(() => commit(false), 250);
+      return;
+    }
+    if (wanted === current.percentComplete) return;
+    sent.current = { version: current.version, at: Date.now() };
+    void act.setProgress(current, { percent: wanted }).then((saved) => {
+      if (saved) return;
+      // Refused: the refusal has said why; show what the task holds now.
+      sent.current = null;
+      setValue(latest.current.task.percentComplete);
+    });
+  };
+
+  useEffect(
+    () => () => {
+      if (!timer.current) return;
+      clearTimeout(timer.current);
+      commit(true);
+    },
+    [],
+  );
+
+  const change = (next: number) => {
+    setValue(next);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => commit(false), 700);
+  };
+  return [value, change];
+}
+
+/**
+ * Status and percent done: the task's one percent control (UX-26). The check-in further down asks
+ * only how sure the owner is.
+ */
 function ProgressSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTask }) {
   const t = useTheme();
   const actions = usePlanActions();
   const can = canUpdateProgress(snapshot, task);
+  const [percent, setPercent] = usePercent(task);
+  const percentText = interpolate(t.m.commitments.percentDone, { percent: formatPercent(t.locale, task.percentComplete / 100) });
   return (
     <Section title={t.m.task.status}>
       {can ? (
@@ -319,22 +417,20 @@ function ProgressSection({ snapshot, task }: { snapshot: PlanSnapshot; task: Pla
             segments={(['not_started', 'in_progress', 'done'] as const).map((s) => ({ value: s, label: t.m.task.statuses[s] }))}
             onChange={(status) => void actions.setProgress(task, { status })}
           />
-          {task.milestone ? null : (
-            <SaveField
-              label={t.m.task.percent}
-              value={String(task.percentComplete)}
-              version={task.version}
-              parse={(text) => {
-                const n = parsePercent(text);
-                return n === null ? { ok: false, error: t.m.plan.errors.badPercent } : { ok: true, value: n };
-              }}
-              onSave={(percent, version) => actions.setProgress({ ...task, version }, { percent })}
-            />
-          )}
+          {task.milestone ? null : <PercentStepper label={t.m.task.percent} value={percent} onChange={setPercent} />}
         </>
       ) : (
         <View style={{ gap: space[2] }}>
-          <Fact label={t.m.task.status} value={task.summary ? formatPercent(t.locale, task.percentComplete / 100) : t.m.task.statuses[task.status]} />
+          <Fact
+            label={t.m.task.status}
+            value={
+              task.summary
+                ? formatPercent(t.locale, task.percentComplete / 100)
+                : task.milestone
+                  ? t.m.task.statuses[task.status]
+                  : `${t.m.task.statuses[task.status]} · ${percentText}`
+            }
+          />
           {task.summary ? null : (
             <Text variant="footnote" tone="muted">
               {t.m.task.progressReadOnly}
@@ -342,7 +438,7 @@ function ProgressSection({ snapshot, task }: { snapshot: PlanSnapshot; task: Pla
           )}
         </View>
       )}
-      <ProgressBar percent={task.percentComplete} />
+      <ProgressBar percent={can && !task.milestone ? percent : task.percentComplete} />
     </Section>
   );
 }
@@ -363,53 +459,69 @@ function WhenSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTas
   const actions = usePlanActions();
   const editable = snapshot.canEdit && !task.summary;
   const calendar = useMemo(() => calendarOf(snapshot), [snapshot]);
-  const dateParse = (text: string): Parsed<string> => {
-    const iso = parseDay(text);
-    return iso ? { ok: true, value: iso } : { ok: false, error: t.m.plan.errors.badDate };
-  };
   const needsDate = task.constraint.type !== 'ASAP' && task.constraint.type !== 'ALAP';
   const variance = task.variance;
+  const days: PickerDays = { today: snapshot.today, weekStart: weekStartOf(snapshot.calendar.workingWeekdays), workday: (iso) => calendar.isWorkday(iso) };
+  const finishLength = (iso: string) => durationToFinish(calendar, task.start, iso);
+  // What a change would move, said before it is saved (UX-54).
+  const effectOf = (preview: Preview) => {
+    const after = previewSchedule(snapshot, calendar, preview);
+    return after ? effectText(t, dateEffect(snapshot.tasks, after.tasks, task.id, snapshot.keyDate)) : null;
+  };
+  const slack = task.totalSlack <= 0 ? t.m.plan.noSlack : pluralise(t.locale, t.m.plan.slack, task.totalSlack);
+  const summary = task.milestone
+    ? day(t.locale, task.start)
+    : [`${day(t.locale, task.start, 'short')} – ${day(t.locale, task.finish)}`, task.summary ? null : slack].filter(Boolean).join(' · ');
 
   return (
-    <Section title={t.m.task.when}>
+    <Section title={t.m.task.when} summary={summary}>
       <View style={{ flexDirection: 'row', gap: space[3] }}>
         <View style={{ flex: 1 }}>
-          <SaveField
+          <TaskDate
             label={t.m.task.start}
-            value={day(t.locale, task.start)}
-            version={task.version}
+            value={task.start}
+            task={task}
             editable={editable}
-            parse={dateParse}
+            days={days}
+            effect={(iso) => effectOf({ taskId: task.id, start: iso })}
             onSave={(start, version) => actions.updateTask({ ...task, version }, { start })}
           />
         </View>
         <View style={{ flex: 1 }}>
-          <SaveField
+          <TaskDate
             label={t.m.task.finish}
-            value={day(t.locale, task.finish)}
-            version={task.version}
+            value={task.finish}
+            task={task}
             editable={editable && !task.milestone}
-            parse={(text) => {
-              const iso = parseDay(text);
-              const length = iso ? durationToFinish(calendar, task.start, iso) : null;
-              return length === null ? { ok: false, error: t.m.plan.errors.badDate } : { ok: true, value: length };
+            days={days}
+            problem={(iso) => (finishLength(iso) === null ? t.m.plan.errors.badDate : null)}
+            effect={(iso) => {
+              const duration = finishLength(iso);
+              return duration === null ? null : effectOf({ taskId: task.id, duration });
             }}
-            onSave={(duration, version) => actions.updateTask({ ...task, version }, { duration })}
+            onSave={(iso, version) => {
+              const duration = finishLength(iso);
+              return duration === null ? Promise.resolve(null) : actions.updateTask({ ...task, version }, { duration });
+            }}
           />
         </View>
       </View>
-      <SaveField
-        label={t.m.task.duration}
-        value={String(task.duration)}
-        version={task.version}
-        editable={editable}
-        help={editable ? t.m.task.durationHint : undefined}
-        parse={(text) => {
-          const n = parseDuration(text);
-          return n === null ? { ok: false, error: t.m.plan.errors.badNumber } : { ok: true, value: n };
-        }}
-        onSave={(duration, version) => actions.updateTask({ ...task, version }, { duration })}
-      />
+      {t.touch && editable && !task.milestone ? (
+        <DurationStepper task={task} effect={(duration) => effectOf({ taskId: task.id, duration })} />
+      ) : (
+        <SaveField
+          label={t.m.task.duration}
+          value={String(task.duration)}
+          version={task.version}
+          editable={editable}
+          help={editable ? t.m.task.durationHint : undefined}
+          parse={(text) => {
+            const n = parseDuration(text);
+            return n === null ? { ok: false, error: t.m.plan.errors.badNumber } : { ok: true, value: n };
+          }}
+          onSave={(duration, version) => actions.updateTask({ ...task, version }, { duration })}
+        />
+      )}
       {editable ? (
         <View style={{ gap: space[3] }}>
           <View style={{ gap: space[2] }}>
@@ -451,11 +563,14 @@ function WhenSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTas
                 ))}
               </View>
               {needsDate ? (
-                <SaveField
+                <TaskDate
                   label={t.m.task.ruleDate}
-                  value={task.constraint.date ? day(t.locale, task.constraint.date) : ''}
-                  version={task.version}
-                  parse={dateParse}
+                  value={task.constraint.date}
+                  task={task}
+                  editable
+                  days={days}
+                  // A "start no earlier than" date moves the task as a dragged bar would; the other rules are shown once saved.
+                  effect={task.constraint.type === 'SNET' ? (iso) => effectOf({ taskId: task.id, start: iso }) : undefined}
                   onSave={(date, version) => actions.updateTask({ ...task, version }, { constraint: { type: task.constraint.type, date } })}
                 />
               ) : null}
@@ -464,34 +579,22 @@ function WhenSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTas
         </View>
       ) : null}
       <View style={{ gap: space[2] }}>
-        <SaveField
+        <TaskDate
           label={t.m.task.deadline}
-          value={task.deadline ? day(t.locale, task.deadline) : ''}
-          version={task.version}
+          value={task.deadline}
+          task={task}
           editable={snapshot.canEdit}
+          days={days}
           placeholder={t.m.task.noDeadline}
           help={snapshot.canEdit ? t.m.task.deadlineHint : undefined}
-          parse={(text) => {
-            if (!text.trim()) return { ok: true, value: null };
-            const iso = parseDay(text);
-            return iso ? { ok: true, value: iso } : { ok: false, error: t.m.plan.errors.badDate };
-          }}
           onSave={(deadline, version) => actions.updateTask({ ...task, version }, { deadline })}
+          onClear={snapshot.canEdit && task.deadline ? () => void actions.updateTask(task, { deadline: null }) : undefined}
+          clearLabel={t.m.task.removeDeadline}
         />
-        {snapshot.canEdit && task.deadline ? (
-          <View style={{ alignItems: 'flex-start' }}>
-            <Button label={t.m.task.removeDeadline} variant="quiet" size="small" onPress={() => void actions.updateTask(task, { deadline: null })} />
-          </View>
-        ) : null}
+        <DeadlineTerms snapshot={snapshot} task={task} />
       </View>
       <View style={{ gap: space[1] }}>
-        {task.summary ? null : (
-          <Fact
-            label={t.m.task.slackLine}
-            value={task.totalSlack <= 0 ? t.m.plan.noSlack : pluralise(t.locale, t.m.plan.slack, task.totalSlack)}
-            tone={task.totalSlack < 0 ? 'danger' : undefined}
-          />
-        )}
+        {task.summary ? null : <Fact label={t.m.task.slackLine} value={slack} tone={task.totalSlack < 0 ? 'danger' : undefined} />}
         {variance ? (
           <Fact
             label={t.m.task.baselineLine}
@@ -507,6 +610,169 @@ function WhenSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTas
         ) : null}
       </View>
     </Section>
+  );
+}
+
+/** "Moves 3 later tasks · Go-live stays 22 Aug". */
+function effectText(t: ReturnType<typeof useTheme>, effect: ReturnType<typeof dateEffect>): string {
+  const e = t.m.handheld.effect;
+  const parts = [effect.moved > 0 ? pluralise(t.locale, e.moves, effect.moved) : e.movesNone];
+  if (effect.key) parts.push(interpolate(effect.key.moves ? e.keyMoves : e.keyStays, { name: effect.key.name, date: day(t.locale, effect.key.date) }));
+  return parts.join(' · ');
+}
+
+/**
+ * One of the task's dates. Where there is a keyboard it is typed, with the calendar beside it; on a
+ * touch screen it is a button that opens the calendar, so no keyboard comes up (UX-54). The calendar
+ * says what the change would move before it is saved.
+ */
+function TaskDate({
+  label,
+  value,
+  task,
+  editable,
+  days,
+  effect,
+  problem,
+  onSave,
+  onClear,
+  clearLabel,
+  placeholder,
+  help,
+}: {
+  label: string;
+  value: string | null;
+  task: PlanTask;
+  editable: boolean;
+  days: PickerDays;
+  effect?: (iso: string) => string | null;
+  /** Why a day cannot be chosen, such as a finish before the start. */
+  problem?: (iso: string) => string | null;
+  onSave: (iso: string, version: number) => Promise<Saved | null>;
+  /** For a date that may be taken away, such as the deadline. */
+  onClear?: () => void;
+  clearLabel?: string;
+  placeholder?: string;
+  help?: string;
+}) {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  // The version the task had when the calendar opened: a change made meanwhile is refused, not overwritten.
+  const version = useRef(task.version);
+  const show = () => {
+    version.current = task.version;
+    setOpen(true);
+  };
+  const picker = editable ? (
+    <DatePickerSheet
+      open={open}
+      onClose={() => setOpen(false)}
+      title={label}
+      value={value}
+      days={days}
+      effect={effect}
+      problem={problem}
+      confirmLabel={t.m.task.save}
+      onPick={(iso) => {
+        setOpen(false);
+        if (iso !== value) void onSave(iso, version.current);
+      }}
+      onClear={
+        onClear
+          ? () => {
+              setOpen(false);
+              onClear();
+            }
+          : undefined
+      }
+      clearLabel={clearLabel}
+    />
+  ) : null;
+  if (t.touch) {
+    return (
+      <>
+        <DateButton label={label} value={value} placeholder={placeholder} help={help} disabled={!editable} onPress={show} />
+        {picker}
+      </>
+    );
+  }
+  return (
+    <View style={{ gap: space[2] }}>
+      <SaveField
+        label={label}
+        value={value ? day(t.locale, value) : ''}
+        version={task.version}
+        editable={editable}
+        placeholder={placeholder}
+        help={help}
+        parse={(text): Parsed<string> => {
+          const iso = parseDay(text);
+          if (!iso) return { ok: false, error: t.m.plan.errors.badDate };
+          const wrong = problem?.(iso);
+          return wrong ? { ok: false, error: wrong } : { ok: true, value: iso };
+        }}
+        onSave={onSave}
+        trailing={editable ? <CalendarButton label={label} onPress={show} /> : undefined}
+      />
+      {onClear ? (
+        <View style={{ alignItems: 'flex-start' }}>
+          <Button label={clearLabel ?? t.m.datePicker.clear} variant="quiet" size="small" onPress={onClear} />
+        </View>
+      ) : null}
+      {picker}
+    </View>
+  );
+}
+
+/**
+ * The duration on a touch screen: − and + a working day at a time, or typed on the number keyboard
+ * (UX-54). The change waits, with what it would move, until Save, so a run of presses is one change.
+ */
+function DurationStepper({ task, effect }: { task: PlanTask; effect: (duration: number) => string | null }) {
+  const t = useTheme();
+  const actions = usePlanActions();
+  const [draft, setDraft] = useState<number | null>(null);
+  const version = useRef(task.version);
+  const value = draft ?? task.duration;
+  const change = (next: number) => {
+    if (draft === null) version.current = task.version;
+    setDraft(Math.max(1, Math.min(3650, next)));
+  };
+  const pending = draft !== null && draft !== task.duration;
+  return (
+    <View style={{ gap: space[2] }}>
+      <Text variant="footnote" weight="600">
+        {t.m.task.duration}
+      </Text>
+      <View role="group" aria-label={t.m.task.duration} style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+        <IconButton icon={MinusIcon} label={t.m.handheld.dayShorter} disabled={value <= 1} onPress={() => change(value - 1)} />
+        <NumberInput label={t.m.task.duration} value={value} onCommit={change} min={1} max={3650} />
+        <IconButton icon={PlusIcon} label={t.m.handheld.dayLonger} onPress={() => change(value + 1)} />
+        <Text variant="footnote" tone="muted">
+          {t.m.handheld.workingDays}
+        </Text>
+      </View>
+      {pending ? (
+        <View style={{ gap: space[2] }}>
+          <Text variant="footnote" tone="muted" role="status" testID="date-effect">
+            {effect(value)}
+          </Text>
+          <View style={{ flexDirection: 'row', gap: space[2] }}>
+            <Button label={t.m.common.cancel} size="small" onPress={() => setDraft(null)} />
+            <Button
+              label={t.m.task.save}
+              size="small"
+              variant="primary"
+              onPress={() => {
+                const duration = value;
+                setDraft(null);
+                void actions.updateTask({ ...task, version: version.current }, { duration });
+              }}
+            />
+          </View>
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -529,7 +795,7 @@ export function Chip({
       onPress={onPress}
       style={({ hovered }) => ({
         paddingHorizontal: space[3],
-        minHeight: 32,
+        minHeight: t.touch ? 44 : 32,
         justifyContent: 'center',
         borderRadius: radius.pill,
         borderWidth: 1,
@@ -572,9 +838,11 @@ function PeopleSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanT
   };
 
   if (task.summary) return null;
+  const onTask = people.filter((p) => assigned.has(p.id)).map((p) => p.name);
   return (
     <Section
       title={t.m.task.people}
+      summary={onTask.length > 0 ? names(t.locale, onTask) : t.m.task.nobody}
       action={
         canAssign && people.length > 0 ? (
           <Button
@@ -607,6 +875,21 @@ function PeopleSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanT
             const peak = peakOf.get(person.id) ?? 0;
             const withThis = peak + (allocation ?? 100);
             const detail = [person.roleTitle, person.partyName].filter(Boolean).join(' · ');
+            const who = (
+              <>
+                <Avatar name={person.name} size={32} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text variant="body" weight="600" numberOfLines={1} autoDirection>
+                    {person.name}
+                  </Text>
+                  {detail ? (
+                    <Text variant="footnote" tone="muted" numberOfLines={1} autoDirection>
+                      {detail}
+                    </Text>
+                  ) : null}
+                </View>
+              </>
+            );
             return (
               <View
                 key={person.id}
@@ -620,17 +903,27 @@ function PeopleSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanT
                 }}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-                  <Avatar name={person.name} size={32} />
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text variant="body" weight="600" numberOfLines={1} autoDirection>
-                      {person.name}
-                    </Text>
-                    {detail ? (
-                      <Text variant="footnote" tone="muted" numberOfLines={1} autoDirection>
-                        {detail}
-                      </Text>
-                    ) : null}
-                  </View>
+                  {/* Outside choosing, the name opens the person's sheet (UX-18); while choosing, the button beside it adds or removes them. */}
+                  {choosing ? (
+                    <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space[3] }}>{who}</View>
+                  ) : (
+                    <PersonButton
+                      personId={person.id}
+                      ring="inner"
+                      style={({ hovered }) => ({
+                        flex: 1,
+                        minWidth: 0,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: space[3],
+                        minHeight: 44,
+                        borderRadius: radius.s,
+                        backgroundColor: hovered ? t.c.glassHover : 'transparent',
+                      })}
+                    >
+                      {who}
+                    </PersonButton>
+                  )}
                   {choosing ? (
                     <IconButton
                       icon={allocation ? XIcon : PlusIcon}
@@ -681,6 +974,12 @@ function LinksSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTa
   const after = snapshot.links.filter((l) => l.predecessorId === task.id);
   if (task.summary) return null;
 
+  // The one-line summary of a folded list on a phone: the tasks' names, or that there are none.
+  const linkedNames = (links: PlanLink[], other: (l: PlanLink) => string, empty: string) => {
+    const linked = links.map((l) => byId.get(other(l))?.name).filter((n): n is string => !!n);
+    return linked.length > 0 ? taskNames(t.locale, linked) : empty;
+  };
+
   const list = (links: PlanLink[], other: (l: PlanLink) => string, empty: string) =>
     links.length === 0 ? (
       <Text variant="footnote" tone="muted">
@@ -717,7 +1016,7 @@ function LinksSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTa
 
   return (
     <View style={{ gap: space[5] }}>
-      <Section title={t.m.task.waitsFor}>
+      <Section title={t.m.task.waitsFor} summary={linkedNames(before, (l) => l.predecessorId, t.m.task.nothingBefore)}>
         {list(before, (l) => l.predecessorId, t.m.task.nothingBefore)}
         {snapshot.canEdit ? (
           adding === 'before' ? (
@@ -737,7 +1036,7 @@ function LinksSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTa
           )
         ) : null}
       </Section>
-      <Section title={t.m.task.thenComes}>
+      <Section title={t.m.task.thenComes} summary={linkedNames(after, (l) => l.successorId, t.m.task.nothingAfter)}>
         {list(after, (l) => l.successorId, t.m.task.nothingAfter)}
         {snapshot.canEdit ? (
           adding === 'after' ? (
@@ -812,7 +1111,7 @@ function TaskPicker({
               flexDirection: 'row',
               alignItems: 'center',
               gap: space[2],
-              minHeight: 36,
+              minHeight: t.touch ? 44 : 36,
               paddingHorizontal: space[2],
               borderRadius: radius.s,
               backgroundColor: hovered ? t.c.fill : 'transparent',
@@ -961,152 +1260,3 @@ export function LinkGlyph({ type }: { type: PlanLink['type'] }) {
   );
 }
 
-function CommentsSection({ task, myPersonId }: { task: PlanTask; myPersonId: string | null }) {
-  const t = useTheme();
-  const trpc = useTRPC();
-  const client = useTRPCClient();
-  const qc = useQueryClient();
-  const toast = useToast();
-  const { me, project } = useSession();
-  const comments = useQuery(trpc.tasks.comments.queryOptions({ taskId: task.id }));
-  const [draft, setDraft] = useState('');
-  const [sending, setSending] = useState(false);
-  const [editing, setEditing] = useState<{ id: string; body: string } | null>(null);
-  const refetch = () => void comments.refetch();
-
-  const send = async () => {
-    const body = draft.trim();
-    if (!body) return;
-    setSending(true);
-    try {
-      await client.tasks.addComment.mutate({ taskId: task.id, body });
-      setDraft('');
-      refetch();
-      // A comment is evidence of progress: Deputy drafts an update from it for the owner to confirm.
-      if (project && task.assignees.some((a) => a.personId === myPersonId)) {
-        void client.commitments.prepareDrafts
-          .mutate({ projectId: project.id })
-          .then(() => qc.invalidateQueries(trpc.commitments.drafts.pathFilter()))
-          .catch(() => undefined);
-      }
-    } catch {
-      toast.error(t.m.plan.errors.generic);
-    } finally {
-      setSending(false);
-    }
-  };
-
-  return (
-    <Section title={t.m.task.comments}>
-      {comments.data && comments.data.length === 0 ? (
-        <Text variant="footnote" tone="muted">
-          {t.m.task.noComments}
-        </Text>
-      ) : null}
-      {(comments.data ?? []).map((c) => (
-        <View key={c.id} style={{ flexDirection: 'row', gap: space[3] }}>
-          <Avatar name={c.authorName ?? t.m.task.someone} size={28} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-              <Text variant="footnote" weight="600" autoDirection>
-                {c.authorName ?? t.m.task.someone}
-              </Text>
-              <Text variant="caption" tone="muted">
-                {dateTime(t.locale, c.createdAt)}
-                {c.editedAt ? ` · ${t.m.task.edited}` : ''}
-              </Text>
-              <View style={{ flex: 1 }} />
-              {c.mine && editing?.id !== c.id ? (
-                <>
-                  <IconButton icon={PencilSimpleIcon} label={t.m.task.editComment} onPress={() => setEditing({ id: c.id, body: c.body })} />
-                  <IconButton
-                    icon={TrashIcon}
-                    label={t.m.task.deleteComment}
-                    onPress={async () => {
-                      try {
-                        await client.tasks.deleteComment.mutate({ commentId: c.id });
-                        toast.success(t.m.task.commentDeleted);
-                        refetch();
-                      } catch {
-                        toast.error(t.m.plan.errors.generic);
-                      }
-                    }}
-                  />
-                </>
-              ) : null}
-            </View>
-            {editing?.id === c.id ? (
-              <View style={{ gap: space[2] }}>
-                <TextField label={t.m.task.editComment} labelHidden value={editing.body} onChangeText={(body) => setEditing({ id: c.id, body })} multiline autoFocus />
-                <View style={{ flexDirection: 'row', gap: space[2] }}>
-                  <Button
-                    label={t.m.task.save}
-                    size="small"
-                    onPress={async () => {
-                      if (!editing.body.trim()) return;
-                      try {
-                        await client.tasks.editComment.mutate({ commentId: c.id, body: editing.body });
-                        setEditing(null);
-                        refetch();
-                      } catch {
-                        toast.error(t.m.plan.errors.generic);
-                      }
-                    }}
-                  />
-                  <Button label={t.m.common.cancel} size="small" variant="secondary" onPress={() => setEditing(null)} />
-                </View>
-              </View>
-            ) : (
-              <Text variant="body" autoDirection selectable>
-                {c.body}
-              </Text>
-            )}
-          </View>
-        </View>
-      ))}
-      <View style={{ flexDirection: 'row', gap: space[3], alignItems: 'flex-end' }}>
-        <Avatar name={me.user.name} size={28} />
-        <View style={{ flex: 1 }}>
-          <TextField
-            label={t.m.task.commentPlaceholder}
-            labelHidden
-            placeholder={t.m.task.commentPlaceholder}
-            value={draft}
-            onChangeText={setDraft}
-            multiline
-          />
-        </View>
-        <Button label={t.m.task.send} size="small" loading={sending} disabled={!draft.trim()} onPress={() => void send()} />
-      </View>
-    </Section>
-  );
-}
-
-function HistorySection({ task }: { task: PlanTask }) {
-  const t = useTheme();
-  const trpc = useTRPC();
-  const history = useQuery(trpc.tasks.history.queryOptions({ taskId: task.id }));
-  const entries = (history.data ?? []).filter((h) => h.changes.length > 0).slice(0, 30);
-  return (
-    <Section title={t.m.task.history}>
-      {history.data && entries.length === 0 ? (
-        <Text variant="footnote" tone="muted">
-          {t.m.task.noHistory}
-        </Text>
-      ) : null}
-      {entries.map((h, i) => (
-        <View key={`${String(h.at)}-${i}`} style={{ flexDirection: 'row', gap: space[3], alignItems: 'baseline' }}>
-          <Text variant="caption" tone="muted" tabular style={{ width: 96 }}>
-            {dateTime(t.locale, h.at)}
-          </Text>
-          <Text variant="footnote" style={{ flex: 1 }}>
-            <Text variant="footnote" weight="600">
-              {h.actorName ?? t.m.task.someone}
-            </Text>{' '}
-            {names(t.locale, h.changes.map((c) => t.m.task.changes[c]))}
-          </Text>
-        </View>
-      ))}
-    </Section>
-  );
-}

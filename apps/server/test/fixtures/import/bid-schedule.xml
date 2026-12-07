@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Project xmlns="http://schemas.microsoft.com/project">
+	<SaveVersion>14</SaveVersion>
+	<Name>bid-schedule.xml</Name>
+	<Title>Patient app bid schedule</Title>
+	<ScheduleFromStart>1</ScheduleFromStart>
+	<StartDate>2027-02-01T08:00:00</StartDate>
+	<FinishDate>2027-04-30T17:00:00</FinishDate>
+	<MinutesPerDay>480</MinutesPerDay>
+	<MinutesPerWeek>2400</MinutesPerWeek>
+	<DaysPerMonth>20</DaysPerMonth>
+	<Tasks>
+		<Task>
+			<UID>0</UID>
+			<ID>0</ID>
+			<Name>Patient app bid schedule</Name>
+			<OutlineLevel>0</OutlineLevel>
+			<Summary>1</Summary>
+			<Duration>PT504H0M0S</Duration>
+		</Task>
+		<Task>
+			<UID>1</UID>
+			<ID>1</ID>
+			<Name>Discovery</Name>
+			<OutlineLevel>1</OutlineLevel>
+			<OutlineNumber>1</OutlineNumber>
+			<Summary>1</Summary>
+			<Start>2027-02-01T08:00:00</Start>
+			<Finish>2027-02-10T17:00:00</Finish>
+			<Duration>PT64H0M0S</Duration>
+		</Task>
+		<Task>
+			<UID>2</UID>
+			<ID>2</ID>
+			<Name>Stakeholder interviews</Name>
+			<OutlineLevel>2</OutlineLevel>
+			<Start>2027-02-01T08:00:00</Start>
+			<Finish>2027-02-05T17:00:00</Finish>
+			<Duration>PT40H0M0S</Duration>
+			<PercentComplete>100</PercentComplete>
+			<ConstraintType>0</ConstraintType>
+		</Task>
+		<Task>
+			<UID>3</UID>
+			<ID>3</ID>
+			<Name>Current-state review</Name>
+			<OutlineLevel>2</OutlineLevel>
+			<Start>2027-02-08T08:00:00</Start>
+			<Finish>2027-02-10T17:00:00</Finish>
+			<Duration>PT24H0M0S</Duration>
+			<PercentComplete>40</PercentComplete>
+			<PredecessorLink>
+				<PredecessorUID>2</PredecessorUID>
+				<Type>1</Type>
+				<LinkLag>0</LinkLag>
+				<LagFormat>7</LagFormat>
+			</PredecessorLink>
+		</Task>
+		<Task>
+			<UID>4</UID>
+			<ID>4</ID>
+			<Name>Discovery report agreed</Name>
+			<OutlineLevel>2</OutlineLevel>
+			<Milestone>1</Milestone>
+			<Start>2027-02-10T17:00:00</Start>
+			<Finish>2027-02-10T17:00:00</Finish>
+			<Duration>PT0H0M0S</Duration>
+			<Deadline>2027-02-15T17:00:00</Deadline>
+			<PredecessorLink>
+				<PredecessorUID>3</PredecessorUID>
+				<Type>1</Type>
+			</PredecessorLink>
+		</Task>
+		<Task>
+			<UID>5</UID>
+			<ID>5</ID>
+			<Name>Delivery</Name>
+			<OutlineLevel>1</OutlineLevel>
+			<Summary>1</Summary>
+			<Start>2027-02-11T08:00:00</Start>
+			<Finish>2027-04-30T17:00:00</Finish>
+			<Duration>PT440H0M0S</Duration>
+			<PredecessorLink>
+				<PredecessorUID>1</PredecessorUID>
+				<Type>1</Type>
+			</PredecessorLink>
+		</Task>
+		<Task>
+			<UID>6</UID>
+			<ID>6</ID>
+			<Name>Build the patient app</Name>
+			<OutlineLevel>2</OutlineLevel>
+			<Start>2027-02-11T08:00:00</Start>
+			<Finish>2027-03-10T17:00:00</Finish>
+			<Duration>PT160H0M0S</Duration>
+			<PredecessorLink>
+				<PredecessorUID>4</PredecessorUID>
+				<Type>1</Type>
+			</PredecessorLink>
+		</Task>
+		<Task>
+			<UID>7</UID>
+			<ID>7</ID>
+			<Name>Security testing</Name>
+			<OutlineLevel>2</OutlineLevel>
+			<Start>2027-02-18T08:00:00</Start>
+			<Finish>2027-03-01T17:00:00</Finish>
+			<Duration>PT64H0M0S</Duration>
+			<PredecessorLink>
+				<PredecessorUID>6</PredecessorUID>
+				<Type>3</Type>
+				<LinkLag>24000</LinkLag>
+				<LagFormat>7</LagFormat>
+			</PredecessorLink>
+		</Task>
+		<Task>
+			<UID>9</UID>
+			<ID>8</ID>
+			<Name>Training plan</Name>
+			<OutlineLevel>2</OutlineLevel>
+			<Manual>1</Manual>
+			<Start>2027-03-01T08:00:00</Start>
+			<Finish>2027-03-02T12:00:00</Finish>
+			<Duration>PT12H0M0S</Duration>
+			<Notes>Draft with the client&apos;s trainers &amp; nurses.</Notes>
+		</Task>
+		<Task>
+			<UID>8</UID>
+			<ID>9</ID>
+			<Name>Handover to the client</Name>
+			<OutlineLevel>2</OutlineLevel>
+			<Milestone>1</Milestone>
+			<Start>2027-03-24T17:00:00</Start>
+			<Finish>2027-03-24T17:00:00</Finish>
+			<Duration>PT0H0M0S</Duration>
+			<ConstraintType>7</ConstraintType>
+			<ConstraintDate>2027-04-30T17:00:00</ConstraintDate>
+			<PredecessorLink>
+				<PredecessorUID>6</PredecessorUID>
+				<Type>1</Type>
+			</PredecessorLink>
+			<PredecessorLink>
+				<PredecessorUID>7</PredecessorUID>
+				<Type>0</Type>
+				<LinkLag>48000</LinkLag>
+				<LagFormat>7</LagFormat>
+			</PredecessorLink>
+			<PredecessorLink>
+				<PredecessorUID>42</PredecessorUID>
+				<Type>1</Type>
+			</PredecessorLink>
+		</Task>
+	</Tasks>
+	<Resources>
+		<Resource>
+			<UID>0</UID>
+			<ID>0</ID>
+			<IsNull>0</IsNull>
+		</Resource>
+		<Resource><UID>1</UID><ID>1</ID><Name>Dana Yassin</Name><Type>1</Type></Resource>
+		<Resource><UID>2</UID><ID>2</ID><Name>Yousef  Karim</Name><Type>1</Type></Resource>
+		<Resource><UID>3</UID><ID>3</ID><Name>layla haddad</Name><Type>1</Type></Resource>
+		<Resource><UID>4</UID><ID>4</ID><Name>Tariq Habib</Name><Type>1</Type></Resource>
+		<Resource><UID>5</UID><ID>5</ID><Name>Sami Odeh</Name><Type>1</Type></Resource>
+		<Resource><UID>6</UID><ID>6</ID><Name>Nadia Kareem</Name><Type>1</Type></Resource>
+		<Resource><UID>7</UID><ID>7</ID><Name>Test devices</Name><Type>0</Type></Resource>
+		<Resource><UID>8</UID><ID>8</ID><Name>&#1604;&#1610;&#1606;&#1575; &#1601;&#1575;&#1585;&#1608;&#1602;</Name><Type>1</Type></Resource>
+	</Resources>
+	<Assignments>
+		<Assignment><UID>1</UID><TaskUID>2</TaskUID><ResourceUID>1</ResourceUID><Units>1</Units></Assignment>
+		<Assignment><UID>2</UID><TaskUID>3</TaskUID><ResourceUID>2</ResourceUID><Units>1</Units></Assignment>
+		<Assignment><UID>3</UID><TaskUID>4</TaskUID><ResourceUID>3</ResourceUID><Units>1</Units></Assignment>
+		<Assignment><UID>4</UID><TaskUID>6</TaskUID><ResourceUID>4</ResourceUID><Units>1</Units></Assignment>
+		<Assignment><UID>5</UID><TaskUID>6</TaskUID><ResourceUID>5</ResourceUID><Units>0.5</Units></Assignment>
+		<Assignment><UID>6</UID><TaskUID>7</TaskUID><ResourceUID>6</ResourceUID><Units>1</Units></Assignment>
+		<Assignment><UID>7</UID><TaskUID>7</TaskUID><ResourceUID>7</ResourceUID><Units>1</Units></Assignment>
+		<Assignment><UID>8</UID><TaskUID>9</TaskUID><ResourceUID>8</ResourceUID><Units>1</Units></Assignment>
+		<Assignment><UID>9</UID><TaskUID>2</TaskUID><ResourceUID>-65535</ResourceUID><Units>1</Units></Assignment>
+	</Assignments>
+</Project>

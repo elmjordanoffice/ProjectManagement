@@ -1,5 +1,5 @@
 /** Reading and writing the plan's dates, lengths and links the way people type them. */
-import { formatDate, formatPercent, interpolate, intlTag, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { formatDate, formatPercent, FSI, interpolate, intlTag, PDI, pluralise, type Locale, type Messages, type Plural } from '@almodeer/i18n';
 import type { Calendar } from '@almodeer/schedule';
 import type { PlanLink } from './data';
 import { dayNumber, isoOf } from './scale';
@@ -88,9 +88,19 @@ export function day(locale: Locale, iso: string, style: 'short' | 'medium' = 'me
   return formatDate(locale, `${iso}T00:00:00Z`, style);
 }
 
-/** "10 Jan 27": a date that fits a narrow column and still says the year. */
-export function dayCompact(locale: Locale, iso: string): string {
-  return new Intl.DateTimeFormat(intlTag(locale), { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
+/** The Sunday that starts the week a date falls in, so something put off "this week" comes back the next. */
+export function weekStart(iso: string): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - d.getUTCDay());
+  return d.toISOString().slice(0, 10);
+}
+
+/** "10 Jan", or "10 Jan 2028" outside this year: a date that fits a narrow column. */
+export function dayCompact(locale: Locale, iso: string, today: string): string {
+  // The year is left out when it is this year, and written in full otherwise: "10 يناير 27" reads
+  // as a day number in Arabic (UX-70).
+  const year = iso.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric';
+  return new Intl.DateTimeFormat(intlTag(locale), { day: 'numeric', month: 'short', year, timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
 }
 
 /** "10 Mar, 14:05": a moment on the person's own clock, such as when a comment was written. */
@@ -125,16 +135,63 @@ export function linkCode(row: number, link: Pick<PlanLink, 'type' | 'lag' | 'lag
   return `${row}${type}${lag}`;
 }
 
-/** "Layla, Omar and Sara". Uses the platform's list format where it has one. */
+const RTL_LETTER = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+const LTR_LETTER = /[A-Za-z\u00C0-\u024F]/;
+const NBSP = '\u00A0';
+
+/**
+ * Keeps a name's own direction apart from the sentence around it where the two differ: an English
+ * name on an Arabic page, or an Arabic name on an English one (UX-49). A name in the page's own
+ * direction needs no marks and gets none.
+ */
+export function isolate(locale: Locale, text: string): string {
+  return (locale === 'ar' ? LTR_LETTER : RTL_LETTER).test(text) ? `${FSI}${text}${PDI}` : text;
+}
+
+/** A person's name in a sentence. On an Arabic page it also stays on one line, so "Rami Aoun" never splits. */
+export function personName(locale: Locale, name: string): string {
+  return isolate(locale, locale === 'ar' ? name.replace(/ +/g, NBSP) : name);
+}
+
+/**
+ * Joins items the language's way: "A, B and C", or "A, B or C" for a choice. Arabic writes
+ * "A، B وC": "و" attaches to a quoted name («A» و«B») and takes a space before a bare Latin one,
+ * and a choice between items is joined with "أم".
+ */
+export function joinList(locale: Locale, items: string[], kind: 'and' | 'or' = 'and'): string {
+  if (items.length < 2) return items.join('');
+  if (locale === 'ar') {
+    const head = items.slice(0, -1).join('، ');
+    const last = items[items.length - 1]!;
+    if (kind === 'or') return `${head} أم ${last}`;
+    return `${head} و${new RegExp(`^${FSI}?[A-Za-z0-9]`).test(last) ? ' ' : ''}${last}`;
+  }
+  if (typeof Intl.ListFormat === 'function') return new Intl.ListFormat(intlTag(locale), { style: 'long', type: kind === 'or' ? 'disjunction' : 'conjunction' }).format(items);
+  return `${items.slice(0, -1).join(', ')} ${kind === 'or' ? 'or' : 'and'} ${items[items.length - 1]}`;
+}
+
+/** People's names in a sentence: "Layla, Omar and Sara". */
 export function names(locale: Locale, list: string[]): string {
-  const joined =
-    typeof Intl.ListFormat === 'function'
-      ? new Intl.ListFormat(intlTag(locale), { style: 'long', type: 'conjunction' }).format(list)
-      : list.length < 2
-        ? list.join('')
-        : `${list.slice(0, -1).join(locale === 'ar' ? '، ' : ', ')}${locale === 'ar' ? ' و' : ' and '}${list[list.length - 1]}`;
-  // Arabic joins "و" to the next word; before a name in Latin letters it reads better with a space.
-  return locale === 'ar' ? joined.replace(/ و(?=[A-Za-z0-9])/g, ' و ') : joined;
+  return joinList(locale, list.map((name) => personName(locale, name)));
+}
+
+/** A task or commitment named inside a sentence: quoted «…» and isolated on an Arabic page, as it is in English. */
+export function taskName(locale: Locale, name: string): string {
+  return locale === 'ar' ? `«${FSI}${name}${PDI}»` : name;
+}
+
+/** Task names in a sentence: «A» و«B» in Arabic, "A and B" in English; `or` for a choice between them. */
+export function taskNames(locale: Locale, list: string[], kind: 'and' | 'or' = 'and'): string {
+  return joinList(locale, list.map((name) => taskName(locale, name)), kind);
+}
+
+/**
+ * "1 of them at risk", counted out of a total. Out of exactly two, Arabic says "of the two" (منهما),
+ * not "of them" (منها), so the wording for two is chosen then (UX-70).
+ */
+export function countOf(locale: Locale, words: { of: Plural; ofTwo: Plural }, count: number, total: number): string {
+  return pluralise(locale, total === 2 ? words.ofTwo : words.of, count);
 }
 
 export { interpolate };
+

@@ -5,10 +5,13 @@
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
+import { emptySection, sectionsOf } from '@almodeer/domain';
+import { messages } from '@almodeer/i18n';
 import { planId } from '../../../packages/db/seed/plan';
 import { prepareTestDatabase } from '../../../packages/db/test/harness';
 import { createApp } from '../src/app';
 import { loadEnv } from '../src/env';
+import { layoutPlan, renderHtml } from '../src/plans/export';
 import { baseEnv, client as clientFor, code, message, signIn as signInTo } from './helpers';
 
 let pools: { app: pg.Pool; auth: pg.Pool };
@@ -37,6 +40,9 @@ async function as(user: keyof typeof DEMO.users) {
 type Api = Awaited<ReturnType<typeof as>>;
 const plan = (api: Api) => api.plan.get.query({ projectId: DEMO.project });
 const taskIn = async (api: Api, key: string) => (await plan(api)).tasks.find((t) => t.id === planId(key))!;
+/** A task's changes and comments, newest first, as its activity lists them. */
+const changesOf = async (api: Api, taskId: string) => (await api.tasks.activity.query({ taskId })).items.flatMap((i) => (i.kind === 'change' ? [i] : [])).reverse();
+const commentsOf = async (api: Api, taskId: string) => (await api.tasks.activity.query({ taskId })).items.flatMap((i) => (i.kind === 'comment' ? [i] : []));
 
 async function refusal(promise: Promise<unknown>): Promise<{ code: string | undefined; message: string | undefined }> {
   try {
@@ -87,6 +93,149 @@ describe('reading the plan', () => {
     for (const user of ['salma', 'rami', 'faris'] as const) {
       expect([user, (await refusal(plan(await as(user)))).code]).toEqual([user, 'FORBIDDEN']);
     }
+  });
+});
+
+describe('one schedule story', () => {
+  it('names the date the header leads with, where the plan ends, and a deadline passed with the work unfinished', async () => {
+    const p = await plan(await as('layla'));
+    // Go-live carries the contract's finish date; the plan's own end is the warranty handover.
+    expect(p.keyDate).toEqual({ taskId: planId('m6'), name: 'Go-live', deadline: '2027-08-31', source: 'Clause 4.4', planned: '2027-08-22', late: false });
+    expect(p.planEnd).toEqual({ finish: '2027-09-26', phase: 'Warranty and handover' });
+    // The milestone is still planned for 28 February, but 7 March has passed and it has not happened.
+    const m2 = p.tasks.find((t) => t.id === planId('m2'))!;
+    expect(m2).toMatchObject({ finish: '2027-02-28', deadline: '2027-03-07', deadlineMissed: true, deadlineSource: 'Annex B, M2' });
+    expect(p.counts.deadlinesMissed).toBe(1);
+    // The contract gives two dates for the release, open with the client.
+    expect(p.tasks.find((t) => t.id === planId('m4'))!).toMatchObject({
+      deadline: '2027-06-15',
+      deadlineSource: 'Clause 4.3',
+      altDeadline: { date: '2027-06-22', source: 'Annex B, M4' },
+    });
+    // Tasks only waiting for late work are not counted as behind; what they wait for is.
+    const behindAndWaiting = p.tasks.filter((t) => !t.summary && t.progress === 'behind' && t.waitingOn.length > 0);
+    expect(p.counts.behind).toBe(p.tasks.filter((t) => !t.summary && t.progress === 'behind').length - behindAndWaiting.length);
+  });
+
+  it('gives the key date to everyone who sees the plan, and nothing to anyone else', async () => {
+    for (const user of ['layla', 'omar', 'yousef'] as const) {
+      expect([user, (await (await as(user)).plan.keyDate.query({ projectId: DEMO.project }))?.planned]).toEqual([user, '2027-08-22']);
+    }
+    for (const user of ['salma', 'rami', 'faris'] as const) {
+      expect([user, await (await as(user)).plan.keyDate.query({ projectId: DEMO.project })]).toEqual([user, null]);
+    }
+  });
+
+  it('records where a deadline comes from and a second date, settles it, and clears both with the deadline', async () => {
+    const layla = await as('layla');
+    let m3 = await taskIn(layla, 'm3');
+    let v = (await layla.plan.updateTask.mutate({ taskId: m3.id, version: m3.version, altDeadline: { date: '2027-05-07', source: 'Annex C' } })).version;
+    m3 = await taskIn(layla, 'm3');
+    expect(m3).toMatchObject({ deadline: '2027-04-30', deadlineSource: 'Annex B, M3', altDeadline: { date: '2027-05-07', source: 'Annex C' } });
+    // A second date the same as the deadline is no second date.
+    expect((await refusal(layla.plan.updateTask.mutate({ taskId: m3.id, version: v, altDeadline: { date: '2027-04-30', source: null } }))).message).toBe('invalid');
+    // Keeping the other date: it becomes the deadline and the conflict is gone.
+    v = (await layla.plan.updateTask.mutate({ taskId: m3.id, version: v, deadline: '2027-05-07', deadlineSource: 'Annex C', altDeadline: null })).version;
+    expect(await taskIn(layla, 'm3')).toMatchObject({ deadline: '2027-05-07', deadlineSource: 'Annex C', altDeadline: null });
+    v = (await layla.plan.updateTask.mutate({ taskId: m3.id, version: v, altDeadline: { date: '2027-04-30', source: 'Annex B, M3' } })).version;
+    v = (await layla.plan.updateTask.mutate({ taskId: m3.id, version: v, deadline: null })).version;
+    expect(await taskIn(layla, 'm3')).toMatchObject({ deadline: null, deadlineSource: null, altDeadline: null });
+    await layla.plan.updateTask.mutate({ taskId: m3.id, version: v, deadline: '2027-04-30', deadlineSource: 'Annex B, M3' });
+    // The task history counts a change to the source or the second date as a deadline change.
+    const history = await changesOf(layla, m3.id);
+    expect(history.filter((h) => h.changes.includes('deadline')).length).toBeGreaterThanOrEqual(5);
+    // Only the project manager records them.
+    const yousef = await as('yousef');
+    const now = await taskIn(layla, 'm3');
+    expect((await refusal(yousef.plan.updateTask.mutate({ taskId: now.id, version: now.version, deadlineSource: 'Clause 1' }))).code).toBe('FORBIDDEN');
+  });
+});
+
+describe('moving unfinished work to after today', () => {
+  it('previews the move: the tasks moved, the new forecast and the deadlines then missed, changing nothing', async () => {
+    const layla = await as('layla');
+    const before = await plan(layla);
+    const preview = await layla.plan.moveUnfinishedPreview.query({ projectId: DEMO.project });
+    expect(preview.today).toBe(TODAY);
+    const moved = new Map(preview.moved.map((m) => [m.taskId, m]));
+    // The design document, 60% done and planned to finish in February, keeps its start and runs on past today.
+    expect(preview).toMatchObject({ from: TODAY, plannedBeforeToday: 8 });
+    expect(moved.get(planId('sdd'))).toMatchObject({ startBefore: before.tasks.find((t) => t.id === planId('sdd'))!.start, how: 'resumes' });
+    expect(moved.get(planId('sdd'))!.finishAfter >= TODAY).toBe(true);
+    // The acceptance milestone waits for it, so it moves with it and needs no edit of its own.
+    expect(moved.get(planId('m2'))).toMatchObject({ startBefore: '2027-02-28', how: 'follows' });
+    expect(preview.updates.map((u) => u.taskId)).toContain(planId('sdd'));
+    expect(preview.updates.map((u) => u.taskId)).not.toContain(planId('m2'));
+    // Nothing done moves.
+    for (const key of ['sponsor', 'mobilise', 'kickoff', 'workshops']) expect(moved.has(planId(key))).toBe(false);
+    // Go-live is forecast later once late work no longer catches up by itself.
+    expect(preview.keyDate).toMatchObject({ name: 'Go-live', deadline: '2027-08-31', before: '2027-08-22' });
+    expect(preview.keyDate!.after > preview.keyDate!.before).toBe(true);
+    expect(preview.planEnd.before).toBe('2027-09-26');
+    expect(preview.planEnd.after > preview.planEnd.before).toBe(true);
+    const m2 = preview.missed.find((m) => m.taskId === planId('m2'))!;
+    expect(m2).toMatchObject({ deadline: '2027-03-07', newly: false });
+    // The plan itself has not changed.
+    expect((await plan(layla)).tasks.map((t) => [t.id, t.start, t.finish, t.version])).toEqual(before.tasks.map((t) => [t.id, t.start, t.finish, t.version]));
+  });
+
+  it('the Schedule plan and its export say its dates assume late work catches up, to those who see the plan', async () => {
+    for (const user of ['layla', 'omar'] as const) {
+      expect([user, (await (await as(user)).plans.get.query({ projectId: DEMO.project, kind: 'schedule' })).lateWork]).toEqual([user, 8]);
+    }
+    // Other plans have no such dates.
+    expect((await (await as('layla')).plans.get.query({ projectId: DEMO.project, kind: 'charter' })).lateWork).toBe(0);
+    const content = { language: 'en' as const, sections: Object.fromEntries(sectionsOf('schedule').map((d) => [d.key, emptySection(d)])) };
+    const source = { kind: 'schedule' as const, content, number: 1, status: 'draft' as const, approvedBy: null, approvedAt: null, project: { name: 'Portal', code: 'P', client: null }, today: TODAY };
+    expect(layoutPlan({ ...source, lateWork: 8 }, 'en').warning).toBe('Planned dates assume late work catches up. 8 unfinished tasks are still planned before today.');
+    expect(layoutPlan({ ...source, lateWork: 8 }, 'ar').warning).toContain(messages('ar').plans.lateWarning);
+    expect(layoutPlan({ ...source, lateWork: 0 }, 'en').warning).toBeNull();
+    expect(renderHtml(layoutPlan({ ...source, lateWork: 8 }, 'en'))).toContain('class="warning"');
+  });
+
+  it('only the project manager may preview or move work', async () => {
+    for (const user of ['yousef', 'omar', 'salma'] as const) {
+      const api = await as(user);
+      expect([user, (await refusal(api.plan.moveUnfinishedPreview.query({ projectId: DEMO.project }))).code]).toEqual([user, 'FORBIDDEN']);
+      expect([user, (await refusal(api.plan.moveUnfinished.mutate({ projectId: DEMO.project, expected: [{ taskId: planId('sdd'), version: 1 }] }))).code]).toEqual([
+        user,
+        'FORBIDDEN',
+      ]);
+    }
+  });
+
+  it('applies the move as one change, refuses one made against an older preview, and undoes it', async () => {
+    const layla = await as('layla');
+    const before = await plan(layla);
+    const preview = await layla.plan.moveUnfinishedPreview.query({ projectId: DEMO.project });
+    const expected = preview.updates.map((u) => ({ taskId: u.taskId, version: u.version }));
+    // A preview the plan has moved on from is refused, and nothing moves.
+    const stale = expected.map((e, i) => (i === 0 ? { ...e, version: e.version - 1 } : e));
+    expect((await refusal(layla.plan.moveUnfinished.mutate({ projectId: DEMO.project, expected: stale }))).code).toBe('CONFLICT');
+    expect((await refusal(layla.plan.moveUnfinished.mutate({ projectId: DEMO.project, expected: expected.slice(1) }))).code).toBe('CONFLICT');
+    expect((await plan(layla)).tasks.map((t) => t.version)).toEqual(before.tasks.map((t) => t.version));
+
+    const applied = await layla.plan.moveUnfinished.mutate({ projectId: DEMO.project, expected });
+    expect(applied.moved).toBe(preview.moved.length);
+    const after = await plan(layla);
+    expect(after.keyDate!.planned).toBe(preview.keyDate!.after);
+    expect(after.planEnd.finish).toBe(preview.planEnd.after);
+    // No unfinished work is left planned before today, and nothing more is there to move.
+    for (const t of after.tasks.filter((x) => !x.summary && x.percentComplete < 100)) {
+      expect([t.name, t.percentComplete === 0 ? t.start >= TODAY : t.finish >= TODAY]).toEqual([t.name, true]);
+    }
+    expect((await layla.plan.moveUnfinishedPreview.query({ projectId: DEMO.project })).updates).toEqual([]);
+    // What is left of the design document now starts today, so it runs longer than planned.
+    expect(after.tasks.find((t) => t.id === planId('sdd'))!.duration).toBeGreaterThan(15);
+
+    // The undo puts every task back as it was.
+    await layla.plan.restoreMovedWork.mutate({ projectId: DEMO.project, tasks: applied.restore });
+    const restored = await plan(layla);
+    expect(restored.tasks.map((t) => [t.id, t.start, t.finish, t.duration, t.constraint])).toEqual(
+      before.tasks.map((t) => [t.id, t.start, t.finish, t.duration, t.constraint]),
+    );
+    // An undo against tasks changed since is refused rather than overwriting the newer change.
+    expect((await refusal(layla.plan.restoreMovedWork.mutate({ projectId: DEMO.project, tasks: applied.restore }))).code).toBe('CONFLICT');
   });
 });
 
@@ -167,10 +316,39 @@ describe('editing the plan', () => {
     expect(added.wbs).toBe('2.3');
     expect(p.tasks.find((t) => t.id === planId('ux'))!.wbs).toBe('2.4');
 
-    await api.plan.deleteTask.mutate({ taskId: id, version: added.version });
+    await api.plan.deleteTasks.mutate({ projectId: DEMO.project, tasks: [{ taskId: id, version: added.version }] });
     p = await plan(api);
     expect(p.tasks).toHaveLength(34);
     expect(p.tasks.find((t) => t.id === planId('ux'))!.wbs).toBe('2.3');
+  });
+
+  it('the quick add places a task from today with its due date and person, in one change, for managers only', async () => {
+    const api = await as('layla');
+    const before = (await plan(api)).tasks.length;
+    const { id } = await api.plan.addTask.mutate({
+      projectId: DEMO.project,
+      name: 'Site photos',
+      parentId: planId('design'),
+      start: TODAY,
+      deadline: '2027-03-24',
+      assignees: [{ personId: DEMO.people.yousef, allocation: 100 }],
+    });
+    const added = (await plan(api)).tasks.find((t) => t.id === id)!;
+    expect(added).toMatchObject({
+      parentId: planId('design'),
+      start: TODAY,
+      deadline: '2027-03-24',
+      constraint: { type: 'SNET', date: TODAY },
+      assignees: [{ personId: DEMO.people.yousef, allocation: 100 }],
+    });
+    // Someone who is not on the project cannot be put on the task, and then nothing is added.
+    const stranger = { personId: '01a2309e-0000-7000-8000-000000000000', allocation: 100 };
+    expect((await refusal(api.plan.addTask.mutate({ projectId: DEMO.project, name: 'Nobody’s task', assignees: [stranger] }))).code).toBeDefined();
+    expect((await plan(api)).tasks).toHaveLength(before + 1);
+    // Only those who change the plan may add to it.
+    expect((await refusal((await as('yousef')).plan.addTask.mutate({ projectId: DEMO.project, name: 'Mine', start: TODAY }))).code).toBe('FORBIDDEN');
+    await api.plan.deleteTasks.mutate({ projectId: DEMO.project, tasks: [{ taskId: id, version: added.version }] });
+    expect((await plan(api)).tasks).toHaveLength(before);
   });
 
   it('outdenting a task takes the tasks below it at its level along, as MS Project does', async () => {
@@ -206,7 +384,7 @@ describe('editing the plan', () => {
 
     for (const id of [publish, hold, phase.id]) {
       const t = (await plan(api)).tasks.find((x) => x.id === id);
-      if (t) await api.plan.deleteTask.mutate({ taskId: id, version: t.version });
+      if (t) await api.plan.deleteTasks.mutate({ projectId: DEMO.project, tasks: [{ taskId: id, version: t.version }] });
     }
     expect((await plan(api)).tasks).toHaveLength(34);
   });
@@ -222,7 +400,7 @@ describe('editing the plan', () => {
     const p = await plan(api);
     expect(p.links.some((l) => l.successorId === first.id)).toBe(false);
     expect(p.issues).toEqual([]);
-    await api.plan.deleteTask.mutate({ taskId: phase.id, version: p.tasks.find((t) => t.id === phase.id)!.version });
+    await api.plan.deleteTasks.mutate({ projectId: DEMO.project, tasks: [{ taskId: phase.id, version: p.tasks.find((t) => t.id === phase.id)!.version }] });
     expect((await plan(api)).tasks).toHaveLength(34);
   });
 });
@@ -301,7 +479,7 @@ describe('links', () => {
 
     // A task deleted meanwhile cannot be linked, whatever row it had.
     const { id: gone, version } = await layla.plan.addTask.mutate({ projectId: DEMO.project, name: 'Short-lived task' });
-    await layla.plan.deleteTask.mutate({ taskId: gone, version });
+    await layla.plan.deleteTasks.mutate({ projectId: DEMO.project, tasks: [{ taskId: gone, version }] });
     expect(
       await refusal(layla.plan.setPredecessors.mutate({ taskId: handover, links: [{ predecessorId: gone, type: 'FS', lag: 0, lagUnit: 'd' }], expected: hanaLinks })),
     ).toEqual({ code: 'CONFLICT', message: 'changedElsewhere' });
@@ -372,21 +550,21 @@ describe('progress, comments and history', () => {
     const omar = await as('omar');
     const { id } = await omar.tasks.addComment.mutate({ taskId: planId('m2'), body: 'Please share the design a week early.' });
     const yousef = await as('yousef');
-    expect((await yousef.tasks.comments.query({ taskId: planId('m2') })).map((c) => [c.body, c.mine, c.authorName])).toEqual([
+    expect((await commentsOf(yousef, planId('m2'))).map((c) => [c.body, c.mine, c.authorName])).toEqual([
       ['Please share the design a week early.', false, 'Omar Saleh'],
     ]);
     expect((await refusal(yousef.tasks.deleteComment.mutate({ commentId: id }))).code).toBe('NOT_FOUND');
     await omar.tasks.editComment.mutate({ commentId: id, body: 'Please share the design five days early.' });
     expect((await taskIn(yousef, 'm2')).commentCount).toBe(1);
     await omar.tasks.deleteComment.mutate({ commentId: id });
-    expect(await yousef.tasks.comments.query({ taskId: planId('m2') })).toEqual([]);
+    expect(await commentsOf(yousef, planId('m2'))).toEqual([]);
     expect((await refusal((await as('salma')).tasks.addComment.mutate({ taskId: planId('m2'), body: 'Hello' }))).code).not.toBeUndefined();
   });
 
   it('shows who changed what on a task, by kind of change', async () => {
-    const history = await (await as('yousef')).tasks.history.query({ taskId: planId('sdd') });
+    const history = await changesOf(await as('yousef'), planId('sdd'));
     expect(history[0]).toMatchObject({ actorName: 'Yousef Karim', changes: ['progress'] });
-    const ux = await (await as('yousef')).tasks.history.query({ taskId: planId('ux') });
+    const ux = await changesOf(await as('yousef'), planId('ux'));
     expect(ux.some((h) => h.changes.includes('name') && h.actorName === 'Layla Haddad')).toBe(true);
   });
 

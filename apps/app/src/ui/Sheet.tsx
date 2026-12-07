@@ -1,16 +1,47 @@
-import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Modal, PanResponder, Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { radius, shadow, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, IconButton } from './Button';
+import { Press } from './Press';
 import { XIcon } from './icons';
 import { Text } from './Text';
 import { domProps } from './web';
 
+/** Open sheets, the latest last, each with what to call when another opens over it or closes. */
+const openSheets: { id: number; update: () => void }[] = [];
+let lastSheetId = 0;
+
+/**
+ * Whether another sheet is open over this one, such as the calendar over the task panel. A covered
+ * sheet is hidden from assistive technology: the sheet above has the focus, and the modal layer
+ * this sheet sits in keeps "aria-modal" once its dialog role moves to the newer sheet.
+ */
+function useCovered(open: boolean): boolean {
+  const [id] = useState(() => ++lastSheetId);
+  const [covered, setCovered] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const entry = { id, update: () => setCovered(openSheets[openSheets.length - 1]?.id !== id) };
+    openSheets.push(entry);
+    openSheets.forEach((s) => s.update());
+    return () => {
+      openSheets.splice(openSheets.indexOf(entry), 1);
+      openSheets.forEach((s) => s.update());
+      setCovered(false);
+    };
+  }, [open, id]);
+  return covered;
+}
+
 /**
  * A sheet: from the bottom edge on phones, a centred panel on wider screens. Focus is trapped
  * inside while it is open, Escape closes it, and focus returns to the control that opened it.
+ *
+ * On a phone the handle at its top can be dragged down to close it. A sheet with a `medium` detent
+ * opens at about half the screen, enough for what is read first; dragging the handle up, or
+ * pressing it, makes it full height, and dragging down again brings it back (UX-19).
  */
 export function Sheet({
   open,
@@ -21,6 +52,10 @@ export function Sheet({
   footer,
   width = 520,
   placement = 'center',
+  bodyFocusable = false,
+  detent,
+  pinned,
+  onDismiss,
 }: {
   open: boolean;
   onClose: () => void;
@@ -31,18 +66,36 @@ export function Sheet({
   width?: number;
   /** `end`: a full-height panel at the end edge on wider screens, so the page beside it stays in view. */
   placement?: 'center' | 'end';
+  /** The body is text alone that may scroll, such as a preview: it takes focus, so it can be scrolled from the keyboard. */
+  bodyFocusable?: boolean;
+  /** On a phone, open at about half the screen's height rather than all of it. */
+  detent?: 'medium';
+  /** Kept in view under the scrolling body, such as a comment box. */
+  pinned?: ReactNode;
+  /**
+   * Called once the sheet has finished closing and focus has gone back to the control that opened
+   * it, for what should happen after that, such as scrolling to what the sheet added.
+   */
+  onDismiss?: () => void;
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const phone = t.layout === 'phone';
   const side = placement === 'end' && !phone;
+  const medium = phone && detent === 'medium';
+  const [tall, setTall] = useState(false);
+  useEffect(() => {
+    if (open) setTall(false);
+  }, [open]);
+  const covered = useCovered(open);
   return (
     <Modal
       visible={open}
       transparent
       animationType={t.prefs.reduceMotion ? 'fade' : phone ? 'slide' : 'fade'}
       onRequestClose={onClose}
-      {...domProps({ 'aria-label': title })}
+      onDismiss={onDismiss}
+      {...domProps({ 'aria-label': title, 'aria-hidden': covered || undefined })}
     >
       <View
         style={{
@@ -59,12 +112,17 @@ export function Sheet({
           onPress={onClose}
           style={{ position: 'absolute', inset: 0, backgroundColor: side ? 'transparent' : t.c.scrim }}
         />
-        <View
+        <Panel
+          phone={phone}
+          onClose={onClose}
+          medium={medium}
+          tall={tall}
+          onTall={setTall}
           style={{
             width: phone ? '100%' : width,
             maxWidth: '100%',
             maxHeight: phone ? '92%' : side ? '100%' : '86%',
-            height: side ? '100%' : undefined,
+            height: side ? '100%' : medium ? (tall ? '92%' : '60%') : undefined,
             backgroundColor: t.c.raised,
             borderRadius: phone ? 0 : radius.l,
             borderTopStartRadius: phone ? radius.xl : radius.l,
@@ -74,8 +132,7 @@ export function Sheet({
             paddingBottom: phone ? insets.bottom : 0,
           }}
         >
-          {phone ? <View aria-hidden style={{ alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: t.c.line, marginTop: space[2] }} /> : null}
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[3], paddingHorizontal: space[6], paddingTop: phone ? space[3] : space[6] }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[3], paddingHorizontal: space[6], paddingTop: medium ? 0 : phone ? space[1] : space[6] }}>
             <View style={{ flex: 1, gap: space[1] }}>
               <Text variant="title2" level={2}>
                 {title}
@@ -88,9 +145,18 @@ export function Sheet({
             </View>
             <IconButton icon={XIcon} label={t.m.common.close} onPress={onClose} />
           </View>
-          <ScrollView contentContainerStyle={{ padding: space[6], gap: space[4] }} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            contentContainerStyle={{ padding: space[6], gap: space[4] }}
+            keyboardShouldPersistTaps="handled"
+            role={bodyFocusable ? 'region' : undefined}
+            tabIndex={bodyFocusable ? 0 : undefined}
+            aria-label={bodyFocusable ? title : undefined}
+          >
             {children}
           </ScrollView>
+          {pinned ? (
+            <View style={{ borderTopWidth: 1, borderColor: t.c.line, paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: footer ? 0 : space[3] }}>{pinned}</View>
+          ) : null}
           {footer ? (
             <View
               style={{
@@ -104,9 +170,88 @@ export function Sheet({
               {footer}
             </View>
           ) : null}
-        </View>
+        </Panel>
       </View>
     </Modal>
+  );
+}
+
+/** How far down the handle is dragged, in points, before letting go closes the sheet or makes it shorter. */
+const DRAG_CLOSE = 80;
+
+/**
+ * The sheet's panel. On a phone it carries the handle: dragged down it follows the finger and, let
+ * go far enough down, closes the sheet or brings a tall one back to half height; dragged up it makes
+ * a half-height sheet tall. With a detent the handle is also a button that does the same.
+ */
+function Panel({
+  phone,
+  onClose,
+  medium,
+  tall,
+  onTall,
+  style,
+  children,
+}: {
+  phone: boolean;
+  onClose: () => void;
+  medium: boolean;
+  tall: boolean;
+  onTall: (tall: boolean) => void;
+  style: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  const t = useTheme();
+  const drag = useRef(new Animated.Value(0)).current;
+  const latest = useRef({ onClose, medium, tall, onTall, reduce: t.prefs.reduceMotion });
+  latest.current = { onClose, medium, tall, onTall, reduce: t.prefs.reduceMotion };
+  const pan = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      // Captured on the way down, so a drag that starts on the handle's button moves the sheet; a tap still presses it.
+      onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dy) > 4 && Math.abs(g.dy) > Math.abs(g.dx),
+      onPanResponderMove: (_, g) => drag.setValue(Math.max(0, g.dy)),
+      onPanResponderRelease: (_, g) => {
+        const now = latest.current;
+        const back = () => (now.reduce ? drag.setValue(0) : Animated.spring(drag, { toValue: 0, useNativeDriver: false, bounciness: 0 }).start());
+        if (g.dy > DRAG_CLOSE || g.vy > 1) {
+          if (now.medium && now.tall) {
+            now.onTall(false);
+            back();
+          } else now.onClose();
+          return;
+        }
+        if (g.dy < -DRAG_CLOSE / 2 && now.medium && !now.tall) now.onTall(true);
+        back();
+      },
+      onPanResponderTerminate: () => drag.setValue(0),
+    }),
+  ).current;
+
+  if (!phone) return <View style={style}>{children}</View>;
+  const bar = <View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: t.c.controlLine }} />;
+  return (
+    <Animated.View style={[style, { transform: [{ translateY: drag }] }]}>
+      <View {...pan.panHandlers} style={{ alignSelf: 'stretch', alignItems: 'center' }}>
+        {medium ? (
+          <Press
+            role="button"
+            aria-label={tall ? t.m.handheld.sheetShorter : t.m.handheld.sheetTaller}
+            aria-expanded={tall}
+            onPress={() => onTall(!tall)}
+            // A fingertip's height, as every control on a phone is; the bar drawn in it stays small.
+            style={{ width: 88, height: 44, alignItems: 'center', justifyContent: 'center' }}
+          >
+            {bar}
+          </Press>
+        ) : (
+          <View aria-hidden style={{ width: 88, height: 28, alignItems: 'center', justifyContent: 'center' }}>
+            {bar}
+          </View>
+        )}
+      </View>
+      {children}
+    </Animated.View>
   );
 }
 

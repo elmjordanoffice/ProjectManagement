@@ -6,6 +6,7 @@ import { Icon, type IconComponent } from './Icon';
 import { Press, type PressProps, type PressRef } from './Press';
 import { Spinner } from './Spinner';
 import { Text } from './Text';
+import { Tooltip } from './Tooltip';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'destructive' | 'inverse';
 
@@ -29,16 +30,19 @@ export const Button = forwardRef<PressRef, ButtonProps>(function Button(
   ref,
 ) {
   const t = useTheme();
-  const height = size === 'small' ? 32 : size === 'large' ? 48 : t.layout === 'phone' ? 44 : 36;
+  // On a touch screen every size is at least a fingertip tall (UX-35); small keeps its smaller text and padding.
+  const height = size === 'large' ? 48 : t.touch ? 44 : size === 'small' ? 32 : 36;
   const colours = {
     primary: {
       bg: t.c.button,
       bgHover: t.appearance === 'dark' ? '#FFFFFF' : '#000000',
       fg: t.c.onButton,
     },
+    // In dark appearance a sheet is the fill's own grey, so the button is a see-through grey that
+    // shows on a sheet as well as on the page and on cards.
     secondary: {
-      bg: t.c.fill,
-      bgHover: t.appearance === 'dark' ? '#3A3A3C' : '#DCDCE1',
+      bg: t.appearance === 'dark' ? 'rgba(118,118,128,0.24)' : t.c.fill,
+      bgHover: t.appearance === 'dark' ? 'rgba(118,118,128,0.34)' : '#DCDCE1',
       fg: t.c.ink,
     },
     quiet: { bg: 'transparent', bgHover: t.c.surface, fg: t.c.link },
@@ -117,15 +121,18 @@ export const IconButton = forwardRef<
     filled?: boolean;
     selected?: boolean;
     size?: number;
+    /** Its keyboard shortcut, as aria-keyshortcuts writes it ("Meta+K Control+K"). */
+    shortcut?: string;
   }
->(function IconButton({ icon, label, directional, filled, selected, size, ...rest }, ref) {
+>(function IconButton({ icon, label, directional, filled, selected, size, shortcut, ...rest }, ref) {
   const t = useTheme();
-  const box = size ?? (t.layout === 'phone' ? 44 : 32);
+  const box = size ?? (t.touch ? 44 : 32);
   return (
     <Press
       ref={ref}
       role="button"
       aria-label={label}
+      aria-keyshortcuts={shortcut}
       {...rest}
       style={({ hovered, pressed }) => ({
         width: box,
@@ -136,7 +143,13 @@ export const IconButton = forwardRef<
         backgroundColor: selected || pressed ? t.c.fill : hovered ? t.c.surface : filled ? t.c.fill : 'transparent',
       })}
     >
-      <Icon icon={icon} size={20} directional={directional} />
+      {({ hovered, focusVisible }) => (
+        <>
+          <Icon icon={icon} size={20} directional={directional} />
+          {/* Its name, and shortcut, for whoever cannot tell what the icon means (UX-34). */}
+          <Tooltip label={label} shortcut={shortcut} show={hovered || focusVisible} />
+        </>
+      )}
     </Press>
   );
 });

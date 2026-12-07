@@ -94,7 +94,7 @@ describe('the PM\'s view', () => {
     const [project] = await api.projects.list.query();
     expect(project).toMatchObject({ code: 'QPP', myRole: 'manager', clientName: 'Qamar Health Cluster' });
     const detail = await api.projects.get.query({ projectId: DEMO.project });
-    expect(detail.can).toEqual({ invite: true, readContent: true, manage: true });
+    expect(detail.can).toEqual({ invite: true, readContent: true, manage: true, editDetails: true });
     // Without a pinned date, today is the real date in the project's time zone.
     expect(detail.today).toBe(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date()));
     const people = await api.projects.people.query({ projectId: DEMO.project });
@@ -103,8 +103,8 @@ describe('the PM\'s view', () => {
     expect(docs.map((d) => d.kind)).toEqual(['contract', 'annex']);
     const contract = await api.projects.document.query({ documentId: DEMO.docContract });
     expect(contract.passages.find((p) => p.clauseRef === '4.3')?.text).toBe('The release for user acceptance testing is due on 15 June 2027.');
-    const hits = await api.projects.searchPassages.query({ projectId: DEMO.project, query: 'penalty' });
-    expect(hits.map((h) => h.clauseRef)).toContain('9.1');
+    const { hits } = await api.search.find.query({ projectId: DEMO.project, query: 'penalty' });
+    expect(hits.flatMap((h) => (h.kind === 'passage' ? [h.clauseRef] : []))).toContain('9.1');
   });
 
   it('saves language and appearance', async () => {

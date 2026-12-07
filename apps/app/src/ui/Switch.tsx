@@ -35,7 +35,8 @@ export function Switch({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-        minHeight: 36,
+        // A finger needs 44 points; a pointer is fine with less.
+        minHeight: t.touch ? 44 : 36,
         paddingHorizontal: compact ? 0 : 12,
         justifyContent: compact ? 'center' : 'flex-start',
         borderRadius: radius.s,

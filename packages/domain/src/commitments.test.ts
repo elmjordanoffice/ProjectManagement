@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   blockedChains,
   buildCommitments,
+  mergeChains,
   byRisk,
+  checkInReason,
   isAtRisk,
   lowerConfidence,
+  lowNote,
   peopleLinks,
   whatMattersNow,
   type CheckinInput,
@@ -124,7 +127,8 @@ describe('commitments from the plan', () => {
 
   it('says why each is at risk, the most serious first', () => {
     expect(of('a').reasons).toEqual(['overdue']);
-    expect(of('c').reasons).toEqual(['lands_late']);
+    // The milestone lands late because Yousef's design, which it waits for, is overdue.
+    expect(of('c').reasons).toEqual(['lands_late', 'held_up']);
     expect(of('e').reasons).toEqual(['will_miss', 'behind']);
     expect(of('i').reasons).toEqual(['at_risk']);
     expect(of('b').reasons).toEqual([]);
@@ -135,16 +139,82 @@ describe('commitments from the plan', () => {
   it('is only as sure as its least sure owner, and remembers when an owner first said at risk', () => {
     expect(of('i').confidence).toBe('at_risk');
     expect(of('i').owners).toEqual([
-      { personId: 'tariq', confidence: 'sure', checkedOn: '2027-03-03', raisedOn: null },
-      { personId: 'yousef', confidence: 'at_risk', checkedOn: '2027-03-08', raisedOn: '2027-03-04' },
+      { personId: 'tariq', confidence: 'sure', checkedOn: '2027-03-03', raisedOn: null, expectedOn: null, stale: false, note: null, recordedBy: null },
+      { personId: 'yousef', confidence: 'at_risk', checkedOn: '2027-03-08', raisedOn: '2027-03-04', expectedOn: null, stale: false, note: null, recordedBy: null },
     ]);
+    expect(of('i').confidenceOn).toBe('2027-03-08');
     expect(lowerConfidence('likely', null)).toBe('likely');
     expect(lowerConfidence('likely', 'will_miss')).toBe('will_miss');
+  });
+
+  it('names what holds a commitment up instead of calling it behind, and how late that is', () => {
+    expect(of('a')).toMatchObject({ lateBy: 5, heldUpBy: null });
+    expect(of('c').heldUpBy).toEqual({ taskId: 'a', name: 'Task a', owners: ['yousef'], lateBy: 5 });
+    // Tariq's build is not at risk itself, so nothing is said about it.
+    expect(of('d')).toMatchObject({ reasons: [], heldUpBy: null, blockedBy: 'a' });
+    // A task that cannot start because the design is late is held up, not behind.
+    const waiting = buildCommitments({
+      today: TODAY,
+      tasks: [TASKS[0]!, task('w', { assignees: ['tariq'], start: '2027-03-01', finish: '2027-04-10', progress: 'behind' })],
+      links: [{ predecessorId: 'a', successorId: 'w', type: 'FS' }],
+      checkins: [],
+      managerPersonId: 'layla',
+    }).find((c) => c.taskId === 'w')!;
+    expect(waiting.reasons).toEqual(['held_up']);
+    expect(waiting.heldUpBy).toMatchObject({ taskId: 'a', owners: ['yousef'], lateBy: 5 });
+    // Standing alone, the same task is behind.
+    const alone = buildCommitments({ today: TODAY, tasks: [task('w', { assignees: ['tariq'], progress: 'behind' })], links: [], checkins: [], managerPersonId: null })[0]!;
+    expect(alone).toMatchObject({ reasons: ['behind'], heldUpBy: null });
+  });
+
+  it('marks a confidence out of date once past due, until the owner says when it will land', () => {
+    // Yousef said "likely" on 2 March for work due 5 March; it is now 10 March.
+    expect(of('a')).toMatchObject({ confidence: 'likely', confidenceOn: '2027-03-02', stale: true, expectedOn: null });
+    expect(of('a').owners[0]).toMatchObject({ stale: true, expectedOn: null });
+    const landed = buildCommitments({
+      today: TODAY,
+      tasks: [TASKS[0]!],
+      links: [],
+      checkins: [checkin('a', 'yousef', 'likely', '2027-03-02'), { ...checkin('a', 'yousef', 'will_miss', '2027-03-09'), expectedOn: '2027-03-18' }],
+      managerPersonId: null,
+    })[0]!;
+    expect(landed).toMatchObject({ confidence: 'will_miss', expectedOn: '2027-03-18', stale: false });
+    expect(landed.owners[0]).toMatchObject({ expectedOn: '2027-03-18', stale: false });
+    // Not yet due: a confidence is a live estimate.
+    expect(of('b').stale).toBe(false);
   });
 
   it('ranks overdue first, then what more people wait on, then the soonest due', () => {
     const ranked = list.filter(isAtRisk).sort(byRisk).map((c) => c.taskId);
     expect(ranked).toEqual(['a', 'e', 'c', 'i']);
+  });
+
+  it('keeps the note given with a lowered confidence while it stays low, and who recorded the latest word', () => {
+    const noted = (over: Partial<CheckinInput>, base: CheckinInput) => ({ ...base, ...over });
+    const owners = buildCommitments({
+      today: TODAY,
+      tasks: [task('n', { assignees: ['salma'], finish: '2027-04-20' })],
+      links: [],
+      checkins: [
+        noted({ note: 'Sections 1 to 4 are drafted.' }, checkin('n', 'salma', 'likely', '2027-03-01')),
+        noted({ note: 'We need the test environment login.' }, checkin('n', 'salma', 'at_risk', '2027-03-05')),
+        // Still at risk, without a new note: the reason given when it was raised still stands.
+        checkin('n', 'salma', 'at_risk', '2027-03-08'),
+      ],
+      managerPersonId: null,
+    })[0]!.owners;
+    expect(owners[0]).toMatchObject({ confidence: 'at_risk', note: 'We need the test environment login.', recordedBy: null });
+    // Once confidence rises again, the old reason no longer applies; a progress note never counts as one.
+    expect(lowNote([{ confidence: 'at_risk', note: 'Waiting for the login.' }, { confidence: 'likely', note: null }])).toBeNull();
+    expect(lowNote([{ confidence: 'likely', note: 'Half written.' }])).toBeNull();
+    const told = buildCommitments({
+      today: TODAY,
+      tasks: [task('m', { assignees: ['tariq'] })],
+      links: [],
+      checkins: [noted({ recordedBy: 'Layla Haddad' }, checkin('m', 'tariq', 'likely', '2027-03-09'))],
+      managerPersonId: null,
+    })[0]!;
+    expect(told.owners[0]!.recordedBy).toBe('Layla Haddad');
   });
 });
 
@@ -167,6 +237,44 @@ describe('blocked chains', () => {
   });
 });
 
+describe('chains that meet (UX-56)', () => {
+  // Two late commitments, x and y, feed one review (s1), which feeds s2 and s3; z is late on its own path.
+  const late = { progress: 'late' as const, finish: '2027-03-01', status: 'in_progress' as const };
+  const tasks = [
+    task('x', { assignees: ['yousef'], ...late, critical: true, totalSlack: 0 }),
+    task('y', { assignees: ['dana'], ...late }),
+    task('p', { assignees: ['dana'] }),
+    task('s1', { assignees: ['salma'], critical: true, totalSlack: 0 }),
+    task('s2', { assignees: ['layla'], critical: true, totalSlack: 0 }),
+    task('s3', { assignees: ['tariq'], critical: true, totalSlack: 0 }),
+    task('z', { assignees: ['sami'], ...late }),
+    task('w', { assignees: ['hana'] }),
+  ];
+  const fs = (a: string, b: string) => ({ predecessorId: a, successorId: b, type: 'FS' as const });
+  const build = (links: CommitmentLinkInput[]) => buildCommitments({ today: TODAY, tasks, links, checkins: [], managerPersonId: null });
+
+  it('names both roots on top and shows the path they share once, counting what waits on either once', () => {
+    const list = build([fs('x', 's1'), fs('y', 's1'), fs('s1', 's2'), fs('s2', 's3'), fs('z', 'w')]);
+    const chains = blockedChains(list);
+    expect(chains.filter((c) => c.steps.includes('s1'))).toHaveLength(2);
+    expect(mergeChains(chains, list)).toEqual([
+      { roots: [{ taskId: 'x', via: [] }, { taskId: 'y', via: [] }], steps: ['s1', 's2', 's3'], more: 0, downstream: 3 },
+      { roots: [{ taskId: 'z', via: [] }], steps: ['w'], more: 0, downstream: 1 },
+    ]);
+  });
+
+  it('keeps the steps that lead from a root to where the paths meet with that root', () => {
+    const list = build([fs('x', 's1'), fs('y', 'p'), fs('p', 's2'), fs('s1', 's2'), fs('s2', 's3')]);
+    const [merged] = mergeChains(blockedChains(list), list);
+    expect(merged!.steps).toEqual(['s2', 's3']);
+    expect(merged!.roots).toEqual([
+      { taskId: 'x', via: ['s1'] },
+      { taskId: 'y', via: ['p'] },
+    ]);
+    expect([merged!.more, merged!.downstream]).toEqual([0, 4]);
+  });
+});
+
 describe('what matters now', () => {
   it('puts the most urgent first, says who waits on me and what I wait on', () => {
     const yousef = whatMattersNow(list, 'yousef');
@@ -177,6 +285,69 @@ describe('what matters now', () => {
     const tariq = whatMattersNow(list, 'tariq');
     expect(tariq.iWaitOn).toEqual(['c']);
     expect(whatMattersNow(list, 'hana')).toEqual({ next: null, mine: [], focus: [], waitingOnMe: [], iWaitOn: [] });
+  });
+
+  it('asks for a word today only on what needs one, and why', () => {
+    const asks = (tasks: CommitmentTaskInput[], checkins: CheckinInput[] = [], links: CommitmentLinkInput[] = []) => {
+      const built = buildCommitments({ today: TODAY, tasks, links, checkins, managerPersonId: 'layla' });
+      return Object.fromEntries(built.map((c) => [c.taskId, checkInReason(c, 'yousef', TODAY)]));
+    };
+    expect(
+      asks(
+        [
+          task('late', { assignees: ['yousef'], finish: '2027-03-05', baselineFinish: '2027-03-05' }),
+          task('low', { assignees: ['yousef'], finish: '2027-08-01' }),
+          task('soon', { assignees: ['yousef'], finish: '2027-04-07' }),
+          task('waited', { assignees: ['yousef'], finish: '2027-08-01' }),
+          task('next', { assignees: ['salma'], finish: '2027-09-01' }),
+          task('quiet', { assignees: ['yousef'], finish: '2027-08-01' }),
+          task('fresh', { assignees: ['yousef'], finish: '2027-08-01' }),
+          task('never', { assignees: ['yousef'], finish: '2027-09-19' }),
+          task('notmine', { assignees: ['tariq'], finish: '2027-03-12' }),
+          task('kept', { assignees: ['yousef'], finish: '2027-03-01', status: 'done', percentComplete: 100, progress: 'done' }),
+        ],
+        [
+          checkin('low', 'yousef', 'at_risk', '2027-03-09'),
+          checkin('quiet', 'yousef', 'likely', '2027-02-24'),
+          checkin('fresh', 'yousef', 'likely', '2027-03-01'),
+        ],
+        [{ predecessorId: 'waited', successorId: 'next', type: 'FS' }],
+      ),
+    ).toEqual({
+      late: 'overdue',
+      low: 'low',
+      // Due in exactly four weeks still counts as soon.
+      soon: 'soon',
+      waited: 'waited_on',
+      next: null,
+      // Answered two weeks ago: time for a fresh word. Answered nine days ago, or never and far off: later.
+      quiet: 'quiet',
+      fresh: null,
+      never: null,
+      notmine: null,
+      kept: null,
+    });
+    // Owed to a party outside the team counts as someone waiting.
+    expect(asks([task('owed', { assignees: ['yousef'], finish: '2027-08-01', owedToPartyId: CLIENT })])).toEqual({ owed: 'waited_on' });
+    // Someone further along waits, but the work cannot start until an earlier commitment is done: later,
+    // unless it is already under way.
+    expect(
+      asks(
+        [
+          task('first', { assignees: ['salma'], finish: '2027-07-01' }),
+          task('blocked', { assignees: ['yousef'], start: '2027-07-02', finish: '2027-08-15' }),
+          task('begun', { assignees: ['yousef'], start: '2027-03-01', finish: '2027-08-15', percentComplete: 20, status: 'in_progress' }),
+          task('last', { assignees: ['tariq'], finish: '2027-09-01' }),
+        ],
+        [],
+        [
+          { predecessorId: 'first', successorId: 'blocked', type: 'FS' },
+          { predecessorId: 'first', successorId: 'begun', type: 'SS' },
+          { predecessorId: 'blocked', successorId: 'last', type: 'FS' },
+          { predecessorId: 'begun', successorId: 'last', type: 'FS' },
+        ],
+      ),
+    ).toMatchObject({ blocked: null, begun: 'waited_on' });
   });
 
   it('maps who waits on whom, person by person', () => {

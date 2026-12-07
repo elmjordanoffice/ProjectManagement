@@ -322,6 +322,21 @@ describe('answering questions and reading again', () => {
     expect(after.map((i) => [i.kind, i.reviewStatus])).toEqual(before.map((i) => [i.kind, i.reviewStatus]));
     expect(after.find((i) => i.kind === 'obligation')!.rejectionReason).toBe('not_relevant');
   });
+
+  it('each document says how many facts were read from it, how many are confirmed, and when Deputy last read it (UX-65)', async () => {
+    const items = (await api(layla).reading.items.query({ projectId: DEMO.project })).filter((i) => i.reviewStatus !== 'rejected');
+    const docs = await api(layla).projects.documents.query({ projectId: DEMO.project });
+    const { run } = await api(layla).reading.state.query({ projectId: DEMO.project });
+    for (const d of docs) {
+      const cited = items.filter((i) => i.citations.some((c) => c.documentId === d.id));
+      expect(d.facts).toEqual({ total: cited.length, confirmed: cited.filter((i) => i.reviewStatus === 'confirmed' || i.reviewStatus === 'corrected').length });
+      // A file that could not be read was never part of a reading.
+      if (d.status !== 'parsed') expect(d.readAt).toBeNull();
+    }
+    const contract = docs.find((d) => d.kind === 'contract' && d.status === 'parsed')!;
+    expect(contract.facts.total).toBeGreaterThan(0);
+    expect(contract.readAt).toEqual(run!.finishedAt);
+  });
 });
 
 describe('when the AI fails', () => {

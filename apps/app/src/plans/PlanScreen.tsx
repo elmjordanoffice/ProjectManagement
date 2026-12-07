@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -12,7 +12,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, ConfirmDialog, Divider, EmptyState, ErrorState, PageHeader, PageSkeleton, Press, Segmented, Sheet, Text, useToast } from '../ui';
 import { ArrowDownIcon, ArrowLeftIcon, DownloadSimpleIcon, LockSimpleIcon, ScrollIcon, SealCheckIcon } from '../ui/icons';
 import { DraftSheet, HandWrittenNote, Notice, PlanStatus } from './Bits';
-import { isRunning, planErrorText, runErrorText, usePlanPage, type PlanPage, type PlanVersion } from './data';
+import { isRunning, planErrorText, runErrorText, usePlanPage, type PlanPage, type PlanVersion, type Point } from './data';
 import { SecondOpinion } from './SecondOpinion';
 import { SectionEditor } from './SectionEditor';
 import { SectionView } from './Sections';
@@ -110,7 +110,7 @@ function Versions({ page, shownId, onShow }: { page: PlanPage; shownId: string; 
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: space[2],
-                  minHeight: t.layout === 'phone' ? 44 : 36,
+                  minHeight: t.touch ? 44 : 36,
                   paddingHorizontal: space[3],
                   borderRadius: radius.s,
                   backgroundColor: shown ? t.c.selectedFill : hovered ? t.c.surface : 'transparent',
@@ -134,14 +134,22 @@ function Versions({ page, shownId, onShow }: { page: PlanPage; shownId: string; 
 
 type ApproveMode = 'normal' | 'unchallenged' | 'stale';
 
-/** Brings the second opinion into view, below the bar along the top of the page. */
-function scrollToSecondOpinion(reduceMotion: boolean) {
+/** Brings a part of the page into view, below the bar along the top of the page. */
+function scrollToPart(id: string, reduceMotion: boolean) {
   if (typeof document === 'undefined') return;
-  const panel = document.getElementById('second-opinion');
-  if (!panel) return;
-  panel.style.scrollMarginTop = '96px';
-  panel.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
+  const part = document.getElementById(id);
+  if (!part) return;
+  part.style.scrollMarginTop = '96px';
+  part.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
 }
+
+const scrollToSecondOpinion = (reduceMotion: boolean) => scrollToPart('second-opinion', reduceMotion);
+
+/**
+ * The parts an address may open the plan at: its second opinion, a section ("section-objectives")
+ * or one entry ("entry-r1"), as the command palette's plan sections and risks do (UX-17).
+ */
+const FOCUSABLE = /^(second-opinion|section-[\w-]+|entry-[\w-]+)$/;
 
 /**
  * One plan: its sections as a document, the version's state and approval beside it, and for managers
@@ -155,11 +163,13 @@ export default function PlanScreen() {
   const toast = useToast();
   const router = useRouter();
   const { project } = useSession();
-  const params = useLocalSearchParams<{ kind: string; version?: string }>();
+  const params = useLocalSearchParams<{ kind: string; version?: string; focus?: string }>();
   const kind = (PLAN_KINDS as readonly string[]).includes(params.kind) ? (params.kind as PlanKind) : null;
   const page = usePlanPage(kind ?? 'charter', params.version || undefined);
   const [editing, setEditing] = useState<SectionDef | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
+  // The second-opinion point being fixed in the section editor, accepted once the section is saved (UX-58).
+  const [fixingPoint, setFixingPoint] = useState<Point | null>(null);
   const [approving, setApproving] = useState<ApproveMode | null>(null);
   const [redrafting, setRedrafting] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -176,11 +186,26 @@ export default function PlanScreen() {
     return code === 'changedElsewhere' || code === 'noLongerValid' || code === 'drafting';
   };
 
+  const accept = useMutation(
+    trpc.plans.respond.mutationOptions({
+      onSuccess: () => {
+        toast.success(t.m.secondOpinion.fixed);
+        refresh();
+      },
+      onError: (e) => {
+        toast.error(planErrorText(t.m, e));
+        refresh();
+      },
+    }),
+  );
   const edit = useMutation(
     trpc.plans.editSection.mutationOptions({
       onSuccess: () => {
         setEditing(null);
-        toast.success(t.m.plans.saved);
+        if (fixingPoint) {
+          accept.mutate({ challengeId: fixingPoint.id, rowVersion: fixingPoint.rowVersion, response: 'accepted' });
+          setFixingPoint(null);
+        } else toast.success(t.m.plans.saved);
         refresh();
       },
       onError: (e) => {
@@ -208,6 +233,19 @@ export default function PlanScreen() {
       },
     }),
   );
+  // A draft schedule takes its milestones' dates from the Project plan again, after the plan moved.
+  const planDates = useMutation(
+    trpc.plans.refreshMilestones.mutationOptions({
+      onSuccess: () => {
+        toast.success(t.m.plans.planDatesUsed);
+        refresh();
+      },
+      onError: (e) => {
+        toast.error(planErrorText(t.m, e));
+        refresh();
+      },
+    }),
+  );
   const newVersion = useMutation(
     trpc.plans.newVersion.mutationOptions({
       onSuccess: () => {
@@ -229,6 +267,17 @@ export default function PlanScreen() {
     }),
   );
 
+  // Arriving from "Answer them", a decision row or the command palette: bring the part asked for into view once it has drawn.
+  const focusedOnce = useRef(false);
+  const ready = Boolean(page.data?.version);
+  useEffect(() => {
+    const focus = params.focus;
+    if (!focus || !FOCUSABLE.test(focus) || focusedOnce.current || !ready) return;
+    focusedOnce.current = true;
+    const frame = requestAnimationFrame(() => scrollToPart(focus, t.prefs.reduceMotion));
+    return () => cancelAnimationFrame(frame);
+  }, [params.focus, ready, t.prefs.reduceMotion]);
+
   const back = (
     <View style={{ alignSelf: 'flex-start', marginBottom: space[2] }}>
       <Button label={t.m.plans.title} icon={ArrowLeftIcon} iconDirectional variant="quiet" size="small" onPress={() => router.navigate('/plans')} />
@@ -239,7 +288,7 @@ export default function PlanScreen() {
     return (
       <>
         {back}
-        <EmptyState icon={ScrollIcon} title={t.m.common.notFound} body={t.m.plans.subtitle} />
+        <EmptyState icon={ScrollIcon} title={t.m.common.notFound} body={pluralise(t.locale, t.m.plans.subtitleOther, PLAN_KINDS.length - 1)} />
       </>
     );
   }
@@ -419,7 +468,25 @@ export default function PlanScreen() {
   const handWritten = Boolean(data.draftRun?.handWritten && data.draftRun.status === 'succeeded');
   const secondOpinion =
     data.canManage && isDraft && version.isCurrent ? (
-      <SecondOpinion kind={kind} versionId={version.id} review={review} points={data.points} canAsk={!drafting} canAnswer pageSaysHandWritten={handWritten} />
+      <SecondOpinion
+        kind={kind}
+        versionId={version.id}
+        review={review}
+        points={data.points}
+        canAsk={!drafting}
+        canAnswer
+        pageSaysHandWritten={handWritten}
+        content={version.content}
+        planRowVersion={version.rowVersion}
+        acceptance={data.acceptance}
+        onEditSection={(point) => {
+          const def = sections.find((d) => d.key === point.section);
+          if (!def || !editable) return;
+          setEditError(null);
+          setFixingPoint(point);
+          setEditing(def);
+        }}
+      />
     ) : null;
 
   const notices = (
@@ -436,6 +503,30 @@ export default function PlanScreen() {
       ) : null}
       {data.draftRun?.status === 'failed' ? <Notice tone="warning">{`${t.m.plans.draftFailed} ${runErrorText(t.m, data.draftRun.errorCode)}`}</Notice> : null}
       {handWritten ? <HandWrittenNote /> : null}
+      {/* The milestones' dates come from the Project plan, which assumes late work catches up until it is moved (UX-77). */}
+      {data.lateWork > 0 ? (
+        <Notice
+          tone="warning"
+          action={data.canManage ? <Button label={t.m.plans.openProjectPlan} size="small" onPress={() => router.push('/plan')} /> : undefined}
+        >
+          {`${t.m.plans.lateWarning} ${pluralise(t.locale, t.m.plans.lateDetail, data.lateWork)}`}
+        </Notice>
+      ) : null}
+      {editable && data.scheduleOutOfDate ? (
+        <Notice
+          tone="warning"
+          action={
+            <Button
+              label={t.m.plans.usePlanDates}
+              size="small"
+              loading={planDates.isPending}
+              onPress={() => planDates.mutate({ versionId: version.id, rowVersion: version.rowVersion })}
+            />
+          }
+        >
+          {t.m.plans.scheduleOutOfDate}
+        </Notice>
+      ) : null}
       {!data.canManage ? <Notice>{t.m.plans.readOnly}</Notice> : null}
     </View>
   );
@@ -467,7 +558,10 @@ export default function PlanScreen() {
         people={data.people}
         busy={edit.isPending}
         error={editError}
-        onClose={() => setEditing(null)}
+        onClose={() => {
+          setEditing(null);
+          setFixingPoint(null);
+        }}
         onSave={(value) => editing && edit.mutate({ versionId: version.id, rowVersion: version.rowVersion, section: editing.key, value })}
       />
       <ConfirmDialog

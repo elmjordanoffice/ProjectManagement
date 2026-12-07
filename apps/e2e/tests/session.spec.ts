@@ -4,7 +4,7 @@ import { DEMO, USERS, heading, presetLook, signInAs, trpc } from './helpers';
 
 /**
  * The frame around every page: signing in and out, which organisation and project a person is
- * in, and switching between them on any screen size, the account panel, and each page's title.
+ * in, and switching between them on any screen size, the account menu, and each page's title.
  * People in two organisations are made fresh in each test: someone who signs up alone gets a
  * personal organisation, then the project manager invites them to the demo project.
  */
@@ -169,7 +169,7 @@ test('a Google or Microsoft sign-in that is cancelled or fails comes back to the
   await expect(page.getByRole('alert')).toHaveText('تعذّر تسجيل الدخول. حاول مرة أخرى.');
 });
 
-test('the account panel is a labelled dialog, not a menu holding other controls', async ({ page, browser }) => {
+test('the account menu is a menu of choices only; the language and appearance controls are in Settings', async ({ page, browser }) => {
   const email = 'panel.check@example.test';
   const id = (await invite(browser, email)).split('/').pop();
   await signInAs(page, email, null);
@@ -177,13 +177,25 @@ test('the account panel is a labelled dialog, not a menu holding other controls'
   await page.goto('/');
   await expect(heading(page, 'Tasks')).toBeVisible();
 
-  await page.getByRole('button', { name: /^Panel Check/ }).click();
+  const account = page.getByRole('button', { name: /^Panel Check/ });
+  await expect(account).toHaveAttribute('aria-haspopup', 'menu');
+  await account.click();
+  // The labelled layer the menu opens in; it takes the dialog role once it has faded in.
   const panel = page.getByRole('dialog', { name: 'Account and settings' });
-  await expect(panel.getByRole('radiogroup', { name: 'Language' })).toBeVisible();
-  await expect(panel.getByRole('button', { name: 'Sign out' })).toBeVisible();
-  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(panel).toBeVisible();
+  const menu = panel.getByRole('menu', { name: 'Account and settings' });
+  await expect(menu.getByRole('menuitem', { name: 'Settings' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Keyboard shortcuts' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Sign out' })).toBeVisible();
+  // A menu holds menu items only: no radio groups, as a screen reader expects.
+  await expect(panel.getByRole('radiogroup')).toHaveCount(0);
   const result = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   expect(result.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
+
+  await menu.getByRole('menuitem', { name: 'Settings' }).click();
+  await expect(heading(page, 'Settings')).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Language' })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Appearance' })).toBeVisible();
 });
 
 test('every page has its own title, in the interface language', async ({ page, browser }) => {
@@ -201,7 +213,11 @@ test('every page has its own title, in the interface language', async ({ page, b
   await expect(page).toHaveTitle('Team · Qamar patient portal · Almodeer');
 
   await page.getByRole('button', { name: /^Title Check/ }).click();
+  await page.getByRole('menuitem', { name: 'Settings' }).click();
+  // The person's own Settings belong to no project, so the title names none.
+  await expect(page).toHaveTitle('Settings · Almodeer');
   await page.getByRole('radio', { name: 'العربية' }).click();
-  await page.keyboard.press('Escape');
+  await expect(page).toHaveTitle('الإعدادات · المدير');
+  await page.getByRole('link', { name: 'الفريق', exact: true }).click();
   await expect(page).toHaveTitle('الفريق · Qamar patient portal · المدير');
 });

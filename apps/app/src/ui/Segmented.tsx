@@ -72,7 +72,7 @@ export function Segmented<T extends string>({
               }
             }}
             style={({ hovered }) => ({
-              minHeight: t.layout === 'phone' ? 40 : 28,
+              minHeight: t.touch ? 44 : 28,
               paddingHorizontal: space[3],
               borderRadius: radius.pill,
               justifyContent: 'center',

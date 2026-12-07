@@ -137,7 +137,7 @@ function DraftCard({
               {why}
             </Text>
           </View>
-          {draft ? <Status tone={sent ? 'green' : 'amber'} label={sent ? k.sent : k.draftOnly} /> : null}
+          {draft ? <Status tone={sent ? 'green' : 'grey'} label={sent ? k.sent : k.draftOnly} /> : null}
         </View>
         {running ? (
           <Notice tone="deputy" busy>

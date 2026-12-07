@@ -21,3 +21,8 @@ export * from './Switch';
 export * from './Reveal';
 export * from './Ring';
 export * from './Bento';
+export * from './Tooltip';
+export * from './keys';
+export * from './NumberInput';
+export * from './Table';
+export * from './tableSort';

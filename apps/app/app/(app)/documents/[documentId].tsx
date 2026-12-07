@@ -6,7 +6,9 @@ import { radius, space } from '@almodeer/tokens';
 import { interpolate, pluralise } from '@almodeer/i18n';
 import { openFileLink } from '../../../src/lib/files';
 import { errorCode, useTRPC } from '../../../src/lib/trpc';
+import { markContractOpened } from '../../../src/overview/contractOpened';
 import { DocumentState } from '../../../src/screens/reading/DocumentState';
+import { useSession } from '../../../src/state/session';
 import { useTheme } from '../../../src/theme/ThemeProvider';
 import { Button, Card, EmptyState, ErrorState, Icon, PageHeader, PageSkeleton, Tag, Text, TextField, domProps, useToast } from '../../../src/ui';
 import { ArrowLeftIcon, DownloadSimpleIcon, LockSimpleIcon, MagnifyingGlassIcon } from '../../../src/ui/icons';
@@ -37,6 +39,7 @@ export default function DocumentScreen() {
     passage?: string;
   }>();
   const toast = useToast();
+  const { me } = useSession();
   const doc = useQuery(
     trpc.projects.document.queryOptions(
       { documentId },
@@ -59,6 +62,12 @@ export default function DocumentScreen() {
       ),
     [doc.data, q],
   );
+
+  // Once the person has the contract's text in front of them, the Overview stops offering "Read the contract".
+  const contractShown = doc.data?.kind === 'contract' && doc.data.access === 'content' ? doc.data.id : null;
+  useEffect(() => {
+    if (contractShown) markContractOpened(me.user.id, contractShown);
+  }, [contractShown, me.user.id]);
 
   // Arriving from a search result: bring that passage into view.
   useEffect(() => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dueGroup, groupByDue, RECENT_DONE } from './groups';
+import { behindOwnWork, dueGroup, groupByDue, lateOrBehind, RECENT_DONE } from './groups';
 
 const task = (id: string, finish: string, extra: Partial<{ status: 'not_started' | 'in_progress' | 'done'; progress: 'not_started' | 'on_track' | 'behind' | 'late' | 'done'; ready: boolean; row: number }> = {}) => ({
   id,
@@ -44,5 +44,20 @@ describe('due groups', () => {
     const groups = groupByDue(done, today, 0);
     expect(groups[0]!.tasks).toHaveLength(RECENT_DONE);
     expect(groups[0]!.tasks[0]!.id).toBe(`d${RECENT_DONE + 2}`);
+  });
+});
+
+describe('late, behind, and waiting', () => {
+  it('counts a task behind on its own work, never one behind only because what it waits for is unfinished', () => {
+    expect(behindOwnWork({ progress: 'behind', waitingOn: [] })).toBe(true);
+    expect(behindOwnWork({ progress: 'behind', waitingOn: ['m2'] })).toBe(false);
+    expect(behindOwnWork({ progress: 'late', waitingOn: [] })).toBe(false);
+  });
+
+  it('keeps late tasks and those behind on their own work under "Late"; waiting tasks are not among them', () => {
+    expect(lateOrBehind({ progress: 'late', waitingOn: ['m2'] })).toBe(true);
+    expect(lateOrBehind({ progress: 'behind', waitingOn: [] })).toBe(true);
+    expect(lateOrBehind({ progress: 'behind', waitingOn: ['m2'] })).toBe(false);
+    expect(lateOrBehind({ progress: 'on_track', waitingOn: [] })).toBe(false);
   });
 });

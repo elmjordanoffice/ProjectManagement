@@ -6,6 +6,9 @@ import * as Clipboard from 'expo-clipboard';
 import { partyColor, radius, space } from '@almodeer/tokens';
 import { formatDate, interpolate, pluralise } from '@almodeer/i18n';
 import { useTRPC } from '../../src/lib/trpc';
+import { PersonButton } from '../../src/people/PersonSheet';
+import { roleLine } from '../../src/people/roleLine';
+import { useSeesPlan } from '../../src/plan/data';
 import { InviteSheet } from '../../src/screens/InviteSheet';
 import { useProject } from '../../src/screens/hooks';
 import { useSession } from '../../src/state/session';
@@ -23,14 +26,18 @@ import {
   ListRow,
   PageHeader,
   PageSkeleton,
+  PressLink,
   Reveal,
   Tag,
   Text,
   useToast,
 } from '../../src/ui';
-import { CopyIcon, TrashIcon, UserPlusIcon } from '../../src/ui/icons';
+import { CaretRightIcon, CopyIcon, TrashIcon, UserPlusIcon } from '../../src/ui/icons';
 
-/** Everyone on the project, by party, and the invitations still waiting to be accepted. */
+/**
+ * Everyone on the project, by party, and the invitations still waiting to be accepted. Each person
+ * opens their sheet; for those who see the plan, each outside party's name opens its page (UX-18).
+ */
 export default function People() {
   const t = useTheme();
   const trpc = useTRPC();
@@ -38,6 +45,7 @@ export default function People() {
   const toast = useToast();
   const router = useRouter();
   const session = useSession();
+  const sees = useSeesPlan();
   const params = useLocalSearchParams<{ invite?: string }>();
   const project = useProject();
   const projectId = session.project?.id ?? '';
@@ -74,6 +82,12 @@ export default function People() {
   const myEmail = session.me.user.email;
   const parties = people.data.parties;
   const phone = t.layout === 'phone';
+  // A guest reads the project from their own side: "Our team" would mean the opposite to them, and
+  // whether our staff have accounts is not their business. A guest sees only their own party
+  // besides ours and the sponsor's, so any other party on their page is theirs.
+  const guest = session.orgRole === 'guest';
+  const kindLabel = (kind: (typeof parties)[number]['kind']) =>
+    !guest || kind === 'sponsor' ? t.m.partyKinds[kind] : kind === 'internal' ? t.m.team.guestKinds.internal : t.m.team.guestKinds.own;
 
   return (
     <View style={{ gap: space[5] }}>
@@ -128,14 +142,43 @@ export default function People() {
                   {party.name.trim().charAt(0).toUpperCase()}
                 </Text>
               </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text variant="title2" level={2} display autoDirection>
-                  {party.name}
-                </Text>
-                <Text variant="footnote" tone="muted">
-                  {`${t.m.partyKinds[party.kind]} · ${pluralise(t.locale, t.m.team.count, party.people.length)}`}
-                </Text>
-              </View>
+              {sees && party.kind !== 'internal' ? (
+                <PressLink
+                  href={`/team/${party.id}`}
+                  // Named by what it shows, the party's name, kind and size, so what is heard matches what is seen.
+                  style={({ hovered }) => ({
+                    flex: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: space[2],
+                    minHeight: 44,
+                    marginVertical: -space[1],
+                    paddingHorizontal: space[2],
+                    marginHorizontal: -space[2],
+                    borderRadius: radius.s,
+                    backgroundColor: hovered ? t.c.glassHover : 'transparent',
+                  })}
+                >
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text variant="title2" level={2} display autoDirection>
+                      {party.name}
+                    </Text>
+                    <Text variant="footnote" tone="muted">
+                      {`${kindLabel(party.kind)} · ${pluralise(t.locale, t.m.team.count, party.people.length)}`}
+                    </Text>
+                  </View>
+                  <CaretRightIcon size={18} color={t.c.inkMuted} style={t.isRTL ? { transform: [{ scaleX: -1 }] } : undefined} />
+                </PressLink>
+              ) : (
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text variant="title2" level={2} display autoDirection>
+                    {party.name}
+                  </Text>
+                  <Text variant="footnote" tone="muted">
+                    {`${kindLabel(party.kind)} · ${pluralise(t.locale, t.m.team.count, party.people.length)}`}
+                  </Text>
+                </View>
+              )}
             </View>
             {party.people.length === 0 ? (
               <Text variant="body" tone="muted">
@@ -146,16 +189,17 @@ export default function People() {
                 <Bento minColumn={phone ? 260 : 230} gap={space[3]}>
                   {party.people.map((person) => (
                     <BentoItem key={person.id}>
-                      <View
-                        role="listitem"
-                        style={{
+                      <View role="listitem" style={{ flex: 1 }}>
+                      <PersonButton
+                        personId={person.id}
+                        style={({ hovered }) => ({
                           flex: 1,
                           flexDirection: 'row',
                           gap: space[3],
                           padding: space[4],
                           borderRadius: radius.m,
-                          backgroundColor: t.c.surface,
-                        }}
+                          backgroundColor: hovered ? t.c.glassHover : t.c.surface,
+                        })}
                       >
                         <Avatar name={person.name} color={partyColor[party.kind]} size={40} />
                         <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
@@ -163,13 +207,9 @@ export default function People() {
                             {person.name}
                           </Text>
                           <Text variant="footnote" tone="muted" numberOfLines={2} autoDirection>
-                            {[
-                              ...new Set(
-                                [person.roleTitle, person.projectRole ? t.m.projectRoles[person.projectRole] : null].filter(Boolean),
-                              ),
-                            ].join(' · ')}
+                            {roleLine(t.m, person.roleTitle, person.projectRole)}
                           </Text>
-                          {person.email === myEmail || !person.hasAccount ? (
+                          {person.email === myEmail || (!person.hasAccount && !guest) ? (
                             <View
                               style={{
                                 flexDirection: 'row',
@@ -179,10 +219,11 @@ export default function People() {
                               }}
                             >
                               {person.email === myEmail ? <Tag label={t.m.team.you} /> : null}
-                              {!person.hasAccount ? <Tag label={t.m.team.noAccount} outline /> : null}
+                              {!person.hasAccount && !guest ? <Tag label={t.m.team.noAccount} outline /> : null}
                             </View>
                           ) : null}
                         </View>
+                      </PersonButton>
                       </View>
                     </BentoItem>
                   ))}

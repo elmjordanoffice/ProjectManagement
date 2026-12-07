@@ -153,9 +153,16 @@ async function insertPlan(c: pg.Client): Promise<void> {
   await c.query('insert into task_assignment (id, org_id, project_id, task_id, person_id) values (app.uuidv7(), $1, $2, $3, $4)', [
     OTHER.org, OTHER.project, OTHER.taskA, OTHER.person,
   ]);
-  await c.query("insert into task_comment (id, org_id, project_id, task_id, author_id, body) values (app.uuidv7(), $1, $2, $3, $4, 'Other comment')", [
+  const comment = await c.query("insert into task_comment (id, org_id, project_id, task_id, author_id, body) values (app.uuidv7(), $1, $2, $3, $4, 'Other comment') returning id", [
     OTHER.org, OTHER.project, OTHER.taskA, OTHER.pm.id,
   ]);
+  await c.query('insert into task_comment_mention (org_id, project_id, comment_id, person_id) values ($1, $2, $3, $4)', [
+    OTHER.org, OTHER.project, comment.rows[0].id, OTHER.person,
+  ]);
+  await c.query(
+    "insert into task_attachment (id, org_id, project_id, task_id, comment_id, file_key, sha256, file_name, file_size, uploaded_by) values (app.uuidv7(), $1, $2, $3, $4, 'other/key', repeat('a', 64), 'other.pdf', 10, $5)",
+    [OTHER.org, OTHER.project, OTHER.taskA, comment.rows[0].id, OTHER.pm.id],
+  );
   await c.query("insert into plan_baseline (id, org_id, project_id, saved_by, tasks) values (app.uuidv7(), $1, $2, $3, '{}')", [
     OTHER.org, OTHER.project, OTHER.pm.id,
   ]);
@@ -280,6 +287,8 @@ export const TENANT_TABLES = [
   'task_link',
   'task_assignment',
   'task_comment',
+  'task_comment_mention',
+  'task_attachment',
   'plan_baseline',
   'plan_document',
   'plan_run',

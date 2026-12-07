@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { DEMO, PLAN_KINDS, USERS, confirmFacts, ensureReading, heading, setLanguage, settleDocuments, signInAs, trpc } from './helpers';
 
@@ -29,15 +29,80 @@ async function askForSecondOpinion(page: Page) {
   await expect(page.getByRole('heading', { level: 3, name: 'Deputy’s points' })).toBeVisible();
 }
 
-/** Accepts every point still waiting, one at a time, as each answer reloads the list. */
-async function acceptAll(page: Page) {
-  const accept = page.getByRole('button', { name: /^Accept: / });
-  while ((await accept.count()) > 0) {
-    const before = await accept.count();
-    await accept.first().click();
-    await expect(accept).toHaveCount(before - 1);
+/** Clicks a button matching `name` until none is left, waiting for each answer to reload the list. */
+async function answerEach(page: Page, name: RegExp, answer: (button: Locator) => Promise<void>) {
+  const buttons = page.getByRole('button', { name });
+  while ((await buttons.count()) > 0) {
+    const before = await buttons.count();
+    await answer(buttons.first());
+    await expect(buttons).toHaveCount(before - 1);
   }
-  await expect(page.getByText('Every point is answered.')).toBeVisible();
+}
+
+/** Says how a gap will be handled instead, in the sheet the Adjust button opened. */
+async function adjustWith(page: Page, title: RegExp) {
+  const sheet = page.getByRole('dialog', { name: title });
+  await sheet.getByLabel('How you will fix it instead').fill('Agreed with the client at the kickoff, and written into the next version.');
+  await sheet.getByRole('button', { name: /^Adjust( all)?$/ }).click();
+  await expect(sheet).toBeHidden();
+}
+
+/**
+ * Answers every point still waiting. Identical checks are accepted together; a gap the journey does
+ * not fill in cannot be accepted, so it is adjusted with a reason; every other point is accepted.
+ */
+async function acceptAll(page: Page) {
+  await answerEach(page, /^Accept all: /, (b) => b.click());
+  await answerEach(page, /^Adjust all: /, async (b) => {
+    await b.click();
+    await adjustWith(page, /^Adjust the fix for \d+ points?$/);
+  });
+  await answerEach(page, /^Fix now: /, async (b) => {
+    await b.locator('xpath=ancestor::*[@role="group"][1]').getByRole('button', { name: /^Adjust: / }).click();
+    await adjustWith(page, /^Adjust the fix$/);
+  });
+  await answerEach(page, /^Accept: /, (b) => b.click());
+  await expect(page.getByText('Every point is answered.').first()).toBeVisible();
+}
+
+/**
+ * The contract gives acceptance criteria for no deliverable by name, so the second opinion finds all
+ * five without one: one group, answered by filling each in (UX-58). It cannot be accepted all at
+ * once. The contract's general criterion is offered as a start for the first; the rest are typed.
+ * The fixes change the plan, so the second opinion is asked again, and the gaps are gone from it.
+ */
+async function fillAcceptance(page: Page) {
+  const group = page.getByRole('group', { name: '5 deliverables have no acceptance criteria' });
+  await expect(group.getByText('5 still open')).toBeVisible();
+  await expect(group.getByRole('button', { name: /^Accept all: / })).toHaveCount(0);
+  const fixNow = group.getByRole('button', { name: /^Fix now: / });
+  const sheet = page.getByRole('dialog', { name: 'Fill in “Accepted when”' });
+  const field = sheet.getByLabel('Accepted when', { exact: true });
+
+  await fixNow.first().click();
+  const offered = sheet.getByRole('list', { name: 'From the contract' }).getByRole('listitem');
+  await expect(offered).toHaveCount(1);
+  await expect(offered).toContainText('For every deliverable');
+  // Saving nothing is refused: the gap would still be there.
+  await sheet.getByRole('button', { name: 'Save and accept' }).click();
+  await expect(sheet.getByText('Fill it in first. This point is accepted once the plan has what it asks for.')).toBeVisible();
+  await offered.getByRole('button', { name: /^Use this: / }).click();
+  await expect(field).toHaveValue('A deliverable is deemed accepted if the Client does not respond within the review period');
+  await field.fill('The client signs the acceptance form within its review period.');
+  await sheet.getByRole('button', { name: 'Save and accept' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(group.getByText('4 still open')).toBeVisible();
+
+  for (let open = 4; open > 0; open--) {
+    await fixNow.first().click();
+    await field.fill('The client signs the acceptance form within its review period.');
+    await sheet.getByRole('button', { name: 'Save and accept' }).click();
+    await expect(sheet).toBeHidden();
+    await expect(fixNow).toHaveCount(open - 1);
+  }
+  await expect(page.getByText('The plan changed after this second opinion. Ask again to review the changes.')).toBeVisible();
+  await askForSecondOpinion(page);
+  await expect(page.getByRole('group', { name: /deliverables? (has|have) no acceptance criteria$/ })).toHaveCount(0);
 }
 
 async function approve(page: Page, plan: string) {
@@ -51,18 +116,21 @@ async function approve(page: Page, plan: string) {
 
 test('the project manager drafts the plan set, answers each second opinion and approves every plan', async ({ page }) => {
   test.setTimeout(240_000);
-  await signInAs(page, USERS.layla.email);
+  // The app opens only once the setup below is done: the shell reads the plan list on every page
+  // (for Deputy's count), and an answer read before the facts were confirmed would still be fresh.
+  await signInAs(page, USERS.layla.email, null);
   await setLanguage(page.request, 'en');
   await ensureReading(page.request);
   await confirmFacts(page.request);
   type Snapshot = { baseline: { savedAt: string } | null };
   const baselineBefore = (await trpc<Snapshot>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).baseline?.savedAt ?? null;
 
-  // Every fact is reviewed and every issue settled: the overview's next step is drafting.
+  // Every fact is reviewed and every issue settled. Drafting the plans is setup work, which the
+  // Overview's next step ranks after the delivery: Layla's overdue contract milestone still comes first (UX-10).
   await settleDocuments(page.request);
   await page.goto('/overview');
-  await expect(page.getByText('The facts are reviewed. Deputy can draft the charter and the other plans from them.')).toBeVisible();
-  await page.getByRole('button', { name: 'Draft the plans' }).click();
+  await expect(page.getByTestId('next-step')).toHaveText('Solution design accepted is yours and is 3 days past its due date.');
+  await page.getByRole('link', { name: /^Charter and plans/ }).click();
   await expect(heading(page, 'Charter and plans')).toBeVisible();
   await expect(page.getByText('0 of 7 approved')).toBeVisible();
 
@@ -75,6 +143,9 @@ test('the project manager drafts the plan set, answers each second opinion and a
   await expect(page.getByText('Deputy is drafting').first()).toBeVisible();
   await expect(page.getByText('Deputy is drafting')).toHaveCount(0, { timeout: 60_000 });
   await expect(page.getByText('12 of 12 sections written')).toBeVisible();
+  // Each card ends in what its plan needs next (UX-50): every draft waits for a second opinion.
+  await expect(page.getByTestId('plan-next-charter')).toHaveText('Ask for a second opinion');
+  await expect(page.getByTestId('plan-next-risks')).toHaveText('Ask for a second opinion');
 
   // The charter: Deputy's suggestions show their sources and are labelled as hand-written test text.
   await page.locator('a[href="/plans/charter"]').click();
@@ -96,8 +167,34 @@ test('the project manager drafts the plan set, answers each second opinion and a
   await expect(page.getByText('This version hasn’t had a second opinion.').first()).toBeVisible();
   await askForSecondOpinion(page);
   await expect(page.getByText('3 points waiting')).toBeVisible();
+  // Under the title, one line says what the points are and what to do with each (UX-24).
+  await expect(page.getByText('Points raised by Almodeer’s checks and by Deputy. Accept, adjust or dismiss each one.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeDisabled();
   await expect(page.getByText('Answer the 3 open points in the second opinion first.')).toBeVisible();
+
+  // Each point says where it is, and shows it in the plan (UX-58).
+  await page.getByRole('button', { name: /^Show it in / }).first().click();
+  await expect(page.locator(':focus')).toBeInViewport();
+
+  // The Overview names the plan with open points and opens it at its second opinion (UX-23).
+  await page.goto('/overview');
+  const row = page.getByRole('list', { name: 'Waiting for your decision' }).getByRole('link', { name: /^Charter: 3 review points/ });
+  await row.click();
+  await expect(page).toHaveURL(/\/plans\/charter\?focus=second-opinion$/);
+  await expect(page.getByRole('heading', { level: 2, name: 'Second opinion' })).toBeInViewport();
+
+  // Deputy's button counts what waits from Deputy, and its panel lists the same points with a way to them (UX-16).
+  const toggle = page.getByRole('button', { name: /^Deputy/ });
+  await expect(toggle).toHaveAccessibleDescription(/^\d+ things? waiting from Deputy$/);
+  await toggle.click();
+  const panel = page.getByRole('complementary', { name: 'Deputy' });
+  const work = panel.getByRole('list', { name: 'Waiting for you from Deputy' });
+  const item = work.getByRole('listitem').filter({ hasText: 'Second opinion on the charter' });
+  await expect(item).toContainText('3 points in the second opinion are still open, and the charter can’t be approved until each has an answer.');
+  // On the charter's own page the panel shows the charter's item; anything else waits a tap away.
+  await expect(work.getByRole('listitem')).toHaveCount(1);
+  await expect(panel.getByRole('button', { name: 'How Deputy works' })).toHaveAttribute('aria-expanded', 'false');
+  await page.getByRole('button', { name: 'Close Deputy' }).click();
 
   await page.getByRole('button', { name: /^Accept: Success is not tied to patients/ }).click();
   await expect(page.getByText('2 points waiting')).toBeVisible();
@@ -120,21 +217,19 @@ test('the project manager drafts the plan set, answers each second opinion and a
   await approve(page, 'the charter');
   await expect(page.getByRole('button', { name: 'Start a new version' })).toBeVisible();
 
+  // On Charter and plans, the approved charter has nothing left to do, so it moves after the drafts.
+  await page.goto('/plans');
+  await expect(page.getByTestId('plan-next-charter')).toHaveCount(0);
+  const cards = page.locator('a[href^="/plans/"]:not([href="/plans/kickoff"])');
+  await expect(cards.last()).toHaveAttribute('href', '/plans/charter');
+
   // Every other plan is challenged, answered and approved in turn. The contract gives no acceptance
   // criteria, so the project manager writes them into the scope first.
   for (const kind of PLAN_KINDS.filter((k) => k !== 'charter')) {
     await page.goto(`/plans/${kind}`);
     await expect(heading(page, PLAN_TITLES[kind])).toBeVisible();
-    if (kind === 'scope') {
-      await page.getByRole('button', { name: 'Edit: Deliverables and acceptance' }).click();
-      const table = page.getByRole('dialog', { name: 'Edit Deliverables and acceptance' });
-      const fields = table.getByLabel('Accepted when', { exact: true });
-      await expect(fields).toHaveCount(5);
-      for (let i = 0; i < 5; i++) await fields.nth(i).fill('The client signs the acceptance form within its review period.');
-      await table.getByRole('button', { name: 'Save' }).click();
-      await expect(page.getByText('Saved.')).toBeVisible();
-    }
     await askForSecondOpinion(page);
+    if (kind === 'scope') await fillAcceptance(page);
     await acceptAll(page);
     await approve(page, `the ${PLAN_TITLES[kind].toLowerCase()}`);
   }
@@ -142,6 +237,20 @@ test('the project manager drafts the plan set, answers each second opinion and a
   await page.goto('/plans');
   await expect(page.getByText('7 of 7 approved')).toBeVisible();
   await expect(page.getByText(/^Approved on .* by Layla Haddad$/)).toHaveCount(7);
+
+  // The risk register is found by typing in the command palette (UX-51).
+  await page.keyboard.press('Control+k');
+  await page.getByRole('combobox', { name: 'Command palette' }).fill('risk');
+  await page.getByRole('option', { name: /^Risk register/ }).click();
+  await expect(heading(page, 'Risk register')).toBeVisible();
+
+  // The approved register's top three risks are on the Overview, each with its owner and early sign, opening the register.
+  await page.goto('/overview');
+  const top = page.getByTestId('overview-risks').getByRole('list', { name: 'Top risks' }).getByRole('listitem');
+  await expect(top).toHaveCount(3);
+  await expect(top.first()).toContainText('Early sign: ');
+  await top.first().getByRole('link').click();
+  await expect(page).toHaveURL(/\/plans\/risks$/);
 
   // Approving the schedule saved a baseline of the Project plan.
   const baselineAfter = (await trpc<Snapshot>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).baseline?.savedAt ?? null;
@@ -208,8 +317,30 @@ test('the kickoff drafts are written from the approved charter, edited, copied a
 test('readiness follows the approved plans, the manager marks what Almodeer cannot see, and the stage moves', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/stages');
   await expect(heading(page, 'Stages')).toBeVisible();
-  await expect(page.getByText('5 of 5 ready')).toBeVisible();
-  await expect(page.getByText('Every issue and question is settled.')).toBeVisible();
+  await expect(page.getByText('Starting up: 5 of 5 ready')).toBeVisible();
+  // Starting up is ready, so its header says so first and offers the move as its main action (UX-25).
+  await expect(page.getByTestId('stage-ready-line')).toHaveText('Starting up is ready.');
+  await expect(page.getByRole('button', { name: 'Move to Planning' })).toBeVisible();
+  // The reading's issues and questions are settled and the first email raised the gaps, but the
+  // contract still gives two dates for the release for user acceptance testing. That is open with the
+  // client, so readiness says the gaps were raised, never that everything is settled.
+  await expect(page.getByText('Raised in the first email to the client.')).toBeVisible();
+  await expect(page.getByText('Every issue and question is settled.')).toHaveCount(0);
+  // Once the manager keeps one date, nothing is open. The second date is put back afterwards.
+  type Release = { id: string; name: string; version: number; altDeadline: { date: string; source: string | null } | null };
+  const release = (await trpc<{ tasks: Release[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).tasks.find(
+    (x) => x.name === 'Release for user acceptance testing',
+  )!;
+  expect(release.altDeadline).toEqual({ date: '2027-06-22', source: 'Annex B, M4' });
+  const kept = await trpc<{ version: number }>(page.request, 'plan.updateTask', { taskId: release.id, version: release.version, altDeadline: null }, 'mutation');
+  try {
+    await page.reload();
+    await expect(page.getByText('Every issue and question is settled.')).toBeVisible();
+  } finally {
+    await trpc(page.request, 'plan.updateTask', { taskId: release.id, version: kept.version, altDeadline: release.altDeadline }, 'mutation');
+  }
+  await page.reload();
+  await expect(page.getByText('Raised in the first email to the client.')).toBeVisible();
 
   await page.getByRole('button', { name: /Planning Ahead/ }).click();
   await expect(page.getByText('6 of 6 ready')).toBeVisible();
@@ -230,8 +361,8 @@ test('readiness follows the approved plans, the manager marks what Almodeer cann
   await page.getByRole('menuitem', { name: 'Clear the mark' }).click();
   await expect(page.getByText('Note: Decisions go in the project log with their reasons.')).toHaveCount(0);
 
-  // The project manager moves the project on to planning.
-  await page.getByRole('button', { name: /Planning Ahead/ }).click();
+  // The project manager moves the project on to planning, from the ready stage's own header.
+  await page.getByRole('button', { name: /Starting up Now/ }).click();
   await page.getByRole('button', { name: 'Move to Planning' }).click();
   await page.getByRole('dialog', { name: 'Move the project to Planning' }).getByRole('button', { name: 'Move to Planning' }).click();
   await expect(page.getByText('The project is now in Planning.')).toBeVisible();
@@ -252,6 +383,31 @@ test('the team reads the approved plans without changing them', async ({ page })
   await expect(page.getByRole('heading', { level: 2, name: 'Second opinion' })).toHaveCount(0);
 });
 
+test('the responsibility matrix marks where each row came from, and names each mark once above the table (UX-65)', async ({ page }) => {
+  await signInAs(page, USERS.yousef.email);
+  await setLanguage(page.request, 'en');
+  await page.goto('/plans/responsibilities');
+  await expect(heading(page, 'Responsibility matrix')).toBeVisible();
+  const table = page.getByRole('table', { name: 'Matrix' });
+  const rows = table.getByRole('rowheader');
+  await expect(rows.first()).toBeVisible();
+  const count = await rows.count();
+  expect(count).toBeGreaterThan(1);
+  // Each row carries one mark, read out by name, beside the activity and level with its first line.
+  for (let i = 0; i < count; i++) await expect(rows.nth(i).getByRole('img')).toHaveCount(1);
+  const mark = (await rows.first().getByRole('img').boundingBox())!;
+  const name = (await rows.first().getByText('Solution design document', { exact: true }).boundingBox())!;
+  expect(mark.x + mark.width).toBeLessThanOrEqual(name.x);
+  expect(mark.y + mark.height / 2).toBeGreaterThan(name.y);
+  expect(mark.y + mark.height / 2).toBeLessThan(name.y + 24);
+  // The words for the mark appear once, in the key above the table, not on every row.
+  const word = (await rows.first().getByRole('img').getAttribute('aria-label'))!;
+  await expect(table.getByText(word, { exact: true })).toHaveCount(0);
+  await expect(page.getByText(word, { exact: true })).toHaveCount(1);
+  const key = (await page.getByText(word, { exact: true }).boundingBox())!;
+  expect(key.y).toBeLessThan((await table.boundingBox())!.y);
+});
+
 test('the co-manager starts a new version and edits it, but only the project manager approves', async ({ page }) => {
   await signInAs(page, USERS.hana.email, '/plans/scope');
   await expect(heading(page, 'Scope statement')).toBeVisible();
@@ -260,6 +416,7 @@ test('the co-manager starts a new version and edits it, but only the project man
   await expect(page.getByRole('button', { name: /^Edit: / }).first()).toBeVisible();
   await page.goto('/plans');
   await expect(page.getByText('Approved, new version in draft')).toBeVisible();
+  await expect(page.getByTestId('plan-next-scope')).toHaveText('Ask for a second opinion');
 });
 
 test('on a phone, the status card leads to the second opinion below the document', async ({ page }) => {

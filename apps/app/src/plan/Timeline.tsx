@@ -6,13 +6,14 @@
  */
 import { useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, View, type GestureResponderHandlers, type PanResponderInstance } from 'react-native';
-import Svg, { G, Line, Path, Rect } from 'react-native-svg';
+import Svg, { Defs, G, Line, Path, Pattern, Rect } from 'react-native-svg';
 import { formatDate, interpolate, pluralise } from '@almodeer/i18n';
 import { constraintForMove, type Calendar, type ScheduleResult } from '@almodeer/schedule';
 import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Text, domProps, useToast, web } from '../ui';
 import { usePlanActions } from './actions';
+import { barTone, lateStretch, milestoneTone, type BarTone } from './barTone';
 import { previewSchedule, shortName, type PlanSnapshot, type PlanTask, type Preview } from './data';
 import { day as fmtDay } from './format';
 import { arrowPath, BAR_HEIGHT, dayNumber, HEADER_HEIGHT, isoOf, ROW_HEIGHT, route, ticks, type Scale } from './scale';
@@ -140,6 +141,8 @@ interface TimelineBodyProps {
   showCritical: boolean;
   showBaseline: boolean;
   selectedId: string | null;
+  /** The rows chosen together in the task list, shaded here too. */
+  picked: ReadonlySet<string>;
   linkFrom: string | null;
   onSelect: (taskId: string) => void;
   onOpen: (taskId: string) => void;
@@ -156,6 +159,7 @@ export function TimelineBody({
   showCritical,
   showBaseline,
   selectedId,
+  picked,
   linkFrom,
   onSelect,
   onOpen,
@@ -295,10 +299,23 @@ export function TimelineBody({
   const todaySpan = scale.span(snapshot.today, snapshot.today);
   const linkColor = t.c.inkMuted;
   const critColor = t.c.red;
+  // The part to do and the part done of each kind of bar, both at 3:1 or more on the card (UX-21).
+  const barColours: Record<BarTone, { todo: string; done: string }> = {
+    plan: { todo: t.c.bar, done: t.c.barDone },
+    critical: { todo: t.c.barCritical, done: t.c.barCriticalDone },
+    behind: { todo: t.c.barBehind, done: t.c.barBehindDone },
+    done: { todo: t.c.green, done: t.c.green },
+  };
+  const milestoneColours = { done: t.c.green, late: t.c.redInk, critical: critColor, plain: t.c.ink };
 
   return (
     <View aria-hidden {...LTR} style={{ width: scale.width, height, direction: 'ltr' }}>
       <Svg width={scale.width} height={height} style={{ position: 'absolute', start: 0, top: 0 }}>
+        <Defs>
+          <Pattern id="late-hatch" patternUnits="userSpaceOnUse" width={6} height={6} patternTransform="rotate(45)">
+            <Rect x={0} y={0} width={2.5} height={6} fill={t.c.redInk} />
+          </Pattern>
+        </Defs>
         {scale.zoom === 'weeks'
           ? Array.from({ length: scale.days }, (_, i) => scale.first + i)
               .filter((d) => !calendar.isWorkday(isoOf(d)))
@@ -308,7 +325,7 @@ export function TimelineBody({
               })
           : null}
         {rows.map((r, i) =>
-          r.id === selectedId ? <Rect key={`sel${r.id}`} x={0} y={i * ROW_HEIGHT} width={scale.width} height={ROW_HEIGHT} fill={t.c.glassSelected} /> : null,
+          r.id === selectedId || picked.has(r.id) ? <Rect key={`sel${r.id}`} x={0} y={i * ROW_HEIGHT} width={scale.width} height={ROW_HEIGHT} fill={picked.has(r.id) ? t.c.fill : t.c.glassSelected} /> : null,
         )}
         {rows.map((r, i) => (
           <Line key={`l${r.id}`} x1={0} x2={scale.width} y1={(i + 1) * ROW_HEIGHT - 0.5} y2={(i + 1) * ROW_HEIGHT - 0.5} stroke={t.c.line} strokeWidth={0.5} />
@@ -325,6 +342,27 @@ export function TimelineBody({
               return <Rect key={`b${r.id}`} x={s.x} y={y} width={s.width} height={4} rx={2} fill={alpha(t.c.inkMuted, 0.55)} />;
             })
           : null}
+        {/* How far a late task has run past its finish, hatched in red up to today. */}
+        {rows.map((r, i) => {
+          const late = lateStretch({ ...r, finish: where(r).finish }, snapshot.today);
+          if (!late) return null;
+          const from = scale.span(late.from, late.from);
+          const x1 = scale.rtl ? from.x : from.x + from.width;
+          const x2 = todaySpan.x + todaySpan.width / 2;
+          const y = i * ROW_HEIGHT + (ROW_HEIGHT - BAR_HEIGHT) / 2 + 3;
+          return (
+            <Rect
+              key={`late${r.id}`}
+              x={Math.min(x1, x2)}
+              y={y}
+              width={Math.abs(x2 - x1)}
+              height={BAR_HEIGHT - 6}
+              fill="url(#late-hatch)"
+              stroke={t.c.redInk}
+              strokeWidth={1}
+            />
+          );
+        })}
         <Line
           x1={todaySpan.x + todaySpan.width / 2}
           x2={todaySpan.x + todaySpan.width / 2}
@@ -371,8 +409,9 @@ export function TimelineBody({
         const w = where(task);
         const y = i * ROW_HEIGHT;
         const selected = task.id === selectedId;
-        const crit = showCritical && w.critical && !task.summary;
-        const colour = task.status === 'done' ? t.c.green : crit ? critColor : t.c.accentFill;
+        const tone = barColours[barTone({ ...task, critical: w.critical }, showCritical)];
+        const colour = tone.done;
+        const late = lateStretch(task, snapshot.today) !== null;
         const assignees = task.assignees.map((a) => people.get(a.personId)?.name).filter((n): n is string => !!n).map(shortName).join(', ');
         const dragging = drag?.taskId === task.id;
         const linkTarget =
@@ -402,14 +441,26 @@ export function TimelineBody({
                     width: 13,
                     height: 13,
                     transform: [{ rotate: '45deg' }],
-                    backgroundColor: task.status === 'done' ? t.c.green : crit ? critColor : t.c.ink,
+                    backgroundColor: milestoneColours[milestoneTone({ ...task, critical: w.critical }, showCritical)],
                     borderRadius: 2,
                     borderWidth: selected || linkTarget ? 2 : 0,
                     borderColor: t.c.link,
                   }}
                 />
               </View>
-              <BarLabel scale={scale} anchor={scale.rtl ? c - 14 : c + 14} text={fmtDay(t.locale, w.start, 'short')} />
+              <BarLabel
+                scale={scale}
+                anchor={scale.rtl ? c - 14 : c + 14}
+                text={
+                  // While the contract gives two dates for it, the milestone says both (UX-79).
+                  task.deadline && task.altDeadline
+                    ? `${fmtDay(t.locale, w.start, 'short')} · ${interpolate(t.m.plan.dueEither, {
+                        first: fmtDay(t.locale, task.deadline < task.altDeadline.date ? task.deadline : task.altDeadline.date, 'short'),
+                        second: fmtDay(t.locale, task.deadline < task.altDeadline.date ? task.altDeadline.date : task.deadline, 'short'),
+                      })}`
+                    : fmtDay(t.locale, w.start, 'short')
+                }
+              />
               {selected && editable ? <LinkDot x={c + sign * 14} handlers={handlers(task.id, 'link')} /> : null}
             </View>
           );
@@ -445,11 +496,11 @@ export function TimelineBody({
                   top: (ROW_HEIGHT - BAR_HEIGHT) / 2,
                   height: BAR_HEIGHT,
                   borderRadius: 5,
-                  backgroundColor: alpha(colour, t.appearance === 'dark' ? 0.4 : 0.28),
+                  backgroundColor: tone.todo,
                   overflow: 'hidden',
                   borderWidth: selected || linkTarget ? 2 : task.mode === 'manual' ? 1 : 0,
                   borderStyle: task.mode === 'manual' && !selected && !linkTarget ? 'dashed' : 'solid',
-                  borderColor: selected || linkTarget ? t.c.link : colour,
+                  borderColor: selected || linkTarget ? t.c.link : task.mode === 'manual' ? t.c.ink : colour,
                   opacity: dragging && drag?.kind !== 'link' ? 0.85 : 1,
                   flexDirection: scale.rtl ? 'row-reverse' : 'row',
                 },
@@ -457,6 +508,8 @@ export function TimelineBody({
               ]}
             >
               <View style={{ width: `${task.percentComplete}%`, height: '100%', backgroundColor: colour }} />
+              {/* A late bar ends in red, where the hatching past its finish begins. */}
+              {late ? <View style={{ position: 'absolute', [scale.rtl ? 'start' : 'end']: 0, top: 0, bottom: 0, width: 4, backgroundColor: t.c.redInk }} /> : null}
             </View>
             {editable ? (
               <View
@@ -467,7 +520,7 @@ export function TimelineBody({
                 ]}
               />
             ) : null}
-            {assignees ? <BarLabel scale={scale} anchor={endX + sign * 8} text={assignees} /> : null}
+            {assignees ? <BarLabel scale={scale} anchor={endX + sign * 8} text={assignees} plate={late} /> : null}
             {selected && editable ? <LinkDot x={endX + sign * (assignees ? 0 : 10)} handlers={handlers(task.id, 'link')} raised={!!assignees} /> : null}
           </View>
         );
@@ -477,13 +530,17 @@ export function TimelineBody({
   );
 }
 
-function BarLabel({ scale, anchor, text }: { scale: Scale; anchor: number; text: string }) {
+/** The words beside a bar. Over a late task's hatching they sit on the card colour, so they stay readable. */
+function BarLabel({ scale, anchor, text, plate }: { scale: Scale; anchor: number; text: string; plate?: boolean }) {
+  const t = useTheme();
   const style = scale.rtl ? { end: scale.width - anchor } : { start: anchor };
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', top: 0, height: ROW_HEIGHT, justifyContent: 'center', maxWidth: 220, ...style }}>
-      <Text variant="caption" tone="muted" numberOfLines={1} autoDirection>
-        {text}
-      </Text>
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, height: ROW_HEIGHT, justifyContent: 'center', alignItems: 'flex-start', maxWidth: 220, ...style }}>
+      <View style={plate ? { backgroundColor: t.c.card, borderRadius: 4, paddingHorizontal: 4 } : undefined}>
+        <Text variant="caption" tone="muted" numberOfLines={1} autoDirection>
+          {text}
+        </Text>
+      </View>
     </View>
   );
 }

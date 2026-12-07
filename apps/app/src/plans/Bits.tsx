@@ -7,6 +7,8 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Button, DeputyStone, Icon, Segmented, Sheet, Spinner, Status, Text, type IconComponent } from '../ui';
 import { ChartBarHorizontalIcon, FileTextIcon, InfoIcon, PencilSimpleIcon, UsersThreeIcon, WarningIcon } from '../ui/icons';
 import type { PlanItem } from './data';
+import { refLabel } from './refLabel';
+import { PLAN_STATUS_TONE } from '../ui/statusColours';
 
 type NoticeTone = 'info' | 'warning' | 'deputy';
 
@@ -86,7 +88,7 @@ export function Origin({ origin }: { origin: EntryOrigin }) {
   );
 }
 
-/** The facts, answers and issues an entry relies on, as small labels in the language they were written in. */
+/** The facts, answers and issues an entry relies on, as small labels in the reader's language where they are known wording. */
 export function RefChips({ refs }: { refs: readonly PlanRef[] }) {
   const t = useTheme();
   if (refs.length === 0) return null;
@@ -96,11 +98,11 @@ export function RefChips({ refs }: { refs: readonly PlanRef[] }) {
         <View
           key={`${r.kind}:${r.id}`}
           role="listitem"
-          aria-label={`${t.m.plans.refKinds[r.kind]}: ${r.label}`}
+          aria-label={`${t.m.plans.refKinds[r.kind]}: ${refLabel(t.locale, t.m, r.label)}`}
           style={{ paddingHorizontal: space[2], paddingVertical: 2, borderRadius: radius.xs, borderWidth: 1, borderColor: t.c.controlLine, maxWidth: 280 }}
         >
           <Text variant="caption" tone="muted" autoDirection numberOfLines={1}>
-            {r.label}
+            {refLabel(t.locale, t.m, r.label)}
           </Text>
         </View>
       ))}
@@ -108,15 +110,36 @@ export function RefChips({ refs }: { refs: readonly PlanRef[] }) {
   );
 }
 
-/** Under an entry: where it came from, its sources, Deputy's reason and anything to check. */
-export function EntryMeta({ origin, refs, why, check }: { origin: EntryOrigin; refs: readonly PlanRef[]; why: string | null; check: EntryCheck | null }) {
+/**
+ * Where an entry came from as a mark alone, for a table's rows: the key above the table names each
+ * mark once, so the orange of Deputy's mark is not a line of words repeated on every row (UX-65).
+ */
+export function OriginMark({ origin }: { origin: EntryOrigin }) {
   const t = useTheme();
   return (
-    <View style={{ gap: space[2] }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] }}>
-        <Origin origin={origin} />
-        <RefChips refs={refs} />
-      </View>
+    <View role="img" aria-label={t.m.plans.origins[origin]} style={{ width: 14, alignItems: 'center' }}>
+      {/* The named wrapper is the picture; what draws it is hidden, so the mark reads as one image, not two. */}
+      <View aria-hidden>{origin === 'deputy' ? <DeputyStone size={8} /> : <Icon icon={ORIGIN_ICONS[origin]} size={12} color={t.c.inkMuted} />}</View>
+    </View>
+  );
+}
+
+/** The key to the marks a table's rows carry: each origin among them, named once. */
+export function OriginKey({ origins }: { origins: readonly EntryOrigin[] }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[4] }}>
+      {[...new Set(origins)].map((o) => (
+        <Origin key={o} origin={o} />
+      ))}
+    </View>
+  );
+}
+
+/** Deputy's reason for an entry and anything to check about it. */
+export function EntryNotes({ why, check }: { why: string | null; check: EntryCheck | null }) {
+  const t = useTheme();
+  return (
+    <>
       {why ? <LabelledText label={t.m.plans.why} text={why} /> : null}
       {check ? (
         <View style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
@@ -126,15 +149,26 @@ export function EntryMeta({ origin, refs, why, check }: { origin: EntryOrigin; r
           </Text>
         </View>
       ) : null}
+    </>
+  );
+}
+
+/** Under an entry: where it came from, its sources, Deputy's reason and anything to check. */
+export function EntryMeta({ origin, refs, why, check }: { origin: EntryOrigin; refs: readonly PlanRef[]; why: string | null; check: EntryCheck | null }) {
+  return (
+    <View style={{ gap: space[2] }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] }}>
+        <Origin origin={origin} />
+        <RefChips refs={refs} />
+      </View>
+      <EntryNotes why={why} check={check} />
     </View>
   );
 }
 
-const STATUS_TONE = { none: 'grey', draft: 'amber', approved: 'green', changes: 'ink' } as const;
-
 export function PlanStatus({ status }: { status: PlanItem['status'] }) {
   const t = useTheme();
-  return <Status tone={STATUS_TONE[status]} label={t.m.plans.statuses[status]} />;
+  return <Status tone={PLAN_STATUS_TONE[status]} label={t.m.plans.statuses[status]} />;
 }
 
 /**

@@ -15,7 +15,7 @@ import {
 } from '@almodeer/tokens';
 import { local } from '../lib/local';
 import { Direction } from './Direction';
-import { useAccessibilityPrefs, useKeyboardModality, type AccessibilityPrefs } from './prefs';
+import { useAccessibilityPrefs, useCoarsePointer, useKeyboardModality, type AccessibilityPrefs } from './prefs';
 
 export type AppearancePref = 'system' | 'light' | 'dark';
 
@@ -29,6 +29,9 @@ export interface Theme {
   c: ColorRoles;
   layout: LayoutClass;
   width: number;
+  height: number;
+  /** Controls are sized for a fingertip (44 by 44): on a phone, and on any touch screen whatever its width. */
+  touch: boolean;
   prefs: AccessibilityPrefs;
   keyboard: boolean;
   /** Text metrics for a style in a script (defaults to the interface language). */
@@ -72,8 +75,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(initialLocale);
   const [appearancePref, setAppearanceState] = useState<AppearancePref>(initialAppearance);
   const system = useColorScheme();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const prefs = useAccessibilityPrefs();
+  const coarse = useCoarsePointer();
   const keyboard = useKeyboardModality();
 
   const appearance: 'light' | 'dark' = appearancePref === 'system' ? (system === 'dark' ? 'dark' : 'light') : appearancePref;
@@ -100,6 +104,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       c,
       layout: layoutClass(width),
       width,
+      height,
+      touch: coarse || layoutClass(width) === 'phone',
       prefs,
       keyboard,
       text: (style, script = locale) => {
@@ -115,7 +121,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         setAppearanceState(next);
       },
     };
-  }, [locale, dir, appearance, appearancePref, width, prefs, keyboard]);
+  }, [locale, dir, appearance, appearancePref, width, height, coarse, prefs, keyboard]);
 
   return (
     <ThemeContext.Provider value={value}>

@@ -72,4 +72,15 @@ export const meRouter = router({
         return { ok: true };
       }),
     ),
+
+  /**
+   * The name the person's account shows, on their comments, approvals and invitations. The names on
+   * each project's team are kept by its project manager and stay as they are.
+   */
+  updateProfile: authedProcedure.input(z.object({ name: z.string().trim().min(1).max(200) })).mutation(({ ctx, input }) =>
+    ctx.asUser(async (tx) => {
+      await tx.execute(sql`update app_user set name = ${input.name}, updated_at = now() where id = app.user_id()`);
+      return { name: input.name };
+    }),
+  ),
 });

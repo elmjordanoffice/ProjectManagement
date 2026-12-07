@@ -17,10 +17,21 @@ export function intlTag(locale: Locale): string {
 /** A plural message. Arabic distinguishes zero, one, two, few, many and other. */
 export type Plural = Partial<Record<Intl.LDMLPluralRule, string>> & { other: string };
 
+/** First Strong Isolate and Pop Directional Isolate: invisible marks that keep a run's own direction. */
+export const FSI = '\u2068';
+export const PDI = '\u2069';
+
+/**
+ * Fills a message's placeholders. A name quoted «…» in an Arabic sentence is also isolated, so an
+ * English task name keeps its own direction and never pulls the sentence's punctuation to the wrong
+ * end of the line (UX-49).
+ */
 export function interpolate(template: string, params: Record<string, string | number> = {}): string {
-  return template.replace(/\{(\w+)\}/g, (match, key: string) =>
-    key in params ? String(params[key]) : match,
-  );
+  return template.replace(/(«)?\{(\w+)\}(»)?/g, (match, open: string | undefined, key: string, close: string | undefined) => {
+    if (!(key in params)) return match;
+    const value = String(params[key]);
+    return open && close ? `«${FSI}${value}${PDI}»` : `${open ?? ''}${value}${close ?? ''}`;
+  });
 }
 
 export function pluralise(locale: Locale, message: Plural, count: number, params: Record<string, string | number> = {}): string {

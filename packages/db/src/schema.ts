@@ -360,6 +360,11 @@ export const planTask = pgTable('plan_task', {
   constraintType: constraintType('constraint_type').notNull().default('ASAP'),
   constraintDate: date('constraint_date', { mode: 'string' }),
   deadline: date('deadline', { mode: 'string' }),
+  /** Where the contract sets the deadline, such as "Clause 4.4" (0015). */
+  deadlineSource: text('deadline_source'),
+  /** A second date the contract gives for the same deadline, open with the client until settled. */
+  altDeadline: date('alt_deadline', { mode: 'string' }),
+  altDeadlineSource: text('alt_deadline_source'),
   percentComplete: smallint('percent_complete').notNull().default(0),
   status: taskStatus('status').notNull().default('not_started'),
   notes: text('notes'),
@@ -551,6 +556,8 @@ export const commitmentCheckin = pgTable('commitment_checkin', {
   noteSource: text('note_source').$type<'owner' | 'draft'>(),
   draftId: uuid('draft_id'),
   checkedOn: date('checked_on', { mode: 'string' }).notNull(),
+  /** When the owner says overdue work will land (0015, app.expect_landing). */
+  expectedOn: date('expected_on', { mode: 'string' }),
   createdBy: uuid('created_by').notNull(),
   createdAt: ts('created_at').notNull().defaultNow(),
 });

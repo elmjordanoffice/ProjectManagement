@@ -11,6 +11,22 @@ export const RECENT_DONE = 8;
 
 type Groupable = Pick<PlanTask, 'id' | 'finish' | 'start' | 'status' | 'progress' | 'ready' | 'row'>;
 
+type Progressing = Pick<PlanTask, 'progress' | 'waitingOn'>;
+
+/**
+ * Behind on its own work. A task behind only because what it waits for is unfinished is waiting, not
+ * behind: the delay is not its owners' (UX-13), so it carries no amber mark and the plan's count of
+ * tasks behind leaves it out.
+ */
+export function behindOwnWork(task: Progressing): boolean {
+  return task.progress === 'behind' && task.waitingOn.length === 0;
+}
+
+/** What the "Late" filter keeps: late tasks, and tasks behind on their own work. Waiting tasks have their own filter. */
+export function lateOrBehind(task: Progressing): boolean {
+  return task.progress === 'late' || behindOwnWork(task);
+}
+
 export function dueGroup(task: Groupable, today: string, weekStart: number): DueGroup {
   if (task.status === 'done') return 'done';
   const finish = dayNumber(task.finish);

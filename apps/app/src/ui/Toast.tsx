@@ -86,7 +86,7 @@ function ToastView({ item, onDone }: { item: ToastItem; onDone: () => void }) {
             item.action?.run();
             onDone();
           }}
-          style={({ hovered }) => ({ paddingHorizontal: space[3], minHeight: 32, justifyContent: 'center', borderRadius: radius.s, opacity: hovered ? 0.8 : 1 })}
+          style={({ hovered }) => ({ paddingHorizontal: space[3], minHeight: t.touch ? 44 : 32, justifyContent: 'center', borderRadius: radius.s, opacity: hovered ? 0.8 : 1 })}
         >
           <Text variant="body" weight="600" tone="onButton">
             {item.action.label}

@@ -191,9 +191,18 @@ export type BriefViewItem =
       name: string;
       owners: string[];
       due: string;
+      dueSource: Commitment['dueSource'];
+      /** The plan's date, shown beside the agreed one when they differ. */
+      finish: string;
+      kept: boolean;
       overdue: boolean;
       reasons: RiskReason[];
+      /** What holds it up, with its owners' names. */
+      heldUpBy: { taskId: string; name: string; owners: string[]; lateBy: number } | null;
       confidence: Commitment['confidence'];
+      confidenceOn: string | null;
+      expectedOn: string | null;
+      stale: boolean;
       percentComplete: number;
     }
   | { ref: string; source: 'obligation'; itemId: string; owedBy: BriefObligation['owedBy']; description: string; dueRule: string | null; clause: string | null }
@@ -221,9 +230,16 @@ export function briefView(composed: ComposedBrief, deputyAvailable: boolean) {
         name: c.name,
         owners: c.owners.map((o) => nameOf.get(o.personId) ?? ''),
         due: c.due,
+        dueSource: c.dueSource,
+        finish: c.finish,
+        kept: c.kept,
         overdue: c.overdue,
         reasons: c.reasons,
+        heldUpBy: c.heldUpBy ? { ...c.heldUpBy, owners: c.heldUpBy.owners.map((id) => nameOf.get(id) ?? '') } : null,
         confidence: c.confidence,
+        confidenceOn: c.confidenceOn,
+        expectedOn: c.expectedOn,
+        stale: c.stale,
         percentComplete: c.percentComplete,
       };
     }
@@ -261,6 +277,14 @@ export function briefView(composed: ComposedBrief, deputyAvailable: boolean) {
     with: row.with_kind,
     partyId: row.party_id,
     who: composed.whoNames,
+    /**
+     * The two sides of the contract by name, so "Owed by" names a party instead of the contract's
+     * role words: our organisation for "Supplier", the client party for "Client" (UX-07).
+     */
+    sides: {
+      supplier: data.snapshot.parties.find((p) => p.kind === 'internal')?.name ?? null,
+      client: (row.with_kind === 'client' ? row.party_name : null) ?? data.snapshot.parties.find((p) => p.kind === 'client')?.name ?? null,
+    },
     meetsOn: row.meets_on,
     title: row.title,
     version: row.version,

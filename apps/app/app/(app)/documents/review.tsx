@@ -12,7 +12,7 @@ import { FindingCard, QuestionCard, SettleSheet, type Finding, type Question } f
 import { ReadingPanel, useStartReading } from '../../../src/screens/reading/ReadingPanel';
 import { useSession } from '../../../src/state/session';
 import { useTheme } from '../../../src/theme/ThemeProvider';
-import { Button, Card, EmptyState, ErrorState, IconButton, PageHeader, PageSkeleton, Press, Segmented, Text, domProps, useToast } from '../../../src/ui';
+import { Button, Card, EmptyState, ErrorState, Icon, IconButton, PageHeader, PageSkeleton, Press, Segmented, Text, domProps, useToast } from '../../../src/ui';
 import { ArrowLeftIcon, CaretLeftIcon, CaretRightIcon, CheckCircleIcon, ListChecksIcon, LockSimpleIcon, QuestionIcon, WarningIcon } from '../../../src/ui/icons';
 
 type Tab = 'facts' | 'issues' | 'questions';
@@ -120,7 +120,10 @@ export default function Review() {
   const current = list[at] ?? null;
   const reviewed = facts.filter((f) => f.reviewStatus !== 'proposed').length;
 
-  const refresh = () => Promise.all([qc.invalidateQueries(trpc.reading.pathFilter())]);
+  // The plans are drafted from the confirmed facts and readiness counts the settled issues, and the
+  // shell keeps the plan list for Deputy's count, so both are read again with the reading.
+  const refresh = () =>
+    Promise.all([qc.invalidateQueries(trpc.reading.pathFilter()), qc.invalidateQueries(trpc.plans.list.pathFilter()), qc.invalidateQueries(trpc.readiness.pathFilter())]);
   const conflict = (e: unknown) => {
     const code = errorCode(e);
     if (code === 'changedElsewhere' || code === 'notFound') {
@@ -296,9 +299,16 @@ export default function Review() {
                       <FactCard key={current.id} fact={current} actions={actions} />
                     </>
                   ) : (
-                    <Card>
-                      <EmptyState icon={CheckCircleIcon} title={t.m.review.doneTitle} body={t.m.review.doneBody} />
-                    </Card>
+                    // Good news in one line, so the list of every fact starts right below it (UX-65).
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[3], paddingVertical: space[2], borderRadius: radius.m, backgroundColor: t.c.fill }}>
+                      <Icon icon={CheckCircleIcon} size={18} weight="fill" color={t.c.green} />
+                      <Text variant="footnote" style={{ flex: 1 }}>
+                        <Text variant="footnote" weight="600">
+                          {`${t.m.review.doneTitle}.`}
+                        </Text>
+                        {` ${t.m.review.doneBody}`}
+                      </Text>
+                    </View>
                   )}
                 </View>
                 <AllFacts facts={facts} onOpen={openFact} currentId={current?.id ?? null} />

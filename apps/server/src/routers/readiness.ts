@@ -28,20 +28,22 @@ export const readinessRouter = router({
   get: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const row = (
-        await tx.execute<{ evidence: ReadinessEvidence | null; phase: Stage; version: number; manages: boolean; approves: boolean }>(
-          sql`select app.readiness_evidence(p.id) as evidence, p.phase, p.version,
+        await tx.execute<{ evidence: ReadinessEvidence | null; conflicts: number | null; phase: Stage; version: number; manages: boolean; approves: boolean }>(
+          sql`select app.readiness_evidence(p.id) as evidence, app.open_date_conflicts(p.id) as conflicts, p.phase, p.version,
                      app.manages_project(p.id) as manages, app.is_project_manager(p.id) as approves
               from project p where p.id = ${input.projectId}`,
         )
       ).rows[0];
       if (!row?.evidence) return { visible: false as const };
+      // A deadline the contract gives two dates for is an issue still open with the client (UX-79).
+      const evidence: ReadinessEvidence = { ...row.evidence, dateConflicts: row.conflicts ?? 0 };
       const marks = (
         await tx.execute<{ key: string; status: ReadinessMarkStatus; note: string; marked_at: Date; marker: string | null }>(
           sql`select m.key, m.status, m.note, m.marked_at, u.name as marker from readiness_mark m left join app_user u on u.id = m.marked_by where m.project_id = ${input.projectId}`,
         )
       ).rows;
       const plain = marks.map((m) => ({ key: m.key, status: m.status, note: m.note }));
-      const lists = [...STAGES, 'monitoring' as const].map((stage) => ({ stage, items: assessReadiness(stage, row.evidence!, plain) }));
+      const lists = [...STAGES, 'monitoring' as const].map((stage) => ({ stage, items: assessReadiness(stage, evidence, plain) }));
       return {
         visible: true as const,
         stage: row.phase,

@@ -113,7 +113,7 @@ const settled = (run: Run) => !run || (run.status !== 'queued' && run.status !==
 /**
  * Brings the demo project's plan set to a known state through the API: the reading done and its
  * facts confirmed, every plan drafted in English, and the plans named in `approve` challenged,
- * every point accepted and approved. Deputy's parts come from the hand-written fixtures.
+ * every point answered (accepted, or adjusted when it names a gap left open) and approved. Deputy's parts come from the hand-written fixtures.
  */
 export async function preparePlanSet(request: APIRequestContext, { approve = [], challenge = [] }: { approve?: readonly PlanKind[]; challenge?: readonly PlanKind[] } = {}): Promise<void> {
   await ensureReading(request);
@@ -132,7 +132,12 @@ export async function preparePlanSet(request: APIRequestContext, { approve = [],
     if (!approve.includes(kind)) continue;
     plan = await page(kind);
     for (const point of plan.points.filter((p) => p.response === 'open')) {
-      await trpc(request, 'plans.respond', { challengeId: point.id, rowVersion: point.rowVersion, response: 'accepted' }, 'mutation');
+      const answer = { challengeId: point.id, rowVersion: point.rowVersion, response: 'accepted' };
+      const accepted = await request.post('/trpc/plans.respond', { data: { json: answer }, headers: { 'x-almodeer-org': DEMO.org } });
+      if (accepted.ok()) continue;
+      // A check that names something missing is accepted only once the plan has it, so it is adjusted with a reason instead.
+      expect(await accepted.text()).toContain('stillMissing');
+      await trpc(request, 'plans.respond', { ...answer, response: 'adjusted', reason: 'Agreed with the client at the kickoff, and written into the next version.' }, 'mutation');
     }
     plan = await page(kind);
     await trpc(request, 'plans.approve', { versionId: plan.version!.id, rowVersion: plan.version!.rowVersion }, 'mutation');

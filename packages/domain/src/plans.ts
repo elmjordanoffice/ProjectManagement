@@ -382,6 +382,32 @@ export function checkPlan(kind: PlanKind, content: PlanContent): PlanCheck[] {
   return checks;
 }
 
+/**
+ * The checks that find a cell left empty in a table row, with the column to fill (UX-58). "Fix now"
+ * opens that cell instead of offering to accept the point.
+ */
+export const GAP_CELLS: Partial<Record<PlanCheckCode, string>> = {
+  deliverable_without_acceptance: 'acceptance',
+  risk_without_owner: 'owner',
+  risk_without_response: 'response',
+  stakeholder_without_engagement: 'engagement',
+  communication_without_owner: 'owner',
+};
+
+/**
+ * Checks that name something missing from the plan. Accepting one means it has been filled in, so
+ * the server refuses "accepted" while the gap is still there: otherwise a plan could be approved
+ * with the very gap its check found.
+ */
+export function isGapCheck(code: PlanCheckCode | null): boolean {
+  return code === 'empty_section' || code === 'row_without_accountable' || (code !== null && code in GAP_CELLS);
+}
+
+/** The plan still has the gap a check found: the same check on the same entry of the same section. */
+export function gapRemains(kind: PlanKind, content: PlanContent, check: { section: string; code: PlanCheckCode; entryId: string | null }): boolean {
+  return checkPlan(kind, content).some((c) => c.section === check.section && c.code === check.code && c.entryId === check.entryId);
+}
+
 /** Second-opinion responses. A dismissal needs a reason; so does an adjustment. */
 export const CHALLENGE_RESPONSES = ['open', 'accepted', 'adjusted', 'dismissed'] as const;
 export type ChallengeResponse = (typeof CHALLENGE_RESPONSES)[number];

@@ -19,7 +19,8 @@ import {
 import { useTheme } from '../theme/ThemeProvider';
 import { DeputyStone, IconButton, Status, Text } from '../ui';
 import { PencilSimpleIcon } from '../ui/icons';
-import { EntryMeta } from './Bits';
+import { EntryMeta, EntryNotes, OriginKey, OriginMark, RefChips } from './Bits';
+import { LEVEL_TONE } from '../ui/statusColours';
 
 export interface SectionWords {
   title: string;
@@ -27,12 +28,14 @@ export interface SectionWords {
   columns?: Record<string, string>;
 }
 
+/** The element id of an entry in the plan, so the second opinion can bring the entry it names into view (UX-58). */
+export const entryId = (id: string) => `entry-${id}`;
+
 /** A section's heading, the line that says why it matters, and its column names. */
 export function sectionWords(m: Messages, kind: PlanKind, key: string): SectionWords {
   return (m.planSections[kind] as Record<string, SectionWords>)[key]!;
 }
 
-const LEVEL_TONE = { high: 'red', medium: 'amber', low: 'green' } as const;
 
 /** A table cell as it reads: a level as a status, a date in the person's language, words as written. */
 function Cell({ column, value }: { column: ColumnDef; value: string }) {
@@ -82,7 +85,7 @@ function ListBlock({ value }: { value: ListSection }) {
   return (
     <View role="list" style={{ gap: space[4] }}>
       {value.items.map((item) => (
-        <View key={item.id} role="listitem" style={{ flexDirection: 'row', gap: space[3] }}>
+        <View key={item.id} nativeID={entryId(item.id)} role="listitem" style={{ flexDirection: 'row', gap: space[3] }}>
           <View aria-hidden style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: t.c.inkMuted, marginTop: 9 }} />
           <View style={{ flex: 1, gap: space[2] }}>
             <Text variant="body" autoDirection style={{ maxWidth: 720 }}>
@@ -111,7 +114,7 @@ function TableBlock({ value, columns, words }: { value: TableSection; columns: r
         {value.rows.map((row) => {
           const [first, ...rest] = columns;
           return (
-            <View key={row.id} role="listitem" style={{ gap: space[3], padding: space[4], borderRadius: radius.m, backgroundColor: t.c.surface }}>
+            <View key={row.id} nativeID={entryId(row.id)} role="listitem" style={{ gap: space[3], padding: space[4], borderRadius: radius.m, backgroundColor: t.c.surface }}>
               {first ? (
                 <Text variant="headline" autoDirection>
                   {row.cells[first.key] ?? ''}
@@ -146,7 +149,7 @@ function TableBlock({ value, columns, words }: { value: TableSection; columns: r
         ))}
       </View>
       {value.rows.map((row, i) => (
-        <View key={row.id} role="row" style={{ flexDirection: 'row', borderTopWidth: i === 0 ? 0 : 1, borderTopColor: t.c.cardEdge }}>
+        <View key={row.id} nativeID={entryId(row.id)} role="row" style={{ flexDirection: 'row', borderTopWidth: i === 0 ? 0 : 1, borderTopColor: t.c.cardEdge }}>
           {columns.map((c, j) => (
             <View key={c.key} role="cell" style={{ flex: flexOf(c), paddingVertical: space[3], paddingHorizontal: space[3], gap: space[2] }}>
               <Cell column={c} value={row.cells[c.key] ?? ''} />
@@ -213,7 +216,7 @@ function MatrixBlock({ value, title }: { value: MatrixSection; title: string }) 
       <View style={{ gap: space[4] }}>
         <View role="list" style={{ gap: space[3] }}>
           {value.rows.map((row) => (
-            <View key={row.id} role="listitem" style={{ gap: space[3], padding: space[4], borderRadius: radius.m, backgroundColor: t.c.surface }}>
+            <View key={row.id} nativeID={entryId(row.id)} role="listitem" style={{ gap: space[3], padding: space[4], borderRadius: radius.m, backgroundColor: t.c.surface }}>
               <Text variant="headline" autoDirection>
                 {row.activity}
               </Text>
@@ -237,6 +240,7 @@ function MatrixBlock({ value, title }: { value: MatrixSection; title: string }) 
   }
   return (
     <View style={{ gap: space[4] }}>
+      <OriginKey origins={value.rows.map((row) => row.origin)} />
       {/* Focusable, so the people further along can be reached with the keyboard as well. */}
       <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ flexGrow: 1 }} tabIndex={0}>
         <View role="table" aria-label={title} style={{ flexGrow: 1, minWidth: ACTIVITY_WIDTH + value.columns.length * PERSON_WIDTH }}>
@@ -255,12 +259,22 @@ function MatrixBlock({ value, title }: { value: MatrixSection; title: string }) 
             ))}
           </View>
           {value.rows.map((row) => (
-            <View key={row.id} role="row" style={{ flexDirection: 'row', alignItems: 'flex-start', borderBottomWidth: 1, borderBottomColor: t.c.cardEdge, paddingVertical: space[3] }}>
-              <View role="rowheader" style={{ width: ACTIVITY_WIDTH, flexGrow: 1, paddingEnd: space[3], gap: space[2] }}>
-                <Text variant="body" weight="500" autoDirection>
-                  {row.activity}
-                </Text>
-                <EntryMeta origin={row.origin} refs={row.refs} why={row.why} check={row.check} />
+            <View key={row.id} nativeID={entryId(row.id)} role="row" style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: t.c.cardEdge, paddingVertical: space[2] }}>
+              {/* The origin's mark (named once in the key above) in a column of its own, level with the
+                  first line, so a long activity wraps beside it instead of pushing it onto a line alone. */}
+              <View role="rowheader" style={{ width: ACTIVITY_WIDTH, flexGrow: 1, paddingEnd: space[3], gap: space[1] }}>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[2] }}>
+                  <View style={{ height: t.text('body', t.locale).lineHeight, justifyContent: 'center' }}>
+                    <OriginMark origin={row.origin} />
+                  </View>
+                  <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space[2], rowGap: 4 }}>
+                    <Text variant="body" weight="500" autoDirection style={{ flexShrink: 1 }}>
+                      {row.activity}
+                    </Text>
+                    <RefChips refs={row.refs} />
+                  </View>
+                </View>
+                <EntryNotes why={row.why} check={row.check} />
               </View>
               {value.columns.map((c) => {
                 const letter = row.cells[c.id];
@@ -316,10 +330,23 @@ export function SectionView({
 }) {
   const t = useTheme();
   const words = sectionWords(t.m, kind, def.key);
+  // On a phone the title and why it matters take the full width, with the open points and the
+  // pencil on a line of their own below, so the title is not squeezed into a narrow column (UX-72).
+  const phone = t.layout === 'phone';
+  const points =
+    openPoints > 0 ? (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <DeputyStone size={10} />
+        <Text variant="footnote" weight="600">
+          {pluralise(t.locale, t.m.secondOpinion.open, openPoints)}
+        </Text>
+      </View>
+    ) : null;
+  const edit = onEdit ? <IconButton icon={PencilSimpleIcon} label={`${t.m.plans.edit}: ${words.title}`} onPress={onEdit} /> : null;
   return (
     <View nativeID={`section-${def.key}`} style={{ gap: space[3] }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-        <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ flexDirection: phone ? 'column' : 'row', alignItems: phone ? 'stretch' : 'center', gap: phone ? space[2] : space[3] }}>
+        <View style={{ flex: phone ? undefined : 1, gap: 2 }}>
           <Text variant="title2" level={2}>
             {words.title}
           </Text>
@@ -327,15 +354,20 @@ export function SectionView({
             {words.why}
           </Text>
         </View>
-        {openPoints > 0 ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <DeputyStone size={10} />
-            <Text variant="footnote" weight="600">
-              {pluralise(t.locale, t.m.secondOpinion.open, openPoints)}
-            </Text>
-          </View>
-        ) : null}
-        {onEdit ? <IconButton icon={PencilSimpleIcon} label={`${t.m.plans.edit}: ${words.title}`} onPress={onEdit} /> : null}
+        {phone ? (
+          points || edit ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+              {points}
+              <View style={{ flex: 1 }} />
+              {edit}
+            </View>
+          ) : null
+        ) : (
+          <>
+            {points}
+            {edit}
+          </>
+        )}
       </View>
       <Block def={def} value={value} words={words} />
     </View>

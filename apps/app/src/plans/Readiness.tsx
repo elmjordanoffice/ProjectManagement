@@ -1,16 +1,16 @@
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { radius, space } from '@almodeer/tokens';
 import { formatDate, formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
-import { READINESS, STAGES, type ReadinessItem, type Stage } from '@almodeer/domain';
+import { STAGES, type ReadinessItem, type Stage } from '@almodeer/domain';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import {
   Button,
   ConfirmDialog,
-  DeputyStone,
   Icon,
   IconButton,
   MenuItem,
@@ -24,9 +24,11 @@ import {
   useToast,
   type PressRef,
 } from '../ui';
-import { CheckCircleIcon, CircleIcon, DotsThreeIcon, MinusCircleIcon } from '../ui/icons';
+import { ArrowRightIcon, CheckCircleIcon, CircleIcon, DotsThreeIcon, InfoIcon, MinusCircleIcon } from '../ui/icons';
 import { LabelledText } from './Bits';
 import { planErrorText, useReadiness } from './data';
+import { clearLink, readyToMove } from './readinessNext';
+import { READINESS_TONE } from '../ui/statusColours';
 
 type Shown = Stage | 'monitoring';
 type ItemKey = keyof Messages['readiness'];
@@ -38,16 +40,18 @@ export function reasonText(m: Messages, locale: Locale, item: ReadinessItem): st
   return typeof message === 'string' ? interpolate(message, params) : pluralise(locale, message, item.count ?? 0, params);
 }
 
-const STATUS_TONE = { ready: 'green', missing: 'grey', not_applicable: 'grey' } as const;
 
-function Row({ item, mark, canMark, onMark, onClear }: {
+function Row({ item, mark, canMark, clear, onMark, onClear }: {
   item: ReadinessItem;
   mark: { markedAt: Date; markedBy: string | null } | undefined;
   canMark: boolean;
+  /** The page that clears an item not ready yet (UX-25). */
+  clear: { href: Href; label: string } | null;
   onMark: (status: 'ready' | 'not_applicable') => void;
   onClear: () => void;
 }) {
   const t = useTheme();
+  const router = useRouter();
   const p = t.m.stagesPage;
   const anchor = useRef<PressRef | null>(null);
   const [menu, setMenu] = useState(false);
@@ -70,7 +74,7 @@ function Row({ item, mark, canMark, onMark, onClear }: {
           <Text variant="body" weight="500" style={{ flex: 1, minWidth: 160 }}>
             {label}
           </Text>
-          <Status tone={STATUS_TONE[item.status]} label={p.statuses[item.status]} />
+          <Status tone={READINESS_TONE[item.status]} label={p.statuses[item.status]} />
         </View>
         {item.reason !== 'needs_your_mark' ? (
           <Text variant="footnote" tone="muted">
@@ -81,6 +85,11 @@ function Row({ item, mark, canMark, onMark, onClear }: {
         <Text variant="caption" tone="muted">
           {mark ? interpolate(p.markedBy, { name: mark.markedBy ?? '', date: formatDate(t.locale, mark.markedAt) }) : item.auto ? p.auto : p.manual}
         </Text>
+        {clear ? (
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Button label={clear.label} variant="quiet" icon={ArrowRightIcon} iconEnd iconDirectional onPress={() => router.push(clear.href)} />
+          </View>
+        ) : null}
       </View>
       {canMark && (canReady || canNotApply || hasMark) ? (
         <>
@@ -123,28 +132,6 @@ function Row({ item, mark, canMark, onMark, onClear }: {
           </Popover>
         </>
       ) : null}
-    </View>
-  );
-}
-
-/** The fixed checklist, for people who don't see the project's readiness. */
-function StaticList({ stage }: { stage: Shown }) {
-  const t = useTheme();
-  const items = READINESS[stage] as readonly ItemKey[];
-  return (
-    <View role="list" style={{ gap: space[2] }}>
-      {items.map((key) => (
-        <View
-          key={key}
-          role="listitem"
-          style={{ flexDirection: 'row', gap: space[3], alignItems: 'center', paddingVertical: space[3], paddingHorizontal: space[4], borderRadius: radius.m, backgroundColor: t.c.surface }}
-        >
-          <Icon icon={CircleIcon} size={20} color={t.c.controlLine} />
-          <Text variant="body" weight="500" style={{ flex: 1 }}>
-            {t.m.readiness[key]}
-          </Text>
-        </View>
-      ))}
     </View>
   );
 }
@@ -203,16 +190,15 @@ export function ReadinessPanel({ stage, current }: { stage: Shown; current: Stag
     );
   }
   const data = readiness.data;
-  if (!data?.visible) {
-    return (
-      <View style={{ gap: space[5] }}>
-        <StaticList stage={stage} />
-        <Footnote text={p.readyNoteGuest} />
-      </View>
-    );
-  }
+  // Readiness is the project team's own working list. Someone who does not see it (a client or
+  // vendor representative, or any guest) is shown no checklist at all: a list of unticked items
+  // would read to a client as work the supplier has not done (Stages shows them the strip alone).
+  if (!data?.visible) return null;
 
   const items = data.lists.find((l) => l.stage === stage)?.items ?? [];
+  const stageName = t.m.stages[stage];
+  // The stage under way is fully ready: say so, and offer the next stage as the main action.
+  const next = stage === current ? readyToMove(data.lists, current) : null;
   const counted = items.filter((i) => i.status !== 'not_applicable');
   const readyCount = counted.filter((i) => i.status === 'ready').length;
   const currentMissing = (data.lists.find((l) => l.stage === current)?.items ?? []).filter((i) => i.status === 'missing').length;
@@ -222,18 +208,30 @@ export function ReadinessPanel({ stage, current }: { stage: Shown; current: Stag
   return (
     <View style={{ gap: space[4] }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], flexWrap: 'wrap' }}>
-        <Text variant="footnote" weight="600" tabular style={{ flex: 1 }}>
-          {interpolate(p.readyCount, { ready: formatNumber(t.locale, readyCount), total: formatNumber(t.locale, counted.length) })}
-        </Text>
-        {data.canMove && target ? <Button label={interpolate(p.moveTo, { stage: t.m.stages[target] })} size="small" variant={forward ? 'primary' : 'secondary'} onPress={() => setMoving(target)} /> : null}
+        <View style={{ flex: 1, minWidth: 180, gap: 2 }}>
+          {next ? (
+            <Text variant="body" weight="600" testID="stage-ready-line">
+              {interpolate(data.canMove ? p.stageReady : p.stageReadyOther, { stage: stageName })}
+            </Text>
+          ) : null}
+          <Text variant="footnote" weight={next ? '400' : '600'} tone={next ? 'muted' : undefined} tabular>
+            {interpolate(p.readyCountFor, { stage: stageName, ready: formatNumber(t.locale, readyCount), total: formatNumber(t.locale, counted.length) })}
+          </Text>
+        </View>
+        {data.canMove && next ? (
+          <Button label={interpolate(p.moveTo, { stage: t.m.stages[next] })} variant="primary" onPress={() => setMoving(next)} />
+        ) : data.canMove && target ? (
+          <Button label={interpolate(p.moveTo, { stage: t.m.stages[target] })} size="small" variant={forward ? 'primary' : 'secondary'} onPress={() => setMoving(target)} />
+        ) : null}
       </View>
-      <View role="list" style={{ gap: space[2] }}>
+      <View role="list" aria-label={interpolate(p.listLabel, { stage: stageName })} style={{ gap: space[2] }}>
         {items.map((item) => (
           <Row
             key={item.key}
             item={item}
             mark={data.marks.find((m) => m.key === item.key)}
             canMark={data.canMark}
+            clear={data.canMark ? clearLink(t.m, item) : null}
             onMark={(status) => {
               setNote(item.note ?? '');
               setMarking({ item, status });
@@ -286,11 +284,15 @@ export function ReadinessPanel({ stage, current }: { stage: Shown; current: Stag
   );
 }
 
+/**
+ * Almodeer's own note on how the list is checked. It carries a plain information icon, not the
+ * orange Deputy mark: orange marks Deputy's words and nothing else (UX-66).
+ */
 function Footnote({ text }: { text: string }) {
   const t = useTheme();
   return (
     <View style={{ flexDirection: 'row', gap: space[3], alignItems: 'center', paddingTop: space[4], borderTopWidth: 1, borderTopColor: t.c.cardEdge }}>
-      <DeputyStone size={16} />
+      <Icon icon={InfoIcon} size={16} color={t.c.inkMuted} />
       <Text variant="footnote" tone="muted" style={{ flex: 1 }}>
         {text}
       </Text>

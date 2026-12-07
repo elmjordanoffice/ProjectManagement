@@ -27,7 +27,7 @@ import {
 } from 'docx';
 import { chromium, type Browser } from 'playwright-core';
 import { isIsoDate, sectionsOf, type ColumnType, type PlanContent, type PlanKind, type PlanRef } from '@almodeer/domain';
-import { formatDate, interpolate, messages, type Locale } from '@almodeer/i18n';
+import { formatDate, interpolate, messages, pluralise, type Locale } from '@almodeer/i18n';
 import { LINK_LIFETIME_MS } from '../files';
 
 export const EXPORT_FORMATS = ['docx', 'pdf'] as const;
@@ -86,6 +86,8 @@ export interface ExportDoc {
   language: Locale;
   title: string;
   meta: string[];
+  /** Said in bold under the details, before the plan: for a Schedule whose dates assume late work catches up. */
+  warning: string | null;
   sections: { heading: string; blocks: ExportBlock[] }[];
   footer: string;
   /** Printed across the page, for a table too wide to read upright (a matrix with many people). */
@@ -105,6 +107,11 @@ export interface ExportSource {
   project: { name: string; code: string; client: string | null };
   /** The date the export is made, as YYYY-MM-DD. */
   today: string;
+  /**
+   * For a Schedule, how many unfinished tasks the Project plan still has before today: its dates
+   * then assume that work catches up, and the document says so. 0 or absent: no warning.
+   */
+  lateWork?: number;
 }
 
 const STRONG_RTL = /[֐-ࣿיִ-﷿ﹰ-﻿]/;
@@ -196,6 +203,7 @@ export function layoutPlan(src: ExportSource, language: Locale): ExportDoc {
       `${interpolate(m.plans.version, { number: src.number })} · ${status}`,
       interpolate(m.exports.exportedOn, { date: formatDate(language, src.today) }),
     ],
+    warning: src.lateWork ? `${m.plans.lateWarning} ${pluralise(language, m.plans.lateDetail, src.lateWork)}` : null,
     sections,
     footer: m.exports.preparedWith,
     landscape: sections.some((s) => s.blocks.some((b) => b.type === 'table' && b.header.length > WIDE_TABLE)),
@@ -266,6 +274,7 @@ export async function renderDocx(doc: ExportDoc): Promise<Buffer> {
   const children: (Paragraph | Table)[] = [
     para(doc.title, base, { heading: HeadingLevel.TITLE, bold: true, size: 40, after: 160 }),
     ...doc.meta.map((line) => para(line, base, { color: MUTED, size: 19, after: 40 })),
+    ...(doc.warning ? [para(doc.warning, base, { bold: true, size: 21, before: 160, after: 120 })] : []),
   ];
   for (const section of doc.sections) {
     children.push(para(section.heading, base, { heading: HeadingLevel.HEADING_1, bold: true, size: 28, before: 280, after: 100 }));
@@ -329,7 +338,7 @@ const resolveModule = createRequire(import.meta.url);
 let fontFaces: string | null = null;
 
 /** IBM Plex Sans Arabic (SIL Open Font License), embedded so the PDF looks the same on every machine. It carries Latin letters too. */
-function fonts(): string {
+export function fonts(): string {
   if (fontFaces) return fontFaces;
   const face = (weight: number, file: string) => {
     const data = readFileSync(resolveModule.resolve(`@expo-google-fonts/ibm-plex-sans-arabic/${file}`)).toString('base64');
@@ -375,6 +384,7 @@ h1{font-size:22pt;font-weight:600;margin:0 0 6pt}
 h2{font-size:13.5pt;font-weight:600;margin:16pt 0 6pt;padding-bottom:3pt;border-bottom:1px solid #${RULE};break-after:avoid}
 p{margin:0 0 6pt;text-align:start}
 .meta{color:#${MUTED};font-size:9.5pt;margin:0 0 2pt}
+.warning{font-weight:600;margin:8pt 0 6pt}
 .note{color:#${MUTED}}
 .src{color:#${MUTED};font-size:8.5pt;margin:2pt 0 4pt}
 ul{margin:0 0 6pt;padding-inline-start:16pt}
@@ -386,7 +396,7 @@ tr{break-inside:avoid}
 table.wide{font-size:8.5pt}
 table.wide th,table.wide td{padding:3pt 4pt;overflow-wrap:anywhere}
 footer{margin-top:18pt;color:#${MUTED};font-size:8.5pt}
-</style></head><body><h1 dir="${dir(doc.title)}">${escapeHtml(doc.title)}</h1>${doc.meta.map((line) => p(line, 'meta')).join('')}${body}<footer dir="${base}">${escapeHtml(doc.footer)}</footer></body></html>`;
+</style></head><body><h1 dir="${dir(doc.title)}">${escapeHtml(doc.title)}</h1>${doc.meta.map((line) => p(line, 'meta')).join('')}${doc.warning ? p(doc.warning, 'warning') : ''}${body}<footer dir="${base}">${escapeHtml(doc.footer)}</footer></body></html>`;
 }
 
 /**

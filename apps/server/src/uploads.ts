@@ -10,11 +10,18 @@ import { DOCUMENT_KINDS, type DocumentKind } from '@almodeer/domain';
 import type { Env } from './env';
 import { verifyFileLink, type FileStore } from './files';
 import { log } from './logger';
+import { verifyLink } from './transfer/links';
 
 /** What a person can upload; answers are written by the app when the PM answers a question. */
 export const UPLOAD_KINDS = DOCUMENT_KINDS.filter((k): k is Exclude<DocumentKind, 'answer'> => k !== 'answer');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** The largest file a comment carries, and how many files one comment carries (UX-55). */
+export const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
+export const MAX_COMMENT_FILES = 10;
+/** Where a file on a comment is downloaded from, with a signed link (tasks.attachmentLink). */
+export const attachmentPath = (attachmentId: string) => `/api/attachments/${attachmentId}`;
 const MEDIA_TYPES = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' } as const;
 
 interface Deps {
@@ -90,6 +97,65 @@ export function fileRoutes({ env, db, files, session, orgHeader }: Deps) {
       return c.json({ id: result.id }, 201);
     },
   );
+
+  routes.post(
+    '/api/tasks/:taskId/attachments',
+    async (c, next) => {
+      const origin = c.req.header('origin');
+      if (origin && !allowedOrigins.has(origin)) return refuse(c, 403, 'not_allowed');
+      await next();
+    },
+    bodyLimit({ maxSize: MAX_ATTACHMENT_BYTES + 1024 * 1024, onError: (c) => refuse(c, 413, 'too_large') }),
+    async (c) => {
+      const who = await session(c.req.raw.headers);
+      if (!who) return refuse(c, 401, 'sign_in_required');
+      const orgId = c.req.header(orgHeader);
+      const taskId = c.req.param('taskId');
+      if (!orgId || !UUID.test(orgId) || !UUID.test(taskId)) return refuse(c, 400, 'invalid');
+      const ctx = { userId: who.userId, orgId };
+      // Anyone who sees the task may comment on it with files; check before storing anything.
+      const projectId = await withContext(db, ctx, async (tx) => (await tx.execute<{ project_id: string }>(sql`select project_id from plan_task where id = ${taskId}`)).rows[0]?.project_id);
+      if (!projectId) return refuse(c, 403, 'not_allowed');
+      const body = await c.req.parseBody();
+      const file = body.file;
+      if (!(file instanceof File) || file.size === 0) return refuse(c, 400, 'no_file');
+      if (file.size > MAX_ATTACHMENT_BYTES) return refuse(c, 413, 'too_large');
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const fileName = (file.name || 'file').split(/[\\/]/).pop()!.slice(0, 255) || 'file';
+      const stored = await files.put(orgId, bytes);
+      const id = await withContext(db, ctx, async (tx) => {
+        const row = (
+          await tx.execute<{ id: string }>(sql`insert into task_attachment (id, org_id, project_id, task_id, file_key, sha256, file_name, file_size, uploaded_by)
+                                               values (app.uuidv7(), ${orgId}, ${projectId}, ${taskId}, ${stored.key}, ${stored.sha256}, ${fileName}, ${bytes.byteLength}, app.user_id())
+                                               returning id`)
+        ).rows[0]!;
+        return row.id;
+      });
+      log('info', 'attachment.upload', { attachment: id, bytes: bytes.byteLength });
+      return c.json({ id, fileName, fileSize: bytes.byteLength }, 201);
+    },
+  );
+
+  routes.get('/api/attachments/:attachmentId', async (c) => {
+    const attachmentId = c.req.param('attachmentId');
+    if (!UUID.test(attachmentId)) return refuse(c, 404, 'not_found');
+    const link = verifyLink(env.FILE_SIGNING_SECRET, attachmentPath(attachmentId), c.req.query(), []);
+    if (!link) return refuse(c, 403, 'link_expired');
+    // Seen again as the person the link names: someone taken off the project since cannot use it.
+    const found = await withContext(db, link.grant, async (tx) => {
+      const rows = await tx.execute<{ file_key: string; file_name: string }>(sql`select file_key, file_name from task_attachment where id = ${attachmentId}`);
+      return rows.rows[0];
+    });
+    if (!found) return refuse(c, 404, 'not_found');
+    const bytes = await files.get(found.file_key);
+    // Any kind of file, so it is only ever downloaded, never shown in the page.
+    return c.body(Buffer.from(bytes), 200, {
+      'content-type': 'application/octet-stream',
+      'content-disposition': `attachment; filename="file"; filename*=UTF-8''${encodeURIComponent(found.file_name)}`,
+      'x-content-type-options': 'nosniff',
+      'cache-control': 'private, no-store',
+    });
+  });
 
   routes.get('/api/files/:documentId', async (c) => {
     const documentId = c.req.param('documentId');

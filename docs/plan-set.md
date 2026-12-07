@@ -6,7 +6,9 @@
 
 There is a new page, **Charter and plans** (الميثاق والخطط). It is named for what is on it, and it is kept apart from the **Project plan**, which is the schedule a manager edits.
 
-- **Sidebar.** It sits after Documents, because plans are drafted from what the documents say. The order is:
+- **Taglines (UX-32).** The page's line is "The charter and 6 plans you approve, drafted from the contract." for the project manager, and "…the project manager approves…" for everyone else ("الميثاق و6 خطط تعتمدها أنت، مصوغة من معلومات العقد المؤكدة."). It never calls the plans "documents" ("الوثائق"), which is the Documents page's word. The Schedule card adds "Dates from the Project plan", as its milestone rows already say. The Project plan's own tagline is "The schedule: tasks, dates, links and the critical path.", and Documents reads "The contract and other files, and the facts read from them."
+
+- **Sidebar.** It sits after Documents, because plans are drafted from what the documents say. The managers' order is below; other roles have their own order (`docs/design-system.md` section 8), and clients and vendors are not offered it. The order is:
   1. Project plan
   2. Tasks
   3. Overview
@@ -16,6 +18,9 @@ There is a new page, **Charter and plans** (الميثاق والخطط). It is 
   7. Team
   8. Stages
 - **Phone.** It is listed under More.
+- **Icon.** A clipboard, so it does not look like Documents (a stack of files) at icon size.
+- **Each plan's next action (UX-50).** Each card ends in the one thing the plan needs next, worded by `planAction` in `apps/app/src/plans/nextAction.ts`: "6 points to answer", "Ask for a second opinion", "Changed since its second opinion: ask again", "Ready to approve" (for the project manager; the co-manager reads "Ready for the project manager to approve"), "Second opinion in progress" or "Deputy is drafting" with a spinner, or "Not drafted yet". An action that waits on the reader carries an arrow. The cards are ordered by it: the plans that wait on the manager first (points to answer, then a second opinion to ask for, then approval), then what waits on someone else, then what is done, in the plan set's own order within each. People who only read the plans see when each was approved. The bar that shows how much of a plan is filled in is always ink; green is kept for an approved plan. A plan's Draft status, and a second-opinion point still waiting for an answer, are grey, not amber, by the one map of status colours (`docs/design-system.md` section 3.2, UX-46): amber means at risk or behind and nothing else.
+- **Found by typing.** In the command palette, typing a plan's name, or words from its description such as "risk", lists it under Charter and plans. Managers find every plan; others find the approved ones, which are all they can open. The sections of the plans that have more than one are found too ("Charter: Objectives"), and open the plan at that section (`/plans/charter?focus=section-objectives`). The risks in the risk register are found by their words, owner, warning sign or response ("risks" lists them all), and open the register at that entry; the manager and co-manager find those of the version they are working on, marked "In the draft register" while it is a draft, and everyone else who reads plans those of the approved version (UX-17).
 
 ## 2. The seven plans
 
@@ -44,6 +49,8 @@ Every heading, explanation and template below is written in our own words (`docs
   - the team list;
   - Deputy (with its reason, in at most two sentences);
   - or the manager.
+
+  Under a list entry the origin is a line of its own. In the responsibility matrix on a tablet or desktop it is a mark alone at the start of the row's one line (UX-65): Deputy's orange stone, or the contract's, plan's, team's or manager's icon, named for screen readers ("Suggested by Deputy"), with the activity and the clause tags beside it on the same line. A key above the table names each mark once, so Deputy's words are not repeated on every row. Deputy's reason and anything to check follow under the line.
 - **Facts come from code.** Sections that come from facts are composed by code (`packages/domain/src/planCompose.ts`), not written by the model. A plan drafted while Deputy is not set up still has all of them.
 - **Deputy cites by number.** Deputy refers to facts, answers and issues by the numbers they carry in its brief (F3, A1, G2). Code checks that each number exists. An entry with an unknown number loses that reference. An entry with a number or date that is not in its sources is marked for the manager to check.
 - **Only confirmed facts are used.** These are facts the manager confirmed or corrected, and answers the manager gave. Deputy never sees an unreviewed fact.
@@ -51,11 +58,13 @@ Every heading, explanation and template below is written in our own words (`docs
 ## 4. Editing, versions and approval
 
 - **Edit any section in place.** Text is edited as text. Lists and tables are edited entry by entry. In the matrix, the manager taps a cell to choose a letter. An edited entry becomes the manager's.
+- **Section headings on a phone** (UX-72). A section's title and the line on why it matters take the full width; the count of second-opinion points waiting and the edit pencil sit on a line of their own below, so the title is never squeezed into a narrow column.
 - **Two kinds of version.**
   - A **draft** version is edited freely.
   - **Approving** it freezes it as an approved version. Editing an approved plan starts the next draft, and the approved version stays in force until the new one is approved.
 - **Who may do what.** The project manager approves; the co-manager edits. Team members and the sponsor read approved versions only.
 - **Approving the schedule** also saves a baseline of the Project plan, so later slips are measured against what was approved.
+- **The schedule's dates and late work.** The schedule's milestones take the Project plan's dates when it is drafted. When the plan's milestone dates change afterwards, a draft says so, "The Project plan's milestone dates have changed since this draft", with "Use the plan's dates", and approving it is refused until they are used. While unfinished work is still planned before today, the plan's forecast assumes it catches up, so the Schedule page and its Word and PDF exports carry the warning "Planned dates assume late work catches up. 8 unfinished tasks are still planned before today." The manager and co-manager are offered "Open the Project plan", where "Move unfinished work to after today" gives a forecast that reaches the schedule through "Use the plan's dates" (`docs/plan-and-tasks.md` section 3.5). People who do not see the plan never get the warning or the forecast.
 
 ## 5. Second opinion
 
@@ -83,18 +92,29 @@ The manager answers each point:
 
 Every answer is kept with the version. Approving with a point still unanswered is refused. Approving a version that never had a second opinion asks for confirmation first.
 
+**Answering many points at once (UX-58).**
+- **Opening at the second opinion.** The Overview's rows and Deputy's panel open a plan at `?focus=second-opinion`; the page scrolls to the second opinion once the plan has loaded.
+- **Show it in the plan.** Each point says where it is ("In Deliverables and acceptance") as a button that scrolls to the section, or to the very entry, puts focus on it and outlines it for two seconds (without the movement when the person has asked for less motion).
+- **Identical checks are grouped.** Two or more checks of the same kind on the same section become one group: "4 deliverables have no acceptance criteria", how many are still open, the suggested fix, and the entries, each opening its place in the plan. "Answer all" answers every open point in the group in one go (`plans.respondAll`, one transaction); points already answered one by one keep their answers, so exceptions stand. "Answer one by one" opens the usual answer for each.
+- **A gap is accepted by filling it.** For a check that names something missing (an empty section, a row with no one accountable, a deliverable with no acceptance, a risk with no owner or response, a stakeholder with no way to engage them, a message with no one preparing it), "Fix now" takes the place of Accept. For an empty cell it opens a sheet to fill that cell in ("Fill in “Accepted when”"); for the rest it opens the section's editor. Saving fills the gap and accepts the point. Accept all is not offered for such a group; Adjust all and Dismiss all are. The server refuses "accepted" while the gap is still in the plan (`gapRemains` in `packages/domain/src/plans.ts`, error "stillMissing"), so a plan can never be approved with the very gap its check found; and when a later second opinion finds the same gap again, the earlier "accepted" is not carried forward. A fix changes the plan, so, as after any edit, the second opinion then reads as out of date and is asked again before approval: every answer already given carries over, and the gaps that were filled are no longer found.
+- **Acceptance from the contract.** When a scope statement's deliverable has no acceptance criteria, the sheet offers the contract's confirmed acceptance criteria under "From the contract", those that name the deliverable first ("For Data migration"), then those for every deliverable, each with "Use this". Only the manager of a draft is sent them, and only confirmed facts are used.
+
 ## 6. Readiness
 
 - **What it is.** Readiness lists, for the current stage, what a strong project manager has ready (`packages/domain/src/readiness.ts`).
 - **Starting up and Planning are checked automatically.** The evidence:
   - the reading and its review;
-  - the issues and questions settled, or the first email to the client marked as sent;
+  - the issues and questions settled, or the first email to the client marked as sent. A deadline the contract gives two dates for (the plan's milestone shows "15 Jun (Clause 4.3) or 22 Jun (Annex B, M4), open with the client") counts as an issue not yet settled until the manager keeps one date;
   - a sponsor on the team;
   - the approved plans.
 - **Later stages are confirmed by the manager.** Their evidence arrives in later phases (commitments, decisions, reports), so until then the manager marks those items with a note.
 - **Not applying.** Any item can be marked as not applying, with a note. An item that is checked automatically cannot be marked ready by hand.
-- **What the evidence holds.** It is counts and approved plans only, read through one database function, so everyone on our side of the project sees the same readiness without seeing the contract. Client and vendor representatives do not see it: readiness is the manager's own checklist.
+- **What the evidence holds.** It is counts and approved plans only, read through one database function, so everyone on our side of the project sees the same readiness without seeing the contract. Client and vendor representatives do not see it: readiness is the manager's own checklist. On Stages they see the stage strip and its one-line summary only ("Where the project stands: its four stages, and the one it is in now."), with no readiness panel and no fixed list in its place, because an empty circle beside "The client's real objective in one sentence" reads to a client as "not done". The same applies to anyone the database does not show readiness to (`app.sees_readiness`), such as someone outside the organisation.
 - **Moving stage.** The project manager moves the project to the next stage from the Stages page. When items are still missing, the move asks for confirmation first.
+- **Almodeer's own note on how the list is checked** ("Almodeer checks the first two stages against the project itself…") carries a plain information icon, not Deputy's orange mark: it is the product speaking, not Deputy (UX-66).
+- **What clears each item (UX-25).** For whoever can mark items, each item not ready yet carries a link to the page that clears it, worded for what it does: "Open the charter", "Review the facts", "Settle the issues", "Name the sponsor", "Open the documents" (`clearLink` in `apps/app/src/plans/readinessNext.ts`). An item only the project manager's mark clears has none.
+- **Words on the page (UX-68).** Stages' eyebrow is "Management stage 1 of 4 · Starting up" ("مرحلة الإدارة 1 من 4"), so a stage is not mistaken for a phase of the Project plan, and the Overview's stage tile is headed "Management stage" with "Stage" over "1 of 4" inside its ring, never "1/4", which reads in Arabic as the fraction a quarter. The Delivering line and its readiness item say "Every change goes through a change request" ("كل تغيير يمرّ بطلب تغيير معتمد").
+- **When the stage is ready.** The current stage's header says so first, "Starting up is ready.", then the count, "Starting up: 7 of 7 ready", and the main button is "Move to Planning" for the project manager. Others read "Starting up is ready. The project manager moves the project on." The Overview's stage tile ("Ready to move to Planning") and the Next step use the same test (`readyToMove`), so the three always agree. The list keeps its heading, "What a strong project manager has ready".
 
 ## 7. Drafts for the kickoff
 
@@ -112,6 +132,7 @@ Each version exports to Word and to PDF, with headings in English or Arabic.
 - **PDF.** An HTML page printed by headless Chromium, which shapes Arabic correctly, with IBM Plex Sans Arabic embedded.
 - **Direction.** Each paragraph takes its direction from its own text, so English facts in an Arabic export read correctly.
 - **Downloads.** A download is a signed link valid for five minutes. It is issued after a permission check and checked again when used.
+- **The same machinery elsewhere (UX-41).** The Project plan's PDF and Excel exports, the Commitments spreadsheet and the files on task comments (UX-55) use the same signed five-minute links, re-checked as the person when used, and the plan's PDF the same headless Chromium and embedded Arabic face (`docs/plan-and-tasks.md` section 3.6, `docs/commitments.md` section 5).
 
 ## 9. In tests
 

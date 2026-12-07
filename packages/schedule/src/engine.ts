@@ -428,7 +428,9 @@ export function scheduleWithBoundaries(input: ScheduleInput): { result: Schedule
       freeSlack: free[i]!,
       critical: critical[i]!,
       percentComplete,
-      deadlineMissed: task.deadline ? span.finish > task.deadline : false,
+      // A deadline is missed when the plan finishes after it, and also once the day has passed with
+      // the work unfinished: a late task keeps its old dates until someone moves it.
+      deadlineMissed: task.deadline ? span.finish > task.deadline || (statusDate > task.deadline && percentComplete < 100) : false,
       progress: progressState({ ...span, percentComplete }, statusDate, cal),
     };
   });

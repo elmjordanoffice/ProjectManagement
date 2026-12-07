@@ -1,23 +1,56 @@
 /**
- * The commitment a task is, in the task panel: each owner's confidence and a check-in for those
- * the viewer may check in for, who waits on it, who it is owed to, the chain it sits in (each step
- * opens that commitment) and every check-in so far.
+ * The commitment a task is, in the task panel: each owner's confidence and a check-in for those the
+ * viewer may check in for; the date an owner expects overdue work, which the project manager can
+ * use in the plan; who waits on it, who it is owed to and what holds it up or waits on it (each step
+ * opens that commitment). Every check-in so far is in the task's activity (UX-55). What holds the task up opens
+ * the panel (HeldUpLink).
+ * The percent done is set once, beside the task's status above (UX-26); the check-in here asks
+ * only how sure the owner is.
  */
 import { View } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
-import { formatPercent, interpolate, pluralise } from '@almodeer/i18n';
+import { mergeChains } from '@almodeer/domain';
+import { interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
-import { useTRPC } from '../lib/trpc';
-import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Avatar, Divider, Press, Status, Text } from '../ui';
+import { Avatar, Button, Press, Status, Text, useToast } from '../ui';
 import { usePlanActions } from '../plan/actions';
-import type { PlanSnapshot, PlanTask } from '../plan/data';
+import { calendarOf, type PlanSnapshot, type PlanTask } from '../plan/data';
+import { landingPatch } from '../plan/due';
 import { day, names } from '../plan/format';
 import { Chip, useTaskSheet } from '../plan/TaskSheet';
 import { CheckIn } from './CheckIn';
-import { ChainSteps, ConfidenceStatus } from './CommitmentsScreen';
+import { ChainView, chainOf, ConfidenceStatus } from './CommitmentsScreen';
 import { CONFIDENCE_TONE, useCommitments, useDrafts } from './data';
+import { reasonText } from './estimate';
+
+/**
+ * The panel's first line when an earlier commitment at risk explains the delay: "Held up by Write the
+ * solution design document (Yousef Karim, 24 days late)", opening that one. It names the root of
+ * the delay, not the step just before, so the manager asks the right person (UX-13).
+ */
+export function HeldUpLink({ task }: { task: PlanTask }) {
+  const t = useTheme();
+  const sheet = useTaskSheet();
+  const data = useCommitments().data;
+  const c = data?.commitments.find((x) => x.taskId === task.id);
+  if (task.summary || !data || !c?.heldUpBy) return null;
+  const people = new Map(data.people.map((p) => [p.id, p.name]));
+  const text = reasonText(t.locale, t.m, c, (id) => people.get(id) ?? '');
+  const root = c.heldUpBy.taskId;
+  if (!text) return null;
+  return (
+    <Press
+      role="link"
+      onPress={() => sheet.open(root)}
+      ring="inner"
+      style={({ hovered }) => ({ alignSelf: 'flex-start', paddingVertical: space[1], borderRadius: radius.xs, backgroundColor: hovered ? t.c.glassHover : 'transparent' })}
+    >
+      <Text variant="footnote" weight="600" tone="danger" autoDirection>
+        {text}
+      </Text>
+    </Press>
+  );
+}
 
 function Heading({ children }: { children: string }) {
   return (
@@ -29,28 +62,32 @@ function Heading({ children }: { children: string }) {
 
 export function CommitmentSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTask }) {
   const t = useTheme();
-  const trpc = useTRPC();
-  const { project } = useSession();
   const sheet = useTaskSheet();
   const actions = usePlanActions();
+  const toast = useToast();
   const list = useCommitments();
   const data = list.data;
   const c = data?.commitments.find((x) => x.taskId === task.id);
   const me = data?.myPersonId ?? null;
   const owns = !!c && !!me && c.owners.some((o) => o.personId === me);
   const drafts = useDrafts(owns);
-  const history = useQuery(trpc.commitments.history.queryOptions({ projectId: project?.id ?? '', taskId: task.id }, { enabled: !!project && !!c }));
 
   if (task.summary || !data || !c) return null;
   const people = new Map(data.people.map((p) => [p.id, p]));
   const nameOf = (id: string) => people.get(id)?.name ?? '';
   const managerName = data.managerPersonId && data.managerPersonId !== me ? nameOf(data.managerPersonId) : null;
   const index = new Map(data.commitments.map((x) => [x.taskId, x]));
-  const chain = data.chains.find((ch) => ch.steps.includes(c.taskId)) ?? (c.blockedBy ? data.chains.find((ch) => ch.steps[0] === c.blockedBy) : undefined);
+  const chain = chainOf(mergeChains(data.chains, data.commitments), c);
   const root = c.blockedBy ? index.get(c.blockedBy) : undefined;
   const owedTo = c.owedToPartyId ? data.parties.find((p) => p.id === c.owedToPartyId) : undefined;
   const outside = data.parties.filter((p) => p.kind !== 'internal');
   const draft = drafts.data?.find((d) => d.taskId === c.taskId);
+  const landing = snapshot.canEdit && c.expectedOn && !c.kept ? landingPatch(calendarOf(snapshot), task, c.expectedOn) : null;
+  const useLanding = async () => {
+    if (!landing || !c.expectedOn) return;
+    const saved = await actions.updateTask(task, landing);
+    if (saved) toast.success(interpolate(t.m.commitments.usedExpected, { date: day(t.locale, c.expectedOn) }), { label: t.m.plan.undo, run: saved.undo });
+  };
 
   return (
     <View style={{ gap: space[3] }}>
@@ -69,11 +106,18 @@ export function CommitmentSection({ snapshot, task }: { snapshot: PlanSnapshot; 
         ) : null}
         {c.kept
           ? null
-          : c.reasons.map((r) => (
-              <Text key={r} variant="footnote" tone={r === 'overdue' || r === 'will_miss' ? 'danger' : 'muted'}>
-                {t.m.riskReasons[r]}
-              </Text>
-            ))}
+          : c.reasons
+              .filter((r) => r !== 'held_up')
+              .map((r) => (
+                <Text key={r} variant="footnote" tone={r === 'overdue' || r === 'will_miss' ? 'danger' : 'muted'}>
+                  {t.m.riskReasons[r]}
+                </Text>
+              ))}
+        {landing && c.expectedOn ? (
+          <View style={{ alignItems: 'flex-start', marginTop: space[1] }}>
+            <Button label={interpolate(t.m.commitments.useExpected, { date: day(t.locale, c.expectedOn, 'short') })} size="small" onPress={() => void useLanding()} />
+          </View>
+        ) : null}
       </View>
 
       <View style={{ gap: space[2] }}>
@@ -89,12 +133,29 @@ export function CommitmentSection({ snapshot, task }: { snapshot: PlanSnapshot; 
                   <Text variant="footnote" weight="600" numberOfLines={1} autoDirection>
                     {nameOf(o.personId)}
                   </Text>
-                  <Text variant="caption" tone="muted">
-                    {o.checkedOn ? interpolate(t.m.commitments.checkedOn, { date: day(t.locale, o.checkedOn, 'short') }) : t.m.commitments.noCheckin}
+                  <Text variant="caption" tone="muted" autoDirection>
+                    {/* A check-in the manager recorded says so, so nobody mistakes it for the owner's own words (UX-26). */}
+                    {o.checkedOn
+                      ? o.recordedBy
+                        ? interpolate(t.m.commitments.toldTo, { date: day(t.locale, o.checkedOn, 'short'), name: o.recordedBy })
+                        : interpolate(t.m.commitments.checkedOn, { date: day(t.locale, o.checkedOn, 'short') })
+                      : t.m.commitments.noCheckin}
                   </Text>
                 </View>
-                {o.confidence ? <Status tone={CONFIDENCE_TONE[o.confidence]} label={t.m.confidence[o.confidence]} /> : null}
+                {o.expectedOn ? (
+                  <Status tone="red" label={interpolate(t.m.commitments.expected, { date: day(t.locale, o.expectedOn, 'short') })} />
+                ) : o.confidence ? (
+                  <Status
+                    tone={o.stale ? 'grey' : CONFIDENCE_TONE[o.confidence]}
+                    label={o.stale ? `${t.m.confidence[o.confidence]} · ${t.m.commitments.outOfDate}` : t.m.confidence[o.confidence]}
+                  />
+                ) : null}
               </View>
+              {o.note && !self ? (
+                <Text variant="footnote" autoDirection>
+                  {interpolate(t.m.commitments.ownerNote, { name: nameOf(o.personId), note: o.note })}
+                </Text>
+              ) : null}
               {may ? (
                 <CheckIn
                   target={{
@@ -107,10 +168,17 @@ export function CommitmentSection({ snapshot, task }: { snapshot: PlanSnapshot; 
                     personName: nameOf(o.personId),
                     confidence: o.confidence,
                     self,
+                    checkedOn: o.checkedOn,
+                    planned: c.finish,
+                    overdue: c.overdue,
+                    expectedOn: o.expectedOn,
+                    today: data.today,
+                    note: o.note,
                   }}
                   draft={self ? draft : undefined}
                   managerName={managerName}
                   showName={false}
+                  percentControl={false}
                 />
               ) : null}
             </View>
@@ -156,7 +224,7 @@ export function CommitmentSection({ snapshot, task }: { snapshot: PlanSnapshot; 
         </View>
       ) : null}
 
-      {root && root.taskId !== c.taskId ? (
+      {root && root.taskId !== c.taskId && !c.heldUpBy ? (
         <Press
           role="button"
           onPress={() => sheet.open(root.taskId)}
@@ -171,47 +239,10 @@ export function CommitmentSection({ snapshot, task }: { snapshot: PlanSnapshot; 
       {chain ? (
         <View style={{ gap: space[1] }}>
           <Heading>{t.m.commitments.chainTitle}</Heading>
-          <ChainSteps chain={chain} data={data} current={c.taskId} />
+          <ChainView chain={chain} data={data} current={c.taskId} />
         </View>
       ) : null}
 
-      <Divider />
-      <View style={{ gap: space[2] }}>
-        <Heading>{t.m.commitments.historyTitle}</Heading>
-        {history.data && history.data.length === 0 ? (
-          <Text variant="footnote" tone="muted">
-            {t.m.commitments.noHistory}
-          </Text>
-        ) : null}
-        {(history.data ?? []).slice(0, 20).map((h) => (
-          <View key={h.id} style={{ flexDirection: 'row', gap: space[3], alignItems: 'baseline' }}>
-            <Text variant="caption" tone="muted" tabular style={{ width: 64 }}>
-              {day(t.locale, h.checkedOn, 'short')}
-            </Text>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text variant="footnote">
-                <Text variant="footnote" weight="600">
-                  {nameOf(h.personId)}
-                </Text>
-                {` · ${t.m.confidence[h.confidence]}`}
-                {h.percent !== null ? ` · ${interpolate(t.m.commitments.percentDone, { percent: formatPercent(t.locale, h.percent / 100) })}` : ''}
-              </Text>
-              {h.note ? (
-                <Text variant="footnote" tone="muted" autoDirection>
-                  {h.note}
-                </Text>
-              ) : null}
-              {h.recordedBy || h.noteSource === 'draft' ? (
-                <Text variant="caption" tone="muted">
-                  {[h.recordedBy ? interpolate(t.m.commitments.recordedBy, { name: h.recordedBy }) : null, h.noteSource === 'draft' ? t.m.commitments.fromDraft : null]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </Text>
-              ) : null}
-            </View>
-          </View>
-        ))}
-      </View>
     </View>
   );
 }

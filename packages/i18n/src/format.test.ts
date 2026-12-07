@@ -28,4 +28,11 @@ describe('formatting', () => {
   it('leaves unknown placeholders visible rather than inventing text', () => {
     expect(interpolate('Hello {name}, {missing}', { name: 'Layla' })).toBe('Hello Layla, {missing}');
   });
+
+  it('isolates a name quoted «…» so it keeps its own direction in an Arabic sentence', () => {
+    expect(interpolate('اسأل عن سير «{task}» بكلماتهم.', { task: 'Build secure messaging' })).toBe('اسأل عن سير «\u2068Build secure messaging\u2069» بكلماتهم.');
+    expect(interpolate('{name}: «{note}»', { name: 'Sami Odeh', note: 'Need the API keys' })).toBe('Sami Odeh: «\u2068Need the API keys\u2069»');
+    expect(interpolate('Ask how “{task}” is going', { task: 'Build' })).toBe('Ask how “Build” is going');
+    expect(interpolate('«{missing}»', {})).toBe('«{missing}»');
+  });
 });

@@ -2,6 +2,7 @@ import { QueryClient, onlineManager, type Query } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { useSyncExternalStore } from 'react';
 import superjson from 'superjson';
+import { forgetKept } from './kept';
 import { kv } from './kv';
 import { local } from './local';
 import { httpStatus, setRequestOrg } from './trpc';
@@ -48,6 +49,8 @@ export const CACHE_VERSION = 'phase0-1';
 export async function clearLocalData(): Promise<void> {
   queryClient.clear();
   local.set('cacheOrg', null);
+  // Filters, saved views and recent palette items say what the person looked at.
+  forgetKept();
   if (persister) await persister.removeClient();
 }
 
