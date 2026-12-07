@@ -130,7 +130,8 @@ export function ReadingPanel({ state, showReview = true }: { state: ReadingState
         {showReview ? (
           <Button
             label={t.m.reading.review}
-            variant="primary"
+            // The main action only while facts wait for review; once all are reviewed, the page's own action leads.
+            variant={c.proposed > 0 ? 'primary' : 'secondary'}
             icon={ArrowRightIcon}
             iconEnd
             iconDirectional

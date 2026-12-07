@@ -23,10 +23,10 @@ const PHONE_VIEWS = 3;
 
 /**
  * Two to four choices, one selected. Arrow keys move within it on the web (radio group semantics).
- * The chosen segment is filled with the accent, which slides to a new choice. On a phone it is the
- * native control: neutral, the chosen segment raised in white (an elevated grey in dark appearance),
- * and a page's views (`views`) fill the width; a page with more views than fit offers them from a
- * menu in the navigation bar instead.
+ * It is neutral at every size, as the phone's own control is: the chosen segment is raised in white
+ * (an elevated grey in dark appearance) and slides to a new choice. Orange is kept for the one main
+ * action and the current place in the navigation. On a phone a page's views (`views`) fill the
+ * width; a page with more views than fit offers them from a menu in the navigation bar instead.
  */
 export function Segmented<T extends string>({
   label,
@@ -63,8 +63,8 @@ export function Segmented<T extends string>({
   const index = segments.findIndex((s) => s.value === value);
   const chosen = laid[value];
   const marker = useMarkerSlide(value, chosen && track > 0 ? spanFromStart(chosen, track, 'x', t.isRTL) : null);
-  // The native look on a phone: no accent, the chosen segment raised off a grey track.
-  const raised = phone ? t.c.selectedFill : t.c.accent;
+  // The native look: no accent, the chosen segment raised off a grey track.
+  const raised = t.c.selectedFill;
   if (inBar) return null;
   const choose = (next: T) => {
     setSliding(true);
@@ -103,7 +103,7 @@ export function Segmented<T extends string>({
               borderRadius: radius.pill,
               ...corner,
               backgroundColor: raised,
-              boxShadow: phone ? shadow(1, t.appearance) : undefined,
+              boxShadow: shadow(1, t.appearance),
               pointerEvents: 'none',
             },
             marker,
@@ -150,10 +150,10 @@ export function Segmented<T extends string>({
               borderRadius: radius.pill,
               justifyContent: 'center',
               backgroundColor: selected ? (sliding ? 'transparent' : raised) : hovered ? t.c.surface : 'transparent',
-              boxShadow: selected && !sliding && phone ? shadow(1, t.appearance) : undefined,
+              boxShadow: selected && !sliding ? shadow(1, t.appearance) : undefined,
             })}
           >
-            <Text variant="footnote" weight={selected ? '600' : '500'} tone={selected && !phone ? 'onAccent' : 'primary'} lang={s.lang}>
+            <Text variant="footnote" weight={selected ? '600' : '500'} tone="primary" lang={s.lang}>
               {s.label}
             </Text>
           </Press>

@@ -44,7 +44,7 @@ export interface ColorRoles {
   selectionFill: string;
   /**
    * The one accent, Almodeer orange (decision D13): the fill of the one main action and the marker
-   * of where you are (the current page, tab and segment). Its label is always `onAccent`.
+   * of where you are (the current page and tab). Its label is always `onAccent`.
    */
   accent: string;
   /** The accent while hovered or pressed. */

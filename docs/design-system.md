@@ -27,7 +27,7 @@ Read on 5 December 2026: the Human Interface Guidelines (foundations, materials,
 1. **One thing per screen.** Every screen passes the review in section 12 before it ships. The one thing is the ink spotlight card where a screen has a next step.
 2. **Content is solid, controls float.** If something is not a control, it is not glass. Content sits on solid cards; navigation floats on glass above a softly lit canvas.
 3. **Light behind, never on.** Colour and light live in the canvas behind the interface (section 6.4), never behind text that has to be read.
-4. **Orange is the one accent.** Almodeer orange marks the one main action and where you are: the current page in the sidebar and the rail, the current tab and the chosen segment. Labels on orange are ink, never white. Deputy is recognised by its orange stone, its name and its glow edge, which nothing else carries; on the canvas, orange light sits only where Deputy lives. Links and focus are blue, and status uses small coloured stones always next to a word.
+4. **Orange is the one accent.** Almodeer orange marks the one main action and where you are: the current page in the sidebar and the rail, and the current tab. A segmented control stays neutral, its chosen segment raised, as the phone's own control is. Labels on orange are ink, never white. Deputy is recognised by its orange stone, its name and its glow edge, which nothing else carries; on the canvas, orange light sits only where Deputy lives. Links and focus are blue, and status uses small coloured stones always next to a word.
 5. **Strong type, quiet chrome.** Hierarchy comes from size, weight and space. Page titles use the display style in Inter.
 6. **Colour tells things apart, never status.** Projects and parties carry identity colours (section 3.5); status keeps its stones and words.
 7. **Every state is designed.** Empty, loading, partial, error, offline, success, disabled, long text and right-to-left (section 9).
@@ -69,7 +69,7 @@ Dark appearance expresses depth with lighter surfaces: `bg` (#000000), then `sur
 
 | Token | Value | Use |
 |---|---|---|
-| `accent` | #FF5F1A light, #FF7A3D dark | The one accent (decision D13): the fill of the one main action, and the marker of where you are (the current page in the sidebar and the rail, the current tab, the chosen segment). Fills only, never text |
+| `accent` | #FF5F1A light, #FF7A3D dark | The one accent (decision D13): the fill of the one main action, and the marker of where you are (the current page in the sidebar and the rail, the current tab). Fills only, never text; on the phone's glass bars, orange text and icons use `accentInk` |
 | `accent-hover` | #F25415 light, #FF8F5C dark | The accent while hovered or pressed |
 | `on-accent` | #1D1D1F in both | The label and icon on the accent. Ink on #FF5F1A measures 5.53:1 and on #FF7A3D 6.49:1; on the hover shades 4.85:1 and 7.48:1. White on #FF5F1A measures 3.04:1, which fails, so labels on orange are never white |
 | `deputy` | #FF5F1A | Deputy's mark, button fill and glow edge. Fills only, never text |
