@@ -653,12 +653,13 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   await expect(page.getByText(SHARE_QUOTE)).toHaveCount(0);
   await expect(page.getByText(FEE_QUOTE)).toHaveCount(0);
 
-  // The accepted milestone is still open in the plan: that is the project manager's next step now.
+  // The accepted milestone is still open in the plan, past its date and Layla's: the next step opens it (UX-10).
   await switchTo(page, 'layla', '/overview');
-  await page.getByRole('button', { name: `Mark ${M2} as done` }).click();
+  await expect(page.getByTestId('next-step')).toContainText(M2);
+  await page.getByRole('button', { name: 'Open the task' }).click();
   await markTaskDone(page.getByRole('dialog', { name: M2 }));
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: `Mark ${M2} as done` })).toHaveCount(0);
+  await expect(page.getByTestId('next-step')).not.toContainText(M2);
 });
 
 test('the project manager records the payment; the co-manager reads it', async ({ page }) => {

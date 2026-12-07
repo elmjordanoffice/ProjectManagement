@@ -75,9 +75,9 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await expect(page.getByText('Read the documents again to use your answers.')).toBeVisible();
   await expect(page.getByText(/Answered on/)).toBeVisible();
 
-  // The overview now points at the facts still waiting.
+  // The overview now lists the facts still waiting for a decision.
   await page.goto('/overview');
-  await expect(page.getByText('30 facts from the documents are waiting for you.')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Waiting for your decision' }).getByText('30 facts to review', { exact: true })).toBeVisible();
 
   // Each document is one compact row: its pages and passages, the facts confirmed from it, and when it was read (UX-65).
   await page.goto('/documents');

@@ -264,7 +264,8 @@ for (const locale of ['en', 'ar'] as const) {
         await page.getByRole('button', { name: en ? 'How Deputy works' : 'كيف يعمل النائب' }).click();
         await check(page);
         await page.getByRole('button', { name: en ? 'Close Deputy' : 'إغلاق النائب' }).click();
-        await page.getByRole('button', { name: en ? /^Fix now: / : /^المعالجة الآن: / }).first().click();
+        // The journeys before these filled every gap Almodeer's checks find, so the point to answer is Deputy's.
+        await page.getByRole('button', { name: new RegExp(`^${MESSAGES[locale].secondOpinion.adjust}: `) }).first().click();
         await expect(page.getByRole('dialog').getByRole('textbox')).toBeVisible();
         await check(page);
         await page.keyboard.press('Escape');
