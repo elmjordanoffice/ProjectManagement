@@ -96,7 +96,10 @@ const region = (page: Page, name: string) => page.getByRole('region', { name, ex
 /** Signs out whoever is signed in on this page, then signs someone else in. */
 async function switchTo(page: Page, who: keyof typeof USERS, path: string | null) {
   await page.context().clearCookies();
-  await signInAs(page, USERS[who].email, path);
+  await signInAs(page, USERS[who].email, null);
+  // The app keeps the language on the account, and an earlier look in Arabic may have left it there.
+  await setLanguage(page.request, 'en');
+  if (path !== null) await page.goto(path);
 }
 
 /** The app keeps the language on the account: after a look in Arabic, the journeys read in English again. */
