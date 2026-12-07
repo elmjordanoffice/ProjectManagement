@@ -1,6 +1,6 @@
 # The owner's second additions and the interface redesign (design note)
 
-Status: **proposed, 7 December 2026.** Nothing here is built. It waits for the owner's answers to the decisions in section 3 and for the go-ahead, since step 3b is on hold until the owner says go.
+Status: **decided, 7 December 2026.** The owner answered the fourteen decisions in section 3 the same day. Nothing here is built yet; building waits for the owner's go-ahead, since step 3b is on hold until the owner says go.
 
 The owner sent two requests on 7 December 2026:
 
@@ -24,7 +24,7 @@ Of the 80 or so points in the request, about a quarter are built, a quarter are 
 | 5. Project conversation | Deputy drafting progress from task comments, the pattern to reuse | Turning text into register entries (3b) | Everything else: channel, direct messages, threads, reactions, pins, announcements, previews, search |
 | 6. Knowledge and lessons | — | The lessons register and lessons proposed when a risk happens or a decision plays out (3b) | Lessons for the whole organisation, cost or saving, tags, how-to notes, glossary, contacts, recurring client questions, templates, questions answered with sources |
 | 7. Project archive | The Documents page (sources, outgoing, sent), document kinds and replaced versions, access by role and party | Reports (3c) and minutes (3e) joining it | One archive of every file, folders and tags, one lifecycle of statuses, preview, the closure package, read-only archived projects |
-| 8. Also | Roles and permissions with a guest role; plan approvals with fingerprints; the schedule baseline; import from Excel and Microsoft Project; one search palette across tasks, commitments, plans, passages and people | Budget lines and change requests (3b); decisions and lessons in search (3b); the sponsor's short list (3c); the portfolio view (Phase 5) | Time logging; Jira import; project templates; bug tracking; one Today across all projects; project creation (designed as UX-42, after 3e) |
+| 8. Also | Roles and permissions with a guest role; plan approvals with fingerprints; the schedule baseline; import from Excel and Microsoft Project; one search palette across tasks, commitments, plans, passages and people | Budget lines and change requests (3b); decisions and lessons in search (3b); the sponsor's short list (3c); the portfolio view (Phase 5) | Time logging (not needed, D1); Jira import; project templates; bug tracking; one Today across all projects; project creation (designed as UX-42, after 3e) |
 
 ## 2. How each addition fits what is built
 
@@ -41,7 +41,7 @@ The rule throughout: one record, one page, extended. Nothing gets a second versi
 
 ## 3. Decisions for the owner
 
-Each item conflicts with an earlier owner decision or a rule of the brief, or needs the owner's choice. Each has a recommendation.
+Each item conflicts with an earlier owner decision or a rule of the brief, or needs the owner's choice. Each had a recommendation; the owner's answers of 7 December 2026 follow the table.
 
 | # | Question | Why it needs the owner | Recommendation |
 |---|---|---|---|
@@ -57,8 +57,15 @@ Each item conflicts with an earlier owner decision or a rule of the brief, or ne
 | D10 | Words | No jargon in the interface (`prd.md` §5); E21 chose "Commitments" | Interface words: "Step by step" (waterfall), "Sprints" (agile), "Mixed" (hybrid). "Stuck" for impediment. Roles: "Product owner", "Team lead", "Team". Keep "Commitments", which the owner's text calls promises |
 | D11 | A client as product owner, or the client accepting stories | Client and vendor representatives never see the plan (`prd.md` §3.2) | The product owner is on our side. The client accepts at milestone or release level through 3a's acceptance, which the client already sees |
 | D12 | The sponsor's view under agile | The status rule reads the Schedule (E9, E25) | The sponsor's screen stays the same. For agile work, progress comes from the release's done points against time, mapped to the same rings and the same finish date |
-| D13 | One accent colour, and real glass | The brand red #C42532 is still waiting for approval; native glass needs the store apps | Approve #C42532 as the single accent. The web keeps today's glass. The iPhone app uses the system glass when the store gate is built |
+| D13 | One accent colour, and real glass | Native glass needs the store apps; the brand's accent is orange, which the design system reserves for Deputy | The web keeps today's glass, and the iPhone app uses the system glass when the store gate is built. The accent: see the correction below |
 | D14 | Direct messages | People prompts are private by database rule (`prd.md` §3.3) | Direct messages are readable by their two people only, enforced by the database and tested; no administrator reads them |
+
+**The owner's answers (7 December 2026).** Ten recommendations are approved as written (D2, D4 to D10, D12, D14). Three are decided differently, and one (D13) needs a correction:
+
+- **D1, time logging: not needed.** Almodeer logs no time. E8 stands unchanged: no per-person timesheets, and costs by role or line.
+- **D3, a shared channel with a client or vendor: anyone on the project may post there if the project manager allows it.** The project manager opens the channel and chooses who on our side may post in it: only the managers, or everyone on the project. The project manager's permission is the approval that principle 2 asks for, given once for the channel rather than per message. Guests still never see the team channel.
+- **D13, correction.** The recommendation the owner approved named #C42532 as the brand colour. That was wrong: #C42532 is the darker red proposed for red text on light grounds (`design-system.md` section 3.3), still an open approval of its own. The brand's own accent is Almodeer orange, #FF5F1A (`brand/tokens.css`). Making it the single accent, for the one main action and the current place, means Deputy is no longer the only orange thing on screen (design-system principle 4), so Deputy would be told apart by its stone mark and its name. This point goes back to the owner: orange as the accent, or the main action stays ink with orange for Deputy alone.
+- **D11, the client in agile work: the project manager chooses, per project, whether there is a client in it.** With a client, the client's representative can be the product owner and accept stories and releases, and sees the backlog items shared with their party, as with every other shared item. Without one, the product owner is on our side and the client accepts at milestone or release level through step 3a's acceptance. Section 3.2 of `prd.md` gains this exception when step 3f is designed.
 
 ## 4. Where each piece goes
 
@@ -68,7 +75,7 @@ The order respects two rules: step 3a's gate comes first (28 review points, `doc
 |---|---|---|
 | 1 | **3a gate** | The 28 review points, then the gate |
 | 2 | **R. Redesign** (no feature change) | The design foundations in section 5, then every existing screen redesigned against its question; the shared charts (`packages/charts`), brought forward from 3c; the phone shell with the spaces' tab bar |
-| 3 | **3b. Spaces and registers**, extended | As designed, plus: the task page (section 2), the rhythm engine's core and the inbox, "now and next" in every space, review dates on risks and assumptions, lessons with cost, tags and organisation scope, budget lines with optional time logging (D1), and one Today across a person's projects |
+| 3 | **3b. Spaces and registers**, extended | As designed, plus: the task page (section 2), the rhythm engine's core and the inbox, "now and next" in every space, review dates on risks and assumptions, lessons with cost, tags and organisation scope, budget lines, and one Today across a person's projects |
 | 4 | **3c. Reports and the sponsor**, extended | As designed, plus the weekly report prepared the day before, and the portfolio list worst first for anyone who sees several projects |
 | 5 | **3d. Meetings** and **3e. Minutes** | As designed, plus follow-ups prepared after the minutes |
 | 6 | **3f. Delivery approach and agile** (new) | Project creation with templates and the suggested approach (UX-42, brought forward); hybrid; backlog, stories, bugs and epics; sprints, releases tied to milestones; Scrum or Kanban; the board's columns and WIP limits; stand-up; sprint review; retrospective; agile charts; converting between approaches; Jira import; the Scrum moments of the rhythm |
@@ -115,7 +122,7 @@ Full tables (the responsibility matrix, the registers) stay available, always on
 - **Grid.** A 4-point base and an 8-point rhythm. Every element aligns to the grid; spacing comes only from the scale in the tokens.
 - **Shape.** Continuous (squircle) corners at the radii of the tokens, the same radius for the same kind of element everywhere.
 - **Type.** The current faces and scale (`design-system.md` §4.1): the system font for Latin text, provided by each platform and never shipped by the app; Inter for display text; IBM Plex Sans Arabic for Arabic, bundled.
-- **Colour.** Neutrals for content, the two attention colours with their words, and one accent, the brand colour (D13), for the one main action and the current place.
+- **Colour.** Neutrals for content, the two attention colours with their words, and one accent for the one main action and the current place: Almodeer orange, or ink with orange kept for Deputy, as the owner decides (D13).
 - **Glass.** Navigation and controls float above the content as glass: the tab bar, toolbars, sheets, floating buttons and Deputy. Content underneath stays solid and readable. Glass never sits behind body text.
 - **Shadows.** Three elevation levels, soft and layered, used only to show that something sits above something else.
 - **Motion.** Springs, not fixed curves. Things move from where they came from to where they go: a card opens into its page, a ring fills, a marker slides along its track, a sheet rises from its button. Reduced motion replaces movement with a short fade.
@@ -134,4 +141,4 @@ Full tables (the responsibility matrix, the registers) stay available, always on
 
 - This is a large body of work: the redesign and steps 3f to 3h roughly double what remains of Phase 3. Each step is gated, so the owner sees and can redirect each one.
 - Voice, Teams and email depend on outside services and the customer's consent (D4, D8, D9).
-- Time logging, scans, the shared channel, "Ask" and stand-up reminders wait on decisions D1 to D6.
+- The owner's answers fix the scope: no time logging; scans are stored and previewed, not read; a shared channel's posting is the project manager's choice; the client's part in agile work is chosen per project.

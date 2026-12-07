@@ -109,6 +109,25 @@ The additions say they win where they disagree with the brief, and ask to be tol
 7. **Lessons and benefits.** The brief puts lessons learned and benefits tracking after go-live in Phase 5; the additions list a lessons register and a benefits tracker among the registers. Both registers are built now, in step 3b. Measuring benefits after go-live stays in Phase 5.
 8. **Vocabulary.** The additions say "promises". The interface keeps "Commitments" (E21).
 
+### 2.4 Owner decisions on the second additions (7 December 2026)
+
+The owner's second additions (delivery approach, agile work, the project's rhythm, the task page, the project conversation, knowledge, the archive and the rest) and the interface redesign are mapped and placed in `docs/second-additions.md`. The owner answered its fourteen decisions on 7 December 2026:
+
+1. **No time logging.** E8 stands: no per-person timesheets.
+2. **Scans** are stored and previewed, never read into facts. Text recognition for search only may come later, after an evaluation.
+3. **A shared channel with a client or vendor** is opened by the project manager, who chooses whether only the managers or everyone on the project may post in it. That permission is the approval principle 2 asks for. Principle 2 is narrowed accordingly.
+4. **The Teams channel link** comes in Phase 5; until then each channel links to Teams.
+5. **"Ask"** answers only from passages and records it can cite, shows its sources, and says when nothing supports an answer.
+6. **Stand-up reminders** go privately to each person; the summary shows how many answers are still to come, never who.
+7. **Closing the loop** is prepared and done with one tap by a person; nothing acts on its own until Deputy's authority setting (Phase 5).
+8. **Reminders** arrive in an in-app inbox now, by push with the store apps, by email in Phase 5.
+9. **Voice notes** are recordings now, with a consent notice; spoken stand-ups and transcripts follow the step 3e speech evaluation.
+10. **Words:** "Step by step" (waterfall), "Sprints" (agile), "Mixed" (hybrid), "Stuck" (impediment), "Product owner", "Team lead", "Team"; "Commitments" stays.
+11. **The client in agile work** is the project manager's choice per project. With a client, the client's representative can be the product owner, accept stories and releases, and see the backlog items shared with their party; section 3.2 gains this exception when step 3f is designed.
+12. **The sponsor's view** stays the same under agile work, reading the release's progress against time.
+13. **One accent colour, and real glass.** Real system glass comes with the native iPhone app. The accent is the brand's own accent colour, Almodeer orange #FF5F1A (`brand/tokens.css`). Correction: the recommendation the owner approved named #C42532, which is the darker red proposed for red text on light grounds (`design-system.md` section 3.3), not the brand colour. Using orange as the single accent changes design-system principle 4 ("Orange means Deputy"), so this one point goes back to the owner with the redesign.
+14. **Direct messages** are readable by their two people only, enforced by the database.
+
 ## 3. Who uses it
 
 ### 3.1 Roles
