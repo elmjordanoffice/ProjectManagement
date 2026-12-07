@@ -1,5 +1,5 @@
 /**
- * Project settings and account settings (UX-59, migration 0017): the project's details are the
+ * Project settings and account settings (UX-59, migration 0018): the project's details are the
  * project manager's alone, enforced by the database; the working days stay with the manager and
  * co-manager; Deputy's authority is read, never set; a person changes the name on their own account.
  */

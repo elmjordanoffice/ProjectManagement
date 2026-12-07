@@ -1,5 +1,5 @@
 /**
- * A task's activity and deleting tasks in one change (migration 0016): who reads and writes the
+ * A task's activity and deleting tasks in one change (migration 0017): who reads and writes the
  * people a comment names, who sees the files on comments, and what deleting tasks keeps so the
  * person who deleted them can put them back.
  */
