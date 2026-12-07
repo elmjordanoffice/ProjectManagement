@@ -283,11 +283,11 @@ function Timeline({ page }: { page: ManagerPage }) {
     steps.push(page.approvedOn ? interpolate(o.approved, { date: fullDay(t.locale, page.approvedOn) }) : o.draft);
     if (page.sentOn) steps.push(interpolate(o.sent, { date: fullDay(t.locale, page.sentOn) }));
     if (invoiceOn) steps.push(interpolate(o.invoice, { date: fullDay(t.locale, invoiceOn) }));
-    if (dueOn) steps.push(interpolate(o.due, { date: fullDay(t.locale, dueOn) }));
+    if (dueOn) steps.push(interpolate(page.dueNonWorking ? o.dueNonWorking : o.due, { date: fullDay(t.locale, dueOn) }));
     if (paidOn) steps.push(interpolate(o.paid, { date: fullDay(t.locale, paidOn) }));
   }
   return (
-    <View role="list" style={{ gap: space[2] }}>
+    <View role="list" aria-label={t.m.outgoing.status} style={{ gap: space[2] }}>
       {steps.map((s, i) => (
         <View key={s} role="listitem" style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
           <View aria-hidden style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: i === steps.length - 1 ? t.c.ink : t.c.controlLine }} />

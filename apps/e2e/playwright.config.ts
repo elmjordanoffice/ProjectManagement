@@ -54,7 +54,13 @@ export default defineConfig({
     },
   },
   projects: [
-    { name: 'journeys', testMatch: /(journeys|reading|plan|startup|commitments|terms)\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    { name: 'journeys', testMatch: /(journeys|reading|plan|startup|commitments)\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    // The contract's journeys build on the reading and the approved plans that the journeys above walk
+    // through from the demo as seeded. Files in a project run in name order, which would put living
+    // before plan, reading and startup, so it is a second project of the same name: projects run in
+    // the order listed, and --project=journeys runs both. A project dependency would not do: it runs
+    // in full whatever file is asked for, and one failure in it skips every project after it.
+    { name: 'journeys', testMatch: /living\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     // Axe measures the settled page: entrance animations fade cards in, and text caught mid-fade reads as low contrast.
     { name: 'accessibility', testMatch: /accessibility\.spec\.ts/, use: { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },

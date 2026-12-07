@@ -39,7 +39,7 @@ Both gates are checked on the seeded Qamar patient portal contract. Today is pin
    - Layla records the solution design as delivered on 10 March 2027. The review ends on Wednesday 24 March 2027.
    - Salma accepts it in the app.
    - On Layla's next visit, Payment request 1 is composed. It shows SAR 960,000.00: 20% (clause 8.2) of the SAR 4,800,000.00 fee, excluding VAT (clause 8.1), with both quotes.
-   - Layla approves it, downloads it in Word and PDF, in English and Arabic, and marks it sent. She records that Qamar received the invoice on 10 March 2027. The payment is due on Saturday 24 April 2027, flagged as not a working day.
+   - Layla approves it, downloads it in Word and PDF, in English and Arabic, and marks it sent. They record that Qamar received the invoice on 10 March 2027. The payment is due on Saturday 24 April 2027, flagged as not a working day.
    - Counting a delivery as accepted because the client stayed silent is the project manager's act. It needs clause 7.3 cited and a date after the review ended. A server test proves both.
 6. **Nothing leaves without approval.** Export, copy and "Mark as sent" are refused unless the latest approval matches the document exactly. The database computes the amount again at approval and refuses a mismatch.
 7. **What Deputy did** lists every Deputy job, the Phase 1 and Phase 2 jobs included. It holds no prompt, quote or contract text.
@@ -250,7 +250,7 @@ This adds nothing to the reading. The demo still has 33 facts, 4 issues and 3 qu
 
 ### 4.6 The demo's dates
 
-All dates use the project calendar: Sunday to Thursday, no holidays entered. They are the dates as they stand after journey J1 (section 15).
+All dates use the project calendar: Sunday to Thursday, no holidays entered. They are the dates journey J1 shows while the reading's two issues about the release dates and the reporting rhythms are open (section 15).
 
 | Clause | What, and who owes it | Rule confirmed | Date | Where |
 |---|---|---|---|---|
@@ -315,7 +315,7 @@ The task sheet of a milestone owed to a party gains **Delivery and acceptance**.
 
    Code computes **Review ends**. For the demo that is Wednesday 24 March 2027.
 2. **Asking the client in the app.** The project manager can tap **"Ask Qamar to answer in Almodeer"**. Until then, the client sees nothing.
-3. **The client answers.** Salma Rahman sees it under **Waiting for your answer** on her Overview. She taps **Accept** or **List defects**, with a note. Her answer is recorded through a database function that checks that she represents the party the milestone is owed to. It records only her answer. It changes nothing in the plan and creates no document.
+3. **The client answers.** Salma Rahman sees it under **Waiting for your answer** on their Overview. They tap **Accept** or **List defects**, with a note. Their answer is recorded through a database function that checks that they represent the party the milestone is owed to. It records only their answer. It changes nothing in the plan and creates no document.
 4. **Answers received outside the app.** The manager or co-manager can record an acceptance with its evidence (a letter, an email, a signed form, minutes or other), or defects with a note. When the work is delivered again, the new delivery date replaces the old one, and the audit keeps the history.
 5. **Counting a delivery as accepted.** Once the review has ended with no answer, the project manager sees "Qamar did not answer by 24 March 2027. Clause 7.3: 'the deliverable is deemed accepted'." **Record it** asks for the date, which must be after the review ended and no later than today. It needs the rule to link clause 7.3. Code never records it alone, and never picks the day.
 
@@ -692,17 +692,17 @@ There are no thresholds that Almodeer chose. Every date comes from a clause, a s
 
 The clause references in the plan's task notes were already corrected. The hosting question is not seeded as decided, because the reading's open question asks whether Qamar has approved Bayan Hosting in writing.
 
-**Journeys** (gate 3a in `apps/e2e/tests/terms.spec.ts`, in the journeys project; files there run in name order, so it runs after the reading and the plan set it builds on):
+**Journeys** (gate 3a in `apps/e2e/tests/living.spec.ts`. Files in a Playwright project run in name order, which would put it before the reading and the plan set it builds on, so it is a second project also named journeys, listed after the first; `--project=journeys` runs both, in that order):
 
 | Journey | Gate | What it proves |
 |---|---|---|
-| J1, contract dates | 3a | Layla confirms the contract basics and each proposed rule, picks User acceptance testing for 5.3, adds 10.1 from the clause, and types the first dates for 6.2 and B.3. The release shows both dates; 5.3 shows 24 May 2027; 5.1, 5.2 and 4.2 sit under Earlier, and she marks 5.1 and 5.2 done; the breach notice is under When it happens and confidentiality under Always applies; the 11 March report is under Coming up. |
-| J2, acceptance to payment | 3a | Layla marks the design document done and records its delivery on m2 on 10 March; the review ends on 24 March. She asks Qamar to answer, and Salma accepts. Layla's next visit composes Payment request 1 for SAR 960,000.00; she approves it, downloads Word and PDF in both languages, and marks it sent with the invoice received on 10 March; it is due on Saturday 24 April 2027, flagged, and on the calendar. Salma sees it under Sent. |
-| J3, privacy for 3a | 3a | Hana confirms rules but sees no Approve, Mark as sent, Ask Qamar or Record it, and a direct call is refused. Yousef and Omar see no Contract dates. Rami sees no acceptance and no payment request. |
+| J1, contract dates | 3a | Layla confirms the contract basics and each proposed rule, picks User acceptance testing for 5.3, adds 10.1 from the clause, and types the first dates for 6.2 and B.3. The release shows both dates; 5.3 shows 24 May 2027; 5.1, 5.2 and 4.2 sit under Earlier, and Layla marks 5.1 and 5.2 done; the breach notice is under When it happens and confidentiality under Always applies; the 11 March report is under Coming up. The reading journey settled the two issues; J1 reopens them so the rules show both dates and the two rhythms notice, and ends by settling them again, so the release then shows 15 June 2027 alone. A later journey that needs an issue open, such as J5 or J7 in gate 3b, reopens it first. |
+| J2, acceptance to payment | 3a | Layla marks the design document done and records its delivery on m2 on 10 March; the review ends on 24 March. They ask Qamar to answer, and Salma accepts. Layla's next visit composes Payment request 1 for SAR 960,000.00; they approve it, downloads Word and PDF in both languages, and marks it sent with the invoice received on 10 March; it is due on Saturday 24 April 2027, flagged, and on the calendar. Salma sees it under Sent. |
+| J3, privacy for 3a | 3a | Hana changes a rule, stops one and confirms a new one in its place, records the kick-off's delivery and edits a draft request, but sees no Approve, Mark as sent, Ask Qamar, Record it or Keep off the calendar, and a direct call is refused. Layla counts the silent kick-off review as accepted, on a day they enter. Yousef and Omar see no Contract dates. Rami sees no acceptance and no payment request. |
 | J4, request to signed change | 3b | Hana records the training request; Deputy's fixture reads it as a change, quoting 2.3 and 2.4; the assessment date is 24 March 2027. Layla decides "change" with a reason, enters the three effects, approves, exports, marks sent, then signed. The pharmacy request reads as unclear and is logged as "Ask the client first"; the renewals request reads as in scope. |
 | J5, report on schedule | 3b | Layla schedules the progress report row, which joins the 6.2 rule. The two rhythms notice shows. The 11 March report is drafted with Deputy's summary; Hana edits it; Layla approves and marks it sent, shared with the team. Yousef sees it under For you, and Salma under Sent. |
-| J6, minutes to decisions and tasks | 3b | Layla prepares a brief for a sponsor meeting today, picks the attendees and types the notes. The minutes have one decision and two actions; the action whose note gives 14 March 2027 has that due date, the other has none. She approves with one action as a task. The decision is in the log, the task is in the plan, and Omar sees the minutes. |
-| J7, options and looking back | 3b | Layla records how the seeded decision turned out. She decides the two rhythms from the three code options. She records the hosting decision, asks Deputy for options (three, with consequences, and the question about written approval) and decides. Yousef, who is involved, sees it; Rami does not. A will-miss check-in becomes a slip decision. |
+| J6, minutes to decisions and tasks | 3b | Layla prepares a brief for a sponsor meeting today, picks the attendees and types the notes. The minutes have one decision and two actions; the action whose note gives 14 March 2027 has that due date, the other has none. They approve with one action as a task. The decision is in the log, the task is in the plan, and Omar sees the minutes. |
+| J7, options and looking back | 3b | Layla records how the seeded decision turned out. They decide the two rhythms from the three code options. They record the hosting decision, asks Deputy for options (three, with consequences, and the question about written approval) and decides. Yousef, who is involved, sees it; Rami does not. A will-miss check-in becomes a slip decision. |
 | J8, memory | 3b | "Annex" finds the passages and the issue for Layla. An Arabic decision is found with «الاشعار», typed without the hamza, and «الاستضافه». Yousef finds no issues and no change requests; Rami finds no decisions. |
 | J9, privacy for 3b | 3b | Hana sees no Decide, Approve or Mark as sent, and direct calls are refused. Salma and Rami see no Decisions page and no requests; their calls return nothing. Salma reads the sent change request without clause text. |
 

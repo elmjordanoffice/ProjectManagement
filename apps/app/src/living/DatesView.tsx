@@ -54,7 +54,7 @@ import { PaymentEventSheet } from './PaymentEventSheet';
 import { IssueNotice } from './IssueNotice';
 import { EditRuleSheet, FactRuleSheet } from './RuleSheet';
 import { markTarget } from './rules';
-import { calendarLine, fullDay, monthWords, rowTitle, rowWhen, sourceWords } from './words';
+import { calendarLine, fullDay, monthWords, reminderWords, rowTitle, rowWhen, sourceWords } from './words';
 
 type Open =
   | { kind: 'fact'; factId: string; label: string; ruleId?: string; version?: number; issueIds?: readonly string[] }
@@ -216,15 +216,6 @@ function Rows({ group, data, noticeOn, onOpen }: { group: CalendarGroup; data: D
   );
 }
 
-function reminderWords(t: ReturnType<typeof useTheme>, row: CalendarRowView): { text: string; late?: boolean } | null {
-  const o = row.occurrence;
-  if (!o || o.mark) return null;
-  if (o.state === 'earlier') return { text: t.m.dates.noReminder };
-  if (o.state === 'passed') return { text: t.m.dates.passed, late: true };
-  if (o.remindFrom && row.rule && row.rule.remindDays > 0) return { text: interpolate(t.m.dates.reminderFrom, { date: fullDay(t.locale, o.remindFrom) }) };
-  return null;
-}
-
 function DateRow({ row, data, issueNotice, onOpen }: { row: CalendarRowView; data: DatesData; issueNotice: boolean; onOpen: (o: Open) => void }) {
   const t = useTheme();
   const router = useRouter();
@@ -237,7 +228,7 @@ function DateRow({ row, data, issueNotice, onOpen }: { row: CalendarRowView; dat
   const title = rowTitle(t.m, row);
   const o = row.occurrence;
   const tasks = useMemo(() => new Map(row.planTask ? [[row.planTask.id, row.planTask.name]] : []), [row.planTask]);
-  const reminder = reminderWords(t, row);
+  const reminder = reminderWords(t.locale, t.m, row);
   const version = row.rule ? data.versions[row.rule.id] : undefined;
   const pm = data.isProjectManager;
 

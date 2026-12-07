@@ -25,7 +25,7 @@ import {
   WidthType,
 } from 'docx';
 import { chromium, type Browser } from 'playwright-core';
-import { messages, type Locale } from '@almodeer/i18n';
+import { ISOLATE_END, ISOLATE_START, messages, type Locale } from '@almodeer/i18n';
 
 export type ExportBlock =
   | { type: 'paragraph'; text: string; sources: string | null }
@@ -53,13 +53,35 @@ export const WIDE_TABLE = 8;
 const STRONG_RTL = /[֐-ࣿיִ-﷿ﹰ-﻿]/;
 const STRONG_LTR = /[A-Za-zÀ-ɏ]/;
 
-/** The direction of a piece of text: that of its first letter, or the document's when it has none. */
+/**
+ * The direction of a piece of text: that of its first letter, or the document's when it has none.
+ * Letters inside an isolated part, such as a quote in the other language, do not count, as in the
+ * Unicode bidirectional algorithm: an Arabic line that quotes an English clause stays an Arabic line.
+ */
 export function textDirection(text: string, fallback: 'ltr' | 'rtl'): 'ltr' | 'rtl' {
+  let depth = 0;
   for (const ch of text) {
-    if (STRONG_RTL.test(ch)) return 'rtl';
-    if (STRONG_LTR.test(ch)) return 'ltr';
+    if (ch === ISOLATE_START) depth++;
+    else if (ch === ISOLATE_END) depth = Math.max(0, depth - 1);
+    else if (depth === 0 && STRONG_RTL.test(ch)) return 'rtl';
+    else if (depth === 0 && STRONG_LTR.test(ch)) return 'ltr';
   }
   return fallback;
+}
+
+const ISOLATED = new RegExp(`${ISOLATE_START}([^${ISOLATE_START}${ISOLATE_END}]*)${ISOLATE_END}`, 'g');
+
+/** A text cut where an isolated part starts and ends, the marks left out. */
+export function isolatedParts(text: string): { text: string; isolated: boolean }[] {
+  const parts: { text: string; isolated: boolean }[] = [];
+  let at = 0;
+  for (const found of text.matchAll(ISOLATED)) {
+    if (found.index > at) parts.push({ text: text.slice(at, found.index), isolated: false });
+    if (found[1]) parts.push({ text: found[1], isolated: true });
+    at = found.index + found[0].length;
+  }
+  if (at < text.length || parts.length === 0) parts.push({ text: text.slice(at), isolated: false });
+  return parts;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -85,14 +107,19 @@ function run(text: string, rtl: boolean, opts: { bold?: boolean; color?: string;
   });
 }
 
+/**
+ * A paragraph in its own direction. Word sets direction run by run, so an isolated part, such as an
+ * English quote in an Arabic paragraph, is a run of its own in its own direction, which keeps its
+ * numbers and stops in order.
+ */
 function para(text: string, base: 'ltr' | 'rtl', opts: { bold?: boolean; color?: string; size?: number; heading?: (typeof HeadingLevel)[keyof typeof HeadingLevel]; bullet?: boolean; before?: number; after?: number } = {}) {
-  const rtl = textDirection(text, base) === 'rtl';
+  const dir = textDirection(text, base);
   return new Paragraph({
-    bidirectional: rtl,
+    bidirectional: dir === 'rtl',
     heading: opts.heading,
     bullet: opts.bullet ? { level: 0 } : undefined,
     spacing: { before: opts.before ?? 0, after: opts.after ?? 120 },
-    children: [run(text, rtl, opts)],
+    children: isolatedParts(text).map((part) => run(part.text, (part.isolated ? textDirection(part.text, dir) : dir) === 'rtl', opts)),
   });
 }
 
@@ -251,6 +278,7 @@ function fonts(): string {
   return fontFaces;
 }
 
+/** The page Chromium prints. An isolated part keeps its marks there: Chromium draws it in its own direction. */
 export function renderHtml(doc: ExportDoc): string {
   const base = doc.language === 'ar' ? 'rtl' : 'ltr';
   const sourceLabel = messages(doc.language).exports.source;

@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { formatMoneyMinor, interpolate, pluralise } from '@almodeer/i18n';
+import { formatMoneyMinor, interpolate, isolate, pluralise } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { Notice } from '../plans/Bits';
@@ -241,11 +241,12 @@ function ConfirmForm({ current, proposal, onDone, onClose, phone }: { current: C
             {c.noFee}
           </Text>
         ) : null}
+        {/* Each quote keeps its own direction, so an English sentence reads in order in the Arabic interface. */}
         <RadioGroup
           label={c.fee}
           value={fee}
           options={[
-            ...proposal.fees.map((f, i) => ({ value: String(i), label: moneyWords(t.locale, f.amount, f.currency), hint: `“${f.quote}” · ${where(f.clause, f.documentTitle)}` })),
+            ...proposal.fees.map((f, i) => ({ value: String(i), label: moneyWords(t.locale, f.amount, f.currency), hint: `“${isolate(f.quote)}” · ${where(f.clause, f.documentTitle)}` })),
             { value: NONE, label: c.feeNone },
           ]}
           onChange={setFee}
@@ -256,7 +257,7 @@ function ConfirmForm({ current, proposal, onDone, onClose, phone }: { current: C
           label={c.vat}
           value={vat}
           options={[
-            ...proposal.vat.map((v, i) => ({ value: String(i), label: c.vatBasis[v.basis], hint: `“${v.quote}” · ${where(v.clause, v.documentTitle)}` })),
+            ...proposal.vat.map((v, i) => ({ value: String(i), label: c.vatBasis[v.basis], hint: `“${isolate(v.quote)}” · ${where(v.clause, v.documentTitle)}` })),
             { value: NONE, label: c.vatNotStated },
           ]}
           onChange={setVat}

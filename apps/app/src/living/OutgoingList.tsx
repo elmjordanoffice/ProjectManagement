@@ -20,7 +20,7 @@ function rowLine(t: ReturnType<typeof useTheme>, r: OutgoingRow): string {
   // The title is the manager's to edit; the number is the one the document itself carries.
   const parts = [interpolate(t.m.outgoingDoc.paymentRequest, { number: formatNumber(t.locale, r.sequence) }), formatMoneyMinor(t.locale, r.amount.minor, r.amount.digits, r.amount.currency)];
   if (r.outcome === 'paid' && r.outcomeOn) parts.push(interpolate(o.paidOn, { date: fullDay(t.locale, r.outcomeOn) }));
-  else if (r.dueOn) parts.push(interpolate(o.dueBy, { date: fullDay(t.locale, r.dueOn) }));
+  else if (r.dueOn) parts.push(interpolate(r.dueNonWorking ? o.dueByNonWorking : o.dueBy, { date: fullDay(t.locale, r.dueOn) }));
   else if (r.sentOn) parts.push(interpolate(o.sentOn, { date: fullDay(t.locale, r.sentOn) }));
   return parts.join(' · ');
 }

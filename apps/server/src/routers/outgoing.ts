@@ -83,6 +83,9 @@ export const outgoingRouter = router({
    */
   list: orgProcedure.input(z.object({ projectId: z.uuid(), view: z.enum(['outgoing', 'sent']) })).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
+      // A due date on a day the project does not work is flagged in the list, never moved.
+      const calendar = await projectCalendar(tx, input.projectId);
+      const nonWorking = (dueOn: string | null) => dueOn !== null && !calendar.isWorkday(dueOn);
       if (input.view === 'sent') {
         return (await readShared(tx, input.projectId)).map((r) => ({
           id: r.id,
@@ -93,6 +96,7 @@ export const outgoingRouter = router({
           sentOn: r.sent_on as string | null,
           invoiceReceivedOn: r.invoice_received_on,
           dueOn: r.due_on,
+          dueNonWorking: nonWorking(r.due_on),
           outcome: r.outcome,
           outcomeOn: r.outcome_on,
           approvalMatches: true,
@@ -115,6 +119,7 @@ export const outgoingRouter = router({
         sentOn: r.sent_on,
         invoiceReceivedOn: r.invoice_received_on,
         dueOn: r.due_on,
+        dueNonWorking: nonWorking(r.due_on),
         outcome: r.outcome,
         outcomeOn: r.outcome_on,
         approvalMatches: approvalMatches(r),
@@ -152,13 +157,14 @@ export const outgoingRouter = router({
       if (row.project_id !== input.projectId) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       const facts = await currentFacts(tx, row.project_id);
       const now = await todayOf(tx, row.project_id, ctx.config.ALMODEER_TODAY);
+      const source = await sourceFor(tx, row, now);
       return {
         view: 'manager' as const,
         id: row.id,
         status: row.status,
         title: row.title,
         language: row.language,
-        doc: layoutOutgoing(await sourceFor(tx, row, now), input.language ?? row.language),
+        doc: layoutOutgoing(source, input.language ?? row.language),
         sources: sourceStates(row, facts),
         method: row.content.basis.method,
         note: row.content.note,
@@ -171,6 +177,7 @@ export const outgoingRouter = router({
         sequence: row.sequence,
         invoiceReceivedOn: row.invoice_received_on,
         dueOn: row.due_on,
+        dueNonWorking: source.dueNonWorking,
         outcome: row.outcome,
         outcomeOn: row.outcome_on,
       };

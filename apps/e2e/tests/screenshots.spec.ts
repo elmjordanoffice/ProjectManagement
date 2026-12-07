@@ -1,7 +1,23 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CHANGE_QUOTE, DEMO, USERS, confirmFacts, ensureReading, planTasks, prepareContractWork, prepareKickoff, preparePlanSet, presetLook, settleDocuments, signInAs, trpc } from './helpers';
+import {
+  CHANGE_QUOTE,
+  DEMO,
+  DESIGN_ACCEPTED,
+  USERS,
+  confirmFacts,
+  ensureReading,
+  prepareContractWork,
+  prepareKickoff,
+  preparePlanSet,
+  prepareWaitingDesign,
+  presetLook,
+  settleDocuments,
+  signInAs,
+  signatureRequest,
+  trpc,
+} from './helpers';
 
 /**
  * The screenshot matrix for the screen review (docs/design-system.md section 12): every screen at
@@ -17,11 +33,16 @@ import { CHANGE_QUOTE, DEMO, USERS, confirmFacts, ensureReading, planTasks, prep
  * The plan shots need the plan set in one state (SET below); `plans-empty` comes first and needs the
  * plans not yet drafted, so take it on a freshly seeded database, as a full run does.
  *
- * The contract's dates and money (gate 3a) are taken in English in light appearance and Arabic in
- * dark, with the contract set up as the journeys set it up (prepareContractWork in helpers.ts).
+ * The contract's dates and money (gate 3a) show the contract set up as the journeys set it up
+ * (prepareContractWork in helpers.ts), once for the run. Its payment requests are the two the demo's
+ * story allows by 10 March 2027: the solution design's, sent as in journey J2, and the signature's,
+ * which each shot that shows it puts in the state it needs, a draft or approved, before the app opens.
+ * The client's wait for an answer comes first among them: the solution design delivered and the client
+ * asked, as J2 has it before the client accepts (prepareWaitingDesign). Like `plans-empty`, it needs a
+ * freshly seeded database.
  */
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const OUT = process.env.SHOTS_DIR ?? path.join(root, 'docs/design-review/phase-2/after');
+const OUT = process.env.SHOTS_DIR ?? path.join(root, 'docs/design-review/phase-3a/after');
 const ONLY = process.env.SHOTS ? new Set(process.env.SHOTS.split(',').map((x) => x.trim())) : null;
 
 const SIZES = {
@@ -45,8 +66,6 @@ type Shot = {
   as?: keyof typeof USERS;
   prepare?: (request: APIRequestContext) => Promise<void>;
   ready: (page: Page, ar: boolean) => Promise<void>;
-  /** The looks it is taken in, when not all four. */
-  looks?: readonly (readonly ['en' | 'ar', 'light' | 'dark'])[];
 };
 
 const h1 = (page: Page, en: string, ar: string, isAr: boolean) => expect(page.getByRole('heading', { level: 1, name: isAr ? ar : en })).toBeVisible();
@@ -118,22 +137,22 @@ async function briefPath(request: APIRequestContext, ar: boolean): Promise<strin
   return `/overview/brief/${briefId}`;
 }
 
-/** Gate 3a's screens are reviewed in two looks: English in light appearance, Arabic in dark. */
-const GATE_3A = [
-  ['en', 'light'],
-  ['ar', 'dark'],
-] as const;
-
-/** The contract's dates and money in a state each of its screens can show, as the journeys leave it. */
-const contractWork = async (request: APIRequestContext) => {
-  await prepareContractWork(request);
+/** The contract's dates and money as the journeys leave them, set up once for every shot that shows them. */
+let contractWork: ReturnType<typeof prepareContractWork> | null = null;
+const preparedContract = (request: APIRequestContext) => (contractWork ??= prepareContractWork(request));
+const contract = async (request: APIRequestContext) => {
+  await preparedContract(request);
 };
-const documentPath = (state: 'draft' | 'approved' | 'sent') => async (request: APIRequestContext) => `/documents/outgoing/${(await prepareContractWork(request)).documents[state]}`;
+/** A path opened once the signature's payment request is in the state the shot shows. */
+const withSignatureRequest = (state: 'draft' | 'approved', path: (id: string) => string) => async (request: APIRequestContext) => {
+  await preparedContract(request);
+  return path(await signatureRequest(request, state));
+};
+const sentRequestPath = async (request: APIRequestContext) => `/documents/outgoing/${(await preparedContract(request)).sent}`;
 
-async function datesReady(page: Page, ar: boolean, group?: { en: string; ar: string }) {
+async function datesReady(page: Page, ar: boolean) {
   await h1(page, 'Commitments', 'الالتزامات', ar);
   await expect(page.getByRole('region', { name: ar ? 'المواعيد القادمة' : 'Coming up', exact: true })).toBeVisible();
-  if (group) await scrollToTop(page, page.getByRole('region', { name: ar ? group.ar : group.en, exact: true }));
 }
 
 /** Opens a task's panel from the plan: a phone's outline rows open it, wider screens have an open button in the row. */
@@ -144,214 +163,93 @@ async function openTaskPanel(page: Page, ar: boolean, task: string) {
   await expect(page.getByRole('dialog', { name: task })).toBeVisible();
 }
 
-/** The milestone owed to the client that the thank-you shot delivers; nothing else in the tests delivers it. */
-const THANKS_TASK = 'Hand over and close the project';
+const REPORT = 'Send the Client a written progress report';
 
-/**
- * A delivery waiting for the client representative's answer, for the thank-you shot. The shot lists
- * defects, so the next shot (or run) delivers the work again as a new round instead of needing a
- * milestone of its own each time.
- */
-async function waitingForThanks(request: APIRequestContext) {
-  await prepareContractWork(request);
-  const taskId = (await planTasks(request)).get(THANKS_TASK)!;
-  type Delivery = { id: string; version: number; status: string; shared: boolean };
-  const forTask = await trpc<{ rules: { id: string; clause: string | null }[]; delivery: Delivery | null }>(request, 'acceptance.forTask', { taskId }, 'query');
-  let d = forTask.delivery;
-  if (!d) {
-    const reviewRuleId = forTask.rules.find((r) => r.clause === '7.1')?.id ?? null;
-    const made = await trpc<{ id: string; version: number }>(request, 'acceptance.deliver', { taskId, deliveredOn: '2027-03-10', reviewRuleId, payFactId: null }, 'mutation');
-    d = { ...made, status: 'delivered', shared: false };
-  } else if (d.status === 'defects') {
-    // A new round is a new question to the client: it is not shared until the project manager asks again.
-    const again = await trpc<{ version: number }>(request, 'acceptance.deliverAgain', { id: d.id, version: d.version, deliveredOn: '2027-03-10' }, 'mutation');
-    d = { ...d, version: again.version, status: 'delivered', shared: false };
-  }
-  if (d.status !== 'delivered') throw new Error(`${THANKS_TASK} was answered with "${d.status}", so it can't wait for an answer again`);
-  if (!d.shared) await trpc(request, 'acceptance.share', { id: d.id, version: d.version }, 'mutation');
-}
-
-/** The gate 3a screens (docs/living-plans.md 4 to 7, 12.1). */
+/** The gate 3a screens (docs/living-plans.md 4 to 7, 12.1), as the project manager unless `as` says otherwise. */
 function contractShots(): Shot[] {
-  const dates = (name: string, group?: { en: string; ar: string }): Shot => ({
+  const shot = (name: string, path: Shot['path'], ready: Shot['ready'], as?: Shot['as'], prepare: Shot['prepare'] = contract): Shot => ({
     name,
     signedIn: true,
-    path: '/commitments?view=dates',
-    prepare: contractWork,
-    looks: GATE_3A,
-    ready: (p, ar) => datesReady(p, ar, group),
+    path,
+    as,
+    ...(typeof path === 'string' ? { prepare } : {}),
+    ready,
   });
   return [
-    dates('contract-dates'),
-    dates('contract-dates-later', { en: 'Later', ar: 'لاحقًا' }),
-    dates('contract-dates-earlier', { en: 'Earlier', ar: 'سابقًا' }),
-    dates('contract-dates-when', { en: 'When it happens', ar: 'عند وقوعه' }),
-    dates('contract-dates-always', { en: 'Always applies', ar: 'سارٍ دائمًا' }),
-    dates('contract-dates-needs', { en: 'Needs a date', ar: 'يحتاج إلى موعد' }),
-    {
-      name: 'rule-sheet',
-      signedIn: true,
-      path: '/commitments?view=dates',
-      prepare: contractWork,
-      looks: GATE_3A,
-      ready: async (p, ar) => {
-        await datesReady(p, ar);
-        await p.getByRole('button', { name: ar ? 'حدّد الموعد: Operations handbook' : 'Set the date: Operations handbook' }).click();
-        await expect(p.getByRole('dialog', { name: ar ? 'تحديد موعد «Operations handbook»' : 'Set the date for “Operations handbook”' })).toBeVisible();
-      },
-    },
-    {
-      name: 'clause-picker',
-      signedIn: true,
-      path: '/commitments?view=dates',
-      prepare: contractWork,
-      looks: GATE_3A,
-      ready: async (p, ar) => {
-        await datesReady(p, ar);
-        await p.getByRole('button', { name: ar ? 'أضف موعدًا من بند' : 'Add a date from a clause' }).click();
-        const picker = p.getByRole('dialog', { name: ar ? 'أضف موعدًا من بند' : 'Add a date from a clause' });
-        await picker.getByRole('textbox', { name: ar ? 'صفِّ برقم البند أو بكلمات منه' : 'Filter by clause number or words' }).fill('10.1');
-        await picker.getByRole('button', { name: ar ? /^البند 10\.1(?![.\d])/ : /^Clause 10\.1(?![.\d])/ }).click();
-        await expect(picker.getByRole('radio', { name: CHANGE_QUOTE })).toBeVisible();
-      },
-    },
-    {
-      name: 'about-contract',
-      signedIn: true,
-      path: '/commitments?view=dates',
-      prepare: contractWork,
-      looks: GATE_3A,
-      ready: async (p, ar) => {
-        await datesReady(p, ar);
-        await p.getByRole('button', { name: ar ? 'عن العقد' : 'About the contract', exact: true }).click();
-        await expect(p.getByRole('dialog', { name: ar ? 'عن العقد' : 'About the contract' })).toBeVisible();
-      },
-    },
-    {
-      name: 'acceptance-block',
-      signedIn: true,
-      path: '/plan',
-      prepare: contractWork,
-      looks: GATE_3A,
-      ready: async (p, ar) => {
-        const task = 'Release for user acceptance testing';
-        await openTaskPanel(p, ar, task);
-        await scrollToTop(p, p.getByRole('dialog', { name: task }).getByText(ar ? 'التسليم والقبول' : 'Delivery and acceptance'));
-      },
-    },
-    {
-      name: 'client-waiting',
-      signedIn: true,
-      as: 'salma',
-      path: '/overview',
-      prepare: contractWork,
-      looks: GATE_3A,
-      ready: async (p, ar) => {
+    shot(
+      'client-waiting-answer',
+      '/overview',
+      async (p, ar) => {
         await h1(p, 'Overview', 'نظرة عامة', ar);
-        await scrollToTop(p, p.getByRole('region', { name: ar ? 'بانتظار ردّك' : 'Waiting for your answer' }));
+        const waiting = p.getByRole('region', { name: ar ? 'بانتظار ردّك' : 'Waiting for your answer' });
+        await expect(waiting.getByRole('listitem').filter({ hasText: DESIGN_ACCEPTED })).toBeVisible();
+        await scrollToTop(p, waiting);
       },
-    },
-    {
-      name: 'outgoing-list',
-      signedIn: true,
-      path: '/documents?view=outgoing',
-      prepare: contractWork,
-      looks: GATE_3A,
-      ready: async (p, ar) => {
-        await h1(p, 'Documents', 'المستندات', ar);
-        await expect(p.getByRole('region', { name: ar ? 'المسودات' : 'Drafts' })).toBeVisible();
-      },
-    },
-    {
-      name: 'sent-list',
-      signedIn: true,
-      as: 'salma',
-      path: '/documents?view=sent',
-      prepare: contractWork,
-      looks: GATE_3A,
-      ready: async (p, ar) => {
+      'salma',
+      prepareWaitingDesign,
+    ),
+    shot('dates', '/commitments?view=dates', (p, ar) => datesReady(p, ar)),
+    shot('dates-rule-sheet', '/commitments?view=dates', async (p, ar) => {
+      await datesReady(p, ar);
+      await p.getByRole('button', { name: ar ? `إجراءات ${REPORT}` : `Actions for ${REPORT}` }).first().click();
+      await p.getByRole('menuitem', { name: ar ? 'عدّل القاعدة' : 'Change the rule' }).click();
+      await expect(p.getByRole('dialog', { name: ar ? `تعديل قاعدة «${REPORT}»` : `Change the rule for “${REPORT}”` })).toBeVisible();
+    }),
+    shot('dates-clause-rule', '/commitments?view=dates', async (p, ar) => {
+      await datesReady(p, ar);
+      await p.getByRole('button', { name: ar ? 'أضف موعدًا من بند' : 'Add a date from a clause' }).click();
+      const picker = p.getByRole('dialog', { name: ar ? 'أضف موعدًا من بند' : 'Add a date from a clause' });
+      await picker.getByRole('textbox', { name: ar ? 'صفِّ برقم البند أو بكلمات منه' : 'Filter by clause number or words' }).fill('10.1');
+      await picker.getByRole('button', { name: ar ? /^البند 10\.1(?![.\d])/ : /^Clause 10\.1(?![.\d])/ }).click();
+      await picker.getByRole('radio', { name: CHANGE_QUOTE }).click();
+      await picker.getByRole('button', { name: ar ? 'استخدم هذه الجملة' : 'Use this sentence' }).click();
+      await expect(p.getByRole('dialog', { name: ar ? 'موعد من البند 10.1' : 'A date from clause 10.1' }).getByText(CHANGE_QUOTE)).toBeVisible();
+    }),
+    shot('contract-setup', '/commitments?view=dates', async (p, ar) => {
+      await datesReady(p, ar);
+      await p.getByRole('button', { name: ar ? 'عن العقد' : 'About the contract', exact: true }).click();
+      await expect(p.getByRole('dialog', { name: ar ? 'عن العقد' : 'About the contract' }).getByRole('button', { name: ar ? 'عدّل' : 'Change', exact: true })).toBeVisible();
+    }),
+    // The solution design, accepted by the client in Almodeer, with the payment request it released.
+    shot('task-acceptance', '/plan', async (p, ar) => {
+      await openTaskPanel(p, ar, DESIGN_ACCEPTED);
+      await scrollToTop(p, p.getByRole('dialog', { name: DESIGN_ACCEPTED }).getByText(ar ? 'التسليم والقبول' : 'Delivery and acceptance'));
+    }),
+    shot('outgoing-list', withSignatureRequest('draft', () => '/documents?view=outgoing'), async (p, ar) => {
+      await h1(p, 'Documents', 'المستندات', ar);
+      await expect(p.getByRole('region', { name: ar ? 'المسودات' : 'Drafts' })).toBeVisible();
+    }),
+    shot(
+      'sent-list',
+      '/documents?view=sent',
+      async (p, ar) => {
         await h1(p, 'Documents', 'المستندات', ar);
         await expect(p.getByRole('list', { name: ar ? 'المُرسَلة' : 'Sent' }).getByRole('listitem').first()).toBeVisible();
       },
-    },
-    ...(['draft', 'approved', 'sent'] as const).map(
-      (state): Shot => ({
-        name: `document-${state}`,
-        signedIn: true,
-        path: documentPath(state),
-        looks: GATE_3A,
-        ready: async (p, ar) => {
-          await expect(p.getByRole('heading', { level: 2, name: ar ? 'الحالة' : 'Status' })).toBeVisible();
-        },
-      }),
+      'salma',
     ),
-    {
-      name: 'document-client',
-      signedIn: true,
-      as: 'salma',
-      path: documentPath('sent'),
-      looks: GATE_3A,
-      ready: async (p) => {
-        await expect(p.getByRole('heading', { level: 1 })).toBeVisible();
-        // The request reads in its own language, English here, in either interface.
-        await expect(p.getByText(/The full text is in the copy|النص الكامل في النسخة/).first()).toBeVisible();
-      },
-    },
-    {
-      name: 'mark-sent',
-      signedIn: true,
-      path: documentPath('approved'),
-      looks: GATE_3A,
-      ready: async (p, ar) => {
-        await p.getByRole('button', { name: ar ? 'سِمه بأنه أُرسل' : 'Mark as sent' }).click();
-        await expect(p.getByRole('dialog', { name: ar ? /^وسم .+ بأنه أُرسل$/ : /^Mark .+ as sent$/ })).toBeVisible();
-      },
-    },
-    {
-      name: 'deputy-log',
-      signedIn: true,
-      path: '/overview',
-      prepare: contractWork,
-      looks: GATE_3A,
-      ready: async (p, ar) => {
-        await h1(p, 'Overview', 'نظرة عامة', ar);
-        await p.keyboard.press('Control+j');
-        const log = p.getByRole('region', { name: ar ? 'ما فعله النائب' : 'What Deputy did' });
-        await expect(log.getByRole('listitem').first()).toBeVisible();
-        await scrollToTop(p, log);
-      },
-    },
-    {
-      name: 'overview-coming-up',
-      signedIn: true,
-      path: '/overview',
-      prepare: contractWork,
-      looks: GATE_3A,
-      ready: async (p, ar) => {
-        await h1(p, 'Overview', 'نظرة عامة', ar);
-        await expect(p.getByRole('list', { name: ar ? 'المواعيد القادمة' : 'Coming up' }).getByRole('listitem').first()).toBeVisible();
-        await scrollToTop(p, p.getByRole('heading', { name: ar ? 'المواعيد القادمة' : 'Coming up', exact: true }));
-      },
-    },
-    // Last: the client representative answers the delivery made for the shot.
-    {
-      name: 'client-thanks',
-      signedIn: true,
-      as: 'salma',
-      path: '/overview',
-      prepare: waitingForThanks,
-      looks: GATE_3A,
-      ready: async (p, ar) => {
-        await h1(p, 'Overview', 'نظرة عامة', ar);
-        await p.getByRole('button', { name: ar ? `اذكر الملاحظات: ${THANKS_TASK}` : `List defects: ${THANKS_TASK}` }).click();
-        const sheet = p.getByRole('dialog', { name: ar ? `ملاحظات على ${THANKS_TASK}` : `List defects in ${THANKS_TASK}` });
-        await sheet.getByRole('textbox', { name: ar ? 'ما يحتاج إلى تعديل' : 'What needs to change' }).fill(ar ? 'ينقص محضر التسليم توقيع مدير المشروع.' : 'The handover record needs the project manager’s signature.');
-        await sheet.getByRole('button', { name: ar ? 'أرسل ردّك' : 'Send your answer' }).click();
-        const waiting = p.getByRole('region', { name: ar ? 'بانتظار ردّك' : 'Waiting for your answer' });
-        await expect(waiting.getByText(ar ? 'شكرًا لك. سُجّل ردّك، ويستطيع فريق المشروع الاطلاع عليه.' : 'Thank you. Your answer is recorded, and the project team can see it.')).toBeVisible();
-        await scrollToTop(p, waiting);
-      },
-    },
+    shot('payment-request-draft', withSignatureRequest('draft', (id) => `/documents/outgoing/${id}`), async (p, ar) => {
+      await expect(p.getByRole('heading', { level: 2, name: ar ? 'الحالة' : 'Status' })).toBeVisible();
+    }),
+    shot('payment-request-sent', sentRequestPath, async (p, ar) => {
+      await expect(p.getByRole('heading', { level: 2, name: ar ? 'الحالة' : 'Status' })).toBeVisible();
+    }),
+    shot('mark-sent', withSignatureRequest('approved', (id) => `/documents/outgoing/${id}`), async (p, ar) => {
+      await p.getByRole('button', { name: ar ? 'سِمه بأنه أُرسل' : 'Mark as sent' }).click();
+      await expect(p.getByRole('dialog', { name: ar ? /^وسم .+ بأنه أُرسل$/ : /^Mark .+ as sent$/ })).toBeVisible();
+    }),
+    shot('deputy-log', '/overview', async (p, ar) => {
+      await h1(p, 'Overview', 'نظرة عامة', ar);
+      await p.keyboard.press('Control+j');
+      const log = p.getByRole('region', { name: ar ? 'ما فعله النائب' : 'What Deputy did' });
+      await expect(log.getByRole('listitem').first()).toBeVisible();
+      await scrollToTop(p, log);
+    }),
+    shot('overview-coming-up', '/overview', async (p, ar) => {
+      await h1(p, 'Overview', 'نظرة عامة', ar);
+      await expect(p.getByRole('list', { name: ar ? 'المواعيد القادمة' : 'Coming up' }).getByRole('listitem').first()).toBeVisible();
+      await scrollToTop(p, p.getByRole('heading', { name: ar ? 'المواعيد القادمة' : 'Coming up', exact: true }));
+    }),
   ];
 }
 
@@ -752,7 +650,6 @@ for (const shot of SHOTS.filter((s) => !ONLY || ONLY.has(s.name))) {
   for (const [size, viewport] of Object.entries(SIZES)) {
     for (const locale of ['en', 'ar'] as const) {
       for (const appearance of ['light', 'dark'] as const) {
-        if (shot.looks && !shot.looks.some(([l, a]) => l === locale && a === appearance)) continue;
         test(`${shot.name} ${size} ${locale} ${appearance}`, async ({ browser }) => {
           const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: appearance, hasTouch: size === 'phone', reducedMotion: 'reduce' });
           const page = await ctx.newPage();

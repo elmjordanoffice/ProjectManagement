@@ -10,7 +10,7 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { RECORDED_EVIDENCE, type RecordedEvidence } from '@almodeer/domain';
-import { interpolate } from '@almodeer/i18n';
+import { interpolate, isolate } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { enteredDay } from '../lib/dates';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
@@ -166,7 +166,7 @@ function DeliverForm({ data }: { data: ForTask }) {
               ...data.paymentTerms.map((p) => ({
                 value: p.fact.id,
                 label: p.fact.label,
-                hint: [p.clause ? sourceWords(t.m, { kind: 'clause', clause: p.clause }) : null, p.quotes[0] ? `“${p.quotes[0].quote}”` : null].filter(Boolean).join(' · ') || undefined,
+                hint: [p.clause ? sourceWords(t.m, { kind: 'clause', clause: p.clause }) : null, p.quotes[0] ? `“${isolate(p.quotes[0].quote)}”` : null].filter(Boolean).join(' · ') || undefined,
               })),
               { value: NONE, label: a.instalmentNone },
             ]}
@@ -315,7 +315,7 @@ function DeemedPrompt({ data, delivery: d, onRecord }: { data: ForTask; delivery
       </Text>
       {quote ? (
         <Text variant="footnote" lang={quote.language}>
-          {interpolate(a.deemedClause, { clause: s.clause ?? quote.clauseRef ?? '', quote: quote.quote })}
+          {interpolate(a.deemedClause, { clause: s.clause ?? quote.clauseRef ?? '', quote: isolate(quote.quote) })}
         </Text>
       ) : null}
       {s.state === 'changed' ? <Notice tone="warning">{a.silenceChanged}</Notice> : null}

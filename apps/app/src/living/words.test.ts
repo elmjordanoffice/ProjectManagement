@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DueRule, FactLink } from '@almodeer/domain';
 import { ar, en } from '@almodeer/i18n';
-import { calendarLine, listOf, logOutcome, moneyWords, monthWords, nonWorkingWords, occurrenceWords, rowTitle, rowWhen, ruleWords, sourceWords, workingDaysWords } from './words';
+import { calendarLine, listOf, logOutcome, moneyWords, monthWords, nonWorkingWords, occurrenceWords, reminderWords, rowTitle, rowWhen, ruleWords, sourceWords, workingDaysWords } from './words';
 
 const link: FactLink = { id: '00000000-0000-4000-8000-000000000001', key: 'milestone:start', hash: 'a'.repeat(64), label: 'Start Date' };
 
@@ -201,6 +201,28 @@ describe('the date line of a row', () => {
     });
     expect(rowWhen('en', en, { group: 'needs_a_date', needs: 'anchor', rule: null, occurrence: null })).toEqual({ when: 'Needs something to count from', rule: null });
     expect(rowWhen('en', en, { group: 'needs_a_date', needs: null, rule: null, occurrence: null })).toEqual({ when: 'No rule yet', rule: null });
+  });
+});
+
+describe('the reminder line of a row', () => {
+  const upcoming = { on: '2027-04-24', state: 'upcoming', mark: null, remindFrom: '2027-04-15' };
+
+  it('says when the reminder of a rule starts, unless the rule reminds no days ahead', () => {
+    expect(reminderWords('en', en, { rule: rule({}), occurrence: upcoming as never })).toEqual({ text: 'Reminder from Thursday, 15 April 2027' });
+    expect(reminderWords('en', en, { rule: rule({ remindDays: 0 }), occurrence: { ...upcoming, remindFrom: '2027-04-22' } as never })).toBeNull();
+  });
+
+  it('says when the default reminder of a payment due date starts, though it has no rule', () => {
+    // Due on Saturday 24 April 2027 (docs/living-plans.md 4.6): five working days counted back from the Thursday before.
+    expect(reminderWords('en', en, { rule: null, occurrence: upcoming as never })).toEqual({ text: 'Reminder from Thursday, 15 April 2027' });
+    expect(reminderWords('ar', ar, { rule: null, occurrence: upcoming as never })).toEqual({ text: 'يبدأ التذكير في الخميس، 15 أبريل 2027' });
+  });
+
+  it('gives an earlier date no reminder, warns of a passed one, and says nothing once a date is marked', () => {
+    expect(reminderWords('en', en, { rule: rule({}), occurrence: { ...upcoming, state: 'earlier', remindFrom: null } as never })).toEqual({ text: 'No reminder: it fell before the rule was confirmed' });
+    expect(reminderWords('en', en, { rule: null, occurrence: { ...upcoming, state: 'passed' } as never })).toEqual({ text: 'Passed and not marked', late: true });
+    expect(reminderWords('en', en, { rule: rule({}), occurrence: { ...upcoming, mark: { status: 'done', note: null } } as never })).toBeNull();
+    expect(reminderWords('en', en, { rule: rule({}), occurrence: null })).toBeNull();
   });
 });
 

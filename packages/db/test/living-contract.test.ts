@@ -522,7 +522,7 @@ const SEES: Record<Table, Partial<Record<RoleKey, number>>> = {
 const READS_THROUGH: Record<'shared_outgoing' | 'my_party_acceptances', Partial<Record<RoleKey, number>>> = {
   // The sent request, shared with the team, the sponsor and observers, and addressed to Qamar.
   shared_outgoing: { team: 1, sponsor: 1, observer: 1, client: 1 },
-  // The two deliveries Salma was asked about: the one she accepted and the one still waiting for her.
+  // The two deliveries Salma was asked about: the one they accepted and the one still waiting for them.
   my_party_acceptances: { client: 2 },
 };
 
@@ -552,7 +552,7 @@ const UPDATES: Record<Table, { sql: string; targets: Target[] }> = {
     sql: "update acceptance set delivered_on = '2027-03-11', version = version + 1 where id = $1 returning id",
     targets: [
       { row: (w) => w.waiting, allowed: MANAGERS },
-      // Shared with Salma and not answered yet: she answers through app.answer_acceptance, never by changing the row.
+      // Shared with Salma and not answered yet: they answer through app.answer_acceptance, never by changing the row.
       { row: (w) => w.asked, allowed: MANAGERS },
     ],
   },

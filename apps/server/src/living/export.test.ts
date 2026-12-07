@@ -4,6 +4,7 @@
  * and a reader who may not read the quotes is told whose copy has the full text.
  */
 import { describe, expect, it } from 'vitest';
+import { isolate } from '@almodeer/i18n';
 import type { ExportDoc } from '../exports/render';
 import { layoutOutgoing, type OutgoingSource, type QuoteView } from './export';
 
@@ -68,15 +69,15 @@ describe('a payment request whose passages have no clause number', () => {
     expect(en).toEqual(
       expect.arrayContaining([
         'Counted as accepted on 8 March 2027 under the contract',
-        'The contract: “the words of 3”',
-        'The contract: “the words of 4”',
+        `The contract: “${isolate('the words of 3')}”`,
+        `The contract: “${isolate('the words of 4')}”`,
         'VAT: Excluding VAT, as the contract states',
       ]),
     );
     expect(en.join('\n')).not.toContain('Clause');
     expect(texts(layoutOutgoing(source(unnumbered, {}, 'included'), 'en'))).toContain('VAT: Including VAT, as the contract states');
     const ar = texts(layoutOutgoing(source(unnumbered), 'ar'));
-    expect(ar).toEqual(expect.arrayContaining(['العقد: «the words of 4»', 'ضريبة القيمة المضافة: غير شامل ضريبة القيمة المضافة، كما ينص العقد']));
+    expect(ar).toEqual(expect.arrayContaining([`العقد: «${isolate('the words of 4')}»`, 'ضريبة القيمة المضافة: غير شامل ضريبة القيمة المضافة، كما ينص العقد']));
     expect(texts(layoutOutgoing(source(unnumbered, {}, 'included'), 'ar'))).toContain('ضريبة القيمة المضافة: شامل ضريبة القيمة المضافة، كما ينص العقد');
   });
 
@@ -95,6 +96,16 @@ describe('a payment request whose passages have no clause number', () => {
     const approved = source(unnumbered, { status: 'approved', sentOn: null, approvedOn: '2027-03-10' });
     expect(layoutOutgoing(approved, 'en').meta).toContain('Approved by Layla Haddad on 10 March 2027');
     expect(layoutOutgoing(approved, 'ar').meta.join('\n')).toContain('2027');
+  });
+
+  it('keeps an English quote in its own order inside an Arabic request', () => {
+    // Clause 8.2 of the demo starts with a figure: set in an Arabic line without its own direction,
+    // "10% on signature" would be drawn as "on signature %10".
+    const numbered = { ...unnumbered, [ID.instalment]: { quote: '10% on signature', clause: '8.2' }, [ID.fee]: { quote: 'The total fee is SAR 4,800,000, excluding VAT.', clause: '8.1' } };
+    const ar = texts(layoutOutgoing(source(numbered), 'ar'));
+    expect(ar).toEqual(expect.arrayContaining(['البند 8.2: «\u206810% on signature\u2069»', 'البند 8.1: «\u2068The total fee is SAR 4,800,000, excluding VAT.\u2069»']));
+    // An English request isolates the quote the same way, for a contract written in Arabic.
+    expect(texts(layoutOutgoing(source(numbered), 'en'))).toContain('Clause 8.2: “\u206810% on signature\u2069”');
   });
 
   it('titles the request «طلب دفعة» in Arabic, with Western digits', () => {

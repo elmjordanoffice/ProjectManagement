@@ -23,6 +23,20 @@ export function interpolate(template: string, params: Record<string, string | nu
   );
 }
 
+/** First strong isolate and pop directional isolate (the Unicode bidirectional algorithm, UAX #9). */
+export const ISOLATE_START = '\u2068';
+export const ISOLATE_END = '\u2069';
+
+/**
+ * Text set inside a sentence in the other language, such as an English contract quote in an Arabic
+ * line, keeps its own direction. Without the marks the sentence's direction reorders its numbers and
+ * stops: "10% on signature" in an Arabic line reads "on signature %10", and a quote's last full stop
+ * jumps to its other end. The marks are invisible, and screen readers pass over them.
+ */
+export function isolate(text: string): string {
+  return `${ISOLATE_START}${text}${ISOLATE_END}`;
+}
+
 export function pluralise(locale: Locale, message: Plural, count: number, params: Record<string, string | number> = {}): string {
   const rule = new Intl.PluralRules(intlTag(locale)).select(count);
   const template = message[rule] ?? message.other;

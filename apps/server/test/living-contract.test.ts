@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FIXTURE_MODEL } from '@almodeer/ai';
 import { DEMO } from '@almodeer/db';
 import type { CalendarRow } from '@almodeer/domain';
-import { messages, type Messages } from '@almodeer/i18n';
+import { isolate, messages, type Messages } from '@almodeer/i18n';
 import { ANNEX, CONTRACT } from '../../../packages/db/seed/contract';
 import { planId } from '../../../packages/db/seed/plan';
 import { OTHER } from '../../../packages/db/test/harness';
@@ -415,8 +415,8 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
         'Draft, not approved',
         'Solution design accepted',
         'Accepted on 10 March 2027 in Almodeer by Salma Rahman',
-        `Clause 8.2: “${SHARE_QUOTE}”`,
-        `Clause 8.1: “${FEE_QUOTE}”`,
+        `Clause 8.2: “${isolate(SHARE_QUOTE)}”`,
+        `Clause 8.1: “${isolate(FEE_QUOTE)}”`,
         'Total fee: SAR 4,800,000.00',
         'Instalment: 20%',
         'Amount requested: SAR 960,000.00',
@@ -613,7 +613,7 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
         [requestId, TODAY],
       )
     ).rows[0].on;
-    expect(doc).toMatchObject({ today: TODAY, approvedOn, sentOn: null, sequence: 1, invoiceReceivedOn: null, dueOn: null, outcome: null });
+    expect(doc).toMatchObject({ today: TODAY, approvedOn, sentOn: null, sequence: 1, invoiceReceivedOn: null, dueOn: null, dueNonWorking: false, outcome: null });
     await expect(l.api('hana').outgoing.markSent.mutate({ id: requestId, version: doc.version, sentOn: '2027-03-10', share: ['sponsor'] })).rejects.toSatisfy(
       (e) => message(e) === 'notAllowed',
     );
@@ -648,7 +648,8 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     version = received.version;
     await expect(l.api('layla').outgoing.invoiceReceived.mutate({ id: requestId, version, on: '2027-03-10' })).rejects.toSatisfy((e) => message(e) === 'noLongerValid');
     doc = await managerDoc('layla', requestId);
-    expect(doc).toMatchObject({ approvedOn, sentOn: '2027-03-10', invoiceReceivedOn: '2027-03-10', dueOn: '2027-04-24', outcome: null });
+    expect(doc).toMatchObject({ approvedOn, sentOn: '2027-03-10', invoiceReceivedOn: '2027-03-10', dueOn: '2027-04-24', dueNonWorking: true, outcome: null });
+    expect((await l.api('layla').outgoing.list.query({ projectId: P, view: 'outgoing' })).find((r) => r.id === requestId)).toMatchObject({ dueOn: '2027-04-24', dueNonWorking: true });
     expect(docText(doc.doc)).toEqual(expect.arrayContaining(['Sent on 10 March 2027', 'Due by Saturday, 24 April 2027 (not a working day)']));
     const payment = (await view()).later!.find((r) => r.source === 'payment')!;
     expect(payment.occurrence).toMatchObject({ on: '2027-04-24', nonWorking: true, remindFrom: '2027-04-15' });
@@ -661,7 +662,7 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     // The sponsor it was shared with, and the client it is addressed to, read it without the quotes' words.
     for (const who of ['omar', 'salma'] as const) {
       const list = await l.api(who).outgoing.list.query({ projectId: P, view: 'sent' });
-      expect(list.map((r) => [r.sequence, r.title, r.dueOn]), who).toEqual([[1, 'Solution design accepted', '2027-04-24']]);
+      expect(list.map((r) => [r.sequence, r.title, r.dueOn, r.dueNonWorking]), who).toEqual([[1, 'Solution design accepted', '2027-04-24', true]]);
       const shared = await getDoc(who, requestId);
       expect(shared, who).toMatchObject({ view: 'shared', sentOn: '2027-03-10' });
       const text = docText(shared.doc);

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useCallback, useRef, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { radius, shadow, space } from '@almodeer/tokens';
@@ -6,7 +6,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Button, IconButton } from './Button';
 import { XIcon } from './icons';
 import { Text } from './Text';
-import { domProps } from './web';
+import { domProps, isWeb } from './web';
 
 /**
  * A sheet: from the bottom edge on phones, a centred panel on wider screens. Focus is trapped
@@ -36,8 +36,10 @@ export function Sheet({
   const insets = useSafeAreaInsets();
   const phone = t.layout === 'phone';
   const side = placement === 'end' && !phone;
+  const modalWhenOnTop = useModalOnlyOnTop();
   return (
     <Modal
+      ref={modalWhenOnTop}
       visible={open}
       transparent
       animationType={t.prefs.reduceMotion ? 'fade' : phone ? 'slide' : 'fade'}
@@ -108,6 +110,30 @@ export function Sheet({
       </View>
     </Modal>
   );
+}
+
+/**
+ * react-native-web keeps aria-modal on every open modal but gives only the top one the dialog role,
+ * so a sheet with a confirmation open over it would be an element without a role that claims to be
+ * modal, which assistive technology cannot make sense of. This drops aria-modal from a sheet while
+ * another dialog covers it and puts it back when the sheet is on top again. Watching the role keeps
+ * it in step with react-native-web's own record of which modal is on top.
+ */
+function useModalOnlyOnTop(): (node: unknown) => void {
+  const stop = useRef<(() => void) | null>(null);
+  return useCallback((node: unknown) => {
+    stop.current?.();
+    stop.current = null;
+    if (!isWeb || !(node instanceof HTMLElement)) return;
+    const sync = () => {
+      const covered = node.getAttribute('role') !== 'dialog' && document.querySelector('[role="dialog"][aria-modal="true"]') !== null;
+      if (covered) node.removeAttribute('aria-modal');
+      else node.setAttribute('aria-modal', 'true');
+    };
+    const observer = new MutationObserver(sync);
+    observer.observe(node, { attributes: true, attributeFilter: ['role'] });
+    stop.current = () => observer.disconnect();
+  }, []);
 }
 
 /** A confirmation. Destructive confirmations name the thing affected in the title. */

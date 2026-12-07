@@ -166,6 +166,21 @@ export function rowWhen(
   return { when: dated ?? m.dates.words.missing, rule: null };
 }
 
+/**
+ * What a row says about its reminder: none for a date that fell before its rule was confirmed, and a
+ * warning for one that passed unmarked. A rule set to remind no days ahead says nothing more. A
+ * payment due date or a plan milestone has no rule of its own; it takes the default reminder, and its
+ * row says when that starts, as every row under "Later" does.
+ */
+export function reminderWords(locale: Locale, m: Messages, row: Pick<CalendarRow, 'rule' | 'occurrence'>): { text: string; late?: boolean } | null {
+  const o = row.occurrence;
+  if (!o || o.mark) return null;
+  if (o.state === 'earlier') return { text: m.dates.noReminder };
+  if (o.state === 'passed') return { text: m.dates.passed, late: true };
+  if (o.remindFrom && (!row.rule || row.rule.remindDays > 0)) return { text: interpolate(m.dates.reminderFrom, { date: fullDay(locale, o.remindFrom) }) };
+  return null;
+}
+
 /** "March 2027": the heading of a month under "Later". */
 export function monthWords(locale: Locale, month: string): string {
   return new Intl.DateTimeFormat(intlTag(locale), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`));

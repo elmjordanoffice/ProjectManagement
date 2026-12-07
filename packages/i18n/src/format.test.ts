@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { direction, formatDate, formatMoney, formatMoneyMinor, interpolate, pluralise } from './format';
+import { direction, formatDate, formatMoney, formatMoneyMinor, interpolate, isolate, pluralise } from './format';
 
 describe('formatting', () => {
   it('sets direction by language', () => {
@@ -40,5 +40,12 @@ describe('formatting', () => {
 
   it('leaves unknown placeholders visible rather than inventing text', () => {
     expect(interpolate('Hello {name}, {missing}', { name: 'Layla' })).toBe('Hello Layla, {missing}');
+  });
+
+  it('isolates text in the other language, so an Arabic line keeps an English quote in its own order', () => {
+    const line = interpolate('البند {clause}: «{quote}»', { clause: '8.2', quote: isolate('10% on signature') });
+    expect(line).toBe('البند 8.2: «\u206810% on signature\u2069»');
+    // The marks are the only thing added: removed, the quote is word for word.
+    expect(line.replace(/[\u2068\u2069]/g, '')).toBe('البند 8.2: «10% on signature»');
   });
 });

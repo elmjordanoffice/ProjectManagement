@@ -108,7 +108,14 @@ function useConfirmedItems() {
 export interface RuleEditorProps {
   title: string;
   description?: string;
-  initial: RuleForm;
+  /**
+   * Where the fields start. Null while code's proposal loads: the sheet opens at once with `pending`
+   * in place of the fields, and stays the same sheet when the proposal arrives. A second sheet in its
+   * place would fade in again and drop the focus a keyboard or screen reader user had in it.
+   */
+  initial: RuleForm | null;
+  /** Shown in place of the fields while `initial` is null: placeholders, or why the proposal did not load. */
+  pending?: ReactNode;
   base: { source: DueRuleSource; factId: string | null };
   ruleId?: string;
   version?: number;
@@ -123,40 +130,26 @@ export interface RuleEditorProps {
 }
 
 /** The fields of a rule, the live preview and confirming it. */
-export function RuleEditor({ title, description, initial, base, ruleId, version, citation, top, anchorMatched, back, onClose }: RuleEditorProps) {
+export function RuleEditor({ title, description, initial, pending, base, ruleId, version, citation, top, anchorMatched, back, onClose }: RuleEditorProps) {
   const t = useTheme();
   const r = t.m.dates.rule;
-  const trpc = useTRPC();
   const client = useTRPCClient();
   const refresh = useRefreshLiving();
   const toast = useToast();
   const { project } = useSession();
   const phone = t.layout === 'phone';
-  const [form, setForm] = useState<RuleForm>(initial);
+  const [form, setForm] = useState<RuleForm | null>(initial);
+  // The fields start from code's proposal once it arrives; until then nothing can be typed into them.
+  if (form === null && initial !== null) setForm(initial);
   const [problem, setProblem] = useState<RuleProblem | null>(null);
-  const [taskFilter, setTaskFilter] = useState('');
   const set = (patch: Partial<RuleForm>) => {
     setProblem(null);
-    setForm((f) => ({ ...f, ...patch }));
+    setForm((f) => (f ? { ...f, ...patch } : f));
   };
-  const items = useConfirmedItems();
-  const plan = usePlan();
-
-  // The preview needs only when the dates fall, so it does not wait for the label.
-  const built = useMemo(() => previewFromForm(form, base, title), [form, base, title]);
-  // Settled by its words, not its identity: a new object each render would never settle.
-  const settledKey = useSettled(JSON.stringify(built));
-  const settled = useMemo(() => JSON.parse(settledKey) as typeof built, [settledKey]);
-  const dated = settled.ok && (settled.rule.mode === 'once' || settled.rule.mode === 'repeats');
-  const preview = useQuery(
-    trpc.dates.preview.queryOptions(
-      { projectId: project?.id ?? '', rule: (settled.ok ? settled.rule : null) as RuleInput },
-      { enabled: !!project && dated, placeholderData: (prev) => prev },
-    ),
-  );
 
   const save = useMutation({
     mutationFn: async () => {
+      if (!form) return null;
       const result = ruleFromForm(form, base);
       if (!result.ok) {
         setProblem(result.problem);
@@ -173,13 +166,6 @@ export function RuleEditor({ title, description, initial, base, ruleId, version,
     onError: (e) => toast.error(livingErrorText(t, e)),
   });
 
-  const error = (p: RuleProblem | RuleProblem[]) => (problem && ([] as RuleProblem[]).concat(p).includes(problem) ? r.errors[problem] : null);
-  const anchors = (items.data ?? []).filter((i) => i.kind === 'milestone' || i.kind === 'deliverable');
-  const criteria = (items.data ?? []).filter((i) => i.kind === 'acceptance_criterion');
-  const tasks = (plan.data?.tasks ?? []).filter((x) => !taskFilter.trim() || x.name.toLowerCase().includes(taskFilter.trim().toLowerCase()));
-  const chosenTask = plan.data?.tasks.find((x) => x.id === form.anchorTaskId);
-  const shownTasks = [...(chosenTask && !tasks.includes(chosenTask) ? [chosenTask] : []), ...tasks].slice(0, 8);
-
   return (
     <Sheet
       open
@@ -191,11 +177,64 @@ export function RuleEditor({ title, description, initial, base, ruleId, version,
         <>
           {back ? <Button label={back.label} variant="quiet" onPress={back.onPress} block={phone} /> : null}
           <Button label={t.m.common.cancel} onPress={onClose} block={phone} />
-          <Button label={r.save} variant="primary" loading={save.isPending} block={phone} onPress={() => save.mutate()} />
+          <Button label={r.save} variant="primary" loading={save.isPending} disabled={!form} block={phone} onPress={() => save.mutate()} />
         </>
       }
     >
       {top}
+      {form && initial ? <RuleFields form={form} set={set} problem={problem} initial={initial} base={base} title={title} anchorMatched={anchorMatched} /> : pending}
+    </Sheet>
+  );
+}
+
+/** The fields themselves, from the moment the sheet knows where they start. */
+function RuleFields({
+  form,
+  set,
+  problem,
+  initial,
+  base,
+  title,
+  anchorMatched,
+}: {
+  form: RuleForm;
+  set: (patch: Partial<RuleForm>) => void;
+  problem: RuleProblem | null;
+  initial: RuleForm;
+  base: RuleEditorProps['base'];
+  title: string;
+  anchorMatched?: boolean;
+}) {
+  const t = useTheme();
+  const r = t.m.dates.rule;
+  const trpc = useTRPC();
+  const { project } = useSession();
+  const [taskFilter, setTaskFilter] = useState('');
+  const items = useConfirmedItems();
+  const plan = usePlan();
+
+  // The preview needs only when the dates fall, so it does not wait for the label.
+  const built = useMemo(() => previewFromForm(form, base, title), [form, base, title]);
+  // Settled by its words, not its identity: a new object each render would never settle.
+  const settledKey = useSettled(JSON.stringify(built));
+  const settled = useMemo(() => JSON.parse(settledKey) as typeof built, [settledKey]);
+  const dated = settled.ok && (settled.rule.mode === 'once' || settled.rule.mode === 'repeats');
+  const preview = useQuery(
+    trpc.dates.preview.queryOptions(
+      { projectId: project?.id ?? '', rule: (settled.ok ? settled.rule : null) as RuleInput },
+      { enabled: !!project && dated, placeholderData: (prev) => prev },
+    ),
+  );
+
+  const error = (p: RuleProblem | RuleProblem[]) => (problem && ([] as RuleProblem[]).concat(p).includes(problem) ? r.errors[problem] : null);
+  const anchors = (items.data ?? []).filter((i) => i.kind === 'milestone' || i.kind === 'deliverable');
+  const criteria = (items.data ?? []).filter((i) => i.kind === 'acceptance_criterion');
+  const tasks = (plan.data?.tasks ?? []).filter((x) => !taskFilter.trim() || x.name.toLowerCase().includes(taskFilter.trim().toLowerCase()));
+  const chosenTask = plan.data?.tasks.find((x) => x.id === form.anchorTaskId);
+  const shownTasks = [...(chosenTask && !tasks.includes(chosenTask) ? [chosenTask] : []), ...tasks].slice(0, 8);
+
+  return (
+    <>
       <TextField label={r.label} value={form.label} onChangeText={(label) => set({ label })} maxLength={200} error={error('label')} />
       <ChipRow label={r.owedBy} value={form.owedBy} options={SIDES.map((s) => ({ value: s, label: r.sides[s] }))} onChange={(owedBy) => set({ owedBy })} />
       <ChipRow
@@ -291,7 +330,7 @@ export function RuleEditor({ title, description, initial, base, ruleId, version,
 
       {form.mode && form.mode !== 'ongoing' ? <RemindStepper value={form.remindDays} onChange={(remindDays) => set({ remindDays })} /> : null}
       <Preview built={settled} preview={preview} />
-    </Sheet>
+    </>
   );
 }
 
@@ -454,10 +493,14 @@ export function FactRuleSheet({
   const { project } = useSession();
   const proposal = useQuery(trpc.dates.propose.queryOptions({ projectId: project?.id ?? '', factId }, { enabled: !!project }));
   const title = interpolate(existing ? t.m.dates.rule.editTitle : t.m.dates.rule.newTitle, { label });
-  if (!proposal.data) {
-    return (
-      <Sheet open onClose={onClose} title={title} width={560}>
-        {proposal.isError ? (
+  const p = proposal.data;
+  return (
+    <RuleEditor
+      title={title}
+      description={existing ? undefined : t.m.dates.rule.shared}
+      initial={p ? formFromRule(existing ?? p.proposal.rule, label) : null}
+      pending={
+        proposal.isError ? (
           <ErrorState message={livingErrorText(t, proposal.error)} onRetry={() => void proposal.refetch()} />
         ) : (
           <View style={{ gap: space[3] }} aria-busy>
@@ -465,24 +508,16 @@ export function FactRuleSheet({
             <Skeleton height={80} />
             <Skeleton width="40%" />
           </View>
-        )}
-      </Sheet>
-    );
-  }
-  const p = proposal.data;
-  return (
-    <RuleEditor
-      title={title}
-      description={existing ? undefined : t.m.dates.rule.shared}
-      initial={formFromRule(existing ?? p.proposal.rule, label)}
+        )
+      }
       base={{ source: 'fact', factId }}
       ruleId={ruleId}
       version={version}
-      anchorMatched={!existing && p.proposal.anchorMatched === 'exact_title'}
+      anchorMatched={!!p && !existing && p.proposal.anchorMatched === 'exact_title'}
       top={
         <>
           {issueIds.length > 0 ? <IssueNotice ids={issueIds} /> : null}
-          <ProposalNotes quotes={p.quotes} unread={existing ? [] : p.proposal.unread} conflict={existing ? null : p.proposal.conflict} notice={existing ? null : p.proposal.notice} />
+          {p ? <ProposalNotes quotes={p.quotes} unread={existing ? [] : p.proposal.unread} conflict={existing ? null : p.proposal.conflict} notice={existing ? null : p.proposal.notice} /> : null}
         </>
       }
       onClose={onClose}

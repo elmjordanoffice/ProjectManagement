@@ -9,7 +9,7 @@ import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { useToast } from '../ui';
-import type { PlanLink, PlanSnapshot, PlanTask } from './data';
+import { refreshFromPlan, type PlanLink, type PlanSnapshot, type PlanTask } from './data';
 
 type ConstraintType = PlanTask['constraint']['type'];
 type LinkType = PlanLink['type'];
@@ -74,16 +74,9 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
   const taskNow = useCallback((id: string) => latest()?.tasks.find((x) => x.id === id), [latest]);
   const linkNow = useCallback((id: string) => latest()?.links.find((x) => x.id === id), [latest]);
 
-  const refresh = useCallback(async () => {
-    // Commitments, people prompts and briefs are composed from the plan, so they change with it.
-    await Promise.all([
-      qc.invalidateQueries(trpc.plan.pathFilter()),
-      qc.invalidateQueries(trpc.tasks.pathFilter()),
-      qc.invalidateQueries(trpc.commitments.pathFilter()),
-      qc.invalidateQueries(trpc.people.pathFilter()),
-      qc.invalidateQueries(trpc.briefs.pathFilter()),
-    ]);
-  }, [qc, trpc]);
+  // The task sheet also opens from screens that don't follow the plan live, such as the Overview,
+  // whose next step must not keep asking for a milestone the person has just marked done.
+  const refresh = useCallback(() => refreshFromPlan(qc, trpc), [qc, trpc]);
 
   const pushUndo = useCallback((run: () => Promise<unknown>) => {
     undoStack.current = [...undoStack.current.slice(-29), { run }];
