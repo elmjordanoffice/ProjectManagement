@@ -504,7 +504,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
     await expectAccessible(look);
     await block.getByRole('button', { name: m.common.cancel, exact: true }).click();
     await block.getByRole('button', { name: m.acceptance.remove, exact: true }).click();
-    const removing = look.getByRole('dialog', { name: interpolate(m.acceptance.removeTitle, { task: M2 }) });
+    const removing = look.getByRole('dialog', { name: interpolate(m.acceptance.removeTitle, { task: isolate(M2) }) });
     await expect(removing.getByText(m.acceptance.removeBody)).toBeVisible();
     // Only the confirmation on top is modal; the task panel under it stops claiming to be.
     await expect(removing).toHaveAttribute('aria-modal', 'true');

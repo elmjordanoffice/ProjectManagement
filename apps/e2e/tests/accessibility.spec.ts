@@ -1,4 +1,4 @@
-import { ar, en, formatDate, interpolate } from '@almodeer/i18n';
+import { ar, en, formatDate, interpolate, isolate } from '@almodeer/i18n';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -85,8 +85,8 @@ const RELEASE = 'Release for user acceptance testing';
 const REVIEW_DUTY = 'Review each deliverable and accept it or list its defects in writing';
 /** Clause 5.3's rule is stopped before the checks, so Needs a date has a row to open. */
 const TEST_DATA = 'Provide anonymised test data for user acceptance testing';
-/** The payment request for the signature instalment, titled after it (helpers.ts, signatureRequest). */
-const SIGNATURE = 'Signature';
+/** The payment request for the signature instalment, titled with the project manager's note on the event, never the contract's words (helpers.ts, signatureRequest). */
+const SIGNATURE = 'The agreement was signed.';
 /** Every word of the gate 3a checks comes from the app's own messages; facts and titles from the contract stay as written. */
 const MESSAGES = { en, ar } as const;
 
@@ -415,7 +415,8 @@ for (const locale of ['en', 'ar'] as const) {
         // Opened and checked, never prepared: Go-live has not happened, and the day it happened is the manager's to enter.
         await signInAs(page, USERS.layla.email, '/commitments?view=dates');
         await page.getByRole('button', { name: rowAction(m.dates.prepareRequest, GO_LIVE) }).click();
-        await expect(page.getByRole('dialog', { name: interpolate(m.payment.prepareTitle, { label: GO_LIVE }) })).toBeVisible();
+        // The milestone's name keeps its own direction inside the title, in both languages.
+        await expect(page.getByRole('dialog', { name: interpolate(m.payment.prepareTitle, { label: isolate(GO_LIVE) }) })).toBeVisible();
         await check(page);
       });
 
