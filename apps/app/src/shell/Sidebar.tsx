@@ -1,14 +1,16 @@
 import { useId, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { usePathname } from 'expo-router';
 import { CHROME_MAX_FONT_SCALE, identityFor, partyColor, radius, space } from '@almodeer/tokens';
-import { formatNumber, pluralise } from '@almodeer/i18n';
+import { formatNumber, interpolate, pluralise } from '@almodeer/i18n';
+import { kept, personKey } from '../lib/kept';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import {
   Badge,
+  DeputyStone,
   Description,
   Dot,
+  GlowFrame,
   Icon,
   Kbd,
   Material,
@@ -23,15 +25,17 @@ import {
   domProps,
   isWeb,
   web,
-  type IconComponent,
   type PressRef,
   type PressState,
 } from '../ui';
-import { CaretLeftIcon, CaretUpDownIcon, MagnifyingGlassIcon, MoonIcon } from '../ui/icons';
+import { CaretDownIcon, CaretLeftIcon, CaretRightIcon, CaretUpDownIcon, MagnifyingGlassIcon, MoonIcon } from '../ui/icons';
 import { AccountMenu } from './AccountMenu';
 import { useNavBadges, type NavBadge } from './badges';
-import { sectionFor, useNav } from './nav';
+import { currentness, SPACES, type Section, type Space } from './navOrder';
+import { spaceSignal, useCurrentPlace, useNav, type PageItem, type SpaceItem } from './nav';
+import { NavMarkerFill, useNavMarker, type NavMarker } from './NavMarker';
 import { useShell } from './ShellContext';
+import { useDeputyWork } from './useDeputyWork';
 
 export const MOD_KEY = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform ?? '') ? '⌘' : 'Ctrl';
 
@@ -92,7 +96,7 @@ function rowLook(t: ReturnType<typeof useTheme>, selected: boolean, rail: boolea
   });
 }
 
-/** A small dot at an icon's top corner: in the rail, the page has something waiting. Its count is in the row's name. */
+/** A small dot at an icon's top corner: in the rail, something in the space waits for the person. What it is, is in the row's description. */
 function BadgeDot({ strong }: { strong: boolean }) {
   const t = useTheme();
   return (
@@ -113,83 +117,281 @@ function BadgeDot({ strong }: { strong: boolean }) {
   );
 }
 
+/** What waits in a space, beside its name in the open sidebar: Today's count, or a dot for a space whose sub-page has one. */
+function SignalMark({ badge, dot }: { badge?: NavBadge; dot: boolean }) {
+  const t = useTheme();
+  if (badge)
+    return (
+      <View aria-hidden>
+        <Badge count={badge.count} strong={badge.strong} />
+      </View>
+    );
+  if (!dot) return null;
+  return <View aria-hidden style={{ width: 8, height: 8, borderRadius: 4, marginHorizontal: space[1], backgroundColor: t.c.inkMuted }} />;
+}
+
+/** The spaces whose sub-pages the open sidebar lists, as the person last chose them. */
+function readOpen(raw: string | null): Partial<Record<Space, boolean>> {
+  try {
+    const value: unknown = raw ? JSON.parse(raw) : {};
+    if (!value || typeof value !== 'object') return {};
+    return Object.fromEntries(Object.entries(value).filter(([k, v]) => SPACES.includes(k as Space) && typeof v === 'boolean'));
+  } catch {
+    return {};
+  }
+}
+
 /**
- * A navigation row: icon and label with any badge beside it; in the rail, the icon with its name
- * under it and a dot for a badge. Touch screens cannot hover, so the rail never hides the page
- * names behind a tooltip. The row is named by the page's name alone, and a badge's meaning is read
- * after it ("4 waiting for your decision"), so the count is never a bare number.
+ * Which spaces list their sub-pages in the open sidebar: the one that holds the open page, unless
+ * the person closed it, and any other they opened. Their choices are kept for them on this device.
  */
-function NavRow({
-  icon,
-  label,
-  href,
-  selected,
-  badge,
-  rail,
+function useOpenSpaces(current: Space | null) {
+  const s = useSession();
+  const key = personKey(s.me.user.id, 'sidebar.spaces');
+  const [chosen, setChosen] = useState(() => readOpen(kept.get(key)));
+  const isOpen = (space: Space) => chosen[space] ?? space === current;
+  const toggle = (space: Space) => {
+    const next = { ...chosen, [space]: !isOpen(space) };
+    setChosen(next);
+    kept.set(key, JSON.stringify(next));
+  };
+  return { isOpen, toggle };
+}
+
+/**
+ * A sub-page in the open sidebar: its name alone, under its space's name, with its count where
+ * something there needs the person's action. The current page is filled with the accent.
+ */
+function SubPageRow({ page, badge, onNavigate }: { page: PageItem; badge?: NavBadge; onNavigate?: () => void }) {
+  const t = useTheme();
+  const place = useCurrentPlace();
+  const describedBy = useId();
+  const current = place.section === page.key;
+  return (
+    <PressLink
+      href={page.href}
+      onPress={onNavigate}
+      aria-current={currentness(place.pathname, page.href, current)}
+      {...domProps({ 'aria-describedby': badge ? describedBy : undefined })}
+      ring={current ? 'outer' : 'inner'}
+      style={(state) => [rowLook(t, current, false)(state), { height: t.touch ? 44 : 34, paddingStart: SUB_INDENT }]}
+    >
+      <Text variant="footnote" weight={current ? '600' : '500'} tone={current ? 'onAccent' : 'primary'} style={{ flex: 1 }} numberOfLines={1}>
+        {page.label(t.m)}
+      </Text>
+      {badge ? (
+        <View aria-hidden>
+          <Badge count={badge.count} strong={badge.strong} />
+        </View>
+      ) : null}
+      {badge ? <Description id={describedBy}>{badge.label}</Description> : null}
+    </PressLink>
+  );
+}
+
+/** Sub-pages start under their space's name: past the row's padding, the icon and the gap. */
+const SUB_INDENT = space[3] + 20 + space[3];
+
+/**
+ * A space in the open sidebar. Its name opens the space; its chevron opens or closes the list of
+ * its sub-pages without leaving the page. While its list is open the current sub-page carries the
+ * accent; while it is closed, or for Today, which is a page itself, the space does.
+ */
+function SpaceGroup({
+  item,
+  open,
+  onToggle,
+  badges,
   onNavigate,
 }: {
-  icon: IconComponent;
-  label: string;
-  href: string;
-  selected: boolean;
-  badge?: NavBadge;
-  rail: boolean;
+  item: SpaceItem;
+  open: boolean;
+  onToggle: () => void;
+  badges: Partial<Record<Section, NavBadge>>;
   onNavigate?: () => void;
 }) {
   const t = useTheme();
+  const place = useCurrentPlace();
+  const listId = useId();
   const describedBy = useId();
-  const glyph = <Icon icon={icon} size={20} weight={selected ? 'fill' : 'regular'} color={selected ? t.c.onAccent : t.c.inkMuted} />;
-  const look = rowLook(t, selected, false);
+  const holds = place.space === item.key;
+  const listed = item.pages.length > 0;
+  const marked = holds && (!listed || !open);
+  const signal = spaceSignal(item, badges);
+  const label = item.label(t.m);
+  const pagesLabel = interpolate(t.m.nav.pagesIn, { space: label });
+  const chevron = t.touch ? 44 : 32;
+  return (
+    <View style={{ gap: 2 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+        <PressLink
+          href={item.home.href}
+          onPress={onNavigate}
+          aria-current={marked ? currentness(place.pathname, item.home.href, true) : undefined}
+          {...domProps({ 'aria-describedby': signal.badge || signal.dot ? describedBy : undefined })}
+          // A blue ring inside the orange row would be hard to see, so the current row's ring sits outside it.
+          ring={marked ? 'outer' : 'inner'}
+          style={(state) => [rowLook(t, marked, false)(state), { flex: 1, height: t.touch ? 44 : 38 }]}
+        >
+          <Icon icon={item.icon} size={20} weight={holds ? 'fill' : 'regular'} color={marked ? t.c.onAccent : holds ? t.c.ink : t.c.inkMuted} />
+          <Text variant="body" weight={holds ? '600' : '500'} tone={marked ? 'onAccent' : 'primary'} style={{ flex: 1 }} numberOfLines={1}>
+            {label}
+          </Text>
+          <SignalMark badge={signal.badge} dot={signal.dot} />
+          {signal.badge || signal.dot ? <Description id={describedBy}>{signal.badge ? signal.badge.label : t.m.nav.badges.inSpace}</Description> : null}
+        </PressLink>
+        {listed ? (
+          <Press
+            role="button"
+            aria-label={pagesLabel}
+            aria-expanded={open}
+            {...domProps({ 'aria-controls': open ? listId : undefined })}
+            onPress={onToggle}
+            ring="inner"
+            style={({ hovered, pressed }) => ({
+              width: chevron,
+              height: chevron,
+              borderRadius: radius.s + 2,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: hovered || pressed ? t.c.glassHover : 'transparent',
+            })}
+          >
+            {({ hovered, focusVisible }) => (
+              <>
+                <Icon icon={open ? CaretDownIcon : CaretRightIcon} size={14} weight="bold" directional={!open} color={t.c.inkMuted} />
+                <Tooltip label={pagesLabel} show={hovered || focusVisible} />
+              </>
+            )}
+          </Press>
+        ) : null}
+      </View>
+      {listed && open ? (
+        <View nativeID={listId} role="list" aria-label={pagesLabel} style={{ gap: 2 }}>
+          {item.pages.map((page) => (
+            <View key={page.key} role="listitem">
+              <SubPageRow page={page} badge={badges[page.key]} onNavigate={onNavigate} />
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * A space in the rail: its icon with its name under it, because touch screens cannot hover for a
+ * tooltip, and a dot when something in it waits for the person. The current space is filled with
+ * the accent, which slides to the new space.
+ */
+function RailSpace({ item, marker, badges, onNavigate }: { item: SpaceItem; marker: NavMarker; badges: Partial<Record<Section, NavBadge>>; onNavigate?: () => void }) {
+  const t = useTheme();
+  const place = useCurrentPlace();
+  const describedBy = useId();
+  const holds = place.space === item.key;
+  const signal = spaceSignal(item, badges);
+  const waits = signal.badge || signal.dot;
   return (
     <PressLink
-      href={href}
+      href={item.home.href}
       onPress={onNavigate}
-      aria-current={selected ? 'page' : undefined}
-      {...domProps({ 'aria-describedby': badge ? describedBy : undefined })}
-      // A blue ring inside the orange row would be hard to see, so the current row's ring sits outside it.
-      ring={selected ? 'outer' : 'inner'}
-      style={
+      aria-current={currentness(place.pathname, item.home.href, holds)}
+      {...domProps({ 'aria-describedby': waits ? describedBy : undefined })}
+      ring={holds ? 'outer' : 'inner'}
+      onLayout={(e) => marker.report(item.key, e.nativeEvent.layout)}
+      style={(state) => [
+        rowLook(t, holds && !marker.carried, false)(state),
+        holds && marker.carried ? { backgroundColor: 'transparent' } : null,
+        { flexDirection: 'column', justifyContent: 'center', gap: 2, height: undefined, minHeight: 48, paddingHorizontal: 2, paddingVertical: space[1] + 2, borderRadius: radius.m - 2 },
+      ]}
+    >
+      <View>
+        <Icon icon={item.icon} size={20} weight={holds ? 'fill' : 'regular'} color={holds ? t.c.onAccent : t.c.inkMuted} />
+        {waits ? <BadgeDot strong={!!signal.badge?.strong} /> : null}
+      </View>
+      <Text
+        variant="caption"
+        weight={holds ? '600' : '500'}
+        tone={holds ? 'onAccent' : 'muted'}
+        align="center"
+        numberOfLines={2}
+        maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}
+        style={{ alignSelf: 'stretch' }}
+      >
+        {item.label(t.m)}
+      </Text>
+      {waits ? <Description id={describedBy}>{signal.badge ? signal.badge.label : t.m.nav.badges.inSpace}</Description> : null}
+    </PressLink>
+  );
+}
+
+/**
+ * Deputy, below the spaces, with its orange stone and glow edge (docs/design-system.md sections 6.3
+ * and 8.2): it opens and closes the Deputy panel, and counts what Deputy has ready for the person.
+ */
+function DeputyRow({ rail }: { rail: boolean }) {
+  const t = useTheme();
+  const shell = useShell();
+  const describedBy = useId();
+  const { waiting } = useDeputyWork();
+  const glow = (hovered: boolean) => `0 6px 20px rgba(255,95,26,${hovered ? 0.3 : 0.16})`;
+  const count = waiting > 0 ? <Badge count={waiting} strong /> : null;
+  // Named by its visible label, as on the phone's tab bar; the count and the keys drawn on it are read apart.
+  return (
+    <Press
+      role="button"
+      aria-expanded={shell.deputyOpen}
+      aria-keyshortcuts="Meta+J Control+J"
+      {...domProps({ 'aria-describedby': waiting > 0 ? describedBy : undefined })}
+      onPress={shell.toggleDeputy}
+      pressScale
+      style={({ hovered }) =>
         rail
-          ? (state: PressState) => [
-              look(state),
-              { flexDirection: 'column', justifyContent: 'center', gap: 2, height: undefined, minHeight: 48, paddingHorizontal: 2, paddingVertical: space[1] + 2, borderRadius: radius.m - 2 },
-            ]
-          : look
+          ? { alignSelf: 'center', alignItems: 'center', gap: 2, paddingVertical: space[1], borderRadius: radius.m }
+          : { alignSelf: 'stretch', borderRadius: radius.s + 4, boxShadow: glow(hovered) }
       }
     >
-      {rail ? (
+      {({ hovered }) => (
         <>
-          <View>
-            {glyph}
-            {badge ? <BadgeDot strong={badge.strong} /> : null}
-          </View>
-          <Text
-            variant="caption"
-            weight={selected ? '600' : '500'}
-            tone={selected ? 'onAccent' : 'muted'}
-            align="center"
-            numberOfLines={2}
-            maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}
-            style={{ alignSelf: 'stretch' }}
-          >
-            {label}
-          </Text>
-        </>
-      ) : (
-        <>
-          {glyph}
-          <Text variant="body" weight={selected ? '600' : '500'} tone={selected ? 'onAccent' : 'primary'} style={{ flex: 1 }} numberOfLines={1}>
-            {label}
-          </Text>
-          {badge ? (
-            <View aria-hidden>
-              <Badge count={badge.count} strong={badge.strong} />
-            </View>
-          ) : null}
+          {rail ? (
+            <>
+              <View style={{ borderRadius: 22, boxShadow: glow(hovered) }}>
+                <GlowFrame radius={22} fill={t.c.card} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                  <DeputyStone size={20} />
+                </GlowFrame>
+                {count ? (
+                  <View aria-hidden style={{ position: 'absolute', top: -6, end: -10, borderRadius: radius.pill, borderWidth: 2, borderColor: t.c.card }}>
+                    {count}
+                  </View>
+                ) : null}
+              </View>
+              <Text variant="caption" weight="500" tone="muted" align="center" maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>
+                {t.m.nav.deputy}
+              </Text>
+            </>
+          ) : (
+            <GlowFrame
+              radius={radius.s + 4}
+              fill={t.c.card}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], height: t.touch ? 44 : 40, paddingHorizontal: space[3] }}
+            >
+              <DeputyStone size={18} />
+              <Text variant="body" weight="600" style={{ flex: 1 }} numberOfLines={1}>
+                {t.m.nav.deputy}
+              </Text>
+              {count ? <View aria-hidden>{count}</View> : null}
+              {t.touch ? null : (
+                <View aria-hidden style={{ flexDirection: 'row', gap: 2 }}>
+                  <Kbd>{MOD_KEY}</Kbd>
+                  <Kbd>J</Kbd>
+                </View>
+              )}
+            </GlowFrame>
+          )}
+          {waiting > 0 ? <Description id={describedBy}>{pluralise(t.locale, t.m.deputy.badge, waiting)}</Description> : null}
         </>
       )}
-      {badge ? <Description id={describedBy}>{badge.label}</Description> : null}
-    </PressLink>
+    </Press>
   );
 }
 
@@ -362,10 +564,13 @@ function SearchRow({ rail }: { rail: boolean }) {
               <Text variant="footnote" tone="muted" style={{ flex: 1 }} numberOfLines={1}>
                 {t.m.nav.search}
               </Text>
-              <View style={{ flexDirection: 'row', gap: 2 }}>
-                <Kbd>{MOD_KEY}</Kbd>
-                <Kbd>K</Kbd>
-              </View>
+              {/* Keys are hinted only where there is a keyboard to press them, not on a touch screen. */}
+              {t.touch ? null : (
+                <View style={{ flexDirection: 'row', gap: 2 }}>
+                  <Kbd>{MOD_KEY}</Kbd>
+                  <Kbd>K</Kbd>
+                </View>
+              )}
             </>
           )}
           <Tip label={t.m.nav.search} show={rail && (hovered || focusVisible)} />
@@ -462,9 +667,9 @@ function ProjectRows({ rail, onNavigate, onExpand }: { rail: boolean; onNavigate
 }
 
 /**
- * The floating sidebar: the organisation, search, the pages this person's role is offered in its
- * order with a badge where something needs their action, their projects, the appearance switch
- * and the account. Collapses to a rail of icons, each with its page's name.
+ * The floating sidebar (docs/design-system.md section 8.2): the organisation, search, the person's
+ * spaces with the sub-pages of the open ones, Deputy, their projects, the appearance switch and the
+ * account. Folds to a rail of the spaces, each with its name under its icon.
  */
 export function Sidebar({
   rail = false,
@@ -476,26 +681,27 @@ export function Sidebar({
   onNavigate?: () => void;
 }) {
   const t = useTheme();
-  const section = sectionFor(usePathname());
-  const nav = useNav();
+  const place = useCurrentPlace();
+  const { spaces } = useNav();
   const badges = useNavBadges();
+  const open = useOpenSpaces(place.space);
+  const marker = useNavMarker(rail && place.space && spaces.some((s) => s.key === place.space) ? place.space : null, 'y');
   const width = rail ? RAIL_WIDTH : SIDEBAR_WIDTH;
   const edgeHit = t.touch ? 44 : 28;
+  // Deputy sits in the navigation below the spaces, as it sits among the tabs on a phone.
   const links = (
-    <View role="navigation" aria-label={t.m.nav.mainNavigation} style={{ gap: 2 }}>
-      <SectionLabel rail={rail}>{t.m.nav.projectSections}</SectionLabel>
-      {nav.pages.map((item) => (
-        <NavRow
-          key={item.key}
-          icon={item.icon}
-          label={item.label(t.m)}
-          href={item.href}
-          selected={item.key === section}
-          rail={rail}
-          onNavigate={onNavigate}
-          badge={badges[item.key]}
-        />
-      ))}
+    <View role="navigation" aria-label={t.m.nav.mainNavigation} style={{ gap: 2 }} onLayout={rail ? marker.onTrackLayout : undefined}>
+      {rail ? <NavMarkerFill marker={marker} radius={radius.m - 2} /> : null}
+      {spaces.map((item) =>
+        rail ? (
+          <RailSpace key={item.key} item={item} marker={marker} badges={badges} onNavigate={onNavigate} />
+        ) : (
+          <SpaceGroup key={item.key} item={item} open={open.isOpen(item.key)} onToggle={() => open.toggle(item.key)} badges={badges} onNavigate={onNavigate} />
+        ),
+      )}
+      <View style={{ marginTop: rail ? space[2] : space[3] }}>
+        <DeputyRow rail={rail} />
+      </View>
     </View>
   );
   return (
@@ -523,14 +729,10 @@ export function Sidebar({
       >
         <OrgHeader rail={rail} />
         <SearchRow rail={rail} />
-        {rail ? (
-          // With a name under each icon, the pages can outgrow a short window (a tablet on its side), so they scroll.
-          <ScrollView style={{ flexGrow: 0, flexShrink: 1, minHeight: 0 }} showsVerticalScrollIndicator={false}>
-            {links}
-          </ScrollView>
-        ) : (
-          links
-        )}
+        {/* The spaces and their sub-pages can outgrow a short window (a tablet on its side), so they scroll. */}
+        <ScrollView style={{ flexGrow: 0, flexShrink: 1, minHeight: 0 }} showsVerticalScrollIndicator={false}>
+          {links}
+        </ScrollView>
         {rail ? (
           <>
             <ProjectRows rail onNavigate={onNavigate} onExpand={onToggleRail} />

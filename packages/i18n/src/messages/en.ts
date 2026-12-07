@@ -34,19 +34,35 @@ export const en = {
     commitments: 'Commitments',
     team: 'Team',
     stages: 'Stages',
-    more: 'More',
+    /** The four spaces (docs/design-system.md section 8): the tabs, the rail and the sidebar. */
+    spaces: {
+      today: 'Today',
+      plan: 'Plan',
+      run: 'Run',
+      report: 'Report',
+    },
+    /** A space's sub-pages: the sub-page row, and the button that opens or closes them in the sidebar. */
+    pagesIn: 'Pages in {space}',
+    /** The phone's back button, named by the screen it returns to (its visible label). */
+    back: 'Back to {page}',
+    /** Read after the phone's views button, which shows the view chosen now. */
+    views: 'Views',
+    /** Each page's line on its space's home on a phone, where the page has no line of its own. */
+    pageLines: {
+      tasks: 'Who does what, and what can start now.',
+      commitments: 'What each side owes, and who waits on whom.',
+    },
     deputy: 'Deputy',
     search: 'Search',
     skipToContent: 'Skip to content',
     mainNavigation: 'Main navigation',
-    projectSections: 'Project',
     /** Read out after a page's name when its badge shows: only what needs the person's action. */
     badges: {
       decisions: plural({ one: '1 waiting for your decision', other: '{count} waiting for your decision' }),
       atRisk: plural({ one: '1 of yours at risk', other: '{count} of yours at risk' }),
       invitations: plural({ one: '1 invitation waiting to be accepted', other: '{count} invitations waiting to be accepted' }),
-      /** Read out with More on the phone when a page under it has a badge. */
-      inMore: 'something here needs your action',
+      /** Read out with a space when one of its sub-pages has a badge. */
+      inSpace: 'something here needs your action',
     },
   },
   orgRoles: {

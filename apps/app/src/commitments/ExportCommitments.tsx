@@ -9,7 +9,7 @@ import { openFileLink } from '../lib/files';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, useToast } from '../ui';
+import { Button, useBarActions, useToast } from '../ui';
 import { DownloadSimpleIcon } from '../ui/icons';
 
 export function ExportCommitments() {
@@ -23,6 +23,10 @@ export function ExportCommitments() {
       onError: () => toast.error(t.m.transfer.failed),
     }),
   );
+  const exportNow = () => project && link.mutate({ projectId: project.id, language: t.locale });
+  // On a phone the export is a button in the navigation bar, as iOS places a screen's share action.
+  const inBar = useBarActions([{ key: 'export', label: t.m.transfer.exportCommitments, icon: DownloadSimpleIcon, onPress: exportNow }]);
+  if (inBar) return null;
   return (
     <View style={{ alignItems: 'flex-start' }}>
       <Button
@@ -31,7 +35,7 @@ export function ExportCommitments() {
         size={t.layout === 'phone' ? undefined : 'small'}
         icon={DownloadSimpleIcon}
         loading={link.isPending}
-        onPress={() => project && link.mutate({ projectId: project.id, language: t.locale })}
+        onPress={exportNow}
       />
     </View>
   );

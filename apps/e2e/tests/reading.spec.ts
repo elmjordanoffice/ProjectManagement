@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEMO, USERS, ensureReading, heading, setLanguage, signInAs } from './helpers';
+import { DEMO, USERS, ensureReading, heading, openFromSidebar, setLanguage, signInAs } from './helpers';
 
 /**
  * Phase 1a journeys: the project manager asks Deputy to read the documents, reviews the facts,
@@ -19,7 +19,7 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   // Reading the documents is setup work, which the Overview's next step ranks after the delivery:
   // Layla's overdue contract milestone comes first (UX-10). The reading starts from Documents.
   await expect(page.getByTestId('next-step')).toHaveText('Solution design accepted is yours and is 3 days past its due date.');
-  await page.getByRole('link', { name: 'Documents', exact: true }).click();
+  await openFromSidebar(page, 'Plan', 'Documents');
   await expect(heading(page, 'Documents')).toBeVisible();
 
   await page.getByRole('button', { name: 'Read the documents' }).click();

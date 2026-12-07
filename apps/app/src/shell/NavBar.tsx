@@ -1,0 +1,149 @@
+import { useId, useRef, useState } from 'react';
+import { View } from 'react-native';
+import { interpolate } from '@almodeer/i18n';
+import { CHROME_MAX_FONT_SCALE, glass, motion, radius, space } from '@almodeer/tokens';
+import { useTheme } from '../theme/ThemeProvider';
+import { Description, Icon, MenuItem, MenuSection, Popover, Press, PressLink, Text, domProps, web, type BarAction, type PressRef } from '../ui';
+import { CaretDownIcon, CaretLeftIcon, MagnifyingGlassIcon } from '../ui/icons';
+import { AccountMenu } from './AccountMenu';
+import { LANDING, phoneParent, type SpaceNav } from './navOrder';
+import { PAGES, SPACE_LOOK, useCurrentPlace, useNav } from './nav';
+import { useShell } from './ShellContext';
+
+/** The height of an iOS navigation bar, under the status bar. */
+export const NAV_BAR_HEIGHT = 44;
+
+/** A button at the bar's trailing end: its icon alone, or its name as text, tinted with the accent. */
+function BarButton({ action }: { action: BarAction }) {
+  const t = useTheme();
+  const anchor = useRef<PressRef>(null);
+  const [open, setOpen] = useState(false);
+  const describedBy = useId();
+  const tint = t.c.accentInk;
+  const menu = action.menu;
+  return (
+    <>
+      <Press
+        ref={anchor}
+        role="button"
+        // An icon alone needs a name; a text button is named by its text.
+        aria-label={action.icon ? action.label : undefined}
+        aria-haspopup={menu ? 'menu' : undefined}
+        aria-expanded={menu ? open : undefined}
+        {...domProps({ 'aria-describedby': menu ? describedBy : undefined })}
+        onPress={() => (menu ? setOpen(true) : action.onPress?.())}
+        ring="inner"
+        style={({ pressed }) => ({
+          minWidth: 44,
+          height: 44,
+          paddingHorizontal: action.icon ? 0 : space[2],
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: space[1],
+          borderRadius: radius.pill,
+          opacity: pressed ? 0.5 : 1,
+        })}
+      >
+        {action.icon ? (
+          <Icon icon={action.icon} size={24} color={tint} />
+        ) : (
+          <Text variant="body" maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE} numberOfLines={1} style={{ color: tint, maxWidth: 180 }}>
+            {action.label}
+          </Text>
+        )}
+        {menu ? <Icon icon={CaretDownIcon} size={14} weight="bold" color={tint} /> : null}
+        {menu ? <Description id={describedBy}>{t.m.nav.views}</Description> : null}
+      </Press>
+      {menu ? (
+        <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} label={t.m.nav.views}>
+          <View role="menu" aria-label={t.m.nav.views}>
+            <MenuSection>
+              {menu.map((choice) => (
+                <MenuItem
+                  key={choice.key}
+                  label={choice.label}
+                  checked={!!choice.checked}
+                  onPress={() => {
+                    setOpen(false);
+                    choice.onPress();
+                  }}
+                />
+              ))}
+            </MenuSection>
+          </View>
+        </Popover>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The phone's navigation bar, as iOS draws it (docs/redesign.md section 4, as the owner revised it):
+ * over the page's large title, the back button at the leading edge on a pushed screen ("‹ Plan",
+ * mirrored in Arabic) and the page's buttons at the trailing edge, tinted with the accent: search on
+ * a space's own screen, and the person's account on Today. Once the large title has scrolled under
+ * it, the bar turns to glass with the title small in its middle.
+ */
+export function NavBar({ collapsed, title, actions }: { collapsed: boolean; title: string | undefined; actions: BarAction[] }) {
+  const t = useTheme();
+  const shell = useShell();
+  const place = useCurrentPlace();
+  const nav = useNav();
+  const spaces: SpaceNav[] = nav.spaces.map((s) => ({ key: s.key, home: s.home.key, pages: s.pages.map((p) => p.key) }));
+  const parent = phoneParent(place.pathname, spaces);
+  const back = parent ? (parent.kind === 'space' ? SPACE_LOOK[parent.space].label(t.m) : PAGES[parent.section].label(t.m)) : null;
+  // A space's own screen: its tab leads here.
+  const own = !parent && nav.spaces.some((s) => s.phoneHref === place.pathname);
+  const solid = t.prefs.reduceTransparency || t.prefs.moreContrast;
+  const fade = { transitionProperty: 'opacity', transitionDuration: `${t.prefs.reduceMotion ? 0 : motion.quick.duration}ms` };
+  return (
+    <View style={{ position: 'absolute', top: 0, start: 0, end: 0, height: NAV_BAR_HEIGHT, zIndex: 5 }}>
+      {/* The glass appears once content scrolls beneath the bar; until then the bar is the page's own top. */}
+      <View
+        aria-hidden
+        style={[
+          {
+            position: 'absolute',
+            inset: 0,
+            opacity: collapsed ? 1 : 0,
+            backgroundColor: solid ? t.c.raised : glass.tint[t.appearance],
+            borderBottomWidth: 0.5,
+            borderBottomColor: t.c.line,
+          },
+          web({ ...fade, backdropFilter: solid ? undefined : `blur(${glass.blur}px) saturate(${glass.saturate}%)`, WebkitBackdropFilter: solid ? undefined : `blur(${glass.blur}px) saturate(${glass.saturate}%)` }),
+        ]}
+      />
+      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space[2] }}>
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', minWidth: 0 }}>
+          {parent && back ? (
+            <PressLink
+              href={parent.href}
+              aria-label={interpolate(t.m.nav.back, { page: back })}
+              ring="inner"
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 2, height: 44, paddingEnd: space[2], borderRadius: radius.pill, opacity: pressed ? 0.5 : 1, maxWidth: '100%' })}
+            >
+              <Icon icon={CaretLeftIcon} size={24} weight="bold" directional color={t.c.accentInk} />
+              <Text variant="body" numberOfLines={1} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE} style={{ color: t.c.accentInk, flexShrink: 1 }}>
+                {back}
+              </Text>
+            </PressLink>
+          ) : null}
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          {actions.map((a) => (
+            <BarButton key={a.key} action={a} />
+          ))}
+          {own ? <BarButton action={{ key: 'search', label: t.m.nav.search, icon: MagnifyingGlassIcon, onPress: shell.openPalette }} /> : null}
+          {place.pathname === LANDING ? <AccountMenu variant="rail" /> : null}
+        </View>
+      </View>
+      {/* The page's title, small in the middle once its large title has scrolled away. The large title is the heading; this repeats it for the eye only. */}
+      <View aria-hidden pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, start: 96, end: 96, alignItems: 'center', justifyContent: 'center', opacity: collapsed ? 1 : 0 }, web(fade)]}>
+        <Text variant="headline" numberOfLines={1} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>
+          {title ?? ''}
+        </Text>
+      </View>
+    </View>
+  );
+}

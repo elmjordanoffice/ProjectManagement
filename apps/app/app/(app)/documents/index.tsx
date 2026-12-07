@@ -12,7 +12,7 @@ import { ReadingPanel } from '../../../src/screens/reading/ReadingPanel';
 import { UploadSheet } from '../../../src/screens/reading/UploadSheet';
 import { useSession } from '../../../src/state/session';
 import { useTheme } from '../../../src/theme/ThemeProvider';
-import { Button, Card, EmptyState, ErrorState, Icon, PageHeader, PageSkeleton, PressLink, Segmented, Tag, Text } from '../../../src/ui';
+import { Card, EmptyState, ErrorState, Icon, PageHeader, PageSkeleton, PressLink, Segmented, Tag, Text } from '../../../src/ui';
 import { FileTextIcon, FilesIcon, LockSimpleIcon, UploadSimpleIcon } from '../../../src/ui/icons';
 
 type DocumentItem = AppRouterOutputs['projects']['documents'][number];
@@ -103,6 +103,7 @@ export default function Sources() {
         value={view}
         segments={(['sources', other] as const).map((v) => ({ value: v, label: t.m.outgoing.views[v] }))}
         onChange={(v) => router.setParams({ view: v === 'sources' ? undefined : v })}
+        views
       />
     </View>
   );
@@ -126,8 +127,8 @@ export default function Sources() {
         eyebrow={pluralise(t.locale, t.m.documents.documents, docs.length)}
         title={t.m.documents.title}
         subtitle={t.m.documents.intro}
-        // The page's one main action, in the same corner and style as Team's (UX-62).
-        action={canManage && docs.length > 0 ? <Button label={t.m.documents.add} icon={UploadSimpleIcon} variant="primary" onPress={add} /> : undefined}
+        // The page's one main action, in the same corner and style as Team's (UX-62); on a phone it floats above the tab bar.
+        main={canManage && docs.length > 0 ? { label: t.m.documents.add, icon: UploadSimpleIcon, onPress: add } : undefined}
       />
       {views}
       {canManage && reading.data && docs.length > 0 ? (

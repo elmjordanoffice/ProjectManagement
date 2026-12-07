@@ -56,8 +56,14 @@ The table in `docs/second-additions.md` section 5.2 names each screen's question
 
 ## 4. Phone first
 
-- The tab bar floats as glass at the foot of the screen, with the main action of the page as a floating orange button above it, within thumb reach, mirrored in Arabic.
-- Sheets rise from the foot of the screen and follow the finger.
+Revised by the owner on 7 December 2026, after seeing the first phone screens: "The phone app UI looks like a web app scaled for phone." The phone follows Apple's iOS conventions, without Apple's icons or artwork, and these rules replace the floating orange button and the sub-page row of sections 8.1 and 8.3 of `docs/design-system.md` on the phone. Desktop and tablet keep the sidebar, the rail and the sub-page row.
+
+- **No web header.** Each screen has a navigation bar: a large title at the top of the page that collapses into a small centred title in a thin glass bar as the page scrolls, and on a pushed screen a back button at the leading edge with the previous screen's name ("‹ Plan"), mirrored in Arabic. The bar's trailing buttons are icon-only, 44 × 44 and tinted orange: the page's main action, search on a space's own screen, and the account on Today. The project's name, which opens the projects to switch to, sits over Today's large title.
+- **The tab bar** holds the spaces in a glass capsule floating above the foot of the screen: icon above name, the current space's icon and name tinted orange with the icon filled, the others muted; no filled pill. Badges are small red counts or dots on the icon. Deputy is a separate round glass button of the bar's height at the end side, holding its stone, named "Deputy".
+- **A space's home** shows where the space stands, then its pages as an inset grouped list (icon, name, its line, any count, chevron); a page is pushed with a back button. A space with one page opens on that page. Inside a page, a neutral segmented control (the chosen segment raised, not orange) holds two or three views at full width; more views are a menu in the navigation bar.
+- **Content** has no eyebrow and no line of purpose under the large title. Lists are inset grouped lists with hairlines inset from the leading edge and rows of at least 44 points; never cards inside cards. Body text is 17 points in Latin and 18 in Arabic.
+- **Orange is a tint** on the phone: the current tab, the navigation bar's buttons and the one primary button. On the bars it is drawn in `accentInk`, the nearest orange that passes 4.5:1 over their glass with any card beneath.
+- Sheets rise from the foot of the screen and follow the finger; a button's menu and a row's actions open as an action sheet. Keyboard hints and hover effects are left out on touch screens.
 - A page's sentence and visual fit on the first phone screen, 390 × 844, in both languages.
 - Touch targets are at least 44 points where the screen is touched.
 

@@ -3,7 +3,6 @@
  * bundle carries only these.
  */
 export { HouseIcon } from 'phosphor-react-native/src/icons/House';
-export { PathIcon } from 'phosphor-react-native/src/icons/Path';
 export { HandshakeIcon } from 'phosphor-react-native/src/icons/Handshake';
 export { UsersThreeIcon } from 'phosphor-react-native/src/icons/UsersThree';
 export { FileTextIcon } from 'phosphor-react-native/src/icons/FileText';
@@ -33,7 +32,6 @@ export { BuildingsIcon } from 'phosphor-react-native/src/icons/Buildings';
 export { InfoIcon } from 'phosphor-react-native/src/icons/Info';
 export { CircleIcon } from 'phosphor-react-native/src/icons/Circle';
 export { ListChecksIcon } from 'phosphor-react-native/src/icons/ListChecks';
-export { ClipboardTextIcon } from 'phosphor-react-native/src/icons/ClipboardText';
 export { TrashIcon } from 'phosphor-react-native/src/icons/Trash';
 export { LockSimpleIcon } from 'phosphor-react-native/src/icons/LockSimple';
 export { UserCircleIcon } from 'phosphor-react-native/src/icons/UserCircle';
@@ -50,7 +48,6 @@ export { ArrowCounterClockwiseIcon } from 'phosphor-react-native/src/icons/Arrow
 export { QuestionIcon } from 'phosphor-react-native/src/icons/Question';
 export { ChartBarHorizontalIcon } from 'phosphor-react-native/src/icons/ChartBarHorizontal';
 export { CheckSquareOffsetIcon } from 'phosphor-react-native/src/icons/CheckSquareOffset';
-export { SquaresFourIcon } from 'phosphor-react-native/src/icons/SquaresFour';
 export { DotsThreeIcon } from 'phosphor-react-native/src/icons/DotsThree';
 export { DiamondIcon } from 'phosphor-react-native/src/icons/Diamond';
 export { LinkSimpleIcon } from 'phosphor-react-native/src/icons/LinkSimple';
@@ -97,3 +94,10 @@ export { NotepadIcon } from 'phosphor-react-native/src/icons/Notepad';
 export { BookmarkSimpleIcon } from 'phosphor-react-native/src/icons/BookmarkSimple';
 export { CaretUpIcon } from 'phosphor-react-native/src/icons/CaretUp';
 export { GearSixIcon } from 'phosphor-react-native/src/icons/GearSix';
+// The four spaces (docs/design-system.md section 8.1).
+export { SunHorizonIcon } from 'phosphor-react-native/src/icons/SunHorizon';
+export { MapTrifoldIcon } from 'phosphor-react-native/src/icons/MapTrifold';
+export { PresentationChartIcon } from 'phosphor-react-native/src/icons/PresentationChart';
+// The pages' icons on a space's home on a phone.
+export { PathIcon } from 'phosphor-react-native/src/icons/Path';
+export { ClipboardTextIcon } from 'phosphor-react-native/src/icons/ClipboardText';

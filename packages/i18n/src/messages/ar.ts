@@ -34,12 +34,23 @@ export const ar: Messages = {
     commitments: 'الالتزامات',
     team: 'الفريق',
     stages: 'المراحل',
-    more: 'المزيد',
+    spaces: {
+      today: 'اليوم',
+      plan: 'الخطة',
+      run: 'التنفيذ',
+      report: 'التقارير',
+    },
+    pagesIn: 'صفحات {space}',
+    back: 'العودة إلى {page}',
+    views: 'طرق العرض',
+    pageLines: {
+      tasks: 'مَن يقوم بماذا، وما الذي يمكن البدء به الآن.',
+      commitments: 'ما يلتزم به كل طرف، ومَن ينتظر مَن.',
+    },
     deputy: 'النائب',
     search: 'بحث',
     skipToContent: 'الانتقال إلى المحتوى',
     mainNavigation: 'التنقل الرئيسي',
-    projectSections: 'المشروع',
     badges: {
       decisions: {
         zero: 'لا شيء بانتظار قرارك',
@@ -65,7 +76,7 @@ export const ar: Messages = {
         many: '{count} دعوة بانتظار القبول',
         other: '{count} دعوة بانتظار القبول',
       },
-      inMore: 'فيه ما ينتظر إجراءً منك',
+      inSpace: 'فيه ما ينتظر إجراءً منك',
     },
   },
   orgRoles: {

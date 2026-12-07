@@ -1,22 +1,21 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, setLanguage, signInAs, trpc } from './helpers';
+import { DEMO, USERS, heading, mainNav, openSpace, setLanguage, signInAs, trpc } from './helpers';
 
 /**
  * Phase 0 is done when a person can sign in, switch language and appearance, see the demo
  * project's stages, parties, people and source passages, and invite a guest whose view is limited
- * by role (brief, section 9). Managers land on the project plan, the team on their tasks, and
- * everyone else on the overview.
+ * by role (brief, section 9). Everyone lands on Today, the Overview, and reaches every other page
+ * through the four spaces.
  */
 
-test('signs in from the sign-in screen: a manager lands on the project plan', async ({ page }) => {
+test('signs in from the sign-in screen: a manager lands on Today', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveURL(/\/sign-in/);
   await expect(page.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible();
   await page.getByRole('button', { name: new RegExp(`^${USERS.layla.name}`) }).click();
-  await expect(heading(page, 'Project plan')).toBeVisible();
-  await expect(page).toHaveURL(/\/plan/);
-  await page.getByRole('link', { name: 'Overview' }).click();
   await expect(heading(page, 'Overview')).toBeVisible();
+  await expect(page).toHaveURL(/\/overview/);
+  await expect(mainNav(page).getByRole('link', { name: 'Today', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText('Qamar patient portal').first()).toBeVisible();
   // The status strip says how the project stands, each fact opening its page (UX-12).
   const status = page.getByRole('list', { name: 'Project status' });
@@ -55,8 +54,8 @@ test('says plainly when Google or Microsoft sign-in is not set up', async ({ pag
 
 test('switches language and appearance in Settings, and remembers both on the account', async ({ page, browser }) => {
   await signInAs(page, USERS.yousef.email);
-  // A team member lands on their tasks.
-  await expect(heading(page, 'Tasks')).toBeVisible();
+  // A team member lands on Today too.
+  await expect(heading(page, 'Overview')).toBeVisible();
 
   // Language and appearance live in Settings, opened from the account menu (UX-59).
   await page.getByRole('button', { name: /^Yousef Karim/ }).click();
@@ -68,14 +67,15 @@ test('switches language and appearance in Settings, and remembers both on the ac
   await expect(heading(page, 'الإعدادات')).toBeVisible();
   await page.getByRole('radio', { name: 'داكن' }).click();
   await expect.poll(() => page.evaluate(() => document.documentElement.style.colorScheme)).toBe('dark');
-  await page.getByRole('link', { name: 'المهام', exact: true }).click();
+  // Run opens on Tasks.
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('link', { name: 'التنفيذ', exact: true }).click();
   await expect(heading(page, 'المهام')).toBeVisible();
 
   // A new browser, signed in as the same person, opens in Arabic and dark.
   const other = await browser.newContext();
   const fresh = await other.newPage();
   await signInAs(fresh, USERS.yousef.email);
-  await expect(heading(fresh, 'المهام')).toBeVisible();
+  await expect(heading(fresh, 'نظرة عامة')).toBeVisible();
   await expect.poll(() => fresh.evaluate(() => document.documentElement.style.colorScheme)).toBe('dark');
   await other.close();
   // The account keeps both, and the journeys after this one read Yousef's pages in English.
@@ -219,7 +219,10 @@ test('an organisation owner without a project role sees the project and that the
   // Nothing on the project needs them, and the card says so with nothing to press.
   await expect(page.getByTestId('next-step')).toHaveText('Nothing needs you today.');
   await expect(page.getByRole('button', { name: 'See where the project stands' })).toHaveCount(0);
-  // Nothing of the contract's text is shared with them, so neither the navigation nor the Overview offers Documents.
+  // Nothing of the contract's text is shared with them, so neither the navigation nor the Overview
+  // offers Documents: their Plan lists the Team alone, and they have no Run for Commitments.
+  await mainNav(page).getByRole('button', { name: 'Pages in Plan' }).click();
+  await expect(mainNav(page).getByRole('link', { name: 'Team', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: /^Documents/ })).toHaveCount(0);
   await expect(page.getByRole('link', { name: /^Commitments/ })).toHaveCount(0);
   await page.goto('/documents');
@@ -231,7 +234,7 @@ test('an organisation owner without a project role sees the project and that the
 
 test('signing out forgets the session and the offline copy', async ({ page }) => {
   await signInAs(page, USERS.layla.email);
-  await expect(heading(page, 'Project plan')).toBeVisible();
+  await expect(heading(page, 'Overview')).toBeVisible();
   await page.getByRole('button', { name: /^Layla Haddad/ }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/sign-in/);
@@ -258,19 +261,24 @@ async function namesIn(region: Locator, role: 'link' | 'button'): Promise<string
   return [...(await region.ariaSnapshot()).matchAll(new RegExp(`- ${role} "([^"]+)"`, 'g'))].map((m) => m[1]!);
 }
 
-/** The page names in the main navigation, in order: a badge adds nothing to a page's name. */
+/** The names in the main navigation, in order: a badge adds nothing to a name. */
 async function navNames(page: Page): Promise<string[]> {
-  return namesIn(page.getByRole('navigation', { name: 'Main navigation' }), 'link');
+  return namesIn(mainNav(page), 'link');
 }
 
-const NAV = {
-  layla: ['Project plan', 'Tasks', 'Overview', 'Documents', 'Charter and plans', 'Commitments', 'Team', 'Stages'],
-  yousef: ['Tasks', 'Commitments', 'Project plan', 'Charter and plans', 'Documents', 'Team', 'Overview', 'Stages'],
-  omar: ['Overview', 'Project plan', 'Charter and plans', 'Commitments', 'Documents', 'Team', 'Stages'],
-  salma: ['Overview', 'Commitments', 'Documents', 'Team', 'Stages'],
-  rami: ['Overview', 'Commitments', 'Documents', 'Team', 'Stages'],
-  faris: ['Overview', 'Team'],
-} as const;
+type SpaceName = 'Today' | 'Plan' | 'Run' | 'Report';
+
+/** Each person's spaces, in order, with the sub-pages each holds for them; Today is a page of its own. */
+const SPACES: Record<'layla' | 'yousef' | 'omar' | 'salma' | 'rami' | 'faris', Partial<Record<SpaceName, string[]>>> = {
+  layla: { Today: [], Plan: ['Project plan', 'Team', 'Charter and plans', 'Documents'], Run: ['Tasks', 'Commitments'], Report: ['Stages'] },
+  yousef: { Today: [], Plan: ['Project plan', 'Team', 'Charter and plans', 'Documents'], Run: ['Tasks', 'Commitments'], Report: ['Stages'] },
+  // The sponsor is assigned no work, so their Run holds Commitments alone.
+  omar: { Today: [], Plan: ['Project plan', 'Team', 'Charter and plans', 'Documents'], Run: ['Commitments'], Report: ['Stages'] },
+  salma: { Today: [], Plan: ['Team', 'Documents'], Run: ['Commitments'], Report: ['Stages'] },
+  rami: { Today: [], Plan: ['Team', 'Documents'], Run: ['Commitments'], Report: ['Stages'] },
+  // No text is shared with the owner and they have no project role: no Documents, no Run, no Report.
+  faris: { Today: [], Plan: ['Team'] },
+};
 
 /** What a page says when it is not for the person: none of these may greet anyone from their own navigation. */
 const DEAD_ENDS = [
@@ -280,25 +288,35 @@ const DEAD_ENDS = [
   'Text not shared with you',
 ];
 
-test('each role’s navigation starts with their landing page, and every page in it shows content', async ({ page }) => {
+test('everyone lands on Today, and every page in each of their spaces is two clicks away and shows content', async ({ page }) => {
   test.setTimeout(240_000);
-  for (const [who, expected] of Object.entries(NAV) as [keyof typeof NAV, readonly string[]][]) {
+  for (const [who, spaces] of Object.entries(SPACES) as [keyof typeof SPACES, Partial<Record<SpaceName, string[]>>][]) {
     // An earlier journey leaves some people reading in Arabic; these read in English.
     await signInAs(page, USERS[who].email, null);
     await setLanguage(page.request, 'en');
     await page.goto('/');
-    await expect(heading(page, expected[0]!)).toBeVisible();
-    expect(await navNames(page), who).toEqual(expected);
-    for (const name of expected) {
-      await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: new RegExp(`^${name}`) }).click();
-      await expect(heading(page, name), `${who}: ${name}`).toBeVisible();
-      for (const words of DEAD_ENDS) await expect(page.getByText(words), `${who}: ${name}`).toHaveCount(0);
+    await expect(heading(page, 'Overview'), who).toBeVisible();
+    const names = Object.keys(spaces) as SpaceName[];
+    expect(await navNames(page), who).toEqual(names);
+    for (const space of names) {
+      const pages = spaces[space]!;
+      // A space opens on its first page, and the sidebar lists the space's pages under it.
+      await openSpace(page, space);
+      await expect(heading(page, pages[0] ?? 'Overview'), `${who}: ${space}`).toBeVisible();
+      const listed = names.flatMap((n) => (n === space ? [n, ...pages] : [n]));
+      expect(await navNames(page), `${who}: ${space}`).toEqual(listed);
+      for (const name of pages) {
+        await mainNav(page).getByRole('link', { name, exact: true }).click();
+        await expect(heading(page, name), `${who}: ${name}`).toBeVisible();
+        await expect(mainNav(page).getByRole('link', { name, exact: true }), `${who}: ${name}`).toHaveAttribute('aria-current', 'page');
+        for (const words of DEAD_ENDS) await expect(page.getByText(words), `${who}: ${name}`).toHaveCount(0);
+      }
     }
-    // The command palette offers the same pages and no others, then the settings pages: Settings for
-    // everyone, Project settings only for those who run the project.
+    // The command palette goes to the same spaces and pages and no others, then the settings pages:
+    // Settings for everyone, Project settings only for those who run the project.
     await page.keyboard.press('Control+k');
-    const goTo = page.locator('[id^="palette-nav-"]');
-    await expect(goTo).toHaveCount(expected.length);
+    await expect(page.locator('[id^="palette-space-"]')).toHaveCount(names.length);
+    await expect(page.locator('[id^="palette-nav-"]')).toHaveCount(names.reduce((n, space) => n + spaces[space]!.length, 0));
     await expect(page.locator('#palette-settings')).toHaveCount(1);
     await expect(page.locator('#palette-project-settings')).toHaveCount(who === 'layla' ? 1 : 0);
     await page.keyboard.press('Escape');
@@ -317,71 +335,111 @@ test('a sponsor with nothing assigned opens Tasks on all tasks, and an empty My 
   await expect(page.getByRole('radio', { name: 'All tasks' })).toHaveAttribute('aria-checked', 'true');
 });
 
-test('badges count only what needs action: decisions on the Overview, at-risk commitments the person owns', async ({ page }) => {
+test('badges count only what needs action: decisions on Today, at-risk commitments the person owns, a dot on their space', async ({ page }) => {
   await signInAs(page, USERS.layla.email);
-  await expect(heading(page, 'Project plan')).toBeVisible();
-  const nav = page.getByRole('navigation', { name: 'Main navigation' });
-  // Each page is named by its name alone, and a screen reader reads what its count means after it.
-  await expect(nav.getByRole('link', { name: 'Overview', exact: true })).toHaveAccessibleDescription(/^\d+ waiting for your decision$/);
+  await expect(heading(page, 'Overview')).toBeVisible();
+  const nav = mainNav(page);
+  // Each space and page is named by its name alone, and a screen reader reads what its count means after it.
+  await expect(nav.getByRole('link', { name: 'Today', exact: true })).toHaveAccessibleDescription(/^\d+ waiting for your decision$/);
+  await expect(nav.getByRole('link', { name: 'Today', exact: true })).toContainText(/\d/);
+  // Run carries a dot for the commitments at risk; inside it, Commitments carries their count.
+  await expect(nav.getByRole('link', { name: 'Run', exact: true })).toHaveAccessibleDescription('something here needs your action');
+  await expect(nav.getByRole('link', { name: 'Run', exact: true })).not.toContainText(/\d/);
+  await openSpace(page, 'Run');
   await expect(nav.getByRole('link', { name: 'Commitments', exact: true })).toHaveAccessibleDescription(/^\d+ of yours at risk$/);
-  await expect(nav.getByRole('link', { name: 'Overview', exact: true })).toContainText(/\d/);
-  // No headcount on Team, and no file count on Documents once every fact is reviewed.
+  // No headcount on Team, and no file count on Documents once every fact is reviewed, so no dot on Plan.
+  await expect(nav.getByRole('link', { name: 'Plan', exact: true })).toHaveAccessibleDescription('');
+  await openSpace(page, 'Plan');
   await expect(nav.getByRole('link', { name: 'Team', exact: true })).toHaveAccessibleDescription('');
   await expect(nav.getByRole('link', { name: 'Team', exact: true })).not.toContainText(/\d/);
   await expect(nav.getByRole('link', { name: 'Documents', exact: true })).toHaveAccessibleDescription('');
-  // A team member owns nothing at risk here, and is not asked for decisions.
+  // A team member is not asked for decisions.
   await page.context().clearCookies();
   await signInAs(page, USERS.yousef.email, null);
   await setLanguage(page.request, 'en');
   await page.goto('/');
-  await expect(heading(page, 'Tasks')).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Overview', exact: true })).toHaveAccessibleDescription('');
+  await expect(heading(page, 'Overview')).toBeVisible();
+  await expect(mainNav(page).getByRole('link', { name: 'Today', exact: true })).toHaveAccessibleDescription('');
 });
 
-test('on a phone, each role’s tabs put their landing page and their main pages one tap away', async ({ page }) => {
+test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, and every page is its tab and one tap', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  const bar = mainNav(page);
   const tabs = async () => {
-    await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Deputy', exact: true })).toBeVisible();
+    await expect(bar.getByRole('button', { name: 'Deputy', exact: true })).toBeVisible();
     return navNames(page);
   };
-  const moreSheet = () => page.getByRole('dialog').getByRole('navigation', { name: 'More' });
+  /** A space's pages, as its home lists them. */
+  const pages = (space: string) => page.getByRole('list', { name: `Pages in ${space}` });
+  const box = async (l: Locator) => (await l.boundingBox())!;
   await signInAs(page, USERS.layla.email);
-  await expect(heading(page, 'Project plan')).toBeVisible();
-  expect(await tabs()).toEqual(['Project plan', 'Overview', 'Commitments']);
-  // The Overview tab carries the decisions waiting, read out after its name.
-  await expect(page.getByRole('link', { name: 'Overview', exact: true })).toHaveAccessibleDescription(/^\d+ waiting for your decision$/);
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  expect(await namesIn(moreSheet(), 'button')).toEqual(['Tasks', 'Documents', 'Charter and plans', 'Team', 'Stages']);
-  await page.keyboard.press('Escape');
+  await expect(heading(page, 'Today')).toBeVisible();
+  expect(await tabs()).toEqual(['Today', 'Plan', 'Run', 'Report']);
+  await expect(bar.getByRole('link', { name: 'Today', exact: true })).toHaveAttribute('aria-current', 'page');
+  // Today carries the decisions waiting, read out after its name, and Run a dot for the commitments at risk.
+  await expect(bar.getByRole('link', { name: 'Today', exact: true })).toHaveAccessibleDescription(/^\d+ waiting for your decision$/);
+  await expect(bar.getByRole('link', { name: 'Run', exact: true })).toHaveAccessibleDescription('something here needs your action');
+  // Deputy is a round button of the bar's height beside the spaces, at their end.
+  const deputy = await box(bar.getByRole('button', { name: 'Deputy', exact: true }));
+  const report = await box(bar.getByRole('link', { name: 'Report', exact: true }));
+  expect(deputy.x).toBeGreaterThan(report.x + report.width);
+  expect(deputy.height).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(deputy.width - deputy.height)).toBeLessThanOrEqual(1);
+  // A tab's own screen has no back button.
+  await expect(page.getByRole('link', { name: /^Back to / })).toHaveCount(0);
 
+  // A space's tab opens its home, which lists its pages: every page is its tab and one tap, and its back button returns.
+  await bar.getByRole('link', { name: 'Plan', exact: true }).click();
+  await expect(heading(page, 'Plan')).toBeVisible();
+  expect(await namesIn(pages('Plan'), 'link')).toEqual(SPACES.layla.Plan);
+  await pages('Plan').getByRole('link', { name: 'Documents', exact: true }).click();
+  await expect(heading(page, 'Documents')).toBeVisible();
+  await expect(bar.getByRole('link', { name: 'Plan', exact: true })).toHaveAttribute('aria-current', 'true');
+  // The page's main action is a button in the navigation bar over the title, not a button floating over the page.
+  const add = await box(page.getByRole('button', { name: 'Add a document', exact: true }));
+  expect(add.y + add.height).toBeLessThanOrEqual((await box(heading(page, 'Documents'))).y + 1);
+  await page.getByRole('link', { name: 'Back to Plan', exact: true }).click();
+  await expect(heading(page, 'Plan')).toBeVisible();
+  await bar.getByRole('link', { name: 'Run', exact: true }).click();
+  await expect(heading(page, 'Run')).toBeVisible();
+  expect(await namesIn(pages('Run'), 'link')).toEqual(SPACES.layla.Run);
+  await expect(pages('Run').getByRole('link', { name: 'Commitments', exact: true })).toHaveAccessibleDescription(/\d+ of yours at risk$/);
+  // Report holds Stages alone, so its tab opens Stages itself.
+  await bar.getByRole('link', { name: 'Report', exact: true }).click();
+  await expect(heading(page, 'Stages')).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Back to / })).toHaveCount(0);
+
+  // A client's Plan lists the Team and the documents shared with them; their Run holds Commitments alone.
   await page.context().clearCookies();
   await signInAs(page, USERS.salma.email);
-  await expect(heading(page, 'Overview')).toBeVisible();
-  expect(await tabs()).toEqual(['Overview', 'Commitments', 'Documents']);
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  expect(await namesIn(moreSheet(), 'button')).toEqual(['Team', 'Stages']);
-  await page.keyboard.press('Escape');
+  await expect(heading(page, 'Today')).toBeVisible();
+  expect(await tabs()).toEqual(['Today', 'Plan', 'Run', 'Report']);
+  await bar.getByRole('link', { name: 'Plan', exact: true }).click();
+  expect(await namesIn(pages('Plan'), 'link')).toEqual(SPACES.salma.Plan);
+  await bar.getByRole('link', { name: 'Run', exact: true }).click();
+  await expect(heading(page, 'Commitments')).toBeVisible();
 
-  // Without a project role, every page fits beside Deputy, so there is no More.
+  // Without a project role there is no Run or Report, and the owner's Plan, the Team alone, opens on the Team.
   await page.context().clearCookies();
   await signInAs(page, USERS.faris.email);
-  await expect(heading(page, 'Overview')).toBeVisible();
-  expect(await tabs()).toEqual(['Overview', 'Team']);
-  await expect(page.getByRole('button', { name: 'More', exact: true })).toHaveCount(0);
-  // With two pages, Deputy stays the centre button rather than moving to the bar's end.
-  const bar = page.getByRole('navigation', { name: 'Main navigation' });
-  const x = async (l: Locator) => (await l.boundingBox())!.x;
-  const deputy = await x(bar.getByRole('button', { name: 'Deputy', exact: true }));
-  expect(await x(bar.getByRole('link', { name: 'Overview', exact: true }))).toBeLessThan(deputy);
-  expect(await x(bar.getByRole('link', { name: 'Team', exact: true }))).toBeGreaterThan(deputy);
+  await expect(heading(page, 'Today')).toBeVisible();
+  expect(await tabs()).toEqual(['Today', 'Plan']);
+  await bar.getByRole('link', { name: 'Plan', exact: true }).click();
+  await expect(heading(page, 'Team')).toBeVisible();
 });
 
-test('on a tablet, the strip names every page under its icon', async ({ page }) => {
+test('on a tablet, the rail names each space under its icon, and the row under the toolbar holds the space’s pages', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
-  await signInAs(page, USERS.layla.email);
-  await expect(heading(page, 'Project plan')).toBeVisible();
-  const nav = page.getByRole('navigation', { name: 'Main navigation' });
-  for (const name of NAV.layla) await expect(nav.getByText(name, { exact: true })).toBeVisible();
+  await signInAs(page, USERS.layla.email, '/team');
+  await expect(heading(page, 'Team')).toBeVisible();
+  const nav = mainNav(page);
+  for (const name of ['Today', 'Plan', 'Run', 'Report', 'Deputy']) await expect(nav.getByText(name, { exact: true })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Plan', exact: true })).toHaveAttribute('aria-current', 'true');
+  const row = page.getByRole('navigation', { name: 'Pages in Plan' });
+  expect(await namesIn(row, 'link')).toEqual(SPACES.layla.Plan);
+  await expect(row.getByRole('link', { name: 'Team', exact: true })).toHaveAttribute('aria-current', 'page');
+  await row.getByRole('link', { name: 'Charter and plans', exact: true }).click();
+  await expect(heading(page, 'Charter and plans')).toBeVisible();
 });
 
 test('an invitation to the person’s account waits in their account menu, not on a project page', async ({ page, browser }) => {
@@ -397,7 +455,7 @@ test('an invitation to the person’s account waits in their account menu, not o
   try {
     await signInAs(faris, USERS.faris.email);
     await expect(heading(faris, 'Overview')).toBeVisible();
-    await expect(faris.getByRole('link', { name: 'Overview', exact: true })).toHaveAccessibleDescription('');
+    await expect(faris.getByRole('link', { name: 'Today', exact: true })).toHaveAccessibleDescription('');
     const account = faris.getByRole('button', { name: /^Faris Nasser/ });
     await expect(account).toHaveAccessibleDescription('Account and settings, You have an invitation waiting');
     await account.click();

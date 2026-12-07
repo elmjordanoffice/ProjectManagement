@@ -108,7 +108,7 @@ export default function TasksScreen() {
         count={[pluralise(t.locale, t.m.tasks.count, snapshot.counts.tasks), snapshot.counts.late > 0 ? pluralise(t.locale, t.m.tasks.lateCount, snapshot.counts.late) : null].filter(Boolean).join(' · ')}
       />
       <View style={{ marginTop: -space[4] }}>
-        <Segmented label={t.m.tasks.title} value={view} segments={segments} onChange={(v) => router.push(`/tasks?view=${v}`)} />
+        <Segmented label={t.m.tasks.title} value={view} segments={segments} onChange={(v) => router.push(`/tasks?view=${v}`)} views />
       </View>
       {view === 'mine' ? <MyTasks snapshot={snapshot} onSeeAll={() => router.push('/tasks?view=list')} /> : null}
       {view === 'list' ? <AllTasks snapshot={snapshot} /> : null}
@@ -242,9 +242,12 @@ function AllTasks({ snapshot }: { snapshot: PlanSnapshot }) {
 
   return (
     <View style={{ gap: space[3] }} onLayout={room.onLayout}>
-      <Text variant="footnote" tone="muted">
-        {t.m.tasks.listIntro}
-      </Text>
+      {/* What the view is for; a phone says it on Run's home instead, under the page's name. */}
+      {t.layout === 'phone' ? null : (
+        <Text variant="footnote" tone="muted">
+          {t.m.tasks.listIntro}
+        </Text>
+      )}
       {bar}
       {snapshot.tasks.length === 0 ? (
         <EmptyState icon={CheckSquareOffsetIcon} title={t.m.plan.emptyTitle} body={snapshot.canEdit ? t.m.plan.emptyBody : t.m.plan.emptyReadOnlyBody} />

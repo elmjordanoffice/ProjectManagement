@@ -51,6 +51,12 @@ export interface ColorRoles {
   accentHover: string;
   /** Labels and icons on the accent: ink in both appearances, as white fails on orange. */
   onAccent: string;
+  /**
+   * The accent as a tint on the phone's bars, as iOS tints them: the current tab's icon and label,
+   * the navigation bar's buttons and its back button. Darker in light appearance, because orange
+   * text must pass 4.5:1 over the bars' glass with any card scrolling beneath it.
+   */
+  accentInk: string;
   /** Blue text: links. */
   link: string;
   deputy: string;
@@ -108,6 +114,9 @@ export const light: ColorRoles = {
   // 4.85:1 with its ink label.
   accentHover: '#F25415',
   onAccent: brand.ink,
+  // Brand orange measures 3.04:1 on white and the deep orange 4.07:1 over the bar glass with the ink
+  // spotlight beneath; this is the nearest orange that passes 4.5:1 there (section 3.3).
+  accentInk: '#B33C0D',
   link: '#0066CC',
   deputy: brand.orange,
   deputyInk: brand.orangeDeep,
@@ -152,6 +161,7 @@ export const dark: ColorRoles = {
   // 7.48:1 with its ink label.
   accentHover: '#FF8F5C',
   onAccent: brand.ink,
+  accentInk: brand.orangeBright,
   link: '#409CFF',
   deputy: brand.orange,
   deputyInk: brand.orangeBright,

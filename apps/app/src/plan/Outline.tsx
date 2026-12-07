@@ -15,7 +15,7 @@ import { interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useShell } from '../shell/ShellContext';
 import { useTheme } from '../theme/ThemeProvider';
-import { AvatarStack, Button, EmptyState, Icon, Material, Press, Segmented, Text, Tooltip, web } from '../ui';
+import { AvatarStack, Button, EmptyState, Icon, Material, Press, Segmented, Text, Tooltip, useBarActions, web } from '../ui';
 import {
   CalendarCheckIcon,
   CaretDownIcon,
@@ -138,16 +138,22 @@ export function Outline({ snapshot, viewers, switcher }: { snapshot: PlanSnapsho
   };
 
   const canAdd = snapshot.canEdit && snapshot.tasks.length > 0;
-  // The buttons float at the top of the window while the outline scrolls under them, so Today and
-  // Add task are in reach from any row (UX-09). On the web, sticky positioning holds them there.
+  // On a phone, Today and Add task are buttons in the navigation bar, as iOS places a screen's actions.
+  const barActions = [
+    ...(target ? [{ key: 'today', label: t.m.handheld.todayLabel, icon: CalendarCheckIcon, onPress: goToday }] : []),
+    ...(canAdd ? [{ key: 'add', label: t.m.plan.addTask, icon: PlusIcon, onPress: () => setAdding(true) }] : []),
+  ];
+  const inBar = useBarActions(barActions.length ? barActions : null);
+  // Off a phone the buttons float at the top of the window while the outline scrolls under them, so
+  // Today and Add task are in reach from any row (UX-09). On the web, sticky positioning holds them there.
   const floating =
-    switcher || target || canAdd ? (
+    switcher || (!inBar && (target || canAdd)) ? (
       <View style={[{ alignItems: 'flex-end', zIndex: 3 }, web({ position: 'sticky', top: space[2] })]}>
         <Material level={2} borderRadius={radius.pill} variant="floating" style={{ maxWidth: '100%' }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[1], padding: 4 }}>
             {switcher ? <ViewSwitch choice={switcher} /> : null}
-            {target ? <Button label={t.m.handheld.today} aria-label={t.m.handheld.todayLabel} icon={CalendarCheckIcon} size="small" onPress={goToday} /> : null}
-            {canAdd ? <Button label={t.m.plan.addTask} icon={PlusIcon} size="small" variant="primary" onPress={() => setAdding(true)} /> : null}
+            {target && !inBar ? <Button label={t.m.handheld.today} aria-label={t.m.handheld.todayLabel} icon={CalendarCheckIcon} size="small" onPress={goToday} /> : null}
+            {canAdd && !inBar ? <Button label={t.m.plan.addTask} icon={PlusIcon} size="small" variant="primary" onPress={() => setAdding(true)} /> : null}
           </View>
         </Material>
       </View>

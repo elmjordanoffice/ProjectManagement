@@ -151,7 +151,7 @@ test('the co-manager reads the details and changes the working days; a team memb
   await expect(page.getByRole('option', { name: /^Project settings/ })).toHaveCount(0);
 });
 
-test('on a phone the project’s name in the top bar opens Project settings', async ({ page }) => {
+test('on a phone the project’s name over Today’s title opens Project settings', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signInAs(page, USERS.layla.email, '/overview');
   await page.getByRole('button', { name: /^Qamar patient portal, / }).click();

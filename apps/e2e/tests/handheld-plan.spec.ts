@@ -187,15 +187,25 @@ test.describe('on a phone', () => {
   });
 
   for (const locale of ['en', 'ar'] as const) {
-    test(`the Deputy tab’s label sits on the same line as the other tabs’ labels (${locale})`, async ({ page }) => {
+    test(`Deputy is a round button of the tab bar’s height beside the spaces, at their end, mirrored in Arabic (${locale})`, async ({ page }) => {
       await presetLook(page, locale, 'light');
       await signInAs(page, USERS.layla.email, '/overview');
-      const words = locale === 'en' ? { nav: 'Main navigation', deputy: 'Deputy', other: 'Overview' } : { nav: 'التنقل الرئيسي', deputy: 'النائب', other: 'نظرة عامة' };
+      const words =
+        locale === 'en' ? { nav: 'Main navigation', deputy: 'Deputy', first: 'Today', last: 'Report' } : { nav: 'التنقل الرئيسي', deputy: 'النائب', first: 'اليوم', last: 'التقارير' };
       try {
         const nav = page.getByRole('navigation', { name: words.nav });
-        const deputy = (await nav.getByText(words.deputy, { exact: true }).boundingBox())!;
-        const other = (await nav.getByText(words.other, { exact: true }).boundingBox())!;
-        expect(Math.abs(deputy.y + deputy.height / 2 - (other.y + other.height / 2))).toBeLessThanOrEqual(1);
+        const deputy = (await nav.getByRole('button', { name: words.deputy, exact: true }).boundingBox())!;
+        const first = (await nav.getByRole('link', { name: words.first, exact: true }).boundingBox())!;
+        const last = (await nav.getByRole('link', { name: words.last, exact: true }).boundingBox())!;
+        expect(deputy.height).toBeGreaterThanOrEqual(44);
+        expect(Math.abs(deputy.width - deputy.height)).toBeLessThanOrEqual(1);
+        if (locale === 'en') {
+          expect(first.x).toBeLessThan(last.x);
+          expect(deputy.x).toBeGreaterThan(last.x + last.width);
+        } else {
+          expect(first.x).toBeGreaterThan(last.x);
+          expect(deputy.x + deputy.width).toBeLessThan(last.x);
+        }
       } finally {
         // The app keeps the language on the account; the journeys after this one read in English.
         await setLanguage(page.request, 'en');

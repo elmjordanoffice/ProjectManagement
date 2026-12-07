@@ -5,8 +5,8 @@
  * vendor representatives see only the commitments between their side and ours, and check in on
  * their own. Anyone else is told why the page is not for them.
  */
-import { useMemo, useRef, type ComponentRef } from 'react';
-import { Platform, ScrollView, View } from 'react-native';
+import { useMemo } from 'react';
+import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { byRisk, isAtRisk, mergeChains, type MergedChain } from '@almodeer/domain';
 import { formatPercent, interpolate, pluralise } from '@almodeer/i18n';
@@ -385,33 +385,22 @@ function TeamCommitments() {
   const params = useLocalSearchParams<{ view?: string }>();
   const tabs = manages ? MANAGER_TABS : TABS;
   const tab: Tab = tabs.includes(params.view as Tab) ? (params.view as Tab) : 'chains';
-  const tabsRow = useRef<ComponentRef<typeof ScrollView>>(null);
 
   // A working page: the compact title and what is open, so the list starts higher (UX-62).
   const header = (count?: string, action?: React.ReactNode) => (
     <>
       <PageHeader compact title={t.m.commitments.title} count={count} action={action} />
-      {/* The segments run past a phone's edge: on a phone the row scrolls sideways. */}
-      <ScrollView
-        ref={tabsRow}
-        horizontal={t.layout === 'phone'}
-        scrollEnabled={t.layout === 'phone'}
-        showsHorizontalScrollIndicator={false}
-        style={{ marginTop: -space[4], flexGrow: 0 }}
-        onContentSizeChange={() => {
-          // Opened on the last tab (Contract dates, from the Overview), the row shows it rather than cutting it off.
-          // A browser counts a right-to-left scroll position below zero.
-          if (t.layout === 'phone' && tab === tabs.at(-1)) tabsRow.current?.scrollTo({ x: Platform.OS === 'web' && t.isRTL ? -10_000 : 10_000, animated: false });
-        }}
-      >
+      {/* On a phone the views are more than a segmented control holds, so they are a menu in the navigation bar. */}
+      <View style={{ marginTop: -space[4] }}>
         <Segmented
           label={t.m.commitments.title}
           value={tab}
           segments={tabs.map((v) => ({ value: v, label: v === 'parties' ? t.m.find.byParty.tab : t.m.commitments.tabs[v] }))}
           // Each view is its own entry in the history, so Back returns to the one before.
           onChange={(v) => router.push(`/commitments?view=${v}`)}
+          views
         />
-      </ScrollView>
+      </View>
     </>
   );
   // Contract dates do not wait for the commitments list: they come from the contract, not the plan.

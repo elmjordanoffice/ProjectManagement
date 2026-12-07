@@ -55,6 +55,16 @@ describe.each(appearances)('%s appearance', (a) => {
     }
   });
 
+  it('the phone’s bars: the orange tint and the muted tab labels pass over anything that scrolls beneath their glass, and a badge’s count on red', () => {
+    for (const beneath of [c.button, c.card, ...canvasPoints(a)]) {
+      const ground = over(glass.tint[a], beneath);
+      expect(contrastRatio(c.accentInk, ground)).toBeGreaterThanOrEqual(AA);
+      expect(contrastRatio(c.inkMuted, ground)).toBeGreaterThanOrEqual(AA);
+    }
+    for (const ground of [c.card, c.canvas]) expect(contrastRatio(c.accentInk, ground)).toBeGreaterThanOrEqual(AA);
+    expect(contrastRatio('#FFFFFF', c.red)).toBeGreaterThanOrEqual(AA);
+  });
+
   it('text on the ink spotlight passes', () => {
     expect(contrastRatio(c.onButton, c.button)).toBeGreaterThanOrEqual(AA);
     expect(contrastRatio(c.onButtonMuted, c.button)).toBeGreaterThanOrEqual(AA);

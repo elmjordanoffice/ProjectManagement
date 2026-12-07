@@ -5,19 +5,20 @@
  * organisation owner or administrator with no role on the project) get the contract's date and the
  * stage alone, as the server gives them nothing more.
  */
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import type { Href } from 'expo-router';
 import { isAtRisk, type Stage } from '@almodeer/domain';
 import { interpolate, pluralise } from '@almodeer/i18n';
-import { radius, space } from '@almodeer/tokens';
+import { corner, radius, space } from '@almodeer/tokens';
 import { useCommitments } from '../commitments/data';
 import { useTRPC } from '../lib/trpc';
 import { usePlan, useSeesPlan } from '../plan/data';
 import { day } from '../plan/format';
 import { useNav } from '../shell/nav';
 import { useTheme } from '../theme/ThemeProvider';
-import { PressLink, Status, Text } from '../ui';
+import { Icon, PressLink, Status, Text } from '../ui';
+import { CaretRightIcon } from '../ui/icons';
 
 type Tone = 'red' | 'amber' | 'green' | 'grey' | 'ink';
 
@@ -61,6 +62,31 @@ function Fact({ label, tone, href, testID }: { label: string; tone?: Tone; href?
   );
 }
 
+/** A fact as a row on a phone: its stone, its words and, where it opens a page, a chevron. */
+function PhoneFact({ label, tone, href, testID }: { label: string; tone?: Tone; href?: Href; testID: string }) {
+  const t = useTheme();
+  const fill = tone ? { red: t.c.red, amber: t.c.amber, green: t.c.green, grey: t.c.controlLine, ink: t.c.ink }[tone] : null;
+  const face = (
+    <>
+      {fill ? <View aria-hidden style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: fill, borderWidth: tone === 'amber' ? 1 : 0, borderColor: t.c.amberEdge }} /> : null}
+      <Text variant="body" tabular autoDirection style={{ flex: 1 }}>
+        {label}
+      </Text>
+      {href ? <Icon icon={CaretRightIcon} size={14} weight="bold" directional color={t.c.inkMuted} /> : null}
+    </>
+  );
+  const row = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: space[3], minHeight: 44, paddingHorizontal: space[4], paddingVertical: space[2] + 2 };
+  return href ? (
+    <PressLink href={href as string} testID={testID} ring="inner" style={({ pressed }) => [row, { backgroundColor: pressed ? t.c.fill : 'transparent' }]}>
+      {face}
+    </PressLink>
+  ) : (
+    <View testID={testID} style={row}>
+      {face}
+    </View>
+  );
+}
+
 export function StatusStrip({ projectId, finishesOn, stage }: { projectId: string; finishesOn: string | null; stage: Stage }) {
   const t = useTheme();
   const trpc = useTRPC();
@@ -74,33 +100,45 @@ export function StatusStrip({ projectId, finishesOn, stage }: { projectId: strin
   const atRisk = commitments.data ? commitments.data.commitments.filter(isAtRisk).length : undefined;
   const opens = (section: string) => nav.pages.some((n) => n.key === section);
 
+  const facts: { testID: string; label: string; tone?: Tone; href?: Href }[] = [];
+  if (key) {
+    facts.push({
+      testID: 'status-key-date',
+      label: interpolate(o.stripKey, { name: key.name, due: day(t.locale, key.deadline), planned: day(t.locale, key.planned) }),
+      tone: key.late ? 'red' : 'green',
+      href: opens('plan') ? '/plan' : undefined,
+    });
+  } else if (finishesOn) facts.push({ testID: 'status-key-date', label: interpolate(o.stripContract, { date: day(t.locale, finishesOn) }) });
+  facts.push({ testID: 'status-stage', label: interpolate(o.stripStage, { stage: t.m.stages[stage] }), href: opens('stages') ? '/stages' : undefined });
+  if (sees && late !== undefined) {
+    facts.push(late > 0 ? { testID: 'status-late', label: pluralise(t.locale, o.stripLate, late), tone: 'red', href: '/plan?filter=late' } : { testID: 'status-late', label: o.stripNoLate, tone: 'green' });
+  }
+  if (sees && atRisk !== undefined) {
+    facts.push(
+      atRisk > 0
+        ? { testID: 'status-at-risk', label: pluralise(t.locale, o.stripAtRisk, atRisk), tone: 'amber', href: '/commitments?view=list&filter=risk' }
+        : { testID: 'status-at-risk', label: o.stripNoRisk, tone: 'green' },
+    );
+  }
+
+  // On a phone the facts are the rows of an inset grouped list, as iOS lists them, rather than pills.
+  if (t.layout === 'phone') {
+    return (
+      <View role="list" aria-label={o.statusLabel} testID="overview-status" style={{ borderRadius: radius.m, ...corner, backgroundColor: t.c.card, overflow: 'hidden' }}>
+        {facts.map((f, i) => (
+          <View key={f.testID} role="listitem">
+            {i > 0 ? <View aria-hidden style={{ height: StyleSheet.hairlineWidth, marginStart: space[4], backgroundColor: t.c.line }} /> : null}
+            <PhoneFact {...f} />
+          </View>
+        ))}
+      </View>
+    );
+  }
   return (
     <View role="list" aria-label={o.statusLabel} testID="overview-status" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] }}>
-      {key ? (
-        <Fact
-          testID="status-key-date"
-          label={interpolate(o.stripKey, { name: key.name, due: day(t.locale, key.deadline), planned: day(t.locale, key.planned) })}
-          tone={key.late ? 'red' : 'green'}
-          href={opens('plan') ? '/plan' : undefined}
-        />
-      ) : finishesOn ? (
-        <Fact testID="status-key-date" label={interpolate(o.stripContract, { date: day(t.locale, finishesOn) })} />
-      ) : null}
-      <Fact testID="status-stage" label={interpolate(o.stripStage, { stage: t.m.stages[stage] })} href={opens('stages') ? '/stages' : undefined} />
-      {sees && late !== undefined ? (
-        late > 0 ? (
-          <Fact testID="status-late" label={pluralise(t.locale, o.stripLate, late)} tone="red" href="/plan?filter=late" />
-        ) : (
-          <Fact testID="status-late" label={o.stripNoLate} tone="green" />
-        )
-      ) : null}
-      {sees && atRisk !== undefined ? (
-        atRisk > 0 ? (
-          <Fact testID="status-at-risk" label={pluralise(t.locale, o.stripAtRisk, atRisk)} tone="amber" href="/commitments?view=list&filter=risk" />
-        ) : (
-          <Fact testID="status-at-risk" label={o.stripNoRisk} tone="green" />
-        )
-      ) : null}
+      {facts.map((f) => (
+        <Fact key={f.testID} {...f} />
+      ))}
     </View>
   );
 }

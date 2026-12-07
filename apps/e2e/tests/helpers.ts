@@ -58,6 +58,27 @@ export function heading(page: Page, name: string | RegExp) {
   return page.getByRole('heading', { level: 1, name });
 }
 
+/** The main navigation: the sidebar on a wide screen, the rail on a tablet and the tab bar on a phone. */
+export function mainNav(page: Page) {
+  return page.getByRole('navigation', { name: 'Main navigation' });
+}
+
+/** Opens one of the four spaces from the main navigation; until step 3b each opens on its first page. */
+export async function openSpace(page: Page, space: 'Today' | 'Plan' | 'Run' | 'Report'): Promise<void> {
+  await mainNav(page).getByRole('link', { name: space, exact: true }).click();
+}
+
+/**
+ * Opens a page from the sidebar as a person does: the list of its space's pages, opened with the
+ * space's chevron where it is closed, then the page.
+ */
+export async function openFromSidebar(page: Page, space: string, name: string): Promise<void> {
+  const nav = mainNav(page);
+  const pages = nav.getByRole('button', { name: `Pages in ${space}` });
+  if ((await pages.getAttribute('aria-expanded')) !== 'true') await pages.click();
+  await nav.getByRole('link', { name, exact: true }).click();
+}
+
 export const DEMO = {
   org: '01a2309e-2400-7474-937c-3092767fea7f',
   project: '01a2309e-27e8-727b-948b-9670cde03c71',

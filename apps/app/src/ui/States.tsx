@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Animated, Platform, View, type DimensionValue } from 'react-native';
 import { cardShadow, corner, radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
+import { useBarActions } from './BarActions';
 import { Description } from './Bits';
 import { Button } from './Button';
 import { Icon, type IconComponent } from './Icon';
@@ -193,24 +194,37 @@ export function Eyebrow({ children }: { children: string }) {
   );
 }
 
+/** A page's one main action, filled with the accent: "Add a document", "Invite". */
+export interface MainAction {
+  label: string;
+  icon?: IconComponent;
+  onPress: () => void;
+}
+
 /**
  * A page's title row, in one of two styles (UX-62). A reading page has an eyebrow, the title large
  * in the display face and a line under it. A working page (the plan, Tasks, Commitments) is compact:
  * a smaller title, its line, and a count of what it holds ("34 tasks · 5 late"), so the work starts
- * higher. Either way the page's one main action sits in the top corner at the end.
+ * higher. Either way the page's one main action (`main`) sits in the top corner at the end. On a
+ * phone the title is the large title under the navigation bar, the main action is a button in that
+ * bar, and the eyebrow and the line of purpose are left out, as an iOS screen has neither; a working
+ * page's count stays, because it says what the page holds.
  */
 export function PageHeader({
   eyebrow,
   title,
   subtitle,
   action,
+  main,
   compact,
   count,
 }: {
   eyebrow?: string;
   title: string;
   subtitle?: string;
+  /** Other buttons in the corner, such as a document's Download. */
   action?: ReactNode;
+  main?: MainAction;
   compact?: boolean;
   /** On a compact header: what the page holds, such as "34 tasks · 5 late". */
   count?: string;
@@ -220,22 +234,24 @@ export function PageHeader({
   // A page's heading names it in the document title too, so a document, a brief or a plan opened
   // in two tabs is told apart there as well as on screen.
   usePageTitle(title);
+  // On a phone the main action is a button in the navigation bar, as iOS places it.
+  const inBar = useBarActions(main ? [{ key: 'main', label: main.label, icon: main.icon, onPress: main.onPress }] : null);
   return (
     <View
       style={{
         flexDirection: phone ? 'column' : 'row',
         alignItems: phone ? 'stretch' : 'flex-start',
         gap: compact ? space[3] : space[4],
-        marginBottom: compact ? space[4] : space[8],
+        marginBottom: phone ? space[4] : compact ? space[4] : space[8],
       }}
     >
       <View style={{ flex: phone ? undefined : 1, gap: compact ? space[1] : space[2] }}>
-        {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
-        <Text variant={phone ? 'largeTitle' : compact ? 'title1' : 'display'} level={1} display autoDirection>
+        {eyebrow && !phone ? <Eyebrow>{eyebrow}</Eyebrow> : null}
+        <Text variant={phone ? 'largeTitle' : compact ? 'title1' : 'display'} level={1} display={!phone} autoDirection>
           {title}
         </Text>
-        {subtitle ? (
-          <Text variant={phone || compact ? 'body' : 'headline'} weight="400" tone="muted" style={{ maxWidth: 640 }}>
+        {subtitle && !phone ? (
+          <Text variant={compact ? 'body' : 'headline'} weight="400" tone="muted" style={{ maxWidth: 640 }}>
             {subtitle}
           </Text>
         ) : null}
@@ -246,6 +262,7 @@ export function PageHeader({
         ) : null}
       </View>
       {action}
+      {main && !inBar ? <Button label={main.label} icon={main.icon} variant="primary" onPress={main.onPress} /> : null}
     </View>
   );
 }

@@ -198,7 +198,7 @@ export default function Today() {
   if (!session.projectsLoading && !session.project) {
     return (
       <>
-        <PageHeader eyebrow={formatDate(t.locale, now, 'full', 'local')} title={t.m.overview.title} />
+        <PageHeader eyebrow={formatDate(t.locale, now, 'full', 'local')} title={phone ? t.m.nav.spaces.today : t.m.overview.title} />
         <EmptyState icon={BuildingsIcon} title={t.m.overview.noProjectsTitle} body={t.m.overview.noProjectsBody} />
       </>
     );
@@ -489,18 +489,27 @@ export default function Today() {
     <View style={{ gap: space[5] }}>
       <Reveal order={0}>
         <View style={{ gap: space[2], marginBottom: space[3] }}>
-          <Text
-            variant="caption"
-            weight="600"
-            tone="muted"
-            level={1}
-            style={t.locale === 'en' ? { textTransform: 'uppercase', letterSpacing: 0.9 } : undefined}
-          >
-            {eyebrow}
-          </Text>
-          <Text variant={phone ? 'largeTitle' : 'display'} display autoDirection>
-            {greeting}
-          </Text>
+          {/* On a phone the screen is titled as its tab is, with no eyebrow and no greeting, as an iOS screen is. */}
+          {phone ? (
+            <Text variant="largeTitle" level={1}>
+              {t.m.nav.spaces.today}
+            </Text>
+          ) : (
+            <>
+              <Text
+                variant="caption"
+                weight="600"
+                tone="muted"
+                level={1}
+                style={t.locale === 'en' ? { textTransform: 'uppercase', letterSpacing: 0.9 } : undefined}
+              >
+                {eyebrow}
+              </Text>
+              <Text variant="display" display autoDirection>
+                {greeting}
+              </Text>
+            </>
+          )}
           {strip ? (
             <StatusStrip projectId={p.id} finishesOn={p.finishesOn} stage={p.phase} />
           ) : (

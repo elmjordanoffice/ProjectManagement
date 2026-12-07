@@ -41,7 +41,7 @@ export function PlanFacts({
   return (
     <View style={{ gap: space[2] }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], flexWrap: 'wrap' }}>
-        <Text variant={t.layout === 'phone' ? 'largeTitle' : 'title1'} level={1} display style={{ flexShrink: 1 }}>
+        <Text variant={t.layout === 'phone' ? 'largeTitle' : 'title1'} level={1} display={t.layout !== 'phone'} style={{ flexShrink: 1 }}>
           {t.m.plan.title}
         </Text>
         <View style={{ flex: 1 }} />
@@ -61,10 +61,12 @@ export function PlanFacts({
         ) : null}
         {actions ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>{actions}</View> : null}
       </View>
-      {/* Says what this page is, apart from Charter and plans (UX-32). */}
-      <Text variant="body" tone="muted" style={{ maxWidth: 640 }}>
-        {t.m.plan.tagline}
-      </Text>
+      {/* Says what this page is, apart from Charter and plans (UX-32). A phone says it on Plan's home instead, under the page's name. */}
+      {t.layout === 'phone' ? null : (
+        <Text variant="body" tone="muted" style={{ maxWidth: 640 }}>
+          {t.m.plan.tagline}
+        </Text>
+      )}
       {snapshot.tasks.length > 0 ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
           {key ? (

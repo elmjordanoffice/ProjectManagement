@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Page, type Route } from '@pl
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEMO, USERS, heading, presetLook, setLanguage, signInAs, trpc } from './helpers';
+import { DEMO, USERS, heading, mainNav, openSpace, presetLook, setLanguage, signInAs, trpc } from './helpers';
 
 /**
  * The project plan and the tasks: the project manager edits the schedule and the tasks after a
@@ -570,7 +570,7 @@ test('Undo never reaches back into a project left by switching organisation', as
     await expect(page.getByText('No projects yet')).toBeVisible();
     await orgMenu(/Personal/).click();
     await page.getByRole('menuitemradio', { name: 'Sarab Systems' }).click();
-    await page.getByRole('link', { name: 'Project plan' }).click();
+    await openSpace(page, 'Plan');
     await expect(heading(page, 'Project plan')).toBeVisible();
 
     await page.getByRole('button', { name: 'Undo', exact: true }).first().click();
@@ -677,11 +677,14 @@ test('in the task panel, the choice of how much time a person gives is named for
   await page.keyboard.press('Escape');
 });
 
-test('a team member lands on their tasks, ticks one done, can undo it, and sees the plan without changing it', async ({ page }) => {
+test('a team member lands on Today, finds their tasks in Run, ticks one done, can undo it, and sees the plan without changing it', async ({ page }) => {
   await signInAs(page, USERS.yousef.email);
   // An earlier journey leaves Yousef reading in Arabic; this one reads in English.
   await setLanguage(page.request, 'en');
   await page.goto('/');
+  await expect(heading(page, 'Overview')).toBeVisible();
+  // Run opens on Tasks, at their own tasks.
+  await openSpace(page, 'Run');
   await expect(heading(page, 'Tasks')).toBeVisible();
   await expect(page.getByRole('radio', { name: 'My tasks' })).toHaveAttribute('aria-checked', 'true');
   // The design document is late, so it comes first.
@@ -694,7 +697,7 @@ test('a team member lands on their tasks, ticks one done, can undo it, and sees 
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByRole('checkbox', { name: `Mark ${SDD} done` })).toHaveAttribute('aria-checked', 'false');
 
-  await page.getByRole('link', { name: 'Project plan' }).click();
+  await openSpace(page, 'Plan');
   await expect(heading(page, 'Project plan')).toBeVisible();
   await expect(page.getByText('You can see the plan. The project manager and co-manager change it.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add task' })).toHaveCount(0);
@@ -814,6 +817,8 @@ test('a team member not yet on the team list is not offered a workload that woul
 
   await signInAs(page, email, '/');
   await page.getByRole('button', { name: 'Accept invitation' }).click();
+  await expect(heading(page, 'Overview')).toBeVisible();
+  await openSpace(page, 'Run');
   await expect(heading(page, 'Tasks')).toBeVisible();
   // Nothing can be assigned to them yet, so they start on every task.
   await expect(page.getByRole('radio', { name: 'All tasks' })).toHaveAttribute('aria-checked', 'true');
@@ -830,6 +835,9 @@ test('a team member not yet on the team list is not offered a workload that woul
 test('a client representative is not shown the plan, and is pointed to the overview', async ({ page }) => {
   await signInAs(page, USERS.salma.email);
   await expect(heading(page, 'Overview')).toBeVisible();
+  // Their Plan lists the Team and the documents shared with them, never the Project plan.
+  await mainNav(page).getByRole('button', { name: 'Pages in Plan' }).click();
+  await expect(mainNav(page).getByRole('link', { name: 'Team', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Project plan' })).toHaveCount(0);
   await page.goto('/plan');
   await expect(page.getByText('Your role doesn’t allow this.')).toBeVisible();

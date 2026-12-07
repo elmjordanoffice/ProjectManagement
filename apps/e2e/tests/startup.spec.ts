@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { DEMO, PLAN_KINDS, USERS, confirmFacts, ensureReading, heading, setLanguage, settleDocuments, signInAs, trpc } from './helpers';
+import { DEMO, PLAN_KINDS, USERS, confirmFacts, ensureReading, heading, openFromSidebar, setLanguage, settleDocuments, signInAs, trpc } from './helpers';
 
 /**
  * Phase 1b journeys: the demo contract becomes an approved plan set. The project manager drafts the
@@ -130,7 +130,7 @@ test('the project manager drafts the plan set, answers each second opinion and a
   await settleDocuments(page.request);
   await page.goto('/overview');
   await expect(page.getByTestId('next-step')).toHaveText('Solution design accepted is yours and is 3 days past its due date.');
-  await page.getByRole('link', { name: /^Charter and plans/ }).click();
+  await openFromSidebar(page, 'Plan', 'Charter and plans');
   await expect(heading(page, 'Charter and plans')).toBeVisible();
   await expect(page.getByText('0 of 7 approved')).toBeVisible();
 

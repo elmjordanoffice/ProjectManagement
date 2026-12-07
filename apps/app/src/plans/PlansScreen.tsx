@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -9,7 +9,7 @@ import { useTRPC } from '../lib/trpc';
 import { usePlanLive } from '../plan/data';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Bento, BentoItem, Button, EmptyState, ErrorState, Eyebrow, Icon, PageHeader, PageSkeleton, Reveal, Spinner, Text, Tile, useToast } from '../ui';
+import { Bento, BentoItem, EmptyState, ErrorState, Eyebrow, Icon, PageHeader, PageSkeleton, Reveal, Spinner, Text, Tile, useToast, type MainAction } from '../ui';
 import { ArrowRightIcon, ArrowUpRightIcon, EnvelopeSimpleIcon, ListChecksIcon, LockSimpleIcon, PresentationIcon, ScrollIcon } from '../ui/icons';
 import { DraftSheet, Notice, PlanStatus } from './Bits';
 import { isRunning, planErrorText, runErrorText, usePlanList, type PlanItem } from './data';
@@ -168,13 +168,13 @@ export default function PlansScreen() {
   const approved = data.plans.filter((p) => p.approved).length;
   const missing = data.plans.filter((p) => !p.current).map((p) => p.kind);
   const anyDrafted = missing.length < PLAN_KINDS.length;
-  const header = (action?: ReactNode) => (
+  const header = (main?: MainAction) => (
     <PageHeader
       eyebrow={interpolate(t.m.plans.approvedCount, { approved: formatNumber(t.locale, approved), total: formatNumber(t.locale, PLAN_KINDS.length) })}
       title={t.m.plans.title}
       // The charter is counted apart from the other plans, so the count is of the plans after it.
       subtitle={pluralise(t.locale, data.canApprove ? t.m.plans.subtitle : t.m.plans.subtitleOther, PLAN_KINDS.length - 1)}
-      action={action}
+      main={main}
     />
   );
 
@@ -201,15 +201,7 @@ export default function PlansScreen() {
   }
 
   const draftAction =
-    data.canManage && missing.length > 0 ? (
-      <Button
-        label={anyDrafted ? t.m.plans.draftMissing : t.m.plans.draftAll}
-        variant="primary"
-        size={phone ? 'regular' : 'large'}
-        onPress={() => setDrafting(missing)}
-        block={phone}
-      />
-    ) : undefined;
+    data.canManage && missing.length > 0 ? { label: anyDrafted ? t.m.plans.draftMissing : t.m.plans.draftAll, onPress: () => setDrafting(missing) } : undefined;
   const busy = data.plans.some((p) => isRunning(p.draftRun?.status));
   const charter = data.plans.find((p) => p.kind === 'charter');
   // Team members and the sponsor see approved plans only. The plans that wait on the manager come first.

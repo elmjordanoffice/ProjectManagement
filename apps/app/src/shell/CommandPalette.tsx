@@ -156,9 +156,17 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         list.push({ id: `recent-${k.id}`, group: 'recent', label: k.label, detail: k.detail, lang: k.lang, icon: GROUP_ICONS[k.group] ?? FileTextIcon, target: k.target });
       }
     }
-    // Only the pages this person's role is offered, as in the sidebar: never one that would refuse them.
-    for (const n of nav.pages) {
-      if (matches(n.label(m))) list.push({ id: `nav-${n.key}`, group: 'goTo', label: n.label(m), icon: n.icon, target: go(n.href) });
+    // Go to starts with the person's spaces, then each sub-page with its space beside it ("Documents ·
+    // Plan"), only those their role is offered, as in the sidebar: never one that would refuse them.
+    // Today is found by its page's name too.
+    for (const sp of nav.spaces) {
+      const home = sp.pages.length ? undefined : sp.home.label(m);
+      if (matches(sp.label(m), home)) list.push({ id: `space-${sp.key}`, group: 'goTo', label: sp.label(m), detail: home, icon: sp.icon, target: go(sp.home.href) });
+    }
+    for (const sp of nav.spaces) {
+      for (const n of sp.pages) {
+        if (matches(n.label(m), sp.label(m))) list.push({ id: `nav-${n.key}`, group: 'goTo', label: n.label(m), detail: sp.label(m), icon: n.icon, target: go(n.href) });
+      }
     }
     // The settings pages, found by what they hold too ("working days", "dark", "Arabic"). Settings is
     // the palette's one way to the language and appearance (UX-59), as the sidebar keeps its dark switch.
@@ -268,7 +276,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
     }
 
     return inGroupOrder(list);
-  }, [q, t, nav.pages, project, session, recent, sees, plan, commitments, projectFacts, plans.data, documents.data, people.data, found.data, searchable, router, planActions, planView.view, tasks, shell]);
+  }, [q, t, nav.pages, nav.spaces, project, session, recent, sees, plan, commitments, projectFacts, plans.data, documents.data, people.data, found.data, searchable, router, planActions, planView.view, tasks, shell]);
 
   useEffect(() => setActive(0), [q]);
   const current = items[Math.min(active, items.length - 1)];

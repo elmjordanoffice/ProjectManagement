@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, presetLook, signInAs, trpc } from './helpers';
+import { DEMO, USERS, heading, openFromSidebar, presetLook, signInAs, trpc } from './helpers';
 
 /**
  * The frame around every page: signing in and out, which organisation and project a person is
@@ -62,8 +62,8 @@ test('someone who joins a company from their personal organisation lands in it, 
   const link = await invite(browser, email);
   await page.goto(link);
   await page.getByRole('button', { name: 'Accept invitation' }).click();
-  // A team member lands on their tasks in the project they just joined, not on an empty organisation.
-  await expect(heading(page, 'Tasks')).toBeVisible();
+  // A team member lands on Today in the project they just joined, not on an empty organisation.
+  await expect(heading(page, 'Overview')).toBeVisible();
   await expect(page.getByText('Qamar patient portal').first()).toBeVisible();
   await expect(orgMenu(page, /Sarab Systems/)).toBeVisible();
 
@@ -79,7 +79,7 @@ test('someone who joins a company from their personal organisation lands in it, 
   await page.getByRole('combobox', { name: 'Command palette' }).fill('Sarab');
   await page.getByRole('option', { name: 'Sarab Systems' }).click();
   await expect(orgMenu(page, /Sarab Systems/)).toBeVisible();
-  await expect(heading(page, 'Tasks')).toBeVisible();
+  await expect(heading(page, 'Overview')).toBeVisible();
   await expect(page.getByText('Qamar patient portal').first()).toBeVisible();
 
   // Reopened in the same organisation, with the company's answers kept, requests still name the
@@ -90,12 +90,12 @@ test('someone who joins a company from their personal organisation lands in it, 
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
-test('on a phone, the top bar switches organisation, by pointer or keyboard', async ({ page, browser }) => {
+test('on a phone, the project’s line over Today switches organisation, by pointer or keyboard', async ({ page, browser }) => {
   const email = 'idris.salem@example.test';
   await personInTwoOrganisations(browser, email);
   await page.setViewportSize({ width: 390, height: 844 });
   await signInAs(page, email, '/');
-  await expect(heading(page, 'Tasks')).toBeVisible();
+  await expect(heading(page, 'Today')).toBeVisible();
 
   const switcher = page.getByRole('button', { name: 'Qamar patient portal, Organisation' });
   // Opened from the keyboard, the menu puts focus on the organisation open now.
@@ -132,7 +132,7 @@ test('on a phone, the top bar switches organisation, by pointer or keyboard', as
   await page.keyboard.press('Enter');
   await expect(page.getByRole('menuitemradio', { name: 'Personal' })).toBeFocused();
   await page.getByRole('menuitemradio', { name: 'Sarab Systems' }).click();
-  await expect(heading(page, 'Tasks')).toBeVisible();
+  await expect(heading(page, 'Today')).toBeVisible();
   await expect(switcher).toBeVisible();
 });
 
@@ -140,11 +140,11 @@ test('two tabs of one browser stay in different organisations without undoing ea
   const email = 'tala.mansour@example.test';
   await personInTwoOrganisations(browser, email);
   await signInAs(page, email, '/');
-  await expect(heading(page, 'Tasks')).toBeVisible();
+  await expect(heading(page, 'Overview')).toBeVisible();
   // A second tab moves to the personal organisation.
   const other = await page.context().newPage();
   await other.goto('/');
-  await expect(heading(other, 'Tasks')).toBeVisible();
+  await expect(heading(other, 'Overview')).toBeVisible();
   await orgMenu(other, /Sarab Systems/).click();
   await other.getByRole('menuitemradio', { name: 'Personal' }).click();
   await expect(other.getByText('No projects yet')).toBeVisible();
@@ -160,12 +160,12 @@ test('two tabs of one browser stay in different organisations without undoing ea
   await saved;
   await page.waitForTimeout(1500);
   expect(asked).toEqual(['me.updatePreferences']);
-  await expect(heading(page, 'Tasks')).toBeVisible();
+  await expect(heading(page, 'Overview')).toBeVisible();
   await expect(orgMenu(page, /Sarab Systems/)).toBeVisible();
 
   // The first tab then writes the offline copy, with the company's projects in it. The second tab,
   // reloaded in the personal organisation, never shows them, even for a moment.
-  await page.getByRole('link', { name: 'Team' }).click();
+  await openFromSidebar(page, 'Plan', 'Team');
   await expect(heading(page, 'Team')).toBeVisible();
   await expect.poll(() => keptCopy(page), { timeout: 10_000 }).toContain('Qamar patient portal');
   await other.addInitScript(() => {
@@ -245,7 +245,7 @@ test('the account menu is a menu of choices only; the language and appearance co
   await signInAs(page, email, null);
   await trpc(page.request, 'invitations.accept', { id }, 'mutation');
   await page.goto('/');
-  await expect(heading(page, 'Tasks')).toBeVisible();
+  await expect(heading(page, 'Overview')).toBeVisible();
 
   const account = page.getByRole('button', { name: /^Panel Check/ });
   await expect(account).toHaveAttribute('aria-haspopup', 'menu');
@@ -284,7 +284,7 @@ test('every page has its own title, in the interface language', async ({ page, b
   await page.goto('/tasks');
   await expect(heading(page, 'Tasks')).toBeVisible();
   await expect(page).toHaveTitle('Tasks · Qamar patient portal · Almodeer');
-  await page.getByRole('link', { name: 'Team' }).click();
+  await openFromSidebar(page, 'Plan', 'Team');
   await expect(page).toHaveTitle('Team · Qamar patient portal · Almodeer');
   // A page inside a section takes its own heading, not the section's name.
   await page.goto('/plans/charter');

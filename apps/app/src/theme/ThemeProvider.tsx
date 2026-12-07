@@ -8,6 +8,7 @@ import {
   fontFamily,
   latin,
   layoutClass,
+  phoneBody,
   type ColorRoles,
   type LayoutClass,
   type TextStyle,
@@ -109,7 +110,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       prefs,
       keyboard,
       text: (style, script = locale) => {
-        const base = (script === 'ar' ? arabic : latin)[style];
+        // On a phone, body text is the phone's reading size (17 Latin, 18 Arabic), as iOS sets it.
+        const reading = style === 'body' && layoutClass(width) === 'phone';
+        const base = reading ? phoneBody[script === 'ar' ? 'arabic' : 'latin'] : (script === 'ar' ? arabic : latin)[style];
         return { ...base, fontFamily: familyFor(script, base.fontWeight) };
       },
       setLocale: (next) => {

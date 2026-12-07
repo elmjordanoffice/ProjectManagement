@@ -9,12 +9,13 @@ import { Divider, Dot, Icon, MenuItem, MenuSection, Popover, Press, Text, type P
 import { CaretDownIcon, GearSixIcon } from '../ui/icons';
 
 /**
- * The current project's name, or the organisation's when it has no project yet: the phone top bar's
- * title (`title`) and the line above the page on wider screens (`crumb`). It opens a menu when there
- * is something to choose there: another project or organisation to switch to, and Project settings
- * for the project manager and co-manager (UX-59). Otherwise it is the name alone.
+ * The current project's name: the line above the page on wider screens (`crumb`), and on a phone the
+ * line over Today's large title (`line`), which names the organisation instead while it has no
+ * project yet. It opens a menu when there is something to choose there, an action sheet on a phone:
+ * another project or organisation to switch to, and Project settings for the project manager and
+ * co-manager (UX-59). Otherwise it is the name alone.
  */
-export function ContextSwitcher({ variant = 'title' }: { variant?: 'title' | 'crumb' }) {
+export function ContextSwitcher({ variant }: { variant: 'crumb' | 'line' }) {
   const t = useTheme();
   const s = useSession();
   const router = useRouter();
@@ -31,11 +32,11 @@ export function ContextSwitcher({ variant = 'title' }: { variant?: 'title' | 'cr
   const title = s.project?.name ?? orgName(s.org);
   const face = (
     <>
-      {s.project ? <Dot color={identityFor(s.project.id)} size={crumb ? 8 : undefined} /> : null}
+      {s.project ? <Dot color={identityFor(s.project.id)} size={8} /> : null}
       <Text
-        variant={crumb ? 'footnote' : 'headline'}
-        weight={crumb ? '600' : undefined}
-        tone={crumb ? 'muted' : undefined}
+        variant="footnote"
+        weight="600"
+        tone="muted"
         numberOfLines={1}
         style={{ flexShrink: 1 }}
         autoDirection
@@ -45,7 +46,9 @@ export function ContextSwitcher({ variant = 'title' }: { variant?: 'title' | 'cr
     </>
   );
   const row = { flexDirection: 'row', alignItems: 'center', gap: space[2], minWidth: 0 } as const;
-  if (!manyOrgs && !manyProjects && !settings) return <View style={{ ...row, flex: 1 }}>{face}</View>;
+  // On a phone the line keeps a fingertip's height, as the button it is everywhere else.
+  const lineHeight = crumb ? undefined : 44;
+  if (!manyOrgs && !manyProjects && !settings) return <View style={{ ...row, flex: 1, minHeight: lineHeight }}>{face}</View>;
 
   const menuLabel =
     manyOrgs && manyProjects ? t.m.shell.switcher : manyOrgs ? t.m.account.organisation : manyProjects ? t.m.shell.projects : t.m.projectSettings.title;
@@ -64,15 +67,15 @@ export function ContextSwitcher({ variant = 'title' }: { variant?: 'title' | 'cr
           ...row,
           flexShrink: 1,
           minHeight: crumb && !t.touch ? 36 : 44,
-          paddingHorizontal: crumb ? space[2] : space[1],
-          // Above the page the name keeps its place at the column's edge; the hover fill reaches past it.
-          marginStart: crumb ? -space[2] : 0,
+          paddingHorizontal: space[2],
+          // The name keeps its place at the column's edge; the hover fill reaches past it.
+          marginStart: -space[2],
           borderRadius: radius.s,
           backgroundColor: hovered || pressed ? t.c.fill : 'transparent',
         })}
       >
         {face}
-        <Icon icon={CaretDownIcon} size={crumb ? 14 : 16} color={t.c.inkMuted} />
+        <Icon icon={CaretDownIcon} size={14} color={t.c.inkMuted} />
       </Press>
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} label={menuLabel} width={300}>
         <View role="menu" aria-label={menuLabel}>

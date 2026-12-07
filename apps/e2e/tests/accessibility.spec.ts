@@ -576,14 +576,22 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
       });
 
-      test('the labelled strip on a tablet, and the phone tabs with More', async ({ page }) => {
+      test('the labelled rail and the sub-page row on a tablet, the open sidebar over it, and the phone tab bar with the main action', async ({ page }) => {
+        const en = locale === 'en';
+        const pagesInPlan = interpolate(m.nav.pagesIn, { space: m.nav.spaces.plan });
         await page.setViewportSize({ width: 1024, height: 768 });
-        await signInAs(page, USERS.layla.email, '/overview');
-        await expect(page.getByRole('navigation', { name: locale === 'en' ? 'Main navigation' : 'التنقل الرئيسي' })).toBeVisible();
+        await signInAs(page, USERS.layla.email, '/documents');
+        await expect(page.getByRole('navigation', { name: m.nav.mainNavigation })).toBeVisible();
+        await expect(page.getByRole('navigation', { name: pagesInPlan })).toBeVisible();
+        await check(page);
+        // The rail opens to the full sidebar, with each space's chevron and its list of pages.
+        await page.getByRole('button', { name: m.shell.expandSidebar }).click();
+        await expect(page.getByRole('list', { name: pagesInPlan })).toBeVisible();
         await check(page);
         await page.setViewportSize({ width: 390, height: 844 });
-        await page.getByRole('button', { name: locale === 'en' ? /^More/ : /^المزيد/ }).click();
-        await expect(page.getByRole('dialog')).toBeVisible();
+        await page.goto('/documents');
+        await expect(heading(page, en ? 'Documents' : 'المستندات')).toBeVisible();
+        await expect(page.getByRole('button', { name: m.documents.add, exact: true })).toBeVisible();
         await check(page);
       });
 

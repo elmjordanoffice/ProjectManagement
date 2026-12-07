@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, t
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useGlobalSearchParams, usePathname } from 'expo-router';
-import { pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { local } from '../lib/local';
 import { useOnline } from '../lib/query';
@@ -11,17 +10,16 @@ import { useTheme } from '../theme/ThemeProvider';
 import { PlanActionsProvider } from '../plan/actions';
 import { TaskSheetProvider } from '../plan/TaskSheet';
 import { PersonSheetHost, PersonSheetProvider } from '../people/PersonSheet';
-import { Badge, Canvas, DeputyStone, Description, GlowFrame, IconButton, Kbd, OfflineBanner, PageTitleContext, Press, Text, domProps, isWeb, useDocumentTitle } from '../ui';
-import { MagnifyingGlassIcon } from '../ui/icons';
+import { BarActionsContext, Canvas, OfflineBanner, PageTitleContext, Press, Text, domProps, isWeb, useDocumentTitle, type BarAction } from '../ui';
 import { AboutSheet } from './About';
-import { AccountMenu } from './AccountMenu';
 import { CommandPalette } from './CommandPalette';
 import { DeputyPanel, DeputySheet } from './Deputy';
-import { useDeputyWork } from './useDeputyWork';
-import { PAGES, sectionFor } from './nav';
-import { ShellContext, useShell, type ShellControls } from './ShellContext';
+import { LANDING, PAGES, SPACE_LOOK, sectionFor } from './nav';
+import { NAV_BAR_HEIGHT, NavBar } from './NavBar';
+import { ShellContext, type ShellControls } from './ShellContext';
 import { ShortcutsSheet } from './Shortcuts';
-import { MOD_KEY, Sidebar } from './Sidebar';
+import { Sidebar } from './Sidebar';
+import { SpacePages } from './SpacePages';
 import { ContextSwitcher } from './Switchers';
 import { TAB_BAR_HEIGHT, TabBar } from './TabBar';
 
@@ -70,56 +68,16 @@ function SkipLink() {
   );
 }
 
-/** Opens Deputy; a count shows only when something Deputy prepared waits for the person (UX-16). */
-function DeputyToggle() {
-  const t = useTheme();
-  const shell = useShell();
-  const { waiting } = useDeputyWork();
-  return (
-    <Press
-      role="button"
-      aria-expanded={shell.deputyOpen}
-      aria-keyshortcuts="Meta+J Control+J"
-      {...domProps({ 'aria-describedby': waiting > 0 ? 'deputy-waiting' : undefined })}
-      onPress={shell.toggleDeputy}
-      pressScale
-      style={({ hovered }) => ({
-        borderRadius: radius.pill,
-        boxShadow: `0 6px 20px rgba(255,95,26,${hovered ? 0.32 : 0.18})`,
-      })}
-    >
-      <GlowFrame
-        radius={20}
-        fill={t.c.card}
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: space[2],
-          height: 37,
-          paddingHorizontal: space[4],
-        }}
-      >
-        <DeputyStone size={16} />
-        <Text variant="footnote" weight="600">
-          {t.m.nav.deputy}
-        </Text>
-        {waiting > 0 ? <Badge count={waiting} strong /> : null}
-        {t.layout === 'desktop' ? (
-          <View style={{ flexDirection: 'row', gap: 2 }}>
-            <Kbd>{MOD_KEY}</Kbd>
-            <Kbd>J</Kbd>
-          </View>
-        ) : null}
-      </GlowFrame>
-      {waiting > 0 ? <Description id="deputy-waiting">{pluralise(t.locale, t.m.deputy.badge, waiting)}</Description> : null}
-    </Press>
-  );
-}
+/** How far a page scrolls before its large title has gone under the phone's navigation bar. */
+const LARGE_TITLE_GONE = 40;
 
 /**
- * The frame around every signed-in screen, on the lit canvas. Desktop: the floating sidebar (which
- * folds to a rail), the page, and the Deputy panel. Tablet: the rail, which opens over the page,
- * and Deputy as a sheet. Phone: a top bar and the floating tab bar.
+ * The frame around every signed-in screen, on the lit canvas, with the four spaces as its
+ * navigation (docs/design-system.md section 8). Desktop: the floating sidebar (which folds to a
+ * rail), the page, and the Deputy panel. Tablet: the labelled rail, which opens over the page, the
+ * current space's sub-page row, and Deputy as a sheet. Phone: as an iOS app, each screen under its
+ * own navigation bar with a large title that collapses as the page scrolls, and the tab bar of
+ * spaces with Deputy beside it; a space's pages are listed on its home.
  */
 export function Shell({ children }: { children: ReactNode }) {
   const t = useTheme();
@@ -135,6 +93,20 @@ export function Shell({ children }: { children: ReactNode }) {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [pageName, setPageName] = useState<string | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  // The buttons pages put in the phone's navigation bar, by the page part that put them there.
+  const [barActions, setBarActions] = useState<Record<string, BarAction[]>>({});
+  const [collapsed, setCollapsed] = useState(false);
+  const putInBar = useCallback(
+    (owner: string, actions: BarAction[] | null) =>
+      setBarActions((was) => {
+        if (!actions && !(owner in was)) return was;
+        const next = { ...was };
+        if (actions) next[owner] = actions;
+        else delete next[owner];
+        return next;
+      }),
+    [],
+  );
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
 
   const toggleDeputy = useCallback(() => {
@@ -205,9 +177,10 @@ export function Shell({ children }: { children: ReactNode }) {
   const inside = current !== null && pathname !== PAGES[current].href;
   useDocumentTitle(inside ? (pageName ?? sectionName) : sectionName, accountSettings ? undefined : session.project?.name, t.m.common.appName);
 
-  // A new page starts at its top, and the tablet sidebar closes once you have chosen.
+  // A new page starts at its top, with its large title showing, and the tablet sidebar closes once you have chosen.
   useEffect(() => {
     scroll.current?.scrollTo({ y: 0, animated: false });
+    setCollapsed(false);
     setTabletSidebar(false);
   }, [pathname]);
 
@@ -236,8 +209,15 @@ export function Shell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [deputyOpen, deputyOver, toggleDeputy]);
 
-  // Pages hand their heading up for the document title (usePageTitle).
-  const page = <PageTitleContext.Provider value={setPageName}>{children}</PageTitleContext.Provider>;
+  // Pages hand their heading up for the document title (usePageTitle), and on a phone their buttons, which the navigation bar shows.
+  const page = (
+    <PageTitleContext.Provider value={setPageName}>
+      <BarActionsContext.Provider value={phone ? putInBar : null}>{children}</BarActionsContext.Provider>
+    </PageTitleContext.Provider>
+  );
+  const tabBarTop = insets.bottom + space[2] + TAB_BAR_HEIGHT;
+  // The bar's small title: Today is named as its tab is; another page by its heading, or by its name.
+  const barTitle = pathname === LANDING ? SPACE_LOOK.today.label(t.m) : (pageName ?? sectionName);
   const main = fullBleed ? (
     <View
       role="main"
@@ -251,10 +231,14 @@ export function Shell({ children }: { children: ReactNode }) {
     <View role="main" nativeID="main" {...domProps({ id: 'main', tabIndex: -1 })} style={{ flex: 1, minWidth: 0 }}>
       <ScrollView
         ref={scroll}
+        // On a phone the large title collapses into the navigation bar once it has scrolled under it.
+        onScroll={phone ? (e) => setCollapsed(e.nativeEvent.contentOffset.y > LARGE_TITLE_GONE) : undefined}
+        scrollEventThrottle={16}
         contentContainerStyle={{
           paddingHorizontal: margin,
-          paddingTop: phone ? space[2] : space[4],
-          paddingBottom: phone ? TAB_BAR_HEIGHT + insets.bottom + space[10] : space[16],
+          paddingTop: phone ? NAV_BAR_HEIGHT : space[4],
+          // On a phone the last row scrolls clear of the tab bar.
+          paddingBottom: phone ? tabBarTop + space[8] : space[16],
         }}
       >
         <View
@@ -262,11 +246,14 @@ export function Shell({ children }: { children: ReactNode }) {
           // Measured on the page itself, so a scroll bar's width is taken into account too.
           onLayout={(e) => setColumnStart(Math.round(e.nativeEvent.layout.x))}
         >
+          {/* On a phone the project's name, which opens the projects to switch to, sits over Today's large title. */}
+          {phone && pathname === LANDING ? <ContextSwitcher variant="line" /> : null}
           <View style={{ width: '100%', maxWidth: pageWidth, alignSelf: 'flex-start' }}>{page}</View>
         </View>
       </ScrollView>
     </View>
   );
+  // Deputy lives in the sidebar and the rail, so the toolbar holds the project's name alone (docs/design-system.md section 8.2).
   const toolbar = (start: ReactNode) => (
     <View
       style={{
@@ -279,9 +266,11 @@ export function Shell({ children }: { children: ReactNode }) {
       }}
     >
       {start}
-      {deputyOpen && t.layout === 'desktop' ? null : <DeputyToggle />}
     </View>
   );
+  // The current space's sub-pages under the toolbar: always on a tablet, and on a desktop while the
+  // sidebar is folded to the rail, because the open sidebar lists them.
+  const pagesRow = <SpacePages inset={{ start: inset, end: margin }} style={{ paddingBottom: space[2] }} />;
 
   return (
     <ShellContext.Provider value={controls}>
@@ -299,6 +288,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   {toolbar(<ContextSwitcher variant="crumb" />)}
+                  {rail ? pagesRow : null}
                   {main}
                 </View>
                 {deputyOpen ? (
@@ -314,6 +304,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   {toolbar(<ContextSwitcher variant="crumb" />)}
+                  {pagesRow}
                   {main}
                 </View>
                 {tabletSidebar ? (
@@ -346,20 +337,8 @@ export function Shell({ children }: { children: ReactNode }) {
               </View>
             ) : (
               <View style={{ flex: 1 }}>
-                <View
-                  style={{
-                    height: 56,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: space[1],
-                    paddingHorizontal: space[4],
-                  }}
-                >
-                  <ContextSwitcher />
-                  <IconButton icon={MagnifyingGlassIcon} label={t.m.nav.search} onPress={controls.openPalette} />
-                  <AccountMenu variant="compact" />
-                </View>
                 {main}
+                <NavBar collapsed={collapsed} title={barTitle} actions={Object.values(barActions).flat()} />
                 <TabBar />
                 <DeputySheet open={deputyOpen} onClose={toggleDeputy} />
               </View>

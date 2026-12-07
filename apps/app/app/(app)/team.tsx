@@ -6,7 +6,7 @@ import * as Clipboard from 'expo-clipboard';
 import { partyColor, radius, space } from '@almodeer/tokens';
 import { formatDate, interpolate, pluralise } from '@almodeer/i18n';
 import { useTRPC } from '../../src/lib/trpc';
-import { PersonButton } from '../../src/people/PersonSheet';
+import { PersonButton, usePersonSheet } from '../../src/people/PersonSheet';
 import { roleLine } from '../../src/people/roleLine';
 import { useSeesPlan } from '../../src/plan/data';
 import { InviteSheet } from '../../src/screens/InviteSheet';
@@ -17,11 +17,12 @@ import {
   Avatar,
   Bento,
   BentoItem,
-  Button,
   Card,
   ConfirmDialog,
   Divider,
   ErrorState,
+  Group,
+  GroupRow,
   IconButton,
   ListRow,
   PageHeader,
@@ -38,6 +39,32 @@ import { CaretRightIcon, CopyIcon, TrashIcon, UserPlusIcon } from '../../src/ui/
  * Everyone on the project, by party, and the invitations still waiting to be accepted. Each person
  * opens their sheet; for those who see the plan, each outside party's name opens its page (UX-18).
  */
+/** Where the hairlines between a party's rows start on a phone: past the avatar. */
+const PERSON_INSET = space[4] + 36 + space[3];
+
+/** A party's coloured tile with its initial. */
+function PartyTile({ name, color, size }: { name: string; color: string; size: number }) {
+  return (
+    <View
+      aria-hidden
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size > 40 ? radius.m - 2 : radius.s,
+        borderCurve: 'continuous',
+        backgroundColor: color,
+        alignItems: 'center',
+        justifyContent: 'center',
+        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.25)',
+      }}
+    >
+      <Text variant="headline" weight="700" tone="inherit" style={{ color: '#FFFFFF' }} display autoDirection maxFontSizeMultiplier={1.2}>
+        {name.trim().charAt(0).toUpperCase()}
+      </Text>
+    </View>
+  );
+}
+
 export default function People() {
   const t = useTheme();
   const trpc = useTRPC();
@@ -46,6 +73,7 @@ export default function People() {
   const router = useRouter();
   const session = useSession();
   const sees = useSeesPlan();
+  const personSheet = usePersonSheet();
   const params = useLocalSearchParams<{ invite?: string }>();
   const project = useProject();
   const projectId = session.project?.id ?? '';
@@ -99,16 +127,37 @@ export default function People() {
         )} · ${pluralise(t.locale, t.m.team.parties, parties.length)}`}
         title={t.m.team.title}
         subtitle={t.m.team.intro}
-        action={
-          canInvite ? (
-            <Button label={t.m.team.invite} icon={UserPlusIcon} variant="primary" onPress={() => setInviteOpen(true)} block={phone} />
-          ) : undefined
-        }
+        main={canInvite ? { label: t.m.team.invite, icon: UserPlusIcon, onPress: () => setInviteOpen(true) } : undefined}
       />
 
-      {parties.map((party, index) => (
+      {phone
+        ? parties.map((party) => (
+            // On a phone each party is a group of rows, as an iOS list draws one: the party, then its people.
+            <Group key={party.id} title={`${kindLabel(party.kind)} · ${pluralise(t.locale, t.m.team.count, party.people.length)}`} label={party.name} inset={PERSON_INSET}>
+              <GroupRow
+                title={party.name}
+                leading={<PartyTile name={party.name} color={partyColor[party.kind]} size={36} />}
+                href={sees && party.kind !== 'internal' ? `/team/${party.id}` : undefined}
+              />
+              {party.people.length === 0 ? <GroupRow title={t.m.team.emptyParty} /> : null}
+              {party.people.map((person) => (
+                <GroupRow
+                  key={person.id}
+                  title={person.name}
+                  subtitle={roleLine(t.m, person.roleTitle, person.projectRole)}
+                  leading={<Avatar name={person.name} color={partyColor[party.kind]} size={36} />}
+                  trailing={
+                    person.email === myEmail ? <Tag label={t.m.team.you} /> : !person.hasAccount && !guest ? <Tag label={t.m.team.noAccount} outline /> : undefined
+                  }
+                  onPress={() => personSheet.open(person.id)}
+                />
+              ))}
+            </Group>
+          ))
+        : null}
+      {phone ? null : parties.map((party, index) => (
         <Reveal key={party.id} order={index}>
-          <Card padding={phone ? space[4] : space[6]}>
+          <Card padding={space[6]}>
             <View
               style={{
                 flexDirection: 'row',
@@ -117,31 +166,7 @@ export default function People() {
                 marginBottom: space[5],
               }}
             >
-              <View
-                aria-hidden
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: radius.m - 2,
-                  borderCurve: 'continuous',
-                  backgroundColor: partyColor[party.kind],
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.25)',
-                }}
-              >
-                <Text
-                  variant="headline"
-                  weight="700"
-                  tone="inherit"
-                  style={{ color: '#FFFFFF' }}
-                  display
-                  autoDirection
-                  maxFontSizeMultiplier={1.2}
-                >
-                  {party.name.trim().charAt(0).toUpperCase()}
-                </Text>
-              </View>
+              <PartyTile name={party.name} color={partyColor[party.kind]} size={44} />
               {sees && party.kind !== 'internal' ? (
                 <PressLink
                   href={`/team/${party.id}`}
