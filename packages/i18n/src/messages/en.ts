@@ -410,6 +410,9 @@ export const en = {
     /** Chains that meet are one card: what holds the path up on top, then the path once (UX-56). */
     heldUpByCount: plural({ one: 'Held up by 1 commitment', other: 'Held up by {count} commitments' }),
     heldUpInAll: plural({ one: 'In all, 1 commitment is held up', other: 'In all, {count} commitments are held up' }),
+    /** A chain's sentence, above its avatars: what holds it up and how much waits on it. */
+    chainHoldsUp: plural({ one: '{name} holds up 1 commitment.', other: '{name} holds up {count} commitments.' }),
+    chainsHoldUp: plural({ one: '{names} hold up 1 commitment.', other: '{names} hold up {count} commitments.' }),
     noChainsTitle: 'Nothing is holding others up',
     noChainsBody: 'When a commitment at risk holds up others, it appears here with what waits on it.',
     noneTitle: 'No commitments yet',
@@ -690,6 +693,11 @@ export const en = {
     withdrawTitle: 'Withdraw the invitation to {email}?',
     withdrawBody: 'The link will stop working.',
     withdrawn: 'Invitation withdrawn.',
+    /** The page's answer, above the people as avatars by party: "11 people in 3 parties." */
+    sentence: '{people} in {parties}.',
+    /** The people as avatars, and one tap deeper the list with their roles and accounts. */
+    showList: 'Show as a list',
+    showAvatars: 'Show as avatars',
   },
   invite: {
     title: 'Invite someone',
@@ -717,6 +725,11 @@ export const en = {
     readOn: 'Read on {date}',
     documents: plural({ one: '1 document', other: '{count} documents' }),
     notShared: 'Text not shared with you',
+    /** On the contract's thumbnail, for the managers, before Deputy has read the documents. */
+    notRead: 'Not read yet',
+    /** The files as thumbnails, and one tap deeper as a list with their pages, passages and facts. */
+    showList: 'Show as a list',
+    showThumbnails: 'Show as thumbnails',
     metadataOnly: 'You can see that this document exists, but not its text.',
     emptyTitle: 'No documents shared with you',
     emptyBody: 'Documents appear here when the project team shares them with you.',
@@ -2760,6 +2773,8 @@ export const en = {
       groups: { none: 'Status only', person: 'Person', phase: 'Phase' },
       notInPhase: 'Not in a phase',
       showing: plural({ one: 'Showing 1 of {total}', other: 'Showing {count} of {total}' }),
+      /** The phone's filter button in the navigation bar, named with how many filters are on. */
+      on: plural({ one: 'Filters, 1 on', other: 'Filters, {count} on' }),
     },
     person: {
       role: 'Role',

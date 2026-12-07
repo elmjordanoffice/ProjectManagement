@@ -323,7 +323,8 @@ const SHOTS: Shot[] = [
     path: '/commitments',
     ready: async (p, ar) => {
       await h1(p, 'Commitments', 'الالتزامات', ar);
-      await expect(p.getByText(ar ? /معطّل بسبب/ : /Held up by/).first()).toBeVisible();
+      // The chain holding the most up, with its sentence.
+      await expect(p.getByText(ar ? /يعطّل/ : /holds? up \d+ commitments?\./).first()).toBeVisible();
     },
   },
   {

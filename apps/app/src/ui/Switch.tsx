@@ -6,19 +6,24 @@ import { Press } from './Press';
 import { Text } from './Text';
 import { web } from './web';
 
-/** An on/off switch with its label. The whole row is the control. */
+/**
+ * An on/off switch with its label. The whole row is the control. As a `row` of an inset grouped
+ * list it reads at the list's body size, from the row's edges.
+ */
 export function Switch({
   label,
   value,
   onChange,
   compact,
   icon,
+  row,
 }: {
   label: string;
   value: boolean;
   onChange: (next: boolean) => void;
   compact?: boolean;
   icon?: IconComponent;
+  row?: boolean;
 }) {
   const t = useTheme();
   const w = 40;
@@ -37,7 +42,7 @@ export function Switch({
         gap: 12,
         // A finger needs 44 points; a pointer is fine with less.
         minHeight: t.touch ? 44 : 36,
-        paddingHorizontal: compact ? 0 : 12,
+        paddingHorizontal: compact ? 0 : row ? 16 : 12,
         justifyContent: compact ? 'center' : 'flex-start',
         borderRadius: radius.s,
         backgroundColor: hovered && !compact ? t.c.glassHover : 'transparent',
@@ -46,7 +51,7 @@ export function Switch({
       {compact ? null : (
         <>
           {icon ? <Icon icon={icon} size={20} color={t.c.inkMuted} /> : null}
-          <Text variant="footnote" weight="500" style={{ flex: 1 }}>
+          <Text variant={row ? 'body' : 'footnote'} weight={row ? undefined : '500'} style={{ flex: 1 }}>
             {label}
           </Text>
         </>

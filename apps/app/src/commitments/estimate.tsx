@@ -6,43 +6,21 @@
  * said, the row shows "Expected 18 Mar".
  */
 import { interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
-import type { Confidence, RiskReason } from '@almodeer/domain';
+import type { RiskReason } from '@almodeer/domain';
 import { useTheme } from '../theme/ThemeProvider';
 import { Status } from '../ui';
 import { dueParts } from '../plan/due';
-import { day, names } from '../plan/format';
-import { CONFIDENCE_TONE, KEPT_TONE } from '../ui/statusColours';
+import { names } from '../plan/format';
 import type { DetailPart } from './DetailLine';
+import { estimateStatus, type Estimate } from './estimateWords';
 
-export interface Estimate {
-  kept: boolean;
-  confidence: Confidence | null;
-  /** The date of the check-in that gave the confidence. */
-  confidenceOn: string | null;
-  expectedOn: string | null;
-  stale: boolean;
-}
-
-/** The words and colour of a commitment's status, also used where it is printed or copied as text. */
-export function estimateStatus(locale: Locale, m: Messages, c: Estimate): { tone: 'green' | 'amber' | 'red' | 'grey' | 'ink'; label: string } {
-  // Kept is done, so it is green like every other finished thing (UX-46).
-  if (c.kept) return { tone: KEPT_TONE, label: m.commitments.kept };
-  if (c.expectedOn) return { tone: 'red', label: interpolate(m.commitments.expected, { date: day(locale, c.expectedOn, 'short') }) };
-  if (!c.confidence) return { tone: 'grey', label: m.commitments.noCheckin };
-  const says = ownerSays(locale, m, c.confidence, c.confidenceOn);
-  return c.stale ? { tone: 'grey', label: `${says} · ${m.commitments.outOfDate}` } : { tone: CONFIDENCE_TONE[c.confidence], label: says };
-}
+export { estimateStatus, ownerSays, type Estimate } from './estimateWords';
 
 /** The status at the end of a commitment's row: kept, its expected date, or the owner's dated estimate. */
 export function EstimateStatus({ c }: { c: Estimate }) {
   const t = useTheme();
   const status = estimateStatus(t.locale, t.m, c);
   return <Status tone={status.tone} label={status.label} />;
-}
-
-/** "Owner says: Sure · 17 Feb". Every confidence comes from a dated check-in, so the date is there. */
-export function ownerSays(locale: Locale, m: Messages, confidence: Confidence, on: string | null): string {
-  return on ? interpolate(m.commitments.ownerSays, { level: m.confidence[confidence], date: day(locale, on, 'short') }) : m.confidence[confidence];
 }
 
 export interface Reasoned {

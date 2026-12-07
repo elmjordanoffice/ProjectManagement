@@ -130,6 +130,8 @@ test('shows the parties and people on the project', async ({ page }) => {
     await expect(page.getByRole('heading', { name: party })).toBeVisible();
   }
   await expect(page.getByText('Khalid Mansour')).toBeVisible();
+  // The people with their roles and accounts are one tap deeper, as a list.
+  await page.getByRole('button', { name: 'Show as a list' }).click();
   // People on the team list who have not signed in yet.
   await expect(page.getByText('No account yet').first()).toBeVisible();
 });
@@ -330,15 +332,17 @@ test('everyone lands on Today, and every page in each of their spaces is two cli
   }
 });
 
-test('a sponsor with nothing assigned opens Tasks on all tasks, and an empty My tasks offers them', async ({ page }) => {
+test('a sponsor with nothing assigned opens Tasks on the Board’s cards, and an empty My tasks offers every task', async ({ page }) => {
   await signInAs(page, USERS.omar.email, '/tasks');
   await expect(heading(page, 'Tasks')).toBeVisible();
-  await expect(page.getByRole('radio', { name: 'All tasks' })).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByText('Every task by phase: who does it, and whether it can start.')).toBeVisible();
+  // Cards first (docs/redesign.md section 3): every task as a table is one tap deeper.
+  await expect(page.getByRole('radio', { name: 'Board' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('list', { name: 'In progress' }).getByText('Write the solution design document')).toBeVisible();
   await page.getByRole('radio', { name: 'My tasks' }).click();
   await expect(page.getByText('Nothing assigned to you')).toBeVisible();
   await page.getByRole('button', { name: 'See all tasks' }).click();
   await expect(page.getByRole('radio', { name: 'All tasks' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByText('Every task by phase: who does it, and whether it can start.')).toBeVisible();
 });
 
 test('badges count only what needs action: decisions on Today, at-risk commitments the person owns, a dot on their space', async ({ page }) => {

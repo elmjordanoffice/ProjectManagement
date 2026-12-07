@@ -135,7 +135,8 @@ function LinkRow({ label, detail, trailing, onPress }: { label: string; detail: 
         paddingVertical: space[2],
         paddingHorizontal: space[2],
         borderRadius: radius.s,
-        backgroundColor: hovered ? t.c.glassHover : 'transparent',
+        // The surface, not the glass's hover tint, so a late date in red keeps its contrast under the pointer in dark appearance.
+        backgroundColor: hovered ? t.c.surface : 'transparent',
       })}
     >
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>

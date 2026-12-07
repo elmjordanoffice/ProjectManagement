@@ -8,7 +8,9 @@ import { formatDate, interpolate, pluralise } from '@almodeer/i18n';
 import { useTRPC } from '../../src/lib/trpc';
 import { PersonButton, usePersonSheet } from '../../src/people/PersonSheet';
 import { roleLine } from '../../src/people/roleLine';
-import { useSeesPlan } from '../../src/plan/data';
+import { usePlan, useSeesPlan } from '../../src/plan/data';
+import { PeopleNeedingMe } from '../../src/visuals';
+import { ShowAsList, useShowAsList } from '../../src/ui/ShowAsList';
 import { InviteSheet } from '../../src/screens/InviteSheet';
 import { useProject } from '../../src/screens/hooks';
 import { useSession } from '../../src/state/session';
@@ -23,6 +25,7 @@ import {
   ErrorState,
   Group,
   GroupRow,
+  Icon,
   IconButton,
   ListRow,
   PageHeader,
@@ -36,8 +39,13 @@ import {
 import { CaretRightIcon, CopyIcon, TrashIcon, UserPlusIcon } from '../../src/ui/icons';
 
 /**
- * Everyone on the project, by party, and the invitations still waiting to be accepted. Each person
- * opens their sheet; for those who see the plan, each outside party's name opens its page (UX-18).
+ * Everyone on the project, by party, and the invitations still waiting to be accepted
+ * (docs/redesign.md section 3). The page answers first with how many people and parties there are,
+ * then the people as avatars by party, our own side with a ring of each person's planned week for
+ * those who may see it (workload only, never a score). The people with their roles and accounts are
+ * one tap deeper on a tablet or a desktop, behind "Show as a list", and the inset grouped list under
+ * the avatars on a phone. Each person opens their sheet; for those who see the plan, each outside
+ * party's name opens its page (UX-18).
  */
 /** Where the hairlines between a party's rows start on a phone: past the avatar. */
 const PERSON_INSET = space[4] + 36 + space[3];
@@ -65,6 +73,76 @@ function PartyTile({ name, color, size }: { name: string; color: string; size: n
   );
 }
 
+/**
+ * One party's people as avatars, under the party's name; for those who see the plan, an outside
+ * party's name opens its page. Our side's avatars carry the ring of their week where the reader may
+ * see it.
+ */
+function PartyAvatars({
+  name,
+  kind,
+  color,
+  href,
+  people,
+  onPersonPress,
+}: {
+  name: string;
+  kind: string;
+  color: string;
+  href?: string;
+  people: { id: string; name: string; color: string; assigned: number | null; capacity: number | null }[];
+  onPersonPress: (id: string) => void;
+}) {
+  const t = useTheme();
+  const line = `${kind} · ${pluralise(t.locale, t.m.team.count, people.length)}`;
+  const heading = (
+    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+      <Text variant="headline" level={3} autoDirection>
+        {name}
+      </Text>
+      <Text variant="footnote" tone="muted">
+        {line}
+      </Text>
+    </View>
+  );
+  return (
+    <View style={{ gap: space[3] }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+        <PartyTile name={name} color={color} size={32} />
+        {href ? (
+          <PressLink
+            href={href}
+            ring="inner"
+            style={({ hovered }) => ({
+              flex: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: space[2],
+              minHeight: 44,
+              paddingHorizontal: space[2],
+              marginHorizontal: -space[2],
+              borderRadius: radius.s,
+              backgroundColor: hovered ? t.c.glassHover : 'transparent',
+            })}
+          >
+            {heading}
+            <Icon icon={CaretRightIcon} size={16} color={t.c.inkMuted} directional />
+          </PressLink>
+        ) : (
+          heading
+        )}
+      </View>
+      {people.length === 0 ? (
+        <Text variant="body" tone="muted">
+          {t.m.team.emptyParty}
+        </Text>
+      ) : (
+        <PeopleNeedingMe people={people} title={`${name}, ${line}`} onPersonPress={onPersonPress} />
+      )}
+    </View>
+  );
+}
+
 export default function People() {
   const t = useTheme();
   const trpc = useTRPC();
@@ -75,11 +153,15 @@ export default function People() {
   const sees = useSeesPlan();
   const personSheet = usePersonSheet();
   const params = useLocalSearchParams<{ invite?: string }>();
+  const asList = useShowAsList();
   const project = useProject();
   const projectId = session.project?.id ?? '';
   const people = useQuery(trpc.projects.people.queryOptions({ projectId }, { enabled: !!projectId }));
   const canInvite = project.data?.can.invite ?? false;
   const invitations = useQuery(trpc.invitations.list.queryOptions({ projectId }, { enabled: !!projectId && canInvite }));
+  // The week each person on our side has planned, for those the server says may see it.
+  const plan = usePlan();
+  const week = useQuery(trpc.tasks.workload.queryOptions({ projectId, weeks: 1 }, { enabled: !!projectId && sees && !!plan.data?.workload }));
   const [inviteOpen, setInviteOpen] = useState(false);
   const [withdrawing, setWithdrawing] = useState<{
     id: string;
@@ -117,28 +199,47 @@ export default function People() {
   const kindLabel = (kind: (typeof parties)[number]['kind']) =>
     !guest || kind === 'sponsor' ? t.m.partyKinds[kind] : kind === 'internal' ? t.m.team.guestKinds.internal : t.m.team.guestKinds.own;
 
+  const headcount = parties.reduce((n, p) => n + p.people.length, 0);
+  // Workload is the week's planned days against the days each person can work; it is ours to plan, so only our side has rings.
+  const load = new Map((week.data?.people ?? []).map((p) => [p.personId, p.cells[0]]));
+  // On a phone the list sits under the avatars; wider, it is one tap deeper.
+  const view: 'glance' | 'list' = !phone && asList ? 'list' : 'glance';
+  const partyLink = (party: (typeof parties)[number]) => (sees && party.kind !== 'internal' ? `/team/${party.id}` : undefined);
+
   return (
     <View style={{ gap: space[5] }}>
-      <PageHeader
-        eyebrow={`${pluralise(
-          t.locale,
-          t.m.team.count,
-          parties.reduce((n, p) => n + p.people.length, 0),
-        )} · ${pluralise(t.locale, t.m.team.parties, parties.length)}`}
-        title={t.m.team.title}
-        subtitle={t.m.team.intro}
-        main={canInvite ? { label: t.m.team.invite, icon: UserPlusIcon, onPress: () => setInviteOpen(true) } : undefined}
-      />
+      <PageHeader title={t.m.team.title} main={canInvite ? { label: t.m.team.invite, icon: UserPlusIcon, onPress: () => setInviteOpen(true) } : undefined} />
+      {/* The page's answer: who is on it, in a sentence. */}
+      <Text variant="title2" level={2} style={{ marginTop: phone ? -space[2] : -space[6] }}>
+        {interpolate(t.m.team.sentence, { people: pluralise(t.locale, t.m.team.count, headcount), parties: pluralise(t.locale, t.m.team.parties, parties.length) })}
+      </Text>
+      {phone ? null : <ShowAsList list={view === 'list'} toList={t.m.team.showList} toVisual={t.m.team.showAvatars} />}
+      {view === 'glance' ? (
+        <Card padding={phone ? space[5] : space[6]}>
+          <View style={{ gap: space[6] }}>
+            {parties.map((party) => (
+              <PartyAvatars
+                key={party.id}
+                name={party.name}
+                kind={kindLabel(party.kind)}
+                color={partyColor[party.kind]}
+                href={partyLink(party)}
+                people={party.people.map((person) => {
+                  const cell = party.kind === 'internal' ? load.get(person.id) : undefined;
+                  return { id: person.id, name: person.name, color: partyColor[party.kind], assigned: cell?.assignedDays ?? null, capacity: cell?.capacityDays ?? null };
+                })}
+                onPersonPress={(id) => personSheet.open(id)}
+              />
+            ))}
+          </View>
+        </Card>
+      ) : null}
 
       {phone
         ? parties.map((party) => (
             // On a phone each party is a group of rows, as an iOS list draws one: the party, then its people.
             <Group key={party.id} title={`${kindLabel(party.kind)} · ${pluralise(t.locale, t.m.team.count, party.people.length)}`} label={party.name} inset={PERSON_INSET}>
-              <GroupRow
-                title={party.name}
-                leading={<PartyTile name={party.name} color={partyColor[party.kind]} size={36} />}
-                href={sees && party.kind !== 'internal' ? `/team/${party.id}` : undefined}
-              />
+              <GroupRow title={party.name} leading={<PartyTile name={party.name} color={partyColor[party.kind]} size={36} />} href={partyLink(party)} />
               {party.people.length === 0 ? <GroupRow title={t.m.team.emptyParty} /> : null}
               {party.people.map((person) => (
                 <GroupRow
@@ -155,7 +256,7 @@ export default function People() {
             </Group>
           ))
         : null}
-      {phone ? null : parties.map((party, index) => (
+      {view !== 'list' ? null : parties.map((party, index) => (
         <Reveal key={party.id} order={index}>
           <Card padding={space[6]}>
             <View
@@ -167,9 +268,9 @@ export default function People() {
               }}
             >
               <PartyTile name={party.name} color={partyColor[party.kind]} size={44} />
-              {sees && party.kind !== 'internal' ? (
+              {partyLink(party) ? (
                 <PressLink
-                  href={`/team/${party.id}`}
+                  href={partyLink(party)!}
                   // Named by what it shows, the party's name, kind and size, so what is heard matches what is seen.
                   style={({ hovered }) => ({
                     flex: 1,

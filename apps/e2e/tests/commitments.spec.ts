@@ -379,15 +379,19 @@ test('a client lands on what their side owes most urgently, checks in right ther
   await expect(heading(page, 'Commitments')).toBeVisible();
 });
 
-test('paths that meet are one card: both commitments holding it up on top, then the shared path once (UX-56)', async ({ page }) => {
+test('paths that meet are one chain of avatars: both commitments holding it up first, then the shared path once (UX-56)', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/commitments');
   await expect(page.getByRole('radio', { name: 'Holding others up', checked: true })).toBeVisible();
   const card = page.getByRole('region', { name: `Held up by ${SDD} and ${UX}` });
-  await expect(card.getByRole('list', { name: 'Held up by 2 commitments' }).getByRole('listitem')).toHaveCount(2);
-  await expect(card.getByText(/^In all, \d+ commitments are held up$/)).toBeVisible();
+  // The chain's sentence names both and how much waits on them, and names the drawing beneath it.
+  const sentence = new RegExp(`^${SDD} and ${UX} hold up \\d+ commitments\\.$`);
+  await expect(card.getByText(sentence)).toBeVisible();
+  const chain = card.getByRole('group', { name: sentence });
+  // Both are past their dates, so each carries "late"; each opens its commitment.
+  for (const name of [SDD, UX]) await expect(chain.getByRole('button', { name: new RegExp(`^${name}, .*: late$`) })).toBeVisible();
   // The client's review, where the two paths meet, is shown once on the whole page.
   await expect(page.getByRole('button', { name: new RegExp(REVIEW) })).toHaveCount(1);
-  await card.getByRole('button', { name: new RegExp(REVIEW) }).click();
+  await chain.getByRole('button', { name: new RegExp(REVIEW) }).click();
   await expect(page.getByRole('dialog', { name: REVIEW })).toBeVisible();
 });
 

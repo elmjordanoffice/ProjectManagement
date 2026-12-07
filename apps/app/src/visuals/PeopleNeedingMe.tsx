@@ -5,7 +5,7 @@
  * word. It shows planned capacity, never a score of a person. Rings fill from the week the person
  * last saw.
  */
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedProps, type SharedValue } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
@@ -54,15 +54,14 @@ function WeekRing({ person, size, lastSeen, dir }: { person: PersonNeed; size: n
   const segment = ring.segments[0]!;
   return (
     <View {...LTR} style={[ltrStyle, { width: size, height: size, alignItems: 'center', justifyContent: 'center' }]}>
-      <Svg width={size} height={size} style={{ position: 'absolute' }}>
-        <Path d={segment.path} stroke={t.c.fill} strokeWidth={stroke} fill="none" />
-        {week ? (
-          <>
-            <Arc path={segment.path} length={segment.length} index={0} values={values} stroke={stroke} colour={t.c.ink} />
-            <Arc path={segment.path} length={segment.length} index={1} values={values} stroke={stroke} colour={t.c.red} />
-          </>
-        ) : null}
-      </Svg>
+      {/* A week the reader may not see draws no ring at all: an empty track would say the week is empty. */}
+      {week ? (
+        <Svg width={size} height={size} style={{ position: 'absolute' }}>
+          <Path d={segment.path} stroke={t.c.fill} strokeWidth={stroke} fill="none" />
+          <Arc path={segment.path} length={segment.length} index={0} values={values} stroke={stroke} colour={t.c.ink} />
+          <Arc path={segment.path} length={segment.length} index={1} values={values} stroke={stroke} colour={t.c.red} />
+        </Svg>
+      ) : null}
       <Avatar name={person.name} color={person.color} size={size - 2 * stroke - space[1]} />
     </View>
   );
@@ -94,6 +93,43 @@ function Slot({ person, place, lastSeen, dir, drawing }: { person: PersonNeed; p
   );
 }
 
+/**
+ * A person who opens something. The button is named by what it shows, their name and any word
+ * beneath it, so what is heard matches what is seen (WCAG 2.5.3); their week is read after it.
+ */
+function PersonButton({
+  person,
+  place,
+  roving,
+  onPress,
+  children,
+}: {
+  person: PersonNeed;
+  place: PlacedPerson;
+  roving: ReturnType<ReturnType<typeof useRoving>>;
+  onPress: () => void;
+  children: ReactNode;
+}) {
+  const t = useTheme();
+  const describedBy = useId();
+  const words = personWords({ m: t.m, locale: t.locale }, person);
+  // What the slot does not show: the week's days, and why they need the reader when that is not beneath their name.
+  const reasonSeen = !!person.reason && (person.reason === words.word || place.attention);
+  const unseen = [words.load, person.reason && !reasonSeen ? person.reason : null].filter(Boolean).join(' · ');
+  return (
+    <Press
+      {...roving}
+      role="button"
+      onPress={onPress}
+      {...domProps({ 'aria-describedby': unseen ? describedBy : undefined })}
+      style={({ hovered }) => ({ borderRadius: space[3], backgroundColor: hovered ? t.c.glassHover : 'transparent', paddingVertical: space[1] })}
+    >
+      {children}
+      {unseen ? <Description id={describedBy}>{unseen}</Description> : null}
+    </Press>
+  );
+}
+
 function Drawn({
   people,
   lastSeen,
@@ -110,7 +146,6 @@ function Drawn({
   onPersonPress?: (id: string) => void;
 }) {
   const t = useTheme();
-  const describedBy = useId();
   const layout = layoutPeople({ people: people.map((p) => ({ id: p.id, attention: p.attention ?? 0 })), width, drawing, dir });
   const byId = new Map(people.map((p) => [p.id, p]));
   const roving = useRoving(layout.people.length);
@@ -123,28 +158,17 @@ function Drawn({
           {row.map(({ place, i }) => {
             const person = byId.get(place.id)!;
             const slot = <Slot person={person} place={place} lastSeen={lastSeen?.[place.id]} dir={dir} drawing={drawing} />;
-            const name = personWords({ m: t.m, locale: t.locale }, person).name;
             if (!onPersonPress) {
               return (
-                <View key={place.id} accessible aria-label={name}>
+                <View key={place.id} accessible aria-label={personWords({ m: t.m, locale: t.locale }, person).name}>
                   {slot}
                 </View>
               );
             }
-            // A button is named by the words under its avatar, as people see them (WCAG 2.5.3); their week is read after them.
-            const load = personWords({ m: t.m, locale: t.locale }, person).load;
             return (
-              <Press
-                key={place.id}
-                {...roving(i)}
-                role="button"
-                {...domProps({ 'aria-describedby': load ? `${describedBy}-${i}` : undefined })}
-                onPress={() => onPersonPress(place.id)}
-                style={({ hovered }) => ({ borderRadius: space[3], backgroundColor: hovered ? t.c.glassHover : 'transparent', paddingVertical: space[1] })}
-              >
+              <PersonButton key={place.id} person={person} place={place} roving={roving(i)} onPress={() => onPersonPress(place.id)}>
                 {slot}
-                {load ? <Description id={`${describedBy}-${i}`}>{load}</Description> : null}
-              </Press>
+              </PersonButton>
             );
           })}
         </View>
