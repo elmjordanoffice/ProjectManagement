@@ -854,9 +854,9 @@ test('J3: only the managers see the contract’s dates', async ({ page }) => {
     await expect(page.getByRole('radio', { name: 'Holding others up', checked: true })).toBeVisible();
     await expect(page.getByRole('radio', { name: 'Contract dates' })).toHaveCount(0);
     expect(await trpcRefusal(page.request, 'dates.view', { projectId: DEMO.project }, 'query'), who).toEqual(REFUSED);
-    // Their Overview lists no contract dates coming up: the project's card has drawn, and the list has not.
+    // Their Overview lists no contract dates coming up: the project's status has drawn (UX-12), and the list has not.
     await page.goto('/overview');
-    await expect(page.getByText(`Your role: ${who === 'yousef' ? 'Team member' : 'Sponsor'}`)).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Project status' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Coming up' })).toHaveCount(0);
     await expect(page.getByRole('list', { name: 'Coming up' })).toHaveCount(0);
   }
