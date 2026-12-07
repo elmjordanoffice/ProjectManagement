@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isolate } from '@almodeer/i18n';
 import {
   CHANGE_QUOTE,
   DEMO,
@@ -157,11 +158,12 @@ async function datesReady(page: Page, ar: boolean) {
   await expect(page.getByRole('region', { name: ar ? 'المواعيد القادمة' : 'Coming up', exact: true })).toBeVisible();
 }
 
-/** Opens a task's panel from the plan: a phone's outline rows open it, wider screens have an open button in the row. */
+/** Opens a task's panel from the plan: the outline's rows open it on a touch screen (UX-09), the grid has an open button in the row. */
 async function openTaskPanel(page: Page, ar: boolean, task: string) {
   await planReady(page, ar);
-  if (phoneSized(page)) await page.getByRole('button', { name: new RegExp(`^${task}`) }).first().click();
-  else await page.getByRole('button', { name: ar ? `افتح: ${task}` : `Open: ${task}` }).click();
+  const open = page.getByRole('button', { name: ar ? `فتح: ${task}` : `Open: ${task}` });
+  if ((await open.count()) > 0) await open.click();
+  else await page.getByRole('button', { name: new RegExp(`^${task}`) }).first().click();
   await expect(page.getByRole('dialog', { name: task })).toBeVisible();
 }
 
@@ -195,7 +197,7 @@ function contractShots(): Shot[] {
       await datesReady(p, ar);
       await p.getByRole('button', { name: ar ? `إجراءات ${REPORT}` : `Actions for ${REPORT}` }).first().click();
       await p.getByRole('menuitem', { name: ar ? 'تعديل القاعدة' : 'Change the rule' }).click();
-      await expect(p.getByRole('dialog', { name: ar ? `تعديل قاعدة «${REPORT}»` : `Change the rule for “${REPORT}”` })).toBeVisible();
+      await expect(p.getByRole('dialog', { name: ar ? `تعديل قاعدة «${isolate(REPORT)}»` : `Change the rule for “${REPORT}”` })).toBeVisible();
     }),
     shot('dates-clause-rule', '/commitments?view=dates', async (p, ar) => {
       await datesReady(p, ar);

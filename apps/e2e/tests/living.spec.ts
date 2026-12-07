@@ -577,7 +577,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   }
   await expect(page.getByText('20%', { exact: true }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Approve', exact: true }).click();
-  await page.getByRole('dialog', { name: `Approve ${M2}` }).getByRole('button', { name: 'Approve', exact: true }).click();
+  await page.getByRole('dialog', { name: `Approve “${M2}”` }).getByRole('button', { name: 'Approve', exact: true }).click();
   await expect(page.getByText('Approved.', { exact: true })).toBeVisible();
   await expect(page.getByText('Approved on Wednesday, 10 March 2027').first()).toBeVisible();
   await expect(page.getByText('Almodeer sends nothing. You send it from your own email, then mark it as sent here.').first()).toBeVisible();
@@ -585,7 +585,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   // Approved, it downloads as Word or PDF, in English or Arabic, each with its own media type.
   const download = async (format: 'Word document' | 'PDF', language: 'English' | 'Arabic') => {
     await page.getByRole('button', { name: 'Download', exact: true }).click();
-    const sheet = page.getByRole('dialog', { name: `Download ${M2}` });
+    const sheet = page.getByRole('dialog', { name: `Download “${M2}”` });
     await sheet.getByRole('radio', { name: format }).click();
     await sheet.getByRole('radio', { name: language }).click();
     const file = page.waitForEvent('download');
@@ -623,7 +623,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
 
   // Marked as sent by the project manager, with the invoice's day: code computes the due date.
   await page.getByRole('button', { name: 'Mark as sent', exact: true }).click();
-  const sent = page.getByRole('dialog', { name: `Mark ${M2} as sent` });
+  const sent = page.getByRole('dialog', { name: `Mark “${M2}” as sent` });
   await sent.getByRole('textbox', { name: 'Sent on' }).fill('2027-03-10');
   await sent.getByRole('textbox', { name: 'Invoice received on (optional)' }).fill('2027-03-10');
   await sent.getByRole('checkbox', { name: 'The team' }).click();
@@ -668,7 +668,7 @@ test('the project manager records the payment; the co-manager reads it', async (
   await expect(page.getByRole('button', { name: 'Mark paid' })).toHaveCount(0);
   await switchTo(page, 'layla', `/documents/outgoing/${requestId}`);
   await page.getByRole('button', { name: 'Mark paid' }).click();
-  const paid = page.getByRole('dialog', { name: `Mark ${M2} paid` });
+  const paid = page.getByRole('dialog', { name: `Mark “${M2}” paid` });
   await paid.getByRole('textbox', { name: 'Paid on' }).fill('2027-03-10');
   await paid.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Marked paid.')).toBeVisible();
@@ -749,7 +749,7 @@ test('J3: the co-manager changes a rule and edits a draft; approving and marking
   // Approved by the project manager, it is still not the co-manager's to mark as sent.
   await switchTo(page, 'layla', `/documents/outgoing/${eventRequestId}`);
   await page.getByRole('button', { name: 'Approve', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Approve Signature' }).getByRole('button', { name: 'Approve', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Approve “The agreement was signed.”' }).getByRole('button', { name: 'Approve', exact: true }).click();
   await expect(page.getByText('Approved.', { exact: true })).toBeVisible();
   await switchTo(page, 'hana', `/documents/outgoing/${eventRequestId}`);
   await expect(page.getByText('Approved on Wednesday, 10 March 2027').first()).toBeVisible();

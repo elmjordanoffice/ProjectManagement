@@ -1,6 +1,6 @@
 # Almodeer: status
 
-Updated 7 December 2026 (the audit of Phases 0 to 2 is fixed and tested; Phase 3 is in progress; Phases 1a, 1b and 2 wait on the Anthropic key).
+Updated 7 December 2026 (step 3a's gate is passed; the interface redesign is under way; Phases 1a, 1b and 2 wait on the Anthropic key).
 
 Added to on 7 December 2026: the owner's six additions to the brief are designed, and the decisions engineering made under the owner's delegation are recorded below, with what they need from the owner and the customer.
 
@@ -14,12 +14,48 @@ Added to on 7 December 2026: the owner's six additions to the brief are designed
 - **Phase 3** (living plans) is in progress. The owner chose on 6 December to build it before the store release gate, because the store gate needs the owner's Expo, Apple Developer and Google Play accounts and cannot be built or run from the cloud session.
 - **The earlier phases were audited and fixed** (report below): 64 problems found by an independent audit, 58 fixed in the product, 5 where the documents were wrong and are now corrected, and 1 that needs the native app builds.
 - **The owner's six additions, 6 December:** the four spaces (Today, Plan, Run, Report), meetings anyone can propose, minutes from meetings, the project registers, the sponsor's view and the reporting tool, with their rule for showing data. They are designed and join Phase 3, which is now built in five steps: 3a contract dates and money (in progress), 3b spaces and registers, 3c reports and the sponsor, 3d meetings, and 3e minutes (`prd.md` section 7). The owner left the questions they raised to engineering; the decisions are in "Decisions made under the owner's delegation" below, and what they need from outside engineering is in "What needs the owner or the customer".
-- **Where step 3a stands (7 December 2026):** contract dates, acceptance and payment requests are built and now merged into the main line with the audit fixes and the UX pass (report below, "Merging the three lines of work"). Every test passes on the merged code. Its gate is **not passed**: the final independent review raised 28 points, of which 8 are checked as real so far (5 of them medium), 1 is not a problem and 19 are still to check. Those are next.
+- **Step 3a (contract dates and money) has passed its gate** (report below). The final independent review's 28 points are settled: 21 fixed, each with a test that failed before the fix, 6 already settled by the merge with the UX pass, and 1 not a problem. Deputy's reading behind its screens is still hand-written test text until the Anthropic key arrives, as for the earlier phases.
 - **The UX pass (the 77 approved recommendations)** is built in all eleven groups and merged into the main line, settings included. What is left is the desktop visuals group's own screenshot review.
-- **The owner's second additions and the interface redesign (7 December 2026)** are mapped against what is built and placed in the build order in `second-additions.md`: about a quarter is built, a quarter already designed, and half new. Fourteen decisions wait on the owner there (D1 to D14), and building waits for the go-ahead.
-- **Next:** finish Phase 3. With the key, run Phases 1a, 1b, 2 and 3 on the live model and agree the thresholds. The store gate follows when the accounts are ready.
+- **The owner's second additions and the interface redesign (7 December 2026)** are mapped against what is built and placed in the build order in `second-additions.md`. The owner answered the fourteen decisions the same day and gave the go-ahead (`prd.md` section 2.4); the accent, left to engineering, is Almodeer orange. The redesign (`redesign.md`) is being built first: its shared visuals (R1) are done and checked on screen in both languages; the four spaces (R2) are in progress; the screens (R3) and the redesign's gate follow, then step 3b.
+- **Next:** finish the redesign, then steps 3b to 3h. With the key, run Phases 1a, 1b, 2 and 3 on the live model and agree the thresholds. The store gate follows when the accounts are ready.
 
 The owner can still redirect anything below, and the open decisions can be answered at any point.
+
+## Step 3a report: contract dates and money (7 December 2026)
+
+**What you can do now.**
+
+- **Every date the contract sets, in one place.** Commitments → Contract dates lists each date with where it comes from (the clause and its words, the Project plan, or the person who entered it), who owes it, and the day its reminder starts. Deputy's reading proposes the rules; code works out the dates; you or the co-manager confirm each rule before it reaches the calendar. Nothing is pre-selected that the contract does not say.
+- **Contradictions stay in view.** When two clauses disagree, both dates are shown until the issue is settled, and the reminder starts from the earlier one.
+- **Dates counted from the plan.** A date such as "ten working days before user acceptance testing starts" is tied to that task once. Moving the task moves the date.
+- **Honest reminders.** A date on a non-working day is flagged, never moved. Dates that passed before a rule was confirmed are listed as earlier, without red. The Overview's Coming up shows each date from the day its reminder starts.
+- **About the contract.** The client, the fee and VAT, each with its clause and the contract's own words. Almodeer lists every candidate it finds and you choose.
+- **Delivery, acceptance and payment.** You record a milestone as delivered; the client's representative accepts it in Almodeer or lists its defects; the payment request it releases is composed from the fee and the clause, with both quotes. You approve it, download it in Word or PDF, in English or Arabic, send it from your own email and mark it sent. You can also prepare a request for an event, such as signature, by entering the day it happened and what happened. Counting a delivery as accepted because the client stayed silent is yours alone, with the clause cited and a date after the review ended.
+- **Nothing leaves without approval.** Download, copy and "Mark as sent" are refused unless your latest approval matches the document exactly. The database works the amount out again at approval and refuses a mismatch.
+- **What Deputy did** lists every Deputy job on the project, with no prompt, quote or contract text.
+
+**What proves it works.**
+
+- 1,595 unit, database and server tests pass, 24 more than at the merge, among them the tests written for each of the review's points. Every type check and lint rule passes.
+- All 413 journeys and accessibility checks pass in the browser, and the 21 visual baselines match.
+- The gate's eight checks (`living-plans.md` section 1.1) pass in the three contract journeys: J1 confirms About the contract and every date; J2 takes the solution design from delivery to a sent payment request for SAR 960,000.00, due on Saturday 24 April 2027 and flagged as not a working day; J3 checks who may do what.
+- 156 screenshots (13 screens, three sizes, two languages, two appearances) were looked at one by one: `design-review/phase-3a/review.md`.
+- The final independent review raised 28 points. 21 were real and are fixed, each with a test that failed before the fix; 6 were already settled by the merge with the UX pass; 1 was not a problem. The ones that mattered most:
+  - code no longer records a payment method as if you had chosen it; when a percentage and an amount disagree, both are shown and approval waits for your choice;
+  - approving a draft can no longer take in content changed in the same moment;
+  - a request made from an event is titled with your note, not the contract's words, which some people may not read;
+  - an open issue about one date no longer spreads to every date quoted from the same passage;
+  - changing a review rule's length now moves the stored end of the review too;
+  - one Arabic term each for "sent", "paid" and "defects listed", and an example in every date field.
+- Invitations: only an owner or administrator raises someone's organisation role through an invitation, and a client or vendor representative is always invited as a guest. Database tests prove both.
+- Found while checking the screens: adding a document could replace a title the person had just typed with the file's name, if the file took a moment to read. A typed title is now kept. The sheets that approve, download, cancel, reopen, mark sent or mark paid a document quote its title, so one named after your note still reads as a sentence.
+
+**Honest limits.**
+
+- Deputy's reading behind these screens is hand-written test text; the live reading waits on the Anthropic key, as for steps 1a, 1b and 2. Every date, amount and due date is worked out by code from facts you confirmed, never by Deputy.
+- A payment request is not a tax invoice, and says so: the invoice comes from the customer's finance system.
+- Almodeer sends nothing. You send the approved document from your own email, then mark it sent.
+- Make the demo database again after this step (`pnpm db:setup --reset`): it adds database changes 0019 and 0020.
 
 ## Merging the three lines of work (report, 7 December 2026)
 
@@ -386,10 +422,11 @@ Page names here are as they were then; they were renamed on 6 December (Project 
 - Phase 1b, facts to plan: built and tested; its gate waits on the Anthropic key (Phase 1b report, `plan-set.md`, `design-review/phase-1b/`).
 - Phase 2, commitments and daily use: built and tested; its gate waits on the Anthropic key (Phase 2 report, `commitments.md`, `design-review/phase-2/`).
 - Audit of Phases 0 to 2: 64 problems found, 58 fixed with tests, 5 corrected in the documents, 1 waiting on the native builds; visual regression added to CI (audit report above).
+- Phase 3, step 3a, contract dates and money: built, tested and its gate passed (Step 3a report, `living-plans.md`, `design-review/phase-3a/`).
 
 ## In progress
 
-Phase 3, living plans: step 3a (contract dates and money) is built and merged; its gate waits on the final review's open points. Step 3b starts when the owner says go. The gates of Phases 1a, 1b and 2 wait on the Anthropic key; the store gate waits on the owner's accounts.
+Phase 3, living plans: step 3a (contract dates and money) has passed its gate. The interface redesign is being built before step 3b, as `second-additions.md` orders it. The gates of Phases 1a, 1b and 2 wait on the Anthropic key; the store gate waits on the owner's accounts.
 
 The owner's additions are designed in `prd.md` version 2 and in the design notes for the steps after 3a: `spaces-and-registers.md` (3b), `reports-and-sponsor.md` (3c), `meetings-and-minutes.md` (3d and 3e) and `speech-evaluation.md` (3e). The second half of Phase 3 that `living-plans.md` first planned is folded into steps 3b to 3e, so nothing is built twice; each of its sections that moved now opens with a line naming the step and the section that replaces it. Each note also lists the honest limits that its step's report here will state once the step is built (`living-plans.md` section 16, `spaces-and-registers.md` section 19, `reports-and-sponsor.md` section 19.1 and `meetings-and-minutes.md` section 17). Step 3b starts after the 3a gate.
 

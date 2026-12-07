@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -36,6 +36,8 @@ export function UploadSheet({ open, onClose, projectId, hasContract }: { open: b
   const [file, setFile] = useState<PickedFile | null>(null);
   const [kind, setKind] = useState<UploadKind>(hasContract ? 'annex' : 'contract');
   const [title, setTitle] = useState('');
+  // The title last filled in from a file's name: a title the person typed is never replaced by it.
+  const fromFile = useRef('');
   const [error, setError] = useState<string | null>(null);
   const [duplicateOf, setDuplicateOf] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -44,6 +46,7 @@ export function UploadSheet({ open, onClose, projectId, hasContract }: { open: b
     setFile(null);
     setKind(hasContract ? 'annex' : 'contract');
     setTitle('');
+    fromFile.current = '';
     setError(null);
     setDuplicateOf(null);
     setBusy(false);
@@ -59,7 +62,10 @@ export function UploadSheet({ open, onClose, projectId, hasContract }: { open: b
     setDuplicateOf(null);
     setError(picked.size !== null && picked.size > MAX_BYTES ? t.m.upload.tooLarge : null);
     setFile(picked);
-    setTitle(titleFrom(picked.name));
+    const previous = fromFile.current;
+    const next = titleFrom(picked.name);
+    fromFile.current = next;
+    setTitle((typed) => (typed.trim() === '' || typed === previous ? next : typed));
   };
 
   const submit = async () => {
