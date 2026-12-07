@@ -746,7 +746,7 @@ The demo still shows 33 facts to review.
 
 ## 16. What is left out, and why
 
-> **Where this now lives.** Five rows below change with the additions, as the table of rules that change in `docs/prd.md` section 7 sets out, and are marked: sending (the Teams invitation, step 3d), the background tick (the report sweep, step 3c), a sponsor approving in the app (step 3c), risk review dates (step 3b) and calendar integration (step 3d, still with no calendar grid). Client views also grow: from step 3d client and vendor representatives propose meetings and answer the times offered (`docs/meetings-and-minutes.md` section 4.2). The honest limit "Nothing is drafted while nobody opens the project" no longer holds for reports from step 3c, or for the Teams transcript, fetched by a job after the meeting from step 3e.
+> **Where this now lives.** Five rows below change with the additions, as the table of rules that change in `docs/prd.md` section 7 sets out, and are marked: sending (the Teams invitation, step 3d), the background tick (the report sweep, step 3c), a sponsor approving in the app (step 3c), risk review dates (step 3b) and calendar integration (step 3d, for meetings, with no month grid and no calendar file export; its one calendar-like view is the two-week strip of meetings on Run → Meetings, `docs/meetings-and-minutes.md` section 3.1). Client views also grow: from step 3d client and vendor representatives propose meetings and answer the times offered (`docs/meetings-and-minutes.md` section 4.2). The honest limit "Nothing is drafted while nobody opens the project" no longer holds for reports from step 3c, or for the Teams transcript, fetched by a job after the meeting from step 3e.
 
 | Left out | Why |
 |---|---|
@@ -757,7 +757,7 @@ The demo still shows 33 facts to review.
 | Client views beyond acceptance and sent documents | The client sees what reaches them. Guest workflows such as answering a change request in the app need an agreed process first. *(Changed from step 3d: client representatives also propose meetings and answer the times offered.)* |
 | Recording other events, such as a data breach | Listed under When it happens with their rule, so the duty is visible |
 | Risk review dates | The risk register holds no dates yet; "Risks reviewed" stays a manager's mark. *(Changed in step 3b: each risk in the live register has a review date, and readiness checks it.)* |
-| A calendar grid and calendar file export | Calendar integration is Phase 5. *(Changed from step 3d: Microsoft 365 calendar integration moves to step 3d. There is still no calendar grid.)* |
+| A calendar grid and calendar file export | Calendar integration is Phase 5. *(Changed from step 3d: Microsoft 365 calendar integration moves to step 3d, for meetings. Step 3d draws the two-week strip of meetings on Run → Meetings (`docs/meetings-and-minutes.md` section 3.1). There is still no month grid, no calendar to browse beyond those two weeks or to edit, and no calendar file export; a booked meeting is moved or cancelled in Outlook.)* |
 | A memory chat | Not in the brief, and its answers could not be checked |
 | Deputy drafting change or payment requests | Every part is a quote, a figure or the manager's words |
 | New kinds of fact in the reading | The reading and its 33 tested facts stay as they are |

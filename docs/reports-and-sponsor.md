@@ -117,13 +117,17 @@ It replaces step 3b's Report sentence (`docs/spaces-and-registers.md` section 3.
 | Managers, second sentence: drafts waiting | {n} reports wait for your approval. | بانتظار اعتمادك: {n تقرير}. |
 | Managers, second sentence: nothing waiting | The next report is due on {date}. | التقرير التالي مستحق في {date}. |
 | Managers, second sentence: no schedule | No report is scheduled yet. | لم يُجدول أي تقرير بعد. |
-| Team member, sponsor, observer, leaders without a project role | The project is {status}, since {date}. | حالة المشروع «{status}» منذ {date}. |
+| Team member, sponsor | The project is {status}, since {date}. | حالة المشروع «{status}» منذ {date}. |
+| Observer | The project is {status}, since {date}. {forecast} | حالة المشروع «{status}» منذ {date}. {forecast} |
+| Leaders without a project role | The project is {status}, since {date}. | حالة المشروع «{status}» منذ {date}. |
 | Client or vendor representative | {n} reports have been sent to {party}. | ما أُرسل إلى {party} حتى الآن: {n تقرير}. |
 | Client or vendor representative, none yet | No report has been sent to {party} yet. | لم يُرسَل أي تقرير إلى {party} بعد. |
 
-Clients and vendors never see the live status (E7, `docs/prd.md` section 3.2).
+- **The likely finish in an observer's sentence.** {forecast} is the finish forecast's title of section 6.2, as a sentence: "Likely to finish on {likely}, after the contract date." «يُتوقَّع الانتهاء في {likely}، بعد موعد العقد.», or its forms for on and before the contract date. When a case of section 6.3 applies, that case's line for everyone else takes its place. Observers read the finish forecast in the status sentence (section 15), and their visual is the reports timeline (section 4.2), so their sentence carries it.
+- **Why the others' sentences do not.** A team member's visual is the finish forecast itself (section 4.2), so the likely finish is its title, and a sentence and the visual below it never repeat each other (`docs/design-system.md` section 14.1). The sponsor reads the likely finish in block 1 of their home (section 11.1). The organisation's leaders without a project role receive the status only: its word, "Since" and "Updated" (section 9.5, item 6).
+- Clients and vendors never see the live status (E7, `docs/prd.md` section 3.2).
 
-**On the demo,** before any report rule is confirmed, Layla reads: "Omar Saleh sees At risk, since 8 March 2027. No report is scheduled yet."
+**On the demo,** before any report rule is confirmed, Layla reads: "Omar Saleh sees At risk, since 8 March 2027. No report is scheduled yet." An observer reads: "The project is At risk, since 8 March 2027. Likely to finish on 8 December 2027, after the contract date." «حالة المشروع «معرّض للخطر» منذ 8 مارس 2027. يُتوقَّع الانتهاء في 8 ديسمبر 2027، بعد موعد العقد.»
 
 ### 4.2 The visual and the three things
 
@@ -286,7 +290,7 @@ The likely date is the one at the pace so far, because nothing yet shows that th
 | Likely on the contract date | Likely to finish on {likely}, the contract date. | يُتوقَّع الانتهاء في {likely}، وهو موعد العقد. |
 | Likely before the contract date | Likely to finish on {likely}, before the contract date. | يُتوقَّع الانتهاء في {likely}، قبل موعد العقد. |
 
-When a case of section 6.3 applies, that case's line stands as the card's title.
+When a case of section 6.3 applies, that case's line stands as the card's title. The same title, as a sentence, follows the status in an observer's Report sentence (section 4.1), with the line for everyone else where section 6.3 gives two.
 
 **The method text**, under "How this forecast is worked out" «كيف يُحسب هذا التوقّع»:
 
@@ -347,7 +351,7 @@ Answers "Is spending matching progress?" for the internal cost budget (E8). Step
 
 - **Budget:** the sum of the budget lines.
 - **Spent:** the costs entered, typed or imported from finance's Excel export. Every cost is on a line, because step 3b's import keeps no row without one.
-- **Work done** «قيمة العمل المنجز»: what the budget set aside for the work done so far. Each line earns its budget times the percent complete of the Schedule task it counts, usually a phase, rolled up by duration as the Schedule rolls it up; a line that names no task counts the whole Schedule (step 3b's rule). Amounts are computed in whole halalas and rounded half up to the smallest unit, as step 3a's payment request is (`docs/living-plans.md` section 6.2).
+- **Work done** «قيمة العمل المنجز»: what the budget set aside for the work done so far. Each line earns its budget times the percent complete of the Schedule task it counts, usually a phase, rolled up by duration as the Schedule rolls it up. A line that names no task counts every task no other line counts, and a task inside a line's phase that another line counts is left out of the first line's roll-up, so no work is counted twice (step 3b's rule, `docs/spaces-and-registers.md` section 6.10). Amounts are computed in whole halalas and rounded half up to the smallest unit, as step 3a's payment request is (`docs/living-plans.md` section 6.2).
 - **Costs entered up to {date}:** the newest cost date, always shown, because costs arrive later than progress.
 - **Never by person.** A line is a phase, a role or a supplier, and a cost entry carries no person (E8).
 
@@ -462,14 +466,14 @@ The word always shows with its stone (`docs/design-system.md` section 3.2). The 
 | `duty_missed` | {duty} was due on {date} (clause {clause}) and is not marked done. | كان موعد {duty} في {date} (البند {clause})، ولم يُسجَّل منجزًا. |
 | `payment_overdue` | {payment request}, SAR {amount}, was due on {date} and is not marked paid. | كان سداد {payment request}، وقدره {amount} ريال، مستحقًا في {date}، ولم يُسجَّل مدفوعًا. |
 | `cost_forecast_over` | At the rate so far the work would cost SAR {forecast}, above the budget of SAR {budget}, since {date}. | منذ {date}، وبمعدل الإنفاق الحالي، تبلغ تكلفة العمل {forecast} ريال، فتتجاوز الميزانية البالغة {budget} ريال. |
-| `owed_work_at_risk` | {n} commitments owed to {client} or carrying a contract date have their owner's latest answer at risk or will miss: {names, each with its owner}. | آخرُ تقدير للمسؤول «في خطر» أو «سيتأخر»: {n التزام} من الالتزامات المستحقة لـ{client} أو التي يحدد العقد موعدها ({names}). |
+| `owed_work_at_risk` | {n} commitments owed to another party or carrying a contract date have their owner's latest answer at risk or will miss: {names, each with its owner}. | آخرُ تقدير للمسؤول «في خطر» أو «سيتأخر»: {n التزام} من الالتزامات المستحقة لطرف آخر أو التي يحدد العقد موعدها ({names}). |
 
 **Where other readers' words differ.** Everyone else who reads the status (the sponsor, team members and observers) reads the same words, except:
 
 | Reason | English | Arabic |
 |---|---|---|
 | `payment_overdue` | A payment the client owes has been overdue since {date}. | على العميل دفعة متأخرة عن موعدها منذ {date}. |
-| `owed_work_at_risk` | {n} commitments owed to the client or carrying a contract date have been reported at risk for 5 working days or more. | في خطر منذ 5 أيام عمل أو أكثر، بحسب ما أُفيد: {n التزام} من الالتزامات المستحقة للعميل أو التي يحدد العقد موعدها. |
+| `owed_work_at_risk` | {n} commitments owed to another party or carrying a contract date have been reported at risk for 5 working days or more. | في خطر منذ 5 أيام عمل أو أكثر، بحسب ما أُفيد: {n التزام} من الالتزامات المستحقة لطرف آخر أو التي يحدد العقد موعدها. |
 | `spent_over_budget`, for every reader outside `app.budget_summary` (team members, observers) | The costs entered are more than the whole budget. | تجاوزت التكاليف المسجّلة الميزانية كلها. |
 | `cost_forecast_over`, for the same readers | At the rate so far the work would cost more than the budget, since {date}. | منذ {date}، وبمعدل الإنفاق الحالي، تتجاوز تكلفة العمل الميزانية. |
 
@@ -481,7 +485,7 @@ The two cost reasons carry their amounts only for readers of `app.budget_summary
 - **A payment** is overdue when its payment request is sent, its due date has passed, and it is not marked paid (`app.set_outgoing_outcome`).
 - **The likely finish** is section 6's. When the forecast has too little data, the earliest date stands in for it; a pace below 0.2 counts as a likely finish after the contract date.
 - **The cost forecast** is section 7's "at the rate so far". With too little data, the cost reasons do not apply.
-- **Confidence counts only for what is owed or dated.** E9 lets confidence drops change the status once they have held for a set time. The rule counts them only for commitments owed to a party or carrying a contract deadline, so one person's honest answer on internal work never moves the sponsor's status. That keeps principle 5 ("Honesty is safe") for day-to-day work, while what the client is owed still counts. Internal work at risk shows in the schedule ring and on Today.
+- **Confidence counts only for what is owed or dated.** E9 lets confidence drops change the status once they have held for a set time. The rule counts them only for commitments owed to a party or carrying a contract deadline, so one person's honest answer on internal work never moves the sponsor's status. That keeps principle 5 ("Honesty is safe") for day-to-day work, while what the client and the other parties are owed still counts. A commitment is owed to a party when its task names a party outside the team, such as the client, to whom the contract's milestones are owed, or a vendor (`plan_task.owed_to_party_id`, `docs/architecture.md` section 3.5). Internal work at risk shows in the schedule ring and on Today.
 - **The sponsor's words** name no person and no commitment behind a confidence reason. Every other reason names its task, date and source, which the sponsor may read.
 
 ### 9.3 The wording shown
@@ -502,7 +506,7 @@ English:
 > - at once, when a duty the contract gives us has passed without being done;
 > - at once, when a payment the client owes is past its due date;
 > - after 10 working days in a row in which the cost forecast is above the budget;
-> - after 5 working days in a row in which a commitment owed to the client, or carrying a date the contract sets, has its owner's latest answer at risk or will miss.
+> - after 5 working days in a row in which a commitment owed to another party, or carrying a date the contract sets, has its owner's latest answer at risk or will miss.
 >
 > **On track** when none of these applies.
 >
@@ -524,7 +528,7 @@ Arabic:
 > - فورًا، إذا مضى موعد عملٍ يُلزمنا به العقد دون أن نؤدّيه.
 > - فورًا، إذا تجاوزت دفعةٌ مستحقة على العميل موعد سدادها.
 > - بعد 10 أيام عمل متتالية تتجاوز فيها التكلفة المتوقَّعة الميزانية.
-> - بعد 5 أيام عمل متتالية يكون فيها آخرُ تقدير للمسؤول عن التزامٍ مستحق للعميل، أو عن التزامٍ يحدد العقد موعده، «في خطر» أو «سيتأخر».
+> - بعد 5 أيام عمل متتالية يكون فيها آخرُ تقدير للمسؤول عن التزامٍ مستحق لطرف آخر، أو عن التزامٍ يحدد العقد موعده، «في خطر» أو «سيتأخر».
 >
 > **في المسار الصحيح** إذا لم ينطبق شيء مما سبق.
 >
@@ -577,7 +581,7 @@ On 10 March 2027:
 - **At risk since Monday 8 March 2027.** Solution design accepted was due on 7 March 2027 (Annex B, M2) and is not done or accepted.
 - **Updated 10 March 2027, 09:00**, the time of the seeded first snapshot (section 18.1), on every screen until the status, the finish or the reasons change.
 - **Not counting yet**, for the managers: the likely finish, 8 December 2027, is after 31 August 2027, and the cost forecast, SAR 3,908,653.85, is above the budget of SAR 3,600,000.00. Both are first recorded in the seeded snapshot on 10 March and count from Wednesday 24 March 2027 if they still hold.
-- The confidence reason does not apply. No commitment owed to Qamar Health Cluster or carrying a contract date has an owner saying at risk; Dana's "at risk" on UX design and clickable prototype is internal work.
+- The confidence reason does not apply. On the seed only Qamar Health Cluster is owed commitments, and no commitment owed to it or carrying a contract date has an owner saying at risk; Dana's "at risk" on UX design and clickable prototype is internal work.
 - Nothing worsens Omar's status in the next five working days, so Today shows no warning on 10 March. From 17 March, Layla's Today warns of Off track on 24 March (section 10).
 
 **Rejected:**
@@ -846,7 +850,7 @@ An organisation can upload its own report templates and branding (E16, `docs/prd
 
 ### 12.7 Formats
 
-PDF, Word and PowerPoint, in Arabic, English or both side by side (E15).
+PDF, Word and PowerPoint, in Arabic, English or both side by side, as the additions ask; the live link is the fourth format (section 12.8). How each uses an organisation template follows E16.
 
 - **Word** with no organisation template uses the plan export's machinery (the `docx` library, `apps/server/src/plans/export.ts`), with two new blocks: figures with their source notes, and charts.
 - **Word templates and PowerPoint** are filled by our own code over the package's XML, using `fflate` as the Excel writer in `packages/documents` does. PowerPoint is always made by filling a template, the organisation's or Almodeer's own, so one path fills every slide and no new library is needed.
@@ -1060,7 +1064,7 @@ This follows `docs/prd.md` section 3.2 and `docs/architecture.md` section 4.1.
 | The Today warning | Yes | Yes | – | – | – | – | – | – |
 | Health rings | All | All | – | – | – | – | – | – |
 | The project's confidence trend (E39) | All | All | – | – | – | – | – | – |
-| Finish forecast | All | All | Read | In the status sentence | Only inside an approved report | Same | In the status sentence | – |
+| Finish forecast | All | All | Read, as the visual of their Report home | In the status sentence, on their home | Only inside an approved report | Same | In the status sentence, on their Report home | – |
 | Budget against work done, forecast to completion | All | All | Never | Totals | Never | Never | Never | Never |
 | Lifecycle path, readiness, closure work | All | All | As step 3b | As step 3b | The track only | The track only | As step 3b | As step 3b |
 | The sponsor's home | Preview, from Report | Preview, from Report | – | Their own | – | – | – | – |
@@ -1075,8 +1079,8 @@ This follows `docs/prd.md` section 3.2 and `docs/architecture.md` section 4.1.
 | What Deputy did | All | All | Their own | Their own | – | – | – | – |
 
 All of this is enforced by row-level security and tested for every role.
-- Of the live status, the organisation's leaders without a project role see its word and stone, "Since" and "Updated" only, as `docs/prd.md` section 3.2 says ("Status only"); on Report → Stages they read the lifecycle track and readiness, as step 3b sets (`docs/spaces-and-registers.md` section 3.6). The rings, which count partly from managers-only data, stay with the managers; the portfolio's counts and health come in Phase 5, as step 3b says.
-- Observers read the status in the sponsor's words, with the note and the likely finish in its sentence, and the reports the project manager shares with observers when marking them sent, as section 12.5 allows.
+- Of the live status, the organisation's leaders without a project role see its word and stone, "Since" and "Updated" only, as `docs/prd.md` section 3.2 says ("Status only"); on Report → Stages they read the lifecycle track and readiness, as step 3b sets (`docs/spaces-and-registers.md` section 3.6), and in Plan the project's details, with the contract date, and its team list, as everyone who can see the project does (`docs/prd.md` section 3.2). The rings, which count partly from managers-only data, stay with the managers; the portfolio's counts and health come in Phase 5, as step 3b says.
+- Observers read the status in the sponsor's words, with the note and the likely finish in its sentence on their Report home (section 4.1), and the reports the project manager shares with observers when marking them sent, as section 12.5 allows. Like the leaders, they also read the project's details and its team list, and the lifecycle track and readiness; an observer who is an organisation guest reads neither the status nor readiness (`docs/prd.md` sections 3.1 and 3.2).
 
 ## 16. Privacy
 

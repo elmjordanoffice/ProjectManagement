@@ -4,12 +4,12 @@ Almodeer turns meeting audio into minutes (`docs/meetings-and-minutes.md`). It t
 
 The brief asks for a test on at least two hours of audio we have the right to use, scoring at least three services, including the transcript Teams itself provides in the customer's tenant, on word accuracy, speaker separation, names and technical terms, and cost, and recommending one. It also says not to pick from marketing pages. So no vendor's own accuracy claim is used anywhere here. Every third-party fact comes from `docs/research/speech-groundwork.md` or `docs/research/teams-and-calendars.md`, cited by section.
 
-**Status.** No speech service has been scored, and none will be until the customer's audio and the owner's accounts exist. Both are external dependencies (section 2). Until then section 11, Results, stays empty. Step 3e builds the method, the harness, the text normalisation and the scoring, and, once a lawyer has checked their licences, runs the public sanity-check sets end to end through a fake service, which tests the harness and says nothing about any service (section 10).
+**Status.** No speech service has been scored, and none will be until the customer's audio, recorded as Teams meetings in its own tenant, and the owner's accounts exist. All are external dependencies (section 2). Until then section 11, Results, stays empty. Step 3e builds the method, the harness, the text normalisation and the scoring, and, once a lawyer has checked their licences, runs the public sanity-check sets end to end through a fake service, which tests the harness and says nothing about any service (section 10).
 
 ## 1. What the evaluation decides
 
 1. **The speech service for audio,** with its region and configuration. It transcribes phone recordings, and the Teams recordings of Levantine or mixed meetings (E14 in `docs/prd.md`).
-2. **How good Teams' own transcript is,** and so which transcript the manager is offered first for Levantine or mixed Teams meetings (`docs/meetings-and-minutes.md` section 10.4, item 7). Teams is not a service we send files to: it transcribes inside the customer's tenant, and we read the result afterwards (`docs/research/speech-groundwork.md` section 1.2). So it is scored only on the clips of meetings held in Teams, against the other services on the same clips (section 3.5).
+2. **How good Teams' own transcript is,** and so which transcript the manager is offered first for Levantine or mixed Teams meetings (`docs/meetings-and-minutes.md` section 10.4, item 7). Teams is not a service we send files to: it transcribes inside the customer's tenant, and we read the result afterwards (`docs/research/speech-groundwork.md` section 1.2). So it is scored only on the clips whose audio comes from the Teams recording, against the other services on the same clips (sections 3.5 and 5.2).
 
 The main requirement is Gulf and Levantine Arabic mixed with English (`docs/prd.md` section 11, requirement 3.5).
 
@@ -26,13 +26,13 @@ The main requirement is Gulf and Levantine Arabic mixed with English (`docs/prd.
 
 | What | From whom | Needed for |
 |---|---|---|
-| About two hours of the customer's own mock meetings, every speaker agreeing in writing (section 5) | The customer, arranged by the owner | The deciding set |
+| About two hours of the customer's own mock meetings, held as Teams meetings in the customer's tenant, every speaker agreeing in writing (section 5) | The customer, arranged by the owner | The deciding set |
 | A consent form in Arabic and English, checked by a lawyer (section 5.4) | The owner | Recording the deciding set |
 | A lawyer's check that the sanity-check sets' licences allow a company's evaluation, as the research advises (section 10) | The owner, before step 3e's sanity run | Downloading the sanity-check sets |
 | Reference transcripts: two transcribers per clip and an adjudicator (section 5.3) | The owner's budget | Every score on the deciding set |
 | Accounts and billing for Azure AI Speech, Speechmatics, ElevenLabs and Google Cloud, each with a budget cap the owner sets. We suggest 50 US dollars per account, because the research estimates the services' cost for the whole test at tens of dollars from list prices (`docs/research/speech-groundwork.md` section 4, question 5); recording and human reference transcription cost more (same place). The owner also chooses whether the Azure subscription is ours or the customer's (same section, question 3) | The owner | Running the candidates |
 | Training on customer audio switched off with every vendor, confirmed in writing (section 8) | The owner, with each vendor | Sending any customer audio |
-| The customer's Microsoft 365 tenant, with transcription on, Graph access to transcripts on and speaker attribution on (`docs/research/teams-and-calendars.md` section 6) | The customer's administrator | The Teams candidate |
+| The customer's Microsoft 365 tenant, with a meeting policy that lets meetings be recorded and transcribed, Graph access to transcripts on, speaker attribution on, and each meeting's organiser able to download its recording, which with Graph's delegated permissions only the organiser can do, once the administrator consents to `OnlineMeetingRecording.Read.All` (`docs/research/teams-and-calendars.md` sections 3 and 6) | The customer's administrator | Recording the deciding set, which is held as Teams meetings so that Teams' own transcript is scored on it before anything is recommended (section 3.5) |
 | The customer's answer on where audio may be processed: the UAE only, the Gulf, or the EU too (`docs/research/speech-groundwork.md` section 4, question 1) | The customer, through the owner | The location gate (section 3.1) |
 | Pass marks, signed off before any service's result is seen (section 3.6) | The owner | Running any real service on any set, the adapter check on the sanity-check sets included |
 | The glossary of names and terms for the mock meetings | The customer | The names and terms scores |
@@ -82,7 +82,8 @@ The highest weighted score wins. When two scores are within 1 point, the configu
 - **The comparison.** Teams (T1) is compared with the recommended configuration on the Teams clips only, with the same paired bootstrap. When no configuration is recommended, T1's scores are shown beside every configuration's on those clips, and Teams' transcript stays the only transcript for Teams meetings (section 3.7).
 - **The answer.** If T1 meets every pass mark on those clips and its word accuracy is comparable to the recommended configuration's, Teams' own transcript becomes the first pick offered for Levantine or mixed Teams meetings. Otherwise the recommended service's transcript stays the first pick, as `docs/meetings-and-minutes.md` section 10.4 sets it until the evaluation says otherwise.
 - **Gulf and Levantine apart.** The results show Teams' scores on Gulf and Levantine clips separately, as indicative. If Teams misses a pass mark on the Gulf clips, the results say so plainly. Whether other Teams meetings should then go through the speech service too is the owner's decision.
-- **Without a tenant.** If the customer's tenant is not ready when the deciding set is recorded, T1 is not scored, the results say so, and the recommendation for audio does not wait for it. The brief's requirement to compare Teams is then met only once T1 is scored, on a further recording.
+- **Teams is scored before anything is recommended.** The brief asks for Teams' own transcript to be among the services scored before one is recommended. So the deciding set is recorded as Teams meetings in the customer's tenant (section 5.1), T1 is scored on the Teams clips, on the same audio as every other configuration there, and the results and the recommendation are written only once T1's transcripts are imported (section 9.3). If the customer is ready to record before its tenant is ready, the recording waits for the tenant. Recording first and scoring Teams later would need a second recording, with its reference transcripts paid for again, because T1 is compared with the recommended configuration clip by clip on the same audio (section 7.7). The tenant is needed in any case before step 3d's live use (E3), which comes before this step.
+- **If the customer will not transcribe.** If the customer decides not to turn transcription on in its tenant at all, Teams provides no transcript there to score. The results say so, and whether the recommendation then goes ahead on the other candidates is the owner's decision.
 
 ### 3.6 Pass marks
 
@@ -133,7 +134,7 @@ Any of these can be added later through the same adapter interface. None is part
 
 ## 5. The deciding test set
 
-The research is plain that public sets will not decide this: the ones a company may use are read speech or YouTube speech, not meetings, and read speech flatters every vendor (`docs/research/speech-groundwork.md` sections 0 and 2.3). The deciding set is the customer's own mock meetings (engineering's decision under the owner's delegation, recorded as E4 in `docs/prd.md` section 2).
+The research is plain that public sets will not decide this: the ones a company may use are read speech or YouTube speech, not meetings, and read speech flatters every vendor (`docs/research/speech-groundwork.md` sections 0 and 2.3). The deciding set is the customer's own mock meetings, held as Teams meetings in its tenant (engineering's decision under the owner's delegation, recorded as E4 in `docs/prd.md` section 2, as changed on 7 December 2026).
 
 ### 5.1 What is recorded
 
@@ -143,7 +144,7 @@ The research is plain that public sets will not decide this: the ones a company 
 | Amount | About two hours of scored audio: 120 minutes |
 | Speakers | Gulf and Levantine Arabic speakers, mixing in English as they naturally do; 3 to 6 speakers per meeting |
 | Microphones | Laptops and phones. Good: a headset or a laptop close to the speaker. Poor: a room speakerphone, or a phone on the table |
-| Teams | Where the tenant is ready, each meeting is held as a Teams meeting with transcription on, organised by someone in the customer's tenant, so Teams is scored on the same audio. A phone on the table records the same meeting through Almodeer's recording page, which gives the phone condition |
+| Teams | Each meeting is held as a Teams meeting, recorded and transcribed, organised by someone in the customer's tenant, so Teams is scored on the same audio (section 3.5). The organiser downloads the recording, whose audio track is the source of the Teams clips (section 5.2); Teams' transcript, exported as section 9.3 says, is T1's output. A phone on the table records the same meeting through Almodeer's recording page, which gives the phone condition |
 | Agreement | Every speaker agrees in writing before recording (section 5.4) |
 
 ### 5.2 Cells
@@ -178,11 +179,14 @@ Every speaker signs before recording. The form is in Arabic and English, drafted
 - the audio being sent to the services in section 4, each named with where it processes;
 - the audio, the reference transcripts and the services' outputs being used only for this evaluation, and to train nothing;
 - all of them being deleted when the results are written, unless the speaker agrees in writing to keep them for later runs, for a period the form states;
+- Teams' own recording and transcript of each meeting, which Teams keeps in the organiser's OneDrive in the customer's tenant and which the evaluation only reads, as Almodeer does (E40 in `docs/prd.md`): the customer deletes them when the results are written, or on request, and any it leaves expire under the tenant's own expiry, 120 days by default, then wait in the recycle bin, which deletes them after 93 days by default (`docs/research/teams-and-calendars.md` section 5);
 - deletion on request at any time.
 
 ### 5.5 Where the set is kept
 
 Audio, references and every service's output stay out of the repository. They are kept in an encrypted bucket in AWS me-central-1, where stored data stays (E6), used only for the evaluation and readable only by the named people running it. Logs hold clip ids, sizes and timings only.
+
+Teams' own copies are the one exception. Each meeting's Teams recording and transcript stay in the organiser's OneDrive, in the customer's own tenant, whose Microsoft 365 data residency decides where they are held (`docs/research/teams-and-calendars.md` section 5). The recording's audio track and the transcript are copied from there into the bucket (sections 5.2 and 9.3). The copies in OneDrive are the customer's to delete, when the results are written or on request, as the consent form says (section 5.4).
 
 ### 5.6 How the services hear it
 
@@ -391,7 +395,7 @@ These prove the harness end to end and catch adapter faults. They are **not repr
 
 ## 11. Results
 
-**Empty.** No service has been scored. This section stays empty until the customer's audio and the owner's accounts exist and the deciding run has happened (section 2). Nothing here is estimated, carried over from a vendor's claim or filled in from the sanity-check sets.
+**Empty.** No service has been scored. This section stays empty until the customer's audio, recorded as Teams meetings in its own tenant, and the owner's accounts exist and the deciding run has happened (section 2). Nothing here is estimated, carried over from a vendor's claim or filled in from the sanity-check sets.
 
 When the deciding run happens, this section receives, in this order:
 1. the pass marks, with the date and the name of whoever signed, recorded before any service's result was seen;

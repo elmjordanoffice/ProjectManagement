@@ -975,6 +975,9 @@ ${showMore(L('Your commitments, Coming up, Risks and issues, the project at a gl
     return L(`${d(key.name)} is planned for its contract date.`, `${d(key.name)} مخطط له في موعد العقد نفسه.`);
   }
 
+  // The empty-registers card says who fills what when the registers start (spaces-and-registers 8; prd 6, E31):
+  // code composes what comes straight from sources, Deputy drafts the judgement, and nobody drafts the budget or the
+  // stakeholder assessments.
   function screenPlan() {
     return `
 ${subrow('no-t no-d')}
@@ -992,7 +995,7 @@ ${sentence(L(`7 of 8 commitments owed to ${d('Qamar Health Cluster')} are still 
   <div class="card">
     <div class="kind">${L('Registers', 'السجلات')}</div>
     <h3 class="t-headline mt8 p0">${L('No register is started yet.', 'لم يبدأ أي سجل بعد.')}</h3>
-    <p class="t-body muted" style="margin:6px 0 16px">${L('Deputy drafts the risks, assumptions, stakeholders and the other registers from the contract, each entry with its source. Nothing counts until you confirm it.', 'يصوغ النائب المخاطر والافتراضات وأصحاب المصلحة وبقية السجلات من العقد، ولكل بند مصدره. ولا يُعتدّ بشيء منها حتى تؤكده.')}</p>
+    <p class="t-body muted" style="margin:6px 0 16px">${L('Almodeer adds what comes straight from the contract and the project’s people, such as a stakeholder row for each person on the project but you. Deputy drafts what needs judgement, such as the risks and assumptions. The budget and the stakeholder assessments are yours to write. Each entry shows its source, and nothing counts until you confirm it.', 'يضيف التطبيق ما يأتي مباشرة من العقد ومن أشخاص المشروع، كصفّ في سجل أصحاب المصلحة لكل شخص في المشروع عداك. ويصوغ النائب ما يحتاج إلى تقدير، كالمخاطر والافتراضات. أما الميزانية وتقييم أصحاب المصلحة فتكتبهما بنفسك. ولكل بند مصدره، ولا يُعتدّ بأي بند حتى تؤكده.')}</p>
     <a class="btn primary">${L('Start the registers', 'ابدأ السجلات')}</a>
   </div>
   <div class="card">
