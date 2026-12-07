@@ -47,6 +47,8 @@ export interface MarkTarget {
   width: number;
   height: number;
   onPress: () => void;
+  /** For a mark that chooses what the page shows beneath the visual: whether it is the one chosen. */
+  pressed?: boolean;
 }
 
 /**
@@ -67,6 +69,7 @@ export function MarkTargets({ marks }: { marks: readonly MarkTarget[] }) {
         {...roving(i)}
         role="button"
         aria-label={mark.label}
+        aria-pressed={mark.pressed}
         onPress={mark.onPress}
         style={({ hovered }) => ({
           position: 'absolute',

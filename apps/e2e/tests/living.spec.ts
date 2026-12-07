@@ -18,6 +18,8 @@ import {
   presetLook,
   setIssue,
   setLanguage,
+  showMore,
+  waitingForDecision,
   settleDocuments,
   signInAs,
   trpc,
@@ -235,7 +237,7 @@ test('J1: the project manager confirms About the contract and every date the con
   await signInAs(page, USERS.layla.email, '/overview');
   // With the reading reviewed and the plans approved, the contract's dates wait for a decision. The
   // next step still leads with Layla's overdue contract milestone (UX-10), so the way in is the row.
-  await page.getByRole('list', { name: 'Waiting for your decision' }).getByText(/^\d+ dates? to set$/).click();
+  await (await waitingForDecision(page, (list) => list.getByText(/^\d+ dates? to set$/))).click();
   await expect(page).toHaveURL(/\/commitments\?view=dates/);
   await expect(page.getByRole('radio', { name: 'Contract dates', checked: true })).toBeVisible();
 
@@ -405,8 +407,9 @@ test('J1: the project manager confirms About the contract and every date the con
   await expect(release).not.toContainText('the issue is open');
   await expect(release).toContainText('Reminder from Tuesday, 8 June 2027');
 
-  // Overview lists what comes up next, worked out by the server.
+  // Overview lists what comes up next, worked out by the server, under "Show more".
   await page.goto('/overview');
+  await showMore(page);
   const coming = page.getByRole('list', { name: 'Coming up' });
   await expect(coming.getByRole('listitem').filter({ hasText: REPORT })).toContainText('Thursday, 11 March 2027');
 });
@@ -421,6 +424,7 @@ test('J1 in Arabic: the contract’s dates read right to left, under the same gr
   await expect(region(page, 'يحتاج إلى موعد')).toHaveCount(0);
   await expect(region(page, 'المواعيد القادمة').getByRole('listitem').filter({ hasText: REPORT })).toContainText('الخميس، 11 مارس 2027');
   await page.goto('/overview');
+  await showMore(page, { more: 'عرض المزيد', less: 'عرض أقل' });
   await expect(page.getByRole('list', { name: 'المواعيد القادمة' }).getByRole('listitem').filter({ hasText: REPORT })).toContainText('الخميس، 11 مارس 2027');
   await backToEnglish(page);
 });
@@ -553,7 +557,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   // Opening the project composes the request once, and it waits for the project manager's approval.
   // The next step still leads with Layla's overdue milestone (UX-10), so the way in is the decision row.
   await switchTo(page, 'layla', '/overview');
-  await page.getByRole('list', { name: 'Waiting for your decision' }).getByText('1 document to approve', { exact: true }).click();
+  await (await waitingForDecision(page, (list) => list.getByText('1 document to approve', { exact: true }))).click();
   await expect(page).toHaveURL(/\/documents\?view=outgoing/);
   await page.locator('#main').getByRole('listitem').filter({ hasText: M2 }).first().click();
   await expect(page).toHaveURL(/\/documents\/outgoing\/[0-9a-f-]+$/);
@@ -857,6 +861,7 @@ test('J3: only the managers see the contract’s dates', async ({ page }) => {
     // Their Overview lists no contract dates coming up: the project's status has drawn (UX-12), and the list has not.
     await page.goto('/overview');
     await expect(page.getByRole('list', { name: 'Project status' })).toBeVisible();
+    await showMore(page);
     await expect(page.getByRole('heading', { name: 'Coming up' })).toHaveCount(0);
     await expect(page.getByRole('list', { name: 'Coming up' })).toHaveCount(0);
   }

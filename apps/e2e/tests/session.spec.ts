@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, openFromSidebar, presetLook, signInAs, trpc } from './helpers';
+import { DEMO, USERS, heading, openFromSidebar, presetLook, showMore, signInAs, trpc, waitingForDecision } from './helpers';
 
 /**
  * The frame around every page: signing in and out, which organisation and project a person is
@@ -183,6 +183,8 @@ test('two tabs of one browser stay in different organisations without undoing ea
 
 test('a failed check of who is signed in never falls back to what was kept for the person before', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/overview');
+  // The people prompts' card, among the cards waiting for a decision, says they are hers alone.
+  await waitingForDecision(page, (list) => list.getByText('Only you can see these.'));
   await expect(page.getByText('Only you can see these.').first()).toBeVisible();
   // Wait until the offline copy holds the project manager's private people prompts.
   await expect.poll(() => keptCopy(page), { timeout: 10_000 }).toContain('"overloaded"');
@@ -206,6 +208,7 @@ test('a failed check of who is signed in never falls back to what was kept for t
   // Once the server answers, the co-manager sees their own overview.
   await page.unroute(/\/trpc\/[^?]*me\.get/);
   await page.getByRole('button', { name: 'Try again' }).click();
+  await showMore(page);
   await expect(page.getByRole('heading', { name: 'Commitments at risk' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Hana Aziz/ })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { sawPrevious: boolean }).sawPrevious)).toBe(false);

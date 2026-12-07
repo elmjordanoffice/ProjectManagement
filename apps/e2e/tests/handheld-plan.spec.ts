@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, presetLook, setLanguage, signInAs, trpc } from './helpers';
+import { DEMO, USERS, heading, presetLook, setLanguage, showMore, signInAs, trpc } from './helpers';
 
 /**
  * The plan, the tasks and Overview on a phone and a tablet: the outline opens at today's work with
@@ -239,20 +239,20 @@ test.describe('on an upright tablet', () => {
     await expect(page.getByRole('radiogroup', { name: 'Show the plan as' }).getByRole('radio', { name: 'Timeline' })).toHaveAttribute('aria-checked', 'true');
   });
 
-  test('Overview puts what waits for a decision beside what was prepared', async ({ page }) => {
+  test('Today puts the Next step beside what waits for a decision', async ({ page }) => {
     await signInAs(page, USERS.layla.email, '/overview');
+    const next = page.getByRole('heading', { name: 'Next step', exact: true });
     const decisions = page.getByRole('heading', { name: 'Waiting for your decision' });
-    const prepared = page.getByRole('heading', { name: 'Prepared for you' });
+    await expect(next).toBeVisible();
     await expect(decisions).toBeVisible();
-    await expect(prepared).toBeVisible();
     // Both are measured at once: the lines above them can still be arriving and push both down.
-    const boxes = async () => Promise.all([decisions.boundingBox(), prepared.boundingBox()]);
+    const boxes = async () => Promise.all([next.boundingBox(), decisions.boundingBox()]);
     await expect.poll(async () => {
-      const [d, p] = await boxes();
-      return Math.abs(d!.y - p!.y);
+      const [n, d] = await boxes();
+      return Math.abs(n!.y + n!.height / 2 - (d!.y + d!.height / 2));
     }).toBeLessThanOrEqual(4);
-    const [d, p] = await boxes();
-    expect(p!.x).toBeGreaterThan(d!.x + d!.width);
+    const [n, d] = await boxes();
+    expect(d!.x).toBeGreaterThan(n!.x + n!.width);
   });
 
   test('a meeting brief’s day is the next working day, picked on a calendar that marks days with a brief', async ({ page }) => {
@@ -260,6 +260,7 @@ test.describe('on an upright tablet', () => {
     const brief = await trpc<{ id: string }>(page.request, 'briefs.create', { projectId: DEMO.project, with: 'team', meetsOn: '2027-03-16', title: 'Tablet calendar check', language: 'en' }, 'mutation');
     try {
       await page.goto('/overview');
+      await showMore(page);
       await page.getByRole('button', { name: 'Prepare for a meeting' }).click();
       const sheet = page.getByRole('dialog', { name: 'Prepare for a meeting' });
       // Wednesday 10 March, so the next working day is Thursday 11 March.

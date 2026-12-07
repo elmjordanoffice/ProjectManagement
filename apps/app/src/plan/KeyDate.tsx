@@ -16,16 +16,18 @@ export function KeyDateColumn({ projectId, finishesOn }: { projectId: string; fi
   const trpc = useTRPC();
   const sees = useSeesPlan();
   const key = useQuery(trpc.plan.keyDate.queryOptions({ projectId }, { enabled: sees })).data ?? null;
+  // On a phone no word is smaller than 13 points.
+  const small = t.layout === 'phone' ? 'footnote' : 'caption';
   return (
     <View style={{ gap: 2, alignItems: 'flex-end', flexShrink: 1 }} testID="overview-key-date">
-      <Text variant="caption" tone="muted" autoDirection>
+      <Text variant={small} tone="muted" autoDirection>
         {key ? interpolate(t.m.overview.keyDue, { name: key.name }) : t.m.overview.contractDate}
       </Text>
       <Text variant="footnote" weight="600" tabular>
         {formatDate(t.locale, key?.deadline ?? finishesOn, 'long')}
       </Text>
       {key ? (
-        <Text variant="caption" tabular tone={key.late ? 'danger' : 'muted'}>
+        <Text variant={small} tabular tone={key.late ? 'danger' : 'muted'}>
           {interpolate(t.m.overview.keyPlanned, { date: formatDate(t.locale, key.planned, 'long') })}
         </Text>
       ) : null}

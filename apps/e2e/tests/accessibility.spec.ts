@@ -15,6 +15,7 @@ import {
   prepareKickoff,
   preparePlanSet,
   presetLook,
+  showMore,
   signInAs,
   signatureRequest,
   trpc,
@@ -453,6 +454,7 @@ for (const locale of ['en', 'ar'] as const) {
 
       test('the Overview with the dates coming up', async ({ page }) => {
         await signInAs(page, USERS.layla.email, '/overview');
+        await showMore(page, { more: m.todayScreen.showMore, less: m.todayScreen.showLess });
         await expect(page.getByRole('list', { name: m.today.comingUpTitle }).getByRole('listitem').filter({ hasText: REPORT })).toBeVisible();
         await check(page);
       });

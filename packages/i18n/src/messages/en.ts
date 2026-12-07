@@ -281,18 +281,75 @@ export const en = {
     seeAtRisk: 'See what’s at risk',
     nothingWhy: 'Nothing needs you today.',
   },
+  /**
+   * Today's answer (docs/spaces-and-registers.md sections 3.2, 4 and 12): its sentence, the one
+   * button on each of its cards and the titles of the visuals under them.
+   */
+  todayScreen: {
+    /** The open items of the Today ring; with none, the Overview's own "Nothing needs you today." */
+    sentence: plural({ one: '1 thing needs you today.', other: '{count} things need you today.' }),
+    /** Each "Waiting for your decision" card's one button, by the row it shows. */
+    cardActions: {
+      facts: 'Review the facts',
+      issues: 'Settle the issues',
+      questions: 'Answer the questions',
+      secondOpinion: 'Open the second opinion',
+      review: 'Ask for a second opinion',
+      approve: 'Review and approve',
+      dates: 'Set the dates',
+      documents: 'Review and approve',
+      unanswered: 'Open the milestone',
+      willMiss: 'See the commitments',
+      people: 'See who',
+    },
+    /** A team member's own commitments at risk, each a card that opens it. */
+    yourAtRisk: 'Your commitments at risk',
+    /** How many of the commitments that have started are stuck: the work bar's title. */
+    stuck: plural({ one: '{stuck} of the 1 commitment that has started is stuck.', other: '{stuck} of the {count} commitments that have started are stuck.' }),
+    moving: plural({
+      one: '{moving} of the 1 commitment that has started is moving, and none is stuck.',
+      other: '{moving} of the {count} commitments that have started are moving, and none is stuck.',
+    }),
+    nothingStarted: 'No commitment has started yet; the first starts on {date}.',
+    noCommitments: 'No commitment has started yet.',
+    /** The milestone track's title: how far the key date sits from its contract date. */
+    trackBefore: plural({ one: '{key} is planned 1 day before its contract date.', other: '{key} is planned {count} days before its contract date.' }),
+    trackAfter: plural({ one: '{key} is planned 1 day after its contract date.', other: '{key} is planned {count} days after its contract date.' }),
+    trackOn: '{key} is planned for its contract date.',
+    trackNext: 'The next milestone, {name}, is planned for {date}.',
+    trackEmpty: 'Add a milestone to see the timeline.',
+    /** The people who need the reader: those waiting on their stuck commitments and, for the project manager alone, the people prompts. */
+    peopleTitle: plural({ one: '1 person needs you.', other: '{count} people need you.' }),
+    waitsOnYou: 'Waits on you',
+    seeWorkload: 'Open the workload',
+    /** The next contract date or meeting brief. */
+    nextTitle: 'Next: {what}, {date}.',
+    nextToday: 'Next: {what}, today.',
+    nextNoneThisWeek: 'Nothing is dated in the next seven days.',
+    nextNothing: 'No contract date or meeting brief is coming up.',
+    showMore: 'Show more',
+    showLess: 'Show less',
+  },
+  /** The sentence Plan's home opens with for those who read no Schedule, and so see no track (docs/spaces-and-registers.md section 3.2). */
+  spaceHomes: {
+    /** `sides` is the two parties, joined as the language joins a list ("Qamar Health Cluster and Sarab Systems"). */
+    planGuest: plural({ one: '{open} of 1 commitment between {sides} is still open.', other: '{open} of {count} commitments between {sides} are still open.' }),
+    planGuestDone: 'Every commitment between {sides} is done.',
+    planTeam: 'The project’s contract date is {finish}, and its team has {people} from {parties}.',
+    planTeamNoDate: 'The team has {people} from {parties}.',
+    people: plural({ one: '1 person', other: '{count} people' }),
+    parties: plural({ one: '1 party', other: '{count} parties' }),
+  },
   stagesPage: {
     title: 'Stages',
     intro: 'Where the project stands, and what a strong project manager has ready at each stage.',
-    /** For guests, who see the stages without the project team's readiness list. */
-    introGuest: 'Where the project stands: its four stages, and the one it is in now.',
+    /** A stage's readiness beside it on the lifecycle track. */
+    readyCount: '{ready} of {total} ready',
     now: 'Now',
     done: 'Done',
     ahead: 'Ahead',
-    band: 'Runs alongside planning and delivery',
     readyTitle: 'What a strong project manager has ready',
     readyNote: 'Almodeer checks the first two stages against the project itself, and from delivery on it checks the acceptance evidence and the payments claimed. The rest are confirmed by the project manager until Almodeer can see their evidence.',
-    stageOf: 'Stage {index} of {total}',
     managementStageOf: 'Management stage {index} of {total}',
     statuses: { ready: 'Ready', missing: 'Not yet', not_applicable: 'Doesn’t apply' },
     auto: 'Checked by Almodeer',
@@ -2848,7 +2905,6 @@ export const en = {
     },
     people: {
       name: '{name}: {load}',
-      nameWord: '{name}: {load} · {word}',
       noLoad: 'No work this week',
     },
     timeBlocks: {

@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Page, type Route } from '@pl
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEMO, USERS, heading, mainNav, openSpace, presetLook, setLanguage, signInAs, trpc } from './helpers';
+import { DEMO, USERS, heading, mainNav, openSpace, presetLook, setLanguage, showMore, signInAs, trpc } from './helpers';
 
 /**
  * The project plan and the tasks: the project manager edits the schedule and the tasks after a
@@ -957,6 +957,8 @@ test('the project manager moves unfinished work to after today from a preview, a
 test('the Overview asks the project manager once a week to move unfinished work, and “Not this week” puts it off', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/overview');
   await expect(heading(page, 'Overview')).toBeVisible();
+  // The project at a glance, with its key date, waits under "Show more".
+  await showMore(page);
   await expect(page.getByTestId('overview-key-date')).toContainText('Go-live due31 August 2027Planned 22 August 2027');
   const prompt = page.getByTestId('move-unfinished-prompt');
   await expect(prompt.getByText(/^\d+ unfinished tasks are still planned before today, so the plan assumes they catch up\.$/)).toBeVisible();
@@ -971,6 +973,7 @@ test('the Overview asks the project manager once a week to move unfinished work,
   await expect(prompt).toHaveCount(0);
   await page.reload();
   await expect(heading(page, 'Overview')).toBeVisible();
+  await showMore(page);
   await expect(page.getByTestId('overview-key-date')).toBeVisible();
   await expect(page.getByTestId('move-unfinished-prompt')).toHaveCount(0);
 });
@@ -978,6 +981,7 @@ test('the Overview asks the project manager once a week to move unfinished work,
 test('the sponsor sees Go-live’s forecast but is not offered the move; a client representative sees the agreed date alone', async ({ page }) => {
   await signInAs(page, USERS.omar.email, '/overview');
   await expect(heading(page, 'Overview')).toBeVisible();
+  await showMore(page);
   await expect(page.getByTestId('overview-key-date')).toContainText('Planned 22 August 2027');
   await expect(page.getByTestId('move-unfinished-prompt')).toHaveCount(0);
   await page.goto('/plan');
@@ -989,6 +993,7 @@ test('the sponsor sees Go-live’s forecast but is not offered the move; a clien
   await page.context().clearCookies();
   await signInAs(page, USERS.salma.email, '/overview');
   await expect(heading(page, 'Overview')).toBeVisible();
+  await showMore(page);
   await expect(page.getByTestId('overview-key-date')).toHaveText('Contract date31 August 2027');
 });
 

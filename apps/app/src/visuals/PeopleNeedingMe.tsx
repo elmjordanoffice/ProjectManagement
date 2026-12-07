@@ -5,13 +5,14 @@
  * word. It shows planned capacity, never a score of a person. Rings fill from the week the person
  * last saw.
  */
+import { useId } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedProps, type SharedValue } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { layoutArcRing, layoutPeople, ringStroke, workloadRing, type Dir, type Drawing, type PlacedPerson } from '@almodeer/charts';
 import { space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { Avatar, Press, Text } from '../ui';
+import { Avatar, Description, Press, Text, domProps } from '../ui';
 import { Frame, LTR, ltrStyle } from './Frame';
 import { useRoving } from './Marks';
 import { personWords } from './names';
@@ -67,23 +68,25 @@ function WeekRing({ person, size, lastSeen, dir }: { person: PersonNeed; size: n
   );
 }
 
-function Slot({ person, place, lastSeen, dir }: { person: PersonNeed; place: PlacedPerson; lastSeen?: number | null; dir: Dir }) {
+function Slot({ person, place, lastSeen, dir, drawing }: { person: PersonNeed; place: PlacedPerson; lastSeen?: number | null; dir: Dir; drawing: Drawing }) {
   const t = useTheme();
+  // On a phone no word is smaller than 13 points.
+  const small = drawing === 'phone' ? 'footnote' : 'caption';
   const words = personWords({ m: t.m, locale: t.locale }, person);
   const over = person.assigned != null && person.capacity != null && workloadRing(person.assigned, person.capacity).state === 'over';
   return (
     <View style={{ width: place.width, alignItems: 'center', gap: space[1] }}>
       <WeekRing person={person} size={place.size} lastSeen={lastSeen} dir={dir} />
-      <Text variant="caption" weight={place.attention ? '600' : '500'} align="center" numberOfLines={2} autoDirection>
+      <Text variant={small} weight={place.attention ? '600' : '500'} align="center" numberOfLines={2} autoDirection>
         {person.name}
       </Text>
       {words.word ? (
-        <Text variant="caption" tone={over ? 'danger' : 'muted'} align="center">
+        <Text variant={small} tone={over ? 'danger' : 'muted'} align="center">
           {words.word}
         </Text>
       ) : null}
       {place.attention && person.reason && person.reason !== words.word ? (
-        <Text variant="caption" tone="muted" align="center" numberOfLines={2}>
+        <Text variant={small} tone="muted" align="center" numberOfLines={2}>
           {person.reason}
         </Text>
       ) : null}
@@ -107,6 +110,7 @@ function Drawn({
   onPersonPress?: (id: string) => void;
 }) {
   const t = useTheme();
+  const describedBy = useId();
   const layout = layoutPeople({ people: people.map((p) => ({ id: p.id, attention: p.attention ?? 0 })), width, drawing, dir });
   const byId = new Map(people.map((p) => [p.id, p]));
   const roving = useRoving(layout.people.length);
@@ -118,7 +122,7 @@ function Drawn({
         <View key={r} style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
           {row.map(({ place, i }) => {
             const person = byId.get(place.id)!;
-            const slot = <Slot person={person} place={place} lastSeen={lastSeen?.[place.id]} dir={dir} />;
+            const slot = <Slot person={person} place={place} lastSeen={lastSeen?.[place.id]} dir={dir} drawing={drawing} />;
             const name = personWords({ m: t.m, locale: t.locale }, person).name;
             if (!onPersonPress) {
               return (
@@ -127,16 +131,19 @@ function Drawn({
                 </View>
               );
             }
+            // A button is named by the words under its avatar, as people see them (WCAG 2.5.3); their week is read after them.
+            const load = personWords({ m: t.m, locale: t.locale }, person).load;
             return (
               <Press
                 key={place.id}
                 {...roving(i)}
                 role="button"
-                aria-label={name}
+                {...domProps({ 'aria-describedby': load ? `${describedBy}-${i}` : undefined })}
                 onPress={() => onPersonPress(place.id)}
                 style={({ hovered }) => ({ borderRadius: space[3], backgroundColor: hovered ? t.c.glassHover : 'transparent', paddingVertical: space[1] })}
               >
                 {slot}
+                {load ? <Description id={`${describedBy}-${i}`}>{load}</Description> : null}
               </Press>
             );
           })}

@@ -1,0 +1,245 @@
+/**
+ * The visuals under Today's cards, and the ones Plan's and Run's homes open with (docs/redesign.md
+ * section 3): the work bar, the milestone track, the people who need the reader and the next thing
+ * coming. Each sits on a card whose title states its answer, draws only what the reader already
+ * reads, and opens what is behind it. A visual whose data the reader's role does not read is not
+ * drawn at all.
+ */
+import { useMemo, type ReactNode } from 'react';
+import { View } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import type { WorkPartKind } from '@almodeer/charts';
+import { pluralise } from '@almodeer/i18n';
+import { partyColor, space } from '@almodeer/tokens';
+import { briefTitle } from '../commitments/briefWords';
+import { useCommitments, type BriefListItem, type PeoplePrompt } from '../commitments/data';
+import { useTRPC } from '../lib/trpc';
+import type { DatesView } from '../living/data';
+import { usePersonSheet } from '../people/PersonSheet';
+import { usePlan } from '../plan/data';
+import { useTaskSheet } from '../plan/TaskSheet';
+import { useSession } from '../state/session';
+import { useTheme } from '../theme/ThemeProvider';
+import { Button, Card, Skeleton, Text } from '../ui';
+import { ArrowRightIcon } from '../ui/icons';
+import { MilestoneTrack, PeopleNeedingMe, TimeBlocks, WorkBar, type PersonNeed } from '../visuals';
+import { clauseOf, daysFrom, nextTitle, stuckSentence, trackMilestones, trackTitle, upcoming, waitingOnMe, workState, type Dated, type WorkState } from './answers';
+
+/** A visual on its card: the title that states its answer, the visual, and at most one link to the detail behind it. */
+export function VisualCard({
+  title,
+  children,
+  more,
+  testID,
+  grow,
+}: {
+  title: string;
+  children?: ReactNode;
+  more?: { label: string; onPress: () => void };
+  testID?: string;
+  /** Shares a row with the card beside it. */
+  grow?: boolean;
+}) {
+  const phone = useTheme().layout === 'phone';
+  return (
+    <Card padding={phone ? space[5] : space[6]} style={grow ? GROW : undefined}>
+      <View style={{ gap: space[3] }} testID={testID}>
+        <Text variant="headline" level={2}>
+          {title}
+        </Text>
+        {children}
+        {more ? (
+          <View style={{ alignItems: 'flex-start' }}>
+            <Button label={more.label} variant="quiet" size="small" icon={ArrowRightIcon} iconEnd iconDirectional onPress={more.onPress} />
+          </View>
+        ) : null}
+      </View>
+    </Card>
+  );
+}
+
+/** A card in a row shares the row's width with the card beside it. */
+const GROW = { flexGrow: 1, flexBasis: 0, minWidth: 0 } as const;
+
+/** A card's place while its data loads, shaped like a title over a visual. */
+function LoadingCard({ grow }: { grow?: boolean }) {
+  return (
+    <Card style={grow ? GROW : undefined}>
+      <View aria-busy style={{ gap: space[3] }}>
+        <Skeleton width="55%" />
+        <Skeleton height={44} />
+      </View>
+    </Card>
+  );
+}
+
+/**
+ * The work bar's figures, from the commitments and the plan's start dates, for those who read both.
+ * The sponsor counts the dated reasons only. 'loading' while either loads; null for a role that reads
+ * neither, or when one failed to load.
+ */
+export function useWork(): { state: WorkState; waiting: { personId: string; taskIds: string[] }[] } | null | 'loading' {
+  const { projectRole } = useSession();
+  const commitments = useCommitments();
+  const plan = usePlan();
+  const data = commitments.data;
+  const snapshot = plan.data;
+  return useMemo(() => {
+    if (!data || !snapshot) return commitments.isLoading || plan.isLoading ? 'loading' : null;
+    const starts = new Map(snapshot.tasks.map((t) => [t.id, t.start]));
+    const state = workState(data.commitments, starts, data.today, projectRole === 'sponsor');
+    return { state, waiting: waitingOnMe(data, state.stuckIds) };
+  }, [data, snapshot, commitments.isLoading, plan.isLoading, projectRole]);
+}
+
+/** Where a part of the bar opens the commitments behind it. */
+const PART_LIST: Record<WorkPartKind, Href> = {
+  done: '/commitments?view=list&status=done',
+  moving: '/commitments?view=list&status=in_progress',
+  late: '/commitments?view=list&filter=risk',
+  atRisk: '/commitments?view=list&filter=risk',
+};
+
+/** The work bar, titled with how many of the commitments that have started are stuck: its answer, on Today and on Run's home. */
+export function WorkCard({ grow }: { grow?: boolean }) {
+  const t = useTheme();
+  const router = useRouter();
+  const work = useWork();
+  if (work === 'loading') return <LoadingCard grow={grow} />;
+  if (!work) return null;
+  const { state } = work;
+  const title = stuckSentence(t.m, t.locale, state);
+  return (
+    <VisualCard title={title} testID="work-card" grow={grow}>
+      {state.started > 0 ? <WorkBar counts={state.counts} title={title} onPartPress={(kind) => router.push(PART_LIST[kind])} /> : null}
+    </VisualCard>
+  );
+}
+
+/** The milestone track, with the contract date, for those who read the Schedule; a milestone opens its task. */
+export function TrackCard() {
+  const t = useTheme();
+  const plan = usePlan();
+  const sheet = useTaskSheet();
+  const snapshot = plan.data;
+  if (plan.isLoading) return <LoadingCard />;
+  if (!snapshot) return null;
+  const key = snapshot.keyDate;
+  const milestones = trackMilestones(snapshot.tasks, key?.taskId ?? null, snapshot.today);
+  const title = trackTitle(t.m, t.locale, key, milestones);
+  const contractDate = key?.deadline ?? snapshot.contractFinish;
+  return (
+    <VisualCard title={title} testID="track-card">
+      {milestones.length > 0 ? (
+        <MilestoneTrack
+          milestones={milestones}
+          today={snapshot.today}
+          contractDate={contractDate}
+          contractClause={key ? clauseOf(key.source) : null}
+          title={title}
+          onMilestonePress={(id) => sheet.open(id)}
+        />
+      ) : null}
+    </VisualCard>
+  );
+}
+
+/**
+ * The people who need the reader: those waiting on the reader's stuck commitments and, for the
+ * project manager alone, the people their prompts are about, each in a ring of their planned week
+ * where the reader sees it. A person opens their sheet; the managers find everyone in the Workload.
+ */
+export function PeopleCard({ prompts, grow }: { prompts: readonly PeoplePrompt[]; grow?: boolean }) {
+  const t = useTheme();
+  const trpc = useTRPC();
+  const router = useRouter();
+  const persons = usePersonSheet();
+  const { project, projectRole } = useSession();
+  const commitments = useCommitments();
+  const work = useWork();
+  const manages = projectRole === 'manager' || projectRole === 'co_manager';
+  const reads = manages || projectRole === 'team';
+  const today = commitments.data?.today;
+  const week = useQuery(trpc.tasks.workload.queryOptions({ projectId: project?.id ?? '', from: today, weeks: 1 }, { enabled: !!project && reads && !!today }));
+  const data = commitments.data;
+  if (!reads || work === null || !data) return null;
+  if (work === 'loading') return <LoadingCard grow={grow} />;
+  const byId = new Map(data.people.map((p) => [p.id, p]));
+  const cells = new Map((week.data?.people ?? []).map((p) => [p.personId, p.cells[0]]));
+  const need = new Map<string, { count: number; reason: string }>();
+  for (const w of work.waiting) need.set(w.personId, { count: w.taskIds.length, reason: t.m.todayScreen.waitsOnYou });
+  // People prompts are the project manager's alone; the server gives them to nobody else.
+  for (const p of prompts) {
+    const before = need.get(p.personId);
+    need.set(p.personId, { count: (before?.count ?? 0) + 1, reason: before?.reason ?? t.m.peoplePrompts.kinds[p.kind] });
+  }
+  const people: PersonNeed[] = [...need.entries()].flatMap(([id, n]) => {
+    const person = byId.get(id);
+    if (!person) return [];
+    const cell = cells.get(id);
+    return [{ id, name: person.name, color: partyColor[person.partyKind as keyof typeof partyColor], assigned: cell?.assignedDays ?? null, capacity: cell?.capacityDays ?? null, attention: n.count, reason: n.reason }];
+  });
+  if (people.length === 0) return null;
+  const title = pluralise(t.locale, t.m.todayScreen.peopleTitle, people.length);
+  return (
+    <VisualCard title={title} testID="people-card" grow={grow} more={manages ? { label: t.m.todayScreen.seeWorkload, onPress: () => router.push('/tasks?view=workload') } : undefined}>
+      <PeopleNeedingMe people={people} title={title} onPersonPress={(id) => persons.open(id)} />
+    </VisualCard>
+  );
+}
+
+/** How many days of the coming week the time blocks show. */
+const WEEK = 7;
+
+/**
+ * The next thing coming, for the managers: the contract's dates and the meeting briefs that exist,
+ * as time blocks for the week from today. With nothing in that week the blocks are not drawn and
+ * the title still names the next date.
+ */
+export function NextCard({ dates, briefs }: { dates: DatesView | undefined; briefs: readonly BriefListItem[] | undefined }) {
+  const t = useTheme();
+  const router = useRouter();
+  const plan = usePlan();
+  const today = dates?.today ?? plan.data?.today;
+  const items = useMemo(() => {
+    const out: (Dated & { href: Href })[] = [];
+    for (const [i, row] of [...(dates?.groups.coming_up ?? []), ...(dates?.groups.later ?? [])].entries()) {
+      const on = row.occurrence?.on;
+      if (on) out.push({ id: `date:${i}:${on}`, date: on, title: row.label, href: '/commitments?view=dates' });
+    }
+    for (const b of briefs ?? []) if (!b.past) out.push({ id: `brief:${b.id}`, date: b.meetsOn, title: briefTitle(t.locale, t.m, b), href: `/overview/brief/${b.id}` });
+    return out;
+  }, [dates, briefs, t.locale, t.m]);
+  if (!today || (!dates && !briefs)) return null;
+  const coming = upcoming(items, today);
+  const days = daysFrom(today, WEEK);
+  // Days nobody works, by the project's calendar, drawn as filled columns.
+  const calendar = plan.data?.calendar;
+  const daysOff = calendar ? days.filter((d) => !calendar.workingWeekdays.includes(new Date(`${d}T00:00:00Z`).getUTCDay()) || calendar.holidays.includes(d)) : [];
+  const thisWeek = coming.filter((i) => i.date <= days.at(-1)!);
+  const title = nextTitle(t.m, t.locale, coming[0], today);
+  const hrefs = new Map(coming.map((i) => [i.id, i.href]));
+  return (
+    <VisualCard title={title} testID="next-card" more={{ label: t.m.today.comingUpSeeAll, onPress: () => router.push('/commitments?view=dates') }}>
+      {thisWeek.length > 0 ? (
+        <TimeBlocks
+          days={days}
+          items={thisWeek.map((i) => ({ id: i.id, date: i.date, title: i.title, mine: true }))}
+          today={today}
+          daysOff={daysOff}
+          title={title}
+          skipEmptyDays
+          onItemPress={(id) => {
+            const href = hrefs.get(id);
+            if (href) router.push(href);
+          }}
+        />
+      ) : coming.length > 0 ? (
+        <Text variant="body" tone="muted">
+          {t.m.todayScreen.nextNoneThisWeek}
+        </Text>
+      ) : null}
+    </VisualCard>
+  );
+}

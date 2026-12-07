@@ -1,91 +1,82 @@
 /**
- * A space's home on a phone (docs/redesign.md section 4, as the owner revised it): the space's large
- * title, where it stands in a line or two, then its pages as an inset grouped list, each with its
- * icon, its line and anything there that needs the person, and a chevron to push it. Until step 3b
- * gives each space its sentence and visual (docs/spaces-and-registers.md section 3.1), the lines
- * where it stands are those of the Overview's status strip.
+ * A space's home on a phone (docs/redesign.md sections 3 and 4): the space's large title, its one
+ * answer, then its pages as an inset grouped list, each with its icon, its line and anything there
+ * that needs the person, and a chevron to push it. Plan answers "Are we on track?" with the milestone
+ * track, Run "Where do we stand?" with the work bar, each titled with its answer, so the answer is
+ * said once. A role that reads neither the Schedule nor the commitments gets the one sentence it may
+ * read (docs/spaces-and-registers.md section 3.2), and the pages.
  */
 import { View } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
 import { Redirect, useLocalSearchParams, type Href } from 'expo-router';
-import { isAtRisk } from '@almodeer/domain';
-import { interpolate, pluralise } from '@almodeer/i18n';
+import { interpolate } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
-import { useCommitments } from '../commitments/data';
-import { useTRPC } from '../lib/trpc';
-import { usePlan, useSeesPlan } from '../plan/data';
-import { day } from '../plan/format';
-import { useProject } from '../screens/hooks';
+import { usePartyCommitments } from '../commitments/data';
+import { guestPlanSentence, teamPlanSentence } from '../overview/answers';
+import { TrackCard, WorkCard } from '../overview/TodayVisuals';
+import { useSeesPlan } from '../plan/data';
+import { usePeople, useProject } from '../screens/hooks';
 import { useNavBadges } from '../shell/badges';
 import { LANDING, useNav, type SpaceItem } from '../shell/nav';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Badge, Group, GroupRow, ICON_INSET, PageHeader, RowIcon } from '../ui';
+import { Badge, Group, GroupRow, ICON_INSET, PageHeader, RowIcon, Skeleton, Text } from '../ui';
 
-type Tone = 'red' | 'amber' | 'green';
-interface Line {
-  key: string;
-  label: string;
-  tone?: Tone;
-  href?: Href;
-}
-
-/** Where Plan stands: the key date due against planned, or the contract's date for those who do not see the plan. */
-function usePlanLines(): Line[] {
+/**
+ * Plan's answer for those who do not read the Schedule: their side's commitments with ours, for a
+ * client's or vendor's representative, or the contract's date and the team. Null for those who read
+ * the Schedule, whose answer is the track; undefined while it loads.
+ */
+function usePlanSentence(): string | null | undefined {
   const t = useTheme();
-  const trpc = useTRPC();
+  const { projectRole } = useSession();
   const sees = useSeesPlan();
-  const { project } = useSession();
-  const details = useProject();
-  const key = useQuery(trpc.plan.keyDate.queryOptions({ projectId: project?.id ?? '' }, { enabled: sees && !!project })).data ?? null;
-  const o = t.m.overview;
-  if (key) return [{ key: 'key', label: interpolate(o.stripKey, { name: key.name, due: day(t.locale, key.deadline), planned: day(t.locale, key.planned) }), tone: key.late ? 'red' : 'green', href: '/plan' }];
-  const finishesOn = details.data?.finishesOn;
-  return finishesOn ? [{ key: 'contract', label: interpolate(o.stripContract, { date: day(t.locale, finishesOn) }) }] : [];
+  const guest = projectRole === 'client_rep' || projectRole === 'vendor_rep';
+  const party = usePartyCommitments(guest);
+  const project = useProject();
+  const people = usePeople();
+  if (sees) return null;
+  if (guest) return party.data ? guestPlanSentence(t.m, t.locale, party.data) : party.isLoading ? undefined : null;
+  if (!people.data || !project.data) return people.isLoading || project.isLoading ? undefined : null;
+  const parties = people.data.parties.filter((p) => p.people.length > 0);
+  return teamPlanSentence(t.m, t.locale, project.data.finishesOn, parties.reduce((n, p) => n + p.people.length, 0), parties.length);
 }
 
-/** Where Run stands: late tasks and commitments at risk, each opening the list it counts. */
-function useRunLines(): Line[] {
-  const t = useTheme();
-  const sees = useSeesPlan();
-  const plan = usePlan();
-  const commitments = useCommitments();
-  const o = t.m.overview;
-  if (!sees) return [];
-  const late = plan.data?.counts.late;
-  const atRisk = commitments.data ? commitments.data.commitments.filter(isAtRisk).length : undefined;
-  const lines: Line[] = [];
-  if (late !== undefined) lines.push(late > 0 ? { key: 'late', label: pluralise(t.locale, o.stripLate, late), tone: 'red', href: '/plan?filter=late' } : { key: 'late', label: o.stripNoLate, tone: 'green' });
-  if (atRisk !== undefined)
-    lines.push(atRisk > 0 ? { key: 'risk', label: pluralise(t.locale, o.stripAtRisk, atRisk), tone: 'amber', href: '/commitments?view=list&filter=risk' } : { key: 'risk', label: o.stripNoRisk, tone: 'green' });
-  return lines;
-}
-
-/** A status stone at a line's start; the line's words say what it means. */
-function Stone({ tone }: { tone: Tone }) {
-  const t = useTheme();
-  const fill = { red: t.c.red, amber: t.c.amber, green: t.c.green }[tone];
-  return <View aria-hidden style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: fill, borderWidth: tone === 'amber' ? 1 : 0, borderColor: t.c.amberEdge }} />;
+/** The sentence a home opens with, or its place while it loads. */
+function Sentence({ text }: { text: string | null | undefined }) {
+  if (text === null) return null;
+  if (text === undefined) {
+    return (
+      <View aria-busy>
+        <Skeleton width="70%" height={22} />
+      </View>
+    );
+  }
+  return (
+    <Text variant="title2" testID="space-sentence">
+      {text}
+    </Text>
+  );
 }
 
 function Home({ item }: { item: SpaceItem }) {
   const t = useTheme();
   const { projectRole } = useSession();
   const badges = useNavBadges();
-  const planLines = usePlanLines();
-  const runLines = useRunLines();
-  const lines = item.key === 'plan' ? planLines : item.key === 'run' ? runLines : [];
+  const planSentence = usePlanSentence();
   const label = item.label(t.m);
   return (
-    <View style={{ gap: space[6] }}>
+    <View>
       <PageHeader title={label} />
-      {lines.length ? (
-        <Group label={t.m.overview.statusLabel}>
-          {lines.map((line) => (
-            <GroupRow key={line.key} title={line.label} leading={line.tone ? <Stone tone={line.tone} /> : undefined} href={line.href as string | undefined} />
-          ))}
-        </Group>
-      ) : null}
+      <View style={{ gap: space[4], marginBottom: space[6] }}>
+        {item.key === 'plan' ? (
+          <>
+            <Sentence text={planSentence} />
+            <TrackCard />
+          </>
+        ) : item.key === 'run' ? (
+          <WorkCard />
+        ) : null}
+      </View>
       <Group label={interpolate(t.m.nav.pagesIn, { space: label })} inset={ICON_INSET}>
         {item.pages.map((page) => {
           const badge = badges[page.key];
