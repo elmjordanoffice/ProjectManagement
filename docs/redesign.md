@@ -12,7 +12,7 @@ Most of what the owner asks for is already designed in `docs/design-system.md`. 
 | Corners | Rounded corners at the token radii | The same radii, drawn continuous (squircle) where the platform can: `borderCurve: 'continuous'`, which React Native draws on iOS only; on Android and the web, the rounded corner stays |
 | Elevation | Five levels (6.1) | Unchanged, applied strictly: content on level 0 or 1, controls that float on glass at level 2 or 3, and no shadow anywhere else |
 | Motion | Springs and the reveal (7) | Unchanged, plus three moves the owner names: a card opens into its page (the page grows from the card's place), a ring fills from its last value, and a marker slides along its track. Each falls back to a 150 ms cross-fade under reduced motion |
-| Navigation | A list of pages per role (8.5, "until step 3b") | The four spaces (8.1 to 8.3), built in the redesign rather than in step 3b: phone tab bar, tablet rail, desktop sidebar, every page within two taps. The registers and other new pages of step 3b come with step 3b |
+| Navigation | A list of pages per role (8.5, "until step 3b") | The four spaces (8.1 to 8.3), built in the redesign rather than in step 3b: phone tab bar, tablet rail, desktop sidebar, every page within two taps. On the phone, the phone's own conventions (section 4). The registers and other new pages of step 3b come with step 3b |
 | Screens | Lists and tables first on several pages | Each page opens with its sentence and one visual (14.1). Lists and tables move one tap deeper |
 
 Principle 4 becomes: **"Orange is the one accent."** It marks the one main action and where you are. Deputy's orange stone, its name and its glow edge make Deputy itself recognisable.
@@ -54,12 +54,19 @@ The table in `docs/second-additions.md` section 5.2 names each screen's question
 - **Stages**: the lifecycle track with the current stage's readiness ring.
 - **The task page**: a full page on the phone (a sheet that opens to full height), the panel on wider screens; its header shows status, owner's avatar, due date and confidence.
 
-## 4. Phone first
+## 4. Made for the phone
 
-- The tab bar floats as glass at the foot of the screen, with the main action of the page as a floating orange button above it, within thumb reach, mirrored in Arabic.
-- Sheets rise from the foot of the screen and follow the finger.
-- A page's sentence and visual fit on the first phone screen, 390 × 844, in both languages.
-- Touch targets are at least 44 points where the screen is touched.
+The owner's first look at the phone (7 December 2026): "it looks like a web app scaled for a phone, not made for a phone." So on the phone Almodeer follows the phone's own conventions, Apple's iOS first, since the brand direction is Apple's, without copying any of Apple's icons or artwork. Android and a phone browser get the same layout. Tablet and desktop keep the layout of section 3.
+
+1. **No web header.** There is no bar of project switcher, search and account at the top of every screen. Each screen has a navigation bar: a large title at the top of the scroll, which shrinks into a small centred title on a thin glass bar as the person scrolls. A deeper page has a back button at the leading edge: a chevron and the previous screen's name ("‹ Plan"), mirrored in Arabic. Buttons in the bar are icons, 44 × 44 points, tinted orange: "+" for the page's main action, search on a space's home. The project's name, with its switcher, sits on Today under the large title; the account is a button in Today's bar.
+2. **A tab bar like the phone's.** The four spaces are tabs, an icon over its name. The chosen tab's icon and name are orange; the others are muted ink. Nothing fills behind the chosen tab. The bar is glass and floats above the bottom edge. Deputy is a round glass button of the bar's height beside it, at the trailing end, as the phone places its own separate search button; it is mirrored to the leading end in Arabic. A badge is a small red count on the icon.
+3. **Pages are a list to drill into.** A space's home gives its answer first, then its pages as an inset grouped list: a leading icon, the page's name, a count where something waits, and a chevron. A tap pushes the page, with the back button. Inside a page, a segmented control switches between two or three views of the same things, neutral, the chosen segment raised; more views are a menu in the bar. No row of chips that scrolls off the screen.
+4. **Content as the phone shows it.** Under the large title there is no eyebrow line and no description paragraph; a short subtitle only when it carries a fact. Lists are inset grouped: rounded groups on the grouped background, hairline separators inset from the leading edge, rows at least 44 points high with a leading avatar or icon, a title and one second line, and a value or chevron at the trailing end. Never a card inside a card. Body text is 17 points in Latin and 18 in Arabic, second lines 15, and 13 only for small facts such as a date.
+5. **The main action in the bar.** A page's main action is the "+" or a named button in its bar. A full-width button at the foot is for sheets and forms only. Nothing floats over the content.
+6. **Orange is a tint, used sparingly**: the chosen tab, the buttons in the bar and the one main button.
+7. **Touch, not pointer.** Sheets rise from the foot with a grabber and stop at their heights. A row's "…" menu opens an action sheet. No keyboard hints ("Ctrl K") and no hover states on a touch screen. Touch targets are at least 44 points.
+
+A page's sentence and visual fit on the first phone screen, 390 × 844, in both languages.
 
 ## 5. Order of work
 
