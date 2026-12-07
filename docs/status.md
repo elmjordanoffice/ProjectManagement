@@ -2,6 +2,8 @@
 
 Updated 6 December 2026 (Phase 2, commitments and daily use, built and tested end to end; Phases 1a, 1b and 2 wait on the Anthropic key).
 
+Added to on 7 December 2026: the owner's six additions to the brief are designed, and the decisions engineering made under the owner's delegation are recorded below, with what they need from the owner and the customer.
+
 ## Where we are
 
 - **Phase 0** (foundation) is complete and its gate is passed.
@@ -10,6 +12,7 @@ Updated 6 December 2026 (Phase 2, commitments and daily use, built and tested en
 - **Phase 1b** (facts to plan) is built and tested end to end (report below). In the tests, hand-written answers stand in for Deputy. Its gate is **not passed** until Deputy drafts and challenges the demo's plan set with the live model, which needs the Anthropic key, and you have read the result.
 - **Phase 2** (commitments and daily use) is built and tested end to end (report below). The three things the PRD asks of it are proven by browser tests: the project manager runs the demo week from the Overview, a team member updates every commitment they own in under a minute, and people prompts reach the project manager alone. In the tests, hand-written answers stand in for Deputy's progress drafts and meeting topics. Its gate is **not passed** until Deputy drafts progress and chooses a brief's topic on the live model, which needs the Anthropic key, and you have read the result.
 - **Phase 3** (living plans) is in progress. The owner chose on 6 December to build it before the store release gate, because the store gate needs the owner's Expo, Apple Developer and Google Play accounts and cannot be built or run from the cloud session.
+- **The owner's six additions, 6 December:** the four spaces (Today, Plan, Run, Report), meetings anyone can propose, minutes from meetings, the project registers, the sponsor's view and the reporting tool, with their rule for showing data. They are designed and join Phase 3, which is now built in five steps: 3a contract dates and money (in progress), 3b spaces and registers, 3c reports and the sponsor, 3d meetings, and 3e minutes (`prd.md` section 7). The owner left the questions they raised to engineering; the decisions are in "Decisions made under the owner's delegation" below, and what they need from outside engineering is in "What needs the owner or the customer".
 - **Next:** finish Phase 3. With the key, run Phases 1a, 1b, 2 and 3 on the live model and agree the thresholds. The store gate follows when the accounts are ready.
 
 The owner can still redirect anything below, and the open decisions can be answered at any point.
@@ -307,11 +310,13 @@ Page names here are as they were then; they were renamed on 6 December (Project 
 
 Phase 3, living plans: the design note comes first (`living-plans.md`), then the build. The gates of Phases 1a, 1b and 2 wait on the Anthropic key; the store gate waits on the owner's accounts.
 
+The owner's additions are designed in `prd.md` version 2 and in the design notes for the steps after 3a: `spaces-and-registers.md` (3b), `reports-and-sponsor.md` (3c), `meetings-and-minutes.md` (3d and 3e) and `speech-evaluation.md` (3e). The second half of Phase 3 that `living-plans.md` first planned is folded into steps 3b to 3e, so nothing is built twice; each of its sections that moved now opens with a line naming the step and the section that replaces it. Step 3b starts after the 3a gate.
+
 ## Open decisions for the owner
 
 | # | Question | My recommendation | Until decided |
 |---|---|---|---|
-| 1 | On iPhone, the brief puts Deputy as a centre button in the tab bar. Apple's system tab bar (the one with real Liquid Glass) cannot hold a centre action | Put Deputy in the tab bar's bottom accessory: a glass strip above the tabs, tap to open, hold to talk (`design-system.md` 8.2) | Web and Android are built with the centre button as asked; iOS is decided before the store release gate |
+| 1 | On iPhone, the brief puts Deputy as a centre button in the tab bar. Apple's system tab bar (the one with real Liquid Glass) cannot hold a centre action | Put Deputy in the tab bar's bottom accessory: a glass strip above the tabs, tap to open, hold to talk (`design-system.md` 8.3). The four spaces fit the system bar as four tabs. Its tabs are fixed when the app is built, so the bar always holds Today, Plan, Run and Report, and Run is a hidden tab for someone with no Run. The cost: the tabs are rebuilt, each going back to its home, if a person's role changes while the tabs are showing. That happens only when someone moves to a project where they hold a different role, and such a move opens on their landing page anyway | Web and Android are built with the centre button as asked; iOS is decided before the store release gate |
 | 2 | Five brand colour uses fail contrast (`design-system.md` 3.3) | Use the proposed shade for each failing use only: link text #0066CC on light grounds, red text #FF6961 in dark and #C42532 in light (added in Phase 2: a date past due on a grey panel measured 4.39:1 with the brand red), green text #167A39 / #30D158, an amber stone edge #9A6700, and muted text #636366 in light appearance. Version 2 widened that last use: graphite (#6E6E73) on the lit canvas measures 3.89:1, so all muted text in light appearance uses #636366 | The proposed shades are used |
 | 3 | The brief lists glass, blur, gradients and shadow as decoration among the things not to do; the owner's redesign request asks for a frosted-glass look | Keep version 2 as built: glass only on navigation and menus, content always on solid cards, every text colour measured over the worst point beneath it with the build failing below 4.5:1, and solid fallbacks under Reduce Transparency and Increase Contrast (`design-system.md` 2.1) | Version 2 is used |
 | 4 | The Phase 1a evaluation thresholds (Phase 1a report above) | Agree them as proposed; revisit after the first live run if a measure is far above or below | The proposed values are used |
@@ -333,6 +338,64 @@ Phase 3, living plans: the design note comes first (`living-plans.md`), then the
 | **Type:** system font for Latin text on every platform; IBM Plex Sans Arabic on web and Android, SF Arabic on Apple platforms; Inter for display moments | The brief asks for each platform's native face; the owner asked to keep the brand fonts, which are used for Arabic and display. Fonts are bundled, not loaded from a CDN |
 | **Phase 3 before the store gate** (owner, 6 December 2026) | The store gate needs native builds, devices and store accounts. From the cloud session, Google's Android downloads and Expo's build service are blocked and there is no emulator, so the native work could be written but not built or run. Phase 3 can be built and tested end to end here |
 | **Hosting recommendation:** one container on AWS in the region nearest the first customer, PostgreSQL on RDS, S3 with KMS | Portable pieces only (`architecture.md` 10). Owner answer 12 asked me to recommend |
+| **Phase 3 in five steps**, 3a to 3e, holding the owner's additions of 6 December | The additions belong with the living plans. The second half of Phase 3 first planned in `living-plans.md` (decisions, the scope guard, reports and minutes from the communication plan, project memory) is spread over steps 3b to 3e, so nothing is built twice (`prd.md` section 7) |
+| **Engineering decisions E1 to E36**, made under the owner's delegation | The owner left the questions the additions raised to engineering on 6 December. Each is listed in the next section and written in full in `prd.md` section 2.2, under the same numbers |
+
+## Decisions made under the owner's delegation (6 December 2026)
+
+On 6 December 2026 the owner sent six additions to the brief. Engineering answered with where each one fits, what it changes and ten questions, each with a recommended answer. The owner replied:
+
+> "Its just suggestions, you are the expert, do what you see fit , and what you see best"
+
+So the recommended answers became decisions made by engineering under that delegation. They are not owner decisions, and the owner can change any of them. Each is written in full in `prd.md` section 2.2, under the same number and title.
+
+| # | Decision | In one sentence |
+|---|---|---|
+| E1 | The PM's home | The project manager lands on Today, and the Schedule (once called the Project plan) is one tap away inside Plan. |
+| E2 | Phone first or desktop first | Desktop web stays the daily reference, and every phone and tablet layout is built in the same step, so nothing is desktop-only. |
+| E3 | Microsoft 365 and Teams | Calendars and Teams meetings move forward from Phase 5 to step 3d, built against a stand-in until the customer's Microsoft 365 is ready, while email and chat stay in Phase 5. |
+| E4 | Audio for the speech evaluation | The deciding test uses about two hours of the customer's own mock meetings, with every speaker's written agreement, and until then public recordings only show that the tools work. |
+| E5 | Speech services to compare | Microsoft Azure AI Speech, Teams' own transcript, Speechmatics, ElevenLabs and Google Cloud Speech-to-Text are compared, on accounts the owner opens with a cap in the tens of US dollars on each. |
+| E6 | Where data is processed and stored | Stored data stays in the UAE, speech processed in the Gulf is preferred when quality is comparable, and training on customer audio is switched off with every service before any real audio is sent. |
+| E7 | Who the sponsor is | The sponsor works in the project manager's own organisation, and the client's sponsor gets approved reports only. |
+| E8 | What "budget" means | The internal cost budget, by line or by role and never by person, with work done taken from the schedule's progress. |
+| E9 | How the status changes | A written rule, shown on both the project manager's and the sponsor's screens, changes the status at once on a dated fact and on a softer signal only once it has held, and Today warns the project manager first. |
+| E10 | Other roles | Everyone gets the same four spaces showing only what they may see, and the sponsor role gets its own home. |
+| E11 | Arabic names | Today «اليوم», Plan «الخطة», Run «التنفيذ» and Report «التقارير», and the page once called Project plan becomes Schedule «الجدول الزمني». |
+| E12 | Charts | One chart set drawn by our own code, so a chart looks the same in the app and in every exported report. |
+| E13 | How the agent joins a meeting | Teams' own transcript and recording are read after the meeting, and our Teams app in the meeting chat is the visible, named presence that the organiser can remove. |
+| E14 | Arabic in Teams | Teams transcribes only Saudi and UAE Arabic, so Levantine or mixed meetings go through the speech service that wins the test. |
+| E15 | Live report link | People outside the organisation see only the approved report, frozen, through a link that expires, and signed-in readers inside may open a live view. |
+| E16 | Report templates | Almodeer fills the organisation's own Word and PowerPoint templates, and does not accept PDF templates. |
+| E17 | Recording consent | Not built, at the owner's direction: it is a pre-launch item, and the data has room for it. |
+| E18 | Pages that belong to two spaces | The same records show what was committed in Plan and how it is going in Run. |
+| E19 | Custom reports in words | A request in words becomes a checked question over a fixed list of measures, answered under the reader's own access and never as a free-form database query. |
+| E20 | Principle 2 | Narrowed, not dropped: only live figures worked out by code, and meeting invitations the proposer confirms, reach the sponsor without the project manager's approval. |
+| E21 | Vocabulary | The interface keeps "Commitments" where the additions say "promises". |
+
+**Changed or added on 7 December 2026.** Writing the design documents showed that four answers could not stand as first worded, and settled more questions under the same delegation.
+
+| # | Decision | In one sentence |
+|---|---|---|
+| E13, corrected | How the agent joins a meeting | The first answer said Teams shows its own recording notice; the research does not show that, so what notice Teams shows, and any notice the customer's policies require, is asked of the customer. |
+| E15, corrected | Live report link | The first answer called the outside reader's link signed; nothing signs it, because it is a random token stored only as its hash, with an expiry, so no document calls it signed. |
+| E16, changed | Report templates | PDFs were to be made from the filled Word file, which needs a document-rendering engine that is not in the stack, so a PDF now uses Almodeer's own layout with the template's logo and colours. |
+| E17's note, corrected | Recording consent | The first note said voice recordings are personal data under Saudi and Jordanian law; the research does not cover what the law asks, so the note names no law and a lawyer reads it before the first real recording outside the test group. |
+| E22 | The Phase 1b plan called "Schedule" | Renamed "Schedule baseline" «خط الأساس للجدول الزمني», so that "Schedule" names only the page in Plan. |
+| E23 | The Delivering stage in Arabic | «التسليم», because «التنفيذ» now names the Run space. |
+| E24 | How long a reason must hold before the status changes | 5 working days for confidence, and 10 working days for the finish and cost forecasts. |
+| E25 | When the finish forecast gives a date | Only once work has run for 20 working days and the plan expects 5% of the work done by today, and never below a pace of 0.2. |
+| E26 | When the cost forecast gives a figure | Only once work done reaches 5% of the budget. |
+| E27 | How reports are prepared on schedule | A sweep every 15 minutes that prepares only what is due today in each project's own time. |
+| E28 | How long a report link lives | 1 to 90 days, chosen for each link, 30 by default. |
+| E29 | How far "Since you last looked" reaches | 30 days and 200 lines, and the list says where it stops. |
+| E30 | Who sees the health rings | The project manager and co-manager only, on Report → Health and their Report home, never on the sponsor's home or in a report, because some of the checks count data only the managers read. |
+| E31 | What is not drafted from the contract | Stakeholder assessments and the ratings of people on our own side are never drafted, because they are judgements about people; the budget is typed in or imported; the change and decision logs fill as requests and decisions happen. |
+| E32 | When the sponsor stops reading confidence | From step 3b, when the sponsor first sees the four spaces: row-level security keeps other people's check-ins and confidence, people prompts and the private review from them, `sponsor.test.ts` proves it in step 3b and again for the sponsor's home in step 3c, and until step 3b ships the sponsor reads check-ins as Phase 2 designed. UX-12's list for the sponsor changes to match at the step 3b merge. |
+| E33 | Who can propose a meeting | Everyone on the project except observers, who answer the times offered when they are invited. |
+| E34 | Whose calendars are read | Only those of invitees in the proposer's own party; everyone else answers by tapping, so no one asks another organisation's server about its people. |
+| E35 | Who gets an attendee brief | Each attendee with an account, with the decisions needed only for those who may read decisions; someone with no account gets the purpose in their invitation and nothing more. |
+| E36 | Booking without a connected calendar | The proposer still gets three times, from working patterns and answers, then books the agreed time in their own calendar and records it; Almodeer creates no event. |
 
 ## Known gaps and what they need
 
@@ -345,6 +408,24 @@ Phase 3, living plans: the design note comes first (`living-plans.md`), then the
 | Right-to-left layout on iOS and Android, and settings kept between launches there. Today native layouts stay left to right, and the language, organisation and project a person picks are kept only while the app runs (the web keeps them). Needs a native key-value store and the I18nManager direction switch with a reload, checked on a device | Native builds and a device | Store release gate |
 | Exact wording of the six PMBOK principles | A copy of the guide | Before any principle is quoted (none is quoted today) |
 | Manual screen reader passes (VoiceOver on macOS and iOS, NVDA on Windows) to add to the automated axe checks | A Mac and a Windows machine; I can script VoiceOver on a Mac attached to this session | Phase 0 report |
+
+## What needs the owner or the customer
+
+The additions need eleven things from outside engineering. Until they arrive, everything is built and tested with stand-ins we write ourselves, clearly labelled. What each one unlocks is in the last column. The speech evaluation lists its own in more detail, with what each is needed for (`speech-evaluation.md` section 2).
+
+| What is needed | From whom | By when | What it unlocks |
+|---|---|---|---|
+| **The customer's Microsoft 365.** Access to the customer's own Microsoft 365 and one of their IT administrators. The administrator registers Almodeer, gives the approval Microsoft asks of an administrator before an app may read meeting transcripts and recordings, sets the meeting policy so meetings can be transcribed and recorded, and checks the Teams settings that let apps read transcripts and name the speakers. They also tell us whether the customer's policy for custom Teams apps lets organisers add our Teams app to a meeting, and what notice their own policies require when a meeting is recorded. | The customer, arranged by the owner | Before the first test with real calendars (step 3d) and real Teams meetings (step 3e) | Booking meetings in real calendars, and minutes drafted from real Teams meetings |
+| **The customer's public holidays, entered in each project's calendar.** Holidays count only once they are entered, and the demo enters none, so its days around the expected Eid al-Fitr period count as working days. | The customer: their project managers enter them | Before live use | Dates, reminders, the status rule's working days and the meeting times offered all leaving out the customer's holidays |
+| **A written agreement to copy transcripts.** Teams keeps meeting transcripts and recordings in the organiser's OneDrive and, unless the customer changes it, deletes them after 120 days. Almodeer keeps its own copy of the transcript text so minutes keep their link to what was said. The customer agrees to that copy in writing, and says how long Almodeer may keep it. | The customer | Before the first real transcript is fetched (step 3e) | Minutes from Teams meetings that can still be checked months later |
+| **A consent form for the mock meetings, checked by a lawyer.** In Arabic and English. It covers being recorded, sending the audio to the speech services being tested (each named, with where it processes), using it only for the test and to train nothing, deleting it when the results are written unless the speaker agrees to keep it, and deleting it on request. | The owner, drafting it with the customer | Before the mock meetings are recorded (step 3e) | Recording the mock meetings |
+| **About two hours of mock meetings, recorded.** Meetings held the way the customer's real ones are: Gulf and Levantine Arabic with English mixed in, three to six people, on laptop and phone microphones. Every speaker signs the consent form above before anything is recorded. The customer also gives the list of names and terms used in them, so each service can be scored on names and terms. | The customer, with the owner | Before the speech services are compared (step 3e) | Choosing the speech service on the customer's own kind of meetings |
+| **A budget for writing down by hand what was said.** Two people transcribe each part of the mock meetings separately, and a third settles every difference, so each service's transcript can be scored against it. The research expects this, with recording the meetings, to cost more than the services themselves. | The owner | Before the speech services are compared on the mock meetings (step 3e) | Every score on the customer's meetings |
+| **The customer's answer on where audio may be processed:** the UAE only, the Gulf, or the EU too. The research notes that this alone rules out most services. | The customer, through the owner | Before any of the customer's audio is sent to a speech service (step 3e) | Knowing which services may be tried, and in which region |
+| **Pass marks, signed off before any result is seen.** The owner sets how good word accuracy, names and terms, and telling speakers apart must be, before any service is run on any set, so no result can shape the marks. Until they are recorded, the test harness runs only our stand-in service. | The owner | Before any real speech service is run, the public test sets included (step 3e) | Running the speech services at all |
+| **Accounts with the speech services.** Microsoft Azure AI Speech, Speechmatics, ElevenLabs and Google Cloud Speech-to-Text, each with a spending cap in the tens of US dollars. Teams' own transcript needs no extra account, because it comes with the customer's Microsoft 365. Training on the audio is switched off with each service, and confirmed in writing, before any audio is sent. The research expects the services' charges for the whole test to come to tens of dollars; recording the meetings and writing the transcripts by hand cost more. | The owner | Before the speech services are compared (step 3e) | The comparison itself |
+| **A lawyer's check of the public test sets' licences.** Two public sets of Arabic recordings, Common Voice and FLEURS, test that our harness works end to end. The research reads their licences as allowing a company's evaluation and advises asking a lawyer first. They are downloaded only after that check. | The owner | Before step 3e's run on the public sets | Proving the harness end to end on real Arabic speech |
+| **A lawyer's reading of recording consent.** Almodeer does not ask people for consent before recording, at the owner's direction. Before the first real meeting is recorded outside the test group, a lawyer reads what consent and notice are needed where the meetings are held. Their answer decides whether consent must be built before launch. | The owner | Before the first real recording outside the test group | Recording real meetings |
 
 ## Verified platform facts
 
@@ -362,4 +443,4 @@ Checked on 5 December 2026 against current documentation and the npm registry.
 | Cloud iOS builds | EAS Build runs iOS builds on macOS in the cloud; no Mac needed. Store builds need the Apple Developer Program | docs.expo.dev/build-reference/ios-builds | High |
 | Better Auth | 1.7.29 with `@better-auth/expo`; Google and Microsoft (Entra, with tenant) providers; on phones Microsoft uses the browser redirect flow | better-auth.com/docs | High |
 | Local-first options | Expo's guide still calls the area early; PowerSync web support beta; Zero has React Native support | docs.expo.dev/guides/local-first | Medium |
-| Claude API | Model `claude-opus-5-5`, adaptive thinking, default effort medium (we set it per task), structured outputs with Zod through `messages.parse`, server-side fallbacks (`fallbacks: "default"`), refusal stop reason checked before reading output, prompt caching | Anthropic SDK reference (TypeScript) | High |
+| Claude API | The model set in `AI_MODEL`, adaptive thinking, default effort medium (we set it per task), structured outputs with Zod through `messages.parse`, server-side fallbacks (`fallbacks: "default"`), refusal stop reason checked before reading output, prompt caching | Anthropic SDK reference (TypeScript) | High |
