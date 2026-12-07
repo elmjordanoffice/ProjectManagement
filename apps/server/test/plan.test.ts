@@ -83,6 +83,10 @@ describe('reading the plan', () => {
     const review = p.tasks.find((t) => t.id === planId('review'))!;
     expect(review.ready).toBe(false);
     expect(review.waitingOn.sort()).toEqual([planId('sdd'), planId('ux')].sort());
+    // Named in the plan's own order, so a card names the same task first on every visit.
+    const order = (id: string) => p.tasks.findIndex((t) => t.id === id);
+    const again = (await plan(await as('layla'))).tasks.find((t) => t.id === planId('review'))!.waitingOn;
+    expect(again.map(order)).toEqual([...again.map(order)].sort((a, b) => a - b));
     // The workshops it waits for are done, so the design document can go ahead.
     expect(p.tasks.find((t) => t.id === planId('sdd'))!).toMatchObject({ ready: true, waitingOn: [] });
     // A finished task is not "ready": there is nothing left to start.

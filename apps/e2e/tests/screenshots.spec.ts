@@ -15,6 +15,7 @@ import {
   prepareWaitingDesign,
   presetLook,
   settleDocuments,
+  showMore,
   signInAs,
   signatureRequest,
   trpc,
@@ -70,6 +71,9 @@ type Shot = {
 };
 
 const h1 = (page: Page, en: string, ar: string, isAr: boolean) => expect(page.getByRole('heading', { level: 1, name: isAr ? ar : en })).toBeVisible();
+/** Today's title: "Today" on the phone, "Overview" on wider screens (the redesign). */
+const todayTitle = (page: Page, isAr: boolean) =>
+  expect(page.getByRole('heading', { level: 1, name: isAr ? /^(اليوم|نظرة عامة)$/ : /^(Today|Overview)$/ })).toBeVisible();
 
 const SDD = 'Write the solution design document';
 const UX = 'UX design and clickable prototype';
@@ -112,12 +116,17 @@ async function scrollToTop(page: Page, locator: ReturnType<Page['locator']>) {
 }
 
 /** Today has read the project, recorded the people prompts and listed them. */
+/** Today as it first opens (the redesign): the next step and the cards waiting for a decision. */
 async function todayReady(page: Page, ar: boolean, pm = true) {
-  await h1(page, 'Overview', 'نظرة عامة', ar);
-  await expect(page.getByRole('list', { name: ar ? 'التزامات في خطر' : 'Commitments at risk' })).toBeVisible();
-  // The decision row for the people says the same under its title, so look inside the prompts themselves.
-  const people = page.getByRole('region', { name: ar ? 'أشخاص للحديث معهم' : 'People to talk to' });
-  if (pm) await expect(people.getByText(ar ? 'لا يراها أحد غيرك.' : 'Only you can see these.')).toBeVisible();
+  await todayTitle(page, ar);
+  await expect(page.getByTestId('next-step')).toBeVisible();
+  if (pm) await expect(page.getByRole('heading', { name: ar ? 'بانتظار قرارك' : 'Waiting for your decision' })).toBeVisible();
+}
+
+/** Today with "Show more" open, where the rest of the Overview waits under the cards. */
+async function todayMore(page: Page, ar: boolean) {
+  await todayReady(page, ar);
+  await showMore(page, ar ? { more: 'عرض المزيد', less: 'عرض أقل' } : undefined);
 }
 
 /**
@@ -184,7 +193,7 @@ function contractShots(): Shot[] {
       'client-waiting-answer',
       '/overview',
       async (p, ar) => {
-        await h1(p, 'Overview', 'نظرة عامة', ar);
+        await todayTitle(p, ar);
         const waiting = p.getByRole('region', { name: ar ? 'بانتظار ردّك' : 'Waiting for your answer' });
         await expect(waiting.getByRole('listitem').filter({ hasText: DESIGN_ACCEPTED })).toBeVisible();
         await scrollToTop(p, waiting);
@@ -243,14 +252,14 @@ function contractShots(): Shot[] {
       await expect(p.getByRole('dialog', { name: ar ? /^تعليم .+ مُرسَلًا$/ : /^Mark .+ as sent$/ })).toBeVisible();
     }),
     shot('deputy-log', '/overview', async (p, ar) => {
-      await h1(p, 'Overview', 'نظرة عامة', ar);
+      await todayTitle(p, ar);
       await p.keyboard.press('Control+j');
       const log = p.getByRole('region', { name: ar ? 'ما فعله النائب' : 'What Deputy did' });
       await expect(log.getByRole('listitem').first()).toBeVisible();
       await scrollToTop(p, log);
     }),
     shot('overview-coming-up', '/overview', async (p, ar) => {
-      await h1(p, 'Overview', 'نظرة عامة', ar);
+      await todayMore(p, ar);
       await expect(p.getByRole('list', { name: ar ? 'المواعيد القادمة' : 'Coming up' }).getByRole('listitem').first()).toBeVisible();
       await scrollToTop(p, p.getByRole('heading', { name: ar ? 'المواعيد القادمة' : 'Coming up', exact: true }));
     }),
@@ -371,7 +380,7 @@ const SHOTS: Shot[] = [
     signedIn: true,
     path: '/overview',
     ready: async (p, ar) => {
-      await h1(p, 'Overview', 'نظرة عامة', ar);
+      await todayTitle(p, ar);
       await p.keyboard.press('Control+k');
       await expect(p.getByRole('combobox')).toBeVisible();
     },
@@ -381,7 +390,7 @@ const SHOTS: Shot[] = [
     signedIn: true,
     path: '/overview',
     ready: async (p, ar) => {
-      await h1(p, 'Overview', 'نظرة عامة', ar);
+      await todayTitle(p, ar);
       await p.keyboard.press('Control+j');
       // The panel opens on Deputy's work for the person (a side panel when wide, a sheet on a phone).
       const panel = p.locator('[role="complementary"], [role="dialog"]');
@@ -579,7 +588,6 @@ const SHOTS: Shot[] = [
     ready: async (p, ar) => {
       await todayReady(p, ar);
       await expect(p.getByRole('list', { name: ar ? 'حالة المشروع' : 'Project status' })).toBeVisible();
-      await expect(p.getByTestId('next-step')).toBeVisible();
     },
   },
   {
@@ -592,7 +600,7 @@ const SHOTS: Shot[] = [
       await briefPath(request, true);
     },
     ready: async (p, ar) => {
-      await todayReady(p, ar);
+      await todayMore(p, ar);
       await scrollToTop(p, p.getByRole('heading', { name: ar ? 'أُعدّ لك' : 'Prepared for you' }));
     },
   },

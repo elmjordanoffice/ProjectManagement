@@ -320,6 +320,7 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
     assigned.set(a.task_id, list);
   }
 
+  const planOrder = new Map(result.tasks.map((t, i) => [t.id, i]));
   const tasks = result.tasks.map((s): PlanTaskView => {
     const row = byId.get(s.id)!;
     const summary = parents.has(s.id);
@@ -334,7 +335,9 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
         if (l.type === 'SS') return before.status === 'not_started';
         return false;
       })
-      .map((l) => l.predecessor_id);
+      .map((l) => l.predecessor_id)
+      // In the plan's own order, so the task named first is the same every time (links made at once have no order of their own).
+      .sort((a, b) => (planOrder.get(a) ?? 0) - (planOrder.get(b) ?? 0));
     const saved = data.baseline?.tasks[s.id] ?? null;
     return {
       id: s.id,
