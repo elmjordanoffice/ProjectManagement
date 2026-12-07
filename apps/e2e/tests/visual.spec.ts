@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { USERS, ensureReading, preparePlanSet, presetLook, signInAs } from './helpers';
+import { USERS, ensureReading, preparePlanSet, presetLook, showMore, signInAs } from './helpers';
 
 /**
  * Visual regression for the core screens: each is compared with the picture committed beside this
@@ -247,7 +247,9 @@ test.beforeAll(async ({ browser }) => {
   await ensureReading(page.request);
   await preparePlanSet(page.request, { approve: ['charter'], challenge: ['scope'] });
   await page.goto('/overview');
-  await expect(page.getByText('Only you can see these.').first()).toBeVisible();
+  // The prompts are recorded as Today opens; their list is under "Show more" (the redesign).
+  await showMore(page);
+  await expect(page.getByRole('region', { name: 'People to talk to' }).getByText('Only you can see these.')).toBeVisible();
   await ctx.close();
 });
 
