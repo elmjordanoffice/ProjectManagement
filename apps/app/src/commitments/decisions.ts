@@ -10,8 +10,13 @@ import { isRunning } from '../plans/status';
 import { joinList } from '../plan/format';
 import type { CommitmentsData } from './data';
 
+/** What a row counts, which decides its one button (todayScreen.cardActions). */
+export const DECISION_KINDS = ['facts', 'issues', 'questions', 'secondOpinion', 'review', 'approve', 'dates', 'documents', 'unanswered', 'willMiss', 'people'] as const;
+export type DecisionKind = (typeof DECISION_KINDS)[number];
+
 export interface DecisionRow {
   key: string;
+  kind: DecisionKind;
   /** How many things the row stands for: facts, points, plans, commitments or people. */
   count: number;
   label: string;
@@ -40,6 +45,39 @@ interface ReadingCounts {
   questionsOpen: number;
 }
 
+/** Each row's one button, by what the row counts: every kind has its own, so none falls back to another's. */
+export function decisionAction(m: Messages, kind: DecisionKind): string {
+  const a = m.todayScreen.cardActions;
+  switch (kind) {
+    case 'facts':
+      return a.facts;
+    case 'issues':
+      return a.issues;
+    case 'questions':
+      return a.questions;
+    case 'secondOpinion':
+      return a.secondOpinion;
+    case 'review':
+      return a.review;
+    case 'approve':
+      return a.approve;
+    case 'dates':
+      return a.dates;
+    case 'documents':
+      return a.documents;
+    case 'unanswered':
+      return a.unanswered;
+    case 'willMiss':
+      return a.willMiss;
+    case 'people':
+      return a.people;
+    default: {
+      const unknown: never = kind;
+      throw new Error(`No button for ${String(unknown)}`);
+    }
+  }
+}
+
 export function decisionRows(
   m: Messages,
   locale: Locale,
@@ -65,31 +103,33 @@ export function decisionRows(
     if (row.count > 0) rows.push(row);
   };
   if (counts) {
-    add({ key: 'facts', count: counts.proposed, label: pluralise(locale, m.today.facts, counts.proposed), href: '/documents/review' });
-    add({ key: 'issues', count: counts.findingsOpen, label: pluralise(locale, m.today.issues, counts.findingsOpen), href: '/documents/review?tab=issues' });
-    add({ key: 'questions', count: counts.questionsOpen, label: pluralise(locale, m.today.questions, counts.questionsOpen), href: '/documents/review?tab=questions' });
+    add({ key: 'facts', kind: 'facts', count: counts.proposed, label: pluralise(locale, m.today.facts, counts.proposed), href: '/documents/review' });
+    add({ key: 'issues', kind: 'issues', count: counts.findingsOpen, label: pluralise(locale, m.today.issues, counts.findingsOpen), href: '/documents/review?tab=issues' });
+    add({ key: 'questions', kind: 'questions', count: counts.questionsOpen, label: pluralise(locale, m.today.questions, counts.questionsOpen), href: '/documents/review?tab=questions' });
   }
   // One row per plan with open points, each opening that plan at its second opinion (UX-23).
   for (const p of drafts) {
     const open = p.review?.open ?? 0;
-    add({ key: `second-${p.kind}`, count: open, label: pluralise(locale, m.today.secondOpinionPlan, open, { plan: m.planKinds[p.kind] }), href: `/plans/${p.kind}?focus=second-opinion` });
+    add({ key: `second-${p.kind}`, kind: 'secondOpinion', count: open, label: pluralise(locale, m.today.secondOpinionPlan, open, { plan: m.planKinds[p.kind] }), href: `/plans/${p.kind}?focus=second-opinion` });
   }
   add({
     key: 'review',
+    kind: 'review',
     count: needReview.length,
     label: pluralise(locale, m.today.plansNeedReview, needReview.length),
     hint: joinList(locale, needReview.map((p) => m.planKinds[p.kind])),
     href: '/plans',
   });
-  add({ key: 'approve', count: toApprove, label: pluralise(locale, m.today.plansToApprove, toApprove), href: '/plans' });
+  add({ key: 'approve', kind: 'approve', count: toApprove, label: pluralise(locale, m.today.plansToApprove, toApprove), href: '/plans' });
   // The contract's rows come after the plan set's and before the commitments' (docs/living-plans.md 3).
   if (contract) {
-    add({ key: 'dates', count: contract.datesToSet, label: pluralise(locale, m.today.datesToSet, contract.datesToSet), hint: m.today.datesToSetHint, href: '/commitments?view=dates' });
+    add({ key: 'dates', kind: 'dates', count: contract.datesToSet, label: pluralise(locale, m.today.datesToSet, contract.datesToSet), hint: m.today.datesToSetHint, href: '/commitments?view=dates' });
     // The project manager alone approves documents and answers for a silent review: a co-manager sees neither row.
     if (pm) {
-      add({ key: 'documents', count: contract.draftDocuments, label: pluralise(locale, m.today.documentsToApprove, contract.draftDocuments), href: '/documents?view=outgoing' });
+      add({ key: 'documents', kind: 'documents', count: contract.draftDocuments, label: pluralise(locale, m.today.documentsToApprove, contract.draftDocuments), href: '/documents?view=outgoing' });
       add({
         key: 'unanswered',
+        kind: 'unanswered',
         count: contract.unanswered,
         label: pluralise(locale, m.today.unanswered, contract.unanswered),
         hint: m.today.unansweredHint,
@@ -97,8 +137,8 @@ export function decisionRows(
       });
     }
   }
-  add({ key: 'willMiss', count: willMiss, label: pluralise(locale, m.today.willMiss, willMiss), hint: m.today.willMissHint, href: '/commitments?view=list&filter=risk' });
+  add({ key: 'willMiss', kind: 'willMiss', count: willMiss, label: pluralise(locale, m.today.willMiss, willMiss), hint: m.today.willMissHint, href: '/commitments?view=list&filter=risk' });
   // Private to the project manager, and opened on the Overview itself, where the prompts are.
-  if (pm) add({ key: 'people', count: promptCount, label: pluralise(locale, m.today.people, promptCount), hint: m.peoplePrompts.private, opens: 'people' });
+  if (pm) add({ key: 'people', kind: 'people', count: promptCount, label: pluralise(locale, m.today.people, promptCount), hint: m.peoplePrompts.private, opens: 'people' });
   return rows;
 }

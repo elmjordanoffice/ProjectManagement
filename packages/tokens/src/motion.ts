@@ -9,13 +9,11 @@ export const motion = {
   /** Reduced motion: a short cross-fade replaces movement. */
   reducedFade: { duration: 150 },
   pressScale: 0.97,
-  /** The three moves the redesign names (docs/redesign.md section 1). Under reduced motion each becomes `reducedFade`. */
+  /**
+   * The moves the redesign names (docs/redesign.md section 1). Under reduced motion each becomes
+   * `reducedFade`. The third, a card opening into its page, comes with the native app (section 6).
+   */
   moves: {
-    /**
-     * A card opens into its page: the page grows from the card's place. Damped without overshoot,
-     * because a page that grew past the window would show its edges.
-     */
-    cardOpen: { duration: 350, dampingRatio: 1 },
     /** A ring fills from the value the person last saw (section 14.5). */
     ringFill: standard,
     /** A marker slides along its track to the current place: the chosen segment, tab or page. */

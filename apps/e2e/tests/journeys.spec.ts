@@ -22,7 +22,14 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   await expect(status.getByTestId('status-key-date')).toHaveText('Go-live due 31 Aug 2027, planned 22 Aug 2027');
   await expect(status.getByTestId('status-stage')).toHaveText('Stage: Starting up');
   await expect(status.getByTestId('status-late')).toHaveText(/^\d+ late tasks$/);
-  await expect(status.getByTestId('status-at-risk')).toHaveText(/^\d+ commitments? at risk$/);
+  // The stuck commitments in the work bar's words and numbers (one word for one thing), opening exactly the commitments counted.
+  const stuckFact = status.getByTestId('status-commitments');
+  await expect(stuckFact).toHaveText(/^\d+ commitments? late, \d+ at risk$/);
+  const [, lateCount, riskCount] = /^(\d+) commitments? late, (\d+) at risk$/.exec((await stuckFact.textContent()) ?? '')!;
+  const work = page.getByTestId('work-card');
+  await expect(work.getByRole('heading', { level: 2 })).toHaveText(new RegExp(`^${Number(lateCount) + Number(riskCount)} of the \\d+ commitments that have started are stuck\\.$`));
+  await expect(work.getByRole('button', { name: `Late ${lateCount}`, exact: true })).toBeVisible();
+  await expect(work.getByRole('button', { name: `At risk ${riskCount}`, exact: true })).toBeVisible();
   await expect(page.getByText('Your role: Project manager')).toHaveCount(0);
   // The Next step follows delivery before setup: Layla's own contract milestone, past its date, comes before the reading (UX-10).
   await expect(page.getByTestId('next-step')).toHaveText('Solution design accepted is yours and is 3 days past its due date.');
@@ -44,6 +51,24 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   await late.click();
   await expect(late).toHaveAttribute('aria-pressed', 'false');
   await expect(page).not.toHaveURL(/filter=/);
+
+  // Each part of the work bar opens exactly the commitments it counts, as does the strip's stuck fact.
+  for (const [part, count] of [
+    ['Late', lateCount],
+    ['At risk', riskCount],
+  ] as const) {
+    await page.goto('/overview');
+    await page.getByTestId('work-card').getByRole('button', { name: `${part} ${count}`, exact: true }).click();
+    await expect(page).toHaveURL(/\/commitments\?view=list&work=/);
+    await expect(page.getByRole('switch', { name: `Work bar: ${part}`, exact: true })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('status').filter({ hasText: /^Showing / })).toHaveText(new RegExp(`^Showing ${count} of \\d+$`));
+  }
+  await page.goto('/overview');
+  await status.getByTestId('status-commitments').click();
+  await expect(page.getByRole('status').filter({ hasText: /^Showing / })).toHaveText(new RegExp(`^Showing ${Number(lateCount) + Number(riskCount)} of \\d+$`));
+  // Switching the part off shows every commitment again.
+  await page.getByRole('switch', { name: 'Work bar: Late and At risk', exact: true }).click();
+  await expect(page).not.toHaveURL(/work=/);
 });
 
 test('says plainly when Google or Microsoft sign-in is not set up', async ({ page }) => {
@@ -223,7 +248,7 @@ test('an organisation owner without a project role sees the project and that the
   await expect(status.getByTestId('status-key-date')).toHaveText(/^Contract date .+$/);
   await expect(status.getByTestId('status-stage')).toBeVisible();
   await expect(status.getByTestId('status-late')).toHaveCount(0);
-  await expect(status.getByTestId('status-at-risk')).toHaveCount(0);
+  await expect(status.getByTestId('status-commitments')).toHaveCount(0);
   // Nothing on the project needs them, and the card says so with nothing to press.
   await expect(page.getByTestId('next-step')).toHaveText('Nothing needs you today.');
   await expect(page.getByRole('button', { name: 'See where the project stands' })).toHaveCount(0);
@@ -345,13 +370,26 @@ test('a sponsor with nothing assigned opens Tasks on the Board’s cards, and an
   await expect(page.getByText('Every task by phase: who does it, and whether it can start.')).toBeVisible();
 });
 
-test('badges count only what needs action: decisions on Today, at-risk commitments the person owns, a dot on their space', async ({ page }) => {
+/** Today's sentence's count, which the Today badge repeats: "4 things need you today." gives 4, "Nothing needs you today." 0. */
+async function todayCount(page: Page): Promise<number> {
+  const sentence = page.getByTestId('today-sentence');
+  await expect(sentence).toHaveText(/^(\d+ things? needs? you today|Nothing needs you today)\.$/);
+  return Number(/^(\d+)/.exec((await sentence.textContent()) ?? '')?.[1] ?? 0);
+}
+
+/** What the Today badge reads out after Today's name for that count; nothing when nothing needs the person. */
+const needsWords = (n: number) => (n === 0 ? '' : n === 1 ? '1 thing needs you today' : `${n} things need you today`);
+
+test('badges count only what needs action: what needs you on Today, at-risk commitments the person owns, a dot on their space', async ({ page }) => {
   await signInAs(page, USERS.layla.email);
   await expect(heading(page, 'Overview')).toBeVisible();
   const nav = mainNav(page);
   // Each space and page is named by its name alone, and a screen reader reads what its count means after it.
-  await expect(nav.getByRole('link', { name: 'Today', exact: true })).toHaveAccessibleDescription(/^\d+ waiting for your decision$/);
-  await expect(nav.getByRole('link', { name: 'Today', exact: true })).toContainText(/\d/);
+  // Today's badge counts what Today's sentence and ring count: one definition, so the two never disagree.
+  const needs = await todayCount(page);
+  expect(needs).toBeGreaterThan(0);
+  await expect(nav.getByRole('link', { name: 'Today', exact: true })).toHaveAccessibleDescription(needsWords(needs));
+  await expect(nav.getByRole('link', { name: 'Today', exact: true })).toContainText(String(needs));
   // Run carries a dot for the commitments at risk; inside it, Commitments carries their count.
   await expect(nav.getByRole('link', { name: 'Run', exact: true })).toHaveAccessibleDescription('something here needs your action');
   await expect(nav.getByRole('link', { name: 'Run', exact: true })).not.toContainText(/\d/);
@@ -363,13 +401,14 @@ test('badges count only what needs action: decisions on Today, at-risk commitmen
   await expect(nav.getByRole('link', { name: 'Team', exact: true })).toHaveAccessibleDescription('');
   await expect(nav.getByRole('link', { name: 'Team', exact: true })).not.toContainText(/\d/);
   await expect(nav.getByRole('link', { name: 'Documents', exact: true })).toHaveAccessibleDescription('');
-  // A team member is not asked for decisions.
+  // A team member's badge counts their own Today too: their commitments at risk not checked in on today.
   await page.context().clearCookies();
   await signInAs(page, USERS.yousef.email, null);
   await setLanguage(page.request, 'en');
   await page.goto('/');
   await expect(heading(page, 'Overview')).toBeVisible();
-  await expect(mainNav(page).getByRole('link', { name: 'Today', exact: true })).toHaveAccessibleDescription('');
+  const own = await todayCount(page);
+  await expect(mainNav(page).getByRole('link', { name: 'Today', exact: true })).toHaveAccessibleDescription(needsWords(own));
 });
 
 test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, and every page is its tab and one tap', async ({ page }) => {
@@ -386,8 +425,8 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   await expect(heading(page, 'Today')).toBeVisible();
   expect(await tabs()).toEqual(['Today', 'Plan', 'Run', 'Report']);
   await expect(bar.getByRole('link', { name: 'Today', exact: true })).toHaveAttribute('aria-current', 'page');
-  // Today carries the decisions waiting, read out after its name, and Run a dot for the commitments at risk.
-  await expect(bar.getByRole('link', { name: 'Today', exact: true })).toHaveAccessibleDescription(/^\d+ waiting for your decision$/);
+  // Today carries what needs the person today, read out after its name, and Run a dot for the commitments at risk.
+  await expect(bar.getByRole('link', { name: 'Today', exact: true })).toHaveAccessibleDescription(/^\d+ things? needs? you today$/);
   await expect(bar.getByRole('link', { name: 'Run', exact: true })).toHaveAccessibleDescription('something here needs your action');
   // Deputy is a round button of the bar's height beside the spaces, at their end.
   const deputy = await box(bar.getByRole('button', { name: 'Deputy', exact: true }));
@@ -408,6 +447,12 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   // The page's main action is a button in the navigation bar over the title, not a button floating over the page.
   const add = await box(page.getByRole('button', { name: 'Add a document', exact: true }));
   expect(add.y + add.height).toBeLessThanOrEqual((await box(heading(page, 'Documents'))).y + 1);
+  // The navigation bar is the screen's banner and comes before the page in the document, so its back button and main
+  // action are reached before the page by screen readers and by the keyboard (after the skip link).
+  const banner = page.getByRole('banner');
+  const beforeMain = (l: Locator) => l.evaluate((el) => !!(el.compareDocumentPosition(document.getElementById('main')!) & Node.DOCUMENT_POSITION_FOLLOWING));
+  expect(await beforeMain(banner.getByRole('link', { name: 'Back to Plan', exact: true }))).toBe(true);
+  expect(await beforeMain(banner.getByRole('button', { name: 'Add a document', exact: true }))).toBe(true);
   await page.getByRole('link', { name: 'Back to Plan', exact: true }).click();
   await expect(heading(page, 'Plan')).toBeVisible();
   await bar.getByRole('link', { name: 'Run', exact: true }).click();

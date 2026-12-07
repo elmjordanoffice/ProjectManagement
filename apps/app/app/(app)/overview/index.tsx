@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { identityFor, partyColor, radius, space } from '@almodeer/tokens';
 import { formatDate, formatNumber, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
@@ -41,12 +41,13 @@ import { reasonText } from '../../../src/commitments/estimate';
 import { useDatesView, useDeliveries, useOutgoing, usePrepareOnOpen } from '../../../src/living/data';
 import { livingNext } from '../../../src/living/rules';
 import { WaitingForAnswer } from '../../../src/living/WaitingForAnswer';
-import { guestItems, stuckAs, teamItems, todaySentence } from '../../../src/overview/answers';
+import { stuckAs, todaySentence, type TodayTarget } from '../../../src/overview/answers';
 import { contractOpened } from '../../../src/overview/contractOpened';
 import { nextStep, setupStep, type NextStep } from '../../../src/overview/nextStep';
 import { StatusStrip } from '../../../src/overview/StatusStrip';
+import { TodayListSheet } from '../../../src/overview/TodayList';
 import { NextCard, PeopleCard, TrackCard, WorkCard } from '../../../src/overview/TodayVisuals';
-import { useShowMore, useTodayRing } from '../../../src/overview/useToday';
+import { useShowMore, useTodayItems, useTodayRing } from '../../../src/overview/useToday';
 import { useNav } from '../../../src/shell/nav';
 import { PLAN_ROLES } from '../../../src/shell/navOrder';
 import { KeyDateColumn } from '../../../src/plan/KeyDate';
@@ -198,7 +199,6 @@ export default function Today() {
   const briefs = useQuery(trpc.briefs.list.queryOptions({ projectId: session.project?.id ?? '' }, { enabled: !!session.project && managing }));
   const keyDate = useQuery(trpc.plan.keyDate.queryOptions({ projectId: session.project?.id ?? '' }, { enabled: !!session.project && role === 'sponsor' }));
   const guestHome = useGuestHome(role === 'client_rep' || role === 'vendor_rep');
-  const waiting = useQuery(trpc.acceptance.waiting.queryOptions({ projectId: session.project?.id ?? '' }, { enabled: !!session.project && role === 'client_rep' }));
   const dates = useDatesView();
   // Opening Today as a manager prepares the contract's work (a payment request for an accepted delivery), whether or not "Show more" is open.
   usePrepareOnOpen();
@@ -207,7 +207,9 @@ export default function Today() {
   const nav = useNav();
   const [more, setMore] = useShowMore();
   const [peopleSheet, setPeopleSheet] = useState(false);
-  const [seekPeople, setSeekPeople] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
+  // A part of Today to bring into view once it is there: the people prompts under "Show more", or the deliveries waiting for an answer.
+  const [seeking, setSeeking] = useState<string | null>(null);
   const pending = session.me.pending;
   const now = new Date();
   const firstName = session.me.user.name.split(/\s+/)[0] ?? session.me.user.name;
@@ -216,25 +218,11 @@ export default function Today() {
   });
   const phone = t.layout === 'phone';
 
-  // What the Today ring counts, by role (docs/spaces-and-registers.md section 4); null while it loads, or for a role with nothing counted.
-  const guestData = guestHome.query.data;
-  const items = managing
-    ? decisions.loading || decisions.failed
-      ? null
-      : decisions.rows.map((r) => `row:${r.key}`)
-    : role === 'team'
-      ? commitments.data
-        ? teamItems(commitments.data)
-        : null
-      : role === 'client_rep' || role === 'vendor_rep'
-        ? guestData && (role === 'vendor_rep' || waiting.data)
-          ? guestItems(guestData, waiting.data ?? [])
-          : null
-        : null;
-  const ringToday = commitments.data?.today ?? guestData?.today ?? project.data?.today ?? '';
-  const ring = useTodayRing(items, ringToday);
-  // A source that failed says so in its own card below, and the sentence is left out rather than count wrongly.
-  const counted = (managing && !decisions.failed) || (role === 'team' && !commitments.isError) || ((role === 'client_rep' || role === 'vendor_rep') && !guestHome.query.isError && !waiting.isError);
+  // What the Today ring counts, by role (docs/spaces-and-registers.md section 4), the same list the Today badge counts;
+  // null while it loads, or for a role with nothing counted. A source that failed says so in its own card below,
+  // and the sentence is left out rather than count wrongly.
+  const { items, counted, today: itemsToday } = useTodayItems(decisions);
+  const ring = useTodayRing(items?.map((i) => i.key) ?? null, itemsToday || (project.data?.today ?? ''));
 
   // The people prompts' card brings them into view: in a sheet on a phone, and under "Show more" elsewhere.
   const openPeople = () => {
@@ -243,16 +231,23 @@ export default function Today() {
       return;
     }
     setMore(true);
-    setSeekPeople(true);
+    setSeeking(PEOPLE_ID);
   };
   useEffect(() => {
-    if (!seekPeople || !more || !isWeb) return;
-    const target = document.getElementById(PEOPLE_ID);
+    if (!seeking || !isWeb || (seeking === PEOPLE_ID && !more)) return;
+    const target = document.getElementById(seeking);
     if (!target) return;
-    setSeekPeople(false);
+    setSeeking(null);
     target.scrollIntoView({ block: 'start', behavior: t.prefs.reduceMotion ? 'auto' : 'smooth' });
     target.focus({ preventScroll: true });
   });
+  // A row of the Today ring's list opens what its card opens.
+  const openItem = (target: TodayTarget) => {
+    if ('people' in target) openPeople();
+    else if ('task' in target) sheet.open(target.task);
+    else if ('href' in target) router.push(target.href as Href);
+    else setSeeking(target.seek);
+  };
 
   if (!session.projectsLoading && !session.project) {
     return (
@@ -680,9 +675,10 @@ export default function Today() {
                     gap: phone ? space[3] : space[6],
                   }}
                 >
+                  {/* The ring opens the full list of what it counts, one tap deeper. */}
                   {ring.total > 0 ? (
                     <View style={{ alignItems: 'center' }}>
-                      <TodayRing handled={ring.handled} total={ring.total} size={HERO_RING} />
+                      <TodayRing handled={ring.handled} total={ring.total} lastSeen={ring.lastSeen} size={HERO_RING} onPress={() => setListOpen(true)} />
                     </View>
                   ) : null}
                   <Text variant="title2" level={2} align={phone ? 'center' : 'auto'} style={{ flexShrink: 1 }} testID="today-sentence">
@@ -764,6 +760,7 @@ export default function Today() {
       )}
 
       {manages ? <PeoplePromptsSheet open={peopleSheet} onClose={() => setPeopleSheet(false)} prompts={prompts} /> : null}
+      {items ? <TodayListSheet open={listOpen} onClose={() => setListOpen(false)} items={items} onOpen={openItem} /> : null}
     </View>
   );
 }

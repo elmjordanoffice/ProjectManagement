@@ -337,8 +337,9 @@ export function Shell({ children }: { children: ReactNode }) {
               </View>
             ) : (
               <View style={{ flex: 1 }}>
-                {main}
+                {/* The navigation bar comes before the page, so its back button and main action are reached first; it is drawn over the page's top. */}
                 <NavBar collapsed={collapsed} title={barTitle} actions={Object.values(barActions).flat()} />
+                {main}
                 <TabBar />
                 <DeputySheet open={deputyOpen} onClose={toggleDeputy} />
               </View>

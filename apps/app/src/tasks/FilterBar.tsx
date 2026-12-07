@@ -14,6 +14,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Button, Icon, IconButton, MenuItem, MenuSection, Popover, Press, Sheet, Switch, Text, TextField, useBarActions, useToast, type PressRef } from '../ui';
 import { BookmarkSimpleIcon, CaretDownIcon, CaretRightIcon, CheckIcon, FunnelIcon, XIcon } from '../ui/icons';
 import type { PlanSnapshot } from '../plan/data';
+import { joinList } from '../plan/format';
 import { activeCount, DUE_WINDOWS, GROUPINGS, NOBODY, NO_FILTERS, sameFilters, STATUSES, SWITCHES, type Filters } from './filters';
 import type { SavedView } from './useFilters';
 
@@ -95,6 +96,8 @@ export function FilterBar({
     people.length === 0 ? f.person : people.length === 1 ? interpolate(f.onePerson, { name: personLabel(people[0]!) }) : pluralise(t.locale, f.somePeople, people.length);
   const partyName = choices.parties.find((p) => p.id === filters.party)?.name;
   const phaseName = choices.phases.find((p) => p.id === filters.phase)?.name;
+  // The work bar's parts a list was opened from: offered only once chosen there, and cleared here like any filter.
+  const workLabel = filters.work.length > 0 ? interpolate(f.workPart, { parts: joinList(t.locale, filters.work.map((k) => f.parts[k])) }) : null;
   // People in their parties, in the plan's order of parties.
   const sections = [...new Set(choices.people.map((p) => p.partyName))].map((party) => ({ party, people: choices.people.filter((p) => p.partyName === party) }));
 
@@ -166,6 +169,7 @@ export function FilterBar({
         onPress={() => change({ switches: filters.switches.includes(s) ? filters.switches.filter((x) => x !== s) : [...filters.switches, s] })}
       />
     )),
+    workLabel ? <SwitchChip key="work" label={workLabel} on onPress={() => change({ work: [] })} /> : null,
     choices.group ? (
       <MenuButton
         key="group"
@@ -270,6 +274,7 @@ export function FilterBar({
                 onChange={(on) => change({ switches: on ? [...filters.switches, sw] : filters.switches.filter((x) => x !== sw) })}
               />
             ))}
+            {workLabel ? <Switch row label={workLabel} value onChange={(on) => (on ? undefined : change({ work: [] }))} /> : null}
           </SheetGroup>
           {saved.length > 0 ? <SavedViews saved={saved} filters={filters} onApply={onChange} onRemove={onRemove} /> : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>

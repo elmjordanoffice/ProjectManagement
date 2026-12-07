@@ -141,7 +141,7 @@ export default function Sources() {
         eyebrow={pluralise(t.locale, t.m.documents.documents, docs.length)}
         title={t.m.documents.title}
         subtitle={t.m.documents.intro}
-        // The page's one main action, in the same corner and style as Team's (UX-62); on a phone it floats above the tab bar.
+        // The page's one main action, in the same corner and style as Team's (UX-62); on a phone it is a button in the navigation bar.
         main={canManage && docs.length > 0 ? { label: t.m.documents.add, icon: UploadSimpleIcon, onPress: add } : undefined}
       />
       {views}

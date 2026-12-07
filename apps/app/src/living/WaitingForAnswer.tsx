@@ -12,8 +12,9 @@ import { radius, space } from '@almodeer/tokens';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, Icon, Sheet, Skeleton, Tag, Text, TextField, useToast } from '../ui';
+import { Button, Card, Icon, Sheet, Skeleton, Tag, Text, TextField, domProps, useToast } from '../ui';
 import { CheckCircleIcon } from '../ui/icons';
+import { WAITING_ID } from '../overview/answers';
 import { livingErrorText, type WaitingDelivery } from './data';
 import { fullDay } from './words';
 
@@ -54,7 +55,8 @@ export function WaitingForAnswer() {
   if (list.length === 0 && !thanked) return null;
   return (
     <Card padding={phone ? space[5] : space[6]}>
-      <View role="region" aria-label={c.title} style={{ gap: space[4] }}>
+      {/* Today's list brings these into view, as the Today ring's items open them. */}
+      <View role="region" aria-label={c.title} nativeID={WAITING_ID} {...domProps({ tabIndex: -1 })} style={{ gap: space[4] }}>
         <View style={{ gap: space[1] }}>
           <Text variant="title2" level={2}>
             {c.title}

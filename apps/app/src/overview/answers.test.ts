@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { ar, en, FSI, PDI } from '@almodeer/i18n';
 import type { Commitment, CommitmentsData, PartyData } from '../commitments/data';
+import { decisionRows } from '../commitments/decisions';
 import {
   clauseOf,
+  DATED,
   daysFrom,
+  decisionItems,
   guestItems,
   guestPlanSentence,
   hasStarted,
@@ -13,12 +16,15 @@ import {
   stuckSentence,
   teamItems,
   teamPlanSentence,
+  todayItems,
   todaySentence,
   trackMilestones,
   trackTitle,
   upcoming,
   waitingOnMe,
+  workPlace,
   workState,
+  WAITING_ID,
 } from './answers';
 
 const TODAY = '2027-03-10';
@@ -72,6 +78,16 @@ describe('the work bar’s counts', () => {
     expect(stuckAs(commitment('a', { reasons: ['overdue', 'at_risk'] }), true)).toBe('late');
     expect(stuckAs(commitment('a', { kept: true, reasons: ['overdue'] }))).toBeNull();
   });
+
+  it('counts for the sponsor only the reasons the plan dates on its own: overdue, lands late and behind', () => {
+    expect(DATED).toEqual(['overdue', 'lands_late', 'behind']);
+    expect(stuckAs(commitment('a', { reasons: ['held_up'] }), true)).toBeNull();
+    expect(stuckAs(commitment('a', { reasons: ['held_up'] }))).toBe('atRisk');
+    const { list, starts } = demo();
+    // On the demo the commitment held up counts as moving for the sponsor, and at risk for everyone else.
+    expect(workState(list, starts, TODAY, true).counts).toEqual({ done: 4, moving: 1, late: 6, atRisk: 1, later: 16 });
+    expect(workPlace(list.find((c) => c.taskId === 'behind1')!, starts, TODAY, true)).toBe('moving');
+  });
 });
 
 describe('the work bar’s title', () => {
@@ -86,10 +102,21 @@ describe('the work bar’s title', () => {
   it('counts the stuck among the commitments that have started, in both languages', () => {
     expect(stuckSentence(en, 'en', state(6, 2, 4))).toBe('8 of the 12 commitments that have started are stuck.');
     expect(stuckSentence(ar, 'ar', state(6, 2, 4))).toBe('تعثّر 8 من أصل 12 التزامًا بدأ العمل عليها.');
-    expect(stuckSentence(ar, 'ar', state(1, 0, 1))).toBe('تعثّر 1 من أصل التزامين بدأ العمل عليهما.');
+    expect(stuckSentence(ar, 'ar', state(1, 0, 1))).toBe('تعثّر التزام واحد من أصل التزامين بدأ العمل عليهما.');
     expect(stuckSentence(en, 'en', state(0, 0, 2, 3))).toBe('3 of the 5 commitments that have started are moving, and none is stuck.');
     expect(stuckSentence(en, 'en', state(0, 0, 0, 0, 2))).toBe('No commitment has started yet; the first starts on 1 April 2027.');
     expect(stuckSentence(en, 'en', state(0, 0))).toBe('No commitment has started yet.');
+  });
+
+  it('agrees the verb with the part counted: one stuck or moving is singular, in both languages', () => {
+    expect(stuckSentence(en, 'en', state(1, 0, 11))).toBe('1 of the 12 commitments that have started is stuck.');
+    expect(stuckSentence(en, 'en', state(0, 1))).toBe('The one commitment that has started is stuck.');
+    expect(stuckSentence(en, 'en', state(0, 0, 4, 1))).toBe('1 of the 5 commitments that have started is moving, and none is stuck.');
+    expect(stuckSentence(en, 'en', state(0, 0, 0, 1))).toBe('The one commitment that has started is moving, and it is not stuck.');
+    expect(stuckSentence(en, 'en', state(1, 1, 10))).toBe('2 of the 12 commitments that have started are stuck.');
+    expect(stuckSentence(ar, 'ar', state(1, 0, 11))).toBe('تعثّر التزام واحد من أصل 12 التزامًا بدأ العمل عليها.');
+    expect(stuckSentence(ar, 'ar', state(0, 0, 4, 1))).toBe('يتقدّم التزام واحد من أصل 5 التزامات بدأ العمل عليها، ولم يتعثّر أيٌّ منها.');
+    expect(stuckSentence(ar, 'ar', state(0, 1))).toBe('تعثّر الالتزام الوحيد الذي بدأ العمل عليه.');
   });
 });
 
@@ -151,8 +178,8 @@ describe('the Today ring', () => {
         commitment('e', { kept: true, reasons: [], owners: [owner('me', null)] }),
       ],
     } as unknown as CommitmentsData;
-    expect(teamItems(data)).toEqual(['commitment:a']);
-    expect(teamItems({ ...data, myPersonId: null })).toEqual([]);
+    expect(teamItems(en, data)).toEqual([{ key: 'commitment:a', label: 'a', detail: 'Past its due date', target: { task: 'a' } }]);
+    expect(teamItems(en, { ...data, myPersonId: null })).toEqual([]);
   });
 
   it('counts a guest’s deliveries waiting and their side’s commitments past their date', () => {
@@ -165,7 +192,11 @@ describe('the Today ring', () => {
         { taskId: 'w', relation: 'owes', kept: false, overdue: false, owners: [] },
       ],
     } as unknown as PartyData;
-    expect(guestItems(party, [{ id: 'd1' }])).toEqual(['delivery:d1', 'commitment:x']);
+    const items = guestItems(en, party, [{ id: 'd1', taskName: 'Solution design accepted' }]);
+    expect(items.map((i) => i.key)).toEqual(['delivery:d1', 'commitment:x']);
+    // A delivery is answered on Today itself; a commitment opens the party's commitments.
+    expect(items.map((i) => i.target)).toEqual([{ seek: WAITING_ID }, { href: '/commitments' }]);
+    expect(items[0]).toMatchObject({ label: 'Solution design accepted', detail: 'Waiting for your answer' });
   });
 
   it('counts the items gone since earlier today as handled, and starts again the next day', () => {
@@ -177,6 +208,31 @@ describe('the Today ring', () => {
     expect(more).toMatchObject({ handled: 1, total: 3 });
     expect(more.kept.keys).toEqual(['row:facts', 'row:dates', 'row:people']);
     expect(ringCount(more.kept, ['row:people'], '2027-03-11')).toMatchObject({ handled: 0, total: 1, kept: { day: '2027-03-11', keys: ['row:people'] } });
+  });
+
+  it('gives Today one list by role, which its ring, its sentence and the Today badge all count', () => {
+    const contract = { datesToSet: 2, draftDocuments: 1, unanswered: 0, unansweredTask: null };
+    // 33 facts and 2 dates are two rows, so two things, not 35: the badge says the same as the ring and the sentence.
+    const rows = decisionRows(en, 'en', { counts: { proposed: 33, findingsOpen: 0, questionsOpen: 0 }, plans: undefined, data: undefined, promptCount: 2, pm: true, contract });
+    const items = todayItems(en, { role: 'manager', decisions: rows, commitments: null, party: null, deliveries: null })!;
+    expect(items.map((i) => i.key)).toEqual(['row:facts', 'row:dates', 'row:documents', 'row:people']);
+    expect(items.map((i) => i.target)).toEqual([{ href: '/documents/review' }, { href: '/commitments?view=dates' }, { href: '/documents?view=outgoing' }, { people: true }]);
+    const ring = ringCount(null, items.map((i) => i.key), TODAY);
+    expect(ring.total - ring.handled).toBe(items.length);
+    expect(todaySentence(en, 'en', items.length)).toBe('4 things need you today.');
+    // A row with no page or task to open is listed with nothing to press.
+    expect(decisionItems([{ key: 'unanswered', kind: 'unanswered', count: 1, label: 'x' }])[0]!.target).toBeNull();
+    // Nothing is counted until every source has loaded, and nothing for a role Today counts nothing for.
+    expect(todayItems(en, { role: 'co_manager', decisions: null, commitments: null, party: null, deliveries: null })).toBeNull();
+    expect(todayItems(en, { role: 'sponsor', decisions: rows, commitments: null, party: null, deliveries: null })).toBeNull();
+    expect(todayItems(en, { role: null, decisions: rows, commitments: null, party: null, deliveries: null })).toBeNull();
+  });
+
+  it('waits for a client’s deliveries but never asks a vendor for any', () => {
+    const party = { today: TODAY, commitments: [] } as unknown as PartyData;
+    expect(todayItems(en, { role: 'client_rep', decisions: null, commitments: null, party, deliveries: undefined })).toBeNull();
+    expect(todayItems(en, { role: 'client_rep', decisions: null, commitments: null, party, deliveries: [{ id: 'd', taskName: 'M2' }] })).toHaveLength(1);
+    expect(todayItems(en, { role: 'vendor_rep', decisions: null, commitments: null, party, deliveries: undefined })).toEqual([]);
   });
 
   it('says how many things need the person, in both languages', () => {
@@ -220,6 +276,9 @@ describe('Plan’s sentence for those who read no Schedule', () => {
       ],
     } as unknown as PartyData;
     expect(guestPlanSentence(en, 'en', party)).toBe('2 of 3 commitments between Qamar Health Cluster and Sarab Systems are still open.');
+    const oneOpen = { ...party, commitments: party.commitments.map((c, i) => ({ ...c, kept: i !== 0 })) } as PartyData;
+    expect(guestPlanSentence(en, 'en', oneOpen)).toBe('1 of 3 commitments between Qamar Health Cluster and Sarab Systems is still open.');
+    expect(plain(guestPlanSentence(ar, 'ar', oneOpen)!)).toBe('التزام واحد من أصل 3 التزامات بين Qamar Health Cluster و Sarab Systems لم يُنجَز بعد.');
     expect(plain(guestPlanSentence(ar, 'ar', party)!)).toBe('2 من أصل 3 التزامات بين Qamar Health Cluster و Sarab Systems لم تُنجَز بعد.');
     const done = { ...party, commitments: party.commitments.map((c) => ({ ...c, kept: true })) } as PartyData;
     expect(guestPlanSentence(en, 'en', done)).toBe('Every commitment between Qamar Health Cluster and Sarab Systems is done.');

@@ -449,11 +449,14 @@ function ChainCard({ chain, data, first }: { chain: MergedChain; data: Commitmen
 function AllCommitments({ data }: { data: CommitmentsData }) {
   const t = useTheme();
   const plan = usePlan();
+  const { projectRole } = useSession();
   const people = useMemo(() => new Map(data.people.map((p) => [p.id, p])), [data.people]);
   // The list opens on what is at risk while anything is, and on everything otherwise, until the person chooses.
   const state = useFilters('commitments', data.commitments.some(isAtRisk) ? { ...NO_FILTERS, switches: ['risk'] } : NO_FILTERS);
   const snapshot = plan.data;
-  const facts = useMemo(() => (snapshot ? filterFacts(snapshot, new Set()) : null), [snapshot]);
+  // Read as the work bar reads them, so a part of the bar opens exactly the commitments it counts.
+  const dated = projectRole === 'sponsor';
+  const facts = useMemo(() => (snapshot ? filterFacts(snapshot, new Set(), { today: data.today, dated }) : null), [snapshot, data.today, dated]);
   const room = useTableRoom();
   if (!snapshot || !facts) return plan.isPending ? <PageSkeleton rows={4} /> : <ErrorState onRetry={() => void plan.refetch()} detail={plan.error?.message} />;
   const { filters } = state;
@@ -461,7 +464,7 @@ function AllCommitments({ data }: { data: CommitmentsData }) {
   const shown = data.commitments
     .filter((c) => keeps(facts.commitment(c), filters, data.today, weekStart))
     .sort(
-      filters.switches.includes('risk')
+      filters.switches.includes('risk') || filters.work.some((k) => k === 'late' || k === 'atRisk')
         ? byRisk
         : filters.status === 'done'
           ? (a, b) => b.due.localeCompare(a.due)

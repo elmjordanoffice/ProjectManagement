@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { WORK_PARTS } from '@almodeer/charts';
+import type { Commitment } from '../commitments/data';
+import type { PlanSnapshot } from '../plan/data';
+import { workState } from '../overview/answers';
 import {
   activeCount,
+  filterFacts,
   filtersFrom,
   filtersParse,
   inWindow,
@@ -27,6 +32,7 @@ const item = (extra: Partial<Filterable> = {}): Filterable => ({
   critical: false,
   waiting: false,
   risk: false,
+  work: null,
   ...extra,
 });
 const with_ = (extra: Partial<Filters>): Filters => ({ ...NO_FILTERS, ...extra });
@@ -41,8 +47,11 @@ describe('the filter in the address', () => {
       status: 'done',
       due: 'thisWeek',
       switches: ['late', 'risk'],
+      work: [],
       group: 'phase',
     });
+    // The work bar's parts, as a part of the bar opens the list.
+    expect(filtersFrom({ view: 'list', work: 'atRisk,late,nonsense' })).toEqual(with_({ work: ['late', 'atRisk'] }));
   });
 
   it('keeps the old single filter word working, and drops words it does not know', () => {
@@ -52,18 +61,21 @@ describe('the filter in the address', () => {
 
   it('writes the same filter back, leaving out what is not chosen', () => {
     const f = with_({ people: ['a'], switches: ['risk', 'late'] });
-    expect(paramsOf(f)).toEqual({ people: 'a', party: undefined, phase: undefined, status: undefined, due: undefined, filter: 'late,risk', group: undefined });
+    expect(paramsOf(f)).toEqual({ people: 'a', party: undefined, phase: undefined, status: undefined, due: undefined, filter: 'late,risk', work: undefined, group: undefined });
+    expect(paramsOf(with_({ work: ['atRisk', 'late'] })).work).toBe('late,atRisk');
     expect(filtersFrom(paramsOf(f) as Record<string, string | undefined>)).toEqual({ ...f, switches: ['late', 'risk'] });
   });
 
   it('counts the choices that narrow the list, and compares filters whatever the order of people', () => {
     expect(activeCount(with_({ people: ['a', 'b'], due: 'overdue', switches: ['late'], group: 'person' }))).toBe(4);
+    expect(activeCount(with_({ work: ['late', 'atRisk'] }))).toBe(1);
     expect(sameFilters(with_({ people: ['a', 'b'] }), with_({ people: ['b', 'a'] }))).toBe(true);
     expect(sameFilters(with_({ people: ['a'] }), with_({ people: ['a'], switches: ['late'] }))).toBe(false);
   });
 
   it('reads back a filter kept on the device, and nothing from a broken one', () => {
     expect(filtersParse(JSON.stringify(with_({ party: 'p', switches: ['waiting'] })))).toEqual(with_({ party: 'p', switches: ['waiting'] }));
+    expect(filtersParse(JSON.stringify(with_({ work: ['late'] })))).toEqual(with_({ work: ['late'] }));
     expect(filtersParse('{"people":"not a list","switches":["late","nonsense"]}')).toEqual(with_({ switches: ['late'] }));
     expect(filtersParse('not json')).toBeNull();
     expect(filtersParse(null)).toBeNull();
@@ -107,5 +119,52 @@ describe('what the filter keeps', () => {
     expect(inWindow('twoWeeks', '2027-03-24', false, today, week)).toBe(false);
     expect(keeps(item({ due: '2027-03-20' }), with_({ due: 'thisWeek' }), today, week)).toBe(false);
     expect(keeps(item({ due: '2027-03-20' }), with_({ due: 'twoWeeks' }), today, week)).toBe(true);
+  });
+});
+
+describe('a part of the work bar opening the commitments list', () => {
+  // As on the demo at 10 March 2027: done, moving, late for three reasons, at risk for three, and work that starts later.
+  const commitments: Commitment[] = [];
+  const tasks: Pick<PlanSnapshot['tasks'][number], 'id' | 'parentId' | 'status' | 'critical' | 'ready' | 'start'>[] = [];
+  const add = (id: string, start: string, over: Partial<Commitment> = {}) => {
+    commitments.push({ taskId: id, name: id, kept: false, reasons: [], percentComplete: 0, owners: [], owedToPartyId: null, due: '2027-04-01', overdue: false, confidence: null, ...over } as unknown as Commitment);
+    tasks.push({ id, parentId: null, status: over.kept ? 'done' : 'not_started', critical: false, ready: true, start });
+  };
+  for (let i = 0; i < 4; i++) add(`done${i}`, '2027-01-10', { kept: true, percentComplete: 100 });
+  add('moving', '2027-03-01', { percentComplete: 40 });
+  add('notYetProgressed', '2027-03-08');
+  for (let i = 0; i < 5; i++) add(`overdue${i}`, '2027-02-01', { reasons: ['overdue'], overdue: true });
+  add('landsLate', '2027-03-01', { reasons: ['lands_late'] });
+  add('willMiss', '2027-03-01', { reasons: ['will_miss'] });
+  add('behind', '2027-03-01', { reasons: ['behind'] });
+  add('heldUp', '2027-03-01', { reasons: ['held_up'] });
+  add('ownerAtRisk', '2027-03-01', { reasons: ['at_risk'] });
+  add('laterButAtRisk', '2027-05-01', { reasons: ['held_up'] });
+  for (let i = 0; i < 3; i++) add(`later${i}`, '2027-04-20');
+  const snapshot = { tasks, people: [] } as unknown as PlanSnapshot;
+  const starts = new Map(tasks.map((x) => [x.id, x.start]));
+
+  it('keeps exactly the commitments the part counts, for everyone and for the sponsor', () => {
+    for (const dated of [false, true]) {
+      const counts = workState(commitments, starts, today, dated).counts;
+      const facts = filterFacts(snapshot, new Set(), { today, dated });
+      for (const part of WORK_PARTS) {
+        const shown = commitments.filter((c) => keeps(facts.commitment(c), with_({ work: [part] }), today, week));
+        expect(shown.length, `${part}${dated ? ' (sponsor)' : ''}`).toBe(counts[part]);
+      }
+      const stuck = commitments.filter((c) => keeps(facts.commitment(c), with_({ work: ['late', 'atRisk'] }), today, week));
+      expect(stuck.length).toBe(counts.late + counts.atRisk);
+    }
+    expect(workState(commitments, starts, today).counts).toEqual({ done: 4, moving: 2, late: 7, atRisk: 3, later: 4 });
+    // The sponsor reads no owner's check-in (will miss, at risk), and held up is not one of the dated reasons.
+    expect(workState(commitments, starts, today, true).counts).toEqual({ done: 4, moving: 5, late: 6, atRisk: 1, later: 4 });
+  });
+
+  it('keeps no task that is not a commitment, and nothing that starts later', () => {
+    const facts = filterFacts(snapshot, new Set(), { today, dated: false });
+    expect(keeps(item(), with_({ work: ['moving'] }), today, week)).toBe(false);
+    expect(keeps(facts.commitment(commitments.find((c) => c.taskId === 'laterButAtRisk')!), with_({ work: ['atRisk'] }), today, week)).toBe(false);
+    // Without the bar's facts, the list reads no place on the bar.
+    expect(filterFacts(snapshot, new Set()).commitment(commitments[0]!).work).toBeNull();
   });
 });

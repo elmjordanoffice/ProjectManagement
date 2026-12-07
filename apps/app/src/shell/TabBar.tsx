@@ -39,6 +39,13 @@ function CountBadge({ count, top = -6, end = -12 }: { count: number; top?: numbe
   );
 }
 
+/**
+ * A tab's label is chrome at the phone's own tab-label size, not content (docs/redesign.md section 4):
+ * 11 in Latin, as iOS sets its tab labels, and in Arabic the caption's 12 with its taller line, so
+ * the script's marks are not cut. The 13-point floor is for content.
+ */
+const LATIN_TAB_LABEL = { fontSize: 11, lineHeight: 14 } as const;
+
 /** A small red dot on an icon's corner: something in the space needs the person's action. */
 function ActionDot() {
   const t = useTheme();
@@ -74,7 +81,7 @@ function SpaceTab({ item, badges }: { item: SpaceItem; badges: Partial<Record<st
         <Icon icon={item.icon} size={24} weight={current ? 'fill' : 'regular'} color={tint} />
         {signal.badge ? <CountBadge count={signal.badge.count} /> : signal.dot ? <ActionDot /> : null}
       </View>
-      <Text variant="caption" weight={current ? '600' : '500'} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE} numberOfLines={1} style={{ color: tint, fontSize: 11, lineHeight: 14 }}>
+      <Text variant="caption" weight={current ? '600' : '500'} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE} numberOfLines={1} style={[{ color: tint }, t.locale === 'ar' ? null : LATIN_TAB_LABEL]}>
         {item.label(t.m)}
       </Text>
       {waits ? <Description id={describedBy}>{signal.badge ? signal.badge.label : t.m.nav.badges.inSpace}</Description> : null}

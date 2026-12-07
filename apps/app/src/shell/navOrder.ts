@@ -104,14 +104,6 @@ export function spaceOf(section: Section): Space {
   return SPACES.find((key) => IN_SPACE[key].includes(section))!;
 }
 
-/**
- * How many tabs sit before Deputy on the phone: two, so Deputy is the centre button, or one when
- * the person has only two spaces, so Deputy stays between them rather than at the bar's end.
- */
-export function tabsBeforeDeputy(tabCount: number): number {
-  return Math.min(2, Math.ceil(tabCount / 2));
-}
-
 /** Where everyone lands: Today (decisions E1 and E10). */
 export const LANDING: SectionHref = `/${IN_SPACE.today[0]!}`;
 
@@ -144,18 +136,24 @@ export function spaceHomeOf(pathname: string): Space | null {
 /** What a phone screen's back button returns to: a space, by its name, or a page, by its own. */
 export type Parent = { kind: 'space'; space: Space; href: string } | { kind: 'page'; section: Section; href: string };
 
+/** Where an outgoing document sits among the Documents views: Outgoing for the managers, Sent for everyone else. */
+const OUTGOING_PREFIX = '/documents/outgoing/';
+
 /**
  * The screen a phone screen was pushed from, as its back button names it, or null for a tab's own
  * screen. A space's page goes back to the space's home when the space lists several; a page inside
- * a page (a document, a plan, a party) to that page; a meeting brief and the settings to Today.
+ * a page (a document, a plan, a party) to that page, and an outgoing document to the view it is
+ * listed in, Outgoing for the managers (`manages`) and Sent for everyone else; a meeting brief and
+ * the settings to Today.
  */
-export function phoneParent(pathname: string, spaces: SpaceNav[]): Parent | null {
+export function phoneParent(pathname: string, spaces: SpaceNav[], manages = false): Parent | null {
   if (spaceHomeOf(pathname)) return null;
   if (pathname === '/settings' || pathname.startsWith('/settings/')) return { kind: 'space', space: 'today', href: LANDING };
   const section = sectionFor(pathname);
   if (!section) return null;
   const space = spaceOf(section);
   if (space === 'today') return pathname === LANDING ? null : { kind: 'space', space, href: LANDING };
+  if (pathname.startsWith(OUTGOING_PREFIX)) return { kind: 'page', section, href: `/documents?view=${manages ? 'outgoing' : 'sent'}` };
   if (pathname !== `/${section}`) return { kind: 'page', section, href: `/${section}` };
   const offered = spaces.find((s) => s.key === space);
   return offered && offered.pages.length > 1 ? { kind: 'space', space, href: `${SPACE_HOME_PREFIX}${space}` } : null;

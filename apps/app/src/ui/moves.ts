@@ -1,7 +1,8 @@
 /**
- * The arithmetic of the three moves the redesign names (docs/design-system.md section 7), apart from
- * any animation library so it can be tested. The functions marked as worklets also run on the UI
- * thread, inside animated styles.
+ * The arithmetic of the moves the redesign names (docs/design-system.md section 7), apart from any
+ * animation library so it can be tested: a ring filling from its last value and a marker sliding
+ * along its track. A card opening into its page comes with the native app (docs/redesign.md
+ * section 6). The functions marked as worklets also run on the UI thread, inside animated styles.
  */
 
 /** A rectangle in window coordinates, as measureInWindow gives it. */
@@ -10,43 +11,6 @@ export interface Rect {
   y: number;
   width: number;
   height: number;
-}
-
-/** A transform about the centre of what it moves. */
-export interface Grow {
-  translateX: number;
-  translateY: number;
-  scaleX: number;
-  scaleY: number;
-}
-
-export const IN_PLACE: Grow = { translateX: 0, translateY: 0, scaleX: 1, scaleY: 1 };
-
-/**
- * Where a page starts when it opens from a card: moved to the card's centre and scaled to its size.
- * Window coordinates do not mirror, so a card on the left of an Arabic page grows from the left, as
- * it should. A rectangle with no size gives no move, so the page is drawn in place.
- */
-export function growFrom(card: Rect, page: Rect): Grow {
-  if (card.width <= 0 || card.height <= 0 || page.width <= 0 || page.height <= 0) return IN_PLACE;
-  return {
-    translateX: card.x + card.width / 2 - (page.x + page.width / 2),
-    translateY: card.y + card.height / 2 - (page.y + page.height / 2),
-    scaleX: card.width / page.width,
-    scaleY: card.height / page.height,
-  };
-}
-
-/** The page's transform part of the way from the card (`progress` 0) to its own place (1). */
-export function growAt(from: Grow, progress: number): Grow {
-  'worklet';
-  const mix = (start: number, end: number) => start + (end - start) * progress;
-  return {
-    translateX: mix(from.translateX, 0),
-    translateY: mix(from.translateY, 0),
-    scaleX: mix(from.scaleX, 1),
-    scaleY: mix(from.scaleY, 1),
-  };
 }
 
 /** A share kept between none and all, so a ring never draws past its ends. */

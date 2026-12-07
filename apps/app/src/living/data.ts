@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { DayProblem } from '../lib/dates';
+import { freshen } from '../lib/freshen';
 import { oneAtATime } from '../lib/inflight';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -74,15 +75,19 @@ export function useContractDecisions(pm: boolean) {
   };
 }
 
-/** Everything composed from the contract's dates and paperwork, fetched again after a change. */
+/**
+ * Everything composed from the contract's dates and paperwork, fetched again after a change. Opening
+ * Today composes a payment request while the page's first fetch is still on its way, so a fetch in
+ * flight is replaced too (freshen); otherwise "1 document to approve" would wait for the next visit.
+ */
 export function refreshLiving(qc: QueryClient, trpc: ReturnType<typeof useTRPC>): Promise<unknown> {
-  return Promise.all([
-    qc.invalidateQueries(trpc.dates.pathFilter()),
-    qc.invalidateQueries(trpc.acceptance.pathFilter()),
-    qc.invalidateQueries(trpc.outgoing.pathFilter()),
-    qc.invalidateQueries(trpc.contract.pathFilter()),
-    qc.invalidateQueries(trpc.readiness.pathFilter()),
-    qc.invalidateQueries(trpc.deputy.pathFilter()),
+  return freshen(qc, [
+    trpc.dates.pathFilter(),
+    trpc.acceptance.pathFilter(),
+    trpc.outgoing.pathFilter(),
+    trpc.contract.pathFilter(),
+    trpc.readiness.pathFilter(),
+    trpc.deputy.pathFilter(),
   ]);
 }
 

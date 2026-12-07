@@ -1,8 +1,9 @@
 /**
  * The Today ring (docs/design-system.md section 14.4): one segment per item on Today, each filling in
  * ink as its item is handled; past twelve items one continuous arc. It fills from the value the
- * person last saw. Neutral only: overdue items are marked in the list beneath, where their word can
- * be read. With no item all day no ring is drawn, and the page's sentence says so.
+ * person last saw, the ring fill the owner named (useRingFill), and under reduced motion fades to
+ * its new value instead. Neutral only: overdue items are marked in the list beneath, where their
+ * word can be read. With no item all day no ring is drawn, and the page's sentence says so.
  */
 import { View } from 'react-native';
 import Animated, { useAnimatedProps, type SharedValue } from 'react-native-reanimated';
@@ -10,17 +11,16 @@ import Svg, { Path } from 'react-native-svg';
 import { layoutRing, MARK, SIZES, type Drawing, type RingSegment } from '@almodeer/charts';
 import { space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { Press, Text } from '../ui';
+import { Press, Text, useRingFill } from '../ui';
 import { LTR, ltrStyle, useLabelWidth } from './Frame';
 import { todayRingWords } from './names';
-import { CrossFade, useMarkValues } from './useMarkMotion';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
-/** The filled part of one segment, dashed along it so it grows from the segment's start. */
-function Fill({ segment, total, arc, values, stroke, colour }: { segment: RingSegment; total: number; arc: boolean; values: SharedValue<number[]>; stroke: number; colour: string }) {
+/** The filled part of one segment, dashed along it so it grows from the segment's start. `fill` is the handled share of the whole ring. */
+function Fill({ segment, total, arc, fill, stroke, colour }: { segment: RingSegment; total: number; arc: boolean; fill: SharedValue<number>; stroke: number; colour: string }) {
   const props = useAnimatedProps(() => {
-    const filled = values.value[0] ?? 0;
+    const filled = fill.get() * total;
     const share = arc ? filled / total : filled - segment.index;
     const f = Math.min(1, Math.max(0, share));
     return { strokeDashoffset: segment.length * (1 - f), opacity: f > 0.001 ? 1 : 0 };
@@ -61,7 +61,8 @@ export function TodayRing({
   const labelWidth = useLabelWidth();
   const size = ownSize ?? SIZES.todayRing[drawing ?? t.layout];
   const ring = layoutRing({ total, filled: handled, size, dir: t.dir });
-  const values = useMarkValues([Math.min(handled, total)], lastSeen == null ? null : [Math.min(lastSeen, total)]);
+  const whole = Math.max(total, 1);
+  const fill = useRingFill(Math.min(handled, total) / whole, lastSeen == null ? null : Math.min(lastSeen, total) / whole);
   if (ring.kind === 'none') return null;
   const words = todayRingWords({ m: t.m, locale: t.locale }, handled, total);
   // A ring that leads its screen carries its count at the size of a title.
@@ -75,19 +76,17 @@ export function TodayRing({
   );
   const drawn = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-      <View {...LTR} style={[ltrStyle, { width: size, height: size, alignItems: 'center', justifyContent: 'center' }]}>
-        <CrossFade id={`${handled}/${total}`}>
-          <Svg width={size} height={size}>
-            {ring.segments.map((s) => (
-              <Path key={`t${s.index}`} d={s.path} stroke={t.c.fill} strokeWidth={ring.stroke} strokeLinecap="round" fill="none" />
-            ))}
-            {ring.segments.map((s) => (
-              <Fill key={`f${s.index}`} segment={s} total={total} arc={ring.kind === 'arc'} values={values} stroke={ring.stroke} colour={t.c.ink} />
-            ))}
-          </Svg>
-        </CrossFade>
+      <Animated.View {...LTR} style={[ltrStyle, { width: size, height: size, alignItems: 'center', justifyContent: 'center' }, fill.style]}>
+        <Svg width={size} height={size}>
+          {ring.segments.map((s) => (
+            <Path key={`t${s.index}`} d={s.path} stroke={t.c.fill} strokeWidth={ring.stroke} strokeLinecap="round" fill="none" />
+          ))}
+          {ring.segments.map((s) => (
+            <Fill key={`f${s.index}`} segment={s} total={total} arc={ring.kind === 'arc'} fill={fill.fill} stroke={ring.stroke} colour={t.c.ink} />
+          ))}
+        </Svg>
         {inside ? <View style={{ position: 'absolute' }}>{value}</View> : null}
-      </View>
+      </Animated.View>
       {inside ? null : value}
     </View>
   );

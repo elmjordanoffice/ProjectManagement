@@ -21,7 +21,7 @@ import {
 import type { NavBadge } from './badges';
 import { phoneHome, sectionFor, spaceHomeOf, spaceOf, spacesFor, type NavFacts, type Section, type SectionHref, type Space } from './navOrder';
 
-export { LANDING, PLAN_ROLES, sectionFor, tabsBeforeDeputy, type Section, type Space } from './navOrder';
+export { LANDING, PLAN_ROLES, sectionFor, type Section, type Space } from './navOrder';
 
 export interface PageItem {
   key: Section;

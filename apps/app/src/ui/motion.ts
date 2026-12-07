@@ -1,9 +1,8 @@
-import { useCallback, useLayoutEffect, useRef, type ComponentRef } from 'react';
-import type { View } from 'react-native';
+import { useLayoutEffect, useRef } from 'react';
 import { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { motion } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { growAt, growFrom, IN_PLACE, ringStart, share, shiftAlong, type Grow, type Rect, type Span } from './moves';
+import { ringStart, share, shiftAlong, type Span } from './moves';
 
 export type { Rect, Span } from './moves';
 
@@ -11,53 +10,12 @@ export type { Rect, Span } from './moves';
 // stand-in, the short fade, so Reanimated's own reading of that setting is turned off here.
 const never = ReduceMotion.Never;
 const spring = (preset: { readonly duration: number; readonly dampingRatio: number }) => ({ ...preset, reduceMotion: never });
-const fade = { duration: motion.reducedFade.duration, reduceMotion: never };
 const halfFade = { duration: motion.reducedFade.duration / 2, reduceMotion: never };
 
 /** Under reduced motion a move becomes a fade: out, the new values taken while unseen, back in, 150 ms in all. */
 function fadeThrough(opacity: SharedValue<number>, changes: [SharedValue<number>, number][]): void {
   opacity.set(withSequence(never, withTiming(0, halfFade), withTiming(1, halfFade)));
   for (const [value, to] of changes) value.set(withDelay(halfFade.duration, withTiming(to, { duration: 0, reduceMotion: never }), never));
-}
-
-/**
- * A page that opens from a card grows from the card's place to its own. `card` is the card's window
- * rectangle, measured with measureInWindow when it was pressed. Give the page's outer Animated.View
- * the returned `ref`, `onLayout` and `style`. A page reached any other way, such as by a link, is
- * drawn in place. Under reduced motion the page fades in over what was beneath it.
- */
-export function useCardOpen(card: Rect | null) {
-  const t = useTheme();
-  const still = t.prefs.reduceMotion;
-  const ref = useRef<ComponentRef<typeof View>>(null);
-  const opened = useRef(false);
-  const from = useSharedValue<Grow>(IN_PLACE);
-  const progress = useSharedValue(card ? 0 : 1);
-  // Hidden until the page is measured, so it never shows in place before it grows from the card.
-  const opacity = useSharedValue(card ? 0 : 1);
-  const onLayout = useCallback(() => {
-    if (!card || opened.current) return;
-    opened.current = true;
-    const node = ref.current;
-    if (still || !node) {
-      progress.set(1);
-      opacity.set(withTiming(1, fade));
-      return;
-    }
-    node.measureInWindow((x, y, width, height) => {
-      from.set(growFrom(card, { x, y, width, height }));
-      opacity.set(1);
-      progress.set(withSpring(1, spring(motion.moves.cardOpen)));
-    });
-  }, [card, still, from, progress, opacity]);
-  const style = useAnimatedStyle(() => {
-    const at = growAt(from.get(), progress.get());
-    return {
-      opacity: opacity.get(),
-      transform: [{ translateX: at.translateX }, { translateY: at.translateY }, { scaleX: at.scaleX }, { scaleY: at.scaleY }],
-    };
-  });
-  return { ref, onLayout, style };
 }
 
 /**

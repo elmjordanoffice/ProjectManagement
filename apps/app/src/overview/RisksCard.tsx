@@ -1,9 +1,10 @@
 /**
  * "Risks and issues" on the manager's Overview (UX-51, step 1), under the commitments at risk: the
- * approved risk register's top three risks, each with its owner and early sign, and the number of
- * contract issues still open from the reading, each opening its page. Read from what already
- * exists: the register is the approved version, never a draft, and nothing about a risk is changed
- * here. A risk's state and review date come later (Phase 4).
+ * risk map of the approved register's rated risks (docs/redesign.md section 2), titled with the
+ * risk it rates highest, then its top three risks, each with its owner and early sign, and the
+ * number of contract issues still open from the reading, each opening its page. Read from what
+ * already exists: the register is the approved version, never a draft, and nothing about a risk is
+ * changed here. A risk's state and review date come later (Phase 4), so no cell is marked overdue.
  */
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -17,7 +18,8 @@ import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, ErrorState, Icon, ListRow, Skeleton, Text } from '../ui';
 import { ArrowRightIcon } from '../ui/icons';
-import { topRisks } from './risks';
+import { RiskMap } from '../visuals';
+import { ratedRisks, topRisks } from './risks';
 
 /**
  * The register is written in the plan's language, which may not be the reader's. Each value is set
@@ -37,7 +39,9 @@ export function RisksCard() {
   const item = list?.plans.find((p) => p.kind === 'risks');
   const approvedId = item?.approved?.id;
   const register = useQuery(trpc.plans.get.queryOptions({ projectId: project?.id ?? '', kind: 'risks', versionId: approvedId }, { enabled: !!project && !!approvedId }));
-  const top = register.data?.version ? topRisks(register.data.version.content) : [];
+  const content = register.data?.version?.content;
+  const top = content ? topRisks(content) : [];
+  const rated = content ? ratedRisks(content) : [];
   const issues = reading.data?.counts?.findingsOpen;
   const arrow = <Icon icon={ArrowRightIcon} size={16} color={t.c.inkMuted} directional />;
 
@@ -67,20 +71,33 @@ export function RisksCard() {
       );
     }
     return (
-      <View role="list" aria-label={t.m.today.risksTop}>
-        {top.map((r) => (
+      <>
+        {/* The map draws the rated risks only; the first of the top risks is the highest rated whenever any is rated. */}
+        {rated.length > 0 ? (
+          <View style={{ padding: space[3] }}>
+            <RiskMap
+              risks={rated}
+              scale={3}
+              title={interpolate(t.m.today.riskMapTitle, { risk: apart(top[0]!.risk) })}
+              onCellPress={() => router.push('/plans/risks')}
+            />
+          </View>
+        ) : null}
+        <View role="list" aria-label={t.m.today.risksTop}>
+          {top.map((r) => (
           <View key={r.id} role="listitem">
             <ListRow
               title={r.risk}
               subtitle={[r.owner ? interpolate(t.m.today.riskOwner, { name: apart(r.owner) }) : t.m.today.riskNoOwner, r.sign ? interpolate(t.m.today.riskSign, { sign: apart(r.sign) }) : null]
                 .filter(Boolean)
                 .join(' · ')}
-              href="/plans/risks"
-              trailing={arrow}
-            />
-          </View>
-        ))}
-      </View>
+                href="/plans/risks"
+                trailing={arrow}
+              />
+            </View>
+          ))}
+        </View>
+      </>
     );
   };
 

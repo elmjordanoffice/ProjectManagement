@@ -1,7 +1,9 @@
 import { useId, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { runsProject } from '@almodeer/domain';
 import { interpolate } from '@almodeer/i18n';
 import { CHROME_MAX_FONT_SCALE, glass, motion, radius, space } from '@almodeer/tokens';
+import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Description, Icon, MenuItem, MenuSection, Popover, Press, PressLink, Text, domProps, web, type BarAction, type PressRef } from '../ui';
 import { CaretDownIcon, CaretLeftIcon, MagnifyingGlassIcon } from '../ui/icons';
@@ -83,22 +85,24 @@ function BarButton({ action }: { action: BarAction }) {
  * over the page's large title, the back button at the leading edge on a pushed screen ("‹ Plan",
  * mirrored in Arabic) and the page's buttons at the trailing edge, tinted with the accent: search on
  * a space's own screen, and the person's account on Today. Once the large title has scrolled under
- * it, the bar turns to glass with the title small in its middle.
+ * it, the bar turns to glass with the title small in its middle. It is the screen's banner, before
+ * the page in reading and focus order, so its back button and main action come first.
  */
 export function NavBar({ collapsed, title, actions }: { collapsed: boolean; title: string | undefined; actions: BarAction[] }) {
   const t = useTheme();
   const shell = useShell();
   const place = useCurrentPlace();
   const nav = useNav();
+  const { projectRole } = useSession();
   const spaces: SpaceNav[] = nav.spaces.map((s) => ({ key: s.key, home: s.home.key, pages: s.pages.map((p) => p.key) }));
-  const parent = phoneParent(place.pathname, spaces);
+  const parent = phoneParent(place.pathname, spaces, runsProject(projectRole));
   const back = parent ? (parent.kind === 'space' ? SPACE_LOOK[parent.space].label(t.m) : PAGES[parent.section].label(t.m)) : null;
   // A space's own screen: its tab leads here.
   const own = !parent && nav.spaces.some((s) => s.phoneHref === place.pathname);
   const solid = t.prefs.reduceTransparency || t.prefs.moreContrast;
   const fade = { transitionProperty: 'opacity', transitionDuration: `${t.prefs.reduceMotion ? 0 : motion.quick.duration}ms` };
   return (
-    <View style={{ position: 'absolute', top: 0, start: 0, end: 0, height: NAV_BAR_HEIGHT, zIndex: 5 }}>
+    <View role="banner" style={{ position: 'absolute', top: 0, start: 0, end: 0, height: NAV_BAR_HEIGHT, zIndex: 5 }}>
       {/* The glass appears once content scrolls beneath the bar; until then the bar is the page's own top. */}
       <View
         aria-hidden
