@@ -77,8 +77,11 @@ export function estimateTextWidth(text: string, fontSize: number): number {
     if (INVISIBLE.test(ch)) continue;
     if (ch === ' ') em += 0.3;
     else if (/[0-9]/.test(ch)) em += 0.6;
-    else if (ARABIC.test(ch)) em += 0.52;
+    else if (ARABIC.test(ch)) em += 0.6;
+    else if (/[MW]/.test(ch)) em += 0.9;
     else if (/[A-Z]/.test(ch)) em += 0.68;
+    else if (/[mw]/.test(ch)) em += 0.86;
+    else if (/[iljtf]/.test(ch)) em += 0.3;
     else if (/[.,:;'’·]/.test(ch)) em += 0.32;
     else em += 0.56;
   }

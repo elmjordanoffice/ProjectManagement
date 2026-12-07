@@ -42,6 +42,7 @@ export function layoutLifecycle({
   band,
   slotHeight = 44,
   bandHeight = 8,
+  lane,
   dir = 'ltr',
 }: {
   count: number;
@@ -54,6 +55,8 @@ export function layoutLifecycle({
   /** Down, each stage's row; across, the height of the row of names under the path. */
   slotHeight?: number;
   bandHeight?: number;
+  /** Down, the width of the strip the path runs in, wide enough for the markers drawn on it; by default the path's own thickness. */
+  lane?: number;
   dir?: Dir;
 }): LifecycleLayout {
   const n = Math.max(0, Math.floor(count));
@@ -94,8 +97,9 @@ export function layoutLifecycle({
       height: thickness + slotHeight + (b ? MARK.labelGap + bandHeight : 0),
     };
   }
-  // Down: the path on the start side, each stage a row; the band is a strip beside the rows it spans.
-  const pathX = (b ? bandHeight + MARK.labelLine : 0) + thickness / 2;
+  // Down: the path on the start side, centred in its lane so its markers are whole; each stage a row;
+  // the band is a strip beside the rows it spans.
+  const pathX = (b ? bandHeight + MARK.labelLine : 0) + Math.max(lane ?? thickness, thickness) / 2;
   const px = (v: number) => round(dir === 'rtl' ? width - v : v);
   const rowY = (i: number) => (i + 0.5) * slotHeight;
   const stages = states.map((state, i) => ({

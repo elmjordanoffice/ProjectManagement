@@ -13,7 +13,7 @@ import { layoutRiskMap, MARK, SIZES, STROKE, type Dir, type RiskCell, type RiskS
 import { space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Text } from '../ui';
-import { Frame, LTR, ltrStyle, useLabelWidth } from './Frame';
+import { Frame, LTR, ltrStyle, Place, useLabelWidth } from './Frame';
 import { MarkTargets } from './Marks';
 import { riskCellName, riskStep, riskSummary } from './names';
 
@@ -73,7 +73,8 @@ function Drawn({
   const grid: RiskScale = screen === 'phone' ? 3 : 5;
   const shown = Math.min(grid, scale) as RiskScale;
   const steps = Array.from({ length: shown }, (_, i) => riskStep({ m: t.m, locale: t.locale }, i + 1, shown));
-  const axis = Math.max(...steps.map((s) => labelWidth(s, 'caption'))) + MARK.labelLine;
+  // The widths are estimates: a little slack keeps a step's name on one line.
+  const axis = Math.max(...steps.map((s) => labelWidth(s, 'caption'))) + space[1] + MARK.labelLine;
   const numbered = screen === 'desktop' ? top.slice(0, 3) : [];
   const options = { risks, scale, grid, cellMax: SIZES.riskCell[screen], axis, numbered, marker: MARKER, dir };
   // The map takes the room its cells need and starts at the reading start; any room left holds the named risks.
@@ -99,31 +100,33 @@ function Drawn({
         ))}
         {layout.cells.flatMap((c) => c.markers.map((m) => <Circle key={m.id} cx={m.cx} cy={title + m.cy} r={MARKER / 2} fill={t.c.ink} />))}
       </Svg>
-      <Text variant="caption" tone="muted" style={{ position: 'absolute', top: 0, ...(dir === 'rtl' ? { end: 0 } : { start: 0 }) }}>
-        {t.m.visuals.riskMap.likelihood}
-      </Text>
-      {Array.from({ length: layout.grid }, (_, row) => (
-        <Text
-          key={`l${row}`}
-          variant="caption"
-          tone="muted"
-          tabular
-          style={{ position: 'absolute', start: axisX, width: axis - MARK.labelLine, top: title + row * (layout.size + layout.gap) + (layout.size - cap) / 2, textAlign: dir === 'rtl' ? 'left' : 'right' }}
-        >
-          {step(layout.grid - row)}
+      <Place style={{ top: 0, ...(dir === 'rtl' ? { end: 0 } : { start: 0 }) }}>
+        <Text variant="caption" tone="muted">
+          {t.m.visuals.riskMap.likelihood}
         </Text>
+      </Place>
+      {Array.from({ length: layout.grid }, (_, row) => (
+        <Place key={`l${row}`} style={{ start: axisX, width: axis - MARK.labelLine, top: title + row * (layout.size + layout.gap) + (layout.size - cap) / 2 }}>
+          <Text variant="caption" tone="muted" tabular style={{ textAlign: dir === 'rtl' ? 'left' : 'right' }}>
+            {step(layout.grid - row)}
+          </Text>
+        </Place>
       ))}
       {Array.from({ length: layout.grid }, (_, col) => {
         const cell = layout.cells.find((c) => c.impact === col + 1)!;
         return (
-          <Text key={`i${col}`} variant="caption" tone="muted" tabular align="center" style={{ position: 'absolute', start: cell.x, width: cell.size, top: title + layout.height + MARK.labelGap }}>
-            {step(col + 1)}
-          </Text>
+          <Place key={`i${col}`} style={{ start: cell.x, width: cell.size, top: title + layout.height + MARK.labelGap }}>
+            <Text variant="caption" tone="muted" tabular align="center">
+              {step(col + 1)}
+            </Text>
+          </Place>
         );
       })}
-      <Text variant="caption" tone="muted" align="center" style={{ position: 'absolute', start: layout.x, width: layout.width, top: title + layout.height + MARK.labelGap + cap + MARK.labelGap }}>
-        {t.m.visuals.riskMap.impact}
-      </Text>
+      <Place style={{ start: layout.x, width: layout.width, top: title + layout.height + MARK.labelGap + cap + MARK.labelGap }}>
+        <Text variant="caption" tone="muted" align="center">
+          {t.m.visuals.riskMap.impact}
+        </Text>
+      </Place>
       {layout.cells.map((c) => {
         if (c.riskIds.length === 0) return null;
         const marked = c.markers.length > 0;
@@ -148,17 +151,11 @@ function Drawn({
       })}
       {layout.cells.flatMap((c) =>
         c.markers.map((m) => (
-          <Text
-            key={`n${m.id}`}
-            variant="caption"
-            weight="600"
-            tone="onButton"
-            align="center"
-            tabular
-            style={{ position: 'absolute', start: m.cx - MARKER / 2, width: MARKER, top: title + m.cy - cap / 2 }}
-          >
-            {formatNumber(t.locale, m.number)}
-          </Text>
+          <Place key={`n${m.id}`} style={{ start: m.cx - MARKER / 2, width: MARKER, top: title + m.cy - cap / 2 }}>
+            <Text variant="caption" weight="600" tone="onButton" align="center" tabular>
+              {formatNumber(t.locale, m.number)}
+            </Text>
+          </Place>
         )),
       )}
       {onCellPress ? (

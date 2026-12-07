@@ -26,7 +26,7 @@ import {
 import { space } from '@almodeer/tokens';
 import { useTheme, type Theme } from '../theme/ThemeProvider';
 import { Press, Text } from '../ui';
-import { Frame, LTR, ltrStyle, useLabelWidth } from './Frame';
+import { Frame, LTR, ltrStyle, Place, useLabelWidth } from './Frame';
 import { MarkTargets, useRoving } from './Marks';
 import { milestoneName, milestoneSummary } from './names';
 import { CrossFade, useMarkValues } from './useMarkMotion';
@@ -155,14 +155,18 @@ function Across({
             {now ? <NowMarker values={nowValues} y={markY} /> : null}
           </Svg>
           {layout.today?.label ? (
-            <Text variant="caption" tone="link" style={{ position: 'absolute', start: layout.today.label.x, top: topLabelY(layout.today.label.row) }}>
-              {t.m.visuals.today}
-            </Text>
+            <Place style={{ start: layout.today.label.x, top: topLabelY(layout.today.label.row) }}>
+              <Text variant="caption" tone="link">
+                {t.m.visuals.today}
+              </Text>
+            </Place>
           ) : null}
           {layout.contract?.label ? (
-            <Text variant="caption" tone="muted" style={{ position: 'absolute', start: layout.contract.label.x, top: topLabelY(layout.contract.label.row), backgroundColor: t.c.card }}>
-              {contractText}
-            </Text>
+            <Place style={{ start: layout.contract.label.x, top: topLabelY(layout.contract.label.row) }}>
+              <Text variant="caption" tone="muted" style={{ backgroundColor: t.c.card }}>
+                {contractText}
+              </Text>
+            </Place>
           ) : null}
           {layout.marks.map((m: MilestoneMark) => {
             const source = byId.get(m.id)!;
@@ -181,14 +185,11 @@ function Across({
             );
           })}
           {layout.ticks.map((tick) => (
-            <Text
-              key={tick.day}
-              variant="caption"
-              tone="muted"
-              style={{ position: 'absolute', start: dir === 'rtl' ? tick.x - MARK.labelGap - MONTH_WIDTH : tick.x + MARK.labelGap, width: MONTH_WIDTH, top: height - cap, textAlign: dir === 'rtl' ? 'right' : 'left' }}
-            >
-              {formatDate(t.locale, isoOfDay(tick.day), 'month')}
-            </Text>
+            <Place key={tick.day} style={{ start: dir === 'rtl' ? tick.x - MARK.labelGap - MONTH_WIDTH : tick.x + MARK.labelGap, width: MONTH_WIDTH, top: height - cap }}>
+              <Text variant="caption" tone="muted" style={{ textAlign: dir === 'rtl' ? 'right' : 'left' }}>
+                {formatDate(t.locale, isoOfDay(tick.day), 'month')}
+              </Text>
+            </Place>
           ))}
         </View>
       </CrossFade>

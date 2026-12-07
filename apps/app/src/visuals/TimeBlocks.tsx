@@ -12,7 +12,7 @@ import { groupByDay, layoutTimeBlocks, MARK, rowHeight, STROKE, type DayWindow, 
 import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Press, Text } from '../ui';
-import { Frame, LTR, ltrStyle } from './Frame';
+import { Frame, LTR, ltrStyle, Place } from './Frame';
 import { MarkTargets, useRoving } from './Marks';
 import { clock, timeBlockName, weekday } from './names';
 
@@ -106,9 +106,11 @@ function Grid({
           {layout.now ? <Line x1={layout.now.x} x2={layout.now.x + layout.now.width} y1={layout.now.y} y2={layout.now.y} stroke={t.c.link} strokeWidth={STROKE.today} /> : null}
         </Svg>
         {layout.hours.map((h) => (
-          <Text key={h.minutes} variant="caption" tone="muted" tabular style={{ position: 'absolute', start: layout.gutter.x, width: GUTTER - space[1], top: h.y - t.text('caption').lineHeight / 2, textAlign: 'center' }}>
-            {clock(t.locale, h.minutes)}
-          </Text>
+          <Place key={h.minutes} style={{ start: layout.gutter.x, width: GUTTER - space[1], top: h.y - t.text('caption').lineHeight / 2 }}>
+            <Text variant="caption" tone="muted" tabular style={{ textAlign: 'center' }}>
+              {clock(t.locale, h.minutes)}
+            </Text>
+          </Place>
         ))}
         {layout.blocks.map((b) => {
           const item = byId.get(b.id)!;
@@ -127,9 +129,11 @@ function Grid({
           );
         })}
         {layout.now ? (
-          <Text variant="caption" tone="link" style={{ position: 'absolute', start: layout.now.x + space[1], top: layout.now.y - t.text('caption').lineHeight, backgroundColor: t.c.card, paddingHorizontal: 2 }}>
-            {t.m.visuals.today}
-          </Text>
+          <Place style={{ ...(dir === 'rtl' ? { end: width - layout.now.x - layout.now.width + space[1] } : { start: layout.now.x + space[1] }), top: layout.now.y - t.text('caption').lineHeight }}>
+            <Text variant="caption" tone="link" style={{ backgroundColor: t.c.card, paddingHorizontal: 2 }}>
+              {t.m.visuals.today}
+            </Text>
+          </Place>
         ) : null}
         {onItemPress ? (
           <MarkTargets

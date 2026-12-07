@@ -82,7 +82,7 @@ function Slot({ person, place, lastSeen, dir }: { person: PersonNeed; place: Pla
           {words.word}
         </Text>
       ) : null}
-      {place.attention && person.reason ? (
+      {place.attention && person.reason && person.reason !== words.word ? (
         <Text variant="caption" tone="muted" align="center" numberOfLines={2}>
           {person.reason}
         </Text>

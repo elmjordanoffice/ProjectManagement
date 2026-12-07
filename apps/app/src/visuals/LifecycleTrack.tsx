@@ -13,7 +13,7 @@ import { layoutLifecycle, MARK, rowHeight, STROKE, type Dir, type LifecycleStage
 import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Press, Text } from '../ui';
-import { Frame, LTR, ltrStyle } from './Frame';
+import { Frame, LTR, ltrStyle, Place } from './Frame';
 import { MarkTargets, useRoving } from './Marks';
 import { lifecycleTitle, stageWords } from './names';
 import { CrossFade, useMarkValues } from './useMarkMotion';
@@ -146,15 +146,11 @@ function Across({
             );
           })}
           {layout.band && band ? (
-            <Text
-              variant="caption"
-              tone="mutedOnFill"
-              align="center"
-              numberOfLines={1}
-              style={{ position: 'absolute', start: layout.band.x, width: layout.band.width, top: offset + layout.band.y + space[1] }}
-            >
-              {band.name}
-            </Text>
+            <Place style={{ start: layout.band.x, width: layout.band.width, top: offset + layout.band.y + space[1] }}>
+              <Text variant="caption" tone="mutedOnFill" align="center" numberOfLines={1}>
+                {band.name}
+              </Text>
+            </Place>
           ) : null}
         </View>
       </CrossFade>
@@ -196,8 +192,8 @@ function Down({
   const t = useTheme();
   const row = rowHeight(t.touch) + space[2];
   const column = 2 * ROOM + (band ? MARK.path + MARK.labelLine : 0);
-  const layout = layoutLifecycle({ count: stages.length, current, width: column, drawing: 'down', band, slotHeight: row, bandHeight: MARK.path, dir });
-  const before = layoutLifecycle({ count: stages.length, current: lastSeen ?? current, width: column, drawing: 'down', band, slotHeight: row, bandHeight: MARK.path, dir });
+  const layout = layoutLifecycle({ count: stages.length, current, width: column, drawing: 'down', band, slotHeight: row, bandHeight: MARK.path, lane: 2 * ROOM, dir });
+  const before = layoutLifecycle({ count: stages.length, current: lastSeen ?? current, width: column, drawing: 'down', band, slotHeight: row, bandHeight: MARK.path, lane: 2 * ROOM, dir });
   const yOf = (l: typeof layout, index: number) => l.stages[Math.min(Math.max(index, 0), l.stages.length - 1)]?.y ?? 0;
   const values = useMarkValues([yOf(layout, current)], lastSeen == null ? null : [yOf(before, lastSeen)]);
   const roving = useRoving(stages.length);

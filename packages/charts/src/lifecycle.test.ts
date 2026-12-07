@@ -66,4 +66,13 @@ describe('the lifecycle track down, on a phone', () => {
     const track = layoutLifecycle({ count: 4, current: 0, width: 318, drawing: 'down', slotHeight: 44, dir: 'rtl' });
     expect(track.stages[0]!.x).toBe(314);
   });
+
+  it('centres the path in a lane wide enough for its markers', () => {
+    const track = layoutLifecycle({ count: 4, current: 0, width: 32, drawing: 'down', slotHeight: 44, lane: 32 });
+    expect(track.stages[0]!.x).toBe(16);
+    const rtl = layoutLifecycle({ count: 4, current: 0, width: 32, drawing: 'down', slotHeight: 44, lane: 32, dir: 'rtl' });
+    expect(rtl.stages[0]!.x).toBe(16);
+    const banded = layoutLifecycle({ count: 4, current: 0, width: 48, drawing: 'down', band: { from: 1, to: 2 }, slotHeight: 44, lane: 32 });
+    expect(banded.stages[0]!.x).toBe(8 + 8 + 16);
+  });
 });

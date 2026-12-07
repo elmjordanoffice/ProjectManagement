@@ -36,9 +36,15 @@ function Box({ item, late, width, height }: { item: ChainItem; late: boolean; wi
           {item.name}
         </Text>
         <View style={{ flexDirection: 'row', gap: space[1] }}>
+          {/* When room is short the owner's name gives way, never the date. */}
           <Text variant="caption" tone="mutedOnFill" numberOfLines={1} style={{ flexShrink: 1 }} autoDirection>
-            {item.date ? `${item.owner.name} · ${item.date}` : item.owner.name}
+            {item.owner.name}
           </Text>
+          {item.date ? (
+            <Text variant="caption" tone="mutedOnFill" numberOfLines={1} tabular style={{ flexShrink: 0 }}>
+              {`· ${item.date}`}
+            </Text>
+          ) : null}
           {late ? (
             <Text variant="caption" tone="danger">
               {t.m.visuals.late}

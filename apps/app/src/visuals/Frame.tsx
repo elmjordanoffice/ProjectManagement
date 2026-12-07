@@ -12,6 +12,15 @@ import { domProps } from '../ui';
 export const LTR = domProps({ dir: 'ltr' });
 export const ltrStyle: ViewStyle = { direction: 'ltr' };
 
+/**
+ * A label placed inside a visual's left-to-right box. Text runs in the interface's direction, and
+ * would read its own start side from it, so the label is placed by a box of its own, whose start is
+ * the drawing box's left.
+ */
+export function Place({ style, children }: { style: ViewStyle; children: ReactNode }) {
+  return <View style={[{ position: 'absolute' }, style]}>{children}</View>;
+}
+
 export interface FrameInfo {
   width: number;
   drawing: Drawing;
