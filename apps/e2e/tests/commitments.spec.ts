@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { DEMO, USERS, heading, signInAs, trpc } from './helpers';
+import { DEMO, USERS, heading, showMore, signInAs, trpc, waitingForDecision } from './helpers';
 
 /**
  * Phase 2, promises and daily use (docs/commitments.md): the project manager runs the week from
@@ -60,8 +60,8 @@ const prompts = (page: Page) => page.getByRole('region', { name: 'People to talk
 test('the project manager runs the week from Overview: decisions, risk, a brief and a person to talk to', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/overview');
   await expect(page.getByRole('heading', { name: 'Waiting for your decision' })).toBeVisible();
-  await expect(decisions(page).getByText('4 people to talk to')).toBeVisible();
-  // The row brings the people prompts into view on the Overview itself, with focus on them (UX-23).
+  await expect(await waitingForDecision(page, (list) => list.getByText('4 people to talk to'))).toBeVisible();
+  // The card brings the people prompts into view on the Overview itself, under "Show more", with focus on them (UX-23).
   await decisions(page).getByRole('button', { name: /^4 people to talk to/ }).click();
   await expect(prompts(page)).toBeInViewport();
   await expect(prompts(page)).toBeFocused();
@@ -324,6 +324,7 @@ test('in the task panel the percent is set once, beside Status, and an update fo
 
 test('a co-manager sees their own commitments on the Overview, one tap from their check-ins', async ({ page }) => {
   await signInAs(page, USERS.hana.email, '/overview');
+  await showMore(page);
   // Managers owe work too (UX-38).
   const line = page.getByRole('link', { name: 'Your commitments 2 open · next Train forty client staff as trainers (18 Jul)' });
   await expect(line).toBeVisible();
@@ -421,6 +422,7 @@ test('the Commitments list opens on what is at risk, with the same filter words 
 test('people prompts reach the project manager alone, never the co-manager', async ({ page }) => {
   await signInAs(page, USERS.hana.email, '/overview');
   await expect(page.getByRole('heading', { name: 'Waiting for your decision' })).toBeVisible();
+  await showMore(page);
   await expect(page.getByRole('heading', { name: 'Commitments at risk' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'People to talk to' })).toHaveCount(0);
   await expect(decisions(page).getByText(/people? to talk to/)).toHaveCount(0);
@@ -433,6 +435,7 @@ test('people prompts reach the project manager alone, never the co-manager', asy
 
 test('what the project manager saw stays with them when someone else signs in on the same browser', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/overview');
+  await showMore(page);
   await expect(prompts(page).getByText('Only you can see these.')).toBeVisible();
   // The app keeps an offline copy of what it read; wait until the prompts are in it.
   await expect.poll(() => keptCopy(page), { timeout: 10_000 }).toContain('"overloaded"');
@@ -447,6 +450,7 @@ test('what the project manager saw stays with them when someone else signs in on
   });
   await page.context().clearCookies();
   await signInAs(page, USERS.hana.email, '/overview');
+  await showMore(page);
   await expect(page.getByRole('heading', { name: 'Commitments at risk' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Hana Aziz/ })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { sawPrivate: boolean }).sawPrivate)).toBe(false);
@@ -469,6 +473,7 @@ test('when commitments do not load, the Overview says so and tries again, never 
   );
   await signInAs(page, USERS.layla.email, '/overview');
   await expect(page.getByRole('heading', { name: 'Waiting for your decision' })).toBeVisible();
+  await showMore(page);
   const alerts = page.getByRole('alert').filter({ hasText: 'This didn’t load' });
   await expect(alerts).toHaveCount(2, { timeout: 20_000 });
   await expect(page.getByRole('heading', { name: 'Commitments at risk' })).toBeVisible();
@@ -483,7 +488,7 @@ test('when commitments do not load, the Overview says so and tries again, never 
   await expect(alerts).toHaveCount(0);
   await expect(prepareNote).toHaveCount(0);
   await expect(page.getByRole('list', { name: 'Commitments at risk' }).getByRole('listitem').first()).toContainText(SDD);
-  await expect(decisions(page).getByText(/people to talk to/)).toBeVisible();
+  await expect(await waitingForDecision(page, (list) => list.getByText(/people to talk to/))).toBeVisible();
 });
 
 test('every brief for the meetings ahead is listed, and briefs for earlier meetings can still be opened and deleted', async ({ page }) => {
@@ -495,6 +500,7 @@ test('every brief for the meetings ahead is listed, and briefs for earlier meeti
   const earlier = await create('2027-03-01', 'Kick-off review');
   try {
     await page.reload();
+    await showMore(page);
     const briefs = page.getByRole('list', { name: 'Meeting briefs' });
     await expect(briefs.getByRole('listitem')).toHaveCount(5);
     await expect(briefs.getByRole('link', { name: /Stand-up 15 March/ })).toBeVisible();
@@ -550,6 +556,7 @@ test('a meeting brief prints and copies as text with Deputy’s coaching line, a
   });
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await signInAs(page, USERS.layla.email, '/overview');
+  await showMore(page);
   await page.getByRole('button', { name: 'Prepare for a meeting' }).click();
   const create = page.getByRole('dialog', { name: 'Prepare for a meeting' });
   await create.getByRole('textbox', { name: 'Day of the meeting' }).fill('2027-03-15');

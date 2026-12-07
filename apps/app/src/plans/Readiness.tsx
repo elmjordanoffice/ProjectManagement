@@ -83,7 +83,8 @@ function Row({ item, mark, canMark, clear, onMark, onClear }: {
           </Text>
         ) : null}
         {item.note ? <LabelledText label={p.noteLabel} text={item.note} tone="primary" /> : null}
-        <Text variant="caption" tone="muted">
+        {/* On a phone no word is smaller than 13 points. */}
+        <Text variant={t.layout === 'phone' ? 'footnote' : 'caption'} tone="muted">
           {mark ? interpolate(p.markedBy, { name: mark.markedBy ?? '', date: formatDate(t.locale, mark.markedAt) }) : item.auto ? p.auto : p.manual}
         </Text>
         {clear ? (

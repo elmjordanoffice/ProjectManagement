@@ -1,9 +1,10 @@
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { identityFor, partyColor, radius, space } from '@almodeer/tokens';
 import { formatDate, formatNumber, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
-import { STAGES, positionIn, timeline } from '@almodeer/domain';
+import { byRisk, STAGES, positionIn, timeline } from '@almodeer/domain';
 import { useTRPC } from '../../../src/lib/trpc';
 import { usePlanList, useReadiness } from '../../../src/plans/data';
 import { readyToMove } from '../../../src/plans/readinessNext';
@@ -29,22 +30,31 @@ import {
   Tag,
   Text,
   Tile,
+  isWeb,
 } from '../../../src/ui';
-import { ArrowRightIcon, ArrowUpRightIcon, BuildingsIcon, FileTextIcon, LockSimpleIcon } from '../../../src/ui/icons';
-import { AtRisk, TodaySections } from '../../../src/commitments/Today';
+import { ArrowUpRightIcon, BuildingsIcon, CaretDownIcon, CaretUpIcon, FileTextIcon, LockSimpleIcon } from '../../../src/ui/icons';
+import { ActionStack, TodayRing, type ActionCard } from '../../../src/visuals';
+import { AtRisk, DecisionCards, ManagerMore, PEOPLE_ID, PeoplePromptsSheet, useDecisionRows, usePeoplePrompts } from '../../../src/commitments/Today';
 import { GuestSections, useGuestHome } from '../../../src/commitments/GuestHome';
 import { useCommitments } from '../../../src/commitments/data';
-import { useDatesView, useDeliveries, useOutgoing } from '../../../src/living/data';
+import { reasonText } from '../../../src/commitments/estimate';
+import { useDatesView, useDeliveries, useOutgoing, usePrepareOnOpen } from '../../../src/living/data';
 import { livingNext } from '../../../src/living/rules';
 import { WaitingForAnswer } from '../../../src/living/WaitingForAnswer';
+import { guestItems, stuckAs, teamItems, todaySentence } from '../../../src/overview/answers';
 import { contractOpened } from '../../../src/overview/contractOpened';
 import { nextStep, setupStep, type NextStep } from '../../../src/overview/nextStep';
 import { StatusStrip } from '../../../src/overview/StatusStrip';
+import { NextCard, PeopleCard, TrackCard, WorkCard } from '../../../src/overview/TodayVisuals';
+import { useShowMore, useTodayRing } from '../../../src/overview/useToday';
 import { useNav } from '../../../src/shell/nav';
 import { PLAN_ROLES } from '../../../src/shell/navOrder';
 import { KeyDateColumn } from '../../../src/plan/KeyDate';
 import { MoveUnfinishedPrompt } from '../../../src/plan/MoveUnfinished';
 import { useTaskSheet } from '../../../src/plan/TaskSheet';
+
+/** The Today ring's size where it leads the screen. */
+const HERO_RING = 136;
 
 /** Morning from 4 until noon, afternoon until 5, evening otherwise, so a late night is still evening. */
 function greetingFor(hour: number, m: ReturnType<typeof useTheme>['m']): string {
@@ -160,11 +170,13 @@ function livingStep(t: ReturnType<typeof useTheme>, work: ReturnType<typeof useC
 }
 
 /**
- * Today: a greeting and, for the project's own people, where the project stands in one line; the
- * one thing to do next, ranked across setup and delivery for each role; for the manager and
- * co-manager what waits for their decision, the commitments and risks to watch and what was
- * prepared for them, with the project at a glance before the preparations; for the sponsor the
- * commitments most at risk; then the project's tiles.
+ * Today (docs/redesign.md section 3): what should the person do today? Its sentence and the Today
+ * ring count the things that need them, then the Next step and the stack of cards, each with one
+ * button: for the manager and co-manager what waits for their decision, for a team member their own
+ * commitments at risk, for the sponsor the commitments most at risk, and for a client or vendor what
+ * their side owes. Under them, for those who read the plan, the work bar, the milestone track, the
+ * people who need them and the next thing coming. The rest of each role's Overview, the project at a
+ * glance among it, sits under "Show more", which stays as the person left it.
  */
 export default function Today() {
   const t = useTheme();
@@ -186,7 +198,16 @@ export default function Today() {
   const briefs = useQuery(trpc.briefs.list.queryOptions({ projectId: session.project?.id ?? '' }, { enabled: !!session.project && managing }));
   const keyDate = useQuery(trpc.plan.keyDate.queryOptions({ projectId: session.project?.id ?? '' }, { enabled: !!session.project && role === 'sponsor' }));
   const guestHome = useGuestHome(role === 'client_rep' || role === 'vendor_rep');
+  const waiting = useQuery(trpc.acceptance.waiting.queryOptions({ projectId: session.project?.id ?? '' }, { enabled: !!session.project && role === 'client_rep' }));
+  const dates = useDatesView();
+  // Opening Today as a manager prepares the contract's work (a payment request for an accepted delivery), whether or not "Show more" is open.
+  usePrepareOnOpen();
+  const prompts = usePeoplePrompts();
+  const decisions = useDecisionRows(prompts);
   const nav = useNav();
+  const [more, setMore] = useShowMore();
+  const [peopleSheet, setPeopleSheet] = useState(false);
+  const [seekPeople, setSeekPeople] = useState(false);
   const pending = session.me.pending;
   const now = new Date();
   const firstName = session.me.user.name.split(/\s+/)[0] ?? session.me.user.name;
@@ -194,6 +215,44 @@ export default function Today() {
     name: firstName,
   });
   const phone = t.layout === 'phone';
+
+  // What the Today ring counts, by role (docs/spaces-and-registers.md section 4); null while it loads, or for a role with nothing counted.
+  const guestData = guestHome.query.data;
+  const items = managing
+    ? decisions.loading || decisions.failed
+      ? null
+      : decisions.rows.map((r) => `row:${r.key}`)
+    : role === 'team'
+      ? commitments.data
+        ? teamItems(commitments.data)
+        : null
+      : role === 'client_rep' || role === 'vendor_rep'
+        ? guestData && (role === 'vendor_rep' || waiting.data)
+          ? guestItems(guestData, waiting.data ?? [])
+          : null
+        : null;
+  const ringToday = commitments.data?.today ?? guestData?.today ?? project.data?.today ?? '';
+  const ring = useTodayRing(items, ringToday);
+  // A source that failed says so in its own card below, and the sentence is left out rather than count wrongly.
+  const counted = (managing && !decisions.failed) || (role === 'team' && !commitments.isError) || ((role === 'client_rep' || role === 'vendor_rep') && !guestHome.query.isError && !waiting.isError);
+
+  // The people prompts' card brings them into view: in a sheet on a phone, and under "Show more" elsewhere.
+  const openPeople = () => {
+    if (phone || !isWeb) {
+      setPeopleSheet(true);
+      return;
+    }
+    setMore(true);
+    setSeekPeople(true);
+  };
+  useEffect(() => {
+    if (!seekPeople || !more || !isWeb) return;
+    const target = document.getElementById(PEOPLE_ID);
+    if (!target) return;
+    setSeekPeople(false);
+    target.scrollIntoView({ block: 'start', behavior: t.prefs.reduceMotion ? 'auto' : 'smooth' });
+    target.focus({ preventScroll: true });
+  });
 
   if (!session.projectsLoading && !session.project) {
     return (
@@ -339,7 +398,7 @@ export default function Today() {
                   }}
                 >
                   <View style={{ gap: 2 }}>
-                    <Text variant="caption" tone="muted">
+                    <Text variant={phone ? 'footnote' : 'caption'} tone="muted">
                       {t.m.overview.starts}
                     </Text>
                     <Text variant="footnote" weight="600" tabular>
@@ -372,7 +431,7 @@ export default function Today() {
                 </View>
                 {/* "Stage" over "1 of 4": a bare "1/4" reads as the fraction a quarter, in Arabic above all (UX-68). */}
                 <View style={{ alignItems: 'center' }}>
-                  <Text variant="caption" tone="muted">
+                  <Text variant={phone ? 'footnote' : 'caption'} tone="muted">
                     {t.m.overview.ringStage}
                   </Text>
                   <Text variant="headline" weight="700" tabular>
@@ -485,17 +544,116 @@ export default function Today() {
     </Bento>
   );
 
+  // A team member's own commitments at risk, beyond the one the Next step already names, each a card that opens it.
+  const stepTask = action && 'task' in action.target ? action.target.task : null;
+  const me = commitments.data?.myPersonId;
+  const ownAtRisk =
+    p.myRole === 'team' && commitments.data
+      ? commitments.data.commitments
+          .filter((c) => !c.kept && c.reasons.length > 0 && c.taskId !== stepTask && c.owners.some((o) => o.personId === me))
+          .sort(byRisk)
+      : [];
+  const nameOf = new Map((commitments.data?.people ?? []).map((x) => [x.id, x.name]));
+  const ownCards: ActionCard[] = ownAtRisk.map((c) => ({
+    key: c.taskId,
+    title: c.name,
+    detail: reasonText(t.locale, t.m, c, (id) => nameOf.get(id) ?? '') ?? undefined,
+    flag: stuckAs(c) === 'late' ? { word: t.m.visuals.late, tone: 'red' } : { word: t.m.confidence.at_risk, tone: 'amber' },
+    action: { label: t.m.overview.openTask, onPress: () => sheet.open(c.taskId) },
+    onOpen: () => sheet.open(c.taskId),
+    opens: 'button',
+  }));
+
+  // When the sentence already says nothing needs the person, the Next step does not say it again.
+  const showNext = !(!living && ranked.rule === 'nothing' && ring !== null && ring.open === 0);
+  const stepHasButton = showNext && !stepLoading && !!action;
+  const nextCard: ActionCard = {
+    key: 'next',
+    title: step.why,
+    testID: 'next-step',
+    action: action && go ? { label: action.label, onPress: go } : undefined,
+  };
+
+  const next = showNext ? (
+    <View style={{ gap: space[3] }}>
+      {/* As tall as the heading of what follows it, so the two columns start level on a wide screen. */}
+      <View style={{ minHeight: 36, justifyContent: 'center' }}>
+        <Text variant="title2" level={2}>
+          {t.m.overview.nextStep}
+        </Text>
+      </View>
+      {stepLoading ? (
+        <Card padding={space[4]}>
+          <View aria-busy style={{ gap: space[2], paddingVertical: space[2] }}>
+            <Skeleton width="70%" />
+            <Skeleton width="45%" />
+          </View>
+        </Card>
+      ) : (
+        <ActionStack cards={[nextCard]} label={t.m.overview.nextStep} />
+      )}
+    </View>
+  ) : null;
+  // What follows the Next step, by role: what waits for the managers' decision, a team member's own
+  // commitments at risk, or the commitments most at risk for the sponsor, who can already open them in full.
+  const second = manages ? (
+    <DecisionCards decisions={decisions} onPeople={openPeople} primary={!stepHasButton} />
+  ) : ownCards.length > 0 ? (
+    <View style={{ gap: space[3] }}>
+      <View style={{ minHeight: 36, justifyContent: 'center' }}>
+        <Text variant="title2" level={2}>
+          {t.m.todayScreen.yourAtRisk}
+        </Text>
+      </View>
+      <ActionStack cards={ownCards} label={t.m.todayScreen.yourAtRisk} primary={!stepHasButton} />
+    </View>
+  ) : p.myRole === 'sponsor' && (commitments.data || commitments.isError) ? (
+    <AtRisk data={commitments.data} onRetry={() => void commitments.refetch()} />
+  ) : null;
+  // A wide screen shows the Next step and what follows it side by side (docs/design-system.md 8.1).
+  const beside = !phone && !!next && !!second;
+  // Where the project stands, as the header carries it; on a phone it follows the cards, so they are on the first screen.
+  const status = strip ? (
+    <StatusStrip projectId={p.id} finishesOn={p.finishesOn} stage={p.phase} />
+  ) : (
+    <Text variant={phone ? 'body' : 'headline'} weight="400" tone="muted">
+      {roleLine}
+    </Text>
+  );
+
+  // Those who read the plan see the work bar and the milestone track; the managers and team members the people who need them; the managers what is coming.
+  const readsPlan = p.myRole !== null && PLAN_ROLES.includes(p.myRole);
+  const wide = t.layout === 'desktop';
+  const visuals = readsPlan ? (
+    <View style={{ gap: space[4] }}>
+      {wide ? (
+        <View style={{ flexDirection: 'row', gap: space[4], alignItems: 'stretch' }}>
+          <WorkCard grow />
+          {manages || p.myRole === 'team' ? <PeopleCard prompts={prompts.list} grow /> : null}
+        </View>
+      ) : (
+        <WorkCard />
+      )}
+      <TrackCard />
+      {!wide && (manages || p.myRole === 'team') ? <PeopleCard prompts={prompts.list} /> : null}
+      {manages ? <NextCard dates={dates.data} briefs={briefs.data} /> : null}
+    </View>
+  ) : null;
+
+  // The rest of each role's Overview, under "Show more"; observers and people with no project role have the project at a glance alone, so it shows at once.
+  const rest = manages ? <ManagerMore glance={glance} prompts={prompts} /> : p.myRole !== null && p.myRole !== 'observer' ? glance : null;
+
   return (
     <View style={{ gap: space[5] }}>
       <Reveal order={0}>
-        <View style={{ gap: space[2], marginBottom: space[3] }}>
+        <View style={{ gap: space[3], marginBottom: space[1] }}>
           {/* On a phone the screen is titled as its tab is, with no eyebrow and no greeting, as an iOS screen is. */}
           {phone ? (
             <Text variant="largeTitle" level={1}>
               {t.m.nav.spaces.today}
             </Text>
           ) : (
-            <>
+            <View style={{ gap: space[2] }}>
               <Text
                 variant="caption"
                 weight="600"
@@ -508,15 +666,40 @@ export default function Today() {
               <Text variant="display" display autoDirection>
                 {greeting}
               </Text>
-            </>
+            </View>
           )}
-          {strip ? (
-            <StatusStrip projectId={p.id} finishesOn={p.finishesOn} stage={p.phase} />
-          ) : (
-            <Text variant={phone ? 'body' : 'headline'} weight="400" tone="muted">
-              {roleLine}
-            </Text>
-          )}
+          {/* The answer: how many things need the person today, with the ring of how many are handled. */}
+          {/* The answer, as the screen's main visual on its card: the Today ring, large, with how many things need the person beside it, or under it on a phone. */}
+          {counted ? (
+            ring ? (
+              <Card padding={phone ? space[5] : space[6]}>
+                <View
+                  style={{
+                    flexDirection: phone ? 'column' : 'row',
+                    alignItems: 'center',
+                    gap: phone ? space[3] : space[6],
+                  }}
+                >
+                  {ring.total > 0 ? (
+                    <View style={{ alignItems: 'center' }}>
+                      <TodayRing handled={ring.handled} total={ring.total} size={HERO_RING} />
+                    </View>
+                  ) : null}
+                  <Text variant="title2" level={2} align={phone ? 'center' : 'auto'} style={{ flexShrink: 1 }} testID="today-sentence">
+                    {todaySentence(t.m, t.locale, ring.open)}
+                  </Text>
+                </View>
+              </Card>
+            ) : (
+              <Card padding={phone ? space[5] : space[6]}>
+                <View aria-busy style={{ flexDirection: phone ? 'column' : 'row', alignItems: 'center', gap: phone ? space[3] : space[6] }}>
+                  <Skeleton width={HERO_RING} height={HERO_RING} round={HERO_RING / 2} />
+                  <Skeleton width="50%" height={22} />
+                </View>
+              </Card>
+            )
+          ) : null}
+          {phone && strip ? null : status}
         </View>
       </Reveal>
 
@@ -539,78 +722,48 @@ export default function Today() {
         </Reveal>
       ) : null}
 
-      <Reveal order={2}>
-        <Card tone="spotlight" padding={phone ? space[5] : space[8]}>
-          <View
-            style={{
-              flexDirection: phone ? 'column' : 'row',
-              alignItems: phone ? 'stretch' : 'center',
-              gap: space[5],
-            }}
-          >
-            <View style={{ flex: phone ? undefined : 1, gap: space[2] }}>
-              <Text
-                variant="caption"
-                weight="600"
-                tone="onButtonMuted"
-                level={2}
-                style={t.locale === 'en' ? { textTransform: 'uppercase', letterSpacing: 0.9 } : undefined}
-              >
-                {t.m.overview.nextStep}
-              </Text>
-              {stepLoading ? (
-                <View aria-busy style={{ gap: space[2], paddingVertical: space[2] }}>
-                  <Skeleton width="70%" />
-                  <Skeleton width="45%" />
-                </View>
-              ) : (
-                <Text variant={phone ? 'title2' : 'title1'} tone="onButton" display testID="next-step">
-                  {step.why}
-                </Text>
-              )}
-            </View>
-            {/* When nothing needs the person, the card says so and offers nothing to press. */}
-            {action && go && !stepLoading ? (
-              <Button label={action.label} variant="inverse" size="large" icon={ArrowRightIcon} iconEnd iconDirectional onPress={go} block={phone} />
-            ) : null}
+      {beside ? (
+        <View style={{ flexDirection: 'row', gap: space[4], alignItems: 'flex-start' }}>
+          <View style={{ flex: 1, minWidth: 0 }}>{next}</View>
+          <View style={{ flex: 1, minWidth: 0 }}>{second}</View>
+        </View>
+      ) : (
+        <>
+          {next}
+          {second}
+        </>
+      )}
+
+      {/* Moving unfinished work is a suggestion about the plan, not today's most important step, so it follows the cards. */}
+      {manages ? <MoveUnfinishedPrompt projectId={p.id} today={today} /> : null}
+
+      {phone && strip ? status : null}
+
+      {p.myRole === 'client_rep' ? <WaitingForAnswer /> : null}
+
+      {guest ? <GuestSections home={guestHome} /> : null}
+
+      {visuals}
+
+      {rest ? (
+        <View style={{ gap: space[5] }}>
+          <View style={{ alignItems: 'center' }}>
+            <Button
+              label={more ? t.m.todayScreen.showLess : t.m.todayScreen.showMore}
+              variant="quiet"
+              icon={more ? CaretUpIcon : CaretDownIcon}
+              iconEnd
+              aria-expanded={more}
+              onPress={() => setMore(!more)}
+            />
           </View>
-        </Card>
-      </Reveal>
+          {more ? rest : null}
+        </View>
+      ) : (
+        glance
+      )}
 
-      {manages ? (
-        <Reveal order={3}>
-          <MoveUnfinishedPrompt projectId={p.id} today={today} />
-        </Reveal>
-      ) : null}
-
-      {/* Phase 3b puts the sponsor's and team member's "For you" here, right after the Next step. */}
-
-      {manages ? (
-        <Reveal order={3}>
-          <TodaySections glance={glance} />
-        </Reveal>
-      ) : null}
-
-      {/* The sponsor reads the commitments most at risk, which they can already open in full on Commitments. */}
-      {p.myRole === 'sponsor' && (commitments.data || commitments.isError) ? (
-        <Reveal order={3}>
-          <AtRisk data={commitments.data} onRetry={() => void commitments.refetch()} />
-        </Reveal>
-      ) : null}
-
-      {p.myRole === 'client_rep' ? (
-        <Reveal order={3}>
-          <WaitingForAnswer />
-        </Reveal>
-      ) : null}
-
-      {guest ? (
-        <Reveal order={3}>
-          <GuestSections home={guestHome} />
-        </Reveal>
-      ) : null}
-
-      {manages ? null : glance}
+      {manages ? <PeoplePromptsSheet open={peopleSheet} onClose={() => setPeopleSheet(false)} prompts={prompts} /> : null}
     </View>
   );
 }

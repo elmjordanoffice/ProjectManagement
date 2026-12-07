@@ -21,9 +21,13 @@ export interface ActionCard {
   flag?: { word: string; tone: 'red' | 'amber' };
   /** An avatar or a stone before the words. */
   leading?: ReactNode;
-  action: { label: string; onPress: () => void };
+  /** The card's one button; a card that says nothing needs the person has none. */
+  action?: { label: string; onPress: () => void };
   /** Opens what the card is about. */
   onOpen?: () => void;
+  /** How the card's words are announced when they open something: a link to a page, or a button that acts on this screen. */
+  opens?: 'link' | 'button';
+  testID?: string;
 }
 
 /** The edges of the cards still in the stack, under the last one shown. Decorative: the button below counts them. */
@@ -52,14 +56,16 @@ function Edges({ count }: { count: number }) {
 }
 
 function ActionCardView({ card, primary }: { card: ActionCard; primary: boolean }) {
+  const t = useTheme();
   const words = (
     <View style={{ flex: 1, gap: space[1] }}>
       {card.eyebrow ? (
-        <Text variant="caption" tone="muted">
+        // On a phone no word is smaller than 13 points.
+        <Text variant={t.layout === 'phone' ? 'footnote' : 'caption'} tone="muted">
           {card.eyebrow}
         </Text>
       ) : null}
-      <Text variant="headline" autoDirection>
+      <Text variant="headline" autoDirection testID={card.testID}>
         {card.title}
       </Text>
       {card.detail ? (
@@ -76,20 +82,24 @@ function ActionCardView({ card, primary }: { card: ActionCard; primary: boolean 
         <View style={{ flexDirection: 'row', gap: space[3], alignItems: 'flex-start' }}>
           {card.leading}
           {card.onOpen ? (
-            <Press role="link" onPress={card.onOpen} style={{ flex: 1, borderRadius: radius.s }}>
+            <Press role={card.opens ?? 'link'} onPress={card.onOpen} style={{ flex: 1, borderRadius: radius.s }}>
               {words}
             </Press>
           ) : (
             words
           )}
         </View>
-        <Button label={card.action.label} variant={primary ? 'primary' : 'secondary'} onPress={card.action.onPress} />
+        {card.action ? <Button label={card.action.label} variant={primary ? 'primary' : 'secondary'} onPress={card.action.onPress} /> : null}
       </View>
     </Card>
   );
 }
 
-export function ActionStack({ cards, label, max = 3 }: { cards: readonly ActionCard[]; label: string; max?: number }) {
+/**
+ * `primary`: whether the first card's button is the screen's one main action, in orange; a stack
+ * under another that already holds it gives every card a quiet button.
+ */
+export function ActionStack({ cards, label, max = 3, primary = true }: { cards: readonly ActionCard[]; label: string; max?: number; primary?: boolean }) {
   const t = useTheme();
   const [open, setOpen] = useState(false);
   const { shown, hidden } = stackWindow(cards, max, open);
@@ -100,7 +110,7 @@ export function ActionStack({ cards, label, max = 3 }: { cards: readonly ActionC
         {shown.map((card, i) => (
           <Reveal key={card.key} order={i}>
             <View role="listitem">
-              <ActionCardView card={card} primary={i === 0} />
+              <ActionCardView card={card} primary={primary && i === 0} />
               {i === shown.length - 1 && hidden > 0 ? <Edges count={hidden} /> : null}
             </View>
           </Reveal>

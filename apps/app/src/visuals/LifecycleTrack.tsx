@@ -5,14 +5,14 @@
  * only. Across on tablet and desktop, down on a phone. The current stage's marker slides along the
  * path from the stage the person last saw.
  */
-import { useEffect } from 'react';
+import { useEffect, useId } from 'react';
 import { View } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedProps, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, Line, Rect } from 'react-native-svg';
 import { layoutLifecycle, MARK, rowHeight, STROKE, type Dir, type LifecycleStage } from '@almodeer/charts';
 import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { Press, Text } from '../ui';
+import { Description, Press, Text, domProps } from '../ui';
 import { Frame, LTR, ltrStyle, Place } from './Frame';
 import { MarkTargets, useRoving } from './Marks';
 import { lifecycleTitle, stageWords } from './names';
@@ -26,6 +26,15 @@ const MARKER = 8;
 const ROOM = MARKER + 8;
 /** The current stage breathes with a soft halo (docs/design-system.md section 7). */
 const BREATH_MS = 2400;
+
+/** A continuing activity beneath some stages, by index: its name, and how it is read out and shown where it is a button. */
+export interface Band {
+  from: number;
+  to: number;
+  name: string;
+  /** Its name with what it counts, such as its readiness; the name alone by default. */
+  label?: string;
+}
 
 export interface LifecycleStageInput {
   key: string;
@@ -80,6 +89,15 @@ function Marker({ stage, cx, cy }: { stage: LifecycleStage; cx: number; cy: numb
   return <Circle cx={cx} cy={cy} r={MARKER} fill={stage.state === 'done' ? t.c.ink : t.c.fill} />;
 }
 
+/** Which stage, or the band, a page shows beneath the track; undefined where the track chooses nothing. */
+type Choice = number | 'band' | undefined;
+
+/** The outline round what is chosen: the selected mark's 2 px in the blue of the selection (docs/design-system.md 14.2). */
+function ChosenOutline({ x, y, width, height }: { x: number; y: number; width: number | `${number}%`; height: number }) {
+  const t = useTheme();
+  return <View aria-hidden pointerEvents="none" style={{ position: 'absolute', start: x, top: y, width, height, borderRadius: radius.s, borderWidth: STROKE.selected, borderColor: t.c.link }} />;
+}
+
 function Across({
   stages,
   current,
@@ -87,22 +105,29 @@ function Across({
   band,
   width,
   dir,
+  chosen,
   onStagePress,
+  onBandPress,
 }: {
   stages: readonly LifecycleStageInput[];
   current: number;
   lastSeen?: number | null;
-  band?: { from: number; to: number; name: string } | null;
+  band?: Band | null;
   width: number;
   dir: Dir;
+  chosen: Choice;
   onStagePress?: (index: number) => void;
+  onBandPress?: () => void;
 }) {
   const t = useTheme();
   const cap = t.text('caption').lineHeight;
   const names = t.text('footnote').lineHeight + (stages.some((s) => s.readiness) ? cap : 0);
   const bandHeight = cap + space[2];
+  // Where a stage can be chosen, its names sit a little lower, so the outline round the chosen one clears the markers.
+  const pad = chosen === undefined ? 0 : space[1];
+  const labelTop = ROOM + MARKER + MARK.labelGap + pad;
   // Names clear the markers: the slot under the path holds the marker's lower half, a gap and the names.
-  const layout = layoutLifecycle({ count: stages.length, current, width, drawing: 'across', band, slotHeight: MARKER + names, bandHeight, dir });
+  const layout = layoutLifecycle({ count: stages.length, current, width, drawing: 'across', band, slotHeight: MARKER + names + pad, bandHeight, dir });
   const before = layoutLifecycle({ count: stages.length, current: lastSeen ?? current, width, drawing: 'across', dir });
   const xOf = (l: typeof layout, index: number) => l.stages[Math.min(Math.max(index, 0), l.stages.length - 1)]?.x ?? 0;
   const values = useMarkValues([xOf(layout, current)], lastSeen == null ? null : [xOf(before, lastSeen)]);
@@ -132,7 +157,7 @@ function Across({
                 key={stage.key}
                 accessible={!onStagePress}
                 aria-label={onStagePress ? undefined : stageWords({ m: t.m, locale: t.locale }, { name: stage.name, state: s.state, readiness: stage.readiness })}
-                style={{ position: 'absolute', start: s.slot.x, width: s.slot.width, top: ROOM + MARKER + MARK.labelGap, paddingHorizontal: space[1] }}
+                style={{ position: 'absolute', start: s.slot.x, width: s.slot.width, top: labelTop, paddingHorizontal: space[1] }}
               >
                 <Text variant="footnote" weight={s.state === 'current' ? '600' : '500'} tone={s.state === 'ahead' ? 'muted' : 'primary'} align="center">
                   {stage.name}
@@ -154,20 +179,42 @@ function Across({
           ) : null}
         </View>
       </CrossFade>
+      {/* The current stage carries its own outline and halo, so only another chosen stage is outlined, round its names. */}
+      {typeof chosen === 'number' && chosen !== current && layout.stages[chosen] ? (
+        <ChosenOutline x={layout.stages[chosen]!.slot.x} y={ROOM + MARKER + 2} width={layout.stages[chosen]!.slot.width} height={labelTop - (ROOM + MARKER + 2) + names + pad} />
+      ) : null}
+      {chosen === 'band' && layout.band ? <ChosenOutline x={layout.band.x - space[1]} y={offset + layout.band.y - space[1]} width={layout.band.width + space[2]} height={layout.band.height + space[2]} /> : null}
       {onStagePress ? (
         <MarkTargets
-          marks={layout.stages.map((s) => {
-            const stage = stages[s.index]!;
-            return {
-              key: stage.key,
-              label: stageWords({ m: t.m, locale: t.locale }, { name: stage.name, state: s.state, readiness: stage.readiness }),
-              x: s.slot.x,
-              y: 0,
-              width: s.slot.width,
-              height: ROOM + MARKER + MARK.labelGap + names,
-              onPress: () => onStagePress(s.index),
-            };
-          })}
+          marks={[
+            ...layout.stages.map((s) => {
+              const stage = stages[s.index]!;
+              return {
+                key: stage.key,
+                label: stageWords({ m: t.m, locale: t.locale }, { name: stage.name, state: s.state, readiness: stage.readiness }),
+                x: s.slot.x,
+                y: 0,
+                width: s.slot.width,
+                height: labelTop + names,
+                onPress: () => onStagePress(s.index),
+                pressed: chosen === undefined ? undefined : chosen === s.index,
+              };
+            }),
+            ...(onBandPress && layout.band && band
+              ? [
+                  {
+                    key: 'band',
+                    label: band.label ?? band.name,
+                    x: layout.band.x,
+                    y: offset + layout.band.y,
+                    width: layout.band.width,
+                    height: layout.band.height,
+                    onPress: onBandPress,
+                    pressed: chosen === undefined ? undefined : chosen === 'band',
+                  },
+                ]
+              : []),
+          ]}
         />
       ) : null}
     </View>
@@ -180,16 +227,21 @@ function Down({
   lastSeen,
   band,
   dir,
+  chosen,
   onStagePress,
+  onBandPress,
 }: {
   stages: readonly LifecycleStageInput[];
   current: number;
   lastSeen?: number | null;
-  band?: { from: number; to: number; name: string } | null;
+  band?: Band | null;
   dir: Dir;
+  chosen: Choice;
   onStagePress?: (index: number) => void;
+  onBandPress?: () => void;
 }) {
   const t = useTheme();
+  const describedBy = useId();
   const row = rowHeight(t.touch) + space[2];
   const column = 2 * ROOM + (band ? MARK.path + MARK.labelLine : 0);
   const layout = layoutLifecycle({ count: stages.length, current, width: column, drawing: 'down', band, slotHeight: row, bandHeight: MARK.path, lane: 2 * ROOM, dir });
@@ -227,15 +279,27 @@ function Down({
                   {stage.name}
                 </Text>
                 {stage.readiness ? (
-                  <Text variant="caption" tone="muted" tabular>
+                  <Text variant="footnote" tone="muted" tabular>
                     {stage.readiness}
                   </Text>
                 ) : null}
               </View>
             );
             return onStagePress ? (
-              <Press key={stage.key} {...roving(s.index)} role="button" aria-label={words} onPress={() => onStagePress(s.index)} ring="inner" style={{ borderRadius: radius.s }}>
+              <Press
+                key={stage.key}
+                {...roving(s.index)}
+                role="button"
+                // Named by its words on screen, as people see them (WCAG 2.5.3), with its state read after them.
+                {...domProps({ 'aria-describedby': `${describedBy}-${s.index}` })}
+                aria-pressed={chosen === undefined ? undefined : chosen === s.index}
+                onPress={() => onStagePress(s.index)}
+                ring="inner"
+                style={{ borderRadius: radius.s }}
+              >
                 {body}
+                <Description id={`${describedBy}-${s.index}`}>{words}</Description>
+                {chosen === s.index && s.index !== current ? <ChosenOutline x={0} y={0} width="100%" height={row} /> : null}
               </Press>
             ) : (
               <View key={stage.key} accessible aria-label={words}>
@@ -245,10 +309,24 @@ function Down({
           })}
         </View>
       </View>
-      {band ? (
+      {band && onBandPress ? (
+        <Press
+          role="button"
+          aria-label={band.label ?? band.name}
+          aria-pressed={chosen === undefined ? undefined : chosen === 'band'}
+          onPress={onBandPress}
+          ring="inner"
+          style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: 44, paddingHorizontal: space[2], borderRadius: radius.s, borderWidth: STROKE.selected, borderColor: chosen === 'band' ? t.c.link : 'transparent' }}
+        >
+          <View aria-hidden style={{ width: MARK.path, height: t.text('footnote').lineHeight, borderRadius: radius.xs, backgroundColor: t.c.fill }} />
+          <Text variant="footnote" tone="muted">
+            {band.label ?? band.name}
+          </Text>
+        </Press>
+      ) : band ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-          <View aria-hidden style={{ width: MARK.path, height: t.text('caption').lineHeight, borderRadius: radius.xs, backgroundColor: t.c.fill }} />
-          <Text variant="caption" tone="muted">
+          <View aria-hidden style={{ width: MARK.path, height: t.text('footnote').lineHeight, borderRadius: radius.xs, backgroundColor: t.c.fill }} />
+          <Text variant="footnote" tone="muted">
             {band.name}
           </Text>
         </View>
@@ -263,7 +341,9 @@ export function LifecycleTrack({
   lastSeen,
   band,
   title,
+  chosen,
   onStagePress,
+  onBandPress,
 }: {
   stages: readonly LifecycleStageInput[];
   /** The current stage's index, from 0. */
@@ -271,10 +351,14 @@ export function LifecycleTrack({
   /** The stage the person last saw; the marker slides from there. */
   lastSeen?: number | null;
   /** The stages a continuing activity runs beneath, by index, with its name (Keeping on course). */
-  band?: { from: number; to: number; name: string } | null;
+  band?: Band | null;
   /** The visual's title; by default "Stage {i} of {n}, with {next} next." */
   title?: string;
+  /** Where the page shows something chosen from the track beneath it (a stage's readiness): which stage, or the band. */
+  chosen?: number | 'band';
   onStagePress?: (index: number) => void;
+  /** Makes the band a button too, for what runs alongside the stages. */
+  onBandPress?: () => void;
 }) {
   const t = useTheme();
   if (stages.length === 0) return null;
@@ -284,9 +368,19 @@ export function LifecycleTrack({
     <Frame name={name} group>
       {(f) =>
         f.drawing === 'phone' ? (
-          <Down stages={stages} current={current} lastSeen={lastSeen} band={band} dir={f.dir} onStagePress={onStagePress} />
+          <Down stages={stages} current={current} lastSeen={lastSeen} band={band} dir={f.dir} chosen={chosen} onStagePress={onStagePress} onBandPress={onBandPress} />
         ) : (
-          <Across stages={stages} current={current} lastSeen={lastSeen} band={band} width={f.width} dir={f.dir} onStagePress={onStagePress} />
+          <Across
+            stages={stages}
+            current={current}
+            lastSeen={lastSeen}
+            band={band}
+            width={f.width}
+            dir={f.dir}
+            chosen={chosen}
+            onStagePress={onStagePress}
+            onBandPress={onBandPress}
+          />
         )
       }
     </Frame>

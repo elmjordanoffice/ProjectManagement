@@ -43,6 +43,7 @@ export function TodayRing({
   total,
   lastSeen,
   drawing,
+  size: ownSize,
   onPress,
 }: {
   handled: number;
@@ -51,17 +52,20 @@ export function TodayRing({
   lastSeen?: number | null;
   /** Phone 64 beside the sentence, tablet 80, desktop 96; by default the screen's. */
   drawing?: Drawing;
+  /** A size of its own, where the ring is the screen's main visual rather than a mark beside a sentence. */
+  size?: number;
   /** Opens Today's list. */
   onPress?: () => void;
 }) {
   const t = useTheme();
   const labelWidth = useLabelWidth();
-  const size = SIZES.todayRing[drawing ?? t.layout];
+  const size = ownSize ?? SIZES.todayRing[drawing ?? t.layout];
   const ring = layoutRing({ total, filled: handled, size, dir: t.dir });
   const values = useMarkValues([Math.min(handled, total)], lastSeen == null ? null : [Math.min(lastSeen, total)]);
   if (ring.kind === 'none') return null;
   const words = todayRingWords({ m: t.m, locale: t.locale }, handled, total);
-  const style = size >= 96 ? 'headline' : 'footnote';
+  // A ring that leads its screen carries its count at the size of a title.
+  const style = size >= 128 ? 'title2' : size >= 96 ? 'headline' : 'footnote';
   // The value moves beside the ring, on the end side, when it no longer fits inside at the person's text size.
   const inside = labelWidth(words.value, style) <= size - 2 * ring.stroke - MARK.labelLine;
   const value = (

@@ -65,15 +65,19 @@ export function milestoneSummary(w: Words, done: number, total: number, next?: {
   return next ? `${count} ${interpolate(v.next, next)}` : count;
 }
 
-/** A person's name with their planned week, and a word when the week is full or over. */
+/**
+ * A person's name with their planned week, and a word when the week is full or over. What the
+ * visual shows under the avatar (the name, that word and why they need the reader) comes first and
+ * in that order, so the name read out contains the words on screen (WCAG 2.5.3); the week follows.
+ */
 export function personWords(w: Words, person: { name: string; assigned?: number | null; capacity?: number | null; reason?: string | null }): { load: string | null; word: string | null; name: string } {
   const v = w.m.visuals.people;
   const known = person.assigned != null && person.capacity != null;
   const ring = known ? workloadRing(person.assigned!, person.capacity!) : null;
   const load = !known ? null : ring!.state === 'none' ? v.noLoad : pluralise(w.locale, w.m.tasks.capacity, person.assigned!, { capacity: n(w, person.capacity!) });
   const word = ring?.state === 'over' ? w.m.tasks.over : ring?.state === 'full' ? w.m.tasks.full : null;
-  const base = load ? (word ? interpolate(v.nameWord, { name: person.name, load, word }) : interpolate(v.name, { name: person.name, load })) : person.name;
-  return { load, word, name: person.reason ? interpolate(w.m.visuals.withWord, { text: base, word: person.reason }) : base };
+  const shown = [word, person.reason].reduce<string>((text, extra) => (extra ? interpolate(w.m.visuals.withWord, { text, word: extra }) : text), person.name);
+  return { load, word, name: load ? interpolate(v.name, { name: shown, load }) : shown };
 }
 
 export function chainItemName(w: Words, item: { name: string; owner: string; date?: string | null; late?: boolean }): string {

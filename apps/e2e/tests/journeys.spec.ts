@@ -85,7 +85,10 @@ test('switches language and appearance in Settings, and remembers both on the ac
 test('shows the stages: current stage, the monitoring band and what should be ready', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/stages');
   await expect(heading(page, 'Stages')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Starting up Now/ })).toHaveAttribute('aria-pressed', 'true');
+  // The lifecycle track, titled with where the project is, has each stage's readiness beside it, and its stages open their own lists.
+  await expect(page.getByRole('heading', { name: 'Stage 1 of 4, with Planning next.' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Stage 1 of 4, with Planning next.' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Starting up: Now, \d+ of \d+ ready$/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('The contract read and understood')).toBeVisible();
   // Almodeer's own note on how the list is checked is not Deputy speaking, so it carries no orange mark (UX-66).
   const note = page.getByText(/^Almodeer checks the first two stages/).locator('..');
@@ -95,7 +98,8 @@ test('shows the stages: current stage, the monitoring band and what should be re
   await page.getByRole('button', { name: 'Open the documents' }).first().click();
   await expect(heading(page, 'Documents')).toBeVisible();
   await page.goBack();
-  await page.getByRole('button', { name: /Planning Ahead/ }).click();
+  await page.getByRole('button', { name: /^Planning: Ahead/ }).click();
+  await expect(page.getByRole('button', { name: /^Planning: Ahead/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('Acceptance criteria for every deliverable')).toBeVisible();
   await page.getByRole('button', { name: /^Keeping on course/ }).click();
   await expect(page.getByText('Early warning on slipping commitments')).toBeVisible();
@@ -105,9 +109,11 @@ test('a client or vendor representative sees the stage strip alone, never the pr
   for (const who of [USERS.salma, USERS.rami]) {
     await signInAs(page, who.email, '/stages');
     await expect(heading(page, 'Stages')).toBeVisible();
-    await expect(page.getByText('Where the project stands: its four stages, and the one it is in now.')).toBeVisible();
+    // The lifecycle track says where the project is, with no readiness beside the stages.
+    await expect(page.getByRole('heading', { name: 'Stage 1 of 4, with Planning next.' })).toBeVisible();
     await expect(page.getByText('Starting up').first()).toBeVisible();
-    await expect(page.getByText('Now', { exact: true })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Stage 1 of 4, with Planning next.' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Stage 1 of 4, with Planning next.' }).getByLabel('Starting up: Now', { exact: true })).toBeVisible();
     // No checklist, no heading for it, and the stages are not buttons that would only change it.
     await expect(page.getByText('What a strong project manager has ready')).toHaveCount(0);
     await expect(page.getByText('The contract read and understood')).toHaveCount(0);

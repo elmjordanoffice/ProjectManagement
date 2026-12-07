@@ -2,9 +2,11 @@
  * The milestone track (docs/design-system.md section 14.4, the timeline's milestones): done
  * milestones, the one now and those upcoming on one time axis with today and the contract date.
  * Across on tablet and desktop, with labels in up to four rows so none overlaps; down on a phone,
- * one row per milestone, with today as a line between rows. The marker of the milestone now slides
- * along the track to its place, and today's line from the day the person last looked.
+ * one row per milestone, with today as a line between rows and no word below the phone's 13 points.
+ * The marker of the milestone now slides along the track to its place, and today's line from the
+ * day the person last looked.
  */
+import { useId } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedProps, type SharedValue } from 'react-native-reanimated';
 import Svg, { Line, Polygon } from 'react-native-svg';
@@ -25,7 +27,7 @@ import {
 } from '@almodeer/charts';
 import { space } from '@almodeer/tokens';
 import { useTheme, type Theme } from '../theme/ThemeProvider';
-import { Press, Text } from '../ui';
+import { Description, Press, Text, domProps } from '../ui';
 import { Frame, LTR, ltrStyle, Place, useLabelWidth } from './Frame';
 import { MarkTargets, useRoving } from './Marks';
 import { milestoneName, milestoneSummary } from './names';
@@ -227,6 +229,7 @@ function Down({
   onMilestonePress?: (id: string) => void;
 }) {
   const t = useTheme();
+  const describedBy = useId();
   const row = rowHeight(t.touch);
   const list = layoutMilestoneList({ milestones, today, contractDate, rowHeight: row });
   const byId = new Map(milestones.map((m) => [m.id, m]));
@@ -258,7 +261,7 @@ function Down({
           return (
             <View key="contract" style={{ flexDirection: 'row', alignItems: 'center', height: row, gap: space[2] }}>
               {cell(r, i)}
-              <Text variant="caption" tone="muted" style={{ flex: 1 }}>
+              <Text variant="footnote" tone="muted" style={{ flex: 1 }}>
                 {contractWords(t, r.date, contractClause)}
               </Text>
             </View>
@@ -277,11 +280,11 @@ function Down({
                 {source.name}
               </Text>
               <View style={{ flexDirection: 'row', gap: space[1] }}>
-                <Text variant="caption" tone="muted" tabular>
+                <Text variant="footnote" tone="muted" tabular>
                   {when}
                 </Text>
                 {late ? (
-                  <Text variant="caption" tone="danger">
+                  <Text variant="footnote" tone="danger">
                     {t.m.visuals.late}
                   </Text>
                 ) : null}
@@ -291,8 +294,10 @@ function Down({
         );
         const label = milestoneName({ m: t.m, locale: t.locale }, { name: source.name, date: formatDate(t.locale, source.date, 'medium'), state: r.state, late: r.late });
         return onMilestonePress ? (
-          <Press key={r.id} {...roving(order.get(r.id)!)} role="button" aria-label={label} onPress={() => onMilestonePress(r.id)} ring="inner">
+          // Named by its words on screen, as people see them (WCAG 2.5.3), with its state read after them.
+          <Press key={r.id} {...roving(order.get(r.id)!)} role="button" {...domProps({ 'aria-describedby': `${describedBy}-${r.id}` })} onPress={() => onMilestonePress(r.id)} ring="inner">
             {body}
+            <Description id={`${describedBy}-${r.id}`}>{label}</Description>
           </Press>
         ) : (
           <View key={r.id}>{body}</View>
@@ -300,8 +305,8 @@ function Down({
       })}
       {list.todayY !== null ? (
         <View aria-hidden pointerEvents="none" style={{ position: 'absolute', start: 0, end: 0, top: list.todayY - STROKE.today / 2, height: STROKE.today, backgroundColor: t.c.link }}>
-          <View style={{ position: 'absolute', end: 0, top: -t.text('caption').lineHeight / 2, paddingHorizontal: space[1], backgroundColor: t.c.card }}>
-            <Text variant="caption" tone="link">
+          <View style={{ position: 'absolute', end: 0, top: -t.text('footnote').lineHeight / 2, paddingHorizontal: space[1], backgroundColor: t.c.card }}>
+            <Text variant="footnote" tone="link">
               {t.m.visuals.today}
             </Text>
           </View>

@@ -1,6 +1,6 @@
 import { inflateRawSync } from 'node:zlib';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
 export const USERS = {
   faris: { email: 'faris@sarab.example', name: 'Faris Nasser' },
@@ -40,6 +40,34 @@ export async function expectAccessible(page: Page): Promise<void> {
   const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   const serious = result.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(' | ')}`)).toEqual([]);
+}
+
+/**
+ * Opens "Show more" on Today, where the rest of each role's Overview waits under the cards and the
+ * visuals (docs/design-system.md 8.1). It stays open for that person, so it is opened only when shut.
+ */
+export async function showMore(page: Page, words: { more: string; less: string } = { more: 'Show more', less: 'Show less' }): Promise<void> {
+  const less = page.getByRole('button', { name: words.less, exact: true });
+  const more = page.getByRole('button', { name: words.more, exact: true });
+  await expect(less.or(more)).toBeVisible();
+  if (await more.isVisible()) await more.click();
+  await expect(less).toBeVisible();
+}
+
+/**
+ * Something on one of Today's "Waiting for your decision" cards. The stack shows the first few cards
+ * and holds the rest under "Show {n} more", and a card can arrive after the others (a request composed
+ * on opening), so the stack is opened whenever it holds more, until the card is in view.
+ */
+export async function waitingForDecision(page: Page, pick: (list: Locator) => Locator): Promise<Locator> {
+  const list = page.getByRole('list', { name: 'Waiting for your decision' });
+  const target = pick(list);
+  const more = page.getByRole('button', { name: /^Show \d+ more$/ });
+  await expect(async () => {
+    if (await more.isVisible()) await more.click();
+    await expect(target).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
+  return target;
 }
 
 /** Sets the language and appearance before the app starts, as a returning person would have them. */

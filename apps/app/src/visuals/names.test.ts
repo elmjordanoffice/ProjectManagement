@@ -74,12 +74,14 @@ describe('people', () => {
   it('give their planned week, and a word when it is full or over', () => {
     expect(personWords(EN, { name: 'Layla Haddad', assigned: 3, capacity: 5 })).toEqual({ load: '3 days · 5 free', word: null, name: 'Layla Haddad: 3 days · 5 free' });
     expect(personWords(EN, { name: 'Sami Odeh', assigned: 5, capacity: 5 }).word).toBe('Full');
-    expect(personWords(EN, { name: 'Sami Odeh', assigned: 7, capacity: 5 }).name).toBe('Sami Odeh: 7 days · 5 free · Over capacity');
+    expect(personWords(EN, { name: 'Sami Odeh', assigned: 7, capacity: 5 }).name).toBe('Sami Odeh · Over capacity: 7 days · 5 free');
     expect(personWords(AR, { name: 'Sami Odeh', assigned: 7, capacity: 5 }).word).toBe('فوق الطاقة');
   });
 
   it('add why the person needs the reader, and work without a known week', () => {
     expect(personWords(EN, { name: 'Huda', reason: 'Waits on your answer' }).name).toBe('Huda · Waits on your answer');
+    // The words under the avatar come first, in their order, so the name read out holds what is on screen.
+    expect(personWords(EN, { name: 'Sami Odeh', assigned: 7, capacity: 5, reason: 'Waits on you' }).name).toBe('Sami Odeh · Over capacity · Waits on you: 7 days · 5 free');
     expect(personWords(EN, { name: 'Huda', assigned: 0, capacity: 5 }).load).toBe('No work this week');
   });
 });

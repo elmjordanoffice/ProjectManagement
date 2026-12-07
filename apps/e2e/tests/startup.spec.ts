@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { DEMO, PLAN_KINDS, USERS, confirmFacts, ensureReading, heading, openFromSidebar, setLanguage, settleDocuments, signInAs, trpc } from './helpers';
+import { DEMO, PLAN_KINDS, USERS, confirmFacts, ensureReading, heading, openFromSidebar, setLanguage, settleDocuments, showMore, signInAs, trpc, waitingForDecision } from './helpers';
 
 /**
  * Phase 1b journeys: the demo contract becomes an approved plan set. The project manager drafts the
@@ -178,7 +178,7 @@ test('the project manager drafts the plan set, answers each second opinion and a
 
   // The Overview names the plan with open points and opens it at its second opinion (UX-23).
   await page.goto('/overview');
-  const row = page.getByRole('list', { name: 'Waiting for your decision' }).getByRole('link', { name: /^Charter: 3 review points/ });
+  const row = await waitingForDecision(page, (list) => list.getByRole('link', { name: /^Charter: 3 review points/ }));
   await row.click();
   await expect(page).toHaveURL(/\/plans\/charter\?focus=second-opinion$/);
   await expect(page.getByRole('heading', { level: 2, name: 'Second opinion' })).toBeInViewport();
@@ -246,6 +246,7 @@ test('the project manager drafts the plan set, answers each second opinion and a
 
   // The approved register's top three risks are on the Overview, each with its owner and early sign, opening the register.
   await page.goto('/overview');
+  await showMore(page);
   const top = page.getByTestId('overview-risks').getByRole('list', { name: 'Top risks' }).getByRole('listitem');
   await expect(top).toHaveCount(3);
   await expect(top.first()).toContainText('Early sign: ');
@@ -391,13 +392,14 @@ test('readiness follows the approved plans, the manager marks what Almodeer cann
   await page.reload();
   await expect(page.getByText('Raised in the first email to the client.')).toBeVisible();
 
-  await page.getByRole('button', { name: /Planning Ahead/ }).click();
-  await expect(page.getByText('6 of 6 ready')).toBeVisible();
+  // Each stage on the lifecycle track opens its own list beneath it.
+  await page.getByRole('button', { name: /^Planning: Ahead/ }).click();
+  await expect(page.getByText('Planning: 6 of 6 ready')).toBeVisible();
   await expect(page.getByText('Every deliverable in the approved scope has acceptance criteria.')).toBeVisible();
   await expect(page.getByText('The approved schedule holds time back before acceptance.')).toBeVisible();
 
   // Delivery items wait for the manager's mark, with a note.
-  await page.getByRole('button', { name: /Delivering Ahead/ }).click();
+  await page.getByRole('button', { name: /^Delivering: Ahead/ }).click();
   await page.getByRole('button', { name: 'Actions for Decisions recorded with their reasons' }).click();
   await page.getByRole('menuitem', { name: 'Mark ready' }).click();
   const mark = page.getByRole('dialog', { name: 'Mark as ready' });
@@ -411,11 +413,11 @@ test('readiness follows the approved plans, the manager marks what Almodeer cann
   await expect(page.getByText('Note: Decisions go in the project log with their reasons.')).toHaveCount(0);
 
   // The project manager moves the project on to planning, from the ready stage's own header.
-  await page.getByRole('button', { name: /Starting up Now/ }).click();
+  await page.getByRole('button', { name: /^Starting up: Now/ }).click();
   await page.getByRole('button', { name: 'Move to Planning' }).click();
   await page.getByRole('dialog', { name: 'Move the project to Planning' }).getByRole('button', { name: 'Move to Planning' }).click();
   await expect(page.getByText('The project is now in Planning.')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Planning Now/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Planning: Now/ })).toBeVisible();
 });
 
 test('when readiness doesn’t load, the project manager is told and can try again, not shown the guest checklist', async ({ page }) => {
@@ -442,8 +444,9 @@ test('when readiness doesn’t load, the project manager is told and can try aga
   failing = false;
   await alert.getByRole('button', { name: 'Try again' }).click();
   await expect(alert).toHaveCount(0);
-  // The count reads after the stage's name, and after "is ready." once every item is (UX-25).
-  await expect(page.getByText(/\d+ of \d+ ready$/)).toBeVisible();
+  // The count reads after the stage's name, and after "is ready." once every item is (UX-25); the
+  // lifecycle track above it carries each stage's count on its own.
+  await expect(page.getByText(/^[A-Z][a-z ]+: \d+ of \d+ ready$/)).toBeVisible();
 });
 
 test('the team reads the approved plans without changing them', async ({ page }) => {

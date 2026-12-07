@@ -1,6 +1,7 @@
 /**
- * Today, for the manager and co-manager (docs/commitments.md section 6, docs/living-plans.md 3):
- * what waits for their decision, their own commitments in one line (UX-38), the commitments at risk
+ * Today, for the manager and co-manager (docs/commitments.md section 6, docs/living-plans.md 3;
+ * docs/redesign.md section 3): what waits for their decision as a stack of cards, each with one
+ * button; and, under "Show more", their own commitments in one line (UX-38), the commitments at risk
  * that matter most, the contract dates coming up, the top risks and open contract issues (UX-51),
  * the project at a glance, and what was prepared for them: meeting briefs and, for the project
  * manager alone, people prompts. Opening it as the project manager records any new prompt in their
@@ -8,7 +9,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { byRisk, isAtRisk, MEETING_WITH, type MeetingWith } from '@almodeer/domain';
 import { interpolate, pluralise } from '@almodeer/i18n';
@@ -19,18 +20,19 @@ import { usePlanList } from '../plans/data';
 import { useReadingState } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Avatar, Button, Card, DeputyStone, ErrorState, Icon, ListRow, Sheet, Skeleton, Text, TextField, domProps, isWeb, useToast } from '../ui';
+import { Avatar, Button, Card, DeputyStone, ErrorState, Icon, ListRow, Sheet, Skeleton, Text, TextField, domProps, useToast } from '../ui';
 import { ArrowRightIcon, CalendarBlankIcon, LockSimpleIcon, PlusIcon } from '../ui/icons';
+import { ActionStack, type ActionCard } from '../visuals';
 import { countOf, day, days, taskNames } from '../plan/format';
 import { Chip, useTaskSheet } from '../plan/TaskSheet';
 import { useCalendar, usePlan } from '../plan/data';
 import { DateField, weekStartOf } from '../plan/DatePicker';
 import { ComingUp } from '../living/ComingUp';
-import { useContractDecisions, usePrepareOnOpen } from '../living/data';
+import { useContractDecisions } from '../living/data';
 import { briefTitle } from './briefWords';
 import { CommitmentRow } from './CommitmentsScreen';
 import { useCommitments, type BriefListItem, type CommitmentsData, type PeoplePrompt } from './data';
-import { decisionRows } from './decisions';
+import { decisionRows, type DecisionRow } from './decisions';
 
 const AT_RISK_SHOWN = 5;
 
@@ -45,28 +47,22 @@ function SectionTitle({ title, action }: { title: string; action?: React.ReactNo
   );
 }
 
-/** Where the people prompts start on the page, so the decision row can bring them into view. */
-const PEOPLE_ID = 'people-to-talk-to';
+/** Where the people prompts start on the page, so the decision card can bring them into view. */
+export const PEOPLE_ID = 'people-to-talk-to';
 
 /**
- * `glance` is the project at a glance (the project card and its tiles), placed after the risks and
- * before what was prepared, so where the project stands is on the first screens (UX-12).
+ * The project manager's people prompts. Only the project manager holds them; new ones are recorded
+ * when they open Today, and the list is read once they are, so it is never the one from just before.
  */
-export function TodaySections({ glance }: { glance?: ReactNode }) {
-  const t = useTheme();
+export function usePeoplePrompts() {
   const trpc = useTRPC();
   const client = useTRPCClient();
   const qc = useQueryClient();
   const { project, projectRole } = useSession();
   const pm = projectRole === 'manager';
-  const commitments = useCommitments();
-  const briefs = useQuery(trpc.briefs.list.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project }));
   const asked = useRef<string | null>(null);
   const [refreshedFor, setRefreshedFor] = useState<string | null>(null);
-  // Read once the new prompts are recorded, so the list read is never the one from just before.
   const prompts = useQuery(trpc.people.prompts.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && pm && refreshedFor === project.id }));
-
-  // Only the project manager holds people prompts; new ones are recorded when they open Today.
   useEffect(() => {
     if (!project || !pm || asked.current === project.id) return;
     asked.current = project.id;
@@ -76,150 +72,161 @@ export function TodaySections({ glance }: { glance?: ReactNode }) {
       .catch(() => undefined)
       .finally(() => setRefreshedFor(project.id));
   }, [project, pm, client, qc, trpc]);
-  const promptsLoading = pm && prompts.data === undefined && !prompts.isError;
-  // A source that failed with nothing kept from before says so, rather than reading as empty.
-  const commitmentsFailed = commitments.isError && !commitments.data;
-  const promptsFailed = pm && prompts.isError && !prompts.data;
-
-  usePrepareOnOpen();
-
-  const data = commitments.data;
-  const promptList = prompts.data?.visible ? prompts.data.prompts : [];
-  const [peopleSheet, setPeopleSheet] = useState(false);
-  // On a phone the prompts are far below, so they open in a sheet; elsewhere the page scrolls to them.
-  const openPeople = () => {
-    const target = isWeb && t.layout !== 'phone' ? document.getElementById(PEOPLE_ID) : null;
-    if (!target) {
-      setPeopleSheet(true);
-      return;
-    }
-    target.scrollIntoView({ block: 'start', behavior: t.prefs.reduceMotion ? 'auto' : 'smooth' });
-    target.focus({ preventScroll: true });
+  return {
+    pm,
+    // Gated on the role as well as the server's answer, so nobody else ever sees a list kept from before.
+    list: pm && prompts.data?.visible ? prompts.data.prompts : [],
+    loading: pm && prompts.data === undefined && !prompts.isError,
+    // A source that failed with nothing kept from before says so, rather than reading as empty.
+    failed: pm && prompts.isError && !prompts.data,
+    refetch: () => void prompts.refetch(),
   };
-  const decisions = (
-    <Decisions
-      data={data}
-      promptCount={promptList.length}
-      onPeople={openPeople}
-      pm={pm}
-      loading={commitments.isLoading || promptsLoading}
-      failed={commitmentsFailed || promptsFailed}
-      onRetry={() => {
-        if (commitmentsFailed) void commitments.refetch();
-        if (promptsFailed) void prompts.refetch();
-      }}
-    />
+}
+
+export type PeoplePromptsState = ReturnType<typeof usePeoplePrompts>;
+
+/**
+ * What waits for the manager's decision, row by row, the same rows as the navigation's badge, with
+ * whether every source has loaded and which failed. The Overview counts them on the Today ring.
+ */
+export function useDecisionRows(prompts: PeoplePromptsState) {
+  const t = useTheme();
+  const commitments = useCommitments();
+  const reading = useReadingState();
+  const plans = usePlanList();
+  const contract = useContractDecisions(prompts.pm);
+  const commitmentsFailed = commitments.isError && !commitments.data;
+  // A source that is not asked for (dates and deliveries for a manager only) never counts as failed.
+  const failedSources = [reading, plans, ...contract.queries].filter((q) => q.isError && !q.data);
+  const rows = decisionRows(t.m, t.locale, {
+    counts: reading.data?.counts,
+    plans: plans.data,
+    data: commitments.data,
+    promptCount: prompts.list.length,
+    pm: prompts.pm,
+    contract: contract.counts,
+  });
+  return {
+    rows,
+    loading: commitments.isLoading || prompts.loading || reading.isLoading || plans.isLoading || contract.loading,
+    failed: commitmentsFailed || prompts.failed || failedSources.length > 0,
+    retry: () => {
+      if (commitmentsFailed) void commitments.refetch();
+      if (prompts.failed) prompts.refetch();
+      for (const q of failedSources) void q.refetch();
+    },
+  };
+}
+
+/** Each row's one button, by what the row counts. */
+function actionLabel(m: ReturnType<typeof useTheme>['m'], key: string): string {
+  const a = m.todayScreen.cardActions;
+  if (key.startsWith('second-')) return a.secondOpinion;
+  return (a as Record<string, string>)[key] ?? a.facts;
+}
+
+/**
+ * "Waiting for your decision" as a stack of cards, each row with its one button: a row that opens a
+ * page links to it, one that opens a task (a delivery left unanswered) opens its sheet, and the
+ * people prompts are brought into view on Today itself. `primary`: whether the first card's button
+ * is the screen's main action, when the Next step above it has none.
+ */
+export function DecisionCards({ decisions, onPeople, primary }: { decisions: ReturnType<typeof useDecisionRows>; onPeople: () => void; primary: boolean }) {
+  const t = useTheme();
+  const router = useRouter();
+  const sheet = useTaskSheet();
+  const { rows, loading, failed, retry } = decisions;
+  const open = (r: DecisionRow) => {
+    if (r.opens === 'people') onPeople();
+    else if (r.task) sheet.open(r.task);
+    else if (r.href) router.push(r.href as Href);
+  };
+  const cards: ActionCard[] = rows.map((r) => ({
+    key: r.key,
+    title: r.label,
+    detail: r.hint,
+    action: { label: actionLabel(t.m, r.key), onPress: () => open(r) },
+    onOpen: () => open(r),
+    opens: r.href ? 'link' : 'button',
+  }));
+  return (
+    <View style={{ gap: space[3] }}>
+      <SectionTitle title={t.m.today.decisionsTitle} />
+      {/* "Nothing is waiting" is said only when every source loaded. */}
+      {failed ? (
+        <Card padding={space[2]}>
+          <ErrorState onRetry={retry} />
+        </Card>
+      ) : loading ? (
+        <Card padding={space[4]}>
+          <View style={{ gap: space[3] }} aria-busy>
+            <Skeleton width="40%" />
+            <Skeleton width="60%" />
+          </View>
+        </Card>
+      ) : cards.length === 0 ? (
+        <Text variant="body" tone="muted">
+          {t.m.today.nothingWaiting}
+        </Text>
+      ) : (
+        <ActionStack cards={cards} label={t.m.today.decisionsTitle} primary={primary} />
+      )}
+    </View>
   );
+}
+
+/**
+ * What sits under "Show more" for the manager and co-manager: their own commitments, the
+ * commitments at risk, the contract dates coming up, the risks and issues, the project at a glance,
+ * and what was prepared for them. On a tablet what was prepared and the people prompts sit side by
+ * side (UX-53).
+ */
+export function ManagerMore({ glance, prompts }: { glance?: ReactNode; prompts: PeoplePromptsState }) {
+  const t = useTheme();
+  const trpc = useTRPC();
+  const { project } = useSession();
+  const commitments = useCommitments();
+  const briefs = useQuery(trpc.briefs.list.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project }));
+  const commitmentsFailed = commitments.isError && !commitments.data;
+  const data = commitments.data;
   const prepared = (
     <View style={{ gap: space[3] }}>
       <SectionTitle title={t.m.today.preparedTitle} />
       <Briefs briefs={briefs.data ?? []} failed={briefs.isError && !briefs.data} onRetry={() => void briefs.refetch()} data={data} commitmentsFailed={commitmentsFailed} />
     </View>
   );
-  const people = pm && data && promptList.length > 0 ? <PeoplePrompts prompts={promptList} data={data} /> : null;
-  // A tablet has room for what waits on the manager and what was prepared for them side by side,
-  // so both are in view on opening (UX-53); the people prompts follow, two to a row.
-  const tablet = t.layout === 'tablet';
+  const people = prompts.pm && data && prompts.list.length > 0 ? <PeoplePrompts prompts={prompts.list} data={data} /> : null;
   return (
     <View style={{ gap: space[6] }}>
-      {tablet ? (
-        <View style={{ gap: space[3] }}>
-          <View style={{ flexDirection: 'row', gap: space[4], alignItems: 'flex-start' }}>
-            <View style={{ flex: 1, minWidth: 0 }}>{decisions}</View>
-            <View style={{ flex: 1, minWidth: 0 }}>{prepared}</View>
-          </View>
-          {people}
-        </View>
-      ) : (
-        decisions
-      )}
       {data ? <YourCommitments data={data} /> : null}
       {data || commitmentsFailed ? <AtRisk data={data} /> : null}
       <ComingUp />
       <RisksCard />
       {glance}
-      {tablet ? null : (
+      {t.layout === 'tablet' && people ? (
+        <View style={{ flexDirection: 'row', gap: space[4], alignItems: 'flex-start' }}>
+          <View style={{ flex: 1, minWidth: 0 }}>{prepared}</View>
+          <View style={{ flex: 1, minWidth: 0 }}>{people}</View>
+        </View>
+      ) : (
         <View style={{ gap: space[3] }}>
           {prepared}
           {people}
         </View>
       )}
-      {pm && data ? (
-        <Sheet open={peopleSheet} onClose={() => setPeopleSheet(false)} title={t.m.peoplePrompts.title}>
-          <PeoplePrompts prompts={promptList} data={data} inSheet />
-        </Sheet>
-      ) : null}
     </View>
   );
 }
 
-/** A decision row; one that opens a task, such as a delivery left unanswered, does so when pressed. */
-function Decisions({
-  data,
-  promptCount,
-  onPeople,
-  pm,
-  loading,
-  failed,
-  onRetry,
-}: {
-  data: CommitmentsData | undefined;
-  promptCount: number;
-  /** Brings the people prompts into view. */
-  onPeople: () => void;
-  pm: boolean;
-  loading: boolean;
-  /** Commitments or people prompts did not load. */
-  failed: boolean;
-  onRetry: () => void;
-}) {
+/** The people prompts in a sheet, where a phone opens them from their card. */
+export function PeoplePromptsSheet({ open, onClose, prompts }: { open: boolean; onClose: () => void; prompts: PeoplePromptsState }) {
   const t = useTheme();
-  const sheet = useTaskSheet();
-  const reading = useReadingState();
-  const plans = usePlanList();
-  const contract = useContractDecisions(pm);
-  // A source that is not asked for (dates and deliveries for a manager only) never counts as failed.
-  const failedSources = [reading, plans, ...contract.queries].filter((q) => q.isError && !q.data);
-  const rows = decisionRows(t.m, t.locale, { counts: reading.data?.counts, plans: plans.data, data, promptCount, pm, contract: contract.counts });
-
+  const commitments = useCommitments();
+  if (!prompts.pm || !commitments.data) return null;
   return (
-    <View style={{ gap: space[3] }}>
-      <SectionTitle title={t.m.today.decisionsTitle} />
-      <Card padding={space[2]}>
-        {/* "Nothing is waiting" is said only when every source loaded. */}
-        {failed || failedSources.length > 0 ? (
-          <ErrorState
-            onRetry={() => {
-              if (failed) onRetry();
-              for (const q of failedSources) void q.refetch();
-            }}
-          />
-        ) : loading || reading.isLoading || plans.isLoading || contract.loading ? (
-          <View style={{ gap: space[3], padding: space[3] }} aria-busy>
-            <Skeleton width="40%" />
-            <Skeleton width="60%" />
-          </View>
-        ) : rows.length === 0 ? (
-          <Text variant="body" tone="muted" style={{ padding: space[3] }}>
-            {t.m.today.nothingWaiting}
-          </Text>
-        ) : (
-          <View role="list" aria-label={t.m.today.decisionsTitle}>
-            {rows.map((r) => (
-              <View key={r.key} role="listitem">
-                <ListRow
-                  title={r.label}
-                  subtitle={r.hint}
-                  href={r.href as string | undefined}
-                  onPress={r.opens === 'people' ? onPeople : r.task ? () => sheet.open(r.task!) : undefined}
-                  trailing={r.href || r.opens || r.task ? <Icon icon={ArrowRightIcon} size={16} color={t.c.inkMuted} directional /> : undefined}
-                />
-              </View>
-            ))}
-          </View>
-        )}
-      </Card>
-    </View>
+    <Sheet open={open} onClose={onClose} title={t.m.peoplePrompts.title}>
+      <PeoplePrompts prompts={prompts.list} data={commitments.data} inSheet />
+    </Sheet>
   );
 }
 

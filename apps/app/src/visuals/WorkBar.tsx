@@ -30,7 +30,7 @@ function Part({ index, values, thickness, fill, edge }: { index: number; values:
   return <AnimatedRect y={inset} height={thickness - inset * 2} fill={fill} stroke={edge} strokeWidth={edge ? 1 : 0} animatedProps={props} />;
 }
 
-function Label({ label, words, top }: { label: WorkLabel; words: WorkBarWords; top: number }) {
+function Label({ label, words, top, detailStyle }: { label: WorkLabel; words: WorkBarWords; top: number; detailStyle: 'caption' | 'footnote' }) {
   const text = { done: words.done, moving: words.moving, stuck: words.stuck, later: words.later ?? '' }[label.group];
   return (
     <View style={{ position: 'absolute', start: label.x, top, width: label.width + MARK.labelLine }}>
@@ -38,7 +38,7 @@ function Label({ label, words, top }: { label: WorkLabel; words: WorkBarWords; t
         {text}
       </Text>
       {label.group === 'stuck' ? (
-        <Text variant="caption" tone="muted" tabular>
+        <Text variant={detailStyle} tone="muted" tabular>
           {words.stuckDetail}
         </Text>
       ) : null}
@@ -66,17 +66,19 @@ function Drawn({
   const clip = `work${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const words = workBarWords({ m: t.m, locale: t.locale }, counts);
   const thickness = SIZES.mainBar[drawing];
+  // On a phone no word is smaller than 13 points, so the line under "Stuck" is a footnote there.
+  const detailStyle = drawing === 'phone' ? 'footnote' : 'caption';
   const widths = {
     done: labelWidth(words.done),
     moving: labelWidth(words.moving),
-    stuck: Math.max(labelWidth(words.stuck), labelWidth(words.stuckDetail, 'caption')),
+    stuck: Math.max(labelWidth(words.stuck), labelWidth(words.stuckDetail, detailStyle)),
     later: words.later ? labelWidth(words.later) : 0,
   };
   const layout = layoutWorkBar({ counts, width, thickness, labelWidths: widths, dir });
   const before = layoutWorkBar({ counts: lastSeen ?? counts, width, thickness, dir });
   const values = useMarkValues(workPartVector(layout, dir), lastSeen ? workPartVector(before, dir) : null);
   const line = t.text('footnote').lineHeight;
-  const detail = t.text('caption').lineHeight;
+  const detail = t.text(detailStyle).lineHeight;
   const onPart = layout.labels.filter((l) => l.line === 'part');
   const partBlock = onPart.length === 0 ? 0 : line + (onPart.some((l) => l.group === 'stuck') ? detail : 0);
   // Labels sit above their parts on tablet and desktop, and beneath the bar on a phone.
@@ -123,7 +125,7 @@ function Drawn({
               </View>
             ) : null}
             {layout.labels.map((l) => (
-              <Label key={l.group} label={l} words={words} top={l.line === 'part' ? partTop : lineTop(l.line)} />
+              <Label key={l.group} label={l} words={words} top={l.line === 'part' ? partTop : lineTop(l.line)} detailStyle={detailStyle} />
             ))}
           </View>
         </CrossFade>

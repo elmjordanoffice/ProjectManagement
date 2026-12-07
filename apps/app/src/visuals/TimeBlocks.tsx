@@ -31,11 +31,12 @@ export interface TimeItem {
 const WORKDAY: DayWindow = { start: 8 * 60, end: 17 * 60 };
 const GUTTER = 48;
 
-function DayHeading({ date, today, align }: { date: string; today: boolean; align: 'center' | 'auto' }) {
+/** A day's name over its date; in the phone's list, where no word is below 13 points, the name is a footnote too. */
+function DayHeading({ date, today, align, small = 'caption' }: { date: string; today: boolean; align: 'center' | 'auto'; small?: 'caption' | 'footnote' }) {
   const t = useTheme();
   return (
     <View>
-      <Text variant="caption" tone={today ? 'link' : 'muted'} align={align}>
+      <Text variant={small} tone={today ? 'link' : 'muted'} align={align}>
         {today ? t.m.visuals.today : weekday(t.locale, date)}
       </Text>
       <Text variant="footnote" weight={today ? '600' : '500'} tone={today ? 'link' : 'primary'} tabular align={align}>
@@ -68,7 +69,11 @@ function Grid({
 }) {
   const t = useTheme();
   const row = rowHeight(t.touch);
-  const layout = layoutTimeBlocks({ days, events: items, workday, width, hourHeight: row, minBlock: row, allDayRow: row - space[2], gutter: GUTTER, today, now, dir });
+  // With no timed item (contract dates and briefs carry a day, not an hour) only the whole-day row is drawn, without empty hours.
+  const timed = items.some((i) => i.start != null);
+  const gutter = timed ? GUTTER : 0;
+  const layout = layoutTimeBlocks({ days, events: items, workday: timed ? workday : { start: 0, end: 0 }, width, hourHeight: row, minBlock: row, allDayRow: row - space[2], gutter, today, now, dir });
+  const hours = timed ? layout.hours : [];
   const byId = new Map(items.map((i) => [i.id, i]));
   const head = t.text('caption').lineHeight + t.text('footnote').lineHeight + space[2];
   const blockText = (b: PlacedBlock, item: TimeItem) => (b.allDay || item.start == null ? item.title : `${clock(t.locale, item.start)} ${item.title}`);
@@ -86,8 +91,8 @@ function Grid({
       <View style={{ height: layout.height }}>
         <Svg width={width} height={layout.height} style={{ position: 'absolute' }}>
           {layout.columns.map((c) => (daysOff.has(c.date) ? <Rect key={`off${c.date}`} x={c.x} y={0} width={c.width} height={layout.height} fill={t.c.fill} /> : null))}
-          {layout.hours.map((h) => (
-            <Line key={h.minutes} x1={dir === 'rtl' ? 0 : GUTTER} x2={dir === 'rtl' ? width - GUTTER : width} y1={h.y} y2={h.y} stroke={t.c.line} strokeWidth={STROKE.grid} />
+          {hours.map((h) => (
+            <Line key={h.minutes} x1={dir === 'rtl' ? 0 : gutter} x2={dir === 'rtl' ? width - gutter : width} y1={h.y} y2={h.y} stroke={t.c.line} strokeWidth={STROKE.grid} />
           ))}
           {layout.blocks.map((b) => {
             const item = byId.get(b.id)!;
@@ -105,7 +110,7 @@ function Grid({
           })}
           {layout.now ? <Line x1={layout.now.x} x2={layout.now.x + layout.now.width} y1={layout.now.y} y2={layout.now.y} stroke={t.c.link} strokeWidth={STROKE.today} /> : null}
         </Svg>
-        {layout.hours.map((h) => (
+        {hours.map((h) => (
           <Place key={h.minutes} style={{ start: layout.gutter.x, width: GUTTER - space[1], top: h.y - t.text('caption').lineHeight / 2 }}>
             <Text variant="caption" tone="muted" tabular style={{ textAlign: 'center' }}>
               {clock(t.locale, h.minutes)}
@@ -148,17 +153,29 @@ function Grid({
   );
 }
 
-function List({ days, items, today, onItemPress }: { days: readonly string[]; items: readonly TimeItem[]; today: string; onItemPress?: (id: string) => void }) {
+function List({
+  days,
+  items,
+  today,
+  skipEmptyDays,
+  onItemPress,
+}: {
+  days: readonly string[];
+  items: readonly TimeItem[];
+  today: string;
+  skipEmptyDays?: boolean;
+  onItemPress?: (id: string) => void;
+}) {
   const t = useTheme();
   const row = rowHeight(t.touch);
-  const groups = groupByDay(days, items);
+  const groups = groupByDay(days, items).filter((g) => !skipEmptyDays || g.events.length > 0);
   const order = new Map(groups.flatMap((g) => g.events).map((e, i) => [e.id, i]));
   const roving = useRoving(order.size);
   return (
     <View style={{ gap: space[3] }}>
       {groups.map((g) => (
         <View key={g.date} style={{ gap: space[1] }}>
-          <DayHeading date={g.date} today={g.date === today} align="auto" />
+          <DayHeading date={g.date} today={g.date === today} align="auto" small="footnote" />
           {g.events.length === 0 ? (
             <Text variant="footnote" tone="muted" style={{ minHeight: row, textAlignVertical: 'center' }}>
               {t.m.visuals.timeBlocks.nothing}
@@ -178,7 +195,8 @@ function List({ days, items, today, onItemPress }: { days: readonly string[]; it
                 </View>
               );
               return onItemPress ? (
-                <Press key={e.id} {...roving(order.get(e.id)!)} role="button" aria-label={timeBlockName({ m: t.m, locale: t.locale }, e)} onPress={() => onItemPress(e.id)} ring="inner" style={{ borderRadius: radius.s }}>
+                // Named by its time and title as they read on screen (WCAG 2.5.3).
+                <Press key={e.id} {...roving(order.get(e.id)!)} role="button" onPress={() => onItemPress(e.id)} ring="inner" style={{ borderRadius: radius.s }}>
                   {body}
                 </Press>
               ) : (
@@ -202,6 +220,7 @@ export function TimeBlocks({
   workday = WORKDAY,
   daysOff = [],
   title,
+  skipEmptyDays,
   onItemPress,
 }: {
   /** ISO dates, one column each, in reading order: one day, a week or two. */
@@ -216,13 +235,15 @@ export function TimeBlocks({
   daysOff?: readonly string[];
   /** The visual's title, which states the answer ("Next: the design review, today at 10:00."). */
   title: string;
+  /** On the phone's list, leave out the days with nothing on them, where only what is coming matters. */
+  skipEmptyDays?: boolean;
   onItemPress?: (id: string) => void;
 }) {
   return (
     <Frame name={title} group>
       {(f) =>
         f.drawing === 'phone' ? (
-          <List days={days} items={items} today={today} onItemPress={onItemPress} />
+          <List days={days} items={items} today={today} skipEmptyDays={skipEmptyDays} onItemPress={onItemPress} />
         ) : (
           <Grid days={days} items={items} today={today} now={now} workday={workday} daysOff={new Set(daysOff)} width={f.width} dir={f.dir} onItemPress={onItemPress} />
         )
