@@ -50,14 +50,15 @@ jobs:
       - name: Types
         run: pnpm typecheck
 
+      # The browser comes first: the server's PDF export tests print through Chromium.
+      - name: Install the browser
+        run: pnpm --filter @almodeer/e2e exec playwright install --with-deps chromium
+
       - name: Unit and database tests (including tenant isolation)
         run: pnpm test
 
       - name: Build the web app
         run: pnpm build:web
-
-      - name: Install the browser
-        run: pnpm --filter @almodeer/e2e exec playwright install --with-deps chromium
 
       # Journeys and accessibility, then the visual regression on a freshly seeded database. The
       # visual project gives Chromium only the fonts the app bundles (apps/e2e/fonts/fonts.conf),

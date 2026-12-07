@@ -1,6 +1,6 @@
 # Almodeer: status
 
-Updated 6 December 2026 (Phase 2, commitments and daily use, built and tested end to end; Phases 1a, 1b and 2 wait on the Anthropic key).
+Updated 7 December 2026 (the audit of Phases 0 to 2 is fixed and tested; Phase 3 is in progress; Phases 1a, 1b and 2 wait on the Anthropic key).
 
 ## Where we are
 
@@ -10,9 +10,62 @@ Updated 6 December 2026 (Phase 2, commitments and daily use, built and tested en
 - **Phase 1b** (facts to plan) is built and tested end to end (report below). In the tests, hand-written answers stand in for Deputy. Its gate is **not passed** until Deputy drafts and challenges the demo's plan set with the live model, which needs the Anthropic key, and you have read the result.
 - **Phase 2** (commitments and daily use) is built and tested end to end (report below). The three things the PRD asks of it are proven by browser tests: the project manager runs the demo week from the Overview, a team member updates every commitment they own in under a minute, and people prompts reach the project manager alone. In the tests, hand-written answers stand in for Deputy's progress drafts and meeting topics. Its gate is **not passed** until Deputy drafts progress and chooses a brief's topic on the live model, which needs the Anthropic key, and you have read the result.
 - **Phase 3** (living plans) is in progress. The owner chose on 6 December to build it before the store release gate, because the store gate needs the owner's Expo, Apple Developer and Google Play accounts and cannot be built or run from the cloud session.
+- **The earlier phases were audited and fixed** (report below): 64 problems found by an independent audit, 58 fixed in the product, 5 where the documents were wrong and are now corrected, and 1 that needs the native app builds.
 - **Next:** finish Phase 3. With the key, run Phases 1a, 1b, 2 and 3 on the live model and agree the thresholds. The store gate follows when the accounts are ready.
 
 The owner can still redirect anything below, and the open decisions can be answered at any point.
+
+## Audit of the earlier phases (report, 7 December 2026)
+
+**What happened.** Independent reviewers went through everything built in Phases 0 to 2, looking for things that were wrong rather than things that worked. They reported 69 problems, 5 of them twice, so 64 different ones. Each fix came with a test that fails without it. A second reviewer then checked every fix, and sent several back until they held.
+
+**The result.**
+- **58 fixed in the product.**
+- **5 corrected in the documents.** In these, the product was right and the document described it wrongly.
+- **1 partly fixed.** On iPhone and Android the app does not yet remember your chosen organisation and project between launches, and does not switch to right to left for Arabic. Both need the native app builds, so they are scheduled for the store release gate. The web is not affected.
+
+**The ones that mattered most, in plain words.**
+- **Security.**
+  - The production server's safeguards were off unless someone remembered a setting. They are now on unless the server is explicitly told it is a test.
+  - An invitation could be accepted with an email address nobody had confirmed. Now it cannot.
+  - A client's or vendor's representative could become a full member of your organisation by accepting an invitation. That is now closed.
+- **Work that could be lost or overwritten.**
+  - In the Project plan, a field could save twice, or save over a teammate's change without a warning.
+  - Undo could change the wrong project, link the wrong tasks after rows moved, or undo the wrong change from a notice.
+  - Two progress updates arriving together could lose one.
+  - A manager could approve a plan that someone had edited in the meantime, without seeing the edit.
+  - All of these are fixed, each with a browser or database test.
+- **Reading contracts.**
+  - Review decisions made while a new reading ran were lost.
+  - Hijri dates written in one common way were read as Gregorian.
+  - Word files could cite the wrong page.
+  - A document whose reading failed could never be added again.
+  - All fixed.
+- **Plans.**
+  - Approving the schedule saved the wrong baseline.
+  - Numbers in Deputy's reasons were not checked against the sources; now they are.
+  - PDF export stopped working after one failure until the server restarted.
+  - All fixed.
+- **Accessibility and Arabic.**
+  - Screen readers can now hear column names in the plan grid, and menus behave as menus.
+  - Every page has its own title, in your language.
+  - The plan accepts Arabic-Indic digits, and Arabic dates use the right calendar and digits.
+- **Visual regression is now checked on every push.** The brief asked for it and it was missing. 21 pictures of the core screens are compared on every push. A deliberate one-shade change in a text colour made 17 of them fail, which shows the check is sensitive enough. Two screens that had been missed by the accessibility checks (the document reader and the invitation page) are now checked too.
+
+**Tested.**
+- 842 unit and database tests pass.
+- 77 browser journeys, 112 accessibility checks and the 21 visual pictures pass together.
+- The visual pictures passed twice more on their own, and once more on a second build of the browser.
+
+**Something I got wrong, and fixed.** The automatic tests on GitHub had been failing since the Phase 1b gate for a reason I had not caught. The tests that print PDFs ran before GitHub's machine had installed the browser they print with. My reports said all tests passed. That was true on our machine, but GitHub's run was failing on this step, not only on the contract-reading evaluation step that is expected to fail until the Anthropic key is in place. The browser is now installed before the tests run.
+
+**Decisions I made on the reviewers' questions** (as engineering, under your delegation):
+- **Undo is strict.** If something changed after you did it, undo refuses and says why, rather than overwriting the newer change.
+- **Who can raise an organisation role.** Only owners and admins may raise an existing person's organisation role through an invitation. A client's or vendor's representative stays a guest. This is built as part of the Phase 3a merge.
+- **Contract readings.** Only confirmed facts carry over from one reading of a contract to the next. A settled issue or an answered question can come back open if a new reading raises it again. Carrying those over by matching is in the backlog.
+- **Shared computers.** Starting a Google or Microsoft sign-in clears this device's saved copy of the previous person's data, even if the sign-in is then abandoned.
+- **Check-in notes.** A note cannot yet be added to a check-in later the same day. That is in the backlog.
+- **Microsoft sign-in and invitations.** The fix needs an extra setting in your Microsoft app registration, which your IT administrator adds with the Microsoft 365 setup (Known gaps below).
 
 ## Phase 2 report
 
@@ -303,6 +356,7 @@ Page names here are as they were then; they were renamed on 6 December (Project 
 - The owner's request of 6 December: clear page names, the Project plan and Tasks, built and tested (`plan-and-tasks.md`, `design-review/plan-and-tasks/`).
 - Phase 1b, facts to plan: built and tested; its gate waits on the Anthropic key (Phase 1b report, `plan-set.md`, `design-review/phase-1b/`).
 - Phase 2, commitments and daily use: built and tested; its gate waits on the Anthropic key (Phase 2 report, `commitments.md`, `design-review/phase-2/`).
+- Audit of Phases 0 to 2: 64 problems found, 58 fixed with tests, 5 corrected in the documents, 1 waiting on the native builds; visual regression added to CI (audit report above).
 
 ## In progress
 
