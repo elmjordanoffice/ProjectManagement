@@ -58,7 +58,7 @@ export default defineConfig({
     // Axe measures the settled page: entrance animations fade cards in, and text caught mid-fade reads as low contrast.
     { name: 'accessibility', testMatch: /accessibility\.spec\.ts/, use: { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
-    // Visual regression, run on its own so it sees the freshly seeded demo (`pnpm --filter @almodeer/e2e visual`).
+    // Visual regression (`pnpm --filter @almodeer/e2e visual`). It seeds the database afresh before its first picture.
     // Chromium sees only the fonts the app bundles (fonts/fonts.conf) and smooths text without hinting
     // or colour fringes, so a picture made on one Linux machine matches the same picture made on another.
     {

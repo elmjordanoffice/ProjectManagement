@@ -1,11 +1,13 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { resetDatabase } from '../global-setup';
 import { USERS, ensureReading, preparePlanSet, presetLook, signInAs } from './helpers';
 
 /**
  * Visual regression for the core screens: each is compared with the picture committed beside this
- * file (visual.spec.ts-snapshots/), and any change fails the build. Run the "visual" project on its
- * own (`pnpm --filter @almodeer/e2e visual`), so the screens show the freshly seeded demo with no
- * other test's changes. After a deliberate change, look at the new pictures and commit them:
+ * file (visual.spec.ts-snapshots/), and any change fails the build. Before the first picture the
+ * database is made afresh and seeded, so the screens show the demo with no other test's changes,
+ * even when the journeys ran first in the same run (`pnpm --filter @almodeer/e2e visual` runs these
+ * alone). After a deliberate change, look at the new pictures and commit them:
  * `pnpm --filter @almodeer/e2e visual --update-snapshots`.
  *
  * What would change a picture without the app changing is held still:
@@ -230,11 +232,12 @@ async function redrawImages(page: Page) {
   });
 }
 
-// The plan screens need a drafted plan set: the charter approved and the scope's second opinion
-// waiting for answers. The Overview is opened once, so the people prompts it records exist before
-// any picture is taken.
+// The demo as seeded, whatever other tests changed earlier in the run. The plan screens need a
+// drafted plan set: the charter approved and the scope's second opinion waiting for answers. The
+// Overview is opened once, so the people prompts it records exist before any picture is taken.
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(180_000);
+  resetDatabase();
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   await presetLook(page, 'en', 'light');

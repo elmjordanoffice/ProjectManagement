@@ -5,14 +5,23 @@ import path from 'node:path';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-/** A fresh database with the demo organisation for every run, and a check that the web app is built. */
-export default function globalSetup(): void {
-  if (!existsSync(path.join(root, 'apps/app/dist/index.html'))) {
-    throw new Error('Build the web app first: pnpm build:web');
-  }
+/**
+ * Makes the end-to-end database afresh and seeds it with the demo organisation. The server may
+ * already be running (Playwright starts it before the global setup): its connections to the old
+ * database are closed, and it reconnects to the new one.
+ */
+export function resetDatabase(): void {
   const env = { ...process.env, PG_DATABASE: 'almodeer_e2e' };
   const db = (script: string, ...args: string[]) =>
     execFileSync('pnpm', ['--filter', '@almodeer/db', 'exec', 'tsx', script, ...args], { cwd: root, env, stdio: 'inherit' });
   db('scripts/setup.ts', '--database', 'almodeer_e2e', '--reset');
   db('scripts/seed.ts');
+}
+
+/** A fresh database with the demo organisation for every run, and a check that the web app is built. */
+export default function globalSetup(): void {
+  if (!existsSync(path.join(root, 'apps/app/dist/index.html'))) {
+    throw new Error('Build the web app first: pnpm build:web');
+  }
+  resetDatabase();
 }
