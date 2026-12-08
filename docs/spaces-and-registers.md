@@ -451,7 +451,7 @@ On a phone, the people prompts row in "Prepared for you" opens "Show more" when 
 - "{n} drafts to confirm" «{n مسودة} للتأكيد», for register drafts and proposed changes (section 8);
 - "{n} entries past their date" «{n بند} فات موعدها», for the risks, issues and dependencies of section 7.2. Decisions and client requests have rows of their own, so they are not counted here again.
 
-Each row opens the list it counts, filtered to what it counts. The rows only the project manager acts on now stay theirs; the co-manager sees the rest.
+Each row opens the list it counts, filtered to what it counts. The rows only the project manager acts on now stay theirs; the co-manager sees the rest. "Drafts to confirm" opens the register that holds them when they are all in one and no change is proposed, else Plan's home, whose "Drafts to confirm" lists every register's drafts and the proposed changes. "Entries past their date" opens the risk register, the issue log or the dependency log when they are all of one kind, else the RAID log, which lists what needs attention first. Both are counted by the server for the managers only (`drafting.state`).
 
 **The ring.** A ring beside the Today sentence that fills as today's items are handled. Its drawing, sizes and middle label are `docs/design-system.md` section 14.4.
 
@@ -850,11 +850,11 @@ When one of the four 1b plans is composed from the registers (section 13), Almod
 | What | Before | Now |
 |---|---|---|
 | Where | A Decisions page after Commitments, for the plan roles | Run → Decisions holds the open decisions and those to look back on, Plan → Decisions and lessons holds the whole log, and Today counts both (E18). A decision's page is `/run/decisions/[id]` or `/plan/decisions/[id]`, one page whose header names the space it was opened from |
-| References | Facts, issues, answers, contract dates, tasks, earlier decisions | The same, plus register entries, which options and consequences may cite |
+| References | Facts, issues, answers, contract dates, tasks, earlier decisions | The same, plus register entries, which options and consequences may cite. A reader who is not a manager sees only the references they may read (section 16) |
 | Issues decided | Open issues from the reading | The same, plus open issues of the issue log; options for those come from the manager or Deputy |
 | After deciding | What happened since | The same, plus "Raise a risk from this consequence", which drafts a linked risk |
 | Looking back | Outcome and note | The same. An outcome of worse, better or mixed drafts a lesson (section 6.7) |
-| Slips | The Phase 2 row opens Decisions | The same row opens the slip decision's page |
+| Slips | The Phase 2 row opens Decisions | The same row opens the slip decision's page. A slip involves the owner who said it will miss, unless that owner is the sponsor, who reads no slip and is never among its people or those who agreed (section 16); the sponsor's agreement to a new date is asked in a decision of its own |
 | From minutes | Decisions in approved minutes join the log | Step 3e |
 
 The seeded decision of `docs/living-plans.md` section 15 stays: "How do we run the client's design review?", decided by Layla on 24 February 2027, to look back on on 10 March 2027.
