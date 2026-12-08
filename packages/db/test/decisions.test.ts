@@ -223,19 +223,24 @@ describe('deciding: app.decide_decision', () => {
 });
 
 describe('a slip and its check-in', () => {
-  it('the check-in behind a slip has no select grant; the managers and the person who checked in read it through app.decision_checkin_source', async () => {
-    await app.as(U.layla.id, DEMO.org, async (q) => {
+  it('the check-in behind a slip has no select grant; the managers and the person who checked in read it through app.decision_checkin_source, and the sponsor reads no slip', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
       const checkin = (await q("select id from commitment_checkin where task_id = $1 and checked_on = '2027-03-02'", [planId('sdd')]))[0]!.id as string;
-      const [slip] = await q(
-        `insert into decision (id, org_id, project_id, kind, question, task_id, checkin_id, involved_person_ids, options, raised_on, created_by)
-         values (app.uuidv7(), $1, $2, 'slip', 'The design document will miss its date. What now?', $3, $4, $5, $6, $7, $8) returning id`,
-        [DEMO.org, DEMO.project, planId('sdd'), checkin, [P.yousef, P.omar], JSON.stringify([{ id: 'move', label: 'Move the date', origin: 'code', consequence: null }]), TODAY, U.layla.id],
-      );
+      const slipWith = (people: string[]) =>
+        q(
+          `insert into decision (id, org_id, project_id, kind, question, task_id, checkin_id, involved_person_ids, options, raised_on, created_by)
+           values (app.uuidv7(), $1, $2, 'slip', 'The design document will miss its date. What now?', $3, $4, $5, $6, $7, $8) returning id`,
+          [DEMO.org, DEMO.project, planId('sdd'), checkin, people, JSON.stringify([{ id: 'move', label: 'Move the date', origin: 'code', consequence: null }]), TODAY, U.layla.id],
+        );
+      // The sponsor is never among a slip's people (migration 0025).
+      await expect(slipWith([P.yousef, P.omar])).rejects.toThrow(/sponsorOnSlip/);
+      const [slip] = await slipWith([P.yousef]);
       expect(await q('select checkin_id from app.decision_checkin_source($1)', [slip!.id])).toEqual([{ checkin_id: checkin }]);
       await actAs(q, U.yousef.id);
       expect(await q('select checkin_id from app.decision_checkin_source($1)', [slip!.id])).toEqual([{ checkin_id: checkin }]);
       await actAs(q, U.omar.id);
-      expect(await q('select question from decision where id = $1', [slip!.id])).toHaveLength(1);
+      expect(await q('select question from decision where id = $1', [slip!.id])).toHaveLength(0);
       expect(await q('select * from app.decision_checkin_source($1)', [slip!.id])).toEqual([]);
       await actAs(q, U.layla.id);
       // A slip moves the due date when the project manager decides it.
