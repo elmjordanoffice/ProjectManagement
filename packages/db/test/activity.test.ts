@@ -280,9 +280,14 @@ describe('deleting tasks in one change', () => {
 
   it('every table that refers to a task, or to something saved with one, is saved and put back', async () => {
     await app.as(U.layla.id, DEMO.org, async (q) => {
-      const saved = new Set(['plan_task', 'task_link', 'task_assignment', 'task_comment', 'task_comment_mention', 'task_attachment', 'progress_draft', 'commitment_checkin', 'acceptance']);
-      // A rule stays when the task it counts from goes, so only which task it counted from is saved and put back.
-      const repointed = new Set(['due_rule']);
+      const saved = new Set([
+        'plan_task', 'task_link', 'task_assignment', 'task_comment', 'task_comment_mention', 'task_attachment', 'progress_draft', 'commitment_checkin', 'acceptance',
+        // Step 3b: the matrix's letters and the quality checks on a task go with it, as do the links to it and the changes proposed to those rows.
+        'raci_assignment', 'quality_check', 'record_link', 'register_proposal',
+      ]);
+      // A rule stays when the task it counts from goes, so only which task it counted from is saved and put back. So do a budget line, a
+      // decision and an issue: which task, check-in or delivery they pointed at is saved and put back.
+      const repointed = new Set(['due_rule', 'budget_line', 'decision', 'register_entry']);
       // A payment request keeps the delivery it was made for: the deletion is refused instead.
       const refusing = new Set(['outgoing']);
       const refs = await q(

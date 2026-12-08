@@ -1777,25 +1777,28 @@ describe('what Deputy did', () => {
     });
   });
 
-  it('gate 3a logs only the jobs that exist, and keeps no answer for them', async () => {
+  it('Deputy’s log holds only the jobs that exist (step 3b widened gate 3a’s check), and keeps answers only for step 3b’s jobs', async () => {
     await app.as(U.layla.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
-      const insert = (task: string, subjectType: string, proposal: Record<string, unknown> | null = null) =>
+      const insert = (task: string, subjectType: string, proposal: Record<string, unknown> | null = null, subject: string = READING.run) =>
         q(
           "insert into assistant_action (id, org_id, project_id, task, subject_type, subject_id, requested_by, input_key, status, proposal) values (app.uuidv7(), $1, $2, $3, $4, $5, app.user_id(), $6, 'succeeded', $7) returning id",
-          [DEMO.org, DEMO.project, task, subjectType, READING.run, 'a'.repeat(64), proposal],
+          [DEMO.org, DEMO.project, task, subjectType, subject, 'a'.repeat(64), proposal],
         );
       for (const [task, subjectType] of [
-        ['check_request', 'decision'],
-        ['decision_options', 'decision'],
         ['draft_report', 'outgoing'],
         ['draft_minutes', 'outgoing'],
         ['read_documents', 'decision'],
         ['brief_topic', 'outgoing'],
+        ['check_request', 'project'],
+        ['draft_registers', 'decision'],
+        ['draft_plan', 'project'],
       ] as const) {
-        await expect(insert(task, subjectType)).rejects.toThrow(/assistant_action_3a/);
+        await expect(insert(task, subjectType)).rejects.toThrow(/assistant_action_3b/);
       }
-      await expect(insert('read_documents', 'extraction_run', { items: [] })).rejects.toThrow(/assistant_action_3a/);
+      await expect(insert('read_documents', 'extraction_run', { items: [] })).rejects.toThrow(/assistant_action_3b/);
+      // draft_registers is about the project itself, its own id.
+      await expect(insert('draft_registers', 'project')).rejects.toThrow(/assistant_action_3b/);
       for (const [task, subjectType] of [
         ['read_documents', 'extraction_run'],
         ['draft_plan', 'plan_run'],
@@ -1803,9 +1806,13 @@ describe('what Deputy did', () => {
         ['draft_kickoff', 'kickoff_draft'],
         ['draft_progress', 'progress_draft'],
         ['brief_topic', 'meeting_brief'],
+        ['check_request', 'decision'],
+        ['decision_options', 'decision'],
       ] as const) {
         expect(await insert(task, subjectType)).toHaveLength(1);
       }
+      expect(await insert('decision_options', 'decision', { options: [] })).toHaveLength(1);
+      expect(await insert('draft_registers', 'project', { entries: [] }, DEMO.project)).toHaveLength(1);
     });
   });
 
@@ -1957,7 +1964,7 @@ describe('citations', () => {
 });
 
 describe('the rules the tables keep', () => {
-  it('gate 3a holds only duties and payment requests', async () => {
+  it('the calendar holds only duties, and outgoing documents only payment requests and, from step 3b, change requests', async () => {
     await app.as(U.layla.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
       await expect(
@@ -1969,7 +1976,7 @@ describe('the rules the tables keep', () => {
         q("insert into outgoing (id, org_id, project_id, kind, title, language, content, created_by) values (app.uuidv7(), $1, $2, 'report', 'Report', 'en', '{}', $3)", [
           DEMO.org, DEMO.project, U.layla.id,
         ]),
-      ).rejects.toThrow(/outgoing_kind_3a/);
+      ).rejects.toThrow(/outgoing_kind_3b/);
     });
   });
 

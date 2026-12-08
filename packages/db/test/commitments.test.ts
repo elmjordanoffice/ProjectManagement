@@ -119,14 +119,17 @@ describe('checking in', () => {
 });
 
 describe('who sees check-ins and drafts', () => {
-  it('everyone who sees the plan sees check-ins; a client or vendor sees only their own people’s; leaders without a project role see none', async () => {
+  it('the managers and the team see check-ins; the sponsor sees none but their own (from step 3b); a client or vendor sees only their own people’s; leaders without a project role see none', async () => {
     await app.as(U.yousef.id, DEMO.org, async (q) => {
       const all = await count(q, 'select count(*) as n from commitment_checkin');
       expect(all).toBe(5);
-      for (const user of [U.layla.id, U.hana.id, U.omar.id]) {
+      for (const user of [U.layla.id, U.hana.id]) {
         await actAs(q, user);
         expect(await count(q, 'select count(*) as n from commitment_checkin')).toBe(all);
       }
+      // Decision E32: the sponsor reads no one else's confidence. Omar owns no commitment in the demo.
+      await actAs(q, U.omar.id);
+      expect(await count(q, 'select count(*) as n from commitment_checkin')).toBe(0);
       await actAs(q, U.salma.id);
       expect(await q('select person_id from commitment_checkin')).toEqual([{ person_id: P.salma }]);
       await actAs(q, U.rami.id);

@@ -40,8 +40,43 @@ import {
   REVIEW_STATUSES,
   SEVERITIES,
   STAGES,
+  REGISTER_KINDS,
+  REGISTER_ORIGINS,
+  REGISTER_STATES,
 } from '@almodeer/domain';
-import type { BriefItemKey, ClientEmail, KickoffOutline, PlanContent, PlanRef, PlanSummary } from '@almodeer/domain';
+import type {
+  Attitude,
+  BriefItemKey,
+  BudgetLineOrigin,
+  ChangeOrigin,
+  ClientEmail,
+  CommunicationKind,
+  CostSource,
+  DecisionEvidence,
+  DecisionKind,
+  DecisionOption,
+  DecisionOutcome,
+  DecisionStatus,
+  EntryFields,
+  GapCheck,
+  KickoffOutline,
+  Level,
+  LinkEnd,
+  LinkRelation,
+  PlanContent,
+  PlanRef,
+  PlanSummary,
+  ProposalAction,
+  ProposalOrigin,
+  ProposalState,
+  QualityStatus,
+  QualitySubjectKind,
+  RaciLetter,
+  RaciSubjectKind,
+  RegisterRef,
+  RegisterTable,
+  Sharing,
+} from '@almodeer/domain';
 
 export const orgKind = pgEnum('org_kind', ['company', 'personal']);
 export const orgRole = pgEnum('org_role', ORG_ROLES);
@@ -347,6 +382,10 @@ export const extractionRejection = pgTable('extraction_rejection', {
   createdAt: ts('created_at').notNull().defaultNow(),
 });
 
+/**
+ * The jobs this code runs. The database also admits step 3b's draft_registers, check_request and
+ * decision_options (0021); each joins this list with its runner.
+ */
 export type JobKind = 'parse_document' | 'read_documents' | 'draft_plan' | 'challenge_plan' | 'draft_kickoff' | 'draft_progress' | 'brief_topic';
 
 export const job = pgTable('job', {
@@ -360,6 +399,8 @@ export const job = pgTable('job', {
   runAfter: ts('run_after').notNull().defaultNow(),
   lockedUntil: ts('locked_until'),
   lastError: text('last_error'),
+  /** Ids, times and versions only, never project text (0021): draft_registers keeps the time of the newest evidence it was given. */
+  payload: jsonb('payload').$type<Record<string, string | number | null>>(),
   ...timestamps,
 });
 
@@ -480,6 +521,8 @@ export const planVersion = pgTable('plan_version', {
   createdBy: uuid('created_by').notNull(),
   approvedBy: uuid('approved_by'),
   approvedAt: ts('approved_at'),
+  /** Composed from the live registers (0021, docs/architecture.md section 3.8.1). */
+  composed: boolean('composed').notNull().default(false),
   ...versioned,
 });
 
@@ -732,6 +775,9 @@ export const outgoing = pgTable('outgoing', {
   triggerOn: date('trigger_on', { mode: 'string' }),
   triggerNote: text('trigger_note'),
   methodChoice: text('method_choice'),
+  /** A change request document's request and the decision that treated it as a change (0021). */
+  changeRequestId: uuid('change_request_id'),
+  decisionId: uuid('decision_id'),
   content: jsonb('content').notNull().$type<Record<string, unknown>>(),
   contentHash: char('content_hash', { length: 64 }).notNull(),
   status: outgoingStatus('status').notNull().default('draft'),
@@ -759,7 +805,11 @@ export const outgoingApproval = pgTable('outgoing_approval', {
   approvedAt: ts('approved_at').notNull().defaultNow(),
 });
 
-/** The Deputy jobs gate 3a logs, and what each is about (the check assistant_action_3a keeps it so). */
+/**
+ * The Deputy jobs this code logs, and what each is about. The check assistant_action_3b also admits
+ * step 3b's draft_registers (about the project) and check_request and decision_options (about a
+ * decision); each joins this list with its job and the words that name it.
+ */
 export type AssistantTask = 'read_documents' | 'draft_plan' | 'challenge_plan' | 'draft_kickoff' | 'draft_progress' | 'brief_topic';
 export type AssistantSubject = 'extraction_run' | 'plan_run' | 'kickoff_draft' | 'progress_draft' | 'meeting_brief';
 
@@ -794,4 +844,284 @@ export const assistantActionEvent = pgTable('assistant_action_event', {
   event: assistantEvent('event').notNull(),
   actorUserId: uuid('actor_user_id').notNull(),
   createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+// Step 3b: the registers (migration 0021, docs/architecture.md section 3.8).
+
+export const registerKind = pgEnum('register_kind', REGISTER_KINDS);
+export const registerState = pgEnum('register_state', REGISTER_STATES);
+export const registerOrigin = pgEnum('register_origin', REGISTER_ORIGINS);
+
+/** What every register row shares: its state with who and when, where it came from, its sharing mark and Deputy's reason. */
+const registerRow = {
+  why: text('why'),
+  state: registerState('state').notNull().default('draft'),
+  origin: registerOrigin('origin').notNull(),
+  sharing: text('sharing').notNull().default('internal').$type<Sharing>(),
+  confirmedBy: uuid('confirmed_by'),
+  confirmedAt: ts('confirmed_at'),
+  setAsideBy: uuid('set_aside_by'),
+  setAsideAt: ts('set_aside_at'),
+  setAsideReason: text('set_aside_reason'),
+  createdBy: uuid('created_by').notNull(),
+  ...versioned,
+};
+/** The Phase 1b plan version and row a carried-over row came from. */
+const fromPlan = { originPlanVersionId: uuid('origin_plan_version_id'), originPlanRow: text('origin_plan_row') };
+
+/**
+ * Every kind of entry. `source_checkin_id` has no select grant for the app role, so queries name
+ * their columns instead of selecting this whole table (app.entry_checkin_source reads it).
+ */
+export const registerEntry = pgTable('register_entry', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  kind: registerKind('kind').notNull(),
+  number: integer('number'),
+  title: text('title').notNull(),
+  description: text('description'),
+  ownerPersonId: uuid('owner_person_id'),
+  namedPersonIds: uuid('named_person_ids').array().notNull().default(sql`'{}'`),
+  status: text('status').notNull(),
+  raisedOn: date('raised_on', { mode: 'string' }).notNull(),
+  reviewOn: date('review_on', { mode: 'string' }),
+  lastReviewedOn: date('last_reviewed_on', { mode: 'string' }),
+  closedOn: date('closed_on', { mode: 'string' }),
+  note: text('note'),
+  sourceCheckinId: uuid('source_checkin_id'),
+  fields: jsonb('fields').notNull().$type<EntryFields>(),
+  refs: jsonb('refs').notNull().$type<RegisterRef[]>(),
+  ...fromPlan,
+  ...registerRow,
+});
+
+export const stakeholder = pgTable('stakeholder', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  personId: uuid('person_id'),
+  partyId: uuid('party_id').notNull(),
+  groupName: text('group_name'),
+  role: text('role'),
+  influence: text('influence').$type<Level>(),
+  interest: text('interest').$type<Level>(),
+  relationshipOwnerId: uuid('relationship_owner_id'),
+  ...fromPlan,
+  ...registerRow,
+});
+
+export const stakeholderAssessment = pgTable('stakeholder_assessment', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  stakeholderId: uuid('stakeholder_id').notNull(),
+  attitude: text('attitude').notNull().$type<Attitude>(),
+  engagementNow: text('engagement_now').$type<Level>(),
+  engagementWanted: text('engagement_wanted').$type<Level>(),
+  needs: text('needs'),
+  approach: text('approach'),
+  originPlanVersionId: uuid('origin_plan_version_id'),
+  assessedBy: uuid('assessed_by').notNull(),
+  assessedAt: ts('assessed_at').notNull().defaultNow(),
+});
+
+export const raciAssignment = pgTable('raci_assignment', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  subjectKind: text('subject_kind').notNull().$type<RaciSubjectKind>(),
+  ...factLink('deliverable'),
+  taskId: uuid('task_id'),
+  activity: text('activity'),
+  /** Generated by the database from the subject (packages/domain subjectKey). */
+  subjectKey: text('subject_key').notNull(),
+  personId: uuid('person_id').notNull(),
+  letter: text('letter').notNull().$type<RaciLetter>(),
+  ...fromPlan,
+  ...registerRow,
+});
+
+export const communicationItem = pgTable('communication_item', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  what: text('what').notNull(),
+  audiencePartyId: uuid('audience_party_id'),
+  audienceGroup: text('audience_group'),
+  purpose: text('purpose'),
+  frequency: text('frequency'),
+  channel: text('channel'),
+  ownerPersonId: uuid('owner_person_id'),
+  namedPersonIds: uuid('named_person_ids').array().notNull().default(sql`'{}'`),
+  kind: text('kind').$type<CommunicationKind>(),
+  language: locale('language'),
+  ...factLink('obligation'),
+  ...fromPlan,
+  ...registerRow,
+});
+
+export const qualityCheck = pgTable('quality_check', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  subjectKind: text('subject_kind').notNull().$type<QualitySubjectKind>(),
+  ...factLink('deliverable'),
+  taskId: uuid('task_id'),
+  subjectKey: text('subject_key').notNull(),
+  checkText: text('check_text').notNull(),
+  ...factLink('criterion'),
+  status: text('status').notNull().default('not_checked').$type<QualityStatus>(),
+  evidenceAcceptanceId: uuid('evidence_acceptance_id'),
+  evidenceDocumentId: uuid('evidence_document_id'),
+  evidenceNote: text('evidence_note'),
+  checkedBy: uuid('checked_by'),
+  checkedOn: date('checked_on', { mode: 'string' }),
+  ...registerRow,
+});
+
+export const registerProposal = pgTable('register_proposal', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  subjectTable: text('subject_table').notNull().$type<RegisterTable>(),
+  subjectId: uuid('subject_id').notNull(),
+  readVersion: integer('read_version').notNull(),
+  action: text('action').notNull().$type<ProposalAction>(),
+  changes: jsonb('changes').$type<Record<string, unknown>>(),
+  reason: text('reason'),
+  refs: jsonb('refs').notNull().$type<RegisterRef[]>(),
+  origin: text('origin').notNull().$type<ProposalOrigin>(),
+  ...fromPlan,
+  state: text('state').notNull().default('open').$type<ProposalState>(),
+  decidedBy: uuid('decided_by'),
+  decidedAt: ts('decided_at'),
+  createdBy: uuid('created_by').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const budgetLine = pgTable('budget_line', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  name: text('name').notNull(),
+  category: text('category'),
+  role: text('role'),
+  plannedMinor: bigint('planned_minor', { mode: 'bigint' }).notNull(),
+  taskId: uuid('task_id'),
+  origin: text('origin').notNull().default('typed').$type<BudgetLineOrigin>(),
+  createdBy: uuid('created_by').notNull(),
+  ...versioned,
+});
+
+export const costImport = pgTable('cost_import', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  fileKey: text('file_key').notNull(),
+  sha256: char('sha256', { length: 64 }).notNull(),
+  fileName: text('file_name').notNull(),
+  mapping: jsonb('mapping').notNull().$type<Record<string, string>>(),
+  rowsRead: integer('rows_read').notNull(),
+  rowsKept: integer('rows_kept').notNull(),
+  importedBy: uuid('imported_by').notNull(),
+  importedAt: ts('imported_at').notNull().defaultNow(),
+});
+
+/** A cost on a line. There is no person column (decision E8). */
+export const costEntry = pgTable('cost_entry', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  lineId: uuid('line_id').notNull(),
+  amountMinor: bigint('amount_minor', { mode: 'bigint' }).notNull(),
+  incurredOn: date('incurred_on', { mode: 'string' }).notNull(),
+  description: text('description').notNull(),
+  reference: text('reference'),
+  source: text('source').notNull().default('typed').$type<CostSource>(),
+  importId: uuid('import_id'),
+  createdBy: uuid('created_by').notNull(),
+  ...versioned,
+});
+
+export const changeRequest = pgTable('change_request', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  number: integer('number').notNull(),
+  origin: text('origin').notNull().$type<ChangeOrigin>(),
+  request: text('request').notNull(),
+  receivedOn: date('received_on', { mode: 'string' }).notNull(),
+  fromPersonId: uuid('from_person_id'),
+  assessBy: date('assess_by', { mode: 'string' }),
+  assessRuleId: uuid('assess_rule_id'),
+  createdBy: uuid('created_by').notNull(),
+  ...versioned,
+});
+
+/** The decision log. `checkin_id` has no select grant for the app role (app.decision_checkin_source reads it). */
+export const decision = pgTable('decision', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  kind: text('kind').notNull().$type<DecisionKind>(),
+  question: text('question').notNull(),
+  context: text('context'),
+  changeRequestId: uuid('change_request_id'),
+  taskId: uuid('task_id'),
+  checkinId: uuid('checkin_id'),
+  issueId: uuid('issue_id'),
+  findingId: uuid('finding_id'),
+  replacesId: uuid('replaces_id'),
+  involvedPersonIds: uuid('involved_person_ids').array().notNull().default(sql`'{}'`),
+  agreedWithPersonIds: uuid('agreed_with_person_ids').array().notNull().default(sql`'{}'`),
+  decideBy: date('decide_by', { mode: 'string' }),
+  options: jsonb('options').notNull().$type<DecisionOption[]>(),
+  deputyReading: jsonb('deputy_reading').$type<Record<string, unknown>>(),
+  raisedOn: date('raised_on', { mode: 'string' }).notNull(),
+  status: text('status').notNull().default('open').$type<DecisionStatus>(),
+  chosenOption: text('chosen_option'),
+  reason: text('reason'),
+  evidence: jsonb('evidence').$type<DecisionEvidence>(),
+  decidedBy: uuid('decided_by'),
+  decidedOn: date('decided_on', { mode: 'string' }),
+  decidedAt: ts('decided_at'),
+  newDueOn: date('new_due_on', { mode: 'string' }),
+  lookBackOn: date('look_back_on', { mode: 'string' }),
+  outcome: text('outcome').$type<DecisionOutcome>(),
+  outcomeNote: text('outcome_note'),
+  outcomeBy: uuid('outcome_by'),
+  outcomeOn: date('outcome_on', { mode: 'string' }),
+  createdBy: uuid('created_by').notNull(),
+  ...versioned,
+});
+
+/** A link between two records; an end is a row by type and id, or a deliverable by a link to its fact. */
+export const recordLink = pgTable('record_link', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  fromType: text('from_type').notNull().$type<LinkEnd>(),
+  fromId: uuid('from_id'),
+  ...factLink('from'),
+  toType: text('to_type').notNull().$type<LinkEnd>(),
+  toId: uuid('to_id'),
+  ...factLink('to'),
+  relation: text('relation').notNull().$type<LinkRelation>(),
+  createdBy: uuid('created_by').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const gapCheckAnswer = pgTable('gap_check_answer', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  checkCode: text('check_code').notNull().$type<GapCheck>(),
+  subjectKey: text('subject_key').notNull(),
+  fingerprint: char('fingerprint', { length: 64 }).notNull(),
+  reason: text('reason').notNull(),
+  answeredBy: uuid('answered_by').notNull(),
+  answeredAt: ts('answered_at').notNull().defaultNow(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+  version: integer('version').notNull().default(1),
 });

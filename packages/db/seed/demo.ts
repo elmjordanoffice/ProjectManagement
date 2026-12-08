@@ -7,7 +7,8 @@ import pg from 'pg';
 import { createHash } from 'node:crypto';
 import type { ProjectRole } from '@almodeer/domain';
 import { ANNEX, ANNEX_TITLE, CONTRACT, CONTRACT_TITLE, assemble, type DemoClause } from './contract';
-import { seedPlan } from './plan';
+import { planId, seedPlan } from './plan';
+import { seedRegisters } from './registers';
 
 export const DEMO = {
   org: '01a2309e-2400-7474-937c-3092767fea7f',
@@ -139,6 +140,20 @@ export const AUDITED = [
   ['due_mark', 'due_mark_audit'],
   ['acceptance', 'acceptance_audit'],
   ['outgoing', 'outgoing_audit'],
+  ['register_entry', 'register_entry_audit'],
+  ['stakeholder', 'stakeholder_audit'],
+  ['stakeholder_assessment', 'stakeholder_assessment_audit'],
+  ['raci_assignment', 'raci_assignment_audit'],
+  ['communication_item', 'communication_item_audit'],
+  ['quality_check', 'quality_check_audit'],
+  ['register_proposal', 'register_proposal_audit'],
+  ['budget_line', 'budget_line_audit'],
+  ['cost_import', 'cost_import_audit'],
+  ['cost_entry', 'cost_entry_audit'],
+  ['change_request', 'change_request_audit'],
+  ['decision', 'decision_audit'],
+  ['record_link', 'record_link_audit'],
+  ['gap_check_answer', 'gap_check_answer_audit'],
 ] as const;
 
 /** Replaces the demo organisation and its users. Safe to run repeatedly. */
@@ -205,7 +220,7 @@ export async function seedDemo(ownerUrl: string): Promise<void> {
       roles: ['team', 'sponsor'],
       parties: [DEMO.partyClient, DEMO.partyVendor],
     });
-    await seedPlan(client, {
+    const { baseline } = await seedPlan(client, {
       org: DEMO.org,
       project: DEMO.project,
       createdBy: DEMO.users.layla.id,
@@ -222,6 +237,14 @@ export async function seedDemo(ownerUrl: string): Promise<void> {
       },
       users: { layla: DEMO.users.layla.id, hana: DEMO.users.hana.id, yousef: DEMO.users.yousef.id, salma: DEMO.users.salma.id, rami: DEMO.users.rami.id },
       clientParty: DEMO.partyClient,
+    });
+    const review = baseline[planId('review')]!;
+    await seedRegisters(client, {
+      org: DEMO.org,
+      project: DEMO.project,
+      users: { layla: DEMO.users.layla.id, hana: DEMO.users.hana.id },
+      people: { layla: DEMO.people.layla, yousef: DEMO.people.yousef },
+      reviewDates: { start: review.start, finish: review.finish },
     });
     // Seeding is setup, not activity: the audit trail starts empty for the demo.
     await client.query('delete from audit_event where org_id = $1', [DEMO.org]);

@@ -146,10 +146,10 @@ describe('other roles find only what they may open', () => {
     expect(of(await find('yousef', 'interface', ['risk']), 'risk')).toEqual([]);
   });
 
-  it('the approved register is found by everyone who reads plans, and by no client', async () => {
+  it('the approved register is found by the sponsor; a team member reads no version of it from step 3b (decision E37), and no client finds it', async () => {
     await riskRegister('approved');
-    expect(of(await find('yousef', 'interface'), 'risk')).toEqual([expect.objectContaining({ id: 'r1', draft: false })]);
-    expect(of(await find('omar', 'interface'), 'risk')).toHaveLength(1);
+    expect(of(await find('omar', 'interface'), 'risk')).toEqual([expect.objectContaining({ id: 'r1', draft: false })]);
+    expect(of(await find('yousef', 'interface', ['risk']), 'risk')).toEqual([]);
     expect(of(await find('salma', 'interface', ['risk']), 'risk')).toEqual([]);
   });
 

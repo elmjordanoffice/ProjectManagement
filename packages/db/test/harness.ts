@@ -37,6 +37,20 @@ export const OTHER = {
   action: '01a2309f-0000-7000-8000-00000000001c',
   actionEvent: '01a2309f-0000-7000-8000-00000000001d',
   clientParty: '01a2309f-0000-7000-8000-00000000001e',
+  entry: '01a2309f-0000-7000-8000-00000000001f',
+  stakeholder: '01a2309f-0000-7000-8000-000000000020',
+  assessment: '01a2309f-0000-7000-8000-000000000021',
+  letter: '01a2309f-0000-7000-8000-000000000022',
+  message: '01a2309f-0000-7000-8000-000000000023',
+  check: '01a2309f-0000-7000-8000-000000000024',
+  proposal: '01a2309f-0000-7000-8000-000000000025',
+  line: '01a2309f-0000-7000-8000-000000000026',
+  costImport: '01a2309f-0000-7000-8000-000000000027',
+  cost: '01a2309f-0000-7000-8000-000000000028',
+  change: '01a2309f-0000-7000-8000-000000000029',
+  decision: '01a2309f-0000-7000-8000-00000000002a',
+  link: '01a2309f-0000-7000-8000-00000000002b',
+  gap: '01a2309f-0000-7000-8000-00000000002c',
 } as const;
 
 /** A reading of the demo contract written by the test harness (not by Deputy), so access rules have rows to act on. */
@@ -137,6 +151,7 @@ export async function prepareTestDatabase(): Promise<void> {
     await insertPlanSet(c);
     await insertCommitments(c);
     await insertLiving(c);
+    await insertRegisters(c);
     const p = await c.query('select id, text from passage where document_id = $1 and length(text) > 40 order by ordinal limit 1', [DEMO.docContract]);
     READING.passage = p.rows[0].id;
     READING.quote = (p.rows[0].text as string).slice(0, 30);
@@ -272,6 +287,84 @@ async function insertLiving(c: pg.Client): Promise<void> {
   ]);
 }
 
+/**
+ * One row of each register table for the other organisation (step 3b): a confirmed risk with a
+ * proposed change and a link, a stakeholder with an assessment, a letter of the matrix, a message, a
+ * quality check, a budget line with a typed and an imported cost, a change request, a decision and a
+ * dismissed gap check.
+ */
+async function insertRegisters(c: pg.Client): Promise<void> {
+  const base = [OTHER.org, OTHER.project];
+  const by = OTHER.pm.id;
+  await c.query(
+    `insert into register_entry (id, org_id, project_id, kind, title, owner_person_id, status, raised_on, fields, state, origin, confirmed_by, created_by)
+     values ($1, $2, $3, 'risk', 'Other risk', $4, 'open', '2027-03-01', '{}', 'confirmed', 'manager', $5, $5)`,
+    [OTHER.entry, ...base, OTHER.person, by],
+  );
+  await c.query(
+    `insert into stakeholder (id, org_id, project_id, person_id, party_id, role, state, origin, confirmed_by, created_by)
+     values ($1, $2, $3, $4, $5, 'Other role', 'confirmed', 'team', $6, $6)`,
+    [OTHER.stakeholder, ...base, OTHER.person, OTHER.party, by],
+  );
+  await c.query(
+    "insert into stakeholder_assessment (id, org_id, project_id, stakeholder_id, attitude, needs, assessed_by) values ($1, $2, $3, $4, 'neutral', 'Other needs', $5)",
+    [OTHER.assessment, ...base, OTHER.stakeholder, by],
+  );
+  await c.query(
+    `insert into raci_assignment (id, org_id, project_id, subject_kind, task_id, person_id, letter, state, origin, confirmed_by, created_by)
+     values ($1, $2, $3, 'task', $4, $5, 'A', 'confirmed', 'manager', $6, $6)`,
+    [OTHER.letter, ...base, OTHER.taskA, OTHER.person, by],
+  );
+  await c.query(
+    `insert into communication_item (id, org_id, project_id, what, owner_person_id, state, origin, confirmed_by, created_by)
+     values ($1, $2, $3, 'Other message', $4, 'confirmed', 'manager', $5, $5)`,
+    [OTHER.message, ...base, OTHER.person, by],
+  );
+  await c.query(
+    `insert into quality_check (id, org_id, project_id, subject_kind, task_id, check_text, state, origin, confirmed_by, created_by)
+     values ($1, $2, $3, 'task', $4, 'Other check', 'confirmed', 'manager', $5, $5)`,
+    [OTHER.check, ...base, OTHER.taskA, by],
+  );
+  await c.query(
+    `insert into register_proposal (id, org_id, project_id, subject_table, subject_id, read_version, action, changes, reason, origin, created_by)
+     values ($1, $2, $3, 'register_entry', $4, 1, 'change', '{"title": "Other proposal"}', 'Other reason', 'deputy', $5)`,
+    [OTHER.proposal, ...base, OTHER.entry, by],
+  );
+  await c.query("insert into budget_line (id, org_id, project_id, name, planned_minor, task_id, created_by) values ($1, $2, $3, 'Other line', 100000, $4, $5)", [
+    OTHER.line, ...base, OTHER.taskA, by,
+  ]);
+  await c.query(
+    `insert into cost_import (id, org_id, project_id, file_key, sha256, file_name, mapping, rows_read, rows_kept, imported_by)
+     values ($1, $2, $3, 'other/costs', repeat('b', 64), 'other.xlsx', '{}', 2, 1, $4)`,
+    [OTHER.costImport, ...base, by],
+  );
+  await c.query(
+    `insert into cost_entry (id, org_id, project_id, line_id, amount_minor, incurred_on, description, source, import_id, created_by)
+     values ($1, $2, $3, $4, 5000, '2027-03-01', 'Other cost', 'import', $5, $6)`,
+    [OTHER.cost, ...base, OTHER.line, OTHER.costImport, by],
+  );
+  await c.query(
+    "insert into cost_entry (id, org_id, project_id, line_id, amount_minor, incurred_on, description, created_by) values (app.uuidv7(), $1, $2, $3, 7000, '2027-03-02', 'Other typed cost', $4)",
+    [...base, OTHER.line, by],
+  );
+  await c.query("insert into change_request (id, org_id, project_id, origin, request, received_on, created_by) values ($1, $2, $3, 'client', 'Other request', '2027-03-01', $4)", [
+    OTHER.change, ...base, by,
+  ]);
+  await c.query(
+    `insert into decision (id, org_id, project_id, kind, question, change_request_id, options, raised_on, created_by)
+     values ($1, $2, $3, 'request', 'Other question?', $4, '[{"id": "a", "label": "Other option", "origin": "code", "consequence": null}]', '2027-03-01', $5)`,
+    [OTHER.decision, ...base, OTHER.change, by],
+  );
+  await c.query(
+    "insert into record_link (id, org_id, project_id, from_type, from_id, to_type, to_id, relation, created_by) values ($1, $2, $3, 'register_entry', $4, 'plan_task', $5, 'threatens', $6)",
+    [OTHER.link, ...base, OTHER.entry, OTHER.taskA, by],
+  );
+  await c.query(
+    "insert into gap_check_answer (id, org_id, project_id, check_code, subject_key, fingerprint, reason, answered_by) values ($1, $2, $3, 'risk_without_response', $4, repeat('c', 64), 'Other reason', $5)",
+    [OTHER.gap, ...base, OTHER.entry, by],
+  );
+}
+
 export type Role = 'app' | 'auth' | 'owner';
 
 /** A connection as one of the database roles, with helpers to run statements in a request context. */
@@ -365,6 +458,20 @@ export const TENANT_TABLES = [
   'outgoing_approval',
   'assistant_action',
   'assistant_action_event',
+  'register_entry',
+  'stakeholder',
+  'stakeholder_assessment',
+  'raci_assignment',
+  'communication_item',
+  'quality_check',
+  'register_proposal',
+  'budget_line',
+  'cost_import',
+  'cost_entry',
+  'change_request',
+  'decision',
+  'record_link',
+  'gap_check_answer',
 ] as const;
 
 export function orgColumn(table: (typeof TENANT_TABLES)[number]): string {

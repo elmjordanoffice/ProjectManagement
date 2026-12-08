@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Conn, DEMO, OTHER, TENANT_TABLES, U, orgColumn, prepareTestDatabase, type Query } from './harness';
+import pg from 'pg';
+import { roleUrl } from '../scripts/env';
+import { Conn, DEMO, OTHER, TENANT_TABLES, TEST_DB, U, orgColumn, prepareTestDatabase, type Query } from './harness';
+import { OBSERVER, addObserver } from './registers-fixture';
 
 let app: Conn;
 
@@ -472,5 +475,54 @@ describe('function privileges', () => {
       await auth.close();
     }
     await expectDenied(app.as(U.layla.id, DEMO.org, (q) => q("select app.register_app_user(app.uuidv7(), 'x@y.example', 'X', true)")));
+  });
+});
+
+describe('the owner without a project role and an observer (step 3b)', () => {
+  beforeAll(async () => {
+    const owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
+    await owner.connect();
+    try {
+      await addObserver(owner);
+    } finally {
+      await owner.end();
+    }
+  });
+
+  it('read the project’s row, its parties, people and members, and no task, check-in, plan version, register entry, budget line or decision', async () => {
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      // Something of each to miss: a confirmed risk and an approved plan version.
+      await q(
+        `insert into register_entry (id, org_id, project_id, kind, title, owner_person_id, status, raised_on, fields, state, origin, created_by)
+         values (app.uuidv7(), $1, $2, 'risk', 'Testers are not trained in time.', $3, 'open', '2027-03-10', '{}', 'confirmed', 'manager', $4)`,
+        [DEMO.org, DEMO.project, DEMO.people.yousef, U.layla.id],
+      );
+      const [doc] = await q("insert into plan_document (id, org_id, project_id, kind, created_by) values (app.uuidv7(), $1, $2, 'charter', $3) returning id", [DEMO.org, DEMO.project, U.layla.id]);
+      const [v] = await q("insert into plan_version (id, org_id, project_id, document_id, number, content, summary, created_by) values (app.uuidv7(), $1, $2, $3, 1, '{}', '{}', $4) returning id", [
+        DEMO.org, DEMO.project, doc!.id, U.layla.id,
+      ]);
+      await q('select app.approve_plan($1, 1, true)', [v!.id]);
+      const seen = async () => {
+        const n: Record<string, number> = {};
+        for (const table of ['project', 'party', 'person', 'project_member', 'plan_task', 'commitment_checkin', 'plan_version', 'register_entry', 'budget_line', 'cost_entry', 'decision']) {
+          n[table] = await count(q, `select count(*) as n from ${table}`);
+        }
+        return n;
+      };
+      const manager = await seen();
+      expect(manager).toMatchObject({ project: 1, plan_version: 1, register_entry: 1, budget_line: 7, cost_entry: 3, decision: 1 });
+      expect(manager.plan_task).toBeGreaterThan(30);
+      expect(manager.commitment_checkin).toBeGreaterThan(0);
+      for (const user of [U.faris.id, OBSERVER.id]) {
+        await q("select set_config('app.user_id', $1, true)", [user]);
+        expect([user, await seen()]).toEqual([
+          user,
+          {
+            project: 1, party: 3, person: 11, project_member: manager.project_member,
+            plan_task: 0, commitment_checkin: 0, plan_version: 0, register_entry: 0, budget_line: 0, cost_entry: 0, decision: 0,
+          },
+        ]);
+      }
+    });
   });
 });

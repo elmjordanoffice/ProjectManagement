@@ -150,7 +150,7 @@ export function planId(key: string): string {
 export async function seedPlan(
   client: pg.Client,
   ids: { org: string; project: string; createdBy: string; people: Record<Who, string>; users: Record<Account, string>; clientParty: string },
-): Promise<void> {
+): Promise<{ baseline: Record<string, { start: string; finish: string; duration: number }> }> {
   const positions = new Map<string | null, number>();
   let assigned = 0;
   for (const t of TASKS) {
@@ -246,4 +246,5 @@ export async function seedPlan(
     ids.createdBy,
     saved,
   ]);
+  return { baseline: saved };
 }
