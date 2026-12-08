@@ -70,7 +70,7 @@ export const moneyEn = {
     counts: 'Counts the progress of {task}',
     percentDone: '{percent} done',
     fromImport: 'Imported from {file}',
-    typedBy: 'Typed by {name}',
+    typedBy: 'Entered by {name}',
     columns: {
       name: 'Line',
       category: 'Category',
@@ -357,6 +357,17 @@ export const moneyEn = {
     },
     listJoin: ', ',
     listLast: ', ',
+    /** One request: its status said once, not counted again. */
+    single: {
+      assessing: '1 client request, being assessed.',
+      in_scope: '1 client request, in scope.',
+      waiting: '1 client request, waiting for the client.',
+      drafted: '1 client request, its change drafted.',
+      sent: '1 client request, its change sent.',
+      signed: '1 client request, its change signed.',
+      declined: '1 client request, its change declined.',
+      withdrawn: '1 client request, its change withdrawn.',
+    },
     none: 'No client request recorded.',
     emptyBody: 'Record each client request as it arrives. Its status comes from its decision and its change request, so the log never drifts.',
     statuses: {
@@ -395,7 +406,7 @@ export const moneyEn = {
     partLabel: '{status}: {count}',
     dotLabel: '{label}: assess by {date}',
     dotLabelLate: '{label}: assess by {date}, past its date',
-    assessingTitle: 'Being assessed, by the date to assess them by',
+    assessingTitle: 'Requests being assessed, by assessment date',
     visualSummary: plural({ one: '1 request on the bar.', other: '{count} requests on the bar.' }),
     record: 'Record a client request',
     recordTitle: 'Record a client request',

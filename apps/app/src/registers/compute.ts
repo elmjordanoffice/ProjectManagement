@@ -195,8 +195,13 @@ export function lessEngaged(s: StakeholderRow): boolean {
   return LEVEL_STEP[a.engagementNow] < LEVEL_STEP[a.engagementWanted];
 }
 
+/** The quarters in the order of what they ask: the people to manage closely first, those to watch last. */
+const QUARTER_ORDER = ['manage_closely', 'keep_satisfied', 'keep_informed', 'watch'] as const;
+
 export function stakeholderGroups(rows: readonly StakeholderRow[], manages: boolean) {
-  const placed = rows.filter((s) => s.quarter !== null);
+  // Listed by need: Manage closely, then Keep satisfied, Keep informed and Watch, each in the register's order.
+  const rank = (s: StakeholderRow) => QUARTER_ORDER.indexOf(s.quarter as (typeof QUARTER_ORDER)[number]);
+  const placed = rows.filter((s) => s.quarter !== null).sort((a, b) => rank(a) - rank(b));
   const closely = placed.filter((s) => s.quarter === 'manage_closely');
   return {
     placed,

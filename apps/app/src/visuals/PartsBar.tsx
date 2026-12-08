@@ -3,11 +3,13 @@
  * square where they meet with a 2 px gap so they are told apart without colour, each labelled with
  * its word and count. The change log draws its requests by status this way, neutral throughout.
  * Labels sit on their parts where they fit and on lines beside the bar otherwise; each part is a
- * target that shows the requests behind it.
+ * target that shows the requests behind it. A part in `fill`, such as requests not settled yet, has a
+ * 1 px `ink-muted` edge, so a bar of such parts alone still shows its parts and never reads as an
+ * empty track.
  */
 import { useId } from 'react';
 import { View } from 'react-native';
-import Svg, { ClipPath, Defs, G, Rect } from 'react-native-svg';
+import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
 import { layoutPartsBar, MARK, SIZES, type Dir, type Drawing, type Role } from '@almodeer/charts';
 import { useTheme } from '../theme/ThemeProvider';
 import { Text } from '../ui';
@@ -21,6 +23,28 @@ export interface PartsBarPart<K extends string> {
   role: Role;
   /** "{status}: {count}", on or beside its part. */
   label: string;
+}
+
+/** A part's 1 px edge, drawn half a pixel inside it, its corners rounded where it ends the bar. */
+function edgePath(x: number, w: number, h: number, r: number, roundLeft: boolean, roundRight: boolean): string {
+  const left = x + 0.5;
+  const right = x + w - 0.5;
+  const top = 0.5;
+  const bottom = h - 0.5;
+  const rl = roundLeft ? Math.min(r, (right - left) / 2) : 0;
+  const rr = roundRight ? Math.min(r, (right - left) / 2) : 0;
+  return [
+    `M${left + rl},${top}`,
+    `H${right - rr}`,
+    rr ? `A${rr},${rr} 0 0 1 ${right},${top + rr}` : '',
+    `V${bottom - rr}`,
+    rr ? `A${rr},${rr} 0 0 1 ${right - rr},${bottom}` : '',
+    `H${left + rl}`,
+    rl ? `A${rl},${rl} 0 0 1 ${left},${bottom - rl}` : '',
+    `V${top + rl}`,
+    rl ? `A${rl},${rl} 0 0 1 ${left + rl},${top}` : '',
+    'Z',
+  ].join(' ');
 }
 
 function Drawn<K extends string>({
@@ -75,6 +99,11 @@ function Drawn<K extends string>({
               <Rect key={p.key} x={p.x} y={0} width={p.width} height={thickness} fill={roleColour(t.c, p.role)} />
             ))}
           </G>
+          {layout.parts
+            .filter((p) => p.role === 'fill')
+            .map((p) => (
+              <Path key={`edge-${p.key}`} d={edgePath(p.x, p.width, thickness, layout.radius, p.x <= 0.5, p.x + p.width >= width - 0.5)} fill="none" stroke={t.c.inkMuted} strokeWidth={1} />
+            ))}
         </Svg>
       </View>
       {layout.parts

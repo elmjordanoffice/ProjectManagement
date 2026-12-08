@@ -108,10 +108,8 @@ export function partsBarsSvg(o: { bars: readonly (BarInput & { label: string })[
   layout.bars.forEach((bar, i) => {
     parts.push(text(o.dir === 'rtl' ? o.width : 0, bar.y, o.bars[i]!.label, { size: FOOTNOTE, fill: c.ink, anchor: o.dir === 'rtl' ? 'end' : 'start' }));
     const y = bar.y + layout.barOffset;
-    if (bar.total === 0) {
-      parts.push(`<rect x="0" y="${y}" width="${o.width}" height="${layout.thickness}" rx="${bar.outline.radius}" fill="${c.fill}"/>`);
-      return;
-    }
+    // A subject with nothing in it draws no bar, as in the app: its words say "0".
+    if (bar.total === 0) return;
     const clip = `pb${i}`;
     parts.push(`<clipPath id="${clip}"><rect x="${bar.outline.x}" y="${y}" width="${bar.outline.width}" height="${layout.thickness}" rx="${bar.outline.radius}"/></clipPath>`);
     parts.push(`<g clip-path="url(#${clip})">${bar.parts.map((p) => `<rect x="${p.x}" y="${y}" width="${p.width}" height="${layout.thickness}" fill="${colour(c, p.role)}"/>`).join('')}</g>`);

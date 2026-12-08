@@ -103,7 +103,8 @@ describe('the money sentences', () => {
     ];
     expect(changeSentence('en', parts)).toBe('3 client requests: 1 in scope, 1 waiting for the client, 1 change signed.');
     expect(changeSentence('ar', parts)).toBe('3 طلبات من العميل، منها طلب واحد ضمن النطاق، وطلب واحد بانتظار ردّ العميل، وتغيير واحد موقّع.');
-    expect(changeSentence('en', [{ status: 'assessing', count: 1 }])).toBe('1 client request: 1 being assessed.');
+    expect(changeSentence('en', [{ status: 'assessing', count: 1 }])).toBe('1 client request, being assessed.');
+    expect(changeSentence('ar', [{ status: 'assessing', count: 1 }])).toBe('طلب واحد من العميل، وهو قيد التقييم.');
     expect(changeSentence('en', [])).toBe('No client request recorded.');
   });
 

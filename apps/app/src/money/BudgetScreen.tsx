@@ -398,6 +398,8 @@ function Costs({ page, line, onExport }: { page: BudgetPage; line: string | null
               key={c.id}
               title={c.description}
               subtitle={detailLine(t.locale, [names.get(c.lineId), formatDate(t.locale, c.incurredOn, 'medium'), source(c)])}
+              // Beside the amount a phone's row is narrow, so the details wrap in full rather than being cut.
+              subtitleLines={t.layout === 'phone' ? 4 : 2}
               trailing={<Text variant="body" tabular tone={c.amountMinor.startsWith('-') ? 'muted' : 'primary'}>{money(c.amountMinor)}</Text>}
               description={money(c.amountMinor)}
               onPress={c.source === 'typed' ? () => setEditing(c) : undefined}

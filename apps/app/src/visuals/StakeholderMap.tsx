@@ -78,6 +78,12 @@ function Quarters({ people, onQuarterPress }: { people: readonly MapPerson[]; on
   );
 }
 
+/** The room for a first name beside a dot. */
+const NAME_WIDTH = 72;
+
+/** A person's first name, or a group's name as it is. */
+const firstName = (name: string) => name.replace(/[\u2066-\u2069]/g, '').trim().split(/\s+/)[0] ?? name;
+
 function Square({ people, width, dir, onPersonPress }: { people: readonly MapPerson[]; width: number; dir: Dir; onPersonPress?: (id: string) => void }) {
   const t = useTheme();
   const s = t.m.registerPages.stakeholders;
@@ -142,6 +148,18 @@ function Square({ people, width, dir, onPersonPress }: { people: readonly MapPer
           </Text>
         </Place>
       ))}
+      {layout.people.map((p) => {
+        // Each person's first name beside their dot, on the side towards the map's middle so it stays on
+        // the map, and initials are never all the map says.
+        const right = p.cx < layout.mid;
+        return (
+          <Place key={`n${p.id}`} style={{ top: top + p.cy - caption / 2, start: right ? x0 + p.cx + DOT / 2 + space[1] : x0 + p.cx - DOT / 2 - space[1] - NAME_WIDTH, width: NAME_WIDTH }}>
+            <Text variant="caption" weight="500" numberOfLines={1} autoDirection style={{ textAlign: right ? 'left' : 'right' }}>
+              {firstName(byId.get(p.id)!.name)}
+            </Text>
+          </Place>
+        );
+      })}
       {layout.more.map((m, i) => (
         <Place key={`mi${i}`} style={{ top: top + m.cy - caption / 2, start: x0 + m.cx - DOT / 2, width: DOT }}>
           <Text variant="caption" weight="600" tone="onButton" align="center" tabular>
