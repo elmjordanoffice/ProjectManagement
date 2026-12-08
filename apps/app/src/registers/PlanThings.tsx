@@ -1,25 +1,29 @@
 /**
  * The managers' three things on Plan's home (docs/spaces-and-registers.md section 3.1): with no
  * register started yet, "Start the registers"; then the open gap checks, those about a passed date
- * first; the drafts and proposed changes waiting to be confirmed, with how much of Deputy's drafting
- * was kept and dropped; and the contract dates whose reminder has started. Anyone else gets nothing
- * here: Plan's home shows them their own things.
+ * first; the drafts waiting to be confirmed, each register's opening it, with how much of Deputy's
+ * drafting was kept and dropped, and the proposed changes themselves, each opening its sheet; and the
+ * contract dates whose reminder has started. Anyone else gets nothing here: Plan's home shows them
+ * their own things. Today's "drafts to confirm" row and the Deputy panel open Plan's home at the drafts
+ * (ALL_DRAFTS_HREF).
  */
+import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { formatNumber, pluralise } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { ComingUp } from '../living/ComingUp';
 import { usePlanLive } from '../plan/data';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, Divider, Press, Skeleton, Text, useToast } from '../ui';
+import { Button, Card, Divider, Press, scrollToPart, Skeleton, Text, useToast } from '../ui';
 import { CaretRightIcon } from '../ui/icons';
 import { Notice } from '../plans/Bits';
 import { GapCheckList, openGroups } from './GapCheckList';
 import { KeptDropped } from './KeptDropped';
-import { useDraftingState, useGaps, useManagesRegisters, useStartRegisters, type DraftKind, type VisibleDraftingState } from './data';
-import { DRAFT_HREF, type DraftPlace } from './registerHref';
+import { useDraftingState, useGaps, useManagesRegisters, useProposals, useStartRegisters, type DraftKind, type VisibleDraftingState } from './data';
+import { ProposalsGroup } from './Proposals';
+import { DRAFT_HREF, DRAFTS_PART, type DraftPlace } from './registerHref';
 
 type Waiting = keyof VisibleDraftingState['drafts'] & DraftPlace;
 
@@ -83,19 +87,35 @@ function DraftsWaiting({ state }: { state: VisibleDraftingState }) {
   const t = useTheme();
   const router = useRouter();
   const d = t.m.drafting;
+  const proposals = useProposals();
+  const gaps = useGaps();
   const rows = WAITING.filter((w) => state.drafts[w.kind] > 0);
   const total = rows.reduce((n, w) => n + state.drafts[w.kind], 0);
+  // Arriving from Today's "drafts to confirm" or the Deputy panel: bring the drafts into view once they,
+  // and the gap checks above them, have drawn.
+  const { focus } = useLocalSearchParams<{ focus?: string }>();
+  const focusedOnce = useRef(false);
+  const drawn = gaps.data !== undefined && proposals.data !== undefined;
+  useEffect(() => {
+    if (focus !== DRAFTS_PART || focusedOnce.current || !drawn) return;
+    focusedOnce.current = true;
+    const frame = requestAnimationFrame(() => scrollToPart(DRAFTS_PART, t.prefs.reduceMotion));
+    return () => cancelAnimationFrame(frame);
+  }, [focus, drawn, t.prefs.reduceMotion]);
   return (
-    <View style={{ gap: space[3] }}>
+    <View nativeID={DRAFTS_PART} style={{ gap: space[3] }}>
       <Heading title={d.waitingTitle} />
       {state.deputy.running ? <Notice tone="deputy" busy>{d.drafting}</Notice> : null}
       {state.deputy.failed && !state.deputy.running ? <Notice tone="warning">{d.failed}</Notice> : null}
-      <Card padding={space[2]}>
-        {total === 0 && state.proposals === 0 ? (
+      {total === 0 && state.proposals === 0 ? (
+        <Card padding={space[2]}>
           <Text variant="body" tone="muted" style={{ padding: space[3] }}>
             {d.nothingWaiting}
           </Text>
-        ) : (
+        </Card>
+      ) : null}
+      {total > 0 ? (
+        <Card padding={space[2]}>
           <View role="list" aria-label={pluralise(t.locale, d.drafts, total)}>
             {rows.map((w, i) => (
               <View role="listitem" key={w.kind}>
@@ -127,17 +147,11 @@ function DraftsWaiting({ state }: { state: VisibleDraftingState }) {
                 </Press>
               </View>
             ))}
-            {state.proposals > 0 ? (
-              <View role="listitem">
-                {rows.length > 0 ? <Divider /> : null}
-                <Text variant="body" style={{ padding: space[3] }}>
-                  {pluralise(t.locale, d.proposals, state.proposals)}
-                </Text>
-              </View>
-            ) : null}
           </View>
-        )}
-      </Card>
+        </Card>
+      ) : null}
+      {/* The changes proposed to confirmed rows of any register, each opening its sheet to apply or set aside. */}
+      <ProposalsGroup proposals={proposals.data?.proposals ?? []} />
     </View>
   );
 }

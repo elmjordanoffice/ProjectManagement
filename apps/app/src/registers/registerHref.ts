@@ -54,3 +54,10 @@ export const DRAFT_HREF: Record<DraftPlace, string> = {
   message: registerHref('communication'),
   check: registerHref('deliverables'),
 };
+
+/** The kinds of draft in the order Plan's home and the Deputy panel list them. */
+export const DRAFT_PLACES = Object.keys(DRAFT_HREF) as DraftPlace[];
+
+/** The part of Plan's home that lists every register's drafts and every proposed change, and the address that opens it there. */
+export const DRAFTS_PART = 'drafts-to-confirm';
+export const ALL_DRAFTS_HREF = `/plan?focus=${DRAFTS_PART}`;

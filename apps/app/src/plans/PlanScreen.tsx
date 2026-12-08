@@ -12,7 +12,7 @@ import { isolate } from '../plan/format';
 import { registerHref } from '../registers/registerHref';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, ConfirmDialog, Divider, EmptyState, ErrorState, PageBack, PageHeader, PageSkeleton, Press, Segmented, Sheet, Status, Text, useToast } from '../ui';
+import { Button, Card, ConfirmDialog, Divider, EmptyState, ErrorState, PageBack, PageHeader, PageSkeleton, Press, scrollToPart, Segmented, Sheet, Status, Text, useToast } from '../ui';
 import { ArrowDownIcon, DownloadSimpleIcon, LockSimpleIcon, ScrollIcon, SealCheckIcon } from '../ui/icons';
 import { DraftSheet, HandWrittenNote, Notice, PlanStatus } from './Bits';
 import { isRunning, planErrorText, runErrorText, usePlanPage, type PlanPage, type PlanVersion, type Point } from './data';
@@ -147,15 +147,6 @@ type ApproveMode = 'normal' | 'unchallenged' | 'stale';
  * instead of approving text the manager never saw.
  */
 type Approving = { mode: ApproveMode; versionId: string; rowVersion: number };
-
-/** Brings a part of the page into view, below the bar along the top of the page. */
-function scrollToPart(id: string, reduceMotion: boolean) {
-  if (typeof document === 'undefined') return;
-  const part = document.getElementById(id);
-  if (!part) return;
-  part.style.scrollMarginTop = '96px';
-  part.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
-}
 
 const scrollToSecondOpinion = (reduceMotion: boolean) => scrollToPart('second-opinion', reduceMotion);
 
