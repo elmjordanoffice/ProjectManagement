@@ -852,7 +852,7 @@ When one of the four 1b plans is composed from the registers (section 13), Almod
 | Where | A Decisions page after Commitments, for the plan roles | Run → Decisions holds the open decisions and those to look back on, Plan → Decisions and lessons holds the whole log, and Today counts both (E18). A decision's page is `/run/decisions/[id]` or `/plan/decisions/[id]`, one page whose header names the space it was opened from |
 | References | Facts, issues, answers, contract dates, tasks, earlier decisions | The same, plus register entries, which options and consequences may cite |
 | Issues decided | Open issues from the reading | The same, plus open issues of the issue log; options for those come from the manager or Deputy |
-| After deciding | What happened since | The same, plus "Raise a risk from this consequence", which drafts a linked risk |
+| After deciding | What happened since | The same, plus "Raise a risk from this consequence" «تسجيل خطر من هذه النتيجة» under the chosen option, the one consequence that will happen, which drafts a linked risk. Before deciding no option offers it |
 | Looking back | Outcome and note | The same. An outcome of worse, better or mixed drafts a lesson (section 6.7) |
 | Slips | The Phase 2 row opens Decisions | The same row opens the slip decision's page |
 | From minutes | Decisions in approved minutes join the log | Step 3e |

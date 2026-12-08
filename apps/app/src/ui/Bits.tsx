@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import { View } from 'react-native';
 import { corner, radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
@@ -137,8 +138,15 @@ export function Dot({ color, size = 8 }: { color: string; size?: number }) {
 }
 
 /** A small label for a kind (Client, Vendor) or a clause reference. */
+/** The surface content sits on: a card, or a raised one such as a sheet, which in dark appearance is the colour of `fill`. */
+export const SurfaceContext = createContext<'card' | 'raised'>('card');
+
 export function Tag({ label, outline, lang }: { label: string; outline?: boolean; lang?: 'en' | 'ar' }) {
   const t = useTheme();
+  // On a raised surface of the same colour as `fill` (a sheet in dark appearance) a filled tag would
+  // vanish into loose muted text, so it draws its edge instead and still reads as a tag.
+  const vanishes = useContext(SurfaceContext) === 'raised' && t.c.raised === t.c.fill;
+  const edged = outline || vanishes;
   return (
     <View
       style={{
@@ -147,12 +155,12 @@ export function Tag({ label, outline, lang }: { label: string; outline?: boolean
         paddingVertical: 2,
         borderRadius: radius.xs,
         ...corner,
-        backgroundColor: outline ? 'transparent' : t.c.fill,
-        borderWidth: outline ? 1 : 0,
+        backgroundColor: edged ? 'transparent' : t.c.fill,
+        borderWidth: edged ? 1 : 0,
         borderColor: t.c.controlLine,
       }}
     >
-      <Text variant="caption" tone={outline ? 'muted' : 'mutedOnFill'} lang={lang} numberOfLines={1}>
+      <Text variant="caption" tone={edged ? 'muted' : 'mutedOnFill'} lang={lang} numberOfLines={1}>
         {label}
       </Text>
     </View>

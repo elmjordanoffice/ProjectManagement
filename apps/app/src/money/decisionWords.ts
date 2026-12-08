@@ -37,6 +37,19 @@ export function decisionLine(m: Messages, locale: Locale, d: DecisionItem): stri
   return detailLine(locale, parts);
 }
 
+/**
+ * A decision's state, short, under its page's title: when it is to be decided, or when it was decided
+ * and when to look back; what was chosen is the page's Chosen card. Null for an open decision with no
+ * date to decide by, whose back link already names its place.
+ */
+export function decisionState(m: Messages, locale: Locale, d: DecisionItem): string | null {
+  const w = m.money.decisions;
+  const day = (iso: string) => formatDate(locale, iso, 'medium');
+  if (d.status === 'open') return d.decideBy ? interpolate(d.late ? w.decideByLate : w.decideBy, { date: day(d.decideBy) }) : null;
+  const then = d.outcome ? interpolate(w.turnedOut, { outcome: w.outcomeWords[d.outcome] }) : d.lookBackOn ? interpolate(w.lookBackOn, { date: day(d.lookBackOn) }) : null;
+  return detailLine(locale, [d.decidedOn ? interpolate(w.stateDecided, { date: day(d.decidedOn) }) : null, then]);
+}
+
 /** A dot's words on the date line: the question and its date. */
 export function markLabel(m: Messages, locale: Locale, d: DecisionItem): string {
   const w = m.money.decisions;

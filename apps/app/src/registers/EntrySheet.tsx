@@ -23,7 +23,8 @@ import { useSeesPlan } from '../plan/data';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, DateField, DeputyStone, Divider, ErrorState, Sheet, Skeleton, Tag, Text, TextField, useToast } from '../ui';
-import { useEntry, useLinks, useManagesRegisters, useMessageDates, useNextReport, useRefreshRegisters, type EntryDetail } from './data';
+import { useEntry, useLinks, useManagesRegisters, useMessageDates, useNextReport, useRefreshRegisters, type Entry, type EntryDetail } from './data';
+import { entryNeedsAttention } from './compute';
 import { EntryForm } from './EntryForm';
 import { ReasonSheet } from './Page';
 import { personWord, ratingWord, statusWord, writtenTitle, type Words } from './words';
@@ -212,6 +213,8 @@ function StatusTaps({ detail }: { detail: EntryDetail }) {
   );
 }
 
+const FEMININE: ReadonlySet<string> = new Set(['issue', 'dependency', 'benefit']);
+
 export function EntrySheet({ entryId, onClose }: { entryId: string | null; onClose: () => void }) {
   const t = useTheme();
   const w = { m: t.m, locale: t.locale };
@@ -259,6 +262,9 @@ export function EntrySheet({ entryId, onClose }: { entryId: string | null; onClo
   );
   const d = detail.data;
   const e = d?.entry;
+  // The Arabic nouns for an issue, a dependency and a benefit are feminine, and the verbs about them agree.
+  const feminine = !!e && FEMININE.has(e.kind);
+  const attention = !!e && (e.kind === 'risk' ? e.needsAttention === true : entryNeedsAttention(e as Entry));
   const people = new Map<string, string>();
   for (const n of e?.named ?? []) people.set(n.id, personWord(w, n));
   const phone = t.layout === 'phone';
@@ -279,8 +285,8 @@ export function EntrySheet({ entryId, onClose }: { entryId: string | null; onClo
             {e.state === 'draft' ? <Tag label={p.sheet.draft} /> : null}
             <Tag label={p.kinds[e.kind]} />
             <Tag label={statusWord(w, e.kind, e.status)} />
-            {e.pastItsDate ? <Tag label={p.pastDate} /> : null}
-            {e.needsAttention ? <Tag label={p.needsAttention} /> : null}
+            {/* As the list flags it: late first, else needing attention, by the RAID log's rule for its kind (section 6.2). */}
+            {e.pastItsDate ? <Tag label={p.pastDate} /> : attention ? <Tag label={p.needsAttention} /> : null}
           </View>
           {e.state === 'draft' && manages ? (
             <View style={{ gap: space[2] }}>
@@ -348,7 +354,7 @@ export function EntrySheet({ entryId, onClose }: { entryId: string | null; onClo
           ) : null}
           <Section title={p.sheet.history}>
             <Text variant="footnote" tone="muted">
-              {interpolate(p.sheet.raisedOn, { date: formatDate(t.locale, e.raisedOn, 'long') })}
+              {interpolate(feminine ? p.sheet.raisedOnFeminine : p.sheet.raisedOn, { date: formatDate(t.locale, e.raisedOn, 'long') })}
             </Text>
             {e.lastReviewedOn ? (
               <Text variant="footnote" tone="muted">
@@ -357,7 +363,7 @@ export function EntrySheet({ entryId, onClose }: { entryId: string | null; onClo
             ) : null}
             {e.closedOn ? (
               <Text variant="footnote" tone="muted">
-                {interpolate(p.sheet.closedOn, { date: formatDate(t.locale, e.closedOn, 'long') })}
+                {interpolate(feminine ? p.sheet.closedOnFeminine : p.sheet.closedOn, { date: formatDate(t.locale, e.closedOn, 'long') })}
               </Text>
             ) : null}
             {e.note ? (

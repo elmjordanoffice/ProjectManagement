@@ -62,7 +62,8 @@ export default function ChangeRequestScreen() {
   return (
     <View>
       {back}
-      <PageHeader eyebrow={c.eyebrow} fact={c.statuses[r.status]} title={r.label} />
+      {/* The request is the page's title, with its number and status above it; the back link names the place. A request too long for a title is quoted in its card instead. */}
+      <PageHeader fact={detailLine(t.locale, [r.label, c.statuses[r.status]])} title={titled(r.request) ? r.request : r.label} />
       <View style={{ gap: space[6] }}>
         <Request page={p} />
         <Scope page={p} />
@@ -73,6 +74,10 @@ export default function ChangeRequestScreen() {
     </View>
   );
 }
+
+/** The longest request that is the page's title; a longer one is quoted in its card under its number. */
+const TITLE_MAX = 160;
+const titled = (request: string) => request.length <= TITLE_MAX;
 
 function QuoteLine({ q }: { q: Quote }) {
   const t = useTheme();
@@ -106,9 +111,11 @@ function Request({ page }: { page: ChangePage }) {
   return (
     <Card padding={space[5]}>
       <View style={{ gap: space[3] }}>
-        <Text variant="headline" level={2} autoDirection testID="request-text">
-          {interpolate(t.m.money.changeDoc.requestQuote, { request: isolate(r.request) })}
-        </Text>
+        {titled(r.request) ? null : (
+          <Text variant="headline" level={2} autoDirection testID="request-text">
+            {interpolate(t.m.money.changeDoc.requestQuote, { request: isolate(r.request) })}
+          </Text>
+        )}
         <Group>
           <GroupRow title={c.columns.from} subtitle={r.from?.name ?? c.noOne} subtitleAuto={!!r.from} />
           <GroupRow title={c.columns.receivedOn} subtitle={day(r.receivedOn)} />

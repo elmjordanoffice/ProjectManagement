@@ -2891,8 +2891,11 @@ export const en = {
       links: 'Linked records',
       history: 'History',
       raisedOn: 'Raised on {date}',
+      /** For an issue, a dependency or a benefit, whose Arabic nouns are feminine. */
+      raisedOnFeminine: 'Raised on {date}',
       lastReviewed: 'Last reviewed on {date}',
       closedOn: 'Closed on {date}',
+      closedOnFeminine: 'Closed on {date}',
       checkin: 'From a check-in by {name} on {date}',
       why: 'Deputy’s reason',
       correct: 'Correct',

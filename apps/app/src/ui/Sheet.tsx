@@ -3,6 +3,7 @@ import { Animated, Modal, PanResponder, Pressable, ScrollView, View, type StyleP
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { corner, radius, shadow, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
+import { SurfaceContext } from './Bits';
 import { Button, IconButton } from './Button';
 import { Press } from './Press';
 import { XIcon } from './icons';
@@ -154,7 +155,7 @@ export function Sheet({
             tabIndex={bodyFocusable ? 0 : undefined}
             aria-label={bodyFocusable ? title : undefined}
           >
-            {children}
+            <SurfaceContext.Provider value="raised">{children}</SurfaceContext.Provider>
           </ScrollView>
           {pinned ? (
             <View style={{ borderTopWidth: 1, borderColor: t.c.line, paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: footer ? 0 : space[3] }}>{pinned}</View>
