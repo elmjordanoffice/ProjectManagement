@@ -55,7 +55,8 @@ export default function DecisionScreen({ space: where }: { space: 'plan' | 'run'
   return (
     <View>
       {back}
-      <PageHeader eyebrow={w.eyebrow[where]} fact={decisionLine(t.m, t.locale, p.decision)} title={questionOf(t.locale, p.decision)} />
+      {/* An open decision with no date to decide by has no fact to put above its question, so the page keeps its space's eyebrow. */}
+      <PageHeader eyebrow={w.eyebrow[where]} fact={p.decision.status === 'open' && !p.decision.decideBy ? undefined : decisionLine(t.m, t.locale, p.decision)} title={questionOf(t.locale, p.decision)} />
       <View style={{ gap: space[6] }}>
         <About page={p} />
         {p.slip ? <SlipFacts page={p} /> : null}
