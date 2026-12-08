@@ -552,7 +552,7 @@ Decisions from approved minutes are general decisions. *(Built in step 3e, `docs
 
 Each option records where it came from: code, Deputy or the manager.
 
-**Ask Deputy for options** gives two to four options with consequences, and up to three questions worth asking first. Deputy's options sit beside the others in orange.
+**Ask Deputy for options** gives two to four options with consequences, and up to three questions worth asking first. Deputy's options sit beside the others on the same neutral card, marked with Deputy's mark (the orange stone) and "Suggested by Deputy". *(Corrected in step 3b: they were to sit in orange, but the redesign keeps orange for the one main action and the current place.)*
 - **No option is recommended.** The answer has no field for a recommendation.
 - **An option is dropped** when it uses words that judge: "recommend", "you should", "best option", «نوصي», «الأفضل», «ننصح». Words such as "accepted" or "approved" are allowed only when the evidence it cites already says so.
 

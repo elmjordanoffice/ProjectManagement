@@ -25,6 +25,7 @@ import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, DateField, ErrorState, Group, GroupRow, PageBack, PageHeader, PageSkeleton, RadioGroup, Segmented, Sheet, Status, Tag, Text, TextField, useToast } from '../ui';
 import { CopyIcon, DownloadSimpleIcon, PencilSimpleIcon, SealCheckIcon } from '../ui/icons';
+import { DeputyStone } from '../ui/DeputyStone';
 import { moneyErrorText, useManagesProject, useRefreshMoney, type ChangePage } from './data';
 import { optionConsequence, optionLabel } from './decisionWords';
 
@@ -189,11 +190,15 @@ function Reading({ page }: { page: ChangePage }) {
   return (
     <View style={{ gap: space[3] }}>
       {reading ? (
-        <Card deputy padding={space[5]}>
+        // Deputy's reading carries its mark on a neutral card: orange is kept for the one main action and the current place.
+        <Card padding={space[5]}>
           <View style={{ gap: space[3] }}>
-            <Text variant="headline" tone="deputy" level={2}>
-              {c.deputyReading[reading.reading]}
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+              <DeputyStone size={14} />
+              <Text variant="headline" level={2} style={{ flex: 1 }}>
+                {c.deputyReading[reading.reading]}
+              </Text>
+            </View>
             <Text variant="body" autoDirection>
               {reading.reason}
             </Text>
@@ -284,7 +289,7 @@ function Decision({ page }: { page: ChangePage }) {
           return (
             <Card key={d.id} padding={space[4]}>
               <Text variant="body" weight="600">
-                {chosen ? optionLabel(t.m, chosen) : ''}
+                {chosen ? optionLabel(t.locale, chosen) : ''}
               </Text>
               <Text variant="body" autoDirection>
                 {d.reason}
@@ -302,12 +307,12 @@ function Decision({ page }: { page: ChangePage }) {
             <View style={{ gap: space[2] }}>
               <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'center', flexWrap: 'wrap' }}>
                 <Text variant="headline" level={3} style={{ flex: 1, minWidth: 0 }}>
-                  {optionLabel(t.m, o)}
+                  {optionLabel(t.locale, o)}
                 </Text>
                 {chosen ? <Tag label={w.chosen} /> : null}
                 {marked === o.id ? <Tag label={c.readsThisWay} outline /> : null}
               </View>
-              <Text variant="body">{optionConsequence(t.m, o)}</Text>
+              <Text variant="body">{optionConsequence(t.locale, o)}</Text>
               {o.id === 'change' && page.scopePlanChanges ? (
                 <View style={{ gap: space[1] }}>
                   <Text variant="footnote" weight="600">
@@ -362,7 +367,7 @@ function Decision({ page }: { page: ChangePage }) {
         footer={<Button label={w.decide} variant="primary" disabled={!option || !reason.trim()} loading={decide.isPending} onPress={() => decide.mutate()} />}
       >
         <View style={{ gap: space[4] }}>
-          <RadioGroup<string> label={w.choose} value={option} onChange={setOption} options={current.options.map((o) => ({ value: o.id, label: optionLabel(t.m, o), hint: optionConsequence(t.m, o) ?? undefined }))} />
+          <RadioGroup<string> label={w.choose} value={option} onChange={setOption} options={current.options.map((o) => ({ value: o.id, label: optionLabel(t.locale, o), hint: optionConsequence(t.locale, o) ?? undefined }))} />
           <TextField label={w.reason} help={w.reasonHelp} value={reason} onChangeText={setReason} multiline maxLength={2000} />
         </View>
       </Sheet>

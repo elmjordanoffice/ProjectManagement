@@ -2,17 +2,21 @@
  * A decision's page (docs/living-plans.md section 10; docs/spaces-and-registers.md section 10): one
  * page with two addresses, /plan/decisions/[id] and /run/decisions/[id], whose header names the space
  * it was opened from. It holds the question, its options with where each came from and its
- * consequence (Deputy's, asked for on request, sit in Deputy's edge and recommend none), the choice
- * and its reason, what happened since, what has changed since it was decided, and how it turned out,
- * with the lesson that outcome drafts. Only the project manager decides; the co-manager prepares the
- * options and records outcomes. A client request's decision lives on its request's page.
+ * consequence (Deputy's, asked for on request, carry Deputy's mark on a neutral card, as orange is
+ * kept for the one main action and the current place, and recommend none), the choice and its
+ * reason, what happened since, what has changed since it was decided, the risks raised from a
+ * consequence, and how it turned out, with the lesson that outcome drafts. A decision on an issue of
+ * the reading settles that issue only when a manager confirms the resolution it fills in; a slip
+ * shows, from code, who waits on its commitment, the critical path and its deadline. Only the
+ * project manager decides; the co-manager prepares the options and records outcomes. A client
+ * request's decision lives on its request's page.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { DECISION_OUTCOMES, type DecisionOutcome } from '@almodeer/domain';
-import { formatDate, formatPercent, interpolate } from '@almodeer/i18n';
+import { formatDate, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { WORKING_POLL_MS } from '../commitments/data';
 import { parseDay } from '../lib/dates';
@@ -21,9 +25,10 @@ import { Notice } from '../plans/Bits';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, ConfirmDialog, DateField, ErrorState, Group, GroupRow, PageBack, PageHeader, PageSkeleton, RadioGroup, Sheet, Tag, Text, TextField, useToast } from '../ui';
+import { DeputyStone } from '../ui/DeputyStone';
 import { PlusIcon, SealCheckIcon, TrashIcon } from '../ui/icons';
 import { moneyErrorText, useRefreshMoney, type DecisionOptionView, type DecisionPage } from './data';
-import { decisionLine, optionConsequence, optionLabel } from './decisionWords';
+import { citeList, decisionLine, optionConsequence, optionLabel, questionOf } from './decisionWords';
 import { PeoplePicker } from './PeoplePicker';
 
 export default function DecisionScreen({ space: where }: { space: 'plan' | 'run' }) {
@@ -50,12 +55,13 @@ export default function DecisionScreen({ space: where }: { space: 'plan' | 'run'
   return (
     <View>
       {back}
-      <PageHeader eyebrow={w.eyebrow[where]} fact={decisionLine(t.m, t.locale, p.decision)} title={p.decision.question} />
+      <PageHeader eyebrow={w.eyebrow[where]} fact={decisionLine(t.m, t.locale, p.decision)} title={questionOf(t.locale, p.decision)} />
       <View style={{ gap: space[6] }}>
         <About page={p} />
+        {p.slip ? <SlipFacts page={p} /> : null}
         <Options page={p} />
         {p.decision.status === 'decided' ? <Decided page={p} /> : <Deciding page={p} />}
-        {p.canManage && p.decision.status === 'open' && p.decision.kind === 'general' ? <Remove page={p} backHref={backHref} /> : null}
+        {p.canManage && p.decision.status === 'open' && p.decision.kind !== 'request' ? <Remove page={p} backHref={backHref} /> : null}
       </View>
     </View>
   );
@@ -65,13 +71,50 @@ function About({ page }: { page: DecisionPage }) {
   const t = useTheme();
   const w = t.m.money.decisions;
   const d = page.decision;
-  if (!d.context && !page.task && d.involved.length === 0) return null;
+  if (!d.context && !page.task && d.involved.length === 0 && !page.issue) return null;
   return (
     <Group>
+      {page.issue ? <GroupRow title={w.issueTitle} subtitle={`${page.issue.title} · ${page.issue.open ? w.issueOpen : w.issueSettled}`} /> : null}
       {d.context ? <GroupRow title={w.contextTitle} subtitle={d.context} /> : null}
       {page.task ? <GroupRow title={w.taskTitle} subtitle={page.task.name} /> : null}
       {d.involved.length > 0 ? <GroupRow title={w.involved} subtitle={d.involved.map((x) => x.name).join(t.locale === 'ar' ? '، ' : ', ')} /> : null}
     </Group>
+  );
+}
+
+/** What code reads beside a slip: who said it will miss, who waits on it, the critical path, and its deadline with where that comes from. */
+function SlipFacts({ page }: { page: DecisionPage }) {
+  const t = useTheme();
+  const w = t.m.money.decisions;
+  const f = page.slip!;
+  const day = (iso: string) => formatDate(t.locale, iso, 'long');
+  const lines = [
+    f.saidBy && f.saidOn ? interpolate(w.slipSaid, { name: f.saidBy, date: day(f.saidOn) }) : null,
+    f.waiting > 0 ? pluralise(t.locale, w.slipWaiting, f.waiting) : w.slipNoneWaiting,
+    f.critical ? w.slipCritical : w.slipNotCritical,
+    f.deadline
+      ? f.deadline.source
+        ? interpolate(w.slipDeadline, { date: day(f.deadline.on), source: f.deadline.source })
+        : interpolate(w.slipDeadlineNoSource, { date: day(f.deadline.on) })
+      : f.due
+        ? interpolate(w.slipDue, { date: day(f.due) })
+        : null,
+  ].filter((x): x is string => !!x);
+  return (
+    <View style={{ gap: space[2] }}>
+      <Text variant="headline" level={2}>
+        {w.slipTitle}
+      </Text>
+      <Card padding={space[4]}>
+        <View role="list" style={{ gap: space[1] }}>
+          {lines.map((line) => (
+            <Text key={line} role="listitem" variant="body">
+              {line}
+            </Text>
+          ))}
+        </View>
+      </Card>
+    </View>
   );
 }
 
@@ -82,21 +125,28 @@ function OptionCard({ page, option }: { page: DecisionPage; option: DecisionOpti
   const refresh = useRefreshMoney();
   const w = t.m.money.decisions;
   const chosen = page.decision.chosen?.id === option.id;
-  const consequence = optionConsequence(t.m, option);
+  const consequence = optionConsequence(t.locale, option);
+  const [raising, setRaising] = useState(false);
   const remove = useMutation({
     mutationFn: () => client.decisions.removeOption.mutate({ id: page.decision.id, version: page.decision.version, optionId: option.id }),
     onSuccess: () => refresh(),
     onError: (e) => toast.error(moneyErrorText(t, e)),
   });
   return (
-    <Card deputy={option.origin === 'deputy'} padding={space[4]}>
+    <Card padding={space[4]}>
       <View style={{ gap: space[2] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
           <Text variant="headline" level={3} style={{ flex: 1, minWidth: 0 }} autoDirection>
-            {optionLabel(t.m, option)}
+            {optionLabel(t.locale, option)}
           </Text>
           {chosen ? <Tag label={w.chosen} /> : null}
-          <Tag label={t.m.money.origins[option.origin]} outline />
+          {/* Where it came from, Deputy's with its mark: a neutral card for all, as orange is kept for the main action and the current place. */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            {option.origin === 'deputy' ? <DeputyStone size={10} /> : null}
+            <Text variant="footnote" tone="muted" weight="500">
+              {t.m.money.origins[option.origin]}
+            </Text>
+          </View>
         </View>
         {consequence ? (
           <Text variant="body" autoDirection>
@@ -110,9 +160,15 @@ function OptionCard({ page, option }: { page: DecisionPage; option: DecisionOpti
         ) : null}
         {option.cites && option.cites.length > 0 ? (
           <Text variant="footnote" tone="muted">
-            {interpolate(w.cites, { list: option.cites.map((c) => c.label).join(t.locale === 'ar' ? '، ' : '; ') })}
+            {interpolate(w.cites, { list: citeList(t.m, t.locale, option.cites) })}
           </Text>
         ) : null}
+        {page.canRaiseRisk && consequence ? (
+          <View style={{ alignItems: 'flex-start' }}>
+            <Button label={w.raiseRisk} size="small" variant="quiet" onPress={() => setRaising(true)} />
+          </View>
+        ) : null}
+        {raising ? <RaiseRisk page={page} option={option} consequence={consequence!} onClose={() => setRaising(false)} /> : null}
         {page.canManage && page.decision.status === 'open' && option.origin !== 'code' ? (
           <View style={{ alignItems: 'flex-start' }}>
             <Button label={w.removeOption} icon={TrashIcon} size="small" variant="quiet" loading={remove.isPending} onPress={() => remove.mutate()} />
@@ -164,7 +220,7 @@ function Options({ page }: { page: DecisionPage }) {
       ) : (
         page.options.map((o) => <OptionCard key={o.id} page={page} option={o} />)
       )}
-      {deputy && open ? (
+      {deputy && open && page.decision.kind === 'general' ? (
         <View style={{ gap: space[2] }}>
           {deputy.running ? <Notice tone="deputy" busy>{w.deputyAsking}</Notice> : null}
           {deputy.failed && !deputy.running ? <Notice tone="warning">{w.deputyFailed}</Notice> : null}
@@ -174,11 +230,14 @@ function Options({ page }: { page: DecisionPage }) {
             </Text>
           ) : null}
           {deputy.questions.length > 0 ? (
-            <Card deputy padding={space[4]}>
+            <Card padding={space[4]}>
               <View style={{ gap: space[2] }}>
-                <Text variant="headline" level={3}>
-                  {w.questions}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+                  <DeputyStone size={12} />
+                  <Text variant="headline" level={3}>
+                    {w.questions}
+                  </Text>
+                </View>
                 {deputy.questions.map((q) => (
                   <Text key={q} variant="body" autoDirection>
                     {`• ${q}`}
@@ -192,7 +251,7 @@ function Options({ page }: { page: DecisionPage }) {
           ) : null}
         </View>
       ) : null}
-      {page.canManage && open ? (
+      {page.canManage && open && page.decision.kind === 'general' ? (
         <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
           <Button label={w.addOption} icon={PlusIcon} variant="secondary" onPress={() => setAdding(true)} />
           {deputy?.available ? <Button label={page.options.some((o) => o.origin === 'deputy') ? w.askDeputyAgain : w.askDeputy} variant="secondary" loading={ask.isPending || deputy.running} onPress={() => ask.mutate()} /> : null}
@@ -220,11 +279,24 @@ function Deciding({ page }: { page: DecisionPage }) {
   const [reason, setReason] = useState('');
   const [agreed, setAgreed] = useState<string[]>([]);
   const [lookBack, setLookBack] = useState('');
+  const [newDue, setNewDue] = useState('');
   const lookBackDay = lookBack.trim() ? parseDay(lookBack) : null;
-  const valid = !!option && reason.trim().length > 0 && (lookBack.trim() === '' || (lookBackDay !== null && lookBackDay >= page.today));
+  // Moving a slip's date takes the new date (docs/living-plans.md section 10.2).
+  const moving = page.decision.kind === 'slip' && option === 'move_date';
+  const newDueDay = newDue.trim() ? parseDay(newDue) : null;
+  const valid = !!option && reason.trim().length > 0 && (lookBack.trim() === '' || (lookBackDay !== null && lookBackDay >= page.today)) && (!moving || newDueDay !== null);
   const decide = useMutation({
     mutationFn: () =>
-      client.decisions.decide.mutate({ id: page.decision.id, version: page.decision.version, optionId: option!, reason: reason.trim(), agreedWith: agreed, lookBackOn: lookBackDay, language: t.locale }),
+      client.decisions.decide.mutate({
+        id: page.decision.id,
+        version: page.decision.version,
+        optionId: option!,
+        reason: reason.trim(),
+        agreedWith: agreed,
+        lookBackOn: lookBackDay,
+        newDueOn: moving ? newDueDay : null,
+        language: t.locale,
+      }),
     onSuccess: async () => {
       setOpen(false);
       toast.success(w.decided);
@@ -245,12 +317,13 @@ function Deciding({ page }: { page: DecisionPage }) {
       <Sheet
         open={open}
         onClose={() => setOpen(false)}
-        title={interpolate(w.decideTitle, { question: page.decision.question })}
+        title={interpolate(w.decideTitle, { question: questionOf(t.locale, page.decision) })}
         width={620}
         footer={<Button label={w.decide} variant="primary" disabled={!valid} loading={decide.isPending} onPress={() => decide.mutate()} />}
       >
         <View style={{ gap: space[4] }}>
-          <RadioGroup<string> label={w.choose} value={option} onChange={setOption} options={page.options.map((o) => ({ value: o.id, label: optionLabel(t.m, o), hint: optionConsequence(t.m, o) ?? undefined }))} />
+          <RadioGroup<string> label={w.choose} value={option} onChange={setOption} options={page.options.map((o) => ({ value: o.id, label: optionLabel(t.locale, o), hint: optionConsequence(t.locale, o) ?? undefined }))} />
+          {moving ? <DateField label={w.newDue} help={w.newDueHelp} value={newDue} onChangeText={setNewDue} /> : null}
           <TextField label={w.reason} help={w.reasonHelp} value={reason} onChangeText={setReason} multiline maxLength={2000} />
           <PeoplePicker label={w.agreedWith} value={agreed} onChange={setAgreed} />
           <DateField label={w.lookBackField} help={w.lookBackHelp} value={lookBack} onChangeText={setLookBack} />
@@ -273,7 +346,7 @@ function Decided({ page }: { page: DecisionPage }) {
             {w.chosen}
           </Text>
           <Text variant="headline" level={2} autoDirection>
-            {d.chosen ? optionLabel(t.m, d.chosen) : ''}
+            {d.chosen ? optionLabel(t.locale, d.chosen) : ''}
           </Text>
           <Text variant="body" autoDirection>
             {d.reason}
@@ -292,7 +365,12 @@ function Decided({ page }: { page: DecisionPage }) {
           </Text>
           {page.task ? (
             <Text variant="body">
-              {interpolate(w.taskProgress, { task: page.task.name, percent: formatPercent(t.locale, page.task.percent / 100), date: page.task.finish ? day(page.task.finish) : '' })}
+              {[
+                interpolate(w.taskProgress, { task: page.task.name, percent: formatPercent(t.locale, page.task.percent / 100), date: page.task.finish ? day(page.task.finish) : '' }),
+                d.newDueOn ? interpolate(w.newDueAgainst, { date: day(d.newDueOn) }) : null,
+              ]
+                .filter(Boolean)
+                .join(' ')}
             </Text>
           ) : null}
         </View>
@@ -315,7 +393,124 @@ function Decided({ page }: { page: DecisionPage }) {
           )}
         </View>
       ) : null}
+      {page.issue?.kind === 'finding' && page.issue.open && page.canManage ? <SettleIssue page={page} /> : null}
+      <Risks page={page} />
       <Outcome page={page} />
+    </View>
+  );
+}
+
+/**
+ * "Settle the issue with this decision" (docs/living-plans.md section 10.4): the resolution is filled
+ * in from the decision for a manager to read, change and confirm; code never settles an issue alone.
+ */
+function SettleIssue({ page }: { page: DecisionPage }) {
+  const t = useTheme();
+  const client = useTRPCClient();
+  const toast = useToast();
+  const refresh = useRefreshMoney();
+  const w = t.m.money.decisions;
+  const d = page.decision;
+  const issue = page.issue!;
+  const [open, setOpen] = useState(false);
+  const drafted = interpolate(w.settleNote, { date: formatDate(t.locale, d.decidedOn!, 'long'), option: d.chosen ? optionLabel(t.locale, d.chosen).replace(/[.。]$/, '') : '', reason: d.reason ?? '' }).slice(0, 1000);
+  const [note, setNote] = useState(drafted);
+  const settle = useMutation({
+    mutationFn: () => client.reading.setFinding.mutate({ findingId: issue.id, version: issue.version, status: 'resolved', note: note.trim() || undefined }),
+    onSuccess: async () => {
+      setOpen(false);
+      toast.success(w.settled);
+      await refresh();
+    },
+    onError: (e) => toast.error(moneyErrorText(t, e)),
+  });
+  return (
+    <View style={{ alignItems: 'flex-start' }}>
+      <Button
+        label={w.settleWith}
+        variant="secondary"
+        onPress={() => {
+          setNote(drafted);
+          setOpen(true);
+        }}
+      />
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title={interpolate(w.settleTitle, { issue: issue.title })}
+        description={w.settleBody}
+        width={620}
+        footer={<Button label={w.settle} variant="primary" disabled={!note.trim()} loading={settle.isPending} onPress={() => settle.mutate()} />}
+      >
+        <TextField label={w.settleField} value={note} onChangeText={setNote} multiline maxLength={1000} />
+      </Sheet>
+    </View>
+  );
+}
+
+/** "Raise a risk from this consequence": the risk is drafted, linked to the decision, until a manager confirms it. */
+function RaiseRisk({ page, option, consequence, onClose }: { page: DecisionPage; option: DecisionOptionView; consequence: string; onClose: () => void }) {
+  const t = useTheme();
+  const client = useTRPCClient();
+  const toast = useToast();
+  const refresh = useRefreshMoney();
+  const w = t.m.money.decisions;
+  const [title, setTitle] = useState(consequence.slice(0, 300));
+  const raise = useMutation({
+    mutationFn: () => client.decisions.raiseRisk.mutate({ id: page.decision.id, optionId: option.id, title: title.trim(), language: t.locale }),
+    onSuccess: async () => {
+      toast.success(w.riskDrafted);
+      onClose();
+      await refresh();
+    },
+    onError: (e) => toast.error(moneyErrorText(t, e)),
+  });
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title={w.raiseRiskTitle}
+      description={w.raiseRiskBody}
+      width={620}
+      footer={<Button label={w.riskDraft} variant="primary" disabled={!title.trim()} loading={raise.isPending} onPress={() => raise.mutate()} />}
+    >
+      <TextField label={w.riskTitleField} value={title} onChangeText={setTitle} multiline maxLength={300} />
+    </Sheet>
+  );
+}
+
+/** The risks raised from the decision's consequences: a draft waits for a manager to confirm it. */
+function Risks({ page }: { page: DecisionPage }) {
+  const t = useTheme();
+  const client = useTRPCClient();
+  const toast = useToast();
+  const refresh = useRefreshMoney();
+  const w = t.m.money.decisions;
+  const confirm = useMutation({
+    mutationFn: (r: DecisionPage['risks'][number]) => client.registers.confirm.mutate({ table: 'register_entry', id: r.id, version: r.version }),
+    onSuccess: async () => {
+      toast.success(w.riskConfirmed);
+      await refresh();
+    },
+    onError: (e) => toast.error(moneyErrorText(t, e)),
+  });
+  if (page.risks.length === 0) return null;
+  return (
+    <View style={{ gap: space[2] }}>
+      <Text variant="headline" level={2}>
+        {w.risksTitle}
+      </Text>
+      {page.risks.map((r) =>
+        r.state === 'draft' ? (
+          <Notice key={r.id} tone="info" action={<Button label={w.confirmRisk} variant="secondary" size="small" loading={confirm.isPending} onPress={() => confirm.mutate(r)} />}>
+            {interpolate(w.riskWaiting, { title: r.title })}
+          </Notice>
+        ) : (
+          <Text key={r.id} variant="body" autoDirection>
+            {interpolate(w.riskRecorded, { label: r.label ?? '', title: r.title })}
+          </Text>
+        ),
+      )}
     </View>
   );
 }

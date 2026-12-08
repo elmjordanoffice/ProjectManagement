@@ -2,7 +2,7 @@
  * The sentences of the budget, the decision log and the change log (docs/spaces-and-registers.md
  * sections 6.5, 6.6 and 6.10), worded once for the app and the exports from figures code computed.
  */
-import { formatAmountMinor, interpolate, pluralise, type Locale } from './format';
+import { formatAmountMinor, formatDate, interpolate, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 
@@ -24,6 +24,23 @@ export function budgetSentence(
 export function budgetAmount(locale: Locale, minor: bigint | string, digits: number, currency: string): string {
   const b = messages(locale).money.budget;
   return interpolate(b.figure, { amount: formatAmountMinor(locale, minor, digits), currency: (b.currency as Record<string, string>)[currency] ?? currency });
+}
+
+/**
+ * An option worded by code, in the reader's language, from what it was worded from: its clauses,
+ * its dates (written out in the reader's language) and the client's name, each set apart from the
+ * words around it. Null for an id code does not word.
+ */
+export function codeOptionText(locale: Locale, id: string, words: Readonly<Record<string, string>> = {}): { label: string; consequence: string } | null {
+  const coded = (messages(locale).money.options as Record<string, { label: string; consequence: string }>)[id];
+  if (!coded) return null;
+  const filled = Object.fromEntries(Object.entries(words).map(([k, v]) => [k, isolate(/^\d{4}-\d{2}-\d{2}$/.test(v) ? formatDate(locale, v, 'long') : v)]));
+  return { label: interpolate(coded.label, filled), consequence: interpolate(coded.consequence, filled) };
+}
+
+/** A decision's question as the reader reads it: a slip's is worded by code from its task's name. */
+export function decisionQuestion(locale: Locale, d: { kind: string; question: string }): string {
+  return d.kind === 'slip' ? interpolate(messages(locale).money.decisions.slipQuestion, { task: isolate(d.question) }) : d.question;
 }
 
 /** "{open} decisions to make, {late} past their date; {lookBack} to look back on.", the parts at zero said in words. */

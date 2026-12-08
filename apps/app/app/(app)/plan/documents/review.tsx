@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { radius, space } from '@almodeer/tokens';
 import { formatDate, formatNumber, interpolate } from '@almodeer/i18n';
@@ -188,6 +188,13 @@ export default function Review() {
       },
     }),
   );
+  // "Decide this issue" opens the decision on it, with the options code words when it can read them (docs/living-plans.md section 10.4).
+  const decideIssue = useMutation(
+    trpc.decisions.fromIssue.mutationOptions({
+      onSuccess: (d) => router.push(`/plan/decisions/${d.id}` as Href),
+      onError: () => toast.error(t.m.review.failed),
+    }),
+  );
   const answer = useMutation(
     trpc.reading.answer.mutationOptions({
       onSuccess: () => {
@@ -354,6 +361,7 @@ export default function Review() {
                         busy={settle.isPending}
                         onSettle={(finding, status) => setSettling({ finding, status })}
                         onReopen={(finding) => settle.mutate({ findingId: finding.id, version: finding.version, status: 'open' })}
+                        onDecide={project ? (finding) => decideIssue.mutate({ projectId: project.id, findingId: finding.id, language: t.locale }) : undefined}
                       />
                     </View>
                   ))}

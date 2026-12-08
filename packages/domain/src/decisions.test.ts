@@ -8,8 +8,11 @@ import {
   decisionCounts,
   decisionMarks,
   inDecisionFilter,
+  issueOptions,
   latestOf,
   outcomeDraftsLesson,
+  quotedDate,
+  slipLookBack,
   type LoggedDecision,
 } from './decisions';
 
@@ -110,5 +113,65 @@ describe('the decision log', () => {
 
   it('an outcome of worse, better or mixed drafts a lesson; as expected does not', () => {
     expect(['as_expected', 'better', 'worse', 'mixed'].map((o) => outcomeDraftsLesson(o as 'worse'))).toEqual([false, true, true, true]);
+  });
+});
+
+describe('issues decided with options worded by code', () => {
+  const P = { a: '01a2309e-0000-7000-8000-000000000001', b: '01a2309e-0000-7000-8000-000000000002' };
+  const CLIENT = 'Qamar Health Cluster';
+
+  it('reads two reporting rhythms, each option citing both clauses', () => {
+    const options = issueOptions(
+      [
+        { passageId: P.a, clause: '6.2', text: 'written progress report every two weeks' },
+        { passageId: P.b, clause: 'B.3', text: 'reports progress to the steering committee monthly' },
+      ],
+      CLIENT,
+    )!;
+    expect(options.map((o) => o.id)).toEqual(['keep_both', 'two_weekly', 'monthly']);
+    for (const o of options) {
+      expect(o.origin).toBe('code');
+      expect(o.cites).toEqual([
+        { kind: 'clause', id: P.a, label: '6.2' },
+        { kind: 'clause', id: P.b, label: 'B.3' },
+      ]);
+      expect(o.words).toEqual({ twoWeekly: '6.2', monthly: 'B.3', client: CLIENT });
+    }
+  });
+
+  it('reads two dates for the same thing, the earlier first, and asks the client to confirm as the third', () => {
+    const options = issueOptions(
+      [
+        { passageId: P.b, clause: 'B.2', text: 'M4 Release for user acceptance testing: 22 June 2027' },
+        { passageId: P.a, clause: '4.3', text: 'is due on 15 June 2027' },
+      ],
+      CLIENT,
+    )!;
+    expect(options.map((o) => [o.id, o.words])).toEqual([
+      ['first_date', { date: '2027-06-15', clause: '4.3', otherDate: '2027-06-22', other: 'B.2', client: CLIENT }],
+      ['second_date', { date: '2027-06-22', clause: 'B.2', otherDate: '2027-06-15', other: '4.3', client: CLIENT }],
+      ['confirm_date', { client: CLIENT }],
+    ]);
+    expect(options[2]!.cites!.map((c) => c.label)).toEqual(['4.3', 'B.2']);
+  });
+
+  it('words nothing when the quotes are neither, a quote has no clause, or a date is not stated in full', () => {
+    expect(issueOptions([{ passageId: P.a, clause: '2.2', text: 'through the interfaces listed in Annex A' }, { passageId: P.b, clause: '1.1', text: 'described in Annex A' }], CLIENT)).toBeNull();
+    expect(issueOptions([{ passageId: P.a, clause: null, text: 'a report every two weeks' }, { passageId: P.b, clause: 'B.3', text: 'reported monthly' }], CLIENT)).toBeNull();
+    expect(issueOptions([{ passageId: P.a, clause: '4.3', text: 'due in June 2027' }, { passageId: P.b, clause: 'B.2', text: 'due on 22 June 2027' }], CLIENT)).toBeNull();
+    // The same date twice is no contradiction for code to word.
+    expect(issueOptions([{ passageId: P.a, clause: '4.3', text: 'due on 15 June 2027' }, { passageId: P.b, clause: 'B.2', text: 'by 15 June 2027' }], CLIENT)).toBeNull();
+  });
+
+  it('reads one date stated in full, in words or as YYYY-MM-DD, and no date from a quote with two', () => {
+    expect(quotedDate('is due on 15 June 2027')).toBe('2027-06-15');
+    expect(quotedDate('ready by 2027-05-15')).toBe('2027-05-15');
+    expect(quotedDate('between 1 June 2027 and 22 June 2027')).toBeNull();
+    expect(quotedDate('on 31 February 2027')).toBeNull();
+  });
+
+  it('looks back on a slip the day after its new date', () => {
+    expect(slipLookBack('2027-03-31')).toBe('2027-04-01');
+    expect(slipLookBack('2027-12-31')).toBe('2028-01-01');
   });
 });

@@ -226,6 +226,107 @@ describe('decisions', () => {
   });
 });
 
+describe('issues decided with options worded by code, slips and risks raised from a consequence', () => {
+  type Finding = { id: string; title: string; status: string; version: number };
+  const finding = async (title: string) => (await l.api('layla').reading.findings.query({ projectId: P })).find((f: Finding) => f.title === title) as Finding;
+  const reopen = async (title: string) => {
+    const f = await finding(title);
+    if (f.status !== 'open') await l.api('layla').reading.setFinding.mutate({ findingId: f.id, version: f.version, status: 'open' });
+    return finding(title);
+  };
+
+  it('"Decide this issue" words the two rhythms and the two dates from the quotes, each option citing both clauses; any other issue is the managers’ or Deputy’s to give options', async () => {
+    const rhythms = await reopen('Two reporting rhythms');
+    const opened = await l.api('hana').decisions.fromIssue.mutate({ projectId: P, findingId: rhythms.id, language: 'en' });
+    // Asked again, the decision already open on it is the one returned.
+    expect((await l.api('layla').decisions.fromIssue.mutate({ projectId: P, findingId: rhythms.id, language: 'ar' })).id).toBe(opened.id);
+    const page = await l.api('layla').decisions.get.query({ projectId: P, id: opened.id });
+    expect(page.decision).toMatchObject({ kind: 'general', question: 'Two reporting rhythms', status: 'open' });
+    expect(page.issue).toMatchObject({ kind: 'finding', id: rhythms.id, title: 'Two reporting rhythms', open: true });
+    expect(page.options.map((o) => [o.id, o.origin, o.coded, o.words])).toEqual(
+      ['keep_both', 'two_weekly', 'monthly'].map((id) => [id, 'code', true, { twoWeekly: '6.2', monthly: 'B.3', client: 'Qamar Health Cluster' }]),
+    );
+    for (const o of page.options) expect(o.cites!.map((c) => [c.kind, c.label])).toEqual([['clause', '6.2'], ['clause', 'B.3']]);
+    expect(page.options[1]!.consequence).toBe('Clause B.3 asks for monthly progress to the steering committee. Using the two-weekly report for it means asking Qamar Health Cluster to agree.'.replace('B.3', '\u2068B.3\u2069').replace('Qamar Health Cluster', '\u2068Qamar Health Cluster\u2069'));
+    // Options worded by code are code's alone to change.
+    await expect(l.api('hana').decisions.removeOption.mutate({ id: opened.id, version: page.decision.version, optionId: 'keep_both' })).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+
+    const dates = await reopen('Two dates for the testing release');
+    const datesPage = await l.api('layla').decisions.get.query({ projectId: P, id: (await l.api('layla').decisions.fromIssue.mutate({ projectId: P, findingId: dates.id, language: 'en' })).id });
+    expect(datesPage.options.map((o) => [o.id, o.words?.date ?? null, o.words?.clause ?? null])).toEqual([
+      ['first_date', '2027-06-15', '4.3'],
+      ['second_date', '2027-06-22', 'B.2'],
+      ['confirm_date', null, null],
+    ]);
+
+    // A gap is no contradiction for code to word: its options come from the managers or Deputy.
+    const gap = await reopen('Annex A is missing');
+    const gapPage = await l.api('layla').decisions.get.query({ projectId: P, id: (await l.api('layla').decisions.fromIssue.mutate({ projectId: P, findingId: gap.id, language: 'en' })).id });
+    expect(gapPage.options).toEqual([]);
+    await expect(l.api('yousef').decisions.fromIssue.mutate({ projectId: P, findingId: gap.id, language: 'en' })).rejects.toSatisfy(refused);
+
+    // Deciding fills nothing in the reading by itself; the manager settles the issue with the decision's words.
+    await l.api('layla').decisions.decide.mutate({ id: opened.id, version: page.decision.version, optionId: 'two_weekly', reason: 'One report serves both, if Qamar agrees.', agreedWith: [], lookBackOn: null, language: 'en' });
+    expect((await finding('Two reporting rhythms')).status).toBe('open');
+    await l.api('layla').reading.setFinding.mutate({ findingId: rhythms.id, version: (await finding('Two reporting rhythms')).version, status: 'resolved', note: 'Decided: one report every two weeks.' });
+    expect((await l.api('layla').decisions.get.query({ projectId: P, id: opened.id })).issue).toMatchObject({ open: false });
+    // A settled issue is decided no more until it is reopened.
+    await expect(l.api('layla').decisions.fromIssue.mutate({ projectId: P, findingId: rhythms.id, language: 'en' })).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+  });
+
+  it('a will-miss check-in opens a slip decision once, involving its owner, with what code reads beside it; moving the date takes the new date and looks back the day after', async () => {
+    await l.api('yousef').commitments.checkIn.mutate({ projectId: P, taskId: planId('m3'), personId: PEOPLE.yousef, confidence: 'will_miss' });
+    // A team member's step opens nothing; the managers' does, once.
+    await expect(l.api('yousef').dates.prepare.mutate({ projectId: P })).rejects.toSatisfy(refused);
+    expect((await l.api('hana').dates.prepare.mutate({ projectId: P })).slips).toBe(1);
+    expect((await l.api('layla').dates.prepare.mutate({ projectId: P })).slips).toBe(0);
+    const slip = (await l.api('layla').decisions.list.query({ projectId: P })).decisions.find((d) => d.kind === 'slip')!;
+    expect(slip).toMatchObject({ question: 'Integration complete', status: 'open', involved: [{ name: 'Yousef Karim' }] });
+    const page = await l.api('layla').decisions.get.query({ projectId: P, id: slip.id });
+    expect(page.options.map((o) => [o.id, o.coded])).toEqual([
+      ['move_date', true],
+      ['change_plan', true],
+      ['accept_slip', true],
+    ]);
+    expect(page.slip).toMatchObject({ saidBy: 'Yousef Karim', saidOn: TODAY, deadline: { on: '2027-04-30', source: 'Annex B, M3' } });
+    // Who waits on it and the critical path are the commitments' own figures.
+    const m3 = (await l.api('layla').commitments.list.query({ projectId: P })).commitments.find((c: { taskId: string }) => c.taskId === planId('m3'))!;
+    expect([page.slip!.waiting, page.slip!.critical]).toEqual([m3.downstream, m3.critical]);
+    // Its owner reads it; the sponsor, not involved, does not.
+    expect((await l.api('yousef').decisions.get.query({ projectId: P, id: slip.id })).slip).toMatchObject({ saidBy: 'Yousef Karim' });
+    await expect(l.api('omar').decisions.get.query({ projectId: P, id: slip.id })).rejects.toSatisfy(refused);
+    await expect(l.api('hana').decisions.addOption.mutate({ id: slip.id, version: page.decision.version, label: 'Ask for help', consequence: null })).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+    const move = (newDueOn: string | null) =>
+      l.api('layla').decisions.decide.mutate({ id: slip.id, version: page.decision.version, optionId: 'move_date', reason: 'The interface specification of the hospital information system is late.', agreedWith: [], lookBackOn: null, newDueOn, language: 'en' });
+    await expect(move(null)).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+    await move('2027-05-14');
+    const decided = await l.api('layla').decisions.get.query({ projectId: P, id: slip.id });
+    expect(decided.decision).toMatchObject({ status: 'decided', newDueOn: '2027-05-14', lookBackOn: '2027-05-15' });
+    // The same check-in opens no second slip.
+    expect((await l.api('layla').dates.prepare.mutate({ projectId: P })).slips).toBe(0);
+  });
+
+  it('"Raise a risk from this consequence" drafts a risk linked to the decision, which a manager confirms', async () => {
+    const hosting = (await l.api('layla').decisions.list.query({ projectId: P })).decisions.find((d) => d.question === 'Which company hosts the production environment?')!;
+    const page = await l.api('hana').decisions.get.query({ projectId: P, id: hosting.id });
+    expect(page.canRaiseRisk).toBe(true);
+    const option = page.options.find((o) => o.consequence)!;
+    await expect(l.api('yousef').decisions.raiseRisk.mutate({ id: hosting.id, optionId: option.id, title: 'A risk', language: 'en' })).rejects.toSatisfy(refused);
+    const raised = await l.api('hana').decisions.raiseRisk.mutate({ id: hosting.id, optionId: option.id, title: option.consequence!.slice(0, 300), language: 'en' });
+    const after = await l.api('layla').decisions.get.query({ projectId: P, id: hosting.id });
+    expect(after.risks).toEqual([expect.objectContaining({ id: raised.id, state: 'draft', title: option.consequence!.slice(0, 300), label: null })]);
+    const risks = await l.api('layla').registers.entries.query({ projectId: P, view: 'risks' });
+    const draft = risks.drafts.find((e) => e.id === raised.id)!;
+    expect((draft.fields as { effect: string }).effect).toBe(option.consequence);
+    expect(risks.entries.some((e) => e.id === raised.id)).toBe(false);
+    await l.api('layla').registers.confirm.mutate({ table: 'register_entry', id: raised.id, version: after.risks[0]!.version });
+    expect((await l.api('layla').decisions.get.query({ projectId: P, id: hosting.id })).risks[0]).toMatchObject({ state: 'confirmed', label: expect.stringMatching(/^R\d+$/) });
+    // An open decision raises none.
+    const open = await l.api('layla').decisions.create.mutate({ projectId: P, question: 'Who chairs the steering committee?', context: null, decideBy: null, taskId: null, involved: [], options: [{ label: 'Our sponsor', consequence: 'The client sees our sponsor at every meeting.' }] });
+    await expect(l.api('layla').decisions.raiseRisk.mutate({ id: open.id, optionId: 'manager-1', title: 'A risk', language: 'en' })).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+  });
+});
+
 describe('client requests and change requests', () => {
   let training: string;
 

@@ -41,6 +41,8 @@ export interface DecisionRow {
   opens?: 'people';
   /** The row opens this task's sheet: the milestone whose delivery waits for an answer. */
   task?: string;
+  /** Its button's words when they are not its kind's: the will-miss row that opens a slip decision. */
+  action?: string;
 }
 
 /** The contract's dates and paperwork waiting for the managers (useContractDecisions). */
@@ -62,6 +64,8 @@ export interface MoneyCounts {
   requestsToCheck: number;
   toDecide: number;
   toLookBack: number;
+  /** The open slip decisions, which the row of commitments that will miss opens (docs/spaces-and-registers.md section 10). */
+  slips: readonly string[];
 }
 
 interface ReadingCounts {
@@ -176,7 +180,18 @@ export function decisionRows(
     if (pm) add({ key: 'decide', kind: 'decide', count: money.toDecide, label: pluralise(locale, m.money.today.decide, money.toDecide), href: '/run/decisions' });
     add({ key: 'lookBack', kind: 'lookBack', count: money.toLookBack, label: pluralise(locale, m.money.today.lookBack, money.toLookBack), href: '/run/decisions?view=lookback' });
   }
-  add({ key: 'willMiss', kind: 'willMiss', count: willMiss, label: pluralise(locale, m.today.willMiss, willMiss), hint: m.today.willMissHint, href: '/run/commitments?view=list&filter=risk' });
+  // For the managers the row opens the slip decision, or Run → Decisions when there are several; for anyone else, the commitments at risk.
+  const slips = money?.slips ?? [];
+  const willMissHref: Href = slips.length === 1 ? (`/run/decisions/${slips[0]}` as Href) : slips.length > 1 ? '/run/decisions' : '/run/commitments?view=list&filter=risk';
+  add({
+    key: 'willMiss',
+    kind: 'willMiss',
+    count: willMiss,
+    label: pluralise(locale, m.today.willMiss, willMiss),
+    hint: m.today.willMissHint,
+    href: willMissHref,
+    action: slips.length > 0 ? m.money.today.openSlips : undefined,
+  });
   // Private to the project manager, and opened on the Overview itself, where the prompts are.
   if (pm) add({ key: 'people', kind: 'people', count: promptCount, label: pluralise(locale, m.today.people, promptCount), hint: m.peoplePrompts.private, opens: 'people' });
   return rows;

@@ -9,7 +9,7 @@
 import { z } from 'zod';
 import { isIsoDate } from './contract';
 import { resolveFactLink, type CurrentFact } from './factLink';
-import { toLookBackOn, type DecisionEvidence, type DecisionKind, type DecisionOutcome, type DecisionStatus } from './registers';
+import { toLookBackOn, type DecisionEvidence, type DecisionKind, type DecisionOption, type DecisionOutcome, type DecisionStatus } from './registers';
 import type { OutgoingOutcome, OutgoingStatus } from './outgoing';
 
 const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
@@ -26,8 +26,82 @@ export type RequestOption = (typeof REQUEST_OPTIONS)[number];
 export const SLIP_OPTIONS = ['move_date', 'change_plan', 'accept_slip'] as const;
 export type SlipOption = (typeof SLIP_OPTIONS)[number];
 
+/**
+ * The options of an issue from the reading that code can read (docs/living-plans.md section 10.4):
+ * two reporting rhythms, or two dates for the same thing.
+ */
+export const RHYTHM_OPTIONS = ['keep_both', 'two_weekly', 'monthly'] as const;
+export const DATE_OPTIONS = ['first_date', 'second_date', 'confirm_date'] as const;
+
 /** Option ids code words, which the app and the exports show in the reader's language. */
-export const CODE_OPTION_IDS: readonly string[] = [...REQUEST_OPTIONS, ...SLIP_OPTIONS];
+export const CODE_OPTION_IDS: readonly string[] = [...REQUEST_OPTIONS, ...SLIP_OPTIONS, ...RHYTHM_OPTIONS, ...DATE_OPTIONS];
+
+/** A quote an issue of the reading rests on, with the passage it is in and that passage's clause. */
+export interface IssueQuote {
+  passageId: string;
+  clause: string | null;
+  text: string;
+}
+
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+
+/** The one calendar date a quote states, as "15 June 2027" or "2027-06-15", or null when it states none or several. */
+export function quotedDate(text: string): string | null {
+  const found = new Set<string>();
+  for (const m of text.matchAll(/\b(\d{1,2})\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})\b/gi)) {
+    const iso = `${m[3]}-${String(MONTHS.indexOf(m[2]!.toLowerCase()) + 1).padStart(2, '0')}-${m[1]!.padStart(2, '0')}`;
+    if (isIsoDate(iso)) found.add(iso);
+  }
+  for (const m of text.matchAll(/\b(\d{4}-\d{2}-\d{2})\b/g)) if (isIsoDate(m[1]!)) found.add(m[1]!);
+  return found.size === 1 ? [...found][0]! : null;
+}
+
+const TWO_WEEKLY = /\bevery two weeks\b|\bfortnightly\b|\bevery 14 days\b|كل أسبوعين/i;
+const MONTHLY = /\bmonthly\b|\bevery month\b|\beach month\b|شهري|كل شهر/i;
+
+/**
+ * The options code words for an open contradiction or ambiguity, from what it can read in the issue's
+ * quotes, each citing both clauses; null when the quotes are neither two rhythms nor two dates, and
+ * the options then come from the manager or Deputy. Nothing is guessed: each quote must name its
+ * clause, and a date must be stated in full.
+ */
+export function issueOptions(quotes: readonly IssueQuote[], client: string): DecisionOption[] | null {
+  const cited = quotes.filter((q): q is IssueQuote & { clause: string } => !!q.clause);
+  const cites = (a: IssueQuote & { clause: string }, b: IssueQuote & { clause: string }) => [
+    { kind: 'clause' as const, id: a.passageId, label: a.clause },
+    { kind: 'clause' as const, id: b.passageId, label: b.clause },
+  ];
+  const twoWeekly = cited.find((q) => TWO_WEEKLY.test(q.text) && !MONTHLY.test(q.text));
+  const monthly = cited.find((q) => MONTHLY.test(q.text) && !TWO_WEEKLY.test(q.text));
+  if (twoWeekly && monthly && twoWeekly.clause !== monthly.clause) {
+    const words = { twoWeekly: twoWeekly.clause, monthly: monthly.clause, client };
+    const both = cites(twoWeekly, monthly);
+    return RHYTHM_OPTIONS.map((id) => ({ id, label: id, origin: 'code' as const, consequence: null, cites: both, words }));
+  }
+  const dated = cited.map((q) => ({ ...q, on: quotedDate(q.text) })).filter((q): q is typeof q & { on: string } => q.on !== null);
+  const days = [...new Set(dated.map((q) => q.on))];
+  if (days.length === 2 && dated.length === 2 && dated[0]!.clause !== dated[1]!.clause) {
+    const [first, second] = [...dated].sort((a, b) => a.on.localeCompare(b.on));
+    const both = cites(first!, second!);
+    const workTo = (id: 'first_date' | 'second_date', mine: typeof first, other: typeof first): DecisionOption => ({
+      id,
+      label: id,
+      origin: 'code',
+      consequence: null,
+      cites: both,
+      words: { date: mine!.on, clause: mine!.clause, otherDate: other!.on, other: other!.clause, client },
+    });
+    return [workTo('first_date', first, second), workTo('second_date', second, first), { id: 'confirm_date', label: 'confirm_date', origin: 'code', consequence: null, cites: both, words: { client } }];
+  }
+  return null;
+}
+
+/** A slip's look-back date when the manager gives none: the day after its new date (docs/living-plans.md section 10.6). */
+export function slipLookBack(newDueOn: string): string {
+  const d = new Date(`${newDueOn}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
 
 /** The option a decision of each kind is given by code when it opens. */
 export function codeOptionIds(kind: DecisionKind): readonly string[] {

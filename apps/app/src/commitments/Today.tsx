@@ -151,7 +151,7 @@ export function DecisionCards({ decisions, onPeople, primary }: { decisions: Ret
     key: r.key,
     title: r.label,
     detail: r.hint,
-    action: { label: decisionAction(t.m, r.kind), onPress: () => open(r) },
+    action: { label: r.action ?? decisionAction(t.m, r.kind), onPress: () => open(r) },
     onOpen: () => open(r),
     opens: r.href ? 'link' : 'button',
   }));

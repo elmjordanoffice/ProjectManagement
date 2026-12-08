@@ -96,7 +96,7 @@ describe('what waits for the manager’s decision', () => {
     const contract = { datesToSet: 1, draftDocuments: 1, unanswered: 1, unansweredTask: 'task-m2' };
     const data = { commitments: [{ kept: false, confidence: 'will_miss' }] } as unknown as CommitmentsData;
     const rows = [
-      ...decisionRows(en, 'en', { counts: { proposed: 1, findingsOpen: 1, questionsOpen: 1 }, plans: plans(plan('scope', { status: 'succeeded', open: 1, stale: false }), plan('charter', null), plan('risks', { status: 'succeeded', open: 0, stale: false })), data, promptCount: 1, pm: true, contract, money: { requestsToCheck: 1, toDecide: 1, toLookBack: 1 } }),
+      ...decisionRows(en, 'en', { counts: { proposed: 1, findingsOpen: 1, questionsOpen: 1 }, plans: plans(plan('scope', { status: 'succeeded', open: 1, stale: false }), plan('charter', null), plan('risks', { status: 'succeeded', open: 0, stale: false })), data, promptCount: 1, pm: true, contract, money: { requestsToCheck: 1, toDecide: 1, toLookBack: 1, slips: [] } }),
     ];
     expect(new Set(rows.map((r) => r.kind))).toEqual(new Set(DECISION_KINDS));
     expect(rows.map((r) => [r.key, decisionAction(en, r.kind)])).toEqual([
@@ -121,7 +121,7 @@ describe('what waits for the manager’s decision', () => {
   });
 
   it('counts client requests to check and decisions to look back on for both managers, and decisions to make for the project manager alone', () => {
-    const money = { requestsToCheck: 2, toDecide: 3, toLookBack: 1 };
+    const money = { requestsToCheck: 2, toDecide: 3, toLookBack: 1, slips: [] };
     const pm = decisionRows(en, 'en', { counts: null, plans: undefined, data: undefined, promptCount: 0, pm: true, money });
     expect(pm.map((r) => [r.key, r.label, r.href])).toEqual([
       ['requests', '2 client requests to check', '/plan/scope?view=changes'],
@@ -129,10 +129,21 @@ describe('what waits for the manager’s decision', () => {
       ['lookBack', '1 decision to look back on', '/run/decisions?view=lookback'],
     ]);
     expect(decisionRows(en, 'en', { counts: null, plans: undefined, data: undefined, promptCount: 0, pm: false, money }).map((r) => r.key)).toEqual(['requests', 'lookBack']);
-    expect(decisionRows(ar, 'ar', { counts: null, plans: undefined, data: undefined, promptCount: 0, pm: true, money: { requestsToCheck: 11, toDecide: 2, toLookBack: 1 } }).map((r) => r.label)).toEqual([
+    expect(decisionRows(ar, 'ar', { counts: null, plans: undefined, data: undefined, promptCount: 0, pm: true, money: { requestsToCheck: 11, toDecide: 2, toLookBack: 1, slips: [] } }).map((r) => r.label)).toEqual([
       '11 طلبًا من العميل بانتظار التحقق',
       'قراران بانتظار البتّ',
       'قرار واحد للمراجعة',
     ]);
+  });
+
+  it('opens the slip decision from the row of commitments that will miss, or Run → Decisions when there are several, with the button saying so', () => {
+    const data = { commitments: [{ kept: false, confidence: 'will_miss' }] } as unknown as CommitmentsData;
+    const row = (slips: string[]) =>
+      decisionRows(en, 'en', { counts: null, plans: undefined, data, promptCount: 0, pm: true, money: { requestsToCheck: 0, toDecide: 0, toLookBack: 0, slips } }).find((r) => r.key === 'willMiss')!;
+    expect([row(['slip-1']).href, row(['slip-1']).action]).toEqual(['/run/decisions/slip-1', 'Decide the slip']);
+    expect(row(['slip-1', 'slip-2']).href).toBe('/run/decisions');
+    expect([row([]).href, row([]).action]).toEqual(['/run/commitments?view=list&filter=risk', undefined]);
+    // Without the managers' counts, as for a team member, the row opens the commitments at risk.
+    expect(decisionRows(en, 'en', { counts: null, plans: undefined, data, promptCount: 0, pm: false }).find((r) => r.key === 'willMiss')!.href).toBe('/run/commitments?view=list&filter=risk');
   });
 });

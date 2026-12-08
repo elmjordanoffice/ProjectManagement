@@ -98,12 +98,13 @@ export function useRefreshLiving(): () => Promise<unknown> {
 }
 
 /** The step is safe to repeat, so it runs on every opening; only two openings at the same moment share one run. */
-const preparing = oneAtATime<{ refreshed: number; composed: number }>();
+const preparing = oneAtATime<{ refreshed: number; composed: number; slips: number }>();
 
 /**
  * Runs the step that prepares work each time a manager opens Today or the contract's dates
- * (docs/living-plans.md 5): it follows the facts after a new reading and composes the payment
- * request for an acceptance the client gave in the app. It runs as the person who opened, so the
+ * (docs/living-plans.md 5): it follows the facts after a new reading, composes the payment request
+ * for an acceptance the client gave in the app, and opens a slip decision for each commitment its
+ * owner says will miss (step 3b). It runs as the person who opened, so the
  * database checks it like any other request; a refusal changes nothing on screen.
  */
 export function usePrepareOnOpen(): void {
@@ -117,7 +118,11 @@ export function usePrepareOnOpen(): void {
   useEffect(() => {
     if (!projectId || !manages) return;
     preparing(`${userId}:${projectId}`, () => client.dates.prepare.mutate({ projectId }))
-      .then((r) => (r.refreshed > 0 || r.composed > 0 ? refreshLiving(qc, trpc) : undefined))
+      .then(async (r) => {
+        if (r.refreshed > 0 || r.composed > 0) await refreshLiving(qc, trpc);
+        // A slip decision opened for a commitment its owner says will miss joins the decision log.
+        if (r.slips > 0) await freshen(qc, [trpc.decisions.pathFilter()]);
+      })
       .catch(() => undefined);
   }, [projectId, userId, manages, client, qc, trpc]);
 }

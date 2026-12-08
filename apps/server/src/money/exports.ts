@@ -20,7 +20,7 @@ import {
 } from '@almodeer/charts';
 import { changeParts, decisionCounts, decisionMarks, minorToDecimal, type ChangeStatus } from '@almodeer/domain';
 import type { WriteSheet, WriteValue } from '@almodeer/documents';
-import { budgetSentence as budgetWords, changeSentence as changeWords, decisionSentence, budgetAmount, formatDate, interpolate, messages, type Locale } from '@almodeer/i18n';
+import { budgetSentence as budgetWords, changeSentence as changeWords, decisionSentence, budgetAmount, codeOptionText, decisionQuestion, formatDate, interpolate, messages, type Locale } from '@almodeer/i18n';
 import type { ExportDoc } from '../exports/render';
 import type { BudgetPage } from '../budget/load';
 import type { ChangeLogItem } from '../decisions/changes';
@@ -191,8 +191,12 @@ export function budgetFile(page: BudgetPage, h: ExportHeader, language: Locale):
 
 function optionWords(language: Locale, o: OptionView | null): string {
   if (!o) return '';
-  const words = messages(language).money.options as Record<string, { label: string }>;
-  return o.coded && words[o.id] ? words[o.id]!.label : o.label;
+  return (o.coded && codeOptionText(language, o.id, o.words)?.label) || o.label;
+}
+
+/** A clause cited by an option reads as the clause it is; anything else by its label. */
+function citeWords(language: Locale, c: { kind: string; label: string }): string {
+  return c.kind === 'clause' ? interpolate(messages(language).money.decisions.clauseCite, { clause: c.label }) : c.label;
 }
 
 export function decisionsFile(decisions: readonly (DecisionListItem & { allOptions: OptionView[]; replacesQuestion: string | null })[], today: string, h: ExportHeader, language: Locale): RegisterFile {
@@ -210,7 +214,7 @@ export function decisionsFile(decisions: readonly (DecisionListItem & { allOptio
   const svgHeight = Number(/height="([\d.]+)"/.exec(svg)?.[1] ?? 80);
   const columns = [d.columns.question, d.columns.kind, d.columns.raisedOn, d.columns.decideBy, d.columns.status, d.columns.options, d.columns.chosen, d.columns.reason, d.columns.agreedWith, d.columns.decided, d.columns.lookBack, d.columns.outcome, d.columns.replaces];
   const cells = (x: (typeof decisions)[number]) => [
-    x.question,
+    decisionQuestion(language, x),
     d.kinds[x.kind],
     day(x.raisedOn),
     day(x.decideBy),
@@ -236,7 +240,7 @@ export function decisionsFile(decisions: readonly (DecisionListItem & { allOptio
     footer: head.footer,
     landscape: true,
   };
-  const sources = decisions.flatMap((x) => x.allOptions.flatMap((o) => (o.cites ?? []).map((c) => [x.question, optionWords(language, o), c.label])));
+  const sources = decisions.flatMap((x) => x.allOptions.flatMap((o) => (o.cites ?? []).map((c) => [decisionQuestion(language, x), optionWords(language, o), citeWords(language, c)])));
   const sheets: WriteSheet[] = [
     {
       name: d.logTitle,

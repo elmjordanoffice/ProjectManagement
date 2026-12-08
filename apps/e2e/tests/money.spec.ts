@@ -12,7 +12,10 @@ import { DEMO, USERS, confirmDates, heading, openFromSidebar, setIssue, setLangu
  * client requests, read by Deputy's hand-written answers, decided by the project manager, the change
  * among them approved, downloaded, sent and signed, and the change log's sentence counting them. R7:
  * the seeded decision looked back on, with its lesson; the hosting decision recorded with Deputy's
- * options and decided; open decisions on Run → Decisions and counted on Today. Each step is the
+ * options and decided; open decisions on Run → Decisions and counted on Today; the two reporting
+ * rhythms decided from the three options code words, and the issue settled with that decision; a
+ * will-miss check-in become a slip decision, its date moved; and a risk raised from a consequence,
+ * drafted and confirmed. Each step is the
  * role's own: the co-manager records and prepares; only the project manager decides, approves and
  * sends; the sponsor, a team member and the client read no budget, and a vendor no decision.
  *
@@ -346,6 +349,109 @@ test('R7: looking back on the seeded decision, the hosting decision with Deputy�
   const rami = await trpc<{ decisions: unknown[] }>(page.request, 'decisions.list', { projectId: DEMO.project }, 'query');
   expect(rami.decisions).toEqual([]);
   expect((await trpcRefusal(page.request, 'decisions.get', { projectId: DEMO.project, id: hostingId }, 'query')).status).toBe(404);
+});
+
+const RHYTHMS = 'Two reporting rhythms';
+/** A milestone Yousef owns, owed to the client by Annex B, M3: its owner says it will miss. */
+const M3 = 'Integration complete';
+const slipName = new RegExp(`^[\\u2068]?${M3}[\\u2069]? will miss its date\\. What now\\?`);
+
+test('R7, continued: the rhythms decided from the options code words, a slip from a will-miss check-in, and a risk raised from a consequence', async ({ page }) => {
+  // The reading journey settled the rhythms issue; J7 decides it, so it is opened again first (docs/living-plans.md J1).
+  await switchTo(page, 'layla', null);
+  await setIssue(page.request, RHYTHMS, 'open');
+  await page.goto('/plan/documents/review?tab=issues');
+  const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: RHYTHMS }) });
+  await card.getByRole('button', { name: 'Decide this issue', exact: true }).click();
+  await expect(heading(page, RHYTHMS)).toBeVisible();
+  // Three options worded by code, each citing both clauses, none of them Deputy's.
+  await expect(page.getByText('Worded by Almodeer')).toHaveCount(3);
+  await expect(page.getByText('One report every two weeks.', { exact: true })).toBeVisible();
+  await expect(page.getByText('One report each month.', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Keep both: a written report every two weeks/)).toBeVisible();
+  await expect(page.getByText('Cites: clause 6.2; clause B.3')).toHaveCount(3);
+  await expect(page.getByRole('button', { name: 'Ask Deputy for options' })).toBeVisible();
+  await page.getByRole('button', { name: 'Decide', exact: true }).click();
+  const decide = page.getByRole('dialog', { name: `Decide: ${RHYTHMS}` });
+  await decide.getByRole('radio', { name: /^One report every two weeks/ }).click();
+  await decide.getByRole('textbox', { name: 'Reason' }).fill('One report every two weeks serves the steering committee too, once Qamar agrees.');
+  await decide.getByRole('button', { name: 'Decide', exact: true }).click();
+  await expect(page.getByText('Decided.')).toBeVisible();
+  // Code fills in the resolution; the manager reads it and settles the issue.
+  await page.getByRole('button', { name: 'Settle the issue with this decision', exact: true }).click();
+  const settle = page.getByRole('dialog', { name: `Settle “${RHYTHMS}”` });
+  await expect(settle.getByRole('textbox', { name: 'Resolution note' })).toHaveValue(/^Decided on 10 March 2027: One report every two weeks\. One report every two weeks serves/);
+  await settle.getByRole('button', { name: 'Settle the issue', exact: true }).click();
+  await expect(page.getByText('The issue is settled.')).toBeVisible();
+  await expect(page.getByText(`${RHYTHMS} · Settled in the reading review`).first()).toBeVisible();
+  type Finding = { title: string; status: string; note: string | null };
+  const settled = (await trpc<Finding[]>(page.request, 'reading.findings', { projectId: DEMO.project }, 'query')).find((f) => f.title === RHYTHMS)!;
+  expect(settled).toMatchObject({ status: 'resolved', note: expect.stringMatching(/^Decided on 10 March 2027: One report every two weeks\./) });
+
+  // Yousef says Integration complete will miss its date; opening Today opens the slip decision, which the row opens.
+  // Opening the app as Yousef also clears the answers it kept for Layla, so her Today reads afresh.
+  await switchTo(page, 'yousef', '/today');
+  await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
+  type Mine = { myPersonId: string; commitments: { taskId: string; name: string }[] };
+  const mine = await trpc<Mine>(page.request, 'commitments.list', { projectId: DEMO.project }, 'query');
+  const m3 = mine.commitments.find((c) => c.name === M3)!;
+  await trpc(page.request, 'commitments.checkIn', { projectId: DEMO.project, taskId: m3.taskId, personId: mine.myPersonId, confidence: 'will_miss' }, 'mutation');
+  await switchTo(page, 'layla', '/today');
+  // Once the slip is open, the row's button says so, and the row opens it.
+  await waitingForDecision(page, (list) => list.getByRole('button', { name: 'Decide the slip', exact: true }));
+  await page.getByRole('list', { name: 'Waiting for your decision' }).getByRole('link', { name: /will miss/ }).click();
+  // With one slip open the row opens it; with more, Run → Decisions lists them.
+  const slipLink = page.getByRole('link', { name: slipName });
+  await expect(heading(page, slipName).or(slipLink)).toBeVisible();
+  if (await slipLink.isVisible()) await slipLink.click();
+  await expect(heading(page, slipName)).toBeVisible();
+  const slipId = page.url().split('/').pop()!;
+  await expect(page.getByText('Yousef Karim said on 10 March 2027 that it will miss its date.')).toBeVisible();
+  await expect(page.getByText('Its deadline is 30 April 2027 (Annex B, M3).')).toBeVisible();
+  await expect(page.getByText(/^(It is|It is not) on the critical path\.$/)).toBeVisible();
+  for (const option of ['Move the date', 'Change the plan', 'Accept the slip']) await expect(page.getByRole('heading', { name: option, exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ask Deputy for options' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add an option' })).toHaveCount(0);
+
+  // Hana prepares; only Layla decides, and moving the date takes the new date.
+  await switchTo(page, 'hana', `/run/decisions/${slipId}`);
+  await expect(heading(page, slipName)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Decide', exact: true })).toHaveCount(0);
+  await switchTo(page, 'layla', `/run/decisions/${slipId}`);
+  await page.getByRole('button', { name: 'Decide', exact: true }).click();
+  const slipSheet = page.getByRole('dialog', { name: /^Decide: / });
+  await slipSheet.getByRole('radio', { name: /^Move the date/ }).click();
+  await slipSheet.getByRole('textbox', { name: 'Reason' }).fill('The interface specification of the hospital information system is two weeks late.');
+  const decideSlip = slipSheet.getByRole('button', { name: 'Decide', exact: true });
+  await expect(decideSlip).toBeDisabled();
+  await slipSheet.getByRole('textbox', { name: 'The new date' }).fill('2027-05-14');
+  await decideSlip.click();
+  await expect(page.getByText('Decided.')).toBeVisible();
+  await expect(page.getByText(/The new date is 14 May 2027\.$/)).toBeVisible();
+  await expect(page.getByText(/Look back on 15 May 2027/).first()).toBeVisible();
+  // Its owner reads it.
+  await switchTo(page, 'yousef', `/plan/decisions/${slipId}`);
+  await expect(heading(page, slipName)).toBeVisible();
+
+  // A risk raised from the hosting decision's consequence is a draft until a manager confirms it.
+  await switchTo(page, 'layla', `/run/decisions/${hostingId}`);
+  const waitOption = page.getByRole('heading', { name: 'Wait for Qamar’s written approval of Bayan Hosting', level: 3 }).locator('xpath=ancestor::*[.//button][1]');
+  await waitOption.getByRole('button', { name: 'Raise a risk from this consequence', exact: true }).click();
+  const raise = page.getByRole('dialog', { name: 'Raise a risk' });
+  await expect(raise.getByRole('textbox', { name: 'The risk' })).toHaveValue('Work on the production environment starts once the Client approves the hosting company in writing.');
+  await raise.getByRole('textbox', { name: 'The risk' }).fill('The production environment starts late while the hosting company waits for written approval.');
+  await raise.getByRole('button', { name: 'Draft the risk', exact: true }).click();
+  await expect(page.getByText('The risk is drafted.')).toBeVisible();
+  await expect(page.getByText('The production environment starts late while the hosting company waits for written approval.: a draft until a manager confirms it.')).toBeVisible();
+  type Risks = { entries: { title: string; label: string | null }[]; drafts: { title: string; fields: { effect: string | null } }[] };
+  const risks = () => trpc<Risks>(page.request, 'registers.entries', { projectId: DEMO.project, view: 'risks' }, 'query');
+  expect((await risks()).drafts.find((r) => r.title.startsWith('The production environment starts late'))!.fields.effect).toBe(
+    'Work on the production environment starts once the Client approves the hosting company in writing.',
+  );
+  await page.getByRole('button', { name: 'Confirm the risk', exact: true }).click();
+  await expect(page.getByText('The risk is recorded.')).toBeVisible();
+  await expect(page.getByText(/^R\d+: The production environment starts late/)).toBeVisible();
+  expect((await risks()).entries.some((r) => r.title.startsWith('The production environment starts late'))).toBe(true);
 });
 
 /** The reading journey settled every issue; Deputy cites the hosting issue only while it is open. */

@@ -8,8 +8,8 @@ const decision = (fields: Partial<DecisionItem>): DecisionItem =>
 
 describe('how a decision reads', () => {
   it('says an option worded by code in the reader’s language, and keeps every other option’s own words', () => {
-    expect(optionLabel(ar, { id: 'change', label: 'Treat it as a change', coded: true })).toBe(ar.money.options.change.label);
-    expect(optionLabel(ar, { id: 'deputy-1', label: 'Line up a second hosting company', coded: false })).toBe('Line up a second hosting company');
+    expect(optionLabel('ar', { id: 'change', label: 'Treat it as a change', coded: true })).toBe(ar.money.options.change.label);
+    expect(optionLabel('ar', { id: 'deputy-1', label: 'Line up a second hosting company', coded: false })).toBe('Line up a second hosting company');
   });
 
   it('gives an open decision its date to decide by, and says when it has passed', () => {

@@ -8,8 +8,10 @@
  */
 import {
   DECISION_OUTCOMES,
+  issueOptions,
   isIsoDate,
   outcomeDraftsLesson,
+  slipLookBack,
   type DecisionChange,
   type DecisionEvidence,
   type DecisionOption,
@@ -25,6 +27,9 @@ import { composeChangeDocument, liveDocument, mustReadChange, readChangeDocs } f
 import { queueDecisionJob } from '../decisions/jobs';
 import { changedSince, listItem, mustReadDecision, optionsOf, optionView, readDecisions, readingOf, ruleDatesNow, scheduleNow, type DecisionRow } from '../decisions/load';
 import { REGISTER_FORMATS, signRegisterLink } from '../money/links';
+import { slipFacts } from '../decisions/slips';
+import { citationsFor } from '../reading/shared';
+import { codeOptionText } from '@almodeer/i18n';
 
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
 const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
@@ -150,7 +155,33 @@ export const decisionsRouter = router({
       const change = managing && row.change_request_id ? await mustReadChange(tx, row.change_request_id) : null;
       const doc = change ? liveDocument(await readChangeDocs(tx, { projectId: row.project_id }).then((d) => d.filter((x) => x.change_request_id === change.id))) : null;
       const changed = managing && row.status === 'decided' ? await namedChanges(tx, row, await changedSince(tx, row, ctx.userId, today, ctx.config.ALMODEER_TODAY)) : null;
+      // The issue it decides, for "Settle the issue with this decision": the reading's, or the issue log's.
+      const issue = !managing
+        ? null
+        : row.finding_id
+          ? ((
+              await tx.execute<{ id: string; title: string; status: string; version: number }>(sql`select id, title, status, version from finding where id = ${row.finding_id}`)
+            ).rows[0] ?? null)
+          : row.issue_id
+            ? ((await tx.execute<{ id: string; title: string; status: string; version: number }>(sql`select id, title, status, version from register_entry where id = ${row.issue_id}`)).rows[0] ??
+              null)
+            : null;
+      const risks = managing
+        ? (
+            await tx.execute<{ id: string; state: string; version: number; title: string; label: string | null }>(
+              sql`select e.id, e.state, e.version, e.title, case when e.number is null then null else 'R' || e.number end as label
+                  from record_link l join register_entry e on e.id = l.from_id
+                  where l.from_type = 'register_entry' and l.to_type = 'decision' and l.to_id = ${row.id} and l.relation = 'raised_in'
+                    and e.kind = 'risk' and e.state <> 'set_aside'
+                  order by e.created_at, e.id`,
+            )
+          ).rows
+        : [];
       return {
+        issue: issue ? { kind: row.finding_id ? ('finding' as const) : ('entry' as const), id: issue.id, title: issue.title, open: issue.status === 'open', version: issue.version } : null,
+        slip: row.kind === 'slip' ? await slipFacts(tx, row, ctx.userId, ctx.config.ALMODEER_TODAY) : null,
+        risks,
+        canRaiseRisk: managing && row.status === 'decided',
         today,
         decision: { ...listItem(row, ppl, tasks, today), context: row.context, newDueOn: row.new_due_on, outcomeOn: row.outcome_on, outcomeBy: row.outcome_by_name, version: row.version },
         options: optionsOf(row).map(optionView),
@@ -206,6 +237,106 @@ export const decisionsRouter = router({
       }),
     ),
 
+  /**
+   * "Decide this issue" (docs/living-plans.md section 10.4; docs/spaces-and-registers.md section 10):
+   * opens a decision on an open issue of the reading, or of the issue log, or returns the one already
+   * open on it. For a contradiction or an ambiguity of the reading whose quotes code can read, two
+   * reporting rhythms or two dates, the options are worded by code, each citing both clauses; any
+   * other issue gets its options from the manager or Deputy.
+   */
+  fromIssue: orgProcedure
+    .input(z.object({ projectId: z.uuid(), findingId: z.uuid().optional(), entryId: z.uuid().optional(), language }))
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        await requireManager(tx, input.projectId);
+        if (!input.findingId === !input.entryId) throw bad('invalid');
+        const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+        const open = (column: 'finding_id' | 'issue_id', id: string) =>
+          tx.execute<{ id: string }>(sql`select id from decision where project_id = ${input.projectId} and ${sql.raw(column)} = ${id} and status = 'open' order by created_at limit 1`);
+        if (input.findingId) {
+          const finding = (
+            await tx.execute<{ id: string; kind: string; title: string; explanation: string | null; status: string }>(
+              sql`select f.id, f.kind, f.title, f.explanation, f.status from finding f join extraction_run r on r.id = f.run_id
+                  where f.id = ${input.findingId} and r.project_id = ${input.projectId}`,
+            )
+          ).rows[0];
+          if (!finding) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+          if (finding.status !== 'open') throw bad('issueClosed');
+          const already = (await open('finding_id', finding.id)).rows[0];
+          if (already) return { id: already.id };
+          const client = (await tx.execute<{ name: string }>(sql`select name from party where project_id = ${input.projectId} and kind = 'client' order by created_at, id limit 1`)).rows[0]?.name;
+          const quotes = (await citationsFor(tx, 'finding', [finding.id])).get(finding.id) ?? [];
+          const coded =
+            client && (finding.kind === 'contradiction' || finding.kind === 'ambiguity')
+              ? issueOptions(quotes.map((q) => ({ passageId: q.passageId, clause: q.clauseRef, text: q.quote })), client)
+              : null;
+          const options: DecisionOption[] = (coded ?? []).map((o) => {
+            const text = codeOptionText(input.language, o.id, o.words)!;
+            return { ...o, label: text.label.slice(0, 500), consequence: text.consequence.slice(0, 1000) };
+          });
+          return (
+            await tx.execute<{ id: string }>(
+              sql`insert into decision (id, org_id, project_id, kind, question, context, finding_id, options, raised_on, created_by)
+                  values (app.uuidv7(), ${ctx.orgId}, ${input.projectId}, 'general', ${finding.title.slice(0, 500)}, ${finding.explanation?.slice(0, 4000) || null},
+                          ${finding.id}, ${JSON.stringify(options)}::jsonb, ${today}, app.user_id())
+                  returning id`,
+            )
+          ).rows[0]!;
+        }
+        const entry = (
+          await tx.execute<{ id: string; title: string; description: string | null; status: string }>(
+            sql`select id, title, description, status from register_entry
+                where id = ${input.entryId!} and project_id = ${input.projectId} and kind = 'issue' and state = 'confirmed'`,
+          )
+        ).rows[0];
+        if (!entry) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+        if (entry.status !== 'open') throw bad('issueClosed');
+        const already = (await open('issue_id', entry.id)).rows[0];
+        if (already) return { id: already.id };
+        return (
+          await tx.execute<{ id: string }>(
+            sql`insert into decision (id, org_id, project_id, kind, question, context, issue_id, options, raised_on, created_by)
+                values (app.uuidv7(), ${ctx.orgId}, ${input.projectId}, 'general', ${entry.title.slice(0, 500)}, ${entry.description?.slice(0, 4000) || null},
+                        ${entry.id}, '[]'::jsonb, ${today}, app.user_id())
+                returning id`,
+          )
+        ).rows[0]!;
+      }),
+    ),
+
+  /**
+   * "Raise a risk from this consequence" (docs/spaces-and-registers.md section 10): after deciding, a
+   * manager drafts a risk from one option's consequence. It waits in the risk register as a draft until
+   * a manager confirms it, its effect the consequence as written, and linked to the decision it was
+   * raised in.
+   */
+  raiseRisk: orgProcedure.input(z.object({ id: z.uuid(), optionId: z.string().min(1).max(64), title: words(300), language })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const row = await mustReadDecision(tx, input.id);
+      await requireManager(tx, row.project_id);
+      if (row.status !== 'decided') throw bad('notDecided');
+      const option = optionsOf(row).find((o) => o.id === input.optionId);
+      if (!option) throw bad('unknownOption');
+      const consequence = optionView(option).coded ? codeOptionText(input.language, option.id, option.words)?.consequence : option.consequence;
+      if (!consequence) throw bad('noConsequence');
+      const today = await todayOf(tx, row.project_id, ctx.config.ALMODEER_TODAY);
+      const fields = { likelihood: null, impact: null, cause: null, effect: consequence.slice(0, 1000), response: null, earlySign: null };
+      const risk = (
+        await tx.execute<{ id: string }>(
+          sql`insert into register_entry (id, org_id, project_id, kind, title, description, owner_person_id, named_person_ids, status, raised_on, fields, refs, state, origin, sharing, created_by)
+              values (app.uuidv7(), ${ctx.orgId}, ${row.project_id}, 'risk', ${input.title}, null, null, '{}', 'open', ${today}, ${JSON.stringify(fields)}::jsonb,
+                      '[]'::jsonb, 'draft', 'decision', 'internal', app.user_id())
+              returning id`,
+        )
+      ).rows[0]!;
+      await tx.execute(
+        sql`insert into record_link (id, org_id, project_id, from_type, from_id, to_type, to_id, relation, created_by)
+            values (app.uuidv7(), ${ctx.orgId}, ${row.project_id}, 'register_entry', ${risk.id}, 'decision', ${row.id}, 'raised_in', app.user_id())`,
+      );
+      return { id: risk.id };
+    }),
+  ),
+
   /** Changes an open decision's question, context, "decide by" date, task or the people involved. */
   update: orgProcedure
     .input(rowInput.extend({ question: words(500), context: z.string().trim().max(4000).nullable(), decideBy: isoDate.nullable(), taskId: z.uuid().nullable(), involved: people }))
@@ -230,6 +361,7 @@ export const decisionsRouter = router({
     ctx.run(async (tx) => {
       const row = await mustReadDecision(tx, input.id);
       await requireManager(tx, row.project_id);
+      if (row.kind !== 'general') throw bad('optionsByCode');
       if (row.status !== 'open') throw bad('alreadyDecided');
       const options = optionsOf(row);
       if (options.length >= 8) throw bad('tooManyOptions');
@@ -265,6 +397,8 @@ export const decisionsRouter = router({
       const row = await mustReadDecision(tx, input.id);
       await requireManager(tx, row.project_id);
       if (row.status !== 'open') throw bad('alreadyDecided');
+      // A client request's and a slip's options are worded by code alone (docs/living-plans.md section 10.2).
+      if (row.kind !== 'general') throw bad('optionsByCode');
       if (!ctx.ai().available) throw bad('deputyOff');
       await queueDecisionJob(tx, ctx.orgId, 'decision_options', row.id, input.language);
       return { ok: true as const };
@@ -284,11 +418,16 @@ export const decisionsRouter = router({
         await requireProjectManager(tx, row.project_id);
         const today = await todayOf(tx, row.project_id, ctx.config.ALMODEER_TODAY);
         if (input.lookBackOn && input.lookBackOn < today) throw bad('lookBackPast');
+        // Moving a slip's date takes the new date, and its look-back defaults to the day after (section 10.6).
+        const moving = row.kind === 'slip' && input.optionId === 'move_date';
+        const newDueOn = moving ? (input.newDueOn ?? null) : null;
+        if (moving && !newDueOn) throw bad('newDueNeeded');
+        const lookBackOn = input.lookBackOn ?? (newDueOn ? slipLookBack(newDueOn) : null);
         const evidence = await evidenceFor(tx, row, ctx.userId, today, ctx.config.ALMODEER_TODAY);
         const version = (
           await tx.execute<{ v: number }>(
-            sql`select app.decide_decision(${row.id}, ${input.version}, ${input.optionId}, ${input.reason}, ${sql.param(input.agreedWith)}::uuid[], ${input.lookBackOn}::date,
-                                           ${input.newDueOn ?? null}::date, ${JSON.stringify(evidence)}::jsonb, ${today}::date) as v`,
+            sql`select app.decide_decision(${row.id}, ${input.version}, ${input.optionId}, ${input.reason}, ${sql.param(input.agreedWith)}::uuid[], ${lookBackOn}::date,
+                                           ${newDueOn}::date, ${JSON.stringify(evidence)}::jsonb, ${today}::date) as v`,
           )
         ).rows[0]!.v;
         let documentId: string | null = null;

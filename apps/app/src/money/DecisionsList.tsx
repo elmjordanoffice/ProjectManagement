@@ -17,7 +17,7 @@ import { Button, Card, EmptyState, Group, GroupRow, Status, Table, Text, type Ta
 import { ScalesIcon } from '../ui/icons';
 import { DateLine } from '../visuals';
 import type { DecisionItem, DecisionLog } from './data';
-import { decisionLine, markLabel, optionLabel } from './decisionWords';
+import { decisionLine, markLabel, optionLabel, questionOf } from './decisionWords';
 
 export type DecisionsSpace = 'plan' | 'run';
 
@@ -38,12 +38,12 @@ export function DecisionsList({ log, shown, space: where, emptyText }: { log: De
   const byId = new Map(all.map((d) => [d.id, d]));
   const day = (iso: string | null) => (iso ? formatDate(t.locale, iso, 'medium') : '');
   const columns: TableColumn<DecisionItem>[] = [
-    { key: 'question', label: w.columns.question, flex: 3, cell: (d) => <Text variant="footnote" weight="600" autoDirection>{d.question}</Text> },
+    { key: 'question', label: w.columns.question, flex: 3, cell: (d) => <Text variant="footnote" weight="600" autoDirection>{questionOf(t.locale, d)}</Text> },
     { key: 'kind', label: w.columns.kind, width: 110, cell: (d) => <Text variant="footnote">{w.kinds[d.kind]}</Text> },
     { key: 'raised', label: w.columns.raisedOn, width: 110, compare: (a, b) => a.raisedOn.localeCompare(b.raisedOn), cell: (d) => <Text variant="footnote" tabular>{day(d.raisedOn)}</Text> },
     { key: 'decideBy', label: w.columns.decideBy, width: 110, compare: (a, b) => (a.decideBy ?? '').localeCompare(b.decideBy ?? ''), cell: (d) => <Text variant="footnote" tabular tone={d.late ? 'danger' : 'primary'}>{day(d.decideBy)}</Text> },
     { key: 'status', label: w.columns.status, width: 100, cell: (d) => <Text variant="footnote">{w.statuses[d.status]}</Text> },
-    { key: 'chosen', label: w.columns.chosen, flex: 2, cell: (d) => <Text variant="footnote">{d.chosen ? optionLabel(t.m, d.chosen) : ''}</Text> },
+    { key: 'chosen', label: w.columns.chosen, flex: 2, cell: (d) => <Text variant="footnote">{d.chosen ? optionLabel(t.locale, d.chosen) : ''}</Text> },
     { key: 'reason', label: w.columns.reason, flex: 2, cell: (d) => <Text variant="footnote" autoDirection>{d.reason ?? ''}</Text> },
     { key: 'decided', label: w.columns.decided, width: 150, cell: (d) => <Text variant="footnote">{d.decidedOn ? `${d.decidedBy ?? ''} · ${day(d.decidedOn)}` : ''}</Text> },
     { key: 'lookBack', label: w.columns.lookBack, width: 110, cell: (d) => <Text variant="footnote" tabular>{day(d.lookBackOn)}</Text> },
@@ -83,7 +83,7 @@ export function DecisionsList({ log, shown, space: where, emptyText }: { log: De
               {shown.map((d) => (
                 <GroupRow
                   key={d.id}
-                  title={d.question}
+                  title={questionOf(t.locale, d)}
                   subtitle={decisionLine(t.m, t.locale, d)}
                   trailing={d.late ? <Status tone="red" label={w.late} /> : d.toLookBack ? <Status tone="ink" label={w.filters.lookback} /> : undefined}
                   description={d.late ? w.late : d.toLookBack ? w.filters.lookback : undefined}
