@@ -10,9 +10,9 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { dateWindow, type Role } from '@almodeer/charts';
+import type { Role } from '@almodeer/charts';
 import { IMPACT_WORDS, LIKELIHOOD_WORDS, RAID_KINDS, type RaidKind, type RegisterKind } from '@almodeer/domain';
-import { detailLine, formatDate, interpolate, logSentence, raidSentence, risksSentence } from '@almodeer/i18n';
+import { detailLine, formatDate, interpolate, logSentence, pluralise, raidSentence, risksSentence } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useQuery } from '@tanstack/react-query';
 import type { DatesView } from '../living/data';
@@ -21,7 +21,7 @@ import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, ErrorState, PageSkeleton, Text } from '../ui';
 import { PlusIcon } from '../ui/icons';
-import { DateDots, PartsBars, RiskMap, type DateDot, type PartsBarsRow } from '../visuals';
+import { DateLine, PartsBars, RiskMap, type DateLineMark, type PartsBarsRow } from '../visuals';
 import { entryNeedsAttention, linksOf, logCounts, mapRisks, raidInOrder, raidParts, risksInOrder } from './compute';
 import { useClauses, useEntries, useLinks, useProposals, useRegisterReach, type Entry } from './data';
 import { EntryForm } from './EntryForm';
@@ -38,18 +38,23 @@ const FILTER_KIND: Record<RaidFilter, RaidKind> = { issues: 'issue', assumptions
 
 type Calendar = DatesView | undefined;
 
+type DutyMark = 'done' | 'not_needed' | 'late';
+
 /**
  * The client's and other parties' obligations on step 3a's calendar, each once, with its next date
- * and its mark: shown under the dependency log, not copied into it, and marked on the calendar as now.
+ * and its mark, in date order: shown under the dependency log, not copied into it, and marked on the
+ * calendar as now. A date passed with no mark is late, in words (section 6.4).
  */
-function contractDuties(calendar: Calendar): { key: string; label: string; on: string | null; mark: 'done' | 'not_needed' | null }[] {
-  const out: { key: string; label: string; on: string | null; mark: 'done' | 'not_needed' | null }[] = [];
+function contractDuties(calendar: Calendar, today: string): { key: string; label: string; on: string | null; mark: DutyMark | null }[] {
+  const out: { key: string; label: string; on: string | null; mark: DutyMark | null }[] = [];
   for (const row of Object.values(calendar?.groups ?? {}).flat()) {
     if (row.owedBy !== 'client' && row.owedBy !== 'other') continue;
     if (out.some((x) => x.label === row.label)) continue;
-    out.push({ key: `${row.rule?.id ?? row.fact?.id ?? row.label}`, label: row.label, on: row.occurrence?.on ?? null, mark: row.occurrence?.mark?.status ?? null });
+    const on = row.occurrence?.on ?? null;
+    const marked = row.occurrence?.mark?.status ?? null;
+    out.push({ key: `${row.rule?.id ?? row.fact?.id ?? row.label}`, label: row.label, on, mark: marked ?? (on && on < today ? 'late' : null) });
   }
-  return out;
+  return out.sort((a, b) => (a.on ?? '9999').localeCompare(b.on ?? '9999'));
 }
 
 export default function RisksScreen() {
@@ -96,9 +101,14 @@ export default function RisksScreen() {
   const name = p.names[register];
   const addKind: RegisterKind = view === 'risks' ? 'risk' : filter ? FILTER_KIND[filter] : 'risk';
 
-  // The sentence that states the answer, the visual's title (section 12).
+  // The reading's open issues, listed read-only under an issue log the managers read (section 6.4).
+  const readingIssues = (findings.data ?? []).filter((x) => x.status === 'open');
+  // The sentence that states the answer, the visual's title (section 12). An empty issue log above the
+  // reading's open issues says they are below, so the page never says "no issue" over four of them.
   const sentence =
-    view === 'risks'
+    filter === 'issues' && shown.length === 0 && readingIssues.length > 0
+      ? pluralise(t.locale, p.raid.issuesEmptyReading, readingIssues.length)
+      : view === 'risks'
       ? risksSentence(w, { total: shown.length, attention: shown.filter((e) => e.needsAttention).length })
       : filter
         ? logSentence(w, filter, logCounts(shown, FILTER_KIND[filter]))
@@ -139,19 +149,35 @@ export default function RisksScreen() {
         </View>
       );
   } else if (filter === 'assumptions') {
-    const dated = shown.filter((e) => e.dueOn);
-    const window = dateWindow(
-      dated.map((e) => e.dueOn!),
-      today,
-    );
-    const dots: DateDot[] = dated.map((e) => ({
-      id: e.id,
-      on: e.dueOn!,
-      filled: e.status === 'confirmed',
-      late: e.pastItsDate,
-      name: interpolate(p.raid.dot, { label: `${e.label ?? ''} ${e.title}`.trim(), date: formatDate(t.locale, e.dueOn!), state: e.pastItsDate ? p.raid.dotLate : e.status === 'confirmed' ? p.raid.dotVerified : p.raid.dotOpen }),
-    }));
-    visual = dots.length === 0 ? null : <DateDots dots={dots} from={window.from} to={window.to} today={today} title={sentence} summary={dots.map((d) => d.name).join('; ')} onDotPress={open} />;
+    // Each dot is named with its number and date, and "Late" where its date has passed; the open
+    // assumptions with no date to verify by are listed beside the line, so the visual holds them all.
+    const dots: DateLineMark[] = shown
+      .filter((e) => e.dueOn)
+      .map((e) => ({
+        id: e.id,
+        on: e.dueOn!,
+        filled: e.status === 'confirmed',
+        late: e.pastItsDate,
+        short: e.label ?? undefined,
+        label: interpolate(p.raid.dot, { label: `${e.label ?? ''} ${e.title}`.trim(), date: formatDate(t.locale, e.dueOn!), state: e.pastItsDate ? p.raid.dotLate : e.status === 'confirmed' ? p.raid.dotVerified : p.raid.dotOpen }),
+      }));
+    const undated = shown.filter((e) => !e.dueOn && e.open);
+    visual =
+      shown.length === 0 ? null : (
+        <View style={{ gap: space[3] }}>
+          {dots.length > 0 ? <DateLine marks={dots} today={today} title={sentence} summary={dots.map((d) => d.label).join('; ')} onOpen={open} /> : null}
+          {undated.length > 0 ? (
+            <View style={{ gap: space[1], alignItems: 'flex-start' }}>
+              <Text variant="footnote" weight="600">
+                {p.raid.undated}
+              </Text>
+              {undated.map((e) => (
+                <Button key={e.id} label={detailLine(t.locale, [e.label, e.title])} variant="quiet" size="small" onPress={() => open(e.id)} />
+              ))}
+            </View>
+          ) : null}
+        </View>
+      );
     listed = [...shown].sort((a, b) => Number(b.open) - Number(a.open) || Number(b.pastItsDate) - Number(a.pastItsDate) || (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999'));
   } else {
     const parts = raidParts(shown, kinds);
@@ -215,7 +241,7 @@ export default function RisksScreen() {
           { key: 'sharing', label: c.sharing, text: (e) => (e.sharing === 'external_safe' ? p.yes : p.no) },
         ];
 
-  const emptyHow = view === 'risks' ? p.risks.emptyHow : p.raid.emptyHow;
+  const emptyHow = view === 'risks' ? p.risks.emptyHow : filter ? p.raid.emptyHowKinds[filter] : p.raid.emptyHow;
   const chosen = cell ?? part;
   return (
     <RegisterShell
@@ -231,7 +257,7 @@ export default function RisksScreen() {
       filters={view === 'raid' ? { offered: filters, value: filter, onChange: (x) => (setPart(null), go(viewHref('risks', 'raid', offered, x))) } : null}
       main={manages ? { label: view === 'raid' && !filter ? p.addEntry : p.add[addKind], icon: PlusIcon, onPress: () => setAdding(true) } : undefined}
     >
-      <AnswerCard sentence={sentence} note={shown.length ? undefined : emptyHow} onTable={shown.length ? () => setTable(true) : undefined} onExport={() => setExporting(true)} testID="register-answer">
+      <AnswerCard sentence={sentence} note={shown.length ? undefined : emptyHow} onTable={shown.length ? () => setTable(true) : undefined} onExport={shown.length ? () => setExporting(true) : undefined} testID="register-answer">
         {visual}
       </AnswerCard>
       {chosen ? (
@@ -253,7 +279,7 @@ export default function RisksScreen() {
         <RowsGroup
           title={p.raid.fromReading}
           label={p.raid.fromReading}
-          rows={(findings.data ?? []).filter((x) => x.status === 'open').map((x) => ({ id: x.id, title: x.title, subtitle: null }))}
+          rows={readingIssues.map((x) => ({ id: x.id, title: x.title, subtitle: null }))}
           onOpen={() => go('/plan/documents/review?tab=issues')}
         />
       ) : null}
@@ -261,7 +287,7 @@ export default function RisksScreen() {
         <RowsGroup
           title={p.raid.fromContract}
           label={p.raid.fromContract}
-          rows={contractDuties(calendar.data).map((d) => ({ id: d.key, title: d.label, subtitle: detailLine(t.locale, [d.on ? formatDate(t.locale, d.on) : null, d.mark ? p.raid.marks[d.mark] : null]) || null }))}
+          rows={contractDuties(calendar.data, today).map((d) => ({ id: d.key, title: d.label, subtitle: detailLine(t.locale, [d.on ? formatDate(t.locale, d.on) : null, d.mark === 'late' ? null : d.mark ? p.raid.marks[d.mark] : null]) || null, flag: d.mark === 'late' ? t.m.visuals.late : null }))}
           onOpen={() => go('/plan/contract?view=dates')}
         />
       ) : null}

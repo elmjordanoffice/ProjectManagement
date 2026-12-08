@@ -1739,7 +1739,7 @@ export const en = {
       no_accountable: plural({ one: '1 deliverable has no one accountable.', other: '{count} deliverables have no one accountable.' }),
       two_accountable: plural({ one: '1 deliverable has more than one person accountable.', other: '{count} deliverables have more than one person accountable.' }),
       risk_without_owner: plural({ one: '1 risk has no owner.', other: '{count} risks have no owner.' }),
-      assumption_unconfirmed: plural({ one: '1 assumption is not yet verified, {late} past its date.', other: '{count} assumptions are not yet verified, {late} past their date.' }),
+      assumption_unconfirmed: plural({ one: '1 assumption is past its verify-by date or has none.', other: '{count} assumptions are past their verify-by date or have none, {late} of them past it.' }),
       risk_without_response: plural({ one: '1 risk has no response.', other: '{count} risks have no response.' }),
       entry_without_owner_issue: plural({ one: '1 issue has no owner.', other: '{count} issues have no owner.' }),
       entry_without_owner_dependency: plural({ one: '1 dependency has no owner.', other: '{count} dependencies have no owner.' }),
@@ -1774,7 +1774,17 @@ export const en = {
     fixFor: 'Fix: {line}',
     dismissFor: 'Dismiss: {line}',
     dismissAllFor: 'Dismiss all: {line}',
-    showEntries: plural({ one: 'Show the entry', other: 'Show the {count} entries' }),
+    /** "Show the 5 deliverables": what a group lists, by the word for what it is about. */
+    showItems: {
+      deliverables: plural({ one: 'Show the deliverable', other: 'Show the {count} deliverables' }),
+      risks: plural({ one: 'Show the risk', other: 'Show the {count} risks' }),
+      assumptions: plural({ one: 'Show the assumption', other: 'Show the {count} assumptions' }),
+      issues: plural({ one: 'Show the issue', other: 'Show the {count} issues' }),
+      dependencies: plural({ one: 'Show the dependency', other: 'Show the {count} dependencies' }),
+      benefits: plural({ one: 'Show the benefit', other: 'Show the {count} benefits' }),
+      lines: plural({ one: 'Show the line', other: 'Show the {count} lines' }),
+      parties: plural({ one: 'Show the party', other: 'Show the {count} parties' }),
+    },
     hideEntries: 'Hide the entries',
     none: 'No gap found in the confirmed registers.',
     count: plural({ one: '1 gap to look at', other: '{count} gaps to look at' }),
@@ -2790,7 +2800,7 @@ export const en = {
     owner: 'Owner: {name}',
     noOwner: 'No owner',
     dueOn: '{what} {date}',
-    pastDate: 'Past its date',
+    pastDate: 'Late',
     needsAttention: 'Needs attention',
     /** The one fixed rule, said under the risk map (section 6.2). */
     riskRule: 'A risk needs attention when one of its likelihood and impact is high and the other at least medium, when it has no owner or no response, or when it is past its review date.',
@@ -3021,6 +3031,11 @@ export const en = {
       none: 'No entry needs attention.',
       empty: 'No entry confirmed yet.',
       emptyHow: 'Entries appear here once a manager adds or confirms one.',
+      emptyHowKinds: {
+        issues: 'Issues appear here once a manager adds or confirms one.',
+        assumptions: 'Assumptions appear here once a manager adds or confirms one.',
+        dependencies: 'Dependencies appear here once a manager adds or confirms one.',
+      },
       bar: '{kind} {count}',
       late: 'Late {count}',
       attention: 'Needs attention {count}',
@@ -3032,6 +3047,8 @@ export const en = {
       issuesOneLate: '1 open issue, past its date.',
       issuesNone: 'No issue is open.',
       issuesEmpty: 'No issue recorded yet.',
+      /** For the managers, when the log is empty but the contract reading has open issues listed below it. */
+      issuesEmptyReading: plural({ one: 'No issue in the log yet. The contract reading has 1 open issue, below.', other: 'No issue in the log yet. The contract reading has {count} open issues, below.' }),
       assumptions: plural({ other: '{count} assumptions not yet verified, {late} past their date.' }),
       assumptionsOne: '1 assumption not yet verified, not past its date.',
       assumptionsOneLate: '1 assumption not yet verified, past its date.',
@@ -3049,6 +3066,8 @@ export const en = {
       fromReading: 'From the contract reading',
       fromContract: 'From the contract',
       marks: { done: 'Done', not_needed: 'Not needed' },
+      /** Beside the assumption log's date line: the open assumptions with no date to verify them by. */
+      undated: 'No verify-by date',
     },
     /** Decisions and lessons → Lessons (section 6.7). */
     lessons: {
@@ -3074,6 +3093,8 @@ export const en = {
       sentence: '{accepted}; {noCriteria}.',
       sentenceAll: '{accepted}.',
       accepted: plural({ one: '{accepted} of 1 deliverable accepted', other: '{accepted} of {count} deliverables accepted' }),
+      /** None accepted yet: Arabic puts no past verb with zero, so it has words of its own. */
+      noneAccepted: plural({ one: '0 of 1 deliverable accepted', other: '0 of {count} deliverables accepted' }),
       noCriteria: plural({ one: '1 has no acceptance criteria', other: '{count} have no acceptance criteria' }),
       checksSentence: plural({ one: '{passed} of 1 check passed.', other: '{passed} of {count} checks passed.' }),
       empty: 'No deliverable is confirmed yet.',
@@ -3130,8 +3151,12 @@ export const en = {
       sentencePlainUnreached: '{messages}; nothing reaches {parties}.',
       empty: 'No message is planned yet.',
       next: 'Next: {what} to {audience} on {date}.',
+      /** The next message named by its kind, so its title never repeats an item worded "Send the Client …". */
+      nextKinds: { report: 'Next: a report to {audience} on {date}.', meeting: 'Next: a meeting with {audience} on {date}.', message: 'Next: a message to {audience} on {date}.' },
       noDated: 'No message has a date yet.',
       undated: 'Not dated yet',
+      /** Beside the lanes: the messages with no date, such as a daily stand-up or a notice on an event. */
+      noDate: 'No date',
       mark: '{what}, {audience}, {date}',
       kinds: { report: 'Report', meeting: 'Meeting', message: 'Message' },
       notice: 'Notice',

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ar, en } from '@almodeer/i18n';
 import { registerHref } from './registerHref';
-import { gapLine, groupLine, type Worded } from './gapWords';
+import { gapLine, groupLine, showLine, type Worded } from './gapWords';
 
 const money = { currency: 'SAR', minorDigits: 2 };
 const f = (check: Worded['check'], variant: string | null, params: Worded['params']): Worded => ({ check, variant, params });
@@ -36,8 +36,11 @@ describe('how a gap check reads', () => {
       f('assumption_unconfirmed', 'none', { title: 'c' }),
     ];
     const group = { check: 'assumption_unconfirmed' as const, variant: null, items };
-    expect(groupLine(en, 'en', group, money)).toBe('3 assumptions are not yet verified, 2 past their date.');
-    expect(groupLine(ar, 'ar', group, money)).toBe('3 افتراضات لم يُتحقَّق منها بعد، منها 2 فات موعدها.');
+    expect(groupLine(en, 'en', group, money)).toBe('3 assumptions are past their verify-by date or have none, 2 of them past it.');
+    expect(groupLine(ar, 'ar', group, money)).toBe('3 افتراضات فات موعد التحقق منها أو لا موعد لها، منها 2 فات موعدها.');
+    // Its button names what it lists.
+    expect(showLine(en, 'en', group)).toBe('Show the 3 assumptions');
+    expect(showLine(ar, 'ar', group)).toBe('عرض 3 افتراضات');
     const deliverables = { check: 'deliverable_without_criteria' as const, variant: null, items: [1, 2, 3, 4, 5].map((n) => f('deliverable_without_criteria', null, { name: `D${n}` })) };
     expect(groupLine(en, 'en', deliverables, money)).toBe('5 deliverables have no acceptance criteria.');
     // Parties not reached are one line naming each.

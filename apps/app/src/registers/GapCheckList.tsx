@@ -16,7 +16,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Button, Divider, Icon, Press, Sheet, Skeleton, Text, TextField, useToast } from '../ui';
 import { ArrowRightIcon, CaretDownIcon, CaretUpIcon, CheckSquareIcon, SquareIcon } from '../ui/icons';
 import { useDismissGaps, useGaps, useReopenGap, type DismissedGap, type GapList, type OpenGap } from './data';
-import { groupLine, gapLine, type Money } from './gapWords';
+import { groupLine, gapLine, showLine, type Money } from './gapWords';
 import { ENTRY_PLACE, registerHref } from './registerHref';
 
 /** Where a finding's fix opens: its entry in its register, or the register it is about. */
@@ -199,7 +199,7 @@ function OpenRow({ group, money, onDismiss }: { group: GapGroup<OpenGap>; money:
         ) : null}
         {!single ? (
           <Button
-            label={expanded ? g.hideEntries : pluralise(t.locale, g.showEntries, group.items.length)}
+            label={expanded ? g.hideEntries : showLine(t.m, t.locale, group)}
             size="small"
             variant="quiet"
             aria-expanded={expanded}

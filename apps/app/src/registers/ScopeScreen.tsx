@@ -202,7 +202,7 @@ function DeliverablesView({ manages, adding, onAdded }: { manages: boolean; addi
   ];
   return (
     <>
-      <AnswerCard sentence={sentence} onTable={manages && steps.length ? () => setTable(true) : undefined} onExport={() => setExporting(true)} testID="register-answer">
+      <AnswerCard sentence={sentence} onTable={manages && steps.length ? () => setTable(true) : undefined} onExport={all.length || steps.length ? () => setExporting(true) : undefined} testID="register-answer">
         {manages && steps.length > 0 ? (
           <StepTracks
             tracks={steps.map((s) => ({ key: s.key, label: s.label, done: STEPS.map((k) => s.done[k]) }))}
@@ -288,7 +288,7 @@ function BenefitsView({ manages }: { manages: boolean }) {
   ];
   return (
     <>
-      <AnswerCard sentence={sentence} note={benefits.length ? undefined : p.benefits.emptyHow} onTable={benefits.length ? () => setTable(true) : undefined} onExport={() => setExporting(true)} testID="register-answer">
+      <AnswerCard sentence={sentence} note={benefits.length ? undefined : p.benefits.emptyHow} onTable={benefits.length ? () => setTable(true) : undefined} onExport={benefits.length ? () => setExporting(true) : undefined} testID="register-answer">
         {benefits.length > 0 ? <BenefitLinks benefits={nodes} deliverables={deliverables.map((d) => ({ key: d, label: d }))} title={sentence} summary={title} onBenefitPress={open} /> : null}
       </AnswerCard>
       <RowsGroup label={p.names.benefits} rows={benefits.map((e) => ({ id: e.id, title: e.title, subtitle: entryLine(w, e) }))} onOpen={open} />

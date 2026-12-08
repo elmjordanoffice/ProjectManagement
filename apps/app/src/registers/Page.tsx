@@ -103,7 +103,8 @@ function FilterChips({ offered, value, onChange }: { offered: RaidFilter[]; valu
 
 /**
  * The answer: a card titled with the page's sentence, holding the visual and anything said under it;
- * then the full table and the export, one tap away.
+ * then the full table and the export, one tap away, as the same pair of grey pills on every register
+ * (docs/spaces-and-registers.md section 6).
  */
 export function AnswerCard({
   sentence,
@@ -112,18 +113,22 @@ export function AnswerCard({
   onTable,
   onExport,
   testID,
+  sentenceTestID,
 }: {
   sentence: string;
   note?: string;
   children?: ReactNode;
+  /** Opens the full table; left out while there is nothing to tabulate. */
   onTable?: () => void;
+  /** Opens the export; left out while the register is empty, so nothing empty is offered. */
   onExport?: () => void;
   testID?: string;
+  sentenceTestID?: string;
 }) {
   const t = useTheme();
   return (
     <View style={{ gap: space[3] }}>
-      <VisualCard title={sentence} note={note} testID={testID}>
+      <VisualCard title={sentence} note={note} testID={testID} titleTestID={sentenceTestID}>
         {children}
       </VisualCard>
       {onTable || onExport ? (

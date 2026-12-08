@@ -80,7 +80,7 @@ export function LessonsScreen({ offered }: { offered: readonly RegisterView[] })
       onView={(v) => router.push(viewHref('decisions', v, offered) as Href)}
       main={manages ? { label: p.add.lesson, icon: PlusIcon, onPress: () => setAdding(true) } : undefined}
     >
-      <AnswerCard sentence={sentence} note={lessons.length ? undefined : p.lessons.emptyHow} onTable={lessons.length ? () => setTable(true) : undefined} onExport={() => setExporting(true)} testID="register-answer">
+      <AnswerCard sentence={sentence} note={lessons.length ? undefined : p.lessons.emptyHow} onTable={lessons.length ? () => setTable(true) : undefined} onExport={lessons.length ? () => setExporting(true) : undefined} testID="register-answer">
         {dots.length > 0 ? <DateDots dots={dots} from={window.from} to={window.to} today={today} title={sentence} summary={dots.map((d) => d.name).join('; ')} onDotPress={open} /> : null}
       </AnswerCard>
       <RowsGroup label={p.names.lessons} rows={lessons.map((e) => ({ id: e.id, title: e.title, subtitle: entryLine(w, e) }))} onOpen={open} />

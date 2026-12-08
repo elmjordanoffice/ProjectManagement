@@ -209,7 +209,7 @@ test('every register opens on its sentence and its visual, with its plain list, 
     ['/plan/risks?view=raid&filter=assumptions', '3 assumptions not yet verified, 2 past their date.', T.environments],
     ['/plan/risks?view=raid&filter=dependencies', '2 dependencies still waiting, 1 past their date.', T.interface],
     ['/plan/stakeholders', '1 person to manage closely: Salma Rahman.', 'Salma Rahman'],
-    ['/plan/stakeholders?view=communication', 'Next: Send the Client a written progress report to Qamar Health Cluster on 11 March 2027.', T.report],
+    ['/plan/stakeholders?view=communication', 'Next: a report to Qamar Health Cluster on 11 March 2027.', T.report],
     // Deputy's letters, confirmed with the risks in journey R1, give every deliverable one person accountable.
     ['/plan/team?view=responsibilities', 'Every deliverable has one person accountable.', null],
     ['/plan/scope', '0 of 5 deliverables accepted; 5 have no acceptance criteria.', 'Production release'],

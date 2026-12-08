@@ -307,7 +307,7 @@ export function ResponsibilitiesView() {
   ];
   return (
     <>
-      <AnswerCard sentence={sentence} note={p.matrix.key} onTable={rows.length ? () => setTable(true) : undefined} onExport={() => setExporting(true)} testID="register-answer">
+      <AnswerCard sentence={sentence} note={p.matrix.key} onTable={rows.length ? () => setTable(true) : undefined} onExport={rows.length ? () => setExporting(true) : undefined} testID="register-answer">
         {rows.length === 0 ? null : t.layout === 'phone' ? (
           <MatrixList rows={rows} onOpen={manages ? setRowOpen : undefined} />
         ) : (

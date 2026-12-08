@@ -44,3 +44,18 @@ export function markLabel(m: Messages, locale: Locale, d: DecisionItem): string 
   if (d.status === 'open' && d.decideBy) return interpolate(d.late ? w.markDecideByLate : w.markDecideBy, { question: isolate(questionOf(locale, d)), date: day(d.decideBy) });
   return interpolate(w.markLookBack, { question: isolate(questionOf(locale, d)), date: day(d.lookBackOn ?? d.decidedOn ?? d.raisedOn) });
 }
+
+/** The most a dot's short name holds before it is cut at a word, so it fits beside its dot. */
+const SHORT = 22;
+
+/** A dot's short name beside its date: a slip by its commitment's name, any other decision by its question's first words. */
+export function markShort(locale: Locale, d: DecisionItem): string {
+  const words = (d.kind === 'slip' && d.taskName ? d.taskName : questionOf(locale, d)).replace(/[.?؟!]+$/, '').split(/\s+/);
+  let short = '';
+  for (const word of words) {
+    const next = short ? `${short} ${word}` : word;
+    if (next.length > SHORT && short) return `${short}…`;
+    short = next;
+  }
+  return short;
+}

@@ -74,7 +74,7 @@ export function benefitsSentence(w: RegisterWords, c: { total: number; deliverab
 export function deliverablesSentence(w: RegisterWords, c: { total: number; accepted: number; noCriteria: number }): string {
   const r = w.m.registerPages.deliverables;
   if (c.total === 0) return r.empty;
-  const accepted = pluralise(w.locale, r.accepted, c.total, { accepted: formatNumberIn(w.locale, c.accepted) });
+  const accepted = c.accepted === 0 ? pluralise(w.locale, r.noneAccepted, c.total) : pluralise(w.locale, r.accepted, c.total, { accepted: formatNumberIn(w.locale, c.accepted) });
   if (c.noCriteria === 0) return interpolate(r.sentenceAll, { accepted });
   return interpolate(r.sentence, { accepted, noCriteria: pluralise(w.locale, r.noCriteria, c.noCriteria) });
 }
@@ -116,13 +116,19 @@ export function communicationSentence(w: RegisterWords, c: { total: number; noti
   return parties ? interpolate(r.sentenceUnreached, { regular, notices, parties }) : interpolate(r.sentence, { regular, notices });
 }
 
-/** The communication plan's visual title: the next dated message, or that none has a date. */
-export function nextMessageTitle(w: RegisterWords, next: { what: string; audience: string; on: string } | null): string {
+/**
+ * The communication plan's visual title: who hears from us next, and when, or that no message has a
+ * date. A message of a known kind is named by it ("a report"), since an item is often worded as an
+ * instruction ("Send the Client a written progress report") that would say "send … to" twice; the
+ * item itself is the first row of the list beneath.
+ */
+export function nextMessageTitle(w: RegisterWords, next: { what: string; audience: string; on: string; kind?: 'report' | 'meeting' | 'message' | null } | null): string {
   const r = w.m.registerPages.communication;
   if (!next) return r.noDated;
   // In an Arabic sentence the message and its audience, often written in English, keep their own direction.
   const own = (text: string) => (w.locale === 'ar' ? isolate(text) : text);
-  return interpolate(r.next, { what: own(next.what), audience: own(next.audience), date: formatDate(w.locale, next.on, 'long') });
+  const params = { what: own(next.what), audience: own(next.audience), date: formatDate(w.locale, next.on, 'long') };
+  return interpolate(next.kind ? r.nextKinds[next.kind] : r.next, params);
 }
 
 /** Team and roles → Responsibilities: whether every deliverable has exactly one person accountable. */

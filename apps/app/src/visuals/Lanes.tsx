@@ -1,8 +1,9 @@
 /**
  * Lanes (docs/design-system.md section 14.4, register visuals): the next eight weeks, one lane per
- * audience named on the start side, each dated message a dot on its date, today marked. Neutral. On a
- * phone, one vertical timeline down the start side, each message a row with its date, what it is and
- * its audience. Each mark opens its message.
+ * audience named on the start side, each dated message a dot on its date, named beside it on its end
+ * side as far as the next dot of its lane, today marked. Neutral. On a phone, one vertical timeline
+ * down the start side, each message a row with its date, what it is and its audience. Each mark opens
+ * its message.
  */
 import { View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
@@ -77,6 +78,18 @@ function Drawn({ lanes, today, width, drawing, dir, onMarkPress }: { lanes: read
   const top = caption + 4;
   const height = top + layout.height + 4 + caption;
   const names = new Map(lanes.flatMap((l) => l.marks.map((m) => [m.id, m.name] as const)));
+  const whats = new Map(lanes.flatMap((l) => l.marks.map((m) => [m.id, m.what] as const)));
+  // Each dot is named with what it is, on its end side, cut at its own end where the next dot of its lane begins.
+  const plotEnd = dir === 'rtl' ? layout.plotX : layout.plotX + layout.plotWidth;
+  const labels = layout.lanes.flatMap((lane) => {
+    const ordered = [...lane.marks].sort((a, b) => (dir === 'rtl' ? b.cx - a.cx : a.cx - b.cx));
+    return ordered.flatMap((m, i) => {
+      const next = ordered[i + 1];
+      const room = Math.abs((next ? next.cx : plotEnd) - m.cx) - DOT * 2;
+      if (room < 32) return [];
+      return [{ id: m.id, top: top + m.cy - caption / 2, start: dir === 'rtl' ? m.cx - DOT - room : m.cx + DOT, width: room }];
+    });
+  });
   return (
     <View {...LTR} style={[ltrStyle, { width, height }]}>
       <Svg width={width} height={height} style={{ position: 'absolute' }}>
@@ -98,6 +111,13 @@ function Drawn({ lanes, today, width, drawing, dir, onMarkPress }: { lanes: read
         <Place key={lane.key} style={{ top: top + lane.y + (row - t.text('footnote').lineHeight) / 2, start: dir === 'rtl' ? width - nameWidth + space[2] : 0, width: nameWidth - space[2] }}>
           <Text variant="footnote" weight="500" numberOfLines={1} autoDirection style={{ textAlign: dir === 'rtl' ? 'right' : 'left' }}>
             {lanes[i]!.label}
+          </Text>
+        </Place>
+      ))}
+      {labels.map((l) => (
+        <Place key={`n${l.id}`} style={{ top: l.top, start: l.start, width: l.width }}>
+          <Text variant="caption" weight="500" tone="muted" numberOfLines={1} autoDirection style={{ textAlign: dir === 'rtl' ? 'right' : 'left' }}>
+            {whats.get(l.id) ?? ''}
           </Text>
         </Place>
       ))}

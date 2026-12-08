@@ -96,14 +96,14 @@ test('R2: gap checks run on confirmed entries only, group on Plan’s home, and 
 
   // Drafted assumptions count for nothing until they are confirmed.
   let things = await gapChecks(page);
-  await expect(things.getByText(/^\d+ assumptions are not yet verified/)).toHaveCount(0);
+  await expect(things.getByText(/^\d+ assumptions are past their verify-by date/)).toHaveCount(0);
   await expect(things.getByText(`No date is set to verify the assumption “${ANNEX}”`)).toHaveCount(0);
 
   // Confirmed, the two whose verify-by date has passed and the one with no date are one grouped line.
   await confirmRegisters(page.request, ['assumptions']);
   things = await gapChecks(page);
-  await expect(things.getByText('3 assumptions are not yet verified, 2 past their date.')).toBeVisible();
-  await things.getByRole('button', { name: 'Show the 3 entries' }).click();
+  await expect(things.getByText('3 assumptions are past their verify-by date or have none, 2 of them past it.')).toBeVisible();
+  await things.getByRole('button', { name: 'Show the 3 assumptions' }).click();
   await expect(things.getByText(new RegExp(`^The assumption “${SPONSOR.replace('.', '\\.')}” was to be verified by .+, and it is still open\\.$`))).toBeVisible();
   await expect(things.getByText(`No date is set to verify the assumption “${ANNEX}”`)).toBeVisible();
 
@@ -111,7 +111,7 @@ test('R2: gap checks run on confirmed entries only, group on Plan’s home, and 
   const sponsor = (await entries(page.request, 'assumptions')).find((e) => e.title === SPONSOR)!;
   await trpc(page.request, 'registers.setStatus', { entryId: sponsor.id, version: sponsor.version, status: 'confirmed', reviewed: false, reviewOn: null, note: null }, 'mutation');
   things = await gapChecks(page);
-  const two = '2 assumptions are not yet verified, 1 past their date.';
+  const two = '2 assumptions are past their verify-by date or have none, 1 of them past it.';
   await expect(things.getByText(two)).toBeVisible();
 
   // The Annex A check is dismissed with a reason, which shows under Dismissed; the other stays open.
@@ -127,8 +127,8 @@ test('R2: gap checks run on confirmed entries only, group on Plan’s home, and 
   const annexEntry = (await entries(page.request, 'assumptions')).find((e) => e.title === ANNEX)!;
   await correct(page.request, annexEntry, { confirmBy: '2027-03-05' });
   things = await gapChecks(page);
-  await expect(things.getByText('2 assumptions are not yet verified, 2 past their date.')).toBeVisible();
-  await things.getByRole('button', { name: 'Show the 2 entries' }).click();
+  await expect(things.getByText('2 assumptions are past their verify-by date or have none, 2 of them past it.')).toBeVisible();
+  await things.getByRole('button', { name: 'Show the 2 assumptions' }).click();
   await expect(things.getByText(new RegExp(`^Dismissed before, by Layla Haddad on .+: ${ANNEX_REASON.replace('.', '\\.')}$`))).toBeVisible();
   // It has left Dismissed, which now holds nothing.
   await expect(things.getByRole('button', { name: /^Dismissed · / })).toHaveCount(0);

@@ -34,6 +34,7 @@ export function VisualCard({
   children,
   more,
   testID,
+  titleTestID,
   grow,
 }: {
   title: string;
@@ -42,6 +43,8 @@ export function VisualCard({
   children?: ReactNode;
   more?: { label: string; onPress: () => void };
   testID?: string;
+  /** Names the title alone, where a check reads the sentence without the visual's labels. */
+  titleTestID?: string;
   /** Shares a row with the card beside it. */
   grow?: boolean;
 }) {
@@ -49,7 +52,7 @@ export function VisualCard({
   return (
     <Card padding={phone ? space[5] : space[6]} style={grow ? GROW : undefined}>
       <View style={{ gap: space[3] }} testID={testID}>
-        <Text variant="headline" level={2}>
+        <Text variant="headline" level={2} testID={titleTestID}>
           {title}
         </Text>
         {note ? (
