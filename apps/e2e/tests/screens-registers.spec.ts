@@ -18,8 +18,9 @@ import { DEMO, USERS, confirmDates, confirmFacts, ensureReading, expectAccessibl
  * (registers-drafting.spec.ts), so it starts from what they leave: the risks, assumptions, the
  * hosting dependency, the stakeholders, the matrix and the communication plan as Deputy's
  * hand-written answers drafted them and the managers confirmed them, the sponsor assumption
- * verified and the Annex A assumption given a date. What is still missing or only a draft is entered
- * here by hand, each confirmed when saved.
+ * verified and the Annex A assumption given a date, and the risk the money journeys' R7 raised from a
+ * decision's consequence, with no owner yet. What is still missing or only a draft is entered here by
+ * hand, each confirmed when saved.
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -198,10 +199,11 @@ test('every register opens on its sentence and its visual, with its plain list, 
   await signInAs(page, USERS.layla.email, '/plan/risks');
   await expect(heading(page, 'Risks and issues')).toBeVisible();
   const pages: [string, string, string | null][] = [
-    ['/plan/risks', '3 risks need attention.', T.testing],
-    // The three risks, the three open assumptions Deputy drafted with no owner, two of them past their
-    // date, and the interface specification, needed by 25 January 2027 and still waiting.
-    ['/plan/risks?view=raid', '7 entries need attention.', T.interface],
+    ['/plan/risks', '4 risks need attention.', T.testing],
+    // The four risks (R7 raised one from a decision's consequence, with no owner yet), the three open
+    // assumptions Deputy drafted with no owner, two of them past their date, and the interface
+    // specification, needed by 25 January 2027 and still waiting.
+    ['/plan/risks?view=raid', '8 entries need attention.', T.interface],
     ['/plan/risks?view=raid&filter=issues', '1 open issue, not past its date.', T.booking],
     // The sponsor assumption was verified in journey R2.
     ['/plan/risks?view=raid&filter=assumptions', '3 assumptions not yet verified, 2 past their date.', T.environments],
@@ -298,13 +300,13 @@ test('the managers add an entry, correct it, mark one safe to share outside and 
   await expect(page.getByText('Added.')).toBeVisible();
   // Confirmed when saved, and numbered next.
   await row(page, 'Testers are not trained in time.').click();
-  const sheet = page.getByRole('dialog', { name: 'R6 · Testers are not trained in time.' });
+  const sheet = page.getByRole('dialog', { name: 'R7 · Testers are not trained in time.' });
   await sheet.getByRole('button', { name: 'Correct', exact: true }).first().click();
   const correct = page.getByRole('dialog', { name: 'Correct' });
   await correct.getByRole('textbox', { name: 'Title' }).fill('Testers are not trained before user acceptance testing.');
   await correct.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Saved.')).toBeVisible();
-  const corrected = page.getByRole('dialog', { name: 'R6 · Testers are not trained before user acceptance testing.' });
+  const corrected = page.getByRole('dialog', { name: 'R7 · Testers are not trained before user acceptance testing.' });
   await corrected.getByRole('button', { name: 'Set aside', exact: true }).click();
   const reason = page.getByRole('dialog', { name: 'Set this entry aside' });
   await reason.getByRole('textbox', { name: 'Reason' }).fill('A duplicate of the integration risk.');
@@ -312,7 +314,7 @@ test('the managers add an entry, correct it, mark one safe to share outside and 
   await expect(page.getByText('Set aside.')).toBeVisible();
   // It leaves the register, the sentence and the visual.
   await expect(row(page, 'Testers are not trained before user acceptance testing.')).toHaveCount(0);
-  await expect(answer(page, '3 risks need attention.')).toBeVisible();
+  await expect(answer(page, '4 risks need attention.')).toBeVisible();
 
   // The Annex A risk is marked safe to share outside: the project manager's export of only those entries holds it alone.
   await row(page, T.annex).click();
@@ -375,7 +377,7 @@ function sheetWords(bytes: Buffer): string {
 test('R10: the risk register exports to Excel, Word and PDF in English and Arabic, the documents with the 5 by 5 map, and only the safe entries when the project manager asks', async ({ page }) => {
   test.setTimeout(120_000);
   await signInAs(page, USERS.layla.email, '/plan/risks');
-  await expect(answer(page, '3 risks need attention.')).toBeVisible();
+  await expect(answer(page, '4 risks need attention.')).toBeVisible();
   const excel = await exportFrom(page, 'Excel', 'English');
   expect(excel.name).toBe('QPP Risk register 2027-03-10 EN.xlsx');
   expect(excel.bytes.subarray(0, 2).toString()).toBe('PK');
@@ -441,7 +443,7 @@ test('S2 and R11: each role is offered only the register pages and views that ho
   await expect(page.getByText('Internal: managers only')).toHaveCount(0);
   await expect(row(page, 'Hana Aziz')).toBeVisible();
   await page.goto('/plan/risks');
-  await expect(answer(page, '3 risks need attention.')).toBeVisible();
+  await expect(answer(page, '4 risks need attention.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add a risk' })).toHaveCount(0);
   await row(page, T.testing).click();
   await expect(page.getByRole('dialog', { name: `R1 · ${T.testing}` }).getByRole('button', { name: 'Correct' })).toHaveCount(0);
@@ -465,7 +467,7 @@ test('on a phone, every register is its tab, its pill, then at most two choices,
   await page.getByRole('list', { name: 'Pages in Plan' }).getByRole('link', { name: 'Risks and issues', exact: true }).click();
   await expect(heading(page, 'Risks and issues')).toBeVisible();
   // The risk register is the page's first view: no choice. Its sentence and map fit the first screen.
-  await expect(answer(page, '3 risks need attention.')).toBeInViewport();
+  await expect(answer(page, '4 risks need attention.')).toBeInViewport();
   // The RAID log is one choice, and the issue log a second, its chip right under the views.
   await page.getByRole('radio', { name: 'RAID log', exact: true }).click();
   const chip = page.getByRole('radio', { name: 'Issues', exact: true });
@@ -498,7 +500,7 @@ test('an entry’s sheet, the full table and the export sheet pass the accessibi
     const p = m.registerPages;
     await expect(heading(page, p.pages.risks)).toBeVisible();
     // The sentence is the app's own, in the person's language.
-    await expect(answer(page, m === ar ? '3 مخاطر تحتاج إلى انتباه.' : '3 risks need attention.')).toBeVisible();
+    await expect(answer(page, m === ar ? '4 مخاطر تحتاج إلى انتباه.' : '4 risks need attention.')).toBeVisible();
     await row(page, T.hosting).click();
     await expect(page.getByRole('dialog').getByRole('button', { name: p.tap.stillLikely })).toBeVisible();
     await expectAccessible(page);

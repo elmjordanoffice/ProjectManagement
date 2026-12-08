@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, confirmRegisters, heading, setLanguage, signInAs, startRegisters, trpc } from './helpers';
+import { DEMO, USERS, confirmRegisters, heading, preparePlanSet, setLanguage, signInAs, startRegisters, trpc } from './helpers';
 
 /**
  * Step 3b's drafting, gap checks, memory and the plans drawn from the registers
@@ -8,7 +8,8 @@ import { DEMO, USERS, confirmRegisters, heading, setLanguage, signInAs, startReg
  * fixtures (fixtures/demo-registers.ts), never a model.
  *
  * It runs after the 1b journeys and the contract's journeys (living.spec.ts), which leave the risks,
- * stakeholders, letters and communication items confirmed and the four plans approved.
+ * stakeholders, letters and communication items confirmed and the four plans approved, and after the
+ * money journeys (money.spec.ts), whose R7 raises a risk from a decision's consequence.
  */
 
 const ANNEX_RISK = 'Scope disputes because Annex A is missing.';
@@ -293,7 +294,7 @@ test('R8: project memory finds the risk about Annex A, its issue and the contrac
 const ARABIC_DECISION = 'متى نرسل الإشعار إلى شركة الاستضافة؟';
 
 type PlanPage = {
-  version: { id: string; status: string; composed: boolean; rowVersion: number; content: { sections: Record<string, { rows?: { cells: Record<string, string> }[] }> } } | null;
+  version: { id: string; number: number; status: string; composed: boolean; rowVersion: number; content: { sections: Record<string, { rows?: { cells: Record<string, string> }[] }> } } | null;
   versions: { id: string; status: string }[];
   review: { status: string } | null;
   points: { id: string; rowVersion: number; response: string }[];
@@ -307,6 +308,12 @@ test('R9: the risk register is a copy of the register approved as it was; an edi
   await setLanguage(page.request, 'en');
   const oldResponse = 'Ask for the written approval now and agree a date for it with the client.';
   const newResponse = 'Ask for the written approval this week, and agree its date at the steering committee.';
+  // R7 raised and confirmed a risk from a decision's consequence, so the register has moved on since it was approved:
+  // it is approved again as it stands (opening it composes the new draft), and this journey starts from a copy equal to it.
+  if ((await planOf(page.request, 'risks')).version?.status === 'draft') await preparePlanSet(page.request, { approve: ['risks'] });
+  const approved = (await planOf(page.request, 'risks')).version!;
+  expect(approved).toMatchObject({ status: 'approved', composed: true });
+  const approvedVersion = new RegExp(`^Version ${approved.number}\\b`);
 
   await page.goto('/plan/plans/risks');
   await expect(heading(page, 'Risk register')).toBeVisible();
@@ -328,8 +335,8 @@ test('R9: the risk register is a copy of the register approved as it was; an edi
   await expect(page.getByText(newResponse)).toBeVisible();
 
   // The approved version still reads as it was approved, and says the register has moved on.
-  await page.getByRole('link', { name: /^Version 1/ }).click();
-  await expect(page.getByText('You are looking at version 1.')).toBeVisible();
+  await page.getByRole('link', { name: approvedVersion }).click();
+  await expect(page.getByText(`You are looking at version ${approved.number}.`)).toBeVisible();
   await expect(page.getByText(oldResponse)).toBeVisible();
   await expect(page.getByText(newResponse)).toHaveCount(0);
   await expect(changed.getByRole('listitem')).toHaveText([`Changed: ${HOSTING_RISK}`]);
@@ -353,7 +360,7 @@ test('R9: the risk register is a copy of the register approved as it was; an edi
   await expect(page.getByText('You approved the risk register.')).toBeVisible();
   await expect(changed).toHaveCount(0);
   await expect(page.getByTestId('frozen-copy')).toBeVisible();
-  await page.getByRole('link', { name: /^Version 1/ }).click();
+  await page.getByRole('link', { name: approvedVersion }).click();
   await expect(page.getByText('Replaced', { exact: true })).toBeVisible();
 
   // Omar, the sponsor, reads the composed stakeholder register: no assessment, and no rating of anyone on our side.
