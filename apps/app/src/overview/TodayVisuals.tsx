@@ -25,7 +25,7 @@ import { Button, Card, Icon, Skeleton, Text } from '../ui';
 import { ArrowRightIcon, LockSimpleIcon } from '../ui/icons';
 import { MilestoneTrack, PeopleNeedingMe, TimeBlocks, WorkBar, type PersonNeed } from '../visuals';
 import { milestoneTrackEmpty } from '../visuals/names';
-import { clauseOf, daysFrom, nextTitle, runSentence, stuckSentence, trackMilestones, trackTitle, upcoming, waitingOnMe, workState, type Dated, type WorkState } from './answers';
+import { clauseOf, daysFrom, nextTitle, runSentence, scheduleSentence, stuckSentence, timelineNote, trackMilestones, trackTitle, upcoming, waitingOnMe, workState, type Dated, type WorkState } from './answers';
 
 /** A visual on its card: the title that states its answer, the visual, and at most one link to the detail behind it. */
 export function VisualCard({
@@ -136,31 +136,44 @@ export function WorkCard({ grow, answer }: { grow?: boolean; answer?: boolean })
 /**
  * The milestone track, with the contract date, for those who read the Schedule; a milestone opens its
  * task. Its title says how far the key date sits from its contract date. On Plan's home (`answer`) the
- * title is Plan's sentence instead, and how far apart the dates are is the muted note under it.
+ * title is Plan's sentence instead, and how far apart the dates are is the muted line under it. On the
+ * Schedule (`schedule`) the title is the Schedule's own sentence, the key date's planned day and its
+ * distance from the contract date (docs/spaces-and-registers.md section 6.9). Wherever it is drawn, a
+ * muted note under the timeline says these are the planned dates and where the key date lands with
+ * unfinished work moved after today, worked out without changing the plan.
  */
-export function TrackCard({ answer }: { answer?: string }) {
+export function TrackCard({ answer, schedule }: { answer?: string; schedule?: boolean }) {
   const t = useTheme();
+  const trpc = useTRPC();
+  const { project } = useSession();
   const plan = usePlan();
   const sheet = useTaskSheet();
   const snapshot = plan.data;
+  const moved = useQuery(trpc.plan.movedKeyDate.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && !!snapshot?.keyDate }));
   if (plan.isLoading) return <LoadingCard />;
   if (!snapshot) return null;
   const key = snapshot.keyDate;
   const milestones = trackMilestones(snapshot.tasks, key?.taskId ?? null, snapshot.today);
   // With no milestone yet, only those who edit the Schedule are asked to add one.
   const title = milestones.length === 0 ? milestoneTrackEmpty({ m: t.m, locale: t.locale }, snapshot.canEdit) : trackTitle(t.m, t.locale, key, milestones);
+  const heading = schedule && milestones.length > 0 ? scheduleSentence(t.m, t.locale, key, milestones) : (answer ?? title);
   const contractDate = key?.deadline ?? snapshot.contractFinish;
   return (
-    <VisualCard title={answer ?? title} note={answer ? title : undefined} testID="track-card">
+    <VisualCard title={heading} note={answer ? title : undefined} testID="track-card">
       {milestones.length > 0 ? (
-        <MilestoneTrack
-          milestones={milestones}
-          today={snapshot.today}
-          contractDate={contractDate}
-          contractClause={key ? clauseOf(key.source) : null}
-          title={title}
-          onMilestonePress={(id) => sheet.open(id)}
-        />
+        <>
+          <MilestoneTrack
+            milestones={milestones}
+            today={snapshot.today}
+            contractDate={contractDate}
+            contractClause={key ? clauseOf(key.source) : null}
+            title={schedule ? heading : title}
+            onMilestonePress={(id) => sheet.open(id)}
+          />
+          <Text variant="footnote" tone="muted" testID="track-note">
+            {timelineNote(t.m, t.locale, moved.data ?? null)}
+          </Text>
+        </>
       ) : null}
     </VisualCard>
   );

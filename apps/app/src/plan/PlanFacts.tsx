@@ -58,12 +58,6 @@ export function PlanFacts({
         ) : null}
         {actions ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>{actions}</View> : null}
       </View>
-      {/* Says what this page is, apart from Charter and plans (UX-32). A phone says it on Plan's home instead, under the page's name. */}
-      {t.layout === 'phone' ? null : (
-        <Text variant="body" tone="muted" style={{ maxWidth: 640 }}>
-          {t.m.plan.tagline}
-        </Text>
-      )}
       {snapshot.tasks.length > 0 ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
           {key ? (

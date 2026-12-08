@@ -70,10 +70,10 @@ function PlanTile({ plan, manages, canApprove }: { plan: PlanItem; manages: bool
               {t.m.plans.scheduleFrom}
             </Text>
           ) : null}
-          {/* The four plans drawn from the registers say so (section 13). */}
-          {isRegisterPlan(plan.kind) ? (
+          {/* The four plans drawn from the registers say how many confirmed entries their draft is composed from (section 13). */}
+          {isRegisterPlan(plan.kind) && current ? (
             <Text variant="footnote" weight="500">
-              {t.m.registerPlans.fromRegisterTile}
+              {current.summary.rows > 0 ? pluralise(t.locale, t.m.registerPlans.composedFrom, current.summary.rows) : t.m.registerPlans.composedFromNone}
             </Text>
           ) : null}
         </View>
@@ -87,7 +87,8 @@ function PlanTile({ plan, manages, canApprove }: { plan: PlanItem; manages: bool
           <Text variant="footnote" tone="muted">
             {interpolate(t.m.plans.approvedOn, { date: formatDate(t.locale, plan.approved.approvedAt), name: plan.approved.approvedBy ?? '' })}
           </Text>
-        ) : current ? (
+        ) : current && !isRegisterPlan(plan.kind) ? (
+          // A plan composed from its register has no sections to write, so it shows no bar of them.
           <Filled filled={current.summary.filled} total={current.summary.sections} />
         ) : null}
         {says ? (
@@ -202,9 +203,12 @@ export default function PlansScreen() {
   const counted = projectRole === 'team' ? PLAN_KINDS.length - 3 : PLAN_KINDS.length;
   const missing = data.plans.filter((p) => !p.current).map((p) => p.kind);
   const anyDrafted = missing.length < PLAN_KINDS.length;
+  // The page's sentence over the tiles: how many plans are approved, and how many changed since (section 12).
+  const changed = data.plans.filter((p) => p.status === 'changes').length;
+  const approvedPart = approved === 0 ? pluralise(t.locale, t.m.plans.noneApproved, counted) : pluralise(t.locale, t.m.plans.approvedOf, counted, { approved: formatNumber(t.locale, approved) });
+  const sentence = changed > 0 ? interpolate(t.m.plans.approvedSentenceChanged, { approved: approvedPart, changed: pluralise(t.locale, t.m.plans.changedSince, changed) }) : interpolate(t.m.plans.approvedSentence, { approved: approvedPart });
   const header = (main?: MainAction) => (
     <PageHeader
-      fact={interpolate(t.m.plans.approvedCount, { approved: formatNumber(t.locale, approved), total: formatNumber(t.locale, counted) })}
       title={t.m.plans.title}
       // The charter is counted apart from the other plans, so the count is of the plans after it.
       subtitle={pluralise(t.locale, data.canApprove ? t.m.plans.subtitle : t.m.plans.subtitleOther, PLAN_KINDS.length - 1)}
@@ -246,6 +250,9 @@ export default function PlansScreen() {
     <View>
       {header(draftAction)}
       <View style={{ gap: space[3], marginBottom: space[5] }}>
+        <Text variant="title2" level={2} testID="plans-sentence">
+          {sentence}
+        </Text>
         {data.canManage && !data.ai.available ? <Notice>{t.m.plans.deputyOff}</Notice> : null}
         {busy ? (
           <Notice tone="deputy" busy>

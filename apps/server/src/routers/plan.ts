@@ -237,6 +237,21 @@ export const planRouter = router({
   ),
 
   /**
+   * The key date as "Move unfinished work to after today" would set it, worked out in memory without
+   * changing the plan (UX-40): the note under the Schedule's timeline and Plan's (docs/spaces-and-
+   * registers.md section 6.9). For anyone who reads the plan, as the timeline is; null for anyone
+   * else, or when the plan has no key date.
+   */
+  movedKeyDate: orgProcedure.input(projectInput).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const data = await readPlan(tx, input.projectId, ctx.userId);
+      if (!data) return null;
+      const key = planMoveUnfinished(data, todayIn(data.project.time_zone, ctx.config.ALMODEER_TODAY)).keyDate;
+      return key ? { name: key.name, planned: key.before, moved: key.after } : null;
+    }),
+  ),
+
+  /**
    * What "Move unfinished work to after today" would change, without changing anything: the tasks
    * moved, the new forecast and the deadlines then missed. Only the project manager may move work.
    */

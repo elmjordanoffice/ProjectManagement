@@ -51,7 +51,7 @@ describe('the sentence over a chain', () => {
 
   it('names the work that holds the chain up, as a sentence in each language', () => {
     expect(chainSentence('en', en, one, nameOf)).toBe('Write the solution design document holds up 19 commitments.');
-    expect(chainSentence('en', en, two, nameOf)).toBe('Write the solution design document and UX design hold up 19 commitments.');
+    expect(chainSentence('en', en, two, nameOf)).toBe('“Write the solution design document” and “UX design” hold up 19 commitments.');
   });
 
   it('quotes and isolates each task name on an Arabic page, so an English name keeps its order in the sentence', () => {

@@ -41,6 +41,7 @@ import { ROW_HEIGHT, makeScale, type Zoom } from './scale';
 import { useTaskSheet } from './TaskSheet';
 import { LTR, TimelineBody, TimelineHeader } from './Timeline';
 import { Toolbar, outlineKeys } from './Toolbar';
+import { TrackCard } from '../overview/TodayVisuals';
 import { PlanFacts } from './PlanFacts';
 import { PlanHidden } from './PlanHidden';
 import { PasteSheet } from './PasteSheet';
@@ -429,6 +430,8 @@ function PlanDesk({ snapshot, viewers, switcher }: { snapshot: PlanSnapshot; vie
         onFilter={setFilter}
         actions={switcher ? <ViewSwitch choice={switcher} /> : undefined}
       />
+      {/* The Schedule's sentence as its timeline's title, the timeline and its note, above the grid (section 6.9). */}
+      {snapshot.tasks.length > 0 ? <TrackCard schedule /> : null}
       <Toolbar
         snapshot={snapshot}
         selectedId={selectedId}

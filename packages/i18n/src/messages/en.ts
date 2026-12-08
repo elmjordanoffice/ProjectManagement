@@ -334,6 +334,13 @@ export const en = {
     trackOn: '{key} is planned for its contract date.',
     trackNext: 'The next milestone, {name}, is planned for {date}.',
     trackEmpty: 'Add a milestone to see the timeline.',
+    /** The Schedule's own sentence, the title of its timeline: the key date's planned day and its distance from the contract date. */
+    scheduleBefore: plural({ one: '{key} is planned for {planned}, 1 day before its contract date.', other: '{key} is planned for {planned}, {count} days before its contract date.' }),
+    scheduleAfter: plural({ one: '{key} is planned for {planned}, 1 day after its contract date.', other: '{key} is planned for {planned}, {count} days after its contract date.' }),
+    scheduleOn: '{key} is planned for its contract date, {planned}.',
+    /** The muted note under the timeline, on Plan's home and the Schedule alike (docs/spaces-and-registers.md section 6.9). */
+    timelineNote: 'These are the Schedule’s planned dates.',
+    timelineMoved: 'With unfinished work moved after today, {key} lands on {moved}.',
     /** The same, for those who cannot add one. */
     trackNone: 'No milestones yet.',
     /** The people who need the reader: those waiting on their stuck commitments and, for the project manager alone, the people prompts. */
@@ -386,7 +393,9 @@ export const en = {
     band: 'Runs alongside Planning and Delivering.',
     readyTitle: 'What a strong project manager has ready',
     readyNote: 'Almodeer checks the first two stages against the project itself, and from delivery on it checks the acceptance evidence and the payments claimed. The rest are confirmed by the project manager until Almodeer can see their evidence.',
-    managementStageOf: 'Management stage {index} of {total}',
+    /** Report's sentence, until step 3c the Stages page's own (docs/spaces-and-registers.md section 3.2). */
+    reportSentence: 'The project is in {stage}: {ready} of {total} readiness items are ready.',
+    reportSentenceStage: 'The project is in {stage}.',
     statuses: { ready: 'Ready', missing: 'Not yet', not_applicable: 'Doesn’t apply' },
     auto: 'Checked by Almodeer',
     manual: 'Confirmed by the project manager',
@@ -1852,7 +1861,9 @@ export const en = {
     changed: 'Changed: {label}',
     removed: 'Removed: {label}',
     yourEntries: 'This plan is kept live in its register, where you see the entries you own or are named in.',
-    fromRegisterTile: 'Composed from its register’s confirmed entries',
+    /** A plan drawn from a register, on its tile: how many confirmed entries its draft is composed from. */
+    composedFrom: plural({ one: 'Composed from 1 confirmed entry', other: 'Composed from {count} confirmed entries' }),
+    composedFromNone: 'Its register has no confirmed entry yet',
     registers: { stakeholders: 'stakeholder register', responsibilities: 'responsibility matrix', risks: 'risk register', communication: 'communication plan' },
   },
   plans: {
@@ -1960,7 +1971,12 @@ export const en = {
     draftedNoDeputy: 'Drafted from the contract, the Schedule and the team.',
     approverOnly: 'Only the project manager approves.',
     approveAsIs: 'Approve as it is',
-    approvedCount: '{approved} of {total} approved',
+    /** The page's sentence, over the plan tiles (docs/spaces-and-registers.md section 12). */
+    approvedOf: plural({ one: '{approved} of 1 plan approved', other: '{approved} of {count} plans approved' }),
+    noneApproved: plural({ one: '0 of 1 plan approved', other: '0 of {count} plans approved' }),
+    changedSince: plural({ one: '1 changed since approval', other: '{count} changed since approval' }),
+    approvedSentence: '{approved}.',
+    approvedSentenceChanged: '{approved}; {changed}.',
     notSharedTitle: 'Not shared with you',
     notSharedBody: 'The charter and plans are kept for the project team.',
     versionStatuses: { draft: 'Draft', approved: 'Approved', superseded: 'Replaced' },

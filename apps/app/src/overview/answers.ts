@@ -139,6 +139,32 @@ export function trackTitle(m: Messages, locale: Locale, key: { name: string; dea
   return pluralise(locale, m.visuals.milestones.summary, milestones.length, { done: formatNumber(locale, milestones.length) });
 }
 
+/**
+ * The Schedule's sentence, the title of its timeline (docs/spaces-and-registers.md section 6.9): the
+ * day the key date is planned for and how far that sits from its contract date. With no key date it
+ * is the timeline's own title, as on Plan's home.
+ */
+export function scheduleSentence(m: Messages, locale: Locale, key: { name: string; deadline: string; planned: string } | null, milestones: readonly TrackMilestone[]): string {
+  const s = m.todayScreen;
+  if (!key || milestones.length === 0) return trackTitle(m, locale, key, milestones);
+  const ahead = daysBetween(key.planned, key.deadline);
+  const params = { key: key.name, planned: long(locale, key.planned) };
+  if (ahead > 0) return pluralise(locale, s.scheduleBefore, ahead, params);
+  if (ahead < 0) return pluralise(locale, s.scheduleAfter, -ahead, params);
+  return interpolate(s.scheduleOn, params);
+}
+
+/**
+ * The muted note under the timeline: that it draws the Schedule's planned dates, and where the key
+ * date lands with unfinished work moved after today; that second sentence is left out when moving
+ * changes nothing, or for a reader the move is not worked out for.
+ */
+export function timelineNote(m: Messages, locale: Locale, moved: { name: string; planned: string; moved: string } | null): string {
+  const s = m.todayScreen;
+  if (!moved || moved.moved === moved.planned) return s.timelineNote;
+  return `${s.timelineNote} ${interpolate(s.timelineMoved, { key: moved.name, moved: long(locale, moved.moved) })}`;
+}
+
 const CLAUSE = [en, ar].map((msgs) => new RegExp(`^${msgs.plans.labels.clause.replace('{ref}', '(.+)')}$`));
 
 /** The clause number in a deadline's source, "Clause 4.4" giving "4.4", for the contract line's label; null for any other source. */
