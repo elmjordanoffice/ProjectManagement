@@ -232,7 +232,7 @@ async function find(page: Page, words: string): Promise<string> {
 /** The palette's rows of one kind of result. */
 const rows = (page: Page, kind: string) => page.locator(`[id^="palette-${kind}-"]`);
 
-test('R8: project memory finds the risk about Annex A, its issue and the contract’s passages for Layla, and only what each person may read', async ({ page }) => {
+test('R8: project memory finds the risk about Annex A, its issue and the contract’s passages for Layla, an Arabic decision however its hamza and ta marbuta are typed, and only what each person may read', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/today');
   await setLanguage(page.request, 'en');
   await find(page, 'Annex');
@@ -244,8 +244,24 @@ test('R8: project memory finds the risk about Annex A, its issue and the contrac
   await find(page, 'design review');
   await expect(rows(page, 'decision').filter({ hasText: 'design review' })).toHaveCount(1);
   await page.keyboard.press('Escape');
+  // An Arabic decision is found with «الاشعار», typed without the hamza, and with «الاستضافه», its ta marbuta typed as ha (J8).
+  const arabic = await trpc<{ id: string }>(
+    page.request,
+    'decisions.create',
+    { projectId: DEMO.project, question: ARABIC_DECISION, context: null, decideBy: null, taskId: null, involved: [], options: [] },
+    'mutation',
+  );
+  for (const typed of ['الاشعار', 'الاستضافه']) {
+    await find(page, typed);
+    await expect(rows(page, 'decision').filter({ hasText: ARABIC_DECISION })).toHaveCount(1);
+    await page.keyboard.press('Escape');
+  }
+  // The client's request from R6 is found by Layla.
+  await find(page, 'trainers');
+  await expect(rows(page, 'request')).toHaveCount(1);
+  await page.keyboard.press('Escape');
 
-  // Yousef neither owns nor is named in the risk, and reads none of the reading's issues.
+  // Yousef neither owns nor is named in the risk, and reads none of the reading's issues and no change request.
   await signInAs(page, USERS.yousef.email, '/today');
   await setLanguage(page.request, 'en');
   const yousef = await find(page, 'Annex');
@@ -254,14 +270,27 @@ test('R8: project memory finds the risk about Annex A, its issue and the contrac
   await expect(rows(page, 'risk')).toHaveCount(0);
   await expect(rows(page, 'issue')).toHaveCount(0);
   await page.keyboard.press('Escape');
+  expect(await find(page, 'trainers')).not.toContain('"kind":"request"');
+  await expect(rows(page, 'request')).toHaveCount(0);
+  await page.keyboard.press('Escape');
 
-  // Rami, the vendor's representative, finds no decision.
+  // Rami, the vendor's representative, finds no decision, in either language.
   await signInAs(page, USERS.rami.email, '/today');
   await setLanguage(page.request, 'en');
-  const rami = await find(page, 'design review');
-  expect(rami).not.toContain('"kind":"decision"');
-  await expect(rows(page, 'decision')).toHaveCount(0);
+  for (const typed of ['design review', 'الاستضافه']) {
+    expect(await find(page, typed)).not.toContain('"kind":"decision"');
+    await expect(rows(page, 'decision')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+  }
+
+  // The Arabic decision was asked only to be found: Layla deletes it, as an open decision may be.
+  await signInAs(page, USERS.layla.email, null);
+  const made = await trpc<{ decision: { version: number } }>(page.request, 'decisions.get', { projectId: DEMO.project, id: arabic.id }, 'query');
+  await trpc(page.request, 'decisions.remove', { id: arabic.id, version: made.decision.version }, 'mutation');
 });
+
+/** A decision asked in Arabic, with the hamza on «الإشعار» and the ta marbuta of «الاستضافة». */
+const ARABIC_DECISION = 'متى نرسل الإشعار إلى شركة الاستضافة؟';
 
 type PlanPage = {
   version: { id: string; status: string; composed: boolean; rowVersion: number; content: { sections: Record<string, { rows?: { cells: Record<string, string> }[] }> } } | null;
