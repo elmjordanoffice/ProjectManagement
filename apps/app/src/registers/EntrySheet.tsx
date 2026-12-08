@@ -6,6 +6,8 @@
  * communication plan (section 6.2), whether the owner manages the project or is on its team,
  * "Happened" and "Closed", and each other kind's own statuses. For a draft the managers confirm it,
  * an ink primary button, or set it aside; a confirmed entry they correct, or set aside with a reason.
+ * An open issue of the issue log also offers them "Decide this issue", which opens the decision on it,
+ * or the one already open, on its page (docs/spaces-and-registers.md section 10).
  */
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -235,6 +237,15 @@ export function EntrySheet({ entryId, onClose }: { entryId: string | null; onClo
       onError: () => toast.error(p.form.changedElsewhere),
     }),
   );
+  const decide = useMutation(
+    trpc.decisions.fromIssue.mutationOptions({
+      onSuccess: (decision) => {
+        onClose();
+        router.push(`/plan/decisions/${decision.id}` as Href);
+      },
+      onError: () => toast.error(p.form.changedElsewhere),
+    }),
+  );
   const aside = useMutation(
     trpc.registers.setAside.mutationOptions({
       onSuccess: async () => {
@@ -359,6 +370,15 @@ export function EntrySheet({ entryId, onClose }: { entryId: string | null; onClo
             <>
               <Divider />
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+                {e.kind === 'issue' && e.status === 'open' && project ? (
+                  <Button
+                    label={t.m.money.decisions.decideIssue}
+                    variant="secondary"
+                    block={phone}
+                    loading={decide.isPending}
+                    onPress={() => decide.mutate({ projectId: project.id, entryId: e.id, language: t.locale })}
+                  />
+                ) : null}
                 <Button label={p.sheet.correct} block={phone} onPress={() => setCorrecting(true)} />
                 <Button label={p.sheet.setAside} variant="quiet" block={phone} onPress={() => setSettingAside(true)} />
               </View>

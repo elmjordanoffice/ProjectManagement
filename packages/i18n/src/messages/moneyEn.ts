@@ -306,6 +306,8 @@ export const moneyEn = {
     issueTitle: 'The issue',
     issueOpen: 'Open in the reading review',
     issueSettled: 'Settled in the reading review',
+    issueLogOpen: 'Open in the issue log',
+    issueLogResolved: 'Resolved in the issue log',
     settleWith: 'Settle the issue with this decision',
     settleTitle: 'Settle “{issue}”',
     settleBody: 'The note goes into the reading review as the issue’s resolution. Change it if you need to.',

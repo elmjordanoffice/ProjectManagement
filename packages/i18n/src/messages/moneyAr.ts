@@ -410,6 +410,8 @@ export const moneyAr: typeof moneyEn = {
     issueTitle: 'المسألة',
     issueOpen: 'مفتوحة في مراجعة القراءة',
     issueSettled: 'محسومة في مراجعة القراءة',
+    issueLogOpen: 'مفتوحة في سجل المشكلات',
+    issueLogResolved: 'محلولة في سجل المشكلات',
     settleWith: 'حسم المسألة بهذا القرار',
     settleTitle: 'حسم «{issue}»',
     settleBody: 'تُدرَج الملاحظة في مراجعة القراءة بوصفها حلّ المسألة، ويمكنك تعديلها.',

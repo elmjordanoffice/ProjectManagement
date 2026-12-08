@@ -854,6 +854,23 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
       });
 
+      test('an open issue of the issue log, with "Decide this issue" on its sheet, and the decision it opens', async ({ page }) => {
+        await signInAs(page, USERS.layla.email, null);
+        const issue = await openIssueEntry(page);
+        await page.goto(`/plan/risks?view=raid&filter=issues&entry=${issue.id}`);
+        const decide = page.getByRole('dialog').getByRole('button', { name: m.money.decisions.decideIssue, exact: true });
+        await expect(decide).toBeVisible();
+        await check(page);
+        await decide.click();
+        await expect(heading(page, issue.title)).toBeVisible();
+        await expect(page.getByRole('button', { name: m.money.decisions.askDeputy, exact: true })).toBeVisible();
+        await check(page);
+        // The decision is deleted again, so the issue stays as the register journeys left it.
+        const id = page.url().split('/').pop()!;
+        const opened = await trpc<{ decision: { version: number } }>(page.request, 'decisions.get', { projectId: DEMO.project, id }, 'query');
+        await trpc(page.request, 'decisions.remove', { id, version: opened.decision.version }, 'mutation');
+      });
+
       test('a decided issue of the reading, with the settle and raise-a-risk sheets open', async ({ page }) => {
         await signInAs(page, USERS.layla.email, null);
         const id = await decidedIssue(page);
@@ -893,6 +910,17 @@ async function openSlip(page: Page): Promise<string> {
   await page.context().clearCookies();
   await signInAs(page, USERS.layla.email, null);
   await trpc(page.request, 'dates.prepare', { projectId: DEMO.project }, 'mutation');
+  return (await open())!;
+}
+
+/** An open issue of the issue log: the booking issue the register journeys enter, or one entered here when they have not run. */
+async function openIssueEntry(page: Page): Promise<{ id: string; title: string }> {
+  type Entries = { entries: { id: string; title: string; status: string }[] };
+  const open = async () => (await trpc<Entries>(page.request, 'registers.entries', { projectId: DEMO.project, view: 'issues' }, 'query')).entries.find((e) => e.status === 'open');
+  const found = await open();
+  if (found) return found;
+  const entry = { title: 'The booking flow needs a further design round with the clinicians.', description: null, ownerPersonId: null, namedPersonIds: [], reviewOn: null, sharing: 'internal' };
+  await trpc(page.request, 'registers.create', { projectId: DEMO.project, kind: 'issue', entry, fields: { impact: null, action: null } }, 'mutation');
   return (await open())!;
 }
 

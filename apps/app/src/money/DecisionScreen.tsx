@@ -75,7 +75,7 @@ function About({ page }: { page: DecisionPage }) {
   if (!d.context && !page.task && d.involved.length === 0 && !page.issue) return null;
   return (
     <Group>
-      {page.issue ? <GroupRow title={w.issueTitle} subtitle={`${isolate(page.issue.title)} · ${page.issue.open ? w.issueOpen : w.issueSettled}`} /> : null}
+      {page.issue ? <GroupRow title={w.issueTitle} subtitle={`${isolate(page.issue.title)} · ${page.issue.kind === 'finding' ? (page.issue.open ? w.issueOpen : w.issueSettled) : page.issue.open ? w.issueLogOpen : w.issueLogResolved}`} /> : null}
       {d.context ? <GroupRow title={w.contextTitle} subtitle={d.context} subtitleAuto /> : null}
       {page.task ? <GroupRow title={w.taskTitle} subtitle={page.task.name} subtitleAuto /> : null}
       {d.involved.length > 0 ? <GroupRow title={w.involved} subtitle={d.involved.map((x) => x.name).join(t.locale === 'ar' ? '، ' : ', ')} subtitleAuto /> : null}

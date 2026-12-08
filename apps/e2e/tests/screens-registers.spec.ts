@@ -8,7 +8,8 @@ import { DEMO, USERS, confirmDates, confirmFacts, ensureReading, expectAccessibl
  * register opens on its sentence and its visual, with the plain list under it and the full table and
  * the export one tap away, in English and Arabic; the owner of a risk records "Still likely" in one
  * tap and its review date moves to the next progress report, seen in the risk register and the RAID
- * log alike (R4); the managers add, correct and set aside; each role is offered only the pages and
+ * log alike (R4); the managers add, correct and set aside, and decide an open issue of the issue log
+ * from its sheet (section 10); each role is offered only the pages and
  * views that hold an entry it may read (S2, R11); on a phone every register is a tab, a pill and at
  * most two choices away; and the files open (R10).
  *
@@ -321,6 +322,35 @@ test('the managers add an entry, correct it, mark one safe to share outside and 
   await share.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Saved.')).toBeVisible();
   await page.keyboard.press('Escape');
+});
+
+test('an open issue of the issue log is decided from its sheet: the decision opens on its page beside the issue, and the same one opens again while it is open', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/plan/risks?view=raid&filter=issues');
+  await row(page, T.booking).click();
+  const sheet = page.getByRole('dialog', { name: new RegExp(`${escape(T.booking)}$`) });
+  await sheet.getByRole('button', { name: 'Decide this issue', exact: true }).click();
+  await expect(heading(page, T.booking)).toBeVisible();
+  await expect(page).toHaveURL(/\/plan\/decisions\/[0-9a-f-]{36}$/);
+  const id = page.url().split('/').pop()!;
+  // The issue sits beside the question, as the issue log holds it; its options come from the managers or Deputy, never from code.
+  await expect(page.getByText(`${isolate(T.booking)} · Open in the issue log`)).toBeVisible();
+  await expect(page.getByText('Worded by Almodeer')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Ask Deputy for options', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add an option', exact: true })).toBeVisible();
+
+  // While it is open, deciding the issue again opens the same decision.
+  await page.goto('/plan/risks?view=raid&filter=issues');
+  await row(page, T.booking).click();
+  await sheet.getByRole('button', { name: 'Decide this issue', exact: true }).click();
+  await expect(heading(page, T.booking)).toBeVisible();
+  expect(page.url().split('/').pop()).toBe(id);
+
+  // An open decision can be deleted; the issue stays open in its log, to be decided when the managers choose.
+  await page.getByRole('button', { name: 'Delete the decision', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Delete this open decision' }).getByRole('button', { name: 'Delete the decision', exact: true }).click();
+  await expect(page.getByText('Deleted.')).toBeVisible();
+  const log = await trpc<{ decisions: { id: string }[] }>(page.request, 'decisions.list', { projectId: DEMO.project }, 'query');
+  expect(log.decisions.some((d) => d.id === id)).toBe(false);
 });
 
 /** Exports the register the page shows from its Export sheet, and reads the file back. */
