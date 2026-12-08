@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { USERS, ensureReading, preparePlanSet, presetLook, showMore, signInAs } from './helpers';
+import { DEMO, USERS, ensureReading, preparePlanSet, presetLook, signInAs, trpc } from './helpers';
 
 /**
  * Visual regression for the core screens: each is compared with the picture committed beside this
@@ -246,10 +246,11 @@ test.beforeAll(async ({ browser }) => {
   await signInAs(page, USERS.layla.email, null);
   await ensureReading(page.request);
   await preparePlanSet(page.request, { approve: ['charter'], challenge: ['scope'] });
+  // The people prompts are recorded before any picture is taken, so every picture counts them (the
+  // journeys check that opening Today records them).
+  await trpc(page.request, 'people.refresh', { projectId: DEMO.project }, 'mutation');
   await page.goto('/overview');
-  // The prompts are recorded as Today opens; their list is under "Show more" (the redesign).
-  await showMore(page);
-  await expect(page.getByRole('region', { name: 'People to talk to' }).getByText('Only you can see these.')).toBeVisible();
+  await expect(page.getByTestId('next-step')).toBeVisible();
   await ctx.close();
 });
 
