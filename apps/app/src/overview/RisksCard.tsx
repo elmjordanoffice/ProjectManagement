@@ -64,7 +64,11 @@ export function RisksCard() {
     const { placed } = mapRisks(open, t.layout === 'phone' ? 3 : 5);
     return (
       <>
-        <View style={{ padding: space[3] }}>
+        {/* The map's title states its answer, as the register's own page does (design-system section 14.5). */}
+        <View style={{ padding: space[3], gap: space[3] }}>
+          <Text variant="headline" level={3}>
+            {sentence}
+          </Text>
           <RiskMap
             risks={placed}
             scale={5}
