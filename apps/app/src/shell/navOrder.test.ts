@@ -16,14 +16,15 @@ const outline = (role: NavRole, facts: NavFacts = reads) =>
 /**
  * docs/spaces-and-registers.md section 3.6, as far as it is built: each role's spaces in order, with
  * the sub-pages each holds for them, as the sidebar, the rail, the tab bar, the sub-page rows, each
- * space's home and the command palette all show them. The registers and the rest of step 3b add their
- * sub-pages to these rows as they are built: Scope and quality and Risks and issues after Contract;
- * Stakeholders, Budget and Decisions and lessons after Team and roles; Decisions in Run; and Contract
- * for the team member and the sponsor once What we committed to is its first view.
+ * space's home and the command palette all show them. The managers have every register page, empty or
+ * not; a team member and the sponsor have one only while it holds an entry they may read (below). The
+ * rest of step 3b adds its sub-pages to these rows as they are built: Budget after Stakeholders;
+ * Decisions in Run; and Contract for the team member and the sponsor once What we committed to is
+ * its first view.
  */
 const BY_ROLE: Record<NavRole, string[]> = {
-  manager: ['today', 'plan: schedule, contract, team, plans, documents', 'run: tasks, commitments', 'report: stages'],
-  co_manager: ['today', 'plan: schedule, contract, team, plans, documents', 'run: tasks, commitments', 'report: stages'],
+  manager: ['today', 'plan: schedule, contract, scope, risks, team, stakeholders, decisions, plans, documents', 'run: tasks, commitments', 'report: stages'],
+  co_manager: ['today', 'plan: schedule, contract, scope, risks, team, stakeholders, decisions, plans, documents', 'run: tasks, commitments', 'report: stages'],
   team: ['today', 'plan: schedule, team, plans, documents', 'run: tasks, commitments', 'report: stages'],
   // The sponsor is assigned no work, so their Run holds Commitments alone.
   sponsor: ['today', 'plan: schedule, team, plans, documents', 'run: commitments', 'report: stages'],
@@ -109,6 +110,41 @@ describe('the four spaces, for each role (docs/spaces-and-registers.md section 3
   });
 });
 
+describe('the register pages of Plan (docs/spaces-and-registers.md sections 3.3 and 3.6)', () => {
+  const none = { deliverables: false, benefits: false, risks: false, raid: false, issues: false, assumptions: false, dependencies: false, register: false, communication: false, lessons: false, responsibilities: false };
+  const plan = (role: NavRole, registers: NavFacts['registers']) => spacesFor(asRole(role), { ...reads, registers }).find((s) => s.key === 'plan')!.pages;
+
+  it('offer the managers every register page, empty or not, and while the views still load', () => {
+    for (const role of ['manager', 'co_manager'] as const) {
+      expect(plan(role, none)).toEqual(['schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents']);
+      expect(plan(role, null)).toEqual(plan(role, none));
+    }
+  });
+
+  it('offer a team member only the pages with a view that holds an entry they own or are named in, and never the stakeholder register', () => {
+    // Yousef owns a risk and a dependency, is named in a lesson and a message, and holds R on a deliverable.
+    const yousef = { ...none, risks: true, raid: true, dependencies: true, lessons: true, communication: true, responsibilities: true, deliverables: true };
+    expect(plan('team', yousef)).toEqual(['schedule', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents']);
+    // The server never says a team member reads a stakeholder row; even if it did, the register is not theirs (decision E37).
+    expect(plan('team', { ...none, register: true })).toEqual(['schedule', 'team', 'plans', 'documents']);
+    expect(plan('team', none)).toEqual(['schedule', 'team', 'plans', 'documents']);
+    // While the views load, nothing is offered that may turn out empty.
+    expect(plan('team', null)).toEqual(['schedule', 'team', 'plans', 'documents']);
+  });
+
+  it('offer the sponsor the pages with a confirmed entry, the stakeholder register through the shared view', () => {
+    expect(plan('sponsor', { ...none, register: true })).toEqual(['schedule', 'team', 'stakeholders', 'plans', 'documents']);
+    expect(plan('sponsor', { ...none, benefits: true, risks: true, raid: true })).toEqual(['schedule', 'scope', 'risks', 'team', 'plans', 'documents']);
+  });
+
+  it('never offer a register page to a client, a vendor, an observer or a leader without a project role, whatever they could read', () => {
+    const all = Object.fromEntries(Object.keys(none).map((k) => [k, true]));
+    for (const role of ['client_rep', 'vendor_rep', 'observer', 'none'] as const) {
+      for (const page of ['scope', 'risks', 'stakeholders', 'decisions'] as const) expect(pagesFor(asRole(role), { ...reads, registers: all }), `${role}: ${page}`).not.toContain(page);
+    }
+  });
+});
+
 describe('where a path belongs', () => {
   it('gives every page one home, inside its space', () => {
     const prefix: Record<Space, string> = { today: '/today', plan: '/plan/', run: '/run/', report: '/report/' };
@@ -131,7 +167,7 @@ describe('where a path belongs', () => {
 
   it('puts every page in one space', () => {
     expect(spaceOf('today')).toBe('today');
-    for (const s of ['schedule', 'contract', 'team', 'plans', 'documents'] as const) expect(spaceOf(s)).toBe('plan');
+    for (const s of ['schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents'] as const) expect(spaceOf(s)).toBe('plan');
     expect(spaceOf('tasks')).toBe('run');
     expect(spaceOf('commitments')).toBe('run');
     expect(spaceOf('stages')).toBe('report');

@@ -1,0 +1,82 @@
+/**
+ * The register sub-pages of Plan and their views (docs/spaces-and-registers.md section 3.3): which
+ * views each page holds, which a person is offered, and how the address names a view and a filter.
+ * A view is offered only while the person may read at least one of its entries; the managers see
+ * every view, empty or not; a sub-page with no view left is not offered. Kept free of components so
+ * it can be checked on its own and read by the navigation.
+ */
+import type { ProjectRole } from '@almodeer/domain';
+
+/** The register sub-pages of Plan this part of step 3b builds, by their address under /plan. */
+export const REGISTER_PAGES = ['scope', 'risks', 'stakeholders', 'decisions'] as const;
+export type RegisterPage = (typeof REGISTER_PAGES)[number];
+
+/** Views a page can hold, as the server's reach names them, plus Team and roles' own Team view. */
+export type RegisterView = 'deliverables' | 'benefits' | 'risks' | 'raid' | 'register' | 'communication' | 'lessons' | 'responsibilities';
+
+/** The RAID log's filters, which are the issue, assumption and dependency logs. */
+export const RAID_FILTERS = ['issues', 'assumptions', 'dependencies'] as const;
+export type RaidFilter = (typeof RAID_FILTERS)[number];
+
+/** What the server says each view holds for the reader (registerPages.reach). */
+export type Reach = Partial<Record<RegisterView | RaidFilter, boolean>>;
+
+/**
+ * Each page's views in order; the first offered is the page's default (`?view=` absent). Scope and
+ * quality's Changes view and Decisions and lessons' Decision log join these from the change log and
+ * the decision log, at the places section 3.3 gives them.
+ */
+export const PAGE_VIEWS: Record<RegisterPage, readonly RegisterView[]> = {
+  scope: ['deliverables', 'benefits'],
+  risks: ['risks', 'raid'],
+  stakeholders: ['register', 'communication'],
+  decisions: ['lessons'],
+};
+
+const MANAGERS: readonly ProjectRole[] = ['manager', 'co_manager'];
+/** The other roles that read register entries: those they own or are named in, or every confirmed one, read-only (section 16). */
+const READERS: readonly ProjectRole[] = ['team', 'sponsor'];
+
+export function managesRegisters(role: ProjectRole | null): boolean {
+  return role !== null && MANAGERS.includes(role);
+}
+
+/** The views of a page the person is offered, in order. */
+export function viewsOffered(page: RegisterPage, role: ProjectRole | null, reach: Reach | null): RegisterView[] {
+  if (managesRegisters(role)) return [...PAGE_VIEWS[page]];
+  if (!role || !READERS.includes(role) || !reach) return [];
+  // A team member reads no stakeholder row (decision E37), so the register is never theirs.
+  return PAGE_VIEWS[page].filter((v) => reach[v] === true && !(role === 'team' && v === 'register'));
+}
+
+/** Whether a register page is offered at all: it is while one of its views is. */
+export function pageOffered(page: RegisterPage, role: ProjectRole | null, reach: Reach | null): boolean {
+  return viewsOffered(page, role, reach).length > 0;
+}
+
+/** The RAID log's filters the person is offered: all for the managers, otherwise those with an entry they may read. */
+export function filtersOffered(role: ProjectRole | null, reach: Reach | null): RaidFilter[] {
+  if (managesRegisters(role)) return [...RAID_FILTERS];
+  if (!reach) return [];
+  return RAID_FILTERS.filter((f) => reach[f] === true);
+}
+
+/** The view an address asks for, if the person is offered it; otherwise the page's first offered view. */
+export function viewFrom(page: RegisterPage, asked: string | undefined, offered: readonly RegisterView[]): RegisterView | null {
+  if (asked && (offered as readonly string[]).includes(asked)) return asked as RegisterView;
+  return offered[0] ?? null;
+}
+
+/** The RAID log's filter an address asks for, if offered; none means every kind. */
+export function filterFrom(asked: string | undefined, offered: readonly RaidFilter[]): RaidFilter | null {
+  return asked && (offered as readonly string[]).includes(asked) ? (asked as RaidFilter) : null;
+}
+
+/** A page's address for a view and filter: the default view needs no `?view=`. */
+export function viewHref(page: RegisterPage, view: RegisterView, offered: readonly RegisterView[], filter: RaidFilter | null = null): string {
+  const params = new URLSearchParams();
+  if (view !== offered[0]) params.set('view', view);
+  if (filter) params.set('filter', filter);
+  const query = params.toString();
+  return `/plan/${page}${query ? `?${query}` : ''}`;
+}

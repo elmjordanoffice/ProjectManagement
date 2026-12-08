@@ -305,13 +305,25 @@ type Who = 'layla' | 'hana' | 'yousef' | 'omar' | 'salma' | 'rami' | 'faris';
 /**
  * docs/spaces-and-registers.md section 3.6, as far as it is built: each person's spaces, in order,
  * with the sub-pages each holds for them. The sidebar, the rail, the tab bar, the sub-page rows, each
- * space's home and the command palette all show exactly these. The registers and the rest of step 3b
- * add their sub-pages to these rows as they are built (Scope and quality and Risks and issues after
- * Contract; Stakeholders, Budget and Decisions and lessons after Team and roles; Decisions in Run).
+ * space's home and the command palette all show exactly these. The managers have every register page,
+ * empty or not; a team member and the sponsor have one only once it holds an entry they may read, and
+ * no register is entered before these journeys (screens-registers.spec.ts checks them with entries).
+ * The rest of step 3b adds its sub-pages to these rows as they are built (Budget after Stakeholders;
+ * Decisions in Run).
  */
 const SPACES: Record<Who, Partial<Record<SpaceName, string[]>>> = {
-  layla: { Today: [], Plan: ['Schedule', 'Contract', 'Team and roles', 'Charter and plans', 'Documents'], Run: ['Tasks', 'Commitments'], Report: ['Stages'] },
-  hana: { Today: [], Plan: ['Schedule', 'Contract', 'Team and roles', 'Charter and plans', 'Documents'], Run: ['Tasks', 'Commitments'], Report: ['Stages'] },
+  layla: {
+    Today: [],
+    Plan: ['Schedule', 'Contract', 'Scope and quality', 'Risks and issues', 'Team and roles', 'Stakeholders', 'Decisions and lessons', 'Charter and plans', 'Documents'],
+    Run: ['Tasks', 'Commitments'],
+    Report: ['Stages'],
+  },
+  hana: {
+    Today: [],
+    Plan: ['Schedule', 'Contract', 'Scope and quality', 'Risks and issues', 'Team and roles', 'Stakeholders', 'Decisions and lessons', 'Charter and plans', 'Documents'],
+    Run: ['Tasks', 'Commitments'],
+    Report: ['Stages'],
+  },
   // The contract's dates and About the contract are the managers' (step 3a).
   yousef: { Today: [], Plan: ['Schedule', 'Team and roles', 'Charter and plans', 'Documents'], Run: ['Tasks', 'Commitments'], Report: ['Stages'] },
   // The sponsor is assigned no work, so their Run holds Commitments alone.

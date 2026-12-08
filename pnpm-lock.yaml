@@ -186,6 +186,9 @@ importers:
       '@almodeer/ai':
         specifier: workspace:*
         version: link:../../packages/ai
+      '@almodeer/charts':
+        specifier: workspace:*
+        version: link:../../packages/charts
       '@almodeer/db':
         specifier: workspace:*
         version: link:../../packages/db

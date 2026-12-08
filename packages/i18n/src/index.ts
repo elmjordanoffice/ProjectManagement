@@ -1,4 +1,5 @@
 export * from './format';
+export * from './registerWords';
 export { en, type Messages } from './messages/en';
 export { ar } from './messages/ar';
 import { en } from './messages/en';

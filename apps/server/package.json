@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@almodeer/ai": "workspace:*",
+    "@almodeer/charts": "workspace:*",
     "@almodeer/db": "workspace:*",
     "@almodeer/documents": "workspace:*",
     "@almodeer/domain": "workspace:*",

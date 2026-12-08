@@ -51,12 +51,19 @@ function Edges({ cell }: { cell: RiskCell }) {
   return null;
 }
 
+/** The five steps of each scale as words, from the lowest: the register's likelihood and impact words. */
+export interface ScaleWords {
+  likelihood: readonly string[];
+  impact: readonly string[];
+}
+
 function Drawn({
   risks,
   scale,
   top,
   width,
   dir,
+  words,
   onCellPress,
 }: {
   risks: readonly MapRisk[];
@@ -64,6 +71,7 @@ function Drawn({
   top: readonly string[];
   width: number;
   dir: Dir;
+  words?: ScaleWords;
   onCellPress?: (cell: { likelihood: number; impact: number; riskIds: string[] }) => void;
 }) {
   const t = useTheme();
@@ -72,7 +80,9 @@ function Drawn({
   const screen = t.layout;
   const grid: RiskScale = screen === 'phone' ? 3 : 5;
   const shown = Math.min(grid, scale) as RiskScale;
-  const steps = Array.from({ length: shown }, (_, i) => riskStep({ m: t.m, locale: t.locale }, i + 1, shown));
+  // On the 5 by 5 map the steps read as the register's words where it gives them; folded, as bands.
+  const stepOf = (axis: 'likelihood' | 'impact', n: number, of: RiskScale) => (of === 5 && words ? (words[axis][n - 1] ?? String(n)) : riskStep({ m: t.m, locale: t.locale }, n, of));
+  const steps = Array.from({ length: shown }, (_, i) => stepOf('likelihood', i + 1, shown));
   // The widths are estimates: a little slack keeps a step's name on one line.
   const axis = Math.max(...steps.map((s) => labelWidth(s, 'caption'))) + space[1] + MARK.labelLine;
   const numbered = screen === 'desktop' ? top.slice(0, 3) : [];
@@ -83,8 +93,9 @@ function Drawn({
   const cap = t.text('caption').lineHeight;
   const title = cap + MARK.labelGap;
   const height = title + layout.height + MARK.labelGap + cap + MARK.labelGap + cap;
-  const step = (n: number) => riskStep({ m: t.m, locale: t.locale }, n, layout.grid);
-  const name = (c: RiskCell) => riskCellName({ m: t.m, locale: t.locale }, { likelihood: step(c.likelihood), impact: step(c.impact), count: c.riskIds.length, attention: c.attention });
+  const step = (n: number) => stepOf('likelihood', n, layout.grid);
+  const impactStep = (n: number) => stepOf('impact', n, layout.grid);
+  const name = (c: RiskCell) => riskCellName({ m: t.m, locale: t.locale }, { likelihood: step(c.likelihood), impact: impactStep(c.impact), count: c.riskIds.length, attention: c.attention });
   const axisX = dir === 'rtl' ? mapWidth - axis + MARK.labelLine : 0;
   const byId = new Map(risks.map((r) => [r.id, r]));
   // Reading order: the top row first, each row from the reading start.
@@ -117,7 +128,7 @@ function Drawn({
         return (
           <Place key={`i${col}`} style={{ start: cell.x, width: cell.size, top: title + layout.height + MARK.labelGap }}>
             <Text variant="caption" tone="muted" tabular align="center">
-              {step(col + 1)}
+              {impactStep(col + 1)}
             </Text>
           </Place>
         );
@@ -193,11 +204,14 @@ export function RiskMap({
   scale,
   top = [],
   title,
+  words,
   onCellPress,
 }: {
   risks: readonly MapRisk[];
   /** How many steps the register rates likelihood and impact on. */
   scale: RiskScale;
+  /** The scales' steps in words, for the 5 by 5 map. */
+  words?: ScaleWords;
   /** The most serious risks, numbered in their cells and named beside the map on desktop. */
   top?: readonly string[];
   /** The visual's title, which states the answer; read before the summary. */
@@ -209,7 +223,7 @@ export function RiskMap({
   const summary = riskSummary({ m: t.m, locale: t.locale }, risks.length);
   return (
     <Frame name={`${title} ${summary}`} group>
-      {(f) => <Drawn risks={risks} scale={scale} top={top} width={f.width} dir={f.dir} onCellPress={onCellPress} />}
+      {(f) => <Drawn risks={risks} scale={scale} top={top} width={f.width} dir={f.dir} words={words} onCellPress={onCellPress} />}
     </Frame>
   );
 }

@@ -1,0 +1,239 @@
+/**
+ * What the register pages read besides each register's list (docs/spaces-and-registers.md sections
+ * 3.3, 6, 14 and 16): which views hold something each role may read, the managers' message dates,
+ * links and clauses, and every register exported to Excel, Word and PDF in English and Arabic, each
+ * file opened again and read back. The registers are the HAND-WRITTEN fixture of the database tests
+ * (packages/db/test/registers-fixture.ts), never Deputy's work.
+ */
+import pg from 'pg';
+import { strFromU8, unzipSync } from 'fflate';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createPool, DEMO } from '@almodeer/db';
+import { parseDocument, readXlsx } from '@almodeer/documents';
+import { messages } from '@almodeer/i18n';
+import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
+import { FIXTURE, OBSERVER, TITLES, addObserver, insertRegisterFixture } from '../../../packages/db/test/registers-fixture';
+import { roleUrl } from '../../../packages/db/scripts/env';
+import { createApp } from '../src/app';
+import { loadEnv } from '../src/env';
+import { REGISTER_EXPORTS } from '../src/registers/exportNames';
+import { baseEnv, client as clientFor, code, signIn } from './helpers';
+
+const TODAY = '2027-03-10';
+const P = DEMO.project;
+let pools: { app: pg.Pool; auth: pg.Pool };
+let built: ReturnType<typeof createApp>;
+let owner: pg.Client;
+
+const WHO = ['layla', 'hana', 'yousef', 'omar', 'salma', 'rami', 'faris', 'observer'] as const;
+type Who = (typeof WHO)[number];
+const cookies = {} as Record<Who, string>;
+const api = (who: Who) => clientFor(built.app, cookies[who]);
+const download = (url: string) => built.app.fetch(new Request(`http://localhost:8787${url}`));
+const NO_READERS = ['salma', 'rami', 'observer', 'faris'] as const;
+
+beforeAll(async () => {
+  await prepareTestDatabase();
+  owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
+  await owner.connect();
+  await addObserver(owner);
+  await insertRegisterFixture(owner);
+  pools = { app: createPool(baseEnv.DATABASE_URL), auth: createPool(baseEnv.AUTH_DATABASE_URL) };
+  built = createApp(loadEnv({ ...baseEnv, ALMODEER_TODAY: TODAY }), pools, { ai: () => ({ available: false, reason: 'off', effort: 'high' }) });
+  for (const who of WHO) cookies[who] = await signIn(built.app, who === 'observer' ? OBSERVER.email : DEMO.users[who].email);
+}, 90_000);
+
+afterAll(async () => {
+  await built?.pdf.stop();
+  await owner?.end();
+  await pools?.app.end();
+  await pools?.auth.end();
+});
+
+describe('which views hold something each role may read', () => {
+  it('offers the managers every view, empty or not', async () => {
+    for (const who of ['layla', 'hana'] as const) {
+      const { views } = await api(who).registerPages.reach.query({ projectId: P });
+      expect(Object.values(views).every(Boolean), who).toBe(true);
+    }
+  });
+
+  it('offers a team member the views with an entry they own or are named in, the whole matrix and never the stakeholder register', async () => {
+    const { views } = await api('yousef').registerPages.reach.query({ projectId: P });
+    // Yousef owns the hosting risk and the interface dependency, is named in the lesson and the stand-up, and holds R on the design document.
+    expect(views).toEqual({
+      deliverables: true,
+      benefits: false,
+      risks: true,
+      raid: true,
+      issues: false,
+      assumptions: false,
+      dependencies: true,
+      register: false,
+      communication: true,
+      lessons: true,
+      responsibilities: true,
+    });
+  });
+
+  it('offers the sponsor every view with a confirmed entry, the stakeholder register through the shared view', async () => {
+    const { views } = await api('omar').registerPages.reach.query({ projectId: P });
+    expect(views.register).toBe(true);
+    expect(views.risks && views.raid && views.issues && views.assumptions && views.dependencies && views.lessons && views.benefits).toBe(true);
+    expect(views.communication && views.responsibilities && views.deliverables).toBe(true);
+  });
+
+  it('offers clients, vendors, observers and leaders without a project role nothing', async () => {
+    for (const who of NO_READERS) {
+      const { views } = await api(who).registerPages.reach.query({ projectId: P });
+      expect(Object.values(views).some(Boolean), who).toBe(false);
+    }
+  });
+});
+
+describe('what only the managers read', () => {
+  it('gives the managers the message dates, the clauses and the deliverables, and nobody else', async () => {
+    const dates = await api('layla').registerPages.messageDates.query({ projectId: P });
+    expect(dates.managed).toBe(true);
+    expect(dates.today).toBe(TODAY);
+    expect(Object.keys(dates.dates)).toHaveLength(4);
+    const deliverables = await api('hana').registerPages.deliverables.query({ projectId: P });
+    expect(deliverables.managed).toBe(true);
+    for (const who of ['yousef', 'omar', ...NO_READERS] as const) {
+      expect((await api(who).registerPages.messageDates.query({ projectId: P })).managed, who).toBe(false);
+      expect((await api(who).registerPages.deliverables.query({ projectId: P })).deliverables, who).toEqual([]);
+      expect((await api(who).registerPages.clauses.query({ projectId: P })).clauses, who).toEqual({});
+    }
+  });
+
+  it('names both ends of each link the reader may read', async () => {
+    const layla = (await api('layla').registerPages.links.query({ projectId: P })).links;
+    const hosting = layla.find((l) => l.from.id === FIXTURE.risk('hosting'))!;
+    expect(hosting.relation).toBe('threatens');
+    expect(hosting.from.label).toBe(TITLES.hosting);
+    expect(hosting.to.type).toBe('plan_task');
+    expect(hosting.to.label).toBeTruthy();
+    // Yousef reads the hosting risk he owns, not the Annex A risk, so its link is not his.
+    const yousef = (await api('yousef').registerPages.links.query({ projectId: P })).links;
+    expect(yousef.map((l) => l.from.id)).toEqual([FIXTURE.risk('hosting')]);
+    for (const who of NO_READERS) expect((await api(who).registerPages.links.query({ projectId: P })).links, who).toEqual([]);
+  });
+});
+
+describe('exporting the registers', () => {
+  const link = (who: Who, register: (typeof REGISTER_EXPORTS)[number], format: 'xlsx' | 'docx' | 'pdf', language: 'en' | 'ar', externalOnly = false) =>
+    api(who).registerPages.exportLink.mutate({ projectId: P, register, format, language, externalOnly });
+
+  it('writes every register to Excel in both languages, with a frozen header, dates as dates, sources and a key', async () => {
+    for (const register of REGISTER_EXPORTS) {
+      for (const language of ['en', 'ar'] as const) {
+        const res = await download((await link('layla', register, 'xlsx', language)).url);
+        expect(res.status, `${register} ${language}`).toBe(200);
+        expect(res.headers.get('cache-control')).toBe('private, no-store');
+        const name = messages(language).registerPages.names[register];
+        expect(decodeURIComponent(res.headers.get('content-disposition')!.split("UTF-8''")[1]!)).toBe(`QPP ${name} ${TODAY} ${language.toUpperCase()}.xlsx`);
+        const read = readXlsx(new Uint8Array(await res.arrayBuffer()));
+        if (!read.ok) throw new Error(read.reason);
+        expect(read.sheets.length, register).toBeGreaterThanOrEqual(3);
+        expect(read.sheets.at(-1)!.rows[0]![0]!.value).toBe(name);
+      }
+    }
+    const risks = readXlsx(new Uint8Array(await (await download((await link('layla', 'risks', 'xlsx', 'en')).url)).arrayBuffer()));
+    if (!risks.ok) throw new Error(risks.reason);
+    const rows = risks.sheets[0]!.rows.map((r) => r.map((c) => c.value));
+    const c = messages('en').registerPages.columns;
+    expect(rows[0]!.slice(0, 2)).toEqual([c.number, c.risk]);
+    expect(rows.slice(1).map((r) => r[0])).toEqual(['R1', 'R2', 'R3', 'R4', 'R5']);
+    const hosting = rows.find((r) => r[1] === TITLES.hosting)!;
+    expect(hosting.slice(4, 7)).toEqual(['Possible', 'Major', 'Yousef Karim']);
+    expect(hosting[9]).toEqual({ date: '2027-03-15' });
+    // The set-aside duplicate and the draft never travel.
+    expect(rows.some((r) => String(r[1]).includes('(again)'))).toBe(false);
+  }, 120_000);
+
+  it('holds the 5 by 5 risk map in Word and PDF, in English and Arabic, and each file opens', async () => {
+    for (const language of ['en', 'ar'] as const) {
+      const m = messages(language);
+      const docx = await download((await link('layla', 'risks', 'docx', language)).url);
+      expect(docx.status).toBe(200);
+      const bytes = new Uint8Array(await docx.arrayBuffer());
+      const files = unzipSync(bytes);
+      const xml = strFromU8(files['word/document.xml']!);
+      expect(xml).toContain('<w:drawing>');
+      expect(Object.keys(files).some((f) => f.startsWith('word/media/') && f.endsWith('.svg'))).toBe(true);
+      expect(Object.keys(files).some((f) => f.startsWith('word/media/') && f.endsWith('.png'))).toBe(true);
+      const parsedDocx = await parseDocument(bytes);
+      if (!parsedDocx.ok) throw new Error(parsedDocx.refused);
+      expect(parsedDocx.text).toContain(m.registerPages.names.risks);
+      expect(parsedDocx.text).toContain(TITLES.hosting);
+      const pdf = await download((await link('layla', 'risks', 'pdf', language)).url);
+      expect(pdf.status).toBe(200);
+      const pdfBytes = new Uint8Array(await pdf.arrayBuffer());
+      expect(Buffer.from(pdfBytes).toString('latin1')).toContain('IBMPlexSansArabic');
+      const parsed = await parseDocument(pdfBytes);
+      if (!parsed.ok) throw new Error(parsed.refused);
+      const text = parsed.text.replace(/\s+/g, ' ');
+      expect(text).toContain(m.registerPages.names.risks);
+      // The map's own words are drawn in the PDF: its axes and the risk's scale words.
+      expect(text).toContain(m.registerPages.fields.likelihood);
+      expect(text).toContain(m.registerPages.likelihood.almost_certain);
+    }
+  }, 120_000);
+
+  it('writes every other register to Word and PDF in both languages, and each opens', async () => {
+    for (const register of REGISTER_EXPORTS.filter((r) => r !== 'risks')) {
+      for (const language of ['en', 'ar'] as const) {
+        for (const format of ['docx', 'pdf'] as const) {
+          const res = await download((await link('hana', register, format, language)).url);
+          expect(res.status, `${register} ${format} ${language}`).toBe(200);
+          const parsed = await parseDocument(new Uint8Array(await res.arrayBuffer()));
+          if (!parsed.ok) throw new Error(`${register} ${format} ${language}: ${parsed.refused}`);
+          expect(parsed.text.replace(/\s+/g, ' '), `${register} ${format} ${language}`).toContain(messages(language).registerPages.names[register].replace(/\s+/g, ' ').slice(0, 12));
+        }
+      }
+    }
+  }, 300_000);
+
+  it('lets the project manager export only the entries safe to share outside, and labels the file so', async () => {
+    const res = await download((await link('layla', 'risks', 'xlsx', 'en', true)).url);
+    const read = readXlsx(new Uint8Array(await res.arrayBuffer()));
+    if (!read.ok) throw new Error(read.reason);
+    expect(read.sheets[0]!.rows.slice(1).map((r) => r[1]!.value)).toEqual([TITLES.annexA]);
+    expect(read.sheets.at(-1)!.rows.map((r) => r[0]!.value)).toContain('Safe to share outside');
+    // The co-manager has no such choice, and the stakeholder register is never safe to share outside.
+    await expect(link('hana', 'risks', 'xlsx', 'en', true)).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    await expect(link('layla', 'stakeholders', 'xlsx', 'en', true)).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+  }, 60_000);
+
+  it('gives each reader a file of what they may read: the managers’ stakeholder register is internal to them, the sponsor’s holds no assessment', async () => {
+    const layla = readXlsx(new Uint8Array(await (await download((await link('layla', 'stakeholders', 'xlsx', 'en')).url)).arrayBuffer()));
+    const omar = readXlsx(new Uint8Array(await (await download((await link('omar', 'stakeholders', 'xlsx', 'en')).url)).arrayBuffer()));
+    if (!layla.ok || !omar.ok) throw new Error('unreadable');
+    const c = messages('en').registerPages.columns;
+    expect(layla.sheets[0]!.rows[0]!.map((x) => x.value)).toContain(c.attitude);
+    expect(omar.sheets[0]!.rows[0]!.map((x) => x.value)).not.toContain(c.attitude);
+    expect(layla.sheets.at(-1)!.rows.map((r) => r[0]!.value)).toContain('Internal: managers only');
+    // Omar Saleh rated by a manager: his influence shows to the managers and never to the sponsor.
+    // A spreadsheet keeps no empty cell, so an empty rating reads back as nothing at all.
+    const ratings = (rows: { value: unknown }[][]) => {
+      const row = rows.find((r) => r[0]!.value === 'Omar Saleh')!;
+      return [row[3]?.value ?? null, row[4]?.value ?? null];
+    };
+    expect(ratings(layla.sheets[0]!.rows)).toEqual(['High', 'Medium']);
+    expect(ratings(omar.sheets[0]!.rows)).toEqual([null, null]);
+    // Yousef reads no stakeholder row, so he cannot export the register; his risks hold only the one he owns.
+    await expect(link('yousef', 'stakeholders', 'xlsx', 'en')).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    const yousef = readXlsx(new Uint8Array(await (await download((await link('yousef', 'risks', 'xlsx', 'en')).url)).arrayBuffer()));
+    if (!yousef.ok) throw new Error('unreadable');
+    expect(yousef.sheets[0]!.rows.slice(1).map((r) => r[1]!.value)).toEqual([TITLES.hosting]);
+  }, 60_000);
+
+  it('refuses everyone who reads no register, and a link that was altered', async () => {
+    for (const who of NO_READERS) {
+      await expect(link(who, 'risks', 'xlsx', 'en'), who).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    }
+    const { url } = await link('layla', 'risks', 'xlsx', 'en');
+    expect((await download(url.replace('f=xlsx', 'f=pdf'))).status).toBe(403);
+    expect((await download(url.replace('/risks/', '/raid/'))).status).toBe(403);
+  });
+});

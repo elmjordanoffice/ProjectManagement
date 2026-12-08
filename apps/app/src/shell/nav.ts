@@ -2,19 +2,24 @@ import { useMemo } from 'react';
 import { usePathname } from 'expo-router';
 import { PLAN_KINDS, runsProject } from '@almodeer/domain';
 import { pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { useRegisterReach } from '../registers/data';
 import { useDocuments } from '../screens/hooks';
 import { useSession } from '../state/session';
 import type { IconComponent } from '../ui/Icon';
 import {
+  AddressBookIcon,
   ChartBarHorizontalIcon,
   CheckSquareOffsetIcon,
   ClipboardTextIcon,
   FilesIcon,
   HandshakeIcon,
   KanbanIcon,
+  LightbulbIcon,
   MapTrifoldIcon,
   PathIcon,
   PresentationChartIcon,
+  RisksIcon,
+  SealCheckIcon,
   SignatureIcon,
   SunHorizonIcon,
   UsersThreeIcon,
@@ -42,6 +47,16 @@ export const PAGES: Record<Section, PageItem> = {
   today: { key: 'today', href: PAGE_HREF.today, label: (m) => m.nav.overview, icon: SunHorizonIcon },
   schedule: { key: 'schedule', href: PAGE_HREF.schedule, label: (m) => m.nav.plan, icon: ChartBarHorizontalIcon, line: (m) => m.plan.tagline },
   contract: { key: 'contract', href: PAGE_HREF.contract, label: (m) => m.nav.contract, icon: SignatureIcon, line: (m) => m.nav.pageLines.contract },
+  scope: { key: 'scope', href: PAGE_HREF.scope, label: (m) => m.registerPages.pages.scope, icon: SealCheckIcon, line: (m) => m.registerPages.pageLines.scope },
+  risks: { key: 'risks', href: PAGE_HREF.risks, label: (m) => m.registerPages.pages.risks, icon: RisksIcon, line: (m) => m.registerPages.pageLines.risks },
+  stakeholders: {
+    key: 'stakeholders',
+    href: PAGE_HREF.stakeholders,
+    label: (m) => m.registerPages.pages.stakeholders,
+    icon: AddressBookIcon,
+    line: (m) => m.registerPages.pageLines.stakeholders,
+  },
+  decisions: { key: 'decisions', href: PAGE_HREF.decisions, label: (m) => m.registerPages.pages.decisions, icon: LightbulbIcon, line: (m) => m.registerPages.pageLines.decisions },
   team: { key: 'team', href: PAGE_HREF.team, label: (m) => m.nav.team, icon: UsersThreeIcon, line: (m) => m.team.intro },
   plans: {
     key: 'plans',
@@ -81,16 +96,18 @@ export interface SpaceItem {
 function useNavFacts(): NavFacts {
   const { projectRole } = useSession();
   const documents = useDocuments();
-  if (runsProject(projectRole)) return { readsDocuments: true };
-  return { readsDocuments: documents.data ? documents.data.some((d) => d.access === 'content') : null };
+  const reach = useRegisterReach();
+  const registers = reach.data?.views ?? null;
+  if (runsProject(projectRole)) return { readsDocuments: true, registers };
+  return { readsDocuments: documents.data ? documents.data.some((d) => d.access === 'content') : null, registers };
 }
 
 /** The person's navigation for the current project: their spaces with their sub-pages, and every page they are offered. */
 export function useNav(): { spaces: SpaceItem[]; pages: PageItem[] } {
   const { projectRole } = useSession();
-  const { readsDocuments } = useNavFacts();
+  const { readsDocuments, registers } = useNavFacts();
   return useMemo(() => {
-    const spaces = spacesFor(projectRole, { readsDocuments }).map((s) => ({
+    const spaces = spacesFor(projectRole, { readsDocuments, registers }).map((s) => ({
       key: s.key,
       ...SPACE_LOOK[s.key],
       href: s.href,
@@ -98,7 +115,7 @@ export function useNav(): { spaces: SpaceItem[]; pages: PageItem[] } {
       pages: s.pages.map((p) => PAGES[p]),
     }));
     return { spaces, pages: spaces.flatMap((s) => (s.pages.length ? s.pages : [PAGES.today])) };
-  }, [projectRole, readsDocuments]);
+  }, [projectRole, readsDocuments, registers]);
 }
 
 /** Where the person is: the open path, the page it belongs to and that page's space, or the space whose home is open. */

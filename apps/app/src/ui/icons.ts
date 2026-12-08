@@ -103,3 +103,7 @@ export { PresentationChartIcon } from 'phosphor-react-native/src/icons/Presentat
 export { PathIcon } from 'phosphor-react-native/src/icons/Path';
 export { ClipboardTextIcon } from 'phosphor-react-native/src/icons/ClipboardText';
 export { SignatureIcon } from 'phosphor-react-native/src/icons/Signature';
+// The register pages of Plan (docs/spaces-and-registers.md section 3.3).
+export { ShieldWarningIcon as RisksIcon } from 'phosphor-react-native/src/icons/ShieldWarning';
+export { AddressBookIcon } from 'phosphor-react-native/src/icons/AddressBook';
+export { LightbulbIcon } from 'phosphor-react-native/src/icons/Lightbulb';

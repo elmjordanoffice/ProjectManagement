@@ -13,6 +13,7 @@ import {
   Document,
   Footer,
   HeadingLevel,
+  ImageRun,
   Packer,
   PageNumber,
   PageOrientation,
@@ -35,7 +36,12 @@ export type ExportBlock =
   /** Label and value pairs, such as the amount and the clause it rests on. */
   | { type: 'fields'; rows: { label: string; value: string }[] }
   /** A space for each party to sign, under its heading. */
-  | { type: 'signatures'; parties: { heading: string; lines: string[] }[] };
+  | { type: 'signatures'; parties: { heading: string; lines: string[] }[] }
+  /**
+   * A visual drawn by packages/charts: its SVG, the PNG Word shows where it cannot draw SVG, its size
+   * in pixels, and its text equivalent as alternative text (docs/design-system.md section 14.6).
+   */
+  | { type: 'image'; svg: string; png: Buffer; width: number; height: number; alt: string };
 
 export interface ExportDoc {
   language: Locale;
@@ -195,6 +201,27 @@ function docxSignatures(block: Extract<ExportBlock, { type: 'signatures' }>, bas
   });
 }
 
+/** The widest an image may be placed, in pixels at 96 to the inch, inside the page margins upright and across. */
+const IMAGE_WIDTH_UPRIGHT = 600;
+const IMAGE_WIDTH_ACROSS = 880;
+
+/** A visual as SVG with its PNG fallback, scaled down to the page's width when wider, with its text equivalent as alternative text. */
+function docxImage(block: Extract<ExportBlock, { type: 'image' }>, room: number) {
+  const scale = Math.min(1, room / block.width);
+  return new Paragraph({
+    spacing: { after: 160 },
+    children: [
+      new ImageRun({
+        type: 'svg',
+        data: Buffer.from(block.svg, 'utf8'),
+        fallback: { type: 'png', data: block.png },
+        transformation: { width: Math.round(block.width * scale), height: Math.round(block.height * scale) },
+        altText: { name: block.alt.slice(0, 120), description: block.alt, title: block.alt.slice(0, 120) },
+      }),
+    ],
+  });
+}
+
 export async function renderDocx(doc: ExportDoc): Promise<Buffer> {
   const base = doc.language === 'ar' ? 'rtl' : 'ltr';
   const sourceLabel = messages(doc.language).exports.source;
@@ -228,6 +255,9 @@ export async function renderDocx(doc: ExportDoc): Promise<Buffer> {
           break;
         case 'signatures':
           children.push(docxSignatures(block, base));
+          break;
+        case 'image':
+          children.push(docxImage(block, doc.landscape ? IMAGE_WIDTH_ACROSS : IMAGE_WIDTH_UPRIGHT));
           break;
       }
     }
@@ -316,6 +346,8 @@ export function renderHtml(doc: ExportDoc): string {
                       .join('')}</div>`,
                 )
                 .join('')}</div>`;
+            case 'image':
+              return `<figure role="img" aria-label="${escapeHtml(b.alt)}">${b.svg}</figure>`;
           }
         })
         .join('');
@@ -349,6 +381,8 @@ table.fields th{width:35%;color:#${MUTED};font-weight:400}
 .party-heading{font-weight:600;margin-bottom:10pt}
 .line{border-bottom:1px solid #${INK};padding-bottom:14pt;margin-bottom:10pt;color:#${MUTED};font-size:9pt}
 footer{margin-top:18pt;color:#${MUTED};font-size:8.5pt}
+figure{margin:4pt 0 10pt;break-inside:avoid}
+figure svg{max-width:100%;height:auto}
 </style></head><body><h1 dir="${dir(doc.title)}">${escapeHtml(doc.title)}</h1>${doc.meta.map((line) => p(line, 'meta')).join('')}${doc.warning ? p(doc.warning, 'warning') : ''}${body}<footer dir="${base}">${escapeHtml(doc.footer)}</footer></body></html>`;
 }
 
@@ -410,6 +444,25 @@ export class PdfRenderer {
         footerTemplate: '<div style="width:100%;font-size:8px;color:#5b5b66;text-align:center"><span class="pageNumber"></span> / <span class="totalPages"></span></div>',
         margin: { top: '18mm', bottom: '20mm', left: '17mm', right: '17mm' },
       });
+    } finally {
+      await context.close();
+    }
+  }
+
+  /**
+   * An SVG drawn as a PNG at twice its size, with the bundled faces, for Word, which needs a picture
+   * beside an SVG it may not draw (docs/design-system.md section 14.6).
+   */
+  async renderPng(svg: string, width: number, height: number): Promise<Buffer> {
+    const browser = await this.connected();
+    const context = await browser.newContext({ javaScriptEnabled: false, offline: true, viewport: { width, height }, deviceScaleFactor: 2 });
+    try {
+      const page = await context.newPage();
+      await page.route('**/*', (route) => route.abort());
+      await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>${fonts()}html,body{margin:0;background:#fff}svg{display:block}</style></head><body>${svg}</body></html>`, {
+        waitUntil: 'load',
+      });
+      return await page.screenshot({ clip: { x: 0, y: 0, width, height }, type: 'png' });
     } finally {
       await context.close();
     }

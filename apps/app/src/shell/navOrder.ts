@@ -6,8 +6,22 @@
  * Kept free of icons and components so it can be checked on its own.
  */
 import type { ProjectRole } from '@almodeer/domain';
+import { pageOffered, REGISTER_PAGES, type Reach, type RegisterPage } from '../registers/views';
 
-export type Section = 'today' | 'schedule' | 'contract' | 'team' | 'plans' | 'documents' | 'tasks' | 'commitments' | 'stages';
+export type Section =
+  | 'today'
+  | 'schedule'
+  | 'contract'
+  | 'scope'
+  | 'risks'
+  | 'team'
+  | 'stakeholders'
+  | 'decisions'
+  | 'plans'
+  | 'documents'
+  | 'tasks'
+  | 'commitments'
+  | 'stages';
 
 export type Space = 'today' | 'plan' | 'run' | 'report';
 
@@ -25,7 +39,11 @@ export const PAGE_HREF: Record<Section, string> = {
   today: '/today',
   schedule: '/plan/schedule',
   contract: '/plan/contract',
+  scope: '/plan/scope',
+  risks: '/plan/risks',
   team: '/plan/team',
+  stakeholders: '/plan/stakeholders',
+  decisions: '/plan/decisions',
   plans: '/plan/plans',
   documents: '/plan/documents',
   tasks: '/run/tasks',
@@ -35,13 +53,13 @@ export const PAGE_HREF: Record<Section, string> = {
 
 /**
  * The pages built so far in each space, in the order of its sub-pages (docs/design-system.md
- * section 8.1). Today is one page with no sub-pages. Step 3b's registers join these lists at their
- * places: Scope and quality and Risks and issues after Contract, Stakeholders, Budget and Decisions
- * and lessons after Team and roles, and Decisions in Run.
+ * section 8.1). Today is one page with no sub-pages. The register pages sit at their places: Scope
+ * and quality and Risks and issues after Contract, Stakeholders and Decisions and lessons after Team
+ * and roles; Budget joins between those two, and Decisions in Run.
  */
 const IN_SPACE: Record<Space, readonly Section[]> = {
   today: ['today'],
-  plan: ['schedule', 'contract', 'team', 'plans', 'documents'],
+  plan: ['schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents'],
   run: ['tasks', 'commitments'],
   report: ['stages'],
 };
@@ -56,11 +74,12 @@ export type NavRole = ProjectRole | 'none';
  */
 const ROLE_PAGES: Record<NavRole, readonly Section[]> = {
   // Contract holds the contract's dates and About the contract, which are the managers' to keep (step 3a).
-  manager: ['today', 'schedule', 'contract', 'team', 'plans', 'documents', 'tasks', 'commitments', 'stages'],
-  co_manager: ['today', 'schedule', 'contract', 'team', 'plans', 'documents', 'tasks', 'commitments', 'stages'],
-  team: ['today', 'schedule', 'team', 'plans', 'documents', 'tasks', 'commitments', 'stages'],
+  manager: ['today', 'schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'stages'],
+  co_manager: ['today', 'schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'stages'],
+  // The register pages are offered to a team member and the sponsor only while they hold an entry the person may read (below).
+  team: ['today', 'schedule', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'stages'],
   // The sponsor is assigned no work and cannot edit, so Tasks is not offered.
-  sponsor: ['today', 'schedule', 'team', 'plans', 'documents', 'commitments', 'stages'],
+  sponsor: ['today', 'schedule', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'commitments', 'stages'],
   // Clients and vendors see neither the Schedule nor the plan set; Stages shows them the track only.
   client_rep: ['today', 'team', 'documents', 'commitments', 'stages'],
   vendor_rep: ['today', 'team', 'documents', 'commitments', 'stages'],
@@ -82,10 +101,18 @@ export interface NavFacts {
    * Documents is offered only then, because a page of locked cards or no cards is a dead end.
    */
   readsDocuments: boolean | null;
+  /**
+   * What each register view holds for the person (registerPages.reach); null or absent while it
+   * loads, when a register page is offered to the managers alone, who see every view, empty or not.
+   */
+  registers?: Reach | null;
 }
+
+const isRegisterPage = (section: Section): section is RegisterPage => (REGISTER_PAGES as readonly string[]).includes(section);
 
 function offered(section: Section, role: ProjectRole | null, facts: NavFacts): boolean {
   if (!ROLE_PAGES[role ?? 'none'].includes(section)) return false;
+  if (isRegisterPage(section)) return pageOffered(section, role, facts.registers ?? null);
   if (section !== 'documents' || (role && DOCUMENT_ROLES.includes(role))) return true;
   if (facts.readsDocuments === null) return DOCUMENTS_EXPECTED.includes(role ?? 'none');
   return facts.readsDocuments;

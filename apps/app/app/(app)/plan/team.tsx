@@ -12,6 +12,7 @@ import { usePlan, useSeesPlan } from '../../../src/plan/data';
 import { PeopleNeedingMe } from '../../../src/visuals';
 import { ShowAsList, useShowAsList } from '../../../src/ui/ShowAsList';
 import { InviteSheet } from '../../../src/screens/InviteSheet';
+import { ResponsibilitiesView, TeamViews, useTeamViews } from '../../../src/registers/ResponsibilitiesView';
 import { useProject } from '../../../src/screens/hooks';
 import { useSession } from '../../../src/state/session';
 import { useTheme } from '../../../src/theme/ThemeProvider';
@@ -143,7 +144,26 @@ function PartyAvatars({
   );
 }
 
-export default function People() {
+/** Team and roles: the Team view, and the responsibility matrix as its Responsibilities view (docs/spaces-and-registers.md section 3.3). */
+export default function TeamPage() {
+  const { view } = useTeamViews();
+  return view === 'responsibilities' ? <Responsibilities /> : <People />;
+}
+
+function Responsibilities() {
+  const t = useTheme();
+  return (
+    <View style={{ gap: space[4] }}>
+      <PageHeader compact title={t.m.team.title} fact={t.m.registerPages.names.responsibilities} />
+      <View style={{ marginTop: -space[4] }}>
+        <TeamViews />
+      </View>
+      <ResponsibilitiesView />
+    </View>
+  );
+}
+
+function People() {
   const t = useTheme();
   const trpc = useTRPC();
   const qc = useQueryClient();
@@ -153,6 +173,7 @@ export default function People() {
   const sees = useSeesPlan();
   const personSheet = usePersonSheet();
   const params = useLocalSearchParams<{ invite?: string }>();
+  const teamViews = useTeamViews();
   const asList = useShowAsList();
   const project = useProject();
   const projectId = session.project?.id ?? '';
@@ -209,8 +230,13 @@ export default function People() {
   return (
     <View style={{ gap: space[5] }}>
       <PageHeader title={t.m.team.title} main={canInvite ? { label: t.m.team.invite, icon: UserPlusIcon, onPress: () => setInviteOpen(true) } : undefined} />
+      {teamViews.offered.length > 1 ? (
+        <View style={{ marginTop: phone ? -space[2] : -space[6] }}>
+          <TeamViews />
+        </View>
+      ) : null}
       {/* The page's answer: who is on it, in a sentence. */}
-      <Text variant="title2" level={2} style={{ marginTop: phone ? -space[2] : -space[6] }}>
+      <Text variant="title2" level={2} style={{ marginTop: teamViews.offered.length > 1 ? 0 : phone ? -space[2] : -space[6] }}>
         {interpolate(t.m.team.sentence, { people: pluralise(t.locale, t.m.team.count, headcount), parties: pluralise(t.locale, t.m.team.parties, parties.length) })}
       </Text>
       {phone ? null : <ShowAsList list={view === 'list'} toList={t.m.team.showList} toVisual={t.m.team.showAvatars} />}

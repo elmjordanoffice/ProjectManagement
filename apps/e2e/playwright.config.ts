@@ -60,7 +60,8 @@ export default defineConfig({
     // before plan, reading and startup, so it is a second project of the same name: projects run in
     // the order listed, and --project=journeys runs both. A project dependency would not do: it runs
     // in full whatever file is asked for, and one failure in it skips every project after it.
-    { name: 'journeys', testMatch: /living\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    // The register pages build on the contract's dates and on what the drafting journeys leave, so they come last.
+    { name: 'journeys', testMatch: /(living|screens-registers)\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     // Axe measures the settled page: entrance animations fade cards in, and text caught mid-fade reads as low contrast.
     { name: 'accessibility', testMatch: /accessibility\.spec\.ts/, use: { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
