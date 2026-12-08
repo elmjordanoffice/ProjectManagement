@@ -29,6 +29,7 @@ import {
   type PressState,
 } from '../ui';
 import { CaretDownIcon, CaretLeftIcon, CaretRightIcon, CaretUpDownIcon, MagnifyingGlassIcon, MoonIcon } from '../ui/icons';
+import { useScrollFade } from '../ui/scrollFade';
 import { AccountMenu } from './AccountMenu';
 import { useNavBadges, type NavBadge } from './badges';
 import { currentness, SPACES, type Section, type Space } from './navOrder';
@@ -693,6 +694,8 @@ export function Sidebar({
   const marker = useNavMarker(rail && place.space && spaces.some((s) => s.key === place.space) ? place.space : null, 'y');
   const width = rail ? RAIL_WIDTH : SIDEBAR_WIDTH;
   const edgeHit = t.touch ? 44 : 28;
+  // The middle fades out at an end that still hides rows, so a heading the foot cuts reads as more below.
+  const fade = useScrollFade({ horizontal: false });
   // Deputy sits in the navigation below the spaces, as it sits among the tabs on a phone.
   const links = (
     <View role="navigation" aria-label={t.m.nav.mainNavigation} style={{ gap: 2 }} onLayout={rail ? marker.onTrackLayout : undefined}>
@@ -747,7 +750,7 @@ export function Sidebar({
           // The spaces with their sub-pages, Deputy and the projects scroll as one, so an open space with
           // many sub-pages never squeezes the projects to a cut heading; the appearance switch and the
           // account stay in place at the foot.
-          <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={{ gap: space[4] }} showsVerticalScrollIndicator={false}>
+          <ScrollView style={[{ flex: 1, minHeight: 0 }, fade.style]} contentContainerStyle={{ gap: space[4] }} showsVerticalScrollIndicator={false} {...fade.props}>
             {links}
             <ProjectRows rail={false} onNavigate={onNavigate} />
           </ScrollView>

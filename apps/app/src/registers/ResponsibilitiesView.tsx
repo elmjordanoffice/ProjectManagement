@@ -15,6 +15,7 @@ import { RACI, type RaciLetter } from '@almodeer/domain';
 import { detailLine, interpolate, matrixSentence } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
+import { personName } from '../plan/format';
 import { usePeople } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -153,7 +154,8 @@ function MatrixList({ rows, onOpen }: { rows: MatrixRow[]; onOpen?: (row: Matrix
   const t = useTheme();
   const w = { m: t.m, locale: t.locale };
   const mx = t.m.registerPages.matrix;
-  const join = (names: string[]) => names.join(t.locale === 'ar' ? '، ' : ', ');
+  // Each name kept whole and in its own direction, so an English name in an Arabic line never splits across lines.
+  const join = (names: string[]) => names.map((n) => personName(t.locale, n)).join(t.locale === 'ar' ? '، ' : ', ');
   return (
     <View role="list">
       {rows.map((r, i) => {

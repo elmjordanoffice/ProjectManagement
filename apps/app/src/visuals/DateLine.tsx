@@ -80,7 +80,8 @@ function Drawn({ marks, today, width, dir, onOpen }: { marks: readonly DateLineM
       </Place>
       {labels.map((l) => (
         <Place key={`label-${l.id}`} style={{ start: l.x, top: l.top, width: l.width }}>
-          <Text variant="caption" weight="500" tone={l.late ? 'danger' : 'muted'} tabular numberOfLines={1}>
+          {/* The card's colour behind a label, so one that crosses the today line stays whole (section 14.4). */}
+          <Text variant="caption" weight="500" tone={l.late ? 'danger' : 'muted'} tabular numberOfLines={1} style={{ alignSelf: 'flex-start', backgroundColor: t.c.card }}>
             {l.text}
           </Text>
         </Place>

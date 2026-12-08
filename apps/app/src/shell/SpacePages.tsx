@@ -1,9 +1,10 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { ScrollView, View, type NativeScrollEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { useEffect, useId, useRef } from 'react';
+import { ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 import { interpolate } from '@almodeer/i18n';
 import { CHROME_MAX_FONT_SCALE, radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { Badge, Description, PressLink, Text, domProps, isWeb, web, type PressRef } from '../ui';
+import { Badge, Description, PressLink, Text, domProps, isWeb, type PressRef } from '../ui';
+import { useScrollFade } from '../ui/scrollFade';
 import { useNavBadges, type NavBadge } from './badges';
 import { currentness } from './navOrder';
 import { useCurrentPlace, useNav, type PageItem, type SpaceItem } from './nav';
@@ -63,41 +64,13 @@ interface RowProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** How far the row fades out at an edge it can still scroll towards. */
-const FADE = 32;
-
-/**
- * Which ends of a sideways row still hide pills. A row laid out right to left scrolls from its
- * right-hand start, and the browser counts that offset below zero, so the distance from the start is
- * the offset's size in either direction.
- */
-function useScrollEnds() {
-  const [ends, setEnds] = useState({ start: false, end: false });
-  const size = useRef({ view: 0, content: 0, offset: 0 });
-  const update = () => {
-    const { view, content, offset } = size.current;
-    const fromStart = Math.abs(offset);
-    const next = { start: fromStart > 1, end: content - view - fromStart > 1 };
-    setEnds((was) => (was.start === next.start && was.end === next.end ? was : next));
-  };
-  return {
-    ends,
-    onLayout: (width: number) => ((size.current.view = width), update()),
-    onContentSizeChange: (width: number) => ((size.current.content = width), update()),
-    onScroll: (e: { nativeEvent: NativeScrollEvent }) => ((size.current.offset = e.nativeEvent.contentOffset.x), update()),
-  };
-}
-
 function Row({ current, inset, style }: RowProps & { current: SpaceItem }) {
   const t = useTheme();
   const place = useCurrentPlace();
   const badges = useNavBadges();
   const marker = useNavMarker(place.section);
-  const scroll = useScrollEnds();
   // An edge where pills are hidden fades out, so a pill cut by the rail or the window reads as more to come, not as a broken label.
-  const towards = t.dir === 'rtl' ? 'left' : 'right';
-  const mask = `linear-gradient(to ${towards}, transparent 0, #000 ${scroll.ends.start ? FADE : 0}px, #000 calc(100% - ${scroll.ends.end ? FADE : 0}px), transparent 100%)`;
-  const faded = scroll.ends.start || scroll.ends.end ? web({ maskImage: mask, WebkitMaskImage: mask }) : null;
+  const fade = useScrollFade({ horizontal: true, rtl: t.dir === 'rtl' });
   return (
     <View
       role="navigation"
@@ -105,15 +78,7 @@ function Row({ current, inset, style }: RowProps & { current: SpaceItem }) {
       style={style}
     >
       {/* When the pills do not fit, the row scrolls sideways, and the ends that hide pills fade out. */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        scrollEventThrottle={32}
-        onScroll={scroll.onScroll}
-        onLayout={(e) => scroll.onLayout(e.nativeEvent.layout.width)}
-        onContentSizeChange={(w) => scroll.onContentSizeChange(w)}
-        style={faded}
-      >
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} {...fade.props} style={fade.style}>
         {/* The inset is on the list itself, so the browser counts the end's inset in how far the row scrolls. */}
         <View
           role="list"

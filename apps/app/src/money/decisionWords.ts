@@ -59,7 +59,7 @@ export function markLabel(m: Messages, locale: Locale, d: DecisionItem): string 
 }
 
 /** The most a dot's short name holds before it is cut at a word, so it fits beside its dot. */
-const SHORT = 22;
+const SHORT = 28;
 
 /** A dot's short name beside its date: a slip by its commitment's name, any other decision by its question's first words. */
 export function markShort(locale: Locale, d: DecisionItem): string {
