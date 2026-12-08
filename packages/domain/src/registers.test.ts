@@ -1,0 +1,234 @@
+import { describe, expect, it } from 'vitest';
+import {
+  accountability,
+  changeLabel,
+  dateThatMatters,
+  DecisionEvidenceSchema,
+  DecisionOptionsSchema,
+  emptyFields,
+  ENTRY_FIELDS,
+  ENTRY_STATUSES,
+  ENTRY_STATUSES_3B,
+  entryLabel,
+  EntryInputSchema,
+  foldRating,
+  impactPoint,
+  impactWord,
+  isEntryStatus,
+  isOpenEntry,
+  lessEngagedThanNeeded,
+  likelihoodPoint,
+  likelihoodWord,
+  lineNameKey,
+  nextEntryNumber,
+  OPEN_STATUS,
+  parseEntryLabel,
+  parseFields,
+  parseProposalChanges,
+  pastItsDate,
+  ratedOnThreeLevels,
+  REGISTER_KINDS,
+  REGISTER_ORIGINS_3B,
+  RegisterRefsSchema,
+  riskNeedsAttention,
+  stakeholderQuarter,
+  subjectKey,
+  toLookBackOn,
+  type RiskRating,
+} from './index';
+
+const uuid = (n: number) => `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`;
+const TODAY = '2027-03-10';
+
+describe('entry numbers', () => {
+  it('read as the kind’s letter and the number, and a draft has none', () => {
+    expect(entryLabel('risk', 4)).toBe('R4');
+    expect(entryLabel('assumption', 2)).toBe('A2');
+    expect(entryLabel('issue', 1)).toBe('I1');
+    expect(entryLabel('dependency', 3)).toBe('D3');
+    expect(entryLabel('lesson', 1)).toBe('L1');
+    expect(entryLabel('benefit', 2)).toBe('B2');
+    expect(entryLabel('risk', null)).toBeNull();
+  });
+
+  it('are read back from what a person types, and nothing else is', () => {
+    expect(parseEntryLabel('R4')).toEqual({ kind: 'risk', number: 4 });
+    expect(parseEntryLabel(' a12 ')).toEqual({ kind: 'assumption', number: 12 });
+    for (const text of ['R0', 'R', 'X4', 'R4a', 'CR1', '4']) expect([text, parseEntryLabel(text)]).toEqual([text, null]);
+  });
+
+  it('take the next number after the highest so far, as the database gives it on first confirmation', () => {
+    expect(nextEntryNumber([])).toBe(1);
+    expect(nextEntryNumber([1, 2, null, 6])).toBe(7);
+    expect(changeLabel(3)).toBe('CR3');
+  });
+});
+
+describe('statuses', () => {
+  it('each kind has its own, starts open (a benefit planned), and step 3b keeps benefits planned', () => {
+    for (const kind of REGISTER_KINDS) {
+      expect(isEntryStatus(kind, OPEN_STATUS[kind])).toBe(true);
+      expect(isOpenEntry({ kind, status: OPEN_STATUS[kind] })).toBe(true);
+    }
+    expect(isEntryStatus('risk', 'happened')).toBe(true);
+    expect(isEntryStatus('risk', 'met')).toBe(false);
+    expect(isOpenEntry({ kind: 'assumption', status: 'confirmed' })).toBe(false);
+    expect(ENTRY_STATUSES.benefit).toEqual(['planned', 'realised', 'not_realised']);
+    expect(ENTRY_STATUSES_3B.benefit).toEqual(['planned']);
+    expect(REGISTER_ORIGINS_3B).not.toContain('minutes');
+  });
+});
+
+describe('the risk scale', () => {
+  it('stores 1 to 5 and shows words; the phone’s map folds 1–2, 3 and 4–5', () => {
+    expect(likelihoodPoint('likely')).toBe(4);
+    expect(impactPoint('major')).toBe(4);
+    expect(likelihoodWord(1)).toBe('rare');
+    expect(impactWord(5)).toBe('severe');
+    expect([1, 2, 3, 4, 5].map((p) => foldRating(p as RiskRating))).toEqual(['low', 'low', 'medium', 'high', 'high']);
+    expect(foldRating('medium')).toBe('medium');
+    expect(ratedOnThreeLevels('high')).toBe(true);
+    expect(ratedOnThreeLevels(4)).toBe(false);
+    expect(ratedOnThreeLevels(null)).toBe(false);
+  });
+
+  it('the demo’s five risks fold so that three need attention', () => {
+    const risks: [RiskRating, RiskRating][] = [
+      [4, 4],
+      [3, 4],
+      [3, 4],
+      [3, 3],
+      [2, 4],
+    ];
+    const attention = risks.map(([likelihood, impact]) =>
+      riskNeedsAttention({ status: 'open', likelihood, impact, ownerOnProject: true, response: 'A response.', reviewOn: '2027-03-15' }, TODAY),
+    );
+    expect(attention).toEqual([true, true, true, false, false]);
+  });
+
+  it('a risk also needs attention without an owner on the project, without a response or past its review date, and never once it is closed', () => {
+    const base = { status: 'open', likelihood: 1 as RiskRating, impact: 1 as RiskRating, ownerOnProject: true, response: 'A response.', reviewOn: '2027-03-15' };
+    expect(riskNeedsAttention(base, TODAY)).toBe(false);
+    expect(riskNeedsAttention({ ...base, ownerOnProject: false }, TODAY)).toBe(true);
+    expect(riskNeedsAttention({ ...base, response: '  ' }, TODAY)).toBe(true);
+    expect(riskNeedsAttention({ ...base, reviewOn: '2027-03-09' }, TODAY)).toBe(true);
+    expect(riskNeedsAttention({ ...base, reviewOn: TODAY }, TODAY)).toBe(false);
+    expect(riskNeedsAttention({ ...base, likelihood: 'high', impact: 'medium' }, TODAY)).toBe(true);
+    expect(riskNeedsAttention({ ...base, likelihood: null, impact: 5 }, TODAY)).toBe(false);
+    expect(riskNeedsAttention({ ...base, status: 'closed', ownerOnProject: false }, TODAY)).toBe(false);
+  });
+});
+
+describe('the fields of each kind', () => {
+  it('start empty, and every kind’s empty fields pass its schema', () => {
+    for (const kind of REGISTER_KINDS) expect(parseFields(kind, emptyFields(kind))).toEqual(emptyFields(kind));
+  });
+
+  it('refuse an unknown field, a rating off the scale, a date that is not a calendar date and an empty word', () => {
+    expect(() => parseFields('risk', { ...emptyFields('risk'), score: 12 })).toThrow();
+    expect(() => parseFields('risk', { ...emptyFields('risk'), likelihood: 6 })).toThrow();
+    expect(() => parseFields('risk', { ...emptyFields('risk'), likelihood: 'very high' })).toThrow();
+    expect(parseFields('risk', { ...emptyFields('risk'), likelihood: 'high', impact: 4 })).toMatchObject({ likelihood: 'high', impact: 4 });
+    expect(() => parseFields('assumption', { ...emptyFields('assumption'), confirmBy: '2027-02-30' })).toThrow();
+    expect(() => parseFields('dependency', { ...emptyFields('dependency'), direction: 'sideways' })).toThrow();
+    expect(() => parseFields('lesson', { ...emptyFields('lesson'), learned: '   ' })).toThrow();
+    expect(ENTRY_FIELDS.benefit.safeParse({ measure: 'Bookings through the portal.', startingValue: null, target: null, targetDate: '2027-12-31' }).success).toBe(true);
+  });
+
+  it('give each RAID kind the date that matters for it, and say when an open entry is past it', () => {
+    const dependency = { kind: 'dependency' as const, status: 'open', reviewOn: null, fields: { ...emptyFields('dependency'), neededBy: '2027-01-25' } };
+    expect(dateThatMatters(dependency)).toBe('2027-01-25');
+    expect(pastItsDate(dependency, TODAY)).toBe(true);
+    expect(pastItsDate({ ...dependency, status: 'met' }, TODAY)).toBe(false);
+    const assumption = { kind: 'assumption' as const, status: 'open', reviewOn: '2027-01-01', fields: { ...emptyFields('assumption'), confirmBy: '2027-03-11' } };
+    expect(dateThatMatters(assumption)).toBe('2027-03-11');
+    expect(pastItsDate(assumption, TODAY)).toBe(false);
+    expect(dateThatMatters({ kind: 'risk', reviewOn: '2027-03-15', fields: emptyFields('risk') })).toBe('2027-03-15');
+    expect(dateThatMatters({ kind: 'lesson', reviewOn: '2027-03-15', fields: emptyFields('lesson') })).toBeNull();
+  });
+
+  it('keep sources as labels and ids, never quotes, at most twelve', () => {
+    const ref = { kind: 'comment', id: uuid(1), label: 'Comment of 8 March 2027' };
+    expect(RegisterRefsSchema.parse([ref])).toEqual([ref]);
+    expect(() => RegisterRefsSchema.parse([{ ...ref, quote: 'Section 5 is half written.' }])).toThrow();
+    expect(() => RegisterRefsSchema.parse(Array.from({ length: 13 }, () => ref))).toThrow();
+    expect(() => RegisterRefsSchema.parse([{ ...ref, kind: 'checkin' }])).toThrow();
+  });
+
+  it('a manager’s entry has a title and nothing the database decides', () => {
+    const entry = { title: ' Testers are not trained in time. ', description: null, ownerPersonId: uuid(2), namedPersonIds: [], reviewOn: '2027-03-25', sharing: 'internal' };
+    expect(EntryInputSchema.parse(entry).title).toBe('Testers are not trained in time.');
+    expect(() => EntryInputSchema.parse({ ...entry, title: '' })).toThrow();
+    expect(() => EntryInputSchema.parse({ ...entry, sharing: 'public' })).toThrow();
+  });
+});
+
+describe('stakeholders', () => {
+  it('sit in the quarter their influence and interest give them, and nowhere until both are rated', () => {
+    expect(stakeholderQuarter('high', 'high')).toBe('manage_closely');
+    expect(stakeholderQuarter('high', 'medium')).toBe('keep_satisfied');
+    expect(stakeholderQuarter('medium', 'high')).toBe('keep_informed');
+    expect(stakeholderQuarter('medium', 'low')).toBe('watch');
+    expect(stakeholderQuarter(null, 'high')).toBeNull();
+  });
+
+  it('an assessment says when someone is less engaged than the project needs', () => {
+    expect(lessEngagedThanNeeded({ engagementNow: 'medium', engagementWanted: 'high' })).toBe(true);
+    expect(lessEngagedThanNeeded({ engagementNow: 'high', engagementWanted: 'medium' })).toBe(false);
+    expect(lessEngagedThanNeeded({ engagementNow: null, engagementWanted: 'high' })).toBe(false);
+  });
+});
+
+describe('the responsibility matrix', () => {
+  it('keys a row’s subject as the database does', () => {
+    expect(subjectKey({ kind: 'deliverable', factKey: 'deliverable:design' })).toBe('deliverable:deliverable:design');
+    expect(subjectKey({ kind: 'task', taskId: uuid(3) })).toBe(`task:${uuid(3)}`);
+    expect(subjectKey({ kind: 'activity', activity: ' Progress report every two weeks ' })).toBe('activity:progress report every two weeks');
+  });
+
+  it('counts who holds A among the people still on the project', () => {
+    const onProject = new Set([uuid(1), uuid(2)]);
+    expect(accountability([{ letter: 'R', personId: uuid(1) }], onProject)).toBe('none');
+    expect(accountability([{ letter: 'A', personId: uuid(1) }, { letter: 'A', personId: uuid(1) }], onProject)).toBe('one');
+    expect(accountability([{ letter: 'A', personId: uuid(1) }, { letter: 'A', personId: uuid(2) }], onProject)).toBe('several');
+    // Someone who left still holds the letter, and no longer counts.
+    expect(accountability([{ letter: 'A', personId: uuid(9) }], onProject)).toBe('none');
+  });
+});
+
+describe('proposed changes', () => {
+  it('may change only the columns a proposal may change, with a kind’s own statuses and fields', () => {
+    expect(parseProposalChanges('register_entry', { status: 'confirmed', closed_on: TODAY }, 'assumption')).toEqual({ status: 'confirmed', closed_on: TODAY });
+    expect(() => parseProposalChanges('register_entry', { sharing: 'external_safe' }, 'risk')).toThrow(/sharing/);
+    expect(() => parseProposalChanges('register_entry', { status: 'met' }, 'risk')).toThrow(/status/);
+    expect(() => parseProposalChanges('register_entry', { status: 'realised' }, 'benefit')).toThrow(/status/);
+    expect(() => parseProposalChanges('register_entry', { fields: { likelihood: 9 } }, 'risk')).toThrow();
+    expect(() => parseProposalChanges('register_entry', { title: 'x' })).toThrow(/kind/);
+    expect(() => parseProposalChanges('stakeholder', {})).toThrow(/changes something/);
+    expect(parseProposalChanges('raci_assignment', { letter: 'C' })).toEqual({ letter: 'C' });
+    expect(() => parseProposalChanges('raci_assignment', { person_id: uuid(1) })).toThrow();
+  });
+});
+
+describe('the budget and decisions', () => {
+  it('matches a cost line’s name ignoring case and spacing', () => {
+    expect(lineNameKey('Hosting (Bayan Hosting)')).toBe(lineNameKey(' hosting  (bayan hosting) '));
+    expect(lineNameKey('Build and integrate')).not.toBe(lineNameKey('Build'));
+  });
+
+  it('lists a decided decision to look back on once its date has come and it has no outcome', () => {
+    const decision = { status: 'decided' as const, lookBackOn: TODAY, outcome: null };
+    expect(toLookBackOn(decision, TODAY)).toBe(true);
+    expect(toLookBackOn(decision, '2027-03-09')).toBe(false);
+    expect(toLookBackOn({ ...decision, outcome: 'worse' }, TODAY)).toBe(false);
+    expect(toLookBackOn({ ...decision, status: 'open' }, TODAY)).toBe(false);
+  });
+
+  it('keeps options with their origin and the evidence as facts, contract dates and task dates', () => {
+    expect(DecisionOptionsSchema.parse([{ id: 'workshop', label: 'One review workshop with the client', origin: 'manager', consequence: null }])).toHaveLength(1);
+    expect(() => DecisionOptionsSchema.parse([{ id: 'x', label: 'Best option', origin: 'deputy', consequence: null, recommended: true }])).toThrow();
+    const evidence = { facts: [], dueDates: [{ ruleId: uuid(4), on: '2027-03-24' }], tasks: [{ id: uuid(5), start: '2027-02-15', finish: '2027-02-28', deadline: null }] };
+    expect(DecisionEvidenceSchema.parse(evidence)).toEqual(evidence);
+    expect(() => DecisionEvidenceSchema.parse({ ...evidence, tasks: [{ id: uuid(5), start: '15 Feb', finish: null, deadline: null }] })).toThrow();
+  });
+});

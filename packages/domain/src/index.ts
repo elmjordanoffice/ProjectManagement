@@ -21,3 +21,4 @@ export * from './acceptance';
 export * from './outgoing';
 export * from './mentions';
 export * from './search';
+export * from './registers';
