@@ -9,6 +9,7 @@ import { View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { layoutChain, MARK, SIZES, STROKE, type ChainLinkInput, type Dir, type Drawing } from '@almodeer/charts';
 import { space } from '@almodeer/tokens';
+import { shortName } from '../plan/data';
 import { useTheme } from '../theme/ThemeProvider';
 import { Avatar, domProps, Text } from '../ui';
 import { Frame, LTR, ltrStyle } from './Frame';
@@ -38,9 +39,9 @@ function Box({ item, late, width, height }: { item: ChainItem; late: boolean; wi
           {item.name}
         </Text>
         <View style={{ flexDirection: 'row', gap: space[1] }}>
-          {/* When room is short the owner's name gives way, never the date. */}
+          {/* When room is short the owner's name gives way, never the date: beside "Late" it is the first name and an initial, never a cut name. */}
           <Text variant="caption" tone="mutedOnFill" numberOfLines={1} style={{ flexShrink: 1 }} autoDirection>
-            {item.owner.name}
+            {late ? shortName(item.owner.name) : item.owner.name}
           </Text>
           {item.date ? (
             <Text variant="caption" tone="mutedOnFill" numberOfLines={1} tabular style={{ flexShrink: 0 }}>

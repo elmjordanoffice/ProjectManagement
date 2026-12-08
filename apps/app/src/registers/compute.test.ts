@@ -130,8 +130,8 @@ describe('how an entry reads', () => {
     expect(personWord(W, null)).toBe('No owner');
   });
 
-  it('flags past its date first, then needing attention, then a status that is no longer open', () => {
-    expect(entryFlag(W, entry({ id: 'x', kind: 'issue', pastItsDate: true }), true)).toBe('Past its date');
+  it('flags a date passed first, as late,, then needing attention, then a status that is no longer open', () => {
+    expect(entryFlag(W, entry({ id: 'x', kind: 'issue', pastItsDate: true }), true)).toBe('Late');
     expect(entryFlag(W, entry({ id: 'x', kind: 'issue' }), true)).toBe('Needs attention');
     expect(entryFlag(W, entry({ id: 'x', kind: 'assumption', open: false, status: 'confirmed' }), false)).toBe('Verified');
     expect(entryFlag(W, entry({ id: 'x', kind: 'issue' }), false)).toBeNull();

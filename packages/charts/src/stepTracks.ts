@@ -54,6 +54,7 @@ export function layoutStepTracks({
   label,
   row,
   dir = 'ltr',
+  inset = STEP_DOT / 2,
 }: {
   tracks: readonly StepTrackInput[];
   width: number;
@@ -65,12 +66,18 @@ export function layoutStepTracks({
   label: number;
   row: number;
   dir?: Dir;
+  /**
+   * How far the first and last steps sit inside the plot's ends: half the width of a step's name, so
+   * each name is centred on its own step and the names keep clear of the deliverables' column.
+   */
+  inset?: number;
 }): StepTracksLayout {
   const names = stacked ? 0 : nameWidth;
   const plotStart = dir === 'rtl' ? 0 : names;
   const plotWidth = Math.max(STEP_DOT * steps, width - names);
-  const span = (plotWidth - STEP_DOT) / Math.max(1, steps - 1);
-  const columnX = (i: number) => round(dir === 'rtl' ? plotStart + plotWidth - STEP_DOT / 2 - i * span : plotStart + STEP_DOT / 2 + i * span);
+  const edge = Math.min(Math.max(STEP_DOT / 2, inset), plotWidth / 2);
+  const span = (plotWidth - edge * 2) / Math.max(1, steps - 1);
+  const columnX = (i: number) => round(dir === 'rtl' ? plotStart + plotWidth - edge - i * span : plotStart + edge + i * span);
   const rowHeight = stacked ? label + MARK.labelGap + row : row;
   const placed = tracks.map((t, k) => {
     const y = k * rowHeight;

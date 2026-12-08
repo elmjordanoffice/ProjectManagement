@@ -1,4 +1,4 @@
-import { ar, en, isolate, type Messages } from '@almodeer/i18n';
+import { ar, en, formatDate, isolate, type Messages } from '@almodeer/i18n';
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { DEMO, USERS, confirmDates, confirmFacts, ensureReading, expectAccessible, exportFrom, heading, mainNav, presetLook, setLanguage, sheetWords, signInAs, trpc, zipEntry } from './helpers';
 
@@ -208,7 +208,7 @@ test('every register opens on its sentence and its visual, with its plain list, 
     ['/plan/risks?view=raid&filter=assumptions', '3 assumptions not yet verified, 2 past their date.', T.environments],
     ['/plan/risks?view=raid&filter=dependencies', '2 dependencies still waiting, 1 past their date.', T.interface],
     ['/plan/stakeholders', '1 person to manage closely: Salma Rahman.', 'Salma Rahman'],
-    ['/plan/stakeholders?view=communication', 'Next: Send the Client a written progress report to Qamar Health Cluster on 11 March 2027.', T.report],
+    ['/plan/stakeholders?view=communication', 'Next: a report to Qamar Health Cluster on 11 March 2027.', T.report],
     // Deputy's letters, confirmed with the risks in journey R1, give every deliverable one person accountable.
     ['/plan/team?view=responsibilities', 'Every deliverable has one person accountable.', null],
     ['/plan/scope', '0 of 5 deliverables accepted; 5 have no acceptance criteria.', 'Production release'],
@@ -508,4 +508,14 @@ test('an entry’s sheet, the full table and the export sheet pass the accessibi
       await expect(page.getByText(`3 رسائل منتظمة وإشعار واحد، ولا يصل شيء منها إلى ${isolate('Bayan Hosting')}.`)).toBeVisible();
     }
   });
+});
+
+test('On an Arabic page a row of details keeps an English name and an Arabic date apart, each part whole and in its order', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, null);
+  await setLanguage(page.request, 'ar');
+  await page.goto('/plan/budget?view=costs');
+  // Each part is isolated, so the 28 of «28 فبراير 2027» never joins the English line name before it.
+  const line = [isolate('Design'), isolate(formatDate('ar', '2027-02-28')), isolate('أدخله Hana Aziz')].join(' · ');
+  await expect(page.getByText(line, { exact: true })).toBeVisible();
+  await setLanguage(page.request, 'en');
 });

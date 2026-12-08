@@ -201,6 +201,16 @@ describe('moving unfinished work to after today', () => {
     expect(renderHtml(layoutPlan({ ...source, lateWork: 8 }, 'en'))).toContain('class="warning"');
   });
 
+  it('gives anyone who reads the plan the key date with unfinished work moved, for the note under the timeline', async () => {
+    const preview = await (await as('layla')).plan.moveUnfinishedPreview.query({ projectId: DEMO.project });
+    for (const user of ['layla', 'yousef', 'omar'] as const) {
+      const moved = await (await as(user)).plan.movedKeyDate.query({ projectId: DEMO.project });
+      expect([user, moved]).toEqual([user, { name: 'Go-live', planned: '2027-08-22', moved: preview.keyDate!.after }]);
+    }
+    // A client representative reads no plan, so no forecast of it.
+    expect(await (await as('salma')).plan.movedKeyDate.query({ projectId: DEMO.project })).toBeNull();
+  });
+
   it('only the project manager may preview or move work', async () => {
     for (const user of ['yousef', 'omar', 'salma'] as const) {
       const api = await as(user);

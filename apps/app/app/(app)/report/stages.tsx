@@ -56,15 +56,16 @@ export default function PathScreen() {
   };
   const names = STAGES.map((s) => t.m.stages[s]);
   const title = lifecycleTitle({ m: t.m, locale: t.locale }, currentIndex, names);
+  const now = lists ? readyOf(lists.find((l) => l.stage === current)?.items ?? []) : null;
 
   return (
     <View>
-      <PageHeader
-        // "Management stage", so a stage is not mistaken for a phase of the Project plan (UX-32).
-        eyebrow={`${interpolate(t.m.stagesPage.managementStageOf, { index: currentIndex + 1, total: STAGES.length })} · ${t.m.stages[current]}`}
-        title={t.m.stagesPage.title}
-      />
+      <PageHeader title={t.m.stagesPage.title} />
       <View style={{ gap: space[5] }}>
+        {/* Report's sentence above the track, with the current stage's readiness for those who see it (section 3.2). */}
+        <Text variant="title2" level={2} testID="report-sentence">
+          {now ? interpolate(t.m.stagesPage.reportSentence, { stage: t.m.stages[current], ready: n(now.ready), total: n(now.total) }) : interpolate(t.m.stagesPage.reportSentenceStage, { stage: t.m.stages[current] })}
+        </Text>
         <Reveal order={0}>
           <Card padding={wide ? space[6] : space[5]}>
             <View style={{ gap: space[3] }}>

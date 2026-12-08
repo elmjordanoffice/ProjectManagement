@@ -36,6 +36,7 @@ import { dayNumber } from './scale';
 import { PROGRESS_TONE, useTaskSheet } from './TaskSheet';
 import { MoveUnfinishedSheet } from './MoveUnfinished';
 import { PlanExportSheet, PlanImportSheet } from './Transfer';
+import { TrackCard } from '../overview/TodayVisuals';
 import { PlanFacts } from './PlanFacts';
 import { QuickAddSheet } from './QuickAdd';
 import { donePhases, todayRow, workUnder } from './outline';
@@ -164,6 +165,8 @@ export function Outline({ snapshot, viewers, switcher }: { snapshot: PlanSnapsho
   const body = (
     <View style={{ gap: space[4] }}>
       <PlanFacts snapshot={snapshot} viewers={viewers} filter={filter} onFilter={setFilter} />
+      {/* The Schedule's sentence as its timeline's title, the timeline and its note, above the tasks (section 6.9). */}
+      {snapshot.tasks.length > 0 ? <TrackCard schedule /> : null}
       {floating}
       {snapshot.tasks.length === 0 ? (
         <EmptyState

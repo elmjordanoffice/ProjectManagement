@@ -384,7 +384,7 @@ test('paths that meet are one chain of avatars: both commitments holding it up f
   await expect(page.getByRole('radio', { name: 'Holding others up', checked: true })).toBeVisible();
   const card = page.getByRole('region', { name: `Held up by ${SDD} and ${UX}` });
   // The chain's sentence names both and how much waits on them, and names the drawing beneath it.
-  const sentence = new RegExp(`^${SDD} and ${UX} hold up \\d+ commitments\\.$`);
+  const sentence = new RegExp(`^“${SDD}” and “${UX}” hold up \\d+ commitments\\.$`);
   await expect(card.getByText(sentence)).toBeVisible();
   const chain = card.getByRole('group', { name: sentence });
   // Both are past their dates, so each carries "late"; each opens its commitment.

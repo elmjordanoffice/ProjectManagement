@@ -8,7 +8,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { pluralise, type Messages } from '@almodeer/i18n';
+import { detailLine, pluralise, type Messages } from '@almodeer/i18n';
 import type { RegisterTable } from '@almodeer/domain';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
@@ -103,7 +103,8 @@ function FilterChips({ offered, value, onChange }: { offered: RaidFilter[]; valu
 
 /**
  * The answer: a card titled with the page's sentence, holding the visual and anything said under it;
- * then the full table and the export, one tap away.
+ * then the full table and the export, one tap away, as the same pair of grey pills on every register
+ * (docs/spaces-and-registers.md section 6).
  */
 export function AnswerCard({
   sentence,
@@ -112,18 +113,22 @@ export function AnswerCard({
   onTable,
   onExport,
   testID,
+  sentenceTestID,
 }: {
   sentence: string;
   note?: string;
   children?: ReactNode;
+  /** Opens the full table; left out while there is nothing to tabulate. */
   onTable?: () => void;
+  /** Opens the export; left out while the register is empty, so nothing empty is offered. */
   onExport?: () => void;
   testID?: string;
+  sentenceTestID?: string;
 }) {
   const t = useTheme();
   return (
     <View style={{ gap: space[3] }}>
-      <VisualCard title={sentence} note={note} testID={testID}>
+      <VisualCard title={sentence} note={note} testID={testID} titleTestID={sentenceTestID}>
         {children}
       </VisualCard>
       {onTable || onExport ? (
@@ -204,7 +209,7 @@ export function DraftsGroup({ table, drafts, onOpen }: { table: RegisterTable; d
           <GroupRow
             key={r.id}
             title={r.title}
-            subtitle={[r.byDeputy ? d.byDeputy : d.byCode, r.byDeputy && handWritten ? t.m.drafting.handWritten : null, r.subtitle].filter(Boolean).join(' · ')}
+            subtitle={detailLine(t.locale, [r.byDeputy ? d.byDeputy : d.byCode, r.byDeputy && handWritten ? t.m.drafting.handWritten : null, r.subtitle])}
             leading={r.byDeputy ? <DeputyStone size={14} /> : undefined}
             onPress={() => onOpen(r.id)}
           />
@@ -293,7 +298,7 @@ export function DraftSheet({ table, row, onClose }: { table: RegisterTable; row:
       open
       onClose={onClose}
       title={row.title}
-      description={[row.byDeputy ? d.byDeputy : d.byCode, row.subtitle].filter(Boolean).join(' · ')}
+      description={detailLine(t.locale, [row.byDeputy ? d.byDeputy : d.byCode, row.subtitle])}
       width={480}
       footer={
         <>

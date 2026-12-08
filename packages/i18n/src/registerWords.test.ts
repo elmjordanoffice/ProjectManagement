@@ -52,7 +52,8 @@ describe('the register sentences, as the demo reads them', () => {
 
   it('counts deliverables accepted and those without acceptance criteria, or the checks for those who read only them', () => {
     expect(deliverablesSentence(EN, { total: 5, accepted: 0, noCriteria: 5 })).toBe('0 of 5 deliverables accepted; 5 have no acceptance criteria.');
-    expect(deliverablesSentence(AR, { total: 5, accepted: 0, noCriteria: 5 })).toBe('قُبل 0 من أصل 5 مُخرَجات، و5 منها بلا معايير قبول.');
+    expect(deliverablesSentence(AR, { total: 5, accepted: 0, noCriteria: 5 })).toBe('لم يُقبَل أي مُخرَج من 5 بعد، و5 منها بلا معايير قبول.');
+    expect(deliverablesSentence(AR, { total: 5, accepted: 2, noCriteria: 3 })).toBe('قُبل 2 من أصل 5 مُخرَجات، و3 منها بلا معايير قبول.');
     expect(deliverablesSentence(EN, { total: 5, accepted: 1, noCriteria: 0 })).toBe('1 of 5 deliverables accepted.');
     expect(checksSentence(EN, { total: 2, passed: 1 })).toBe('1 of 2 checks passed.');
   });
@@ -72,6 +73,13 @@ describe('the register sentences, as the demo reads them', () => {
     expect(communicationSentence(AR, { total: 4, notices: 1, unreached: ['Bayan Hosting'] })).toBe('3 رسائل منتظمة وإشعار واحد، ولا يصل شيء منها إلى \u2068Bayan Hosting\u2069.');
     expect(communicationSentence(EN, { total: 4, notices: null, unreached: [] })).toBe('4 messages.');
     expect(communicationSentence(EN, { total: 0, notices: 0, unreached: [] })).toBe('No message is planned yet.');
+    expect(nextMessageTitle(EN, { what: 'Send the Client a written progress report', audience: 'Qamar Health Cluster', on: '2027-03-11', kind: 'report' })).toBe(
+      'Next: a report to Qamar Health Cluster on 11 March 2027.',
+    );
+    expect(nextMessageTitle(AR, { what: 'Send the Client a written progress report', audience: 'Qamar Health Cluster', on: '2027-03-11', kind: 'report' })).toBe(
+      'التالي: تقرير إلى \u2068Qamar Health Cluster\u2069 في 11 مارس 2027.',
+    );
+    // A message of no known kind is named by its own words.
     expect(nextMessageTitle(EN, { what: 'Send the Client a written progress report', audience: 'Qamar Health Cluster', on: '2027-03-11' })).toBe(
       'Next: Send the Client a written progress report to Qamar Health Cluster on 11 March 2027.',
     );

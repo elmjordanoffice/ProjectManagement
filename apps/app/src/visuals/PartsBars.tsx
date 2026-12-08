@@ -49,10 +49,9 @@ function Drawn({ bars, width, drawing, dir, onPartPress }: { bars: readonly Part
             </ClipPath>
           ))}
         </Defs>
+        {/* A kind with nothing in it draws no bar: its words say "0", and a full track would read as a full bar. */}
         {layout.bars.map((bar, i) =>
-          bar.total === 0 ? (
-            <Rect key={bar.key} x={0} y={bar.y + layout.barOffset} width={width} height={thickness} rx={bar.outline.radius} fill={t.c.fill} />
-          ) : (
+          bar.total === 0 ? null : (
             <G key={bar.key} clipPath={`url(#${clip}${i})`}>
               {bar.parts.map((p) => (
                 <Rect

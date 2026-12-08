@@ -8,13 +8,14 @@
  * their words. The managers tap a cell to give its letter; everyone else reads it.
  */
 import { useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { RACI, type RaciLetter } from '@almodeer/domain';
-import { interpolate, matrixSentence } from '@almodeer/i18n';
-import { radius, space } from '@almodeer/tokens';
+import { detailLine, interpolate, matrixSentence } from '@almodeer/i18n';
+import { space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
+import { personName } from '../plan/format';
 import { usePeople } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -55,6 +56,12 @@ interface Column {
   name: string;
   partyId: string;
 }
+
+/** The deliverables' column at its narrowest, a person's column at its widest, the gap between cells, and the room for a row's gap words. */
+const ROW_MIN = 160;
+const COL_MAX = 76;
+const CELL_GAP = 4;
+const GAP_WIDTH = 120;
 
 /** The letter picker for one cell: R, A, C, I or none. The managers' alone. */
 function LetterPicker({ row, person, current, onClose }: { row: MatrixRow; person: Column; current: RaciLetter | null; onClose: () => void }) {
@@ -137,15 +144,21 @@ function GapWords({ row }: { row: MatrixRow }) {
   );
 }
 
-/** The phone's drawing: a list by deliverable, the rows with a gap first; a manager opens a row to give its letters. */
+/**
+ * The phone's drawing: a list by deliverable, the rows with a gap first, as rows parted by hairlines
+ * inside the answer's card (a card is never set inside a card), each with its deliverable and one line
+ * of who answers for it, who does it and how many are consulted and informed. A manager opens a row to
+ * give its letters.
+ */
 function MatrixList({ rows, onOpen }: { rows: MatrixRow[]; onOpen?: (row: MatrixRow) => void }) {
   const t = useTheme();
   const w = { m: t.m, locale: t.locale };
   const mx = t.m.registerPages.matrix;
-  const join = (names: string[]) => names.join(t.locale === 'ar' ? '، ' : ', ');
+  // Each name kept whole and in its own direction, so an English name in an Arabic line never splits across lines.
+  const join = (names: string[]) => names.map((n) => personName(t.locale, n)).join(t.locale === 'ar' ? '، ' : ', ');
   return (
-    <View role="list" style={{ gap: space[2] }}>
-      {rows.map((r) => {
+    <View role="list">
+      {rows.map((r, i) => {
         const of = (l: RaciLetter) => r.letters.filter((x) => x.letter === l);
         const a = of('A').map((x) => personWord(w, x.person));
         const resp = of('R').map((x) => personWord(w, x.person));
@@ -157,35 +170,35 @@ function MatrixList({ rows, onOpen }: { rows: MatrixRow[]; onOpen?: (row: Matrix
         ].filter(Boolean);
         const said = [r.subject, r.gap ? (r.gap === 'none' ? mx.noAccountable : mx.twoAccountable) : null, ...lines].filter(Boolean).join('. ');
         return (
-          <Press
-            key={r.key}
-            role={onOpen ? 'button' : undefined}
-            aria-label={said}
-            accessible
-            disabled={!onOpen}
-            onPress={() => onOpen?.(r)}
-            style={({ hovered }) => ({
-              padding: space[3],
-              gap: 2,
-              minHeight: 44,
-              borderRadius: radius.s,
-              backgroundColor: hovered ? t.c.glassHover : t.c.fill,
-              borderWidth: r.gap ? 2 : 0,
-              borderColor: t.c.amber,
-            })}
-          >
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space[2] }}>
-              <Text variant="footnote" weight="600" autoDirection style={{ flex: 1 }}>
-                {r.subject}
+          <View key={r.key} role="listitem">
+            {i > 0 ? <View aria-hidden style={{ height: StyleSheet.hairlineWidth, backgroundColor: t.c.line }} /> : null}
+            <Press
+              role={onOpen ? 'button' : undefined}
+              aria-label={said}
+              accessible
+              disabled={!onOpen}
+              onPress={() => onOpen?.(r)}
+              style={({ hovered }) => ({
+                paddingVertical: space[2] + 2,
+                paddingStart: r.gap ? space[2] : 0,
+                gap: 2,
+                minHeight: 44,
+                backgroundColor: hovered ? t.c.glassHover : 'transparent',
+                borderStartWidth: r.gap ? 3 : 0,
+                borderStartColor: t.c.amber,
+              })}
+            >
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space[2] }}>
+                <Text variant="footnote" weight="600" autoDirection style={{ flex: 1 }}>
+                  {r.subject}
+                </Text>
+                <GapWords row={r} />
+              </View>
+              <Text variant="footnote" tone="muted">
+                {detailLine(t.locale, lines)}
               </Text>
-              <GapWords row={r} />
-            </View>
-            {lines.map((l) => (
-              <Text key={l} variant="footnote" tone="mutedOnFill" autoDirection>
-                {l}
-              </Text>
-            ))}
-          </Press>
+            </Press>
+          </View>
         );
       })}
     </View>
@@ -193,11 +206,11 @@ function MatrixList({ rows, onOpen }: { rows: MatrixRow[]; onOpen?: (row: Matrix
 }
 
 /** The grid: deliverables as rows, one party's people as columns; the accountable cell is outlined as well as lettered. */
-function MatrixGrid({ rows, columns, manages, onCell }: { rows: MatrixRow[]; columns: Column[]; manages: boolean; onCell: (row: MatrixRow, person: Column) => void }) {
+function MatrixGrid({ rows, columns, manages, colWidth, onCell }: { rows: MatrixRow[]; columns: Column[]; manages: boolean; colWidth: number; onCell: (row: MatrixRow, person: Column) => void }) {
   const t = useTheme();
   const mx = t.m.registerPages.matrix;
   const cell = t.touch ? 44 : 36;
-  const colWidth = 76;
+  const gapWidth = rows.some((r) => r.gap) ? GAP_WIDTH : 0;
   const short = (name: string) => {
     const [first, ...rest] = name.split(/\s+/);
     return rest.length ? `${first} ${rest[rest.length - 1]![0]}.` : (first ?? name);
@@ -212,12 +225,12 @@ function MatrixGrid({ rows, columns, manages, onCell }: { rows: MatrixRow[]; col
         </View>
         {columns.map((c) => (
           <View key={c.id} role="columnheader" aria-label={c.name} style={{ width: colWidth, alignItems: 'center' }}>
-            <Text variant="caption" weight="600" tone="muted" align="center" numberOfLines={2}>
+            <Text variant="caption" weight="600" tone="muted" align="center" numberOfLines={2} autoDirection>
               {short(c.name)}
             </Text>
           </View>
         ))}
-        <View style={{ width: 120 }} />
+        <View style={{ width: gapWidth }} />
       </View>
       {rows.map((r) => (
         <View
@@ -258,9 +271,11 @@ function MatrixGrid({ rows, columns, manages, onCell }: { rows: MatrixRow[]; col
               </View>
             );
           })}
-          <View style={{ width: 120, paddingStart: space[2] }}>
-            <GapWords row={r} />
-          </View>
+          {gapWidth > 0 ? (
+            <View style={{ width: gapWidth, paddingStart: space[2] }}>
+              <GapWords row={r} />
+            </View>
+          ) : null}
         </View>
       ))}
     </View>
@@ -282,6 +297,7 @@ export function ResponsibilitiesView() {
   const [draft, setDraft] = useState<string | null>(null);
   const [table, setTable] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [width, setWidth] = useState(0);
   if (letters.isPending || (manages && deliverables.isPending)) return <PageSkeleton rows={3} />;
   if (!letters.data) return <ErrorState message={p.loadError} onRetry={() => void letters.refetch()} />;
   const confirmed = letters.data.letters;
@@ -293,9 +309,17 @@ export function ResponsibilitiesView() {
   const parties = (people.data?.parties ?? []).filter((x) => x.people.length > 0);
   const chosen = party ?? parties[0]?.id ?? null;
   const allColumns: Column[] = parties.flatMap((x) => x.people.map((pe) => ({ id: pe.id, name: pe.name, partyId: x.id })));
-  // The whole grid when every person fits; otherwise one party at a time, with the switch above it.
-  const fits = t.layout === 'desktop' && allColumns.length <= 9;
+  // Columns are sized from the width the grid is given, at most 76 and never below a cell and its gap.
+  // The whole grid when every person fits on a desktop; otherwise one party at a time, with the switch
+  // above it; and the phone's drawing when even one party's people do not fit, so the grid never
+  // scrolls sideways (docs/design-system.md section 14.4).
+  const cell = t.touch ? 44 : 36;
+  const room = width - ROW_MIN - (rows.some((r) => r.gap) ? GAP_WIDTH : 0);
+  const colWidth = (n: number) => Math.min(COL_MAX, Math.floor(room / Math.max(1, n)));
+  const fitsAt = (n: number) => colWidth(n) >= cell + CELL_GAP;
+  const fits = t.layout === 'desktop' && fitsAt(allColumns.length);
   const columns = fits ? allColumns : allColumns.filter((c) => c.partyId === chosen);
+  const drawList = t.layout === 'phone' || (width > 0 && !fitsAt(columns.length));
   const drafts = letters.data.drafts.map((l) => ({ id: l.id, version: l.version, title: `${l.subject} · ${l.person.name}`, subtitle: t.m.plans.raci[l.letter].name, byDeputy: l.origin === 'deputy' }));
   const names = (r: MatrixRow, l: RaciLetter) => r.letters.filter((x) => x.letter === l).map((x) => personWord(w, x.person)).join(t.locale === 'ar' ? '، ' : ', ');
   const tableColumns: FullColumn<MatrixRow>[] = [
@@ -307,13 +331,15 @@ export function ResponsibilitiesView() {
   ];
   return (
     <>
-      <AnswerCard sentence={sentence} note={p.matrix.key} onTable={rows.length ? () => setTable(true) : undefined} onExport={() => setExporting(true)} testID="register-answer">
-        {rows.length === 0 ? null : t.layout === 'phone' ? (
-          <MatrixList rows={rows} onOpen={manages ? setRowOpen : undefined} />
-        ) : (
-          <View style={{ gap: space[3] }}>
-            {!fits && parties.length > 1 ? <Segmented label={p.matrix.party} value={chosen ?? ''} segments={parties.map((x) => ({ value: x.id, label: x.name }))} onChange={setParty} /> : null}
-            <MatrixGrid rows={rows} columns={columns} manages={manages} onCell={(row, person) => setPicking({ row, person })} />
+      <AnswerCard sentence={sentence} note={p.matrix.key} onTable={rows.length ? () => setTable(true) : undefined} onExport={rows.length ? () => setExporting(true) : undefined} testID="register-answer">
+        {rows.length === 0 ? null : (
+          <View style={{ gap: space[3] }} onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
+            {t.layout !== 'phone' && !fits && parties.length > 1 ? <Segmented label={p.matrix.party} value={chosen ?? ''} segments={parties.map((x) => ({ value: x.id, label: x.name }))} onChange={setParty} /> : null}
+            {drawList ? (
+              <MatrixList rows={rows} onOpen={manages ? setRowOpen : undefined} />
+            ) : width > 0 ? (
+              <MatrixGrid rows={rows} columns={columns} manages={manages} colWidth={colWidth(columns.length)} onCell={(row, person) => setPicking({ row, person })} />
+            ) : null}
           </View>
         )}
       </AnswerCard>

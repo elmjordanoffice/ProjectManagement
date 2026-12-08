@@ -167,8 +167,8 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
   await record.getByRole('button', { name: 'Record a client request', exact: true }).click();
   await expect(page.getByText('Recorded as CR1.')).toBeVisible();
 
-  // The request's page opens. Code sets the date to assess it by from clause 10.1: ten working days from 10 March 2027.
-  await expect(heading(page, 'CR1')).toBeVisible();
+  // The request's page opens, titled with the request. Code sets the date to assess it by from clause 10.1: ten working days from 10 March 2027.
+  await expect(heading(page, TRAINING)).toBeVisible();
   await expect(page.getByText('Being assessed').first()).toBeVisible();
   await expect(page.getByText(`24 March 2027 · Set by clause 10.1: ${isolate('Assess a requested change')}`).first()).toBeVisible();
   // Deputy's hand-written reading: a change, relying on clauses 2.3 and 2.4, labelled as a test answer.
@@ -198,7 +198,7 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
 
   // Layla decides the training request as a change, with a reason.
   await switchTo(page, 'layla', `/plan/scope/changes/${trainingId}`);
-  await expect(heading(page, 'CR1')).toBeVisible();
+  await expect(heading(page, TRAINING)).toBeVisible();
   await page.getByRole('button', { name: 'Decide', exact: true }).click();
   const decide = page.getByRole('dialog', { name: 'Decide: CR1' });
   await decide.getByRole('radio', { name: /^Treat it as a change/ }).click();
@@ -249,7 +249,7 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
   ] as const) {
     const row = byText.get(text)!;
     await page.goto(`/plan/scope/changes/${row.id}`);
-    await expect(heading(page, row.label)).toBeVisible();
+    await expect(heading(page, text)).toBeVisible();
     await expect(page.getByText(reading)).toBeVisible({ timeout: 60_000 });
     await page.getByRole('button', { name: 'Decide', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: `Decide: ${row.label}` });

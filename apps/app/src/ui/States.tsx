@@ -228,6 +228,7 @@ export function PageBack({ label, onPress, style }: { label: string; onPress: ()
 export function PageHeader({
   eyebrow,
   fact,
+  factUnder,
   title,
   subtitle,
   action,
@@ -242,6 +243,8 @@ export function PageHeader({
    * eyebrow; a phone shows it under the large title (docs/redesign.md section 4.4).
    */
   fact?: string;
+  /** The fact sits under the title at every size, in sentence case, where the page already has a back link that names its place. */
+  factUnder?: boolean;
   title: string;
   subtitle?: string;
   /** Other buttons in the corner, such as a document's Download. */
@@ -253,7 +256,8 @@ export function PageHeader({
 }) {
   const t = useTheme();
   const phone = t.layout === 'phone';
-  const top = fact ?? eyebrow;
+  const top = factUnder ? eyebrow : (fact ?? eyebrow);
+  const under = fact && (phone || factUnder);
   // A page's heading names it in the document title too, so a document, a brief or a plan opened
   // in two tabs is told apart there as well as on screen.
   usePageTitle(title);
@@ -273,7 +277,7 @@ export function PageHeader({
         <Text variant={phone ? 'largeTitle' : compact ? 'title1' : 'display'} level={1} display={!phone} autoDirection>
           {title}
         </Text>
-        {fact && phone ? (
+        {under ? (
           <Text variant="footnote" tone="muted" tabular>
             {fact}
           </Text>

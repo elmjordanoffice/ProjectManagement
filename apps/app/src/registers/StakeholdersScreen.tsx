@@ -11,11 +11,12 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import type { QuarterKey } from '@almodeer/charts';
-import { communicationSentence, formatDate, interpolate, nextMessageTitle, stakeholdersSentence } from '@almodeer/i18n';
+import { communicationSentence, detailLine, formatDate, interpolate, nextMessageTitle, stakeholdersSentence } from '@almodeer/i18n';
 import { usePeople } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, ErrorState, PageSkeleton } from '../ui';
+import { space } from '@almodeer/tokens';
+import { Button, ErrorState, PageSkeleton, Text } from '../ui';
 import { PlusIcon } from '../ui/icons';
 import { Lanes, StakeholderMap, type Lane, type MapPerson } from '../visuals';
 import { audienceOf, datedMessages, lessEngaged, messageLanes, stakeholderGroups, stakeholderName, unreachedParties } from './compute';
@@ -52,7 +53,7 @@ function RegisterView({ manages }: { manages: boolean }) {
   const rowOf = (x: StakeholderRow) => ({
     id: x.id,
     title: stakeholderName(x),
-    subtitle: [x.partyName, x.role, quarterOf(x)].filter(Boolean).join(' · '),
+    subtitle: detailLine(t.locale, [x.partyName, x.role, quarterOf(x)]),
     flag: manages && lessEngaged(x) ? s.lessEngagedMark : null,
   });
   const listed = (quarter ? g.placed.filter((x) => x.quarter === quarter) : g.placed).map(rowOf);
@@ -81,7 +82,7 @@ function RegisterView({ manages }: { manages: boolean }) {
   ];
   return (
     <>
-      <AnswerCard sentence={sentence} note={rows.length === 0 ? s.noRows : manages ? s.managersOnly : undefined} onTable={rows.length ? () => setTable(true) : undefined} onExport={() => setExporting(true)} testID="register-answer">
+      <AnswerCard sentence={sentence} note={rows.length === 0 ? s.noRows : manages ? s.managersOnly : undefined} onTable={rows.length ? () => setTable(true) : undefined} onExport={rows.length ? () => setExporting(true) : undefined} testID="register-answer">
         {people.length > 0 ? (
           <StakeholderMap people={people} title={sentence} summary={people.map((x) => interpolate(s.person, { name: x.name, quarter: s.quarters[x.quarter] })).join('; ')} onPersonPress={open} onQuarterPress={(q) => setQuarter(q)} />
         ) : null}
@@ -126,7 +127,9 @@ function CommunicationView({ manages }: { manages: boolean }) {
   const sentence = communicationSentence(w, { total: items.length, notices: known ? items.filter((i) => known[i.id]?.notice).length : null, unreached: readsAll ? unreachedParties(items, parties) : [] });
   const dated = known ? datedMessages(items, known) : [];
   const first = dated[0];
-  const title = known ? nextMessageTitle(w, first ? { what: first.item.what, audience: audienceOf(first.item), on: first.on } : null) : sentence;
+  const title = known ? nextMessageTitle(w, first ? { what: first.item.what, audience: audienceOf(first.item), on: first.on, kind: first.item.kind } : null) : sentence;
+  // Messages with no date (a daily stand-up, a notice on an event) are listed beside the lanes, so every audience shows.
+  const undated = known ? items.filter((i) => !known[i.id]?.nextOn) : [];
   const lanes: Lane[] = messageLanes(dated).map((l) => ({
     key: l.key,
     label: l.key || cp.noAudience,
@@ -140,7 +143,7 @@ function CommunicationView({ manages }: { manages: boolean }) {
   const rowOf = (i: Item) => ({
     id: i.id,
     title: i.what,
-    subtitle: [audienceOf(i) || cp.noAudience, i.frequency, i.owner ? personWord(w, i.owner) : null, nextOf(i) ? formatDate(t.locale, nextOf(i)!) : null].filter(Boolean).join(' · '),
+    subtitle: detailLine(t.locale, [audienceOf(i) || cp.noAudience, i.frequency, i.owner ? personWord(w, i.owner) : null, nextOf(i) ? formatDate(t.locale, nextOf(i)!) : null]),
     flag: known?.[i.id]?.notice ? cp.notice : null,
   });
   const ordered = [...items].sort((a, b) => (nextOf(a) ?? '9999').localeCompare(nextOf(b) ?? '9999'));
@@ -159,8 +162,18 @@ function CommunicationView({ manages }: { manages: boolean }) {
   ];
   return (
     <>
-      <AnswerCard sentence={title} note={known ? sentence : undefined} onTable={items.length ? () => setTable(true) : undefined} onExport={() => setExporting(true)} testID="register-answer">
+      <AnswerCard sentence={title} note={known ? sentence : undefined} onTable={items.length ? () => setTable(true) : undefined} onExport={items.length ? () => setExporting(true) : undefined} testID="register-answer">
         {lanes.length > 0 && known ? <Lanes lanes={lanes} today={dates.data!.today ?? ''} title={title} summary={sentence} onMarkPress={open} /> : null}
+        {undated.length > 0 ? (
+          <View style={{ gap: space[1], alignItems: 'flex-start' }}>
+            <Text variant="footnote" weight="600">
+              {cp.noDate}
+            </Text>
+            {undated.map((i) => (
+              <Button key={i.id} label={detailLine(t.locale, [i.what, audienceOf(i) || cp.noAudience, i.frequency])} variant="quiet" size="small" onPress={() => open(i.id)} />
+            ))}
+          </View>
+        ) : null}
       </AnswerCard>
       <RowsGroup label={p.names.communication} rows={ordered.map(rowOf)} onOpen={open} />
       {manages ? <RegisterGaps register="communication" /> : null}

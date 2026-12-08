@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { budgetAmount, budgetSentence, formatDate, formatPercent, interpolate, isolate, pluralise } from '@almodeer/i18n';
+import { budgetAmount, budgetSentence, detailLine, formatDate, formatPercent, interpolate, isolate, pluralise } from '@almodeer/i18n';
 import { minorToDecimal, toMinor } from '@almodeer/domain';
 import { space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
@@ -30,16 +30,16 @@ import {
   RadioGroup,
   Segmented,
   Sheet,
-  Table,
   Text,
   TextField,
   useToast,
-  type TableColumn,
 } from '../ui';
 import { DownloadSimpleIcon, FileArrowUpIcon, PlusIcon, WalletIcon } from '../ui/icons';
 import { BudgetBars, LineBars } from '../visuals';
 import { parseDay } from '../lib/dates';
 import { moneyErrorText, useBudget, useManagesProject, useRefreshMoney, type BudgetCost, type BudgetLine, type BudgetPage } from './data';
+import { AnswerCard } from '../registers/Page';
+import { FullTable, type FullColumn } from '../registers/FullTable';
 import { ExportSheet } from './ExportSheet';
 import { ImportSheet } from './ImportSheet';
 
@@ -132,83 +132,80 @@ function Lines({ page, onExport }: { page: BudgetPage; onExport: () => void }) {
   const planned = BigInt(page.plannedMinor);
   const spent = BigInt(page.spentMinor);
   const earned = BigInt(page.earnedMinor);
-  const columns: TableColumn<BudgetLine>[] = [
-    { key: 'name', label: b.columns.name, flex: 2, compare: (a, c) => a.name.localeCompare(c.name), cell: (l) => <Text variant="footnote" weight="600">{l.name}</Text> },
-    { key: 'category', label: b.columns.category, flex: 1, cell: (l) => <Text variant="footnote">{l.category ?? ''}</Text> },
-    { key: 'role', label: b.columns.role, flex: 1, cell: (l) => <Text variant="footnote">{l.role ?? ''}</Text> },
-    { key: 'budget', label: b.columns.budget, width: 150, compare: (a, c) => Number(BigInt(a.plannedMinor) - BigInt(c.plannedMinor)), cell: (l) => <Text variant="footnote" tabular>{money(l.plannedMinor)}</Text> },
-    { key: 'spent', label: b.columns.spent, width: 150, compare: (a, c) => Number(BigInt(a.spentMinor) - BigInt(c.spentMinor)), cell: (l) => <Text variant="footnote" tabular tone={BigInt(l.overMinor) > 0n ? 'danger' : 'primary'}>{money(l.spentMinor)}</Text> },
-    { key: 'left', label: b.columns.left, width: 150, cell: (l) => <Text variant="footnote" tabular>{money(BigInt(l.plannedMinor) - BigInt(l.spentMinor))}</Text> },
-    { key: 'earned', label: b.columns.earned, width: 150, cell: (l) => <Text variant="footnote" tabular>{money(l.earnedMinor)}</Text> },
-    { key: 'counts', label: b.columns.counts, flex: 2, cell: (l) => <Text variant="footnote">{l.countsRest ? b.countsRest : (l.taskName ?? '')}</Text> },
+  const over = (l: BudgetLine) => BigInt(l.overMinor) > 0n;
+  const columns: FullColumn<BudgetLine>[] = [
+    { key: 'name', label: b.columns.name, text: (l) => l.name },
+    { key: 'category', label: b.columns.category, text: (l) => l.category ?? '' },
+    { key: 'role', label: b.columns.role, text: (l) => l.role ?? '' },
+    { key: 'budget', label: b.columns.budget, text: (l) => money(l.plannedMinor), compare: (a, c) => Number(BigInt(a.plannedMinor) - BigInt(c.plannedMinor)), width: 150 },
+    { key: 'spent', label: b.columns.spent, text: (l) => money(l.spentMinor), compare: (a, c) => Number(BigInt(a.spentMinor) - BigInt(c.spentMinor)), late: over, width: 150 },
+    { key: 'left', label: b.columns.left, text: (l) => money(BigInt(l.plannedMinor) - BigInt(l.spentMinor)), width: 150 },
+    { key: 'earned', label: b.columns.earned, text: (l) => money(l.earnedMinor), width: 150 },
+    { key: 'counts', label: b.columns.counts, text: (l) => (l.countsRest ? b.countsRest : (l.taskName ?? '')) },
   ];
+  const linesTitle = page.overLines > 0 ? pluralise(t.locale, b.overLines, page.overLines) : b.noneOver;
   return (
     <View style={{ gap: space[6] }}>
-      <Card padding={t.layout === 'phone' ? space[4] : space[6]}>
-        <View style={{ gap: space[3] }}>
-          <Text variant="title2" level={2} testID="budget-sentence">
-            {sentence}
+      <AnswerCard sentence={sentence} sentenceTestID="budget-sentence" onTable={() => setTable(true)} onExport={onExport}>
+        {page.overLines > 0 ? (
+          <Text variant="body" tone="danger">
+            {pluralise(t.locale, b.overLines, page.overLines)}
           </Text>
-          {page.overLines > 0 ? (
-            <Text variant="body" tone="danger">
-              {pluralise(t.locale, b.overLines, page.overLines)}
-            </Text>
-          ) : null}
-          <BudgetBars
-            planned={planned}
-            spent={spent}
-            earned={earned}
-            title={b.visualTitle}
-            words={{
-              spent: interpolate(b.spentLabel, { amount: money(spent) }),
-              earned: interpolate(b.earnedLabel, { amount: money(earned) }),
-              budget: interpolate(b.budgetLabel, { amount: money(planned) }),
-              over: spent > planned ? interpolate(b.overBy, { amount: money(spent - planned) }) : null,
-              summary: sentence,
-            }}
-            onSpent={() => router.setParams({ view: 'costs' })}
-          />
-          <Text variant="footnote" tone="muted">
-            {b.workDoneRule}
-          </Text>
-        </View>
-      </Card>
-      <View style={{ gap: space[3] }}>
-        <Text variant="headline" level={2}>
-          {page.overLines > 0 ? pluralise(t.locale, b.overLines, page.overLines) : b.noneOver}
+        ) : null}
+        <BudgetBars
+          planned={planned}
+          spent={spent}
+          earned={earned}
+          title={b.visualTitle}
+          words={{
+            spent: interpolate(b.spentLabel, { amount: money(spent) }),
+            earned: interpolate(b.earnedLabel, { amount: money(earned) }),
+            budget: interpolate(b.budgetLabel, { amount: money(planned) }),
+            over: spent > planned ? interpolate(b.overBy, { amount: money(spent - planned) }) : null,
+            summary: sentence,
+          }}
+          onSpent={() => router.setParams({ view: 'costs' })}
+        />
+        <Text variant="footnote" tone="muted">
+          {b.workDoneRule}
         </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
-          <Button label={b.addLine} icon={PlusIcon} variant="secondary" onPress={() => setAdding(true)} />
-          <Button label={table ? b.plainList : b.fullTable} variant="quiet" onPress={() => setTable((v) => !v)} />
-          <Button label={t.m.money.exports.download} icon={DownloadSimpleIcon} variant="quiet" onPress={onExport} />
+      </AnswerCard>
+      <View style={{ gap: space[3] }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[3], flexWrap: 'wrap' }}>
+          <Text variant="headline" level={2} style={{ flexShrink: 1 }}>
+            {linesTitle}
+          </Text>
+          <Button label={b.addLine} icon={PlusIcon} size="small" onPress={() => setAdding(true)} />
         </View>
-        {table ? (
-          <Card padding={space[2]}>
-            <Table label={b.views.lines} columns={columns} groups={[{ key: 'lines', rows: page.lines }]} rowKey={(l) => l.id} onOpen={setOpen} />
-          </Card>
-        ) : (
-          <Card padding={t.layout === 'phone' ? space[4] : space[5]}>
-            <LineBars
-              title={`${page.overLines > 0 ? pluralise(t.locale, b.overLines, page.overLines) : b.noneOver} ${b.linesTitle}`}
-              onOpen={(id) => setOpen(page.lines.find((l) => l.id === id) ?? null)}
-              rows={page.lines.map((l) => {
-                const over = BigInt(l.overMinor) > 0n;
-                const params = { name: l.name, spent: money(l.spentMinor), budget: money(l.plannedMinor), earned: money(l.earnedMinor), over: money(l.overMinor) };
-                return {
-                  id: l.id,
-                  name: l.name,
-                  planned: BigInt(l.plannedMinor),
-                  spent: BigInt(l.spentMinor),
-                  earned: BigInt(l.earnedMinor),
-                  value: interpolate(b.ofBudget, { spent: params.spent, budget: params.budget }),
-                  over: over ? interpolate(b.over, { amount: params.over }) : null,
-                  more: interpolate(b.lineEarned, params),
-                };
-              })}
-            />
-          </Card>
-        )}
+        <Card padding={t.layout === 'phone' ? space[4] : space[5]}>
+          <LineBars
+            title={`${linesTitle} ${b.linesTitle}`}
+            onOpen={(id) => setOpen(page.lines.find((l) => l.id === id) ?? null)}
+            rows={page.lines.map((l) => {
+              const params = { name: l.name, spent: money(l.spentMinor), budget: money(l.plannedMinor), earned: money(l.earnedMinor), over: money(l.overMinor) };
+              return {
+                id: l.id,
+                name: l.name,
+                planned: BigInt(l.plannedMinor),
+                spent: BigInt(l.spentMinor),
+                earned: BigInt(l.earnedMinor),
+                value: interpolate(b.ofBudget, { spent: params.spent, budget: params.budget }),
+                over: over(l) ? interpolate(b.over, { amount: params.over }) : null,
+                more: interpolate(b.lineEarned, params),
+              };
+            })}
+          />
+        </Card>
       </View>
+      <FullTable
+        open={table}
+        onClose={() => setTable(false)}
+        title={interpolate(t.m.registerPages.fullTableOf, { name: b.views.lines })}
+        columns={columns}
+        rows={page.lines}
+        rowKey={(l) => l.id}
+        onRow={(l) => (setTable(false), setOpen(l))}
+      />
       <LineSheet open={adding} onClose={() => setAdding(false)} page={page} line={null} />
       {open ? <LineDetail page={page} line={open} onClose={() => setOpen(null)} /> : null}
     </View>
@@ -372,10 +369,10 @@ function Costs({ page, line, onExport }: { page: BudgetPage; line: string | null
   return (
     <View style={{ gap: space[6] }}>
       {/* The page's header already says costs are by line, never by person. */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space[2], flexWrap: 'wrap' }}>
-        {line ? <Button label={b.allLines} variant="quiet" onPress={() => router.setParams({ line: undefined })} /> : null}
-        <Button label={b.addCost} icon={PlusIcon} variant="secondary" onPress={() => setAdding(true)} />
-        <Button label={t.m.money.exports.download} icon={DownloadSimpleIcon} variant="quiet" onPress={onExport} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
+        <Button label={b.addCost} icon={PlusIcon} size="small" onPress={() => setAdding(true)} />
+        {page.costs.length > 0 ? <Button label={t.m.registerPages.export} icon={DownloadSimpleIcon} size="small" onPress={onExport} /> : null}
+        {line ? <Button label={b.allLines} variant="quiet" size="small" onPress={() => router.setParams({ line: undefined })} /> : null}
       </View>
       {page.imports.length > 0 ? (
         <Group title={b.imports}>
@@ -400,7 +397,9 @@ function Costs({ page, line, onExport }: { page: BudgetPage; line: string | null
             <GroupRow
               key={c.id}
               title={c.description}
-              subtitle={[names.get(c.lineId), formatDate(t.locale, c.incurredOn, 'medium'), source(c)].filter(Boolean).join(' · ')}
+              subtitle={detailLine(t.locale, [names.get(c.lineId), formatDate(t.locale, c.incurredOn, 'medium'), source(c)])}
+              // Beside the amount a phone's row is narrow, so the details wrap in full rather than being cut.
+              subtitleLines={t.layout === 'phone' ? 4 : 2}
               trailing={<Text variant="body" tabular tone={c.amountMinor.startsWith('-') ? 'muted' : 'primary'}>{money(c.amountMinor)}</Text>}
               description={money(c.amountMinor)}
               onPress={c.source === 'typed' ? () => setEditing(c) : undefined}

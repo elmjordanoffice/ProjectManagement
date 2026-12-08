@@ -44,6 +44,18 @@ test('Plan’s home says its sentence once, as the title of its timeline, for ea
   await setLanguage(page.request, 'en');
 });
 
+test('The Schedule opens on its own sentence, as the title of its timeline, with the note under it, above the grid', async ({ page }) => {
+  for (const who of ['layla', 'omar'] as const) {
+    await openAs(page, who, 'en', '/plan/schedule');
+    await expect(answer(page, 'track-card'), who).toHaveText('Go-live is planned for 22 August 2027, 9 days before its contract date.');
+    await expect(page.getByTestId('track-note'), who).toHaveText('These are the Schedule’s planned dates. With unfinished work moved after today, Go-live lands on 26 September 2027.');
+  }
+  await openAs(page, 'layla', 'ar', '/plan/schedule');
+  await expect.poll(() => said(answer(page, 'track-card'))).toBe('«Go-live» مخطط له في 22 أغسطس 2027، قبل موعده في العقد بـ9 أيام.');
+  await expect.poll(() => said(page.getByTestId('track-note'))).toBe('هذه تواريخ الجدول الزمني كما خُطّط لها. وبعد نقل العمل غير المنجز إلى ما بعد اليوم يحلّ «Go-live» في 26 سبتمبر 2027.');
+  await setLanguage(page.request, 'en');
+});
+
 test('Plan’s home gives those who read no Schedule the sentence they may read', async ({ page }) => {
   await openAs(page, 'salma', 'en', '/plan');
   await expect(heading(page, 'Plan')).toBeVisible();

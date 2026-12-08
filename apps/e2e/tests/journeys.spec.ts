@@ -667,7 +667,7 @@ test('on a phone, a deeper page has one back button, in the bar, keeps the facts
   // Charter and plans: how many are approved.
   await page.goto('/plan/plans');
   await expect(heading(page, 'Charter and plans')).toBeVisible();
-  await expect(page.getByText(/^\d+ of 7 approved$/)).toBeVisible();
+  await expect(page.getByTestId('plans-sentence')).toHaveText(/^\d+ of 7 plans approved(; \d+ changed since approval)?\.$/);
   // Team: the tag at a row's end is read with the row, once.
   await page.goto('/plan/team');
   await expect(heading(page, 'Team and roles')).toBeVisible();

@@ -17,6 +17,8 @@ export interface FullColumn<R> {
   text: (row: R) => string;
   compare?: (a: R, b: R) => number;
   width?: number;
+  /** A cell that is late or over its budget reads in red, beside its own words. */
+  late?: (row: R) => boolean;
 }
 
 export function FullTable<R>({
@@ -51,7 +53,7 @@ export function FullTable<R>({
     flex: c.width ? undefined : i === 1 ? 2 : 1,
     compare: c.compare ?? ((a, b) => c.text(a).localeCompare(c.text(b), t.locale)),
     cell: (row): ReactNode => (
-      <Text variant="footnote" autoDirection numberOfLines={4}>
+      <Text variant="footnote" autoDirection numberOfLines={4} tone={c.late?.(row) ? 'danger' : 'primary'}>
         {c.text(row)}
       </Text>
     ),

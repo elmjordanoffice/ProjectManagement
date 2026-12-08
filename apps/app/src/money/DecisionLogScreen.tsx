@@ -14,8 +14,8 @@ import { space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, ErrorState, PageHeader, PageSkeleton, Segmented } from '../ui';
-import { DownloadSimpleIcon, PlusIcon } from '../ui/icons';
+import { ErrorState, PageHeader, PageSkeleton, Segmented } from '../ui';
+import { PlusIcon } from '../ui/icons';
 import { moneyErrorText, useDecisionLog } from './data';
 import { DecisionsList, filtered } from './DecisionsList';
 import { ExportSheet } from './ExportSheet';
@@ -46,7 +46,6 @@ export function DecisionLogScreen({ offered }: { offered: readonly RegisterView[
       view="log"
       onView={(v) => router.push(viewHref('decisions', v, offered) as Href)}
       main={chrome.main(log.data.canManage)}
-      action={chrome.action}
     >
       <Segmented<PlanFilter>
         label={w.filterLabel}
@@ -54,7 +53,7 @@ export function DecisionLogScreen({ offered }: { offered: readonly RegisterView[
         onChange={(v) => router.setParams({ filter: v === 'all' ? undefined : v })}
         segments={PLAN_FILTERS.map((f) => ({ value: f, label: f === 'all' ? w.all : w.filters[f] }))}
       />
-      <DecisionsList log={log.data} shown={filtered(log.data, filter)} space="plan" emptyText={filter === 'all' ? w.none : w.noneInView[filter]} />
+      <DecisionsList log={log.data} shown={filtered(log.data, filter)} space="plan" emptyText={filter === 'all' ? w.none : w.noneInView[filter]} onExport={chrome.openExport} />
       {chrome.sheets}
     </RegisterShell>
   );
@@ -73,7 +72,7 @@ export function RunDecisionsScreen() {
   if (!log.data.canManage && log.data.decisions.length === 0) return <Redirect href={'/run' as Href} />;
   return (
     <View>
-      <PageHeader compact title={w.runTitle} main={chrome.main(log.data.canManage)} action={chrome.action} />
+      <PageHeader compact title={w.runTitle} main={chrome.main(log.data.canManage)} />
       <View style={{ marginBottom: space[5] }}>
         <Segmented<RunView>
           label={w.runTitle}
@@ -86,13 +85,13 @@ export function RunDecisionsScreen() {
           ]}
         />
       </View>
-      <DecisionsList log={log.data} shown={filtered(log.data, view)} space="run" emptyText={w.noneInView[view]} />
+      <DecisionsList log={log.data} shown={filtered(log.data, view)} space="run" emptyText={w.noneInView[view]} onExport={chrome.openExport} />
       {chrome.sheets}
     </View>
   );
 }
 
-/** The page's main action, recording a decision, for the managers; and its export. */
+/** The page's main action, recording a decision, for the managers; and its export, opened from the pills under the date line. */
 function useChrome(where: 'plan' | 'run') {
   const t = useTheme();
   const client = useTRPCClient();
@@ -102,7 +101,7 @@ function useChrome(where: 'plan' | 'run') {
   const w = t.m.money.decisions;
   return {
     main: (canManage: boolean) => (canManage ? { label: w.record, icon: PlusIcon, onPress: () => setRecording(true) } : undefined),
-    action: <Button label={t.m.money.exports.download} icon={DownloadSimpleIcon} variant="quiet" onPress={() => setExporting(true)} />,
+    openExport: () => setExporting(true),
     sheets: (
       <>
         <RecordDecisionSheet open={recording} onClose={() => setRecording(false)} space={where} />

@@ -67,9 +67,12 @@ export function GroupRow({
   description,
   titleLang,
   subtitleAuto,
+  subtitleLines = 2,
 }: {
   title: string;
   subtitle?: string | null;
+  /** How many lines the secondary line may wrap onto before it is cut; a line of details that must be read whole takes more. */
+  subtitleLines?: number;
   /** The secondary line is people's own words (a quote, a title, names): it runs in its own direction (Text's autoDirection). */
   subtitleAuto?: boolean;
   leading?: ReactNode;
@@ -95,7 +98,7 @@ export function GroupRow({
           {title}
         </Text>
         {subtitle ? (
-          <Text variant="footnote" tone="muted" numberOfLines={2} autoDirection={subtitleAuto} aria-hidden style={secondary}>
+          <Text variant="footnote" tone="muted" numberOfLines={subtitleLines} autoDirection={subtitleAuto} aria-hidden style={secondary}>
             {subtitle}
           </Text>
         ) : null}

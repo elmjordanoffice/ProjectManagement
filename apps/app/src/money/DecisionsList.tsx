@@ -8,16 +8,17 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
-import { decisionSentence, formatDate } from '@almodeer/i18n';
+import { decisionSentence, formatDate, interpolate, pluralise } from '@almodeer/i18n';
 import { decisionCounts, decisionMarks, inDecisionFilter, type DecisionFilter } from '@almodeer/domain';
-import { pluralise } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
+import { AnswerCard } from '../registers/Page';
+import { FullTable, type FullColumn } from '../registers/FullTable';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, EmptyState, Group, GroupRow, Status, Table, Text, type TableColumn } from '../ui';
+import { EmptyState, Group, GroupRow, Status } from '../ui';
 import { ScalesIcon } from '../ui/icons';
 import { DateLine } from '../visuals';
 import type { DecisionItem, DecisionLog } from './data';
-import { decisionLine, markLabel, optionLabel, questionOf } from './decisionWords';
+import { decisionLine, markLabel, markShort, optionLabel, questionOf } from './decisionWords';
 
 export type DecisionsSpace = 'plan' | 'run';
 
@@ -27,73 +28,67 @@ export function decisionHref(space: DecisionsSpace, d: Pick<DecisionItem, 'id' |
   return `/${space}/decisions/${d.id}` as Href;
 }
 
-export function DecisionsList({ log, shown, space: where, emptyText }: { log: DecisionLog; shown: readonly DecisionItem[]; space: DecisionsSpace; emptyText: string }) {
+export function DecisionsList({ log, shown, space: where, emptyText, onExport }: { log: DecisionLog; shown: readonly DecisionItem[]; space: DecisionsSpace; emptyText: string; onExport: () => void }) {
   const t = useTheme();
   const router = useRouter();
   const w = t.m.money.decisions;
   const [table, setTable] = useState(false);
   const all = log.decisions;
   const sentence = decisionSentence(t.locale, decisionCounts(all, log.today), all.length);
-  const marks = decisionMarks(shown, log.today);
+  // The line draws every date the sentence counts, whichever view lists the decisions beneath it.
+  const marks = decisionMarks(all, log.today);
   const byId = new Map(all.map((d) => [d.id, d]));
   const day = (iso: string | null) => (iso ? formatDate(t.locale, iso, 'medium') : '');
-  const columns: TableColumn<DecisionItem>[] = [
-    { key: 'question', label: w.columns.question, flex: 3, cell: (d) => <Text variant="footnote" weight="600" autoDirection>{questionOf(t.locale, d)}</Text> },
-    { key: 'kind', label: w.columns.kind, width: 110, cell: (d) => <Text variant="footnote">{w.kinds[d.kind]}</Text> },
-    { key: 'raised', label: w.columns.raisedOn, width: 110, compare: (a, b) => a.raisedOn.localeCompare(b.raisedOn), cell: (d) => <Text variant="footnote" tabular>{day(d.raisedOn)}</Text> },
-    { key: 'decideBy', label: w.columns.decideBy, width: 110, compare: (a, b) => (a.decideBy ?? '').localeCompare(b.decideBy ?? ''), cell: (d) => <Text variant="footnote" tabular tone={d.late ? 'danger' : 'primary'}>{day(d.decideBy)}</Text> },
-    { key: 'status', label: w.columns.status, width: 100, cell: (d) => <Text variant="footnote">{w.statuses[d.status]}</Text> },
-    { key: 'chosen', label: w.columns.chosen, flex: 2, cell: (d) => <Text variant="footnote">{d.chosen ? optionLabel(t.locale, d.chosen) : ''}</Text> },
-    { key: 'reason', label: w.columns.reason, flex: 2, cell: (d) => <Text variant="footnote" autoDirection>{d.reason ?? ''}</Text> },
-    { key: 'decided', label: w.columns.decided, width: 150, cell: (d) => <Text variant="footnote">{d.decidedOn ? `${d.decidedBy ?? ''} · ${day(d.decidedOn)}` : ''}</Text> },
-    { key: 'lookBack', label: w.columns.lookBack, width: 110, cell: (d) => <Text variant="footnote" tabular>{day(d.lookBackOn)}</Text> },
-    { key: 'outcome', label: w.columns.outcome, flex: 2, cell: (d) => <Text variant="footnote">{d.outcome ? `${w.outcomes[d.outcome]}${d.outcomeNote ? ` · ${d.outcomeNote}` : ''}` : ''}</Text> },
+  const columns: FullColumn<DecisionItem>[] = [
+    { key: 'question', label: w.columns.question, text: (d) => questionOf(t.locale, d) },
+    { key: 'kind', label: w.columns.kind, text: (d) => w.kinds[d.kind], width: 110 },
+    { key: 'raised', label: w.columns.raisedOn, text: (d) => day(d.raisedOn), compare: (a, b) => a.raisedOn.localeCompare(b.raisedOn), width: 110 },
+    { key: 'decideBy', label: w.columns.decideBy, text: (d) => day(d.decideBy), compare: (a, b) => (a.decideBy ?? '').localeCompare(b.decideBy ?? ''), width: 110, late: (d) => d.late },
+    { key: 'status', label: w.columns.status, text: (d) => w.statuses[d.status], width: 100 },
+    { key: 'chosen', label: w.columns.chosen, text: (d) => (d.chosen ? optionLabel(t.locale, d.chosen) : '') },
+    { key: 'reason', label: w.columns.reason, text: (d) => d.reason ?? '' },
+    { key: 'decided', label: w.columns.decided, text: (d) => (d.decidedOn ? `${d.decidedBy ?? ''} · ${day(d.decidedOn)}` : ''), width: 150 },
+    { key: 'lookBack', label: w.columns.lookBack, text: (d) => day(d.lookBackOn), width: 110 },
+    { key: 'outcome', label: w.columns.outcome, text: (d) => (d.outcome ? `${w.outcomes[d.outcome]}${d.outcomeNote ? ` · ${d.outcomeNote}` : ''}` : '') },
   ];
   return (
-    <View style={{ gap: space[6] }}>
-      <Card padding={t.layout === 'phone' ? space[4] : space[6]}>
-        <View style={{ gap: space[3] }}>
-          <Text variant="title2" level={2} testID="decisions-sentence">
-            {sentence}
-          </Text>
-          {all.length > 0 ? (
-            <DateLine
-              today={log.today}
-              title={sentence}
-              summary={pluralise(t.locale, w.lineSummary, marks.length)}
-              marks={marks.map((m) => ({ id: m.id, on: m.on, filled: m.decided, late: m.late, label: markLabel(t.m, t.locale, byId.get(m.id)!) }))}
-              onOpen={(id) => router.push(decisionHref(where, byId.get(id)!))}
-            />
-          ) : null}
-        </View>
-      </Card>
+    <View style={{ gap: space[4] }}>
+      <AnswerCard sentence={sentence} sentenceTestID="decisions-sentence" onTable={shown.length > 0 ? () => setTable(true) : undefined} onExport={all.length > 0 ? onExport : undefined}>
+        {all.length > 0 ? (
+          <DateLine
+            today={log.today}
+            title={sentence}
+            summary={pluralise(t.locale, w.lineSummary, marks.length)}
+            marks={marks.map((m) => ({ id: m.id, on: m.on, filled: m.decided, late: m.late, label: markLabel(t.m, t.locale, byId.get(m.id)!), short: markShort(t.locale, byId.get(m.id)!) }))}
+            onOpen={(id) => router.push(decisionHref(where, byId.get(id)!))}
+          />
+        ) : null}
+      </AnswerCard>
       {shown.length === 0 ? (
         <EmptyState icon={ScalesIcon} title={emptyText} body={w.deputyNever} />
       ) : (
-        <View style={{ gap: space[3] }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-            <Button label={table ? w.plainList : w.fullTable} variant="quiet" onPress={() => setTable((v) => !v)} />
-          </View>
-          {table ? (
-            <Card padding={space[2]}>
-              <Table label={w.logTitle} columns={columns} groups={[{ key: 'all', rows: [...shown] }]} rowKey={(d) => d.id} onOpen={(d) => router.push(decisionHref(where, d))} />
-            </Card>
-          ) : (
-            <Group label={w.logTitle}>
-              {shown.map((d) => (
-                <GroupRow
-                  key={d.id}
-                  title={questionOf(t.locale, d)}
-                  subtitle={decisionLine(t.m, t.locale, d)}
-                  trailing={d.late ? <Status tone="red" label={w.late} /> : d.toLookBack ? <Status tone="ink" label={w.filters.lookback} /> : undefined}
-                  description={d.late ? w.late : d.toLookBack ? w.filters.lookback : undefined}
-                  href={decisionHref(where, d) as string}
-                />
-              ))}
-            </Group>
-          )}
-        </View>
+        <Group label={w.logTitle}>
+          {shown.map((d) => (
+            <GroupRow
+              key={d.id}
+              title={questionOf(t.locale, d)}
+              subtitle={decisionLine(t.m, t.locale, d)}
+              trailing={d.late ? <Status tone="red" label={w.late} /> : d.toLookBack ? <Status tone="ink" label={w.filters.lookback} /> : undefined}
+              description={d.late ? w.late : d.toLookBack ? w.filters.lookback : undefined}
+              href={decisionHref(where, d) as string}
+            />
+          ))}
+        </Group>
       )}
+      <FullTable
+        open={table}
+        onClose={() => setTable(false)}
+        title={interpolate(t.m.registerPages.fullTableOf, { name: w.logTitle })}
+        columns={columns}
+        rows={[...shown]}
+        rowKey={(d) => d.id}
+        onRow={(d) => (setTable(false), router.push(decisionHref(where, d)))}
+      />
     </View>
   );
 }

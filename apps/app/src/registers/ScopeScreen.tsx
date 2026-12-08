@@ -12,7 +12,7 @@ import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { QUALITY_STATUSES, type QualityStatus } from '@almodeer/domain';
-import { benefitsSentence, checksSentence, deliverablesSentence, formatDate, interpolate } from '@almodeer/i18n';
+import { benefitsSentence, checksSentence, deliverablesSentence, detailLine, formatDate, interpolate } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
 import { parseDay } from '../lib/dates';
@@ -161,7 +161,7 @@ function DeliverableSheet({ steps, onClose }: { steps: DeliverableSteps; onClose
         ) : (
           <Group label={t.m.registerPages.columns.checks}>
             {steps.checks.map((c) => (
-              <GroupRow key={c.id} title={c.check} subtitle={[d.checkStatuses[c.status], c.checkedOn ? formatDate(t.locale, c.checkedOn) : null, c.evidenceNote].filter(Boolean).join(' · ')} onPress={() => setRecording(c)} />
+              <GroupRow key={c.id} title={c.check} subtitle={detailLine(t.locale, [d.checkStatuses[c.status], c.checkedOn ? formatDate(t.locale, c.checkedOn) : null, c.evidenceNote])} onPress={() => setRecording(c)} />
             ))}
           </Group>
         )}
@@ -202,7 +202,7 @@ function DeliverablesView({ manages, adding, onAdded }: { manages: boolean; addi
   ];
   return (
     <>
-      <AnswerCard sentence={sentence} onTable={manages && steps.length ? () => setTable(true) : undefined} onExport={() => setExporting(true)} testID="register-answer">
+      <AnswerCard sentence={sentence} onTable={manages && steps.length ? () => setTable(true) : undefined} onExport={all.length || steps.length ? () => setExporting(true) : undefined} testID="register-answer">
         {manages && steps.length > 0 ? (
           <StepTracks
             tracks={steps.map((s) => ({ key: s.key, label: s.label, done: STEPS.map((k) => s.done[k]) }))}
@@ -223,9 +223,10 @@ function DeliverablesView({ manages, adding, onAdded }: { manages: boolean; addi
           rows={steps.map((s) => ({
             id: s.key,
             title: s.label,
-            subtitle: [s.checks.length ? interpolate(d.checksOf, { passed: String(s.passed), total: String(s.checks.length) }) : d.noChecks, s.done.accepted ? d.steps.accepted : s.done.delivered ? d.steps.delivered : null]
-              .filter(Boolean)
-              .join(' · '),
+            subtitle: detailLine(t.locale, [
+              s.checks.length ? interpolate(d.checksOf, { passed: String(s.passed), total: String(s.checks.length) }) : d.noChecks,
+              s.done.accepted ? d.steps.accepted : s.done.delivered ? d.steps.delivered : null,
+            ]),
           }))}
           onOpen={setOpen}
         />
@@ -233,7 +234,7 @@ function DeliverablesView({ manages, adding, onAdded }: { manages: boolean; addi
         checksBySubject(all).map((g) => (
           <Group key={g.key} title={g.subject} label={g.subject}>
             {g.checks.map((c) => (
-              <GroupRow key={c.id} title={c.check} subtitle={[d.checkStatuses[c.status], c.checkedOn ? formatDate(t.locale, c.checkedOn) : null].filter(Boolean).join(' · ')} />
+              <GroupRow key={c.id} title={c.check} subtitle={detailLine(t.locale, [d.checkStatuses[c.status], c.checkedOn ? formatDate(t.locale, c.checkedOn) : null])} />
             ))}
           </Group>
         ))
@@ -287,10 +288,11 @@ function BenefitsView({ manages }: { manages: boolean }) {
   ];
   return (
     <>
-      <AnswerCard sentence={sentence} note={benefits.length ? undefined : p.benefits.emptyHow} onTable={benefits.length ? () => setTable(true) : undefined} onExport={() => setExporting(true)} testID="register-answer">
+      <AnswerCard sentence={sentence} note={benefits.length ? undefined : p.benefits.emptyHow} onTable={benefits.length ? () => setTable(true) : undefined} onExport={benefits.length ? () => setExporting(true) : undefined} testID="register-answer">
         {benefits.length > 0 ? <BenefitLinks benefits={nodes} deliverables={deliverables.map((d) => ({ key: d, label: d }))} title={sentence} summary={title} onBenefitPress={open} /> : null}
       </AnswerCard>
-      <RowsGroup label={p.names.benefits} rows={benefits.map((e) => ({ id: e.id, title: e.title, subtitle: entryLine(w, e) }))} onOpen={open} />
+      {/* On a phone the visual is itself the list, each benefit with what it rests on, so it is not listed twice. */}
+      {t.layout === 'phone' ? null : <RowsGroup label={p.names.benefits} rows={benefits.map((e) => ({ id: e.id, title: e.title, subtitle: entryLine(w, e) }))} onOpen={open} />}
       {manages ? <RegisterGaps register="benefits" /> : null}
       {manages ? <DraftsGroup table="register_entry" drafts={entries.data.drafts.map((d) => ({ id: d.id, version: d.version, title: d.title, subtitle: null, byDeputy: d.origin === 'deputy' }))} onOpen={open} /> : null}
       <FullTable open={table} onClose={() => setTable(false)} title={interpolate(p.fullTableOf, { name: p.names.benefits })} columns={columns} rows={benefits} rowKey={(e) => e.id} onRow={(e) => (setTable(false), open(e.id))} />

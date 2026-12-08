@@ -531,7 +531,7 @@ function communicationLayout(data: Extract<RegisterData, { kind: 'communication'
   const sentence = communicationSentence(w, { total: items.length, notices, unreached });
   const dated = items.filter((i) => nextOn(i) !== null).sort((a, b) => nextOn(a)!.localeCompare(nextOn(b)!));
   const first = dated[0];
-  const title = nextMessageTitle(w, first ? { what: first.what, audience: audience(first), on: nextOn(first)! } : null);
+  const title = nextMessageTitle(w, first ? { what: first.what, audience: audience(first), on: nextOn(first)!, kind: first.kind } : null);
   const lanes = [...new Set(dated.map(audience))].map((a) => ({ key: a, label: a, marks: dated.filter((i) => audience(i) === a).map((i) => ({ id: i.id, on: nextOn(i)! })) }));
   return {
     sentence,

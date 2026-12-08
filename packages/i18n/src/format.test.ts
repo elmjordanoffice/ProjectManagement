@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { direction, formatAmountMinor, formatDate, formatMoney, formatMoneyMinor, interpolate, isolate, pluralise } from './format';
+import { detailLine, direction, formatAmountMinor, formatDate, formatMoney, formatMoneyMinor, interpolate, isolate, pluralise, splitIsolates, textDirection } from './format';
 import { budgetAmount, budgetSentence, changeSentence, codeOptionText, decisionQuestion, decisionSentence } from './moneyWords';
 
 describe('formatting', () => {
@@ -103,7 +103,36 @@ describe('the money sentences', () => {
     ];
     expect(changeSentence('en', parts)).toBe('3 client requests: 1 in scope, 1 waiting for the client, 1 change signed.');
     expect(changeSentence('ar', parts)).toBe('3 طلبات من العميل، منها طلب واحد ضمن النطاق، وطلب واحد بانتظار ردّ العميل، وتغيير واحد موقّع.');
-    expect(changeSentence('en', [{ status: 'assessing', count: 1 }])).toBe('1 client request: 1 being assessed.');
+    expect(changeSentence('en', [{ status: 'assessing', count: 1 }])).toBe('1 client request, being assessed.');
+    expect(changeSentence('ar', [{ status: 'assessing', count: 1 }])).toBe('طلب واحد من العميل، وهو قيد التقييم.');
     expect(changeSentence('en', [])).toBe('No client request recorded.');
+  });
+
+  it('keeps each part of an Arabic line of details whole and in its place when one part is English', () => {
+    const date = formatDate('ar', '2027-02-28');
+    const line = detailLine('ar', ['Design', date, 'أدخله Hana Aziz']);
+    // Every part is isolated, so the 28 of the date never joins "Design" and the date is read in one piece.
+    expect(line).toBe(`\u2068Design\u2069 · \u2068${date}\u2069 · \u2068أدخله Hana Aziz\u2069`);
+    // The line itself runs in the interface's direction, whatever its first word.
+    expect(textDirection(line, 'rtl')).toBe('rtl');
+    expect(textDirection(['Design', date, 'أدخله Hana Aziz'].join(' · '), 'rtl')).toBe('ltr');
+    // A part already isolated is not marked twice, and empty parts are left out.
+    expect(detailLine('ar', [isolate('Bayan Hosting'), null, 'Account manager', ''])).toBe('\u2068Bayan Hosting\u2069 · \u2068Account manager\u2069');
+    // A line in one direction only is joined as it is.
+    expect(detailLine('en', ['Design', '28 Feb 2027', 'Entered by Hana Aziz'])).toBe('Design · 28 Feb 2027 · Entered by Hana Aziz');
+    expect(detailLine('ar', [date, 'لا مسؤول'])).toBe(`${date} · لا مسؤول`);
+  });
+
+  it('splits a line into its own words and its isolated parts', () => {
+    const line = `تنتظر «${isolate('Set up hypercare')}» و«${isolate('Go-live')}»`;
+    expect(splitIsolates(line)).toEqual([
+      { text: 'تنتظر «', isolated: false },
+      { text: isolate('Set up hypercare'), isolated: true },
+      { text: '» و«', isolated: false },
+      { text: isolate('Go-live'), isolated: true },
+      { text: '»', isolated: false },
+    ]);
+    expect(splitIsolates('Design')).toEqual([{ text: 'Design', isolated: false }]);
+    expect(splitIsolates('').length).toBe(0);
   });
 });

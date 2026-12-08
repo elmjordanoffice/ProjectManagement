@@ -77,3 +77,30 @@ export function groupLine(m: Messages, locale: Locale, g: { check: AnyGapCheck; 
   const late = g.items.filter((i) => i.variant === 'late').length;
   return pluralise(locale, message, g.items.length, { late: formatNumber(locale, late) });
 }
+
+/** What each group lists, so its button names it: "Show the 5 deliverables". */
+const LISTS: Record<GroupKey, keyof Messages['gapChecks']['showItems']> = {
+  no_accountable: 'deliverables',
+  two_accountable: 'deliverables',
+  risk_without_owner: 'risks',
+  assumption_unconfirmed: 'assumptions',
+  risk_without_response: 'risks',
+  entry_without_owner_issue: 'issues',
+  entry_without_owner_dependency: 'dependencies',
+  entry_without_date_risk: 'risks',
+  entry_without_date_dependency: 'dependencies',
+  deliverable_without_criteria: 'deliverables',
+  accepted_with_open_checks: 'deliverables',
+  party_not_reached: 'parties',
+  benefit_incomplete: 'benefits',
+  line_over_budget: 'lines',
+  risk_review_due: 'risks',
+  issue_review_due: 'issues',
+  dependency_overdue: 'dependencies',
+};
+
+/** The button that lists a group's findings, by the word for what they are about. */
+export function showLine(m: Messages, locale: Locale, g: { check: AnyGapCheck; variant: string | null; items: readonly unknown[] }): string {
+  return pluralise(locale, m.gapChecks.showItems[LISTS[groupKey(g)]], g.items.length);
+}
+

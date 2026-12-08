@@ -64,6 +64,8 @@ export function changeSentence(locale: Locale, parts: readonly { status: ChangeS
   const c = messages(locale).money.changes;
   const total = parts.reduce((a, p) => a + p.count, 0);
   if (total === 0) return c.none;
+  // One request has one status, said once: "1 client request, being assessed."
+  if (total === 1) return c.single[parts.find((p) => p.count > 0)!.status];
   const words = parts.map((p) => pluralise(locale, c.parts[p.status], p.count));
   const joined = words.length > 1 ? `${words.slice(0, -1).join(c.listJoin)}${c.listLast}${words.at(-1)}` : words[0]!;
   return pluralise(locale, c.sentence, total, { parts: joined });

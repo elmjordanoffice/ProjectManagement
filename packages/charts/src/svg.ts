@@ -108,10 +108,8 @@ export function partsBarsSvg(o: { bars: readonly (BarInput & { label: string })[
   layout.bars.forEach((bar, i) => {
     parts.push(text(o.dir === 'rtl' ? o.width : 0, bar.y, o.bars[i]!.label, { size: FOOTNOTE, fill: c.ink, anchor: o.dir === 'rtl' ? 'end' : 'start' }));
     const y = bar.y + layout.barOffset;
-    if (bar.total === 0) {
-      parts.push(`<rect x="0" y="${y}" width="${o.width}" height="${layout.thickness}" rx="${bar.outline.radius}" fill="${c.fill}"/>`);
-      return;
-    }
+    // A subject with nothing in it draws no bar, as in the app: its words say "0".
+    if (bar.total === 0) return;
     const clip = `pb${i}`;
     parts.push(`<clipPath id="${clip}"><rect x="${bar.outline.x}" y="${y}" width="${bar.outline.width}" height="${layout.thickness}" rx="${bar.outline.radius}"/></clipPath>`);
     parts.push(`<g clip-path="url(#${clip})">${bar.parts.map((p) => `<rect x="${p.x}" y="${y}" width="${p.width}" height="${layout.thickness}" fill="${colour(c, p.role)}"/>`).join('')}</g>`);
@@ -215,14 +213,12 @@ export function stakeholderMapSvg(o: {
 export function stepTracksSvg(o: { tracks: readonly (StepTrackInput & { label: string })[]; steps: readonly string[]; width: number; title: string; dir: Dir; c?: ColorRoles }): SvgVisual {
   const c = o.c ?? light;
   const nameWidth = Math.min(o.width * 0.4, Math.max(80, ...o.tracks.map((t) => estimateTextWidth(t.label, FOOTNOTE) + 12)));
-  const layout = layoutStepTracks({ tracks: o.tracks, width: o.width, steps: o.steps.length, stacked: false, nameWidth, label: LINE, row: 36, dir: o.dir });
+  // The first and last steps sit half a step's name inside the plot, so every name is centred on its own step.
+  const inset = Math.max(...o.steps.map((s) => estimateTextWidth(s, CAPTION) / 2)) + 4;
+  const layout = layoutStepTracks({ tracks: o.tracks, width: o.width, steps: o.steps.length, stacked: false, nameWidth, label: LINE, row: 36, dir: o.dir, inset });
   const top = LINE + MARK.labelGap;
   const parts: string[] = [];
-  // Each step's name centred over its column, and kept inside the drawing at either end.
-  layout.columns.forEach((x, i) => {
-    const half = estimateTextWidth(o.steps[i] ?? '', CAPTION) / 2;
-    parts.push(text(Math.min(Math.max(x, half), o.width - half), 0, o.steps[i] ?? '', { anchor: 'middle' }));
-  });
+  layout.columns.forEach((x, i) => parts.push(text(x, 0, o.steps[i] ?? '', { anchor: 'middle' })));
   layout.tracks.forEach((t, i) => {
     const y = top + t.y;
     parts.push(text(o.dir === 'rtl' ? o.width : 0, y + layout.row / 2 - FOOTNOTE / 2 - 2, o.tracks[i]!.label, { size: FOOTNOTE, fill: c.ink, anchor: o.dir === 'rtl' ? 'end' : 'start' }));

@@ -102,6 +102,8 @@ export function partsBarSvg<K extends string>(layout: PartsBarLayout<K>, words: 
   const parts: string[] = [];
   for (const p of layout.parts) {
     parts.push(rect(p.x, top, p.width, layout.thickness, roleHex(p.role)));
+    // A part not settled yet is `fill`, edged in ink-muted so it shows as a part, as the app draws it.
+    if (p.role === 'fill') parts.push(`<rect x="${p.x + 0.5}" y="${top + 0.5}" width="${Math.max(0, p.width - 1)}" height="${layout.thickness - 1}" fill="none" stroke="${light.inkMuted}" stroke-width="1"/>`);
     const startX = dir === 'rtl' ? p.x + p.width : p.x;
     parts.push(label(words[p.key], startX, top - 6, dir, { size: 10 }));
   }

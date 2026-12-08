@@ -4,6 +4,7 @@ import { interpolate } from '@almodeer/i18n';
 import { CHROME_MAX_FONT_SCALE, radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Badge, Description, PressLink, Text, domProps, isWeb, type PressRef } from '../ui';
+import { useScrollFade } from '../ui/scrollFade';
 import { useNavBadges, type NavBadge } from './badges';
 import { currentness } from './navOrder';
 import { useCurrentPlace, useNav, type PageItem, type SpaceItem } from './nav';
@@ -68,14 +69,16 @@ function Row({ current, inset, style }: RowProps & { current: SpaceItem }) {
   const place = useCurrentPlace();
   const badges = useNavBadges();
   const marker = useNavMarker(place.section);
+  // An edge where pills are hidden fades out, so a pill cut by the rail or the window reads as more to come, not as a broken label.
+  const fade = useScrollFade({ horizontal: true, rtl: t.dir === 'rtl' });
   return (
     <View
       role="navigation"
       aria-label={interpolate(t.m.nav.pagesIn, { space: current.label(t.m) })}
       style={style}
     >
-      {/* When the pills do not fit, the row scrolls sideways and the last pill is cut by the screen's edge, which shows there is more. */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+      {/* When the pills do not fit, the row scrolls sideways, and the ends that hide pills fade out. */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} {...fade.props} style={fade.style}>
         {/* The inset is on the list itself, so the browser counts the end's inset in how far the row scrolls. */}
         <View
           role="list"

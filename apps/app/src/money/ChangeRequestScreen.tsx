@@ -12,7 +12,7 @@ import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
-import { formatDate, interpolate, isolate, type Locale } from '@almodeer/i18n';
+import { detailLine, formatDate, interpolate, isolate, type Locale } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { WORKING_POLL_MS } from '../commitments/data';
 import { enteredDay, parseDay } from '../lib/dates';
@@ -62,7 +62,8 @@ export default function ChangeRequestScreen() {
   return (
     <View>
       {back}
-      <PageHeader eyebrow={c.eyebrow} fact={c.statuses[r.status]} title={r.label} />
+      {/* The request is the page's title, with its number and status above it; the back link names the place. A request too long for a title is quoted in its card instead. */}
+      <PageHeader fact={detailLine(t.locale, [r.label, c.statuses[r.status]])} title={titled(r.request) ? r.request : r.label} />
       <View style={{ gap: space[6] }}>
         <Request page={p} />
         <Scope page={p} />
@@ -73,6 +74,10 @@ export default function ChangeRequestScreen() {
     </View>
   );
 }
+
+/** The longest request that is the page's title; a longer one is quoted in its card under its number. */
+const TITLE_MAX = 160;
+const titled = (request: string) => request.length <= TITLE_MAX;
 
 function QuoteLine({ q }: { q: Quote }) {
   const t = useTheme();
@@ -106,9 +111,11 @@ function Request({ page }: { page: ChangePage }) {
   return (
     <Card padding={space[5]}>
       <View style={{ gap: space[3] }}>
-        <Text variant="headline" level={2} autoDirection testID="request-text">
-          {interpolate(t.m.money.changeDoc.requestQuote, { request: isolate(r.request) })}
-        </Text>
+        {titled(r.request) ? null : (
+          <Text variant="headline" level={2} autoDirection testID="request-text">
+            {interpolate(t.m.money.changeDoc.requestQuote, { request: isolate(r.request) })}
+          </Text>
+        )}
         <Group>
           <GroupRow title={c.columns.from} subtitle={r.from?.name ?? c.noOne} subtitleAuto={!!r.from} />
           <GroupRow title={c.columns.receivedOn} subtitle={day(r.receivedOn)} />
@@ -116,7 +123,7 @@ function Request({ page }: { page: ChangePage }) {
             title={c.assessBy}
             subtitle={
               r.assessBy
-                ? [day(r.assessBy), r.assessRule ? (r.assessRule.clause ? interpolate(c.assessRuleClause, { clause: r.assessRule.clause, rule: isolate(r.assessRule.label) }) : interpolate(c.assessRule, { rule: isolate(r.assessRule.label) })) : c.enteredByManager].join(' · ')
+                ? detailLine(t.locale, [day(r.assessBy), r.assessRule ? (r.assessRule.clause ? interpolate(c.assessRuleClause, { clause: r.assessRule.clause, rule: isolate(r.assessRule.label) }) : interpolate(c.assessRule, { rule: isolate(r.assessRule.label) })) : c.enteredByManager])
                 : c.noResponseTime
             }
             trailing={late ? <Status tone="red" label={t.m.money.decisions.late} /> : undefined}

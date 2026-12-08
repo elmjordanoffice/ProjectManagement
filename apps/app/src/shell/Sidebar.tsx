@@ -29,6 +29,7 @@ import {
   type PressState,
 } from '../ui';
 import { CaretDownIcon, CaretLeftIcon, CaretRightIcon, CaretUpDownIcon, MagnifyingGlassIcon, MoonIcon } from '../ui/icons';
+import { useScrollFade } from '../ui/scrollFade';
 import { AccountMenu } from './AccountMenu';
 import { useNavBadges, type NavBadge } from './badges';
 import { currentness, SPACES, type Section, type Space } from './navOrder';
@@ -216,8 +217,12 @@ function SpaceGroup({
   const describedBy = useId();
   const holds = place.space === item.key;
   const listed = item.pages.length > 0;
-  // On the space's own home there is no sub-page to carry the accent, so the space does.
-  const marked = holds && (!listed || !open || place.pathname === item.href);
+  // On the space's own home there is no sub-page to carry the accent, so the space does. A space whose
+  // address is one of its sub-pages (Report, whose home is Stages until step 3c) leaves the accent to
+  // that sub-page while its list is open, so one place is orange; the space keeps its bold name and
+  // filled icon.
+  const homeIsPage = item.pages.some((p) => p.href === item.href);
+  const marked = holds && (!listed || !open || (place.pathname === item.href && !homeIsPage));
   const signal = spaceSignal(item, badges);
   const label = item.label(t.m);
   const pagesLabel = interpolate(t.m.nav.pagesIn, { space: label });
@@ -689,6 +694,8 @@ export function Sidebar({
   const marker = useNavMarker(rail && place.space && spaces.some((s) => s.key === place.space) ? place.space : null, 'y');
   const width = rail ? RAIL_WIDTH : SIDEBAR_WIDTH;
   const edgeHit = t.touch ? 44 : 28;
+  // The middle fades out at an end that still hides rows, so a heading the foot cuts reads as more below.
+  const fade = useScrollFade({ horizontal: false });
   // Deputy sits in the navigation below the spaces, as it sits among the tabs on a phone.
   const links = (
     <View role="navigation" aria-label={t.m.nav.mainNavigation} style={{ gap: 2 }} onLayout={rail ? marker.onTrackLayout : undefined}>
@@ -730,18 +737,21 @@ export function Sidebar({
       >
         <OrgHeader rail={rail} />
         <SearchRow rail={rail} />
-        {/* The spaces and their sub-pages can outgrow a short window (a tablet on its side), so they scroll. */}
-        <ScrollView style={{ flexGrow: 0, flexShrink: 1, minHeight: 0 }} showsVerticalScrollIndicator={false}>
-          {links}
-        </ScrollView>
         {rail ? (
           <>
+            {/* The spaces can outgrow a short window (a tablet on its side), so they scroll. */}
+            <ScrollView style={{ flexGrow: 0, flexShrink: 1, minHeight: 0 }} showsVerticalScrollIndicator={false}>
+              {links}
+            </ScrollView>
             <ProjectRows rail onNavigate={onNavigate} onExpand={onToggleRail} />
             <View style={{ flex: 1 }} />
           </>
         ) : (
-          // A long project list scrolls here, so the appearance switch and the account stay in place.
-          <ScrollView style={{ flex: 1, minHeight: 0 }} showsVerticalScrollIndicator={false}>
+          // The spaces with their sub-pages, Deputy and the projects scroll as one, so an open space with
+          // many sub-pages never squeezes the projects to a cut heading; the appearance switch and the
+          // account stay in place at the foot.
+          <ScrollView style={[{ flex: 1, minHeight: 0 }, fade.style]} contentContainerStyle={{ gap: space[4] }} showsVerticalScrollIndicator={false} {...fade.props}>
+            {links}
             <ProjectRows rail={false} onNavigate={onNavigate} />
           </ScrollView>
         )}

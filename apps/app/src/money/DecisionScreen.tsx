@@ -16,7 +16,7 @@ import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { DECISION_OUTCOMES, type DecisionOutcome } from '@almodeer/domain';
-import { formatDate, formatPercent, interpolate, isolate, pluralise } from '@almodeer/i18n';
+import { detailLine, formatDate, formatPercent, interpolate, isolate, pluralise } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { WORKING_POLL_MS } from '../commitments/data';
 import { parseDay } from '../lib/dates';
@@ -28,7 +28,7 @@ import { Button, Card, ConfirmDialog, DateField, ErrorState, Group, GroupRow, Pa
 import { DeputyStone } from '../ui/DeputyStone';
 import { PlusIcon, SealCheckIcon, TrashIcon } from '../ui/icons';
 import { moneyErrorText, useRefreshMoney, type DecisionOptionView, type DecisionPage } from './data';
-import { citeList, decisionLine, optionConsequence, optionLabel, questionOf } from './decisionWords';
+import { citeList, decisionState, optionConsequence, optionLabel, questionOf } from './decisionWords';
 import { PeoplePicker } from './PeoplePicker';
 
 export default function DecisionScreen({ space: where }: { space: 'plan' | 'run' }) {
@@ -55,8 +55,8 @@ export default function DecisionScreen({ space: where }: { space: 'plan' | 'run'
   return (
     <View>
       {back}
-      {/* An open decision with no date to decide by has no fact to put above its question, so the page keeps its space's eyebrow. */}
-      <PageHeader eyebrow={w.eyebrow[where]} fact={p.decision.status === 'open' && !p.decision.decideBy ? undefined : decisionLine(t.m, t.locale, p.decision)} title={questionOf(t.locale, p.decision)} />
+      {/* The back link names the place, so there is no eyebrow; under the question, its state in a few words. */}
+      <PageHeader fact={decisionState(t.m, t.locale, p.decision) ?? undefined} factUnder title={questionOf(t.locale, p.decision)} />
       <View style={{ gap: space[6] }}>
         <About page={p} />
         {p.slip ? <SlipFacts page={p} /> : null}
@@ -75,7 +75,7 @@ function About({ page }: { page: DecisionPage }) {
   if (!d.context && !page.task && d.involved.length === 0 && !page.issue) return null;
   return (
     <Group>
-      {page.issue ? <GroupRow title={w.issueTitle} subtitle={`${isolate(page.issue.title)} · ${page.issue.kind === 'finding' ? (page.issue.open ? w.issueOpen : w.issueSettled) : page.issue.open ? w.issueLogOpen : w.issueLogResolved}`} /> : null}
+      {page.issue ? <GroupRow title={w.issueTitle} subtitle={detailLine(t.locale, [isolate(page.issue.title), page.issue.kind === 'finding' ? (page.issue.open ? w.issueOpen : w.issueSettled) : page.issue.open ? w.issueLogOpen : w.issueLogResolved])} /> : null}
       {d.context ? <GroupRow title={w.contextTitle} subtitle={d.context} subtitleAuto /> : null}
       {page.task ? <GroupRow title={w.taskTitle} subtitle={page.task.name} subtitleAuto /> : null}
       {d.involved.length > 0 ? <GroupRow title={w.involved} subtitle={d.involved.map((x) => x.name).join(t.locale === 'ar' ? '، ' : ', ')} subtitleAuto /> : null}
@@ -141,13 +141,6 @@ function OptionCard({ page, option }: { page: DecisionPage; option: DecisionOpti
             {optionLabel(t.locale, option)}
           </Text>
           {chosen ? <Tag label={w.chosen} /> : null}
-          {/* Where it came from, Deputy's with its mark: a neutral card for all, as orange is kept for the main action and the current place. */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            {option.origin === 'deputy' ? <DeputyStone size={10} /> : null}
-            <Text variant="footnote" tone="muted" weight="500">
-              {t.m.money.origins[option.origin]}
-            </Text>
-          </View>
         </View>
         {consequence ? (
           <Text variant="body" autoDirection>
@@ -164,7 +157,15 @@ function OptionCard({ page, option }: { page: DecisionPage; option: DecisionOpti
             {interpolate(w.cites, { list: citeList(t.m, t.locale, option.cites) })}
           </Text>
         ) : null}
-        {page.canRaiseRisk && consequence ? (
+        {/* Where it came from, on the card's last line so the option's words keep the row's width; Deputy's with its mark, on a neutral card for all, as orange is kept for the main action and the current place. */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {option.origin === 'deputy' ? <DeputyStone size={10} /> : null}
+          <Text variant="caption" tone="muted" weight="500">
+            {t.m.money.origins[option.origin]}
+          </Text>
+        </View>
+        {/* Only the chosen option's consequence will happen, so only it can raise a risk, once the decision is made. */}
+        {page.canRaiseRisk && consequence && chosen && page.decision.status === 'decided' ? (
           <View style={{ alignItems: 'flex-start' }}>
             <Button label={w.raiseRisk} size="small" variant="quiet" onPress={() => setRaising(true)} />
           </View>
