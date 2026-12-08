@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { layoutBudgetBars, layoutLineBars } from './budget';
 import { layoutDateLine } from './dateLine';
-import { layoutPartsBar } from './partsBar';
+import { CHANGE_PART_ROLE, layoutPartsBar } from './partsBar';
 import { budgetBarsSvg, dateLineSvg, lineBarsSvg, partsBarSvg } from './svgMoney';
 
 describe('budget against work done', () => {
@@ -78,6 +78,12 @@ describe('a bar in parts', () => {
       ['signed', 202.67, 99.33],
     ]);
     expect(layoutPartsBar({ parts: [{ key: 'a', count: 1, role: 'ink' }], width: 100, thickness: 12, dir: 'rtl' }).parts[0]).toMatchObject({ x: 0, width: 100 });
+  });
+
+  it('draws each change status in the role of what it did to the contract, so in scope and a signed change never share a fill', () => {
+    expect(CHANGE_PART_ROLE).toEqual({ assessing: 'fill', in_scope: 'inkMuted', waiting: 'fill', drafted: 'fill', sent: 'fill', signed: 'ink', declined: 'inkMuted', withdrawn: 'inkMuted' });
+    // After journey R6: 1 in scope, 1 waiting for the client, 1 change signed, each its own fill.
+    expect(new Set([CHANGE_PART_ROLE.in_scope, CHANGE_PART_ROLE.waiting, CHANGE_PART_ROLE.signed]).size).toBe(3);
   });
 });
 

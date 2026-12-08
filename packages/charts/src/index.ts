@@ -41,6 +41,6 @@ export { layoutBudgetBars, layoutLineBars } from './budget';
 export type { BudgetBarsLayout, LineBar, LineBarInput, LineBarsLayout, MoneyBar } from './budget';
 export { DATE_DOT, layoutDateLine } from './dateLine';
 export type { DateLineLayout, DateMarkInput, PlacedDateMark } from './dateLine';
-export { layoutPartsBar } from './partsBar';
+export { CHANGE_PART_ROLE, layoutPartsBar } from './partsBar';
 export type { PartInput as BarPartInput, PartsBarLayout, PlacedPart as PlacedBarPart } from './partsBar';
 export { budgetBarsSvg, dateLineSvg, lineBarsSvg, partsBarSvg, roleHex } from './svgMoney';

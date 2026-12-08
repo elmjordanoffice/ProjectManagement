@@ -9,6 +9,7 @@
  */
 import {
   budgetBarsSvg,
+  CHANGE_PART_ROLE,
   dateLineSvg,
   layoutBudgetBars,
   layoutDateLine,
@@ -262,18 +263,6 @@ export function decisionsFile(decisions: readonly (DecisionListItem & { allOptio
 // ---------------------------------------------------------------------------------------------
 // The change log
 // ---------------------------------------------------------------------------------------------
-
-/** The roles of the change log's parts: neutral throughout, neighbours alternating so they read apart. */
-export const CHANGE_PART_ROLE: Record<ChangeStatus, 'ink' | 'inkMuted'> = {
-  assessing: 'inkMuted',
-  in_scope: 'ink',
-  waiting: 'inkMuted',
-  drafted: 'ink',
-  sent: 'inkMuted',
-  signed: 'ink',
-  declined: 'inkMuted',
-  withdrawn: 'ink',
-};
 
 export function changesFile(log: readonly ChangeLogItem[], h: ExportHeader, language: Locale): RegisterFile {
   const m = messages(language);

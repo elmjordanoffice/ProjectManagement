@@ -11,6 +11,7 @@ import { useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { changeSentence, formatDate, interpolate, pluralise } from '@almodeer/i18n';
 import { changeParts, type ChangeStatus } from '@almodeer/domain';
+import { CHANGE_PART_ROLE } from '@almodeer/charts';
 import { space } from '@almodeer/tokens';
 import { parseDay } from '../lib/dates';
 import { useTRPCClient } from '../lib/trpc';
@@ -22,18 +23,6 @@ import { DateLine, PartsBar } from '../visuals';
 import { moneyErrorText, useChangeLog, useRefreshMoney, type ChangeItem } from './data';
 import { ExportSheet } from './ExportSheet';
 import { PeoplePicker } from './PeoplePicker';
-
-/** The parts' roles: neutral throughout, neighbours alternating so they read apart (docs/design-system.md section 14.4). */
-const PART_ROLE: Record<ChangeStatus, 'ink' | 'inkMuted'> = {
-  assessing: 'inkMuted',
-  in_scope: 'ink',
-  waiting: 'inkMuted',
-  drafted: 'ink',
-  sent: 'inkMuted',
-  signed: 'ink',
-  declined: 'inkMuted',
-  withdrawn: 'ink',
-};
 
 export function ChangesView({ recordOpen, onRecordOpen }: { recordOpen: boolean; onRecordOpen: (open: boolean) => void }) {
   const t = useTheme();
@@ -97,7 +86,7 @@ export function ChangesView({ recordOpen, onRecordOpen }: { recordOpen: boolean;
                 summary={pluralise(t.locale, c.visualSummary, items.length)}
                 selected={part}
                 onPart={(k) => setPart(part === k ? null : k)}
-                parts={parts.map((p) => ({ key: p.status, count: p.count, role: PART_ROLE[p.status], label: interpolate(c.partLabel, { status: c.statuses[p.status], count: String(p.count) }) }))}
+                parts={parts.map((p) => ({ key: p.status, count: p.count, role: CHANGE_PART_ROLE[p.status], label: interpolate(c.partLabel, { status: c.statuses[p.status], count: String(p.count) }) }))}
               />
               {assessing.length > 0 ? (
                 <View style={{ gap: space[2] }}>

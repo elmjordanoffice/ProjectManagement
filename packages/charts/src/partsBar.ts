@@ -2,12 +2,31 @@
  * A bar in parts (docs/design-system.md section 14.4, register visuals): one stacked bar per subject,
  * like the work bar, its parts square where they meet with a 2 px gap in the card's colour so they are
  * told apart without colour, each labelled directly. The change log draws its requests by status this
- * way, neutral throughout: the parts alternate ink and muted ink so neighbours read apart, and each
- * carries its word and count.
+ * way, neutral throughout, each status in the role of what it did to the contract (CHANGE_PART_ROLE),
+ * and each part carries its word and count.
  */
 import { round } from './geometry';
 import { barRadius, MARK, type Dir, type Role } from './sizes';
 import { proportionalWidths } from './workBar';
+
+/**
+ * The change log's parts (docs/design-system.md section 14.4), by what each status did to the contract:
+ * a signed change is measured work, in ink; a request settled with the contract as it stands (in scope,
+ * or a change declined or withdrawn) is what the work is measured against, in muted ink; and a request
+ * not settled yet (being assessed, waiting for the client, a change drafted or sent) is what remains,
+ * in fill. So two statuses share a fill only when they mean the same for the contract, and the word on
+ * each part says which status it is.
+ */
+export const CHANGE_PART_ROLE = {
+  assessing: 'fill',
+  in_scope: 'inkMuted',
+  waiting: 'fill',
+  drafted: 'fill',
+  sent: 'fill',
+  signed: 'ink',
+  declined: 'inkMuted',
+  withdrawn: 'inkMuted',
+} as const satisfies Record<string, Role>;
 
 export interface PartInput<K extends string> {
   key: K;
