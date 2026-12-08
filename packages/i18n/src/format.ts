@@ -50,6 +50,27 @@ export function isolate(text: string): string {
   return `${ISOLATE_START}${text}${ISOLATE_END}`;
 }
 
+const STRONG_RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+const STRONG_LTR = /[A-Za-z\u00C0-\u024F]/;
+
+/**
+ * The direction of a piece of text: that of its first letter, or the fallback when it has none.
+ * Letters inside an isolated part, such as a quote in the other language, do not count, as in the
+ * Unicode bidirectional algorithm: an Arabic line that quotes an English clause stays an Arabic line.
+ * The exports set each paragraph's direction by it, and the app each piece of people's own words, so
+ * an English quote on an Arabic page wraps, and ends in its ellipsis, as English.
+ */
+export function textDirection(text: string, fallback: 'ltr' | 'rtl'): 'ltr' | 'rtl' {
+  let depth = 0;
+  for (const ch of text) {
+    if (ch === ISOLATE_START) depth++;
+    else if (ch === ISOLATE_END) depth = Math.max(0, depth - 1);
+    else if (depth === 0 && STRONG_RTL.test(ch)) return 'rtl';
+    else if (depth === 0 && STRONG_LTR.test(ch)) return 'ltr';
+  }
+  return fallback;
+}
+
 export function pluralise(locale: Locale, message: Plural, count: number, params: Record<string, string | number> = {}): string {
   const rule = new Intl.PluralRules(intlTag(locale)).select(count);
   const template = message[rule] ?? message.other;

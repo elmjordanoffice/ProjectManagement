@@ -383,7 +383,7 @@ test('R7, continued: the rhythms decided from the options code words, a slip fro
   await expect(settle.getByRole('textbox', { name: 'Resolution note' })).toHaveValue(/^Decided on 10 March 2027: One report every two weeks\. One report every two weeks serves/);
   await settle.getByRole('button', { name: 'Settle the issue', exact: true }).click();
   await expect(page.getByText('The issue is settled.')).toBeVisible();
-  await expect(page.getByText(`${RHYTHMS} · Settled in the reading review`).first()).toBeVisible();
+  await expect(page.getByText(`${isolate(RHYTHMS)} · Settled in the reading review`).first()).toBeVisible();
   type Finding = { title: string; status: string; note: string | null };
   const settled = (await trpc<Finding[]>(page.request, 'reading.findings', { projectId: DEMO.project }, 'query')).find((f) => f.title === RHYTHMS)!;
   expect(settled).toMatchObject({ status: 'resolved', note: expect.stringMatching(/^Decided on 10 March 2027: One report every two weeks\./) });

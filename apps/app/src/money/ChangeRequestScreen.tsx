@@ -110,7 +110,7 @@ function Request({ page }: { page: ChangePage }) {
           {interpolate(t.m.money.changeDoc.requestQuote, { request: isolate(r.request) })}
         </Text>
         <Group>
-          <GroupRow title={c.columns.from} subtitle={r.from?.name ?? c.noOne} />
+          <GroupRow title={c.columns.from} subtitle={r.from?.name ?? c.noOne} subtitleAuto={!!r.from} />
           <GroupRow title={c.columns.receivedOn} subtitle={day(r.receivedOn)} />
           <GroupRow
             title={c.assessBy}

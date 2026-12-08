@@ -26,7 +26,7 @@ import {
   WidthType,
 } from 'docx';
 import { chromium, type Browser } from 'playwright-core';
-import { ISOLATE_END, ISOLATE_START, messages, type Locale } from '@almodeer/i18n';
+import { ISOLATE_END, ISOLATE_START, messages, textDirection, type Locale } from '@almodeer/i18n';
 
 export type ExportBlock =
   | { type: 'paragraph'; text: string; sources: string | null }
@@ -59,25 +59,6 @@ export interface ExportDoc {
 
 /** Tables with more columns than this are printed in a smaller type, across the page. */
 export const WIDE_TABLE = 8;
-
-const STRONG_RTL = /[֐-ࣿיִ-﷿ﹰ-﻿]/;
-const STRONG_LTR = /[A-Za-zÀ-ɏ]/;
-
-/**
- * The direction of a piece of text: that of its first letter, or the document's when it has none.
- * Letters inside an isolated part, such as a quote in the other language, do not count, as in the
- * Unicode bidirectional algorithm: an Arabic line that quotes an English clause stays an Arabic line.
- */
-export function textDirection(text: string, fallback: 'ltr' | 'rtl'): 'ltr' | 'rtl' {
-  let depth = 0;
-  for (const ch of text) {
-    if (ch === ISOLATE_START) depth++;
-    else if (ch === ISOLATE_END) depth = Math.max(0, depth - 1);
-    else if (depth === 0 && STRONG_RTL.test(ch)) return 'rtl';
-    else if (depth === 0 && STRONG_LTR.test(ch)) return 'ltr';
-  }
-  return fallback;
-}
 
 const ISOLATED = new RegExp(`${ISOLATE_START}([^${ISOLATE_START}${ISOLATE_END}]*)${ISOLATE_END}`, 'g');
 

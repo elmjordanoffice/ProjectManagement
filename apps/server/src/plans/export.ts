@@ -8,8 +8,6 @@ import { formatDate, interpolate, messages, pluralise, type Locale } from '@almo
 import { signLink, verifyLink, type ExportFormat } from '../exports/links';
 import { WIDE_TABLE, type ExportBlock, type ExportDoc } from '../exports/render';
 
-export { textDirection } from '../exports/render';
-
 // ---------------------------------------------------------------------------------------------
 // Download links: signed for one person, one version, one format and language, for five minutes.
 

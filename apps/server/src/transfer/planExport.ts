@@ -8,9 +8,9 @@
  */
 import { writeXlsx, type WriteCell } from '@almodeer/documents';
 import { createCalendar } from '@almodeer/schedule';
-import { formatDate, interpolate, messages, pluralise, type Locale } from '@almodeer/i18n';
+import { formatDate, interpolate, messages, pluralise, textDirection, type Locale } from '@almodeer/i18n';
 import type { PlanSnapshot, PlanTaskView } from '../plan/snapshot';
-import { fonts, textDirection } from '../exports/render';
+import { fonts } from '../exports/render';
 
 export const PLAN_FORMATS = ['pdf', 'xlsx'] as const;
 export type PlanFormat = (typeof PLAN_FORMATS)[number];
