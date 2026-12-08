@@ -291,7 +291,8 @@ function BenefitsView({ manages }: { manages: boolean }) {
       <AnswerCard sentence={sentence} note={benefits.length ? undefined : p.benefits.emptyHow} onTable={benefits.length ? () => setTable(true) : undefined} onExport={benefits.length ? () => setExporting(true) : undefined} testID="register-answer">
         {benefits.length > 0 ? <BenefitLinks benefits={nodes} deliverables={deliverables.map((d) => ({ key: d, label: d }))} title={sentence} summary={title} onBenefitPress={open} /> : null}
       </AnswerCard>
-      <RowsGroup label={p.names.benefits} rows={benefits.map((e) => ({ id: e.id, title: e.title, subtitle: entryLine(w, e) }))} onOpen={open} />
+      {/* On a phone the visual is itself the list, each benefit with what it rests on, so it is not listed twice. */}
+      {t.layout === 'phone' ? null : <RowsGroup label={p.names.benefits} rows={benefits.map((e) => ({ id: e.id, title: e.title, subtitle: entryLine(w, e) }))} onOpen={open} />}
       {manages ? <RegisterGaps register="benefits" /> : null}
       {manages ? <DraftsGroup table="register_entry" drafts={entries.data.drafts.map((d) => ({ id: d.id, version: d.version, title: d.title, subtitle: null, byDeputy: d.origin === 'deputy' }))} onOpen={open} /> : null}
       <FullTable open={table} onClose={() => setTable(false)} title={interpolate(p.fullTableOf, { name: p.names.benefits })} columns={columns} rows={benefits} rowKey={(e) => e.id} onRow={(e) => (setTable(false), open(e.id))} />

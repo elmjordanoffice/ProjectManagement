@@ -4,11 +4,11 @@
  * chains' connectors. Neutral. On a phone each benefit lists its deliverables beneath it. A benefit or
  * a deliverable opens it.
  */
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { layoutBenefitLinks, MARK, rowHeight, STROKE, type Dir, type Drawing } from '@almodeer/charts';
 import { interpolate } from '@almodeer/i18n';
-import { radius, space } from '@almodeer/tokens';
+import { space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Press, Text } from '../ui';
 import { Frame, LTR, ltrStyle, Place } from './Frame';
@@ -26,31 +26,34 @@ export interface DeliverableNode {
   label: string;
 }
 
+/** The phone's drawing: each benefit as a row parted by hairlines, with the deliverables it rests on as its one second line. */
 function List({ benefits, deliverables, onBenefitPress }: { benefits: readonly BenefitNode[]; deliverables: readonly DeliverableNode[]; onBenefitPress?: (id: string) => void }) {
   const t = useTheme();
   const roving = useRoving(benefits.length);
   const names = new Map(deliverables.map((d) => [d.key, d.label]));
   return (
-    <View role="list" style={{ gap: space[2] }}>
+    <View role="list">
       {benefits.map((b, i) => {
         const on = b.restsOn.map((k) => names.get(k) ?? k);
         return (
-          <Press
-            key={b.id}
-            {...roving(i)}
-            role="button"
-            aria-label={on.length ? `${b.label}: ${on.join(', ')}` : `${b.label}: ${t.m.registerPages.benefits.restsOnNothing}`}
-            onPress={() => onBenefitPress?.(b.id)}
-            disabled={!onBenefitPress}
-            style={({ hovered }) => ({ padding: space[3], gap: space[1], borderRadius: radius.s, backgroundColor: hovered ? t.c.glassHover : t.c.fill, minHeight: 44 })}
-          >
-            <Text variant="footnote" weight="600" autoDirection>
-              {b.label}
-            </Text>
-            <Text variant="footnote" tone="mutedOnFill" autoDirection>
-              {on.length ? on.join(t.locale === 'ar' ? '، ' : ', ') : t.m.registerPages.benefits.restsOnNothing}
-            </Text>
-          </Press>
+          <View key={b.id} role="listitem">
+            {i > 0 ? <View aria-hidden style={{ height: StyleSheet.hairlineWidth, backgroundColor: t.c.line }} /> : null}
+            <Press
+              {...roving(i)}
+              role="button"
+              aria-label={on.length ? `${b.label}: ${on.join(', ')}` : `${b.label}: ${t.m.registerPages.benefits.restsOnNothing}`}
+              onPress={() => onBenefitPress?.(b.id)}
+              disabled={!onBenefitPress}
+              style={({ hovered }) => ({ paddingVertical: space[2] + 2, gap: 2, minHeight: 44, backgroundColor: hovered ? t.c.glassHover : 'transparent' })}
+            >
+              <Text variant="footnote" weight="600" autoDirection>
+                {b.label}
+              </Text>
+              <Text variant="footnote" tone="muted" autoDirection>
+                {on.length ? on.join(t.locale === 'ar' ? '، ' : ', ') : t.m.registerPages.benefits.restsOnNothing}
+              </Text>
+            </Press>
+          </View>
         );
       })}
     </View>

@@ -215,14 +215,12 @@ export function stakeholderMapSvg(o: {
 export function stepTracksSvg(o: { tracks: readonly (StepTrackInput & { label: string })[]; steps: readonly string[]; width: number; title: string; dir: Dir; c?: ColorRoles }): SvgVisual {
   const c = o.c ?? light;
   const nameWidth = Math.min(o.width * 0.4, Math.max(80, ...o.tracks.map((t) => estimateTextWidth(t.label, FOOTNOTE) + 12)));
-  const layout = layoutStepTracks({ tracks: o.tracks, width: o.width, steps: o.steps.length, stacked: false, nameWidth, label: LINE, row: 36, dir: o.dir });
+  // The first and last steps sit half a step's name inside the plot, so every name is centred on its own step.
+  const inset = Math.max(...o.steps.map((s) => estimateTextWidth(s, CAPTION) / 2)) + 4;
+  const layout = layoutStepTracks({ tracks: o.tracks, width: o.width, steps: o.steps.length, stacked: false, nameWidth, label: LINE, row: 36, dir: o.dir, inset });
   const top = LINE + MARK.labelGap;
   const parts: string[] = [];
-  // Each step's name centred over its column, and kept inside the drawing at either end.
-  layout.columns.forEach((x, i) => {
-    const half = estimateTextWidth(o.steps[i] ?? '', CAPTION) / 2;
-    parts.push(text(Math.min(Math.max(x, half), o.width - half), 0, o.steps[i] ?? '', { anchor: 'middle' }));
-  });
+  layout.columns.forEach((x, i) => parts.push(text(x, 0, o.steps[i] ?? '', { anchor: 'middle' })));
   layout.tracks.forEach((t, i) => {
     const y = top + t.y;
     parts.push(text(o.dir === 'rtl' ? o.width : 0, y + layout.row / 2 - FOOTNOTE / 2 - 2, o.tracks[i]!.label, { size: FOOTNOTE, fill: c.ink, anchor: o.dir === 'rtl' ? 'end' : 'start' }));

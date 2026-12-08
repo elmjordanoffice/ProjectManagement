@@ -2,9 +2,9 @@
  * Step tracks (docs/design-system.md section 14.4): the lifecycle track's 8-thick path, one per
  * deliverable, with its four steps in the reading direction: criteria set, checks done, delivered,
  * accepted. Done steps are ink dots joined in ink; the rest are `fill` with a 1 px muted edge, and
- * each step's name says done or not yet, so no meaning rests on colour. On a phone each track sits
- * under its deliverable's name; wider, the steps are columns named above the tracks. A step opens what
- * it rests on.
+ * each step's name says done or not yet, so no meaning rests on colour. The steps' names head their
+ * columns once, each centred on its own step, at every size; on a phone each track sits under its
+ * deliverable's name, and wider the names sit beside the tracks. A step opens what it rests on.
  */
 import { View } from 'react-native';
 import Svg, { Circle, Rect } from 'react-native-svg';
@@ -30,9 +30,12 @@ function Drawn({ tracks, steps, width, drawing, dir, onStepPress }: { tracks: re
   const line = t.text('footnote').lineHeight;
   const caption = t.text('caption').lineHeight;
   const nameWidth = Math.min(width * 0.4, Math.max(120, ...tracks.map((x) => labelWidth(x.label) + space[3])));
-  const layout = layoutStepTracks({ tracks, width, steps: steps.length, stacked, nameWidth, label: line, row: rowHeight(t.touch), dir });
-  // Wider, the steps' names head their columns; on a phone they are read out with each step.
-  const head = stacked ? 0 : caption * 2 + MARK.labelGap;
+  // Each step's name is as wide as its share of the plot allows, up to 100, and the first and last steps
+  // sit half a name inside the plot, so every name is centred on its step and kept clear of the names.
+  const plot = width - (stacked ? 0 : nameWidth);
+  const headWidth = Math.min(100, Math.floor(plot / Math.max(1, steps.length)));
+  const layout = layoutStepTracks({ tracks, width, steps: steps.length, stacked, nameWidth, label: line, row: rowHeight(t.touch), dir, inset: headWidth / 2 });
+  const head = caption * 2 + MARK.labelGap;
   const height = head + layout.height;
   const stepName = (track: Track, i: number) => interpolate(s.stepName, { deliverable: track.label, step: steps[i] ?? '', state: track.done[i] ? s.stepDone : s.stepNotYet });
   return (
@@ -54,19 +57,19 @@ function Drawn({ tracks, steps, width, drawing, dir, onStepPress }: { tracks: re
           ),
         )}
       </Svg>
-      {stacked
-        ? null
-        : layout.columns.map((x, i) => (
-            // Centred over its column, and kept inside the box at either end.
-            <Place key={`h${i}`} style={{ top: 0, start: Math.min(Math.max(x - 50, 0), width - 100), width: 100 }}>
-              <Text variant="caption" weight="500" tone="muted" align="center" numberOfLines={2}>
-                {steps[i] ?? ''}
-              </Text>
-            </Place>
-          ))}
+      {layout.columns.map((x, i) => (
+        <Place key={`h${i}`} style={{ top: 0, start: x - headWidth / 2, width: headWidth }}>
+          <Text variant="caption" weight="500" tone="muted" align="center" numberOfLines={2}>
+            {steps[i] ?? ''}
+          </Text>
+        </Place>
+      ))}
       {layout.tracks.map((tr, k) => (
-        <Place key={`n${tr.key}`} style={stacked ? { top: head + tr.y, start: 0, width } : { top: head + tr.y + (layout.row - line) / 2, start: layout.nameX, width: layout.nameWidth - space[2] }}>
-          <Text variant="footnote" weight="500" numberOfLines={1} style={{ textAlign: dir === 'rtl' ? 'right' : 'left' }}>
+        <Place
+          key={`n${tr.key}`}
+          style={stacked ? { top: head + tr.y, start: 0, width } : { top: head + tr.y, height: layout.row, start: layout.nameX, width: layout.nameWidth - space[3], justifyContent: 'center' }}
+        >
+          <Text variant="footnote" weight="500" numberOfLines={stacked ? 1 : 2} autoDirection style={{ textAlign: dir === 'rtl' ? 'right' : 'left' }}>
             {tracks[k]!.label}
           </Text>
         </Place>
