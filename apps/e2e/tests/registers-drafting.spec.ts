@@ -1,9 +1,9 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, answerPoints, confirmRegisters, heading, preparePlanSet, setLanguage, signInAs, startRegisters, trpc } from './helpers';
+import { DEMO, USERS, answerPoints, confirmRegisters, exportFrom, heading, preparePlanSet, setLanguage, sheetWords, signInAs, startRegisters, trpc, waitingForDecision } from './helpers';
 
 /**
  * Step 3b's drafting, gap checks, memory and the plans drawn from the registers
- * (docs/spaces-and-registers.md section 18.3: R2, R8 and R9; R1's start is in startup.spec.ts, where
+ * (docs/spaces-and-registers.md section 18.3: R2, R3, R8 and R9; R1's start is in startup.spec.ts, where
  * the registers start before the plan set is drafted from them). Deputy's drafts are HAND-WRITTEN
  * fixtures (fixtures/demo-registers.ts), never a model.
  *
@@ -22,6 +22,12 @@ const APPROVAL = 'The client’s written approval of the hosting company.';
 /** The comment journey R3 adds: new evidence, which Deputy's hand-written answer turns into two changes to the dependency. */
 const CHASING = 'Layla Haddad is chasing the client’s written approval of the hosting company; Bayan Hosting is ready to build the environment once it arrives.';
 const CRITERIA_REASON = 'The client signs each deliverable off on the acceptance form the scope statement sets out.';
+/** What Deputy drafted from the seed's evidence (fixtures/demo-registers.ts): an issue from Dana's check-in, and a dependency from Yousef's comment. */
+const BOOKING = 'The booking flow needs a further design round with the clinicians.';
+const INTERFACE = 'The interface specification of the hospital information system.';
+/** Dana's check-in of 4 March 2027, as seeded: the issue drafted from it keeps none of its words. */
+const DANA_NOTE = 'The booking flow needs another round with the clinicians.';
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 type Entry = {
   id: string;
@@ -36,7 +42,7 @@ type Entry = {
   fields: Record<string, unknown>;
   version: number;
 };
-const entries = async (request: APIRequestContext, view: 'risks' | 'assumptions') =>
+const entries = async (request: APIRequestContext, view: 'risks' | 'assumptions' | 'dependencies') =>
   (await trpc<{ entries: Entry[] }>(request, 'registers.entries', { projectId: DEMO.project, view }, 'query')).entries;
 
 /** Corrects a confirmed entry in its register, as the project manager does there: only the fields given change. */
@@ -54,6 +60,16 @@ async function correct(request: APIRequestContext, e: Entry, fields: Record<stri
     },
     'mutation',
   );
+}
+
+/** Opens a space's home and returns what its call to keep the registers current answered: whether Deputy was asked. */
+async function prepareOnOpening(page: Page, path: string): Promise<{ drafted: number; asked: boolean }> {
+  const answered = page.waitForResponse((r) => r.url().includes('/trpc/') && decodeURIComponent(r.url()).includes('drafting.prepare'));
+  await page.goto(path);
+  const response = await answered;
+  const procedures = decodeURIComponent(new URL(response.url()).pathname).split('/trpc/')[1]!.split(',');
+  const body = (await response.json()) as { result: { data: { json: unknown } } } | { result: { data: { json: unknown } } }[];
+  return (Array.isArray(body) ? body : [body])[procedures.indexOf('drafting.prepare')]!.result.data.json as { drafted: number; asked: boolean };
 }
 
 /** The gap checks on Plan's home, with every group shown: the home lists the first three and says how many more there are. */
@@ -213,6 +229,111 @@ test('R3: the managers confirm a draft Deputy wrote, apply a change it proposes,
   const [dependency] = (await trpc<{ entries: Dependency[] }>(page.request, 'registers.entries', { projectId: DEMO.project, view: 'dependencies' }, 'query')).entries.filter((e) => e.title === APPROVAL);
   expect(dependency!.owner?.name).toBe('Layla Haddad');
   expect(dependency!.fields.needed).not.toBe('The client’s written approval of Bayan Hosting as the hosting company.');
+
+  // Opening Run again asks Deputy nothing: no evidence has arrived since that run.
+  expect(await prepareOnOpening(page, '/run')).toMatchObject({ asked: false });
+});
+
+test('R3: Omar reads the issue drafted from Dana’s check-in without it or its words; the late dependency counts on Today; a duplicate set aside leaves every list and the export', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signInAs(page, USERS.layla.email, null);
+  await setLanguage(page.request, 'en');
+
+  // From the seed's evidence Deputy drafted an issue from Dana's check-in, owned by Dana. Layla confirms it;
+  // the managers read where it came from.
+  await page.goto('/plan/risks?view=raid&filter=issues');
+  await page.getByRole('list', { name: 'Drafts to confirm' }).getByRole('button', { name: new RegExp(`^${escape(BOOKING)}`) }).click();
+  const draft = page.getByRole('dialog', { name: BOOKING });
+  await draft.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await expect(page.getByText('Confirmed.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  const issueRow = page.getByRole('list', { name: 'Issue log' }).getByRole('button', { name: new RegExp(escape(BOOKING)) });
+  await issueRow.click();
+  const managed = page.getByRole('dialog', { name: new RegExp(`${escape(BOOKING)}$`) });
+  await expect(managed).toContainText('Dana Yassin');
+  await expect(managed.getByText(/^From a check-in by Dana Yassin on /)).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Omar, the sponsor, opens it and reads neither the check-in nor its words.
+  await page.context().clearCookies();
+  await signInAs(page, USERS.omar.email, null);
+  await setLanguage(page.request, 'en');
+  await page.goto('/plan/risks?view=raid&filter=issues');
+  await page.getByRole('button', { name: new RegExp(escape(BOOKING)) }).first().click();
+  const sponsor = page.getByRole('dialog', { name: new RegExp(`${escape(BOOKING)}$`) });
+  await expect(sponsor).toContainText('Dana Yassin');
+  await expect(sponsor.getByText(/From a check-in/)).toHaveCount(0);
+  await expect(sponsor).not.toContainText(DANA_NOTE.slice(0, -1));
+  await expect(sponsor).not.toContainText('another round');
+  await expect(sponsor).not.toContainText(/at risk|will miss/i);
+  await page.keyboard.press('Escape');
+
+  // Layla confirms the interface specification, which Deputy drafted from Yousef's comment: needed by
+  // 25 January 2027, it is past its date, and Today counts it among the entries past their date.
+  await page.context().clearCookies();
+  await signInAs(page, USERS.layla.email, null);
+  await page.goto('/plan/risks?view=raid&filter=dependencies');
+  await page.getByRole('list', { name: 'Drafts to confirm' }).getByRole('button', { name: new RegExp(`^${escape(INTERFACE)}`) }).click();
+  await page.getByRole('dialog', { name: INTERFACE }).getByRole('button', { name: 'Confirm', exact: true }).click();
+  await expect(page.getByText('Confirmed.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  const late = page.getByRole('list', { name: 'Dependency log' }).getByRole('button', { name: new RegExp(escape(INTERFACE)) });
+  await expect(late).toContainText('Needed by 25 Jan 2027');
+  await expect(late).toContainText('Past its date');
+  // Yousef wrote the comment it comes from, and owns it.
+  const [interfaceEntry] = (await entries(page.request, 'dependencies')).filter((e) => e.title === INTERFACE);
+  const { parties } = await trpc<{ parties: { people: { id: string; name: string }[] }[] }>(page.request, 'projects.people', { projectId: DEMO.project }, 'query');
+  const yousef = parties.flatMap((p) => p.people).find((p) => p.name === 'Yousef Karim')!;
+  await trpc(
+    page.request,
+    'registers.correct',
+    {
+      entryId: interfaceEntry!.id,
+      version: interfaceEntry!.version,
+      entry: { title: INTERFACE, description: interfaceEntry!.description, ownerPersonId: yousef.id, namedPersonIds: [], reviewOn: null, sharing: interfaceEntry!.sharing },
+      fields: interfaceEntry!.fields,
+      status: interfaceEntry!.status,
+      closedOn: null,
+    },
+    'mutation',
+  );
+  await page.goto('/today');
+  const counted = await waitingForDecision(page, (list) => list.getByRole('link', { name: /^1 entry past its date/ }));
+  await counted.click();
+  await expect(page).toHaveURL(/\/plan\/risks\?view=raid&filter=dependencies$/);
+  await expect(page.getByRole('list', { name: 'Dependency log' }).getByRole('button', { name: new RegExp(escape(INTERFACE)) })).toContainText('Past its date');
+
+  // A duplicate of the hosting approval, confirmed by mistake, is set aside with its reason: it leaves the
+  // dependency log, the RAID log, their sentences and visuals, and the export.
+  const sentence = '2 dependencies still waiting, 1 past their date.';
+  const answer = (text: string) => page.getByRole('heading', { level: 2, name: text });
+  await expect(answer(sentence)).toBeVisible();
+  const [approval] = (await entries(page.request, 'dependencies')).filter((e) => e.title === APPROVAL);
+  const duplicate = `${APPROVAL.slice(0, -1)}, again.`;
+  await trpc(
+    page.request,
+    'registers.create',
+    { projectId: DEMO.project, kind: 'dependency', entry: { title: duplicate, description: null, ownerPersonId: null, namedPersonIds: [], reviewOn: null, sharing: 'internal' }, fields: approval!.fields },
+    'mutation',
+  );
+  await page.reload();
+  await expect(answer('3 dependencies still waiting, 1 past their date.')).toBeVisible();
+  await page.getByRole('list', { name: 'Dependency log' }).getByRole('button', { name: new RegExp(`^${escape(duplicate)}`) }).click();
+  await page.getByRole('dialog', { name: new RegExp(`${escape(duplicate)}$`) }).getByRole('button', { name: 'Set aside', exact: true }).click();
+  const reason = page.getByRole('dialog', { name: 'Set this entry aside' });
+  await reason.getByRole('textbox', { name: 'Reason' }).fill('A duplicate of the hosting approval.');
+  await reason.getByRole('button', { name: 'Set aside', exact: true }).click();
+  await expect(page.getByText('Set aside.')).toBeVisible();
+  await expect(page.getByRole('button', { name: new RegExp(`^${escape(duplicate)}`) })).toHaveCount(0);
+  await expect(answer(sentence)).toBeVisible();
+  await expect(page.locator(`[aria-label^="${sentence}"]`).first()).toBeVisible();
+  const file = sheetWords((await exportFrom(page, 'Excel', 'English')).bytes);
+  expect(file).toContain(INTERFACE);
+  expect(file).not.toContain(duplicate);
+  await page.goto('/plan/risks?view=raid');
+  await expect(page.getByRole('button', { name: new RegExp(`^${escape(INTERFACE)}`) }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: new RegExp(`^${escape(duplicate)}`) })).toHaveCount(0);
+  expect(sheetWords((await exportFrom(page, 'Excel', 'English')).bytes)).not.toContain(duplicate);
 });
 
 /**

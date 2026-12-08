@@ -1,7 +1,6 @@
-import { readFile } from 'node:fs/promises';
 import { ar, en, isolate, type Messages } from '@almodeer/i18n';
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
-import { DEMO, USERS, confirmDates, confirmFacts, ensureReading, expectAccessible, heading, mainNav, presetLook, setLanguage, signInAs, trpc, zipEntry } from './helpers';
+import { DEMO, USERS, confirmDates, confirmFacts, ensureReading, expectAccessible, exportFrom, heading, mainNav, presetLook, setLanguage, sheetWords, signInAs, trpc, zipEntry } from './helpers';
 
 /**
  * The register pages of Plan (docs/spaces-and-registers.md sections 3.3, 6, 12, 14, 16 and 18.3): every
@@ -355,25 +354,6 @@ test('an open issue of the issue log is decided from its sheet: the decision ope
   expect(log.decisions.some((d) => d.id === id)).toBe(false);
 });
 
-/** Exports the register the page shows from its Export sheet, and reads the file back. */
-async function exportFrom(page: Page, format: 'Excel' | 'Word' | 'PDF', language: 'English' | 'Arabic', externalOnly = false) {
-  await page.getByRole('button', { name: 'Export', exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: /^Export: / });
-  await sheet.getByRole('radio', { name: format, exact: true }).click();
-  await sheet.getByRole('radio', { name: language, exact: true }).click();
-  if (externalOnly) await sheet.getByRole('switch', { name: 'Only entries safe to share outside' }).click();
-  const file = page.waitForEvent('download');
-  await sheet.getByRole('button', { name: 'Download', exact: true }).click();
-  const done = await file;
-  await expect(sheet).toBeHidden();
-  return { name: done.suggestedFilename(), bytes: await readFile((await done.path())!) };
-}
-
-/** The words of a spreadsheet's first sheet, from its shared strings and its inline cells. */
-function sheetWords(bytes: Buffer): string {
-  return [zipEntry(bytes, 'xl/sharedStrings.xml') ?? '', zipEntry(bytes, 'xl/worksheets/sheet1.xml') ?? ''].join(' ');
-}
-
 test('R10: the risk register exports to Excel, Word and PDF in English and Arabic, the documents with the 5 by 5 map, and only the safe entries when the project manager asks', async ({ page }) => {
   test.setTimeout(120_000);
   await signInAs(page, USERS.layla.email, '/plan/risks');
@@ -402,6 +382,15 @@ test('R10: the risk register exports to Excel, Word and PDF in English and Arabi
   const sheet = page.getByRole('dialog', { name: 'Export: Stakeholder register' });
   await expect(sheet.getByRole('switch', { name: 'Only entries safe to share outside' })).toHaveCount(0);
   await page.keyboard.press('Escape');
+  // Nor do the responsibility matrix and the quality checklist, whose rows nothing marks safe to share outside.
+  for (const path of ['/plan/team?view=responsibilities', '/plan/scope']) {
+    await page.goto(path);
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
+    const exporting = page.getByRole('dialog', { name: /^Export: / });
+    await expect(exporting.getByRole('radio', { name: 'Excel', exact: true })).toBeVisible();
+    await expect(exporting.getByRole('switch', { name: 'Only entries safe to share outside' }), path).toHaveCount(0);
+    await page.keyboard.press('Escape');
+  }
 });
 
 test('S2 and R11: each role is offered only the register pages and views that hold an entry it may read', async ({ page }) => {

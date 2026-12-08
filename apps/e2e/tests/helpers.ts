@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { inflateRawSync } from 'node:zlib';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
@@ -647,4 +648,23 @@ export async function decidedIssue(request: APIRequestContext): Promise<string> 
   const current = await trpc<{ decision: { version: number } }>(request, 'decisions.get', { projectId: DEMO.project, id }, 'query');
   await trpc(request, 'decisions.decide', { id, version: current.decision.version, optionId: 'confirm_date', reason: 'The client confirms the date in writing.', agreedWith: [], lookBackOn: null, language: 'en' }, 'mutation');
   return id;
+}
+
+/** Exports the register the page shows from its Export sheet, and reads the file back. */
+export async function exportFrom(page: Page, format: 'Excel' | 'Word' | 'PDF', language: 'English' | 'Arabic', externalOnly = false) {
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: /^Export: / });
+  await sheet.getByRole('radio', { name: format, exact: true }).click();
+  await sheet.getByRole('radio', { name: language, exact: true }).click();
+  if (externalOnly) await sheet.getByRole('switch', { name: 'Only entries safe to share outside' }).click();
+  const file = page.waitForEvent('download');
+  await sheet.getByRole('button', { name: 'Download', exact: true }).click();
+  const done = await file;
+  await expect(sheet).toBeHidden();
+  return { name: done.suggestedFilename(), bytes: await readFile((await done.path())!) };
+}
+
+/** The words of a spreadsheet's first sheet, from its shared strings and its inline cells. */
+export function sheetWords(bytes: Buffer): string {
+  return [zipEntry(bytes, 'xl/sharedStrings.xml') ?? '', zipEntry(bytes, 'xl/worksheets/sheet1.xml') ?? ''].join(' ');
 }
