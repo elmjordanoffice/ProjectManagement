@@ -163,7 +163,7 @@ const withSignatureRequest = (state: 'draft' | 'approved', path: (id: string) =>
 const sentRequestPath = async (request: APIRequestContext) => `/plan/documents/outgoing/${(await preparedContract(request)).sent}`;
 
 async function datesReady(page: Page, ar: boolean) {
-  await h1(page, 'Commitments', 'الالتزامات', ar);
+  await h1(page, 'Contract', 'العقد', ar);
   await expect(page.getByRole('region', { name: ar ? 'المواعيد القادمة' : 'Coming up', exact: true })).toBeVisible();
 }
 

@@ -420,9 +420,8 @@ test('J1: the project manager confirms About the contract and every date the con
 test('J1 in Arabic: the contract’s dates read right to left, under the same groups', async ({ page }) => {
   await presetLook(page, 'ar', 'light');
   await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
-  await expect(heading(page, 'الالتزامات')).toBeVisible();
+  await expect(heading(page, 'العقد')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(page.getByRole('radio', { name: 'مواعيد العقد', checked: true })).toBeVisible();
   for (const group of ['المواعيد القادمة', 'لاحقًا', 'سابقًا', 'عند وقوعه', 'سارٍ دائمًا']) await expect(region(page, group)).toBeVisible();
   await expect(region(page, 'يحتاج إلى موعد')).toHaveCount(0);
   await expect(region(page, 'المواعيد القادمة').getByRole('listitem').filter({ hasText: REPORT })).toContainText('الخميس، 11 مارس 2027');

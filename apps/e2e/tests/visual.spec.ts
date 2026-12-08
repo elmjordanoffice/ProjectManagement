@@ -111,8 +111,8 @@ const SCREENS: Screen[] = [
     signedIn: true,
     looks: [EN, AR, DARK, PHONE],
     ready: async (p, ar) => {
-      // Today as it first opens (the redesign): "Today" on the phone, "Overview" wider, the next step and the decisions.
-      await expect(p.getByRole('heading', { level: 1, name: ar ? /^(اليوم|نظرة عامة)/ : /^(Today|Overview)/ })).toBeVisible();
+      // Today as it first opens (the redesign): its title, the next step and the decisions.
+      await expect(p.getByRole('heading', { level: 1, name: ar ? /^اليوم/ : /^Today/ })).toBeVisible();
       await expect(p.getByTestId('next-step')).toBeVisible();
       await expect(p.getByRole('heading', { name: ar ? 'بانتظار قرارك' : 'Waiting for your decision' })).toBeVisible();
     },
@@ -169,7 +169,7 @@ const SCREENS: Screen[] = [
     signedIn: true,
     looks: [EN],
     ready: async (p, ar) => {
-      await h1(p, 'Team', 'الفريق', ar);
+      await h1(p, 'Team and roles', 'الفريق والأدوار', ar);
       await expect(p.getByText('Dana Yassin').first()).toBeVisible();
     },
   },
