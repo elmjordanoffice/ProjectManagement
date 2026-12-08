@@ -60,13 +60,14 @@ export function RisksCard() {
         </Text>
       );
     }
-    const { placed } = mapRisks(open, 3);
+    // Rated on five points, folded into 3 by 3 on a phone, as the register's own map is (section 6.2).
+    const { placed } = mapRisks(open, t.layout === 'phone' ? 3 : 5);
     return (
       <>
         <View style={{ padding: space[3] }}>
           <RiskMap
             risks={placed}
-            scale={3}
+            scale={5}
             top={top.map((e) => e.id)}
             title={sentence}
             words={{ likelihood: LIKELIHOOD_WORDS.map((x) => p.likelihood[x]), impact: IMPACT_WORDS.map((x) => p.impact[x]) }}
