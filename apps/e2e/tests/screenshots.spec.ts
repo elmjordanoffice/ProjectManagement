@@ -235,6 +235,17 @@ function registerShots(): Shot[] {
   const stakeholders = (m: Messages) => m.registerPages.pages.stakeholders;
   const decisions = (m: Messages) => m.registerPages.pages.decisions;
   return [
+    // The Schedule opens on its sentence, as the title of its timeline, with the note under it, above the grid (section 6.9).
+    {
+      name: 'schedule',
+      signedIn: true,
+      path: '/plan/schedule',
+      prepare: registers,
+      ready: async (p, ar) => {
+        await planReady(p, ar);
+        await expect(p.getByTestId('track-note')).toBeVisible();
+      },
+    },
     page('scope', '/plan/scope', scope),
     page('scope-changes', '/plan/scope?view=changes', scope),
     page('scope-benefits', '/plan/scope?view=benefits', scope),
