@@ -723,6 +723,8 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
         await page.goto('/today');
         await expect(heading(page, en ? 'Today' : 'اليوم')).toBeVisible();
+        // The next step's card slides in once its answer arrives; its button is measured once it has.
+        await settled(page.getByTestId('next-step'));
         await check(page);
       });
     });
