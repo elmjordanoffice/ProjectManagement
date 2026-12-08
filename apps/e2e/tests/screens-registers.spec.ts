@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { ar, en, isolate, type Messages } from '@almodeer/i18n';
+import { ar, en, formatDate, isolate, type Messages } from '@almodeer/i18n';
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { DEMO, USERS, confirmDates, confirmFacts, ensureReading, expectAccessible, heading, mainNav, presetLook, setLanguage, signInAs, trpc, zipEntry } from './helpers';
 
@@ -519,4 +519,14 @@ test('an entry’s sheet, the full table and the export sheet pass the accessibi
       await expect(page.getByText(`3 رسائل منتظمة وإشعار واحد، ولا يصل شيء منها إلى ${isolate('Bayan Hosting')}.`)).toBeVisible();
     }
   });
+});
+
+test('On an Arabic page a row of details keeps an English name and an Arabic date apart, each part whole and in its order', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, null);
+  await setLanguage(page.request, 'ar');
+  await page.goto('/plan/budget?view=costs');
+  // Each part is isolated, so the 28 of «28 فبراير 2027» never joins the English line name before it.
+  const line = [isolate('Design'), isolate(formatDate('ar', '2027-02-28')), isolate('أدخله Hana Aziz')].join(' · ');
+  await expect(page.getByText(line, { exact: true })).toBeVisible();
+  await setLanguage(page.request, 'en');
 });
