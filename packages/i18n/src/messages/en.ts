@@ -310,6 +310,8 @@ export const en = {
       decide: 'Open the decisions',
       lookBack: 'Look back',
       willMiss: 'See the commitments',
+      drafts: 'Confirm the drafts',
+      pastDate: 'See the entries',
       people: 'See who',
     },
     /** A team member's own commitments at risk, each a card that opens it. */
@@ -598,6 +600,10 @@ export const en = {
     documentsToApprove: plural({ one: '1 document to approve', other: '{count} documents to approve' }),
     unanswered: plural({ one: '1 delivery the client did not answer in time', other: '{count} deliveries the client did not answer in time' }),
     unansweredHint: 'Open the milestone to record the answer, or to count it as accepted under the contract.',
+    /** The registers' rows (docs/spaces-and-registers.md section 4): drafts and proposed changes, and risks, issues and dependencies past their date. */
+    registerDrafts: plural({ one: '1 draft to confirm', other: '{count} drafts to confirm' }),
+    entriesPastDate: plural({ one: '1 entry past its date', other: '{count} entries past their date' }),
+    entriesPastDateHint: 'Risks and issues past their review date, and dependencies past the date they are needed by.',
     comingUpTitle: 'Coming up',
     comingUpNone: 'No contract date needs attention now.',
     comingUpSeeAll: 'See all contract dates',

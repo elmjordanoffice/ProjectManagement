@@ -96,7 +96,16 @@ describe('what waits for the manager’s decision', () => {
     const contract = { datesToSet: 1, draftDocuments: 1, unanswered: 1, unansweredTask: 'task-m2' };
     const data = { commitments: [{ kept: false, confidence: 'will_miss' }] } as unknown as CommitmentsData;
     const rows = [
-      ...decisionRows(en, 'en', { counts: { proposed: 1, findingsOpen: 1, questionsOpen: 1 }, plans: plans(plan('scope', { status: 'succeeded', open: 1, stale: false }), plan('charter', null), plan('risks', { status: 'succeeded', open: 0, stale: false })), data, promptCount: 1, pm: true, contract, money: { requestsToCheck: 1, toDecide: 1, toLookBack: 1, slips: [] } }),
+      ...decisionRows(en, 'en', {
+        counts: { proposed: 1, findingsOpen: 1, questionsOpen: 1 },
+        plans: plans(plan('scope', { status: 'succeeded', open: 1, stale: false }), plan('charter', null), plan('risks', { status: 'succeeded', open: 0, stale: false })),
+        data,
+        promptCount: 1,
+        pm: true,
+        contract,
+        money: { requestsToCheck: 1, toDecide: 1, toLookBack: 1, slips: [] },
+        registers: { drafts: 1, draftsHref: '/plan', pastDate: 1, pastDateHref: '/plan/risks' },
+      }),
     ];
     expect(new Set(rows.map((r) => r.kind))).toEqual(new Set(DECISION_KINDS));
     expect(rows.map((r) => [r.key, decisionAction(en, r.kind)])).toEqual([
@@ -112,6 +121,8 @@ describe('what waits for the manager’s decision', () => {
       ['requests', 'Check the requests'],
       ['decide', 'Open the decisions'],
       ['lookBack', 'Look back'],
+      ['drafts', 'Confirm the drafts'],
+      ['pastDate', 'See the entries'],
       ['willMiss', 'See the commitments'],
       ['people', 'See who'],
     ]);
@@ -145,5 +156,22 @@ describe('what waits for the manager’s decision', () => {
     expect([row([]).href, row([]).action]).toEqual(['/run/commitments?view=list&filter=risk', undefined]);
     // Without the managers' counts, as for a team member, the row opens the commitments at risk.
     expect(decisionRows(en, 'en', { counts: null, plans: undefined, data, promptCount: 0, pm: false }).find((r) => r.key === 'willMiss')!.href).toBe('/run/commitments?view=list&filter=risk');
+  });
+
+  it('counts the registers’ drafts to confirm and entries past their date for both managers, each opening the list it counts', () => {
+    const registers = { drafts: 12, draftsHref: '/plan' as const, pastDate: 1, pastDateHref: '/plan/risks?view=raid&filter=dependencies' as const };
+    for (const pm of [true, false]) {
+      const rows = decisionRows(en, 'en', { counts: null, plans: undefined, data: undefined, promptCount: 0, pm, registers });
+      expect(rows.map((r) => [r.key, r.label, r.href])).toEqual([
+        ['drafts', '12 drafts to confirm', '/plan'],
+        ['pastDate', '1 entry past its date', '/plan/risks?view=raid&filter=dependencies'],
+      ]);
+    }
+    expect(decisionRows(ar, 'ar', { counts: null, plans: undefined, data: undefined, promptCount: 0, pm: true, registers: { ...registers, drafts: 2, pastDate: 11 } }).map((r) => r.label)).toEqual([
+      'مسودتان للتأكيد',
+      '11 بندًا فات موعدها',
+    ]);
+    // Nothing waiting, no row.
+    expect(decisionRows(en, 'en', { counts: null, plans: undefined, data: undefined, promptCount: 0, pm: true, registers: { ...registers, drafts: 0, pastDate: 0 } })).toEqual([]);
   });
 });

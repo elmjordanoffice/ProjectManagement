@@ -52,6 +52,20 @@ afterAll(async () => {
   await pools?.auth.end();
 });
 
+describe('what Today counts of the registers', () => {
+  it('tells both managers the drafts and proposed changes waiting, and the risks, issues and dependencies past their date; a team member and the sponsor get nothing', async () => {
+    for (const who of ['layla', 'hana'] as const) {
+      const state = await api(who).drafting.state.query({ projectId: P });
+      if (!state.visible) throw new Error(`${who} reads no drafting state`);
+      // The draft assumption, the draft group of stakeholders and the proposed change to the hosting risk.
+      expect([state.drafts.assumption, state.drafts.stakeholder, state.proposals], who).toEqual([1, 1, 1]);
+      // The interface specification, needed by 25 January 2027, is the one entry past its date; the risks are reviewed on 15 March.
+      expect(state.pastDate, who).toEqual({ risk: 0, issue: 0, dependency: 1 });
+    }
+    for (const who of ['yousef', 'omar', ...NO_READERS] as const) expect(await api(who).drafting.state.query({ projectId: P }), who).toEqual({ visible: false });
+  });
+});
+
 describe('which views hold something each role may read', () => {
   it('offers the managers every view, empty or not', async () => {
     for (const who of ['layla', 'hana'] as const) {

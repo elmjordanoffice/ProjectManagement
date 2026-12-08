@@ -37,3 +37,20 @@ export function registerHref(place: RegisterPlace | 'stakeholders', entry?: stri
   const params = new URLSearchParams({ ...query, ...(entry ? { entry } : {}) }).toString();
   return params ? `${path}?${params}` : path;
 }
+
+/** What drafts are counted by, as the drafting state names them: an entry's kind, or the register they wait in. */
+export type DraftPlace = 'risk' | 'assumption' | 'issue' | 'dependency' | 'lesson' | 'benefit' | 'stakeholder' | 'letter' | 'message' | 'check';
+
+/** Where each kind of draft is confirmed: Plan's home, Today's row and the register pages open the same place. */
+export const DRAFT_HREF: Record<DraftPlace, string> = {
+  risk: registerHref(ENTRY_PLACE.risk),
+  assumption: registerHref(ENTRY_PLACE.assumption),
+  issue: registerHref(ENTRY_PLACE.issue),
+  dependency: registerHref(ENTRY_PLACE.dependency),
+  lesson: registerHref(ENTRY_PLACE.lesson),
+  benefit: registerHref(ENTRY_PLACE.benefit),
+  stakeholder: registerHref('stakeholders'),
+  letter: registerHref('responsibilities'),
+  message: registerHref('communication'),
+  check: registerHref('deliverables'),
+};

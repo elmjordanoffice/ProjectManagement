@@ -19,23 +19,25 @@ import { Notice } from '../plans/Bits';
 import { GapCheckList, openGroups } from './GapCheckList';
 import { KeptDropped } from './KeptDropped';
 import { useDraftingState, useGaps, useManagesRegisters, useStartRegisters, type DraftKind, type VisibleDraftingState } from './data';
-import { ENTRY_PLACE, registerHref } from './registerHref';
+import { DRAFT_HREF, type DraftPlace } from './registerHref';
 
-type Waiting = keyof VisibleDraftingState['drafts'];
+type Waiting = keyof VisibleDraftingState['drafts'] & DraftPlace;
 
-/** Where each kind of draft is confirmed, and the count of Deputy's drafting it is told with. */
-const WAITING: { kind: Waiting; href: string; counted: DraftKind | null }[] = [
-  { kind: 'risk', href: registerHref(ENTRY_PLACE.risk), counted: 'risk' },
-  { kind: 'assumption', href: registerHref(ENTRY_PLACE.assumption), counted: 'assumption' },
-  { kind: 'issue', href: registerHref(ENTRY_PLACE.issue), counted: 'issue' },
-  { kind: 'dependency', href: registerHref(ENTRY_PLACE.dependency), counted: 'dependency' },
-  { kind: 'lesson', href: registerHref(ENTRY_PLACE.lesson), counted: null },
-  { kind: 'benefit', href: registerHref(ENTRY_PLACE.benefit), counted: 'benefit' },
-  { kind: 'stakeholder', href: registerHref('stakeholders'), counted: 'stakeholder' },
-  { kind: 'letter', href: registerHref('responsibilities'), counted: 'matrix' },
-  { kind: 'message', href: registerHref('communication'), counted: 'message' },
-  { kind: 'check', href: registerHref('deliverables'), counted: null },
-];
+/** Each kind of draft, where it is confirmed, and the count of Deputy's drafting it is told with. */
+const WAITING: { kind: Waiting; href: string; counted: DraftKind | null }[] = (
+  [
+    ['risk', 'risk'],
+    ['assumption', 'assumption'],
+    ['issue', 'issue'],
+    ['dependency', 'dependency'],
+    ['lesson', null],
+    ['benefit', 'benefit'],
+    ['stakeholder', 'stakeholder'],
+    ['letter', 'matrix'],
+    ['message', 'message'],
+    ['check', null],
+  ] as const
+).map(([kind, counted]) => ({ kind, href: DRAFT_HREF[kind], counted }));
 
 function Heading({ title }: { title: string }) {
   return (

@@ -2,10 +2,12 @@
  * Drafting the registers (docs/spaces-and-registers.md sections 8 and 15): whether they have started,
  * how Deputy's runs went ("Kept 4, dropped 1", per register), the drafts and proposals waiting for
  * the managers, starting the registers, and keeping them current when a manager opens Today, Plan or
- * Run. Drafts and proposals are the managers' only, so everyone else learns nothing here.
+ * Run. Drafts and proposals are the managers' only, so everyone else learns nothing here; so are the
+ * counts Today reads beside them, of the entries past their date.
  */
 import { FIXTURE_MODEL, type DraftCounts } from '@almodeer/ai';
 import { sql } from '@almodeer/db';
+import { pastItsDate, type RegisterKind } from '@almodeer/domain';
 import { z } from 'zod';
 import { requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
@@ -29,10 +31,14 @@ export type DraftsWaiting = {
   check: number;
 };
 
+/** The confirmed risks, issues and dependencies past their date (docs/spaces-and-registers.md section 7.2), for Today's row. */
+export type PastDate = { risk: number; issue: number; dependency: number };
+
 export const draftingRouter = router({
   /**
    * For the managers: whether the registers have started, Deputy's latest run and how much of each
-   * kind it kept and dropped, and what waits to be confirmed. Anyone else is told nothing.
+   * kind it kept and dropped, what waits to be confirmed, and how many risks, issues and dependencies
+   * are past their date on the project's today, which Today counts. Anyone else is told nothing.
    */
   state: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
@@ -69,6 +75,15 @@ export const draftingRouter = router({
         )
       ).rows[0]!;
       const { proposals, ...drafts } = waiting;
+      const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      const dated = (
+        await tx.execute<{ kind: RegisterKind; status: string; review_on: string | null; fields: Record<string, unknown> }>(
+          sql`select kind, status, review_on::text, fields from register_entry
+              where project_id = ${input.projectId} and state = 'confirmed' and kind in ('risk', 'issue', 'dependency')`,
+        )
+      ).rows;
+      const pastDate: PastDate = { risk: 0, issue: 0, dependency: 0 };
+      for (const e of dated) if (pastItsDate({ kind: e.kind, status: e.status, reviewOn: e.review_on, fields: e.fields }, today)) pastDate[e.kind as keyof PastDate] += 1;
       const latestAction = latest ? actions.find((a) => a.job_id === latest.id) : undefined;
       return {
         visible: true as const,
@@ -82,6 +97,7 @@ export const draftingRouter = router({
         counts,
         drafts,
         proposals,
+        pastDate,
       };
     }),
   ),

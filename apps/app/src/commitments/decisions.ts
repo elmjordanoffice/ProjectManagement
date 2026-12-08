@@ -24,6 +24,8 @@ export const DECISION_KINDS = [
   'requests',
   'decide',
   'lookBack',
+  'drafts',
+  'pastDate',
   'willMiss',
   'people',
 ] as const;
@@ -68,6 +70,17 @@ export interface MoneyCounts {
   slips: readonly string[];
 }
 
+/**
+ * The registers waiting for the managers (docs/spaces-and-registers.md section 4): drafts and proposed
+ * changes to confirm, and risks, issues and dependencies past their date, each with the list it opens.
+ */
+export interface RegisterCounts {
+  drafts: number;
+  draftsHref: Href;
+  pastDate: number;
+  pastDateHref: Href;
+}
+
 interface ReadingCounts {
   proposed: number;
   findingsOpen: number;
@@ -102,6 +115,10 @@ export function decisionAction(m: Messages, kind: DecisionKind): string {
       return a.decide;
     case 'lookBack':
       return a.lookBack;
+    case 'drafts':
+      return a.drafts;
+    case 'pastDate':
+      return a.pastDate;
     case 'willMiss':
       return a.willMiss;
     case 'people':
@@ -126,9 +143,11 @@ export function decisionRows(
     contract?: ContractCounts;
     /** Client requests and decisions, for the managers. */
     money?: MoneyCounts;
+    /** The registers' drafts and entries past their date, for the managers. */
+    registers?: RegisterCounts;
   },
 ): DecisionRow[] {
-  const { counts, data, promptCount, pm, contract, money } = sources;
+  const { counts, data, promptCount, pm, contract, money, registers } = sources;
   const planList = sources.plans?.visible ? sources.plans : null;
   const drafts = (planList?.plans ?? []).filter((p) => p.current?.status === 'draft');
   // Drafts never reviewed, or changed since, while nothing is being drafted or reviewed (UX-50).
@@ -179,6 +198,18 @@ export function decisionRows(
     add({ key: 'requests', kind: 'requests', count: money.requestsToCheck, label: pluralise(locale, m.money.today.requests, money.requestsToCheck), href: '/plan/scope?view=changes' });
     if (pm) add({ key: 'decide', kind: 'decide', count: money.toDecide, label: pluralise(locale, m.money.today.decide, money.toDecide), href: '/run/decisions' });
     add({ key: 'lookBack', kind: 'lookBack', count: money.toLookBack, label: pluralise(locale, m.money.today.lookBack, money.toLookBack), href: '/run/decisions?view=lookback' });
+  }
+  // The registers (step 3b): both managers confirm drafts and act on an entry past its date.
+  if (registers) {
+    add({ key: 'drafts', kind: 'drafts', count: registers.drafts, label: pluralise(locale, m.today.registerDrafts, registers.drafts), href: registers.draftsHref });
+    add({
+      key: 'pastDate',
+      kind: 'pastDate',
+      count: registers.pastDate,
+      label: pluralise(locale, m.today.entriesPastDate, registers.pastDate),
+      hint: m.today.entriesPastDateHint,
+      href: registers.pastDateHref,
+    });
   }
   // For the managers the row opens the slip decision, or Run → Decisions when there are several; for anyone else, the commitments at risk.
   const slips = money?.slips ?? [];
