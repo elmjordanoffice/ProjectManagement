@@ -258,7 +258,7 @@ test('R4: the risk’s owner records “Still likely” in one tap, and its revi
   await row(page, T.hosting).click();
   const hosting = page.getByRole('dialog', { name: `R3 · ${T.hosting}` });
   await hosting.getByRole('button', { name: 'Still likely', exact: true }).click();
-  await expect(hosting.getByText('No report in the communication plan has a date. Choose when to review it next.')).toBeVisible();
+  await expect(hosting.getByText('Report dates are for the project managers. Choose when to review it next.')).toBeVisible();
   await hosting.getByRole('textbox', { name: 'Next review' }).fill('11 March 2027');
   await hosting.getByRole('button', { name: 'Record', exact: true }).click();
   await expect(page.getByText('Reviewed. Next review on 11 March 2027.')).toBeVisible();

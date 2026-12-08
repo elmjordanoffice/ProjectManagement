@@ -2706,6 +2706,7 @@ export const en = {
       reopen: 'Open again',
       nextReview: 'Next review on {date}, the next progress report.',
       pickReview: 'No report in the communication plan has a date. Choose when to review it next.',
+      pickReviewOwner: 'Report dates are for the project managers. Choose when to review it next.',
       reviewOn: 'Next review',
       record: 'Record',
       note: 'Note (optional)',

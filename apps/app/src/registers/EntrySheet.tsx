@@ -143,6 +143,7 @@ function StatusTaps({ detail }: { detail: EntryDetail }) {
   const trpc = useTRPC();
   const toast = useToast();
   const refresh = useRefreshRegisters();
+  const manages = useManagesRegisters();
   const dates = useMessageDates(detail.entry.kind === 'risk');
   const [note, setNote] = useState('');
   const [picking, setPicking] = useState(false);
@@ -193,7 +194,7 @@ function StatusTaps({ detail }: { detail: EntryDetail }) {
       {still && picking ? (
         <View style={{ gap: space[2] }}>
           <Text variant="footnote" tone="muted">
-            {tap.pickReview}
+            {manages ? tap.pickReview : tap.pickReviewOwner}
           </Text>
           <DateField label={tap.reviewOn} value={day} onChangeText={setDay} />
           <View style={{ alignItems: 'flex-start' }}>
