@@ -27,7 +27,6 @@ import {
 import {
   emptyFields,
   obligationMessages,
-  outcomeTeaches,
   parseFields,
   qualityDrafts,
   stakeholderDrafts,
@@ -256,9 +255,10 @@ async function evidenceSince(tx: Tx, projectId: string, since: string | null) {
 
 /**
  * Code alone (docs/spaces-and-registers.md section 8): an issue for a risk that happened or an
- * assumption proved wrong, linked to it (`became`); a lesson from a decision whose outcome was
- * worse, better or mixed, linked to it (`raised_in`); a stakeholder row for someone new on the
- * project, once the stakeholder register has started. Returns how many drafts it made.
+ * assumption proved wrong, linked to it (`became`); a stakeholder row for someone new on the project,
+ * once the stakeholder register has started. Returns how many drafts it made. The lesson a decision's
+ * outcome drafts is written when the outcome is recorded (routers/decisions.ts, recordOutcome), so
+ * there is one path for it.
  */
 async function draftByCodeAlone(tx: Tx, orgId: string, projectId: string, today: string): Promise<number> {
   let drafted = 0;
@@ -274,21 +274,6 @@ async function draftByCodeAlone(tx: Tx, orgId: string, projectId: string, today:
   for (const e of became) {
     const issue = await insertEntry(tx, orgId, projectId, today, { kind: 'issue', title: e.title, owner: e.owner_person_id, origin: 'entry', fields: emptyFields('issue') });
     await link(tx, orgId, projectId, { type: 'register_entry', id: e.id }, { type: 'register_entry', id: issue }, 'became');
-    drafted++;
-  }
-  const outcomes = (
-    await tx.execute<{ id: string; question: string; outcome: string | null; outcome_note: string | null }>(
-      sql`select d.id, d.question, d.outcome, d.outcome_note from decision d
-          where d.project_id = ${projectId} and d.status = 'decided' and d.outcome in ('worse', 'better', 'mixed')
-            and not exists (select 1 from record_link l where l.to_type = 'decision' and l.to_id = d.id and l.relation = 'raised_in' and l.from_type = 'register_entry'
-                            and exists (select 1 from register_entry x where x.id = l.from_id and x.kind = 'lesson'))
-          order by d.decided_at`,
-    )
-  ).rows;
-  for (const d of outcomes.filter((x) => outcomeTeaches(x.outcome))) {
-    const fields = { ...emptyFields('lesson'), whatHappened: d.outcome_note?.trim() ? d.outcome_note.trim().slice(0, 1000) : null };
-    const lesson = await insertEntry(tx, orgId, projectId, today, { kind: 'lesson', title: d.question.slice(0, 300), owner: null, origin: 'decision', fields });
-    await link(tx, orgId, projectId, { type: 'register_entry', id: lesson }, { type: 'decision', id: d.id }, 'raised_in');
     drafted++;
   }
   const started = (await tx.execute(sql`select 1 from stakeholder where project_id = ${projectId} limit 1`)).rows.length > 0;

@@ -11,8 +11,9 @@
  * and nothing for the matrix, whose empty rows are the confirmed deliverables themselves.
  *
  * Keeping them current, code alone drafts what needs no judgement: an issue for a risk that happened
- * or an assumption proved wrong, a lesson from a decision that turned out otherwise than expected,
- * and a stakeholder row for someone new on the project.
+ * or an assumption proved wrong, and a stakeholder row for someone new on the project. A lesson from
+ * a decision that turned out otherwise than expected is drafted when its outcome is recorded
+ * (decisions.ts, outcomeDraftsLesson).
  */
 import type { ItemFields } from './contract';
 import { deliverableOfCriterion, normName } from './planCompose';
@@ -84,9 +85,4 @@ export function qualityDrafts(
     out.push({ deliverableFactId: deliverable.id, criterionFactId: c.id, check: c.fields.criterion.trim().slice(0, 600) });
   }
   return out;
-}
-
-/** An outcome that differs from what was expected teaches something: a lesson is drafted from it. */
-export function outcomeTeaches(outcome: string | null): boolean {
-  return outcome === 'worse' || outcome === 'better' || outcome === 'mixed';
 }

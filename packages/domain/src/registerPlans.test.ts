@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { assessReadiness, NO_REGISTER_EVIDENCE, type ReadinessEvidence } from './readiness';
-import { obligationMessages, outcomeTeaches, qualityDrafts, stakeholderDrafts } from './registerDrafts';
+import { obligationMessages, qualityDrafts, stakeholderDrafts } from './registerDrafts';
 import { composeRegisterPlan, matrixRowId, planChanges, samePlanContent, type RegisterPlanData } from './registerPlans';
 import { parsePlanContent, summarisePlan, type MatrixSection, type TableSection } from './plans';
 
@@ -138,10 +138,6 @@ describe('what code drafts without Deputy', () => {
     expect(qualityDrafts(deliverables, [c('c1', 'Portal release', 'Passes the acceptance tests'), c('c2', 'Training materials', 'Reviewed by the training lead'), c('c3', null, 'All of them')], new Set())).toEqual([
       { deliverableFactId: 'manuals', criterionFactId: 'c2', check: 'Reviewed by the training lead' },
     ]);
-  });
-
-  it('a lesson only from an outcome that differs from what was expected', () => {
-    expect(['as_expected', 'better', 'worse', 'mixed', null].map(outcomeTeaches)).toEqual([false, true, true, true, false]);
   });
 });
 
