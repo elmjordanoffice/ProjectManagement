@@ -1,6 +1,6 @@
 # Almodeer: status
 
-Updated 7 December 2026 (step 3a's gate is passed; the interface redesign is under way; Phases 1a, 1b and 2 wait on the Anthropic key).
+Updated 7 December 2026 (the interface redesign is finished and its gate passed; building pauses here at the owner's request, before step 3b; Phases 1a, 1b and 2 wait on the Anthropic key).
 
 Added to on 7 December 2026: the owner's six additions to the brief are designed, and the decisions engineering made under the owner's delegation are recorded below, with what they need from the owner and the customer.
 
@@ -16,10 +16,40 @@ Added to on 7 December 2026: the owner's six additions to the brief are designed
 - **The owner's six additions, 6 December:** the four spaces (Today, Plan, Run, Report), meetings anyone can propose, minutes from meetings, the project registers, the sponsor's view and the reporting tool, with their rule for showing data. They are designed and join Phase 3, which is now built in five steps: 3a contract dates and money (in progress), 3b spaces and registers, 3c reports and the sponsor, 3d meetings, and 3e minutes (`prd.md` section 7). The owner left the questions they raised to engineering; the decisions are in "Decisions made under the owner's delegation" below, and what they need from outside engineering is in "What needs the owner or the customer".
 - **Step 3a (contract dates and money) has passed its gate** (report below). The final independent review's 28 points are settled: 21 fixed, each with a test that failed before the fix, 6 already settled by the merge with the UX pass, and 1 not a problem. Deputy's reading behind its screens is still hand-written test text until the Anthropic key arrives, as for the earlier phases.
 - **The UX pass (the 77 approved recommendations)** is built in all eleven groups and merged into the main line, settings included. What is left is the desktop visuals group's own screenshot review.
-- **The owner's second additions and the interface redesign (7 December 2026)** are mapped against what is built and placed in the build order in `second-additions.md`. The owner answered the fourteen decisions the same day and gave the go-ahead (`prd.md` section 2.4); the accent, left to engineering, is Almodeer orange. The redesign (`redesign.md`) is being built first: its shared visuals (R1) are done and checked on screen in both languages; the four spaces (R2) are in progress; the screens (R3) and the redesign's gate follow, then step 3b.
-- **Next:** finish the redesign, then steps 3b to 3h. With the key, run Phases 1a, 1b, 2 and 3 on the live model and agree the thresholds. The store gate follows when the accounts are ready.
+- **The owner's second additions and the interface redesign (7 December 2026)** are mapped against what is built and placed in the build order in `second-additions.md`. The owner answered the fourteen decisions the same day and gave the go-ahead (`prd.md` section 2.4); the accent, left to engineering, is Almodeer orange. The redesign (`redesign.md`) is finished and its gate passed (report below): the shared visuals, the four spaces, phone-native navigation after the owner's first look at the phone, and every screen answering first with one visual.
+- **Paused at the owner's request (7 December 2026)** after the redesign. **Next, when the owner says go:** steps 3b to 3h, then Phases 4 and 5. With the key, run Phases 1a, 1b, 2 and 3 on the live model and agree the thresholds. The store gate follows when the accounts are ready.
 
 The owner can still redirect anything below, and the open decisions can be answered at any point.
+
+## The interface redesign report (7 December 2026)
+
+The owner asked for the redesign on 7 December 2026: an Apple-like interface, very simple, every screen answering its question first, visuals rather than lists, phone first. It changes no feature: every page, action and permission is the same as before, for every role (`redesign.md`).
+
+**What changed.**
+
+- **One accent.** Almodeer orange marks the one main action on a screen and where you are, nothing else. Labels on orange are ink, because white on orange fails contrast. Chosen views and chips are neutral, raised, as the phone's own controls are.
+- **The four spaces are the navigation.** Today, Plan, Run and Report, on every screen size: the sidebar on desktop, a labelled rail on the tablet, a tab bar on the phone. Every page is within two taps, and every old link still works.
+- **Made for the phone.** After the owner's first look ("it looks like a web app scaled for a phone"), the phone follows the phone's own conventions: a large title that shrinks into a glass bar as you scroll, a back button that names where it returns, a tab bar with orange only on the chosen tab and Deputy as a round button beside it, a space's pages as a list to tap into, grouped lists instead of cards in cards, phone text sizes, and the page's main action in the bar. Nothing floats over the content.
+- **Every screen answers first, with one visual**, drawn by one shared set of components so the same answer always looks the same:
+  - Today: a ring of the things that need you today, and one card per thing with one button, the next step first. Under them, the work bar, the milestone track, the people who need you and the next thing coming; the rest is under "Show more", which remembers whether you left it open.
+  - Plan's home: the milestone track with the contract date. Run's home: the work bar. Stages: the lifecycle track with each stage's readiness.
+  - Tasks as cards (owner, due date, confidence), the board as columns of cards, the table one tap deeper. Commitments: the chain that holds the most up. Team: avatars by party with a workload ring for our side. Documents: a grid of thumbnails, each with its own state.
+  - On the phone, the task opens as a full page.
+
+**What proves it works.**
+
+- 1,766 unit, database and server tests pass, 171 more than at step 3a. Every type check and lint rule passes.
+- In the browser, 421 of the 422 journeys and accessibility checks passed in the final full run; the one that did not, a contrast check caught while a card was changing, passed all 12 times when run again. The 21 visual baselines are made again from the redesigned screens and match.
+- 216 screenshots (18 screens, three sizes, two languages, two appearances) were looked at: `design-review/redesign/review.md`.
+- One independent review of the whole redesign raised 29 points. It found no page or action lost for any role and nothing shown to a role that must not see it. 24 are fixed with tests, among them Arabic sentences that ran left to right, Today's badge and sentence giving two numbers, a tap on the work bar opening the wrong list, and a payment request that showed only after a reload; 5 judgement calls are settled by writing down what was built (`design-review/redesign/review.md`).
+- The final runs found two more faults, now fixed with tests: "people to talk to" could be missing from Today until the list was read again, and a task waiting for several others named a different one on each visit.
+
+**Honest limits.**
+
+- Real system glass, continuous corners and the native tab bar come with the native iPhone app (store gate); the web draws glass and rounded corners.
+- Visuals that need data not yet built come with their steps: health rings and the finish forecast (3c), budget (3b), sprint charts (3f), the archive (3h). On the demo, "next thing coming" is often empty until meetings arrive in step 3d.
+- On tablet and desktop a space still opens on its first page; the homes are reachable and drawn, and pointing the sidebar at them is a small change left for step 3b with its registers.
+- "What we committed to" stays in Run → Commitments until step 3b moves the contract's pages into Plan.
 
 ## Step 3a report: contract dates and money (7 December 2026)
 
@@ -423,10 +453,11 @@ Page names here are as they were then; they were renamed on 6 December (Project 
 - Phase 2, commitments and daily use: built and tested; its gate waits on the Anthropic key (Phase 2 report, `commitments.md`, `design-review/phase-2/`).
 - Audit of Phases 0 to 2: 64 problems found, 58 fixed with tests, 5 corrected in the documents, 1 waiting on the native builds; visual regression added to CI (audit report above).
 - Phase 3, step 3a, contract dates and money: built, tested and its gate passed (Step 3a report, `living-plans.md`, `design-review/phase-3a/`).
+- The interface redesign: built, tested and its gate passed (redesign report, `redesign.md`, `design-review/redesign/`).
 
 ## In progress
 
-Phase 3, living plans: step 3a (contract dates and money) has passed its gate. The interface redesign is being built before step 3b, as `second-additions.md` orders it. The gates of Phases 1a, 1b and 2 wait on the Anthropic key; the store gate waits on the owner's accounts.
+Phase 3, living plans: step 3a (contract dates and money) and the interface redesign have passed their gates. Building is paused at the owner's request; step 3b starts when the owner says go. The gates of Phases 1a, 1b and 2 wait on the Anthropic key; the store gate waits on the owner's accounts.
 
 The owner's additions are designed in `prd.md` version 2 and in the design notes for the steps after 3a: `spaces-and-registers.md` (3b), `reports-and-sponsor.md` (3c), `meetings-and-minutes.md` (3d and 3e) and `speech-evaluation.md` (3e). The second half of Phase 3 that `living-plans.md` first planned is folded into steps 3b to 3e, so nothing is built twice; each of its sections that moved now opens with a line naming the step and the section that replaces it. Each note also lists the honest limits that its step's report here will state once the step is built (`living-plans.md` section 16, `spaces-and-registers.md` section 19, `reports-and-sponsor.md` section 19.1 and `meetings-and-minutes.md` section 17). Step 3b starts after the 3a gate.
 
