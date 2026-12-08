@@ -15,21 +15,22 @@ import {
   MapTrifoldIcon,
   PathIcon,
   PresentationChartIcon,
+  SignatureIcon,
   SunHorizonIcon,
   UsersThreeIcon,
 } from '../ui/icons';
 import type { NavBadge } from './badges';
-import { phoneHome, sectionFor, spaceHomeOf, spaceOf, spacesFor, type NavFacts, type Section, type SectionHref, type Space } from './navOrder';
+import { PAGE_HREF, sectionFor, spaceHomeOf, spaceOf, spacesFor, type NavFacts, type Section, type Space } from './navOrder';
 
-export { LANDING, PLAN_ROLES, sectionFor, type Section, type Space } from './navOrder';
+export { LANDING, PAGE_HREF, PLAN_ROLES, sectionFor, type Section, type Space } from './navOrder';
 
 export interface PageItem {
   key: Section;
-  href: SectionHref;
+  href: string;
   label: (m: Messages) => string;
   /** On a phone, the page's row on its space's home and in the command palette; the sidebar and the sub-page row name pages by text alone. */
   icon: IconComponent;
-  /** The page's line under its name on its space's home on a phone; Today is no space's sub-page, so it has none. */
+  /** The page's line under its name on its space's home; Today is no space's sub-page, so it has none. */
   line?: (m: Messages, locale: Locale, facts: { approves: boolean }) => string;
 }
 
@@ -38,21 +39,22 @@ export interface PageItem {
  * that stay apart at icon size, where a scroll beside a stack of files looked alike.
  */
 export const PAGES: Record<Section, PageItem> = {
-  plan: { key: 'plan', href: '/plan', label: (m) => m.nav.plan, icon: ChartBarHorizontalIcon, line: (m) => m.plan.tagline },
-  tasks: { key: 'tasks', href: '/tasks', label: (m) => m.nav.tasks, icon: CheckSquareOffsetIcon, line: (m) => m.nav.pageLines.tasks },
-  overview: { key: 'overview', href: '/overview', label: (m) => m.nav.overview, icon: SunHorizonIcon },
-  documents: { key: 'documents', href: '/documents', label: (m) => m.nav.documents, icon: FilesIcon, line: (m) => m.documents.intro },
+  today: { key: 'today', href: PAGE_HREF.today, label: (m) => m.nav.overview, icon: SunHorizonIcon },
+  schedule: { key: 'schedule', href: PAGE_HREF.schedule, label: (m) => m.nav.plan, icon: ChartBarHorizontalIcon, line: (m) => m.plan.tagline },
+  contract: { key: 'contract', href: PAGE_HREF.contract, label: (m) => m.nav.contract, icon: SignatureIcon, line: (m) => m.nav.pageLines.contract },
+  team: { key: 'team', href: PAGE_HREF.team, label: (m) => m.nav.team, icon: UsersThreeIcon, line: (m) => m.team.intro },
   plans: {
     key: 'plans',
-    href: '/plans',
+    href: PAGE_HREF.plans,
     label: (m) => m.nav.plans,
     icon: ClipboardTextIcon,
     // The page's own line, which counts the plans after the charter.
     line: (m, locale, f) => pluralise(locale, f.approves ? m.plans.subtitle : m.plans.subtitleOther, PLAN_KINDS.length - 1),
   },
-  commitments: { key: 'commitments', href: '/commitments', label: (m) => m.nav.commitments, icon: HandshakeIcon, line: (m) => m.nav.pageLines.commitments },
-  team: { key: 'team', href: '/team', label: (m) => m.nav.team, icon: UsersThreeIcon, line: (m) => m.team.intro },
-  stages: { key: 'stages', href: '/stages', label: (m) => m.nav.stages, icon: PathIcon, line: (m) => m.stagesPage.intro },
+  documents: { key: 'documents', href: PAGE_HREF.documents, label: (m) => m.nav.documents, icon: FilesIcon, line: (m) => m.documents.intro },
+  tasks: { key: 'tasks', href: PAGE_HREF.tasks, label: (m) => m.nav.tasks, icon: CheckSquareOffsetIcon, line: (m) => m.nav.pageLines.tasks },
+  commitments: { key: 'commitments', href: PAGE_HREF.commitments, label: (m) => m.nav.commitments, icon: HandshakeIcon, line: (m) => m.nav.pageLines.commitments },
+  stages: { key: 'stages', href: PAGE_HREF.stages, label: (m) => m.nav.stages, icon: PathIcon, line: (m) => m.stagesPage.intro },
 };
 
 /** Each space's icon (Phosphor, drawn filled where the space is the current one) and name. */
@@ -67,10 +69,10 @@ export interface SpaceItem {
   key: Space;
   icon: IconComponent;
   label: (m: Messages) => string;
-  /** Where the space's name leads in the sidebar and the rail. */
-  home: PageItem;
-  /** Where the space's tab leads on a phone: its home when it holds several pages (navOrder's phoneHome). */
-  phoneHref: string;
+  /** Where the space's name and tab lead, on every screen size: its home, or its one page (navOrder's spacesFor). */
+  href: string;
+  /** Whether `href` is the space's own home, which lists its sub-pages. */
+  home: boolean;
   /** Its sub-pages, in order; none for Today. */
   pages: PageItem[];
 }
@@ -91,11 +93,11 @@ export function useNav(): { spaces: SpaceItem[]; pages: PageItem[] } {
     const spaces = spacesFor(projectRole, { readsDocuments }).map((s) => ({
       key: s.key,
       ...SPACE_LOOK[s.key],
-      home: PAGES[s.home],
-      phoneHref: phoneHome(s),
+      href: s.href,
+      home: s.home,
       pages: s.pages.map((p) => PAGES[p]),
     }));
-    return { spaces, pages: spaces.flatMap((s) => (s.pages.length ? s.pages : [s.home])) };
+    return { spaces, pages: spaces.flatMap((s) => (s.pages.length ? s.pages : [PAGES.today])) };
   }, [projectRole, readsDocuments]);
 }
 
@@ -111,6 +113,6 @@ export function useCurrentPlace(): { pathname: string; section: Section | null; 
  * carry a dot while one of their sub-pages has a count, which those sub-pages show themselves.
  */
 export function spaceSignal(space: SpaceItem, badges: Partial<Record<Section, NavBadge>>): { badge?: NavBadge; dot: boolean } {
-  if (space.pages.length === 0) return { badge: badges[space.home.key], dot: false };
+  if (space.pages.length === 0) return { badge: badges.today, dot: false };
   return { dot: space.pages.some((p) => !!badges[p.key]) };
 }

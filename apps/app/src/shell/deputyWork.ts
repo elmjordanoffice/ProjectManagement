@@ -43,14 +43,14 @@ export function deputyItems(m: Messages, locale: Locale, s: DeputySources): Depu
     const plan = m.planKindsInSentence[p.kind];
     const title = interpolate(d.reviewTitle, { plan });
     if (isRunning(p.review.status)) {
-      items.push({ key: `review-${p.kind}`, state: 'working', title, why: interpolate(d.reviewWorkingWhy, { plan }), action: { label: d.openPlan, target: { href: `/plans/${p.kind}` } }, scope: { plan: p.kind } });
+      items.push({ key: `review-${p.kind}`, state: 'working', title, why: interpolate(d.reviewWorkingWhy, { plan }), action: { label: d.openPlan, target: { href: `/plan/plans/${p.kind}` } }, scope: { plan: p.kind } });
     } else if (p.review.open > 0) {
       items.push({
         key: `review-${p.kind}`,
         state: 'ready',
         title,
         why: pluralise(locale, d.reviewWhy, p.review.open, { plan }),
-        action: { label: d.answerPoints, target: { href: `/plans/${p.kind}?focus=second-opinion` } },
+        action: { label: d.answerPoints, target: { href: `/plan/plans/${p.kind}?focus=second-opinion` } },
         scope: { plan: p.kind },
       });
     }
@@ -65,7 +65,7 @@ export function deputyItems(m: Messages, locale: Locale, s: DeputySources): Depu
       state: brief.topic === 'working' ? 'working' : 'ready',
       title: interpolate(d.topicTitle, { who: briefWho(locale, m, { title: brief.title, with: brief.with, partyName: brief.partyName }) }),
       why: interpolate(brief.topic === 'working' ? d.topicWorkingWhy : d.topicWhy, { date }),
-      action: { label: d.openBrief, target: { href: `/overview/brief/${brief.id}` } },
+      action: { label: d.openBrief, target: { href: `/today/brief/${brief.id}` } },
       scope: {},
     });
   }
@@ -79,7 +79,7 @@ export function deputyItems(m: Messages, locale: Locale, s: DeputySources): Depu
       state: working ? 'working' : 'ready',
       title: d.emailTitle,
       why: working ? d.emailWorkingWhy : d.emailWhy,
-      action: { label: d.openDrafts, target: { href: '/plans/kickoff' } },
+      action: { label: d.openDrafts, target: { href: '/plan/plans/kickoff' } },
       scope: {},
     });
   }

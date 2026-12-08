@@ -31,7 +31,7 @@ export function IssueNotice({ ids }: { ids: readonly string[] }) {
           ? interpolate(t.m.dates.issueNotice, { title: issue.title, clauses: listOf(t.locale, clauses, 'conjunction') })
           : interpolate(t.m.dates.issueNoticeNoClause, { title: issue.title });
         return (
-          <Notice key={issue.id} tone="warning" action={<Button label={t.m.dates.seeIssue} size="small" variant="quiet" onPress={() => router.push('/documents/review?tab=issues')} />}>
+          <Notice key={issue.id} tone="warning" action={<Button label={t.m.dates.seeIssue} size="small" variant="quiet" onPress={() => router.push('/plan/documents/review?tab=issues')} />}>
             {words}
           </Notice>
         );

@@ -27,13 +27,13 @@ const LOG_ROLES: readonly ProjectRole[] = ['manager', 'co_manager', 'team', 'spo
 function hrefFor(subject: DeputyAction['subject']): Href | null {
   switch (subject.type) {
     case 'extraction_run':
-      return '/documents/review';
+      return '/plan/documents/review';
     case 'plan_run':
-      return '/plans';
+      return '/plan/plans';
     case 'kickoff_draft':
-      return '/plans/kickoff';
+      return '/plan/plans/kickoff';
     case 'meeting_brief':
-      return `/overview/brief/${subject.id}`;
+      return `/today/brief/${subject.id}`;
     default:
       return null;
   }

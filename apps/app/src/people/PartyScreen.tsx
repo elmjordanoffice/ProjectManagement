@@ -28,7 +28,7 @@ export default function PartyScreen() {
   const t = useTheme();
   const router = useRouter();
   const sees = useSeesPlan();
-  const back = <PageBack label={t.m.team.title} onPress={() => router.push('/team')} style={{ marginBottom: -space[4] }} />;
+  const back = <PageBack label={t.m.team.title} onPress={() => router.push('/plan/team')} style={{ marginBottom: -space[4] }} />;
   if (!sees) {
     return (
       <View style={{ gap: space[5] }}>
@@ -150,7 +150,7 @@ function PartyPage({ back }: { back: React.ReactNode }) {
                       title={d.title}
                       titleLang={d.language}
                       subtitle={t.m.documentKinds[d.kind]}
-                      onPress={() => router.push(`/documents/${d.id}`)}
+                      onPress={() => router.push(`/plan/documents/${d.id}`)}
                     />
                   </View>
                 ))}

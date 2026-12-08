@@ -63,7 +63,7 @@ export function PaymentEventSheet({ fact, today, onClose }: { fact: FactLink; to
         setChoice(outcome.choice ?? null);
         return;
       }
-      toast.success(p.prepared, { label: p.open, run: () => router.push(`/documents/outgoing/${outcome.id}`) });
+      toast.success(p.prepared, { label: p.open, run: () => router.push(`/plan/documents/outgoing/${outcome.id}`) });
       await refresh();
       onClose();
     },

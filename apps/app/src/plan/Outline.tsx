@@ -325,13 +325,16 @@ function OutlineRow({
   bar: { start: number; end: number; today: number };
 }) {
   const t = useTheme();
-  // The timeline's colours (UX-21): red is kept for trouble. The outline never shows the critical path,
-  // so a critical task is drawn like any other, and only a late milestone's diamond is red.
+  // The timeline's colour roles (docs/design-system.md section 14.2): what remains in ink-muted, what is
+  // done in ink, red only for late and amber only for behind, each beside its word. The outline never
+  // shows the critical path, so a critical task is drawn like any other.
   const colour = task.milestone
-    ? { done: t.c.green, late: t.c.redInk, critical: t.c.ink, plain: t.c.ink }[milestoneTone(task, false)]
-    : task.summary && task.status !== 'done'
+    ? { done: t.c.ink, late: t.c.redInk, critical: t.c.ink, plain: t.c.ink }[milestoneTone(task, false)]
+    : task.summary || task.status === 'done'
       ? t.c.ink
-      : { done: t.c.green, behind: t.c.barBehind, critical: t.c.barCritical, plan: t.c.bar }[barTone(task, false)];
+      : task.progress === 'late'
+        ? t.c.redInk
+        : { done: t.c.ink, behind: t.c.amberEdge, critical: t.c.inkMuted, plan: t.c.inkMuted }[barTone(task, false)];
   const dates = task.milestone ? day(t.locale, task.start) : `${day(t.locale, task.start, 'short')} – ${day(t.locale, task.finish)}`;
   // Held up by unfinished work before it: waiting, not behind (UX-13), so no amber mark either.
   const held = task.progress === 'behind' && !behindOwnWork(task);

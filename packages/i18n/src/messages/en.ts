@@ -26,13 +26,14 @@ export const en = {
     notFound: 'This isn’t here, or it isn’t shared with you.',
   },
   nav: {
-    plan: 'Project plan',
+    plan: 'Schedule',
+    contract: 'Contract',
     tasks: 'Tasks',
-    overview: 'Overview',
+    overview: 'Today',
     documents: 'Documents',
     plans: 'Charter and plans',
     commitments: 'Commitments',
-    team: 'Team',
+    team: 'Team and roles',
     stages: 'Stages',
     /** The four spaces (docs/design-system.md section 8): the tabs, the rail and the sidebar. */
     spaces: {
@@ -51,6 +52,7 @@ export const en = {
     pageLines: {
       tasks: 'Who does what, and what can start now.',
       commitments: 'What each side owes, and who waits on whom.',
+      contract: 'The dates the contract sets, and what it says about the client and the fee.',
     },
     deputy: 'Deputy',
     search: 'Search',
@@ -119,7 +121,7 @@ export const en = {
     partiesKnown: 'The parties and decision-makers known',
     gapsRaised: 'Gaps in the contract raised with the client',
     acceptanceCriteria: 'Acceptance criteria for every deliverable',
-    scheduleBuffer: 'A schedule with time held back before acceptance',
+    scheduleBuffer: 'A Schedule baseline with time held back before acceptance',
     responsibilities: 'Who is responsible for what',
     topRisks: 'The top risks, each with an owner',
     communication: 'How and when each party hears from the project',
@@ -178,7 +180,7 @@ export const en = {
     openProject: 'Open the project',
   },
   overview: {
-    title: 'Overview',
+    title: 'Today',
     yourRole: 'Your role: {role}',
     yourOrgRole: 'Your organisation role: {role}',
     nextStep: 'Next step',
@@ -248,7 +250,7 @@ export const en = {
     approveDocument: 'Approve “{title}”',
     approveDocumentWhy: '“{title}” is composed from the contract and waits for your approval.',
     markAccepted: 'Mark {task} as done',
-    markAcceptedWhy: '{task} is accepted. Mark it done in the Project plan.',
+    markAcceptedWhy: '{task} is accepted. Mark it done in the Schedule.',
     /** The status strip under the greeting (UX-12): each part opens the page it counts. */
     statusLabel: 'Project status',
     stripKey: '{name} due {due}, planned {planned}',
@@ -344,16 +346,29 @@ export const en = {
     /** The sheet the Today ring opens: every item it counts, each opening what it is about. */
     listTitle: 'What needs you today',
   },
-  /** The sentence Plan's home opens with for those who read no Schedule, and so see no track (docs/spaces-and-registers.md section 3.2). */
+  /** The sentences Plan's and Run's homes open with (docs/spaces-and-registers.md section 3.2). */
   spaceHomes: {
     /** `sides` is the two parties, joined as the language joins a list ("Qamar Health Cluster and Sarab Systems"). */
     planGuest: plural({ one: '{open} of 1 commitment between {sides} is still open.', other: '{open} of {count} commitments between {sides} are still open.' }),
     planGuestOne: plural({ one: 'The one commitment between {sides} is still open.', other: '1 of {count} commitments between {sides} is still open.' }),
     planGuestDone: 'Every commitment between {sides} is done.',
-    planTeam: 'The project’s contract date is {finish}, and its team has {people} from {parties}.',
-    planTeamNoDate: 'The team has {people} from {parties}.',
-    people: plural({ one: '1 person', other: '{count} people' }),
+    /** After the guest's count: the open commitment due soonest. */
+    planGuestNext: 'The next, {name}, is due {date}.',
+    /** For those who read the Schedule: the commitments owed to the client, then the key date. */
+    planOwed: plural({ one: '{open} of 1 commitment owed to {client} is still open.', other: '{open} of {count} commitments owed to {client} are still open.' }),
+    planOwedOne: plural({ one: 'The one commitment owed to {client} is still open.', other: '1 of {count} commitments owed to {client} is still open.' }),
+    planOwedDone: 'Every commitment owed to {client} is done.',
+    planNothingOwed: 'Nothing is owed to {client} yet.',
+    planKey: '{key} is due {due}, and the Schedule plans it for {planned}.',
+    planKeyDue: '{key} is due {due}.',
+    planTeam: plural({
+      one: 'The project’s contract date is {finish}, and 1 person from {parties} is on its team.',
+      other: 'The project’s contract date is {finish}, and {count} people from {parties} are on its team.',
+    }),
+    planTeamNoDate: plural({ one: '1 person from {parties} is on the team.', other: '{count} people from {parties} are on the team.' }),
     parties: plural({ one: '1 party', other: '{count} parties' }),
+    /** Run's sentence for those who read the work bar: the stuck count, then the people waiting on the reader's own stuck commitments. */
+    runWaiting: plural({ one: '{sentence}, and 1 person is waiting on you.', other: '{sentence}, and {count} people are waiting on you.' }),
   },
   stagesPage: {
     title: 'Stages',
@@ -400,7 +415,7 @@ export const en = {
     openCount: plural({ one: '1 open', other: '{count} open' }),
     riskCount: plural({ one: '1 at risk', other: '{count} at risk' }),
     /** "Holding others up" says what the view shows, where "Blocked chains" needed explaining (UX-56). */
-    tabs: { chains: 'Holding others up', list: 'List', people: 'Who waits on whom', dates: 'Contract dates' },
+    tabs: { chains: 'Holding others up', list: 'List', people: 'Who waits on whom' },
     /** What the List view is for, beside the same tasks on the Project plan and All tasks. */
     listIntro: 'Each task someone owes, with how sure its owners are and who waits on it.',
     /** The headings of the list as a table on a wide screen (UX-48). */
@@ -433,10 +448,10 @@ export const en = {
     noChainsTitle: 'Nothing is holding others up',
     noChainsBody: 'When a commitment at risk holds up others, it appears here with what waits on it.',
     noneTitle: 'No commitments yet',
-    noneBody: 'Every task in the Project plan with someone assigned is a commitment. Assign people to tasks and they appear here.',
+    noneBody: 'Every task in the Schedule with someone assigned is a commitment. Assign people to tasks and they appear here.',
     noMatchTitle: 'Nothing matches',
     noMatchBody: 'Try another filter.',
-    peopleIntro: 'Who waits on whom, from the links in the Project plan.',
+    peopleIntro: 'Who waits on whom, from the links in the Schedule.',
     owes: plural({ one: '1 open commitment', other: '{count} open commitments' }),
     atRiskCount: plural({ one: '1 of them at risk', other: '{count} of them at risk' }),
     /** The same when there are exactly two, where Arabic says "of the two" (UX-70). */
@@ -694,7 +709,7 @@ export const en = {
     answered: 'Done. This will not come back for the same reason.',
   },
   team: {
-    title: 'Team',
+    title: 'Team and roles',
     intro: 'Everyone on the project, by party.',
     count: plural({ one: '1 person', other: '{count} people' }),
     parties: plural({ one: '1 party', other: '{count} parties' }),
@@ -1065,7 +1080,7 @@ export const en = {
     title: 'Project settings',
     tagline: 'The project’s details, its working days and what Deputy may do.',
     details: 'Details',
-    detailsBody: 'Shown on the Overview, in the plans and in exports.',
+    detailsBody: 'Shown on Today, in the plans and in exports.',
     pmOnly: 'Only the project manager changes the project’s details.',
     name: 'Project name',
     client: 'Client',
@@ -1108,10 +1123,10 @@ export const en = {
     moreProjects: plural({ one: 'Show 1 more project', other: 'Show {count} more projects' }),
   },
   plan: {
-    title: 'Project plan',
-    tagline: 'The schedule: tasks, dates, links and the critical path.',
-    hiddenBody: 'The project plan and tasks are for the project team and the sponsor. The overview shows where the project stands.',
-    toOverview: 'Open the overview',
+    title: 'Schedule',
+    tagline: 'Tasks, dates, links and the critical path.',
+    hiddenBody: 'The Schedule and tasks are for the project team and the sponsor. Today shows where the project stands.',
+    toOverview: 'Open Today',
     keyDue: '{name} due {date}',
     keySource: '({source})',
     keyPlanned: 'planned {date}',
@@ -1576,7 +1591,7 @@ export const en = {
   planKinds: {
     charter: 'Charter',
     scope: 'Scope statement',
-    schedule: 'Schedule',
+    schedule: 'Schedule baseline',
     stakeholders: 'Stakeholder register',
     responsibilities: 'Responsibility matrix',
     risks: 'Risk register',
@@ -1585,7 +1600,7 @@ export const en = {
   planKindsInSentence: {
     charter: 'the charter',
     scope: 'the scope statement',
-    schedule: 'the schedule',
+    schedule: 'the Schedule baseline',
     stakeholders: 'the stakeholder register',
     responsibilities: 'the responsibility matrix',
     risks: 'the risk register',
@@ -1693,7 +1708,7 @@ export const en = {
     /** Taglines keep the page names apart: plans you approve, not the files on Documents (UX-32). */
     subtitle: plural({ one: 'The charter and 1 plan you approve, drafted from the contract.', other: 'The charter and {count} plans you approve, drafted from the contract.' }),
     subtitleOther: plural({ one: 'The charter and 1 plan the project manager approves, drafted from the contract.', other: 'The charter and {count} plans the project manager approves, drafted from the contract.' }),
-    scheduleFrom: 'Dates from the Project plan',
+    scheduleFrom: 'Dates from the Schedule',
     levels: { high: 'High', medium: 'Medium', low: 'Low' },
     raci: {
       R: { short: 'R', name: 'Responsible', hint: 'Does the work' },
@@ -1701,7 +1716,7 @@ export const en = {
       C: { short: 'C', name: 'Consulted', hint: 'Asked before it is decided' },
       I: { short: 'I', name: 'Informed', hint: 'Told once it is done' },
     },
-    origins: { contract: 'From the contract', plan: 'From the Project plan', team: 'From the team list', deputy: 'Suggested by Deputy', manager: 'Edited by hand' },
+    origins: { contract: 'From the contract', plan: 'From the Schedule', team: 'From the team list', deputy: 'Suggested by Deputy', manager: 'Edited by hand' },
     refKinds: { fact: 'Fact', answer: 'Answer', finding: 'Issue' },
     statuses: { none: 'Not drafted', draft: 'Draft', approved: 'Approved', changes: 'Approved, new version in draft' },
     version: 'Version {number}',
@@ -1747,13 +1762,13 @@ export const en = {
     approve: 'Approve',
     approveTitle: 'Approve {plan}',
     approveBody: 'Version {number} becomes the approved version of {plan}. The team and the sponsor can read it.',
-    approveScheduleBody: 'A baseline of the Project plan is saved with it, so later slips are measured against what you approved.',
+    approveScheduleBody: 'A baseline of the Schedule is saved with it, so later slips are measured against what you approved.',
     lateWarning: 'Planned dates assume late work catches up.',
     lateDetail: plural({ one: '1 unfinished task is still planned before today.', other: '{count} unfinished tasks are still planned before today.' }),
-    openProjectPlan: 'Open the Project plan',
-    scheduleOutOfDate: 'The Project plan’s milestone dates have changed since this draft. Use them before you approve it.',
+    openProjectPlan: 'Open the Schedule',
+    scheduleOutOfDate: 'The Schedule’s milestone dates have changed since this draft. Use them before you approve it.',
     usePlanDates: 'Use the plan’s dates',
-    planDatesUsed: 'The milestones now show the Project plan’s dates.',
+    planDatesUsed: 'The milestones now show the Schedule’s dates.',
     approveUnchallenged: 'This version hasn’t had a second opinion.',
     toSecondOpinion: 'Go to the second opinion',
     approveAnyway: 'Approve without one',
@@ -1790,7 +1805,7 @@ export const en = {
     draftOne: 'Draft this plan',
     draftLanguage: 'Write in',
     draftStarted: 'Drafting has started. The sections from the contract and the team are ready now.',
-    draftedNoDeputy: 'Drafted from the contract, the Project plan and the team.',
+    draftedNoDeputy: 'Drafted from the contract, the Schedule and the team.',
     approverOnly: 'Only the project manager approves.',
     approveAsIs: 'Approve as it is',
     approvedCount: '{approved} of {total} approved',
@@ -1830,7 +1845,7 @@ export const en = {
       checkedAutomatically: 'Almodeer checks this item itself, so it can’t be marked ready by hand.',
       noLongerValid: 'This version is no longer a draft. The latest is shown.',
       invalid: 'Some entries aren’t valid. Check that each one has words and that dates read like 2027-06-15.',
-      scheduleOutOfDate: 'The Project plan’s milestone dates have changed. Use them in the schedule first.',
+      scheduleOutOfDate: 'The Schedule’s milestone dates have changed. Use them in the Schedule baseline first.',
       stillMissing: 'Fill it in first. This point is accepted once the plan has what it asks for.',
       other: 'That didn’t work. Try again.',
     },
@@ -1968,8 +1983,8 @@ export const en = {
     deliverables_without_acceptance: plural({ one: '1 deliverable has no acceptance criteria.', other: '{count} deliverables have no acceptance criteria.' }),
     acceptance_complete: 'Every deliverable in the approved scope has acceptance criteria.',
     milestones_late: plural({ one: '1 milestone is planned after the contract’s date.', other: '{count} milestones are planned after the contract’s date.' }),
-    buffer_missing: 'The approved schedule holds no time back.',
-    buffer_held: 'The approved schedule holds time back before acceptance.',
+    buffer_missing: 'The approved Schedule baseline holds no time back.',
+    buffer_held: 'The approved Schedule baseline holds time back before acceptance.',
     responsibilities_empty: 'The approved matrix has no rows.',
     rows_without_accountable: plural({ one: '1 row lacks exactly one person accountable.', other: '{count} rows lack exactly one person accountable.' }),
     responsibilities_clear: plural({ one: '1 row, with one person accountable.', other: '{count} rows, each with one person accountable.' }),
@@ -2066,7 +2081,7 @@ export const en = {
     signatureSign: 'Signature',
     signatureDate: 'Date',
   },
-  /** Commitments → Contract dates (docs/living-plans.md 4): the calendar, its rows and the rule sheets. */
+  /** Plan → Contract → Dates (docs/living-plans.md 4): the calendar, its rows and the rule sheets. */
   dates: {
     title: 'Contract dates',
     subtitle: 'Every date the contract sets, where it comes from, and when its reminder starts.',
@@ -2105,7 +2120,7 @@ export const en = {
       contract: 'The contract',
       manager: 'Added by {name}',
     },
-    fromPlan: 'From the Project plan',
+    fromPlan: 'From the Schedule',
     paymentRow: 'Payment for {title}',
     reviewRow: 'Review of {task}',
     candidate: '{date} (clause {clause})',
@@ -2136,7 +2151,7 @@ export const en = {
     markSave: 'Save the mark',
     markSaved: 'Marked.',
     unmarked: 'The mark is removed.',
-    openTask: 'Open in the Project plan',
+    openTask: 'Open in the Schedule',
     openRequest: 'Open the payment request',
     setRule: 'Set the date',
     changeRule: 'Change the rule',
@@ -2576,7 +2591,7 @@ export const en = {
   transfer: {
     export: 'Export',
     import: 'Import from Microsoft Project or Excel',
-    exportTitle: 'Export the project plan',
+    exportTitle: 'Export the Schedule',
     format: 'Format',
     pdf: 'PDF',
     excel: 'Excel',
@@ -2598,7 +2613,7 @@ export const en = {
     download: 'Download',
     preparing: 'Preparing the file',
     failed: 'The file couldn’t be prepared. Try again.',
-    docTitle: 'Project plan',
+    docTitle: 'Schedule',
     datesShown: 'Dates shown: {from} to {to}',
     finishes: 'Finishes {date}',
     contractFinish: 'Contract finish {date}',
@@ -2607,7 +2622,7 @@ export const en = {
     legendBaseline: 'Baseline',
     legendToday: 'Today',
     legendDone: 'Done',
-    continued: '{project} · Project plan',
+    continued: '{project} · Schedule',
     columns: {
       row: 'Row',
       wbs: 'WBS',
@@ -2741,7 +2756,7 @@ export const en = {
       title: 'Keyboard shortcuts',
       intro: 'Search, Deputy and these shortcuts work anywhere. The others work while you are not typing in a field.',
       everywhere: 'Everywhere',
-      plan: 'Project plan',
+      plan: 'Schedule',
       lists: 'Lists',
       search: 'Search or jump to anything',
       deputy: 'Open or close Deputy',
@@ -2830,7 +2845,7 @@ export const en = {
       gone: 'This party is no longer on the project.',
       goneBody: 'Team shows everyone on the project now.',
       hiddenTitle: 'Not shared with you',
-      hiddenBody: 'A party’s page shows what they owe and are owed in the Project plan, so it is for those who see the plan.',
+      hiddenBody: 'A party’s page shows what they owe and are owed in the Schedule, so it is for those who see the plan.',
     },
     byParty: {
       tab: 'By party',
@@ -2938,7 +2953,7 @@ export const en = {
       plannedDue: 'Planned {planned} · due {due}',
       summary: plural({ one: '{done} of 1 milestone done.', other: '{done} of {count} milestones done.' }),
       next: 'Next: {name}, planned for {date}.',
-      empty: 'No milestones in the schedule yet.',
+      empty: 'No milestones in the Schedule yet.',
     },
     people: {
       name: '{name}: {load}',

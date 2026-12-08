@@ -31,10 +31,24 @@ export function hasStarted(c: Pick<Commitment, 'taskId' | 'kept' | 'percentCompl
   return start !== undefined && start <= today;
 }
 
+/** The reasons that come from an owner's check-in, which never reach the sponsor (docs/spaces-and-registers.md section 16). */
+const FROM_CHECK_IN: readonly RiskReason[] = ['will_miss', 'at_risk'];
+
+/**
+ * The reasons the sponsor may be shown: the dated ones, overdue, lands late and behind. A commitment
+ * behind only because work it waits for is late is called held up instead of behind
+ * (packages/domain), so held up counts as behind, but only when no owner's mark is among the
+ * reasons: with one, held up may stand for that mark rather than for the dates, and is left out.
+ */
+export function datedReasons(reasons: readonly RiskReason[]): RiskReason[] {
+  const marked = reasons.some((r) => FROM_CHECK_IN.includes(r));
+  return reasons.filter((r) => DATED.includes(r) || (r === 'held_up' && !marked));
+}
+
 /** A started commitment that is not done and at risk, late or at risk by its most serious reason. `dated`: for the sponsor. */
 export function stuckAs(c: Pick<Commitment, 'kept' | 'reasons'>, dated = false): 'late' | 'atRisk' | null {
   if (c.kept) return null;
-  const reasons = dated ? c.reasons.filter((r) => DATED.includes(r)) : c.reasons;
+  const reasons = dated ? datedReasons(c.reasons) : c.reasons;
   if (reasons.length === 0) return null;
   return reasons.some((r) => LATE.includes(r)) ? 'late' : 'atRisk';
 }
@@ -74,7 +88,7 @@ export function workState(commitments: readonly Commitment[], starts: ReadonlyMa
   return { counts, started: counts.done + counts.moving + counts.late + counts.atRisk, stuck: counts.late + counts.atRisk, firstStart, stuckIds };
 }
 
-/** How many of the commitments that have started are stuck: the work bar's title, on Today and on Run's home. */
+/** How many of the commitments that have started are stuck: the work bar's title on Today. */
 export function stuckSentence(m: Messages, locale: Locale, w: WorkState): string {
   const s = m.todayScreen;
   const n = (x: number) => formatNumber(locale, x);
@@ -82,6 +96,18 @@ export function stuckSentence(m: Messages, locale: Locale, w: WorkState): string
   // The verb agrees with the part counted: "1 of the 12 … is stuck", "8 of the 12 … are stuck".
   if (w.stuck === 0) return pluralise(locale, w.counts.moving === 1 ? s.movingOne : s.moving, w.started, { moving: n(w.counts.moving) });
   return pluralise(locale, w.stuck === 1 ? s.stuckOne : s.stuck, w.started, { stuck: n(w.stuck) });
+}
+
+/**
+ * Run's sentence (docs/spaces-and-registers.md section 3.2): how many of the commitments that have
+ * started are stuck, then how many people wait on the reader's own stuck commitments. With nobody
+ * waiting the second clause is left out, so the sponsor, who owns nothing, and anyone else nobody
+ * waits on read the stuck count alone.
+ */
+export function runSentence(m: Messages, locale: Locale, w: WorkState, waiting: number): string {
+  const stuck = stuckSentence(m, locale, w);
+  if (w.stuck === 0 || waiting === 0) return stuck;
+  return pluralise(locale, m.spaceHomes.runWaiting, waiting, { sentence: stuck.replace(/[.。]$/, '') });
 }
 
 /** The Schedule's milestones for the track: planned date, deadline, done, late, and which carries the contract's date. */
@@ -181,7 +207,7 @@ export function guestItems(m: Messages, party: Pick<PartyData, 'commitments' | '
   const owed = party.commitments.filter((c) => c.relation === 'owes' && !c.kept && c.overdue && !c.owners.some((o) => o.checkedOn === party.today));
   return [
     ...deliveries.map((d) => ({ key: `delivery:${d.id}`, label: d.taskName, detail: m.acceptance.client.title, target: { seek: WAITING_ID } })),
-    ...owed.map((c) => ({ key: `commitment:${c.taskId}`, label: c.name, detail: m.riskReasons.overdue, target: { href: '/commitments' } })),
+    ...owed.map((c) => ({ key: `commitment:${c.taskId}`, label: c.name, detail: m.riskReasons.overdue, target: { href: '/run/commitments' } })),
   ];
 }
 
@@ -270,12 +296,51 @@ export function guestPlanSentence(m: Messages, locale: Locale, party: Pick<Party
   const sides = joinList(locale, [isolate(locale, party.partyName), isolate(locale, us)]);
   const open = between.filter((c) => !c.kept);
   if (open.length === 0) return interpolate(s.planGuestDone, { sides });
-  return pluralise(locale, open.length === 1 ? s.planGuestOne : s.planGuest, between.length, { open: formatNumber(locale, open.length), sides });
+  const count = pluralise(locale, open.length === 1 ? s.planGuestOne : s.planGuest, between.length, { open: formatNumber(locale, open.length), sides });
+  // The open one due soonest; one with no date yet is never the next.
+  const next = open.filter((c): c is typeof c & { due: string } => !!c.due).sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name))[0];
+  return next ? `${count} ${interpolate(s.planGuestNext, { name: next.name, date: long(locale, next.due) })}` : count;
 }
 
 /** Plan's sentence for an observer, or someone without a project role: the contract's date and the team. */
 export function teamPlanSentence(m: Messages, locale: Locale, finishesOn: string | null, people: number, parties: number): string {
   const s = m.spaceHomes;
-  const words = { people: pluralise(locale, s.people, people), parties: pluralise(locale, s.parties, parties) };
-  return finishesOn ? interpolate(s.planTeam, { ...words, finish: long(locale, finishesOn) }) : interpolate(s.planTeamNoDate, words);
+  const words = { parties: pluralise(locale, s.parties, parties) };
+  return finishesOn ? pluralise(locale, s.planTeam, people, { ...words, finish: long(locale, finishesOn) }) : pluralise(locale, s.planTeamNoDate, people, words);
+}
+
+/**
+ * Plan's sentence for those who read the Schedule (docs/spaces-and-registers.md section 3.2): how
+ * many of the commitments owed to the client are still open, then the key date, due against planned.
+ * How far apart the two dates are is the timeline's to say, so the sentence gives the dates and
+ * stops. Null when there is neither a client nor a key date to speak of.
+ */
+export function ownedPlanSentence(
+  m: Messages,
+  locale: Locale,
+  input: {
+    client: { id: string; name: string } | null;
+    commitments: readonly Pick<Commitment, 'owedToPartyId' | 'kept'>[];
+    key: { name: string; deadline: string; planned: string } | null;
+  },
+): string | null {
+  const s = m.spaceHomes;
+  const { client, key } = input;
+  const parts: string[] = [];
+  let owed = 0;
+  if (client) {
+    const name = isolate(locale, client.name);
+    const toClient = input.commitments.filter((c) => c.owedToPartyId === client.id);
+    owed = toClient.length;
+    const open = toClient.filter((c) => !c.kept).length;
+    if (owed === 0) parts.push(interpolate(s.planNothingOwed, { client: name }));
+    else if (open === 0) parts.push(interpolate(s.planOwedDone, { client: name }));
+    else parts.push(pluralise(locale, open === 1 ? s.planOwedOne : s.planOwed, owed, { open: formatNumber(locale, open), client: name }));
+  }
+  if (key) {
+    const words = { key: isolate(locale, key.name), due: long(locale, key.deadline), planned: long(locale, key.planned) };
+    // With nothing owed to the client yet, the contract's date is said alone, as the pattern for that case has it.
+    parts.push(interpolate(client && owed === 0 ? s.planKeyDue : s.planKey, words));
+  }
+  return parts.length > 0 ? parts.join(' ') : null;
 }

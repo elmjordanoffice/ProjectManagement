@@ -12,7 +12,7 @@ export function PlanHidden() {
       icon={LockSimpleIcon}
       title={t.m.common.notAllowed}
       body={t.m.plan.hiddenBody}
-      action={{ label: t.m.plan.toOverview, onPress: () => router.replace('/overview') }}
+      action={{ label: t.m.plan.toOverview, onPress: () => router.replace('/today') }}
     />
   );
 }

@@ -49,7 +49,7 @@ export function useNavBadges(): Partial<Record<Section, NavBadge>> {
   };
 
   const needs = today.items?.length ?? 0;
-  set('overview', needs, pluralise(t.locale, t.m.nav.badges.today, needs), true);
+  set('today', needs, pluralise(t.locale, t.m.nav.badges.today, needs), true);
   const facts = reading.data?.canManage ? (reading.data.counts?.proposed ?? 0) : 0;
   set('documents', facts, pluralise(t.locale, t.m.today.facts, facts));
 

@@ -74,8 +74,8 @@ async function changeElsewhere(page: Page, name: string, patch: Record<string, u
 }
 
 test('the project manager lengthens a task, the tasks after it move, and Undo puts them back', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan');
-  await expect(heading(page, 'Project plan')).toBeVisible();
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
+  await expect(heading(page, 'Schedule')).toBeVisible();
   const review = row(page, 9, REVIEW);
   await expect(review).toBeVisible();
   const before = await review.textContent();
@@ -99,7 +99,7 @@ test('the project manager lengthens a task, the tasks after it move, and Undo pu
 
 test('links of any kind are typed in the predecessors column, with a lead or a lag', async ({ page }) => {
   await wideGrid(page);
-  await signInAs(page, USERS.layla.email, '/plan');
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
   const sdd = row(page, 7, SDD);
   // The design document starts five working days after the workshops start.
   await sdd.getByText('6SS+5d').dblclick();
@@ -121,13 +121,13 @@ test('links of any kind are typed in the predecessors column, with a lead or a l
 
 test('everyone with the plan open sees a change as it happens, and who else is looking', async ({ page, browser }) => {
   await wideGrid(page);
-  await signInAs(page, USERS.layla.email, '/plan');
-  await expect(heading(page, 'Project plan')).toBeVisible();
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
+  await expect(heading(page, 'Schedule')).toBeVisible();
 
   const other = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const hana = await other.newPage();
   await wideGrid(hana);
-  await signInAs(hana, USERS.hana.email, '/plan');
+  await signInAs(hana, USERS.hana.email, '/plan/schedule');
   await expect(hana.getByRole('img', { name: /Also looking at the plan: Layla Haddad/ })).toBeVisible();
   await expect(row(hana, 8, UX).getByText('15d')).toBeVisible();
 
@@ -157,7 +157,7 @@ test('a plan whose live stream the server once refused still hears about changes
     },
   );
   await wideGrid(page);
-  await signInAs(page, USERS.hana.email, '/plan');
+  await signInAs(page, USERS.hana.email, '/plan/schedule');
   await expect(row(page, 8, UX).getByText('15d')).toBeVisible();
   await expect.poll(() => refused).toBe(1);
 
@@ -179,7 +179,7 @@ test('a plan whose live stream the server once refused still hears about changes
 });
 
 test('a field in the task panel saves once, even when it is left before the save comes back', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan');
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
   const saves: string[] = [];
   page.on('request', (r) => {
     if (r.url().includes('plan.updateTask')) saves.push(r.url());
@@ -209,7 +209,7 @@ test('a field in the task panel saves once, even when it is left before the save
 });
 
 test('text typed in a task panel field while its last save is still on the way is saved too', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan');
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
   // A slow answer, so the person is back in the field before the first save lands.
   await page.route(
     (url) => url.pathname.includes('plan.updateTask'),
@@ -239,7 +239,7 @@ test('text typed in a task panel field while its last save is still on the way i
 });
 
 test('a field in the task panel never saves over a teammate’s change made while it had focus', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan');
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
   await page.getByRole('button', { name: `Open: ${SDD}` }).click();
   const panel = page.getByRole('dialog', { name: SDD });
   const notes = panel.getByRole('textbox', { name: 'Notes' });
@@ -267,7 +267,7 @@ test('a field in the task panel never saves over a teammate’s change made whil
 });
 
 test('moving straight from one field of the task panel to the next saves both, with no false conflict', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan');
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
   await page.getByRole('button', { name: `Open: ${SDD}` }).click();
   const panel = page.getByRole('dialog', { name: SDD });
   const duration = panel.getByRole('textbox', { name: 'Duration' });
@@ -301,7 +301,7 @@ test('moving straight from one field of the task panel to the next saves both, w
 });
 
 test('text typed while a save is on its way survives the plan coming back before that save answers', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan');
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
   await page.getByRole('button', { name: `Open: ${SDD}` }).click();
   const panel = page.getByRole('dialog', { name: SDD });
   const duration = panel.getByRole('textbox', { name: 'Duration' });
@@ -350,7 +350,7 @@ test('text typed while a save is on its way survives the plan coming back before
 });
 
 test('undoing a change made straight after another, before the plan caught up, puts back what the first left', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan');
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
   // Slow saves, so the finish is saved before the plan shows the new length.
   await page.route(
     (url) => url.pathname.includes('plan.updateTask'),
@@ -392,7 +392,7 @@ test('undoing a change made straight after another, before the plan caught up, p
 });
 
 test('two people added in the task panel one straight after the other are both kept, with no false conflict', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan');
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
   // A slow answer, so the second person is added before the panel shows the first.
   await page.route(
     (url) => url.pathname.includes('plan.assign'),
@@ -433,7 +433,7 @@ test('two people added in the task panel one straight after the other are both k
 
 test('a predecessors cell opened again before the list shows its last change saves on top of it, with no false conflict', async ({ page }) => {
   await wideGrid(page);
-  await signInAs(page, USERS.layla.email, '/plan');
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
   const sdd = row(page, 7, SDD);
   await expect(sdd).toContainText('Predecessors: 6SS+5d');
   const cell = page.getByRole('textbox', { name: `Edit Predecessors of ${SDD}` });
@@ -481,7 +481,7 @@ test('a predecessors cell opened again before the list shows its last change sav
 
 test('a cell in the task list never saves over a teammate’s change made while it was open', async ({ page }) => {
   await wideGrid(page);
-  await signInAs(page, USERS.layla.email, '/plan');
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
   const ux = row(page, 8, UX);
   const cell = page.getByRole('textbox', { name: `Edit Duration of ${UX}` });
   const original = await taskNamed(page.request, UX);
@@ -518,7 +518,7 @@ test('a cell in the task list never saves over a teammate’s change made while 
 
 test('a predecessors cell refuses a row number that moved while it was open, rather than link the wrong task', async ({ page }) => {
   await wideGrid(page);
-  await signInAs(page, USERS.layla.email, '/plan');
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
   await row(page, 7, SDD).getByText('6SS+5d').dblclick();
   const cell = page.getByRole('textbox', { name: `Edit Predecessors of ${SDD}` });
   await expect(cell).toHaveValue('6SS+5d');
@@ -555,7 +555,7 @@ test('Undo never reaches back into a project left by switching organisation', as
   await manager.close();
   await trpc(page.request, 'invitations.accept', { id: new URL(link).pathname.split('/').pop() }, 'mutation');
 
-  await page.goto('/plan');
+  await page.goto('/plan/schedule');
   const ux = row(page, 8, UX);
   await ux.getByText('15d').dblclick();
   const cell = page.getByRole('textbox', { name: `Edit Duration of ${UX}` });
@@ -570,8 +570,11 @@ test('Undo never reaches back into a project left by switching organisation', as
     await expect(page.getByText('No projects yet')).toBeVisible();
     await orgMenu(/Personal/).click();
     await page.getByRole('menuitemradio', { name: 'Sarab Systems' }).click();
+    // Plan opens on its home, and the Schedule is one click from it.
     await openSpace(page, 'Plan');
-    await expect(heading(page, 'Project plan')).toBeVisible();
+    await expect(heading(page, 'Plan')).toBeVisible();
+    await mainNav(page).getByRole('link', { name: 'Schedule', exact: true }).click();
+    await expect(heading(page, 'Schedule')).toBeVisible();
 
     await page.getByRole('button', { name: 'Undo', exact: true }).first().click();
     await expect(page.getByText('Nothing to undo.')).toBeVisible();
@@ -585,7 +588,7 @@ test('Undo never reaches back into a project left by switching organisation', as
 
 test('undoing a change of links puts back the same tasks, even after the rows moved', async ({ page }) => {
   await wideGrid(page);
-  await signInAs(page, USERS.layla.email, '/plan');
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
   await row(page, 7, SDD).getByText('6SS+5d').dblclick();
   const cell = page.getByRole('textbox', { name: `Edit Predecessors of ${SDD}` });
   await cell.fill('6FF+2d');
@@ -610,7 +613,7 @@ test('undoing a change of links puts back the same tasks, even after the rows mo
 
 test('Undo does not overwrite a teammate’s later change, and says why', async ({ page }) => {
   await wideGrid(page);
-  await signInAs(page, USERS.layla.email, '/plan');
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
   const ux = row(page, 8, UX);
   await ux.getByText('15d').dblclick();
   const cell = page.getByRole('textbox', { name: `Edit Duration of ${UX}` });
@@ -631,7 +634,7 @@ test('Undo does not overwrite a teammate’s later change, and says why', async 
 
 test('with a row selected, Enter and Delete on a toolbar button keep their meaning, and only that row’s Open button is a Tab stop', async ({ page }) => {
   await wideGrid(page);
-  await signInAs(page, USERS.layla.email, '/plan');
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
   const sdd = row(page, 7, SDD);
   await expect(sdd).toBeVisible();
   const openStops = page.locator('[aria-label^="Open: "][tabindex="0"]');
@@ -669,7 +672,7 @@ test('with a row selected, Enter and Delete on a toolbar button keep their meani
 });
 
 test('in the task panel, the choice of how much time a person gives is named for that person', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan');
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
   await page.getByRole('button', { name: `Open: ${SDD}` }).click();
   const panel = page.getByRole('dialog', { name: SDD });
   await panel.getByRole('button', { name: 'Assign people' }).click();
@@ -682,9 +685,11 @@ test('a team member lands on Today, finds their tasks in Run, ticks one done, ca
   // An earlier journey leaves Yousef reading in Arabic; this one reads in English.
   await setLanguage(page.request, 'en');
   await page.goto('/');
-  await expect(heading(page, 'Overview')).toBeVisible();
-  // Run opens on Tasks, at their own tasks.
+  await expect(heading(page, 'Today')).toBeVisible();
+  // Run opens on its home, and Tasks opens at their own tasks.
   await openSpace(page, 'Run');
+  await expect(heading(page, 'Run')).toBeVisible();
+  await mainNav(page).getByRole('link', { name: 'Tasks', exact: true }).click();
   await expect(heading(page, 'Tasks')).toBeVisible();
   await expect(page.getByRole('radio', { name: 'My tasks' })).toHaveAttribute('aria-checked', 'true');
   // The design document is late, so it comes first.
@@ -698,13 +703,14 @@ test('a team member lands on Today, finds their tasks in Run, ticks one done, ca
   await expect(page.getByRole('checkbox', { name: `Mark ${SDD} done` })).toHaveAttribute('aria-checked', 'false');
 
   await openSpace(page, 'Plan');
-  await expect(heading(page, 'Project plan')).toBeVisible();
+  await mainNav(page).getByRole('link', { name: 'Schedule', exact: true }).click();
+  await expect(heading(page, 'Schedule')).toBeVisible();
   await expect(page.getByText('You can see the plan. The project manager and co-manager change it.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add task' })).toHaveCount(0);
 });
 
 test('on a wide screen All tasks is a table grouped by phase, whose headings sort the rows inside each phase (UX-48)', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/tasks?view=list');
+  await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
   await expect(heading(page, 'Tasks')).toBeVisible();
   const table = page.getByRole('table', { name: 'All tasks' });
   for (const name of ['Task', 'Person', 'Start', 'Due', 'Status', '% done']) await expect(table.getByRole('columnheader', { name, exact: true })).toBeVisible();
@@ -721,11 +727,11 @@ test('on a wide screen All tasks is a table grouped by phase, whose headings sor
 });
 
 test('Deputy opens over the plan on a laptop, so the timeline keeps its width and the toolbar stays on one row (UX-47)', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan');
-  await expect(heading(page, 'Project plan')).toBeVisible();
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
+  await expect(heading(page, 'Schedule')).toBeVisible();
   const timeline = page.getByRole('region', { name: 'Timeline' });
   const before = (await timeline.boundingBox())!;
-  const tools = page.getByRole('toolbar', { name: 'Project plan' });
+  const tools = page.getByRole('toolbar', { name: 'Schedule' });
   const toolsBefore = (await tools.boundingBox())!;
   await page.keyboard.press('Control+j');
   const deputy = page.getByRole('complementary', { name: 'Deputy' });
@@ -742,7 +748,7 @@ test('each toast’s Undo reverts the change it names, not the latest one', asyn
   const HANDBOOK = 'Write the operations handbook';
   await signInAs(page, USERS.yousef.email);
   await setLanguage(page.request, 'en');
-  await page.goto('/tasks?view=mine');
+  await page.goto('/run/tasks?view=mine');
   await expect(heading(page, 'Tasks')).toBeVisible();
   try {
     await page.getByRole('checkbox', { name: `Mark ${SDD} done` }).click();
@@ -768,7 +774,7 @@ test('each toast’s Undo reverts the change it names, not the latest one', asyn
 });
 
 test('the board moves a task between statuses', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/tasks?view=board');
+  await signInAs(page, USERS.layla.email, '/run/tasks?view=board');
   const inProgress = page.getByRole('list', { name: 'In progress' });
   const done = page.getByRole('list', { name: 'Done' });
   await expect(inProgress.getByText(SDD)).toBeVisible();
@@ -784,7 +790,7 @@ test('the board moves a task between statuses', async ({ page }) => {
 });
 
 test('the workload shows each person’s working days with the numbers, and the tasks behind a week', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/tasks?view=workload');
+  await signInAs(page, USERS.layla.email, '/run/tasks?view=workload');
   const cell = page.getByRole('button', { name: '180%, 9 days · 5 free: Tariq Habib, week of 14 Mar 2027' });
   await expect(cell).toBeVisible();
   await cell.click();
@@ -794,10 +800,10 @@ test('the workload shows each person’s working days with the numbers, and the 
 });
 
 test('the sponsor sees the plan and the tasks, but not the team’s workload', async ({ page }) => {
-  await signInAs(page, USERS.omar.email, '/plan');
-  await expect(heading(page, 'Project plan')).toBeVisible();
+  await signInAs(page, USERS.omar.email, '/plan/schedule');
+  await expect(heading(page, 'Schedule')).toBeVisible();
   await expect(page.getByText('You can see the plan. The project manager and co-manager change it.')).toBeVisible();
-  await page.goto('/tasks?view=workload');
+  await page.goto('/run/tasks?view=workload');
   await expect(heading(page, 'Tasks')).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Workload' })).toHaveCount(0);
   // A link to the workload opens the sponsor's usual view, with its content, not a selected tab over
@@ -817,14 +823,15 @@ test('a team member not yet on the team list is not offered a workload that woul
 
   await signInAs(page, email, '/');
   await page.getByRole('button', { name: 'Accept invitation' }).click();
-  await expect(heading(page, 'Overview')).toBeVisible();
+  await expect(heading(page, 'Today')).toBeVisible();
   await openSpace(page, 'Run');
+  await mainNav(page).getByRole('link', { name: 'Tasks', exact: true }).click();
   await expect(heading(page, 'Tasks')).toBeVisible();
   // Nothing can be assigned to them yet, so they start on every task's card, on the Board.
   await expect(page.getByRole('radio', { name: 'Board' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('radio', { name: 'All tasks' })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Workload' })).toHaveCount(0);
-  await page.goto('/tasks?view=workload');
+  await page.goto('/run/tasks?view=workload');
   await expect(page.getByRole('radio', { name: 'Board' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('radio', { name: 'Workload' })).toHaveCount(0);
   // My tasks says why it is empty.
@@ -832,22 +839,22 @@ test('a team member not yet on the team list is not offered a workload that woul
   await expect(page.getByText('You are not on the team list yet')).toBeVisible();
 });
 
-test('a client representative is not shown the plan, and is pointed to the overview', async ({ page }) => {
+test('a client representative is not shown the plan, and is pointed to Today', async ({ page }) => {
   await signInAs(page, USERS.salma.email);
-  await expect(heading(page, 'Overview')).toBeVisible();
-  // Their Plan lists the Team and the documents shared with them, never the Project plan.
+  await expect(heading(page, 'Today')).toBeVisible();
+  // Their Plan lists the Team and the documents shared with them, never the Schedule.
   await mainNav(page).getByRole('button', { name: 'Pages in Plan' }).click();
-  await expect(mainNav(page).getByRole('link', { name: 'Team', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Project plan' })).toHaveCount(0);
-  await page.goto('/plan');
+  await expect(mainNav(page).getByRole('link', { name: 'Team and roles', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Schedule' })).toHaveCount(0);
+  await page.goto('/plan/schedule');
   await expect(page.getByText('Your role doesn’t allow this.')).toBeVisible();
-  await page.getByRole('button', { name: 'Open the overview' }).click();
-  await expect(heading(page, 'Overview')).toBeVisible();
+  await page.getByRole('button', { name: 'Open Today' }).click();
+  await expect(heading(page, 'Today')).toBeVisible();
 });
 
 test('the plan names Go-live’s date beside the plan’s, counts the missed deadline, and its counts switch on their filter', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan');
-  await expect(heading(page, 'Project plan')).toBeVisible();
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
+  await expect(heading(page, 'Schedule')).toBeVisible();
   // Go-live is planned nine days early, so the plan's date is not red; the plan's own end is the warranty handover.
   await expect(page.getByTestId('plan-key-date')).toHaveText('Go-live due 31 Aug 2027 (Clause 4.4) · planned 22 Aug');
   await expect(page.getByText('Plan ends 26 Sept 2027, Warranty and handover')).toBeVisible();
@@ -870,15 +877,15 @@ test('the plan names Go-live’s date beside the plan’s, counts the missed dea
 });
 
 test('a task waiting on late work names the root of the delay first, not its own owner, and opens it', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/commitments?view=list');
+  await signInAs(page, USERS.layla.email, '/run/commitments?view=list');
   await expect(heading(page, 'Commitments')).toBeVisible();
   // The row's reason is what holds it up, not "Less is done than the plan expects by now".
   const row = page.getByRole('table', { name: 'List' }).getByRole('row').filter({ hasText: 'Build appointment booking' });
   await expect(row.getByText('Held up by Write the solution design document (Yousef Karim, 24 days late)')).toBeVisible();
   await expect(row.getByText('Less is done than the plan expects by now')).toHaveCount(0);
 
-  await page.goto('/plan');
-  await expect(heading(page, 'Project plan')).toBeVisible();
+  await page.goto('/plan/schedule');
+  await expect(heading(page, 'Schedule')).toBeVisible();
   await page.getByRole('button', { name: 'Open: Build appointment booking' }).click();
   const panel = page.getByRole('dialog', { name: 'Build appointment booking' });
   // The panel opens with the root of the delay, and the task is waiting, not behind.
@@ -894,8 +901,8 @@ test('a task waiting on late work names the root of the delay first, not its own
 test('a milestone the contract gives two dates for shows both until the project manager keeps one, and Undo reopens it', async ({ page }) => {
   const RELEASE = 'Release for user acceptance testing';
   type Dated = { id: string; version: number; altDeadline: { date: string; source: string | null } | null };
-  await signInAs(page, USERS.layla.email, '/plan');
-  await expect(heading(page, 'Project plan')).toBeVisible();
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
+  await expect(heading(page, 'Schedule')).toBeVisible();
   await page.getByRole('button', { name: `Open: ${RELEASE}` }).click();
   const panel = page.getByRole('dialog', { name: RELEASE });
   const conflict = panel.getByRole('group', { name: '15 Jun (Clause 4.3) or 22 Jun (Annex B, M4), open with the client' });
@@ -924,8 +931,8 @@ test('a milestone the contract gives two dates for shows both until the project 
 });
 
 test('the project manager moves unfinished work to after today from a preview, and one Undo puts the plan back', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan');
-  await expect(heading(page, 'Project plan')).toBeVisible();
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
+  await expect(heading(page, 'Schedule')).toBeVisible();
   const key = page.getByTestId('plan-key-date');
   await expect(key).toContainText('planned 22 Aug');
 
@@ -955,8 +962,8 @@ test('the project manager moves unfinished work to after today from a preview, a
 });
 
 test('the Overview asks the project manager once a week to move unfinished work, and “Not this week” puts it off', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/overview');
-  await expect(heading(page, 'Overview')).toBeVisible();
+  await signInAs(page, USERS.layla.email, '/today');
+  await expect(heading(page, 'Today')).toBeVisible();
   // The project at a glance, with its key date, waits under "Show more".
   await showMore(page);
   await expect(page.getByTestId('overview-key-date')).toContainText('Go-live due31 August 2027Planned 22 August 2027');
@@ -972,35 +979,35 @@ test('the Overview asks the project manager once a week to move unfinished work,
   await prompt.getByRole('button', { name: 'Not this week' }).click();
   await expect(prompt).toHaveCount(0);
   await page.reload();
-  await expect(heading(page, 'Overview')).toBeVisible();
+  await expect(heading(page, 'Today')).toBeVisible();
   await showMore(page);
   await expect(page.getByTestId('overview-key-date')).toBeVisible();
   await expect(page.getByTestId('move-unfinished-prompt')).toHaveCount(0);
 });
 
 test('the sponsor sees Go-live’s forecast but is not offered the move; a client representative sees the agreed date alone', async ({ page }) => {
-  await signInAs(page, USERS.omar.email, '/overview');
-  await expect(heading(page, 'Overview')).toBeVisible();
+  await signInAs(page, USERS.omar.email, '/today');
+  await expect(heading(page, 'Today')).toBeVisible();
   await showMore(page);
   await expect(page.getByTestId('overview-key-date')).toContainText('Planned 22 August 2027');
   await expect(page.getByTestId('move-unfinished-prompt')).toHaveCount(0);
-  await page.goto('/plan');
-  await expect(heading(page, 'Project plan')).toBeVisible();
+  await page.goto('/plan/schedule');
+  await expect(heading(page, 'Schedule')).toBeVisible();
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await expect(page.getByRole('menuitem', { name: 'Move unfinished work to after today' })).toHaveCount(0);
   await page.keyboard.press('Escape');
 
   await page.context().clearCookies();
-  await signInAs(page, USERS.salma.email, '/overview');
-  await expect(heading(page, 'Overview')).toBeVisible();
+  await signInAs(page, USERS.salma.email, '/today');
+  await expect(heading(page, 'Today')).toBeVisible();
   await showMore(page);
   await expect(page.getByTestId('overview-key-date')).toHaveText('Contract date31 August 2027');
 });
 
 test('the plan reads right to left in Arabic', async ({ page }) => {
   await presetLook(page, 'ar', 'light');
-  await signInAs(page, USERS.layla.email, '/plan');
-  await expect(heading(page, 'خطة المشروع')).toBeVisible();
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
+  await expect(heading(page, 'الجدول الزمني')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByRole('listitem', { name: `الصف 7، ${SDD}` })).toBeVisible();
   // The key date's clause, kept as the contract wrote it, is named in Arabic (UX-70).
@@ -1018,12 +1025,12 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const PROJECT_FILE = path.join(root, 'apps/server/test/fixtures/import/bid-schedule.xml');
 
 test('a team member exports the plan as a PDF for chosen dates in Arabic, and as an Excel file, but is not offered the import', async ({ page }) => {
-  await signInAs(page, USERS.yousef.email, '/plan');
-  await expect(heading(page, 'Project plan')).toBeVisible();
+  await signInAs(page, USERS.yousef.email, '/plan/schedule');
+  await expect(heading(page, 'Schedule')).toBeVisible();
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await expect(page.getByRole('menuitem', { name: 'Import from Microsoft Project or Excel' })).toHaveCount(0);
   await page.getByRole('menuitem', { name: 'Export', exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: 'Export the project plan' });
+  const sheet = page.getByRole('dialog', { name: 'Export the Schedule' });
   await expect(sheet.getByRole('radio', { name: 'PDF', checked: true })).toBeVisible();
   await expect(sheet.getByText('Dates shown: 10 Jan 2027 to 26 Sept 2027')).toBeVisible();
 
@@ -1042,7 +1049,7 @@ test('a team member exports the plan as a PDF for chosen dates in Arabic, and as
   await sheet.getByRole('button', { name: 'Download' }).click();
   const pdf = await pdfDownload;
   await expect(sheet).toBeHidden();
-  expect(pdf.suggestedFilename()).toBe('QPP خطة المشروع.pdf');
+  expect(pdf.suggestedFilename()).toBe('QPP الجدول الزمني.pdf');
   expect((await readFile((await pdf.path())!)).subarray(0, 5).toString()).toBe('%PDF-');
 
   await page.getByRole('button', { name: 'More', exact: true }).click();
@@ -1054,13 +1061,13 @@ test('a team member exports the plan as a PDF for chosen dates in Arabic, and as
   const xlsxDownload = page.waitForEvent('download');
   await sheet.getByRole('button', { name: 'Download' }).click();
   const xlsx = await xlsxDownload;
-  expect(xlsx.suggestedFilename()).toBe('QPP Project plan.xlsx');
+  expect(xlsx.suggestedFilename()).toBe('QPP Schedule.xlsx');
   expect((await readFile((await xlsx.path())!)).subarray(0, 2).toString()).toBe('PK');
 });
 
 test('the project manager imports a Microsoft Project file from a preview, and one Undo takes it back out', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan');
-  await expect(heading(page, 'Project plan')).toBeVisible();
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
+  await expect(heading(page, 'Schedule')).toBeVisible();
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Import from Microsoft Project or Excel' }).click();
   const sheet = page.getByRole('dialog', { name: 'Import from Microsoft Project or Excel' });
@@ -1095,24 +1102,24 @@ test('the project manager imports a Microsoft Project file from a preview, and o
 
 test('on a phone the outline offers Export to everyone who sees the plan, and the import to the project manager only', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await signInAs(page, USERS.layla.email, '/plan');
-  await expect(heading(page, 'Project plan')).toBeVisible();
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
+  await expect(heading(page, 'Schedule')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Import from Microsoft Project or Excel' })).toBeVisible();
   await page.getByRole('button', { name: 'Export', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Export the project plan' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Export the Schedule' })).toBeVisible();
   await page.keyboard.press('Escape');
 
   await page.context().clearCookies();
-  await signInAs(page, USERS.yousef.email, '/plan');
-  await expect(heading(page, 'Project plan')).toBeVisible();
+  await signInAs(page, USERS.yousef.email, '/plan/schedule');
+  await expect(heading(page, 'Schedule')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Import from Microsoft Project or Excel' })).toHaveCount(0);
 });
 
 test('on a phone the outline keeps red for trouble: a critical task that is not late has the plan’s blue bar (UX-21)', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await signInAs(page, USERS.layla.email, '/plan');
-  await expect(heading(page, 'Project plan')).toBeVisible();
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
+  await expect(heading(page, 'Schedule')).toBeVisible();
   // Every fill in a task's row: its status dot and its bar.
   const fills = (name: string) =>
     page

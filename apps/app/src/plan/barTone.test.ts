@@ -13,18 +13,18 @@ const task = {
 };
 
 describe('barTone', () => {
-  it('is the plan colour for work on track, and green once done', () => {
+  it('is the plan’s tone for work on track, and done once done', () => {
     expect(barTone(task, false)).toBe('plan');
     expect(barTone({ ...task, status: 'done', progress: 'done' }, true)).toBe('done');
   });
 
-  it('is red for a critical task only while the critical path is shown', () => {
+  it('is critical for a critical task only while the critical path is shown', () => {
     expect(barTone({ ...task, critical: true }, false)).toBe('plan');
     expect(barTone({ ...task, critical: true }, true)).toBe('critical');
     expect(barTone({ ...task, critical: true, summary: true }, true)).toBe('plan');
   });
 
-  it('is amber for work behind on its own, not for work waiting on something unfinished', () => {
+  it('is behind for work behind on its own, not for work waiting on something unfinished', () => {
     expect(barTone({ ...task, progress: 'behind' }, false)).toBe('behind');
     expect(barTone({ ...task, progress: 'behind', waitingOn: ['a'] }, false)).toBe('plan');
   });
@@ -33,13 +33,13 @@ describe('barTone', () => {
 describe('milestoneTone', () => {
   const milestone = { ...task, milestone: true };
 
-  it('is red only while the milestone is late or past its deadline, not because it is critical', () => {
+  it('is late only while the milestone is late or past its deadline, not because it is critical', () => {
     expect(milestoneTone({ ...milestone, critical: true }, false)).toBe('plain');
     expect(milestoneTone({ ...milestone, progress: 'late' }, false)).toBe('late');
     expect(milestoneTone({ ...milestone, deadlineMissed: true }, false)).toBe('late');
   });
 
-  it('marks a critical milestone red while the critical path is shown, and a kept one green', () => {
+  it('marks a critical milestone while the critical path is shown, and a kept one done', () => {
     expect(milestoneTone({ ...milestone, critical: true }, true)).toBe('critical');
     expect(milestoneTone({ ...milestone, critical: true, status: 'done', progress: 'done' }, true)).toBe('done');
   });

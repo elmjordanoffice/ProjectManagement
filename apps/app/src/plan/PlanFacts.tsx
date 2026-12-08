@@ -20,15 +20,12 @@ export function PlanFacts({
   viewers,
   filter,
   onFilter,
-  criticalShown = false,
   actions,
 }: {
   snapshot: PlanSnapshot;
   viewers: Viewer[];
   filter: PlanFilter;
   onFilter: (filter: PlanFilter) => void;
-  /** Critical path is on: the critical count's dot turns red, as the critical bars and diamonds do (UX-21). */
-  criticalShown?: boolean;
   /** Buttons at the end of the title row: on a tablet, the timeline's Outline and Timeline switch. */
   actions?: ReactNode;
 }) {
@@ -100,7 +97,7 @@ export function PlanFacts({
           ) : null}
           {c.critical > 0 ? (
             <CountChip
-              tone={criticalShown ? 'red' : 'ink'}
+              tone="ink"
               label={pluralise(t.locale, t.m.plan.critical, c.critical)}
               value="critical"
               filter={filter}

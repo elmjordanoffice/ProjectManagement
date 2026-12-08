@@ -53,7 +53,7 @@ const orgMenu = (page: Page, name: RegExp) => page.getByRole('button', { name, e
 test('someone who joins a company from their personal organisation lands in it, and switches between the two', async ({ page, browser }) => {
   const email = 'noor.hamdan@example.test';
   await signInAs(page, email, '/');
-  await expect(heading(page, 'Overview')).toBeVisible();
+  await expect(heading(page, 'Today')).toBeVisible();
   await expect(page.getByText('No projects yet')).toBeVisible();
 
   // The app keeps the personal organisation's empty project list. They open the invitation link at
@@ -63,7 +63,7 @@ test('someone who joins a company from their personal organisation lands in it, 
   await page.goto(link);
   await page.getByRole('button', { name: 'Accept invitation' }).click();
   // A team member lands on Today in the project they just joined, not on an empty organisation.
-  await expect(heading(page, 'Overview')).toBeVisible();
+  await expect(heading(page, 'Today')).toBeVisible();
   await expect(page.getByText('Qamar patient portal').first()).toBeVisible();
   await expect(orgMenu(page, /Sarab Systems/)).toBeVisible();
 
@@ -79,13 +79,13 @@ test('someone who joins a company from their personal organisation lands in it, 
   await page.getByRole('combobox', { name: 'Command palette' }).fill('Sarab');
   await page.getByRole('option', { name: 'Sarab Systems' }).click();
   await expect(orgMenu(page, /Sarab Systems/)).toBeVisible();
-  await expect(heading(page, 'Overview')).toBeVisible();
+  await expect(heading(page, 'Today')).toBeVisible();
   await expect(page.getByText('Qamar patient portal').first()).toBeVisible();
 
   // Reopened in the same organisation, with the company's answers kept, requests still name the
   // organisation: a page not seen before loads.
   await expect.poll(() => keptCopy(page), { timeout: 10_000 }).toContain('Qamar patient portal');
-  await page.goto('/stages');
+  await page.goto('/report/stages');
   await expect(heading(page, 'Stages')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
@@ -140,11 +140,11 @@ test('two tabs of one browser stay in different organisations without undoing ea
   const email = 'tala.mansour@example.test';
   await personInTwoOrganisations(browser, email);
   await signInAs(page, email, '/');
-  await expect(heading(page, 'Overview')).toBeVisible();
+  await expect(heading(page, 'Today')).toBeVisible();
   // A second tab moves to the personal organisation.
   const other = await page.context().newPage();
   await other.goto('/');
-  await expect(heading(other, 'Overview')).toBeVisible();
+  await expect(heading(other, 'Today')).toBeVisible();
   await orgMenu(other, /Sarab Systems/).click();
   await other.getByRole('menuitemradio', { name: 'Personal' }).click();
   await expect(other.getByText('No projects yet')).toBeVisible();
@@ -160,13 +160,13 @@ test('two tabs of one browser stay in different organisations without undoing ea
   await saved;
   await page.waitForTimeout(1500);
   expect(asked).toEqual(['me.updatePreferences']);
-  await expect(heading(page, 'Overview')).toBeVisible();
+  await expect(heading(page, 'Today')).toBeVisible();
   await expect(orgMenu(page, /Sarab Systems/)).toBeVisible();
 
   // The first tab then writes the offline copy, with the company's projects in it. The second tab,
   // reloaded in the personal organisation, never shows them, even for a moment.
-  await openFromSidebar(page, 'Plan', 'Team');
-  await expect(heading(page, 'Team')).toBeVisible();
+  await openFromSidebar(page, 'Plan', 'Team and roles');
+  await expect(heading(page, 'Team and roles')).toBeVisible();
   await expect.poll(() => keptCopy(page), { timeout: 10_000 }).toContain('Qamar patient portal');
   await other.addInitScript(() => {
     const w = window as unknown as { sawCompany: boolean };
@@ -182,7 +182,7 @@ test('two tabs of one browser stay in different organisations without undoing ea
 });
 
 test('a failed check of who is signed in never falls back to what was kept for the person before', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/overview');
+  await signInAs(page, USERS.layla.email, '/today');
   // The people prompts' card, among the cards waiting for a decision, says they are hers alone.
   await waitingForDecision(page, (list) => list.getByText('Only you can see these.'));
   await expect(page.getByText('Only you can see these.').first()).toBeVisible();
@@ -200,7 +200,7 @@ test('a failed check of who is signed in never falls back to what was kept for t
   // The co-manager signs in on the same browser while the server cannot say who is signed in.
   await page.context().clearCookies();
   await page.route(/\/trpc\/[^?]*me\.get/, (route) => route.fulfill({ status: 503, contentType: 'text/plain', body: 'Service unavailable' }));
-  await signInAs(page, USERS.hana.email, '/overview');
+  await signInAs(page, USERS.hana.email, '/today');
   await expect(page.getByRole('alert').getByText('This didn’t load')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('button', { name: /^Layla Haddad/ })).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { sawPrevious: boolean }).sawPrevious)).toBe(false);
@@ -248,7 +248,7 @@ test('the account menu is a menu of choices only; the language and appearance co
   await signInAs(page, email, null);
   await trpc(page.request, 'invitations.accept', { id }, 'mutation');
   await page.goto('/');
-  await expect(heading(page, 'Overview')).toBeVisible();
+  await expect(heading(page, 'Today')).toBeVisible();
 
   const account = page.getByRole('button', { name: /^Panel Check/ });
   await expect(account).toHaveAttribute('aria-haspopup', 'menu');
@@ -284,13 +284,13 @@ test('every page has its own title, in the interface language', async ({ page, b
   const id = (await invite(browser, email)).split('/').pop();
   await signInAs(page, email, null);
   await trpc(page.request, 'invitations.accept', { id }, 'mutation');
-  await page.goto('/tasks');
+  await page.goto('/run/tasks');
   await expect(heading(page, 'Tasks')).toBeVisible();
   await expect(page).toHaveTitle('Tasks · Qamar patient portal · Almodeer');
-  await openFromSidebar(page, 'Plan', 'Team');
+  await openFromSidebar(page, 'Plan', 'Team and roles');
   await expect(page).toHaveTitle('Team · Qamar patient portal · Almodeer');
   // A page inside a section takes its own heading, not the section's name.
-  await page.goto('/plans/charter');
+  await page.goto('/plan/plans/charter');
   await expect(heading(page, 'Charter')).toBeVisible();
   await expect(page).toHaveTitle('Charter · Qamar patient portal · Almodeer');
 
@@ -303,8 +303,8 @@ test('every page has its own title, in the interface language', async ({ page, b
   await page.getByRole('radio', { name: 'العربية' }).click();
   await saved;
   await expect(page).toHaveTitle('الإعدادات · المدير');
-  await page.goto('/plans/charter');
+  await page.goto('/plan/plans/charter');
   await expect(page).toHaveTitle('ميثاق المشروع · Qamar patient portal · المدير');
-  await page.getByRole('link', { name: 'الفريق', exact: true }).click();
+  await page.getByRole('link', { name: 'الفريق والأدوار', exact: true }).click();
   await expect(page).toHaveTitle('الفريق · Qamar patient portal · المدير');
 });

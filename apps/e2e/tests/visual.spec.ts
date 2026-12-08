@@ -76,17 +76,17 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'plan',
-    path: '/plan',
+    path: '/plan/schedule',
     signedIn: true,
     looks: [EN, AR, DARK],
     ready: async (p, ar) => {
-      await h1(p, 'Project plan', 'خطة المشروع', ar);
+      await h1(p, 'Schedule', 'الجدول الزمني', ar);
       await expect(p.getByText(SDD).first()).toBeVisible();
     },
   },
   {
     name: 'tasks-mine',
-    path: '/tasks?view=mine',
+    path: '/run/tasks?view=mine',
     signedIn: true,
     looks: [EN, AR, DARK, PHONE],
     ready: async (p, ar) => {
@@ -97,7 +97,7 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'tasks-board',
-    path: '/tasks?view=board',
+    path: '/run/tasks?view=board',
     signedIn: true,
     looks: [EN],
     ready: async (p, ar) => {
@@ -107,7 +107,7 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'overview',
-    path: '/overview',
+    path: '/today',
     signedIn: true,
     looks: [EN, AR, DARK, PHONE],
     ready: async (p, ar) => {
@@ -119,7 +119,7 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'documents',
-    path: '/documents',
+    path: '/plan/documents',
     signedIn: true,
     looks: [EN],
     ready: async (p, ar) => {
@@ -131,19 +131,19 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'plans',
-    path: '/plans',
+    path: '/plan/plans',
     signedIn: true,
     looks: [EN],
     ready: async (p, ar) => {
       await h1(p, 'Charter and plans', 'الميثاق والخطط', ar);
-      await expect(p.locator('a[href="/plans/communication"]')).toBeVisible();
+      await expect(p.locator('a[href="/plan/plans/communication"]')).toBeVisible();
     },
     // The day the charter was approved: the day of the test run.
     mask: (p) => [p.getByText(/^Approved on /)],
   },
   {
     name: 'plan-charter',
-    path: '/plans/charter',
+    path: '/plan/plans/charter',
     signedIn: true,
     looks: [EN],
     ready: async (p, ar) => {
@@ -154,7 +154,7 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'commitments',
-    path: '/commitments',
+    path: '/run/commitments',
     signedIn: true,
     looks: [EN],
     ready: async (p, ar) => {
@@ -165,7 +165,7 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'team',
-    path: '/team',
+    path: '/plan/team',
     signedIn: true,
     looks: [EN],
     ready: async (p, ar) => {
@@ -175,7 +175,7 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'stages',
-    path: '/stages',
+    path: '/report/stages',
     signedIn: true,
     looks: [EN],
     ready: async (p, ar) => {
@@ -249,7 +249,7 @@ test.beforeAll(async ({ browser }) => {
   // The people prompts are recorded before any picture is taken, so every picture counts them (the
   // journeys check that opening Today records them).
   await trpc(page.request, 'people.refresh', { projectId: DEMO.project }, 'mutation');
-  await page.goto('/overview');
+  await page.goto('/today');
   await expect(page.getByTestId('next-step')).toBeVisible();
   await ctx.close();
 });

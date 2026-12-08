@@ -38,7 +38,7 @@ interface GridProps {
   picked: ReadonlySet<string>;
   collapsed: Set<string>;
   linkFrom: string | null;
-  /** While the critical path is shown, a critical milestone's diamond is red; otherwise only a late one is. */
+  /** Whether the critical path is shown; a milestone's diamond is red only while it is late (docs/design-system.md section 14.2). */
   showCritical?: boolean;
   onSelect: (taskId: string, how: PickHow) => void;
   onOpen: (taskId: string) => void;
@@ -232,7 +232,7 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, picked, 
           const selected = task.id === selectedId;
           const chosen = picked.size > 1 && picked.has(task.id);
           const accent = task.progress === 'late' ? t.c.red : behindOwnWork(task) ? t.c.amber : null;
-          const diamond = { done: t.c.green, late: t.c.redInk, critical: t.c.red, plain: t.c.ink }[milestoneTone(task, showCritical)];
+          const diamond = { done: t.c.ink, late: t.c.redInk, critical: t.c.ink, plain: t.c.ink }[milestoneTone(task, showCritical)];
           const rowLabel = interpolate(t.m.plan.rowLabel, { row: task.row, name: task.name });
           // A list item cannot carry aria-selected, so a chosen row says so in its name.
           const label = chosen ? interpolate(t.m.plan.bulk.chosenRow, { label: rowLabel }) : rowLabel;

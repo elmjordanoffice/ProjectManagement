@@ -124,9 +124,13 @@ describe('the plan as a PDF', () => {
     const off = renderPlanPdfHtml(source(), { ...options, critical: false, baseline: false });
     expect(snapshot.tasks.some((t) => t.critical && !t.summary)).toBe(true);
     expect(on).toContain(messages('en').transfer.legendCritical);
-    expect(on).toContain('#D92D3A');
+    // Critical work is outlined in ink while it is shown; red is kept for late work, which is drawn either way (docs/design-system.md section 14.2).
+    expect(on).toContain('class="critical"');
     expect(off).not.toContain(messages('en').transfer.legendCritical);
-    expect(off).not.toContain('#D92D3A');
+    expect(off).not.toContain('class="critical"');
+    expect(snapshot.tasks.some((t) => t.status !== 'done' && t.progress === 'late')).toBe(true);
+    expect(on).toContain('#D92D3A');
+    expect(off).toContain('#D92D3A');
     expect(snapshot.baseline).not.toBeNull();
     expect(on).toContain(messages('en').transfer.legendBaseline);
     expect(on).toContain(messages('en').plan.baselineInfo.split(' {date}')[0]!);

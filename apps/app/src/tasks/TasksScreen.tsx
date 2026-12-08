@@ -112,9 +112,9 @@ export default function TasksScreen() {
         count={[pluralise(t.locale, t.m.tasks.count, snapshot.counts.tasks), snapshot.counts.late > 0 ? pluralise(t.locale, t.m.tasks.lateCount, snapshot.counts.late) : null].filter(Boolean).join(' · ')}
       />
       <View style={{ marginTop: -space[4] }}>
-        <Segmented label={t.m.tasks.title} value={view} segments={segments} onChange={(v) => router.push(`/tasks?view=${v}`)} views />
+        <Segmented label={t.m.tasks.title} value={view} segments={segments} onChange={(v) => router.push(`/run/tasks?view=${v}`)} views />
       </View>
-      {view === 'mine' ? <MyTasks snapshot={snapshot} onSeeAll={() => router.push('/tasks?view=list')} /> : null}
+      {view === 'mine' ? <MyTasks snapshot={snapshot} onSeeAll={() => router.push('/run/tasks?view=list')} /> : null}
       {view === 'list' ? <AllTasks snapshot={snapshot} /> : null}
       {view === 'board' ? <BoardView snapshot={snapshot} /> : null}
       {view === 'workload' ? <Workload snapshot={snapshot} /> : null}

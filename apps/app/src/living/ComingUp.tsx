@@ -1,7 +1,7 @@
 /**
  * The Overview's Coming up (docs/living-plans.md 3): up to five contract dates whose reminder has
  * started, or that passed and are not marked, the earliest first. Everything else is under
- * Commitments → Contract dates.
+ * Plan → Contract → Dates.
  */
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -31,7 +31,7 @@ export function ComingUp() {
           {t.m.today.comingUpTitle}
         </Text>
         {/* Named for where it goes: the Overview has another "See all", for the commitments at risk. */}
-        <Button label={t.m.today.comingUpSeeAll} variant="quiet" size="small" icon={ArrowRightIcon} iconEnd iconDirectional onPress={() => router.push('/commitments?view=dates')} />
+        <Button label={t.m.today.comingUpSeeAll} variant="quiet" size="small" icon={ArrowRightIcon} iconEnd iconDirectional onPress={() => router.push('/plan/contract?view=dates')} />
       </View>
       <Card padding={space[2]}>
         {coming.isPending ? (
