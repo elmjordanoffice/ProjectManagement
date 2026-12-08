@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, confirmRegisters, heading, preparePlanSet, setLanguage, signInAs, startRegisters, trpc } from './helpers';
+import { DEMO, USERS, answerPoints, confirmRegisters, heading, preparePlanSet, setLanguage, signInAs, startRegisters, trpc } from './helpers';
 
 /**
  * Step 3b's drafting, gap checks, memory and the plans drawn from the registers
@@ -348,10 +348,8 @@ test('R9: the risk register is a copy of the register approved as it was; an edi
   await expect(page.getByText('Reviewing the plan')).toHaveCount(0, { timeout: 60_000 });
   await expect(page.getByRole('heading', { level: 3, name: 'Deputy’s points' })).toBeVisible();
   await expect.poll(async () => (await planOf(page.request, 'risks')).review?.status, { timeout: 60_000, intervals: [500] }).toBe('succeeded');
-  const draft = await planOf(page.request, 'risks');
-  for (const point of draft.points.filter((p) => p.response === 'open')) {
-    await trpc(page.request, 'plans.respond', { challengeId: point.id, rowVersion: point.rowVersion, response: 'accepted' }, 'mutation');
-  }
+  // R7's risk has no owner yet, so the check that names it is adjusted with a reason rather than accepted.
+  await answerPoints(page.request, (await planOf(page.request, 'risks')).points);
   await page.reload();
   await expect(page.getByText('Every point is answered.').first()).toBeVisible();
   await page.getByRole('button', { name: 'Approve', exact: true }).click();

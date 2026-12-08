@@ -335,7 +335,7 @@ test('an open issue of the issue log is decided from its sheet: the decision ope
   await expect(page).toHaveURL(/\/plan\/decisions\/[0-9a-f-]{36}$/);
   const id = page.url().split('/').pop()!;
   // The issue sits beside the question, as the issue log holds it; its options come from the managers or Deputy, never from code.
-  await expect(page.getByText(`${isolate(T.booking)} · Open in the issue log`)).toBeVisible();
+  await expect(page.getByText(`${isolate(T.booking)} · Open in the issue log`).first()).toBeVisible();
   await expect(page.getByText('Worded by Almodeer')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Ask Deputy for options', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add an option', exact: true })).toBeVisible();

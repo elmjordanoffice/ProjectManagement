@@ -220,16 +220,23 @@ export async function preparePlanSet(request: APIRequestContext, { approve = [],
     await expect.poll(async () => settled((await page(kind)).review), { timeout: 60_000, intervals: [500] }).toBe(true);
     if (!approve.includes(kind)) continue;
     plan = await page(kind);
-    for (const point of plan.points.filter((p) => p.response === 'open')) {
-      const answer = { challengeId: point.id, rowVersion: point.rowVersion, response: 'accepted' };
-      const accepted = await request.post('/trpc/plans.respond', { data: { json: answer }, headers: { 'x-almodeer-org': DEMO.org } });
-      if (accepted.ok()) continue;
-      // A check that names something missing is accepted only once the plan has it, so it is adjusted with a reason instead.
-      expect(await accepted.text()).toContain('stillMissing');
-      await trpc(request, 'plans.respond', { ...answer, response: 'adjusted', reason: 'Agreed with the client at the kickoff, and written into the next version.' }, 'mutation');
-    }
+    await answerPoints(request, plan.points);
     plan = await page(kind);
     await trpc(request, 'plans.approve', { versionId: plan.version!.id, rowVersion: plan.version!.rowVersion }, 'mutation');
+  }
+}
+
+/**
+ * Answers every open point of a plan's second opinion: accepted, or, for a check that names something
+ * the plan does not have yet, which is accepted only once the plan has it, adjusted with a reason.
+ */
+export async function answerPoints(request: APIRequestContext, points: readonly { id: string; rowVersion: number; response: string }[]): Promise<void> {
+  for (const point of points.filter((p) => p.response === 'open')) {
+    const answer = { challengeId: point.id, rowVersion: point.rowVersion, response: 'accepted' };
+    const accepted = await request.post('/trpc/plans.respond', { data: { json: answer }, headers: { 'x-almodeer-org': DEMO.org } });
+    if (accepted.ok()) continue;
+    expect(await accepted.text()).toContain('stillMissing');
+    await trpc(request, 'plans.respond', { ...answer, response: 'adjusted', reason: 'Agreed with the client at the kickoff, and written into the next version.' }, 'mutation');
   }
 }
 
