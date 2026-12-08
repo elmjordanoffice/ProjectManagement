@@ -595,3 +595,49 @@ export async function prepareContractWork(request: APIRequestContext) {
   await setIssue(request, CONTRACT_ISSUES.rhythms, 'open');
   return { sent };
 }
+
+/**
+ * An open slip decision: one already open, or one opened as Yousef's will-miss check-in on Integration
+ * complete is followed by the project manager's opening step, as Today runs it. The request is left
+ * signed in as the project manager.
+ */
+export async function openSlip(request: APIRequestContext): Promise<string> {
+  type Log = { decisions: { id: string; kind: string; status: string }[] };
+  const open = async () => (await trpc<Log>(request, 'decisions.list', { projectId: DEMO.project }, 'query')).decisions.find((d) => d.kind === 'slip' && d.status === 'open')?.id;
+  await signInRequest(request, USERS.layla.email);
+  const found = await open();
+  if (found) return found;
+  await signInRequest(request, USERS.yousef.email);
+  const mine = await trpc<{ myPersonId: string; commitments: { taskId: string; name: string }[] }>(request, 'commitments.list', { projectId: DEMO.project }, 'query');
+  const task = mine.commitments.find((c) => c.name === 'Integration complete')!;
+  await trpc(request, 'commitments.checkIn', { projectId: DEMO.project, taskId: task.taskId, personId: mine.myPersonId, confidence: 'will_miss' }, 'mutation');
+  await signInRequest(request, USERS.layla.email);
+  await trpc(request, 'dates.prepare', { projectId: DEMO.project }, 'mutation');
+  return (await open())!;
+}
+
+/** An open issue of the issue log: the booking issue the register journeys enter, or one entered here when they have not run. */
+export async function openIssueEntry(request: APIRequestContext): Promise<{ id: string; title: string }> {
+  type Entries = { entries: { id: string; title: string; status: string }[] };
+  const open = async () => (await trpc<Entries>(request, 'registers.entries', { projectId: DEMO.project, view: 'issues' }, 'query')).entries.find((e) => e.status === 'open');
+  const found = await open();
+  if (found) return found;
+  const entry = { title: 'The booking flow needs a further design round with the clinicians.', description: null, ownerPersonId: null, namedPersonIds: [], reviewOn: null, sharing: 'internal' };
+  await trpc(request, 'registers.create', { projectId: DEMO.project, kind: 'issue', entry, fields: { impact: null, action: null } }, 'mutation');
+  return (await open())!;
+}
+
+/** A decision on the reading's release issue, decided by the project manager, with the issue open so it can be settled with it. */
+export async function decidedIssue(request: APIRequestContext): Promise<string> {
+  type Finding = { id: string; title: string; status: string; version: number };
+  const issue = async () => (await trpc<Finding[]>(request, 'reading.findings', { projectId: DEMO.project }, 'query')).find((f) => f.title === CONTRACT_ISSUES.release)!;
+  const before = await issue();
+  if (before.status !== 'open') await trpc(request, 'reading.setFinding', { findingId: before.id, version: before.version, status: 'open' }, 'mutation');
+  type Log = { decisions: { id: string; question: string; status: string }[] };
+  const decided = (await trpc<Log>(request, 'decisions.list', { projectId: DEMO.project }, 'query')).decisions.find((d) => d.question === CONTRACT_ISSUES.release && d.status === 'decided');
+  if (decided) return decided.id;
+  const { id } = await trpc<{ id: string }>(request, 'decisions.fromIssue', { projectId: DEMO.project, findingId: (await issue()).id, language: 'en' }, 'mutation');
+  const current = await trpc<{ decision: { version: number } }>(request, 'decisions.get', { projectId: DEMO.project, id }, 'query');
+  await trpc(request, 'decisions.decide', { id, version: current.decision.version, optionId: 'confirm_date', reason: 'The client confirms the date in writing.', agreedWith: [], lookBackOn: null, language: 'en' }, 'mutation');
+  return id;
+}

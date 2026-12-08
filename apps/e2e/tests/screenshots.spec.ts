@@ -1,14 +1,19 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isolate } from '@almodeer/i18n';
+import { ar as arMessages, en as enMessages, isolate, type Messages } from '@almodeer/i18n';
 import {
   CHANGE_QUOTE,
   DEMO,
   DESIGN_ACCEPTED,
   USERS,
+  confirmDates,
   confirmFacts,
+  confirmRegisters,
+  decidedIssue,
   ensureReading,
+  openIssueEntry,
+  openSlip,
   prepareContractWork,
   prepareKickoff,
   preparePlanSet,
@@ -18,6 +23,7 @@ import {
   showMore,
   signInAs,
   signatureRequest,
+  startRegisters,
   trpc,
 } from './helpers';
 
@@ -177,6 +183,91 @@ async function openTaskPanel(page: Page, ar: boolean, task: string) {
 }
 
 const REPORT = 'Send the Client a written progress report';
+
+/**
+ * The registers as the drafting journeys leave them, set up once for every step 3b shot: the facts and
+ * the contract's dates confirmed, the registers started, and every draft Deputy's hand-written answer
+ * made confirmed (fixtures/demo-registers.ts). The change log holds the one client request the change
+ * shots open.
+ */
+let registerWork: Promise<void> | null = null;
+const registers = (request: APIRequestContext) =>
+  (registerWork ??= (async () => {
+    await confirmFacts(request);
+    await confirmDates(request);
+    await startRegisters(request);
+    await confirmRegisters(request, ['risks', 'assumptions', 'issues', 'dependencies', 'benefits', 'stakeholders', 'matrix', 'communication']);
+    const log = await trpc<{ log: unknown[] }>(request, 'changes.list', { projectId: DEMO.project }, 'query');
+    if (log.log.length === 0) {
+      await trpc(request, 'changes.record', { projectId: DEMO.project, request: 'Please train 60 of our staff as trainers before go-live.', receivedOn: '2027-03-10', fromPersonId: null, origin: 'client', language: 'en' }, 'mutation');
+    }
+  })());
+
+/** A path opened once the registers are set up, worked out from what they hold. */
+const inRegisters = (path: (request: APIRequestContext) => Promise<string>) => async (request: APIRequestContext) => {
+  await registers(request);
+  return path(request);
+};
+const firstEntry = async (request: APIRequestContext, view: 'risks' | 'issues') =>
+  (await trpc<{ entries: { id: string }[] }>(request, 'registers.entries', { projectId: DEMO.project, view }, 'query')).entries[0]!.id;
+
+/** A step 3b page has drawn its title and the sentence its visual answers. */
+async function pageReady(page: Page, ar: boolean, title: (m: Messages) => string) {
+  await expect(page.getByRole('heading', { level: 1, name: title(ar ? arMessages : enMessages) })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
+}
+
+/** The step 3b screens (docs/spaces-and-registers.md sections 3 and 6 to 10), as the project manager. */
+function registerShots(): Shot[] {
+  const page = (name: string, path: string, title: (m: Messages) => string): Shot => ({ name, signedIn: true, path, prepare: registers, ready: (p, ar) => pageReady(p, ar, title) });
+  const sheet = (name: string, path: Shot['path'], title: (m: Messages) => string): Shot => ({
+    name,
+    signedIn: true,
+    path,
+    ready: async (p, ar) => {
+      await pageReady(p, ar, title);
+      await expect(p.getByRole('dialog')).toBeVisible();
+    },
+  });
+  const decision = (name: string, path: Shot['path']): Shot => ({ name, signedIn: true, path, ready: (p) => expect(p.getByRole('heading', { level: 1 })).toBeVisible() });
+  const scope = (m: Messages) => m.registerPages.pages.scope;
+  const risks = (m: Messages) => m.registerPages.pages.risks;
+  const stakeholders = (m: Messages) => m.registerPages.pages.stakeholders;
+  const decisions = (m: Messages) => m.registerPages.pages.decisions;
+  return [
+    page('scope', '/plan/scope', scope),
+    page('scope-changes', '/plan/scope?view=changes', scope),
+    page('scope-benefits', '/plan/scope?view=benefits', scope),
+    page('risks', '/plan/risks', risks),
+    sheet('risk-sheet', inRegisters(async (r) => `/plan/risks?entry=${await firstEntry(r, 'risks')}`), risks),
+    page('raid', '/plan/risks?view=raid', risks),
+    page('raid-issues', '/plan/risks?view=raid&filter=issues', risks),
+    sheet('issue-sheet', inRegisters(async (r) => `/plan/risks?view=raid&filter=issues&entry=${(await openIssueEntry(r)).id}`), risks),
+    page('raid-assumptions', '/plan/risks?view=raid&filter=assumptions', risks),
+    page('raid-dependencies', '/plan/risks?view=raid&filter=dependencies', risks),
+    page('responsibilities', '/plan/team?view=responsibilities', (m) => m.nav.team),
+    page('stakeholders', '/plan/stakeholders', stakeholders),
+    page('communication', '/plan/stakeholders?view=communication', stakeholders),
+    page('budget', '/plan/budget', (m) => m.money.budget.title),
+    page('budget-costs', '/plan/budget?view=costs', (m) => m.money.budget.title),
+    page('decision-log', '/plan/decisions', decisions),
+    page('lessons', '/plan/decisions?view=lessons', decisions),
+    page('run-decisions', '/run/decisions', (m) => m.money.decisions.runTitle),
+    decision(
+      'decision',
+      inRegisters(async (r) => {
+        const log = await trpc<{ decisions: { id: string; question: string }[] }>(r, 'decisions.list', { projectId: DEMO.project }, 'query');
+        return `/plan/decisions/${log.decisions.find((d) => d.question === "How do we run the client's design review?")!.id}`;
+      }),
+    ),
+    decision('decision-issue', inRegisters(async (r) => `/plan/decisions/${await decidedIssue(r)}`)),
+    decision('decision-slip', inRegisters(async (r) => `/run/decisions/${await openSlip(r)}`)),
+    decision(
+      'change-request',
+      inRegisters(async (r) => `/plan/scope/changes/${(await trpc<{ log: { id: string }[] }>(r, 'changes.list', { projectId: DEMO.project }, 'query')).log[0]!.id}`),
+    ),
+  ];
+}
 
 /** The gate 3a screens (docs/living-plans.md 4 to 7, 12.1), as the project manager unless `as` says otherwise. */
 function contractShots(): Shot[] {
@@ -646,6 +737,7 @@ const SHOTS: Shot[] = [
     },
   },
   ...contractShots(),
+  ...registerShots(),
 ];
 
 // Deputy's reading has to exist before the review screens can be shot.

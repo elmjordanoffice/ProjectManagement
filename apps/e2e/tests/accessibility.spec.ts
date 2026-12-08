@@ -10,9 +10,12 @@ import {
   USERS,
   confirmFacts,
   confirmRegisters,
+  decidedIssue,
   ensureReading,
   expectAccessible as check,
   heading,
+  openIssueEntry,
+  openSlip,
   prepareContractWork,
   prepareKickoff,
   preparePlanSet,
@@ -843,7 +846,7 @@ for (const locale of ['en', 'ar'] as const) {
 
       test('a slip decision, with what code reads beside it and the new date in the Decide sheet', async ({ page }) => {
         await signInAs(page, USERS.layla.email, null);
-        const id = await openSlip(page);
+        const id = await openSlip(page.request);
         await page.goto(`/run/decisions/${id}`);
         await expect(page.getByRole('heading', { name: m.money.decisions.slipTitle, level: 2 })).toBeVisible();
         await check(page);
@@ -856,7 +859,7 @@ for (const locale of ['en', 'ar'] as const) {
 
       test('an open issue of the issue log, with "Decide this issue" on its sheet, and the decision it opens', async ({ page }) => {
         await signInAs(page, USERS.layla.email, null);
-        const issue = await openIssueEntry(page);
+        const issue = await openIssueEntry(page.request);
         await page.goto(`/plan/risks?view=raid&filter=issues&entry=${issue.id}`);
         const decide = page.getByRole('dialog').getByRole('button', { name: m.money.decisions.decideIssue, exact: true });
         await expect(decide).toBeVisible();
@@ -873,7 +876,7 @@ for (const locale of ['en', 'ar'] as const) {
 
       test('a decided issue of the reading, with the settle and raise-a-risk sheets open', async ({ page }) => {
         await signInAs(page, USERS.layla.email, null);
-        const id = await decidedIssue(page);
+        const id = await decidedIssue(page.request);
         await page.goto(`/plan/decisions/${id}`);
         await expect(heading(page, RELEASE_ISSUE)).toBeVisible();
         await page.getByRole('button', { name: m.money.decisions.settleWith, exact: true }).click();
@@ -891,50 +894,5 @@ for (const locale of ['en', 'ar'] as const) {
 }
 
 /** The reading's issue about the testing release's two dates, which code words the options of. */
-const RELEASE_ISSUE = 'Two dates for the testing release';
+const RELEASE_ISSUE = CONTRACT_ISSUES.release;
 
-/**
- * An open slip decision: one already open, or one opened as a will-miss check-in on Integration
- * complete is followed by the project manager's opening step, as Today runs it.
- */
-async function openSlip(page: Page): Promise<string> {
-  type Log = { decisions: { id: string; kind: string; status: string }[] };
-  const open = async () => (await trpc<Log>(page.request, 'decisions.list', { projectId: DEMO.project }, 'query')).decisions.find((d) => d.kind === 'slip' && d.status === 'open')?.id;
-  const found = await open();
-  if (found) return found;
-  await page.context().clearCookies();
-  await signInAs(page, USERS.yousef.email, null);
-  const mine = await trpc<{ myPersonId: string; commitments: { taskId: string; name: string }[] }>(page.request, 'commitments.list', { projectId: DEMO.project }, 'query');
-  const task = mine.commitments.find((c) => c.name === 'Integration complete')!;
-  await trpc(page.request, 'commitments.checkIn', { projectId: DEMO.project, taskId: task.taskId, personId: mine.myPersonId, confidence: 'will_miss' }, 'mutation');
-  await page.context().clearCookies();
-  await signInAs(page, USERS.layla.email, null);
-  await trpc(page.request, 'dates.prepare', { projectId: DEMO.project }, 'mutation');
-  return (await open())!;
-}
-
-/** An open issue of the issue log: the booking issue the register journeys enter, or one entered here when they have not run. */
-async function openIssueEntry(page: Page): Promise<{ id: string; title: string }> {
-  type Entries = { entries: { id: string; title: string; status: string }[] };
-  const open = async () => (await trpc<Entries>(page.request, 'registers.entries', { projectId: DEMO.project, view: 'issues' }, 'query')).entries.find((e) => e.status === 'open');
-  const found = await open();
-  if (found) return found;
-  const entry = { title: 'The booking flow needs a further design round with the clinicians.', description: null, ownerPersonId: null, namedPersonIds: [], reviewOn: null, sharing: 'internal' };
-  await trpc(page.request, 'registers.create', { projectId: DEMO.project, kind: 'issue', entry, fields: { impact: null, action: null } }, 'mutation');
-  return (await open())!;
-}
-
-/** A decision on the release issue, decided by the project manager, with the issue open so it can be settled with it. */
-async function decidedIssue(page: Page): Promise<string> {
-  type Finding = { id: string; title: string; status: string; version: number };
-  const issue = async () => (await trpc<Finding[]>(page.request, 'reading.findings', { projectId: DEMO.project }, 'query')).find((f) => f.title === RELEASE_ISSUE)!;
-  const before = await issue();
-  if (before.status !== 'open') await trpc(page.request, 'reading.setFinding', { findingId: before.id, version: before.version, status: 'open' }, 'mutation');
-  type Log = { decisions: { id: string; question: string; status: string }[] };
-  const decided = (await trpc<Log>(page.request, 'decisions.list', { projectId: DEMO.project }, 'query')).decisions.find((d) => d.question === RELEASE_ISSUE && d.status === 'decided');
-  if (decided) return decided.id;
-  const { id } = await trpc<{ id: string }>(page.request, 'decisions.fromIssue', { projectId: DEMO.project, findingId: (await issue()).id, language: 'en' }, 'mutation');
-  const current = await trpc<{ decision: { version: number } }>(page.request, 'decisions.get', { projectId: DEMO.project, id }, 'query');
-  await trpc(page.request, 'decisions.decide', { id, version: current.decision.version, optionId: 'confirm_date', reason: 'The client confirms the date in writing.', agreedWith: [], lookBackOn: null, language: 'en' }, 'mutation');
-  return id;
-}
