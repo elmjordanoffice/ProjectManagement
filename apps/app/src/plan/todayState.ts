@@ -6,6 +6,7 @@
  * never the only sign. Phases and work already done carry none. Work whose finish has passed keeps
  * its Late treatment alone, so no row carries two signals for the same day.
  */
+import { behindOwnWork } from '../tasks/groups';
 import type { PlanTask } from './data';
 
 export type TodayState = 'underway' | 'notStarted' | 'dueToday';
@@ -23,4 +24,20 @@ export function todayState(task: Dated, today: string): TodayState | null {
 export function todayWash(state: TodayState | null, c: { todayWash: string; notStartedWash: string }): string | null {
   if (state === null) return null;
   return state === 'underway' ? c.todayWash : c.notStartedWash;
+}
+
+/** The word a phone outline row says beside its dates, by what it is doing today and how it is going. */
+export type OutlineWord = { kind: 'today'; state: TodayState } | { kind: 'waiting' } | { kind: 'progress'; progress: PlanTask['progress'] };
+
+/**
+ * "Not started yet" or "Due today" for those rows of today; "Waiting" for work held up by unfinished
+ * work before it (UX-13); "Under way today" for such work once it has started, since started work is
+ * not waiting and its delay is not its owners'; otherwise its progress. Under way work that is not held
+ * up says its progress, and its wash and its name say it is under way.
+ */
+export function outlineWord(task: Dated & Pick<PlanTask, 'waitingOn'>, today: string): OutlineWord {
+  const now = todayState(task, today);
+  if (now === 'notStarted' || now === 'dueToday') return { kind: 'today', state: now };
+  if (task.progress === 'behind' && !behindOwnWork(task)) return now === 'underway' ? { kind: 'today', state: 'underway' } : { kind: 'waiting' };
+  return { kind: 'progress', progress: task.progress };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { todayState } from './todayState';
+import { outlineWord, todayState } from './todayState';
 
 const TODAY = '2027-03-10';
 const task = {
@@ -55,5 +55,22 @@ describe('what a task is doing today', () => {
     expect(todayState({ ...milestone, status: 'done', percentComplete: 100, progress: 'done' }, TODAY)).toBeNull();
     expect(todayState({ ...milestone, start: '2027-03-12', finish: '2027-03-12', progress: 'not_started' }, TODAY)).toBeNull();
     expect(todayState({ ...milestone, start: '2027-03-08', finish: '2027-03-08', progress: 'late' }, TODAY)).toBeNull();
+  });
+});
+
+describe('the word a phone outline row says', () => {
+  const held = { ...task, waitingOn: ['UX design and clickable prototype'] };
+  it('says work held up by unfinished work before it is waiting until it starts, and under way once it has', () => {
+    expect(outlineWord({ ...held, start: '2027-03-11' }, TODAY)).toEqual({ kind: 'waiting' });
+    // Row 15 of the demo set to 30% and in progress: started, so not waiting, and its delay is not its owners'.
+    expect(outlineWord({ ...held, percentComplete: 30, status: 'in_progress' }, TODAY)).toEqual({ kind: 'today', state: 'underway' });
+  });
+
+  it('says "Not started yet" and "Due today" for those rows of today, and the progress of any other', () => {
+    expect(outlineWord({ ...task, waitingOn: [] }, TODAY)).toEqual({ kind: 'today', state: 'notStarted' });
+    expect(outlineWord({ ...task, waitingOn: [], milestone: true, start: TODAY, finish: TODAY, progress: 'on_track' }, TODAY)).toEqual({ kind: 'today', state: 'dueToday' });
+    expect(outlineWord({ ...task, waitingOn: [], percentComplete: 30, status: 'in_progress', progress: 'on_track' }, TODAY)).toEqual({ kind: 'progress', progress: 'on_track' });
+    expect(outlineWord({ ...task, waitingOn: [], percentComplete: 10, status: 'in_progress' }, TODAY)).toEqual({ kind: 'progress', progress: 'behind' });
+    expect(outlineWord({ ...task, waitingOn: [], finish: '2027-03-09', progress: 'late' }, TODAY)).toEqual({ kind: 'progress', progress: 'late' });
   });
 });

@@ -162,6 +162,9 @@ test('the Schedule marks today’s work lightly, in words as well as a wash: wha
     await expect(outline('Build appointment booking')).toContainText('Not started yet');
     await expect.poll(() => fill(outline('Build appointment booking'))).toBe('rgba(232, 161, 0, 0.14)');
     await expect(outline('Build secure messaging').getByRole('button')).toHaveAccessibleName(/Under way today/);
+    // It waits on unfinished work before it, but it has started: it reads as under way, not as waiting.
+    await expect(outline('Build secure messaging')).toContainText('Under way today');
+    await expect(outline('Build secure messaging')).not.toContainText('Waiting');
     await expect.poll(() => fill(outline('Build secure messaging'))).toBe('rgba(0, 102, 204, 0.07)');
   } finally {
     await trpc(

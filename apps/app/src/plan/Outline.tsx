@@ -40,7 +40,7 @@ import { PlanFacts } from './PlanFacts';
 import { QuickAddSheet } from './QuickAdd';
 import { donePhases, todayRow, workUnder } from './outline';
 import { HIDDEN } from './Grid';
-import { todayState, todayWash } from './todayState';
+import { outlineWord, todayState, todayWash } from './todayState';
 import type { PlanViewChoice } from './planView';
 import { usePlanFilter } from './usePlanFilter';
 
@@ -333,6 +333,7 @@ function OutlineRow({
   const t = useTheme();
   // What the row is doing today: a wash across it, and its words in the row (todayState).
   const now = todayState(task, today);
+  const word = outlineWord(task, today);
   const wash = todayWash(now, t.c);
   // The timeline's colour roles (docs/design-system.md section 14.2): what remains in ink-muted, what is
   // done in ink, red only for late and amber only for behind, each beside its word. The outline never
@@ -421,10 +422,10 @@ function OutlineRow({
               </Text>
             )}
             <Text variant="footnote" weight="600" tabular style={{ marginStart: 'auto' }}>
-              {now === 'notStarted' || now === 'dueToday' ? t.m.plan.todayState[now] : held ? t.m.tasks.waiting : t.m.plan.progress[task.progress]}
+              {word.kind === 'today' ? t.m.plan.todayState[word.state] : word.kind === 'waiting' ? t.m.tasks.waiting : t.m.plan.progress[word.progress]}
             </Text>
-            {/* Work under way today is washed across its row and said here for screen readers. */}
-            {now === 'underway' ? <Text style={HIDDEN}>{t.m.plan.todayState.underway}</Text> : null}
+            {/* Work under way today is washed across its row, and said here for screen readers when its word is its progress. */}
+            {now === 'underway' && word.kind !== 'today' ? <Text style={HIDDEN}>{t.m.plan.todayState.underway}</Text> : null}
           </View>
           <View aria-hidden style={{ height: 6, borderRadius: 3, backgroundColor: t.c.fill }}>
             <View
