@@ -3608,6 +3608,8 @@ export const en = {
       cell: plural({ one: 'Likelihood {likelihood}, impact {impact}: 1 risk', other: 'Likelihood {likelihood}, impact {impact}: {count} risks' }),
       summary: plural({ one: '1 risk on the map.', other: '{count} risks on the map.' }),
       numbered: '{number}. {title}',
+      /** Beside a cell's numbered risks, how many more it holds. */
+      others: '+{count}',
       empty: 'No risks in the register yet.',
     },
     thumbnails: {

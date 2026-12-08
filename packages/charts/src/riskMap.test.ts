@@ -45,8 +45,10 @@ describe('the risk map', () => {
     expect(top.y).toBe(0);
     expect(top.x).toBeGreaterThan(bottom.x);
     expect(bottom.y).toBe(4 * 66);
-    expect(top.corner).toBe(true);
-    expect(map.cells.filter((c) => c.corner)).toHaveLength(1);
+    // The corner where both are highest is at the top, on the end side, and is drawn like every other cell.
+    expect([top.likelihood, top.impact]).toEqual([5, 5]);
+    expect(top.x).toBe(Math.max(...map.cells.map((c) => c.x)));
+    expect('corner' in top).toBe(false);
   });
 
   it('sizes cells from the width, up to their target and never below 44', () => {
@@ -93,8 +95,8 @@ describe('the risk map', () => {
       expect(c.y).toBe(l.y);
       expect(c.x - rtl.x).toBe(ltr.width - (l.x - ltr.x) - l.size);
     });
-    const corner = rtl.cells.find((c) => c.corner)!;
-    expect(corner.x).toBe(rtl.x);
+    const highest = rtl.cells.find((c) => c.likelihood === 5 && c.impact === 5)!;
+    expect(highest.x).toBe(rtl.x);
   });
 
   it('leaves out a risk with no rating', () => {

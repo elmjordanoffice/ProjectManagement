@@ -1,10 +1,12 @@
 /**
  * The risk map (docs/design-system.md section 14.4): likelihood by impact, likelihood rising upward
  * and impact growing in the reading direction, each cell counting its risks in ink on the neutral
- * fill. The corner where both are highest has a 1 px muted edge. A cell holding a risk with no owner
- * or response has the amber inner edge and "Incomplete"; one past its review date the red inner edge
- * and "Overdue", and red wins. 3 by 3 on a phone, 5 by 5 wider: the map follows the screen
- * (section 14.3). On desktop the top three risks are numbered in their cells and named beside it.
+ * fill. A cell holding a risk with no owner or response has the amber inner edge and "Incomplete";
+ * one past its review date the red inner edge and "Overdue", and red wins. 3 by 3 on a phone, 5 by 5
+ * wider: the map follows the screen (section 14.3). On desktop the top three risks are numbered in
+ * their cells, as ink dots, and named beside the map; there the counts step back to a muted figure in
+ * each cell's top corner, "+{n}" beside the dots for a cell's other risks, so a count never reads as
+ * one of the numbered risks.
  */
 import { View } from 'react-native';
 import Svg, { Circle, Rect } from 'react-native-svg';
@@ -31,7 +33,7 @@ export interface MapRisk {
 
 const MARKER = 20;
 
-/** The inner edge of a cell that needs attention, and the top corner's edge. */
+/** The inner edge of a cell that needs attention. */
 function Edges({ cell }: { cell: RiskCell }) {
   const t = useTheme();
   const { x, y, size } = cell;
@@ -47,7 +49,6 @@ function Edges({ cell }: { cell: RiskCell }) {
       </>
     );
   }
-  if (cell.corner) return <Rect x={x + 0.5} y={y + 0.5} width={size - 1} height={size - 1} rx={MARK.cellRadius} fill="none" stroke={t.c.inkMuted} strokeWidth={1} />;
   return null;
 }
 
@@ -140,21 +141,43 @@ function Drawn({
       </Place>
       {layout.cells.map((c) => {
         if (c.riskIds.length === 0) return null;
-        const marked = c.markers.length > 0;
+        const word = c.attention && c.wordFits && c.markers.length === 0 ? t.m.visuals.riskMap[c.attention] : null;
+        if (numbered.length === 0) {
+          return (
+            <View
+              key={`c${c.likelihood}-${c.impact}`}
+              pointerEvents="none"
+              accessible={!onCellPress}
+              aria-label={onCellPress ? undefined : name(c)}
+              style={{ position: 'absolute', start: c.x, top: title + c.y, width: c.size, height: c.size, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Text variant="footnote" weight="600" tabular>
+                {formatNumber(t.locale, c.riskIds.length)}
+              </Text>
+              {word ? (
+                <Text variant="caption" tone="mutedOnFill" align="center" numberOfLines={1}>
+                  {word}
+                </Text>
+              ) : null}
+            </View>
+          );
+        }
+        // Beside numbered risks, a count is a muted figure in the cell's top corner: the cell's other risks beside its dots, or all of them.
+        const others = c.riskIds.length - c.markers.length;
         return (
           <View
             key={`c${c.likelihood}-${c.impact}`}
             pointerEvents="none"
             accessible={!onCellPress}
             aria-label={onCellPress ? undefined : name(c)}
-            style={{ position: 'absolute', start: c.x, top: title + c.y, width: c.size, height: marked ? undefined : c.size, padding: marked ? space[1] : 0, alignItems: marked ? 'flex-start' : 'center', justifyContent: 'center' }}
+            style={{ position: 'absolute', start: c.x, top: title + c.y, width: c.size, height: c.size, padding: space[1], justifyContent: 'space-between' }}
           >
-            <Text variant="footnote" weight="600" tabular>
-              {formatNumber(t.locale, c.riskIds.length)}
+            <Text variant="caption" weight="500" tone="mutedOnFill" tabular style={{ alignSelf: dir === 'rtl' ? 'flex-end' : 'flex-start' }}>
+              {others === 0 ? '' : c.markers.length > 0 ? interpolate(t.m.visuals.riskMap.others, { count: formatNumber(t.locale, others) }) : formatNumber(t.locale, others)}
             </Text>
-            {c.attention && c.wordFits && !marked ? (
+            {word ? (
               <Text variant="caption" tone="mutedOnFill" align="center" numberOfLines={1}>
-                {t.m.visuals.riskMap[c.attention]}
+                {word}
               </Text>
             ) : null}
           </View>

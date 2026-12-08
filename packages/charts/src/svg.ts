@@ -78,7 +78,7 @@ export function riskMapSvg(o: {
     else if (cell.attention === 'incomplete') {
       parts.push(`<rect x="${cell.x + 0.5}" y="${y + 0.5}" width="${cell.size - 1}" height="${cell.size - 1}" rx="${MARK.cellRadius}" fill="none" stroke="${c.amberEdge}" stroke-width="1"/>`);
       parts.push(`<rect x="${cell.x + 2}" y="${y + 2}" width="${cell.size - 4}" height="${cell.size - 4}" rx="${MARK.cellRadius - 2}" fill="none" stroke="${c.amber}" stroke-width="${STROKE.attention}"/>`);
-    } else if (cell.corner) parts.push(`<rect x="${cell.x + 0.5}" y="${y + 0.5}" width="${cell.size - 1}" height="${cell.size - 1}" rx="${MARK.cellRadius}" fill="none" stroke="${c.inkMuted}" stroke-width="1"/>`);
+    }
     if (cell.riskIds.length > 0) {
       const word = cell.attention ? o.words[cell.attention] : null;
       const cy = y + cell.size / 2 - (word ? LINE / 2 + 2 : FOOTNOTE / 2 + 2);

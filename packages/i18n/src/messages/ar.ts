@@ -4369,6 +4369,7 @@ export const ar: Messages = {
       },
       summary: { zero: 'لا مخاطر على الخريطة.', one: 'خطر واحد على الخريطة.', two: 'خطران على الخريطة.', few: '{count} مخاطر على الخريطة.', many: '{count} خطرًا على الخريطة.', other: '{count} خطر على الخريطة.' },
       numbered: '{number}. {title}',
+      others: '+{count}',
       empty: 'لا مخاطر في السجل بعد.',
     },
     thumbnails: {

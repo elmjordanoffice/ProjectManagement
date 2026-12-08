@@ -35,8 +35,6 @@ export interface RiskCell {
   size: number;
   riskIds: string[];
   attention: 'overdue' | 'incomplete' | null;
-  /** Both highest: the corner that matters, with a 1 px muted edge. */
-  corner: boolean;
   /** Wide enough for "Incomplete" or "Overdue" under the count; else the word moves to the list. */
   wordFits: boolean;
   markers: RiskMarker[];
@@ -123,7 +121,7 @@ export function layoutRiskMap({
       const y = row * (size + gap);
       const ids = here.map((r) => r.id);
       const numberedHere = numbered.map((id, k) => ({ id, number: k + 1 })).filter((m) => ids.includes(m.id));
-      // Markers are centred in the cell; a cell with markers shows its count in its top corner.
+      // Markers are centred in the cell; its other risks are counted in its top corner.
       const offsets = spreadMarkers(numberedHere.length, size, marker);
       cells.push({
         likelihood: l,
@@ -133,7 +131,6 @@ export function layoutRiskMap({
         size,
         riskIds: ids,
         attention: here.some((r) => r.overdue) ? 'overdue' : here.some((r) => r.incomplete) ? 'incomplete' : null,
-        corner: l === n && i === n,
         wordFits: size >= CELL_WORD_MIN,
         markers: numberedHere.map((m, k) => ({
           id: m.id,
