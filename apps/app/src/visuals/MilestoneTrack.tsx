@@ -1,12 +1,13 @@
 /**
  * The milestone track (docs/design-system.md section 14.4, the timeline's milestones): done
  * milestones, the one now and those upcoming on one time axis with today and the contract date.
- * Across on tablet and desktop, with labels in up to four rows so none overlaps; down on a phone,
- * one row per milestone, with today as a line between rows and no word below the phone's 13 points.
- * The marker of the milestone now slides along the track to its place, and today's line from the
- * day the person last looked.
+ * Across on tablet and desktop, with labels in up to four rows so none overlaps, a long name wrapping
+ * onto a second line rather than being cut; down on a phone, one row per milestone, its name on up to
+ * two lines, with today as a line between rows and no word below the phone's 13 points. The marker of
+ * the milestone now slides along the track to its place, and today's line from the day the person
+ * last looked.
  */
-import { useId } from 'react';
+import { Fragment, useId } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedProps, type SharedValue } from 'react-native-reanimated';
 import Svg, { Line, Polygon } from 'react-native-svg';
@@ -17,6 +18,7 @@ import {
   layoutMilestoneList,
   layoutMilestoneTrack,
   MARK,
+  milestoneLabelRoom,
   rowHeight,
   STROKE,
   type Dir,
@@ -40,6 +42,7 @@ const AnimatedLine = Animated.createAnimatedComponent(Line);
 const HALF = (MARK.diamond * Math.SQRT2) / 2;
 /** Room for a month's name beside its gridline. */
 const MONTH_WIDTH = 44;
+
 
 export interface TrackMilestone {
   id: string;
@@ -108,6 +111,8 @@ function Across({
   const labelWidth = useLabelWidth();
   const date = (iso: string) => formatDate(t.locale, iso, 'short');
   const contractText = contractDate ? contractWords(t, contractDate, contractClause) : '';
+  const dateText = (m: Pick<TrackMilestone, 'date' | 'done' | 'late'>) => (m.late && !m.done ? interpolate(t.m.visuals.withWord, { text: date(m.date), word: t.m.visuals.late }) : date(m.date));
+  const rooms = new Map(milestones.map((m) => [m.id, milestoneLabelRoom(labelWidth(m.name, 'caption'), labelWidth(dateText(m), 'caption'))]));
   const layout = layoutMilestoneTrack({
     milestones: milestones.map((m) => ({
       id: m.id,
@@ -115,7 +120,7 @@ function Across({
       done: m.done,
       late: m.late,
       key: m.key,
-      labelWidth: Math.max(labelWidth(m.name, 'caption'), labelWidth(m.late && !m.done ? interpolate(t.m.visuals.withWord, { text: date(m.date), word: t.m.visuals.late }) : date(m.date), 'caption')),
+      labelWidth: rooms.get(m.id)!.width,
     })),
     today,
     contractDate,
@@ -132,8 +137,12 @@ function Across({
   const cap = t.text('caption').lineHeight;
   const topBand = layout.topRows * (cap + MARK.labelGap);
   const markY = topBand + HALF + space[2];
-  const rowTop = (row: number) => markY + HALF + MARK.labelGap + row * (2 * cap + MARK.labelLine);
-  const labelsBottom = layout.rows > 0 ? rowTop(layout.rows - 1) + 2 * cap : markY + HALF;
+  // Each row of labels is as tall as its tallest: a name on one or two lines, then the date.
+  const linesIn = Array.from({ length: layout.rows }, (_, row) =>
+    Math.max(1, ...layout.marks.filter((m) => m.label?.row === row).map((m) => rooms.get(m.id)!.lines)),
+  );
+  const rowTop = (row: number) => markY + HALF + MARK.labelGap + linesIn.slice(0, row).reduce((y, lines) => y + (lines + 1) * cap + MARK.labelLine, 0);
+  const labelsBottom = layout.rows > 0 ? rowTop(layout.rows - 1) + (linesIn[layout.rows - 1]! + 1) * cap : markY + HALF;
   const height = labelsBottom + MARK.labelLine + cap;
   const byId = new Map(milestones.map((m) => [m.id, m]));
   const topLabelY = (row: number) => row * (cap + MARK.labelGap);
@@ -177,11 +186,11 @@ function Across({
             return (
               // A label that crosses the today or contract line has the card's colour behind it.
               <View key={m.id} style={{ position: 'absolute', start: m.label.x, top: rowTop(m.label.row), width: m.label.width + MARK.labelGap, backgroundColor: t.c.card }}>
-                <Text variant="caption" weight={m.key ? '600' : '500'} autoDirection numberOfLines={1}>
+                <Text variant="caption" weight={m.key ? '600' : '500'} autoDirection numberOfLines={rooms.get(m.id)!.lines}>
                   {source.name}
                 </Text>
                 <Text variant="caption" tone={late ? 'danger' : 'muted'} tabular numberOfLines={1}>
-                  {late ? interpolate(t.m.visuals.withWord, { text: date(m.date), word: t.m.visuals.late }) : date(m.date)}
+                  {dateText({ date: m.date, done: m.state === 'done', late })}
                 </Text>
               </View>
             );
@@ -237,81 +246,95 @@ function Down({
   const roving = useRoving(order.size);
   const spine = 32;
   const short = (iso: string) => formatDate(t.locale, iso, 'short');
+  // Today falls between two rows; drawn there, it stays between them however tall a two-line name makes a row.
+  const todayAt = list.todayY === null ? null : Math.round(list.todayY / row);
+  const todayRule = (
+    <View key="today" aria-hidden pointerEvents="none" style={{ height: 0, zIndex: 1 }}>
+      <View style={{ position: 'absolute', start: 0, end: 0, top: -STROKE.today / 2, height: STROKE.today, backgroundColor: t.c.link }}>
+        <View style={{ position: 'absolute', end: 0, top: -t.text('footnote').lineHeight / 2, paddingHorizontal: space[1], backgroundColor: t.c.card }}>
+          <Text variant="footnote" tone="link">
+            {t.m.visuals.today}
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
   const cell = (r: MilestoneRow, i: number) => {
     const first = i === 0;
     const last = i === list.rows.length - 1;
     const mid = spine / 2;
     const look = r.kind === 'milestone' ? diamondLook(t, r.state, r.late) : null;
+    // The spine runs the row's full height, which a name on two lines makes taller; the mark sits in its middle.
     return (
-      <Svg width={spine} height={row}>
-        <Line x1={mid} x2={mid} y1={first ? row / 2 : 0} y2={last ? row / 2 : row} stroke={t.c.line} strokeWidth={STROKE.baseline} />
-        {look ? (
-          <Polygon points={diamond(mid, row / 2, HALF)} fill={look.fill} stroke={look.stroke} strokeWidth={look.stroke ? STROKE.reference : 0} />
-        ) : (
-          <Line x1={mid - HALF} x2={mid + HALF} y1={row / 2} y2={row / 2} stroke={t.c.inkMuted} strokeWidth={STROKE.reference} />
-        )}
-        {r.kind === 'milestone' && r.state === 'now' ? <Polygon points={diamond(mid, row / 2, HALF + 4)} fill="none" stroke={t.c.link} strokeWidth={STROKE.selected} /> : null}
-      </Svg>
+      <View aria-hidden style={{ width: spine, alignSelf: 'stretch', justifyContent: 'center' }}>
+        <View style={{ position: 'absolute', start: mid - STROKE.baseline / 2, width: STROKE.baseline, top: first ? '50%' : 0, bottom: last ? '50%' : 0, backgroundColor: t.c.line }} />
+        <Svg width={spine} height={row}>
+          {look ? (
+            <Polygon points={diamond(mid, row / 2, HALF)} fill={look.fill} stroke={look.stroke} strokeWidth={look.stroke ? STROKE.reference : 0} />
+          ) : (
+            <Line x1={mid - HALF} x2={mid + HALF} y1={row / 2} y2={row / 2} stroke={t.c.inkMuted} strokeWidth={STROKE.reference} />
+          )}
+          {r.kind === 'milestone' && r.state === 'now' ? <Polygon points={diamond(mid, row / 2, HALF + 4)} fill="none" stroke={t.c.link} strokeWidth={STROKE.selected} /> : null}
+        </Svg>
+      </View>
+    );
+  };
+  const rowOf = (r: MilestoneRow, i: number) => {
+    if (r.kind === 'contract') {
+      return (
+        <View key="contract" style={{ flexDirection: 'row', alignItems: 'center', minHeight: row, gap: space[2] }}>
+          {cell(r, i)}
+          <Text variant="footnote" tone="muted" style={{ flex: 1 }}>
+            {contractWords(t, r.date, contractClause)}
+          </Text>
+        </View>
+      );
+    }
+    const source = byId.get(r.id)!;
+    const late = r.late && r.state !== 'done';
+    const when = source.due && source.due !== source.date
+      ? interpolate(t.m.visuals.milestones.plannedDue, { planned: short(source.date), due: short(source.due) })
+      : interpolate(t.m.visuals.milestones.planned, { date: short(source.date) });
+    const body = (
+      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: row, gap: space[2] }}>
+        {cell(r, i)}
+        <View style={{ flex: 1 }}>
+          <Text variant="footnote" weight={r.key ? '600' : '500'} autoDirection numberOfLines={2}>
+            {source.name}
+          </Text>
+          <View style={{ flexDirection: 'row', gap: space[1] }}>
+            <Text variant="footnote" tone="muted" tabular>
+              {when}
+            </Text>
+            {late ? (
+              <Text variant="footnote" tone="danger">
+                {t.m.visuals.late}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+      </View>
+    );
+    const label = milestoneName({ m: t.m, locale: t.locale }, { name: source.name, date: formatDate(t.locale, source.date, 'medium'), state: r.state, late: r.late });
+    return onMilestonePress ? (
+      // Named by its words on screen, as people see them (WCAG 2.5.3), with its state read after them.
+      <Press key={r.id} {...roving(order.get(r.id)!)} role="button" {...domProps({ 'aria-describedby': `${describedBy}-${r.id}` })} onPress={() => onMilestonePress(r.id)} ring="inner">
+        {body}
+        <Description id={`${describedBy}-${r.id}`}>{label}</Description>
+      </Press>
+    ) : (
+      <View key={r.id}>{body}</View>
     );
   };
   return (
     <View>
-      {list.rows.map((r, i) => {
-        if (r.kind === 'contract') {
-          return (
-            <View key="contract" style={{ flexDirection: 'row', alignItems: 'center', height: row, gap: space[2] }}>
-              {cell(r, i)}
-              <Text variant="footnote" tone="muted" style={{ flex: 1 }}>
-                {contractWords(t, r.date, contractClause)}
-              </Text>
-            </View>
-          );
-        }
-        const source = byId.get(r.id)!;
-        const late = r.late && r.state !== 'done';
-        const when = source.due && source.due !== source.date
-          ? interpolate(t.m.visuals.milestones.plannedDue, { planned: short(source.date), due: short(source.due) })
-          : interpolate(t.m.visuals.milestones.planned, { date: short(source.date) });
-        const body = (
-          <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: row, gap: space[2] }}>
-            {cell(r, i)}
-            <View style={{ flex: 1 }}>
-              <Text variant="footnote" weight={r.key ? '600' : '500'} autoDirection numberOfLines={1}>
-                {source.name}
-              </Text>
-              <View style={{ flexDirection: 'row', gap: space[1] }}>
-                <Text variant="footnote" tone="muted" tabular>
-                  {when}
-                </Text>
-                {late ? (
-                  <Text variant="footnote" tone="danger">
-                    {t.m.visuals.late}
-                  </Text>
-                ) : null}
-              </View>
-            </View>
-          </View>
-        );
-        const label = milestoneName({ m: t.m, locale: t.locale }, { name: source.name, date: formatDate(t.locale, source.date, 'medium'), state: r.state, late: r.late });
-        return onMilestonePress ? (
-          // Named by its words on screen, as people see them (WCAG 2.5.3), with its state read after them.
-          <Press key={r.id} {...roving(order.get(r.id)!)} role="button" {...domProps({ 'aria-describedby': `${describedBy}-${r.id}` })} onPress={() => onMilestonePress(r.id)} ring="inner">
-            {body}
-            <Description id={`${describedBy}-${r.id}`}>{label}</Description>
-          </Press>
-        ) : (
-          <View key={r.id}>{body}</View>
-        );
-      })}
-      {list.todayY !== null ? (
-        <View aria-hidden pointerEvents="none" style={{ position: 'absolute', start: 0, end: 0, top: list.todayY - STROKE.today / 2, height: STROKE.today, backgroundColor: t.c.link }}>
-          <View style={{ position: 'absolute', end: 0, top: -t.text('footnote').lineHeight / 2, paddingHorizontal: space[1], backgroundColor: t.c.card }}>
-            <Text variant="footnote" tone="link">
-              {t.m.visuals.today}
-            </Text>
-          </View>
-        </View>
-      ) : null}
+      {list.rows.map((r, i) => (
+        <Fragment key={r.kind === 'contract' ? 'contract' : r.id}>
+          {todayAt === i ? todayRule : null}
+          {rowOf(r, i)}
+        </Fragment>
+      ))}
+      {todayAt === list.rows.length ? todayRule : null}
     </View>
   );
 }

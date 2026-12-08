@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { layoutMilestoneList, layoutMilestoneTrack, milestoneStates, monthTicks, packLabels, trackX } from './milestones';
+import { LABEL_WRAP, layoutMilestoneList, layoutMilestoneTrack, milestoneLabelRoom, milestoneStates, monthTicks, packLabels, trackX } from './milestones';
+import { estimateTextWidth } from './geometry';
 import { dayNumber, isoOfDay } from './time';
 
 const ms = [
@@ -41,6 +42,23 @@ describe('label rows', () => {
     expect(placed.get('e')).toBeNull();
     expect(packLabels([{ id: 'edge', center: 5, width: 60 }], 300, 1).get('edge')!.x).toBe(0);
     expect(packLabels([{ id: 'edge', center: 298, width: 60 }], 300, 1).get('edge')!.x).toBe(240);
+  });
+});
+
+describe('a label’s room across the track', () => {
+  it('keeps a short name on one line, with room for the estimate to fall short, never narrower than its date', () => {
+    expect(milestoneLabelRoom(80, 60)).toEqual({ width: 92, lines: 1 });
+    expect(milestoneLabelRoom(40, 70)).toEqual({ width: 70, lines: 1 });
+    expect(milestoneLabelRoom(100, 60)).toEqual({ width: 115, lines: 1 });
+  });
+
+  it('wraps a longer name onto two lines about half as wide, so it is never cut', () => {
+    expect(milestoneLabelRoom(110, 60)).toEqual({ width: LABEL_WRAP, lines: 2 });
+    expect(milestoneLabelRoom(400, 60)).toEqual({ width: 234, lines: 2 });
+    const name = estimateTextWidth('Solution design accepted', 12);
+    const room = milestoneLabelRoom(name, estimateTextWidth('7 Mar 2027 · Late', 12));
+    expect(room.lines).toBe(2);
+    expect(2 * room.width).toBeGreaterThanOrEqual(name * 1.15);
   });
 });
 

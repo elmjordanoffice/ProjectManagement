@@ -95,6 +95,23 @@ export function packLabels(
   return out;
 }
 
+/** A milestone's name up to this wide stays on one line across the track; a longer one wraps onto two. */
+export const LABEL_WRAP = 120;
+/** How far a width estimate may fall short of the drawn text: a name this close to its room may take a second line. */
+const ESTIMATE_SLACK = 1.15;
+
+/**
+ * The room a milestone's label takes across the track, and how many lines its name takes there: a
+ * short name keeps its own width on one line, a longer one wraps onto two lines about half as wide, so
+ * the full name shows and neighbouring labels keep their room. The room allows for the width estimate
+ * falling short of the drawn text. The date under it never wraps.
+ */
+export function milestoneLabelRoom(nameWidth: number, dateWidth: number): { width: number; lines: 1 | 2 } {
+  const needed = Math.ceil(nameWidth * ESTIMATE_SLACK);
+  if (needed <= Math.max(LABEL_WRAP, dateWidth)) return { width: Math.max(dateWidth, needed), lines: 1 };
+  return { width: Math.max(dateWidth, LABEL_WRAP, Math.ceil(needed / 2) + MARK.labelGap), lines: 2 };
+}
+
 /** Where a date falls on a track's axis; a date outside it sits at the nearer end. */
 export function trackX(layout: Pick<MilestoneTrackLayout, 'width' | 'dir' | 'from' | 'to' | 'inset'>, iso: string): number {
   const { width, dir, from, to, inset } = layout;
