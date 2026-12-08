@@ -67,7 +67,7 @@ export type SearchHit =
   | { kind: 'brief'; id: string; meetsOn: string; with: MeetingWith; partyName: string | null; title: string | null; past: boolean }
   | { kind: 'risk'; id: string; label: string | null; risk: string; owner: string; sign: string; draft: boolean }
   | { kind: 'entry'; id: string; entryKind: RegisterKind; label: string | null; title: string; snippet: string; draft: boolean }
-  | { kind: 'decision'; id: string; question: string; snippet: string; decided: boolean }
+  | { kind: 'decision'; id: string; question: string; decisionKind: string; snippet: string; decided: boolean }
   | { kind: 'stakeholder'; id: string; name: string; party: string; role: string | null; draft: boolean }
   | { kind: 'request'; id: string; label: string; snippet: string }
   | { kind: 'issue'; id: string; title: string; snippet: string }
@@ -272,7 +272,10 @@ const entries: Provider = async (s) =>
     });
 
 const decisions: Provider = async (s) =>
-  (await memoryOf(s, 'decision')).slice(0, LIMIT.decision).map((r) => ({ kind: 'decision' as const, id: r.id, question: r.title, snippet: snippet(s, r.body), decided: r.state === 'decided' }));
+  (await memoryOf(s, 'decision'))
+    .slice(0, LIMIT.decision)
+    // A slip's question is stored as its task's name and worded by the reader's language (decisionQuestion), so its kind goes with it.
+    .map((r) => ({ kind: 'decision' as const, id: r.id, question: r.title, decisionKind: r.sub ?? 'general', snippet: snippet(s, r.body), decided: r.state === 'decided' }));
 
 /** Stakeholders: the managers' rows, and for the sponsor the shared rows; nobody else finds any. */
 const stakeholders: Provider = async (s) =>

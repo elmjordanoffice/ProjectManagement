@@ -32,7 +32,8 @@ test('the command palette finds a task by name or row number, opens it in the ta
   await expect(page.getByRole('option', { name: /^Recent/ })).toHaveCount(0);
 
   await palette(page).fill('solution design');
-  const found = page.getByRole('option', { name: new RegExp(`^${SDD}`) });
+  // The task's row, by its name and row number: the decision on its slip, once its owner says it will miss, is found too.
+  const found = page.getByRole('option', { name: new RegExp(`^${SDD} Row ${sdd.row} `) });
   await expect(found).toContainText(`Row ${sdd.row}`);
   await expect(found).toContainText('Yousef Karim');
   await found.click();

@@ -9,7 +9,7 @@
  * this way: register entries, decisions, stakeholders, change requests, the reading's issues, task
  * comments and documents sent, each a group of its own, five to a group with "Show more".
  */
-import { interpolate, type Locale, type Messages } from '@almodeer/i18n';
+import { decisionQuestion, interpolate, type Locale, type Messages } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { IconComponent } from '../ui';
 import {
@@ -186,7 +186,7 @@ export const HIT_ROWS: { [K in HitKind]: HitRow<K> } = {
   decision: (h, { m, locale }) => ({
     id: `decision-${h.id}`,
     group: 'decisions',
-    label: h.question,
+    label: decisionQuestion(locale, { kind: h.decisionKind, question: h.question }),
     detail: join(h.decided ? m.memory.decided : m.memory.toDecide, h.snippet && isolate(locale, h.snippet)),
     icon: FlagIcon,
     target: { kind: 'href', href: `/plan/decisions/${h.id}` },

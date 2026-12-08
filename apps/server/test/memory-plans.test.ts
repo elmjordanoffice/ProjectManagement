@@ -57,7 +57,7 @@ describe('project memory in the command palette', () => {
     expect(of(await find('yousef', 'Annex'), 'risk').map((r) => r.risk)).not.toContain(TITLES.annexA);
     // The other kinds of memory each come as their own group.
     expect(of(await find('layla', 'trainers'), 'request')).toEqual([expect.objectContaining({ label: 'CR1' })]);
-    expect(of(await find('layla', 'hosting approval'), 'decision').map((d) => d.question)).toEqual(['Who asks Qamar for the hosting approval?']);
+    expect(of(await find('layla', 'hosting approval'), 'decision').map((d) => [d.question, d.decisionKind])).toEqual([['Who asks Qamar for the hosting approval?', 'general']]);
     expect(of(await find('layla', 'workshop'), 'entry')).toEqual([expect.objectContaining({ entryKind: 'lesson', label: 'L1', draft: false })]);
   });
 
