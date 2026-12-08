@@ -83,7 +83,7 @@ async function readable(): Promise<{ table: string; columns: string[] }[]> {
  * their own: they are refused to the sponsor or act on the caller's own rows, and read nothing.
  */
 const WRITES = new Set([
-  'accept_invitation', 'answer_acceptance', 'apply_proposal', 'approve_outgoing', 'approve_plan', 'cancel_outgoing', 'check_in', 'claim_job', 'compose_plan_draft',
+  'accept_invitation', 'answer_acceptance', 'apply_proposal', 'approve_outgoing', 'approve_plan', 'cancel_outgoing', 'check_in', 'claim_job', 'clear_reading_quotes', 'compose_plan_draft',
   'create_organisation', 'decide_decision', 'delete_tasks', 'expect_landing', 'finish_job', 'mark_outgoing_sent', 'record_deemed_acceptance',
   'renew_job', 'reopen_outgoing', 'restore_tasks', 'set_entry_status', 'set_invoice_received', 'set_outgoing_outcome', 'set_stage',
   'share_acceptance', 'update_project_details', 'update_task_progress', 'uuidv7',

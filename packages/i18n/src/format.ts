@@ -101,6 +101,18 @@ export function formatMoneyMinor(locale: Locale, minor: bigint | string, digits:
   return format.format(`${sign}${decimal}` as Intl.StringNumericLiteral);
 }
 
+/**
+ * An amount held in whole minor units, with its grouping and every minor digit the currency has but
+ * no currency: 40650000n halalas is "406,500.00", for a sentence that names its currency in words.
+ */
+export function formatAmountMinor(locale: Locale, minor: bigint | string, digits: number): string {
+  const whole = BigInt(minor);
+  const sign = whole < 0n ? '-' : '';
+  const plain = (whole < 0n ? -whole : whole).toString().padStart(digits + 1, '0');
+  const decimal = digits === 0 ? plain : `${plain.slice(0, -digits)}.${plain.slice(-digits)}`;
+  return new Intl.NumberFormat(intlTag(locale), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(`${sign}${decimal}` as Intl.StringNumericLiteral);
+}
+
 export function formatPercent(locale: Locale, fraction: number): string {
   return new Intl.NumberFormat(intlTag(locale), { style: 'percent', maximumFractionDigits: 0 }).format(fraction);
 }

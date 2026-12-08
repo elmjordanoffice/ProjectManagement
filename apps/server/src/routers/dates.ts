@@ -35,6 +35,7 @@ import { orgProcedure, router } from '../trpc';
 import { citationsFor } from '../reading/shared';
 import { clauseOf, currentFacts, factById, loadDue, todayOf, type LiveFact } from '../living/load';
 import { prepare, refreshReviewEnds } from '../living/prepare';
+import { composeSlips } from '../decisions/slips';
 import { exactQuote, passageOf, storeQuote } from '../living/quotes';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -412,11 +413,15 @@ export const datesRouter = router({
     }),
   ),
 
-  /** The step that runs on opening the Overview or Contract dates (docs/living-plans.md 5). Safe to repeat. */
+  /**
+   * The step that runs on opening the Overview or Contract dates (docs/living-plans.md 5), which also
+   * opens a slip decision for each commitment its owner says will miss (step 3b). Safe to repeat.
+   */
   prepare: orgProcedure.input(projectInput).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
-      return prepare(tx, input.projectId);
+      const prepared = await prepare(tx, input.projectId);
+      return { ...prepared, slips: await composeSlips(tx, ctx.orgId, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY) };
     }),
   ),
 });

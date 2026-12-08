@@ -4,6 +4,7 @@ import { PLAN_KINDS, runsProject } from '@almodeer/domain';
 import { pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import { useRegisterReach } from '../registers/data';
 import { useDocuments } from '../screens/hooks';
+import { useDecisionLog } from '../money/data';
 import { useSession } from '../state/session';
 import type { IconComponent } from '../ui/Icon';
 import {
@@ -21,8 +22,10 @@ import {
   RisksIcon,
   SealCheckIcon,
   SignatureIcon,
+  SignpostIcon,
   SunHorizonIcon,
   UsersThreeIcon,
+  WalletIcon,
 } from '../ui/icons';
 import type { NavBadge } from './badges';
 import { PAGE_HREF, sectionFor, spaceHomeOf, spaceOf, spacesFor, type NavFacts, type Section, type Space } from './navOrder';
@@ -56,6 +59,7 @@ export const PAGES: Record<Section, PageItem> = {
     icon: AddressBookIcon,
     line: (m) => m.registerPages.pageLines.stakeholders,
   },
+  budget: { key: 'budget', href: PAGE_HREF.budget, label: (m) => m.money.nav.budget, icon: WalletIcon, line: (m) => m.money.nav.lines.budget },
   decisions: { key: 'decisions', href: PAGE_HREF.decisions, label: (m) => m.registerPages.pages.decisions, icon: LightbulbIcon, line: (m) => m.registerPages.pageLines.decisions },
   team: { key: 'team', href: PAGE_HREF.team, label: (m) => m.nav.team, icon: UsersThreeIcon, line: (m) => m.team.intro },
   plans: {
@@ -69,6 +73,7 @@ export const PAGES: Record<Section, PageItem> = {
   documents: { key: 'documents', href: PAGE_HREF.documents, label: (m) => m.nav.documents, icon: FilesIcon, line: (m) => m.documents.intro },
   tasks: { key: 'tasks', href: PAGE_HREF.tasks, label: (m) => m.nav.tasks, icon: CheckSquareOffsetIcon, line: (m) => m.nav.pageLines.tasks },
   commitments: { key: 'commitments', href: PAGE_HREF.commitments, label: (m) => m.nav.commitments, icon: HandshakeIcon, line: (m) => m.nav.pageLines.commitments },
+  runDecisions: { key: 'runDecisions', href: PAGE_HREF.runDecisions, label: (m) => m.money.nav.decisions, icon: SignpostIcon, line: (m) => m.money.nav.lines.decisions },
   stages: { key: 'stages', href: PAGE_HREF.stages, label: (m) => m.nav.stages, icon: PathIcon, line: (m) => m.stagesPage.intro },
 };
 
@@ -97,17 +102,20 @@ function useNavFacts(): NavFacts {
   const { projectRole } = useSession();
   const documents = useDocuments();
   const reach = useRegisterReach();
-  const registers = reach.data?.views ?? null;
-  if (runsProject(projectRole)) return { readsDocuments: true, registers };
-  return { readsDocuments: documents.data ? documents.data.some((d) => d.access === 'content') : null, registers };
+  const decisions = useDecisionLog(projectRole === 'team' || projectRole === 'sponsor');
+  const readsDecisions = runsProject(projectRole) ? true : decisions.data ? decisions.data.decisions.length > 0 : null;
+  // The decision log is a view of Decisions and lessons, held while a decision involves the person.
+  const registers = reach.data ? { ...reach.data.views, log: readsDecisions === true } : null;
+  if (runsProject(projectRole)) return { readsDocuments: true, registers, readsDecisions };
+  return { readsDocuments: documents.data ? documents.data.some((d) => d.access === 'content') : null, registers, readsDecisions };
 }
 
 /** The person's navigation for the current project: their spaces with their sub-pages, and every page they are offered. */
 export function useNav(): { spaces: SpaceItem[]; pages: PageItem[] } {
   const { projectRole } = useSession();
-  const { readsDocuments, registers } = useNavFacts();
+  const { readsDocuments, registers, readsDecisions } = useNavFacts();
   return useMemo(() => {
-    const spaces = spacesFor(projectRole, { readsDocuments, registers }).map((s) => ({
+    const spaces = spacesFor(projectRole, { readsDocuments, registers, readsDecisions }).map((s) => ({
       key: s.key,
       ...SPACE_LOOK[s.key],
       href: s.href,
@@ -115,7 +123,7 @@ export function useNav(): { spaces: SpaceItem[]; pages: PageItem[] } {
       pages: s.pages.map((p) => PAGES[p]),
     }));
     return { spaces, pages: spaces.flatMap((s) => (s.pages.length ? s.pages : [PAGES.today])) };
-  }, [projectRole, readsDocuments, registers]);
+  }, [projectRole, readsDocuments, registers, readsDecisions]);
 }
 
 /** Where the person is: the open path, the page it belongs to and that page's space, or the space whose home is open. */

@@ -1,4 +1,5 @@
 import type { Messages } from './en';
+import { moneyAr } from './moneyAr';
 
 /**
  * Every user-facing string in Arabic (Modern Standard Arabic). Written to read naturally, not
@@ -416,6 +417,9 @@ export const ar: Messages = {
       dates: 'تحديد المواعيد',
       documents: 'المراجعة والاعتماد',
       unanswered: 'فتح المعلَم',
+      requests: 'التحقق من الطلبات',
+      decide: 'فتح القرارات',
+      lookBack: 'المراجعة',
       willMiss: 'عرض الالتزامات',
       people: 'عرض الأسماء',
     },
@@ -3298,6 +3302,8 @@ export const ar: Messages = {
       draft_kickoff: 'صاغ مواد الانطلاق',
       draft_progress: 'صاغ تحديثًا للتقدم',
       brief_topic: 'اختار موضوع إحاطة اجتماع',
+      check_request: 'تحقّق من طلب للعميل',
+      decision_options: 'اقترح خيارات لقرار',
       draft_registers: 'صاغ مسودات السجلات',
     },
     keptDropped: 'أبقى {kept}، وأسقط {dropped}',
@@ -3323,17 +3329,21 @@ export const ar: Messages = {
     viewsLabel: 'طرق العرض',
     views: {
       deliverables: 'المُخرَجات',
+      changes: 'التغييرات',
       benefits: 'المنافع',
       risks: 'المخاطر',
       raid: 'السجل الشامل',
       register: 'السجل',
       communication: 'خطة التواصل',
+      log: 'سجل القرارات',
       lessons: 'الدروس المستفادة',
       team: 'الفريق',
       responsibilities: 'المسؤوليات',
     },
     filters: { label: 'ما يُعرض في السجل الشامل', all: 'الكل', issues: 'المشكلات', assumptions: 'الافتراضات', dependencies: 'الاعتماديات' },
     names: {
+      changes: 'سجل التغييرات وطلبات التغيير',
+      decisionLog: 'سجل القرارات',
       risks: 'سجل المخاطر',
       raid: 'سجل المخاطر والافتراضات والمشكلات والاعتماديات (RAID)',
       issues: 'سجل المشكلات',
@@ -4377,4 +4387,5 @@ export const ar: Messages = {
       tileNoState: '«{title}»، {kind}',
     },
   },
+  money: moneyAr,
 };

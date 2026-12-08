@@ -418,12 +418,35 @@ export type DecisionOutcome = (typeof DECISION_OUTCOMES)[number];
 export const OPTION_ORIGINS = ['code', 'deputy', 'manager'] as const;
 export type OptionOrigin = (typeof OPTION_ORIGINS)[number];
 
-/** One option of a decision, with where it came from and its consequence. Deputy's options never recommend. */
+/**
+ * What an option's consequence cites, by id with how it reads in a list, never a quote: a confirmed
+ * fact, an issue or answer of the reading, a register entry, a task, an earlier decision, a contract
+ * date, or a clause of the contract by its passage, labelled with the clause number alone
+ * (docs/living-plans.md sections 10.3 and 10.4; docs/spaces-and-registers.md section 10).
+ */
+export const DECISION_CITE_KINDS = ['fact', 'finding', 'answer', 'entry', 'task', 'decision', 'due', 'clause'] as const;
+export type DecisionCiteKind = (typeof DECISION_CITE_KINDS)[number];
+export const DecisionCiteSchema = z.strictObject({
+  kind: z.enum(DECISION_CITE_KINDS),
+  id: z.uuid(),
+  label: z.string().trim().min(1).max(LIMIT.label),
+});
+export type DecisionCite = z.infer<typeof DecisionCiteSchema>;
+
+/** One option of a decision, with where it came from, its consequence and what that cites. Deputy's options never recommend. */
 export const DecisionOptionSchema = z.strictObject({
   id: z.string().min(1).max(64),
   label: z.string().trim().min(1).max(500),
   origin: z.enum(OPTION_ORIGINS),
   consequence: z.string().trim().min(1).max(LIMIT.text).nullable(),
+  /** Deputy's reason for listing it, in at most two sentences. */
+  why: z.string().trim().min(1).max(LIMIT.why).nullable().optional(),
+  cites: z.array(DecisionCiteSchema).max(LIMIT.refs).optional(),
+  /**
+   * What an option worded by code is worded from, such as its clause numbers, dates (YYYY-MM-DD)
+   * and the client's name: the words themselves are the reader's language's, filled in when shown.
+   */
+  words: z.record(z.string().regex(/^[a-zA-Z]{1,24}$/), z.string().trim().min(1).max(200)).optional(),
 });
 export type DecisionOption = z.infer<typeof DecisionOptionSchema>;
 export const DecisionOptionsSchema = z.array(DecisionOptionSchema).max(8);

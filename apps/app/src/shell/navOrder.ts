@@ -16,11 +16,13 @@ export type Section =
   | 'risks'
   | 'team'
   | 'stakeholders'
+  | 'budget'
   | 'decisions'
   | 'plans'
   | 'documents'
   | 'tasks'
   | 'commitments'
+  | 'runDecisions'
   | 'stages';
 
 export type Space = 'today' | 'plan' | 'run' | 'report';
@@ -43,24 +45,26 @@ export const PAGE_HREF: Record<Section, string> = {
   risks: '/plan/risks',
   team: '/plan/team',
   stakeholders: '/plan/stakeholders',
+  budget: '/plan/budget',
   decisions: '/plan/decisions',
   plans: '/plan/plans',
   documents: '/plan/documents',
   tasks: '/run/tasks',
   commitments: '/run/commitments',
+  runDecisions: '/run/decisions',
   stages: '/report/stages',
 };
 
 /**
  * The pages built so far in each space, in the order of its sub-pages (docs/design-system.md
  * section 8.1). Today is one page with no sub-pages. The register pages sit at their places: Scope
- * and quality and Risks and issues after Contract, Stakeholders and Decisions and lessons after Team
- * and roles; Budget joins between those two, and Decisions in Run.
+ * and quality and Risks and issues after Contract, Stakeholders, Budget and Decisions and lessons after
+ * Team and roles, and Decisions in Run after Commitments.
  */
 const IN_SPACE: Record<Space, readonly Section[]> = {
   today: ['today'],
-  plan: ['schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents'],
-  run: ['tasks', 'commitments'],
+  plan: ['schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents'],
+  run: ['tasks', 'commitments', 'runDecisions'],
   report: ['stages'],
 };
 
@@ -74,12 +78,14 @@ export type NavRole = ProjectRole | 'none';
  */
 const ROLE_PAGES: Record<NavRole, readonly Section[]> = {
   // Contract holds the contract's dates and About the contract, which are the managers' to keep (step 3a).
-  manager: ['today', 'schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'stages'],
-  co_manager: ['today', 'schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'stages'],
-  // The register pages are offered to a team member and the sponsor only while they hold an entry the person may read (below).
-  team: ['today', 'schedule', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'stages'],
-  // The sponsor is assigned no work and cannot edit, so Tasks is not offered.
-  sponsor: ['today', 'schedule', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'commitments', 'stages'],
+  // Scope and quality's change log and the Budget are the managers' (docs/spaces-and-registers.md section 16).
+  manager: ['today', 'schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'runDecisions', 'stages'],
+  co_manager: ['today', 'schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'runDecisions', 'stages'],
+  // The register pages are offered to a team member and the sponsor only while they hold an entry the person may read, and
+  // Decisions in Run while a decision involves them (below).
+  team: ['today', 'schedule', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'runDecisions', 'stages'],
+  // The sponsor is assigned no work and cannot edit, so Tasks is not offered; no Budget in step 3b.
+  sponsor: ['today', 'schedule', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'commitments', 'runDecisions', 'stages'],
   // Clients and vendors see neither the Schedule nor the plan set; Stages shows them the track only.
   client_rep: ['today', 'team', 'documents', 'commitments', 'stages'],
   vendor_rep: ['today', 'team', 'documents', 'commitments', 'stages'],
@@ -102,10 +108,17 @@ export interface NavFacts {
    */
   readsDocuments: boolean | null;
   /**
-   * What each register view holds for the person (registerPages.reach); null or absent while it
-   * loads, when a register page is offered to the managers alone, who see every view, empty or not.
+   * What each register view holds for the person (registerPages.reach), with the decision log's view
+   * held while a decision involves them; null or absent while it loads, when a register page is offered
+   * to the managers alone, who see every view, empty or not.
    */
   registers?: Reach | null;
+  /**
+   * Whether the person reads at least one decision; null while the decisions load. A team member or
+   * the sponsor is offered Run → Decisions only then (docs/spaces-and-registers.md section 3.3); the
+   * managers always are.
+   */
+  readsDecisions?: boolean | null;
 }
 
 const isRegisterPage = (section: Section): section is RegisterPage => (REGISTER_PAGES as readonly string[]).includes(section);
@@ -113,6 +126,7 @@ const isRegisterPage = (section: Section): section is RegisterPage => (REGISTER_
 function offered(section: Section, role: ProjectRole | null, facts: NavFacts): boolean {
   if (!ROLE_PAGES[role ?? 'none'].includes(section)) return false;
   if (isRegisterPage(section)) return pageOffered(section, role, facts.registers ?? null);
+  if (section === 'runDecisions' && !(role && DOCUMENT_ROLES.includes(role))) return facts.readsDecisions === true;
   if (section !== 'documents' || (role && DOCUMENT_ROLES.includes(role))) return true;
   if (facts.readsDocuments === null) return DOCUMENTS_EXPECTED.includes(role ?? 'none');
   return facts.readsDocuments;
@@ -186,6 +200,9 @@ export type Parent = { kind: 'space'; space: Space; href: string } | { kind: 'pa
 /** Where an outgoing document sits among the Documents views: Outgoing for the managers, Sent for everyone else. */
 const OUTGOING_PREFIX = `${PAGE_HREF.documents}/outgoing/`;
 
+/** A client request's page sits in Scope and quality's Changes view. */
+const CHANGE_PREFIX = `${PAGE_HREF.scope}/changes/`;
+
 /**
  * The screen a phone screen was pushed from, as its back button names it, or null for a tab's own
  * screen. A space's page goes back to the space's home where the space has one; a page inside a page
@@ -201,6 +218,7 @@ export function phoneParent(pathname: string, spaces: SpaceNav[], manages = fals
   const space = spaceOf(section);
   if (space === 'today') return pathname === LANDING ? null : { kind: 'space', space, href: LANDING };
   if (pathname.startsWith(OUTGOING_PREFIX)) return { kind: 'page', section, href: `${PAGE_HREF.documents}?view=${manages ? 'outgoing' : 'sent'}` };
+  if (pathname.startsWith(CHANGE_PREFIX)) return { kind: 'page', section, href: `${PAGE_HREF.scope}?view=changes` };
   if (pathname !== PAGE_HREF[section]) return { kind: 'page', section, href: PAGE_HREF[section] };
   const holder = spaces.find((s) => s.key === space);
   return holder?.home ? { kind: 'space', space, href: holder.href } : null;

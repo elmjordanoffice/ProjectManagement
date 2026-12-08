@@ -11,9 +11,10 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import type { EntryView } from '@almodeer/domain';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useTRPC } from '../lib/trpc';
+import { useDecisionLog } from '../money/data';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { managesRegisters } from './views';
+import { managesRegisters, viewsOffered, type RegisterView } from './views';
 
 export type EntriesData = AppRouterOutputs['registers']['entries'];
 export type Entry = EntriesData['entries'][number];
@@ -65,6 +66,20 @@ export function useRegisterReach() {
   const trpc = useTRPC();
   const { projectId, enabled } = useProjectQuery();
   return useQuery(trpc.registerPages.reach.queryOptions({ projectId }, { enabled }));
+}
+
+/**
+ * The views of Decisions and lessons the person is offered: the decision log while a decision involves
+ * them (every decision for the managers), and Lessons while it holds a lesson they may read.
+ */
+export function useDecisionsViews(): { offered: RegisterView[]; loading: boolean } {
+  const { projectRole } = useSession();
+  const reach = useRegisterReach();
+  const manages = managesRegisters(projectRole);
+  const log = useDecisionLog(!manages);
+  const reads = manages || (log.data ? log.data.decisions.length > 0 : false);
+  const views = reach.data ? { ...reach.data.views, log: reads } : null;
+  return { offered: viewsOffered('decisions', projectRole, views), loading: reach.isLoading || (!manages && log.isLoading) };
 }
 
 export function useEntries(view: EntryView, enabled = true) {

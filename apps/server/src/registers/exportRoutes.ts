@@ -12,7 +12,7 @@ import type { Env } from '../env';
 import { projectToday } from '../commitments/load';
 import { log } from '../logger';
 import type { appRouter } from '../router';
-import { renderDocx, renderHtml, type ExportBlock, type ExportDoc, type PdfRenderer } from '../exports/render';
+import { renderDocx, renderHtml, withPngs, type ExportBlock, type ExportDoc, type PdfRenderer } from '../exports/render';
 import { verifyLink } from '../transfer/links';
 import { REGISTER_EXPORTS, REGISTER_EXPORT_FORMATS, REGISTER_EXPORT_MEDIA, REGISTER_EXPORT_PARAMS, registerExportPath, type RegisterExport, type RegisterExportFormat } from './exportNames';
 import { cellText, layoutRegister, registerSheets, type RegisterData } from './exportLayout';
@@ -114,10 +114,8 @@ export function registerExportRoutes({ env, db, pdf, caller }: Deps) {
       } else {
         const sections: ExportDoc['sections'] = [];
         if (layout.visual) {
-          // Word needs a picture beside the SVG it may not draw; the PDF prints the SVG itself.
-          const png = format === 'docx' ? await pdf.renderPng(layout.visual.svg, layout.visual.width, layout.visual.height) : Buffer.alloc(0);
-          const image: ExportBlock = { type: 'image', svg: layout.visual.svg, png, width: layout.visual.width, height: layout.visual.height, alt: layout.visual.alt };
-          sections.push({ heading: layout.sentence, blocks: [image] });
+          const visual: ExportBlock = { type: 'visual', svg: layout.visual.svg, width: layout.visual.width, height: layout.visual.height, alt: layout.visual.alt };
+          sections.push({ heading: layout.sentence, blocks: [visual] });
         } else {
           sections.push({ heading: m.registerPages.exports.visual, blocks: [{ type: 'paragraph', text: layout.sentence, sources: null }] });
         }
@@ -136,7 +134,7 @@ export function registerExportRoutes({ env, db, pdf, caller }: Deps) {
           sections.push({ heading: m.registerPages.exports.sourcesSheet, blocks: [{ type: 'table', header: [m.registerPages.columns.title, m.registerPages.columns.sources], rows: layout.sources }] });
         }
         const doc: ExportDoc = { language, title: layout.title, meta: layout.meta, sections, footer: layout.footer, landscape: layout.landscape };
-        bytes = new Uint8Array(format === 'docx' ? await renderDocx(doc) : await pdf.render(renderHtml(doc)));
+        bytes = new Uint8Array(format === 'docx' ? await renderDocx(await withPngs(doc, pdf)) : await pdf.render(renderHtml(doc)));
       }
     } catch (error) {
       log('error', 'register.export_failed', { register, format, error: error instanceof Error ? error.name : 'unknown' });

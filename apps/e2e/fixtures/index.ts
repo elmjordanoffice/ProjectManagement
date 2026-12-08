@@ -1,11 +1,13 @@
 /**
  * The HAND-WRITTEN answers the end-to-end server serves with AI_PROVIDER=fixture (playwright.config.ts):
  * Deputy's reading of the demo documents (demo-reading.ts), its plan-set tasks (demo-plans.ts), its
- * daily-use tasks (demo-daily.ts) and its drafting of the registers (demo-registers.ts).
+ * daily-use tasks (demo-daily.ts), its drafting of the registers (demo-registers.ts) and its decision
+ * tasks: checking client requests and options for a decision (demo-decisions.ts).
  * None is model output; every run they answer records its model as "hand-written-e2e-fixture".
  */
 import type { FixtureSet } from '@almodeer/ai';
 import { DEMO_DAILY } from './demo-daily';
+import { DEMO_DECISIONS } from './demo-decisions';
 import { DEMO_PLANS } from './demo-plans';
 import { DEMO_READING } from './demo-reading';
 import { DEMO_REGISTERS } from './demo-registers';
@@ -17,4 +19,5 @@ export const fixtures: FixtureSet = {
   ...DEMO_PLANS,
   ...DEMO_DAILY,
   ...DEMO_REGISTERS,
+  ...DEMO_DECISIONS,
 };

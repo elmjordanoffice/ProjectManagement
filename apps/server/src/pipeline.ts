@@ -110,7 +110,7 @@ type RunRow = {
 };
 
 /** The documents of a reading with their passages, in the run's order. */
-async function loadDocuments(tx: Tx, ids: string[]): Promise<{ documents: SourceDocument[]; ready: boolean }> {
+export async function loadDocuments(tx: Tx, ids: string[]): Promise<{ documents: SourceDocument[]; ready: boolean }> {
   const docs = (
     await tx.execute<{ id: string; title: string; kind: DocumentKind; language: 'en' | 'ar'; status: string }>(
       sql`select id, title, kind, language, status from source_document where id = any(${sql.param(ids)}::uuid[])`,

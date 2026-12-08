@@ -9,3 +9,4 @@ export { FixtureProvider, FIXTURE_MODEL, type FixtureSet } from './fixture';
 export * from './planning';
 export * from './daily';
 export * from './registers';
+export * from './decisions';

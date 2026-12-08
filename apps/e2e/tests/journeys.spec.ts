@@ -308,24 +308,25 @@ type Who = 'layla' | 'hana' | 'yousef' | 'omar' | 'salma' | 'rami' | 'faris';
  * space's home and the command palette all show exactly these. The managers have every register page,
  * empty or not; a team member and the sponsor have one only once it holds an entry they may read, and
  * no register is entered before these journeys (screens-registers.spec.ts checks them with entries).
- * The rest of step 3b adds its sub-pages to these rows as they are built (Budget after Stakeholders;
- * Decisions in Run).
+ * Budget and the change log are the managers'; Decisions and lessons and Decisions in Run are offered
+ * to a team member or the sponsor while a decision involves them.
  */
 const SPACES: Record<Who, Partial<Record<SpaceName, string[]>>> = {
   layla: {
     Today: [],
-    Plan: ['Schedule', 'Contract', 'Scope and quality', 'Risks and issues', 'Team and roles', 'Stakeholders', 'Decisions and lessons', 'Charter and plans', 'Documents'],
-    Run: ['Tasks', 'Commitments'],
+    Plan: ['Schedule', 'Contract', 'Scope and quality', 'Risks and issues', 'Team and roles', 'Stakeholders', 'Budget', 'Decisions and lessons', 'Charter and plans', 'Documents'],
+    Run: ['Tasks', 'Commitments', 'Decisions'],
     Report: ['Stages'],
   },
   hana: {
     Today: [],
-    Plan: ['Schedule', 'Contract', 'Scope and quality', 'Risks and issues', 'Team and roles', 'Stakeholders', 'Decisions and lessons', 'Charter and plans', 'Documents'],
-    Run: ['Tasks', 'Commitments'],
+    Plan: ['Schedule', 'Contract', 'Scope and quality', 'Risks and issues', 'Team and roles', 'Stakeholders', 'Budget', 'Decisions and lessons', 'Charter and plans', 'Documents'],
+    Run: ['Tasks', 'Commitments', 'Decisions'],
     Report: ['Stages'],
   },
-  // The contract's dates and About the contract are the managers' (step 3a).
-  yousef: { Today: [], Plan: ['Schedule', 'Team and roles', 'Charter and plans', 'Documents'], Run: ['Tasks', 'Commitments'], Report: ['Stages'] },
+  // The contract's dates and About the contract, the change log and the budget are the managers' (steps 3a and 3b). The
+  // decision pages are offered while a decision involves them: the seeded one does (docs/living-plans.md section 15).
+  yousef: { Today: [], Plan: ['Schedule', 'Team and roles', 'Decisions and lessons', 'Charter and plans', 'Documents'], Run: ['Tasks', 'Commitments', 'Decisions'], Report: ['Stages'] },
   // The sponsor is assigned no work, so their Run holds Commitments alone.
   omar: { Today: [], Plan: ['Schedule', 'Team and roles', 'Charter and plans', 'Documents'], Run: ['Commitments'], Report: ['Stages'] },
   salma: { Today: [], Plan: ['Team and roles', 'Documents'], Run: ['Commitments'], Report: ['Stages'] },

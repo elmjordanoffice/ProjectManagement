@@ -4,14 +4,30 @@
  * costs typed against it. The managers' alone: everyone else is refused, the sponsor included, whose
  * totals come in step 3c. A line is a phase, a role or a supplier, and a cost names no person.
  * Amounts are whole minor units of the project's currency, carried as decimal strings so none is
- * rounded. Work done, the finance import and its undo are built on these by a later part of step 3b.
+ * rounded. The page adds what code computes from them: each line's work done by the Schedule's
+ * progress, the totals, and the finance imports, each undone as one change.
  */
-import { isIsoDate, type BudgetLineView, type CostSource, type CostView } from '@almodeer/domain';
+import {
+  COST_COLUMNS,
+  isIsoDate,
+  mappingComplete,
+  planCostImport,
+  readCostRows,
+  type BudgetLineView,
+  type CostMapping,
+  type CostSource,
+  type CostView,
+  type RowChoice,
+} from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated, requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
+import { financeBytes, financeFileInput, readFinanceSheet, type FinanceFile } from '../budget/import';
+import { loadBudget } from '../budget/load';
+import { todayOf } from '../living/load';
+import { REGISTER_FORMATS, signRegisterLink } from '../money/links';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
@@ -22,6 +38,20 @@ const amount = z.string().regex(/^-?[1-9]\d{0,14}$/);
 const lineInput = z.object({ name: z.string().trim().min(1).max(200), category: words(100), role: words(200), plannedMinor: planned, taskId: z.uuid().nullable() });
 const costInput = z.object({ lineId: z.uuid(), amountMinor: amount, incurredOn: isoDate, description: z.string().trim().min(1).max(500), reference: words(100) });
 
+const mappingInput = z.object(Object.fromEntries(COST_COLUMNS.map((c) => [c, z.number().int().min(0).max(199).optional()])) as Record<(typeof COST_COLUMNS)[number], z.ZodOptional<z.ZodNumber>>);
+const choiceInput = z.union([z.literal('leave'), z.object({ lineId: z.uuid() })]);
+const importInput = projectInput.extend({ file: financeFileInput, mapping: mappingInput });
+
+/** The finance file's rows read through the mapping and matched to the project's lines. */
+async function readImport(tx: Tx, ctx: { files: Parameters<typeof financeBytes>[0]; orgId: string; today: string }, projectId: string, file: FinanceFile, mapping: CostMapping) {
+  const sheet = readFinanceSheet(await financeBytes(ctx.files, ctx.orgId, file));
+  if (!sheet.ok) throw new TRPCError({ code: 'BAD_REQUEST', message: sheet.error });
+  if (!mappingComplete(mapping, sheet.headings.length)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'mapping' });
+  const budget = await loadBudget(tx, projectId, ctx.today);
+  const rows = readCostRows(sheet.rows, mapping, budget.digits, budget.lines);
+  return { sheet, budget, rows };
+}
+
 async function projectOf(tx: Tx, table: 'budget_line' | 'cost_entry', id: string): Promise<string> {
   const row = (await tx.execute<{ project_id: string }>(sql`select project_id from ${sql.identifier(table)} where id = ${id}`)).rows[0];
   if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
@@ -29,6 +59,94 @@ async function projectOf(tx: Tx, table: 'budget_line' | 'cost_entry', id: string
 }
 
 export const budgetRouter = router({
+  /**
+   * Plan → Budget: the lines with their spent and their work done by the Schedule's progress, the
+   * costs, the finance imports, the totals and the tasks a line may count. The managers only.
+   */
+  page: orgProcedure.input(projectInput).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await requireManager(tx, input.projectId);
+      return loadBudget(tx, input.projectId, await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY));
+    }),
+  ),
+
+  /**
+   * The finance file's rows as the import would read them through this mapping: each with its date,
+   * line, description and amount, the line its name matches, and why a row cannot be kept as it is.
+   * Says when the same file was imported before. Nothing is written.
+   */
+  importPreview: orgProcedure.input(importInput).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await requireManager(tx, input.projectId);
+      const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      const { sheet, rows } = await readImport(tx, { files: ctx.files, orgId: ctx.orgId, today }, input.projectId, input.file, input.mapping);
+      const before = (
+        await tx.execute<{ imported_on: string; name: string }>(
+          sql`select least((i.imported_at at time zone p.time_zone)::date, ${today}::date)::text as imported_on, u.name
+              from cost_import i join app_user u on u.id = i.imported_by join project p on p.id = i.project_id
+              where i.project_id = ${input.projectId} and i.sha256 = ${input.file.sha256} order by i.imported_at desc limit 1`,
+        )
+      ).rows[0];
+      return {
+        headings: sheet.headings,
+        rows: rows.map((r) => ({ ...r, amountMinor: r.amountMinor === null ? null : r.amountMinor.toString() })),
+        alreadyImported: before ? { on: before.imported_on, by: before.name } : null,
+      };
+    }),
+  ),
+
+  /**
+   * Applies the import as one change: one finance import and a cost for each row kept. Every row
+   * that matches no line must have been given a line or left out; a row the import cannot read is
+   * left out. Keeps the count of rows read and rows kept.
+   */
+  importApply: orgProcedure.input(importInput.extend({ choices: z.record(z.string().regex(/^\d{1,5}$/), choiceInput) })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await requireManager(tx, input.projectId);
+      const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      const { budget, rows } = await readImport(tx, { files: ctx.files, orgId: ctx.orgId, today }, input.projectId, input.file, input.mapping);
+      const choices = Object.fromEntries(Object.entries(input.choices).map(([k, v]) => [Number(k), v as RowChoice]));
+      const plan = planCostImport(rows, choices, new Set(budget.lines.map((l) => l.id)));
+      if (plan.undecided.length > 0) throw new TRPCError({ code: 'BAD_REQUEST', message: 'undecided' });
+      const created = (
+        await tx.execute<{ id: string }>(
+          sql`insert into cost_import (id, org_id, project_id, file_key, sha256, file_name, mapping, rows_read, rows_kept, imported_by)
+              values (app.uuidv7(), ${ctx.orgId}, ${input.projectId}, ${input.file.key}, ${input.file.sha256}, ${input.file.name}, ${JSON.stringify(input.mapping)}::jsonb,
+                      ${plan.rowsRead}, ${plan.keep.length}, app.user_id())
+              returning id`,
+        )
+      ).rows[0]!;
+      for (const [i, row] of plan.keep.entries()) {
+        // Each a millisecond after the one before, so the costs list in the file's order.
+        await tx.execute(
+          sql`insert into cost_entry (id, org_id, project_id, line_id, amount_minor, incurred_on, description, reference, source, import_id, created_by, created_at)
+              values (app.uuidv7(), ${ctx.orgId}, ${input.projectId}, ${row.lineId}, ${row.amountMinor.toString()}::bigint, ${row.on}, ${row.description}, ${row.reference},
+                      'import', ${created.id}, app.user_id(), now() + ${i} * interval '1 millisecond')`,
+        );
+      }
+      return { id: created.id, rowsRead: plan.rowsRead, rowsKept: plan.keep.length };
+    }),
+  ),
+
+  /** Undoes a finance import as one change: the import goes, and every cost it brought with it. */
+  undoImport: orgProcedure.input(z.object({ id: z.uuid() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const row = (await tx.execute<{ project_id: string }>(sql`select project_id from cost_import where id = ${input.id}`)).rows[0];
+      if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      await requireManager(tx, row.project_id);
+      await tx.execute(sql`delete from cost_import where id = ${input.id}`);
+      return { ok: true as const };
+    }),
+  ),
+
+  /** A five-minute link to the budget in Excel, Word or PDF, in English or Arabic. The managers only (section 14). */
+  exportLink: orgProcedure.input(projectInput.extend({ format: z.enum(REGISTER_FORMATS), language: z.enum(['en', 'ar']) })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await requireManager(tx, input.projectId);
+      return { url: signRegisterLink(ctx.config.FILE_SIGNING_SECRET, { projectId: input.projectId, register: 'budget', format: input.format, language: input.language, userId: ctx.userId, orgId: ctx.orgId }) };
+    }),
+  ),
+
   /** The lines with what each has spent so far, and every cost, newest first. The managers only. */
   lines: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {

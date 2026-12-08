@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { direction, formatDate, formatMoney, formatMoneyMinor, interpolate, isolate, pluralise } from './format';
+import { direction, formatAmountMinor, formatDate, formatMoney, formatMoneyMinor, interpolate, isolate, pluralise } from './format';
+import { budgetAmount, budgetSentence, changeSentence, codeOptionText, decisionQuestion, decisionSentence } from './moneyWords';
 
 describe('formatting', () => {
   it('sets direction by language', () => {
@@ -54,5 +55,55 @@ describe('formatting', () => {
     expect(interpolate('{name}: «{note}»', { name: 'Sami Odeh', note: 'Need the API keys' })).toBe('Sami Odeh: «\u2068Need the API keys\u2069»');
     expect(interpolate('Ask how “{task}” is going', { task: 'Build' })).toBe('Ask how “Build” is going');
     expect(interpolate('«{missing}»', {})).toBe('«{missing}»');
+  });
+});
+
+describe('amounts without their currency', () => {
+  it('writes every minor digit with grouping, for a sentence that names the currency in words', () => {
+    expect(formatAmountMinor('en', 40_650_000n, 2)).toBe('406,500.00');
+    expect(formatAmountMinor('en', '-1005', 3)).toBe('-1.005');
+    expect(formatAmountMinor('ar', 360_000_000n, 2)).toMatch(/3,600,000\.00|3٬600٬000٫00/);
+  });
+});
+
+describe('the money sentences', () => {
+  it('word the budget, the decision log and the change log from their figures, in both languages', () => {
+    const budget = { currency: 'SAR', digits: 2, plannedMinor: '360000000', spentMinor: '40650000', earnedMinor: '37440000', lines: 7 };
+    expect(budgetSentence('en', budget)).toBe('SAR 406,500.00 spent of SAR 3,600,000.00, for work worth SAR 374,400.00 by the budget.');
+    expect(budgetSentence('ar', budget)).toBe('أُنفق 406,500.00 ريال من أصل 3,600,000.00 ريال، مقابل عمل قيمته 374,400.00 ريال وفق الميزانية.');
+    expect(budgetSentence('en', { ...budget, lines: 0 })).toBe('Add budget lines to track spending.');
+    // Each amount on the budget's page is written as its sentence writes it, a credit with its sign.
+    expect(budgetAmount('en', '6400000', 2, 'SAR')).toBe('SAR 64,000.00');
+    expect(budgetAmount('ar', '6400000', 2, 'SAR')).toBe('64,000.00 ريال');
+    expect(budgetAmount('en', '-150000', 2, 'SAR')).toBe('SAR -1,500.00');
+    expect(budgetAmount('en', '1200', 0, 'JPY')).toBe('JPY 1,200');
+    // Options worded by code are filled in from what they were worded from, dates in the reader's language.
+    const rhythms = { twoWeekly: '6.2', monthly: 'B.3', client: 'Qamar Health Cluster' };
+    expect(codeOptionText('en', 'keep_both', rhythms)!.label).toBe(
+      `Keep both: a written report every two weeks (clause ${isolate('6.2')}) and progress to the steering committee each month (${isolate('B.3')}).`,
+    );
+    expect(codeOptionText('en', 'two_weekly', rhythms)!.consequence).toBe(
+      `Clause ${isolate('B.3')} asks for monthly progress to the steering committee. Using the two-weekly report for it means asking ${isolate('Qamar Health Cluster')} to agree.`,
+    );
+    const first = codeOptionText('ar', 'first_date', { date: '2027-06-15', clause: '4.3', otherDate: '2027-06-22', other: 'B.2', client: 'Qamar Health Cluster' })!;
+    expect(first.label).toBe(`العمل على موعد ${isolate(formatDate('ar', '2027-06-15', 'long'))} (البند ${isolate('4.3')}).`);
+    expect(codeOptionText('en', 'in_scope')!.label).toBe('Treat it as in scope');
+    expect(codeOptionText('en', 'manager-1')).toBeNull();
+    expect(decisionQuestion('en', { kind: 'slip', question: 'Write the solution design document' })).toBe(`${isolate('Write the solution design document')} will miss its date. What now?`);
+    expect(decisionQuestion('ar', { kind: 'general', question: 'Which hosting company?' })).toBe('Which hosting company?');
+    expect(decisionSentence('en', { open: 0, late: 0, lookBack: 1 }, 1)).toBe('No decision to make; 1 to look back on.');
+    expect(decisionSentence('ar', { open: 0, late: 0, lookBack: 1 }, 1)).toBe('لا قرار بانتظار البتّ، وقرار واحد للمراجعة.');
+    expect(decisionSentence('en', { open: 3, late: 1, lookBack: 0 }, 4)).toBe('3 decisions to make, 1 past its date; none to look back on.');
+    expect(decisionSentence('ar', { open: 3, late: 2, lookBack: 0 }, 4)).toBe('3 قرارات بانتظار البتّ، منها قراران فات موعدهما، ولا قرار للمراجعة.');
+    expect(decisionSentence('en', { open: 0, late: 0, lookBack: 0 }, 0)).toBe('No decision recorded yet.');
+    const parts = [
+      { status: 'in_scope' as const, count: 1 },
+      { status: 'waiting' as const, count: 1 },
+      { status: 'signed' as const, count: 1 },
+    ];
+    expect(changeSentence('en', parts)).toBe('3 client requests: 1 in scope, 1 waiting for the client, 1 change signed.');
+    expect(changeSentence('ar', parts)).toBe('3 طلبات من العميل، منها طلب واحد ضمن النطاق، وطلب واحد بانتظار ردّ العميل، وتغيير واحد موقّع.');
+    expect(changeSentence('en', [{ status: 'assessing', count: 1 }])).toBe('1 client request: 1 being assessed.');
+    expect(changeSentence('en', [])).toBe('No client request recorded.');
   });
 });

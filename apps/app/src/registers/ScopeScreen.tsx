@@ -1,6 +1,7 @@
 /**
  * Plan → Scope and quality (docs/spaces-and-registers.md sections 3.3, 6.11, 6.12 and 12): the
- * quality and acceptance checklist under Deliverables, and the benefits tracker under Benefits. The
+ * quality and acceptance checklist under Deliverables, the change log under Changes (the managers'
+ * alone, sections 6.5 and 9), and the benefits tracker under Benefits. The
  * checklist opens on how many deliverables are accepted and how many have no acceptance criteria, with
  * a step track per deliverable (criteria set, checks done, delivered, accepted); delivery and
  * acceptance stay the managers', so anyone else reads the checks alone. Benefits open on how many are
@@ -29,6 +30,8 @@ import { ExportSheet } from './ExportSheet';
 import { FullTable, type FullColumn } from './FullTable';
 import { AnswerCard, DraftSheet, DraftsGroup, RegisterShell, RowsGroup } from './Page';
 import { RegisterGaps } from './GapCheckList';
+import { ChangesView } from '../money/ChangesView';
+import { useChangeLog } from '../money/data';
 import { viewFrom, viewHref, viewsOffered } from './views';
 import { entryLine, personWord, statusWord, writtenTitle, sourcesText } from './words';
 
@@ -308,18 +311,30 @@ export default function ScopeScreen() {
   const offered = viewsOffered('scope', projectRole, reach.data?.views ?? null);
   const view = viewFrom('scope', params.view, offered);
   const manages = projectRole === 'manager' || projectRole === 'co_manager';
+  const changes = useChangeLog();
   if (reach.isLoading) return <PageSkeleton rows={4} />;
   if (!view) return <Redirect href={'/plan' as Href} />;
+  // With no client request yet, the change log's empty state holds its one main action.
+  const main =
+    !manages || (view === 'changes' && changes.data?.log.length === 0)
+      ? undefined
+      : { label: view === 'deliverables' ? p.add.check : view === 'changes' ? t.m.money.changes.record : p.add.benefit, icon: PlusIcon, onPress: () => setAdding(true) };
   return (
     <RegisterShell
       title={p.pages.scope}
-      register={view === 'deliverables' ? p.names.quality : p.names.benefits}
+      register={view === 'deliverables' ? p.names.quality : view === 'changes' ? p.names.changes : p.names.benefits}
       views={offered.map((v) => ({ value: v, label: p.views[v] }))}
       view={view}
-      onView={(v) => router.push(viewHref('scope', v, offered) as Href)}
-      main={manages ? { label: view === 'deliverables' ? p.add.check : p.add.benefit, icon: PlusIcon, onPress: () => setAdding(true) } : undefined}
+      onView={(v) => (setAdding(false), router.push(viewHref('scope', v, offered) as Href))}
+      main={main}
     >
-      {view === 'deliverables' ? <DeliverablesView manages={manages} adding={adding} onAdded={() => setAdding(false)} /> : <BenefitsView manages={manages} />}
+      {view === 'deliverables' ? (
+        <DeliverablesView manages={manages} adding={adding} onAdded={() => setAdding(false)} />
+      ) : view === 'changes' ? (
+        <ChangesView recordOpen={adding} onRecordOpen={setAdding} />
+      ) : (
+        <BenefitsView manages={manages} />
+      )}
       {adding && view === 'benefits' ? <EntryForm open kind="benefit" onClose={() => setAdding(false)} /> : null}
     </RegisterShell>
   );

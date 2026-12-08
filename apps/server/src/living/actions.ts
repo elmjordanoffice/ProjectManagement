@@ -26,8 +26,8 @@ export interface ActionRecord {
   kept: number;
   dropped: number;
   usage: Usage;
-  /** The checked answer as it was shown, as ids, counts and offsets, never the words (step 3b tasks only). */
-  proposal?: Record<string, unknown>;
+  /** For step 3b's tasks, the checked answer as it was shown, as ids, counts and offsets, never the words. */
+  proposal?: unknown;
 }
 
 /**

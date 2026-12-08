@@ -1,11 +1,11 @@
 /**
- * Plan → Decisions and lessons (docs/spaces-and-registers.md sections 3.3, 6.7 and 12): lessons
- * learned, written down while they are fresh. The page opens on how many lessons are recorded and the
- * date of the latest, with each lesson as a dot on its date, today marked; then the plain list, the
- * full table and the export. The decision log is this page's first view, beside Lessons.
+ * Plan → Decisions and lessons → Lessons (docs/spaces-and-registers.md sections 3.3, 6.7 and 12):
+ * lessons learned, written down while they are fresh. The view opens on how many lessons are recorded
+ * and the date of the latest, with each lesson as a dot on its date, today marked; then the plain
+ * list, the full table and the export. The decision log is the page's first view, beside Lessons.
  */
 import { useState } from 'react';
-import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { dateWindow } from '@almodeer/charts';
 import { formatDate, interpolate, lessonsSentence } from '@almodeer/i18n';
 import { useSession } from '../state/session';
@@ -14,34 +14,29 @@ import { ErrorState, PageSkeleton } from '../ui';
 import { PlusIcon } from '../ui/icons';
 import { DateDots, type DateDot } from '../visuals';
 import { linksOf } from './compute';
-import { useClauses, useEntries, useLinks, useRegisterReach, type Entry } from './data';
+import { useClauses, useEntries, useLinks, type Entry } from './data';
 import { EntryForm } from './EntryForm';
 import { EntrySheet } from './EntrySheet';
 import { ExportSheet } from './ExportSheet';
 import { FullTable, type FullColumn } from './FullTable';
 import { AnswerCard, DraftsGroup, RegisterShell, RowsGroup } from './Page';
-import { viewFrom, viewHref, viewsOffered } from './views';
+import { viewHref, type RegisterView } from './views';
 import { entryLine, personWord, statusWord, sourcesText } from './words';
 
-export default function LessonsScreen() {
+export function LessonsScreen({ offered }: { offered: readonly RegisterView[] }) {
   const t = useTheme();
   const w = { m: t.m, locale: t.locale };
   const p = t.m.registerPages;
   const router = useRouter();
-  const params = useLocalSearchParams<{ view?: string; entry?: string }>();
+  const params = useLocalSearchParams<{ entry?: string }>();
   const { projectRole } = useSession();
-  const reach = useRegisterReach();
-  const offered = viewsOffered('decisions', projectRole, reach.data?.views ?? null);
-  const view = viewFrom('decisions', params.view, offered);
   const manages = projectRole === 'manager' || projectRole === 'co_manager';
-  const entries = useEntries('lessons', view !== null);
+  const entries = useEntries('lessons');
   const links = useLinks();
   const clauses = useClauses();
   const [adding, setAdding] = useState(false);
   const [table, setTable] = useState(false);
   const [exporting, setExporting] = useState(false);
-  if (reach.isLoading) return <PageSkeleton rows={4} />;
-  if (!view) return <Redirect href={'/plan' as Href} />;
   if (entries.isPending) return <PageSkeleton rows={3} />;
   if (!entries.data) return <ErrorState message={p.loadError} onRetry={() => void entries.refetch()} />;
   const lessons = [...entries.data.entries].sort((a, b) => b.raisedOn.localeCompare(a.raisedOn));
@@ -81,7 +76,7 @@ export default function LessonsScreen() {
       title={p.pages.decisions}
       register={p.names.lessons}
       views={offered.map((v) => ({ value: v, label: p.views[v] }))}
-      view={view}
+      view="lessons"
       onView={(v) => router.push(viewHref('decisions', v, offered) as Href)}
       main={manages ? { label: p.add.lesson, icon: PlusIcon, onPress: () => setAdding(true) } : undefined}
     >

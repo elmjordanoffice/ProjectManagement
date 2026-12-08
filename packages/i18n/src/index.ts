@@ -9,3 +9,4 @@ import type { Locale } from './format';
 export function messages(locale: Locale) {
   return locale === 'ar' ? ar : en;
 }
+export { budgetAmount, budgetSentence, codeOptionText, decisionQuestion, changeSentence, decisionSentence, type ChangeStatusKey } from './moneyWords';

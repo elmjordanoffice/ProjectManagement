@@ -5,8 +5,9 @@ describe('the register pages’ views (docs/spaces-and-registers.md section 3.3)
   it('offer the managers every view of a page in order, empty or not', () => {
     expect(viewsOffered('risks', 'manager', null)).toEqual(['risks', 'raid']);
     expect(viewsOffered('stakeholders', 'co_manager', {})).toEqual(['register', 'communication']);
-    expect(viewsOffered('scope', 'manager', {})).toEqual(['deliverables', 'benefits']);
-    expect(viewsOffered('decisions', 'manager', {})).toEqual(['lessons']);
+    // The change log and the decision log joined Scope and quality and Decisions and lessons at the places section 3.3 gives them.
+    expect(viewsOffered('scope', 'manager', {})).toEqual(['deliverables', 'changes', 'benefits']);
+    expect(viewsOffered('decisions', 'manager', {})).toEqual(['log', 'lessons']);
     expect(filtersOffered('manager', null)).toEqual(['issues', 'assumptions', 'dependencies']);
   });
 
@@ -17,6 +18,10 @@ describe('the register pages’ views (docs/spaces-and-registers.md section 3.3)
     expect(viewsOffered('stakeholders', 'team', { ...reach, register: true })).toEqual(['communication']);
     expect(viewsOffered('stakeholders', 'sponsor', { register: true })).toEqual(['register']);
     expect(pageOffered('scope', 'team', reach)).toBe(false);
+    // The change log is never theirs; the decision log is while a decision involves them.
+    expect(viewsOffered('scope', 'sponsor', { deliverables: true, changes: true })).toEqual(['deliverables']);
+    expect(viewsOffered('decisions', 'team', { log: true })).toEqual(['log']);
+    expect(viewsOffered('decisions', 'sponsor', { log: false, lessons: true })).toEqual(['lessons']);
     expect(pageOffered('risks', 'client_rep', { risks: true })).toBe(false);
     expect(pageOffered('risks', 'observer', { risks: true })).toBe(false);
     expect(pageOffered('risks', null, { risks: true })).toBe(false);
@@ -35,5 +40,7 @@ describe('the register pages’ views (docs/spaces-and-registers.md section 3.3)
     expect(viewHref('risks', 'risks', ['risks', 'raid'])).toBe('/plan/risks');
     expect(viewHref('risks', 'raid', ['risks', 'raid'], 'issues')).toBe('/plan/risks?view=raid&filter=issues');
     expect(viewHref('stakeholders', 'communication', ['register', 'communication'])).toBe('/plan/stakeholders?view=communication');
+    expect(viewHref('decisions', 'lessons', ['log', 'lessons'])).toBe('/plan/decisions?view=lessons');
+    expect(viewHref('scope', 'changes', ['deliverables', 'changes', 'benefits'])).toBe('/plan/scope?view=changes');
   });
 });

@@ -11,8 +11,11 @@ import type { ProjectRole } from '@almodeer/domain';
 export const REGISTER_PAGES = ['scope', 'risks', 'stakeholders', 'decisions'] as const;
 export type RegisterPage = (typeof REGISTER_PAGES)[number];
 
-/** Views a page can hold, as the server's reach names them, plus Team and roles' own Team view. */
-export type RegisterView = 'deliverables' | 'benefits' | 'risks' | 'raid' | 'register' | 'communication' | 'lessons' | 'responsibilities';
+/**
+ * Views a page can hold, as the server's reach names them, plus Scope and quality's change log and
+ * Decisions and lessons' decision log, which come from the decisions and change requests.
+ */
+export type RegisterView = 'deliverables' | 'changes' | 'benefits' | 'risks' | 'raid' | 'register' | 'communication' | 'log' | 'lessons' | 'responsibilities';
 
 /** The RAID log's filters, which are the issue, assumption and dependency logs. */
 export const RAID_FILTERS = ['issues', 'assumptions', 'dependencies'] as const;
@@ -22,15 +25,15 @@ export type RaidFilter = (typeof RAID_FILTERS)[number];
 export type Reach = Partial<Record<RegisterView | RaidFilter, boolean>>;
 
 /**
- * Each page's views in order; the first offered is the page's default (`?view=` absent). Scope and
- * quality's Changes view and Decisions and lessons' Decision log join these from the change log and
- * the decision log, at the places section 3.3 gives them.
+ * Each page's views in order (section 3.3); the first offered is the page's default (`?view=`
+ * absent). Changes, the change log, is the managers' alone; the decision log is offered to a team
+ * member or the sponsor while a decision involves them.
  */
 export const PAGE_VIEWS: Record<RegisterPage, readonly RegisterView[]> = {
-  scope: ['deliverables', 'benefits'],
+  scope: ['deliverables', 'changes', 'benefits'],
   risks: ['risks', 'raid'],
   stakeholders: ['register', 'communication'],
-  decisions: ['lessons'],
+  decisions: ['log', 'lessons'],
 };
 
 const MANAGERS: readonly ProjectRole[] = ['manager', 'co_manager'];
@@ -45,8 +48,8 @@ export function managesRegisters(role: ProjectRole | null): boolean {
 export function viewsOffered(page: RegisterPage, role: ProjectRole | null, reach: Reach | null): RegisterView[] {
   if (managesRegisters(role)) return [...PAGE_VIEWS[page]];
   if (!role || !READERS.includes(role) || !reach) return [];
-  // A team member reads no stakeholder row (decision E37), so the register is never theirs.
-  return PAGE_VIEWS[page].filter((v) => reach[v] === true && !(role === 'team' && v === 'register'));
+  // A team member reads no stakeholder row (decision E37), so the register is never theirs; the change log is the managers'.
+  return PAGE_VIEWS[page].filter((v) => reach[v] === true && v !== 'changes' && !(role === 'team' && v === 'register'));
 }
 
 /** Whether a register page is offered at all: it is while one of its views is. */

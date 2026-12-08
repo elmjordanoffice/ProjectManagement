@@ -78,8 +78,11 @@ export interface ExportHeader {
   externalOnly: boolean;
 }
 
-/** A cell as a spreadsheet keeps it: words, a number, or a date, which Word and PDF write out in the export's language. */
-export type Cell = WriteValue;
+/**
+ * A cell as a spreadsheet keeps it: words, a number, a date or a share, which Word and PDF write out in
+ * the export's language. Registers hold no amounts of money; those are the budget's exports.
+ */
+export type Cell = Exclude<WriteValue, { amount: string; digits: number }>;
 
 export interface RegisterLayout {
   title: string;

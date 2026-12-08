@@ -107,3 +107,9 @@ export { SignatureIcon } from 'phosphor-react-native/src/icons/Signature';
 export { ShieldWarningIcon as RisksIcon } from 'phosphor-react-native/src/icons/ShieldWarning';
 export { AddressBookIcon } from 'phosphor-react-native/src/icons/AddressBook';
 export { LightbulbIcon } from 'phosphor-react-native/src/icons/Lightbulb';
+// Step 3b's money pages: Scope and quality, Budget, and Decisions.
+export { TargetIcon } from 'phosphor-react-native/src/icons/Target';
+export { WalletIcon } from 'phosphor-react-native/src/icons/Wallet';
+export { ScalesIcon } from 'phosphor-react-native/src/icons/Scales';
+export { SignpostIcon } from 'phosphor-react-native/src/icons/Signpost';
+export { FileArrowUpIcon } from 'phosphor-react-native/src/icons/FileArrowUp';

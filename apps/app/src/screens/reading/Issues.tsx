@@ -31,11 +31,14 @@ export function FindingCard({
   finding,
   onSettle,
   onReopen,
+  onDecide,
   busy,
 }: {
   finding: Finding;
   onSettle: (finding: Finding, status: 'resolved' | 'dismissed') => void;
   onReopen: (finding: Finding) => void;
+  /** "Decide this issue", on an open contradiction or ambiguity (docs/living-plans.md section 10.4). */
+  onDecide?: (finding: Finding) => void;
   busy: boolean;
 }) {
   const t = useTheme();
@@ -72,6 +75,9 @@ export function FindingCard({
           {open ? (
             <>
               <Button label={t.m.findings.resolve} icon={CheckIcon} onPress={() => onSettle(finding, 'resolved')} disabled={busy} block={phone} />
+              {onDecide && (finding.kind === 'contradiction' || finding.kind === 'ambiguity') ? (
+                <Button label={t.m.money.decisions.decideIssue} variant="secondary" onPress={() => onDecide(finding)} disabled={busy} block={phone} />
+              ) : null}
               <Button label={t.m.findings.dismiss} variant="quiet" onPress={() => onSettle(finding, 'dismissed')} disabled={busy} block={phone} />
             </>
           ) : (

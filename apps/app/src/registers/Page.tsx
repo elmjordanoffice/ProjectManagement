@@ -28,6 +28,7 @@ export function RegisterShell({
   onView,
   filters,
   main,
+  action,
   children,
 }: {
   title: string;
@@ -38,12 +39,14 @@ export function RegisterShell({
   onView: (view: RegisterView) => void;
   filters?: { offered: RaidFilter[]; value: RaidFilter | null; onChange: (filter: RaidFilter | null) => void } | null;
   main?: MainAction;
+  /** A quiet action beside the title, such as the decision log's export. */
+  action?: ReactNode;
   children: ReactNode;
 }) {
   const t = useTheme();
   return (
     <View style={{ gap: space[4] }}>
-      <PageHeader compact title={title} fact={register} main={main} />
+      <PageHeader compact title={title} fact={register} main={main} action={action} />
       {views.length > 1 || (filters && filters.offered.length > 0) ? (
         <View style={{ gap: space[2], marginTop: -space[4] }}>
           {views.length > 1 ? <Segmented label={t.m.registerPages.viewsLabel} value={view} segments={views} onChange={onView} views /> : null}

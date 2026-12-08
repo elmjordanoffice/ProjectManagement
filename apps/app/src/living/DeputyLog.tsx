@@ -37,6 +37,9 @@ function hrefFor(subject: DeputyAction['subject']): Href | null {
     // Drafting the registers is about the whole project: its drafts wait on Plan's home.
     case 'project':
       return '/plan';
+    // Options for a decision, or the reading of a client request, open the decision; a request's decision links on to its request.
+    case 'decision':
+      return `/plan/decisions/${subject.id}`;
     default:
       return null;
   }

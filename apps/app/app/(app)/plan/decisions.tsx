@@ -1,3 +1,3 @@
-import LessonsScreen from '../../../src/registers/LessonsScreen';
+import DecisionsPage from '../../../src/registers/DecisionsPage';
 
-export default LessonsScreen;
+export default DecisionsPage;

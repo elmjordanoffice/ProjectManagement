@@ -2,7 +2,8 @@
  * Badges in the navigation count only what needs the person's action (docs/design-system.md,
  * "Navigation"): on Today the things that need the person today, the same list and count as Today's
  * sentence and ring (useTodayItems); the at-risk commitments the person owns on Commitments, facts
- * waiting for review on Documents, and invitations to this project waiting to be accepted on Team.
+ * waiting for review on Documents, invitations to this project waiting to be accepted on Team, client
+ * requests to check on Scope and quality, and decisions waiting for the person in Run → Decisions.
  * A page with nothing waiting has no badge, so a badge is never a fixed number people learn to ignore.
  */
 import { useQuery } from '@tanstack/react-query';
@@ -13,6 +14,7 @@ import { useCommitments, usePartyCommitments } from '../commitments/data';
 import { promptsState, useDecisionRows } from '../commitments/Today';
 import { ownAtRisk } from '../commitments/party';
 import { useTodayItems } from '../overview/useToday';
+import { useMoneyCounts } from '../money/counts';
 import { useProject, useReadingState } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -58,6 +60,14 @@ export function useNavBadges(): Partial<Record<Section, NavBadge>> {
     ? (party.data?.commitments ?? []).filter((c) => ownAtRisk(c, party.data?.myPersonId ?? null)).length
     : (commitments.data?.commitments ?? []).filter((c) => isAtRisk(c) && !!me && c.owners.some((o) => o.personId === me)).length;
   set('commitments', mineAtRisk, pluralise(t.locale, t.m.nav.badges.atRisk, mineAtRisk));
+
+  // Client requests to check on Scope and quality; decisions to make (the project manager's) and to look back on in Run.
+  const money = useMoneyCounts().counts;
+  if (money) {
+    set('scope', money.requestsToCheck, pluralise(t.locale, t.m.money.nav.badges.requests, money.requestsToCheck));
+    const waiting = (pm ? money.toDecide : 0) + money.toLookBack;
+    set('runDecisions', waiting, pluralise(t.locale, t.m.money.nav.badges.decisions, waiting));
+  }
 
   const invited = canInvite ? (invitations.data?.length ?? 0) : 0;
   set('team', invited, pluralise(t.locale, t.m.nav.badges.invitations, invited));

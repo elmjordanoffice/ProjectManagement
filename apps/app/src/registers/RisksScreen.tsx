@@ -21,7 +21,7 @@ import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, ErrorState, PageSkeleton, Text } from '../ui';
 import { PlusIcon } from '../ui/icons';
-import { DateDots, PartsBars, RiskMap, type DateDot, type PartsBar } from '../visuals';
+import { DateDots, PartsBars, RiskMap, type DateDot, type PartsBarsRow } from '../visuals';
 import { entryNeedsAttention, linksOf, logCounts, mapRisks, raidInOrder, raidParts, risksInOrder } from './compute';
 import { useClauses, useEntries, useLinks, useProposals, useRegisterReach, type Entry } from './data';
 import { EntryForm } from './EntryForm';
@@ -155,7 +155,7 @@ export default function RisksScreen() {
     listed = [...shown].sort((a, b) => Number(b.open) - Number(a.open) || Number(b.pastItsDate) - Number(a.pastItsDate) || (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999'));
   } else {
     const parts = raidParts(shown, kinds);
-    const bars: PartsBar[] = parts.map((x) => {
+    const bars: PartsBarsRow[] = parts.map((x) => {
       const kindName = p.kindsPlural[x.kind];
       const named = (key: string, count: number, word: string, role: Role) => ({ key, count, role, name: interpolate(p.raid.partName, { kind: kindName, part: interpolate(word, { count }) }) });
       return {
