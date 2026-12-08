@@ -1116,7 +1116,7 @@ test('on a phone the outline offers Export to everyone who sees the plan, and th
   await expect(page.getByRole('button', { name: 'Import from Microsoft Project or Excel' })).toHaveCount(0);
 });
 
-test('on a phone the outline keeps red for trouble: a critical task that is not late has the plan’s blue bar (UX-21)', async ({ page }) => {
+test('on a phone the outline keeps red for trouble: a critical task that is not late has the muted bar of work still to do (design-system 14.2)', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signInAs(page, USERS.layla.email, '/plan/schedule');
   await expect(heading(page, 'Schedule')).toBeVisible();
@@ -1128,9 +1128,9 @@ test('on a phone the outline keeps red for trouble: a critical task that is not 
       .filter({ has: page.getByRole('button', { name: new RegExp(`^${name}`) }) })
       .evaluate((item) => [...item.querySelectorAll('*')].map((el) => getComputedStyle(el).backgroundColor));
   // Build test results is on the critical path and has not started: the outline never shows the
-  // critical path, so its bar is the plan's blue and nothing in its row is red.
+  // critical path, so its bar is ink-muted, the colour of work still to do, and nothing in its row is red.
   const critical = await fills('Build test results and prescription renewals');
-  expect(critical).toContain('rgb(61, 138, 230)');
+  expect(critical).toContain('rgb(99, 99, 102)');
   expect(critical).not.toContain('rgb(217, 45, 58)');
   // A late task still says so in red, with its status dot.
   expect(await fills(SDD)).toContain('rgb(217, 45, 58)');

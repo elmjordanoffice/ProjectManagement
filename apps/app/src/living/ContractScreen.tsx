@@ -8,6 +8,7 @@
 import { View } from 'react-native';
 import { Redirect, type Href } from 'expo-router';
 import { space } from '@almodeer/tokens';
+import { usePlanLive } from '../plan/data';
 import { useTheme } from '../theme/ThemeProvider';
 import { PageHeader } from '../ui';
 import { useManages } from './data';
@@ -16,6 +17,8 @@ import { DatesView } from './DatesView';
 export default function ContractScreen() {
   const t = useTheme();
   const manages = useManages();
+  // The dates follow the Schedule and the contract's issues, so they are fetched again when either changes.
+  usePlanLive();
   if (!manages) return <Redirect href={'/plan' as Href} />;
   return (
     <View style={{ gap: space[4] }}>

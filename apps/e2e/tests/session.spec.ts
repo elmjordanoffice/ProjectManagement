@@ -288,7 +288,7 @@ test('every page has its own title, in the interface language', async ({ page, b
   await expect(heading(page, 'Tasks')).toBeVisible();
   await expect(page).toHaveTitle('Tasks · Qamar patient portal · Almodeer');
   await openFromSidebar(page, 'Plan', 'Team and roles');
-  await expect(page).toHaveTitle('Team · Qamar patient portal · Almodeer');
+  await expect(page).toHaveTitle('Team and roles · Qamar patient portal · Almodeer');
   // A page inside a section takes its own heading, not the section's name.
   await page.goto('/plan/plans/charter');
   await expect(heading(page, 'Charter')).toBeVisible();
@@ -306,5 +306,5 @@ test('every page has its own title, in the interface language', async ({ page, b
   await page.goto('/plan/plans/charter');
   await expect(page).toHaveTitle('ميثاق المشروع · Qamar patient portal · المدير');
   await page.getByRole('link', { name: 'الفريق والأدوار', exact: true }).click();
-  await expect(page).toHaveTitle('الفريق · Qamar patient portal · المدير');
+  await expect(page).toHaveTitle('الفريق والأدوار · Qamar patient portal · المدير');
 });
