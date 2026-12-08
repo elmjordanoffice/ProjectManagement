@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { USERS, heading, setLanguage, signInAs } from './helpers';
+import { DEMO, USERS, heading, setLanguage, signInAs, trpc } from './helpers';
 
 /**
  * Each space's answer, on the demo as seeded (docs/spaces-and-registers.md sections 1.1.2, 3.2 and
@@ -112,5 +112,63 @@ test('the Today ring is kept on the device: no request sends it and no response 
   expect(traffic.length).toBeGreaterThan(0);
   for (const line of traffic) {
     expect(line).not.toMatch(/todayRing|handled today|"handled"/i);
+  }
+});
+
+/** The fill behind a row, as the browser paints it; a row changed a moment ago flashes first, so it is read until it settles. */
+const fill = (row: Locator) => row.evaluate((el) => getComputedStyle(el).backgroundColor);
+
+test('the Schedule marks today’s work lightly, in words as well as a wash: what should have started, and what is under way', async ({ page }) => {
+  await openAs(page, 'layla', 'en', '/plan/schedule');
+  await expect(heading(page, 'Schedule')).toBeVisible();
+  const grid = page.getByRole('list', { name: 'Task list' });
+  const row = (name: string) => grid.getByRole('listitem', { name: new RegExp(`^Row \\d+, ${name}`) });
+  const inState = (state: string) => grid.getByRole('listitem', { name: new RegExp(`, ${state}$`) });
+  // On the seed, at 10 March 2027, three tasks should have started and are still at 0%; none is under
+  // way, and no milestone is due today.
+  const notStarted = ['Build appointment booking', 'Build secure messaging', 'Integrate with the hospital information system'];
+  await expect(inState('Not started yet')).toHaveCount(3);
+  for (const name of notStarted) {
+    await expect(row(name)).toHaveAccessibleName(new RegExp(`^Row \\d+, ${name}, Not started yet$`));
+    await expect.poll(() => fill(row(name))).toBe('rgba(232, 161, 0, 0.14)');
+  }
+  await expect(inState('Under way today')).toHaveCount(0);
+  await expect(inState('Due today')).toHaveCount(0);
+  // Late work keeps its Late treatment alone, and a phase takes no wash.
+  await expect(row('Write the solution design document')).toHaveAccessibleName(/^Row \d+, Write the solution design document$/);
+  await expect.poll(() => fill(row('Write the solution design document'))).toBe('rgba(0, 0, 0, 0)');
+  await expect.poll(() => fill(row('Build and integrate'))).toBe('rgba(0, 0, 0, 0)');
+  // The words sit beside the bars too, so the wash is never the only sign.
+  await expect(page.getByText(/^Not started yet( · |$)/)).toHaveCount(3);
+
+  // Once work on one of them starts, it is under way today: the today line's blue, said in its name.
+  type Task = { id: string; name: string; version: number };
+  const tasks = (await trpc<{ tasks: Task[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).tasks;
+  const messaging = tasks.find((x) => x.name === 'Build secure messaging')!;
+  const started = await trpc<{ versions: { version: number }[] }>(
+    page.request,
+    'plan.setProgressMany',
+    { projectId: DEMO.project, tasks: [{ taskId: messaging.id, version: messaging.version, status: 'in_progress', percent: 30 }] },
+    'mutation',
+  );
+  try {
+    await page.reload();
+    await expect(row('Build secure messaging')).toHaveAccessibleName(/^Row \d+, Build secure messaging, Under way today$/);
+    await expect.poll(() => fill(row('Build secure messaging'))).toBe('rgba(0, 102, 204, 0.07)');
+    await expect(inState('Not started yet')).toHaveCount(2);
+    // On a phone the outline's rows take the same washes and words.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const outline = (name: string) => page.getByRole('list', { name: 'Task list' }).getByRole('listitem').filter({ has: page.getByRole('button', { name: new RegExp(`^${name}`) }) });
+    await expect(outline('Build appointment booking')).toContainText('Not started yet');
+    await expect.poll(() => fill(outline('Build appointment booking'))).toBe('rgba(232, 161, 0, 0.14)');
+    await expect(outline('Build secure messaging').getByRole('button')).toHaveAccessibleName(/Under way today/);
+    await expect.poll(() => fill(outline('Build secure messaging'))).toBe('rgba(0, 102, 204, 0.07)');
+  } finally {
+    await trpc(
+      page.request,
+      'plan.setProgressMany',
+      { projectId: DEMO.project, tasks: [{ taskId: messaging.id, version: started.versions[0]!.version, status: 'not_started', percent: 0 }] },
+      'mutation',
+    );
   }
 });

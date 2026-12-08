@@ -39,6 +39,8 @@ import { PlanExportSheet, PlanImportSheet } from './Transfer';
 import { PlanFacts } from './PlanFacts';
 import { QuickAddSheet } from './QuickAdd';
 import { donePhases, todayRow, workUnder } from './outline';
+import { HIDDEN } from './Grid';
+import { todayState, todayWash } from './todayState';
 import type { PlanViewChoice } from './planView';
 import { usePlanFilter } from './usePlanFilter';
 
@@ -233,6 +235,7 @@ export function Outline({ snapshot, viewers, switcher }: { snapshot: PlanSnapsho
                   end: (dayNumber(task.finish) + 1 - first) / span,
                   today: todayAt,
                 }}
+                today={snapshot.today}
               />
             ))}
           </View>
@@ -311,6 +314,7 @@ function OutlineRow({
   onToggle,
   onOpen,
   bar,
+  today,
 }: {
   task: PlanTask;
   first: boolean;
@@ -323,8 +327,13 @@ function OutlineRow({
   onToggle: () => void;
   onOpen: () => void;
   bar: { start: number; end: number; today: number };
+  /** The project's today, which the today line marks. */
+  today: string;
 }) {
   const t = useTheme();
+  // What the row is doing today: a wash across it, and its words in the row (todayState).
+  const now = todayState(task, today);
+  const wash = todayWash(now, t.c);
   // The timeline's colour roles (docs/design-system.md section 14.2): what remains in ink-muted, what is
   // done in ink, red only for late and amber only for behind, each beside its word. The outline never
   // shows the critical path, so a critical task is drawn like any other.
@@ -344,7 +353,7 @@ function OutlineRow({
     <View
       role="listitem"
       onLayout={(e) => onLayoutY(e.nativeEvent.layout.y)}
-      style={{ flexDirection: 'row', alignItems: 'stretch', borderTopWidth: first ? 0 : 1, borderColor: t.c.line }}
+      style={{ flexDirection: 'row', alignItems: 'stretch', borderTopWidth: first ? 0 : 1, borderColor: t.c.line, backgroundColor: wash ?? undefined }}
     >
       <View style={{ width: space[2] + (task.level - 1) * 14 }} />
       {expandable ? (
@@ -412,8 +421,10 @@ function OutlineRow({
               </Text>
             )}
             <Text variant="footnote" weight="600" tabular style={{ marginStart: 'auto' }}>
-              {held ? t.m.tasks.waiting : t.m.plan.progress[task.progress]}
+              {now === 'notStarted' || now === 'dueToday' ? t.m.plan.todayState[now] : held ? t.m.tasks.waiting : t.m.plan.progress[task.progress]}
             </Text>
+            {/* Work under way today is washed across its row and said here for screen readers. */}
+            {now === 'underway' ? <Text style={HIDDEN}>{t.m.plan.todayState.underway}</Text> : null}
           </View>
           <View aria-hidden style={{ height: 6, borderRadius: 3, backgroundColor: t.c.fill }}>
             <View

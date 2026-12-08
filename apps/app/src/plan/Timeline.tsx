@@ -15,6 +15,7 @@ import { Text, domProps, useToast, web } from '../ui';
 import { usePlanActions } from './actions';
 import { behindOwnWork } from '../tasks/groups';
 import { barTone, lateStretch, milestoneTone, type BarTone } from './barTone';
+import { todayState, todayWash } from './todayState';
 import { previewSchedule, shortName, type PlanSnapshot, type PlanTask, type Preview } from './data';
 import { day as fmtDay } from './format';
 import { arrowPath, BAR_HEIGHT, dayNumber, HEADER_HEIGHT, isoOf, ROW_HEIGHT, route, ticks, type Scale } from './scale';
@@ -327,6 +328,11 @@ export function TimelineBody({
                 return <Rect key={d} x={s.x} y={0} width={s.width} height={height} fill={alpha(t.c.ink, t.appearance === 'dark' ? 0.06 : 0.035)} />;
               })
           : null}
+        {/* What each row is doing today, washed across its whole row under every other mark (todayState). */}
+        {rows.map((r, i) => {
+          const wash = todayWash(todayState(r, snapshot.today), t.c);
+          return wash ? <Rect key={`today${r.id}`} x={0} y={i * ROW_HEIGHT} width={scale.width} height={ROW_HEIGHT} fill={wash} /> : null;
+        })}
         {rows.map((r, i) =>
           r.id === selectedId || picked.has(r.id) ? <Rect key={`sel${r.id}`} x={0} y={i * ROW_HEIGHT} width={scale.width} height={ROW_HEIGHT} fill={picked.has(r.id) ? t.c.fill : t.c.glassSelected} /> : null,
         )}
@@ -417,8 +423,16 @@ export function TimelineBody({
         const colour = tone.done;
         const late = lateStretch(task, snapshot.today) !== null;
         const behind = task.status !== 'done' && behindOwnWork(task);
-        // Late and behind are said in the row as well as drawn, so no meaning rests on colour alone.
-        const state = late || (task.milestone && milestoneTone({ ...task, critical: w.critical }, showCritical) === 'late') ? t.m.plan.progress.late : behind ? t.m.plan.progress.behind : null;
+        // Late, not started, due today and behind are said in the row as well as drawn, so no meaning rests on colour alone.
+        const today = todayState(task, snapshot.today);
+        const state =
+          late || (task.milestone && milestoneTone({ ...task, critical: w.critical }, showCritical) === 'late')
+            ? t.m.plan.progress.late
+            : today === 'notStarted' || today === 'dueToday'
+              ? t.m.plan.todayState[today]
+              : behind
+                ? t.m.plan.progress.behind
+                : null;
         const assignees = [state, task.assignees.map((a) => people.get(a.personId)?.name).filter((n): n is string => !!n).map(shortName).join(', ')].filter(Boolean).join(' · ');
         const dragging = drag?.taskId === task.id;
         const linkTarget =
