@@ -38,10 +38,14 @@ async function languageOf(tx: Tx, jobId: string): Promise<'en' | 'ar'> {
   return row?.language === 'ar' ? 'ar' : 'en';
 }
 
-/** Queues a decision job as the manager asking, in the language they read. */
+/**
+ * Queues a decision job as the manager asking, in the language they read, unless one of its kind is
+ * already queued or running on the decision, whichever manager asked for it (migration 0025).
+ */
 export async function queueDecisionJob(tx: Tx, orgId: string, kind: Kind, decisionId: string, language: 'en' | 'ar'): Promise<void> {
   await tx.execute(
-    sql`insert into job (id, org_id, kind, subject_id, requested_by, payload) values (app.uuidv7(), ${orgId}, ${kind}, ${decisionId}, app.user_id(), ${JSON.stringify({ language })}::jsonb)`,
+    sql`insert into job (id, org_id, kind, subject_id, requested_by, payload) values (app.uuidv7(), ${orgId}, ${kind}, ${decisionId}, app.user_id(), ${JSON.stringify({ language })}::jsonb)
+        on conflict (subject_id, kind) where kind in ('decision_options', 'check_request') and status in ('queued', 'running') do nothing`,
   );
 }
 

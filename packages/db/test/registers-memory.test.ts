@@ -344,7 +344,7 @@ describe('the step 3b carry-over of the four Phase 1b plans', () => {
     // A proposal from the carry-over is applied as any other, at the version it read.
     await app.as(LAYLA, DEMO.org, async (q) => {
       const p = (await q("select id from register_proposal where project_id = $1 and subject_table = 'communication_item'", [f.project]))[0]!.id as string;
-      expect((await q('select app.apply_proposal($1, null) as r', [p]))[0]!.r).toBe('applied');
+      expect((await q("select app.apply_proposal($1, null, '2027-03-10') as r", [p]))[0]!.r).toBe('applied');
       expect((await q('select frequency from communication_item where project_id = $1', [f.project]))[0]!.frequency).toBe('Every week');
     });
 

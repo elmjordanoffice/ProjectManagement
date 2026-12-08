@@ -28,6 +28,8 @@ const P = DEMO.people;
 const forbidden = { checkinIds: [] as string[], notes: [] as string[], promptIds: [] as string[], assessmentIds: [] as string[], draftIds: [] as string[], proposalIds: [] as string[] };
 /** Omar's own check-in, on a task Omar owns. */
 let ownCheckin = '';
+/** A slip decision on the will-miss check-in of Dana Yassin, naming Omar among the people who agreed. */
+const SLIP = '01a2309f-0000-7000-8000-0000000000f1';
 
 beforeAll(async () => {
   await prepareTestDatabase();
@@ -36,10 +38,13 @@ beforeAll(async () => {
   await addObserver(owner);
   await insertRegisterFixture(owner);
   // More for the sponsor to miss: Yousef's check-in today, the project manager's people prompt about
-  // Dana, Yousef's progress draft, and Omar's own check-in on a task assigned to them.
+  // Dana, Yousef's progress draft, Deputy's draft letter and a draft quality check on Yousef's task, a
+  // slip decision from a will-miss check-in naming Omar, and Omar's own check-in on a task assigned to them.
   await owner.query('begin');
   await owner.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [U.yousef.id, DEMO.org]);
-  await owner.query("select app.check_in($1, $2, 'at_risk', 70::smallint, 'Section 5 waits on the interface specification from the hospital.', null, $3)", [planId('sdd'), P.yousef, TODAY]);
+  await owner.query("select app.check_in($1, $2, 'at_risk', 70::smallint, 'Section 5 can’t be finished until the hospital’s interface specification arrives, and the go-live plan waits on it.', null, $3)", [
+    planId('sdd'), P.yousef, TODAY,
+  ]);
   await owner.query(
     "insert into progress_draft (id, org_id, project_id, task_id, person_id, evidence_key, status, note, requested_by) values (app.uuidv7(), $1, $2, $3, $4, 'k:1', 'succeeded', 'Sections 1 to 5 are drafted.', $5)",
     [DEMO.org, DEMO.project, planId('sdd'), P.yousef, U.yousef.id],
@@ -48,6 +53,25 @@ beforeAll(async () => {
   await owner.query("insert into people_prompt (id, org_id, project_id, owner_user_id, person_id, kind, signal_key, facts) values (app.uuidv7(), $1, $2, $3, $4, 'quiet', 'quiet:2027-03-10', '{}')", [
     DEMO.org, DEMO.project, U.layla.id, P.dana,
   ]);
+  await owner.query(
+    `insert into raci_assignment (id, org_id, project_id, subject_kind, task_id, person_id, letter, why, state, origin, created_by)
+     values (app.uuidv7(), $1, $2, 'task', $3, $4, 'A', 'Dana designs the screens.', 'draft', 'deputy', $5)`,
+    [DEMO.org, DEMO.project, planId('sdd'), P.dana, U.layla.id],
+  );
+  await owner.query(
+    `insert into quality_check (id, org_id, project_id, subject_kind, task_id, check_text, state, origin, created_by)
+     values (app.uuidv7(), $1, $2, 'task', $3, 'The client signs off every section.', 'draft', 'manager', $4)`,
+    [DEMO.org, DEMO.project, planId('sdd'), U.layla.id],
+  );
+  // Written past the rule that refuses the sponsor on a slip (migration 0025), as a slip recorded before
+  // that rule could be: the sponsor still reads none.
+  await owner.query('alter table decision disable trigger decision_people');
+  await owner.query(
+    `insert into decision (id, org_id, project_id, kind, question, task_id, checkin_id, involved_person_ids, agreed_with_person_ids, options, raised_on, created_by)
+     values ($1, $2, $3, 'slip', 'UX design and clickable prototype', $4, $5, $6, $7, $8, $9, $10)`,
+    [SLIP, DEMO.org, DEMO.project, planId('ux'), SEEDED.danaCheckin, [P.dana, P.omar], [P.omar], JSON.stringify([{ id: 'move_date', label: 'move_date', origin: 'code', consequence: null }]), TODAY, U.layla.id],
+  );
+  await owner.query('alter table decision enable trigger decision_people');
   await owner.query('insert into task_assignment (id, org_id, project_id, task_id, person_id) values (app.uuidv7(), $1, $2, $3, $4)', [DEMO.org, DEMO.project, planId('handover'), P.omar]);
   await owner.query("select set_config('app.user_id', $1, true)", [U.omar.id]);
   ownCheckin = (await owner.query("select checkin_id from app.check_in($1, $2, 'likely', null, 'On track for the handover.', null, $3)", [planId('handover'), P.omar, TODAY])).rows[0].checkin_id;
@@ -60,7 +84,12 @@ beforeAll(async () => {
   }
   forbidden.promptIds = (await all('select id from people_prompt')).map((r) => r.id);
   forbidden.assessmentIds = (await all('select id from stakeholder_assessment')).map((r) => r.id);
-  forbidden.draftIds = (await all("select id from register_entry where state <> 'confirmed' union all select id from stakeholder where state <> 'confirmed'")).map((r) => r.id);
+  forbidden.draftIds = (
+    await all(
+      `select id from register_entry where state <> 'confirmed' union all select id from stakeholder where state <> 'confirmed'
+       union all select id from raci_assignment where state <> 'confirmed' union all select id from quality_check where state <> 'confirmed'`,
+    )
+  ).map((r) => r.id);
   forbidden.proposalIds = (await all('select id from register_proposal')).map((r) => r.id);
   app = await Conn.open('app');
 }, 60_000);
@@ -141,6 +170,7 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     shared_outgoing: one('select * from app.shared_outgoing($1)', [project]),
     shared_stakeholders: one('select * from app.shared_stakeholders($1)', [project]),
     task_history: each('select * from app.task_history($1)', tasks),
+    decision_runs: each('select app.decision_runs($1) as r', decisions),
     entry_checkin_source: each('select * from app.entry_checkin_source($1)', entries),
     decision_checkin_source: each('select * from app.decision_checkin_source($1)', decisions),
     user_id: one('select app.user_id() as r'),
@@ -179,7 +209,10 @@ describe('the sponsor reads no one else’s confidence', () => {
     expect(read.stakeholder).toEqual([]);
     expect(read.stakeholder_assessment).toEqual([]);
     expect(read.register_proposal).toEqual([]);
+    // No slip decision: not the one naming Omar, and not any other.
+    expect(read.decision!.filter((d) => d.kind === 'slip')).toEqual([]);
     const text = JSON.stringify(read);
+    expect(text).not.toContain(SLIP);
     for (const id of [...forbidden.checkinIds, ...forbidden.promptIds, ...forbidden.assessmentIds, ...forbidden.draftIds, ...forbidden.proposalIds]) {
       expect(text, id).not.toContain(id);
     }
@@ -217,9 +250,14 @@ describe('the sponsor reads no one else’s confidence', () => {
     expect(results.entry_checkin_source).toEqual([]);
     expect(results.decision_checkin_source).toEqual([]);
     expect(text).not.toMatch(/"confidence":"(sure|likely|at_risk|will_miss)"/);
-    // The task history shows the sponsor their own check-in and no one else's.
-    const checkIns = (results.task_history as { action: string; details: { person?: string } }[]).filter((h) => h.action === 'commitment.check_in');
+    // The task history shows the sponsor their own check-in and no one else's, and no event of a
+    // letter, a quality check or a decision: not Deputy's draft letter, not the draft check, not the slip.
+    const history = results.task_history as { action: string; details: { person?: string } }[];
+    const checkIns = history.filter((h) => h.action === 'commitment.check_in');
     expect(checkIns.map((h) => h.details.person)).toEqual([P.omar]);
+    expect(history.filter((h) => /^(raci_assignment|quality_check|decision)\./.test(h.action))).toEqual([]);
+    expect(text).not.toContain(SLIP);
+    expect(results.decision_runs!.every((r) => (r as { r: number }).r === 0)).toBe(true);
     // The stakeholders shared with the sponsor rate no one on our side.
     for (const s of results.shared_stakeholders as { our_side: boolean; influence: string | null; interest: string | null }[]) {
       if (s.our_side) expect([s.influence, s.interest]).toEqual([null, null]);
@@ -234,6 +272,41 @@ describe('the sponsor reads no one else’s confidence', () => {
       expect(sharesSixWords(JSON.stringify(issue), note)).toBe(false);
       expect(JSON.stringify(issue)).not.toMatch(/at.risk|will.miss|\bsure\b|likely/i);
       await expect(q('select source_checkin_id from register_entry where id = $1', [FIXTURE.issue])).rejects.toThrow(/permission denied/);
+    });
+  });
+
+  it('Omar is never named on a slip: adding the sponsor to its people, or as someone who agreed when deciding it, is refused in plain words', async () => {
+    const slip = '01a2309f-0000-7000-8000-0000000000f2';
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      await q('savepoint s');
+      await expect(
+        q(
+          `insert into decision (id, org_id, project_id, kind, question, task_id, involved_person_ids, options, raised_on, created_by)
+           values ($1, $2, $3, 'slip', 'Production environment ready', $4, $5, '[]', $6, $7)`,
+          [slip, DEMO.org, DEMO.project, planId('hosting'), [P.yousef, P.omar], TODAY, U.layla.id],
+        ),
+      ).rejects.toThrow(/sponsorOnSlip/);
+      await q('rollback to savepoint s');
+      const options = JSON.stringify([{ id: 'move_date', label: 'move_date', origin: 'code', consequence: null }]);
+      await q(
+        `insert into decision (id, org_id, project_id, kind, question, task_id, involved_person_ids, options, raised_on, created_by)
+         values ($1, $2, $3, 'slip', 'Production environment ready', $4, $5, $6, $7, $8)`,
+        [slip, DEMO.org, DEMO.project, planId('hosting'), [P.yousef], options, TODAY, U.layla.id],
+      );
+      await q('savepoint s');
+      await expect(q('update decision set involved_person_ids = involved_person_ids || $2::uuid where id = $1', [slip, P.omar])).rejects.toThrow(/sponsorOnSlip/);
+      await q('rollback to savepoint s');
+      await expect(
+        q("select app.decide_decision($1, 1, 'move_date', 'The hospital is late.', $2, null, '2027-05-14', '{}', $3)", [slip, [P.omar], TODAY]),
+      ).rejects.toThrow(/sponsorOnSlip/);
+      await q('rollback to savepoint s');
+      // Anyone else may be named, and a general decision may name the sponsor.
+      await q("select app.decide_decision($1, 1, 'move_date', 'The hospital is late.', $2, null, '2027-05-14', '{}', $3)", [slip, [P.yousef], TODAY]);
+      await q(
+        `insert into decision (id, org_id, project_id, kind, question, involved_person_ids, options, raised_on, created_by)
+         values (app.uuidv7(), $1, $2, 'general', 'Do we ask the sponsor to agree a new date?', $3, '[]', $4, $5)`,
+        [DEMO.org, DEMO.project, [P.omar], TODAY, U.layla.id],
+      );
     });
   });
 

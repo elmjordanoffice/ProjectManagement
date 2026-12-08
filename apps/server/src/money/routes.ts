@@ -18,7 +18,7 @@ import { renderDocx, renderHtml, withPngs, type PdfRenderer } from '../exports/r
 import { loadBudget } from '../budget/load';
 import { MAX_FINANCE_BYTES, readFinanceSheet } from '../budget/import';
 import { changeItem, readChangeDocs, readChanges } from '../decisions/changes';
-import { listItem, optionsOf, optionView, readDecisions } from '../decisions/load';
+import { listItem, optionsOf, optionView, readDecisions, withReadableCites } from '../decisions/load';
 import { todayOf } from '../living/load';
 import { peopleOf, registerRole } from '../registers/load';
 import { budgetFile, changesFile, decisionsFile, type ExportHeader, type RegisterFile } from './exports';
@@ -67,7 +67,8 @@ async function registerFile(tx: Tx, grant: RegisterGrant, pinned: string | undef
       return changesFile((await readChanges(tx, grant.projectId)).map((r) => changeItem(r, decisions, docs, people)), head, grant.language);
     }
     case 'decisions': {
-      const rows = await readDecisions(tx, grant.projectId);
+      // Each option's sources as the reader may read them: only the managers' file names the reading's issues, its answers and the contract's dates.
+      const rows = await withReadableCites(tx, await readDecisions(tx, grant.projectId), manages);
       const people = await peopleOf(tx, grant.projectId);
       const tasks = new Map((await tx.execute<{ id: string; name: string }>(sql`select id, name from plan_task where project_id = ${grant.projectId}`)).rows.map((t) => [t.id, t.name]));
       const questions = new Map(rows.map((r) => [r.id, r.question]));

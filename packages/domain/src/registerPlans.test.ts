@@ -18,6 +18,8 @@ const data = (over: Partial<RegisterPlanData> = {}): RegisterPlanData => ({
       origin: 'deputy',
       refs: [
         { kind: 'finding', id: '00000000-0000-7000-8000-0000000000aa', label: 'No date for the hosting approval' },
+        { kind: 'answer', id: '00000000-0000-7000-8000-0000000000ac', label: 'Who approves the hosting company?' },
+        { kind: 'fact', id: '00000000-0000-7000-8000-0000000000ad', label: 'Production release' },
         { kind: 'comment', id: '00000000-0000-7000-8000-0000000000bb', label: 'Comment' },
       ],
     },
@@ -42,14 +44,15 @@ const data = (over: Partial<RegisterPlanData> = {}): RegisterPlanData => ({
 });
 
 describe('the four plans composed from the registers', () => {
-  it('the risk register keeps each entry’s id, folds five-point ratings to the plan’s three levels and keeps only the reading’s sources', () => {
+  it('the risk register keeps each entry’s id, folds five-point ratings to the plan’s three levels and keeps only its confirmed facts as sources', () => {
     const content = composeRegisterPlan('risks', data());
     const rows = (content.sections.register as TableSection).rows;
     expect(rows.map((r) => [r.id, r.cells.likelihood, r.cells.impact, r.cells.owner, r.origin])).toEqual([
       ['00000000-0000-7000-8000-000000000001', 'medium', 'high', 'Yousef Karim', 'deputy'],
       ['00000000-0000-7000-8000-000000000002', 'medium', 'high', '', 'manager'],
     ]);
-    expect(rows[0]!.refs.map((r) => r.kind)).toEqual(['finding']);
+    // A version reaches the sponsor: the reading's issues and answers, and comments, stay out of it.
+    expect(rows[0]!.refs.map((r) => [r.kind, r.label])).toEqual([['fact', 'Production release']]);
     expect(() => parsePlanContent('risks', content)).not.toThrow();
     // The plan's own check sees the risk with no owner and no response.
     expect(summarisePlan('risks', content).highRisksWithoutOwnerOrResponse).toBe(1);

@@ -66,8 +66,13 @@ function planOrigin(origin: string): EntryOrigin {
   return origin === 'contract' || origin === 'team' || origin === 'deputy' ? origin : 'manager';
 }
 
+/**
+ * The sources a composed risk row keeps: the confirmed facts only. A version is read by the sponsor as
+ * well as the managers, and the reading's issues and answers stay the managers' (docs/spaces-and-
+ * registers.md section 16), as the live register shows them to no one else.
+ */
 const planRefs = (refs: { kind: string; id: string; label: string }[]): PlanRef[] =>
-  refs.filter((r): r is PlanRef => r.kind === 'fact' || r.kind === 'answer' || r.kind === 'finding').slice(0, LIMITS.refs);
+  refs.filter((r): r is PlanRef => r.kind === 'fact').slice(0, LIMITS.refs);
 
 const row = (id: string, cells: Record<string, string>, origin: string, refs: PlanRef[] = []): TableRow => ({ id, cells, origin: planOrigin(origin), refs, why: null, check: null });
 

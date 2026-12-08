@@ -16,6 +16,7 @@ import {
   pastDecideBy,
   toLookBackOn,
   type DecisionChange,
+  type DecisionCite,
   type DecisionEvidence,
   type DecisionKind,
   type DecisionOption,
@@ -87,6 +88,29 @@ export async function mustReadDecision(tx: Tx, id: string): Promise<DecisionRow>
 export function optionsOf(row: Pick<DecisionRow, 'options'>): DecisionOption[] {
   const parsed = DecisionOptionsSchema.safeParse(row.options);
   return parsed.success ? parsed.data : [];
+}
+
+/**
+ * The decisions with their options' sources as the reader may read them (docs/spaces-and-registers.md
+ * section 16; docs/architecture.md section 4.1). The managers read every source. Anyone else reads a
+ * confirmed fact and a task; a register entry, an earlier decision or a clause of the contract only
+ * when row-level security lets them read it; and never an issue or an answer of the reading or a date
+ * of the contract, which are the managers'.
+ */
+export async function withReadableCites<T extends Pick<DecisionRow, 'options'>>(tx: Tx, rows: readonly T[], managing: boolean): Promise<T[]> {
+  if (managing) return [...rows];
+  const cites = rows.flatMap((r) => optionsOf(r).flatMap((o) => o.cites ?? []));
+  const readable = async (table: 'register_entry' | 'decision' | 'passage', kind: DecisionCite['kind']): Promise<Set<string>> => {
+    const ids = [...new Set(cites.filter((c) => c.kind === kind).map((c) => c.id))];
+    if (ids.length === 0) return new Set();
+    return new Set((await tx.execute<{ id: string }>(sql`select id from ${sql.raw(table)} where id = any(${sql.param(ids)}::uuid[])`)).rows.map((r) => r.id));
+  };
+  const entries = await readable('register_entry', 'entry');
+  const decisions = await readable('decision', 'decision');
+  const clauses = await readable('passage', 'clause');
+  const reads = (c: DecisionCite) =>
+    c.kind === 'fact' || c.kind === 'task' || (c.kind === 'entry' && entries.has(c.id)) || (c.kind === 'decision' && decisions.has(c.id)) || (c.kind === 'clause' && clauses.has(c.id));
+  return rows.map((r) => ({ ...r, options: optionsOf(r).map((o) => (o.cites ? { ...o, cites: o.cites.filter(reads) } : o)) }));
 }
 
 export function readingOf(row: Pick<DecisionRow, 'deputy_reading'>): DeputyReading | null {

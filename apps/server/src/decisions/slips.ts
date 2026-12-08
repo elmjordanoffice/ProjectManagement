@@ -3,7 +3,8 @@
  * 10): when an owner says a commitment will miss its date, the project manager decides between a new
  * date, a change to the plan, or accepting the slip. The decision is opened by the step that runs when
  * a manager opens Today, as that manager, once for each will-miss check-in; it involves the owner who
- * said so, so they can read it. Its question is worded by code from the task's name, which is all it
+ * said so, so they can read it, unless that owner is the sponsor, who reads no slip and is never named
+ * on one (decision E32; migration 0025). Its question is worded by code from the task's name, which is all it
  * keeps; the facts beside it (who waits on it, the critical path, its deadline) are read when shown.
  */
 import { sql, type Tx } from '@almodeer/db';
@@ -36,6 +37,14 @@ export async function composeSlips(tx: Tx, orgId: string, projectId: string, use
   const openTasks = new Set(existing.filter((d) => d.status === 'open').map((d) => d.task_id));
   const answered = (taskId: string, checkedAt: string) => existing.some((d) => d.task_id === taskId && new Date(d.created_at).toISOString() >= checkedAt);
   const language = ((await tx.execute<{ locale: Locale }>(sql`select locale from app_user where id = app.user_id()`)).rows[0]?.locale ?? 'en') as Locale;
+  const sponsors = new Set(
+    (
+      await tx.execute<{ id: string }>(
+        sql`select pe.id from person pe join project_member m on m.project_id = pe.project_id and m.user_id = pe.user_id
+            where pe.project_id = ${projectId} and m.role = 'sponsor'`,
+      )
+    ).rows.map((r) => r.id),
+  );
   let opened = 0;
   for (const c of data.commitments.filter((x) => !x.kept && x.confidence === 'will_miss')) {
     // The owners' own latest word on it, of those who say it will miss.
@@ -47,7 +56,7 @@ export async function composeSlips(tx: Tx, orgId: string, projectId: string, use
     if (!latest || openTasks.has(c.taskId) || answered(c.taskId, latest.createdAt)) continue;
     await tx.execute(
       sql`insert into decision (id, org_id, project_id, kind, question, task_id, checkin_id, involved_person_ids, options, raised_on, created_by)
-          values (app.uuidv7(), ${orgId}, ${projectId}, 'slip', ${c.name.slice(0, 500)}, ${c.taskId}, ${latest.id}, ${sql.param([latest.personId])}::uuid[],
+          values (app.uuidv7(), ${orgId}, ${projectId}, 'slip', ${c.name.slice(0, 500)}, ${c.taskId}, ${latest.id}, ${sql.param(sponsors.has(latest.personId) ? [] : [latest.personId])}::uuid[],
                   ${JSON.stringify(slipOptions(language))}::jsonb, ${data.snapshot.today}, app.user_id())`,
     );
     openTasks.add(c.taskId);

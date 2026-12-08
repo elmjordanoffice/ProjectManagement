@@ -19,8 +19,8 @@ import { decisionCounts } from '@almodeer/domain';
 import { ORG_HEADER } from '../src/app';
 import { DESIGN_REVIEW } from '../../../packages/db/seed/registers';
 import { planId } from '../../../packages/db/seed/plan';
-import { baseEnv, code } from './helpers';
-import { confirmJ1Rules, P, readAndConfirm, startLiving, stopLiving, TODAY, type Living, type Who } from './living-setup';
+import { baseEnv, code, message } from './helpers';
+import { confirmJ1Rules, fact, P, readAndConfirm, startLiving, stopLiving, TODAY, type Living, type Who } from './living-setup';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FINANCE = new Uint8Array(readFileSync(path.join(here, '../../e2e/fixtures/finance-costs.xlsx')));
@@ -192,6 +192,73 @@ describe('decisions', () => {
     await expect(l.api('salma').decisions.get.query({ projectId: P, id: created.id })).rejects.toSatisfy(refused);
   });
 
+  it('either manager sees Deputy at work on a decision whoever asked, and asking again while it works queues nothing more', async () => {
+    const created = await l.api('layla').decisions.create.mutate({ projectId: P, question: 'Which hosting company do we name in the handbook?', context: null, decideBy: null, taskId: null, involved: [], options: [] });
+    await l.api('layla').decisions.askDeputy.mutate({ id: created.id, language: 'en' });
+    expect((await l.api('hana').decisions.get.query({ projectId: P, id: created.id })).deputy).toMatchObject({ running: true });
+    await l.api('hana').decisions.askDeputy.mutate({ id: created.id, language: 'en' });
+    const runs = async () => Number((await l.owner.query("select count(*)::int as n from job where subject_id = $1 and kind = 'decision_options'", [created.id])).rows[0].n);
+    expect(await runs()).toBe(1);
+    await l.built.worker.drain();
+    expect((await l.api('hana').decisions.get.query({ projectId: P, id: created.id })).deputy).toMatchObject({ running: false });
+    // Once it has answered, either may ask again.
+    await l.api('hana').decisions.askDeputy.mutate({ id: created.id, language: 'en' });
+    expect(await runs()).toBe(2);
+    await l.built.worker.drain();
+  });
+
+  it('a reader who is not a manager reads only the sources they may: facts and tasks, and entries and decisions they read; never the reading’s issues, its answers or the contract’s dates, on the page, in the log or in the export', async () => {
+    const hidden = { finding: 'Hosting approval has no date', answer: 'Who approves the hosting company?', due: 'Progress report due date (6.2)', entry: 'Scope disputes because Annex A is missing.', decision: 'Who signs the hosting contract?' };
+    const design = await fact(l, 'deliverable', 'Solution design document');
+    const finding = (await l.api('layla').reading.findings.query({ projectId: P }))[0] as { id: string };
+    const entry = async (title: string, owner: string) =>
+      (
+        await l.owner.query(
+          `insert into register_entry (id, org_id, project_id, kind, title, owner_person_id, status, raised_on, fields, state, origin, created_by, confirmed_by)
+           values (gen_random_uuid(), $1, $2, 'risk', $3, $4, 'open', $5, '{"likelihood": null, "impact": null, "cause": null, "effect": null, "response": null, "earlySign": null}', 'confirmed', 'manager', $6, $6) returning id`,
+          [DEMO.org, P, title, owner, TODAY, DEMO.users.layla.id],
+        )
+      ).rows[0].id as string;
+    const yours = await entry('The hosting company is not approved in time.', PEOPLE.yousef);
+    const theirs = await entry(hidden.entry, PEOPLE.layla);
+    const notInvolved = await l.api('hana').decisions.create.mutate({ projectId: P, question: hidden.decision, context: null, decideBy: null, taskId: null, involved: [], options: [] });
+    const created = await l.api('hana').decisions.create.mutate({ projectId: P, question: 'Do we start the environment before the approval?', context: null, decideBy: null, taskId: planId('hosting'), involved: [PEOPLE.yousef], options: [] });
+    const cites = [
+      { kind: 'fact', id: design.id, label: 'Solution design document' },
+      { kind: 'task', id: planId('hosting'), label: 'Production environment ready' },
+      { kind: 'entry', id: yours, label: 'The hosting company is not approved in time.' },
+      { kind: 'decision', id: DESIGN_REVIEW.id, label: DESIGN_REVIEW.question },
+      { kind: 'finding', id: finding.id, label: hidden.finding },
+      { kind: 'answer', id: '01a2309f-0000-7000-8000-0000000000b1', label: hidden.answer },
+      { kind: 'due', id: '01a2309f-0000-7000-8000-0000000000b2', label: hidden.due },
+      { kind: 'entry', id: theirs, label: hidden.entry },
+      { kind: 'decision', id: notInvolved.id, label: hidden.decision },
+    ];
+    await l.owner.query('update decision set options = $2 where id = $1', [created.id, JSON.stringify([{ id: 'deputy-1', label: 'Start now', origin: 'deputy', consequence: 'The environment starts as planned.', why: 'The deadline is close.', cites }])]);
+    const kinds = (o: { cites?: { kind: string; label: string }[] }) => (o.cites ?? []).map((c) => c.label);
+    expect(kinds((await l.api('hana').decisions.get.query({ projectId: P, id: created.id })).options[0]!)).toEqual(cites.map((c) => c.label));
+    const shown = ['Solution design document', 'Production environment ready', 'The hosting company is not approved in time.', DESIGN_REVIEW.question];
+    const page = await l.api('yousef').decisions.get.query({ projectId: P, id: created.id });
+    expect(kinds(page.options[0]!)).toEqual(shown);
+    // Decided, its chosen option carries the same sources in the log.
+    const ready = await l.api('layla').decisions.get.query({ projectId: P, id: created.id });
+    await l.api('layla').decisions.decide.mutate({ id: created.id, version: ready.decision.version, optionId: 'deputy-1', reason: 'The deadline is close.', agreedWith: [], lookBackOn: null, language: 'en' });
+    const logged = (await l.api('yousef').decisions.list.query({ projectId: P })).decisions.find((d) => d.id === created.id)!;
+    expect(kinds(logged.chosen!)).toEqual(shown);
+    expect(kinds((await l.api('layla').decisions.list.query({ projectId: P })).decisions.find((d) => d.id === created.id)!.chosen!)).toEqual(cites.map((c) => c.label));
+    // The decision log's file follows the reader.
+    const sources = async (who: Who) => {
+      const book = readXlsx(new Uint8Array(await (await download((await l.api(who).decisions.exportLink.mutate({ projectId: P, format: 'xlsx', language: 'en' })).url)).arrayBuffer()));
+      if (!book.ok) throw new Error('unreadable');
+      return JSON.stringify(book.sheets.map((sh) => sh.rows.map((r) => r.map((c) => c.value))));
+    };
+    const yousefFile = await sources('yousef');
+    for (const words of Object.values(hidden)) expect(yousefFile, words).not.toContain(words);
+    for (const words of shown) expect(yousefFile, words).toContain(words);
+    const laylaFile = await sources('layla');
+    for (const words of Object.values(hidden)) expect(laylaFile, words).toContain(words);
+  });
+
   it('records how the seeded decision turned out: worse than expected drafts a lesson, which a manager confirms', async () => {
     const before = await l.api('layla').decisions.get.query({ projectId: P, id: DESIGN_REVIEW.id });
     await expect(l.api('yousef').decisions.recordOutcome.mutate({ id: DESIGN_REVIEW.id, version: before.decision.version, outcome: 'worse', note: null })).rejects.toSatisfy(refused);
@@ -296,6 +363,14 @@ describe('issues decided with options worded by code, slips and risks raised fro
     expect((await l.api('yousef').decisions.get.query({ projectId: P, id: slip.id })).slip).toMatchObject({ saidBy: 'Yousef Karim' });
     await expect(l.api('omar').decisions.get.query({ projectId: P, id: slip.id })).rejects.toSatisfy(refused);
     await expect(l.api('hana').decisions.addOption.mutate({ id: slip.id, version: page.decision.version, label: 'Ask for help', consequence: null })).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+    // The sponsor is never named on a slip: the refusal is one the app words.
+    const sponsorOnSlip = (e: unknown) => code(e) === 'BAD_REQUEST' && message(e) === 'sponsorOnSlip';
+    await expect(
+      l.api('layla').decisions.update.mutate({ id: slip.id, version: page.decision.version, question: slip.question, context: null, decideBy: null, taskId: planId('m3'), involved: [PEOPLE.yousef, PEOPLE.omar] }),
+    ).rejects.toSatisfy(sponsorOnSlip);
+    await expect(
+      l.api('layla').decisions.decide.mutate({ id: slip.id, version: page.decision.version, optionId: 'accept_slip', reason: 'It lands late.', agreedWith: [PEOPLE.omar], lookBackOn: null, language: 'en' }),
+    ).rejects.toSatisfy(sponsorOnSlip);
     const move = (newDueOn: string | null) =>
       l.api('layla').decisions.decide.mutate({ id: slip.id, version: page.decision.version, optionId: 'move_date', reason: 'The interface specification of the hospital information system is late.', agreedWith: [], lookBackOn: null, newDueOn, language: 'en' });
     await expect(move(null)).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
@@ -304,6 +379,13 @@ describe('issues decided with options worded by code, slips and risks raised fro
     expect(decided.decision).toMatchObject({ status: 'decided', newDueOn: '2027-05-14', lookBackOn: '2027-05-15' });
     // The same check-in opens no second slip.
     expect((await l.api('layla').dates.prepare.mutate({ projectId: P })).slips).toBe(0);
+    // The sponsor's own will-miss opens a slip that involves no one: the sponsor reads no slip, not even that one.
+    await l.owner.query('insert into task_assignment (id, org_id, project_id, task_id, person_id) values (gen_random_uuid(), $1, $2, $3, $4)', [DEMO.org, P, planId('handover'), PEOPLE.omar]);
+    await l.api('omar').commitments.checkIn.mutate({ projectId: P, taskId: planId('handover'), personId: PEOPLE.omar, confidence: 'will_miss' });
+    expect((await l.api('layla').dates.prepare.mutate({ projectId: P })).slips).toBe(1);
+    const own = (await l.api('layla').decisions.list.query({ projectId: P })).decisions.find((d) => d.kind === 'slip' && d.taskId === planId('handover'))!;
+    expect(own.involved).toEqual([]);
+    expect((await l.api('omar').decisions.list.query({ projectId: P })).decisions.filter((d) => d.kind === 'slip')).toEqual([]);
   });
 
   it('"Raise a risk from this consequence" drafts a risk linked to the decision, which a manager confirms', async () => {

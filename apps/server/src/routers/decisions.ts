@@ -25,7 +25,7 @@ import { currentFacts, todayOf } from '../living/load';
 import { peopleOf, registerRole } from '../registers/load';
 import { composeChangeDocument, liveDocument, mustReadChange, readChangeDocs } from '../decisions/changes';
 import { queueDecisionJob } from '../decisions/jobs';
-import { changedSince, listItem, mustReadDecision, optionsOf, optionView, readDecisions, readingOf, ruleDatesNow, scheduleNow, type DecisionRow } from '../decisions/load';
+import { changedSince, listItem, mustReadDecision, optionsOf, optionView, readDecisions, readingOf, ruleDatesNow, scheduleNow, withReadableCites, type DecisionRow } from '../decisions/load';
 import { REGISTER_FORMATS, signRegisterLink } from '../money/links';
 import { slipFacts } from '../decisions/slips';
 import { citationsFor } from '../reading/shared';
@@ -97,7 +97,7 @@ export const decisionsRouter = router({
       const role = await registerRole(tx, input.projectId);
       const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       if (!role) return { today, canManage: false, canDecide: false, decisions: [] };
-      const rows = await readDecisions(tx, input.projectId);
+      const rows = await withReadableCites(tx, await readDecisions(tx, input.projectId), role === 'manager');
       const ppl = await peopleOf(tx, input.projectId);
       const tasks = new Map((await tx.execute<{ id: string; name: string }>(sql`select id, name from plan_task where project_id = ${input.projectId}`)).rows.map((t) => [t.id, t.name]));
       return {
@@ -119,7 +119,8 @@ export const decisionsRouter = router({
     ctx.run(async (tx) => {
       // Deputy's work is read before the decision: an answer that lands in between then reads as still
       // running, and the page asks again, rather than as finished beside the options from before it.
-      const deputyRuns = (await tx.execute<{ n: number }>(sql`select count(*)::int as n from job where subject_id = ${input.id} and kind in ('decision_options', 'check_request') and status in ('queued', 'running')`)).rows[0]!.n;
+      // Either manager sees a run whoever asked for it (app.decision_runs).
+      const deputyRuns = (await tx.execute<{ n: number }>(sql`select app.decision_runs(${input.id}) as n`)).rows[0]!.n;
       const lastAnswer = (
         await tx.execute<{ status: string; error: string | null; kept: number; dropped: number; proposal: { questions?: { text: string }[] } | null; model: string | null }>(
           sql`select status, error, kept, dropped, proposal, model from assistant_action where subject_type = 'decision' and subject_id = ${input.id} and task = 'decision_options'
@@ -130,6 +131,8 @@ export const decisionsRouter = router({
       if (row.project_id !== input.projectId) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       const role = await registerRole(tx, row.project_id);
       const managing = role === 'manager';
+      // The options with the sources the reader may read; the managers read them all.
+      const [shown] = await withReadableCites(tx, [row], managing);
       const pm = await isProjectManager(tx, row.project_id);
       const today = await todayOf(tx, row.project_id, ctx.config.ALMODEER_TODAY);
       const ppl = await peopleOf(tx, row.project_id);
@@ -183,8 +186,8 @@ export const decisionsRouter = router({
         risks,
         canRaiseRisk: managing && row.status === 'decided',
         today,
-        decision: { ...listItem(row, ppl, tasks, today), context: row.context, newDueOn: row.new_due_on, outcomeOn: row.outcome_on, outcomeBy: row.outcome_by_name, version: row.version },
-        options: optionsOf(row).map(optionView),
+        decision: { ...listItem(shown!, ppl, tasks, today), context: row.context, newDueOn: row.new_due_on, outcomeOn: row.outcome_on, outcomeBy: row.outcome_by_name, version: row.version },
+        options: optionsOf(shown!).map(optionView),
         canManage: managing,
         canDecide: pm && row.status === 'open',
         task: task && row.task_id ? { id: row.task_id, name: task.name, percent: task.percent, status: task.status, start: task.start, finish: task.finish, deadline: task.deadline } : null,

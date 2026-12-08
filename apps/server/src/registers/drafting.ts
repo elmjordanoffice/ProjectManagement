@@ -484,12 +484,14 @@ async function saveDrafts(tx: Tx, orgId: string, projectId: string, today: strin
     }
   }
 
-  // Ratings fill the empty influence and interest of a person's draft row, or add a row for a group.
+  // Ratings fill the empty influence and interest of a person's draft row, which then becomes Deputy's
+  // with Deputy's reason (code composed it from the team list), or add a row for a group.
   for (const r of out.ratings) {
     if (r.personId) {
       const updated = (
-        await tx.execute(sql`update stakeholder set influence = ${r.influence}, interest = ${r.interest}
-                             where project_id = ${projectId} and person_id = ${r.personId} and state = 'draft' and influence is null and interest is null returning id`)
+        await tx.execute(sql`update stakeholder set influence = ${r.influence}, interest = ${r.interest}, origin = 'deputy', why = ${r.why}
+                             where project_id = ${projectId} and person_id = ${r.personId} and state = 'draft' and origin = 'team'
+                               and influence is null and interest is null returning id`)
       ).rows;
       if (updated.length > 0) rows++;
       else if ((await tx.execute(sql`select 1 from stakeholder where project_id = ${projectId} and person_id = ${r.personId} and state <> 'set_aside'`)).rows.length === 0) {
@@ -525,15 +527,16 @@ async function saveDrafts(tx: Tx, orgId: string, projectId: string, today: strin
   }
 
   for (const m of out.messages) {
-    // A message for an obligation code already composed fills that draft's empty fields.
+    // A message for an obligation code already composed fills that draft's empty fields, and the draft
+    // becomes Deputy's, with Deputy's reason.
     if (m.obligationFactId) {
       const filled = (
         await tx.execute(sql`update communication_item
                              set audience_party_id = coalesce(audience_party_id, case when audience_group is null then ${m.audiencePartyId}::uuid end),
                                  audience_group = coalesce(audience_group, case when audience_party_id is null and ${m.audiencePartyId}::uuid is null then ${m.audienceGroup} end),
                                  purpose = coalesce(purpose, ${m.purpose}), channel = coalesce(channel, ${m.channel}), frequency = coalesce(frequency, ${m.frequency}),
-                                 owner_person_id = coalesce(owner_person_id, ${m.ownerPersonId}::uuid)
-                             where project_id = ${projectId} and obligation_fact_id = ${m.obligationFactId} and state = 'draft' returning id`)
+                                 owner_person_id = coalesce(owner_person_id, ${m.ownerPersonId}::uuid), origin = 'deputy', why = ${m.why}
+                             where project_id = ${projectId} and obligation_fact_id = ${m.obligationFactId} and state = 'draft' and origin = 'contract' returning id`)
       ).rows;
       if (filled.length > 0) {
         rows++;

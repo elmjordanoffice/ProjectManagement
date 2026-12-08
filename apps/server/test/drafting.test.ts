@@ -124,8 +124,12 @@ describe('starting the registers', () => {
     const rated = people.drafts.filter((r) => r.influence !== null).map((r) => [r.person?.name, r.influence, r.interest]);
     expect(rated).toEqual(expect.arrayContaining([['Salma Rahman', 'high', 'high'], ['Khalid Mansour', 'medium', 'low'], ['Rami Aoun', 'medium', 'high']]));
     expect(people.drafts.filter((r) => r.ourSide && r.influence !== null)).toEqual([]);
+    // A draft Deputy filled is Deputy's, with the reason Deputy gave (the hand-written ratings give none); one it left as code composed it stays code's.
+    for (const r of people.drafts.filter((d) => d.influence !== null)) expect([r.person?.name, r.origin, r.why]).toEqual([r.person?.name, 'deputy', null]);
+    expect(people.drafts.find((r) => r.person?.name === 'Hana Aziz')).toMatchObject({ origin: 'team', why: null });
     const items = await api('layla').communication.items.query({ projectId: P });
-    expect(items.drafts.find((d) => d.what === 'Send the Client a written progress report')).toMatchObject({ owner: { name: 'Hana Aziz' }, audiencePartyName: 'Qamar Health Cluster' });
+    const report = items.drafts.find((d) => d.what === 'Send the Client a written progress report')!;
+    expect(report).toMatchObject({ owner: { name: 'Hana Aziz' }, audiencePartyName: 'Qamar Health Cluster', origin: 'deputy', why: null });
     expect(items.drafts.find((d) => d.what === 'Team stand-up')).toMatchObject({ origin: 'deputy', audienceGroup: 'Delivery team' });
 
     // What Deputy did keeps the counts, never the words.

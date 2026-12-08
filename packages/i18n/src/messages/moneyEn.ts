@@ -506,5 +506,6 @@ export const moneyEn = {
     issueClosed: 'Only an open issue is decided here. Reopen it in the reading review first.',
     optionsByCode: 'This decision’s options are worded by Almodeer.',
     noConsequence: 'This option says nothing that follows from it.',
+    sponsorOnSlip: 'The sponsor isn’t named on a slip, which comes from an owner’s check-in. To ask for the sponsor’s agreement to a new date, record a decision of its own.',
   },
 };

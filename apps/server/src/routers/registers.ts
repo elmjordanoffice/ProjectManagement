@@ -329,11 +329,15 @@ export const registersRouter = router({
   /**
    * Applies a proposed change (app.apply_proposal), only while its row is still at the version the
    * proposal read; otherwise the proposal turns stale and the row is left as it is. A proposal to
-   * set a row aside needs the manager's reason.
+   * set a row aside needs the manager's reason. A change of status closes or reopens the entry on the
+   * project's today, as the owner's own status does.
    */
   applyProposal: orgProcedure.input(z.object({ proposalId: z.uuid(), reason: ReasonSchema.nullable() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
-      const outcome = (await tx.execute<{ outcome: 'applied' | 'stale' }>(sql`select app.apply_proposal(${input.proposalId}, ${input.reason}) as outcome`)).rows[0]!.outcome;
+      const proposal = (await tx.execute<{ project_id: string }>(sql`select project_id from register_proposal where id = ${input.proposalId}`)).rows[0];
+      if (!proposal) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      const today = await todayOf(tx, proposal.project_id, ctx.config.ALMODEER_TODAY);
+      const outcome = (await tx.execute<{ outcome: 'applied' | 'stale' }>(sql`select app.apply_proposal(${input.proposalId}, ${input.reason}, ${today}::date) as outcome`)).rows[0]!.outcome;
       return { outcome };
     }),
   ),

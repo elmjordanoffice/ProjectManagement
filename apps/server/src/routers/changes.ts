@@ -95,14 +95,9 @@ export const changesRouter = router({
     ctx.run(async (tx) => {
       // Deputy's reading is checked for before the request's decisions are read: a reading that lands
       // in between then reads as still running, and the page asks again, rather than as finished with
-      // no reading beside it.
+      // no reading beside it. Either manager sees a reading whoever asked for it (app.decision_runs).
       const checking =
-        (
-          await tx.execute<{ n: number }>(
-            sql`select count(*)::int as n from job j join decision d on d.id = j.subject_id
-                where d.change_request_id = ${input.id} and j.kind = 'check_request' and j.status in ('queued', 'running')`,
-          )
-        ).rows[0]!.n > 0;
+        (await tx.execute<{ n: number }>(sql`select coalesce(sum(app.decision_runs(d.id)), 0)::int as n from decision d where d.change_request_id = ${input.id}`)).rows[0]!.n > 0;
       const row = await mustReadChange(tx, input.id);
       if (row.project_id !== input.projectId) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       await requireManager(tx, row.project_id);

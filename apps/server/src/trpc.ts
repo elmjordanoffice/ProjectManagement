@@ -19,8 +19,8 @@ export interface Context {
 }
 
 /**
- * The refusals of the contract's money and acceptance functions (migration 0013) that the app
- * explains one by one. Each is a fixed code the database raises, never text from a row; any other
+ * The refusals of the contract's money and acceptance functions (migration 0013) and of the
+ * registers' (migrations 0021 and 0025) that the app explains one by one. Each is a fixed code the database raises, never text from a row; any other
  * refusal of that kind reads as "no longer valid".
  */
 const NAMED_REFUSALS = new Set([
@@ -35,6 +35,7 @@ const NAMED_REFUSALS = new Set([
   'alreadyAnswered',
   'changeIncomplete',
   'alreadyDecided',
+  'sponsorOnSlip',
 ]);
 
 /** Maps database refusals to API errors, so a row-level security refusal reads as "not allowed", not "server error". */

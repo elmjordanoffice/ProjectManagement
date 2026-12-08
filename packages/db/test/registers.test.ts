@@ -239,6 +239,47 @@ describe('who reads the registers', () => {
     });
   });
 
+  it('a task’s history gives a team member the plan’s own events and their own check-ins, never a draft letter, a quality check, a decision or someone else’s check-in', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const task = planId('sdd');
+      // On Yousef's task: a change to the plan, Dana assigned and her check-in recorded by the project
+      // manager, Deputy's draft letter, a draft quality check and a decision Yousef is not involved in.
+      await q("update plan_task set notes = 'Section 5 next.', version = version + 1 where id = $1", [task]);
+      await q('insert into task_assignment (id, org_id, project_id, task_id, person_id) values (app.uuidv7(), $1, $2, $3, $4)', [DEMO.org, DEMO.project, task, P.dana]);
+      await q("select app.check_in($1, $2, 'at_risk', null, null, null, $3)", [task, P.dana, TODAY]);
+      await q(
+        `insert into raci_assignment (id, org_id, project_id, subject_kind, task_id, person_id, letter, why, state, origin, created_by)
+         values (app.uuidv7(), $1, $2, 'task', $3, $4, 'A', 'Dana designs the screens.', 'draft', 'deputy', $5)`,
+        [DEMO.org, DEMO.project, task, P.dana, U.layla.id],
+      );
+      await q(
+        `insert into quality_check (id, org_id, project_id, subject_kind, task_id, check_text, state, origin, created_by)
+         values (app.uuidv7(), $1, $2, 'task', $3, 'The client signs off every section.', 'draft', 'manager', $4)`,
+        [DEMO.org, DEMO.project, task, U.layla.id],
+      );
+      await q(
+        `insert into decision (id, org_id, project_id, kind, question, task_id, involved_person_ids, options, raised_on, created_by)
+         values (app.uuidv7(), $1, $2, 'general', 'Who reviews section 5?', $3, $4, '[]', $5, $6)`,
+        [DEMO.org, DEMO.project, task, [P.dana], TODAY, U.layla.id],
+      );
+      const actions = async () => (await q('select action, details from app.task_history($1)', [task])) as { action: string; details: { person?: string } }[];
+      // The managers read every event on the task.
+      expect(new Set((await actions()).map((e) => e.action.split('.')[0]))).toEqual(
+        new Set(['plan_task', 'task_assignment', 'commitment', 'raci_assignment', 'quality_check', 'decision']),
+      );
+      await actAs(q, U.yousef.id);
+      await q("select app.check_in($1, $2, 'likely', null, null, null, $3)", [task, P.yousef, TODAY]);
+      const history = await actions();
+      expect(new Set(history.map((e) => e.action.split('.')[0]))).toEqual(new Set(['plan_task', 'task_assignment', 'commitment']));
+      expect(history.filter((e) => e.action === 'commitment.check_in').map((e) => e.details.person)).toEqual([P.yousef]);
+      // Yousef reads none of those rows himself either.
+      expect(await count(q, "select count(*) as n from raci_assignment where state = 'draft'")).toBe(0);
+      expect(await count(q, 'select count(*) as n from quality_check where task_id = $1', [task])).toBe(0);
+      expect(await count(q, 'select count(*) as n from decision where task_id = $1', [task])).toBe(0);
+    });
+  });
+
   it('a link shows only to someone who reads both of its ends', async () => {
     await app.as(U.yousef.id, DEMO.org, async (q) => {
       expect(await q('select id from record_link')).toEqual([{ id: FIXTURE.linkHosting }]);
@@ -370,6 +411,24 @@ describe('who writes', () => {
     });
   });
 
+  it('a draft code composed that Deputy fills becomes Deputy’s, with its reason; a confirmed row or a manager’s draft does not', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const [item] = await q(
+        `insert into communication_item (id, org_id, project_id, what, frequency, state, origin, created_by)
+         values (app.uuidv7(), $1, $2, 'Send the Client the minutes of each review', 'After each review', 'draft', 'contract', $3) returning id`,
+        [DEMO.org, DEMO.project, U.layla.id],
+      );
+      expect(await q("update communication_item set owner_person_id = $2, origin = 'deputy', why = 'Hana sends the reports.' where id = $1 returning origin, why", [item!.id, P.hana])).toEqual([
+        { origin: 'deputy', why: 'Hana sends the reports.' },
+      ]);
+      // A confirmed row, or a draft a manager wrote, is not made Deputy's.
+      await expect(q("update communication_item set origin = 'deputy', why = 'Made up.' where id = $1", [FIXTURE.message('report')])).rejects.toThrow(/becomes theirs/);
+      await expect(q("update stakeholder set origin = 'deputy', why = 'Made up.' where id = $1", [FIXTURE.stakeholder('salma')])).rejects.toThrow(/becomes theirs/);
+      await expect(q("update stakeholder set origin = 'deputy', why = 'Made up.' where id = $1", [FIXTURE.draftStakeholder])).rejects.toThrow(/becomes theirs/);
+    });
+  });
+
   it('an owner and the people named are people of the project on our side; a person who leaves keeps the entry', async () => {
     await app.as(U.layla.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
@@ -441,7 +500,7 @@ describe('who writes', () => {
           [DEMO.org, DEMO.project, FIXTURE.risk('hosting'), U.yousef.id],
         ),
       ).rejects.toThrow(/row-level security/);
-      await expect(q('select app.apply_proposal($1, null)', [FIXTURE.proposal])).rejects.toThrow(/not found/);
+      await expect(q("select app.apply_proposal($1, null, '2027-03-10')", [FIXTURE.proposal])).rejects.toThrow(/not found/);
       expect(await q("update register_proposal set state = 'set_aside', decided_by = $1, decided_at = now() returning id", [U.yousef.id])).toEqual([]);
       await actAs(q, U.hana.id);
       expect(await q("update register_proposal set state = 'set_aside', decided_by = $1, decided_at = now() returning state", [U.hana.id])).toEqual([{ state: 'set_aside' }]);
@@ -576,14 +635,14 @@ describe('proposed changes: app.apply_proposal', () => {
   it('applies a proposal while the entry is still at the version it read, and the audit trail names the proposal', async () => {
     await app.as(U.hana.id, DEMO.org, async (q) => {
       const before = await version(q, FIXTURE.risk('hosting'));
-      expect(await q('select app.apply_proposal($1, null) as outcome', [FIXTURE.proposal])).toEqual([{ outcome: 'applied' }]);
+      expect(await q("select app.apply_proposal($1, null, '2027-03-10') as outcome", [FIXTURE.proposal])).toEqual([{ outcome: 'applied' }]);
       expect(await q('select review_on::text, version from register_entry where id = $1', [FIXTURE.risk('hosting')])).toEqual([{ review_on: '2027-03-11', version: before + 1 }]);
       expect(await q('select state, decided_by from register_proposal where id = $1', [FIXTURE.proposal])).toEqual([{ state: 'applied', decided_by: U.hana.id }]);
       await actAs(q, U.faris.id);
       const [audit] = await q("select action, details from audit_event where subject_id = $1 order by at desc limit 1", [FIXTURE.risk('hosting')]);
       expect(audit).toMatchObject({ action: 'register_entry.apply', details: { proposal: FIXTURE.proposal } });
       await actAs(q, U.hana.id);
-      await expect(q('select app.apply_proposal($1, null)', [FIXTURE.proposal])).rejects.toThrow(/notOpen/);
+      await expect(q("select app.apply_proposal($1, null, '2027-03-10')", [FIXTURE.proposal])).rejects.toThrow(/notOpen/);
     });
   });
 
@@ -593,9 +652,37 @@ describe('proposed changes: app.apply_proposal', () => {
       await actAs(q, U.yousef.id);
       await q('select app.set_entry_status($1, $2, $3, $4, $5, null, $6)', [FIXTURE.risk('hosting'), await version(q, FIXTURE.risk('hosting')), 'open', '2027-03-25', TODAY, TODAY]);
       await actAs(q, U.layla.id);
-      expect(await q('select app.apply_proposal($1, null) as outcome', [FIXTURE.proposal])).toEqual([{ outcome: 'stale' }]);
+      expect(await q("select app.apply_proposal($1, null, '2027-03-10') as outcome", [FIXTURE.proposal])).toEqual([{ outcome: 'stale' }]);
       expect(await q('select review_on::text from register_entry where id = $1', [FIXTURE.risk('hosting')])).toEqual([{ review_on: '2027-03-25' }]);
       expect(await q('select state, decided_by from register_proposal where id = $1', [FIXTURE.proposal])).toEqual([{ state: 'stale', decided_by: U.layla.id }]);
+    });
+  });
+
+  it('a proposed change of status closes the entry on the project’s today, as the owner’s status does, and one that reopens it clears the date', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const propose = async (changes: unknown) => {
+        const v = await version(q, FIXTURE.dependencyHosting);
+        return (
+          await q(
+            `insert into register_proposal (id, org_id, project_id, subject_table, subject_id, read_version, action, changes, origin, created_by)
+             values (app.uuidv7(), $1, $2, 'register_entry', $3, $4, 'change', $5, 'code', $6) returning id`,
+            [DEMO.org, DEMO.project, FIXTURE.dependencyHosting, v, JSON.stringify(changes), U.layla.id],
+          )
+        )[0]!.id as string;
+      };
+      const entry = () => q('select status, closed_on::text from register_entry where id = $1', [FIXTURE.dependencyHosting]);
+      // Deputy's "dependency met": closed on the project's today.
+      const met = await propose({ status: 'met' });
+      expect(await q('select app.apply_proposal($1, null, $2) as outcome', [met, TODAY])).toEqual([{ outcome: 'applied' }]);
+      expect(await entry()).toEqual([{ status: 'met', closed_on: TODAY }]);
+      // Waiting again: open, with no closing date, rather than refused by the entry's own rule.
+      const reopen = await propose({ status: 'open' });
+      expect(await q('select app.apply_proposal($1, null, $2) as outcome', [reopen, '2027-03-12'])).toEqual([{ outcome: 'applied' }]);
+      expect(await entry()).toEqual([{ status: 'open', closed_on: null }]);
+      // The project's date is needed to apply it.
+      const again = await propose({ status: 'dropped' });
+      await expect(q('select app.apply_proposal($1, null, null)', [again])).rejects.toThrow(/project date is required/);
     });
   });
 
@@ -618,27 +705,27 @@ describe('proposed changes: app.apply_proposal', () => {
         named_person_ids: [P.layla],
         fields: { restsOn: null, whoCanConfirm: P.layla, confirmBy: '2027-01-10' },
       });
-      expect(await q('select app.apply_proposal($1, null) as outcome', [entry])).toEqual([{ outcome: 'applied' }]);
+      expect(await q("select app.apply_proposal($1, null, '2027-03-10') as outcome", [entry])).toEqual([{ outcome: 'applied' }]);
       expect(await q('select status, closed_on::text, named_person_ids, fields from register_entry where id = $1', [FIXTURE.assumption('sponsor')])).toEqual([
         { status: 'confirmed', closed_on: TODAY, named_person_ids: [P.layla], fields: { restsOn: null, whoCanConfirm: P.layla, confirmBy: '2027-01-10' } },
       ]);
       const stakeholder = await propose('stakeholder', FIXTURE.stakeholder('khalid'), 'change', { interest: 'high' });
-      expect(await q('select app.apply_proposal($1, null) as outcome', [stakeholder])).toEqual([{ outcome: 'applied' }]);
+      expect(await q("select app.apply_proposal($1, null, '2027-03-10') as outcome", [stakeholder])).toEqual([{ outcome: 'applied' }]);
       expect(await q('select influence, interest from stakeholder where id = $1', [FIXTURE.stakeholder('khalid')])).toEqual([{ influence: 'medium', interest: 'high' }]);
       const message = await propose('communication_item', FIXTURE.message('steering'), 'change', { channel: 'Meeting at Qamar' });
-      expect(await q('select app.apply_proposal($1, null) as outcome', [message])).toEqual([{ outcome: 'applied' }]);
+      expect(await q("select app.apply_proposal($1, null, '2027-03-10') as outcome", [message])).toEqual([{ outcome: 'applied' }]);
       expect(await q('select channel from communication_item where id = $1', [FIXTURE.message('steering')])).toEqual([{ channel: 'Meeting at Qamar' }]);
       const check = await propose('quality_check', FIXTURE.checkDesign, 'change', { status: 'passed', checked_on: TODAY });
-      expect(await q('select app.apply_proposal($1, null) as outcome', [check])).toEqual([{ outcome: 'applied' }]);
+      expect(await q("select app.apply_proposal($1, null, '2027-03-10') as outcome", [check])).toEqual([{ outcome: 'applied' }]);
       expect(await q('select status, checked_by from quality_check where id = $1', [FIXTURE.checkDesign])).toEqual([{ status: 'passed', checked_by: U.layla.id }]);
       const letter = (await q("select id from raci_assignment where activity is not null and letter = 'I'"))[0]!.id as string;
       const raci = await propose('raci_assignment', letter, 'change', { letter: 'C' });
-      expect(await q('select app.apply_proposal($1, null) as outcome', [raci])).toEqual([{ outcome: 'applied' }]);
+      expect(await q("select app.apply_proposal($1, null, '2027-03-10') as outcome", [raci])).toEqual([{ outcome: 'applied' }]);
       expect(await q('select letter from raci_assignment where id = $1', [letter])).toEqual([{ letter: 'C' }]);
 
       const remove = await propose('register_entry', FIXTURE.risk('integration'), 'set_aside', null);
-      await expect(q('select app.apply_proposal($1, null)', [remove])).rejects.toThrow(/with a reason/);
-      expect(await q("select app.apply_proposal($1, 'The plan’s draft removed this row.') as outcome", [remove])).toEqual([{ outcome: 'applied' }]);
+      await expect(q("select app.apply_proposal($1, null, '2027-03-10')", [remove])).rejects.toThrow(/with a reason/);
+      expect(await q("select app.apply_proposal($1, 'The plan’s draft removed this row.', '2027-03-10') as outcome", [remove])).toEqual([{ outcome: 'applied' }]);
       expect(await q('select state, set_aside_by, set_aside_reason from register_entry where id = $1', [FIXTURE.risk('integration')])).toEqual([
         { state: 'set_aside', set_aside_by: U.layla.id, set_aside_reason: 'The plan’s draft removed this row.' },
       ]);
