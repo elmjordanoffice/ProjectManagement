@@ -96,7 +96,7 @@ describe('what waits for the manager’s decision', () => {
     const contract = { datesToSet: 1, draftDocuments: 1, unanswered: 1, unansweredTask: 'task-m2' };
     const data = { commitments: [{ kept: false, confidence: 'will_miss' }] } as unknown as CommitmentsData;
     const rows = [
-      ...decisionRows(en, 'en', { counts: { proposed: 1, findingsOpen: 1, questionsOpen: 1 }, plans: plans(plan('scope', { status: 'succeeded', open: 1, stale: false }), plan('charter', null), plan('risks', { status: 'succeeded', open: 0, stale: false })), data, promptCount: 1, pm: true, contract }),
+      ...decisionRows(en, 'en', { counts: { proposed: 1, findingsOpen: 1, questionsOpen: 1 }, plans: plans(plan('scope', { status: 'succeeded', open: 1, stale: false }), plan('charter', null), plan('risks', { status: 'succeeded', open: 0, stale: false })), data, promptCount: 1, pm: true, contract, money: { requestsToCheck: 1, toDecide: 1, toLookBack: 1 } }),
     ];
     expect(new Set(rows.map((r) => r.kind))).toEqual(new Set(DECISION_KINDS));
     expect(rows.map((r) => [r.key, decisionAction(en, r.kind)])).toEqual([
@@ -109,11 +109,30 @@ describe('what waits for the manager’s decision', () => {
       ['dates', 'Set the dates'],
       ['documents', 'Review and approve'],
       ['unanswered', 'Open the milestone'],
+      ['requests', 'Check the requests'],
+      ['decide', 'Open the decisions'],
+      ['lookBack', 'Look back'],
       ['willMiss', 'See the commitments'],
       ['people', 'See who'],
     ]);
     // Every button the messages hold belongs to a kind, in both languages.
     expect(Object.keys(en.todayScreen.cardActions).sort()).toEqual([...DECISION_KINDS].sort());
     for (const kind of DECISION_KINDS) expect(decisionAction(ar, kind)).toBe(ar.todayScreen.cardActions[kind]);
+  });
+
+  it('counts client requests to check and decisions to look back on for both managers, and decisions to make for the project manager alone', () => {
+    const money = { requestsToCheck: 2, toDecide: 3, toLookBack: 1 };
+    const pm = decisionRows(en, 'en', { counts: null, plans: undefined, data: undefined, promptCount: 0, pm: true, money });
+    expect(pm.map((r) => [r.key, r.label, r.href])).toEqual([
+      ['requests', '2 client requests to check', '/plan/scope?view=changes'],
+      ['decide', '3 decisions to make', '/run/decisions'],
+      ['lookBack', '1 decision to look back on', '/run/decisions?view=lookback'],
+    ]);
+    expect(decisionRows(en, 'en', { counts: null, plans: undefined, data: undefined, promptCount: 0, pm: false, money }).map((r) => r.key)).toEqual(['requests', 'lookBack']);
+    expect(decisionRows(ar, 'ar', { counts: null, plans: undefined, data: undefined, promptCount: 0, pm: true, money: { requestsToCheck: 11, toDecide: 2, toLookBack: 1 } }).map((r) => r.label)).toEqual([
+      '11 طلبًا من العميل بانتظار التحقق',
+      'قراران بانتظار البتّ',
+      'قرار واحد للمراجعة',
+    ]);
   });
 });

@@ -3,8 +3,27 @@
  * checks as Deputy's real answers, or the journeys would test a path no real answer takes.
  */
 import { describe, expect, it } from 'vitest';
-import { checkProgress, checkTopic, ProgressOutput, renderEvidence, renderTopicInput, TopicOutput, type AiRequest, type TopicInput, type TopicItem } from '@almodeer/ai';
+import {
+  checkOptions,
+  checkProgress,
+  checkRequestReading,
+  checkTopic,
+  DecisionOptionsOutput,
+  optionsInstruction,
+  ProgressOutput,
+  renderDocuments,
+  renderEvidence,
+  renderOptionsInput,
+  renderTopicInput,
+  requestInstruction,
+  RequestCheckOutput,
+  TopicOutput,
+  type AiRequest,
+  type TopicInput,
+  type TopicItem,
+} from '@almodeer/ai';
 import { DEMO_DAILY } from '../../e2e/fixtures/demo-daily';
+import { DEMO_DECISIONS } from '../../e2e/fixtures/demo-decisions';
 
 const request = (documents: string, instruction: string) => ({ documents, instruction }) as AiRequest<unknown>;
 
@@ -40,6 +59,54 @@ describe('the end-to-end answers for daily use', () => {
         const out = TopicOutput.parse(DEMO_DAILY.brief_topic(request(rendered.text, `Write "why" and "opening" in ${language}.`)));
         expect(checkTopic(out, rendered.items).ok, `${input.meeting.with} in ${language}`).toBe(true);
       }
+    }
+  });
+});
+
+describe('the end-to-end answers for decisions', () => {
+  const passages = [
+    { id: 'p11', clauseRef: '1.1', text: '"Portal" means the web and mobile patient portal described in Annex A.' },
+    { id: 'p21', clauseRef: '2.1', text: 'The Supplier shall design, build, test and deploy the Portal, including appointment booking, test results, prescription renewal requests and secure messaging with care teams.' },
+    { id: 'p22', clauseRef: '2.2', text: "The Supplier shall integrate the Portal with the Client's hospital information system through the interfaces listed in Annex A." },
+    { id: 'p23', clauseRef: '2.3', text: 'The Supplier shall train up to forty (40) Client staff as trainers before Go-live.' },
+    { id: 'p24', clauseRef: '2.4', text: 'Anything not described in this clause or in Annex A is outside the scope of this Agreement and may be added only through clause 10.' },
+    { id: 'p101', clauseRef: '10.1', text: 'Either party may request a change in writing. The Supplier shall assess its effect on scope, schedule and fees within ten (10) working days.' },
+    { id: 'p102', clauseRef: '10.2', text: 'No change is binding until both parties have signed a change order.' },
+  ];
+  const rendered = renderDocuments([{ id: 'doc', title: 'Agreement', kind: 'contract', language: 'en', passages: passages.map((p) => ({ ...p, heading: null, pageStart: 1 })) }]);
+
+  it('read the demo’s three requests as Deputy would, each passing the checks, in both languages', () => {
+    const readings: Record<string, string> = {
+      'Please train 60 of our staff as trainers before go-live.': 'change',
+      'Connect the portal to our pharmacy stock system so patients can see if a medicine is available.': 'unclear',
+      'Patients should be able to request prescription renewals from the app.': 'in_scope',
+    };
+    for (const [asked, reading] of Object.entries(readings)) {
+      for (const language of ['en', 'ar'] as const) {
+        const input = { request: asked, scope: [] };
+        const raw = RequestCheckOutput.parse(DEMO_DECISIONS.check_request({ documents: rendered.text, instruction: requestInstruction(input, language) } as AiRequest<unknown>));
+        const checked = checkRequestReading(raw, input, rendered);
+        expect(checked.ok && checked.value.reading, `${reading} in ${language}`).toBe(reading);
+        expect(checked.ok && checked.value.dropped, `${reading} in ${language}`).toBe(0);
+      }
+    }
+  });
+
+  it('list three options for the hosting decision and the question about written approval, none recommended', () => {
+    const input = {
+      question: 'Which company hosts the production environment?',
+      context: null,
+      refs: [
+        { ref: 'G1', text: 'Open issue: No date for approving the hosting company' },
+        { ref: 'T1', text: 'Production environment ready: planned 2027-03-21 to 2027-05-01, deadline 2027-05-13, 0% done' },
+      ],
+      existing: [],
+    };
+    for (const language of ['en', 'ar'] as const) {
+      const raw = DecisionOptionsOutput.parse(DEMO_DECISIONS.decision_options({ documents: renderOptionsInput(input), instruction: optionsInstruction(language) } as AiRequest<unknown>));
+      const checked = checkOptions(raw, input);
+      expect(checked.ok && checked.value.options.length, language).toBe(3);
+      expect(checked.ok && checked.value.questions.length, language).toBe(1);
     }
   });
 });

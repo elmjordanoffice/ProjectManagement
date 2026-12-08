@@ -1,4 +1,5 @@
 import type { Plural } from '../format';
+import { moneyEn } from './moneyEn';
 
 const plural = (p: Plural): Plural => p;
 
@@ -305,6 +306,9 @@ export const en = {
       dates: 'Set the dates',
       documents: 'Review and approve',
       unanswered: 'Open the milestone',
+      requests: 'Check the requests',
+      decide: 'Open the decisions',
+      lookBack: 'Look back',
       willMiss: 'See the commitments',
       people: 'See who',
     },
@@ -2542,6 +2546,9 @@ export const en = {
       draft_kickoff: 'Drafted the kickoff material',
       draft_progress: 'Drafted a progress update',
       brief_topic: 'Picked the topic of a meeting brief',
+      check_request: 'Checked a client request',
+      decision_options: 'Listed options for a decision',
+      draft_registers: 'Drafted the registers',
     },
     keptDropped: 'Kept {kept}, dropped {dropped}',
     askedBy: 'Asked by {name}',
@@ -2992,6 +2999,7 @@ export const en = {
       tileNoState: '{title}, {kind}',
     },
   },
+  money: moneyEn,
 };
 
 export type Messages = typeof en;

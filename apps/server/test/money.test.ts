@@ -1,0 +1,376 @@
+/**
+ * The budget, the decision log and the change log on the server (docs/spaces-and-registers.md
+ * sections 6.5, 6.6, 6.10, 9, 10, 14 and 16; docs/living-plans.md sections 8 and 10; migrations 0021
+ * and 0022): the budget's figures computed from the Schedule's progress, the finance import with its
+ * preview, its rows left out and its undo; decisions with options from code, the managers and Deputy,
+ * decided by the project manager alone with a reason, and how they turned out; client requests from
+ * receipt to a signed change request, with the change log's status read from the decision and the
+ * document; the files each exports; and who may do each. Deputy answers from the HAND-WRITTEN
+ * end-to-end fixtures (apps/e2e/fixtures), never a model.
+ */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DEMO } from '@almodeer/db';
+import { readXlsx } from '@almodeer/documents';
+import { budgetSentence, changeSentence, decisionSentence } from '../src/money/exports';
+import { decisionCounts } from '@almodeer/domain';
+import { ORG_HEADER } from '../src/app';
+import { DESIGN_REVIEW } from '../../../packages/db/seed/registers';
+import { planId } from '../../../packages/db/seed/plan';
+import { baseEnv, code } from './helpers';
+import { confirmJ1Rules, P, readAndConfirm, startLiving, stopLiving, TODAY, type Living, type Who } from './living-setup';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const FINANCE = new Uint8Array(readFileSync(path.join(here, '../../e2e/fixtures/finance-costs.xlsx')));
+const refused = (e: unknown) => code(e) === 'FORBIDDEN' || code(e) === 'NOT_FOUND';
+const PEOPLE = DEMO.people;
+let l: Living;
+let cookies: Record<string, string>;
+
+async function upload(who: Who, bytes: Uint8Array) {
+  const form = new FormData();
+  form.append('file', new Blob([new Uint8Array(bytes)]), 'finance-costs.xlsx');
+  const res = await l.built.app.fetch(
+    new Request(`http://localhost:8787/api/projects/${P}/budget/import`, {
+      method: 'POST',
+      body: form,
+      headers: { cookie: cookies[who]!, [ORG_HEADER]: DEMO.org, origin: baseEnv.APP_ORIGIN },
+    }),
+  );
+  return { status: res.status, body: (await res.json()) as { error?: string; file: { key: string; sha256: string; name: string }; headings: string[]; mapping: Record<string, number> } };
+}
+
+const download = (url: string) => l.built.app.fetch(new Request(`http://localhost:8787${url}`));
+
+beforeAll(async () => {
+  l = await startLiving();
+  cookies = {};
+  for (const who of ['layla', 'hana', 'yousef', 'omar', 'salma'] as const) {
+    const res = await l.built.app.fetch(
+      new Request('http://localhost:8787/api/auth/dev/sign-in', { method: 'POST', headers: { 'content-type': 'application/json', origin: baseEnv.APP_ORIGIN }, body: JSON.stringify({ email: DEMO.users[who].email }) }),
+    );
+    cookies[who] = res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+  }
+  await readAndConfirm(l);
+  await confirmJ1Rules(l);
+}, 180_000);
+
+afterAll(async () => {
+  await stopLiving(l);
+});
+
+describe('the budget', () => {
+  it('reads "SAR 406,500.00 spent of SAR 3,600,000.00, for work worth SAR 374,400.00 by the budget." on the seed, by the Schedule’s progress', async () => {
+    const page = await l.api('layla').budget.page.query({ projectId: P });
+    expect([page.plannedMinor, page.spentMinor, page.earnedMinor, page.overLines]).toEqual(['360000000', '40650000', '37440000', 0]);
+    expect(page.lines.map((x) => [x.name, x.percent, x.earnedMinor])).toEqual([
+      ['Start-up', 100, '12000000'],
+      ['Design', 53, '25440000'],
+      ['Build and integrate', 0, '0'],
+      ['Hosting (Bayan Hosting)', 0, '0'],
+      ['Testing', 0, '0'],
+      ['Training and go-live', 0, '0'],
+      ['Warranty and handover', 0, '0'],
+    ]);
+    expect(budgetSentence('en', page).replace(/ /g, ' ')).toBe('SAR 406,500.00 spent of SAR 3,600,000.00, for work worth SAR 374,400.00 by the budget.');
+    expect(budgetSentence('ar', page)).toBe('أُنفق 406,500.00 ريال من أصل 3,600,000.00 ريال، مقابل عمل قيمته 374,400.00 ريال وفق الميزانية.');
+    expect(page.costs.every((c) => c.typedBy === 'Hana Aziz')).toBe(true);
+  });
+
+  it('imports finance’s file: the Travel row matches no line and is left out, spent becomes SAR 470,500.00, and undoing it returns SAR 406,500.00', async () => {
+    const read = await upload('hana', FINANCE);
+    expect(read.status).toBe(200);
+    expect(read.body.headings).toEqual(['Date', 'Cost line', 'Description', 'Amount (SAR)']);
+    expect(read.body.mapping).toEqual({ date: 0, line: 1, description: 2, amount: 3 });
+    const input = { projectId: P, file: read.body.file, mapping: read.body.mapping };
+    const preview = await l.api('hana').budget.importPreview.query(input);
+    expect(preview.rows.map((r) => [r.lineName, r.amountMinor, r.lineId !== null])).toEqual([
+      ['Build and integrate', '6400000', true],
+      ['Travel', '320000', false],
+    ]);
+    expect(preview.alreadyImported).toBeNull();
+    // A row that matches no line must be given one or left out first.
+    await expect(l.api('hana').budget.importApply.mutate({ ...input, choices: {} })).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+    const applied = await l.api('hana').budget.importApply.mutate({ ...input, choices: { '1': 'leave' } });
+    expect([applied.rowsRead, applied.rowsKept]).toEqual([2, 1]);
+    const after = await l.api('layla').budget.page.query({ projectId: P });
+    expect([after.spentMinor, after.earnedMinor]).toEqual(['47050000', '37440000']);
+    expect(budgetSentence('en', after).replace(/ /g, ' ')).toContain('SAR 470,500.00 spent');
+    expect(after.imports).toMatchObject([{ fileName: 'finance-costs.xlsx', rowsRead: 2, rowsKept: 1, importedBy: 'Hana Aziz', totalMinor: '6400000' }]);
+    const imported = after.costs.find((c) => c.source === 'import')!;
+    expect(imported).toMatchObject({ description: 'Developer tools and licences', incurredOn: '2027-03-07', typedBy: null, importName: 'finance-costs.xlsx' });
+    // An imported cost goes only with its import.
+    await expect(l.api('hana').budget.removeCost.mutate({ id: imported.id, version: imported.version })).rejects.toSatisfy((e) => code(e) === 'CONFLICT');
+    expect((await l.api('hana').budget.importPreview.query(input)).alreadyImported).toMatchObject({ by: 'Hana Aziz' });
+    await l.api('hana').budget.undoImport.mutate({ id: applied.id });
+    const undone = await l.api('layla').budget.page.query({ projectId: P });
+    expect([undone.spentMinor, undone.imports.length, undone.costs.length]).toEqual(['40650000', 0, 3]);
+  });
+
+  it('is refused to everyone but the managers: the sponsor, a team member, the client’s representative and the owner without a project role', async () => {
+    for (const who of ['omar', 'yousef', 'salma', 'faris'] as const) {
+      await expect(l.api(who).budget.page.query({ projectId: P })).rejects.toSatisfy(refused);
+      await expect(l.api(who).budget.exportLink.mutate({ projectId: P, format: 'xlsx', language: 'en' })).rejects.toSatisfy(refused);
+    }
+    for (const who of ['omar', 'yousef', 'salma'] as const) expect((await upload(who, FINANCE)).status).toBe(403);
+    const read = await upload('hana', FINANCE);
+    await expect(l.api('omar').budget.importApply.mutate({ projectId: P, file: read.body.file, mapping: read.body.mapping, choices: { '1': 'leave' } })).rejects.toSatisfy(refused);
+  });
+
+  it('exports to Excel, Word and PDF in both languages, the Excel with money as numbers and the files that open', async () => {
+    for (const language of ['en', 'ar'] as const) {
+      const xlsx = await download((await l.api('layla').budget.exportLink.mutate({ projectId: P, format: 'xlsx', language })).url);
+      expect(xlsx.status).toBe(200);
+      expect(decodeURIComponent(xlsx.headers.get('content-disposition') ?? '')).toContain(language === 'en' ? 'QPP Budget 2027-03-10 EN.xlsx' : 'QPP الميزانية 2027-03-10 AR.xlsx');
+      const book = readXlsx(new Uint8Array(await xlsx.arrayBuffer()));
+      expect(book.ok).toBe(true);
+      if (!book.ok) return;
+      const lines = book.sheets[0]!.rows.map((r) => r.map((c) => c.value));
+      expect(lines[2]!.slice(3, 5)).toEqual([480000, 288000]);
+      for (const format of ['docx', 'pdf'] as const) {
+        const file = await download((await l.api('hana').budget.exportLink.mutate({ projectId: P, format, language })).url);
+        expect(file.status, `${format} ${language}`).toBe(200);
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        expect(String.fromCharCode(...bytes.slice(0, 4))).toBe(format === 'docx' ? 'PK\u0003\u0004' : '%PDF');
+      }
+    }
+  }, 120_000);
+});
+
+describe('decisions', () => {
+  it('the seeded decision is to look back on today: "No decision to make; 1 to look back on."; who reads it follows who is involved', async () => {
+    const log = await l.api('layla').decisions.list.query({ projectId: P });
+    expect(log.canDecide).toBe(true);
+    const review = log.decisions.find((d) => d.id === DESIGN_REVIEW.id)!;
+    expect(review).toMatchObject({ status: 'decided', toLookBack: true, chosen: { id: 'workshop', label: 'One review workshop with the client' }, decidedBy: 'Layla Haddad' });
+    expect(decisionSentence('en', decisionCounts(log.decisions, log.today), log.decisions.length)).toBe('No decision to make; 1 to look back on.');
+    expect(decisionSentence('ar', decisionCounts(log.decisions, log.today), log.decisions.length)).toBe('لا قرار بانتظار البتّ، وقرار واحد للمراجعة.');
+    expect((await l.api('yousef').decisions.list.query({ projectId: P })).decisions.map((d) => d.id)).toContain(DESIGN_REVIEW.id);
+    expect((await l.api('omar').decisions.list.query({ projectId: P })).decisions.map((d) => d.id)).not.toContain(DESIGN_REVIEW.id);
+    for (const who of ['salma', 'rami', 'faris'] as const) expect((await l.api(who).decisions.list.query({ projectId: P })).decisions).toEqual([]);
+  });
+
+  it('the co-manager records a decision and asks Deputy for options; only the project manager decides, with a reason, and the evidence is kept', async () => {
+    const created = await l.api('hana').decisions.create.mutate({
+      projectId: P,
+      question: 'Which company hosts the production environment?',
+      context: null,
+      decideBy: '2027-03-15',
+      taskId: planId('hosting'),
+      involved: [PEOPLE.yousef],
+      options: [],
+    });
+    await l.api('hana').decisions.askDeputy.mutate({ id: created.id, language: 'en' });
+    await l.built.worker.drain();
+    const page = await l.api('hana').decisions.get.query({ projectId: P, id: created.id });
+    expect(page.options.map((o) => [o.origin, o.label])).toEqual([
+      ['deputy', 'Wait for Qamar’s written approval of Bayan Hosting'],
+      ['deputy', 'Start the environment with Bayan Hosting now'],
+      ['deputy', 'Line up a second hosting company'],
+    ]);
+    expect(page.options.every((o) => (o.cites ?? []).length > 0)).toBe(true);
+    expect(page.deputy).toMatchObject({ questions: ['Has the Client already approved Bayan Hosting in writing?'], kept: 4, dropped: 0, handWritten: true });
+    expect(page.canDecide).toBe(false);
+    await l.api('hana').decisions.addOption.mutate({ id: created.id, version: page.decision.version, label: 'Host it in our own data centre', consequence: null });
+    const ready = await l.api('layla').decisions.get.query({ projectId: P, id: created.id });
+    expect(ready.canDecide).toBe(true);
+    const option = ready.options[1]!;
+    const decide = (who: Who, reason: string) =>
+      l.api(who).decisions.decide.mutate({ id: created.id, version: ready.decision.version, optionId: option.id, reason, agreedWith: [PEOPLE.yousef], lookBackOn: '2027-04-15', language: 'en' });
+    await expect(decide('hana', 'Keeps the date.')).rejects.toSatisfy(refused);
+    await expect(decide('layla', '   ')).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+    await decide('layla', 'The written approval is a formality for Qamar, and the deadline is close.');
+    const decided = await l.api('layla').decisions.get.query({ projectId: P, id: created.id });
+    expect(decided.decision).toMatchObject({ status: 'decided', chosen: { id: option.id }, decidedBy: 'Layla Haddad', decidedOn: TODAY, lookBackOn: '2027-04-15', agreed: [{ name: 'Yousef Karim' }] });
+    expect(decided.changed).toEqual([]);
+    expect(decided.task).toMatchObject({ name: 'Production environment ready', percent: 0 });
+    // Yousef, who is involved, reads it; Omar and the client's representative do not.
+    expect((await l.api('yousef').decisions.get.query({ projectId: P, id: created.id })).decision.question).toBe('Which company hosts the production environment?');
+    await expect(l.api('omar').decisions.get.query({ projectId: P, id: created.id })).rejects.toSatisfy(refused);
+    await expect(l.api('salma').decisions.get.query({ projectId: P, id: created.id })).rejects.toSatisfy(refused);
+  });
+
+  it('records how the seeded decision turned out: worse than expected drafts a lesson, which a manager confirms', async () => {
+    const before = await l.api('layla').decisions.get.query({ projectId: P, id: DESIGN_REVIEW.id });
+    await expect(l.api('yousef').decisions.recordOutcome.mutate({ id: DESIGN_REVIEW.id, version: before.decision.version, outcome: 'worse', note: null })).rejects.toSatisfy(refused);
+    const out = await l.api('hana').decisions.recordOutcome.mutate({
+      id: DESIGN_REVIEW.id,
+      version: before.decision.version,
+      outcome: 'worse',
+      note: 'The workshop ran over two days and comments kept arriving afterwards.',
+    });
+    expect(out.lessonId).not.toBeNull();
+    const after = await l.api('layla').decisions.get.query({ projectId: P, id: DESIGN_REVIEW.id });
+    expect(after.decision).toMatchObject({ outcome: 'worse', outcomeOn: TODAY, toLookBack: false });
+    expect(after.lesson).toMatchObject({ id: out.lessonId, state: 'draft', title: DESIGN_REVIEW.question });
+    // A draft counts nowhere until confirmed.
+    expect((await l.api('layla').registers.entries.query({ projectId: P, view: 'lessons' })).entries).toEqual([]);
+    await l.api('hana').registers.confirm.mutate({ table: 'register_entry', id: after.lesson!.id, version: after.lesson!.version });
+    const lessons = (await l.api('layla').registers.entries.query({ projectId: P, view: 'lessons' })).entries;
+    expect(lessons.map((e) => [e.label, e.raisedOn, (e.fields as { whatHappened: string }).whatHappened])).toEqual([['L1', TODAY, 'The workshop ran over two days and comments kept arriving afterwards.']]);
+  });
+
+  it('exports the decision log as each reader may read it, in both languages', async () => {
+    for (const [who, language] of [['layla', 'en'], ['yousef', 'ar']] as const) {
+      const xlsx = await download((await l.api(who).decisions.exportLink.mutate({ projectId: P, format: 'xlsx', language })).url);
+      const book = readXlsx(new Uint8Array(await xlsx.arrayBuffer()));
+      expect(book.ok).toBe(true);
+      if (!book.ok) return;
+      const questions = book.sheets[0]!.rows.slice(1).map((r) => r[0]!.value);
+      expect(questions).toContain(DESIGN_REVIEW.question);
+      if (who === 'yousef') expect(questions.every((q) => typeof q === 'string')).toBe(true);
+    }
+    await expect(l.api('salma').decisions.exportLink.mutate({ projectId: P, format: 'pdf', language: 'en' })).rejects.toSatisfy(refused);
+  });
+});
+
+describe('client requests and change requests', () => {
+  let training: string;
+
+  it('the co-manager records the training request: assess by 24 March 2027 by clause 10.1; Deputy reads it as a change, quoting 2.3 and 2.4', async () => {
+    const recorded = await l.api('hana').changes.record.mutate({
+      projectId: P,
+      request: 'Please train 60 of our staff as trainers before go-live.',
+      receivedOn: TODAY,
+      fromPersonId: PEOPLE.salma,
+      origin: 'client',
+      language: 'en',
+    });
+    training = recorded.id;
+    expect([recorded.number, recorded.assessBy]).toEqual([1, '2027-03-24']);
+    await l.built.worker.drain();
+    const page = await l.api('hana').changes.get.query({ projectId: P, id: training });
+    expect(page.request).toMatchObject({ label: 'CR1', status: 'assessing', assessBy: '2027-03-24', assessRule: { clause: '10.1' }, from: { name: 'Salma Rahman' } });
+    expect(page.reading).toMatchObject({ reading: 'change', handWritten: true, dropped: 0 });
+    expect(page.reading!.relied.map((q) => q.clauseRef)).toEqual(['2.3', '2.4']);
+    expect(page.reading!.procedure.map((q) => q.clauseRef)).toEqual(['10.1', '10.2']);
+    expect(page.decisions[0]!.options.map((o) => [o.id, o.coded])).toEqual([
+      ['in_scope', true],
+      ['change', true],
+      ['ask_client', true],
+    ]);
+    expect(page.scope.length).toBeGreaterThan(0);
+    expect(page.canDecide).toBe(false);
+  });
+
+  it('the project manager treats it as a change: its change request is composed, approved once its three effects are written, sent and signed', async () => {
+    const page = await l.api('layla').changes.get.query({ projectId: P, id: training });
+    const decision = page.decisions[0]!;
+    await expect(
+      l.api('hana').decisions.decide.mutate({ id: decision.id, version: decision.version, optionId: 'change', reason: 'x', agreedWith: [], lookBackOn: null, language: 'en' }),
+    ).rejects.toSatisfy(refused);
+    const decided = await l.api('layla').decisions.decide.mutate({
+      id: decision.id,
+      version: decision.version,
+      optionId: 'change',
+      reason: 'Clause 2.3 covers forty trainers; twenty more is added work.',
+      agreedWith: [],
+      lookBackOn: null,
+      language: 'en',
+    });
+    expect(decided.documentId).not.toBeNull();
+    let doc = (await l.api('hana').changes.get.query({ projectId: P, id: training })).document!;
+    expect(doc).toMatchObject({ status: 'draft', gaps: ['scope', 'dates', 'fee'], actions: { approve: false } });
+    expect(doc.change).toBe('Training 60 Client staff as trainers before go-live, in place of the forty (40) in clause 2.3.');
+    expect(doc.doc.sections.map((s) => s.heading)).toEqual(['The request', 'Why it is a change', 'The change', 'Effect on scope, dates and fee', 'How changes are agreed', 'Signature']);
+    await expect(l.api('layla').changes.approve.mutate({ id: doc.id, version: doc.version })).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+    await l.api('hana').changes.editDocument.mutate({
+      id: doc.id,
+      version: doc.version,
+      change: doc.change,
+      effects: { scope: 'Twenty more Client staff trained as trainers.', dates: 'None: the training fits before go-live.', fee: 'SAR 48,000.00' },
+    });
+    doc = (await l.api('layla').changes.get.query({ projectId: P, id: training })).document!;
+    await expect(l.api('hana').changes.approve.mutate({ id: doc.id, version: doc.version })).rejects.toSatisfy(refused);
+    const approved = await l.api('layla').changes.approve.mutate({ id: doc.id, version: doc.version });
+    for (const format of ['docx', 'pdf'] as const) {
+      const file = await download((await l.api('layla').changes.documentLink.mutate({ id: doc.id, format, language: 'ar' })).url);
+      expect(file.status).toBe(200);
+    }
+    const copied = (await l.api('layla').changes.documentText.mutate({ id: doc.id, language: 'en' })).text;
+    // The project manager's own copy carries the quotes, isolated so each keeps its own direction.
+    expect(copied).toContain('Clause 2.3: “\u2068train up to forty (40) Client staff as trainers before Go-live\u2069”');
+    expect(copied).toContain('Fee: SAR 48,000.00');
+    const sent = await l.api('layla').changes.markSent.mutate({ id: doc.id, version: approved.version, sentOn: TODAY, share: [] });
+    expect((await l.api('layla').changes.list.query({ projectId: P })).log.find((x) => x.id === training)!.status).toBe('sent');
+    await l.api('layla').changes.outcome.mutate({ id: doc.id, version: sent.version, outcome: 'signed', on: TODAY });
+    // Salma, of the party it is addressed to, reads it under Sent with each quote as its clause number only.
+    const shared = (await l.api('salma').outgoing.list.query({ projectId: P, view: 'sent' })).find((x) => x.id === doc.id)!;
+    expect(shared).toMatchObject({ kind: 'change_request', amount: null });
+    const view = await l.api('salma').outgoing.get.query({ projectId: P, id: doc.id });
+    const text = JSON.stringify(view.doc);
+    expect(text).toContain('Clause 2.3');
+    expect(text).not.toContain('train up to forty');
+  });
+
+  it('the pharmacy request waits for the client and is decided again; the renewals request is in scope; the log reads "3 client requests: 1 in scope, 1 waiting for the client, 1 change signed."', async () => {
+    const pharmacy = await l.api('hana').changes.record.mutate({
+      projectId: P,
+      request: 'Connect the portal to our pharmacy stock system so patients can see if a medicine is available.',
+      receivedOn: TODAY,
+      fromPersonId: PEOPLE.salma,
+      origin: 'client',
+      language: 'en',
+    });
+    const renewals = await l.api('hana').changes.record.mutate({
+      projectId: P,
+      request: 'Patients should be able to request prescription renewals from the app.',
+      receivedOn: TODAY,
+      fromPersonId: null,
+      origin: 'client',
+      language: 'en',
+    });
+    await l.built.worker.drain();
+    const decideAs = async (id: string, option: string, reason: string) => {
+      const page = await l.api('layla').changes.get.query({ projectId: P, id });
+      const d = page.decisions.at(-1)!;
+      await l.api('layla').decisions.decide.mutate({ id: d.id, version: d.version, optionId: option, reason, agreedWith: [], lookBackOn: null, language: 'en' });
+      return page;
+    };
+    const pharmacyPage = await decideAs(pharmacy.id, 'ask_client', 'Annex A, which lists the interfaces, is missing.');
+    expect(pharmacyPage.reading).toMatchObject({ reading: 'unclear' });
+    expect((await decideAs(renewals.id, 'in_scope', 'Clause 2.1 includes prescription renewal requests.')).reading).toMatchObject({ reading: 'in_scope' });
+    const log = await l.api('layla').changes.list.query({ projectId: P });
+    expect(log.log.map((x) => [x.label, x.status])).toEqual([
+      ['CR1', 'signed'],
+      ['CR2', 'waiting'],
+      ['CR3', 'in_scope'],
+    ]);
+    expect(changeSentence('en', log.log.map((x) => x.status))).toBe('3 client requests: 1 in scope, 1 waiting for the client, 1 change signed.');
+    expect(changeSentence('ar', log.log.map((x) => x.status))).toBe('3 طلبات من العميل، منها طلب واحد ضمن النطاق، وطلب واحد بانتظار ردّ العميل، وتغيير واحد موقّع.');
+    // The client answered: deciding again opens a new decision that replaces the first, and the request is being assessed again.
+    const again = await l.api('hana').changes.decideAgain.mutate({ id: pharmacy.id, language: 'en' });
+    const reopened = await l.api('layla').changes.get.query({ projectId: P, id: pharmacy.id });
+    expect(reopened.request.status).toBe('assessing');
+    expect(reopened.decisions.map((d) => [d.status, d.replacesId])).toEqual([
+      ['decided', null],
+      ['open', reopened.decisions[0]!.id],
+    ]);
+    expect(reopened.currentDecisionId).toBe(again.decisionId);
+    // A request decision is never deleted, and its page is the request's.
+    await expect(l.api('layla').decisions.remove.mutate({ id: again.decisionId, version: 1 })).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+  });
+
+  it('the change log is the managers’ alone, and exports with its visual', async () => {
+    for (const who of ['yousef', 'omar', 'salma', 'faris'] as const) {
+      await expect(l.api(who).changes.list.query({ projectId: P })).rejects.toSatisfy(refused);
+      await expect(l.api(who).changes.get.query({ projectId: P, id: training })).rejects.toSatisfy(refused);
+      await expect(
+        l.api(who).changes.record.mutate({ projectId: P, request: 'More reports.', receivedOn: TODAY, fromPersonId: null, origin: 'client', language: 'en' }),
+      ).rejects.toSatisfy(refused);
+    }
+    // A request decision is never read by a team member or the sponsor, even one named in it.
+    expect((await l.api('yousef').decisions.list.query({ projectId: P })).decisions.every((d) => d.kind !== 'request')).toBe(true);
+    const xlsx = await download((await l.api('hana').changes.exportLink.mutate({ projectId: P, format: 'xlsx', language: 'en' })).url);
+    const book = readXlsx(new Uint8Array(await xlsx.arrayBuffer()));
+    expect(book.ok && book.sheets[0]!.rows.slice(1).map((r) => [r[0]!.value, r[6]!.value])).toEqual([
+      ['CR1', 'Change signed'],
+      ['CR2', 'Being assessed'],
+      ['CR3', 'In scope'],
+    ]);
+    const pdf = await download((await l.api('hana').changes.exportLink.mutate({ projectId: P, format: 'pdf', language: 'ar' })).url);
+    expect(pdf.status).toBe(200);
+  }, 60_000);
+});

@@ -9,6 +9,7 @@ import { log } from './logger';
 import { MAX_ATTEMPTS, backoff, failRun, markParseFailed, runParse, runReading, type ClaimedJob, type JobOutcome } from './pipeline';
 import { failPlanRun, runPlanJob } from './plans/jobs';
 import { failDailyJob, runDailyJob } from './commitments/jobs';
+import { failDecisionJob, runDecisionJob } from './decisions/jobs';
 
 /**
  * How long a job stays with a worker that has stopped renewing its lease. A running job renews its
@@ -59,6 +60,9 @@ export class Worker {
       case 'draft_progress':
       case 'brief_topic':
         return runDailyJob(this.db, this.ai(), job, this.today);
+      case 'check_request':
+      case 'decision_options':
+        return runDecisionJob(this.db, this.ai(), job, this.today);
       default:
         log('warn', 'job.unknown_kind', { kind: job.kind, job: job.id });
         return { outcome: 'failed', error: UNKNOWN_KIND };
@@ -79,6 +83,9 @@ export class Worker {
       case 'draft_progress':
       case 'brief_topic':
         return failDailyJob(this.db, job, 'internal');
+      case 'check_request':
+      case 'decision_options':
+        return failDecisionJob(this.db, job, 'internal');
     }
   }
 

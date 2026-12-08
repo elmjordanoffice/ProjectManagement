@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+import {
+  changeParts,
+  changeRequestGaps,
+  changesSince,
+  changeStatus,
+  codeOptionIds,
+  decisionCounts,
+  decisionMarks,
+  inDecisionFilter,
+  latestOf,
+  outcomeDraftsLesson,
+  type LoggedDecision,
+} from './decisions';
+
+const TODAY = '2027-03-10';
+const d = (over: Partial<LoggedDecision> & { id: string }): LoggedDecision => ({ status: 'open', decideBy: null, lookBackOn: null, outcome: null, ...over });
+
+describe('the change log', () => {
+  it('reads a request status from its decision and its document, never stored', () => {
+    expect(changeStatus(null, null)).toBe('assessing');
+    expect(changeStatus({ status: 'open', chosenOption: null }, null)).toBe('assessing');
+    expect(changeStatus({ status: 'decided', chosenOption: 'in_scope' }, null)).toBe('in_scope');
+    expect(changeStatus({ status: 'decided', chosenOption: 'ask_client' }, null)).toBe('waiting');
+    expect(changeStatus({ status: 'decided', chosenOption: 'change' }, null)).toBe('drafted');
+    expect(changeStatus({ status: 'decided', chosenOption: 'change' }, { status: 'approved', outcome: null })).toBe('drafted');
+    expect(changeStatus({ status: 'decided', chosenOption: 'change' }, { status: 'sent', outcome: null })).toBe('sent');
+    expect(changeStatus({ status: 'decided', chosenOption: 'change' }, { status: 'sent', outcome: 'signed' })).toBe('signed');
+    expect(changeStatus({ status: 'decided', chosenOption: 'change' }, { status: 'sent', outcome: 'withdrawn' })).toBe('withdrawn');
+  });
+
+  it('counts the parts above zero in the order of the sentence: after journey R6, 1 in scope, 1 waiting for the client, 1 change signed', () => {
+    expect(changeParts(['signed', 'waiting', 'in_scope'])).toEqual([
+      { status: 'in_scope', count: 1 },
+      { status: 'waiting', count: 1 },
+      { status: 'signed', count: 1 },
+    ]);
+  });
+
+  it('follows a request decided again to the decision that replaced the first', () => {
+    expect(latestOf([{ id: 'a', replacesId: null }, { id: 'b', replacesId: 'a' }])?.id).toBe('b');
+    expect(latestOf([])).toBeNull();
+  });
+
+  it('a change request needs the change and its effect on scope, dates and fee before approval', () => {
+    expect(changeRequestGaps({ change: 'Train 60.', effects: { scope: ' ', dates: 'None', fee: '' } })).toEqual(['scope', 'fee']);
+    expect(changeRequestGaps({ change: 'Train 60.', effects: { scope: 'Twenty more trainers.', dates: 'None.', fee: 'SAR 40,000.00' } })).toEqual([]);
+  });
+
+  it('gives a request its three options and a slip its three, and a general decision none', () => {
+    expect(codeOptionIds('request')).toEqual(['in_scope', 'change', 'ask_client']);
+    expect(codeOptionIds('slip')).toEqual(['move_date', 'change_plan', 'accept_slip']);
+    expect(codeOptionIds('general')).toEqual([]);
+  });
+});
+
+describe('the decision log', () => {
+  const LOG = [
+    d({ id: 'review', status: 'decided', lookBackOn: '2027-03-10' }),
+    d({ id: 'hosting', decideBy: '2027-03-08' }),
+    d({ id: 'rhythms', decideBy: '2027-03-15' }),
+    d({ id: 'done', status: 'decided', lookBackOn: '2027-03-01', outcome: 'worse' }),
+    d({ id: 'later', status: 'decided', lookBackOn: '2027-04-01' }),
+  ];
+
+  it('counts decisions to make, those past their date, and those to look back on; on the demo, none to make and 1 to look back on', () => {
+    expect(decisionCounts(LOG, TODAY)).toEqual({ open: 2, late: 1, lookBack: 1 });
+    expect(decisionCounts([LOG[0]!], TODAY)).toEqual({ open: 0, late: 0, lookBack: 1 });
+  });
+
+  it('filters the log', () => {
+    expect(LOG.filter((x) => inDecisionFilter(x, 'open', TODAY)).map((x) => x.id)).toEqual(['hosting', 'rhythms']);
+    expect(LOG.filter((x) => inDecisionFilter(x, 'lookback', TODAY)).map((x) => x.id)).toEqual(['review']);
+    expect(LOG.filter((x) => inDecisionFilter(x, 'decided', TODAY)).map((x) => x.id)).toEqual(['review', 'done', 'later']);
+  });
+
+  it('puts open decisions on the date line at their decide-by date, late when passed, and decided ones at their look-back date', () => {
+    expect(decisionMarks(LOG, TODAY)).toEqual([
+      { id: 'done', on: '2027-03-01', kind: 'lookBack', decided: true, late: false },
+      { id: 'hosting', on: '2027-03-08', kind: 'decideBy', decided: false, late: true },
+      { id: 'review', on: '2027-03-10', kind: 'lookBack', decided: true, late: false },
+      { id: 'rhythms', on: '2027-03-15', kind: 'decideBy', decided: false, late: false },
+      { id: 'later', on: '2027-04-01', kind: 'lookBack', decided: true, late: false },
+    ]);
+  });
+
+  it('says what changed since the decision: a fact corrected, a contract date moved, a task finish moved or gone', () => {
+    const hash = (c: string) => c.repeat(64);
+    const changes = changesSince(
+      {
+        facts: [{ id: '11111111-1111-4111-8111-111111111111', key: 'k', hash: hash('a'), label: 'Clause 7.1' }],
+        dueDates: [{ ruleId: '22222222-2222-4222-8222-222222222222', on: '2027-03-24' }],
+        tasks: [
+          { id: '33333333-3333-4333-8333-333333333333', start: '2027-02-24', finish: '2027-03-09', deadline: null },
+          { id: '44444444-4444-4444-8444-444444444444', start: null, finish: null, deadline: null },
+        ],
+      },
+      {
+        facts: [{ id: '11111111-1111-4111-8111-111111111111', key: 'k', hash: hash('b') }],
+        dueDates: new Map([['22222222-2222-4222-8222-222222222222', '2027-03-24']]),
+        tasks: new Map([['33333333-3333-4333-8333-333333333333', { start: '2027-02-24', finish: '2027-03-16', deadline: null }]]),
+      },
+    );
+    expect(changes).toEqual([
+      { kind: 'fact', label: 'Clause 7.1', state: 'changed' },
+      { kind: 'task', taskId: '33333333-3333-4333-8333-333333333333', field: 'finish', from: '2027-03-09', to: '2027-03-16' },
+      { kind: 'taskGone', taskId: '44444444-4444-4444-8444-444444444444' },
+    ]);
+  });
+
+  it('an outcome of worse, better or mixed drafts a lesson; as expected does not', () => {
+    expect(['as_expected', 'better', 'worse', 'mixed'].map((o) => outcomeDraftsLesson(o as 'worse'))).toEqual([false, true, true, true]);
+  });
+});

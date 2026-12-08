@@ -11,7 +11,22 @@ import { joinList } from '../plan/format';
 import type { CommitmentsData } from './data';
 
 /** What a row counts, which decides its one button (todayScreen.cardActions). */
-export const DECISION_KINDS = ['facts', 'issues', 'questions', 'secondOpinion', 'review', 'approve', 'dates', 'documents', 'unanswered', 'willMiss', 'people'] as const;
+export const DECISION_KINDS = [
+  'facts',
+  'issues',
+  'questions',
+  'secondOpinion',
+  'review',
+  'approve',
+  'dates',
+  'documents',
+  'unanswered',
+  'requests',
+  'decide',
+  'lookBack',
+  'willMiss',
+  'people',
+] as const;
 export type DecisionKind = (typeof DECISION_KINDS)[number];
 
 export interface DecisionRow {
@@ -37,6 +52,16 @@ export interface ContractCounts {
   unanswered: number;
   /** The first such delivery's milestone, which the row opens. */
   unansweredTask: string | null;
+}
+
+/**
+ * Client requests and decisions waiting (docs/spaces-and-registers.md section 4): requests still being
+ * assessed, decisions to make (the project manager's to decide) and decisions to look back on.
+ */
+export interface MoneyCounts {
+  requestsToCheck: number;
+  toDecide: number;
+  toLookBack: number;
 }
 
 interface ReadingCounts {
@@ -67,6 +92,12 @@ export function decisionAction(m: Messages, kind: DecisionKind): string {
       return a.documents;
     case 'unanswered':
       return a.unanswered;
+    case 'requests':
+      return a.requests;
+    case 'decide':
+      return a.decide;
+    case 'lookBack':
+      return a.lookBack;
     case 'willMiss':
       return a.willMiss;
     case 'people':
@@ -89,9 +120,11 @@ export function decisionRows(
     promptCount: number;
     pm: boolean;
     contract?: ContractCounts;
+    /** Client requests and decisions, for the managers. */
+    money?: MoneyCounts;
   },
 ): DecisionRow[] {
-  const { counts, data, promptCount, pm, contract } = sources;
+  const { counts, data, promptCount, pm, contract, money } = sources;
   const planList = sources.plans?.visible ? sources.plans : null;
   const drafts = (planList?.plans ?? []).filter((p) => p.current?.status === 'draft');
   // Drafts never reviewed, or changed since, while nothing is being drafted or reviewed (UX-50).
@@ -136,6 +169,12 @@ export function decisionRows(
         task: contract.unansweredTask ?? undefined,
       });
     }
+  }
+  // Client requests and decisions (step 3b): the managers check requests and look back; the project manager alone decides.
+  if (money) {
+    add({ key: 'requests', kind: 'requests', count: money.requestsToCheck, label: pluralise(locale, m.money.today.requests, money.requestsToCheck), href: '/plan/scope?view=changes' });
+    if (pm) add({ key: 'decide', kind: 'decide', count: money.toDecide, label: pluralise(locale, m.money.today.decide, money.toDecide), href: '/run/decisions' });
+    add({ key: 'lookBack', kind: 'lookBack', count: money.toLookBack, label: pluralise(locale, m.money.today.lookBack, money.toLookBack), href: '/run/decisions?view=lookback' });
   }
   add({ key: 'willMiss', kind: 'willMiss', count: willMiss, label: pluralise(locale, m.today.willMiss, willMiss), hint: m.today.willMissHint, href: '/run/commitments?view=list&filter=risk' });
   // Private to the project manager, and opened on the Overview itself, where the prompts are.

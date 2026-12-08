@@ -245,6 +245,12 @@ function BlockView({ block: b, lang }: { block: Block; lang: Locale }) {
           ))}
         </View>
       );
+    case 'visual':
+      return (
+        <Text variant="footnote" tone="muted" lang={lang} autoDirection style={start}>
+          {b.alt}
+        </Text>
+      );
     case 'signatures':
       return (
         <View style={{ flexDirection: t.layout === 'phone' ? 'column' : 'row', gap: space[5] }}>

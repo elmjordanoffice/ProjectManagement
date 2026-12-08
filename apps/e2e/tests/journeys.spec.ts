@@ -310,10 +310,21 @@ type Who = 'layla' | 'hana' | 'yousef' | 'omar' | 'salma' | 'rami' | 'faris';
  * Contract; Stakeholders, Budget and Decisions and lessons after Team and roles; Decisions in Run).
  */
 const SPACES: Record<Who, Partial<Record<SpaceName, string[]>>> = {
-  layla: { Today: [], Plan: ['Schedule', 'Contract', 'Team and roles', 'Charter and plans', 'Documents'], Run: ['Tasks', 'Commitments'], Report: ['Stages'] },
-  hana: { Today: [], Plan: ['Schedule', 'Contract', 'Team and roles', 'Charter and plans', 'Documents'], Run: ['Tasks', 'Commitments'], Report: ['Stages'] },
-  // The contract's dates and About the contract are the managers' (step 3a).
-  yousef: { Today: [], Plan: ['Schedule', 'Team and roles', 'Charter and plans', 'Documents'], Run: ['Tasks', 'Commitments'], Report: ['Stages'] },
+  layla: {
+    Today: [],
+    Plan: ['Schedule', 'Contract', 'Scope and quality', 'Team and roles', 'Budget', 'Decisions and lessons', 'Charter and plans', 'Documents'],
+    Run: ['Tasks', 'Commitments', 'Decisions'],
+    Report: ['Stages'],
+  },
+  hana: {
+    Today: [],
+    Plan: ['Schedule', 'Contract', 'Scope and quality', 'Team and roles', 'Budget', 'Decisions and lessons', 'Charter and plans', 'Documents'],
+    Run: ['Tasks', 'Commitments', 'Decisions'],
+    Report: ['Stages'],
+  },
+  // The contract's dates and About the contract, the change log and the budget are the managers' (steps 3a and 3b). The
+  // decision pages are offered while a decision involves them: the seeded one does (docs/living-plans.md section 15).
+  yousef: { Today: [], Plan: ['Schedule', 'Team and roles', 'Decisions and lessons', 'Charter and plans', 'Documents'], Run: ['Tasks', 'Commitments', 'Decisions'], Report: ['Stages'] },
   // The sponsor is assigned no work, so their Run holds Commitments alone.
   omar: { Today: [], Plan: ['Schedule', 'Team and roles', 'Charter and plans', 'Documents'], Run: ['Commitments'], Report: ['Stages'] },
   salma: { Today: [], Plan: ['Team and roles', 'Documents'], Run: ['Commitments'], Report: ['Stages'] },

@@ -34,6 +34,9 @@ function hrefFor(subject: DeputyAction['subject']): Href | null {
       return '/plan/plans/kickoff';
     case 'meeting_brief':
       return `/today/brief/${subject.id}`;
+    // Options for a decision, or the reading of a client request, open the decision; a request's decision links on to its request.
+    case 'decision':
+      return `/plan/decisions/${subject.id}`;
     default:
       return null;
   }

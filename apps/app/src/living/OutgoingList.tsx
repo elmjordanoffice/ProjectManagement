@@ -19,19 +19,28 @@ const STATUS_TONE = { draft: 'grey', approved: 'amber', sent: 'ink', cancelled: 
 
 function rowLine(t: ReturnType<typeof useTheme>, r: OutgoingRow): string {
   const o = t.m.outgoing;
-  // The title is the manager's to edit; the number is the one the document itself carries.
-  const parts = [interpolate(t.m.outgoingDoc.paymentRequest, { number: formatNumber(t.locale, r.sequence) }), formatMoneyMinor(t.locale, r.amount.minor, r.amount.digits, r.amount.currency)];
-  if (r.outcome === 'paid' && r.outcomeOn) parts.push(interpolate(o.paidOn, { date: fullDay(t.locale, r.outcomeOn) }));
+  // The title is the manager's to edit; the number is the one the document itself carries. A change
+  // request has no amount: its fee is in the words of its effects.
+  const parts = r.amount
+    ? [interpolate(t.m.outgoingDoc.paymentRequest, { number: formatNumber(t.locale, r.sequence) }), formatMoneyMinor(t.locale, r.amount.minor, r.amount.digits, r.amount.currency)]
+    : [];
+  if (r.kind === 'change_request' && r.outcome && r.outcome !== 'paid' && r.outcomeOn) parts.push(interpolate(t.m.money.changeDoc.outcomes[r.outcome], { date: fullDay(t.locale, r.outcomeOn) }));
+  else if (r.outcome === 'paid' && r.outcomeOn) parts.push(interpolate(o.paidOn, { date: fullDay(t.locale, r.outcomeOn) }));
   else if (r.dueOn) parts.push(interpolate(r.dueNonWorking ? o.dueByNonWorking : o.dueBy, { date: fullDay(t.locale, r.dueOn) }));
   else if (r.sentOn) parts.push(interpolate(o.sentOn, { date: fullDay(t.locale, r.sentOn) }));
   return parts.join(' · ');
+}
+
+/** Where a document opens: a change request on its request's page, for the managers; any other document on its own page. */
+function hrefOf(r: OutgoingRow): string {
+  return r.changeRequestId ? `/plan/scope/changes/${r.changeRequestId}` : `/plan/documents/outgoing/${r.id}`;
 }
 
 /** Its status as a stone and word: paid, or where it stands, or an approval the document has outgrown. */
 function rowStatus(t: ReturnType<typeof useTheme>, r: OutgoingRow): { tone: 'green' | 'amber' | 'red' | 'grey' | 'ink'; label: string } {
   const o = t.m.outgoing;
   const stale = (r.status === 'approved' || r.status === 'sent') && !r.approvalMatches;
-  return stale ? { tone: 'amber', label: o.staleApproval } : { tone: STATUS_TONE[r.status], label: r.outcome === 'paid' ? o.paidStatus : o.statuses[r.status] };
+  return stale ? { tone: 'amber', label: o.staleApproval } : { tone: STATUS_TONE[r.status], label: r.outcome === 'paid' ? o.paidStatus : r.outcome ? t.m.money.changes.documentStatuses[r.outcome] : o.statuses[r.status] };
 }
 
 /** A row of a phone's grouped list: the document, its number, amount and date, and its status. */
@@ -45,7 +54,7 @@ function PhoneRow({ r }: { r: OutgoingRow }) {
       subtitle={rowLine(t, r)}
       trailing={<Status tone={status.tone} label={status.label} />}
       description={status.label}
-      href={`/plan/documents/outgoing/${r.id}`}
+      href={hrefOf(r)}
     />
   );
 }
@@ -59,7 +68,7 @@ function Row({ r }: { r: OutgoingRow }) {
         leading={<Icon icon={FileTextIcon} size={20} color={t.c.inkMuted} />}
         title={r.title}
         subtitle={rowLine(t, r)}
-        href={`/plan/documents/outgoing/${r.id}`}
+        href={hrefOf(r)}
         trailing={
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
             <Status tone={status.tone} label={status.label} />

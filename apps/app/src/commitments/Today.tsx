@@ -30,6 +30,7 @@ import { useCalendar, usePlan } from '../plan/data';
 import { DateField, weekStartOf } from '../plan/DatePicker';
 import { ComingUp } from '../living/ComingUp';
 import { useContractDecisions } from '../living/data';
+import { useMoneyCounts } from '../money/counts';
 import { briefTitle } from './briefWords';
 import { CommitmentRow } from './CommitmentsScreen';
 import { useCommitments, type BriefListItem, type CommitmentsData, type PeoplePrompt } from './data';
@@ -105,9 +106,10 @@ export function useDecisionRows(prompts: PeoplePromptsState) {
   const reading = useReadingState();
   const plans = usePlanList();
   const contract = useContractDecisions(prompts.pm);
+  const money = useMoneyCounts();
   const commitmentsFailed = commitments.isError && !commitments.data;
   // A source that is not asked for (dates and deliveries for a manager only) never counts as failed.
-  const failedSources = [reading, plans, ...contract.queries].filter((q) => q.isError && !q.data);
+  const failedSources = [reading, plans, ...contract.queries, ...money.queries].filter((q) => q.isError && !q.data);
   const rows = decisionRows(t.m, t.locale, {
     counts: reading.data?.counts,
     plans: plans.data,
@@ -115,10 +117,11 @@ export function useDecisionRows(prompts: PeoplePromptsState) {
     promptCount: prompts.list.length,
     pm: prompts.pm,
     contract: contract.counts,
+    money: money.counts,
   });
   return {
     rows,
-    loading: commitments.isLoading || prompts.loading || reading.isLoading || plans.isLoading || contract.loading,
+    loading: commitments.isLoading || prompts.loading || reading.isLoading || plans.isLoading || contract.loading || money.loading,
     failed: commitmentsFailed || prompts.failed || failedSources.length > 0,
     retry: () => {
       if (commitmentsFailed) void commitments.refetch();

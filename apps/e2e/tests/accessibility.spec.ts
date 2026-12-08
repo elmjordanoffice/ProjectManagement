@@ -705,3 +705,96 @@ for (const locale of ['en', 'ar'] as const) {
     });
   }
 }
+
+/**
+ * The budget, the decision log and the change log (step 3b), in each language and appearance: the
+ * pages, the finance import with a row that matches no line, a client request with its change
+ * request, the seeded decision looked back on, and an open decision with the Decide sheet open. The
+ * money journeys (money.spec.ts) run before these and leave three requests; on their own, these
+ * record the one request they open.
+ */
+const MONEY_SCREENS: { path: string; title: (m: typeof en) => string }[] = [
+  { path: '/plan/budget', title: (m) => m.money.budget.title },
+  { path: '/plan/budget?view=costs', title: (m) => m.money.budget.title },
+  { path: '/plan/scope', title: (m) => m.money.nav.scope },
+  { path: '/plan/decisions', title: (m) => m.money.nav.decisionLog },
+  { path: '/run/decisions', title: (m) => m.money.decisions.runTitle },
+  { path: '/run/decisions?view=lookback', title: (m) => m.money.decisions.runTitle },
+];
+const FINANCE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../fixtures/finance-costs.xlsx');
+/** An open decision with two options of the manager's own, for the Decide sheet; recorded once. */
+const OPEN_DECISION = { question: 'Where are the trainer sessions held?', options: ['At the Client’s training centre', 'At the Supplier’s office'] };
+
+for (const locale of ['en', 'ar'] as const) {
+  for (const appearance of ['light', 'dark'] as const) {
+    test.describe(`${locale}, ${appearance}, the budget, decisions and changes`, () => {
+      test.beforeEach(async ({ page }) => presetLook(page, locale, appearance));
+      const m = MESSAGES[locale];
+
+      for (const s of MONEY_SCREENS) {
+        test(s.path, async ({ page }) => {
+          await signInAs(page, USERS.layla.email, s.path);
+          await expect(heading(page, s.title(m))).toBeVisible();
+          await check(page);
+        });
+      }
+
+      test('the finance import, with a row that matches no line', async ({ page }) => {
+        await signInAs(page, USERS.layla.email, '/plan/budget?view=costs');
+        await page.getByRole('button', { name: m.money.budget.importCosts, exact: true }).click();
+        const sheet = page.getByRole('dialog', { name: m.money.budget.importTitle });
+        const chooser = page.waitForEvent('filechooser');
+        await sheet.getByRole('button', { name: m.money.budget.chooseFile, exact: true }).click();
+        await (await chooser).setFiles(FINANCE);
+        await expect(sheet.getByRole('radiogroup', { name: m.money.budget.giveLine })).toBeVisible();
+        await check(page);
+      });
+
+      test('a client request and its change request', async ({ page }) => {
+        await signInAs(page, USERS.layla.email, null);
+        type Log = { log: { id: string; label: string; status: string }[] };
+        let log = await trpc<Log>(page.request, 'changes.list', { projectId: DEMO.project }, 'query');
+        if (log.log.length === 0) {
+          await trpc(page.request, 'changes.record', { projectId: DEMO.project, request: 'Please train 60 of our staff as trainers before go-live.', receivedOn: '2027-03-10', fromPersonId: null, origin: 'client', language: 'en' }, 'mutation');
+          log = await trpc<Log>(page.request, 'changes.list', { projectId: DEMO.project }, 'query');
+        }
+        const shown = log.log.find((r) => r.status === 'signed') ?? log.log[0]!;
+        await page.goto(`/plan/scope/changes/${shown.id}`);
+        await expect(heading(page, shown.label)).toBeVisible();
+        await check(page);
+      });
+
+      test('the seeded decision, decided, with how it turned out', async ({ page }) => {
+        await signInAs(page, USERS.layla.email, null);
+        const log = await trpc<{ decisions: { id: string; question: string }[] }>(page.request, 'decisions.list', { projectId: DEMO.project }, 'query');
+        const seeded = log.decisions.find((d) => d.question === "How do we run the client's design review?")!;
+        await page.goto(`/plan/decisions/${seeded.id}`);
+        await expect(heading(page, seeded.question)).toBeVisible();
+        await expect(page.getByText(m.money.decisions.chosen, { exact: true }).first()).toBeVisible();
+        await check(page);
+      });
+
+      test('an open decision, with the Decide sheet open', async ({ page }) => {
+        await signInAs(page, USERS.layla.email, null);
+        const log = await trpc<{ decisions: { id: string; question: string }[] }>(page.request, 'decisions.list', { projectId: DEMO.project }, 'query');
+        const id =
+          log.decisions.find((d) => d.question === OPEN_DECISION.question)?.id ??
+          (
+            await trpc<{ id: string }>(
+              page.request,
+              'decisions.create',
+              { projectId: DEMO.project, question: OPEN_DECISION.question, context: null, decideBy: null, taskId: null, involved: [], options: OPEN_DECISION.options.map((label) => ({ label, consequence: null })) },
+              'mutation',
+            )
+          ).id;
+        await page.goto(`/run/decisions/${id}`);
+        await expect(heading(page, OPEN_DECISION.question)).toBeVisible();
+        await check(page);
+        await page.getByRole('button', { name: m.money.decisions.decide, exact: true }).click();
+        const sheet = page.getByRole('dialog', { name: interpolate(m.money.decisions.decideTitle, { question: OPEN_DECISION.question }) });
+        await expect(sheet.getByRole('radiogroup', { name: m.money.decisions.choose })).toBeVisible();
+        await check(page);
+      });
+    });
+  }
+}

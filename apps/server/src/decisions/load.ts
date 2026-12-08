@@ -1,0 +1,201 @@
+/**
+ * The decision log as each reader may read it (docs/living-plans.md section 10; docs/spaces-and-
+ * registers.md sections 6.6 and 10; migration 0021): the managers read every decision; a team member
+ * or the sponsor reads those that involve them, never one on a client request. Row-level security
+ * decides; nothing here widens it. What happened since and what has changed since the decision are
+ * composed by code when read, never stored.
+ */
+import {
+  ALL_DATES,
+  CODE_OPTION_IDS,
+  changesSince,
+  DecisionEvidenceSchema,
+  DecisionOptionsSchema,
+  DeputyReadingSchema,
+  occurrences,
+  pastDecideBy,
+  toLookBackOn,
+  type DecisionChange,
+  type DecisionEvidence,
+  type DecisionKind,
+  type DecisionOption,
+  type DecisionOutcome,
+  type DecisionStatus,
+  type DeputyReading,
+  type PersonRef,
+} from '@almodeer/domain';
+import { sql, type Tx } from '@almodeer/db';
+import { TRPCError } from '@trpc/server';
+import { computePlan, readPlan } from '../plan/snapshot';
+import { currentFacts, loadDue } from '../living/load';
+import { personRef } from '../registers/load';
+
+export type DecisionRow = {
+  id: string;
+  project_id: string;
+  kind: DecisionKind;
+  question: string;
+  context: string | null;
+  change_request_id: string | null;
+  task_id: string | null;
+  issue_id: string | null;
+  finding_id: string | null;
+  replaces_id: string | null;
+  involved_person_ids: string[];
+  agreed_with_person_ids: string[];
+  decide_by: string | null;
+  options: unknown;
+  deputy_reading: unknown;
+  raised_on: string;
+  status: DecisionStatus;
+  chosen_option: string | null;
+  reason: string | null;
+  evidence: unknown;
+  decided_by_name: string | null;
+  decided_on: string | null;
+  new_due_on: string | null;
+  look_back_on: string | null;
+  outcome: DecisionOutcome | null;
+  outcome_note: string | null;
+  outcome_on: string | null;
+  outcome_by_name: string | null;
+  version: number;
+};
+
+/** The decisions the reader may read, oldest first; or one of them. */
+export async function readDecisions(tx: Tx, projectId: string, id?: string): Promise<DecisionRow[]> {
+  return (
+    await tx.execute<DecisionRow>(
+      sql`select d.id, d.project_id, d.kind, d.question, d.context, d.change_request_id, d.task_id, d.issue_id, d.finding_id, d.replaces_id,
+                 d.involved_person_ids::text[], d.agreed_with_person_ids::text[], d.decide_by::text, d.options, d.deputy_reading, d.raised_on::text,
+                 d.status, d.chosen_option, d.reason, d.evidence, ub.name as decided_by_name, d.decided_on::text, d.new_due_on::text, d.look_back_on::text,
+                 d.outcome, d.outcome_note, d.outcome_on::text, uo.name as outcome_by_name, d.version
+          from decision d left join app_user ub on ub.id = d.decided_by left join app_user uo on uo.id = d.outcome_by
+          where d.project_id = ${projectId} ${id ? sql`and d.id = ${id}` : sql``}
+          order by d.raised_on, d.created_at, d.id`,
+    )
+  ).rows;
+}
+
+export async function mustReadDecision(tx: Tx, id: string): Promise<DecisionRow> {
+  const project = (await tx.execute<{ project_id: string }>(sql`select project_id from decision where id = ${id}`)).rows[0];
+  const row = project ? (await readDecisions(tx, project.project_id, id))[0] : undefined;
+  if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+  return row;
+}
+
+export function optionsOf(row: Pick<DecisionRow, 'options'>): DecisionOption[] {
+  const parsed = DecisionOptionsSchema.safeParse(row.options);
+  return parsed.success ? parsed.data : [];
+}
+
+export function readingOf(row: Pick<DecisionRow, 'deputy_reading'>): DeputyReading | null {
+  const parsed = DeputyReadingSchema.safeParse(row.deputy_reading);
+  return parsed.success ? parsed.data : null;
+}
+
+export function evidenceOf(row: Pick<DecisionRow, 'evidence'>): DecisionEvidence | null {
+  const parsed = DecisionEvidenceSchema.safeParse(row.evidence);
+  return parsed.success ? parsed.data : null;
+}
+
+/** One option as the app shows it: code's options are worded in the reader's language by their id. */
+export interface OptionView extends DecisionOption {
+  coded: boolean;
+}
+
+export interface DecisionListItem {
+  id: string;
+  kind: DecisionKind;
+  question: string;
+  raisedOn: string;
+  decideBy: string | null;
+  status: DecisionStatus;
+  chosen: OptionView | null;
+  reason: string | null;
+  decidedOn: string | null;
+  decidedBy: string | null;
+  lookBackOn: string | null;
+  outcome: DecisionOutcome | null;
+  outcomeNote: string | null;
+  involved: PersonRef[];
+  agreed: PersonRef[];
+  replacesId: string | null;
+  /** A request decision's request, whose page holds it (the managers only read these). */
+  changeRequestId: string | null;
+  taskId: string | null;
+  taskName: string | null;
+  options: number;
+  late: boolean;
+  toLookBack: boolean;
+}
+
+export const optionView = (o: DecisionOption): OptionView => ({ ...o, coded: o.origin === 'code' && CODE_OPTION_IDS.includes(o.id) });
+
+export function listItem(row: DecisionRow, people: Map<string, PersonRef>, tasks: Map<string, string>, today: string): DecisionListItem {
+  const options = optionsOf(row);
+  const chosen = options.find((o) => o.id === row.chosen_option);
+  const decision = { status: row.status, decideBy: row.decide_by, lookBackOn: row.look_back_on, outcome: row.outcome };
+  return {
+    id: row.id,
+    kind: row.kind,
+    question: row.question,
+    raisedOn: row.raised_on,
+    decideBy: row.decide_by,
+    status: row.status,
+    chosen: chosen ? optionView(chosen) : null,
+    reason: row.reason,
+    decidedOn: row.decided_on,
+    decidedBy: row.decided_by_name,
+    lookBackOn: row.look_back_on,
+    outcome: row.outcome,
+    outcomeNote: row.outcome_note,
+    involved: row.involved_person_ids.map((id) => personRef(people, id)).filter((p): p is PersonRef => p !== null),
+    agreed: row.agreed_with_person_ids.map((id) => personRef(people, id)).filter((p): p is PersonRef => p !== null),
+    replacesId: row.replaces_id,
+    changeRequestId: row.change_request_id,
+    taskId: row.task_id,
+    taskName: row.task_id ? (tasks.get(row.task_id) ?? null) : null,
+    options: options.length,
+    late: pastDecideBy(decision, today),
+    toLookBack: toLookBackOn(decision, today),
+  };
+}
+
+/** The Schedule's tasks the reader may read, with their dates as the Schedule computes them today. */
+export async function scheduleNow(tx: Tx, projectId: string, userId: string, today: string) {
+  const plan = await readPlan(tx, projectId, userId);
+  if (!plan) return new Map<string, { name: string; start: string | null; finish: string | null; deadline: string | null; percent: number; status: string }>();
+  const { snapshot } = computePlan(plan, today);
+  return new Map(snapshot.tasks.map((t) => [t.id, { name: t.name, start: t.start, finish: t.finish, deadline: t.deadline, percent: t.percentComplete, status: t.status }]));
+}
+
+/** The date each contract rule a decision rests on gives today: its first date, as the calendar computes it. */
+export async function ruleDatesNow(tx: Tx, projectId: string, userId: string, pinned: string | undefined, ruleIds: readonly string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (ruleIds.length === 0) return out;
+  const due = await loadDue(tx, projectId, userId, pinned);
+  for (const rule of due.rules.filter((r) => ruleIds.includes(r.id))) {
+    const first = occurrences(rule, due.ctx, ALL_DATES).find((o) => o.on !== null);
+    if (first?.on) out.set(rule.id, first.on);
+  }
+  return out;
+}
+
+/**
+ * What has changed since the project manager decided, for the managers: the facts the options cited,
+ * the contract dates and the task dates kept with the decision, compared with today. Each change is
+ * named, never judged.
+ */
+export async function changedSince(tx: Tx, row: DecisionRow, userId: string, today: string, pinned: string | undefined): Promise<DecisionChange[]> {
+  const kept = evidenceOf(row);
+  if (!kept) return [];
+  const tasks = await scheduleNow(tx, row.project_id, userId, today);
+  const dueDates = await ruleDatesNow(tx, row.project_id, userId, pinned, kept.dueDates.map((d) => d.ruleId));
+  // A request's assessment date is kept under its rule; it is the request's own date, not the rule's first.
+  if (row.kind === 'request' && row.change_request_id) {
+    const cr = (await tx.execute<{ assess_by: string | null; assess_rule_id: string | null }>(sql`select assess_by::text, assess_rule_id from change_request where id = ${row.change_request_id}`)).rows[0];
+    if (cr?.assess_rule_id && cr.assess_by) dueDates.set(cr.assess_rule_id, cr.assess_by);
+  }
+  return changesSince(kept, { facts: await currentFacts(tx, row.project_id), dueDates, tasks });
+}

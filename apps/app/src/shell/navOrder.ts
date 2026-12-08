@@ -7,7 +7,20 @@
  */
 import type { ProjectRole } from '@almodeer/domain';
 
-export type Section = 'today' | 'schedule' | 'contract' | 'team' | 'plans' | 'documents' | 'tasks' | 'commitments' | 'stages';
+export type Section =
+  | 'today'
+  | 'schedule'
+  | 'contract'
+  | 'scope'
+  | 'team'
+  | 'budget'
+  | 'decisionLog'
+  | 'plans'
+  | 'documents'
+  | 'tasks'
+  | 'commitments'
+  | 'decisions'
+  | 'stages';
 
 export type Space = 'today' | 'plan' | 'run' | 'report';
 
@@ -25,11 +38,15 @@ export const PAGE_HREF: Record<Section, string> = {
   today: '/today',
   schedule: '/plan/schedule',
   contract: '/plan/contract',
+  scope: '/plan/scope',
   team: '/plan/team',
+  budget: '/plan/budget',
+  decisionLog: '/plan/decisions',
   plans: '/plan/plans',
   documents: '/plan/documents',
   tasks: '/run/tasks',
   commitments: '/run/commitments',
+  decisions: '/run/decisions',
   stages: '/report/stages',
 };
 
@@ -41,8 +58,8 @@ export const PAGE_HREF: Record<Section, string> = {
  */
 const IN_SPACE: Record<Space, readonly Section[]> = {
   today: ['today'],
-  plan: ['schedule', 'contract', 'team', 'plans', 'documents'],
-  run: ['tasks', 'commitments'],
+  plan: ['schedule', 'contract', 'scope', 'team', 'budget', 'decisionLog', 'plans', 'documents'],
+  run: ['tasks', 'commitments', 'decisions'],
   report: ['stages'],
 };
 
@@ -56,11 +73,13 @@ export type NavRole = ProjectRole | 'none';
  */
 const ROLE_PAGES: Record<NavRole, readonly Section[]> = {
   // Contract holds the contract's dates and About the contract, which are the managers' to keep (step 3a).
-  manager: ['today', 'schedule', 'contract', 'team', 'plans', 'documents', 'tasks', 'commitments', 'stages'],
-  co_manager: ['today', 'schedule', 'contract', 'team', 'plans', 'documents', 'tasks', 'commitments', 'stages'],
-  team: ['today', 'schedule', 'team', 'plans', 'documents', 'tasks', 'commitments', 'stages'],
-  // The sponsor is assigned no work and cannot edit, so Tasks is not offered.
-  sponsor: ['today', 'schedule', 'team', 'plans', 'documents', 'commitments', 'stages'],
+  // Scope and quality's change log and the Budget are the managers' too (docs/spaces-and-registers.md section 16).
+  manager: ['today', 'schedule', 'contract', 'scope', 'team', 'budget', 'decisionLog', 'plans', 'documents', 'tasks', 'commitments', 'decisions', 'stages'],
+  co_manager: ['today', 'schedule', 'contract', 'scope', 'team', 'budget', 'decisionLog', 'plans', 'documents', 'tasks', 'commitments', 'decisions', 'stages'],
+  // A team member or the sponsor reads the decisions that involve them, so Decisions is offered while one does.
+  team: ['today', 'schedule', 'team', 'decisionLog', 'plans', 'documents', 'tasks', 'commitments', 'decisions', 'stages'],
+  // The sponsor is assigned no work and cannot edit, so Tasks is not offered; no Budget in step 3b.
+  sponsor: ['today', 'schedule', 'team', 'decisionLog', 'plans', 'documents', 'commitments', 'decisions', 'stages'],
   // Clients and vendors see neither the Schedule nor the plan set; Stages shows them the track only.
   client_rep: ['today', 'team', 'documents', 'commitments', 'stages'],
   vendor_rep: ['today', 'team', 'documents', 'commitments', 'stages'],
@@ -82,10 +101,20 @@ export interface NavFacts {
    * Documents is offered only then, because a page of locked cards or no cards is a dead end.
    */
   readsDocuments: boolean | null;
+  /**
+   * Whether the person reads at least one decision; null while the decisions load. A team member or
+   * the sponsor is offered Decisions only then (docs/spaces-and-registers.md section 3.3); the
+   * managers always are.
+   */
+  readsDecisions?: boolean | null;
 }
+
+/** The pages that hold the decisions, which a team member or the sponsor is offered only while one involves them. */
+const DECISION_PAGES: readonly Section[] = ['decisionLog', 'decisions'];
 
 function offered(section: Section, role: ProjectRole | null, facts: NavFacts): boolean {
   if (!ROLE_PAGES[role ?? 'none'].includes(section)) return false;
+  if (DECISION_PAGES.includes(section) && !(role && DOCUMENT_ROLES.includes(role))) return facts.readsDecisions === true;
   if (section !== 'documents' || (role && DOCUMENT_ROLES.includes(role))) return true;
   if (facts.readsDocuments === null) return DOCUMENTS_EXPECTED.includes(role ?? 'none');
   return facts.readsDocuments;
@@ -159,6 +188,9 @@ export type Parent = { kind: 'space'; space: Space; href: string } | { kind: 'pa
 /** Where an outgoing document sits among the Documents views: Outgoing for the managers, Sent for everyone else. */
 const OUTGOING_PREFIX = `${PAGE_HREF.documents}/outgoing/`;
 
+/** A client request's page sits in Scope and quality's Changes view. */
+const CHANGE_PREFIX = `${PAGE_HREF.scope}/changes/`;
+
 /**
  * The screen a phone screen was pushed from, as its back button names it, or null for a tab's own
  * screen. A space's page goes back to the space's home where the space has one; a page inside a page
@@ -174,6 +206,7 @@ export function phoneParent(pathname: string, spaces: SpaceNav[], manages = fals
   const space = spaceOf(section);
   if (space === 'today') return pathname === LANDING ? null : { kind: 'space', space, href: LANDING };
   if (pathname.startsWith(OUTGOING_PREFIX)) return { kind: 'page', section, href: `${PAGE_HREF.documents}?view=${manages ? 'outgoing' : 'sent'}` };
+  if (pathname.startsWith(CHANGE_PREFIX)) return { kind: 'page', section, href: `${PAGE_HREF.scope}?view=changes` };
   if (pathname !== PAGE_HREF[section]) return { kind: 'page', section, href: PAGE_HREF[section] };
   const holder = spaces.find((s) => s.key === space);
   return holder?.home ? { kind: 'space', space, href: holder.href } : null;

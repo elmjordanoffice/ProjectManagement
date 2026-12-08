@@ -13,6 +13,7 @@ import {
   Document,
   Footer,
   HeadingLevel,
+  ImageRun,
   Packer,
   PageNumber,
   PageOrientation,
@@ -35,7 +36,13 @@ export type ExportBlock =
   /** Label and value pairs, such as the amount and the clause it rests on. */
   | { type: 'fields'; rows: { label: string; value: string }[] }
   /** A space for each party to sign, under its heading. */
-  | { type: 'signatures'; parties: { heading: string; lines: string[] }[] };
+  | { type: 'signatures'; parties: { heading: string; lines: string[] }[] }
+  /**
+   * A visual drawn by packages/charts as SVG, the same drawing the app shows (docs/design-system.md
+   * section 14.6), with its text equivalent as alternative text. Word embeds the SVG with a PNG
+   * fallback made from it (`withPngs`); a visual without one is left out of the Word file.
+   */
+  | { type: 'visual'; svg: string; alt: string; width: number; height: number; png?: Uint8Array };
 
 export interface ExportDoc {
   language: Locale;
@@ -229,6 +236,26 @@ export async function renderDocx(doc: ExportDoc): Promise<Buffer> {
         case 'signatures':
           children.push(docxSignatures(block, base));
           break;
+        case 'visual':
+          if (block.png) {
+            children.push(
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: { after: 120 },
+                children: [
+                  new ImageRun({
+                    type: 'svg',
+                    data: Buffer.from(block.svg, 'utf8'),
+                    fallback: { type: 'png', data: block.png },
+                    transformation: { width: block.width, height: block.height },
+                    altText: { name: block.alt.slice(0, 200), description: block.alt, title: block.alt.slice(0, 200) },
+                  }),
+                ],
+              }),
+            );
+          }
+          children.push(para(block.alt, base, { color: MUTED, size: 18 }));
+          break;
       }
     }
   }
@@ -307,6 +334,8 @@ export function renderHtml(doc: ExportDoc): string {
               return `<table class="fields"><tbody>${b.rows
                 .map((r) => `<tr><th scope="row" dir="${dir(r.label)}">${escapeHtml(r.label)}</th><td dir="${dir(r.value)}">${escapeHtml(r.value)}</td></tr>`)
                 .join('')}</tbody></table>`;
+            case 'visual':
+              return `<figure class="visual">${b.svg}<figcaption dir="${dir(b.alt)}">${escapeHtml(b.alt)}</figcaption></figure>`;
             case 'signatures':
               return `<div class="signatures">${b.parties
                 .map(
@@ -349,6 +378,9 @@ table.fields th{width:35%;color:#${MUTED};font-weight:400}
 .party-heading{font-weight:600;margin-bottom:10pt}
 .line{border-bottom:1px solid #${INK};padding-bottom:14pt;margin-bottom:10pt;color:#${MUTED};font-size:9pt}
 footer{margin-top:18pt;color:#${MUTED};font-size:8.5pt}
+figure.visual{margin:6pt 0 10pt;break-inside:avoid}
+figure.visual svg{display:block;max-width:100%;height:auto}
+figure.visual figcaption{color:#${MUTED};font-size:8.5pt;margin-top:4pt;text-align:start}
 </style></head><body><h1 dir="${dir(doc.title)}">${escapeHtml(doc.title)}</h1>${doc.meta.map((line) => p(line, 'meta')).join('')}${doc.warning ? p(doc.warning, 'warning') : ''}${body}<footer dir="${base}">${escapeHtml(doc.footer)}</footer></body></html>`;
 }
 
@@ -415,9 +447,34 @@ export class PdfRenderer {
     }
   }
 
+  /** A PNG of an SVG drawing at twice the size it is placed at, for Word's fallback (docs/design-system.md section 14.6). */
+  async png(svg: string, width: number, height: number): Promise<Buffer> {
+    const browser = await this.connected();
+    const context = await browser.newContext({ javaScriptEnabled: false, offline: true, deviceScaleFactor: 2, viewport: { width: Math.ceil(width), height: Math.ceil(height) } });
+    try {
+      const page = await context.newPage();
+      await page.route('**/*', (route) => route.abort());
+      await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>${fonts()}html,body{margin:0;background:#fff}svg{display:block}</style></head><body>${svg}</body></html>`, { waitUntil: 'load' });
+      return await page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: Math.ceil(width), height: Math.ceil(height) } });
+    } finally {
+      await context.close();
+    }
+  }
+
   async stop(): Promise<void> {
     const browser = this.browser;
     this.browser = null;
     if (browser) await (await browser.catch(() => null))?.close();
   }
+}
+
+/** Fills each visual's PNG fallback, so Word embeds it beside its SVG. */
+export async function withPngs(doc: ExportDoc, pdf: PdfRenderer): Promise<ExportDoc> {
+  const sections = await Promise.all(
+    doc.sections.map(async (section) => ({
+      ...section,
+      blocks: await Promise.all(section.blocks.map(async (b) => (b.type === 'visual' && !b.png ? { ...b, png: new Uint8Array(await pdf.png(b.svg, b.width, b.height)) } : b))),
+    })),
+  );
+  return { ...doc, sections };
 }

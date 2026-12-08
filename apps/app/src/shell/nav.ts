@@ -3,6 +3,7 @@ import { usePathname } from 'expo-router';
 import { PLAN_KINDS, runsProject } from '@almodeer/domain';
 import { pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import { useDocuments } from '../screens/hooks';
+import { useDecisionLog } from '../money/data';
 import { useSession } from '../state/session';
 import type { IconComponent } from '../ui/Icon';
 import {
@@ -15,9 +16,13 @@ import {
   MapTrifoldIcon,
   PathIcon,
   PresentationChartIcon,
+  ScalesIcon,
   SignatureIcon,
+  SignpostIcon,
   SunHorizonIcon,
+  TargetIcon,
   UsersThreeIcon,
+  WalletIcon,
 } from '../ui/icons';
 import type { NavBadge } from './badges';
 import { PAGE_HREF, sectionFor, spaceHomeOf, spaceOf, spacesFor, type NavFacts, type Section, type Space } from './navOrder';
@@ -42,6 +47,9 @@ export const PAGES: Record<Section, PageItem> = {
   today: { key: 'today', href: PAGE_HREF.today, label: (m) => m.nav.overview, icon: SunHorizonIcon },
   schedule: { key: 'schedule', href: PAGE_HREF.schedule, label: (m) => m.nav.plan, icon: ChartBarHorizontalIcon, line: (m) => m.plan.tagline },
   contract: { key: 'contract', href: PAGE_HREF.contract, label: (m) => m.nav.contract, icon: SignatureIcon, line: (m) => m.nav.pageLines.contract },
+  scope: { key: 'scope', href: PAGE_HREF.scope, label: (m) => m.money.nav.scope, icon: TargetIcon, line: (m) => m.money.nav.lines.scope },
+  budget: { key: 'budget', href: PAGE_HREF.budget, label: (m) => m.money.nav.budget, icon: WalletIcon, line: (m) => m.money.nav.lines.budget },
+  decisionLog: { key: 'decisionLog', href: PAGE_HREF.decisionLog, label: (m) => m.money.nav.decisionLog, icon: ScalesIcon, line: (m) => m.money.nav.lines.decisionLog },
   team: { key: 'team', href: PAGE_HREF.team, label: (m) => m.nav.team, icon: UsersThreeIcon, line: (m) => m.team.intro },
   plans: {
     key: 'plans',
@@ -54,6 +62,7 @@ export const PAGES: Record<Section, PageItem> = {
   documents: { key: 'documents', href: PAGE_HREF.documents, label: (m) => m.nav.documents, icon: FilesIcon, line: (m) => m.documents.intro },
   tasks: { key: 'tasks', href: PAGE_HREF.tasks, label: (m) => m.nav.tasks, icon: CheckSquareOffsetIcon, line: (m) => m.nav.pageLines.tasks },
   commitments: { key: 'commitments', href: PAGE_HREF.commitments, label: (m) => m.nav.commitments, icon: HandshakeIcon, line: (m) => m.nav.pageLines.commitments },
+  decisions: { key: 'decisions', href: PAGE_HREF.decisions, label: (m) => m.money.nav.decisions, icon: SignpostIcon, line: (m) => m.money.nav.lines.decisions },
   stages: { key: 'stages', href: PAGE_HREF.stages, label: (m) => m.nav.stages, icon: PathIcon, line: (m) => m.stagesPage.intro },
 };
 
@@ -81,16 +90,18 @@ export interface SpaceItem {
 function useNavFacts(): NavFacts {
   const { projectRole } = useSession();
   const documents = useDocuments();
-  if (runsProject(projectRole)) return { readsDocuments: true };
-  return { readsDocuments: documents.data ? documents.data.some((d) => d.access === 'content') : null };
+  const decisions = useDecisionLog(projectRole === 'team' || projectRole === 'sponsor');
+  const readsDecisions = decisions.data ? decisions.data.decisions.length > 0 : null;
+  if (runsProject(projectRole)) return { readsDocuments: true, readsDecisions: true };
+  return { readsDocuments: documents.data ? documents.data.some((d) => d.access === 'content') : null, readsDecisions };
 }
 
 /** The person's navigation for the current project: their spaces with their sub-pages, and every page they are offered. */
 export function useNav(): { spaces: SpaceItem[]; pages: PageItem[] } {
   const { projectRole } = useSession();
-  const { readsDocuments } = useNavFacts();
+  const { readsDocuments, readsDecisions } = useNavFacts();
   return useMemo(() => {
-    const spaces = spacesFor(projectRole, { readsDocuments }).map((s) => ({
+    const spaces = spacesFor(projectRole, { readsDocuments, readsDecisions }).map((s) => ({
       key: s.key,
       ...SPACE_LOOK[s.key],
       href: s.href,
@@ -98,7 +109,7 @@ export function useNav(): { spaces: SpaceItem[]; pages: PageItem[] } {
       pages: s.pages.map((p) => PAGES[p]),
     }));
     return { spaces, pages: spaces.flatMap((s) => (s.pages.length ? s.pages : [PAGES.today])) };
-  }, [projectRole, readsDocuments]);
+  }, [projectRole, readsDocuments, readsDecisions]);
 }
 
 /** Where the person is: the open path, the page it belongs to and that page's space, or the space whose home is open. */

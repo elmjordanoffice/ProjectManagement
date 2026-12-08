@@ -1,4 +1,5 @@
 import type { Messages } from './en';
+import { moneyAr } from './moneyAr';
 
 /**
  * Every user-facing string in Arabic (Modern Standard Arabic). Written to read naturally, not
@@ -416,6 +417,9 @@ export const ar: Messages = {
       dates: 'تحديد المواعيد',
       documents: 'المراجعة والاعتماد',
       unanswered: 'فتح المعلَم',
+      requests: 'التحقق من الطلبات',
+      decide: 'فتح القرارات',
+      lookBack: 'المراجعة',
       willMiss: 'عرض الالتزامات',
       people: 'عرض الأسماء',
     },
@@ -3199,6 +3203,9 @@ export const ar: Messages = {
       draft_kickoff: 'صاغ مواد الانطلاق',
       draft_progress: 'صاغ تحديثًا للتقدم',
       brief_topic: 'اختار موضوع إحاطة اجتماع',
+      check_request: 'تحقّق من طلب للعميل',
+      decision_options: 'اقترح خيارات لقرار',
+      draft_registers: 'أعدّ مسودات السجلات',
     },
     keptDropped: 'أبقى {kept}، وأسقط {dropped}',
     askedBy: 'بطلب من {name}',
@@ -3711,4 +3718,5 @@ export const ar: Messages = {
       tileNoState: '«{title}»، {kind}',
     },
   },
+  money: moneyAr,
 };

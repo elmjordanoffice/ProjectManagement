@@ -1,5 +1,5 @@
 /**
- * Downloading a payment request as Word or PDF. The link was signed for one person after a
+ * Downloading a payment request or a change request as Word or PDF. The link was signed for one person after a
  * permission check; the row is read again here as that person, under row-level security, and the
  * file is made only while the latest approval matches the document exactly. Nothing is cached.
  */
@@ -12,6 +12,7 @@ import { log } from '../logger';
 import { layoutOutgoing } from './export';
 import { todayOf } from './load';
 import { approvalMatches, readOutgoing, sourceFor } from './outgoing';
+import { changeApprovalMatches, changeDocSource, layoutChangeRequest, readChangeDocs } from '../decisions/changes';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -25,13 +26,21 @@ export function outgoingRoutes({ env, db, pdf }: { env: Env; db: Db; pdf: PdfRen
     if (!grant) return c.json({ error: 'link_expired' }, 403);
     const found = await withContext(db, { userId: grant.userId, orgId: grant.orgId }, async (tx) => {
       const row = await readOutgoing(tx, id);
-      if (!row) return null;
-      if (!approvalMatches(row)) return { stale: true as const };
-      return { stale: false as const, row, source: await sourceFor(tx, row, await todayOf(tx, row.project_id, env.ALMODEER_TODAY)) };
+      if (row) {
+        if (!approvalMatches(row)) return { stale: true as const };
+        const source = await sourceFor(tx, row, await todayOf(tx, row.project_id, env.ALMODEER_TODAY));
+        return { stale: false as const, code: source.project.code, file: `payment-request-${row.sequence}`, doc: layoutOutgoing(source, grant.language) };
+      }
+      // A change request, approved and exported as payment requests are (docs/living-plans.md section 8.3).
+      const change = (await readChangeDocs(tx, { id }))[0];
+      if (!change) return null;
+      if (!changeApprovalMatches(change)) return { stale: true as const };
+      const source = await changeDocSource(tx, change, await todayOf(tx, change.project_id, env.ALMODEER_TODAY));
+      return { stale: false as const, code: source.project.code, file: `change-request-${change.content.request.number}`, doc: layoutChangeRequest(source, grant.language) };
     });
     if (!found) return c.json({ error: 'not_found' }, 404);
     if (found.stale) return c.json({ error: 'approval_stale' }, 409);
-    const doc = layoutOutgoing(found.source, grant.language);
+    const doc = found.doc;
     let bytes: Buffer;
     try {
       bytes = grant.format === 'docx' ? await renderDocx(doc) : await pdf.render(renderHtml(doc));
@@ -40,10 +49,10 @@ export function outgoingRoutes({ env, db, pdf }: { env: Env; db: Db; pdf: PdfRen
       return c.json({ error: 'export_failed' }, 500);
     }
     log('info', 'outgoing.export', { outgoing: id, format: grant.format, language: grant.language });
-    const name = `${found.source.project.code} ${doc.title}.${grant.format}`;
+    const name = `${found.code} ${doc.title}.${grant.format}`;
     return c.body(new Uint8Array(bytes), 200, {
       'content-type': MEDIA_TYPES[grant.format],
-      'content-disposition': `attachment; filename="${found.source.project.code}-payment-request-${found.row.sequence}.${grant.format}"; filename*=UTF-8''${encodeURIComponent(name)}`,
+      'content-disposition': `attachment; filename="${found.code}-${found.file}.${grant.format}"; filename*=UTF-8''${encodeURIComponent(name)}`,
       'cache-control': 'private, no-store',
     });
   });

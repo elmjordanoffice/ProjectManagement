@@ -12,8 +12,12 @@ import { XMLParser } from 'fast-xml-parser';
 // ---------------------------------------------------------------------------------------------
 // Writing.
 
-/** One cell to write. A date is an ISO date (YYYY-MM-DD); a percent is a fraction (0.5 is 50%). */
-export type WriteValue = string | number | boolean | null | { date: string } | { percent: number };
+/**
+ * One cell to write. A date is an ISO date (YYYY-MM-DD); a percent is a fraction (0.5 is 50%); an
+ * amount of money is a plain decimal with the currency's minor digits ("406500.00"), written as a
+ * number with grouping and exactly those digits, never through a floating-point number.
+ */
+export type WriteValue = string | number | boolean | null | { date: string } | { percent: number } | { amount: string; digits: number };
 
 export interface WriteCell {
   value: WriteValue;
@@ -67,7 +71,7 @@ export function isoFromSerial(serial: number): string {
   return new Date(EPOCH + Math.floor(serial) * DAY_MS).toISOString().slice(0, 10);
 }
 
-type Style = { bold: boolean; kind: 'plain' | 'date' | 'percent'; indent: number };
+type Style = { bold: boolean; kind: 'plain' | 'date' | 'percent' | `amount${number}`; indent: number };
 const styleKey = (s: Style) => `${s.bold ? 1 : 0}:${s.kind}:${s.indent}`;
 const isCell = (c: WriteCell | WriteValue): c is WriteCell => typeof c === 'object' && c !== null && 'value' in c;
 
@@ -117,6 +121,11 @@ export function writeXlsx(sheets: WriteSheet[], meta: { title?: string; creator?
             if (typeof value === 'object' && 'percent' in value) {
               return `<c r="${ref}" s="${styleOf({ bold, kind: 'percent', indent: 0 })}"><v>${value.percent}</v></c>`;
             }
+            if (typeof value === 'object' && 'amount' in value) {
+              const digits = Math.max(0, Math.min(3, Math.floor(value.digits)));
+              const amount = /^-?\d+(\.\d+)?$/.test(value.amount) ? value.amount : '0';
+              return `<c r="${ref}" s="${styleOf({ bold, kind: `amount${digits}`, indent: 0 })}"><v>${amount}</v></c>`;
+            }
             const s = styleOf({ bold, kind: 'plain', indent });
             if (typeof value === 'number') return `<c r="${ref}" s="${s}"><v>${value}</v></c>`;
             if (typeof value === 'boolean') return `<c r="${ref}" s="${s}" t="b"><v>${value ? 1 : 0}</v></c>`;
@@ -144,9 +153,14 @@ export function writeXlsx(sheets: WriteSheet[], meta: { title?: string; creator?
   });
 
   const DATE_FORMAT = 164;
+  // Amounts with 0 to 3 minor digits take formats 165 to 168: "#,##0", "#,##0.0" and so on.
+  const AMOUNT_FORMAT = 165;
+  const amountDigits = (kind: Style['kind']) => (kind.startsWith('amount') ? Number(kind.slice('amount'.length)) : null);
+  const amountFormats = [...new Set(styles.map((s) => amountDigits(s.kind)).filter((d): d is number => d !== null))].sort();
   const xfs = styles
     .map((s) => {
-      const numFmt = s.kind === 'date' ? DATE_FORMAT : s.kind === 'percent' ? 9 : 0;
+      const digits = amountDigits(s.kind);
+      const numFmt = s.kind === 'date' ? DATE_FORMAT : s.kind === 'percent' ? 9 : digits !== null ? AMOUNT_FORMAT + digits : 0;
       const align = s.indent > 0 ? `<alignment indent="${s.indent}"/>` : '';
       return `<xf numFmtId="${numFmt}" fontId="${s.bold ? 1 : 0}" fillId="0" borderId="0" xfId="0"${numFmt ? ' applyNumberFormat="1"' : ''}${s.bold ? ' applyFont="1"' : ''}${align ? ` applyAlignment="1">${align}</xf>` : '/>'}`;
     })
@@ -154,7 +168,9 @@ export function writeXlsx(sheets: WriteSheet[], meta: { title?: string; creator?
   const stylesXml =
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n` +
     `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
-    `<numFmts count="1"><numFmt numFmtId="${DATE_FORMAT}" formatCode="d mmm yyyy"/></numFmts>` +
+    `<numFmts count="${1 + amountFormats.length}"><numFmt numFmtId="${DATE_FORMAT}" formatCode="d mmm yyyy"/>` +
+    amountFormats.map((d) => `<numFmt numFmtId="${AMOUNT_FORMAT + d}" formatCode="#,##0${d > 0 ? `.${'0'.repeat(d)}` : ''}"/>`).join('') +
+    `</numFmts>` +
     `<fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts>` +
     `<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>` +
     `<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>` +

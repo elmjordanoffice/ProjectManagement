@@ -25,6 +25,8 @@ import { matrixRouter } from './routers/matrix';
 import { communicationRouter } from './routers/communication';
 import { qualityRouter } from './routers/quality';
 import { budgetRouter } from './routers/budget';
+import { decisionsRouter } from './routers/decisions';
+import { changesRouter } from './routers/changes';
 
 export const appRouter = router({
   me: meRouter,
@@ -53,6 +55,8 @@ export const appRouter = router({
   communication: communicationRouter,
   quality: qualityRouter,
   budget: budgetRouter,
+  decisions: decisionsRouter,
+  changes: changesRouter,
 });
 
 export type AppRouter = typeof appRouter;

@@ -22,8 +22,8 @@ const outline = (role: NavRole, facts: NavFacts = reads) =>
  * for the team member and the sponsor once What we committed to is its first view.
  */
 const BY_ROLE: Record<NavRole, string[]> = {
-  manager: ['today', 'plan: schedule, contract, team, plans, documents', 'run: tasks, commitments', 'report: stages'],
-  co_manager: ['today', 'plan: schedule, contract, team, plans, documents', 'run: tasks, commitments', 'report: stages'],
+  manager: ['today', 'plan: schedule, contract, scope, team, budget, decisionLog, plans, documents', 'run: tasks, commitments, decisions', 'report: stages'],
+  co_manager: ['today', 'plan: schedule, contract, scope, team, budget, decisionLog, plans, documents', 'run: tasks, commitments, decisions', 'report: stages'],
   team: ['today', 'plan: schedule, team, plans, documents', 'run: tasks, commitments', 'report: stages'],
   // The sponsor is assigned no work, so their Run holds Commitments alone.
   sponsor: ['today', 'plan: schedule, team, plans, documents', 'run: commitments', 'report: stages'],
@@ -52,6 +52,19 @@ const LEADS_TO: Record<NavRole, Partial<Record<Space, string>>> = {
 describe('the four spaces, for each role (docs/spaces-and-registers.md section 3.6)', () => {
   it('give each role the spaces and sub-pages of the table, in order', () => {
     for (const role of ROLES) expect(outline(role), role).toEqual(BY_ROLE[role]);
+  });
+
+  it('offer a team member or the sponsor Decisions only while a decision involves them, and Budget and Changes to no one but the managers', () => {
+    const involved = { ...reads, readsDecisions: true };
+    expect(outline('team', involved)).toEqual(['today', 'plan: schedule, team, decisionLog, plans, documents', 'run: tasks, commitments, decisions', 'report: stages']);
+    expect(outline('sponsor', involved)).toEqual(['today', 'plan: schedule, team, decisionLog, plans, documents', 'run: commitments, decisions', 'report: stages']);
+    expect(outline('team', { ...reads, readsDecisions: null })).toEqual(BY_ROLE.team);
+    for (const role of ['client_rep', 'vendor_rep', 'observer', 'none'] as const) expect(outline(role, involved), role).toEqual(BY_ROLE[role]);
+    expect(sectionFor('/plan/decisions/abc')).toBe('decisionLog');
+    expect(sectionFor('/run/decisions/abc')).toBe('decisions');
+    expect(sectionFor('/plan/scope/changes/abc')).toBe('scope');
+    expect(phoneParent('/plan/scope/changes/abc', spacesFor('manager', reads), true)).toEqual({ kind: 'page', section: 'scope', href: '/plan/scope?view=changes' });
+    expect(phoneParent('/run/decisions/abc', spacesFor('manager', reads), true)).toEqual({ kind: 'page', section: 'decisions', href: '/run/decisions' });
   });
 
   it('lead each space to its home where it has one, and otherwise to its one page', () => {
