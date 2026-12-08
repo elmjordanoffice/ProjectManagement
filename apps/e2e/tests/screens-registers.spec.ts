@@ -212,7 +212,7 @@ test('every register opens on its sentence and its visual, with its plain list, 
     ['/plan/team?view=responsibilities', 'Every deliverable has one person accountable.', null],
     ['/plan/scope', '0 of 5 deliverables accepted; 5 have no acceptance criteria.', 'Production release'],
     ['/plan/scope?view=benefits', '2 benefits recorded, resting on 1 deliverable; measuring starts after go-live.', T.bookings],
-    ['/plan/decisions', '1 lesson recorded; the latest on 10 March 2027.', T.lesson],
+    ['/plan/decisions?view=lessons', '2 lessons recorded; the latest on 10 March 2027.', T.lesson],
   ];
   for (const [path, sentence, first] of pages) {
     await page.goto(path);

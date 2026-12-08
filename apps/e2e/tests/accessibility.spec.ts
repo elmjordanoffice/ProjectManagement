@@ -65,7 +65,7 @@ const SCREENS: { path: string; title: { en: string; ar: string } }[] = [
   { path: '/plan/risks?view=raid&filter=dependencies', title: { en: 'Risks and issues', ar: 'المخاطر والمشكلات' } },
   { path: '/plan/stakeholders', title: { en: 'Stakeholders', ar: 'أصحاب المصلحة' } },
   { path: '/plan/stakeholders?view=communication', title: { en: 'Stakeholders', ar: 'أصحاب المصلحة' } },
-  { path: '/plan/decisions', title: { en: 'Decisions and lessons', ar: 'القرارات والدروس' } },
+  { path: '/plan/decisions?view=lessons', title: { en: 'Decisions and lessons', ar: 'القرارات والدروس' } },
   { path: '/plan/documents', title: { en: 'Documents', ar: 'المستندات' } },
   { path: '/plan/documents?view=outgoing', title: { en: 'Documents', ar: 'المستندات' } },
   { path: '/plan/documents?view=sent', title: { en: 'Documents', ar: 'المستندات' } },
