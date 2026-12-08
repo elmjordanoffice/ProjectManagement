@@ -13,8 +13,8 @@ describe('what waits for the manager’s decision', () => {
   it('gives each plan with open points its own row, opening that plan at its second opinion', () => {
     const rows = decisionRows(en, 'en', { counts: none, plans: plans(plan('scope', { status: 'succeeded', open: 6, stale: false }), plan('responsibilities', { status: 'succeeded', open: 1, stale: false })), data: undefined, promptCount: 0, pm: true });
     expect(rows.map((r) => [r.key, r.label, r.href])).toEqual([
-      ['second-scope', 'Scope statement: 6 review points', '/plans/scope?focus=second-opinion'],
-      ['second-responsibilities', 'Responsibility matrix: 1 review point', '/plans/responsibilities?focus=second-opinion'],
+      ['second-scope', 'Scope statement: 6 review points', '/plan/plans/scope?focus=second-opinion'],
+      ['second-responsibilities', 'Responsibility matrix: 1 review point', '/plan/plans/responsibilities?focus=second-opinion'],
     ]);
   });
 
@@ -27,7 +27,7 @@ describe('what waits for the manager’s decision', () => {
       pm: true,
     });
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ key: 'review', count: 2, label: '2 plans waiting for a second opinion', href: '/plans' });
+    expect(rows[0]).toMatchObject({ key: 'review', count: 2, label: '2 plans waiting for a second opinion', href: '/plan/plans' });
     expect(rows[0]!.hint).toContain('Charter');
   });
 
@@ -42,7 +42,7 @@ describe('what waits for the manager’s decision', () => {
     const data = { commitments: [{ kept: false, confidence: 'will_miss' }, { kept: true, confidence: 'will_miss' }] } as unknown as CommitmentsData;
     const rows = decisionRows(en, 'en', { counts: { proposed: 4, findingsOpen: 2, questionsOpen: 0 }, plans: plans(plan('scope', { status: 'succeeded', open: 1, stale: false })), data, promptCount: 0, pm: true });
     expect(rows.map((r) => r.key)).toEqual(['facts', 'issues', 'second-scope', 'willMiss']);
-    expect(rows.at(-1)).toMatchObject({ count: 1, href: '/commitments?view=list&filter=risk' });
+    expect(rows.at(-1)).toMatchObject({ count: 1, href: '/run/commitments?view=list&filter=risk' });
   });
 
   it('opens the people prompts on the Overview itself, for the project manager alone, with the privacy note', () => {
@@ -74,8 +74,8 @@ describe('what waits for the manager’s decision', () => {
     const contract = { datesToSet: 3, draftDocuments: 1, unanswered: 2, unansweredTask: 'task-m2' };
     const pm = decisionRows(en, 'en', { counts: null, plans: undefined, data: undefined, promptCount: 0, pm: true, contract });
     expect(pm.map((r) => [r.key, r.label, r.href, r.task])).toEqual([
-      ['dates', '3 dates to set', '/commitments?view=dates', undefined],
-      ['documents', '1 document to approve', '/documents?view=outgoing', undefined],
+      ['dates', '3 dates to set', '/plan/contract?view=dates', undefined],
+      ['documents', '1 document to approve', '/plan/documents?view=outgoing', undefined],
       ['unanswered', '2 deliveries the client did not answer in time', undefined, 'task-m2'],
     ]);
     // The row counts more than facts with no rule: rules that lost their source or what they count from are in it too.

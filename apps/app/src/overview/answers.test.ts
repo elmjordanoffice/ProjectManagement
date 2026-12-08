@@ -5,11 +5,14 @@ import { decisionRows } from '../commitments/decisions';
 import {
   clauseOf,
   DATED,
+  datedReasons,
   daysFrom,
   decisionItems,
   guestItems,
   guestPlanSentence,
   hasStarted,
+  ownedPlanSentence,
+  runSentence,
   nextTitle,
   ringCount,
   stuckAs,
@@ -81,12 +84,18 @@ describe('the work bar’s counts', () => {
 
   it('counts for the sponsor only the reasons the plan dates on its own: overdue, lands late and behind', () => {
     expect(DATED).toEqual(['overdue', 'lands_late', 'behind']);
-    expect(stuckAs(commitment('a', { reasons: ['held_up'] }), true)).toBeNull();
-    expect(stuckAs(commitment('a', { reasons: ['held_up'] }))).toBe('atRisk');
+    // Held up is behind named by the late work it waits for (packages/domain), so it counts for the sponsor too…
+    expect(datedReasons(['held_up'])).toEqual(['held_up']);
+    expect(stuckAs(commitment('a', { reasons: ['held_up'] }), true)).toBe('atRisk');
+    expect(stuckAs(commitment('a', { reasons: ['lands_late', 'held_up'] }), true)).toBe('late');
+    // …but not beside an owner's mark, which it may stand for: no check-in reaches the sponsor (section 16).
+    expect(datedReasons(['at_risk', 'held_up'])).toEqual([]);
+    expect(stuckAs(commitment('a', { reasons: ['at_risk', 'held_up'] }), true)).toBeNull();
+    expect(stuckAs(commitment('a', { reasons: ['at_risk', 'held_up'] }))).toBe('atRisk');
     const { list, starts } = demo();
-    // On the demo the commitment held up counts as moving for the sponsor, and at risk for everyone else.
-    expect(workState(list, starts, TODAY, true).counts).toEqual({ done: 4, moving: 1, late: 6, atRisk: 1, later: 16 });
-    expect(workPlace(list.find((c) => c.taskId === 'behind1')!, starts, TODAY, true)).toBe('moving');
+    // On the demo the sponsor's count matches the managers': 8 stuck, 6 late and 2 at risk (docs/spaces-and-registers.md section 3.2).
+    expect(workState(list, starts, TODAY, true).counts).toEqual({ done: 4, moving: 0, late: 6, atRisk: 2, later: 16 });
+    expect(workPlace(list.find((c) => c.taskId === 'behind1')!, starts, TODAY, true)).toBe('atRisk');
   });
 });
 
@@ -117,6 +126,31 @@ describe('the work bar’s title', () => {
     expect(stuckSentence(ar, 'ar', state(1, 0, 11))).toBe('تعثّر التزام واحد من أصل 12 التزامًا بدأ العمل عليها.');
     expect(stuckSentence(ar, 'ar', state(0, 0, 4, 1))).toBe('يتقدّم التزام واحد من أصل 5 التزامات بدأ العمل عليها، ولم يتعثّر أيٌّ منها.');
     expect(stuckSentence(ar, 'ar', state(0, 1))).toBe('تعثّر الالتزام الوحيد الذي بدأ العمل عليه.');
+  });
+});
+
+describe('Run’s sentence', () => {
+  const state = (late: number, atRisk: number, done = 0, moving = 0) => ({
+    counts: { done, moving, late, atRisk, later: 0 },
+    started: done + moving + late + atRisk,
+    stuck: late + atRisk,
+    firstStart: null,
+    stuckIds: new Set<string>(),
+  });
+
+  it('goes on to the people waiting on the reader, as docs/spaces-and-registers.md section 3.2 says it for Layla', () => {
+    expect(runSentence(en, 'en', state(6, 2, 4), 3)).toBe('8 of the 12 commitments that have started are stuck, and 3 people are waiting on you.');
+    expect(runSentence(ar, 'ar', state(6, 2, 4), 3)).toBe('تعثّر 8 من أصل 12 التزامًا بدأ العمل عليها، وينتظرك 3 أشخاص.');
+    expect(runSentence(en, 'en', state(1, 0, 11), 1)).toBe('1 of the 12 commitments that have started is stuck, and 1 person is waiting on you.');
+    expect(runSentence(ar, 'ar', state(6, 2, 4), 2)).toBe('تعثّر 8 من أصل 12 التزامًا بدأ العمل عليها، وينتظرك شخصان.');
+    expect(runSentence(ar, 'ar', state(6, 2, 4), 12)).toBe('تعثّر 8 من أصل 12 التزامًا بدأ العمل عليها، وينتظرك 12 شخصًا.');
+  });
+
+  it('leaves the second clause out when nobody waits on the reader, as for Hana and the sponsor', () => {
+    expect(runSentence(en, 'en', state(6, 2, 4), 0)).toBe('8 of the 12 commitments that have started are stuck.');
+    expect(runSentence(ar, 'ar', state(6, 2, 4), 0)).toBe('تعثّر 8 من أصل 12 التزامًا بدأ العمل عليها.');
+    // With nothing stuck nobody waits on a stuck commitment, so the moving sentence stands alone.
+    expect(runSentence(en, 'en', state(0, 0, 2, 3), 2)).toBe('3 of the 5 commitments that have started are moving, and none is stuck.');
   });
 });
 
@@ -195,7 +229,7 @@ describe('the Today ring', () => {
     const items = guestItems(en, party, [{ id: 'd1', taskName: 'Solution design accepted' }]);
     expect(items.map((i) => i.key)).toEqual(['delivery:d1', 'commitment:x']);
     // A delivery is answered on Today itself; a commitment opens the party's commitments.
-    expect(items.map((i) => i.target)).toEqual([{ seek: WAITING_ID }, { href: '/commitments' }]);
+    expect(items.map((i) => i.target)).toEqual([{ seek: WAITING_ID }, { href: '/run/commitments' }]);
     expect(items[0]).toMatchObject({ label: 'Solution design accepted', detail: 'Waiting for your answer' });
   });
 
@@ -216,7 +250,7 @@ describe('the Today ring', () => {
     const rows = decisionRows(en, 'en', { counts: { proposed: 33, findingsOpen: 0, questionsOpen: 0 }, plans: undefined, data: undefined, promptCount: 2, pm: true, contract });
     const items = todayItems(en, { role: 'manager', decisions: rows, commitments: null, party: null, deliveries: null })!;
     expect(items.map((i) => i.key)).toEqual(['row:facts', 'row:dates', 'row:documents', 'row:people']);
-    expect(items.map((i) => i.target)).toEqual([{ href: '/documents/review' }, { href: '/commitments?view=dates' }, { href: '/documents?view=outgoing' }, { people: true }]);
+    expect(items.map((i) => i.target)).toEqual([{ href: '/plan/documents/review' }, { href: '/plan/contract?view=dates' }, { href: '/plan/documents?view=outgoing' }, { people: true }]);
     const ring = ringCount(null, items.map((i) => i.key), TODAY);
     expect(ring.total - ring.handled).toBe(items.length);
     expect(todaySentence(en, 'en', items.length)).toBe('4 things need you today.');
@@ -264,6 +298,37 @@ describe('what is coming next', () => {
   });
 });
 
+describe('Plan’s sentence for those who read the Schedule', () => {
+  const client = { id: 'qamar', name: 'Qamar Health Cluster' };
+  const key = { name: 'Go-live', deadline: '2027-08-31', planned: '2027-08-22' };
+  // On the demo, 8 commitments are owed to Qamar Health Cluster and Project kick-off is done.
+  const owed = Array.from({ length: 8 }, (_, i) => commitment(`q${i}`, { owedToPartyId: 'qamar', kept: i === 0 }));
+  const others = [commitment('mine', { owedToPartyId: null }), commitment('vendor', { owedToPartyId: 'vendor' })];
+
+  it('counts the commitments owed to the client that are still open, then gives the key date due and planned', () => {
+    expect(ownedPlanSentence(en, 'en', { client, commitments: [...owed, ...others], key })).toBe(
+      '7 of 8 commitments owed to Qamar Health Cluster are still open. Go-live is due 31 August 2027, and the Schedule plans it for 22 August 2027.',
+    );
+    expect(plain(ownedPlanSentence(ar, 'ar', { client, commitments: [...owed, ...others], key })!)).toBe(
+      '7 من أصل 8 التزامات تجاه Qamar Health Cluster لم تُنجَز بعد. موعد Go-live في العقد 31 أغسطس 2027، وفي الجدول الزمني 22 أغسطس 2027.',
+    );
+  });
+
+  it('agrees with one open commitment, and says so when every one is done or nothing is owed yet', () => {
+    const oneOpen = owed.map((c, i) => ({ ...c, kept: i !== 3 }));
+    expect(ownedPlanSentence(en, 'en', { client, commitments: oneOpen, key: null })).toBe('1 of 8 commitments owed to Qamar Health Cluster is still open.');
+    expect(plain(ownedPlanSentence(ar, 'ar', { client, commitments: oneOpen, key: null })!)).toBe('التزام واحد من أصل 8 التزامات تجاه Qamar Health Cluster لم يُنجَز بعد.');
+    expect(ownedPlanSentence(en, 'en', { client, commitments: owed.map((c) => ({ ...c, kept: true })), key: null })).toBe('Every commitment owed to Qamar Health Cluster is done.');
+    expect(ownedPlanSentence(en, 'en', { client, commitments: others, key })).toBe('Nothing is owed to Qamar Health Cluster yet. Go-live is due 31 August 2027.');
+    expect(plain(ownedPlanSentence(ar, 'ar', { client, commitments: others, key })!)).toBe('لا التزام تجاه Qamar Health Cluster حتى الآن. موعد Go-live في العقد 31 أغسطس 2027.');
+  });
+
+  it('says what it can without a client or a key date, and nothing without both', () => {
+    expect(ownedPlanSentence(en, 'en', { client: null, commitments: owed, key })).toBe('Go-live is due 31 August 2027, and the Schedule plans it for 22 August 2027.');
+    expect(ownedPlanSentence(en, 'en', { client: null, commitments: owed, key: null })).toBeNull();
+  });
+});
+
 describe('Plan’s sentence for those who read no Schedule', () => {
   it('gives a client’s representative how many commitments between the two sides are still open', () => {
     const party = {
@@ -275,19 +340,20 @@ describe('Plan’s sentence for those who read no Schedule', () => {
         { name: 'Write the design', relation: 'waits_on', kept: false, due: '2027-02-20', owners: [{ partyName: 'Sarab Systems' }] },
       ],
     } as unknown as PartyData;
-    expect(guestPlanSentence(en, 'en', party)).toBe('2 of 3 commitments between Qamar Health Cluster and Sarab Systems are still open.');
-    const oneOpen = { ...party, commitments: party.commitments.map((c, i) => ({ ...c, kept: i !== 0 })) } as PartyData;
-    expect(guestPlanSentence(en, 'en', oneOpen)).toBe('1 of 3 commitments between Qamar Health Cluster and Sarab Systems is still open.');
-    expect(plain(guestPlanSentence(ar, 'ar', oneOpen)!)).toBe('التزام واحد من أصل 3 التزامات بين Qamar Health Cluster و Sarab Systems لم يُنجَز بعد.');
-    expect(plain(guestPlanSentence(ar, 'ar', party)!)).toBe('2 من أصل 3 التزامات بين Qamar Health Cluster و Sarab Systems لم تُنجَز بعد.');
+    expect(guestPlanSentence(en, 'en', party)).toBe('2 of 3 commitments between Qamar Health Cluster and Sarab Systems are still open. The next, Provide the test data, is due 20 March 2027.');
+    const oneOpen = { ...party, commitments: party.commitments.map((c, i) => ({ ...c, kept: i !== 1 })) } as PartyData;
+    expect(guestPlanSentence(en, 'en', oneOpen)).toBe('1 of 3 commitments between Qamar Health Cluster and Sarab Systems is still open. The next, Go-live, is due 31 August 2027.');
+    expect(plain(guestPlanSentence(ar, 'ar', oneOpen)!)).toBe('التزام واحد من أصل 3 التزامات بين Qamar Health Cluster و Sarab Systems لم يُنجَز بعد. أقربها موعدًا «Go-live»، في 31 أغسطس 2027.');
+    expect(plain(guestPlanSentence(ar, 'ar', party)!)).toBe('2 من أصل 3 التزامات بين Qamar Health Cluster و Sarab Systems لم تُنجَز بعد. أقربها موعدًا «Provide the test data»، في 20 مارس 2027.');
     const done = { ...party, commitments: party.commitments.map((c) => ({ ...c, kept: true })) } as PartyData;
     expect(guestPlanSentence(en, 'en', done)).toBe('Every commitment between Qamar Health Cluster and Sarab Systems is done.');
     expect(guestPlanSentence(en, 'en', { ...party, partyName: null })).toBeNull();
   });
 
   it('gives an observer the contract’s date and the team', () => {
-    expect(teamPlanSentence(en, 'en', '2027-08-31', 12, 3)).toBe('The project’s contract date is 31 August 2027, and its team has 12 people from 3 parties.');
+    expect(teamPlanSentence(en, 'en', '2027-08-31', 12, 3)).toBe('The project’s contract date is 31 August 2027, and 12 people from 3 parties are on its team.');
     expect(teamPlanSentence(ar, 'ar', '2027-08-31', 12, 2)).toBe('تاريخ العقد للمشروع 31 أغسطس 2027، ويضم فريقه 12 شخصًا من طرفين.');
-    expect(teamPlanSentence(en, 'en', null, 1, 1)).toBe('The team has 1 person from 1 party.');
+    expect(teamPlanSentence(ar, 'ar', '2027-08-31', 3, 3)).toBe('تاريخ العقد للمشروع 31 أغسطس 2027، ويضم فريقه 3 أشخاص من 3 أطراف.');
+    expect(teamPlanSentence(en, 'en', null, 1, 1)).toBe('1 person from 1 party is on the team.');
   });
 });

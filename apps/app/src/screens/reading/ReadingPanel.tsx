@@ -135,7 +135,7 @@ export function ReadingPanel({ state, showReview = true }: { state: ReadingState
             icon={ArrowRightIcon}
             iconEnd
             iconDirectional
-            onPress={() => router.push('/documents/review')}
+            onPress={() => router.push('/plan/documents/review')}
             block={phone}
           />
         ) : null}

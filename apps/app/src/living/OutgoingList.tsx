@@ -45,7 +45,7 @@ function PhoneRow({ r }: { r: OutgoingRow }) {
       subtitle={rowLine(t, r)}
       trailing={<Status tone={status.tone} label={status.label} />}
       description={status.label}
-      href={`/documents/outgoing/${r.id}`}
+      href={`/plan/documents/outgoing/${r.id}`}
     />
   );
 }
@@ -59,7 +59,7 @@ function Row({ r }: { r: OutgoingRow }) {
         leading={<Icon icon={FileTextIcon} size={20} color={t.c.inkMuted} />}
         title={r.title}
         subtitle={rowLine(t, r)}
-        href={`/documents/outgoing/${r.id}`}
+        href={`/plan/documents/outgoing/${r.id}`}
         trailing={
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
             <Status tone={status.tone} label={status.label} />

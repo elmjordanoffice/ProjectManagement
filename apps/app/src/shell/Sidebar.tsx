@@ -216,7 +216,8 @@ function SpaceGroup({
   const describedBy = useId();
   const holds = place.space === item.key;
   const listed = item.pages.length > 0;
-  const marked = holds && (!listed || !open);
+  // On the space's own home there is no sub-page to carry the accent, so the space does.
+  const marked = holds && (!listed || !open || place.pathname === item.href);
   const signal = spaceSignal(item, badges);
   const label = item.label(t.m);
   const pagesLabel = interpolate(t.m.nav.pagesIn, { space: label });
@@ -225,9 +226,9 @@ function SpaceGroup({
     <View style={{ gap: 2 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
         <PressLink
-          href={item.home.href}
+          href={item.href}
           onPress={onNavigate}
-          aria-current={marked ? currentness(place.pathname, item.home.href, true) : undefined}
+          aria-current={marked ? currentness(place.pathname, item.href, true) : undefined}
           {...domProps({ 'aria-describedby': signal.badge || signal.dot ? describedBy : undefined })}
           // A blue ring inside the orange row would be hard to see, so the current row's ring sits outside it.
           ring={marked ? 'outer' : 'inner'}
@@ -293,9 +294,9 @@ function RailSpace({ item, marker, badges, onNavigate }: { item: SpaceItem; mark
   const waits = signal.badge || signal.dot;
   return (
     <PressLink
-      href={item.home.href}
+      href={item.href}
       onPress={onNavigate}
-      aria-current={currentness(place.pathname, item.home.href, holds)}
+      aria-current={currentness(place.pathname, item.href, holds)}
       {...domProps({ 'aria-describedby': waits ? describedBy : undefined })}
       ring={holds ? 'outer' : 'inner'}
       onLayout={(e) => marker.report(item.key, e.nativeEvent.layout)}

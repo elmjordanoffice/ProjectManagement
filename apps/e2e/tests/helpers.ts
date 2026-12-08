@@ -91,7 +91,7 @@ export function mainNav(page: Page) {
   return page.getByRole('navigation', { name: 'Main navigation' });
 }
 
-/** Opens one of the four spaces from the main navigation; until step 3b each opens on its first page. */
+/** Opens one of the four spaces from the main navigation: its home where it has one (Plan, and Run for those who read the work bar), otherwise its one page. */
 export async function openSpace(page: Page, space: 'Today' | 'Plan' | 'Run' | 'Report'): Promise<void> {
   await mainNav(page).getByRole('link', { name: space, exact: true }).click();
 }

@@ -112,12 +112,12 @@ export function StatusStrip({ projectId, finishesOn, stage }: { projectId: strin
       testID: 'status-key-date',
       label: interpolate(o.stripKey, { name: key.name, due: day(t.locale, key.deadline), planned: day(t.locale, key.planned) }),
       tone: key.late ? 'red' : 'green',
-      href: opens('plan') ? '/plan' : undefined,
+      href: opens('schedule') ? '/plan/schedule' : undefined,
     });
   } else if (finishesOn) facts.push({ testID: 'status-key-date', label: interpolate(o.stripContract, { date: day(t.locale, finishesOn) }) });
-  facts.push({ testID: 'status-stage', label: interpolate(o.stripStage, { stage: t.m.stages[stage] }), href: opens('stages') ? '/stages' : undefined });
+  facts.push({ testID: 'status-stage', label: interpolate(o.stripStage, { stage: t.m.stages[stage] }), href: opens('stages') ? '/report/stages' : undefined });
   if (sees && late !== undefined) {
-    facts.push(late > 0 ? { testID: 'status-late', label: pluralise(t.locale, o.stripLate, late), tone: 'red', href: '/plan?filter=late' } : { testID: 'status-late', label: o.stripNoLate, tone: 'green' });
+    facts.push(late > 0 ? { testID: 'status-late', label: pluralise(t.locale, o.stripLate, late), tone: 'red', href: '/plan/schedule?filter=late' } : { testID: 'status-late', label: o.stripNoLate, tone: 'green' });
   }
   if (sees && stuck) {
     const { late: lateCount, atRisk } = stuck;

@@ -140,7 +140,7 @@ const NAME_CHAR_MM = 1.3;
 const INDENT_MM = 2.6;
 const CELL_PAD_MM = 1.2;
 
-const COLOUR = { ink: '#1D1D1F', muted: '#5B5B66', line: '#D2D2D7', faint: '#F1F1F4', blue: '#0071E3', red: '#D92D3A', green: '#1E9E4A', today: '#0066CC', baseline: '#8E8E93' };
+const COLOUR = { ink: '#1D1D1F', muted: '#5B5B66', line: '#D2D2D7', faint: '#F1F1F4', red: '#D92D3A', today: '#0066CC', baseline: '#8E8E93' };
 
 /** The elbows of a link arrow in time order, from the predecessor's edge to the successor's, as the screen draws them. */
 function route(type: 'FS' | 'SS' | 'FF' | 'SF', pred: { start: number; end: number; y: number }, succ: { start: number; end: number; y: number }, rowHeight: number): [number, number][] {
@@ -241,7 +241,9 @@ function chartSvg(g: Geometry, rows: PlanTaskView[], source: PlanExportSource, o
   const people = new Map(snapshot.people.map((p) => [p.id, p.name]));
   const rowOf = new Map(rows.map((r, i) => [r.id, i]));
   const critical = (t: PlanTaskView) => options.critical && t.critical && !t.summary;
-  const colour = (t: PlanTaskView) => (t.status === 'done' ? COLOUR.green : critical(t) ? COLOUR.red : COLOUR.blue);
+  // The Schedule's colour roles (docs/design-system.md section 14.2), as the screen draws them: what
+  // remains in ink-muted and what is done in ink; critical work outlined in ink, so red stays for late.
+  const late = (t: PlanTaskView) => t.status !== 'done' && (t.progress === 'late' || t.deadlineMissed);
   const parts: string[] = [];
   // A label after its bar in time, or before it when the timeline's edge is too close; left out when neither fits.
   const beside = (text: string, before: number, after: number, y: number): string => {
@@ -297,7 +299,7 @@ function chartSvg(g: Geometry, rows: PlanTaskView[], source: PlanExportSource, o
       ([x, y]) => [g.x(x), y] as [number, number],
     );
     const hot = critical(pred) && critical(succ);
-    const stroke = hot ? COLOUR.red : COLOUR.baseline;
+    const stroke = hot ? COLOUR.ink : COLOUR.baseline;
     const d = points.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${num(x)} ${num(y)}`).join(' ');
     const [x, y] = points[points.length - 1]!;
     const [px, py] = points[points.length - 2]!;
@@ -316,7 +318,11 @@ function chartSvg(g: Geometry, rows: PlanTaskView[], source: PlanExportSource, o
       if (day < g.first || day >= g.first + g.days) return;
       const c = g.x((day - g.first + 0.5) * g.mmPerDay);
       const r = 1.3;
-      const fill = t.status === 'done' ? COLOUR.green : critical(t) ? COLOUR.red : COLOUR.ink;
+      const fill = late(t) ? COLOUR.red : COLOUR.ink;
+      if (critical(t) && t.status !== 'done') {
+        const o = r + 0.7;
+        parts.push(`<path class="critical" d="M${num(c)} ${num(mid - o)} L${num(c + o)} ${num(mid)} L${num(c)} ${num(mid + o)} L${num(c - o)} ${num(mid)} Z" fill="none" stroke="${COLOUR.ink}" stroke-width="0.3"/>`);
+      }
       parts.push(`<path d="M${num(c)} ${num(mid - r)} L${num(c + r)} ${num(mid)} L${num(c)} ${num(mid + r)} L${num(c - r)} ${num(mid)} Z" fill="${fill}"/>`);
       const label = formatDate(options.language, t.start, 'short');
       parts.push(beside(label, c - 2.2, c + 2.2, mid + 0.8));
@@ -331,12 +337,19 @@ function chartSvg(g: Geometry, rows: PlanTaskView[], source: PlanExportSource, o
       parts.push(`<path d="M${num(left)} ${num(mid - 1.2)} h1 v2.2 Z M${num(left + width)} ${num(mid - 1.2)} h-1 v2.2 Z" fill="${COLOUR.ink}"/>`);
       return;
     }
-    const c = colour(t);
     const barH = 2.6;
-    parts.push(`<rect x="${num(left)}" y="${num(mid - barH / 2)}" width="${num(width)}" height="${barH}" rx="0.6" fill="${c}" fill-opacity="0.28"${t.mode === 'manual' ? ` stroke="${c}" stroke-width="0.2" stroke-dasharray="0.8 0.5"` : ''}/>`);
-    if (t.percentComplete > 0) {
+    if (critical(t) && t.status !== 'done') {
+      parts.push(`<rect class="critical" x="${num(left - 0.6)}" y="${num(mid - barH / 2 - 0.6)}" width="${num(width + 1.2)}" height="${num(barH + 1.2)}" rx="0.9" fill="none" stroke="${COLOUR.ink}" stroke-width="0.3"/>`);
+    }
+    const remaining = t.status === 'done' ? COLOUR.ink : COLOUR.muted;
+    parts.push(`<rect x="${num(left)}" y="${num(mid - barH / 2)}" width="${num(width)}" height="${barH}" rx="0.6" fill="${remaining}"${t.mode === 'manual' ? ` stroke="${COLOUR.ink}" stroke-width="0.2" stroke-dasharray="0.8 0.5"` : ''}/>`);
+    if (t.percentComplete > 0 && t.status !== 'done') {
       const done = (width * t.percentComplete) / 100;
-      parts.push(`<rect x="${num(g.rtl ? left + width - done : left)}" y="${num(mid - barH / 2)}" width="${num(done)}" height="${barH}" rx="0.6" fill="${c}"/>`);
+      parts.push(`<rect x="${num(g.rtl ? left + width - done : left)}" y="${num(mid - barH / 2)}" width="${num(done)}" height="${barH}" rx="0.6" fill="${COLOUR.ink}"/>`);
+    }
+    if (late(t)) {
+      const end = g.rtl ? left : left + width - 0.7;
+      parts.push(`<rect x="${num(end)}" y="${num(mid - barH / 2)}" width="0.7" height="${barH}" fill="${COLOUR.red}"/>`);
     }
     const names = t.assignees.map((a) => people.get(a.personId)).filter((n): n is string => !!n).map(shortName).join(', ');
     if (names) parts.push(beside(names, left - 1.2, left + width + 1.2, mid + 0.8));
@@ -372,11 +385,11 @@ export function renderPlanPdfHtml(source: PlanExportSource, options: PlanPdfOpti
   ];
   const warning = source.lateWork > 0 ? `${m.plans.lateWarning} ${pluralise(language, m.plans.lateDetail, source.lateWork)}` : null;
 
-  const swatch = (fill: string, label: string, shape: 'bar' | 'line' | 'thin' = 'bar') =>
-    `<span class="key"><span class="sw ${shape}" style="background:${fill}"></span>${escape(label)}</span>`;
+  const swatch = (fill: string, label: string, shape: 'bar' | 'line' | 'thin' | 'outline' = 'bar') =>
+    `<span class="key"><span class="sw ${shape}" style="${shape === 'outline' ? `border:0.3mm solid ${fill}` : `background:${fill}`}"></span>${escape(label)}</span>`;
   const legend = [
-    options.critical ? swatch(COLOUR.red, words.legendCritical) : null,
-    swatch(COLOUR.green, words.legendDone),
+    options.critical ? swatch(COLOUR.ink, words.legendCritical, 'outline') : null,
+    swatch(COLOUR.ink, words.legendDone),
     options.baseline && snapshot.baseline ? swatch(COLOUR.baseline, words.legendBaseline, 'thin') : null,
     swatch(COLOUR.today, words.legendToday, 'line'),
   ]

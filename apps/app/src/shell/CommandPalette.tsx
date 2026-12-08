@@ -39,7 +39,7 @@ import {
   UserPlusIcon,
   WarningCircleIcon,
 } from '../ui/icons';
-import { useNav } from './nav';
+import { PAGE_HREF, useNav } from './nav';
 import { GROUP_ICONS, groupLabel, hitRow, inGroupOrder, keptFrom, remembered, type Kept, type Row, type Target } from './paletteGroups';
 import { useShell } from './ShellContext';
 
@@ -158,10 +158,8 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
     }
     // Go to starts with the person's spaces, then each sub-page with its space beside it ("Documents ·
     // Plan"), only those their role is offered, as in the sidebar: never one that would refuse them.
-    // Today is found by its page's name too.
     for (const sp of nav.spaces) {
-      const home = sp.pages.length ? undefined : sp.home.label(m);
-      if (matches(sp.label(m), home)) list.push({ id: `space-${sp.key}`, group: 'goTo', label: sp.label(m), detail: home, icon: sp.icon, target: go(sp.home.href) });
+      if (matches(sp.label(m))) list.push({ id: `space-${sp.key}`, group: 'goTo', label: sp.label(m), icon: sp.icon, target: go(sp.href) });
     }
     for (const sp of nav.spaces) {
       for (const n of sp.pages) {
@@ -188,34 +186,34 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
     const addTask = (milestone: boolean) =>
       // Where the plan shows as an outline, a task is added with the outline's short sheet (UX-09).
       !milestone && planView.view === 'outline'
-        ? go('/plan?add=task')
+        ? go(`${PAGE_HREF.schedule}?add=task`)
         : doing(() => {
-            router.push('/plan');
+            router.push(PAGE_HREF.schedule);
             void planActions.addTask({ name: milestone ? m.plan.newMilestone : m.plan.newTask, milestone }).then((id) => id && tasks.open(id));
           });
     const actions: Row[] = [
-      ...(edits && has('plan')
+      ...(edits && has('schedule')
         ? [
             { id: 'action-add-task', group: 'actions' as const, label: m.plan.addTask, icon: PlusIcon, target: addTask(false) },
             { id: 'action-add-milestone', group: 'actions' as const, label: m.plan.addMilestone, icon: DiamondIcon, target: addTask(true) },
           ]
         : []),
-      ...(isManagerRole(session.projectRole) && has('overview')
-        ? [{ id: 'action-prepare', group: 'actions' as const, label: m.today.prepareMeeting, icon: NotepadIcon, target: go('/overview?brief=new') }]
+      ...(isManagerRole(session.projectRole) && has('today')
+        ? [{ id: 'action-prepare', group: 'actions' as const, label: m.today.prepareMeeting, icon: NotepadIcon, target: go(`${PAGE_HREF.today}?brief=new`) }]
         : []),
-      ...(projectFacts?.can.manage && has('documents') ? [{ id: 'action-add-document', group: 'actions' as const, label: m.documents.add, icon: UploadSimpleIcon, target: go('/documents?add=1') }] : []),
+      ...(projectFacts?.can.manage && has('documents') ? [{ id: 'action-add-document', group: 'actions' as const, label: m.documents.add, icon: UploadSimpleIcon, target: go(`${PAGE_HREF.documents}?add=1`) }] : []),
       // Beside the timeline it scrolls to today; on the outline it comes back to today's work (UX-09).
-      ...(sees && has('plan') ? [{ id: 'action-today', group: 'actions' as const, label: m.find.palette.today, icon: CalendarCheckIcon, target: go('/plan?at=today') }] : []),
-      ...(sees && has('tasks') && plan?.myPersonId ? [{ id: 'action-my-tasks', group: 'actions' as const, label: m.tasks.tabs.mine, icon: CheckSquareOffsetIcon, target: go('/tasks?view=mine') }] : []),
-      ...(sees && has('tasks') ? [{ id: 'action-board', group: 'actions' as const, label: m.tasks.tabs.board, icon: KanbanIcon, target: go('/tasks?view=board') }] : []),
+      ...(sees && has('schedule') ? [{ id: 'action-today', group: 'actions' as const, label: m.find.palette.today, icon: CalendarCheckIcon, target: go(`${PAGE_HREF.schedule}?at=today`) }] : []),
+      ...(sees && has('tasks') && plan?.myPersonId ? [{ id: 'action-my-tasks', group: 'actions' as const, label: m.tasks.tabs.mine, icon: CheckSquareOffsetIcon, target: go(`${PAGE_HREF.tasks}?view=mine`) }] : []),
+      ...(sees && has('tasks') ? [{ id: 'action-board', group: 'actions' as const, label: m.tasks.tabs.board, icon: KanbanIcon, target: go(`${PAGE_HREF.tasks}?view=board`) }] : []),
       ...(sees && has('tasks') && (projectFacts?.can.manage || (plan?.myRole === 'team' && !!plan.myPersonId))
-        ? [{ id: 'action-workload', group: 'actions' as const, label: m.tasks.tabs.workload, icon: ChartBarHorizontalIcon, target: go('/tasks?view=workload') }]
+        ? [{ id: 'action-workload', group: 'actions' as const, label: m.tasks.tabs.workload, icon: ChartBarHorizontalIcon, target: go(`${PAGE_HREF.tasks}?view=workload`) }]
         : []),
       ...(sees && has('commitments')
-        ? [{ id: 'action-at-risk', group: 'actions' as const, label: m.find.palette.atRisk, icon: WarningCircleIcon, target: go('/commitments?view=list&filter=risk') }]
+        ? [{ id: 'action-at-risk', group: 'actions' as const, label: m.find.palette.atRisk, icon: WarningCircleIcon, target: go(`${PAGE_HREF.commitments}?view=list&filter=risk`) }]
         : []),
       ...(project && (manages || session.orgRole === 'owner' || session.orgRole === 'admin')
-        ? [{ id: 'action-invite', group: 'actions' as const, label: m.team.invite, icon: UserPlusIcon, target: go('/team?invite=1') }]
+        ? [{ id: 'action-invite', group: 'actions' as const, label: m.team.invite, icon: UserPlusIcon, target: go(`${PAGE_HREF.team}?invite=1`) }]
         : []),
       ...(isWeb && t.layout !== 'phone' ? [{ id: 'action-shortcuts', group: 'actions' as const, label: m.find.shortcuts.title, icon: KeyboardIcon, target: doing(shell.openShortcuts) }] : []),
     ];
@@ -233,13 +231,13 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         for (const p of planList.plans) {
           if (!planList.canManage && !p.approved) continue;
           if (matches(m.planKinds[p.kind], m.planKindSummaries[p.kind])) {
-            list.push({ id: `plan-${p.kind}`, group: 'plans', label: m.planKinds[p.kind], detail: m.planKindSummaries[p.kind], icon: ScrollIcon, target: go(`/plans/${p.kind}`) });
+            list.push({ id: `plan-${p.kind}`, group: 'plans', label: m.planKinds[p.kind], detail: m.planKindSummaries[p.kind], icon: ScrollIcon, target: go(`${PAGE_HREF.plans}/${p.kind}`) });
           }
           if (!SECTIONED.includes(p.kind)) continue;
           for (const section of PLAN_SECTIONS[p.kind]) {
             const title = sectionWords(m, p.kind, section.key).title;
             if (matches(title)) {
-              list.push({ id: `plan-${p.kind}-${section.key}`, group: 'plans', label: `${m.planKinds[p.kind]}: ${title}`, icon: ScrollIcon, target: go(`/plans/${p.kind}?focus=section-${section.key}`) });
+              list.push({ id: `plan-${p.kind}-${section.key}`, group: 'plans', label: `${m.planKinds[p.kind]}: ${title}`, icon: ScrollIcon, target: go(`${PAGE_HREF.plans}/${p.kind}?focus=section-${section.key}`) });
             }
           }
         }
@@ -253,14 +251,14 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
           }
         }
         if (sees && commitments && party.kind !== 'internal' && matches(party.name)) {
-          list.push({ id: `party-${party.id}`, group: 'parties', label: party.name, detail: `${m.partyKinds[party.kind]} · ${m.find.palette.partyDetail}`, icon: BuildingsIcon, target: go(`/team/${party.id}`) });
+          list.push({ id: `party-${party.id}`, group: 'parties', label: party.name, detail: `${m.partyKinds[party.kind]} · ${m.find.palette.partyDetail}`, icon: BuildingsIcon, target: go(`${PAGE_HREF.team}/${party.id}`) });
         }
       }
     }
 
     for (const d of documents.data ?? []) {
       if (matches(d.title)) {
-        list.push({ id: `doc-${d.id}`, group: 'documents', label: d.title, detail: m.documentKinds[d.kind], icon: FileTextIcon, lang: d.language, target: go(`/documents/${d.id}`) });
+        list.push({ id: `doc-${d.id}`, group: 'documents', label: d.title, detail: m.documentKinds[d.kind], icon: FileTextIcon, lang: d.language, target: go(`${PAGE_HREF.documents}/${d.id}`) });
       }
     }
     for (const p of session.projects) {

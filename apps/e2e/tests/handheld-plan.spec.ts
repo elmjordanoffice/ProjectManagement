@@ -47,8 +47,8 @@ test.describe('on a phone', () => {
     const target = leaves.find((t) => t.status !== 'done' && t.start <= TODAY)!;
     expect(target.name).toBe(SDD);
 
-    await page.goto('/plan');
-    await expect(heading(page, 'Project plan')).toBeVisible();
+    await page.goto('/plan/schedule');
+    await expect(heading(page, 'Schedule')).toBeVisible();
     await expect(rowButton(page, SDD)).toBeInViewport();
 
     // Start-up is finished: it reads as one line, and its tasks are folded away until it is opened.
@@ -60,7 +60,7 @@ test.describe('on a phone', () => {
 
     // Back at the top of the page, Today scrolls the outline to today's work again.
     await page.mouse.wheel(0, -20_000);
-    await expect(heading(page, 'Project plan')).toBeInViewport();
+    await expect(heading(page, 'Schedule')).toBeInViewport();
     const before = (await rowButton(page, SDD).boundingBox())!.y;
     await page.getByRole('button', { name: 'Go to today’s work' }).click();
     await expect.poll(async () => (await rowButton(page, SDD).boundingBox())!.y).toBeLessThan(before - 100);
@@ -68,8 +68,8 @@ test.describe('on a phone', () => {
   });
 
   test('the project manager adds a task from the header with its phase, person and due date, in one sheet', async ({ page }) => {
-    await signInAs(page, USERS.layla.email, '/plan');
-    await expect(heading(page, 'Project plan')).toBeVisible();
+    await signInAs(page, USERS.layla.email, '/plan/schedule');
+    await expect(heading(page, 'Schedule')).toBeVisible();
     await page.mouse.wheel(0, -20_000);
     await page.getByRole('button', { name: 'Add task', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Add a task' });
@@ -108,7 +108,7 @@ test.describe('on a phone', () => {
   });
 
   test('the task page opens at full height with its header first and each section folded to a line, and says what a date change moves', async ({ page }) => {
-    await signInAs(page, USERS.layla.email, '/plan');
+    await signInAs(page, USERS.layla.email, '/plan/schedule');
     await rowButton(page, SDD).click();
     const panel = page.getByRole('dialog', { name: SDD });
 
@@ -154,7 +154,7 @@ test.describe('on a phone', () => {
   });
 
   test('the filters are a sheet from the navigation bar, not a row of chips, and say what they keep', async ({ page }) => {
-    await signInAs(page, USERS.layla.email, '/tasks?view=board');
+    await signInAs(page, USERS.layla.email, '/run/tasks?view=board');
     await expect(page.getByRole('group', { name: 'Filters' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Filters', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Filters' });
@@ -170,7 +170,7 @@ test.describe('on a phone', () => {
   });
 
   test('the board shows one column at a time, picked from a switch with the counts', async ({ page }) => {
-    await signInAs(page, USERS.layla.email, '/tasks?view=board');
+    await signInAs(page, USERS.layla.email, '/run/tasks?view=board');
     const columns = page.getByRole('radiogroup', { name: 'Column' });
     await expect(columns.getByRole('radio', { name: /^In progress \d+$/ })).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByRole('list', { name: 'In progress' }).getByText(SDD)).toBeVisible();
@@ -181,7 +181,7 @@ test.describe('on a phone', () => {
   });
 
   test('the workload lists the people for one week, most loaded first; a team member sees their own weeks', async ({ page }) => {
-    await signInAs(page, USERS.layla.email, '/tasks?view=workload');
+    await signInAs(page, USERS.layla.email, '/run/tasks?view=workload');
     await page.getByRole('radiogroup', { name: 'Week' }).getByRole('radio', { name: 'Week of 14 Mar 2027' }).click();
     const people = page.getByRole('list', { name: 'Week of 14 Mar 2027' }).getByRole('button');
     await expect(people.filter({ hasText: 'Tariq Habib' })).toHaveAccessibleName(/^Tariq Habib( [^%]+)? 180% 9 days · 5 free$/);
@@ -197,7 +197,7 @@ test.describe('on a phone', () => {
     await expect(page.getByRole('heading', { name: 'Tariq Habib · Week of 14 Mar 2027' })).toBeVisible();
 
     await page.context().clearCookies();
-    await signInAs(page, USERS.yousef.email, '/tasks?view=workload');
+    await signInAs(page, USERS.yousef.email, '/run/tasks?view=workload');
     await expect(page.getByRole('list', { name: 'Your weeks' }).getByRole('button', { name: /^Week of 7 Mar 2027 (\d+%|Full) / })).toBeVisible();
     await expect(page.getByRole('radiogroup', { name: 'Week' })).toHaveCount(0);
   });
@@ -205,7 +205,7 @@ test.describe('on a phone', () => {
   for (const locale of ['en', 'ar'] as const) {
     test(`Deputy is a round button of the tab bar’s height beside the spaces, at their end, mirrored in Arabic (${locale})`, async ({ page }) => {
       await presetLook(page, locale, 'light');
-      await signInAs(page, USERS.layla.email, '/overview');
+      await signInAs(page, USERS.layla.email, '/today');
       const words =
         locale === 'en' ? { nav: 'Main navigation', deputy: 'Deputy', first: 'Today', last: 'Report' } : { nav: 'التنقل الرئيسي', deputy: 'النائب', first: 'اليوم', last: 'التقارير' };
       try {
@@ -234,8 +234,8 @@ test.describe('on an upright tablet', () => {
   test.use({ viewport: UPRIGHT_TABLET });
 
   test('the plan opens as the outline, with a switch to the timeline that is remembered', async ({ page }) => {
-    await signInAs(page, USERS.layla.email, '/plan');
-    await expect(heading(page, 'Project plan')).toBeVisible();
+    await signInAs(page, USERS.layla.email, '/plan/schedule');
+    await expect(heading(page, 'Schedule')).toBeVisible();
     const view = page.getByRole('radiogroup', { name: 'Show the plan as' });
     await expect(view.getByRole('radio', { name: 'Outline' })).toHaveAttribute('aria-checked', 'true');
     await expect(rowButton(page, SDD)).toBeInViewport();
@@ -256,7 +256,7 @@ test.describe('on an upright tablet', () => {
   });
 
   test('Today puts the Next step beside what waits for a decision', async ({ page }) => {
-    await signInAs(page, USERS.layla.email, '/overview');
+    await signInAs(page, USERS.layla.email, '/today');
     const next = page.getByRole('heading', { name: 'Next step', exact: true });
     const decisions = page.getByRole('heading', { name: 'Waiting for your decision' });
     await expect(next).toBeVisible();
@@ -275,7 +275,7 @@ test.describe('on an upright tablet', () => {
     await signInAs(page, USERS.layla.email, null);
     const brief = await trpc<{ id: string }>(page.request, 'briefs.create', { projectId: DEMO.project, with: 'team', meetsOn: '2027-03-16', title: 'Tablet calendar check', language: 'en' }, 'mutation');
     try {
-      await page.goto('/overview');
+      await page.goto('/today');
       await showMore(page);
       await page.getByRole('button', { name: 'Prepare for a meeting' }).click();
       const sheet = page.getByRole('dialog', { name: 'Prepare for a meeting' });
@@ -297,8 +297,8 @@ test.describe('on a touch tablet held sideways', () => {
   test.use({ viewport: { width: 1180, height: 820 }, hasTouch: true });
 
   test('controls are sized for a finger, the key toolbar buttons are labelled, and tapping a task name opens it', async ({ page }) => {
-    await signInAs(page, USERS.layla.email, '/plan');
-    await expect(heading(page, 'Project plan')).toBeVisible();
+    await signInAs(page, USERS.layla.email, '/plan/schedule');
+    await expect(heading(page, 'Schedule')).toBeVisible();
     const add = page.getByRole('toolbar').getByRole('button', { name: 'Add task', exact: true });
     await expect(add).toHaveText('Add task');
     const box = (await add.boundingBox())!;

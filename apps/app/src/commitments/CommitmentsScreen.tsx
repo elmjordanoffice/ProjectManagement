@@ -2,9 +2,10 @@
  * Commitments (docs/commitments.md sections 4 and 5): what holds others up first, as chains of
  * avatars with the chain holding the most up on top and its sentence (docs/redesign.md section 3);
  * one tap deeper, every commitment with the filter bar of All tasks and the Board (UX-45), each
- * outside party's commitments both ways, and who waits on whom; for the manager and co-manager, the
- * contract's dates too. Client and vendor representatives see only the commitments between their
- * side and ours, and check in on their own. Anyone else is told why the page is not for them.
+ * outside party's commitments both ways, and who waits on whom. The contract's dates are Plan →
+ * Contract (docs/spaces-and-registers.md section 3.3). Client and vendor representatives see only the
+ * commitments between their side and ours, and check in on their own. Anyone else is told why the
+ * page is not for them.
  */
 import { useMemo } from 'react';
 import { View } from 'react-native';
@@ -20,12 +21,11 @@ import { usePlan, usePlanLive, useSeesPlan } from '../plan/data';
 import { countOf, day, joinList, names, taskNames } from '../plan/format';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { AvatarChain } from '../visuals';
-import { DatesView } from '../living/DatesView';
-import { useManages } from '../living/data';
 import { PersonButton } from '../people/PersonSheet';
 import { FilterBar, filterChoices } from '../tasks/FilterBar';
 import { filterFacts, keeps, NO_FILTERS } from '../tasks/filters';
 import { useFilters } from '../tasks/useFilters';
+import { datedReasons } from '../overview/answers';
 import { chainDrawing, chainSentence } from './chainDrawing';
 import { CheckIn } from './CheckIn';
 import { DetailLine } from './DetailLine';
@@ -42,10 +42,8 @@ import {
   type PartyCommitment,
 } from './data';
 
-type Tab = 'chains' | 'list' | 'parties' | 'people' | 'dates';
+type Tab = 'chains' | 'list' | 'parties' | 'people';
 const TABS: Tab[] = ['chains', 'list', 'parties', 'people'];
-/** Contract dates are the managers' to keep (docs/living-plans.md 4). */
-const MANAGER_TABS: Tab[] = [...TABS, 'dates'];
 
 function Panel({ children, label }: { children: React.ReactNode; label?: string }) {
   const t = useTheme();
@@ -120,11 +118,14 @@ function OwnerNotes({ c, people }: { c: Commitment; people: ReadonlyMap<string, 
 /**
  * One commitment in a stacked list: what, who, when and how sure, and why it is at risk. How sure
  * sits right after the date, not at the far edge, so the two are read together (UX-48). Opens the task.
+ * `dated`, for the sponsor: why it is at risk by its dated reasons alone, and nothing an owner said in
+ * a check-in, neither how sure they are nor what would help (docs/spaces-and-registers.md section 16).
  */
-export function CommitmentRow({ c, people }: { c: Commitment; people: ReadonlyMap<string, CommitmentPerson> }) {
+export function CommitmentRow({ c, people, dated = false }: { c: Commitment; people: ReadonlyMap<string, CommitmentPerson>; dated?: boolean }) {
   const t = useTheme();
   const sheet = useTaskSheet();
-  const why = whyText(t, c, people);
+  const first = dated && !c.kept ? datedReasons(c.reasons)[0] : undefined;
+  const why = dated ? (first ? t.m.riskReasons[first] : null) : whyText(t, c, people);
   return (
     <Press
       role="button"
@@ -144,14 +145,14 @@ export function CommitmentRow({ c, people }: { c: Commitment; people: ReadonlyMa
       </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space[2], rowGap: 2 }}>
         <DetailLine numberOfLines={1} parts={[names(t.locale, c.owners.map((o) => people.get(o.personId)?.name ?? '')), ...commitmentDates(t.locale, t.m, c)]} />
-        <ConfidenceStatus c={c} />
+        {dated ? null : <ConfidenceStatus c={c} />}
       </View>
       {why ? (
         <Text variant="footnote" tone="muted" numberOfLines={2}>
           {why}
         </Text>
       ) : null}
-      <OwnerNotes c={c} people={people} />
+      {dated ? null : <OwnerNotes c={c} people={people} />}
     </Press>
   );
 }
@@ -330,10 +331,8 @@ function TeamCommitments() {
   const router = useRouter();
   const list = useCommitments();
   usePlanLive();
-  const manages = useManages();
   const params = useLocalSearchParams<{ view?: string }>();
-  const tabs = manages ? MANAGER_TABS : TABS;
-  const tab: Tab = tabs.includes(params.view as Tab) ? (params.view as Tab) : 'chains';
+  const tab: Tab = TABS.includes(params.view as Tab) ? (params.view as Tab) : 'chains';
 
   // A working page: the compact title and what is open, so the list starts higher (UX-62).
   const header = (count?: string, action?: React.ReactNode) => (
@@ -344,23 +343,14 @@ function TeamCommitments() {
         <Segmented
           label={t.m.commitments.title}
           value={tab}
-          segments={tabs.map((v) => ({ value: v, label: v === 'parties' ? t.m.find.byParty.tab : t.m.commitments.tabs[v] }))}
+          segments={TABS.map((v) => ({ value: v, label: v === 'parties' ? t.m.find.byParty.tab : t.m.commitments.tabs[v] }))}
           // Each view is its own entry in the history, so Back returns to the one before.
-          onChange={(v) => router.push(`/commitments?view=${v}`)}
+          onChange={(v) => router.push(`/run/commitments?view=${v}`)}
           views
         />
       </View>
     </>
   );
-  // Contract dates do not wait for the commitments list: they come from the contract, not the plan.
-  if (tab === 'dates') {
-    return (
-      <View style={{ gap: space[4] }}>
-        {header()}
-        <DatesView />
-      </View>
-    );
-  }
   if (list.isPending) return <PageSkeleton rows={5} />;
   if (!list.data) return <ErrorState onRetry={() => void list.refetch()} detail={list.error?.message} />;
   const data = list.data;
@@ -578,7 +568,7 @@ function ByParty({ data }: { data: CommitmentsData }) {
               icon={ArrowRightIcon}
               iconEnd
               iconDirectional
-              onPress={() => router.push(`/team/${party.id}`)}
+              onPress={() => router.push(`/plan/team/${party.id}`)}
             />
           </View>
           <PartySides data={data} partyId={party.id} />

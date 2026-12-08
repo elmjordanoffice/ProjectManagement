@@ -79,7 +79,7 @@ export function RisksCard() {
               risks={rated}
               scale={3}
               title={interpolate(t.m.today.riskMapTitle, { risk: apart(top[0]!.risk) })}
-              onCellPress={() => router.push('/plans/risks')}
+              onCellPress={() => router.push('/plan/plans/risks')}
             />
           </View>
         ) : null}
@@ -91,7 +91,7 @@ export function RisksCard() {
               subtitle={[r.owner ? interpolate(t.m.today.riskOwner, { name: apart(r.owner) }) : t.m.today.riskNoOwner, r.sign ? interpolate(t.m.today.riskSign, { sign: apart(r.sign) }) : null]
                 .filter(Boolean)
                 .join(' · ')}
-                href="/plans/risks"
+                href="/plan/plans/risks"
                 trailing={arrow}
               />
             </View>
@@ -108,13 +108,13 @@ export function RisksCard() {
           {t.m.today.risksTitle}
         </Text>
         {item?.current || item?.approved ? (
-          <Button label={t.m.today.openRegister} variant="quiet" size="small" icon={ArrowRightIcon} iconEnd iconDirectional onPress={() => router.push('/plans/risks')} />
+          <Button label={t.m.today.openRegister} variant="quiet" size="small" icon={ArrowRightIcon} iconEnd iconDirectional onPress={() => router.push('/plan/plans/risks')} />
         ) : null}
       </View>
       <Card padding={space[2]}>
         {risks()}
         {issues === undefined ? null : issues > 0 ? (
-          <ListRow title={pluralise(t.locale, t.m.today.issuesOpen, issues)} href="/documents/review?tab=issues" trailing={arrow} />
+          <ListRow title={pluralise(t.locale, t.m.today.issuesOpen, issues)} href="/plan/documents/review?tab=issues" trailing={arrow} />
         ) : (
           <Text variant="body" tone="muted" style={{ padding: space[3] }}>
             {t.m.today.issuesNone}

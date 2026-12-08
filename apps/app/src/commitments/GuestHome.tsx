@@ -67,7 +67,7 @@ export function GuestSections({ home }: { home: GuestHome }) {
         <ListRow
           title={label}
           subtitle={subtitle}
-          href="/commitments"
+          href="/run/commitments"
           trailing={
             // The count repeats the subtitle's for the eye; the row is read as its title and subtitle.
             <View aria-hidden style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>

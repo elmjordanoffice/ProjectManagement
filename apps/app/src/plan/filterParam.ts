@@ -1,5 +1,5 @@
 /**
- * The Project plan's filter, kept in the address (`/plan?filter=late`) so a count elsewhere, such as
+ * The Project plan's filter, kept in the address (`/plan/schedule?filter=late`) so a count elsewhere, such as
  * the Overview's late tasks, opens the plan already filtered, and the filtered plan can be shared or
  * reloaded as it is. Apart from the router so it can be tested on its own; usePlanFilter reads it.
  */

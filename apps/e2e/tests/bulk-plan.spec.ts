@@ -22,7 +22,7 @@ const SYSTEM = 'System testing';
 const row = (page: Page, n: number, name: string) => page.getByRole('listitem', { name: `Row ${n}, ${name}` });
 const chosenRow = (page: Page, n: number, name: string) => page.getByRole('listitem', { name: `Row ${n}, ${name}, chosen` });
 const bar = (page: Page) => page.getByRole('toolbar', { name: 'Chosen tasks' });
-const toolbar = (page: Page) => page.getByRole('toolbar', { name: 'Project plan' });
+const toolbar = (page: Page) => page.getByRole('toolbar', { name: 'Schedule' });
 
 interface Task {
   id: string;
@@ -44,8 +44,8 @@ const startsOf = async (page: Page, names: string[]) => {
 };
 
 test('the project manager chooses rows with Shift and Ctrl, shifts their dates in one change, and undoes and redoes it', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan');
-  await expect(heading(page, 'Project plan')).toBeVisible();
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
+  await expect(heading(page, 'Schedule')).toBeVisible();
   const before = await startsOf(page, [ENVS, RESULTS]);
 
   await row(page, 12, ENVS).getByText(ENVS).click();
@@ -94,7 +94,7 @@ test('the project manager chooses rows with Shift and Ctrl, shifts their dates i
 });
 
 test('Shift and the arrow keys choose rows; Delete removes them with one question, and one Undo brings back the same tasks', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan');
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
   const before = (await planOf(page)).tasks.map((t) => t.id);
   await row(page, 26, MATERIALS).getByText(MATERIALS).click();
   await page.keyboard.press('Shift+ArrowDown');
@@ -118,7 +118,7 @@ test('Shift and the arrow keys choose rows; Delete removes them with one questio
 });
 
 test('Link in sequence links the chosen tasks top to bottom, and Undo takes the links away', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan');
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
   const links = (await planOf(page)).links.length;
   await row(page, 26, MATERIALS).getByText(MATERIALS).click();
   await row(page, 28, HANDBOOK).getByText(HANDBOOK).click({ modifiers: ['ControlOrMeta'] });
@@ -133,7 +133,7 @@ test('Link in sequence links the chosen tasks top to bottom, and Undo takes the 
 });
 
 test('rows pasted from a spreadsheet are previewed, then added after the selected task as one change', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan');
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
   const before = (await planOf(page)).tasks.map((t) => t.id);
   await row(page, 20, SYSTEM).getByText(SYSTEM).click();
   await page.evaluate((text) => {
@@ -162,7 +162,7 @@ test('rows pasted from a spreadsheet are previewed, then added after the selecte
 test('a team member cannot choose several rows: the plan is theirs to read', async ({ page }) => {
   await signInAs(page, USERS.yousef.email, null);
   await setLanguage(page.request, 'en');
-  await page.goto('/plan');
+  await page.goto('/plan/schedule');
   await row(page, 12, ENVS).getByText(ENVS).click();
   await row(page, 14, RESULTS).getByText(RESULTS).click({ modifiers: ['Shift'] });
   await expect(row(page, 14, RESULTS)).toHaveAttribute('aria-current', 'true');
@@ -171,7 +171,7 @@ test('a team member cannot choose several rows: the plan is theirs to read', asy
 });
 
 test('on All tasks the project manager ticks tasks and assigns someone to them all; a team member is not offered the boxes', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/tasks?view=list');
+  await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
   await expect(heading(page, 'Tasks')).toBeVisible();
   const hana = (await planOf(page)).people.find((p) => p.name === USERS.hana.name)!.id;
   const onBoth = async () => {
@@ -201,13 +201,13 @@ test('on All tasks the project manager ticks tasks and assigns someone to them a
 
   await signInAs(page, USERS.yousef.email, null);
   await setLanguage(page.request, 'en');
-  await page.goto('/tasks?view=list');
+  await page.goto('/run/tasks?view=list');
   await expect(page.getByText(SDD).first()).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /^Choose / })).toHaveCount(0);
 });
 
 test('a task’s activity lists comments, check-ins and changes together; a comment names a teammate and carries a file', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan');
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
   await page.getByRole('button', { name: `Open: ${SDD}` }).click();
   let panel = page.getByRole('dialog', { name: SDD });
   const activity = panel.getByRole('list', { name: 'Activity' });

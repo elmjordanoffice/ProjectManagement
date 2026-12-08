@@ -1,3 +1,6 @@
-import TasksScreen from '../../src/tasks/TasksScreen';
+import { Moved } from '../../src/shell/Moved';
 
-export default TasksScreen;
+/** Tasks' old address, now Run → Tasks; the old My tasks goes by the person's role. */
+export default function OldTasks() {
+  return <Moved />;
+}

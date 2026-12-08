@@ -1,19 +1,21 @@
 /**
- * A space's home on a phone (docs/redesign.md sections 3 and 4): the space's large title, its one
- * answer, then its pages as an inset grouped list, each with its icon, its line and anything there
- * that needs the person, and a chevron to push it. Plan answers "Are we on track?" with the milestone
- * track, Run "Where do we stand?" with the work bar, each titled with its answer, so the answer is
- * said once. A role that reads neither the Schedule nor the commitments gets the one sentence it may
- * read (docs/spaces-and-registers.md section 3.2), and the pages.
+ * A space's home, on every screen size (docs/spaces-and-registers.md sections 3.1 and 3.2;
+ * docs/redesign.md sections 3 and 4): the space's title, its one answer, then its pages as an inset
+ * grouped list, each with its icon, its line and anything there that needs the person, and a chevron
+ * to open it. Where the space's visual is the answer, the visual's title is the space's sentence, so
+ * the sentence is said once: Plan's timeline is titled with the commitments owed to the client and
+ * the key date, and Run's work bar with how many started commitments are stuck and who waits on the
+ * person. A role that reads neither the Schedule nor the commitments gets the one sentence it may read,
+ * and the pages.
  */
 import { View } from 'react-native';
-import { Redirect, useLocalSearchParams, type Href } from 'expo-router';
+import { Redirect, type Href } from 'expo-router';
 import { interpolate } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
-import { usePartyCommitments } from '../commitments/data';
-import { guestPlanSentence, teamPlanSentence } from '../overview/answers';
-import { TrackCard, WorkCard } from '../overview/TodayVisuals';
-import { useSeesPlan } from '../plan/data';
+import { useCommitments, usePartyCommitments } from '../commitments/data';
+import { guestPlanSentence, ownedPlanSentence, teamPlanSentence } from '../overview/answers';
+import { LoadingCard, TrackCard, WorkCard } from '../overview/TodayVisuals';
+import { usePlan, useSeesPlan } from '../plan/data';
 import { usePeople, useProject } from '../screens/hooks';
 import { useNavBadges } from '../shell/badges';
 import { LANDING, useNav, type SpaceItem } from '../shell/nav';
@@ -22,9 +24,9 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Badge, Group, GroupRow, ICON_INSET, PageHeader, RowIcon, Skeleton, Text } from '../ui';
 
 /**
- * Plan's answer for those who do not read the Schedule: their side's commitments with ours, for a
- * client's or vendor's representative, or the contract's date and the team. Null for those who read
- * the Schedule, whose answer is the track; undefined while it loads.
+ * Plan's sentence: for those who read the Schedule, the commitments owed to the client and the key
+ * date; for a client's or vendor's representative, their side's commitments with ours; for anyone
+ * else, the contract's date and the team. Undefined while it loads; null when there is nothing to say.
  */
 function usePlanSentence(): string | null | undefined {
   const t = useTheme();
@@ -34,14 +36,20 @@ function usePlanSentence(): string | null | undefined {
   const party = usePartyCommitments(guest);
   const project = useProject();
   const people = usePeople();
-  if (sees) return null;
+  const plan = usePlan();
+  const commitments = useCommitments();
+  if (sees) {
+    if (!plan.data || !commitments.data || !people.data) return plan.isLoading || commitments.isLoading || people.isLoading ? undefined : null;
+    const client = people.data.parties.find((p) => p.kind === 'client') ?? null;
+    return ownedPlanSentence(t.m, t.locale, { client, commitments: commitments.data.commitments, key: plan.data.keyDate });
+  }
   if (guest) return party.data ? guestPlanSentence(t.m, t.locale, party.data) : party.isLoading ? undefined : null;
   if (!people.data || !project.data) return people.isLoading || project.isLoading ? undefined : null;
   const parties = people.data.parties.filter((p) => p.people.length > 0);
   return teamPlanSentence(t.m, t.locale, project.data.finishesOn, parties.reduce((n, p) => n + p.people.length, 0), parties.length);
 }
 
-/** The sentence a home opens with, or its place while it loads. */
+/** The sentence a home opens with when no visual carries it, or its place while it loads. */
 function Sentence({ text }: { text: string | null | undefined }) {
   if (text === null) return null;
   if (text === undefined) {
@@ -58,25 +66,24 @@ function Sentence({ text }: { text: string | null | undefined }) {
   );
 }
 
+/** Plan's answer: the timeline titled with Plan's sentence for those who read the Schedule, the sentence alone for anyone else. */
+function PlanAnswer() {
+  const sees = useSeesPlan();
+  const sentence = usePlanSentence();
+  if (!sees) return <Sentence text={sentence} />;
+  if (sentence === undefined) return <LoadingCard />;
+  return <TrackCard answer={sentence ?? undefined} />;
+}
+
 function Home({ item }: { item: SpaceItem }) {
   const t = useTheme();
   const { projectRole } = useSession();
   const badges = useNavBadges();
-  const planSentence = usePlanSentence();
   const label = item.label(t.m);
   return (
     <View>
       <PageHeader title={label} />
-      <View style={{ gap: space[4], marginBottom: space[6] }}>
-        {item.key === 'plan' ? (
-          <>
-            <Sentence text={planSentence} />
-            <TrackCard />
-          </>
-        ) : item.key === 'run' ? (
-          <WorkCard />
-        ) : null}
-      </View>
+      <View style={{ gap: space[4], marginBottom: space[6] }}>{item.key === 'plan' ? <PlanAnswer /> : item.key === 'run' ? <WorkCard answer /> : null}</View>
       <Group label={interpolate(t.m.nav.pagesIn, { space: label })} inset={ICON_INSET}>
         {item.pages.map((page) => {
           const badge = badges[page.key];
@@ -97,12 +104,11 @@ function Home({ item }: { item: SpaceItem }) {
   );
 }
 
-/** /space/plan and /space/run. A space the person does not have, or one with a single page, opens where its tab would. */
-export default function SpaceHome() {
-  const params = useLocalSearchParams<{ space: string }>();
+/** /plan and /run. A space the person does not have opens Today; one without a home of its own opens its one page. */
+export function SpaceHome({ space: key }: { space: 'plan' | 'run' }) {
   const { spaces } = useNav();
-  const item = spaces.find((s) => s.key === params.space);
-  if (!item) return <Redirect href={LANDING} />;
-  if (item.pages.length < 2) return <Redirect href={item.phoneHref as Href} />;
+  const item = spaces.find((s) => s.key === key);
+  if (!item) return <Redirect href={LANDING as Href} />;
+  if (!item.home) return <Redirect href={item.href as Href} />;
   return <Home item={item} />;
 }

@@ -1,10 +1,10 @@
 /**
- * How a task is drawn on the timeline and marked in the task list (UX-21). The chart is where a
- * project manager looks for trouble, so a bar says its state: done in green, behind on its own work
- * in amber, red only on the critical path while it is shown, the plan's blue otherwise. A late bar
- * keeps its colour and gains a red end, with a hatched stretch from its finish to today showing how
- * late it is. A milestone's diamond is red only while it is late or past its deadline; a critical
- * one is drawn in ink, and in red only while the critical path is shown.
+ * How a task is drawn on the timeline and marked in the task list (docs/design-system.md section
+ * 14.2, replacing UX-21's colours). The chart is where a project manager looks for trouble, so a bar
+ * says its state with the shared colour roles: what remains in ink-muted and what is done in ink;
+ * behind on its own work, an amber end; late, a red end with a hatched stretch from its finish to
+ * today. Critical work, while the critical path is shown, is outlined in ink, because red is kept for
+ * late. A milestone's diamond is ink, and red only while it is late or past its deadline.
  */
 import type { PlanTask } from './data';
 import { behindOwnWork } from '../tasks/groups';

@@ -257,7 +257,7 @@ function PersonSheet({ personId, onClose }: { personId: string; onClose: () => v
                 variant="quiet"
                 onPress={() => {
                   onClose();
-                  router.push(`/team/${party.id}`);
+                  router.push(`/plan/team/${party.id}`);
                 }}
               />
             ) : null}

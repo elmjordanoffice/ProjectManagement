@@ -113,14 +113,14 @@ function BriefPage({ brief }: { brief: Brief }) {
     onSuccess: async () => {
       toast.success(t.m.brief.deleted);
       await qc.invalidateQueries(trpc.briefs.pathFilter());
-      router.replace('/overview');
+      router.replace('/today');
     },
     onError: () => toast.error(t.m.plan.errors.generic),
   });
 
   return (
     <View style={{ gap: space[5] }}>
-      <PageBack label={t.m.nav.overview} onPress={() => router.push('/overview')} style={{ marginBottom: -space[4] }} />
+      <PageBack label={t.m.nav.overview} onPress={() => router.push('/today')} style={{ marginBottom: -space[4] }} />
       <PageHeader
         fact={interpolate(t.m.brief.eyebrow, { date: day(t.locale, brief.meetsOn) })}
         title={briefTitle(t.locale, t.m, brief)}
@@ -205,7 +205,7 @@ function ItemRow({ item, chosen, sides }: { item: BriefItem; chosen: boolean; si
   const t = useTheme();
   const router = useRouter();
   const sheet = useTaskSheet();
-  const open = item.source === 'commitment' ? () => sheet.open(item.taskId) : item.source === 'finding' ? () => router.push('/documents/review?tab=issues') : undefined;
+  const open = item.source === 'commitment' ? () => sheet.open(item.taskId) : item.source === 'finding' ? () => router.push('/plan/documents/review?tab=issues') : undefined;
   const lines = itemLines(t.locale, t.m, item, sides);
   // On a phone the status goes under the words, as in the commitments list: beside them, a long
   // owner's estimate left the name a word wide.

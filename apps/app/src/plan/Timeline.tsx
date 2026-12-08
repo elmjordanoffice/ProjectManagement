@@ -13,6 +13,7 @@ import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Text, domProps, useToast, web } from '../ui';
 import { usePlanActions } from './actions';
+import { behindOwnWork } from '../tasks/groups';
 import { barTone, lateStretch, milestoneTone, type BarTone } from './barTone';
 import { previewSchedule, shortName, type PlanSnapshot, type PlanTask, type Preview } from './data';
 import { day as fmtDay } from './format';
@@ -298,15 +299,17 @@ export function TimelineBody({
 
   const todaySpan = scale.span(snapshot.today, snapshot.today);
   const linkColor = t.c.inkMuted;
-  const critColor = t.c.red;
-  // The part to do and the part done of each kind of bar, both at 3:1 or more on the card (UX-21).
+  // The colour roles of docs/design-system.md section 14.2: what remains in ink-muted and what is done
+  // in ink, both at 3:1 or more on the card; red only for late and amber only for behind, each with its
+  // word in the row. Critical work, while it is shown, is outlined in ink and its links drawn in ink.
+  const critColor = t.c.ink;
   const barColours: Record<BarTone, { todo: string; done: string }> = {
-    plan: { todo: t.c.bar, done: t.c.barDone },
-    critical: { todo: t.c.barCritical, done: t.c.barCriticalDone },
-    behind: { todo: t.c.barBehind, done: t.c.barBehindDone },
-    done: { todo: t.c.green, done: t.c.green },
+    plan: { todo: t.c.inkMuted, done: t.c.ink },
+    critical: { todo: t.c.inkMuted, done: t.c.ink },
+    behind: { todo: t.c.inkMuted, done: t.c.ink },
+    done: { todo: t.c.ink, done: t.c.ink },
   };
-  const milestoneColours = { done: t.c.green, late: t.c.redInk, critical: critColor, plain: t.c.ink };
+  const milestoneColours = { done: t.c.ink, late: t.c.redInk, critical: t.c.ink, plain: t.c.ink };
 
   return (
     <View aria-hidden {...LTR} style={{ width: scale.width, height, direction: 'ltr' }}>
@@ -409,13 +412,18 @@ export function TimelineBody({
         const w = where(task);
         const y = i * ROW_HEIGHT;
         const selected = task.id === selectedId;
-        const tone = barColours[barTone({ ...task, critical: w.critical }, showCritical)];
+        const kind = barTone({ ...task, critical: w.critical }, showCritical);
+        const tone = barColours[kind];
         const colour = tone.done;
         const late = lateStretch(task, snapshot.today) !== null;
-        const assignees = task.assignees.map((a) => people.get(a.personId)?.name).filter((n): n is string => !!n).map(shortName).join(', ');
+        const behind = task.status !== 'done' && behindOwnWork(task);
+        // Late and behind are said in the row as well as drawn, so no meaning rests on colour alone.
+        const state = late || (task.milestone && milestoneTone({ ...task, critical: w.critical }, showCritical) === 'late') ? t.m.plan.progress.late : behind ? t.m.plan.progress.behind : null;
+        const assignees = [state, task.assignees.map((a) => people.get(a.personId)?.name).filter((n): n is string => !!n).map(shortName).join(', ')].filter(Boolean).join(' · ');
         const dragging = drag?.taskId === task.id;
         const linkTarget =
           drag?.kind === 'link' && Math.floor((drag.originY + drag.dy) / ROW_HEIGHT) === i && drag.taskId !== task.id && !task.summary;
+        const outlined = !task.summary && showCritical && w.critical && task.status !== 'done' && !selected && !linkTarget;
 
         if (task.milestone) {
           const c = scale.centre(w.start);
@@ -436,6 +444,7 @@ export function TimelineBody({
                   web({ cursor: editable ? (dragging ? 'grabbing' : 'grab') : 'pointer', touchAction: 'none', userSelect: 'none' }),
                 ]}
               >
+                {outlined ? <View style={{ position: 'absolute', width: 18, height: 18, transform: [{ rotate: '45deg' }], borderRadius: 3, borderWidth: 1.5, borderColor: critColor }} /> : null}
                 <View
                   style={{
                     width: 13,
@@ -451,15 +460,18 @@ export function TimelineBody({
               <BarLabel
                 scale={scale}
                 anchor={scale.rtl ? c - 14 : c + 14}
-                text={
+                text={[
+                  state,
                   // While the contract gives two dates for it, the milestone says both (UX-79).
                   task.deadline && task.altDeadline
                     ? `${fmtDay(t.locale, w.start, 'short')} · ${interpolate(t.m.plan.dueEither, {
                         first: fmtDay(t.locale, task.deadline < task.altDeadline.date ? task.deadline : task.altDeadline.date, 'short'),
                         second: fmtDay(t.locale, task.deadline < task.altDeadline.date ? task.altDeadline.date : task.deadline, 'short'),
                       })}`
-                    : fmtDay(t.locale, w.start, 'short')
-                }
+                    : fmtDay(t.locale, w.start, 'short'),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               />
               {selected && editable ? <LinkDot x={c + sign * 14} handlers={handlers(task.id, 'link')} /> : null}
             </View>
@@ -486,6 +498,20 @@ export function TimelineBody({
         const endX = scale.rtl ? s.x : s.x + s.width;
         return (
           <View key={task.id} style={{ position: 'absolute', start: 0, top: y, width: scale.width, height: ROW_HEIGHT }} pointerEvents="box-none">
+            {outlined ? (
+              <View
+                style={{
+                  position: 'absolute',
+                  start: s.x - 3,
+                  width: Math.max(s.width, 4) + 6,
+                  top: (ROW_HEIGHT - BAR_HEIGHT) / 2 - 3,
+                  height: BAR_HEIGHT + 6,
+                  borderRadius: 8,
+                  borderWidth: 1.5,
+                  borderColor: critColor,
+                }}
+              />
+            ) : null}
             <View
               {...handlers(task.id, 'move')}
               style={[
@@ -508,8 +534,11 @@ export function TimelineBody({
               ]}
             >
               <View style={{ width: `${task.percentComplete}%`, height: '100%', backgroundColor: colour }} />
-              {/* A late bar ends in red, where the hatching past its finish begins. */}
+              {/* A late bar ends in red, where the hatching past its finish begins; a bar behind on its own work ends in amber with its darker edge. */}
               {late ? <View style={{ position: 'absolute', [scale.rtl ? 'start' : 'end']: 0, top: 0, bottom: 0, width: 4, backgroundColor: t.c.redInk }} /> : null}
+              {behind ? (
+                <View style={{ position: 'absolute', [scale.rtl ? 'start' : 'end']: 0, top: 0, bottom: 0, width: 6, backgroundColor: t.c.amber, borderWidth: 1, borderColor: t.c.amberEdge, borderRadius: 2 }} />
+              ) : null}
             </View>
             {editable ? (
               <View
@@ -520,7 +549,7 @@ export function TimelineBody({
                 ]}
               />
             ) : null}
-            {assignees ? <BarLabel scale={scale} anchor={endX + sign * 8} text={assignees} plate={late} /> : null}
+            {assignees ? <BarLabel scale={scale} anchor={endX + sign * (outlined ? 11 : 8)} text={assignees} plate={late} /> : null}
             {selected && editable ? <LinkDot x={endX + sign * (assignees ? 0 : 10)} handlers={handlers(task.id, 'link')} raised={!!assignees} /> : null}
           </View>
         );

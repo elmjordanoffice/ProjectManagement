@@ -82,8 +82,9 @@ describe.each(appearances)('%s appearance', (a) => {
     for (const ground of [c.bg, c.surface, c.card, c.canvas, c.fill]) expect(contrastRatio(c.redInk, ground)).toBeGreaterThanOrEqual(AA);
   });
 
-  it('plan bars, the part to do and the part done, stand out from the card at 3:1 or more (UX-21)', () => {
-    for (const fill of [c.bar, c.barDone, c.barCritical, c.barCriticalDone, c.barBehind, c.barBehindDone, c.green]) {
+  it('plan bars, the part to do and the part done, stand out from the card at 3:1 or more (docs/design-system.md section 14.2)', () => {
+    // What remains in ink-muted, what is done and the critical outline in ink, a behind bar's amber end edged in its darker line.
+    for (const fill of [c.inkMuted, c.ink, c.amberEdge]) {
       expect(contrastRatio(fill, c.card)).toBeGreaterThanOrEqual(3);
     }
     // A late bar's red end and its hatching past its finish are drawn in the red of red text.

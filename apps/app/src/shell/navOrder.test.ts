@@ -1,65 +1,83 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjectRole } from '@almodeer/domain';
-import { LANDING, currentness, pagesFor, phoneHome, phoneParent, sectionFor, spaceHomeOf, spaceOf, spacesFor, type NavFacts, type Section, type Space } from './navOrder';
+import { LANDING, PAGE_HREF, currentness, pagesFor, phoneParent, sectionFor, spaceHomeOf, spaceOf, spacesFor, type NavFacts, type NavRole, type Section, type Space } from './navOrder';
 
 const reads = { readsDocuments: true };
 const readsNone = { readsDocuments: false };
 const loading = { readsDocuments: null };
 
-const ROLES: (ProjectRole | null)[] = ['manager', 'co_manager', 'team', 'sponsor', 'client_rep', 'vendor_rep', 'observer', null];
+const ROLES: NavRole[] = ['manager', 'co_manager', 'team', 'sponsor', 'client_rep', 'vendor_rep', 'observer', 'none'];
+const asRole = (role: NavRole): ProjectRole | null => (role === 'none' ? null : role);
 
-/** Each space a role is offered, with its sub-pages: "today" alone, or "plan: plan, team, …". */
-const outline = (role: ProjectRole | null, facts: NavFacts = reads) =>
-  spacesFor(role, facts).map((s) => (s.pages.length ? `${s.key}: ${s.pages.join(', ')}` : s.key));
+/** Each space a role is offered, with its sub-pages: "today" alone, or "plan: schedule, team, …". */
+const outline = (role: NavRole, facts: NavFacts = reads) =>
+  spacesFor(asRole(role), facts).map((s) => (s.pages.length ? `${s.key}: ${s.pages.join(', ')}` : s.key));
 
-/** The pages each role was offered before the spaces, as sets: the spaces move pages, never add or take one away. */
-const BEFORE: Record<string, Section[]> = {
-  manager: ['plan', 'tasks', 'overview', 'documents', 'plans', 'commitments', 'team', 'stages'],
-  co_manager: ['plan', 'tasks', 'overview', 'documents', 'plans', 'commitments', 'team', 'stages'],
-  team: ['tasks', 'commitments', 'plan', 'plans', 'documents', 'team', 'overview', 'stages'],
-  sponsor: ['overview', 'plan', 'plans', 'commitments', 'documents', 'team', 'stages'],
-  client_rep: ['overview', 'commitments', 'documents', 'team', 'stages'],
-  vendor_rep: ['overview', 'commitments', 'documents', 'team', 'stages'],
-  observer: ['overview', 'team', 'documents', 'stages'],
-  none: ['overview', 'team', 'documents'],
+/**
+ * docs/spaces-and-registers.md section 3.6, as far as it is built: each role's spaces in order, with
+ * the sub-pages each holds for them, as the sidebar, the rail, the tab bar, the sub-page rows, each
+ * space's home and the command palette all show them. The registers and the rest of step 3b add their
+ * sub-pages to these rows as they are built: Scope and quality and Risks and issues after Contract;
+ * Stakeholders, Budget and Decisions and lessons after Team and roles; Decisions in Run; and Contract
+ * for the team member and the sponsor once What we committed to is its first view.
+ */
+const BY_ROLE: Record<NavRole, string[]> = {
+  manager: ['today', 'plan: schedule, contract, team, plans, documents', 'run: tasks, commitments', 'report: stages'],
+  co_manager: ['today', 'plan: schedule, contract, team, plans, documents', 'run: tasks, commitments', 'report: stages'],
+  team: ['today', 'plan: schedule, team, plans, documents', 'run: tasks, commitments', 'report: stages'],
+  // The sponsor is assigned no work, so their Run holds Commitments alone.
+  sponsor: ['today', 'plan: schedule, team, plans, documents', 'run: commitments', 'report: stages'],
+  client_rep: ['today', 'plan: team, documents', 'run: commitments', 'report: stages'],
+  vendor_rep: ['today', 'plan: team, documents', 'run: commitments', 'report: stages'],
+  // No Run for an observer until step 3d gives them Meetings.
+  observer: ['today', 'plan: team, documents', 'report: stages'],
+  // Owners, admins and portfolio leads without a project role see readiness, so they have Stages too.
+  none: ['today', 'plan: team, documents', 'report: stages'],
 };
 
-describe('the four spaces, for each role', () => {
-  it('give the managers and the team every page, in the order of the spaces’ sub-pages', () => {
-    for (const role of ['manager', 'co_manager', 'team'] as const) {
-      expect(outline(role)).toEqual(['today', 'plan: plan, team, plans, documents', 'run: tasks, commitments', 'report: stages']);
-    }
+/** Where each role's space names and tabs lead: a space's own home where it has one, otherwise its page. */
+const LEADS_TO: Record<NavRole, Partial<Record<Space, string>>> = {
+  manager: { today: '/today', plan: '/plan', run: '/run', report: '/report/stages' },
+  co_manager: { today: '/today', plan: '/plan', run: '/run', report: '/report/stages' },
+  team: { today: '/today', plan: '/plan', run: '/run', report: '/report/stages' },
+  // Run's home answers with the work bar, which the sponsor reads, counted from dated reasons only.
+  sponsor: { today: '/today', plan: '/plan', run: '/run', report: '/report/stages' },
+  // A guest's Run holds their Commitments alone, and their party's list cannot say what has started.
+  client_rep: { today: '/today', plan: '/plan', run: '/run/commitments', report: '/report/stages' },
+  vendor_rep: { today: '/today', plan: '/plan', run: '/run/commitments', report: '/report/stages' },
+  observer: { today: '/today', plan: '/plan', report: '/report/stages' },
+  none: { today: '/today', plan: '/plan', report: '/report/stages' },
+};
+
+describe('the four spaces, for each role (docs/spaces-and-registers.md section 3.6)', () => {
+  it('give each role the spaces and sub-pages of the table, in order', () => {
+    for (const role of ROLES) expect(outline(role), role).toEqual(BY_ROLE[role]);
   });
 
-  it('give the sponsor a Run without Tasks, since nothing is assigned to them', () => {
-    expect(outline('sponsor')).toEqual(['today', 'plan: plan, team, plans, documents', 'run: commitments', 'report: stages']);
-  });
-
-  it('give clients and vendors the team and shared documents in Plan, their commitments in Run, and Stages', () => {
-    for (const role of ['client_rep', 'vendor_rep'] as const) {
-      expect(outline(role)).toEqual(['today', 'plan: team, documents', 'run: commitments', 'report: stages']);
-    }
-  });
-
-  it('show no Run to an observer or to someone without a project role, and no Report to the latter', () => {
-    expect(outline('observer')).toEqual(['today', 'plan: team, documents', 'report: stages']);
-    expect(outline(null)).toEqual(['today', 'plan: team, documents']);
-  });
-
-  it('move every page a role was offered into a space, and add none', () => {
+  it('lead each space to its home where it has one, and otherwise to its one page', () => {
     for (const role of ROLES) {
-      expect([...pagesFor(role, reads)].sort(), String(role)).toEqual([...BEFORE[role ?? 'none']!].sort());
-      const inSpaces = spacesFor(role, reads).flatMap((s) => (s.pages.length ? s.pages : [s.home]));
-      expect(inSpaces, String(role)).toEqual(pagesFor(role, reads));
+      const leads = Object.fromEntries(spacesFor(asRole(role), reads).map((s) => [s.key, s.href]));
+      expect(leads, role).toEqual(LEADS_TO[role]);
+      for (const s of spacesFor(asRole(role), reads)) expect(s.home, `${role}: ${s.key}`).toBe(s.href === '/plan' || s.href === '/run');
+    }
+  });
+
+  it('offer every page of a space in it and in no other, with Today a page of its own', () => {
+    for (const role of ROLES) {
+      const inSpaces = spacesFor(asRole(role), reads).flatMap((s) => (s.pages.length ? s.pages : ['today' as Section]));
+      expect(inSpaces, role).toEqual(pagesFor(asRole(role), reads));
     }
   });
 
   it('never offer a page the role cannot use', () => {
     expect(pagesFor('sponsor', reads)).not.toContain('tasks');
     expect(pagesFor(null, reads)).not.toContain('commitments');
-    expect(pagesFor(null, reads)).not.toContain('stages');
-    for (const role of ['client_rep', 'vendor_rep', 'observer'] as const) {
-      expect(pagesFor(role, reads)).not.toContain('plan');
+    for (const role of ['team', 'sponsor', 'client_rep', 'vendor_rep', 'observer', null] as const) {
+      // The contract's dates and About the contract are the managers' (step 3a).
+      expect(pagesFor(role, reads), String(role)).not.toContain('contract');
+    }
+    for (const role of ['client_rep', 'vendor_rep', 'observer', null] as const) {
+      expect(pagesFor(role, reads)).not.toContain('schedule');
       expect(pagesFor(role, reads)).not.toContain('tasks');
       expect(pagesFor(role, reads)).not.toContain('plans');
     }
@@ -67,7 +85,7 @@ describe('the four spaces, for each role', () => {
   });
 
   it('offer Documents only to someone who can read the text of a document', () => {
-    expect(outline(null, readsNone)).toEqual(['today', 'plan: team']);
+    expect(outline('none', readsNone)).toEqual(['today', 'plan: team', 'report: stages']);
     expect(outline('client_rep', readsNone)).toEqual(['today', 'plan: team', 'run: commitments', 'report: stages']);
     expect(pagesFor('team', readsNone)).not.toContain('documents');
     // The managers add the documents and read every one, whatever has loaded.
@@ -77,95 +95,100 @@ describe('the four spaces, for each role', () => {
     expect(pagesFor(null, loading)).not.toContain('documents');
   });
 
-  it('open each space on Today’s own page or on its first sub-page', () => {
-    const homes = (role: ProjectRole | null) => Object.fromEntries(spacesFor(role, reads).map((s) => [s.key, s.home]));
-    expect(homes('manager')).toEqual({ today: 'overview', plan: 'plan', run: 'tasks', report: 'stages' });
-    expect(homes('sponsor')).toEqual({ today: 'overview', plan: 'plan', run: 'commitments', report: 'stages' });
-    expect(homes('client_rep')).toEqual({ today: 'overview', plan: 'team', run: 'commitments', report: 'stages' });
-    expect(homes(null)).toEqual({ today: 'overview', plan: 'team' });
-  });
-
   it('keep the spaces in one order for everyone, with Today first', () => {
     const order: Space[] = ['today', 'plan', 'run', 'report'];
     for (const role of ROLES) {
-      const keys = spacesFor(role, reads).map((s) => s.key);
+      const keys = spacesFor(asRole(role), reads).map((s) => s.key);
       expect(keys[0]).toBe('today');
       expect(keys).toEqual(order.filter((k) => keys.includes(k)));
     }
   });
 
   it('land everyone on Today', () => {
-    expect(LANDING).toBe('/overview');
+    expect(LANDING).toBe('/today');
   });
 });
 
 describe('where a path belongs', () => {
+  it('gives every page one home, inside its space', () => {
+    const prefix: Record<Space, string> = { today: '/today', plan: '/plan/', run: '/run/', report: '/report/' };
+    for (const [section, href] of Object.entries(PAGE_HREF) as [Section, string][]) {
+      expect(href.startsWith(prefix[spaceOf(section)]), section).toBe(true);
+      expect(sectionFor(href)).toBe(section);
+    }
+    expect(new Set(Object.values(PAGE_HREF)).size).toBe(Object.keys(PAGE_HREF).length);
+  });
+
   it('matches a page and the pages under it, and nothing else', () => {
-    expect(sectionFor('/plan')).toBe('plan');
-    expect(sectionFor('/documents/abc/facts')).toBe('documents');
-    expect(sectionFor('/plans/charter')).toBe('plans');
-    expect(sectionFor('/planner')).toBeNull();
+    expect(sectionFor('/plan/schedule')).toBe('schedule');
+    expect(sectionFor('/plan/documents/abc')).toBe('documents');
+    expect(sectionFor('/plan/plans/charter')).toBe('plans');
+    expect(sectionFor('/today/brief/1')).toBe('today');
+    expect(sectionFor('/plan')).toBeNull();
+    expect(sectionFor('/plan/schedules')).toBeNull();
     expect(sectionFor('/invite/123')).toBeNull();
   });
 
   it('puts every page in one space', () => {
-    expect(spaceOf('overview')).toBe('today');
-    expect(spaceOf('plan')).toBe('plan');
-    expect(spaceOf('documents')).toBe('plan');
-    expect(spaceOf('plans')).toBe('plan');
-    expect(spaceOf('team')).toBe('plan');
+    expect(spaceOf('today')).toBe('today');
+    for (const s of ['schedule', 'contract', 'team', 'plans', 'documents'] as const) expect(spaceOf(s)).toBe('plan');
     expect(spaceOf('tasks')).toBe('run');
     expect(spaceOf('commitments')).toBe('run');
     expect(spaceOf('stages')).toBe('report');
   });
 
+  it('knows a space’s home from its path', () => {
+    expect(spaceHomeOf('/plan')).toBe('plan');
+    expect(spaceHomeOf('/run')).toBe('run');
+    expect(spaceHomeOf('/plan/schedule')).toBeNull();
+    expect(spaceHomeOf('/report')).toBeNull();
+  });
+
   it('marks the link to the open page as the page, and a link that holds it as current', () => {
-    expect(currentness('/documents', '/documents', true)).toBe('page');
-    expect(currentness('/documents/abc', '/documents', true)).toBe('true');
-    expect(currentness('/team', '/plan', true)).toBe('true');
-    expect(currentness('/tasks', '/plan', false)).toBeUndefined();
+    expect(currentness('/plan/documents', '/plan/documents', true)).toBe('page');
+    expect(currentness('/plan/documents/abc', '/plan/documents', true)).toBe('true');
+    expect(currentness('/plan/team', '/plan', true)).toBe('true');
+    expect(currentness('/run/tasks', '/plan', false)).toBeUndefined();
   });
 });
 
 describe('on a phone', () => {
-  const homes = (role: ProjectRole | null) => Object.fromEntries(spacesFor(role, reads).map((s) => [s.key, phoneHome(s)]));
-
-  it('opens a space with several pages on its home, which lists them, and a space with one page on that page', () => {
-    expect(homes('manager')).toEqual({ today: '/overview', plan: '/space/plan', run: '/space/run', report: '/stages' });
-    expect(homes('sponsor')).toEqual({ today: '/overview', plan: '/space/plan', run: '/commitments', report: '/stages' });
-    expect(homes('client_rep')).toEqual({ today: '/overview', plan: '/space/plan', run: '/commitments', report: '/stages' });
-    expect(homes(null)).toEqual({ today: '/overview', plan: '/space/plan' });
-    expect(homes(null)).not.toEqual(expect.objectContaining({ run: expect.anything() }));
-    // Without a document shared with them, an owner's Plan holds the Team alone, so it opens there.
-    expect(Object.fromEntries(spacesFor(null, readsNone).map((s) => [s.key, phoneHome(s)]))).toEqual({ today: '/overview', plan: '/team' });
-  });
-
-  it('knows a space’s home from its path', () => {
-    expect(spaceHomeOf('/space/plan')).toBe('plan');
-    expect(spaceHomeOf('/space/run')).toBe('run');
-    expect(spaceHomeOf('/space/elsewhere')).toBeNull();
-    expect(spaceHomeOf('/plan')).toBeNull();
-  });
-
   it('gives every pushed screen a back button to the screen it came from, and a tab’s own screen none', () => {
     const manager = spacesFor('manager', reads);
-    expect(phoneParent('/overview', manager)).toBeNull();
-    expect(phoneParent('/space/plan', manager)).toBeNull();
-    expect(phoneParent('/stages', manager)).toBeNull();
-    expect(phoneParent('/plan', manager)).toEqual({ kind: 'space', space: 'plan', href: '/space/plan' });
-    expect(phoneParent('/commitments', manager)).toEqual({ kind: 'space', space: 'run', href: '/space/run' });
-    expect(phoneParent('/documents/abc', manager)).toEqual({ kind: 'page', section: 'documents', href: '/documents' });
+    expect(phoneParent('/today', manager)).toBeNull();
+    expect(phoneParent('/plan', manager)).toBeNull();
+    expect(phoneParent('/run', manager)).toBeNull();
+    expect(phoneParent('/report/stages', manager)).toBeNull();
+    expect(phoneParent('/plan/schedule', manager)).toEqual({ kind: 'space', space: 'plan', href: '/plan' });
+    expect(phoneParent('/plan/contract', manager)).toEqual({ kind: 'space', space: 'plan', href: '/plan' });
+    expect(phoneParent('/run/commitments', manager)).toEqual({ kind: 'space', space: 'run', href: '/run' });
+    expect(phoneParent('/plan/documents/abc', manager)).toEqual({ kind: 'page', section: 'documents', href: '/plan/documents' });
     // An outgoing document goes back to the view that lists it, not to the sources.
-    expect(phoneParent('/documents/outgoing/abc', manager, true)).toEqual({ kind: 'page', section: 'documents', href: '/documents?view=outgoing' });
-    expect(phoneParent('/documents/outgoing/abc', spacesFor('client_rep', reads), false)).toEqual({ kind: 'page', section: 'documents', href: '/documents?view=sent' });
-    expect(phoneParent('/documents/review', manager, true)).toEqual({ kind: 'page', section: 'documents', href: '/documents' });
-    expect(phoneParent('/plans/charter', manager)).toEqual({ kind: 'page', section: 'plans', href: '/plans' });
-    expect(phoneParent('/team/party', manager)).toEqual({ kind: 'page', section: 'team', href: '/team' });
-    expect(phoneParent('/overview/brief/1', manager)).toEqual({ kind: 'space', space: 'today', href: '/overview' });
-    expect(phoneParent('/settings', manager)).toEqual({ kind: 'space', space: 'today', href: '/overview' });
-    expect(phoneParent('/settings/project', manager)).toEqual({ kind: 'space', space: 'today', href: '/overview' });
-    // The sponsor's Run holds Commitments alone, so Commitments is the tab's own screen.
-    expect(phoneParent('/commitments', spacesFor('sponsor', reads))).toBeNull();
+    expect(phoneParent('/plan/documents/outgoing/abc', manager, true)).toEqual({ kind: 'page', section: 'documents', href: '/plan/documents?view=outgoing' });
+    expect(phoneParent('/plan/documents/outgoing/abc', spacesFor('client_rep', reads), false)).toEqual({ kind: 'page', section: 'documents', href: '/plan/documents?view=sent' });
+    expect(phoneParent('/plan/documents/review', manager, true)).toEqual({ kind: 'page', section: 'documents', href: '/plan/documents' });
+    expect(phoneParent('/plan/plans/charter', manager)).toEqual({ kind: 'page', section: 'plans', href: '/plan/plans' });
+    expect(phoneParent('/plan/team/party', manager)).toEqual({ kind: 'page', section: 'team', href: '/plan/team' });
+    expect(phoneParent('/today/brief/1', manager)).toEqual({ kind: 'space', space: 'today', href: '/today' });
+    expect(phoneParent('/settings', manager)).toEqual({ kind: 'space', space: 'today', href: '/today' });
+    expect(phoneParent('/settings/project', manager)).toEqual({ kind: 'space', space: 'today', href: '/today' });
+    // The sponsor's Run holds Commitments alone but opens on its home, which answers with the work bar.
+    expect(phoneParent('/run/commitments', spacesFor('sponsor', reads))).toEqual({ kind: 'space', space: 'run', href: '/run' });
+    // A client's Run is their Commitments page itself.
+    expect(phoneParent('/run/commitments', spacesFor('client_rep', reads))).toBeNull();
     expect(phoneParent('/invite/1', manager)).toBeNull();
+  });
+
+  it('puts every sub-page two taps from the tab bar: its tab, then its row on the space’s home', () => {
+    for (const role of ROLES) {
+      for (const s of spacesFor(asRole(role), reads)) {
+        for (const page of s.pages) {
+          // The tab opens the space's home, which lists the page; or, for a space without a home, the page itself.
+          const taps = s.home ? 2 : s.href === PAGE_HREF[page] ? 1 : Infinity;
+          expect(taps, `${role}: ${page}`).toBeLessThanOrEqual(2);
+          expect(phoneParent(PAGE_HREF[page], spacesFor(asRole(role), reads)), `${role}: ${page}`).toEqual(s.home ? { kind: 'space', space: s.key, href: s.href } : null);
+        }
+      }
+    }
   });
 });

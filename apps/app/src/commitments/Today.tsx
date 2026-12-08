@@ -15,6 +15,7 @@ import { byRisk, isAtRisk, MEETING_WITH, type MeetingWith } from '@almodeer/doma
 import { interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
+import { datedReasons } from '../overview/answers';
 import { RisksCard } from '../overview/RisksCard';
 import { usePlanList } from '../plans/data';
 import { useReadingState } from '../screens/hooks';
@@ -256,7 +257,7 @@ function YourCommitments({ data }: { data: CommitmentsData }) {
       <ListRow
         title={t.m.today.yourCommitments}
         subtitle={subtitle}
-        href="/tasks?view=mine"
+        href="/run/tasks?view=mine"
         trailing={<Icon icon={ArrowRightIcon} size={16} color={t.c.inkMuted} directional />}
       />
     </Card>
@@ -267,19 +268,22 @@ function YourCommitments({ data }: { data: CommitmentsData }) {
  * The commitments at risk that matter most. Without data, the load failed: it says so. On Today it
  * leaves trying again to the decisions card above, which always offers it then, so the page has one
  * primary button rather than two for the same failure; where no such card is above it, `onRetry`
- * offers it here. The sponsor sees the same list on their Overview (UX-12): it opens the
- * commitments they can already read, and changes nothing.
+ * offers it here. The sponsor sees the same list on their Today (UX-12), with `dated`: each
+ * commitment at risk by its dated reasons alone, overdue, lands late or behind, and never a mark from
+ * an owner's check-in (docs/spaces-and-registers.md section 16). It opens the commitments they can
+ * already read, and changes nothing.
  */
-export function AtRisk({ data, onRetry }: { data: CommitmentsData | undefined; onRetry?: () => void }) {
+export function AtRisk({ data, onRetry, dated = false }: { data: CommitmentsData | undefined; onRetry?: () => void; dated?: boolean }) {
   const t = useTheme();
   const router = useRouter();
   const people = new Map((data?.people ?? []).map((p) => [p.id, p]));
-  const risky = (data?.commitments ?? []).filter(isAtRisk).sort(byRisk);
+  const read = (data?.commitments ?? []).map((c) => (dated ? { ...c, reasons: datedReasons(c.reasons) } : c));
+  const risky = read.filter(isAtRisk).sort(byRisk);
   return (
     <View style={{ gap: space[3] }}>
       <SectionTitle
         title={t.m.today.atRiskTitle}
-        action={risky.length > 0 ? <Button label={t.m.today.seeAll} variant="quiet" size="small" icon={ArrowRightIcon} iconEnd iconDirectional onPress={() => router.push('/commitments?view=list&filter=risk')} /> : null}
+        action={risky.length > 0 ? <Button label={t.m.today.seeAll} variant="quiet" size="small" icon={ArrowRightIcon} iconEnd iconDirectional onPress={() => router.push('/run/commitments?view=list&filter=risk')} /> : null}
       />
       <Card padding={space[2]}>
         {!data ? (
@@ -292,7 +296,7 @@ export function AtRisk({ data, onRetry }: { data: CommitmentsData | undefined; o
           <View role="list" aria-label={t.m.today.atRiskTitle}>
             {risky.slice(0, AT_RISK_SHOWN).map((c) => (
               <View key={c.taskId} role="listitem">
-                <CommitmentRow c={c} people={people} />
+                <CommitmentRow c={c} people={people} dated={dated} />
               </View>
             ))}
           </View>
@@ -313,7 +317,7 @@ function BriefLinks({ briefs, label }: { briefs: BriefListItem[]; label: string 
             leading={<Icon icon={CalendarBlankIcon} size={18} color={t.c.inkMuted} />}
             title={briefTitle(t.locale, t.m, b)}
             subtitle={`${t.m.brief.with[b.with]} · ${day(t.locale, b.meetsOn)}`}
-            href={`/overview/brief/${b.id}`}
+            href={`/today/brief/${b.id}`}
             trailing={<Icon icon={ArrowRightIcon} size={16} color={t.c.inkMuted} directional />}
           />
         </View>
@@ -434,7 +438,7 @@ function PrepareBrief({ data, briefs, onClose }: { data: CommitmentsData; briefs
     onSuccess: async (r) => {
       await qc.invalidateQueries(trpc.briefs.pathFilter());
       onClose();
-      router.push(`/overview/brief/${r.id}`);
+      router.push(`/today/brief/${r.id}`);
     },
     onError: () => toast.error(t.m.plan.errors.generic),
   });

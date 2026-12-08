@@ -427,7 +427,6 @@ function PlanDesk({ snapshot, viewers, switcher }: { snapshot: PlanSnapshot; vie
         viewers={viewers}
         filter={filter}
         onFilter={setFilter}
-        criticalShown={showCritical}
         actions={switcher ? <ViewSwitch choice={switcher} /> : undefined}
       />
       <Toolbar

@@ -15,7 +15,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 test('the project manager asks Deputy to read the documents and reviews what it read', async ({ page }) => {
   await signInAs(page, USERS.layla.email);
   await setLanguage(page.request, 'en');
-  await page.goto('/overview');
+  await page.goto('/today');
   // Reading the documents is setup work, which the Overview's next step ranks after the delivery:
   // Layla's overdue contract milestone comes first (UX-10). The reading starts from Documents.
   await expect(page.getByTestId('next-step')).toHaveText('Solution design accepted is yours and is 3 days past its due date.');
@@ -80,21 +80,21 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await expect(page.getByText(/Answered on/)).toBeVisible();
 
   // The overview now lists the facts still waiting for a decision.
-  await page.goto('/overview');
+  await page.goto('/today');
   await expect(page.getByRole('list', { name: 'Waiting for your decision' }).getByText('30 facts to review', { exact: true })).toBeVisible();
 
   // Each document is one compact row of the list, one tap deeper than the thumbnails: its pages and
   // passages, the facts confirmed from it, and when it was read (UX-65).
-  await page.goto('/documents');
+  await page.goto('/plan/documents');
   await page.getByRole('button', { name: 'Show as a list' }).click();
   const rows = page.getByRole('list', { name: 'Documents' }).getByRole('listitem');
   await expect(rows.first().getByText(/^Contract · \d+ pages · \d+ passages · [1-9]\d* of \d+ facts confirmed · Read on /)).toBeVisible();
 });
 
 test('a cited passage opens the document at that passage', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/documents/review');
+  await signInAs(page, USERS.layla.email, '/plan/documents/review');
   await page.getByRole('link', { name: /^Open in the document: Clause/ }).first().click();
-  await expect(page).toHaveURL(/\/documents\/[0-9a-f-]{36}\?passage=[0-9a-f-]{36}/);
+  await expect(page).toHaveURL(/\/plan\/documents\/[0-9a-f-]{36}\?passage=[0-9a-f-]{36}/);
   await expect(page.getByRole('heading', { level: 1, name: /Services agreement|Annex B/ })).toBeVisible();
 });
 
@@ -115,7 +115,7 @@ test('when the facts or issues do not load, the review says so and tries again, 
       await route.fulfill({ response, json });
     },
   );
-  await page.goto('/documents/review?tab=issues');
+  await page.goto('/plan/documents/review?tab=issues');
   await expect(heading(page, 'Review')).toBeVisible();
   const alert = page.getByRole('alert').filter({ hasText: 'This didn’t load' });
   await expect(alert).toBeVisible({ timeout: 20_000 });
@@ -137,7 +137,7 @@ test('when the facts or issues do not load, the review says so and tries again, 
 });
 
 test('the project manager adds a Word file, which is processed into passages, and downloads the original', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/documents');
+  await signInAs(page, USERS.layla.email, '/plan/documents');
   await page.getByRole('button', { name: 'Add a document' }).click();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose a file' }).click();
@@ -156,7 +156,7 @@ test('the project manager adds a Word file, which is processed into passages, an
   expect((await download).suggestedFilename()).toBe('en-04-marketing-1.docx');
 
   // The same file again is recognised.
-  await page.goto('/documents');
+  await page.goto('/plan/documents');
   await page.getByRole('button', { name: 'Add a document' }).click();
   const again = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose a file' }).click();
@@ -166,7 +166,7 @@ test('the project manager adds a Word file, which is processed into passages, an
 });
 
 test('a scanned PDF is refused, and says why', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/documents');
+  await signInAs(page, USERS.layla.email, '/plan/documents');
   await page.getByRole('button', { name: 'Add a document' }).click();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose a file' }).click();
@@ -184,11 +184,11 @@ test('only the project manager and co-manager see Deputy’s reading', async ({ 
   // Yousef, a team member, reads in Arabic.
   await signInAs(page, USERS.yousef.email);
   await setLanguage(page.request, 'ar');
-  await page.goto('/documents');
+  await page.goto('/plan/documents');
   await expect(heading(page, 'المستندات')).toBeVisible();
   await expect(page.getByRole('button', { name: 'إضافة مستند' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'قراءة المستندات' })).toHaveCount(0);
-  await page.goto('/documents/review');
+  await page.goto('/plan/documents/review');
   await expect(page.getByText('لا يرى قراءة النائب إلا مدير المشروع ونائبه.')).toBeVisible();
 
   // The server refuses too, whatever the app shows.
@@ -201,7 +201,7 @@ test('only the project manager and co-manager see Deputy’s reading', async ({ 
 test('when the original can’t be downloaded, the document stays open and says so', async ({ page }) => {
   // The signed link is refused, as when it has expired.
   await page.route('**/api/files/**', (route) => route.fulfill({ status: 403, json: { error: 'link_expired' } }));
-  await signInAs(page, USERS.layla.email, '/documents');
+  await signInAs(page, USERS.layla.email, '/plan/documents');
   await page.getByRole('listitem').filter({ hasText: 'Marketing services agreement' }).getByRole('link').click();
   await expect(heading(page, 'Marketing services agreement')).toBeVisible();
   const at = page.url();

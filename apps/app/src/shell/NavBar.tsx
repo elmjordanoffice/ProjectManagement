@@ -105,11 +105,11 @@ export function NavBar({ collapsed, title, actions }: { collapsed: boolean; titl
   const place = useCurrentPlace();
   const nav = useNav();
   const { projectRole } = useSession();
-  const spaces: SpaceNav[] = nav.spaces.map((s) => ({ key: s.key, home: s.home.key, pages: s.pages.map((p) => p.key) }));
+  const spaces: SpaceNav[] = nav.spaces.map((s) => ({ key: s.key, href: s.href, home: s.home, pages: s.pages.map((p) => p.key) }));
   const parent = phoneParent(place.pathname, spaces, runsProject(projectRole));
   const back = parent ? (parent.kind === 'space' ? SPACE_LOOK[parent.space].label(t.m) : PAGES[parent.section].label(t.m)) : null;
   // A space's own screen: its tab leads here.
-  const own = !parent && nav.spaces.some((s) => s.phoneHref === place.pathname);
+  const own = !parent && nav.spaces.some((s) => s.href === place.pathname);
   const solid = t.prefs.reduceTransparency || t.prefs.moreContrast;
   const fade = { transitionProperty: 'opacity', transitionDuration: `${t.prefs.reduceMotion ? 0 : motion.quick.duration}ms` };
   return (

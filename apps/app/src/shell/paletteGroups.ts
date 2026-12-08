@@ -125,7 +125,7 @@ export const HIT_ROWS: { [K in HitKind]: HitRow<K> } = {
     ),
     icon: HandshakeIcon,
     // A client or vendor does not see the plan: their commitments are on their Commitments page.
-    target: h.opensTask ? { kind: 'task', id: h.id } : { kind: 'href', href: '/commitments' },
+    target: h.opensTask ? { kind: 'task', id: h.id } : { kind: 'href', href: '/run/commitments' },
   }),
   brief: (h, { m, locale }) => ({
     id: `brief-${h.id}`,
@@ -133,7 +133,7 @@ export const HIT_ROWS: { [K in HitKind]: HitRow<K> } = {
     label: h.title ?? (h.with === 'team' ? m.brief.titleTeam : interpolate(m.brief.titleWith, { who: h.partyName ?? m.brief.withLower[h.with] })),
     detail: join(day(locale, h.meetsOn), h.past && m.find.palette.pastMeeting),
     icon: NotepadIcon,
-    target: { kind: 'href', href: `/overview/brief/${h.id}` },
+    target: { kind: 'href', href: `/today/brief/${h.id}` },
   }),
   risk: (h, { m }) => ({
     id: `risk-${h.id}`,
@@ -141,7 +141,7 @@ export const HIT_ROWS: { [K in HitKind]: HitRow<K> } = {
     label: h.risk,
     detail: join(h.owner && interpolate(m.find.palette.watchedBy, { name: h.owner }), h.draft && m.find.palette.draftRegister),
     icon: ShieldWarningIcon,
-    target: { kind: 'href', href: `/plans/risks?focus=entry-${h.id}` },
+    target: { kind: 'href', href: `/plan/plans/risks?focus=entry-${h.id}` },
   }),
   passage: (h) => ({
     id: `passage-${h.id}`,
@@ -149,7 +149,7 @@ export const HIT_ROWS: { [K in HitKind]: HitRow<K> } = {
     label: h.text.length > 120 ? `${h.text.slice(0, 117)}…` : h.text,
     detail: h.clauseRef ? `${h.documentTitle} · ${h.clauseRef}` : h.documentTitle,
     icon: FileTextIcon,
-    target: { kind: 'href', href: `/documents/${h.documentId}?passage=${h.id}` },
+    target: { kind: 'href', href: `/plan/documents/${h.documentId}?passage=${h.id}` },
   }),
 };
 
