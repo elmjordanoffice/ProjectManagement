@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { DEMO, PLAN_KINDS, USERS, confirmFacts, ensureReading, heading, openFromSidebar, setLanguage, settleDocuments, showMore, signInAs, trpc, waitingForDecision } from './helpers';
+import { DEMO, PLAN_KINDS, USERS, confirmFacts, confirmRegisters, ensureReading, heading, openFromSidebar, setLanguage, settleDocuments, showMore, signInAs, trpc, waitingForDecision } from './helpers';
 
 /**
  * Phase 1b journeys: the demo contract becomes an approved plan set. The project manager drafts the
@@ -130,6 +130,29 @@ test('the project manager drafts the plan set, answers each second opinion and a
   await settleDocuments(page.request);
   await page.goto('/today');
   await expect(page.getByTestId('next-step')).toHaveText('Solution design accepted is yours and is 3 days past its due date.');
+
+  // From step 3b the stakeholder register, the matrix, the risk register and the communication plan
+  // are drawn from the registers (docs/spaces-and-registers.md section 13), so the registers start
+  // first (journey R1). On Plan's home, code composes what comes straight from the contract and the
+  // team list, and Deputy drafts the rest (hand-written fixtures/demo-registers.ts). The assumption
+  // whose number none of its sources gives is dropped, and nothing counts until it is confirmed.
+  await page.goto('/plan');
+  const things = page.getByTestId('plan-things');
+  await expect(things.getByText('The registers are empty')).toBeVisible();
+  await things.getByRole('button', { name: 'Start the registers' }).click();
+  await expect(page.getByText('The registers are started. Deputy is drafting the rest.')).toBeVisible();
+  await expect(things.getByText('Deputy is drafting the registers')).toHaveCount(0, { timeout: 60_000 });
+  await expect(things.getByTestId('kept-dropped-assumption')).toContainText('Kept 4, dropped 1');
+  await expect(things.getByTestId('kept-dropped-assumption')).toContainText('Hand-written test answer');
+  const waiting = things.getByRole('list', { name: /drafts to confirm$/ });
+  await expect(waiting.getByRole('link', { name: /^Assumptions .*4 drafts to confirm$/ })).toBeVisible();
+  await expect(waiting.getByRole('link', { name: /^Risks .*5 drafts to confirm$/ })).toBeVisible();
+  // Confirming happens in each register; the four plans' rows are confirmed here as the project manager would there.
+  await confirmRegisters(page.request, ['risks', 'stakeholders', 'matrix', 'communication']);
+  await page.reload();
+  await expect(waiting.getByRole('link', { name: /^Risks / })).toHaveCount(0);
+  await expect(waiting.getByRole('link', { name: /^Assumptions .*4 drafts to confirm$/ })).toBeVisible();
+
   await openFromSidebar(page, 'Plan', 'Charter and plans');
   await expect(heading(page, 'Charter and plans')).toBeVisible();
   await expect(page.getByText('0 of 7 approved')).toBeVisible();
@@ -393,24 +416,29 @@ test('readiness follows the approved plans, the manager marks what Almodeer cann
   await expect(page.getByText('Raised in the first email to the client.')).toBeVisible();
 
   // Each stage on the lifecycle track opens its own list beneath it.
+  // From step 3b the communication item reads the live plan, which reaches every party but Bayan
+  // Hosting (docs/spaces-and-registers.md sections 17 and 18.2: "nothing reaches Bayan Hosting").
   await page.getByRole('button', { name: /^Planning: Ahead/ }).click();
-  await expect(page.getByText('Planning: 6 of 6 ready')).toBeVisible();
+  await expect(page.getByText('Planning: 5 of 6 ready')).toBeVisible();
   await expect(page.getByText('Every deliverable in the approved scope has acceptance criteria.')).toBeVisible();
   await expect(page.getByText('The approved Schedule baseline holds time back before acceptance.')).toBeVisible();
+  await expect(page.getByText('No message with an owner reaches 1 party.')).toBeVisible();
 
-  // Delivery items wait for the manager's mark, with a note.
+  // Delivery items Almodeer cannot see wait for the manager's mark, with a note. Decisions are read
+  // from the decision log from step 3b, where the demo's decided design review is (docs/living-plans.md section 14).
   await page.getByRole('button', { name: /^Delivering: Ahead/ }).click();
-  await page.getByRole('button', { name: 'Actions for Decisions recorded with their reasons' }).click();
+  await expect(page.getByText('1 decision recorded with its reason, and none is past its date.')).toBeVisible();
+  await page.getByRole('button', { name: 'Actions for Commitments tracked with honest confidence' }).click();
   await page.getByRole('menuitem', { name: 'Mark ready' }).click();
   const mark = page.getByRole('dialog', { name: 'Mark as ready' });
   await expect(mark.getByRole('button', { name: 'Mark ready' })).toBeDisabled();
-  await mark.getByLabel('Note').fill('Decisions go in the project log with their reasons.');
+  await mark.getByLabel('Note').fill('Owners check in on their commitments every week.');
   await mark.getByRole('button', { name: 'Mark ready' }).click();
-  await expect(page.getByText('Note: Decisions go in the project log with their reasons.')).toBeVisible();
+  await expect(page.getByText('Note: Owners check in on their commitments every week.')).toBeVisible();
   await expect(page.getByText(/^Marked by Layla Haddad on /)).toBeVisible();
-  await page.getByRole('button', { name: 'Actions for Decisions recorded with their reasons' }).click();
+  await page.getByRole('button', { name: 'Actions for Commitments tracked with honest confidence' }).click();
   await page.getByRole('menuitem', { name: 'Clear the mark' }).click();
-  await expect(page.getByText('Note: Decisions go in the project log with their reasons.')).toHaveCount(0);
+  await expect(page.getByText('Note: Owners check in on their commitments every week.')).toHaveCount(0);
 
   // The project manager moves the project on to planning, from the ready stage's own header.
   await page.getByRole('button', { name: /^Starting up: Now/ }).click();
@@ -538,17 +566,17 @@ const planOf = (request: APIRequestContext, kind: string) => trpc<PlanState>(req
 test('an open plan shows the co-manager’s new version, and its approval, without a reload', async ({ page, request }) => {
   await signInAs(page, USERS.layla.email, null);
   await setLanguage(page.request, 'en');
-  await page.goto('/plan/plans/risks');
-  await expect(heading(page, 'Risk register')).toBeVisible();
+  await page.goto('/plan/plans/charter');
+  await expect(heading(page, 'Charter')).toBeVisible();
   await expect(page.getByText(/^Approved on .* by Layla Haddad$/)).toBeVisible();
 
   // Hana, signed in on their own computer, starts a new version.
   expect((await request.post('/api/auth/dev/sign-in', { data: { email: USERS.hana.email } })).ok()).toBe(true);
-  await trpc(request, 'plans.newVersion', { documentId: (await planOf(request, 'risks')).documentId }, 'mutation');
+  await trpc(request, 'plans.newVersion', { documentId: (await planOf(request, 'charter')).documentId }, 'mutation');
   await expect(page.getByText('Approved, new version in draft')).toBeVisible();
   await expect(page.getByRole('link', { name: /^Version 2/ })).toBeVisible();
 
-  const draft = (await planOf(page.request, 'risks')).version;
+  const draft = (await planOf(page.request, 'charter')).version;
   await trpc(page.request, 'plans.approve', { versionId: draft.id, rowVersion: draft.rowVersion, withoutReview: true }, 'mutation');
   await expect(page.getByText('Approved, new version in draft')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Start a new version' })).toBeVisible();
@@ -557,16 +585,16 @@ test('an open plan shows the co-manager’s new version, and its approval, witho
 test('an older version of a plan says it was replaced, not that it was never drafted', async ({ page }) => {
   await signInAs(page, USERS.layla.email, null);
   await setLanguage(page.request, 'en');
-  let risks = await planOf(page.request, 'risks');
-  if (!risks.versions.some((v) => v.status === 'superseded')) {
-    if (risks.version.status !== 'draft') {
-      await trpc(page.request, 'plans.newVersion', { documentId: risks.documentId }, 'mutation');
-      risks = await planOf(page.request, 'risks');
+  let charter = await planOf(page.request, 'charter');
+  if (!charter.versions.some((v) => v.status === 'superseded')) {
+    if (charter.version.status !== 'draft') {
+      await trpc(page.request, 'plans.newVersion', { documentId: charter.documentId }, 'mutation');
+      charter = await planOf(page.request, 'charter');
     }
-    await trpc(page.request, 'plans.approve', { versionId: risks.version.id, rowVersion: risks.version.rowVersion, withoutReview: true }, 'mutation');
+    await trpc(page.request, 'plans.approve', { versionId: charter.version.id, rowVersion: charter.version.rowVersion, withoutReview: true }, 'mutation');
   }
-  await page.goto('/plan/plans/risks');
-  await expect(heading(page, 'Risk register')).toBeVisible();
+  await page.goto('/plan/plans/charter');
+  await expect(heading(page, 'Charter')).toBeVisible();
   await page.getByRole('link', { name: /^Version 1/ }).click();
   await expect(page.getByText('You are looking at version 1.')).toBeVisible();
   await expect(page.getByText('Replaced', { exact: true })).toBeVisible();
@@ -614,31 +642,31 @@ async function asHana(request: APIRequestContext) {
 test('an edit the co-manager saves while the project manager confirms the approval stops it, so nothing unseen is approved', async ({ page, request }) => {
   await signInAs(page, USERS.layla.email, null);
   await setLanguage(page.request, 'en');
-  const plan = await planOf(page.request, 'communication');
+  const plan = await planOf(page.request, 'charter');
   if (plan.version.status !== 'draft') await trpc(page.request, 'plans.newVersion', { documentId: plan.documentId }, 'mutation');
-  await page.goto('/plan/plans/communication');
-  await expect(heading(page, 'Communication plan')).toBeVisible();
+  await page.goto('/plan/plans/charter');
+  await expect(heading(page, 'Charter')).toBeVisible();
   await page.getByRole('button', { name: 'Approve', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Approve the communication plan' });
+  const dialog = page.getByRole('dialog', { name: 'Approve the charter' });
   await expect(dialog).toBeVisible();
 
-  // While the dialog is open, Hana changes how often the first message goes out, and the page shows it.
+  // While the dialog is open, Hana rewrites the charter's purpose, and the page shows it.
   await asHana(request);
-  const draft = (await planOf(request, 'communication')).version;
-  const section = draft.content.sections.plan as { rows: { cells: Record<string, string> }[] };
-  const rows = section.rows.map((r, i) => (i === 0 ? { ...r, cells: { ...r.cells, frequency: 'Every Sunday morning' } } : r));
-  await trpc(request, 'plans.editSection', { versionId: draft.id, rowVersion: draft.rowVersion, section: 'plan', value: { ...section, rows } }, 'mutation');
-  await expect(page.getByText('Every Sunday morning')).toBeVisible();
+  const draft = (await planOf(request, 'charter')).version;
+  const purpose = draft.content.sections.purpose!;
+  const rewritten = 'Give Qamar Health Cluster’s patients one secure portal, live by the go-live date in the contract.';
+  await trpc(request, 'plans.editSection', { versionId: draft.id, rowVersion: draft.rowVersion, section: 'purpose', value: { ...purpose, text: rewritten } }, 'mutation');
+  await expect(page.getByText(rewritten)).toBeVisible();
 
   await dialog.getByRole('button', { name: 'Approve without one' }).click();
   await expect(page.getByText('Someone else changed this plan. It now shows their version.')).toBeVisible();
   await expect(dialog).toBeHidden();
-  expect((await planOf(page.request, 'communication')).version).toMatchObject({ id: draft.id, status: 'draft' });
+  expect((await planOf(page.request, 'charter')).version).toMatchObject({ id: draft.id, status: 'draft' });
 
   // Having seen the change, the project manager approves it.
   await page.getByRole('button', { name: 'Approve', exact: true }).click();
   await dialog.getByRole('button', { name: 'Approve without one' }).click();
-  await expect(page.getByText('You approved the communication plan.')).toBeVisible();
+  await expect(page.getByText('You approved the charter.')).toBeVisible();
 });
 
 test('a section open for editing keeps what the manager typed when the co-manager saves it, and says so', async ({ page, request }) => {

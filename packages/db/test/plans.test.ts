@@ -446,6 +446,23 @@ describe('readiness', () => {
         approved: {},
         acceptances: { recorded: 0, waiting: 0 },
         payments: { due: 0, sent: 0 },
+        // From step 3b, counts read from the live registers (none started on the demo), the seeded decision decided.
+        registers: {
+          partiesWithoutStakeholder: 3,
+          deliverables: 0,
+          deliverablesWithoutOneAccountable: 0,
+          risks: 0,
+          openRisksWithoutOwnerOrResponse: 0,
+          openRisksWithoutReviewDate: 0,
+          openRisksPastReview: 0,
+          partiesNotReached: 2,
+          decisionsDecided: 1,
+          decisionsOpenPastDate: 0,
+          changes: 0,
+          changesSent: 0,
+          requestsOpenPastDate: 0,
+          requestsOpenWithoutDate: 0,
+        },
       });
       await q("update contract_item set review_status = 'confirmed', reviewed_by = $1, reviewed_at = now() where id = $2", [U.layla.id, READING.item]);
       const { version } = await draftCharter(q);

@@ -11,6 +11,13 @@ export const GROUPS = [
   'commitments',
   'plans',
   'risks',
+  'entries',
+  'decisions',
+  'stakeholders',
+  'requests',
+  'issues',
+  'comments',
+  'sent',
   'briefs',
   'people',
   'parties',
@@ -68,4 +75,35 @@ export function keptFrom(text: string | null): Kept[] {
   } catch {
     return [];
   }
+}
+
+/** Memory's groups, and the risks and passages it adds to, show five results until the person asks for more. */
+export const MEMORY_GROUPS: readonly Group[] = ['risks', 'entries', 'decisions', 'stakeholders', 'requests', 'issues', 'comments', 'sent', 'passages'];
+export const PER_GROUP = 5;
+
+/**
+ * Rows in their groups' order, with each of memory's groups cut to five and a row that shows the rest
+ * in place ("Show 3 more"), unless the person already asked for that group in full
+ * (docs/living-plans.md section 11: results five to a group, with "Show more").
+ */
+export function fiveToAGroup<R extends { group: Group }>(rows: readonly R[], expanded: ReadonlySet<Group>, more: (group: Group, hidden: number) => R): R[] {
+  const out: R[] = [];
+  const seen = new Map<Group, number>();
+  const hidden = new Map<Group, number>();
+  for (const row of rows) {
+    if (!MEMORY_GROUPS.includes(row.group) || expanded.has(row.group)) {
+      out.push(row);
+      continue;
+    }
+    const n = (seen.get(row.group) ?? 0) + 1;
+    seen.set(row.group, n);
+    if (n <= PER_GROUP) out.push(row);
+    else hidden.set(row.group, (hidden.get(row.group) ?? 0) + 1);
+  }
+  // The "Show more" row goes after the last row shown of its group.
+  for (const [group, count] of hidden) {
+    const last = out.map((r) => r.group).lastIndexOf(group);
+    out.splice(last + 1, 0, more(group, count));
+  }
+  return out;
 }

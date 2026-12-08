@@ -61,6 +61,10 @@ export function refreshFromPlan(qc: QueryClient, trpc: ReturnType<typeof useTRPC
     qc.invalidateQueries(trpc.outgoing.pathFilter()),
     qc.invalidateQueries(trpc.contract.pathFilter()),
     qc.invalidateQueries(trpc.deputy.actions.pathFilter()),
+    // The registers announce their changes on the same channel: their checks and the drafts waiting move with them.
+    qc.invalidateQueries(trpc.registers.pathFilter()),
+    qc.invalidateQueries(trpc.gaps.pathFilter()),
+    qc.invalidateQueries(trpc.drafting.pathFilter()),
   ]);
 }
 

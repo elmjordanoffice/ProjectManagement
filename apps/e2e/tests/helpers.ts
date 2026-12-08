@@ -233,6 +233,38 @@ export async function preparePlanSet(request: APIRequestContext, { approve = [],
   }
 }
 
+type DraftingState = { visible: boolean; started?: boolean; deputy?: { running: boolean } };
+type Drafted = { drafts: { id: string; version: number }[] };
+
+/**
+ * Starts the demo project's registers through the API, as "Start the registers" on Plan's home does,
+ * and waits for Deputy's first draft (hand-written fixtures, fixtures/demo-registers.ts). Started
+ * registers are left as they are.
+ */
+export async function startRegisters(request: APIRequestContext): Promise<void> {
+  const state = () => trpc<DraftingState>(request, 'drafting.state', { projectId: DEMO.project }, 'query');
+  if (!(await state()).started) await trpc(request, 'drafting.start', { projectId: DEMO.project, language: 'en' }, 'mutation');
+  await expect.poll(async () => (await state()).deputy?.running, { timeout: 60_000, intervals: [500] }).toBe(false);
+}
+
+/** The registers whose drafts confirmRegisters confirms. */
+export type DraftedRegister = 'risks' | 'assumptions' | 'issues' | 'dependencies' | 'benefits' | 'stakeholders' | 'matrix' | 'communication';
+
+/** Confirms every draft waiting in the registers named, as the project manager does with "Confirm all" in each. */
+export async function confirmRegisters(request: APIRequestContext, registers: readonly DraftedRegister[]): Promise<void> {
+  const project = { projectId: DEMO.project };
+  const drafts = async (register: DraftedRegister): Promise<{ table: string; rows: Drafted['drafts'] }> => {
+    if (register === 'stakeholders') return { table: 'stakeholder', rows: (await trpc<Drafted>(request, 'stakeholders.list', project, 'query')).drafts };
+    if (register === 'matrix') return { table: 'raci_assignment', rows: (await trpc<Drafted>(request, 'matrix.letters', project, 'query')).drafts };
+    if (register === 'communication') return { table: 'communication_item', rows: (await trpc<Drafted>(request, 'communication.items', project, 'query')).drafts };
+    return { table: 'register_entry', rows: (await trpc<Drafted>(request, 'registers.entries', { ...project, view: register }, 'query')).drafts };
+  };
+  for (const register of registers) {
+    const { table, rows } = await drafts(register);
+    if (rows.length > 0) await trpc(request, 'registers.confirmAll', { table, rows: rows.map((r) => ({ id: r.id, version: r.version })) }, 'mutation');
+  }
+}
+
 type KickoffState = { visible: boolean; drafts: { kind: 'kickoff_outline' | 'client_email'; run: Run; draft: unknown }[] };
 
 /** Has Deputy draft whichever kickoff drafts are missing (the charter must be approved), and waits for them. */

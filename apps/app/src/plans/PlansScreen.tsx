@@ -4,9 +4,10 @@ import { useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { radius, space } from '@almodeer/tokens';
 import { formatDate, formatNumber, interpolate, pluralise, type Locale } from '@almodeer/i18n';
-import { PLAN_KINDS, type PlanKind } from '@almodeer/domain';
+import { isRegisterPlan, PLAN_KINDS, PLAN_REGISTER, type PlanKind, type RegisterPlanKind } from '@almodeer/domain';
 import { useTRPC } from '../lib/trpc';
 import { usePlanLive } from '../plan/data';
+import { registerHref } from '../registers/registerHref';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Bento, BentoItem, EmptyState, ErrorState, Eyebrow, Icon, PageHeader, PageSkeleton, Reveal, Spinner, Text, Tile, useToast, type MainAction } from '../ui';
@@ -69,6 +70,12 @@ function PlanTile({ plan, manages, canApprove }: { plan: PlanItem; manages: bool
               {t.m.plans.scheduleFrom}
             </Text>
           ) : null}
+          {/* The four plans drawn from the registers say so (section 13). */}
+          {isRegisterPlan(plan.kind) ? (
+            <Text variant="footnote" weight="500">
+              {t.m.registerPlans.fromRegisterTile}
+            </Text>
+          ) : null}
         </View>
         <View style={{ flex: 1 }} />
         {manages && failed && plan.draftRun ? (
@@ -91,6 +98,31 @@ function PlanTile({ plan, manages, canApprove }: { plan: PlanItem; manages: bool
             </Text>
           </View>
         ) : null}
+      </View>
+    </Tile>
+  );
+}
+
+/**
+ * For a team member, the risk register and the communication plan are their registers, where they see
+ * the entries they own or are named in: they read no version of either plan (decision E37).
+ */
+function RegisterLinkTile({ kind }: { kind: RegisterPlanKind }) {
+  const t = useTheme();
+  return (
+    <Tile href={registerHref(PLAN_REGISTER[kind])} padding={space[5]} style={{ flex: 1 }}>
+      <View style={{ flex: 1, gap: space[3] }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
+          <Icon icon={ArrowUpRightIcon} size={16} color={t.c.inkMuted} directional />
+        </View>
+        <View style={{ gap: space[1] }}>
+          <Text variant="title2" level={2}>
+            {t.m.planKinds[kind]}
+          </Text>
+          <Text variant="footnote" tone="muted">
+            {t.m.registerPlans.yourEntries}
+          </Text>
+        </View>
       </View>
     </Tile>
   );
@@ -135,7 +167,7 @@ export default function PlansScreen() {
   const qc = useQueryClient();
   const toast = useToast();
   const router = useRouter();
-  const { project } = useSession();
+  const { project, projectRole } = useSession();
   const list = usePlanList();
   // Someone else drafting or approving changes what this page shows.
   usePlanLive();
@@ -166,11 +198,13 @@ export default function PlansScreen() {
   }
 
   const approved = data.plans.filter((p) => p.approved).length;
+  // A team member reads no version of the stakeholder register, the risk register or the communication plan (decision E37), so the count leaves them out.
+  const counted = projectRole === 'team' ? PLAN_KINDS.length - 3 : PLAN_KINDS.length;
   const missing = data.plans.filter((p) => !p.current).map((p) => p.kind);
   const anyDrafted = missing.length < PLAN_KINDS.length;
   const header = (main?: MainAction) => (
     <PageHeader
-      fact={interpolate(t.m.plans.approvedCount, { approved: formatNumber(t.locale, approved), total: formatNumber(t.locale, PLAN_KINDS.length) })}
+      fact={interpolate(t.m.plans.approvedCount, { approved: formatNumber(t.locale, approved), total: formatNumber(t.locale, counted) })}
       title={t.m.plans.title}
       // The charter is counted apart from the other plans, so the count is of the plans after it.
       subtitle={pluralise(t.locale, data.canApprove ? t.m.plans.subtitle : t.m.plans.subtitleOther, PLAN_KINDS.length - 1)}
@@ -227,6 +261,13 @@ export default function PlansScreen() {
               <PlanTile plan={plan} manages={data.canManage} canApprove={data.canApprove} />
             </BentoItem>
           ))}
+          {projectRole === 'team'
+            ? (['risks', 'communication'] as const).map((kind) => (
+                <BentoItem key={kind} style={{ minHeight: phone ? undefined : 240 }}>
+                  <RegisterLinkTile kind={kind} />
+                </BentoItem>
+              ))
+            : null}
           {data.canManage ? (
             <BentoItem style={{ minHeight: phone ? undefined : 240 }}>
               <KickoffTile charterApproved={Boolean(charter?.approved)} />

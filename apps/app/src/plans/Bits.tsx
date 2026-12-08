@@ -13,7 +13,7 @@ import { PLAN_STATUS_TONE } from '../ui/statusColours';
 type NoticeTone = 'info' | 'warning' | 'deputy';
 
 /** A short notice inside a page or card: an icon, the words, and at most one action. */
-export function Notice({ tone = 'info', children, action, busy }: { tone?: NoticeTone; children: string; action?: ReactNode; busy?: boolean }) {
+export function Notice({ tone = 'info', children, action, busy, below }: { tone?: NoticeTone; children: string; action?: ReactNode; busy?: boolean; below?: ReactNode }) {
   const t = useTheme();
   const edge = tone === 'warning' ? t.c.amber : tone === 'deputy' ? t.c.deputy : t.c.controlLine;
   return (
@@ -43,6 +43,8 @@ export function Notice({ tone = 'info', children, action, busy }: { tone?: Notic
         {children}
       </Text>
       {action}
+      {/* What the notice lists, such as the rows changed since approval, set under its words. */}
+      {below ? <View style={{ flexBasis: '100%', paddingStart: 18 + space[3] }}>{below}</View> : null}
     </View>
   );
 }

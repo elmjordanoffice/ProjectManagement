@@ -105,9 +105,12 @@ const flexOf = (c: ColumnDef) => (c.type === 'longText' ? 2 : c.type === 'level'
  * A table: on a desktop, columns side by side; on narrower screens, each row as a small card with
  * its column names, so nothing has to scroll sideways.
  */
-function TableBlock({ value, columns, words }: { value: TableSection; columns: readonly ColumnDef[]; words: SectionWords }) {
+function TableBlock({ value, columns: all, words, composed = false }: { value: TableSection; columns: readonly ColumnDef[]; words: SectionWords; composed?: boolean }) {
   const t = useTheme();
   const name = (c: ColumnDef) => words.columns?.[c.key] ?? c.key;
+  // A copy composed from a register leaves some columns out on purpose (the stakeholder register's
+  // assessments, docs/spaces-and-registers.md section 13): a column it holds empty in every row is not drawn.
+  const columns = composed ? all.filter((c, i) => i === 0 || c.type === 'level' || value.rows.some((r) => (r.cells[c.key] ?? '') !== '')) : all;
   if (t.layout !== 'desktop') {
     return (
       <View role="list" style={{ gap: space[3] }}>
@@ -293,7 +296,7 @@ function MatrixBlock({ value, title }: { value: MatrixSection; title: string }) 
   );
 }
 
-function Block({ def, value, words }: { def: SectionDef; value: SectionValue; words: SectionWords }) {
+function Block({ def, value, words, composed }: { def: SectionDef; value: SectionValue; words: SectionWords; composed: boolean }) {
   const t = useTheme();
   if (sectionIsEmpty(value)) {
     return (
@@ -308,7 +311,7 @@ function Block({ def, value, words }: { def: SectionDef; value: SectionValue; wo
     case 'list':
       return <ListBlock value={value} />;
     case 'table':
-      return <TableBlock value={value} columns={def.block === 'table' ? def.columns : []} words={words} />;
+      return <TableBlock value={value} columns={def.block === 'table' ? def.columns : []} words={words} composed={composed} />;
     case 'matrix':
       return <MatrixBlock value={value} title={words.title} />;
   }
@@ -321,12 +324,15 @@ export function SectionView({
   value,
   openPoints,
   onEdit,
+  composed = false,
 }: {
   kind: PlanKind;
   def: SectionDef;
   value: SectionValue;
   openPoints: number;
   onEdit: (() => void) | null;
+  /** Composed from a register: the columns the copy leaves empty are not drawn. */
+  composed?: boolean;
 }) {
   const t = useTheme();
   const words = sectionWords(t.m, kind, def.key);
@@ -369,7 +375,7 @@ export function SectionView({
           </>
         )}
       </View>
-      <Block def={def} value={value} words={words} />
+      <Block def={def} value={value} words={words} composed={composed} />
     </View>
   );
 }

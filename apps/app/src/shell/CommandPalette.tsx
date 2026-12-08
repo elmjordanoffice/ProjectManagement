@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { radius, space } from '@almodeer/tokens';
 import { PLAN_SECTIONS, rowNumberIn, runsProject, textMatches, type PlanKind } from '@almodeer/domain';
+import { interpolate, pluralise } from '@almodeer/i18n';
 import { kept, keptKey } from '../lib/kept';
 import { useTRPC } from '../lib/trpc';
 import { isManagerRole, useCommitments } from '../commitments/data';
@@ -22,6 +23,7 @@ import { Icon, Material, Press, Text, domProps, isWeb, web } from '../ui';
 import {
   BuildingsIcon,
   CalendarCheckIcon,
+  CaretDownIcon,
   ChartBarHorizontalIcon,
   CheckSquareOffsetIcon,
   DiamondIcon,
@@ -40,7 +42,7 @@ import {
   WarningCircleIcon,
 } from '../ui/icons';
 import { PAGE_HREF, useNav } from './nav';
-import { GROUP_ICONS, groupLabel, hitRow, inGroupOrder, keptFrom, remembered, type Kept, type Row, type Target } from './paletteGroups';
+import { fiveToAGroup, GROUP_ICONS, groupLabel, hitRow, inGroupOrder, keptFrom, remembered, type Group, type Kept, type Row, type Target } from './paletteGroups';
 import { useShell } from './ShellContext';
 
 function useDebounced<T>(value: T, ms: number): T {
@@ -107,6 +109,8 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const projectFacts = useProject().data;
   const recentKey = keptKey(session.me.user.id, project?.id ?? 'none', 'palette.recent');
   const [recent, setRecent] = useState<Kept[]>(() => keptFrom(kept.get(recentKey)));
+  // Memory's groups the person asked to see in full.
+  const [expanded, setExpanded] = useState<ReadonlySet<Group>>(new Set());
 
   const plans = usePlanList();
   const documents = useQuery(trpc.projects.documents.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project }));
@@ -127,6 +131,11 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   );
   const run = useCallback(
     (row: Row) => {
+      if (row.target.kind === 'more') {
+        const group = row.target.group;
+        setExpanded((e) => new Set([...e, group]));
+        return;
+      }
       if (row.target.kind === 'run') {
         onClose();
         row.target.run();
@@ -273,8 +282,15 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       }
     }
 
-    return inGroupOrder(list);
-  }, [q, t, nav.pages, nav.spaces, project, session, recent, sees, plan, commitments, projectFacts, plans.data, documents.data, people.data, found.data, searchable, router, planActions, planView.view, tasks, shell]);
+    return fiveToAGroup(inGroupOrder(list), expanded, (group, hidden) => ({
+      id: `more-${group}`,
+      group,
+      label: pluralise(t.locale, m.memory.showMore, hidden),
+      detail: interpolate(m.memory.showMoreIn, { group: groupLabel(m, group) }),
+      icon: CaretDownIcon,
+      target: { kind: 'more', group },
+    }));
+  }, [expanded, q, t, nav.pages, nav.spaces, project, session, recent, sees, plan, commitments, projectFacts, plans.data, documents.data, people.data, found.data, searchable, router, planActions, planView.view, tasks, shell]);
 
   useEffect(() => setActive(0), [q]);
   const current = items[Math.min(active, items.length - 1)];

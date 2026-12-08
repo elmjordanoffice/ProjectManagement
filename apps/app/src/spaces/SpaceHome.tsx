@@ -16,6 +16,8 @@ import { useCommitments, usePartyCommitments } from '../commitments/data';
 import { guestPlanSentence, ownedPlanSentence, teamPlanSentence } from '../overview/answers';
 import { LoadingCard, TrackCard, WorkCard } from '../overview/TodayVisuals';
 import { usePlan, useSeesPlan } from '../plan/data';
+import { PlanThings } from '../registers/PlanThings';
+import { usePrepareRegisters } from '../registers/data';
 import { usePeople, useProject } from '../screens/hooks';
 import { useNavBadges } from '../shell/badges';
 import { LANDING, useNav, type SpaceItem } from '../shell/nav';
@@ -79,11 +81,22 @@ function Home({ item }: { item: SpaceItem }) {
   const t = useTheme();
   const { projectRole } = useSession();
   const badges = useNavBadges();
+  // Opening Plan or Run keeps the registers current, for the managers (docs/spaces-and-registers.md section 8).
+  usePrepareRegisters();
   const label = item.label(t.m);
   return (
     <View>
       <PageHeader title={label} />
-      <View style={{ gap: space[4], marginBottom: space[6] }}>{item.key === 'plan' ? <PlanAnswer /> : item.key === 'run' ? <WorkCard answer /> : null}</View>
+      <View style={{ gap: space[4], marginBottom: space[6] }}>
+        {item.key === 'plan' ? (
+          <>
+            <PlanAnswer />
+            <PlanThings />
+          </>
+        ) : item.key === 'run' ? (
+          <WorkCard answer />
+        ) : null}
+      </View>
       <Group label={interpolate(t.m.nav.pagesIn, { space: label })} inset={ICON_INSET}>
         {item.pages.map((page) => {
           const badge = badges[page.key];

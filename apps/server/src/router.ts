@@ -26,6 +26,8 @@ import { communicationRouter } from './routers/communication';
 import { qualityRouter } from './routers/quality';
 import { budgetRouter } from './routers/budget';
 import { registerPagesRouter } from './routers/registerPages';
+import { gapsRouter } from './routers/gaps';
+import { draftingRouter } from './routers/drafting';
 
 export const appRouter = router({
   me: meRouter,
@@ -55,6 +57,8 @@ export const appRouter = router({
   quality: qualityRouter,
   budget: budgetRouter,
   registerPages: registerPagesRouter,
+  gaps: gapsRouter,
+  drafting: draftingRouter,
 });
 
 export type AppRouter = typeof appRouter;

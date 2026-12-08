@@ -53,6 +53,7 @@ import { PLAN_ROLES } from '../../../src/shell/navOrder';
 import { KeyDateColumn } from '../../../src/plan/KeyDate';
 import { MoveUnfinishedPrompt } from '../../../src/plan/MoveUnfinished';
 import { useTaskSheet } from '../../../src/plan/TaskSheet';
+import { usePrepareRegisters } from '../../../src/registers/data';
 
 /** The Today ring's size where it leads the screen. */
 const HERO_RING = 136;
@@ -181,6 +182,8 @@ function livingStep(t: ReturnType<typeof useTheme>, work: ReturnType<typeof useC
  */
 export default function Today() {
   const t = useTheme();
+  // Opening Today keeps the registers current, for the managers (docs/spaces-and-registers.md section 8).
+  usePrepareRegisters();
   const router = useRouter();
   const trpc = useTRPC();
   const sheet = useTaskSheet();

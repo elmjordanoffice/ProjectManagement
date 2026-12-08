@@ -83,7 +83,7 @@ async function readable(): Promise<{ table: string; columns: string[] }[]> {
  * their own: they are refused to the sponsor or act on the caller's own rows, and read nothing.
  */
 const WRITES = new Set([
-  'accept_invitation', 'answer_acceptance', 'apply_proposal', 'approve_outgoing', 'approve_plan', 'cancel_outgoing', 'check_in', 'claim_job',
+  'accept_invitation', 'answer_acceptance', 'apply_proposal', 'approve_outgoing', 'approve_plan', 'cancel_outgoing', 'check_in', 'claim_job', 'compose_plan_draft',
   'create_organisation', 'decide_decision', 'delete_tasks', 'expect_landing', 'finish_job', 'mark_outgoing_sent', 'record_deemed_acceptance',
   'renew_job', 'reopen_outgoing', 'restore_tasks', 'set_entry_status', 'set_invoice_received', 'set_outgoing_outcome', 'set_stage',
   'share_acceptance', 'update_project_details', 'update_task_progress', 'uuidv7',
@@ -141,6 +141,18 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     user_visible: each('select app.user_visible($1) as r', Object.values(DEMO.users).map((u) => u.id)),
     jsonb_date: one("select app.jsonb_date('\"2027-03-10\"') as r"),
     jsonb_date_or_null: one("select app.jsonb_date_or_null('null') as r"),
+    // Project memory runs as the caller: the sponsor finds confirmed entries and shared stakeholder rows, nothing else.
+    search_memory: ['Annex', 'booking flow', 'Salma', 'Dana', 'الاستضافه'].map((words) => ['select * from app.search_memory($1, $2)', [project, words]] as [string, unknown[]]),
+    register_draft_runs: one('select * from app.register_draft_runs($1)', [project]),
+    fold: one("select app.fold('الإشعار') as r"),
+    arabic_light: one("select app.arabic_light('الاستضافه') as r"),
+    jsonb_strings: one(`select app.jsonb_strings('{"a": "words"}') as r`),
+    search_vector: one("select app.search_vector('Annex A') as r"),
+    search_query: one("select app.search_query('Annex') as r"),
+    canonical_json: one(`select app.canonical_json('{"b": 1, "a": 2}') as r`),
+    fold_plain: one("select app.fold_plain(' a  b ') as r"),
+    fact_key: one(`select app.fact_key('deliverable', '{"title": "A"}') as r`),
+    fact_hash: one(`select app.fact_hash('deliverable', '{"title": "A"}') as r`),
   };
 }
 

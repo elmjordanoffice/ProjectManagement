@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   assessReadiness,
+  NO_REGISTER_EVIDENCE,
   checkPlan,
   composePlan,
   emptyPlan,
@@ -172,6 +173,7 @@ const evidence = (over: Partial<ReadinessEvidence> = {}): ReadinessEvidence => (
   approved: {},
   acceptances: { recorded: 0, waiting: 0 },
   payments: { due: 0, sent: 0 },
+  registers: NO_REGISTER_EVIDENCE,
   ...over,
 });
 
@@ -211,15 +213,15 @@ describe('readiness', () => {
   });
 
   it('leaves what Almodeer cannot see to the manager, and lets any item be marked as not applying, with a note', () => {
-    const items = assessReadiness('executing', evidence(), [
-      { key: 'decisionsLogged', status: 'ready', note: 'Decision log kept in the steering minutes' },
-      { key: 'reportsOnTime', status: 'not_applicable', note: 'The client asked for no written reports' },
+    // From step 3b decisions, changes, requests and risk reviews are checked; early warning is still the manager's mark.
+    const items = assessReadiness('monitoring', evidence(), [
+      { key: 'earlyWarning', status: 'ready', note: 'Slips are raised at the weekly plan review' },
+      { key: 'scopeChecked', status: 'not_applicable', note: 'The client sends no change requests under this contract' },
     ]);
     expect(items.map((i) => [i.key, i.status, i.reason, i.auto])).toEqual([
-      ['commitmentsTracked', 'missing', 'needs_your_mark', false],
-      ['decisionsLogged', 'ready', 'marked_ready', false],
-      ['reportsOnTime', 'not_applicable', 'marked_not_applicable', false],
-      ['changesHandled', 'missing', 'needs_your_mark', false],
+      ['earlyWarning', 'ready', 'marked_ready', false],
+      ['scopeChecked', 'not_applicable', 'marked_not_applicable', true],
+      ['risksReviewed', 'missing', 'no_risks', true],
     ]);
     // A manager cannot mark as ready what Almodeer checks itself.
     const planning = assessReadiness('planning', evidence(), [{ key: 'topRisks', status: 'ready', note: 'Trust me' }]);
