@@ -155,6 +155,26 @@ describe('the end-to-end answers for drafting the registers', () => {
     expect(none.issues.length + none.dependencies.length).toBe(0);
   });
 
+  it.each(['en', 'ar'] as const)('since last time, propose two changes to the hosting dependency from the comment journey R3 adds, each kept with its reason (%s)', (language) => {
+    const b = brief(language);
+    b.entries = [{ id: id(600), kind: 'dependency', title: 'The client’s written approval of the hosting company.', status: 'open', state: 'confirmed' }];
+    b.evidence = {
+      checkins: [],
+      comments: [{ id: id(601), taskId: id(404), body: 'Layla Haddad is chasing the client’s written approval of the hosting company; Bayan Hosting is ready to build the environment once it arrives.', on: '2027-03-10' }],
+      decisions: [],
+      requests: [],
+      acceptances: [],
+      joined: [],
+    };
+    const rendered = renderRegistersBrief(b);
+    const out = RegistersUpdateOutput.parse(DEMO_REGISTERS.draft_registers(request(rendered.text, language, 'update')));
+    const checked = checkRegistersUpdate(out, rendered, new Map([[id(600), 'dependency' as const]]));
+    expect(checked.counts).toMatchObject({ change: { kept: 2, dropped: 0 } });
+    expect(checked.changes[0]).toMatchObject({ entryId: id(600), ownerPersonId: id(101), field: null, refs: [{ kind: 'comment', id: id(601) }] });
+    expect(checked.changes[1]).toMatchObject({ entryId: id(600), ownerPersonId: null, field: 'needed', refs: [{ kind: 'comment', id: id(601) }] });
+    for (const c of checked.changes) expect(c.why).toBeTruthy();
+  });
+
   it('removes from an issue any run of six words of the note, and every confidence level', () => {
     const note = 'The booking flow needs another round with the clinicians before we can sign it off.';
     expect(withoutNoteWords('The booking flow needs another round with the clinicians, so the design is at risk.', note)).toBe('so the design is.');
