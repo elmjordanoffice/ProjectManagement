@@ -396,7 +396,7 @@ test('readiness follows the approved plans, the manager marks what Almodeer cann
   await page.getByRole('button', { name: /^Planning: Ahead/ }).click();
   await expect(page.getByText('Planning: 6 of 6 ready')).toBeVisible();
   await expect(page.getByText('Every deliverable in the approved scope has acceptance criteria.')).toBeVisible();
-  await expect(page.getByText('The approved schedule holds time back before acceptance.')).toBeVisible();
+  await expect(page.getByText('The approved Schedule baseline holds time back before acceptance.')).toBeVisible();
 
   // Delivery items wait for the manager's mark, with a note.
   await page.getByRole('button', { name: /^Delivering: Ahead/ }).click();

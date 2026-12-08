@@ -91,6 +91,16 @@ describe.each(appearances)('%s appearance', (a) => {
     expect(contrastRatio(c.redInk, c.card)).toBeGreaterThanOrEqual(3);
   });
 
+  it('text on the Schedule’s rows for today passes on both washes, and the washes stay lighter than a selected row', () => {
+    for (const wash of [c.todayWash, c.notStartedWash]) {
+      const ground = over(wash, c.card);
+      // The task's name, its dates and the words beside its bar, the today line's blue, and a missed deadline's red.
+      for (const text of [c.ink, c.inkMuted, c.link, c.redInk]) expect(contrastRatio(text, ground)).toBeGreaterThanOrEqual(AA);
+      // A wash is lighter than a chosen row's fill: it sits closer to the card than the fill does.
+      expect(contrastRatio(ground, c.card)).toBeLessThan(contrastRatio(c.fill, c.card));
+    }
+  });
+
   it('green text passes on the surfaces it sits on (it is never on a chip)', () => {
     for (const ground of [c.bg, c.surface, c.card, c.canvas]) expect(contrastRatio(c.greenInk, ground)).toBeGreaterThanOrEqual(AA);
   });

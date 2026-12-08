@@ -11,7 +11,7 @@ import { IBMPlexSansArabic_600SemiBold } from '@expo-google-fonts/ibm-plex-sans-
 import { IBMPlexSansArabic_700Bold } from '@expo-google-fonts/ibm-plex-sans-arabic/700Bold';
 import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
-import { CACHE_VERSION, PERSIST_MAX_AGE, persister, queryClient, shouldPersist } from '../src/lib/query';
+import { CACHE_VERSION, PERSIST_MAX_AGE, persister, queryClient, refreshKept, shouldPersist } from '../src/lib/query';
 import { TRPCProvider, createClient } from '../src/lib/trpc';
 import { Launch } from '../src/shell/Launch';
 import { ThemeProvider, useTheme } from '../src/theme/ThemeProvider';
@@ -51,6 +51,7 @@ export default function RootLayout() {
           <PersistQueryClientProvider
             client={queryClient}
             persistOptions={{ persister, maxAge: PERSIST_MAX_AGE, buster: CACHE_VERSION, dehydrateOptions: { shouldDehydrateQuery: shouldPersist } }}
+            onSuccess={refreshKept}
           >
             {inner}
           </PersistQueryClientProvider>

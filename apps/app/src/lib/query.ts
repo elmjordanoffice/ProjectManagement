@@ -70,6 +70,16 @@ export function shouldPersist(query: Query): boolean {
 }
 
 export const PERSIST_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Once the offline copy is read back, every answer in it is asked for again: the copy shows at
+ * once, and the page comes up to date as the answers arrive. Without this, an answer kept less than
+ * half a minute before a reload would count as fresh, and the page would show what changed
+ * elsewhere in the meantime only half a minute later. Offline, the questions wait for the connection.
+ */
+export function refreshKept(): void {
+  void queryClient.invalidateQueries();
+}
 /** Raised when the shape of cached answers changes, so an old cache is discarded rather than misread. */
 export const CACHE_VERSION = 'phase3-ux-1';
 

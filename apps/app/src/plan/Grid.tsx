@@ -20,6 +20,7 @@ import { familyFor, useTheme } from '../theme/ThemeProvider';
 import { Avatar, Icon, IconButton, Press, Text, isWeb, useToast, web, Tooltip } from '../ui';
 import { CaretDownIcon, CaretRightIcon, ChatCircleIcon, DiamondIcon, PlusIcon, SidebarSimpleIcon } from '../ui/icons';
 import { behindOwnWork } from '../tasks/groups';
+import { todayState, todayWash } from './todayState';
 import { incomingLinks, usePlanActions, type PredecessorsEdit } from './actions';
 import { milestoneTone } from './barTone';
 import { columnsFor, type ColumnKey } from './columns';
@@ -93,10 +94,10 @@ const DOUBLE_MS = 350;
 
 /**
  * Read by screen readers, not shown: the column a cell belongs to, since the header row is drawn for
- * the eye only. It is clipped, not faded out, since iOS leaves fully transparent views out of what
+ * the eye only, and, in the phone outline, work under way today, which the row's wash shows. It is clipped, not faded out, since iOS leaves fully transparent views out of what
  * VoiceOver reads; on a phone or tablet its one remaining pixel has no colour.
  */
-const HIDDEN = [
+export const HIDDEN = [
   { position: 'absolute', width: 1, height: 1, overflow: 'hidden' } as const,
   isWeb ? web({ clipPath: 'inset(50%)', whiteSpace: 'nowrap' }) : { color: 'transparent' },
 ];
@@ -235,7 +236,11 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, picked, 
           const diamond = { done: t.c.ink, late: t.c.redInk, critical: t.c.ink, plain: t.c.ink }[milestoneTone(task, showCritical)];
           const rowLabel = interpolate(t.m.plan.rowLabel, { row: task.row, name: task.name });
           // A list item cannot carry aria-selected, so a chosen row says so in its name.
-          const label = chosen ? interpolate(t.m.plan.bulk.chosenRow, { label: rowLabel }) : rowLabel;
+          const named = chosen ? interpolate(t.m.plan.bulk.chosenRow, { label: rowLabel }) : rowLabel;
+          // What the row is doing today is said in its name as well as washed across it.
+          const today = todayState(task, snapshot.today);
+          const label = today ? interpolate(t.m.plan.rowLabelToday, { label: named, state: t.m.plan.todayState[today] }) : named;
+          const wash = todayWash(today, t.c);
           return (
             <View
               key={task.id}
@@ -247,7 +252,8 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, picked, 
                 flexDirection: 'row',
                 alignItems: 'center',
                 // Chosen rows take the solid fill: the selected row's glass is white on the white grid in light appearance.
-                backgroundColor: changed.has(task.id) ? alpha(t.c.selectionFill, 0.16) : chosen ? t.c.fill : selected ? t.c.glassSelected : 'transparent',
+                // A wash for today sits under every other mark, so a selection still reads as one.
+                backgroundColor: changed.has(task.id) ? alpha(t.c.selectionFill, 0.16) : chosen ? t.c.fill : selected ? t.c.glassSelected : (wash ?? 'transparent'),
                 borderBottomWidth: 0.5,
                 borderColor: t.c.line,
               }}

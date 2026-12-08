@@ -595,9 +595,9 @@ Every visual with a time axis marks today, at every size.
 | What is measured | `ink` | Done work, actual values, the likely date, the current stage |
 | What it is measured against | `ink-muted` | Plan, forecast, capacity, budget, the contract date |
 | What remains | `fill` | Ring tracks, remaining stages, empty cells |
-| Now, and the selection | `link` | The today line and its label; the outline round the current stage on the stage ring (section 9); the selected mark |
+| Now, and the selection | `link` | The today line and its label; the outline round the current stage on the stage ring (section 9); the selected mark; as a faint wash (`todayWash`, the link blue at 7% over the card in light appearance, 12% in dark), the Schedule's rows under way today |
 | Late | `red` | Overdue, will miss, lands late, over capacity, over budget, a date passed with the item still open |
-| At risk | `amber` with its 1 px #9A6700 edge (section 3.3) | Held up (its owner said at risk) or behind, nothing else |
+| At risk | `amber` with its 1 px #9A6700 edge (section 3.3) | Held up (its owner said at risk) or behind, nothing else; as a faint wash (`notStartedWash`, amber at 14% over the card in light appearance, 10% in dark), the Schedule's rows that should have started and have not, and a milestone due today, each with its words in the row |
 | Never in data | `deputy` and `accent` orange | Orange marks the main action, where you are and Deputy (section 2), so no data mark is orange, not even a figure Deputy drafted |
 
 **The two attention words.** Amber is "at risk": work that is held up or behind. Red is "late": work that is late or missed. No third colour or word joins them.
@@ -606,7 +606,7 @@ Every visual with a time axis marks today, at every size.
 
 **Green is not used in data marks.** The additions ask for semantic colour only where something needs attention, and done work needs none, so it is ink. Status stones beside words keep UX-46's green for done, approved, confirmed and sure (section 3.2). Identity colours (section 3.5) appear only as the dot beside a project's or party's name, never as the fill of a data mark.
 
-**Contrast.** Every mark that carries meaning reaches 3:1 against what is next to it, in both appearances (section 10). `fill` and `line`, which do not reach 3:1, are used only for tracks, cells, remaining stages and gridlines, whose meaning is also carried by words or position. Words inside a cell are ink or `ink-muted` on the neutral `fill`, never on a colour, because ink on red measures 3.52:1 in light appearance and light ink on amber 2.02:1 in dark. A cell that needs attention shows it with its inner edge, which meets 3:1 against the card around the cell: red 4.79:1 in light and 3.77:1 in dark; the amber edge's #9A6700 line 4.87:1 in light, and amber itself 8.2:1 in dark. Reports and exports use the light appearance.
+**Contrast.** Every mark that carries meaning reaches 3:1 against what is next to it, in both appearances (section 10). The two washes for today are lighter than a chosen row's fill, and text on them keeps 4.5:1: ink 15.1:1 and ink-muted 5.4:1 or better in light appearance, ink 14.0:1 and ink-muted 5.9:1 or better in dark, checked in `packages/tokens/src/contrast.test.ts`. `fill` and `line`, which do not reach 3:1, are used only for tracks, cells, remaining stages and gridlines, whose meaning is also carried by words or position. Words inside a cell are ink or `ink-muted` on the neutral `fill`, never on a colour, because ink on red measures 3.52:1 in light appearance and light ink on amber 2.02:1 in dark. A cell that needs attention shows it with its inner edge, which meets 3:1 against the card around the cell: red 4.79:1 in light and 3.77:1 in dark; the amber edge's #9A6700 line 4.87:1 in light, and amber itself 8.2:1 in dark. Reports and exports use the light appearance.
 
 **The Schedule's timeline from step 3b** follows the same roles (UX-21, UX-46):
 
@@ -619,6 +619,8 @@ Every visual with a time axis marks today, at every size.
 | Critical work, while Critical path is on | Red | A 1.5 ink outline on critical bars and milestones and the 1.5 links between them. Red is kept for late (UX-46); this replaces UX-21's red while Critical path is on |
 | Milestone | An ink diamond, red when critical | An ink diamond, red only when late or past its deadline (UX-21) |
 | Today, the selected bar | The blue line, the blue outline | Unchanged |
+| Work under way today (started, not done, today between its planned start and finish) | Nothing | A faint wash of the today line's blue across its grid and timeline row, under every other mark; "Under way today" in the row's name for screen readers |
+| Work that should have started (0%, not started, today between its planned start and finish), and a milestone due today | Nothing | A faint amber wash across its row, with "Not started yet" «لم تبدأ بعد» or "Due today" «مستحق اليوم» beside its bar and in the row's name. Late work keeps its red alone and takes no wash |
 
 ### 14.3 One drawing per screen size
 

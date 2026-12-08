@@ -1192,6 +1192,10 @@ export const en = {
     milestone: 'Milestone',
     summary: 'Summary task',
     rowLabel: 'Row {row}, {name}',
+    /** A row with its state today, read by screen readers. */
+    rowLabelToday: '{label}, {state}',
+    /** What a task is doing today, on the Schedule's rows (docs/plan-and-tasks.md, "Today in the Schedule"). */
+    todayState: { underway: 'Under way today', notStarted: 'Not started yet', dueToday: 'Due today' },
     expand: 'Show the tasks under {name}',
     collapse: 'Hide the tasks under {name}',
     editCell: 'Edit {column} of {name}',

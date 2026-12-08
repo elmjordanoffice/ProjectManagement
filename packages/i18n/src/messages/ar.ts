@@ -1596,6 +1596,8 @@ export const ar: Messages = {
     milestone: 'معلَم',
     summary: 'مهمة تجميعية',
     rowLabel: 'الصف {row}، {name}',
+    rowLabelToday: '{label}، {state}',
+    todayState: { underway: 'قيد التنفيذ اليوم', notStarted: 'لم تبدأ بعد', dueToday: 'مستحق اليوم' },
     expand: 'عرض المهام تحت «{name}»',
     collapse: 'إخفاء المهام تحت «{name}»',
     editCell: 'تعديل {column} في «{name}»',

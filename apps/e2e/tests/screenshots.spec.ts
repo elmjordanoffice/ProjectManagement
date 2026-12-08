@@ -71,9 +71,9 @@ type Shot = {
 };
 
 const h1 = (page: Page, en: string, ar: string, isAr: boolean) => expect(page.getByRole('heading', { level: 1, name: isAr ? ar : en })).toBeVisible();
-/** Today's title: "Today" on the phone, "Overview · {date}" on wider screens (the redesign). */
+/** Today's title: "Today" on the phone, "Today · {date}" over the greeting on wider screens. */
 const todayTitle = (page: Page, isAr: boolean) =>
-  expect(page.getByRole('heading', { level: 1, name: isAr ? /^(اليوم|نظرة عامة)/ : /^(Today|Overview)/ })).toBeVisible();
+  expect(page.getByRole('heading', { level: 1, name: isAr ? /^اليوم/ : /^Today/ })).toBeVisible();
 
 const SDD = 'Write the solution design document';
 const UX = 'UX design and clickable prototype';
@@ -163,7 +163,7 @@ const withSignatureRequest = (state: 'draft' | 'approved', path: (id: string) =>
 const sentRequestPath = async (request: APIRequestContext) => `/plan/documents/outgoing/${(await preparedContract(request)).sent}`;
 
 async function datesReady(page: Page, ar: boolean) {
-  await h1(page, 'Commitments', 'الالتزامات', ar);
+  await h1(page, 'Contract', 'العقد', ar);
   await expect(page.getByRole('region', { name: ar ? 'المواعيد القادمة' : 'Coming up', exact: true })).toBeVisible();
 }
 

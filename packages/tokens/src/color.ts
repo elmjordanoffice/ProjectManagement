@@ -79,6 +79,14 @@ export interface ColorRoles {
   glassHover: string;
   glassSelected: string;
   glassSelectedEdge: string;
+  /**
+   * The Schedule's rows for today (docs/design-system.md section 14.2): a faint wash of the today
+   * line's blue across work under way today, and a faint amber wash across work that should have
+   * started and has not, or a milestone due today. Lighter than a selected or chosen row, so the
+   * selection still reads as one, and text on either keeps 4.5:1.
+   */
+  todayWash: string;
+  notStartedWash: string;
 }
 
 export const light: ColorRoles = {
@@ -122,6 +130,8 @@ export const light: ColorRoles = {
   glassHover: 'rgba(29,29,31,0.05)',
   glassSelected: 'rgba(255,255,255,0.92)',
   glassSelectedEdge: 'rgba(29,29,31,0.08)',
+  todayWash: 'rgba(0,102,204,0.07)',
+  notStartedWash: 'rgba(232,161,0,0.14)',
 };
 
 export const dark: ColorRoles = {
@@ -161,6 +171,8 @@ export const dark: ColorRoles = {
   glassHover: 'rgba(255,255,255,0.06)',
   glassSelected: 'rgba(255,255,255,0.11)',
   glassSelectedEdge: 'rgba(255,255,255,0.14)',
+  todayWash: 'rgba(64,156,255,0.12)',
+  notStartedWash: 'rgba(232,161,0,0.10)',
 };
 
 /** Overrides when the system asks for more contrast. */
