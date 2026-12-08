@@ -4,12 +4,16 @@
  * every table and view the app role may read and calls every function it may call that reads, and
  * fails if any result holds another person's check-in (its id, its confidence or its words), a
  * people prompt, a stakeholder assessment, a rating of someone on our side, a draft or a proposed
- * change. The sponsor still reads their own check-in on a commitment they own, and an issue drafted
- * from Dana Yassin's check-in shows them neither the check-in nor its words.
+ * change, a slip decision (which exists only because an owner said "will miss"), or an event of a draft
+ * letter, a quality check or a decision in a task's history. The sponsor still reads their own
+ * check-in on a commitment they own, and an issue drafted from Dana Yassin's check-in shows them
+ * neither the check-in nor its words. Words are compared as the check-in scrub compares them
+ * (packages/domain, comparedWords), so an apostrophe, a hyphen or an Arabic mark hides nothing.
  */
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { roleUrl } from '../scripts/env';
+import { sharesWordRun } from '@almodeer/domain';
 import { planId } from '../seed/plan';
 import { Conn, DEMO, TEST_DB, U, prepareTestDatabase, type Query } from './harness';
 import { FIXTURE, SEEDED, TITLES, addObserver, insertRegisterFixture } from './registers-fixture';
@@ -158,13 +162,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
   };
 }
 
-/** A run of six words or more of a check-in note, found anywhere in what was read. */
-function sharesSixWords(text: string, note: string): boolean {
-  const words = note.toLowerCase().split(/\s+/);
-  const hay = text.toLowerCase();
-  for (let i = 0; i + 6 <= words.length; i++) if (hay.includes(words.slice(i, i + 6).join(' '))) return true;
-  return false;
-}
+/** A run of six words or more of a check-in note, found anywhere in what was read, compared as the scrub compares them. */
+const sharesSixWords = (text: string, note: string) => sharesWordRun(text, note, 6);
 
 describe('the sponsor reads no one else’s confidence', () => {
   it('every table and view Omar Saleh can read holds no other person’s check-in, prompt, assessment, draft or proposal', async () => {

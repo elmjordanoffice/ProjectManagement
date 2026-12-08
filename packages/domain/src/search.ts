@@ -24,6 +24,38 @@ export function fold(text: string): string {
     .trim();
 }
 
+/** An apostrophe inside a word, in any of its forms: "can't" and "hospital's" stay one word. */
+const APOSTROPHES = /['\u2018\u2019\u02BC\u0060\u00B4]/g;
+
+/**
+ * The words of a text as two texts are compared for a run they share, such as a check-in note's words
+ * in an issue drafted from it (docs/spaces-and-registers.md section 6.4): folded as `fold` folds them
+ * and as the database's app.fold does (marks, the forms of alef, alef maqsura, ta marbuta and hamza
+ * on waw and ya), with any combining mark left dropped, Arabic-Indic digits read as Western ones and
+ * apostrophes dropped, then split at everything that is not a letter or a digit, hyphens and slashes
+ * included. Both texts go through it, so a word reads the same on each side.
+ */
+export function comparedWords(text: string): string[] {
+  return fold(text)
+    .replace(/\p{M}/gu, '')
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(APOSTROPHES, '')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+}
+
+/** Whether a text holds a run of `run` or more words of the note, compared as `comparedWords` reads them. */
+export function sharesWordRun(text: string, note: string, run: number): boolean {
+  const noteWords = comparedWords(note);
+  if (noteWords.length < run) return false;
+  const runs = new Set<string>();
+  for (let i = 0; i + run <= noteWords.length; i++) runs.add(noteWords.slice(i, i + run).join(' '));
+  const words = comparedWords(text);
+  for (let i = 0; i + run <= words.length; i++) if (runs.has(words.slice(i, i + run).join(' '))) return true;
+  return false;
+}
+
 /** Whether any of the texts contains what was typed, folded. Nothing typed matches everything. */
 export function textMatches(query: string, ...texts: (string | null | undefined)[]): boolean {
   const q = fold(query);

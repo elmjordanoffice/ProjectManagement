@@ -33,6 +33,7 @@ import {
   LEVELS,
   LIKELIHOOD_WORDS,
   RACI,
+  comparedWords,
   impactPoint,
   itemTitle,
   likelihoodPoint,
@@ -434,21 +435,23 @@ export function unsupportedIn(texts: string[], sources: readonly Pick<Source, 't
   return false;
 }
 
-/** Removes every run of six or more words a text shares with the note, and every confidence level. */
+/**
+ * Removes every run of six or more words a text shares with the note, and every confidence level.
+ * Both are read word by word as `comparedWords` reads them, so "can't", "go-live", a vowelled Arabic
+ * word or another form of hamza still lines up with the note; a written word any part of a run falls
+ * in goes.
+ */
 export function withoutNoteWords(text: string, note: string): string {
   const words = text.split(/\s+/).filter(Boolean);
-  const noteWords = note
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-    .split(/\s+/)
-    .filter(Boolean);
-  const key = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  // Each compared word, with the written word it came from.
+  const keys = words.flatMap((w, at) => comparedWords(w).map((key) => ({ key, at })));
+  const noteWords = comparedWords(note);
   const keep = words.map(() => true);
-  for (let i = 0; i < words.length; i++) {
+  for (let i = 0; i < keys.length; i++) {
     for (let j = 0; j < noteWords.length; j++) {
       let k = 0;
-      while (i + k < words.length && j + k < noteWords.length && key(words[i + k]!) === noteWords[j + k]) k++;
-      if (k >= 6) for (let m = i; m < i + k; m++) keep[m] = false;
+      while (i + k < keys.length && j + k < noteWords.length && keys[i + k]!.key === noteWords[j + k]) k++;
+      if (k >= 6) for (let m = i; m < i + k; m++) keep[keys[m]!.at] = false;
     }
   }
   return oneLine(words.filter((_, i) => keep[i]).join(' ').replace(CONFIDENCE, ''))
