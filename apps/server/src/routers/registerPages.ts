@@ -12,6 +12,7 @@ import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
+import { projectToday } from '../commitments/load';
 import { clauseOf, currentFacts, loadDue, todayOf } from '../living/load';
 import { registerRole } from '../registers/load';
 import { REGISTER_EXPORTS, REGISTER_EXPORT_FORMATS, registerExportPath } from '../registers/exportNames';
@@ -107,6 +108,21 @@ export const registerPagesRouter = router({
       // The confirmed obligations a message may answer, by their label and clause, for a manager adding or correcting one.
       const obligations = due.facts.filter((f) => f.kind === 'obligation').map((f) => ({ factId: f.id, label: f.link.label, clause: clauseOf(f) }));
       return { managed: true, today: due.today as string | null, dates, nextReport, obligations };
+    }),
+  ),
+
+  /**
+   * The next date of a progress report, which a risk owner's "Still likely" moves the next review to
+   * (section 6.2): for everyone with a register role, through app.next_report_date, which gives that
+   * one date and nothing of the contract's rules behind it; null for anyone else, or when no report
+   * has a date the database can give.
+   */
+  nextReport: orgProcedure.input(projectInput).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const today = await projectToday(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      if (!today) return { on: null as string | null };
+      const row = (await tx.execute<{ on: string | null }>(sql`select app.next_report_date(${input.projectId}, ${today})::text as on`)).rows[0];
+      return { on: row?.on ?? null };
     }),
   ),
 

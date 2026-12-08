@@ -118,6 +118,16 @@ export function useMessageDates(enabled = true) {
   return useQuery(trpc.registerPages.messageDates.queryOptions({ projectId: q.projectId }, { enabled: q.enabled && manages && enabled }));
 }
 
+/**
+ * The next progress report's date, which a risk owner's "Still likely" moves the next review to, for
+ * everyone with a register role (app.next_report_date): the date alone, never the rules behind it.
+ */
+export function useNextReport(enabled = true) {
+  const trpc = useTRPC();
+  const q = useProjectQuery();
+  return useQuery(trpc.registerPages.nextReport.queryOptions({ projectId: q.projectId }, { enabled: q.enabled && enabled }));
+}
+
 export function useLetters(enabled = true) {
   const trpc = useTRPC();
   const q = useProjectQuery();

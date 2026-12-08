@@ -251,17 +251,18 @@ test('R4: the risk’s owner records “Still likely” in one tap, and its revi
   await expect(testing.getByText('Last reviewed on 10 March 2027')).toBeVisible();
   await page.keyboard.press('Escape');
 
-  // Yousef owns the hosting risk. The contract's rules are the managers', so the app asks him for the
-  // date the next report gives, and records it with the review.
+  // Yousef owns the hosting risk. The contract's rules are the managers', but the next report's date
+  // reaches every reader of the registers (app.next_report_date), so one tap records the review and
+  // moves the next one there, with no date to choose.
   await switchTo(page, 'yousef', '/plan/risks');
   await expect(answer(page, '1 risk needs attention.')).toBeVisible();
   await row(page, T.hosting).click();
   const hosting = page.getByRole('dialog', { name: `R3 · ${T.hosting}` });
+  await expect(hosting.getByText('Next review on 11 March 2027, the next progress report.')).toBeVisible();
   await hosting.getByRole('button', { name: 'Still likely', exact: true }).click();
-  await expect(hosting.getByText('Report dates are for the project managers. Choose when to review it next.')).toBeVisible();
-  await hosting.getByRole('textbox', { name: 'Next review' }).fill('11 March 2027');
-  await hosting.getByRole('button', { name: 'Record', exact: true }).click();
   await expect(page.getByText('Reviewed. Next review on 11 March 2027.')).toBeVisible();
+  await expect(hosting.getByText('Choose when to review it next.')).toHaveCount(0);
+  await expect(hosting.getByRole('textbox', { name: 'Next review' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(row(page, T.hosting)).toContainText('Review on 11 Mar 2027');
   // One row seen through two views: the RAID log shows the same date, from the same entry.

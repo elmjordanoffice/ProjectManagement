@@ -118,6 +118,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     my_party_links: one('select * from app.my_party_links($1)', [project]),
     my_pending_invitations: one('select * from app.my_pending_invitations()'),
     names_me: one('select app.names_me($1, $2) as r', [P.yousef, [P.dana]]),
+    // The next progress report's date, for the owner's "Still likely" (migration 0024): a date, nothing of the rules behind it.
+    next_report_date: one('select app.next_report_date($1, $2) as r', [project, TODAY]),
     on_our_side: each('select app.on_our_side($1, $2) as r', people, [project]),
     open_date_conflicts: one('select app.open_date_conflicts($1) as r', [project]),
     org_id: one('select app.org_id() as r'),

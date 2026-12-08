@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
 import { parseDocument, readXlsx } from '@almodeer/documents';
 import { messages } from '@almodeer/i18n';
-import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
+import { prepareTestDatabase, READING, TEST_DB } from '../../../packages/db/test/harness';
 import { FIXTURE, OBSERVER, TITLES, addObserver, insertRegisterFixture } from '../../../packages/db/test/registers-fixture';
 import { roleUrl } from '../../../packages/db/scripts/env';
 import { createApp } from '../src/app';
@@ -235,5 +235,41 @@ describe('exporting the registers', () => {
     const { url } = await link('layla', 'risks', 'xlsx', 'en');
     expect((await download(url.replace('f=xlsx', 'f=pdf'))).status).toBe(403);
     expect((await download(url.replace('/risks/', '/raid/'))).status).toBe(403);
+  });
+});
+
+describe('the next progress report, for the owner’s “Still likely”', () => {
+  beforeAll(async () => {
+    // The reading's obligation confirmed, a rule every two weeks from 25 February 2027, and the written progress report answering it.
+    await owner.query("update contract_item set review_status = 'confirmed', reviewed_by = $2, reviewed_at = now() where id = $1", [READING.item, DEMO.users.layla.id]);
+    const fact = (await owner.query('select app.fact_key(kind::text, fields) as key, app.fact_hash(kind::text, fields) as hash from contract_item where id = $1', [READING.item])).rows[0];
+    await owner.query(
+      `insert into due_rule (id, org_id, project_id, mode, label, owed_by, source, fact_fact_id, fact_fact_key, fact_fact_hash, fact_fact_label,
+         every_n, every_unit, first_on, confirmed_by, confirmed_on)
+       values (app.uuidv7(), $1, $2, 'repeats', 'Written progress report', 'supplier', 'fact', $3, $4, $5, 'Report progress', 2, 'weeks', '2027-02-25', $6, '2027-02-20')`,
+      [DEMO.org, P, READING.item, fact.key, fact.hash, DEMO.users.layla.id],
+    );
+    await owner.query('update communication_item set obligation_fact_id = $2, obligation_fact_key = $3, obligation_fact_hash = $4, obligation_fact_label = $5 where id = $1', [
+      FIXTURE.message('report'), READING.item, fact.key, fact.hash, 'Report progress',
+    ]);
+  });
+
+  it('gives the managers, Yousef and the sponsor the date the managers’ calendar gives, and nobody else any', async () => {
+    const managers = await api('layla').registerPages.messageDates.query({ projectId: P });
+    expect(managers.nextReport).toBe('2027-03-11');
+    for (const who of ['layla', 'hana', 'yousef', 'omar'] as const) {
+      expect([who, (await api(who).registerPages.nextReport.query({ projectId: P })).on]).toEqual([who, managers.nextReport]);
+    }
+    for (const who of NO_READERS) expect([who, (await api(who).registerPages.nextReport.query({ projectId: P })).on]).toEqual([who, null]);
+  });
+
+  it('Yousef records “Still likely” on the hosting risk with that date, and its review date moves there', async () => {
+    const yousef = api('yousef');
+    const { on } = await yousef.registerPages.nextReport.query({ projectId: P });
+    const before = await yousef.registers.entry.query({ entryId: FIXTURE.risk('hosting') });
+    await yousef.registers.setStatus.mutate({ entryId: FIXTURE.risk('hosting'), version: before.entry.version, status: null, reviewed: true, reviewOn: on, note: null });
+    const after = await yousef.registers.entry.query({ entryId: FIXTURE.risk('hosting') });
+    expect(after.entry.reviewOn).toBe('2027-03-11');
+    expect(after.entry.lastReviewedOn).toBe(TODAY);
   });
 });

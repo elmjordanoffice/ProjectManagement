@@ -3,9 +3,9 @@
  * full-height sheet on a phone, opened from the address (`?entry=`). It holds every field, the
  * sources, the links, the history and, for the person who may, the status in one tap: the owner's
  * "Still likely", which records a review and moves the next review to the next dated report of the
- * communication plan (section 6.2), "Happened" and "Closed", and each other kind's own statuses. For a
- * draft the managers confirm it, an ink primary button, or set it aside; a confirmed entry they
- * correct, or set aside with a reason.
+ * communication plan (section 6.2), whether the owner manages the project or is on its team,
+ * "Happened" and "Closed", and each other kind's own statuses. For a draft the managers confirm it,
+ * an ink primary button, or set it aside; a confirmed entry they correct, or set aside with a reason.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -21,7 +21,7 @@ import { useSeesPlan } from '../plan/data';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, DateField, DeputyStone, Divider, ErrorState, Sheet, Skeleton, Tag, Text, TextField, useToast } from '../ui';
-import { useEntry, useLinks, useManagesRegisters, useMessageDates, useRefreshRegisters, type EntryDetail } from './data';
+import { useEntry, useLinks, useManagesRegisters, useMessageDates, useNextReport, useRefreshRegisters, type EntryDetail } from './data';
 import { EntryForm } from './EntryForm';
 import { ReasonSheet } from './Page';
 import { personWord, ratingWord, statusWord, writtenTitle, type Words } from './words';
@@ -144,13 +144,16 @@ function StatusTaps({ detail }: { detail: EntryDetail }) {
   const toast = useToast();
   const refresh = useRefreshRegisters();
   const manages = useManagesRegisters();
-  const dates = useMessageDates(detail.entry.kind === 'risk');
+  const risk = detail.entry.kind === 'risk';
+  // The managers read the communication plan's dates; an owner on the team reads only the next report's date.
+  const dates = useMessageDates(risk);
+  const next = useNextReport(risk && !manages);
   const [note, setNote] = useState('');
   const [picking, setPicking] = useState(false);
   const [day, setDay] = useState('');
   const e = detail.entry;
   const tap = t.m.registerPages.tap;
-  const proposed = dates.data?.nextReport ?? null;
+  const proposed = (manages ? dates.data?.nextReport : next.data?.on) ?? null;
   const set = useMutation(
     trpc.registers.setStatus.mutationOptions({
       onSuccess: async (_, input) => {
@@ -175,8 +178,8 @@ function StatusTaps({ detail }: { detail: EntryDetail }) {
           <Button
             key={x.key}
             label={x.label}
-            // The managers' proposal is read before "Still likely" records it, so the tap never asks for a date it has.
-            disabled={x.key === 'still' && dates.isLoading}
+            // The proposed date is read before "Still likely" records it, so the tap never asks for a date it has.
+            disabled={x.key === 'still' && (manages ? dates.isLoading : next.isLoading)}
             loading={set.isPending && set.variables?.status === x.status && set.variables.reviewed === x.reviewed}
             onPress={() => {
               if (x.key !== 'still') return record(x, null);
