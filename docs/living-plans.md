@@ -713,9 +713,9 @@ There are no thresholds that Almodeer chose. Every date comes from a clause, a s
 
 **Still marked by the manager:** commitments tracked, early warning, risks reviewed, handover and lessons. *(Superseded: risks reviewed is checked from step 3b.)*
 
-**Tests that change with 3b:** two tests mark "Decisions recorded with their reasons" ready by hand, which the server will then refuse.
-- `apps/e2e/tests/startup.spec.ts` lines 220 to 231 mark "Commitments tracked with honest confidence" instead.
-- `packages/domain/src/plans.test.ts` lines 187 to 194 move to the monitoring stage and mark "Risks reviewed on their dates". *(Superseded: they mark "Early warning on slipping commitments" instead, `docs/spaces-and-registers.md` section 17.)*
+**Tests that change with 3b:** two tests marked "Decisions recorded with their reasons" ready by hand, which the server refuses from step 3b, because the key is checked from the decision log.
+- `apps/e2e/tests/startup.spec.ts`, in "readiness follows the approved plans", marks "Commitments tracked with honest confidence" instead, and reads the decision log's line for the decided design review.
+- `packages/domain/src/plans.test.ts`, in "leaves what Almodeer cannot see to the manager", moves to the monitoring stage and marks "Early warning on slipping commitments", which stays the manager's mark. It does not mark "Risks reviewed on their dates", which this section first chose: that key is checked from step 3b (`docs/spaces-and-registers.md` section 17).
 
 ## 15. Demo data and journeys
 

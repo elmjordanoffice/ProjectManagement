@@ -1170,7 +1170,7 @@ The breach notice is a notice (section 6.8), so the plan reads "3 regular messag
 
 ### 18.3 Journeys
 
-`apps/e2e/tests/spaces.spec.ts` and `apps/e2e/tests/registers.spec.ts`. Each register journey starts after the reading fixture has run, its facts are confirmed and journey J1 of `docs/living-plans.md` has set the contract dates, as the 1b journeys do.
+The spaces' journeys are in `apps/e2e/tests/journeys.spec.ts`; R1 is in `apps/e2e/tests/startup.spec.ts`, where the registers start before the plan set is drafted from them; R2, R3, R8 and R9 are in `apps/e2e/tests/registers-drafting.spec.ts`; R4, R10 and R11, with every register page, are in `apps/e2e/tests/screens-registers.spec.ts`. Each register journey starts after the reading fixture has run, its facts are confirmed and journey J1 of `docs/living-plans.md` has set the contract dates, as the 1b journeys do.
 
 | Journey | What it proves |
 |---|---|
