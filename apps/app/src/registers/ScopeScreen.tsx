@@ -28,6 +28,7 @@ import { EntrySheet } from './EntrySheet';
 import { ExportSheet } from './ExportSheet';
 import { FullTable, type FullColumn } from './FullTable';
 import { AnswerCard, DraftSheet, DraftsGroup, RegisterShell, RowsGroup } from './Page';
+import { RegisterGaps } from './GapCheckList';
 import { viewFrom, viewHref, viewsOffered } from './views';
 import { entryLine, personWord, statusWord, writtenTitle, sourcesText } from './words';
 
@@ -234,6 +235,7 @@ function DeliverablesView({ manages, adding, onAdded }: { manages: boolean; addi
           </Group>
         ))
       )}
+      {manages ? <RegisterGaps register="deliverables" /> : null}
       {manages ? <DraftsGroup table="quality_check" drafts={drafts} onOpen={setDraft} /> : null}
       {draft && drafts.find((x) => x.id === draft) ? <DraftSheet table="quality_check" row={drafts.find((x) => x.id === draft)!} onClose={() => setDraft(null)} /> : null}
       {opened ? <DeliverableSheet steps={opened} onClose={() => setOpen(null)} /> : null}
@@ -286,6 +288,7 @@ function BenefitsView({ manages }: { manages: boolean }) {
         {benefits.length > 0 ? <BenefitLinks benefits={nodes} deliverables={deliverables.map((d) => ({ key: d, label: d }))} title={sentence} summary={title} onBenefitPress={open} /> : null}
       </AnswerCard>
       <RowsGroup label={p.names.benefits} rows={benefits.map((e) => ({ id: e.id, title: e.title, subtitle: entryLine(w, e) }))} onOpen={open} />
+      {manages ? <RegisterGaps register="benefits" /> : null}
       {manages ? <DraftsGroup table="register_entry" drafts={entries.data.drafts.map((d) => ({ id: d.id, version: d.version, title: d.title, subtitle: null, byDeputy: d.origin === 'deputy' }))} onOpen={open} /> : null}
       <FullTable open={table} onClose={() => setTable(false)} title={interpolate(p.fullTableOf, { name: p.names.benefits })} columns={columns} rows={benefits} rowKey={(e) => e.id} onRow={(e) => (setTable(false), open(e.id))} />
       <ExportSheet open={exporting} register="benefits" onClose={() => setExporting(false)} />

@@ -24,6 +24,7 @@ import { useDeliverables, useLetters, useRefreshRegisters, useRegisterReach } fr
 import { ExportSheet } from './ExportSheet';
 import { FullTable, type FullColumn } from './FullTable';
 import { AnswerCard, DraftSheet, DraftsGroup } from './Page';
+import { RegisterGaps } from './GapCheckList';
 import { managesRegisters } from './views';
 import { personWord } from './words';
 
@@ -317,6 +318,7 @@ export function ResponsibilitiesView() {
         )}
       </AnswerCard>
       {rowOpen ? <RowSheet row={rowOpen} columns={allColumns} onPick={(person) => (setPicking({ row: rowOpen, person }), setRowOpen(null))} onClose={() => setRowOpen(null)} /> : null}
+      {manages ? <RegisterGaps register="responsibilities" /> : null}
       {manages ? <DraftsGroup table="raci_assignment" drafts={drafts} onOpen={setDraft} /> : null}
       {draft && drafts.find((x) => x.id === draft) ? <DraftSheet table="raci_assignment" row={drafts.find((x) => x.id === draft)!} onClose={() => setDraft(null)} /> : null}
       {picking ? (

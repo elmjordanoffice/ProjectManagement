@@ -337,3 +337,27 @@ export function GapCheckList({ register, limit, showDismissed = true }: { regist
     </View>
   );
 }
+
+/**
+ * A register's own gap checks in its page, under its plain list (docs/spaces-and-registers.md section
+ * 7.1), for the managers: the open ones grouped, with their fixes and "Dismiss", and those dismissed
+ * with their reasons. A register with no check, open or dismissed, shows nothing here.
+ */
+export function RegisterGaps({ register }: { register: GapRegister | 'raid' }) {
+  const t = useTheme();
+  const gaps = useGaps();
+  if (!gaps.data) return null;
+  const open = openGroups(gaps.data, register).length;
+  const dismissed = gaps.data.dismissed.filter((f) => inRegister(f, register)).length;
+  if (open + dismissed === 0) return null;
+  return (
+    <View style={{ gap: space[2] }} testID="register-gaps">
+      <Text variant="footnote" tone="muted" level={2} style={{ paddingHorizontal: space[4] }}>
+        {t.m.gapChecks.title}
+      </Text>
+      <View style={{ padding: space[4], borderRadius: radius.m, backgroundColor: t.c.card }}>
+        <GapCheckList register={register} />
+      </View>
+    </View>
+  );
+}

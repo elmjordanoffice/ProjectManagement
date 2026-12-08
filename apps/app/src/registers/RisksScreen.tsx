@@ -26,6 +26,7 @@ import { entryNeedsAttention, linksOf, logCounts, mapRisks, raidInOrder, raidPar
 import { useClauses, useEntries, useLinks, useProposals, useRegisterReach, type Entry } from './data';
 import { EntryForm } from './EntryForm';
 import { EntrySheet } from './EntrySheet';
+import { RegisterGaps } from './GapCheckList';
 import { ExportSheet, type RegisterExport } from './ExportSheet';
 import { FullTable, type FullColumn } from './FullTable';
 import { AnswerCard, DraftsGroup, RegisterShell, RowsGroup } from './Page';
@@ -239,6 +240,7 @@ export default function RisksScreen() {
         </View>
       ) : null}
       <RowsGroup label={name} rows={listed.map(rowOf)} onOpen={open} />
+      {manages ? <RegisterGaps register={view === 'risks' ? 'risks' : (filter ?? 'raid')} /> : null}
       {manages ? (
         <DraftsGroup
           table="register_entry"

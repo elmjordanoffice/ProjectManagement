@@ -24,6 +24,7 @@ import { ExportSheet } from './ExportSheet';
 import { FullTable, type FullColumn } from './FullTable';
 import { MessageForm, MessageSheet } from './MessageSheet';
 import { AnswerCard, DraftsGroup, RegisterShell, RowsGroup } from './Page';
+import { RegisterGaps } from './GapCheckList';
 import { StakeholderForm, StakeholderSheet } from './StakeholderSheet';
 import { viewFrom, viewHref, viewsOffered } from './views';
 import { personWord } from './words';
@@ -162,6 +163,7 @@ function CommunicationView({ manages }: { manages: boolean }) {
         {lanes.length > 0 && known ? <Lanes lanes={lanes} today={dates.data!.today ?? ''} title={title} summary={sentence} onMarkPress={open} /> : null}
       </AnswerCard>
       <RowsGroup label={p.names.communication} rows={ordered.map(rowOf)} onOpen={open} />
+      {manages ? <RegisterGaps register="communication" /> : null}
       {manages ? (
         <DraftsGroup table="communication_item" drafts={messages.data.drafts.map((d) => ({ id: d.id, version: d.version, title: d.what, subtitle: audienceOf(d) || null, byDeputy: d.origin === 'deputy' }))} onOpen={open} />
       ) : null}
