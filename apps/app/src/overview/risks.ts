@@ -1,55 +1,27 @@
 /**
- * The approved risk register's top risks for the Overview's "Risks and issues" card (UX-51, step 1),
- * and its risks placed on the risk map. Ranked by likelihood times impact as the register rates
- * them; nothing is added or inferred.
+ * What the managers' "Risks and issues" on Today reads from the live register
+ * (docs/spaces-and-registers.md section 4; UX-51, step 2): the confirmed risks still open, in the
+ * register's own order, the three that most need attention by the register's one fixed rule
+ * (section 6.2), and the issue log's open issues. The server returns confirmed entries only, as the
+ * register's row-level rules let the reader read them, so a draft never reaches here; every count is
+ * code's.
  */
-import type { PlanContent } from '@almodeer/domain';
+import { logCounts, risksInOrder } from '../registers/compute';
+import type { Entry } from '../registers/data';
 
-const SCORE: Record<string, number> = { high: 3, medium: 2, low: 1 };
-
-export interface TopRisk {
-  id: string;
-  risk: string;
-  owner: string;
-  /** The early sign its owner watches for. */
-  sign: string;
+export interface TodayRisks {
+  /** Every open risk, those that need attention first. */
+  open: Entry[];
+  /** The open risks that need attention, in the same order. */
+  attention: Entry[];
+  /** The first three of those, as the card lists them. */
+  top: Entry[];
+  issues: { open: number; late: number };
 }
 
-/** The highest-rated risks first; a risk left unrated comes after every rated one, and ties keep the register's order. */
-export function topRisks(content: PlanContent, count = 3): TopRisk[] {
-  const register = content.sections.register;
-  if (register?.block !== 'table') return [];
-  return register.rows
-    .map((row, i) => ({ row, i, score: (SCORE[row.cells.likelihood ?? ''] ?? 0) * (SCORE[row.cells.impact ?? ''] ?? 0) }))
-    .filter((r) => (r.row.cells.risk ?? '').trim() !== '')
-    .sort((a, b) => b.score - a.score || a.i - b.i)
-    .slice(0, count)
-    .map(({ row }) => ({ id: row.id, risk: row.cells.risk!.trim(), owner: (row.cells.owner ?? '').trim(), sign: (row.cells.trigger ?? '').trim() }));
-}
-
-/** A rated risk as the risk map places it: the register's three levels as steps 1 to 3. */
-export interface RatedRisk {
-  id: string;
-  title: string;
-  likelihood: number;
-  impact: number;
-  /** No owner or no response written. */
-  incomplete: boolean;
-}
-
-/**
- * The register's risks that are rated on both likelihood and impact, for the risk map on its three
- * steps. A risk left unrated has no place on the map, so it is not drawn; the register lists it.
- */
-export function ratedRisks(content: PlanContent): RatedRisk[] {
-  const register = content.sections.register;
-  if (register?.block !== 'table') return [];
-  return register.rows.flatMap((row) => {
-    const title = (row.cells.risk ?? '').trim();
-    const likelihood = SCORE[row.cells.likelihood ?? ''];
-    const impact = SCORE[row.cells.impact ?? ''];
-    if (!title || !likelihood || !impact) return [];
-    const incomplete = (row.cells.owner ?? '').trim() === '' || (row.cells.response ?? '').trim() === '';
-    return [{ id: row.id, title, likelihood, impact, incomplete }];
-  });
+export function todayRisks(entries: readonly Entry[], count = 3): TodayRisks {
+  const open = risksInOrder(entries.filter((e) => e.kind === 'risk' && e.open));
+  const attention = open.filter((e) => e.needsAttention === true);
+  const issues = logCounts(entries, 'issue');
+  return { open, attention, top: attention.slice(0, count), issues: { open: issues.open, late: issues.late } };
 }

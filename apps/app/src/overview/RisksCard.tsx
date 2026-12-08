@@ -1,53 +1,50 @@
 /**
- * "Risks and issues" on the manager's Overview (UX-51, step 1), under the commitments at risk: the
- * risk map of the approved register's rated risks (docs/redesign.md section 2), titled with the
- * risk it rates highest, then its top three risks, each with its owner and early sign, and the
- * number of contract issues still open from the reading, each opening its page. Read from what
- * already exists: the register is the approved version, never a draft, and nothing about a risk is
- * changed here. A risk's state and review date come later (Phase 4), so no cell is marked overdue.
+ * "Risks and issues" on the managers' Today, under "Show more" (docs/spaces-and-registers.md section
+ * 4; UX-51, step 2): the live risk register, read as its row-level rules let the reader read it. The
+ * risk map of the open risks, titled with the register's sentence; the three open risks that most need
+ * attention by the register's one fixed rule (section 6.2), each with its owner and early sign; then
+ * the issue log's open issues and the contract's open issues from the reading. Each opens where it
+ * lives: a risk its sheet in the register, the issue log its view, the contract's issues their review.
+ * Only confirmed entries are read, so a draft never counts here.
  */
 import { View } from 'react-native';
-import { useRouter } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
-import { interpolate, pluralise } from '@almodeer/i18n';
+import { useRouter, type Href } from 'expo-router';
+import { IMPACT_WORDS, LIKELIHOOD_WORDS } from '@almodeer/domain';
+import { interpolate, logSentence, pluralise, risksSentence } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
-import { useTRPC } from '../lib/trpc';
-import { usePlanList } from '../plans/data';
+import { mapRisks } from '../registers/compute';
+import { useEntries } from '../registers/data';
+import { ENTRY_PLACE, registerHref } from '../registers/registerHref';
 import { useReadingState } from '../screens/hooks';
-import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, ErrorState, Icon, ListRow, Skeleton, Text } from '../ui';
 import { ArrowRightIcon } from '../ui/icons';
 import { RiskMap } from '../visuals';
-import { ratedRisks, topRisks } from './risks';
+import { todayRisks } from './risks';
 
 /**
- * The register is written in the plan's language, which may not be the reader's. Each value is set
- * apart (a first-strong isolate) so it keeps its own direction inside the line: an English early
+ * An entry is written in the language of whoever wrote it, which may not be the reader's. Each value is
+ * set apart (a first-strong isolate) so it keeps its own direction inside the line: an English early
  * sign in an Arabic line ends with its own full stop rather than at the far side of the line.
  */
 const apart = (text: string) => `⁨${text}⁩`;
 
 export function RisksCard() {
   const t = useTheme();
-  const trpc = useTRPC();
+  const w = { m: t.m, locale: t.locale };
+  const p = t.m.registerPages;
   const router = useRouter();
-  const { project } = useSession();
-  const plans = usePlanList();
+  const entries = useEntries('raid');
   const reading = useReadingState();
-  const list = plans.data?.visible ? plans.data : null;
-  const item = list?.plans.find((p) => p.kind === 'risks');
-  const approvedId = item?.approved?.id;
-  const register = useQuery(trpc.plans.get.queryOptions({ projectId: project?.id ?? '', kind: 'risks', versionId: approvedId }, { enabled: !!project && !!approvedId }));
-  const content = register.data?.version?.content;
-  const top = content ? topRisks(content) : [];
-  const rated = content ? ratedRisks(content) : [];
-  const issues = reading.data?.counts?.findingsOpen;
+  const all = entries.data?.entries ?? [];
+  const { open, attention, top, issues } = todayRisks(all);
+  const contractIssues = reading.data?.counts?.findingsOpen;
   const arrow = <Icon icon={ArrowRightIcon} size={16} color={t.c.inkMuted} directional />;
+  const registerOf = (id?: string) => registerHref(ENTRY_PLACE.risk, id);
 
   const risks = () => {
-    if (plans.isError && !plans.data) return <ErrorState onRetry={() => void plans.refetch()} />;
-    if (!list || (approvedId && register.isPending)) {
+    if (entries.isError && !entries.data) return <ErrorState onRetry={() => void entries.refetch()} />;
+    if (!entries.data) {
       return (
         <View style={{ gap: space[3], padding: space[3] }} aria-busy>
           <Skeleton width="50%" />
@@ -55,48 +52,46 @@ export function RisksCard() {
         </View>
       );
     }
-    if (approvedId && register.isError) return <ErrorState onRetry={() => void register.refetch()} />;
-    if (!approvedId) {
+    const sentence = risksSentence(w, { total: all.filter((e) => e.kind === 'risk').length, attention: attention.length });
+    if (open.length === 0) {
       return (
         <Text variant="body" tone="muted" style={{ padding: space[3] }}>
-          {item?.current ? t.m.today.risksDraft : t.m.today.risksNoPlan}
+          {sentence}
         </Text>
       );
     }
-    if (top.length === 0) {
-      return (
-        <Text variant="body" tone="muted" style={{ padding: space[3] }}>
-          {t.m.today.risksEmpty}
-        </Text>
-      );
-    }
+    const { placed } = mapRisks(open, 3);
     return (
       <>
-        {/* The map draws the rated risks only; the first of the top risks is the highest rated whenever any is rated. */}
-        {rated.length > 0 ? (
-          <View style={{ padding: space[3] }}>
-            <RiskMap
-              risks={rated}
-              scale={3}
-              title={interpolate(t.m.today.riskMapTitle, { risk: apart(top[0]!.risk) })}
-              onCellPress={() => router.push('/plan/plans/risks')}
-            />
+        <View style={{ padding: space[3] }}>
+          <RiskMap
+            risks={placed}
+            scale={3}
+            top={top.map((e) => e.id)}
+            title={sentence}
+            words={{ likelihood: LIKELIHOOD_WORDS.map((x) => p.likelihood[x]), impact: IMPACT_WORDS.map((x) => p.impact[x]) }}
+            onCellPress={() => router.push(registerOf() as Href)}
+          />
+        </View>
+        {top.length > 0 ? (
+          <View role="list" aria-label={t.m.today.risksTop}>
+            {top.map((e) => {
+              const sign = (e.fields as { earlySign?: unknown }).earlySign;
+              return (
+                <View key={e.id} role="listitem">
+                  <ListRow
+                    title={apart(e.title)}
+                    subtitle={[e.owner ? interpolate(t.m.today.riskOwner, { name: apart(e.owner.name) }) : t.m.today.riskNoOwner, typeof sign === 'string' && sign.trim() ? interpolate(t.m.today.riskSign, { sign: apart(sign.trim()) }) : null]
+                      .filter(Boolean)
+                      .join(' · ')}
+                    href={registerOf(e.id)}
+                    trailing={arrow}
+                  />
+                </View>
+              );
+            })}
           </View>
         ) : null}
-        <View role="list" aria-label={t.m.today.risksTop}>
-          {top.map((r) => (
-          <View key={r.id} role="listitem">
-            <ListRow
-              title={r.risk}
-              subtitle={[r.owner ? interpolate(t.m.today.riskOwner, { name: apart(r.owner) }) : t.m.today.riskNoOwner, r.sign ? interpolate(t.m.today.riskSign, { sign: apart(r.sign) }) : null]
-                .filter(Boolean)
-                .join(' · ')}
-                href="/plan/plans/risks"
-                trailing={arrow}
-              />
-            </View>
-          ))}
-        </View>
       </>
     );
   };
@@ -107,14 +102,21 @@ export function RisksCard() {
         <Text variant="title2" level={2} style={{ flex: 1 }}>
           {t.m.today.risksTitle}
         </Text>
-        {item?.current || item?.approved ? (
-          <Button label={t.m.today.openRegister} variant="quiet" size="small" icon={ArrowRightIcon} iconEnd iconDirectional onPress={() => router.push('/plan/plans/risks')} />
-        ) : null}
+        <Button label={t.m.today.openRegister} variant="quiet" size="small" icon={ArrowRightIcon} iconEnd iconDirectional onPress={() => router.push(registerOf() as Href)} />
       </View>
       <Card padding={space[2]}>
         {risks()}
-        {issues === undefined ? null : issues > 0 ? (
-          <ListRow title={pluralise(t.locale, t.m.today.issuesOpen, issues)} href="/plan/documents/review?tab=issues" trailing={arrow} />
+        {entries.data ? (
+          issues.open > 0 ? (
+            <ListRow title={logSentence(w, 'issues', { total: issues.open, open: issues.open, late: issues.late })} href={registerHref(ENTRY_PLACE.issue)} trailing={arrow} />
+          ) : (
+            <Text variant="body" tone="muted" style={{ padding: space[3] }}>
+              {p.raid.issuesNone}
+            </Text>
+          )
+        ) : null}
+        {contractIssues === undefined ? null : contractIssues > 0 ? (
+          <ListRow title={pluralise(t.locale, t.m.today.issuesOpen, contractIssues)} href="/plan/documents/review?tab=issues" trailing={arrow} />
         ) : (
           <Text variant="body" tone="muted" style={{ padding: space[3] }}>
             {t.m.today.issuesNone}

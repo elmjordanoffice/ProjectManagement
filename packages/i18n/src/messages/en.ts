@@ -618,14 +618,9 @@ export const en = {
     /** One row per plan, opening it at its second opinion (UX-23). */
     secondOpinionPlan: plural({ one: '{plan}: 1 review point', other: '{plan}: {count} review points' }),
     plansNeedReview: plural({ one: '1 plan waiting for a second opinion', other: '{count} plans waiting for a second opinion' }),
-    /** Step 1 of UX-51: the approved register's top risks and the open contract issues, under the commitments at risk. */
+    /** Step 2 of UX-51: the live register's risks that most need attention, its open issues and the open contract issues. */
     risksTitle: 'Risks and issues',
     risksTop: 'Top risks',
-    /** The risk map's title: the risk the approved register rates highest. */
-    riskMapTitle: 'The highest-rated risk: {risk}.',
-    risksDraft: 'The risk register isn’t approved yet.',
-    risksNoPlan: 'There is no risk register yet.',
-    risksEmpty: 'The approved risk register lists no risks.',
     riskOwner: 'Owner: {name}',
     riskNoOwner: 'No owner yet',
     riskSign: 'Early sign: {sign}',
