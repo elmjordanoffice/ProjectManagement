@@ -66,10 +66,12 @@ async function loadRegister(call: Caller, register: RegisterExport, projectId: s
 export function registerExportRoutes({ env, db, pdf, caller }: Deps) {
   const routes = new Hono();
 
-  routes.get('/api/projects/:projectId/registers/:register/export', async (c) => {
+  // The budget, the decision log and the change log share this address; their routes (money/routes.ts) answer for them.
+  routes.get('/api/projects/:projectId/registers/:register/export', async (c, next) => {
     const projectId = c.req.param('projectId');
     const register = c.req.param('register') as RegisterExport;
-    if (!UUID.test(projectId) || !(REGISTER_EXPORTS as readonly string[]).includes(register)) return refuse(c, 404, 'not_found');
+    if (!(REGISTER_EXPORTS as readonly string[]).includes(register)) return next();
+    if (!UUID.test(projectId)) return refuse(c, 404, 'not_found');
     const link = verifyLink(env.FILE_SIGNING_SECRET, registerExportPath(projectId, register), c.req.query(), REGISTER_EXPORT_PARAMS);
     if (!link) return refuse(c, 403, 'link_expired');
     const { f, l, x } = link.params;

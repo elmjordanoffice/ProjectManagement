@@ -22,7 +22,7 @@ import { listItem, optionsOf, optionView, readDecisions } from '../decisions/loa
 import { todayOf } from '../living/load';
 import { peopleOf, registerRole } from '../registers/load';
 import { budgetFile, changesFile, decisionsFile, type ExportHeader, type RegisterFile } from './exports';
-import { REGISTER_MEDIA_TYPES, verifyRegisterLink, type RegisterGrant } from './links';
+import { MONEY_REGISTERS, REGISTER_MEDIA_TYPES, verifyRegisterLink, type RegisterGrant } from './links';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -81,9 +81,10 @@ export function moneyRoutes({ env, db, pdf, files, session, orgHeader }: Deps) {
   const routes = new Hono();
   const allowedOrigins = new Set([env.APP_ORIGIN, env.BETTER_AUTH_URL]);
 
+  // The other registers' exports share this address and are answered first (registers/exportRoutes.ts); a name neither knows is not found.
   routes.get('/api/projects/:projectId/registers/:register/export', async (c) => {
     const projectId = c.req.param('projectId');
-    if (!UUID.test(projectId)) return refuse(c, 404, 'not_found');
+    if (!UUID.test(projectId) || !(MONEY_REGISTERS as readonly string[]).includes(c.req.param('register'))) return refuse(c, 404, 'not_found');
     const grant = verifyRegisterLink(env.FILE_SIGNING_SECRET, projectId, c.req.param('register'), c.req.query());
     if (!grant) return refuse(c, 403, 'link_expired');
     const file = await withContext(db, { userId: grant.userId, orgId: grant.orgId }, (tx) => registerFile(tx, grant, env.ALMODEER_TODAY));

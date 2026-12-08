@@ -235,6 +235,10 @@ describe('exporting the registers', () => {
     const { url } = await link('layla', 'risks', 'xlsx', 'en');
     expect((await download(url.replace('f=xlsx', 'f=pdf'))).status).toBe(403);
     expect((await download(url.replace('/risks/', '/raid/'))).status).toBe(403);
+    // The budget's, the decision log's and the change log's exports share the address: a link of one of these is not theirs,
+    // and a name no register has is not found.
+    expect((await download(url.replace('/risks/', '/budget/'))).status).toBe(403);
+    expect((await download(url.replace('/risks/', '/minutes/'))).status).toBe(404);
   });
 });
 
