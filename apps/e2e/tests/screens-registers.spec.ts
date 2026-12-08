@@ -243,7 +243,9 @@ test('every register opens on its sentence and its visual, with its plain list, 
   await page.getByRole('button', { name: 'Show every risk' }).click();
   await row(page, T.hosting).click();
   const sheet = page.getByRole('dialog', { name: `R3 · ${T.hosting}` });
-  await expect(sheet.getByText('Ask for the written approval now and agree a date for it with the client.')).toBeVisible();
+  // Its response is whichever the drafting journeys left (R9 corrects it), so the sheet is known by its early sign and its source.
+  await expect(sheet.getByText('No approval a month before the environment is due.')).toBeVisible();
+  await expect(sheet.getByText('No date for approving the hosting company')).toBeVisible();
   await expect(page).toHaveURL(/entry=/);
 });
 

@@ -182,8 +182,8 @@ test('R3: the managers confirm a draft Deputy wrote, apply a change it proposes,
   const proposed = page.getByRole('list', { name: 'Changes proposed' }).getByRole('button');
   await expect(proposed).toHaveCount(2);
   const owner = proposed.filter({ hasText: 'Layla Haddad is chasing the approval' });
-  const words = proposed.filter({ hasText: 'names Bayan Hosting' });
   await expect(owner).toContainText('Proposed by Deputy · Hand-written test answer');
+  await expect(proposed.filter({ hasText: 'The comment names Bayan Hosting as the company waiting for the approval.' })).toContainText('Proposed by Deputy · Hand-written test answer');
 
   // The change beside the entry as it reads now, in words; applying it changes the entry.
   await owner.click();
@@ -194,9 +194,11 @@ test('R3: the managers confirm a draft Deputy wrote, apply a change it proposes,
   await change.getByRole('button', { name: 'Apply', exact: true }).click();
   await expect(page.getByText('Applied.')).toBeVisible();
 
-  // The other was read before that change, so it is out of date, and applying it changes nothing.
-  await expect(words).toContainText('Out of date: the entry changed after this was proposed.');
-  await words.click();
+  // The other was read before that change, so it is out of date in place of its reason, and applying it changes nothing.
+  await expect(proposed).toHaveCount(1);
+  await expect(proposed).toContainText('Out of date: the entry changed after this was proposed.');
+  await expect(proposed).not.toContainText('names Bayan Hosting');
+  await proposed.click();
   const stale = page.getByRole('dialog', { name: new RegExp(`${APPROVAL}$`) });
   await expect(stale.getByText('Out of date: the entry changed after this was proposed.')).toBeVisible();
   await expect(stale.getByRole('heading', { name: 'What is needed' })).toBeVisible();
@@ -350,7 +352,8 @@ test('R9: the risk register is a copy of the register approved as it was; an edi
   await expect(page.locator('a[href="/plan/plans/stakeholders"]')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 2, name: 'Stakeholder register' })).toHaveCount(0);
   // The risk register and the communication plan are links to their registers, where Yousef sees their own entries.
-  await expect(page.locator('a[href="/plan/risks"]')).toContainText('Risk register');
-  await expect(page.locator('a[href="/plan/stakeholders?view=communication"]')).toContainText('Communication plan');
-  await expect(page.locator('a[href="/plan/risks"]')).toContainText('This plan is kept live in its register, where you see the entries you own or are named in.');
+  const plans = page.getByRole('main');
+  await expect(plans.locator('a[href="/plan/risks"]')).toContainText('Risk register');
+  await expect(plans.locator('a[href="/plan/stakeholders?view=communication"]')).toContainText('Communication plan');
+  await expect(plans.locator('a[href="/plan/risks"]')).toContainText('This plan is kept live in its register, where you see the entries you own or are named in.');
 });
