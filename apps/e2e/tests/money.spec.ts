@@ -156,6 +156,8 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
   await switchTo(page, 'hana', '/today');
   await openFromSidebar(page, 'Plan', 'Scope and quality');
   await expect(heading(page, 'Scope and quality')).toBeVisible();
+  // The change log is Scope and quality's Changes view; the page opens on its deliverables.
+  await page.getByRole('radiogroup', { name: 'Views' }).getByRole('radio', { name: 'Changes', exact: true }).click();
   await expect(page.getByText('No client request recorded.')).toBeVisible();
   await page.getByRole('button', { name: 'Record a client request', exact: true }).click();
   const record = page.getByRole('dialog', { name: 'Record a client request' });
