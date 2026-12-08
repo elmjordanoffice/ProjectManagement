@@ -1,0 +1,14 @@
+.git
+**/node_modules
+**/.env
+**/.env.*
+**/.data
+**/.storage
+**/.pgdata
+**/.expo
+**/dist
+**/test-results
+**/playwright-report
+**/coverage
+**/*.tsbuildinfo
+docs/design-review

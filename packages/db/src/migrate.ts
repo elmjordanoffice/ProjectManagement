@@ -5,8 +5,11 @@ import pg from 'pg';
 
 const MIGRATIONS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../migrations');
 
-/** Applies pending SQL migrations in order, each in its own transaction. Run as the owner role. */
-export async function migrate(connectionString: string): Promise<string[]> {
+/**
+ * Applies pending SQL migrations in order, each in its own transaction. Run as the owner role.
+ * `dir` is for a bundled copy of this code (the container's start step), which no longer sits next to the migrations.
+ */
+export async function migrate(connectionString: string, dir: string = MIGRATIONS): Promise<string[]> {
   const client = new pg.Client({ connectionString });
   await client.connect();
   const applied: string[] = [];
@@ -15,10 +18,10 @@ export async function migrate(connectionString: string): Promise<string[]> {
       'create table if not exists public.schema_migration (name text primary key, applied_at timestamptz not null default now())',
     );
     const done = new Set((await client.query<{ name: string }>('select name from public.schema_migration')).rows.map((r) => r.name));
-    const files = (await readdir(MIGRATIONS)).filter((f) => f.endsWith('.sql')).sort();
+    const files = (await readdir(dir)).filter((f) => f.endsWith('.sql')).sort();
     for (const file of files) {
       if (done.has(file)) continue;
-      const body = await readFile(path.join(MIGRATIONS, file), 'utf8');
+      const body = await readFile(path.join(dir, file), 'utf8');
       await client.query('begin');
       try {
         await client.query(body);

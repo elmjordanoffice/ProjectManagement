@@ -1,0 +1,74 @@
+# Render Blueprint for a DEMO copy of Almodeer. Steps for the owner: docs/deploy-render.md.
+#
+# THIS IS A DEMO COPY. Anyone who has its link can sign in as any of the demo people, with no
+# password (development sign-in), and see and change everything they can. It must hold ONLY
+# FICTIONAL data: never upload a real contract, a real name or a customer's document to it.
+#
+# It runs as the end-to-end tests run (apps/e2e/playwright.config.ts): NODE_ENV=test, development
+# sign-in, Deputy answering from the hand-written test answers instead of a live model, and the date
+# pinned to the demo plan's. On its first start it seeds the fictional demo organisation; later
+# starts keep what people did in it.
+#
+# Written from Render's Blueprint specification as known, not checked against Render's current one.
+
+services:
+  - type: web
+    name: almodeer-demo
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # A persistent disk needs a paid instance type.
+    plan: starter
+    # Render has no region in the Middle East; Frankfurt is the nearest.
+    region: frankfurt
+    healthCheckPath: /healthz
+    # Uploaded files, encrypted. The start step hands the folder to the server's own user.
+    disk:
+      name: almodeer-demo-files
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      # The database user that owns the database. The start step makes the two roles the server
+      # signs in as, applies the migrations and builds DATABASE_URL and AUTH_DATABASE_URL from it.
+      - key: DATABASE_OWNER_URL
+        fromDatabase:
+          name: almodeer-demo-db
+          property: connectionString
+      - key: ALMODEER_APP_DB_PASSWORD
+        generateValue: true
+      - key: ALMODEER_AUTH_DB_PASSWORD
+        generateValue: true
+      - key: BETTER_AUTH_SECRET
+        generateValue: true
+      # The start step derives the 32-byte file key from it.
+      - key: FILE_ENCRYPTION_SECRET
+        generateValue: true
+      - key: FILE_SIGNING_SECRET
+        generateValue: true
+      - key: FILE_STORAGE_DIR
+        value: /var/data/files
+      # BETTER_AUTH_URL and APP_ORIGIN are not set here: the start step takes the service's public
+      # address from RENDER_EXTERNAL_URL, which Render sets. Set both for a domain of your own.
+
+      # Demo settings, as in the end-to-end tests. A real copy sets none of them: the server refuses
+      # them when NODE_ENV is unset, which it treats as production.
+      - key: NODE_ENV
+        value: test
+      - key: ALMODEER_DEV_SIGNIN
+        value: "1"
+      - key: ALMODEER_DEMO_SEED
+        value: "1"
+      - key: AI_PROVIDER
+        value: fixture
+      - key: AI_FIXTURES
+        value: /app/apps/server/dist/demo-fixtures.js
+      - key: ALMODEER_TODAY
+        value: "2027-03-10"
+
+databases:
+  - name: almodeer-demo-db
+    databaseName: almodeer
+    user: almodeer_owner
+    plan: basic-256mb
+    region: frankfurt
+    postgresMajorVersion: "16"

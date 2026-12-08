@@ -662,6 +662,7 @@ The approved minutes export to Word and PDF, in Arabic, English or both (`docs/m
 - **Teams' own transcript and recording** are produced and kept inside the customer's Microsoft 365 tenant, in the organiser's OneDrive for a non-channel meeting (`docs/research/teams-and-calendars.md` section 5). Where the tenant's data is located depends on the customer's Microsoft 365 data residency, which the research did not check (section 17.8).
 - **The speech scorer** is a Python program used only by the speech evaluation: in the `speech-eval` job in continuous integration and in the evaluation runs (`docs/speech-evaluation.md` section 9). The product's container does not need it.
 - Development and all tests run in this repository's container: a local PostgreSQL 16 cluster and the local storage driver.
+- **A demo copy on Render**, for fictional data only, is described in `docs/deploy-render.md`. Render has no region in the UAE, so it holds no customer data (decision E6).
 
 ## 11. Testing and quality gates
 
