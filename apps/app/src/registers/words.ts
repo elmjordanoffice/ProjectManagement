@@ -68,3 +68,90 @@ export function sourcesText(w: Words, e: Pick<Entry, 'id' | 'refs'>, clauses: Re
   const named = (clauses?.[e.id] ?? []).map((clause) => interpolate(w.m.outgoingDoc.clause, { clause }));
   return [...named, ...e.refs.map((r) => r.label)].join(w.locale === 'ar' ? '، ' : ', ');
 }
+
+/** One part of a proposed change to an entry, in words: what it changes, as it reads now and as proposed. */
+export interface ChangeLine {
+  key: string;
+  label: string;
+  now: string;
+  proposed: string;
+}
+
+const DATE_FIELDS = new Set(['confirmBy', 'neededBy', 'targetDate']);
+const NAMED_FIELDS = new Set(['whoCanConfirm', 'onPersonId', 'onPartyId']);
+
+/** A field's label: the issue's impact is its own word, and a dependency's party and person are named as such. */
+function fieldLabel(w: Words, kind: RegisterKind, key: string): string {
+  const f = w.m.registerPages.fields;
+  if (kind === 'issue' && key === 'impact') return f.issueImpact;
+  if (key === 'onPartyId') return f.onParty;
+  if (key === 'onPersonId') return f.onPerson;
+  return (f as Record<string, string>)[key] ?? key;
+}
+
+/**
+ * A proposed change to an entry, side by side with the entry as it reads now (docs/spaces-and-registers.md
+ * section 8): each column or field the change touches, by its label, with its value in words. People
+ * and parties are named from `names`, dates written out, ratings, statuses and directions in their
+ * words; a field the change leaves as it is is not listed.
+ */
+export function entryChangeLines(
+  w: Words,
+  entry: Pick<Entry, 'kind' | 'title' | 'description' | 'owner' | 'named' | 'status' | 'reviewOn' | 'closedOn' | 'fields'>,
+  changes: Record<string, unknown>,
+  names: ReadonlyMap<string, string>,
+): ChangeLine[] {
+  const p = w.m.registerPages;
+  const none = p.form.none;
+  const date = (v: unknown) => (typeof v === 'string' && v ? formatDate(w.locale, v) : none);
+  const who = (v: unknown) => (typeof v === 'string' && v ? (names.get(v) ?? none) : none);
+  const list = (v: unknown) => (Array.isArray(v) && v.length ? v.map(who).join(w.locale === 'ar' ? '، ' : ', ') : none);
+  const words = (v: unknown) => (typeof v === 'string' && v.trim() ? v : none);
+  const lines: ChangeLine[] = [];
+  const add = (key: string, label: string, now: string, proposed: string) => {
+    if (now !== proposed) lines.push({ key, label, now, proposed });
+  };
+  for (const [column, value] of Object.entries(changes)) {
+    switch (column) {
+      case 'title':
+        add(column, p.form.title, entry.title, words(value));
+        break;
+      case 'description':
+        add(column, p.form.description, words(entry.description), words(value));
+        break;
+      case 'owner_person_id':
+        add(column, p.form.owner, personWord(w, entry.owner), typeof value === 'string' && names.has(value) ? names.get(value)! : p.noOwner);
+        break;
+      case 'named_person_ids':
+        add(column, p.form.named, entry.named.length ? entry.named.map((n) => personWord(w, n)).join(w.locale === 'ar' ? '، ' : ', ') : none, list(value));
+        break;
+      case 'status':
+        add(column, p.form.status, statusWord(w, entry.kind, entry.status), typeof value === 'string' ? statusWord(w, entry.kind, value) : none);
+        break;
+      case 'review_on':
+        add(column, p.form.reviewOn, date(entry.reviewOn), date(value));
+        break;
+      case 'closed_on':
+        add(column, p.form.closedOn, date(entry.closedOn), date(value));
+        break;
+      case 'fields': {
+        const before = entry.fields as Record<string, unknown>;
+        for (const [key, after] of Object.entries((value ?? {}) as Record<string, unknown>)) {
+          const was = before[key] ?? null;
+          if (JSON.stringify(was) === JSON.stringify(after ?? null)) continue;
+          const say = (v: unknown): string => {
+            if (v === null || v === undefined || v === '') return none;
+            if (entry.kind === 'risk' && (key === 'likelihood' || key === 'impact')) return ratingWord(w, key, v as RiskRating) ?? none;
+            if (DATE_FIELDS.has(key)) return date(v);
+            if (NAMED_FIELDS.has(key)) return who(v);
+            if (key === 'direction') return p.directions[v as 'we_wait' | 'they_wait'] ?? none;
+            return words(v);
+          };
+          add(`fields.${key}`, fieldLabel(w, entry.kind, key), say(was), say(after));
+        }
+        break;
+      }
+    }
+  }
+  return lines;
+}

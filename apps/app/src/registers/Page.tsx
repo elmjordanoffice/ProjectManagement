@@ -16,7 +16,7 @@ import { VisualCard } from '../overview/TodayVisuals';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, ConfirmDialog, DeputyStone, Group, GroupRow, Icon, PageHeader, Press, Segmented, Sheet, Tag, Text, TextField, useToast, type MainAction } from '../ui';
 import { CheckIcon, DownloadSimpleIcon, ListBulletsIcon } from '../ui/icons';
-import { useRefreshRegisters } from './data';
+import { useDraftingState, useRefreshRegisters } from './data';
 import type { RaidFilter, RegisterView } from './views';
 
 /** A register page's frame: its title, the register's name as its eyebrow, its views and, where given, the RAID log's filters. */
@@ -174,6 +174,9 @@ export function DraftsGroup({ table, drafts, onOpen }: { table: RegisterTable; d
   const refresh = useRefreshRegisters();
   const [asking, setAsking] = useState(false);
   const d = t.m.registerPages.drafts;
+  // Deputy's drafts in the end-to-end tests are hand-written answers, and say so wherever they appear (section 15).
+  const state = useDraftingState();
+  const handWritten = state.data?.visible === true && state.data.deputy.handWritten;
   const all = useMutation(
     trpc.registers.confirmAll.mutationOptions({
       onSuccess: async ({ confirmed }) => {
@@ -198,7 +201,7 @@ export function DraftsGroup({ table, drafts, onOpen }: { table: RegisterTable; d
           <GroupRow
             key={r.id}
             title={r.title}
-            subtitle={[r.byDeputy ? d.byDeputy : d.byCode, r.subtitle].filter(Boolean).join(' · ')}
+            subtitle={[r.byDeputy ? d.byDeputy : d.byCode, r.byDeputy && handWritten ? t.m.drafting.handWritten : null, r.subtitle].filter(Boolean).join(' · ')}
             leading={r.byDeputy ? <DeputyStone size={14} /> : undefined}
             onPress={() => onOpen(r.id)}
           />

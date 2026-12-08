@@ -17,6 +17,9 @@ const SPONSOR = 'The client names its sponsor and single point of contact on tim
 const ENVIRONMENTS = 'Test environments of the hospital information system are available when integration starts.';
 const ANNEX = 'Annex A, once found, matches the scope in the agreement.';
 const ANNEX_REASON = 'Annex A is being chased through the open question to Qamar.';
+const APPROVAL = 'The client’s written approval of the hosting company.';
+/** The comment journey R3 adds: new evidence, which Deputy's hand-written answer turns into two changes to the dependency. */
+const CHASING = 'Layla Haddad is chasing the client’s written approval of the hosting company; Bayan Hosting is ready to build the environment once it arrives.';
 const CRITERIA_REASON = 'The client signs each deliverable off on the acceptance form the scope statement sets out.';
 
 type Entry = {
@@ -54,7 +57,7 @@ async function correct(request: APIRequestContext, e: Entry, fields: Record<stri
 
 /** The gap checks on Plan's home, with every group shown: the home lists the first three and says how many more there are. */
 async function gapChecks(page: Page): Promise<Locator> {
-  await page.goto('/space/plan');
+  await page.goto('/plan');
   const things = page.getByTestId('plan-things');
   await expect(things.getByRole('list', { name: /^\d+ gaps? to look at$/ })).toBeVisible();
   const more = things.getByRole('button', { name: /^Show \d+ more$/ });
@@ -146,6 +149,69 @@ test('R2: gap checks run on confirmed entries only, group on Plan’s home, and 
   await expect(kept).toHaveCount(4);
 });
 
+test('R3: the managers confirm a draft Deputy wrote, apply a change it proposes, and a change read before the entry moved on is refused', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signInAs(page, USERS.layla.email, null);
+  await setLanguage(page.request, 'en');
+  await startRegisters(page.request);
+
+  // Deputy's dependency waits under "Drafts to confirm", said to be Deputy's hand-written test answer; its sheet confirms it.
+  await page.goto('/plan/risks?view=raid&filter=dependencies');
+  const drafts = page.getByRole('list', { name: 'Drafts to confirm' });
+  const draft = drafts.getByRole('button', { name: new RegExp(`^${APPROVAL}`) });
+  await expect(draft).toContainText('Drafted by Deputy · Hand-written test answer');
+  await draft.click();
+  const sheet = page.getByRole('dialog', { name: APPROVAL });
+  await expect(sheet.getByText('Draft', { exact: true })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await expect(page.getByText('Confirmed.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(drafts.getByRole('button', { name: new RegExp(`^${APPROVAL}`) })).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Dependency log' }).getByRole('button', { name: new RegExp(APPROVAL) })).toBeVisible();
+
+  // Layla's comment on the hosting task is new evidence: opening Run asks Deputy once, and its answer
+  // proposes two changes to the confirmed dependency, each waiting for a manager, neither written into it.
+  type Plan = { tasks: { id: string; name: string }[] };
+  const task = (await trpc<Plan>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).tasks.find((x) => x.name === 'Production environment ready')!;
+  await trpc(page.request, 'tasks.addComment', { taskId: task.id, body: CHASING, files: [] }, 'mutation');
+  await page.goto('/run');
+  type State = { visible: boolean; proposals: number; deputy: { running: boolean } };
+  await expect.poll(async () => (await trpc<State>(page.request, 'drafting.state', { projectId: DEMO.project }, 'query')).proposals, { timeout: 60_000, intervals: [500] }).toBe(2);
+
+  await page.goto('/plan/risks?view=raid&filter=dependencies');
+  const proposed = page.getByRole('list', { name: 'Changes proposed' }).getByRole('button');
+  await expect(proposed).toHaveCount(2);
+  const owner = proposed.filter({ hasText: 'Layla Haddad is chasing the approval' });
+  const words = proposed.filter({ hasText: 'names Bayan Hosting' });
+  await expect(owner).toContainText('Proposed by Deputy · Hand-written test answer');
+
+  // The change beside the entry as it reads now, in words; applying it changes the entry.
+  await owner.click();
+  const change = page.getByRole('dialog', { name: new RegExp(`${APPROVAL}$`) });
+  await expect(change.getByRole('heading', { name: 'Owner' })).toBeVisible();
+  await expect(change.getByText('No owner', { exact: true })).toBeVisible();
+  await expect(change.getByText('Layla Haddad', { exact: true })).toBeVisible();
+  await change.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(page.getByText('Applied.')).toBeVisible();
+
+  // The other was read before that change, so it is out of date, and applying it changes nothing.
+  await expect(words).toContainText('Out of date: the entry changed after this was proposed.');
+  await words.click();
+  const stale = page.getByRole('dialog', { name: new RegExp(`${APPROVAL}$`) });
+  await expect(stale.getByText('Out of date: the entry changed after this was proposed.')).toBeVisible();
+  await expect(stale.getByRole('heading', { name: 'What is needed' })).toBeVisible();
+  await expect(stale.getByText('The client’s written approval of Bayan Hosting as the hosting company.')).toBeVisible();
+  await stale.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(stale).toBeHidden();
+  await expect(page.getByText('Out of date: the entry changed after this was proposed.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Changes proposed' })).toHaveCount(0);
+
+  type Dependency = { title: string; owner: { name: string } | null; fields: { needed: string | null } };
+  const [dependency] = (await trpc<{ entries: Dependency[] }>(page.request, 'registers.entries', { projectId: DEMO.project, view: 'dependencies' }, 'query')).entries.filter((e) => e.title === APPROVAL);
+  expect(dependency!.owner?.name).toBe('Layla Haddad');
+  expect(dependency!.fields.needed).not.toBe('The client’s written approval of Bayan Hosting as the hosting company.');
+});
+
 /**
  * Opens the command palette and types: returns the hits the server answered with, once it has, so
  * what is missing is missing from the answer and not only from the screen.
@@ -165,7 +231,7 @@ async function find(page: Page, words: string): Promise<string> {
 const rows = (page: Page, kind: string) => page.locator(`[id^="palette-${kind}-"]`);
 
 test('R8: project memory finds the risk about Annex A, its issue and the contract’s passages for Layla, and only what each person may read', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/overview');
+  await signInAs(page, USERS.layla.email, '/today');
   await setLanguage(page.request, 'en');
   await find(page, 'Annex');
   await expect(rows(page, 'risk').filter({ hasText: ANNEX_RISK })).toHaveCount(1);
@@ -178,7 +244,7 @@ test('R8: project memory finds the risk about Annex A, its issue and the contrac
   await page.keyboard.press('Escape');
 
   // Yousef neither owns nor is named in the risk, and reads none of the reading's issues.
-  await signInAs(page, USERS.yousef.email, '/overview');
+  await signInAs(page, USERS.yousef.email, '/today');
   await setLanguage(page.request, 'en');
   const yousef = await find(page, 'Annex');
   expect(yousef).not.toContain(ANNEX_RISK);
@@ -188,7 +254,7 @@ test('R8: project memory finds the risk about Annex A, its issue and the contrac
   await page.keyboard.press('Escape');
 
   // Rami, the vendor's representative, finds no decision.
-  await signInAs(page, USERS.rami.email, '/overview');
+  await signInAs(page, USERS.rami.email, '/today');
   await setLanguage(page.request, 'en');
   const rami = await find(page, 'design review');
   expect(rami).not.toContain('"kind":"decision"');
@@ -211,7 +277,7 @@ test('R9: the risk register is a copy of the register approved as it was; an edi
   const oldResponse = 'Ask for the written approval now and agree a date for it with the client.';
   const newResponse = 'Ask for the written approval this week, and agree its date at the steering committee.';
 
-  await page.goto('/plans/risks');
+  await page.goto('/plan/plans/risks');
   await expect(heading(page, 'Risk register')).toBeVisible();
   await expect(page.getByText(/^Edited in the risk register: this plan is composed from its confirmed entries/)).toBeVisible();
   await expect(page.getByTestId('frozen-copy')).toHaveText(/^Approved on .+: a copy of the register as it was then$/);
@@ -278,10 +344,10 @@ test('R9: the risk register is a copy of the register approved as it was; an edi
     expect(p.version).toBeNull();
     expect(p.versions).toEqual([]);
   }
-  await signInAs(page, USERS.yousef.email, '/plans');
+  await signInAs(page, USERS.yousef.email, '/plan/plans');
   await expect(heading(page, 'Charter and plans')).toBeVisible();
-  await expect(page.locator('a[href="/plans/responsibilities"]')).toBeVisible();
-  await expect(page.locator('a[href="/plans/stakeholders"]')).toHaveCount(0);
+  await expect(page.locator('a[href="/plan/plans/responsibilities"]')).toBeVisible();
+  await expect(page.locator('a[href="/plan/plans/stakeholders"]')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 2, name: 'Stakeholder register' })).toHaveCount(0);
   // The risk register and the communication plan are links to their registers, where Yousef sees their own entries.
   await expect(page.locator('a[href="/plan/risks"]')).toContainText('Risk register');

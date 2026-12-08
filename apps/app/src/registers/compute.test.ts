@@ -18,7 +18,7 @@ import {
   unreachedParties,
 } from './compute';
 import type { Check, DeliverablesData, Entry, Item, Letter, StakeholderRow } from './data';
-import { dueWord, entryFlag, entryLine, personWord, writtenTitle } from './words';
+import { dueWord, entryChangeLines, entryFlag, entryLine, personWord, writtenTitle } from './words';
 
 const W = { m: en, locale: 'en' as const };
 const yousef = { id: 'p-yousef', name: 'Yousef Karim', onProject: true };
@@ -300,6 +300,45 @@ describe('the quality and acceptance checklist (section 6.11)', () => {
     expect(checksBySubject(checks).map((g) => [g.key, g.checks.length])).toEqual([
       ['deliverable:design', 1],
       ['deliverable:training', 2],
+    ]);
+  });
+});
+
+describe('a proposed change, beside the entry as it reads now (docs/spaces-and-registers.md section 8)', () => {
+  const names = new Map([
+    ['p-layla', 'Layla Haddad'],
+    ['party-qamar', 'Qamar Health Cluster'],
+  ]);
+  const approval = entry({
+    id: 'approval',
+    kind: 'dependency',
+    title: 'The client’s written approval of the hosting company.',
+    owner: null,
+    fields: { ...emptyFields('dependency'), onPartyId: 'party-qamar', needed: 'The client’s written approval of the hosting company.', neededBy: '2027-03-15', direction: 'we_wait' } as Entry['fields'],
+  });
+
+  it('names a proposed owner, and says what the entry holds now', () => {
+    expect(entryChangeLines(W, approval, { owner_person_id: 'p-layla' }, names)).toEqual([{ key: 'owner_person_id', label: 'Owner', now: 'No owner', proposed: 'Layla Haddad' }]);
+  });
+
+  it('lists only the fields a change touches, each by its label and in words', () => {
+    const fields = { ...(approval.fields as Record<string, unknown>), needed: 'The client’s written approval of Bayan Hosting as the hosting company.', neededBy: '2027-03-22' };
+    expect(entryChangeLines(W, approval, { fields }, names)).toEqual([
+      { key: 'fields.needed', label: 'What is needed', now: 'The client’s written approval of the hosting company.', proposed: 'The client’s written approval of Bayan Hosting as the hosting company.' },
+      { key: 'fields.neededBy', label: 'Needed by', now: '15 Mar 2027', proposed: '22 Mar 2027' },
+    ]);
+  });
+
+  it('words a status, a rating and a party, and leaves out what stays as it is', () => {
+    const r = risk('hosting', 3, 4);
+    expect(entryChangeLines(W, r, { status: 'happened', fields: { ...(r.fields as Record<string, unknown>), likelihood: 5 } }, names)).toEqual([
+      { key: 'status', label: 'Status', now: 'Open', proposed: 'Happened' },
+      { key: 'fields.likelihood', label: 'Likelihood', now: 'Possible', proposed: 'Almost certain' },
+    ]);
+    expect(entryChangeLines(W, approval, { fields: approval.fields, status: 'open' }, names)).toEqual([]);
+    expect(entryChangeLines(W, approval, { fields: { ...(approval.fields as Record<string, unknown>), direction: 'they_wait', onPartyId: null } }, names)).toEqual([
+      { key: 'fields.onPartyId', label: 'On which party', now: 'Qamar Health Cluster', proposed: 'None' },
+      { key: 'fields.direction', label: 'Direction', now: 'We wait on them', proposed: 'They wait on us' },
     ]);
   });
 });

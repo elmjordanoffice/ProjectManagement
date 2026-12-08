@@ -10,11 +10,12 @@ import { useMutation } from '@tanstack/react-query';
 import { pluralise } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
+import { usePeople } from '../screens/hooks';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Group, GroupRow, Sheet, Text, useToast } from '../ui';
-import { useRefreshRegisters, type Proposal } from './data';
+import { Button, Group, GroupRow, Sheet, Skeleton, Text, useToast } from '../ui';
+import { useDraftingState, useEntry, useRefreshRegisters, type Proposal } from './data';
 import { proposalOrigin, ReasonSheet } from './Page';
-import { writtenTitle } from './words';
+import { entryChangeLines, writtenTitle, type ChangeLine } from './words';
 
 /** A proposed value in words: dates and words as they are, a list joined, a set of fields one per line. */
 function valueText(value: unknown): string {
@@ -25,6 +26,69 @@ function valueText(value: unknown): string {
     .filter(([, v]) => v !== null && v !== undefined && v !== '')
     .map(([k, v]) => `${k}: ${valueText(v)}`)
     .join('\n');
+}
+
+/** The people and parties of the project by id, so a proposed owner or party reads by name. */
+function useNames(): Map<string, string> {
+  const people = usePeople();
+  const names = new Map<string, string>();
+  for (const party of people.data?.parties ?? []) {
+    names.set(party.id, party.name);
+    for (const person of party.people) names.set(person.id, person.name);
+  }
+  return names;
+}
+
+/** Each part of the change beside what it replaces, labelled, as the entry reads now. */
+function ChangeLines({ lines }: { lines: ChangeLine[] }) {
+  const t = useTheme();
+  const p = t.m.registerPages.proposals;
+  const phone = t.layout === 'phone';
+  return (
+    <View style={{ gap: space[4] }}>
+      {lines.map((l) => (
+        <View key={l.key} style={{ gap: space[1] }}>
+          <Text variant="headline" level={3}>
+            {l.label}
+          </Text>
+          <View style={{ flexDirection: phone ? 'column' : 'row', gap: phone ? space[2] : space[4] }}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text variant="footnote" weight="600" tone="muted">
+                {p.now}
+              </Text>
+              <Text variant="body" autoDirection>
+                {l.now}
+              </Text>
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text variant="footnote" weight="600" tone="muted">
+                {p.proposed}
+              </Text>
+              <Text variant="body" autoDirection>
+                {l.proposed}
+              </Text>
+            </View>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** A change to a register entry, read against the entry as it is now. */
+function EntryChange({ proposal }: { proposal: Proposal }) {
+  const t = useTheme();
+  const entry = useEntry(proposal.subjectId);
+  const names = useNames();
+  if (!entry.data) {
+    return (
+      <View aria-busy style={{ gap: space[2] }}>
+        <Skeleton width="40%" />
+        <Skeleton height={48} />
+      </View>
+    );
+  }
+  return <ChangeLines lines={entryChangeLines({ m: t.m, locale: t.locale }, entry.data.entry, proposal.changes ?? {}, names)} />;
 }
 
 function ProposalSheet({ proposal, onClose }: { proposal: Proposal; onClose: () => void }) {
@@ -90,6 +154,8 @@ function ProposalSheet({ proposal, onClose }: { proposal: Proposal; onClose: () 
         ) : null}
         {setsAside ? (
           <Text variant="body">{p.toSetAside}</Text>
+        ) : proposal.subjectTable === 'register_entry' ? (
+          <EntryChange proposal={proposal} />
         ) : (
           <View style={{ flexDirection: phone ? 'column' : 'row', gap: space[4] }}>
             <View style={{ flex: 1, gap: space[1] }}>
@@ -134,6 +200,9 @@ export function ProposalsGroup({ proposals }: { proposals: Proposal[] }) {
   const t = useTheme();
   const p = t.m.registerPages.proposals;
   const [open, setOpen] = useState<Proposal | null>(null);
+  // Deputy's proposals in the end-to-end tests are hand-written answers, and say so wherever they appear (section 15).
+  const state = useDraftingState();
+  const handWritten = state.data?.visible === true && state.data.deputy.handWritten;
   if (proposals.length === 0) return null;
   return (
     <View style={{ gap: space[2] }}>
@@ -142,7 +211,7 @@ export function ProposalsGroup({ proposals }: { proposals: Proposal[] }) {
       </Text>
       <Group label={p.title}>
         {proposals.map((x) => (
-          <GroupRow key={x.id} title={x.subject} subtitle={[proposalOrigin(t.m, x.origin), x.outOfDate ? p.outOfDate : x.reason].filter(Boolean).join(' · ')} onPress={() => setOpen(x)} />
+          <GroupRow key={x.id} title={x.subject} subtitle={[proposalOrigin(t.m, x.origin), x.origin === 'deputy' && handWritten ? t.m.drafting.handWritten : null, x.outOfDate ? p.outOfDate : x.reason].filter(Boolean).join(' · ')} onPress={() => setOpen(x)} />
         ))}
       </Group>
       {open ? <ProposalSheet proposal={open} onClose={() => setOpen(null)} /> : null}

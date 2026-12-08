@@ -32,6 +32,7 @@ function lookup(brief: string) {
     task: (name: string) => find(/^K\d+ /, `${name}:`) || find(/^K\d+ /, `${name} (milestone):`),
     checkin: (phrase: string) => find(/^N\d+ /, phrase),
     comment: (phrase: string) => find(/^M\d+ /, phrase),
+    entry: (phrase: string) => find(/^E\d+ /, phrase),
   };
 }
 
@@ -305,6 +306,10 @@ function sinceLastTime(brief: string, lang: Lang) {
   const t = (w: Words) => say(lang, w);
   const booking = b.checkin('booking flow');
   const spec = b.comment('interface specification');
+  // The comment journey R3 adds on Production environment ready (registers-drafting.spec.ts): two
+  // changes to the confirmed dependency it names, so the managers apply one and the other goes out of date.
+  const chasing = b.comment('is chasing the client’s written approval');
+  const approval = b.entry('written approval of the hosting company');
   return {
     risks: [],
     assumptions: [],
@@ -334,7 +339,29 @@ function sinceLastTime(brief: string, lang: Lang) {
         ]
       : [],
     benefits: [],
-    changes: [],
+    changes:
+      chasing && approval
+        ? [
+            {
+              entry: approval,
+              status: '',
+              owner: b.person('Layla Haddad'),
+              field: '',
+              value: '',
+              refs: refs(chasing),
+              why: t({ en: 'The comment says Layla Haddad is chasing the approval with the client.', ar: 'يذكر التعليق أن متابعة الموافقة مع العميل من مسؤولية Layla Haddad.' }),
+            },
+            {
+              entry: approval,
+              status: '',
+              owner: '',
+              field: 'needed',
+              value: t({ en: 'The client’s written approval of Bayan Hosting as the hosting company.', ar: 'موافقة العميل الكتابية على Bayan Hosting شركةً للاستضافة.' }),
+              refs: refs(chasing),
+              why: t({ en: 'The comment names Bayan Hosting as the company waiting for the approval.', ar: 'يسمّي التعليق Bayan Hosting شركةً تنتظر الموافقة.' }),
+            },
+          ]
+        : [],
   };
 }
 
