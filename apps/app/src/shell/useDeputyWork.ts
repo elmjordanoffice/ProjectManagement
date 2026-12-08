@@ -1,22 +1,24 @@
 /**
  * Deputy's work for the person, gathered for the Deputy panel and the count on the Deputy button
  * (UX-16). Each source is asked only of the roles the server lets read it: the plan set, the next
- * meeting's brief and the first client email for the manager and co-manager, and the person's own
- * progress drafts for everyone who sees the Project plan. While Deputy is still working on one of
- * them, the list asks again so the panel moves the item to "ready" without a reload.
+ * meeting's brief, the first client email and the registers' drafts and proposed changes for the
+ * manager and co-manager, and the person's own progress drafts for everyone who sees the Project plan.
+ * While Deputy is still working on one of them, the list asks again so the panel moves the item to
+ * "ready" without a reload.
  */
 import { useMemo } from 'react';
 import { usePathname } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { PLAN_KINDS, runsProject, type PlanKind } from '@almodeer/domain';
+import { runsProject } from '@almodeer/domain';
 import { useTRPC } from '../lib/trpc';
 import { useCommitments, useDrafts, WORKING_POLL_MS } from '../commitments/data';
 import { useSeesPlan } from '../plan/data';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useKickoff, usePlanList } from '../plans/data';
+import { useDraftingState } from '../registers/data';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { deputyItems, narrowTo, waitingCount, type DeputyItem } from './deputyWork';
+import { deputyItems, narrowTo, planOnPage, waitingCount, type DeputyItem } from './deputyWork';
 
 export interface DeputyWork {
   /** The items for the page that is open, or all of them. */
@@ -25,12 +27,6 @@ export interface DeputyWork {
   elsewhere: DeputyItem[];
   /** How many items wait for the person; the Deputy button shows it when it is above zero. */
   waiting: number;
-}
-
-/** The plan whose page is open, from a path such as /plans/risks. */
-function planOnPage(pathname: string): PlanKind | undefined {
-  const kind = /^\/plans\/([a-z]+)/.exec(pathname)?.[1];
-  return PLAN_KINDS.find((k) => k === kind);
 }
 
 export function useDeputyWork(): DeputyWork {
@@ -52,6 +48,8 @@ export function useDeputyWork(): DeputyWork {
   );
   const drafts = useDrafts(seesPlan);
   const commitments = useCommitments();
+  const drafting = useDraftingState();
+  const registers = drafting.data?.visible ? drafting.data : undefined;
 
   return useMemo(() => {
     const names = new Map((commitments.data?.commitments ?? []).map((c) => [c.taskId, c.name]));
@@ -60,9 +58,10 @@ export function useDeputyWork(): DeputyWork {
       kickoff: manages ? kickoff.data : undefined,
       briefs: manages ? briefs.data : undefined,
       drafts: seesPlan ? drafts.data : undefined,
+      registers: manages && registers ? { drafts: registers.drafts, proposals: registers.proposals, running: registers.deputy.running } : undefined,
       taskName: (id) => names.get(id),
     });
     const focus = { plan: planOnPage(pathname), task: sheet.openId ?? undefined };
     return { ...narrowTo(items, focus), waiting: waitingCount(items) };
-  }, [t.m, t.locale, manages, seesPlan, plans.data, kickoff.data, briefs.data, drafts.data, commitments.data, pathname, sheet.openId]);
+  }, [t.m, t.locale, manages, seesPlan, plans.data, kickoff.data, briefs.data, drafts.data, registers, commitments.data, pathname, sheet.openId]);
 }

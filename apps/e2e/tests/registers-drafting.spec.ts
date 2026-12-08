@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, answerPoints, confirmRegisters, exportFrom, heading, preparePlanSet, setLanguage, sheetWords, signInAs, startRegisters, trpc, waitingForDecision } from './helpers';
+import { DEMO, USERS, answerPoints, confirmRegisters, expectAccessible, exportFrom, heading, preparePlanSet, setLanguage, sheetWords, signInAs, startRegisters, trpc, waitingForDecision } from './helpers';
 
 /**
  * Step 3b's drafting, gap checks, memory and the plans drawn from the registers
@@ -194,6 +194,27 @@ test('R3: the managers confirm a draft Deputy wrote, apply a change it proposes,
   await page.goto('/run');
   type State = { visible: boolean; proposals: number; deputy: { running: boolean } };
   await expect.poll(async () => (await trpc<State>(page.request, 'drafting.state', { projectId: DEMO.project }, 'query')).proposals, { timeout: 60_000, intervals: [500] }).toBe(2);
+
+  // Today's "drafts to confirm" counts the two changes with the drafts, and opens Plan's home at its
+  // drafts, where each register's drafts open it and the proposed changes are listed themselves.
+  await page.goto('/today');
+  const waiting = await waitingForDecision(page, (list) => list.getByRole('link', { name: /^\d+ drafts to confirm/ }));
+  await waiting.click();
+  await expect(page).toHaveURL(/\/plan\?focus=drafts-to-confirm$/);
+  await expect(page.getByRole('heading', { level: 2, name: 'Drafts to confirm' })).toBeInViewport();
+  await expect(page.getByRole('list', { name: 'Changes proposed' }).getByRole('button')).toHaveCount(2);
+  await expectAccessible(page);
+  // The Deputy panel lists the same: each register with drafts, opening it, and the proposed changes.
+  await page.getByRole('button', { name: /^Deputy/ }).click();
+  const work = page.getByRole('complementary', { name: 'Deputy' }).getByRole('list', { name: 'Waiting for you from Deputy' });
+  const changes = work.getByRole('listitem').filter({ has: page.getByRole('heading', { name: '2 proposed changes', exact: true }) });
+  await expect(changes).toContainText('A proposed change edits a confirmed entry.');
+  const issues = work.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Issues', exact: true }) });
+  await expect(issues).toContainText(/\d+ drafts? waits? for you to confirm, correct or set aside/);
+  await expectAccessible(page);
+  await issues.getByRole('button', { name: 'Open the register', exact: true }).click();
+  await expect(page).toHaveURL(/\/plan\/risks\?view=raid&filter=issues$/);
+  await expect(page.getByRole('list', { name: 'Drafts to confirm' }).getByRole('button', { name: new RegExp(`^${escape(BOOKING)}`) })).toBeVisible();
 
   await page.goto('/plan/risks?view=raid&filter=dependencies');
   const proposed = page.getByRole('list', { name: 'Changes proposed' }).getByRole('button');

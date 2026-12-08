@@ -1026,6 +1026,17 @@ export const en = {
     progressWhy: 'Deputy drafted an update from your latest comments. It counts only once you confirm it.',
     progressWorkingWhy: 'Deputy is drafting an update from your latest comments.',
     openTask: 'Open the task',
+    /** The registers' drafts and proposed changes, each register opening where they are confirmed (docs/spaces-and-registers.md section 15). */
+    registerDraftsWhy: plural({
+      one: '1 draft waits for you to confirm, correct or set aside. It counts nowhere until it is confirmed.',
+      other: '{count} drafts wait for you to confirm, correct or set aside. None counts until it is confirmed.',
+    }),
+    openRegister: 'Open the register',
+    registerProposalsWhy: 'A proposed change edits a confirmed entry. Apply it or set it aside; the entry stays as it is until you do.',
+    reviewChanges: 'Review the changes',
+    registersTitle: 'The registers',
+    registersWorkingWhy: 'Deputy is drafting from what has arrived since its last run. Its drafts wait here when it finishes.',
+    openDraftsList: 'Open the drafts',
   },
   palette: {
     label: 'Command palette',

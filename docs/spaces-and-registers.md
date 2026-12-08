@@ -995,7 +995,7 @@ The answers' schemas are those of `docs/architecture.md` section 5.5: `Registers
 - `draft_registers` since last time runs once for each set of evidence: its idempotency key is a fingerprint of that evidence.
 - In end-to-end tests the answers come from hand-written fixtures, labelled as such wherever they appear.
 
-**Deputy in the centre.** The Deputy panel lists the drafts and proposals waiting for the person, each opening its register, as Today's "drafts to confirm" row does. Deputy never confirms an entry, never applies a proposed change, never dismisses a gap check, never writes an assessment of a person and never rates a person on our side. Deputy's authority setting is still not shown; nothing in this step acts on its own.
+**Deputy in the centre.** The Deputy panel lists the drafts and proposals waiting for the person, each opening its register, as Today's "drafts to confirm" row does: for the project manager and co-manager, one item for each register with drafts ("Issues: 1 draft waits for you to confirm, correct or set aside."), one for the proposed changes, opening Plan's home where they are listed, and, while Deputy drafts, one saying so. It reads the same counts as Today (`drafting.state`), so it lists nothing for anyone else. Deputy never confirms an entry, never applies a proposed change, never dismisses a gap check, never writes an assessment of a person and never rates a person on our side. Deputy's authority setting is still not shown; nothing in this step acts on its own.
 
 ## 16. Who sees what
 

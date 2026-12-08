@@ -2,17 +2,27 @@
  * What the Deputy panel lists (UX-16): Deputy's work that waits for this person, or that Deputy is
  * still doing, each with its state, a reason in two short sentences and a link. Second-opinion
  * points still open, the difficult topic for the next meeting brief, the first client email not
- * yet marked as sent, and the person's own progress drafts to confirm. Composed from what the
- * server already lets the person read, so nothing is shown that they could not open.
+ * yet marked as sent, the person's own progress drafts to confirm, and for the managers the registers'
+ * drafts, each register opening where they are confirmed, and the changes proposed to them
+ * (docs/spaces-and-registers.md section 15). Composed from what the server already lets the person
+ * read, so nothing is shown that they could not open.
  */
 import type { Href } from 'expo-router';
-import type { PlanKind } from '@almodeer/domain';
+import { PLAN_KINDS, type PlanKind } from '@almodeer/domain';
 import { interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import { briefWho } from '../commitments/briefWords';
 import type { BriefListItem, Draft } from '../commitments/data';
 import { day } from '../plan/format';
 import type { KickoffState, PlanList } from '../plans/data';
 import { isRunning } from '../plans/status';
+import { ALL_DRAFTS_HREF, DRAFT_HREF, DRAFT_PLACES, type DraftPlace } from '../registers/registerHref';
+
+/** What waits in the registers for the managers, from the drafting state: drafts by kind, proposed changes, and whether Deputy is drafting. */
+export interface RegistersWaiting {
+  drafts: Record<DraftPlace, number>;
+  proposals: number;
+  running: boolean;
+}
 
 export interface DeputyItem {
   key: string;
@@ -29,6 +39,8 @@ export interface DeputySources {
   briefs?: readonly BriefListItem[];
   kickoff?: KickoffState;
   drafts?: readonly Draft[];
+  /** The registers' drafts and proposed changes, for the managers only. */
+  registers?: RegistersWaiting;
   /** A task's name, from the commitments the person reads. */
   taskName: (taskId: string) => string | undefined;
 }
@@ -96,7 +108,43 @@ export function deputyItems(m: Messages, locale: Locale, s: DeputySources): Depu
       scope: { task: draft.taskId },
     });
   }
+
+  // The registers: Deputy drafting, each register's drafts opening it, then the proposed changes, listed with the drafts on Plan's home.
+  const registers = s.registers;
+  if (registers) {
+    if (registers.running) {
+      items.push({ key: 'registers-drafting', state: 'working', title: d.registersTitle, why: d.registersWorkingWhy, action: { label: d.openDraftsList, target: { href: ALL_DRAFTS_HREF as Href } }, scope: {} });
+    }
+    for (const place of DRAFT_PLACES) {
+      const count = registers.drafts[place];
+      if (count === 0) continue;
+      items.push({
+        key: `register-${place}`,
+        state: 'ready',
+        title: m.drafting.kinds[place],
+        why: pluralise(locale, d.registerDraftsWhy, count),
+        action: { label: d.openRegister, target: { href: DRAFT_HREF[place] as Href } },
+        scope: {},
+      });
+    }
+    if (registers.proposals > 0) {
+      items.push({
+        key: 'register-proposals',
+        state: 'ready',
+        title: pluralise(locale, m.drafting.proposals, registers.proposals),
+        why: d.registerProposalsWhy,
+        action: { label: d.reviewChanges, target: { href: ALL_DRAFTS_HREF as Href } },
+        scope: {},
+      });
+    }
+  }
   return items;
+}
+
+/** The plan whose page is open, from its path under Plan → Charter and plans, such as /plan/plans/risks. */
+export function planOnPage(pathname: string): PlanKind | undefined {
+  const kind = /^\/plan\/plans\/([a-z]+)/.exec(pathname)?.[1];
+  return PLAN_KINDS.find((k) => k === kind);
 }
 
 /** What waits for the person: the count on the Deputy button, shown only when it is above zero. */
