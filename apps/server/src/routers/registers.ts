@@ -1,0 +1,389 @@
+/**
+ * The registers of risks, assumptions, issues, dependencies, lessons and benefits, and what every
+ * register row shares (docs/spaces-and-registers.md sections 5, 6 and 8; migration 0021): each list
+ * as a query over the one table of entries, an entry with its sources and links, a manager's own
+ * entry confirmed when saved, confirming, correcting and setting aside a draft or a confirmed row,
+ * the owner's one tap on its status, the changes proposed to confirmed rows, and the links between
+ * records. Row-level security decides what each person reads; the checks here make a refusal read
+ * clearly before the database refuses it anyway. Drafting by code and Deputy, gap checks, budget
+ * totals and the decision and change flows are built on these by later parts of step 3b.
+ */
+import {
+  ENTRY_FIELDS,
+  ENTRY_STATUSES_3B,
+  ENTRY_VIEWS,
+  EntryInputSchema,
+  EntryNoteSchema,
+  isIsoDate,
+  LINK_RELATIONS,
+  REGISTER_KINDS,
+  REGISTER_TABLES,
+  ReasonSchema,
+  type EntryView,
+  type ProposalView,
+  type RegisterKind,
+  type RegisterRef,
+  type RegisterTable,
+} from '@almodeer/domain';
+import { sql, type Tx } from '@almodeer/db';
+import { TRPCError } from '@trpc/server';
+import { z } from 'zod';
+import { expectUpdated, requireManager } from '../access';
+import { orgProcedure, router } from '../trpc';
+import { citationsFor } from '../reading/shared';
+import { currentFacts, factById, todayOf } from '../living/load';
+import { entryView, mustReadEntry, myPerson, peopleOf, readEntries, registerRole } from '../registers/load';
+
+const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
+const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
+const projectInput = z.object({ projectId: z.uuid() });
+const rowInput = z.object({ table: z.enum(REGISTER_TABLES), id: z.uuid(), version: z.number().int() });
+
+/** A kind's fields, checked by its schema; a refusal reads as invalid. */
+function checkedFields(kind: RegisterKind, fields: unknown): Record<string, unknown> {
+  const parsed = ENTRY_FIELDS[kind].safeParse(fields);
+  if (!parsed.success) throw bad('invalid');
+  return parsed.data as Record<string, unknown>;
+}
+
+/** The project a row of a register table belongs to, read under the caller's row-level security. */
+async function projectOfRow(tx: Tx, table: RegisterTable, id: string): Promise<string> {
+  const row = (await tx.execute<{ project_id: string }>(sql`select project_id from ${sql.identifier(table)} where id = ${id}`)).rows[0];
+  if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+  return row.project_id;
+}
+
+/** How a proposal's row reads now, for the managers' list. */
+async function subjectsOf(tx: Tx, proposals: { subject_table: RegisterTable; subject_id: string }[]): Promise<Map<string, { label: string; version: number }>> {
+  const out = new Map<string, { label: string; version: number }>();
+  const ids = (table: RegisterTable) => proposals.filter((p) => p.subject_table === table).map((p) => p.subject_id);
+  const queries: Record<RegisterTable, ReturnType<typeof sql>> = {
+    register_entry: sql`select id, title as label, version from register_entry where id = any(${sql.param(ids('register_entry'))}::uuid[])`,
+    stakeholder: sql`select s.id, coalesce(pe.name, s.group_name) as label, s.version from stakeholder s left join person pe on pe.id = s.person_id
+                     where s.id = any(${sql.param(ids('stakeholder'))}::uuid[])`,
+    raci_assignment: sql`select r.id, coalesce(r.deliverable_fact_label, t.name, r.activity) || ' · ' || pe.name as label, r.version
+                         from raci_assignment r join person pe on pe.id = r.person_id left join plan_task t on t.id = r.task_id
+                         where r.id = any(${sql.param(ids('raci_assignment'))}::uuid[])`,
+    communication_item: sql`select id, what as label, version from communication_item where id = any(${sql.param(ids('communication_item'))}::uuid[])`,
+    quality_check: sql`select id, check_text as label, version from quality_check where id = any(${sql.param(ids('quality_check'))}::uuid[])`,
+  };
+  for (const table of REGISTER_TABLES) {
+    if (ids(table).length === 0) continue;
+    for (const r of (await tx.execute<{ id: string; label: string; version: number }>(queries[table])).rows) out.set(r.id, { label: r.label, version: r.version });
+  }
+  return out;
+}
+
+const linkEnd = z.discriminatedUnion('type', [
+  z.object({ type: z.enum(['register_entry', 'stakeholder', 'decision', 'change_request', 'plan_task']), id: z.uuid() }),
+  z.object({ type: z.literal('deliverable'), factId: z.uuid() }),
+]);
+
+export const registersRouter = router({
+  /**
+   * One register or view of the entries (the risk register, the RAID log, the issue, assumption and
+   * dependency logs, lessons learned, the benefits tracker): the confirmed entries the reader may
+   * read and, for the managers, the drafts waiting for them. Anyone who reads no entry gets none.
+   */
+  entries: orgProcedure.input(projectInput.extend({ view: z.enum(Object.keys(ENTRY_VIEWS) as [EntryView, ...EntryView[]]) })).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const role = await registerRole(tx, input.projectId);
+      const kinds = ENTRY_VIEWS[input.view];
+      if (!role) return { view: input.view, canManage: false, today: null, entries: [], drafts: [] };
+      const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      const people = await peopleOf(tx, input.projectId);
+      const me = await myPerson(tx, input.projectId);
+      const confirmed = await readEntries(tx, input.projectId, { kinds, state: 'confirmed' });
+      const drafts = role === 'manager' ? await readEntries(tx, input.projectId, { kinds, state: 'draft' }) : [];
+      return {
+        view: input.view,
+        canManage: role === 'manager',
+        today,
+        entries: confirmed.map((r) => entryView(r, people, role, me, today)),
+        drafts: drafts.map((r) => entryView(r, people, role, me, today)),
+      };
+    }),
+  ),
+
+  /**
+   * One entry: its fields, its links that the reader may read both ends of, and for the managers its
+   * contract quotes and the changes proposed to it. The check-in an issue was drafted from comes
+   * through app.entry_checkin_source, to the managers and the person who checked in alone.
+   */
+  entry: orgProcedure.input(z.object({ entryId: z.uuid() })).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const row = await mustReadEntry(tx, input.entryId);
+      const role = await registerRole(tx, row.project_id);
+      const today = await todayOf(tx, row.project_id, ctx.config.ALMODEER_TODAY);
+      const people = await peopleOf(tx, row.project_id);
+      const me = await myPerson(tx, row.project_id);
+      const links = (
+        await tx.execute<{ id: string; relation: string; from_type: string; from_id: string | null; from_fact_label: string | null; to_type: string; to_id: string | null; to_fact_label: string | null }>(
+          sql`select id, relation, from_type, from_id, from_fact_label, to_type, to_id, to_fact_label from record_link
+              where (from_type = 'register_entry' and from_id = ${row.id}) or (to_type = 'register_entry' and to_id = ${row.id}) order by created_at`,
+        )
+      ).rows;
+      const source = (
+        await tx.execute<{ checkin_id: string; task_id: string; person_id: string; checked_on: string }>(
+          sql`select checkin_id, task_id, person_id, checked_on::text from app.entry_checkin_source(${row.id})`,
+        )
+      ).rows[0];
+      const manages = role === 'manager';
+      return {
+        entry: entryView(row, people, role, me, today),
+        links: links.map((l) => {
+          const outgoing = l.from_type === 'register_entry' && l.from_id === row.id;
+          return outgoing
+            ? { id: l.id, relation: l.relation, direction: 'to' as const, type: l.to_type, recordId: l.to_id, label: l.to_fact_label }
+            : { id: l.id, relation: l.relation, direction: 'from' as const, type: l.from_type, recordId: l.from_id, label: l.from_fact_label };
+        }),
+        quotes: manages ? ((await citationsFor(tx, 'register_entry', [row.id])).get(row.id) ?? []) : [],
+        checkin: source ? { id: source.checkin_id, taskId: source.task_id, person: people.get(source.person_id)?.name ?? null, checkedOn: source.checked_on } : null,
+        proposals: manages
+          ? (
+              await tx.execute<{ id: string; state: string }>(
+                sql`select id, state from register_proposal where subject_table = 'register_entry' and subject_id = ${row.id} and state = 'open' order by created_at`,
+              )
+            ).rows.map((p) => p.id)
+          : [],
+      };
+    }),
+  ),
+
+  /** A manager adds an entry by hand: confirmed when saved, numbered by the database, raised on the project's today. */
+  create: orgProcedure
+    .input(projectInput.extend({ kind: z.enum(REGISTER_KINDS), entry: EntryInputSchema, fields: z.record(z.string(), z.unknown()) }))
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        await requireManager(tx, input.projectId);
+        const fields = checkedFields(input.kind, input.fields);
+        const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+        const e = input.entry;
+        const status = ENTRY_STATUSES_3B[input.kind][0]!;
+        const row = (
+          await tx.execute<{ id: string; number: number; version: number }>(
+            sql`insert into register_entry (id, org_id, project_id, kind, title, description, owner_person_id, named_person_ids, status, raised_on, review_on,
+                  fields, state, origin, sharing, created_by)
+                values (app.uuidv7(), ${ctx.orgId}, ${input.projectId}, ${input.kind}, ${e.title}, ${e.description}, ${e.ownerPersonId},
+                  ${sql.param(e.namedPersonIds)}::uuid[], ${status}, ${today}, ${e.reviewOn}, ${JSON.stringify(fields)}::jsonb, 'confirmed', 'manager',
+                  ${e.sharing}, app.user_id())
+                returning id, number, version`,
+          )
+        ).rows[0]!;
+        return row;
+      }),
+    ),
+
+  /**
+   * A manager corrects an entry, a draft or a confirmed one: every field, its status and when it
+   * closed. An entry Deputy drafted becomes the manager's and loses Deputy's reason.
+   */
+  correct: orgProcedure
+    .input(
+      z.object({
+        entryId: z.uuid(),
+        version: z.number().int(),
+        entry: EntryInputSchema,
+        fields: z.record(z.string(), z.unknown()),
+        status: z.string().min(1).max(40),
+        closedOn: isoDate.nullable(),
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        const row = await mustReadEntry(tx, input.entryId);
+        await requireManager(tx, row.project_id);
+        if (!(ENTRY_STATUSES_3B[row.kind] as readonly string[]).includes(input.status)) throw bad('invalid');
+        const fields = checkedFields(row.kind, input.fields);
+        const e = input.entry;
+        const rows = (
+          await tx.execute<{ version: number }>(
+            sql`update register_entry
+                set title = ${e.title}, description = ${e.description}, owner_person_id = ${e.ownerPersonId}, named_person_ids = ${sql.param(e.namedPersonIds)}::uuid[],
+                    review_on = ${e.reviewOn}, sharing = ${e.sharing}, fields = ${JSON.stringify(fields)}::jsonb, status = ${input.status},
+                    closed_on = ${input.closedOn}, origin = case when origin = 'deputy' then 'manager'::register_origin else origin end
+                where id = ${row.id} and version = ${input.version} returning version`,
+          )
+        ).rows;
+        return { version: await expectUpdated(tx, rows, 'register_entry', row.id) };
+      }),
+    ),
+
+  /** The project manager or co-manager confirms a draft of any register table, as themselves, now. */
+  confirm: orgProcedure.input(rowInput).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await requireManager(tx, await projectOfRow(tx, input.table, input.id));
+      const rows = (
+        await tx.execute<{ version: number }>(
+          sql`update ${sql.identifier(input.table)} set state = 'confirmed' where id = ${input.id} and version = ${input.version} and state = 'draft' returning version`,
+        )
+      ).rows;
+      return { version: await expectUpdated(tx, rows, input.table, input.id) };
+    }),
+  ),
+
+  /** "Confirm all", after the sheet that listed each draft: each at the version the manager saw, or none. */
+  confirmAll: orgProcedure
+    .input(z.object({ table: z.enum(REGISTER_TABLES), rows: z.array(z.object({ id: z.uuid(), version: z.number().int() })).min(1).max(200) }))
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        const projects = new Set<string>();
+        for (const r of input.rows) projects.add(await projectOfRow(tx, input.table, r.id));
+        for (const p of projects) await requireManager(tx, p);
+        for (const r of input.rows) {
+          const rows = (
+            await tx.execute<{ version: number }>(
+              sql`update ${sql.identifier(input.table)} set state = 'confirmed' where id = ${r.id} and version = ${r.version} and state = 'draft' returning version`,
+            )
+          ).rows;
+          await expectUpdated(tx, rows, input.table, r.id);
+        }
+        return { confirmed: input.rows.length };
+      }),
+    ),
+
+  /**
+   * Sets a draft or a confirmed row aside. A confirmed row needs a reason of 1 to 500 characters; it
+   * then leaves every view, sentence, figure and export, and stays in the audit trail.
+   */
+  setAside: orgProcedure.input(rowInput.extend({ reason: ReasonSchema.nullable() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await requireManager(tx, await projectOfRow(tx, input.table, input.id));
+      const state = (await tx.execute<{ state: string }>(sql`select state from ${sql.identifier(input.table)} where id = ${input.id}`)).rows[0]?.state;
+      if (state === 'confirmed' && input.reason === null) throw bad('invalid');
+      const rows = (
+        await tx.execute<{ version: number }>(
+          sql`update ${sql.identifier(input.table)} set state = 'set_aside', set_aside_reason = ${input.reason}
+              where id = ${input.id} and version = ${input.version} and state <> 'set_aside' returning version`,
+        )
+      ).rows;
+      return { version: await expectUpdated(tx, rows, input.table, input.id) };
+    }),
+  ),
+
+  /**
+   * The owner's one tap (app.set_entry_status): "Still likely" records a review on the project's
+   * today and the next review date, "Happened" or "Closed" set the status, with an optional note.
+   * Nothing else about the entry changes. Its owner who is a team member, or a manager.
+   */
+  setStatus: orgProcedure
+    .input(
+      z.object({
+        entryId: z.uuid(),
+        version: z.number().int(),
+        status: z.string().min(1).max(40).nullable(),
+        reviewed: z.boolean(),
+        reviewOn: isoDate.nullable(),
+        note: EntryNoteSchema.nullable(),
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        const row = await mustReadEntry(tx, input.entryId);
+        if (input.status !== null && !(ENTRY_STATUSES_3B[row.kind] as readonly string[]).includes(input.status)) throw bad('invalid');
+        const today = await todayOf(tx, row.project_id, ctx.config.ALMODEER_TODAY);
+        const version = (
+          await tx.execute<{ version: number }>(
+            sql`select app.set_entry_status(${row.id}, ${input.version}, ${input.status}, ${input.reviewOn}, ${input.reviewed ? today : null}, ${input.note}, ${today}) as version`,
+          )
+        ).rows[0]!.version;
+        return { version };
+      }),
+    ),
+
+  /** The changes proposed to confirmed rows, waiting for the managers, each with its row as it reads now and whether it is out of date. */
+  proposals: orgProcedure.input(projectInput).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await requireManager(tx, input.projectId);
+      const rows = (
+        await tx.execute<{
+          id: string; subject_table: RegisterTable; subject_id: string; read_version: number; action: 'change' | 'set_aside'; changes: Record<string, unknown> | null;
+          reason: string | null; refs: RegisterRef[]; origin: 'deputy' | 'code' | 'plan'; created_at: Date;
+        }>(
+          sql`select id, subject_table, subject_id, read_version, action, changes, reason, refs, origin, created_at from register_proposal
+              where project_id = ${input.projectId} and state = 'open' order by created_at, id`,
+        )
+      ).rows;
+      const subjects = await subjectsOf(tx, rows);
+      const proposals: ProposalView[] = rows.map((r) => {
+        const subject = subjects.get(r.subject_id);
+        return {
+          id: r.id,
+          subjectTable: r.subject_table,
+          subjectId: r.subject_id,
+          subject: subject?.label ?? '',
+          readVersion: r.read_version,
+          outOfDate: subject?.version !== r.read_version,
+          action: r.action,
+          changes: r.changes,
+          reason: r.reason,
+          refs: r.refs,
+          origin: r.origin,
+          createdAt: new Date(r.created_at).toISOString(),
+        };
+      });
+      return { proposals };
+    }),
+  ),
+
+  /**
+   * Applies a proposed change (app.apply_proposal), only while its row is still at the version the
+   * proposal read; otherwise the proposal turns stale and the row is left as it is. A proposal to
+   * set a row aside needs the manager's reason.
+   */
+  applyProposal: orgProcedure.input(z.object({ proposalId: z.uuid(), reason: ReasonSchema.nullable() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const outcome = (await tx.execute<{ outcome: 'applied' | 'stale' }>(sql`select app.apply_proposal(${input.proposalId}, ${input.reason}) as outcome`)).rows[0]!.outcome;
+      return { outcome };
+    }),
+  ),
+
+  /** Sets a proposed change aside: it leaves every list, recorded with who and when. */
+  setAsideProposal: orgProcedure.input(z.object({ proposalId: z.uuid() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const rows = (
+        await tx.execute(
+          sql`update register_proposal set state = 'set_aside', decided_by = app.user_id(), decided_at = now() where id = ${input.proposalId} and state = 'open' returning id`,
+        )
+      ).rows;
+      if (!rows[0]) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      return { ok: true as const };
+    }),
+  ),
+
+  /** Links two records of the project, a manager's act. A deliverable is linked by its confirmed fact, whose key and fingerprint the server computes. */
+  link: orgProcedure
+    .input(projectInput.extend({ from: linkEnd, to: linkEnd, relation: z.enum(LINK_RELATIONS) }))
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        await requireManager(tx, input.projectId);
+        const facts = input.from.type === 'deliverable' || input.to.type === 'deliverable' ? await currentFacts(tx, input.projectId) : [];
+        const end = (e: z.infer<typeof linkEnd>) => {
+          if (e.type !== 'deliverable') return { type: e.type, id: e.id, fact: null };
+          return { type: e.type, id: null, fact: factById(facts, e.factId, ['deliverable']).link };
+        };
+        const from = end(input.from);
+        const to = end(input.to);
+        const row = (
+          await tx.execute<{ id: string }>(
+            sql`insert into record_link (id, org_id, project_id, from_type, from_id, from_fact_id, from_fact_key, from_fact_hash, from_fact_label,
+                  to_type, to_id, to_fact_id, to_fact_key, to_fact_hash, to_fact_label, relation, created_by)
+                values (app.uuidv7(), ${ctx.orgId}, ${input.projectId}, ${from.type}, ${from.id}, ${from.fact?.id ?? null}, ${from.fact?.key ?? null},
+                  ${from.fact?.hash ?? null}, ${from.fact?.label ?? null}, ${to.type}, ${to.id}, ${to.fact?.id ?? null}, ${to.fact?.key ?? null},
+                  ${to.fact?.hash ?? null}, ${to.fact?.label ?? null}, ${input.relation}, app.user_id())
+                returning id`,
+          )
+        ).rows[0]!;
+        return row;
+      }),
+    ),
+
+  /** Removes a link, a manager's act. */
+  unlink: orgProcedure.input(z.object({ linkId: z.uuid() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const rows = (await tx.execute(sql`delete from record_link where id = ${input.linkId} returning id`)).rows;
+      if (!rows[0]) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      return { ok: true as const };
+    }),
+  ),
+});

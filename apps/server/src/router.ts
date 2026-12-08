@@ -19,6 +19,12 @@ import { outgoingRouter, paymentsRouter } from './routers/outgoing';
 import { deputyRouter } from './routers/deputy';
 import { transferRouter } from './routers/transfer';
 import { searchRouter } from './routers/search';
+import { registersRouter } from './routers/registers';
+import { stakeholdersRouter } from './routers/stakeholders';
+import { matrixRouter } from './routers/matrix';
+import { communicationRouter } from './routers/communication';
+import { qualityRouter } from './routers/quality';
+import { budgetRouter } from './routers/budget';
 
 export const appRouter = router({
   me: meRouter,
@@ -41,6 +47,12 @@ export const appRouter = router({
   deputy: deputyRouter,
   transfer: transferRouter,
   search: searchRouter,
+  registers: registersRouter,
+  stakeholders: stakeholdersRouter,
+  matrix: matrixRouter,
+  communication: communicationRouter,
+  quality: qualityRouter,
+  budget: budgetRouter,
 });
 
 export type AppRouter = typeof appRouter;

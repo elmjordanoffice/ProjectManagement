@@ -37,7 +37,7 @@ export async function latestRun(tx: Tx, projectId: string, succeeded: boolean): 
 /** The quotes each subject rests on, in reading order: the contract first, then its annexes and the rest. */
 export async function citationsFor(
   tx: Tx,
-  type: 'contract_item' | 'finding' | 'question' | 'contract_setup' | 'due_rule',
+  type: 'contract_item' | 'finding' | 'question' | 'contract_setup' | 'due_rule' | 'register_entry' | 'stakeholder' | 'communication_item' | 'decision',
   ids: string[],
 ): Promise<Map<string, CitationView[]>> {
   const out = new Map<string, CitationView[]>();
