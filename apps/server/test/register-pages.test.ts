@@ -16,7 +16,9 @@ import { FIXTURE, OBSERVER, TITLES, addObserver, insertRegisterFixture } from '.
 import { roleUrl } from '../../../packages/db/scripts/env';
 import { createApp } from '../src/app';
 import { loadEnv } from '../src/env';
-import { REGISTER_EXPORTS } from '../src/registers/exportNames';
+import { INTERNAL_ONLY_EXPORTS } from '@almodeer/domain';
+import { REGISTER_EXPORTS, registerExportPath } from '../src/registers/exportNames';
+import { signLink } from '../src/transfer/links';
 import { baseEnv, client as clientFor, code, signIn } from './helpers';
 
 const TODAY = '2027-03-10';
@@ -204,6 +206,27 @@ describe('exporting the registers', () => {
     await expect(link('hana', 'risks', 'xlsx', 'en', true)).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
     await expect(link('layla', 'stakeholders', 'xlsx', 'en', true)).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
   }, 60_000);
+
+  it('offers only the entries safe to share outside for each register that can hold one, and refuses the choice for the registers whose rows are always internal', async () => {
+    // On the fixture only the Annex A risk is safe to share outside: the risk register and the RAID log hold it, every other register nothing.
+    const safe: Partial<Record<(typeof REGISTER_EXPORTS)[number], string[]>> = { risks: [TITLES.annexA], raid: [TITLES.annexA] };
+    for (const register of REGISTER_EXPORTS) {
+      if ((INTERNAL_ONLY_EXPORTS as readonly string[]).includes(register)) {
+        await expect(link('layla', register, 'xlsx', 'en', true), register).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+        // A link signed for it all the same is refused when used.
+        const forged = signLink(baseEnv.FILE_SIGNING_SECRET, registerExportPath(P, register), { f: 'xlsx', l: 'en', x: '1' }, { userId: DEMO.users.layla.id, orgId: DEMO.org });
+        expect((await download(forged)).status, register).toBe(403);
+        continue;
+      }
+      const read = readXlsx(new Uint8Array(await (await download((await link('layla', register, 'xlsx', 'en', true)).url)).arrayBuffer()));
+      if (!read.ok) throw new Error(read.reason);
+      const rows = read.sheets[0]!.rows.slice(1).map((r) => r.map((c) => c.value));
+      const expected = safe[register] ?? [];
+      expect(rows.length, register).toBe(expected.length);
+      for (const title of expected) expect(rows.some((r) => r.includes(title)), register).toBe(true);
+      expect(read.sheets.at(-1)!.rows.map((r) => r[0]!.value), register).toContain('Safe to share outside');
+    }
+  }, 120_000);
 
   it('gives each reader a file of what they may read: the managers’ stakeholder register is internal to them, the sponsor’s holds no assessment', async () => {
     const layla = readXlsx(new Uint8Array(await (await download((await link('layla', 'stakeholders', 'xlsx', 'en')).url)).arrayBuffer()));

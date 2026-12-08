@@ -1,12 +1,14 @@
 /**
  * Exports a register (docs/spaces-and-registers.md section 14): Excel, Word or PDF, in English or
  * Arabic, with what the person may read. The project manager may choose "Only entries safe to share
- * outside"; the stakeholder register never offers it, because it is never safe to share outside.
- * The file comes from a link signed a moment ago, valid for five minutes.
+ * outside"; the stakeholder register, the responsibility matrix and the quality checklist never offer
+ * it, because their rows are always internal (INTERNAL_ONLY_EXPORTS). The file comes from a link
+ * signed a moment ago, valid for five minutes.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
+import { INTERNAL_ONLY_EXPORTS } from '@almodeer/domain';
 import { interpolate, type Locale } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { openFileLink } from '../lib/files';
@@ -28,7 +30,7 @@ export function ExportSheet({ open, register, onClose }: { open: boolean; regist
   const [format, setFormat] = useState<'xlsx' | 'docx' | 'pdf'>('xlsx');
   const [language, setLanguage] = useState<Locale>(t.locale);
   const [externalOnly, setExternalOnly] = useState(false);
-  const offersExternal = projectRole === 'manager' && register !== 'stakeholders';
+  const offersExternal = projectRole === 'manager' && !(INTERNAL_ONLY_EXPORTS as readonly string[]).includes(register);
   const link = useMutation(
     trpc.registerPages.exportLink.mutationOptions({
       onSuccess: async ({ url }) => {

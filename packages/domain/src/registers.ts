@@ -44,6 +44,13 @@ export const REGISTER_ORIGINS_3B = REGISTER_ORIGINS.filter((o) => o !== 'minutes
 export const SHARINGS = ['internal', 'external_safe'] as const;
 export type Sharing = (typeof SHARINGS)[number];
 
+/**
+ * The registers whose export offers no "Only entries safe to share outside" (docs/spaces-and-registers.md
+ * section 14): a stakeholder row is never safe to share outside, and nothing marks a letter of the
+ * responsibility matrix or a quality check so in this step, so each of their rows is internal.
+ */
+export const INTERNAL_ONLY_EXPORTS = ['stakeholders', 'responsibilities', 'quality'] as const;
+
 /** The register tables a proposed change can be about (`register_proposal.subject_table`). */
 export const REGISTER_TABLES = ['register_entry', 'stakeholder', 'raci_assignment', 'communication_item', 'quality_check'] as const;
 export type RegisterTable = (typeof REGISTER_TABLES)[number];

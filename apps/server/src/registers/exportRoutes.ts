@@ -14,7 +14,7 @@ import { log } from '../logger';
 import type { appRouter } from '../router';
 import { renderDocx, renderHtml, withPngs, type ExportBlock, type ExportDoc, type PdfRenderer } from '../exports/render';
 import { verifyLink } from '../transfer/links';
-import { REGISTER_EXPORTS, REGISTER_EXPORT_FORMATS, REGISTER_EXPORT_MEDIA, REGISTER_EXPORT_PARAMS, registerExportPath, type RegisterExport, type RegisterExportFormat } from './exportNames';
+import { REGISTER_EXPORTS, REGISTER_EXPORT_FORMATS, REGISTER_EXPORT_MEDIA, REGISTER_EXPORT_PARAMS, registerExportPath, sharesOutside, type RegisterExport, type RegisterExportFormat } from './exportNames';
 import { cellText, layoutRegister, registerSheets, type RegisterData } from './exportLayout';
 import { registerRole } from './load';
 
@@ -92,9 +92,9 @@ export function registerExportRoutes({ env, db, pdf, caller }: Deps) {
       return { role, pm, project, organisation, me, parties, today };
     });
     // Nobody but the managers and the sponsor reads the stakeholder register; only the project manager
-    // exports entries safe to share outside, and never the stakeholder register, which never is.
+    // exports entries safe to share outside, and never from a register whose rows are always internal.
     if (!facts.role || !facts.project || (register === 'stakeholders' && facts.role === 'team')) return refuse(c, 404, 'not_found');
-    if (externalOnly && (!facts.pm || register === 'stakeholders')) return refuse(c, 403, 'not_allowed');
+    if (externalOnly && (!facts.pm || !sharesOutside(register))) return refuse(c, 403, 'not_allowed');
     let data: RegisterData | null;
     try {
       data = await loadRegister(caller(link.grant), register, projectId, facts.parties, facts.role !== 'team');

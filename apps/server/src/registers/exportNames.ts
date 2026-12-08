@@ -3,6 +3,8 @@
  * register's download is served. Kept apart from the route so the routers can sign links without
  * reaching for the route's dependencies.
  */
+import { INTERNAL_ONLY_EXPORTS } from '@almodeer/domain';
+
 export const REGISTER_EXPORTS = [
   'risks',
   'raid',
@@ -17,6 +19,9 @@ export const REGISTER_EXPORTS = [
   'quality',
 ] as const;
 export type RegisterExport = (typeof REGISTER_EXPORTS)[number];
+
+/** Whether a register's export may hold only the entries safe to share outside: never one whose rows are all internal. */
+export const sharesOutside = (register: RegisterExport) => !(INTERNAL_ONLY_EXPORTS as readonly string[]).includes(register);
 
 export const REGISTER_EXPORT_FORMATS = ['xlsx', 'docx', 'pdf'] as const;
 export type RegisterExportFormat = (typeof REGISTER_EXPORT_FORMATS)[number];

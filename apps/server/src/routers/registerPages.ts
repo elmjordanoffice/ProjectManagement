@@ -15,7 +15,7 @@ import { orgProcedure, router } from '../trpc';
 import { projectToday } from '../commitments/load';
 import { clauseOf, currentFacts, loadDue, todayOf } from '../living/load';
 import { registerRole } from '../registers/load';
-import { REGISTER_EXPORTS, REGISTER_EXPORT_FORMATS, registerExportPath } from '../registers/exportNames';
+import { REGISTER_EXPORTS, REGISTER_EXPORT_FORMATS, registerExportPath, sharesOutside } from '../registers/exportNames';
 import { signLink } from '../transfer/links';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -259,7 +259,8 @@ export const registerPagesRouter = router({
   /**
    * A five-minute link to a register as Excel, Word or PDF, in English or Arabic, for anyone who may
    * read it. "Only entries safe to share outside" is the project manager's choice, and never for the
-   * stakeholder register, which is never safe to share outside. The route checks access again.
+   * stakeholder register, the responsibility matrix or the quality checklist, whose rows are always
+   * internal. The route checks access again.
    */
   exportLink: orgProcedure
     .input(
@@ -277,7 +278,7 @@ export const registerPagesRouter = router({
         if (input.register === 'stakeholders' && role === 'team') throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
         if (input.externalOnly) {
           const pm = (await tx.execute<{ ok: boolean }>(sql`select app.is_project_manager(${input.projectId}) as ok`)).rows[0]?.ok;
-          if (!pm || input.register === 'stakeholders') throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
+          if (!pm || !sharesOutside(input.register)) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
         }
         const params = { f: input.format, l: input.language, x: input.externalOnly ? '1' : '0' };
         return { url: signLink(ctx.config.FILE_SIGNING_SECRET, registerExportPath(input.projectId, input.register), params, { userId: ctx.userId, orgId: ctx.orgId }) };
