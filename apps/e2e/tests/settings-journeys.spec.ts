@@ -45,8 +45,8 @@ async function newTeamMember(browser: Browser, page: Page, email: string) {
 }
 
 test('the project manager opens Project settings from the project’s name, changes the name, and every page shows it', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/overview');
-  await expect(heading(page, 'Overview')).toBeVisible();
+  await signInAs(page, USERS.layla.email, '/today');
+  await expect(heading(page, 'Today')).toBeVisible();
   const calendar = await calendarOf(page.request);
   try {
     await page.getByRole('button', { name: /^Qamar patient portal, / }).click();
@@ -104,8 +104,8 @@ test('the project manager opens Project settings from the project’s name, chan
 });
 
 test('the palette finds Project settings and Settings, the one way to language and appearance there', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/overview');
-  await expect(heading(page, 'Overview')).toBeVisible();
+  await signInAs(page, USERS.layla.email, '/today');
+  await expect(heading(page, 'Today')).toBeVisible();
   await page.keyboard.press('Control+k');
   await palette(page).fill('settings');
   await expect(page.getByRole('option', { name: /^Project settings/ })).toBeVisible();
@@ -120,7 +120,7 @@ test('the palette finds Project settings and Settings, the one way to language a
 });
 
 test('the co-manager reads the details and changes the working days; a team member is not offered Project settings', async ({ page }) => {
-  await signInAs(page, USERS.hana.email, '/overview');
+  await signInAs(page, USERS.hana.email, '/today');
   await expect(page.getByRole('button', { name: /^Qamar patient portal, / })).toBeVisible();
   await page.goto('/settings/project');
   await expect(heading(page, 'Project settings')).toBeVisible();
@@ -142,7 +142,7 @@ test('the co-manager reads the details and changes the working days; a team memb
   // Their pages read in English here, whatever an earlier journey left on their account.
   await signInAs(page, USERS.yousef.email, null);
   await trpc(page.request, 'me.updatePreferences', { locale: 'en' }, 'mutation');
-  await page.goto('/tasks');
+  await page.goto('/run/tasks');
   await expect(heading(page, 'Tasks')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Qamar patient portal, / })).toHaveCount(0);
   await page.keyboard.press('Control+k');
@@ -153,7 +153,7 @@ test('the co-manager reads the details and changes the working days; a team memb
 
 test('on a phone the project’s name over Today’s title opens Project settings', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await signInAs(page, USERS.layla.email, '/overview');
+  await signInAs(page, USERS.layla.email, '/today');
   await page.getByRole('button', { name: /^Qamar patient portal, / }).click();
   await page.getByRole('menuitem', { name: 'Project settings' }).click();
   await expect(heading(page, 'Project settings')).toBeVisible();
@@ -162,7 +162,7 @@ test('on a phone the project’s name over Today’s title opens Project setting
 
 test('Settings opens from the account menu: the person changes their name, and finds the keyboard shortcuts', async ({ page, browser }) => {
   await newTeamMember(browser, page, 'settings.name@example.test');
-  await page.goto('/tasks');
+  await page.goto('/run/tasks');
   await expect(heading(page, 'Tasks')).toBeVisible();
 
   await page.getByRole('button', { name: /^Settings Name/ }).click();

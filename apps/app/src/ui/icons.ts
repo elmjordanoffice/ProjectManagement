@@ -102,3 +102,4 @@ export { PresentationChartIcon } from 'phosphor-react-native/src/icons/Presentat
 // The pages' icons on a space's home on a phone.
 export { PathIcon } from 'phosphor-react-native/src/icons/Path';
 export { ClipboardTextIcon } from 'phosphor-react-native/src/icons/ClipboardText';
+export { SignatureIcon } from 'phosphor-react-native/src/icons/Signature';

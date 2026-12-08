@@ -36,29 +36,32 @@ async function settled(target: Locator) {
 
 /** Automated accessibility checks (WCAG 2.2 AA rules in axe) on every screen, in both languages and appearances. */
 const SCREENS: { path: string; title: { en: string; ar: string } }[] = [
-  { path: '/plan', title: { en: 'Project plan', ar: 'خطة المشروع' } },
-  { path: '/tasks?view=mine', title: { en: 'Tasks', ar: 'المهام' } },
-  { path: '/tasks?view=list', title: { en: 'Tasks', ar: 'المهام' } },
-  { path: '/tasks?view=board', title: { en: 'Tasks', ar: 'المهام' } },
-  { path: '/tasks?view=workload', title: { en: 'Tasks', ar: 'المهام' } },
-  { path: '/overview', title: { en: 'Overview', ar: 'نظرة عامة' } },
-  { path: '/stages', title: { en: 'Stages', ar: 'المراحل' } },
-  { path: '/commitments', title: { en: 'Commitments', ar: 'الالتزامات' } },
-  { path: '/commitments?view=list', title: { en: 'Commitments', ar: 'الالتزامات' } },
-  { path: '/commitments?view=people', title: { en: 'Commitments', ar: 'الالتزامات' } },
-  { path: '/commitments?view=dates', title: { en: 'Commitments', ar: 'الالتزامات' } },
-  { path: '/team', title: { en: 'Team', ar: 'الفريق' } },
-  { path: '/documents', title: { en: 'Documents', ar: 'المستندات' } },
-  { path: '/documents?view=outgoing', title: { en: 'Documents', ar: 'المستندات' } },
-  { path: '/documents?view=sent', title: { en: 'Documents', ar: 'المستندات' } },
-  { path: '/documents/review', title: { en: 'Review', ar: 'المراجعة' } },
-  { path: '/documents/review?tab=issues', title: { en: 'Review', ar: 'المراجعة' } },
-  { path: '/documents/review?tab=questions', title: { en: 'Review', ar: 'المراجعة' } },
-  { path: '/plans', title: { en: 'Charter and plans', ar: 'الميثاق والخطط' } },
-  { path: '/plans/charter', title: { en: 'Charter', ar: 'ميثاق المشروع' } },
-  { path: '/plans/scope', title: { en: 'Scope statement', ar: 'بيان النطاق' } },
-  { path: '/plans/responsibilities', title: { en: 'Responsibility matrix', ar: 'مصفوفة المسؤوليات' } },
-  { path: '/plans/kickoff', title: { en: 'Kickoff drafts', ar: 'مسودات الانطلاق' } },
+  // Each space's home, with its sentence as the title of its visual (docs/spaces-and-registers.md section 3.2).
+  { path: '/plan', title: { en: 'Plan', ar: 'الخطة' } },
+  { path: '/run', title: { en: 'Run', ar: 'التنفيذ' } },
+  { path: '/plan/schedule', title: { en: 'Schedule', ar: 'الجدول الزمني' } },
+  { path: '/run/tasks?view=mine', title: { en: 'Tasks', ar: 'المهام' } },
+  { path: '/run/tasks?view=list', title: { en: 'Tasks', ar: 'المهام' } },
+  { path: '/run/tasks?view=board', title: { en: 'Tasks', ar: 'المهام' } },
+  { path: '/run/tasks?view=workload', title: { en: 'Tasks', ar: 'المهام' } },
+  { path: '/today', title: { en: 'Today', ar: 'اليوم' } },
+  { path: '/report/stages', title: { en: 'Stages', ar: 'المراحل' } },
+  { path: '/run/commitments', title: { en: 'Commitments', ar: 'الالتزامات' } },
+  { path: '/run/commitments?view=list', title: { en: 'Commitments', ar: 'الالتزامات' } },
+  { path: '/run/commitments?view=people', title: { en: 'Commitments', ar: 'الالتزامات' } },
+  { path: '/plan/contract?view=dates', title: { en: 'Contract', ar: 'العقد' } },
+  { path: '/plan/team', title: { en: 'Team and roles', ar: 'الفريق والأدوار' } },
+  { path: '/plan/documents', title: { en: 'Documents', ar: 'المستندات' } },
+  { path: '/plan/documents?view=outgoing', title: { en: 'Documents', ar: 'المستندات' } },
+  { path: '/plan/documents?view=sent', title: { en: 'Documents', ar: 'المستندات' } },
+  { path: '/plan/documents/review', title: { en: 'Review', ar: 'المراجعة' } },
+  { path: '/plan/documents/review?tab=issues', title: { en: 'Review', ar: 'المراجعة' } },
+  { path: '/plan/documents/review?tab=questions', title: { en: 'Review', ar: 'المراجعة' } },
+  { path: '/plan/plans', title: { en: 'Charter and plans', ar: 'الميثاق والخطط' } },
+  { path: '/plan/plans/charter', title: { en: 'Charter', ar: 'ميثاق المشروع' } },
+  { path: '/plan/plans/scope', title: { en: 'Scope statement', ar: 'بيان النطاق' } },
+  { path: '/plan/plans/responsibilities', title: { en: 'Responsibility matrix', ar: 'مصفوفة المسؤوليات' } },
+  { path: '/plan/plans/kickoff', title: { en: 'Kickoff drafts', ar: 'مسودات الانطلاق' } },
   { path: '/settings', title: { en: 'Settings', ar: 'الإعدادات' } },
   { path: '/settings/project', title: { en: 'Project settings', ar: 'إعدادات المشروع' } },
 ];
@@ -151,13 +154,13 @@ for (const locale of ['en', 'ar'] as const) {
       }
 
       test('a meeting brief', async ({ page }) => {
-        await signInAs(page, USERS.layla.email, `/overview/brief/${briefId}`);
+        await signInAs(page, USERS.layla.email, `/today/brief/${briefId}`);
         await expect(heading(page, locale === 'en' ? 'Meeting with Qamar Health Cluster' : 'اجتماع مع Qamar Health Cluster')).toBeVisible();
         await check(page);
       });
 
       test('a commitment in the task panel', async ({ page }) => {
-        await signInAs(page, USERS.layla.email, '/commitments?view=list');
+        await signInAs(page, USERS.layla.email, '/run/commitments?view=list');
         await page.getByRole('button', { name: new RegExp(UX) }).first().click();
         await expect(page.getByRole('dialog', { name: UX })).toBeVisible();
         await check(page);
@@ -167,8 +170,8 @@ for (const locale of ['en', 'ar'] as const) {
       // Arabic a Latin name is wrapped in direction marks.
       test('the palette’s results, the shortcuts sheet, a person’s sheet, a party’s page and the filter menu', async ({ page }) => {
         const en = locale === 'en';
-        await signInAs(page, USERS.layla.email, '/team');
-        await expect(heading(page, en ? 'Team' : 'الفريق')).toBeVisible();
+        await signInAs(page, USERS.layla.email, '/plan/team');
+        await expect(heading(page, en ? 'Team and roles' : 'الفريق والأدوار')).toBeVisible();
         await page.keyboard.press('Control+k');
         await page.getByRole('combobox').fill('design');
         await expect(page.getByRole('option').first()).toBeVisible();
@@ -198,11 +201,11 @@ for (const locale of ['en', 'ar'] as const) {
         await expect(heading(page, /Qamar Health Cluster/)).toBeVisible();
         await check(page);
 
-        await page.goto('/commitments?view=parties');
+        await page.goto('/run/commitments?view=parties');
         await expect(page.getByRole('region', { name: /Qamar Health Cluster/ })).toBeVisible();
         await check(page);
 
-        await page.goto('/tasks?view=list');
+        await page.goto('/run/tasks?view=list');
         await page.getByRole('group', { name: en ? 'Filters' : 'عوامل التصفية' }).getByRole('button', { name: en ? 'Person' : 'الشخص', exact: true }).click();
         const menu = page.getByRole('menu', { name: en ? 'Person' : 'الشخص' });
         await expect(menu).toBeVisible();
@@ -211,8 +214,8 @@ for (const locale of ['en', 'ar'] as const) {
       });
 
       test('the plan’s menus and a readiness item’s menu, open', async ({ page }) => {
-        await signInAs(page, USERS.layla.email, '/plan');
-        await expect(heading(page, locale === 'en' ? 'Project plan' : 'خطة المشروع')).toBeVisible();
+        await signInAs(page, USERS.layla.email, '/plan/schedule');
+        await expect(heading(page, locale === 'en' ? 'Schedule' : 'الجدول الزمني')).toBeVisible();
         for (const name of locale === 'en' ? ['Show', 'More'] : ['تصفية', 'المزيد']) {
           await page.getByRole('button', { name, exact: true }).click();
           // Measured once the popover has faded in, when it is a dialog.
@@ -222,7 +225,7 @@ for (const locale of ['en', 'ar'] as const) {
           await page.keyboard.press('Escape');
           await expect(page.getByRole('menu', { name })).toHaveCount(0);
         }
-        await page.goto('/stages');
+        await page.goto('/report/stages');
         const itemActions = locale === 'en' ? /^Actions for / : /^إجراءات البند: /;
         await page.getByRole('button', { name: itemActions }).first().click();
         await expect(page.getByRole('dialog', { name: itemActions })).toBeVisible();
@@ -232,11 +235,11 @@ for (const locale of ['en', 'ar'] as const) {
 
       test('the plan’s export sheet, and what an import found', async ({ page }) => {
         const en = locale === 'en';
-        await signInAs(page, USERS.layla.email, '/plan');
-        await expect(heading(page, en ? 'Project plan' : 'خطة المشروع')).toBeVisible();
+        await signInAs(page, USERS.layla.email, '/plan/schedule');
+        await expect(heading(page, en ? 'Schedule' : 'الجدول الزمني')).toBeVisible();
         await page.getByRole('button', { name: en ? 'More' : 'المزيد', exact: true }).click();
         await page.getByRole('menuitem', { name: en ? 'Export' : 'تصدير', exact: true }).click();
-        const exportSheet = page.getByRole('dialog', { name: en ? 'Export the project plan' : 'تصدير خطة المشروع' });
+        const exportSheet = page.getByRole('dialog', { name: en ? 'Export the Schedule' : 'تصدير الجدول الزمني' });
         await exportSheet.getByRole('radio', { name: en ? 'Choose dates' : 'تواريخ أختارها' }).click();
         await expect(exportSheet.getByRole('textbox').first()).toBeVisible();
         await check(page);
@@ -255,7 +258,7 @@ for (const locale of ['en', 'ar'] as const) {
 
       test('Deputy’s panel with its work, a second-opinion fix, and the sponsor’s overview', async ({ page }) => {
         const en = locale === 'en';
-        await signInAs(page, USERS.layla.email, '/plans/scope');
+        await signInAs(page, USERS.layla.email, '/plan/plans/scope');
         await expect(heading(page, en ? 'Scope statement' : 'بيان النطاق')).toBeVisible();
         await page.getByRole('button', { name: en ? /^Deputy/ : /^النائب/ }).click();
         const work = page.getByRole('list', { name: en ? 'Waiting for you from Deputy' : 'ما ينتظرك من النائب' });
@@ -271,7 +274,7 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
         await page.keyboard.press('Escape');
 
-        await signInAs(page, USERS.omar.email, '/overview');
+        await signInAs(page, USERS.omar.email, '/today');
         await expect(page.getByRole('list', { name: en ? 'Project status' : 'حالة المشروع' })).toBeVisible();
         const atRisk = page.getByRole('list', { name: en ? 'Commitments at risk' : 'التزامات في خطر' });
         await expect(atRisk).toBeVisible();
@@ -280,7 +283,7 @@ for (const locale of ['en', 'ar'] as const) {
       });
 
       test('a team member’s check-ins', async ({ page }) => {
-        await signInAs(page, USERS.yousef.email, '/tasks?view=mine');
+        await signInAs(page, USERS.yousef.email, '/run/tasks?view=mine');
         const panel = page.getByRole('region', { name: locale === 'en' ? 'How sure are you?' : 'ما مدى ثقتك؟' });
         await expect(panel).toBeVisible();
         await check(page);
@@ -292,7 +295,7 @@ for (const locale of ['en', 'ar'] as const) {
       });
 
       test('the document reader, at a cited passage and with a search', async ({ page }) => {
-        await signInAs(page, USERS.layla.email, `/documents/${DEMO.contract}?passage=${passageId}`);
+        await signInAs(page, USERS.layla.email, `/plan/documents/${DEMO.contract}?passage=${passageId}`);
         await expect(page.getByRole('heading', { level: 1, name: /Services agreement/ })).toBeVisible();
         await expect(page.locator(`#passage-${passageId}`)).toBeInViewport();
         await check(page);
@@ -318,9 +321,9 @@ for (const locale of ['en', 'ar'] as const) {
 
       const m = MESSAGES[locale];
       const rowAction = (action: string, label: string) => interpolate(m.common.rowAction, { action, label });
-      /** Opens a task's sheet from the Project plan, by the open button in its row. */
+      /** Opens a task's sheet from the Schedule, by the open button in its row. */
       const openTask = async (page: Page, task: string) => {
-        await signInAs(page, USERS.layla.email, '/plan');
+        await signInAs(page, USERS.layla.email, '/plan/schedule');
         await page.getByRole('button', { name: new RegExp(`: ${task}$`) }).first().click();
         const panel = page.getByRole('dialog', { name: task });
         await expect(panel.getByText(m.acceptance.title)).toBeVisible();
@@ -329,7 +332,7 @@ for (const locale of ['en', 'ar'] as const) {
       /** Opens a payment request as the project manager, once it is in the state the check needs. */
       const openSignatureRequest = async (page: Page, state: 'draft' | 'approved') => {
         await signInAs(page, USERS.layla.email, null);
-        await page.goto(`/documents/outgoing/${await signatureRequest(page.request, state)}`);
+        await page.goto(`/plan/documents/outgoing/${await signatureRequest(page.request, state)}`);
         await expect(page.getByRole('heading', { level: 2, name: m.outgoing.status })).toBeVisible();
       };
 
@@ -341,7 +344,7 @@ for (const locale of ['en', 'ar'] as const) {
       };
 
       test('the contract dates while two issues of the reading are open', async ({ page }) => {
-        await signInAs(page, USERS.layla.email, '/commitments?view=dates');
+        await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
         // The release shows both its dates, and the first report shows the notice of the two rhythms with a way to the issue.
         const release = page
           .getByRole('region', { name: m.dates.groups.later, exact: true })
@@ -357,7 +360,7 @@ for (const locale of ['en', 'ar'] as const) {
       });
 
       test('the contract dates with a rule open', async ({ page }) => {
-        await signInAs(page, USERS.layla.email, '/commitments?view=dates');
+        await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
         await page.getByRole('button', { name: interpolate(m.dates.actionsFor, { label: REPORT }) }).first().click();
         await page.getByRole('menuitem', { name: m.dates.changeRule }).click();
         const sheet = page.getByRole('dialog', { name: interpolate(m.dates.rule.editTitle, { label: REPORT }) });
@@ -367,7 +370,7 @@ for (const locale of ['en', 'ar'] as const) {
       });
 
       test('a review rule, with the acceptance criteria to choose from when the client stays silent', async ({ page }) => {
-        await signInAs(page, USERS.layla.email, '/commitments?view=dates');
+        await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
         await page.getByRole('button', { name: interpolate(m.dates.actionsFor, { label: REVIEW_DUTY }) }).first().click();
         await page.getByRole('menuitem', { name: m.dates.changeRule }).click();
         const sheet = page.getByRole('dialog', { name: interpolate(m.dates.rule.editTitle, { label: REVIEW_DUTY }) });
@@ -377,7 +380,7 @@ for (const locale of ['en', 'ar'] as const) {
       });
 
       test('Needs a date, and a new rule counting from a plan task', async ({ page }) => {
-        await signInAs(page, USERS.layla.email, '/commitments?view=dates');
+        await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
         const needs = page.getByRole('region', { name: m.dates.groups.needs_a_date, exact: true });
         await expect(needs.getByRole('button', { name: rowAction(m.dates.setRule, TEST_DATA) })).toBeVisible();
         await check(page);
@@ -390,14 +393,14 @@ for (const locale of ['en', 'ar'] as const) {
       });
 
       test('keeping a fact off the calendar', async ({ page }) => {
-        await signInAs(page, USERS.layla.email, '/commitments?view=dates');
+        await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
         await page.getByRole('button', { name: rowAction(m.dates.keepOff, TEST_DATA) }).click();
         await expect(page.getByRole('dialog', { name: interpolate(m.dates.keepOffTitle, { label: TEST_DATA }) })).toBeVisible();
         await check(page);
       });
 
       test('stopping a rule', async ({ page }) => {
-        await signInAs(page, USERS.layla.email, '/commitments?view=dates');
+        await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
         await page.getByRole('button', { name: interpolate(m.dates.actionsFor, { label: REPORT }) }).first().click();
         await page.getByRole('menuitem', { name: m.dates.stopRule }).click();
         await expect(page.getByRole('dialog', { name: interpolate(m.dates.stopTitle, { label: REPORT }) })).toBeVisible();
@@ -405,7 +408,7 @@ for (const locale of ['en', 'ar'] as const) {
       });
 
       test('the contract dates with a mark open', async ({ page }) => {
-        await signInAs(page, USERS.layla.email, '/commitments?view=dates');
+        await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
         await page.getByRole('button', { name: interpolate(m.dates.actionsFor, { label: REPORT }) }).first().click();
         await page.getByRole('menuitem', { name: m.dates.markDone }).click();
         await expect(page.getByRole('dialog', { name: interpolate(m.dates.markTitle.done, { label: REPORT }) })).toBeVisible();
@@ -414,7 +417,7 @@ for (const locale of ['en', 'ar'] as const) {
 
       test('preparing the payment request for an event', async ({ page }) => {
         // Opened and checked, never prepared: Go-live has not happened, and the day it happened is the manager's to enter.
-        await signInAs(page, USERS.layla.email, '/commitments?view=dates');
+        await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
         await page.getByRole('button', { name: rowAction(m.dates.prepareRequest, GO_LIVE) }).click();
         // The milestone's name keeps its own direction inside the title, in both languages.
         await expect(page.getByRole('dialog', { name: interpolate(m.payment.prepareTitle, { label: isolate(GO_LIVE) }) })).toBeVisible();
@@ -422,7 +425,7 @@ for (const locale of ['en', 'ar'] as const) {
       });
 
       test('About the contract', async ({ page }) => {
-        await signInAs(page, USERS.layla.email, '/commitments?view=dates');
+        await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
         await page.getByRole('button', { name: m.dates.aboutContract, exact: true }).click();
         const about = page.getByRole('dialog', { name: m.contractSetup.title });
         await expect(about.getByRole('button', { name: m.contractSetup.change, exact: true })).toBeVisible();
@@ -434,14 +437,14 @@ for (const locale of ['en', 'ar'] as const) {
       });
 
       test('the clause picker', async ({ page }) => {
-        await signInAs(page, USERS.layla.email, '/commitments?view=dates');
+        await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
         await page.getByRole('button', { name: m.dates.fromClause }).click();
         await expect(page.getByRole('dialog', { name: m.dates.clause.title }).getByRole('listitem').first()).toBeVisible();
         await check(page);
       });
 
       test('a rule from a clause, with the sentence chosen', async ({ page }) => {
-        await signInAs(page, USERS.layla.email, '/commitments?view=dates');
+        await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
         await page.getByRole('button', { name: m.dates.fromClause }).click();
         const picker = page.getByRole('dialog', { name: m.dates.clause.title });
         await picker.getByRole('textbox', { name: m.dates.clause.filter }).fill('10.1');
@@ -453,7 +456,7 @@ for (const locale of ['en', 'ar'] as const) {
       });
 
       test('the Overview with the dates coming up', async ({ page }) => {
-        await signInAs(page, USERS.layla.email, '/overview');
+        await signInAs(page, USERS.layla.email, '/today');
         await showMore(page, { more: m.todayScreen.showMore, less: m.todayScreen.showLess });
         await expect(page.getByRole('list', { name: m.today.comingUpTitle }).getByRole('listitem').filter({ hasText: REPORT })).toBeVisible();
         await check(page);
@@ -522,44 +525,44 @@ for (const locale of ['en', 'ar'] as const) {
       });
 
       test('a payment request, sent', async ({ page }) => {
-        await signInAs(page, USERS.layla.email, `/documents/outgoing/${work.sent}`);
+        await signInAs(page, USERS.layla.email, `/plan/documents/outgoing/${work.sent}`);
         await expect(heading(page, DESIGN_ACCEPTED)).toBeVisible();
         await check(page);
       });
 
       test('a payment request shown in Arabic, with its English quotes', async ({ page }) => {
-        await signInAs(page, USERS.layla.email, `/documents/outgoing/${work.sent}`);
+        await signInAs(page, USERS.layla.email, `/plan/documents/outgoing/${work.sent}`);
         await page.getByRole('radio', { name: m.plans.arabic, exact: true }).click();
         await expect(page.locator('div[lang="ar"][dir="rtl"]').filter({ hasText: '960,000.00 SAR' }).first()).toBeVisible();
         await check(page);
       });
 
       test('the sent documents, empty, as a reader nothing was shared with', async ({ page }) => {
-        await signInAs(page, USERS.omar.email, '/documents?view=sent');
+        await signInAs(page, USERS.omar.email, '/plan/documents?view=sent');
         await expect(page.getByText(m.outgoing.emptySentTitle, { exact: true })).toBeVisible();
         await check(page);
       });
 
       test('the sent documents and a sent payment request, as a reader it was shared with', async ({ page }) => {
-        await signInAs(page, USERS.yousef.email, '/documents?view=sent');
+        await signInAs(page, USERS.yousef.email, '/plan/documents?view=sent');
         const sent = page.getByRole('list', { name: m.outgoing.views.sent });
         await expect(sent.getByRole('listitem').first()).toBeVisible();
         await check(page);
-        await page.goto(`/documents/outgoing/${work.sent}`);
+        await page.goto(`/plan/documents/outgoing/${work.sent}`);
         await expect(heading(page, DESIGN_ACCEPTED)).toBeVisible();
         await check(page);
       });
 
       test('what Deputy did', async ({ page }) => {
-        await signInAs(page, USERS.layla.email, '/overview');
-        await expect(heading(page, locale === 'en' ? 'Overview' : 'نظرة عامة')).toBeVisible();
+        await signInAs(page, USERS.layla.email, '/today');
+        await expect(heading(page, locale === 'en' ? 'Today' : 'اليوم')).toBeVisible();
         await page.keyboard.press('Control+j');
         await expect(page.getByRole('region', { name: m.deputyLog.title }).getByRole('listitem').first()).toBeVisible();
         await check(page);
       });
 
       test('a client representative’s commitments', async ({ page }) => {
-        await signInAs(page, USERS.salma.email, '/commitments');
+        await signInAs(page, USERS.salma.email, '/run/commitments');
         await expect(heading(page, locale === 'en' ? 'Commitments' : 'الالتزامات')).toBeVisible();
         await expect(page.getByRole('radiogroup').first()).toBeVisible();
         await check(page);
@@ -570,10 +573,10 @@ for (const locale of ['en', 'ar'] as const) {
       });
 
       test('a client representative’s overview and stages', async ({ page }) => {
-        await signInAs(page, USERS.salma.email, '/overview');
+        await signInAs(page, USERS.salma.email, '/today');
         await expect(page.getByRole('list', { name: locale === 'en' ? 'Between your side and the project team' : 'بين جانبكم وفريق المشروع' })).toBeVisible();
         await check(page);
-        await page.goto('/stages');
+        await page.goto('/report/stages');
         await expect(heading(page, locale === 'en' ? 'Stages' : 'المراحل')).toBeVisible();
         await check(page);
       });
@@ -582,7 +585,7 @@ for (const locale of ['en', 'ar'] as const) {
         const en = locale === 'en';
         const pagesInPlan = interpolate(m.nav.pagesIn, { space: m.nav.spaces.plan });
         await page.setViewportSize({ width: 1024, height: 768 });
-        await signInAs(page, USERS.layla.email, '/documents');
+        await signInAs(page, USERS.layla.email, '/plan/documents');
         await expect(page.getByRole('navigation', { name: m.nav.mainNavigation })).toBeVisible();
         await expect(page.getByRole('navigation', { name: pagesInPlan })).toBeVisible();
         await check(page);
@@ -591,7 +594,7 @@ for (const locale of ['en', 'ar'] as const) {
         await expect(page.getByRole('list', { name: pagesInPlan })).toBeVisible();
         await check(page);
         await page.setViewportSize({ width: 390, height: 844 });
-        await page.goto('/documents');
+        await page.goto('/plan/documents');
         await expect(heading(page, en ? 'Documents' : 'المستندات')).toBeVisible();
         await expect(page.getByRole('button', { name: m.documents.add, exact: true })).toBeVisible();
         await check(page);
@@ -601,7 +604,7 @@ for (const locale of ['en', 'ar'] as const) {
       test('Today and its ring’s list, the space homes, the filter sheet and the views menu on a phone', async ({ page }) => {
         const m = MESSAGES[locale];
         await page.setViewportSize({ width: 390, height: 844 });
-        await signInAs(page, USERS.layla.email, '/overview');
+        await signInAs(page, USERS.layla.email, '/today');
         await expect(heading(page, m.nav.spaces.today)).toBeVisible();
         await expect(page.getByTestId('today-sentence')).toBeVisible();
         await check(page);
@@ -613,11 +616,11 @@ for (const locale of ['en', 'ar'] as const) {
         await page.keyboard.press('Escape');
         await expect(list).toHaveCount(0);
         for (const home of ['plan', 'run'] as const) {
-          await page.goto(`/space/${home}`);
+          await page.goto(`/${home}`);
           await expect(heading(page, m.nav.spaces[home])).toBeVisible();
           await check(page);
         }
-        await page.goto('/commitments?view=list');
+        await page.goto('/run/commitments?view=list');
         await expect(heading(page, m.commitments.title)).toBeVisible();
         const banner = page.getByRole('banner');
         await banner.getByRole('button', { name: new RegExp(`^${m.find.filters.label}`) }).click();
@@ -635,8 +638,8 @@ for (const locale of ['en', 'ar'] as const) {
       test('the outline, quick add, a task, the calendar, the board and the workload on a phone, and the upright tablet', async ({ page }) => {
         const en = locale === 'en';
         await page.setViewportSize({ width: 390, height: 844 });
-        await signInAs(page, USERS.layla.email, '/plan');
-        await expect(heading(page, en ? 'Project plan' : 'خطة المشروع')).toBeVisible();
+        await signInAs(page, USERS.layla.email, '/plan/schedule');
+        await expect(heading(page, en ? 'Schedule' : 'الجدول الزمني')).toBeVisible();
         await check(page);
 
         await page.getByRole('button', { name: en ? 'Add task' : 'إضافة مهمة', exact: true }).first().click();
@@ -661,17 +664,17 @@ for (const locale of ['en', 'ar'] as const) {
         await expect(panel).toHaveCount(0);
 
         for (const view of ['board', 'workload']) {
-          await page.goto(`/tasks?view=${view}`);
+          await page.goto(`/run/tasks?view=${view}`);
           await expect(heading(page, en ? 'Tasks' : 'المهام')).toBeVisible();
           await check(page);
         }
 
         await page.setViewportSize({ width: 820, height: 1180 });
-        await page.goto('/plan');
+        await page.goto('/plan/schedule');
         await expect(page.getByRole('radiogroup', { name: en ? 'Show the plan as' : 'طريقة عرض الخطة' })).toBeVisible();
         await check(page);
-        await page.goto('/overview');
-        await expect(heading(page, en ? 'Overview' : 'نظرة عامة')).toBeVisible();
+        await page.goto('/today');
+        await expect(heading(page, en ? 'Today' : 'اليوم')).toBeVisible();
         await check(page);
       });
     });
@@ -688,7 +691,7 @@ for (const locale of ['en', 'ar'] as const) {
 
       test('a sent payment request, with Invoice received and Mark paid open', async ({ page }) => {
         await signInAs(page, USERS.layla.email, null);
-        await page.goto(`/documents/outgoing/${await signatureRequest(page.request, 'sent')}`);
+        await page.goto(`/plan/documents/outgoing/${await signatureRequest(page.request, 'sent')}`);
         await page.getByRole('button', { name: m.outgoing.invoiceReceived, exact: true }).click();
         const invoice = page.getByRole('dialog', { name: m.outgoing.invoiceTitle });
         await expect(invoice.getByRole('textbox', { name: m.outgoing.invoiceOn })).toBeVisible();

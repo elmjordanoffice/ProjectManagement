@@ -68,7 +68,7 @@ export default function OutgoingScreen() {
     trpc.outgoing.get.queryOptions({ projectId: project?.id ?? '', id: id ?? '', language: language ?? undefined }, { enabled: !!project && !!id, placeholderData: (prev) => prev }),
   );
   const manager = page.data?.view === 'manager';
-  const back = <PageBack label={t.m.outgoing.back} onPress={() => router.push(manager ? '/documents?view=outgoing' : '/documents?view=sent')} style={{ marginBottom: space[3] }} />;
+  const back = <PageBack label={t.m.outgoing.back} onPress={() => router.push(manager ? '/plan/documents?view=outgoing' : '/plan/documents?view=sent')} style={{ marginBottom: space[3] }} />;
   if (page.isPending) return <PageSkeleton rows={4} />;
   if (!page.data) {
     return (

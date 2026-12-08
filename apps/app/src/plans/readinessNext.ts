@@ -11,16 +11,16 @@ import { interpolate, type Messages } from '@almodeer/i18n';
 export function clearLink(m: Messages, item: ReadinessItem): { href: Href; label: string } | null {
   if (item.status !== 'missing') return null;
   const words = m.stagesPage.clear;
-  if (item.plan) return { href: `/plans/${item.plan}`, label: interpolate(words.plan, { plan: m.planKindsInSentence[item.plan] }) };
+  if (item.plan) return { href: `/plan/plans/${item.plan}`, label: interpolate(words.plan, { plan: m.planKindsInSentence[item.plan] }) };
   switch (item.reason) {
     case 'reading_not_done':
-      return { href: '/documents', label: words.documents };
+      return { href: '/plan/documents', label: words.documents };
     case 'facts_waiting':
-      return { href: '/documents/review', label: words.facts };
+      return { href: '/plan/documents/review', label: words.facts };
     case 'issues_open':
-      return { href: '/documents/review?tab=issues', label: words.issues };
+      return { href: '/plan/documents/review?tab=issues', label: words.issues };
     case 'sponsor_missing':
-      return { href: '/team', label: words.team };
+      return { href: '/plan/team', label: words.team };
     default:
       return null;
   }

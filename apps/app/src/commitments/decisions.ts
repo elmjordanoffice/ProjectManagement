@@ -103,14 +103,14 @@ export function decisionRows(
     if (row.count > 0) rows.push(row);
   };
   if (counts) {
-    add({ key: 'facts', kind: 'facts', count: counts.proposed, label: pluralise(locale, m.today.facts, counts.proposed), href: '/documents/review' });
-    add({ key: 'issues', kind: 'issues', count: counts.findingsOpen, label: pluralise(locale, m.today.issues, counts.findingsOpen), href: '/documents/review?tab=issues' });
-    add({ key: 'questions', kind: 'questions', count: counts.questionsOpen, label: pluralise(locale, m.today.questions, counts.questionsOpen), href: '/documents/review?tab=questions' });
+    add({ key: 'facts', kind: 'facts', count: counts.proposed, label: pluralise(locale, m.today.facts, counts.proposed), href: '/plan/documents/review' });
+    add({ key: 'issues', kind: 'issues', count: counts.findingsOpen, label: pluralise(locale, m.today.issues, counts.findingsOpen), href: '/plan/documents/review?tab=issues' });
+    add({ key: 'questions', kind: 'questions', count: counts.questionsOpen, label: pluralise(locale, m.today.questions, counts.questionsOpen), href: '/plan/documents/review?tab=questions' });
   }
   // One row per plan with open points, each opening that plan at its second opinion (UX-23).
   for (const p of drafts) {
     const open = p.review?.open ?? 0;
-    add({ key: `second-${p.kind}`, kind: 'secondOpinion', count: open, label: pluralise(locale, m.today.secondOpinionPlan, open, { plan: m.planKinds[p.kind] }), href: `/plans/${p.kind}?focus=second-opinion` });
+    add({ key: `second-${p.kind}`, kind: 'secondOpinion', count: open, label: pluralise(locale, m.today.secondOpinionPlan, open, { plan: m.planKinds[p.kind] }), href: `/plan/plans/${p.kind}?focus=second-opinion` });
   }
   add({
     key: 'review',
@@ -118,15 +118,15 @@ export function decisionRows(
     count: needReview.length,
     label: pluralise(locale, m.today.plansNeedReview, needReview.length),
     hint: joinList(locale, needReview.map((p) => m.planKinds[p.kind])),
-    href: '/plans',
+    href: '/plan/plans',
   });
-  add({ key: 'approve', kind: 'approve', count: toApprove, label: pluralise(locale, m.today.plansToApprove, toApprove), href: '/plans' });
+  add({ key: 'approve', kind: 'approve', count: toApprove, label: pluralise(locale, m.today.plansToApprove, toApprove), href: '/plan/plans' });
   // The contract's rows come after the plan set's and before the commitments' (docs/living-plans.md 3).
   if (contract) {
-    add({ key: 'dates', kind: 'dates', count: contract.datesToSet, label: pluralise(locale, m.today.datesToSet, contract.datesToSet), hint: m.today.datesToSetHint, href: '/commitments?view=dates' });
+    add({ key: 'dates', kind: 'dates', count: contract.datesToSet, label: pluralise(locale, m.today.datesToSet, contract.datesToSet), hint: m.today.datesToSetHint, href: '/plan/contract?view=dates' });
     // The project manager alone approves documents and answers for a silent review: a co-manager sees neither row.
     if (pm) {
-      add({ key: 'documents', kind: 'documents', count: contract.draftDocuments, label: pluralise(locale, m.today.documentsToApprove, contract.draftDocuments), href: '/documents?view=outgoing' });
+      add({ key: 'documents', kind: 'documents', count: contract.draftDocuments, label: pluralise(locale, m.today.documentsToApprove, contract.draftDocuments), href: '/plan/documents?view=outgoing' });
       add({
         key: 'unanswered',
         kind: 'unanswered',
@@ -137,7 +137,7 @@ export function decisionRows(
       });
     }
   }
-  add({ key: 'willMiss', kind: 'willMiss', count: willMiss, label: pluralise(locale, m.today.willMiss, willMiss), hint: m.today.willMissHint, href: '/commitments?view=list&filter=risk' });
+  add({ key: 'willMiss', kind: 'willMiss', count: willMiss, label: pluralise(locale, m.today.willMiss, willMiss), hint: m.today.willMissHint, href: '/run/commitments?view=list&filter=risk' });
   // Private to the project manager, and opened on the Overview itself, where the prompts are.
   if (pm) add({ key: 'people', kind: 'people', count: promptCount, label: pluralise(locale, m.today.people, promptCount), hint: m.peoplePrompts.private, opens: 'people' });
   return rows;

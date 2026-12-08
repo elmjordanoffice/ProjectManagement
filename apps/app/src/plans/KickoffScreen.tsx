@@ -292,7 +292,7 @@ export default function KickoffScreen() {
     }),
   );
 
-  const back = <PageBack label={t.m.plans.title} onPress={() => router.navigate('/plans')} style={{ marginBottom: space[2] }} />;
+  const back = <PageBack label={t.m.plans.title} onPress={() => router.navigate('/plan/plans')} style={{ marginBottom: space[2] }} />;
   const header = <PageHeader title={k.title} subtitle={k.intro} />;
 
   if (state.isPending) return <PageSkeleton rows={3} />;
@@ -386,7 +386,7 @@ export default function KickoffScreen() {
       {header}
       <View style={{ gap: space[3], marginBottom: space[5] }}>
         {!data.charterApproved ? (
-          <Notice tone="warning" action={<Button label={k.openCharter} size="small" onPress={() => router.push('/plans/charter')} />}>
+          <Notice tone="warning" action={<Button label={k.openCharter} size="small" onPress={() => router.push('/plan/plans/charter')} />}>
             {k.needsCharter}
           </Notice>
         ) : null}

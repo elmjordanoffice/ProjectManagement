@@ -101,7 +101,7 @@ export function useRefreshLiving(): () => Promise<unknown> {
 const preparing = oneAtATime<{ refreshed: number; composed: number }>();
 
 /**
- * Runs the step that prepares work each time a manager opens the Overview or Contract dates
+ * Runs the step that prepares work each time a manager opens Today or the contract's dates
  * (docs/living-plans.md 5): it follows the facts after a new reading and composes the payment
  * request for an acceptance the client gave in the app. It runs as the person who opened, so the
  * database checks it like any other request; a refusal changes nothing on screen.

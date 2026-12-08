@@ -2,7 +2,7 @@
 
 On 6 December 2026 the owner sent six additions to the brief, and engineering decided where each fits under the owner's delegation (`docs/prd.md` section 2.2, decisions E1 to E40). Phase 3 became five steps (`docs/prd.md` section 7). This note designs step 3b. It asks for:
 
-1. four spaces, Today, Plan, Run and Report, with Deputy as the centre button;
+1. four spaces, Today, Plan, Run and Report, with Deputy beside them;
 2. every register in section 4 of the additions, drafted for the project manager, checked for gaps and exported;
 3. the scope guard and change requests;
 4. the decision log, with options and consequences, the choice and its reason, and how it turned out;
@@ -40,7 +40,7 @@ Checked on the seeded Qamar patient portal. Today is pinned to Wednesday 10 Marc
    - Today shows Layla three things, the Next step, "Waiting for your decision" and "Commitments at risk", and the rest under "Show more", on desktop as on a phone.
 3. **Every page has one home** (section 3.4), apart from the pages that show the same records in two spaces (E18). Every old route redirects to its new home with its parameters (section 3.5), and a test opens each one.
 4. **No role is offered a page it cannot use**, on desktop, tablet or phone. A test signs in as each role and compares the sidebar, the rail, the tab bar, the sub-page rows, each space's home and the command palette with the table in section 3.6.
-5. **Phone.** The tab bar reads Today, Plan, Deputy, Run, Report for the project manager. Every sub-page is two taps from the tab bar: its tab, then its pill. Every register is then on screen, or one or two choices away on that sub-page: a view, then, for the issue, assumption and dependency logs, a filter. A test counts both for every sub-page and register (section 3.7).
+5. **Phone.** The tab bar reads Today, Plan, Run, Report for the project manager, with Deputy as a round button beside it at its trailing end. Every sub-page is two taps from the tab bar: its tab, then its row on the space's home (section 3.7). Every register is then on screen, or one or two choices away on that sub-page: a view, then, for the issue, assumption and dependency logs, a filter. A test counts both for every sub-page and register (section 3.7).
 6. **The ring on Today** fills as Layla handles their items. It is kept on Layla's device only, so no server response carries it (section 4).
 
 ### 1.2 Registers
@@ -136,11 +136,11 @@ The design asks for these changes to what is already built. They are made in thi
 | **Run** «التنفيذ» | How is the work going, and who needs me? | كيف يسير العمل، ومن يحتاج إليّ؟ | The work bar |
 | **Report** «التقارير» | What do I tell people, and what do they see? | ماذا أُبلغ الناس، وماذا يرون؟ | In this step, the lifecycle track, because Report's home is Stages. From step 3c, the visual `docs/reports-and-sponsor.md` section 4.2 sets for each role |
 
-**Deputy** «النائب» is not a space. It is the raised centre button of the phone's tab bar. On desktop and tablet it sits in the sidebar and the rail, below the spaces, and opens the Deputy panel. It is reached from every space (`docs/design-system.md` section 8).
+**Deputy** «النائب» is not a space. On a phone it is a round glass button beside the tab bar, at its trailing end (section 3.7). On desktop and tablet it sits in the sidebar and the rail, below the spaces, and opens the Deputy panel. It is reached from every space (`docs/design-system.md` section 8).
 
 **How a space opens.** Each space's home shows, in this order (`docs/design-system.md` sections 8.1 and 14.1):
 1. one sentence that answers its question (section 3.2);
-2. its visual (section 12);
+2. its visual (section 12). Where the visual carries the answer, the sentence is its title, so it is said once: Plan's timeline, for the roles that read the Schedule, and Run's work bar;
 3. at most three things, chosen by the rule below;
 4. "Show more" «عرض المزيد», which lists every sub-page with its own sentence, so the home reads as a summary of the whole space.
 
@@ -190,7 +190,7 @@ Each role reads a sentence built only from what it may read.
 How it is computed:
 - `{client}` is the party whose role is client. `{open}` and `{total}` count commitments (assigned tasks that are not summaries, `docs/commitments.md` section 1) whose `owed_to_party_id` is that party; open means not done.
 - `{key}`, `{due}` and `{planned}` are the key date built for UX-01 on the UX branch (`plan.keyDate`): the milestone whose deadline is the project's finish date, with that deadline and its planned finish. Only the roles that read the Schedule (the managers, team members and the sponsor) get it.
-- The sentence gives the two dates and stops there. How far apart they are, early or late, is the title of the timeline just below it (sections 6.9 and 12), so the sentence and the visual never repeat each other.
+- The sentence gives the two dates and stops there. How far apart they are, early or late, is the timeline's own answer (sections 6.9 and 12). On Plan's home the sentence is the timeline's title and that answer the muted line under it, so the sentence and the visual never repeat each other.
 - A client or vendor representative counts the commitments between their party and ours, through `app.my_party_commitments`. `{name}` and `{date}` are the open one due soonest. They read no Schedule, so their sentence has no key date.
 - Observers and people without a project role read neither commitments nor the Schedule. Their sentence uses the project's own contract date (`finishes_on`, the "Contract date" of the status strip) and the team list they can open. With no contract date, only the second part is said: "{people} people from {parties} parties are on the team." «يضم الفريق {people شخص} من {parties طرف}.»
 - On the demo, 8 commitments are owed to Qamar Health Cluster. Project kick-off is done, so 7 are open. Go-live is due 31 August 2027 and planned for 22 August 2027. Salma Rahman, the client's representative, reads the commitments between Qamar Health Cluster and Sarab Systems.
@@ -209,10 +209,10 @@ How it is computed:
 - **Started:** done, or planned to start on or before today, or with progress above 0. Done commitments are in the count, because the work bar shows them, so the sentence says "that have started" rather than "under way".
 - **Stuck:** started, not done, and at risk for any reason in `docs/commitments.md` section 4 (overdue, will miss, lands late, at risk, behind).
 - **Late and at risk.** A stuck commitment is late, in red, when it is overdue, will miss or lands late. It is at risk, in amber, when its owner said at risk, meaning it is held up, or when it is behind. These are the two attention colours of `docs/design-system.md` section 14.2. The work bar's title counts the late ones (section 12).
-- **For the sponsor,** only the dated reasons count: overdue, lands late and behind. A mark that comes from an owner's check-in (will miss, at risk) never reaches the sponsor, from this step (section 16), so the sponsor's stuck count can be lower than the managers'.
+- **For the sponsor,** only the dated reasons count: overdue, lands late and behind. A commitment behind only because work it waits for is late is called held up instead (`docs/commitments.md` section 4), and held up counts as behind for the sponsor when no owner's mark is among its reasons; beside one it is left out, since it may stand for that mark. A mark that comes from an owner's check-in (will miss, at risk) never reaches the sponsor, from this step (section 16), so the sponsor's stuck count can be lower than the managers'.
 - **Moving:** started, not done and not stuck.
 - **People waiting on you:** the owners of the commitments that wait on one of your own stuck commitments, each counted once, among the commitments the reader may read.
-- On the demo, at 10 March 2027, there are 28 commitments. 12 have started: 4 done, none moving, 8 stuck. Of the 8 stuck, 6 are late (5 overdue, 1 lands late) and 2 are at risk, both because they are behind (Build appointment booking and Build secure messaging). 16 start later. Layla owns Solution design accepted, which is overdue, and Tariq Habib, Sami Odeh and Yousef Karim wait on it. Layla reads «تعثّر 8 من أصل 12 التزامًا بدأ العمل عليها، وينتظرك 3 أشخاص.»
+- On the demo, at 10 March 2027, there are 28 commitments. 12 have started: 4 done, none moving, 8 stuck. Of the 8 stuck, 6 are late (5 overdue, 1 lands late) and 2 are at risk, both because they are behind, which the commitments name held up by the late design work (Build appointment booking and Build secure messaging). 16 start later. Layla owns Solution design accepted, which is overdue, and Tariq Habib, Sami Odeh and Yousef Karim wait on it. Layla reads «تعثّر 8 من أصل 12 التزامًا بدأ العمل عليها، وينتظرك 3 أشخاص.»
 - **The sponsor's count on the demo** is computed from the seed by the same rule, with dated reasons only, and it matches the managers': 8 stuck, 6 late and 2 at risk. The seed has one check-in that marks a commitment at risk, Dana Yassin's on UX design and clickable prototype (4 March 2027), and that commitment is already overdue. Omar Saleh sees it as overdue only, and it still counts. Omar owns no commitment, so nobody waits on them, and Omar reads "8 of the 12 commitments that have started are stuck." «تعثّر 8 من أصل 12 التزامًا بدأ العمل عليها.»
 
 **Report.** Until step 3c, Report holds only Stages, and this is the sentence of the Stages page. Step 3c replaces it with the status sentence of the written rule (E9).
@@ -243,6 +243,8 @@ The sub-pages of each space, their views and their order are those of `docs/desi
 | Charter and plans | الميثاق والخطط | As now | `/plan/plans` |
 | Documents | المستندات | As now, with step 3a's Outgoing and Sent | `/plan/documents` |
 
+Contract is built first with step 3a's contract dates, which were a view of Commitments: its Dates view, with About the contract inside it, for the managers. What we committed to and Payments join it with the registers, and only then is Contract offered to the team member and the sponsor, whose view is What we committed to.
+
 **Where each register lives.** Every register of the additions is a sub-page or a view of Plan:
 
 | Register | Arabic | Sub-page → view |
@@ -269,7 +271,7 @@ A view is offered only when the person may read at least one of its entries, as 
 
 | Sub-page | Arabic | Views | Route |
 |---|---|---|---|
-| Tasks | المهام | All tasks «كل المهام»; Board «اللوحة»; Workload «عبء العمل». "Mine" «مهامي» is a filter on All tasks and Board, and a team member's own tasks are their Today | `/run/tasks`; `?view=list`, `board` or `workload`, as now; `filter=mine` |
+| Tasks | المهام | All tasks «كل المهام»; Board «اللوحة»; Workload «عبء العمل». "Mine" «مهامي» is a filter on All tasks and Board, and a team member's own tasks are their Today. As built by the redesign, Mine is the first view, My tasks «مهامي», the person's own tasks as cards (`docs/redesign.md` section 3), so its address is `?view=mine` | `/run/tasks`; `?view=list`, `board`, `workload` or `mine`, as now |
 | Commitments | الالتزامات | Blocked chains «السلاسل المتعثّرة»; All «الكل»; Who waits on whom «من ينتظر من» | `/run/commitments`, with the views and filters of now |
 | Decisions | القرارات | Open «المفتوحة»; To look back on «للمراجعة» | `/run/decisions`; `?view=lookback`. A decision's page is `/run/decisions/[id]` |
 | Meetings | الاجتماعات | From step 3d, and not offered before then: Coming up «القادمة»; Being arranged «قيد الترتيب»; Past «السابقة»; from step 3e, Glossary «مسرد المصطلحات», for the managers (`docs/meetings-and-minutes.md` section 3). Offered to everyone who may propose a meeting, empty or not, because "Propose a meeting" is there; to an observer, who cannot propose, only once they are invited to one (section 3.6) | `/run/meetings` |
@@ -349,9 +351,9 @@ Old routes stay as redirects for one release. Each keeps its query parameters (`
 | `/overview` | `/today` |
 | `/overview/brief/[id]` | `/today/brief/[id]` |
 | `/plan` with a parameter (the status strip's `/plan?filter=late`) | `/plan/schedule` with the same parameters |
-| `/plan` with no parameter | **Changes meaning:** it is now Plan's home, not the Schedule. A bookmark to the old Project plan lands one tap from it, because the Schedule is the first pill of Plan's sub-page row. A test opens both forms |
+| `/plan` with no parameter | **Changes meaning:** it is now Plan's home, not the Schedule. A bookmark to the old Project plan lands one tap from it, because the Schedule is the first row of Plan's home. A test opens both forms |
 | `/tasks` | `/run/tasks` |
-| `/tasks?view=mine` | `/run/tasks?filter=mine` for the project manager and co-manager; `/today` for a team member, whose Today is "What matters now"; `/today` for anyone without Run → Tasks |
+| `/tasks?view=mine` | `/run/tasks?view=mine` for the project manager and co-manager, Run → Tasks' My tasks view as built (section 3.3); `/today` for a team member, whose Today is "What matters now"; `/today` for anyone without Run → Tasks |
 | `/tasks?view=list`, `board`, `workload` | `/run/tasks` with the same view |
 | `/commitments` (any view and filter) | `/run/commitments` with the same view and filter |
 | `/commitments?view=dates` (3a) | `/plan/contract?view=dates` |
@@ -363,7 +365,7 @@ Old routes stay as redirects for one release. Each keeps its query parameters (`
 | `/team` | `/plan/team` |
 | `/stages` | `/report/stages` |
 
-The old 3b's `/decisions` was never built, so it needs no redirect.
+The redesign's phone homes, `/space/plan`, `/space/run` and `/space/report`, redirect to `/plan`, `/run` and `/report/stages`. The old 3b's `/decisions` was never built, so it needs no redirect. The table is `apps/app/src/shell/moved.ts`; `moved.test.ts` checks every row with each parameter, and a journey opens each old route in the browser.
 
 ### 3.6 By role
 
@@ -409,8 +411,7 @@ The layouts and widths are those of `docs/design-system.md` section 5. The sideb
 
 - **Desktop sidebar.** Below search, the four spaces. The space that holds the current page is open, listing its sub-pages. Selecting a space's name opens its home, and its chevron opens or closes the list without leaving the page. Deputy sits below the spaces and opens the Deputy panel.
 - **Tablet rail.** The four spaces with their captions, expanding over the content to the full sidebar. The current space's sub-pages sit in the sub-page row under the page header, so any page is two taps: its space, then its sub-page.
-- **Phone tab bar.** Today, Plan, Deputy (the raised centre button), Run, Report. Someone with no Run (the observer, and the roles without a project role) gets Today, Plan, Deputy, Report. From step 3d an observer gains Run, holding Meetings alone, from their first invitation (section 3.6), and the bar becomes Today, Plan, Deputy, Run, Report. On web and Android the tab appears at once. On iOS it appears the next time the tabs are built, when they sign in or open the project, because changing the tabs while they show rebuilds them (`docs/design-system.md` section 8.3); until then the invitation opens from Today. Deputy's place on iOS is open decision 1 in `docs/status.md` (`docs/design-system.md` section 8.3).
-- **Two taps, counted exactly.** A tap here is a press that opens another page: a tab, a sub-page pill, or a link that opens a page. A space's tab opens its home, and the sub-page row holds its sub-pages, so every sub-page is its tab and then one tap. A sub-page opens on top of its space's home with a back button.
+- **Phone tab bar.** Today, Plan, Run, Report, with Deputy as a round glass button of the bar's height beside it at the trailing end, mirrored to the leading end in Arabic, rather than in its centre: decided under the owner's delegation on 7 December 2026 so the phone keeps the system's tab bar (open decision 1 in `docs/status.md`; `docs/design-system.md` section 8.3). Someone with no Run (the observer, and the roles without a project role) gets Today, Plan, Report and the Deputy button. From step 3d an observer gains Run, holding Meetings alone, from their first invitation (section 3.6), and the bar becomes Today, Plan, Run, Report. On web and Android the tab appears at once. On iOS it appears the next time the tabs are built, when they sign in or open the project, because changing the tabs while they show rebuilds them (`docs/design-system.md` section 8.3); until then the invitation opens from Today. - **Two taps, counted exactly.** A tap here is a press that opens another page: a tab, a sub-page's row, or a link that opens a page. A space's tab opens its home, which lists its sub-pages as an inset grouped list after its answer (the redesign's drill-down list, `docs/redesign.md` section 4, which takes the place of the row of pills on a phone), so every sub-page is its tab and then one tap. A space without a home of its own opens its one page from the tab: Report, whose home is Stages until step 3c, and a client's or vendor's Run, which holds their Commitments alone. A sub-page opens on top of its space's home with a back button.
   - Choosing a view in the segmented control, or a filter chip, changes what the page shows without opening another page, so it is counted apart, as a choice. Every register is at most two choices from its sub-page, and both controls show on a 390-wide phone without scrolling: the risk register is the default view of Risks and issues (no choice), the RAID log is one choice, and the issue, assumption and dependency logs are two (the RAID log, then their chip).
   - Every view and filter has its own address, so a link, a search result or the command palette opens a register in one step.
   - The test in section 1.1 counts taps and choices for every sub-page and register, on each role's phone bar.
@@ -434,7 +435,7 @@ The layouts and widths are those of `docs/design-system.md` section 5. The sideb
 
 | Role | The three things | Under "Show more" |
 |---|---|---|
-| Project manager, co-manager | The Next step; "Waiting for your decision" (`Decisions`); "Commitments at risk" (`AtRisk`) | "Your commitments" (`YourCommitments`, whose link now opens `/run/tasks?filter=mine`); "Coming up" (step 3a); "Risks and issues" (`RisksCard`); from step 3d, the next meeting; the project at a glance; "Prepared for you" (`Briefs`, and `PeoplePrompts` under the lock) |
+| Project manager, co-manager | The Next step; "Waiting for your decision" (`Decisions`); "Commitments at risk" (`AtRisk`) | "Your commitments" (`YourCommitments`, whose link now opens `/run/tasks?view=mine`); "Coming up" (step 3a); "Risks and issues" (`RisksCard`); from step 3d, the next meeting; the project at a glance; "Prepared for you" (`Briefs`, and `PeoplePrompts` under the lock) |
 | Team member | Their next commitment, then the two of their commitments that most need a word, each with its check-in | Their later commitments; "For you" |
 | Sponsor | The Next step; "For you"; "Commitments at risk", each with its dated reasons only (section 16) | The project at a glance |
 | Client representative | The most urgent commitment their side owes, with its check-in; deliveries waiting for their answer; what lies between their side and the project team | The rest of their side's commitments |

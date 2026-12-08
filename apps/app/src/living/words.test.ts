@@ -114,11 +114,11 @@ describe('dates in words', () => {
 });
 
 describe('where a date comes from', () => {
-  it('names the clause, the Project plan or the person', () => {
+  it('names the clause, the Schedule or the person', () => {
     expect(sourceWords(en, { kind: 'clause', clause: '5.3' } as never)).toBe('Clause 5.3');
     expect(sourceWords(en, { kind: 'clause', clause: null } as never)).toBe('The contract');
-    expect(sourceWords(en, { kind: 'plan', taskName: 'Solution design accepted' } as never)).toBe('From the Project plan');
-    expect(sourceWords(ar, { kind: 'plan', taskName: 'Solution design accepted' } as never)).toBe('من خطة المشروع');
+    expect(sourceWords(en, { kind: 'plan', taskName: 'Solution design accepted' } as never)).toBe('From the Schedule');
+    expect(sourceWords(ar, { kind: 'plan', taskName: 'Solution design accepted' } as never)).toBe('من الجدول الزمني');
     expect(sourceWords(en, { kind: 'manager', personName: 'Layla Haddad' } as never)).toBe('Added by Layla Haddad');
   });
 

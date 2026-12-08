@@ -79,17 +79,6 @@ export interface ColorRoles {
   glassHover: string;
   glassSelected: string;
   glassSelectedEdge: string;
-  /**
-   * Plan bars on the timeline (UX-21): the part still to do and the part done, each at least 3:1
-   * against a card in both appearances, so a bar's length and state read as well as its label.
-   * Blue is the plan as it stands, red the critical path while it is shown, amber work behind.
-   */
-  bar: string;
-  barDone: string;
-  barCritical: string;
-  barCriticalDone: string;
-  barBehind: string;
-  barBehindDone: string;
 }
 
 export const light: ColorRoles = {
@@ -133,12 +122,6 @@ export const light: ColorRoles = {
   glassHover: 'rgba(29,29,31,0.05)',
   glassSelected: 'rgba(255,255,255,0.92)',
   glassSelectedEdge: 'rgba(29,29,31,0.08)',
-  bar: '#3D8AE6',
-  barDone: '#0058B0',
-  barCritical: '#E25A64',
-  barCriticalDone: '#A51E2A',
-  barBehind: '#B57E00',
-  barBehindDone: '#7A5200',
 };
 
 export const dark: ColorRoles = {
@@ -178,13 +161,6 @@ export const dark: ColorRoles = {
   glassHover: 'rgba(255,255,255,0.06)',
   glassSelected: 'rgba(255,255,255,0.11)',
   glassSelectedEdge: 'rgba(255,255,255,0.14)',
-  // In dark appearance the part done is the brighter one, so it still stands out from the part to do.
-  bar: '#3477CC',
-  barDone: '#7DB9FF',
-  barCritical: '#D92D3A',
-  barCriticalDone: '#FF8A84',
-  barBehind: '#9A6700',
-  barBehindDone: '#E8A100',
 };
 
 /** Overrides when the system asks for more contrast. */

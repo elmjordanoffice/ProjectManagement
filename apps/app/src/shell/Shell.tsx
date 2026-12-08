@@ -14,7 +14,8 @@ import { BarActionsContext, Canvas, OfflineBanner, PageTitleContext, Press, Text
 import { AboutSheet } from './About';
 import { CommandPalette } from './CommandPalette';
 import { DeputyPanel, DeputySheet } from './Deputy';
-import { LANDING, PAGES, SPACE_LOOK, sectionFor } from './nav';
+import { LANDING, PAGE_HREF, PAGES, SPACE_LOOK, sectionFor } from './nav';
+import { spaceHomeOf } from './navOrder';
 import { NAV_BAR_HEIGHT, NavBar } from './NavBar';
 import { ShellContext, type ShellControls } from './ShellContext';
 import { ShortcutsSheet } from './Shortcuts';
@@ -31,9 +32,9 @@ const PAGE_WIDTH = 1320;
  * meeting brief, and a contract. It starts at the column's edge, like every other page.
  */
 function readingWidth(pathname: string): number | null {
-  if (pathname.startsWith('/plans/')) return 1240;
-  if (pathname.startsWith('/overview/brief/')) return 960;
-  if (pathname.startsWith('/documents/') && pathname !== '/documents/review') return 1080;
+  if (pathname.startsWith(`${PAGE_HREF.plans}/`)) return 1240;
+  if (pathname.startsWith(`${PAGE_HREF.today}/brief/`)) return 960;
+  if (pathname.startsWith(`${PAGE_HREF.documents}/`) && pathname !== `${PAGE_HREF.documents}/review`) return 1080;
   return null;
 }
 
@@ -171,7 +172,16 @@ export function Shell({ children }: { children: ReactNode }) {
   const current = sectionFor(pathname);
   // The settings pages are not in the navigation; the person's own Settings belong to no project.
   const accountSettings = pathname === '/settings';
-  const sectionName = current ? PAGES[current].label(t.m) : accountSettings ? t.m.settings.title : pathname === '/settings/project' ? t.m.projectSettings.title : undefined;
+  const home = spaceHomeOf(pathname);
+  const sectionName = current
+    ? PAGES[current].label(t.m)
+    : home
+      ? SPACE_LOOK[home].label(t.m)
+      : accountSettings
+        ? t.m.settings.title
+        : pathname === '/settings/project'
+          ? t.m.projectSettings.title
+          : undefined;
   // A section's own page is titled by the section, as the navigation names it. A page inside a
   // section (a document, a brief, a plan) by its heading, once it has one.
   const inside = current !== null && pathname !== PAGES[current].href;
@@ -188,12 +198,12 @@ export function Shell({ children }: { children: ReactNode }) {
   // The page's side margin on desktop is the plan's too, so titles start at one place on a laptop (UX-61).
   const margin = phone ? space[4] : t.layout === 'tablet' ? space[6] : space[8];
   // The plan fills the window and scrolls inside its own grid and timeline.
-  const fullBleed = !phone && (pathname === '/plan' || pathname.startsWith('/plan/'));
+  const fullBleed = !phone && pathname === PAGE_HREF.schedule;
   // Every other page sits in one column; a page made for reading is narrower but starts at the same edge.
   const pageWidth = readingWidth(pathname) ?? PAGE_WIDTH;
   // On the full-width working pages, the plan and the workload, Deputy opens over the page instead of
   // pushing it aside, so the timeline and the weeks keep their width (UX-47).
-  const deputyOver = t.layout === 'desktop' && (fullBleed || (pathname.startsWith('/tasks') && search.view === 'workload'));
+  const deputyOver = t.layout === 'desktop' && (fullBleed || (pathname === PAGE_HREF.tasks && search.view === 'workload'));
   // Where the page's column starts, so the path line above the title starts there too.
   const [columnStart, setColumnStart] = useState<number>(margin);
   const inset = fullBleed ? (t.layout === 'tablet' ? space[4] : margin) : columnStart;

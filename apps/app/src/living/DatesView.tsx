@@ -1,5 +1,5 @@
 /**
- * Commitments → Contract dates (docs/living-plans.md 4.1): every date the contract sets, in its
+ * Plan → Contract → Dates (docs/living-plans.md 4.1; docs/spaces-and-registers.md 3.3): every date the contract sets, in its
  * groups, with where it comes from, who owes it and when its reminder starts. Dates are computed by
  * the server on every read; nothing here works one out. The manager and co-manager mark, set and
  * stop rules; keeping a fact off the calendar is the project manager's call.
@@ -254,7 +254,7 @@ function DateRow({ row, data, issueNotice, onOpen }: { row: CalendarRowView; dat
     items.push(<MenuItem key="undo" icon={ArrowCounterClockwiseIcon} label={t.m.dates.undo} onPress={close(() => unmark.mutate({ ruleId: target.rule.id, occursOn: target.on }))} />);
   }
   if (planTask) items.push(<MenuItem key="task" icon={ArrowRightIcon} label={t.m.dates.openTask} onPress={close(() => sheet.open(planTask))} />);
-  if (request) items.push(<MenuItem key="req" icon={ArrowRightIcon} label={t.m.dates.openRequest} onPress={close(() => router.push(`/documents/outgoing/${request}`))} />);
+  if (request) items.push(<MenuItem key="req" icon={ArrowRightIcon} label={t.m.dates.openRequest} onPress={close(() => router.push(`/plan/documents/outgoing/${request}`))} />);
   if (rule && version !== undefined) {
     items.push(<MenuItem key="change" icon={PencilSimpleIcon} label={t.m.dates.changeRule} onPress={close(() => onOpen({ kind: 'edit', rule, version, issueIds: row.issueIds }))} />);
     items.push(<MenuItem key="stop" icon={TrashIcon} destructive label={t.m.dates.stopRule} onPress={close(() => onOpen({ kind: 'stop', rule, version }))} />);
@@ -379,7 +379,7 @@ function Instalments({ data, onPrepare }: { data: DatesData; onPrepare: (fact: F
                       icon={ArrowRightIcon}
                       iconEnd
                       iconDirectional
-                      onPress={() => router.push(`/documents/outgoing/${r.id}`)}
+                      onPress={() => router.push(`/plan/documents/outgoing/${r.id}`)}
                     />
                   </View>
                 ))}

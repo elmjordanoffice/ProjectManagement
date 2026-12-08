@@ -68,12 +68,12 @@ function SpaceTab({ item, badges }: { item: SpaceItem; badges: Partial<Record<st
   const tint = current ? t.c.accentInk : t.c.inkMuted;
   return (
     <PressLink
-      href={item.phoneHref}
-      aria-current={currentness(place.pathname, item.phoneHref, current)}
+      href={item.href}
+      aria-current={currentness(place.pathname, item.href, current)}
       {...domProps({ 'aria-describedby': waits ? describedBy : undefined })}
       ring="inner"
       onPress={() => {
-        if (place.pathname === item.phoneHref) shell.scrollPage(0);
+        if (place.pathname === item.href) shell.scrollPage(0);
       }}
       style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, height: TAB_BAR_HEIGHT, borderRadius: radius.pill }}
     >

@@ -127,10 +127,10 @@ async function inEveryLook(browser: Browser, who: keyof typeof USERS, path: stri
   }
 }
 
-/** Opens a task's sheet from the Project plan. */
+/** Opens a task's sheet from the Schedule. */
 async function openTask(page: Page, name: string) {
-  await page.goto('/plan');
-  await expect(heading(page, 'Project plan')).toBeVisible();
+  await page.goto('/plan/schedule');
+  await expect(heading(page, 'Schedule')).toBeVisible();
   await page.getByRole('button', { name: `Open: ${name}`, exact: true }).click();
   const panel = page.getByRole('dialog', { name });
   await expect(panel.getByRole('radiogroup', { name: 'Status' })).toBeVisible();
@@ -144,7 +144,7 @@ async function openMilestone(page: Page, name: string) {
   return panel;
 }
 
-/** Opens a milestone's sheet from the Project plan in the language of the look. */
+/** Opens a milestone's sheet from the Schedule in the language of the look. */
 async function openMilestoneIn(page: Page, m: Messages, name: string) {
   await page.getByRole('button', { name: `${m.plan.open}: ${name}`, exact: true }).first().click();
   const panel = page.getByRole('dialog', { name });
@@ -237,12 +237,12 @@ const inWords = (iso: string) => formatDate('en', `${iso}T00:00:00Z`, 'full');
 
 test('J1: the project manager confirms About the contract and every date the contract sets', async ({ page }) => {
   test.setTimeout(240_000);
-  await signInAs(page, USERS.layla.email, '/overview');
+  await signInAs(page, USERS.layla.email, '/today');
   // With the reading reviewed and the plans approved, the contract's dates wait for a decision. The
   // next step still leads with Layla's overdue contract milestone (UX-10), so the way in is the row.
   await (await waitingForDecision(page, (list) => list.getByText(/^\d+ dates? to set$/))).click();
-  await expect(page).toHaveURL(/\/commitments\?view=dates/);
-  await expect(page.getByRole('radio', { name: 'Contract dates', checked: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/plan\/contract\?view=dates/);
+  await expect(heading(page, 'Contract')).toBeVisible();
 
   // About the contract: every candidate with its quote; nothing is chosen for the manager but the sole client.
   await expect(page.getByText('Confirm what the contract says about the client, the fee, VAT and the payment period')).toBeVisible();
@@ -411,7 +411,7 @@ test('J1: the project manager confirms About the contract and every date the con
   await expect(release).toContainText('Reminder from Tuesday, 8 June 2027');
 
   // Overview lists what comes up next, worked out by the server, under "Show more".
-  await page.goto('/overview');
+  await page.goto('/today');
   await showMore(page);
   const coming = page.getByRole('list', { name: 'Coming up' });
   await expect(coming.getByRole('listitem').filter({ hasText: REPORT })).toContainText('Thursday, 11 March 2027');
@@ -419,14 +419,14 @@ test('J1: the project manager confirms About the contract and every date the con
 
 test('J1 in Arabic: the contract’s dates read right to left, under the same groups', async ({ page }) => {
   await presetLook(page, 'ar', 'light');
-  await signInAs(page, USERS.layla.email, '/commitments?view=dates');
+  await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
   await expect(heading(page, 'الالتزامات')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByRole('radio', { name: 'مواعيد العقد', checked: true })).toBeVisible();
   for (const group of ['المواعيد القادمة', 'لاحقًا', 'سابقًا', 'عند وقوعه', 'سارٍ دائمًا']) await expect(region(page, group)).toBeVisible();
   await expect(region(page, 'يحتاج إلى موعد')).toHaveCount(0);
   await expect(region(page, 'المواعيد القادمة').getByRole('listitem').filter({ hasText: REPORT })).toContainText('الخميس، 11 مارس 2027');
-  await page.goto('/overview');
+  await page.goto('/today');
   await showMore(page, { more: 'عرض المزيد', less: 'عرض أقل' });
   await expect(page.getByRole('list', { name: 'المواعيد القادمة' }).getByRole('listitem').filter({ hasText: REPORT })).toContainText('الخميس، 11 مارس 2027');
   await backToEnglish(page);
@@ -440,7 +440,7 @@ test('a rule sheet opens at once and stays the same sheet when code’s proposal
     await held;
     await route.continue();
   });
-  await signInAs(page, USERS.layla.email, '/commitments?view=dates');
+  await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
   await page.getByRole('button', { name: `Actions for ${REPORT}` }).first().click();
   await page.getByRole('menuitem', { name: 'Change the rule' }).click();
   const sheet = page.getByRole('dialog', { name: `Change the rule for “${REPORT}”` });
@@ -478,14 +478,14 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   await expect(panel.getByRole('button', { name: 'Record it' })).toHaveCount(0);
 
   // The review window joins the contract's calendar, with its reminder.
-  await page.goto('/commitments?view=dates');
+  await page.goto('/plan/contract?view=dates');
   const review = region(page, 'When it happens').getByRole('listitem').filter({ hasText: `Review of ${M2}` });
   await expect(review).toContainText('Wednesday, 24 March 2027');
   await expect(review).toContainText('Reminder from Wednesday, 17 March 2027');
 
   // Until the project manager asks, the client sees nothing.
-  await switchTo(page, 'salma', '/overview');
-  await expect(heading(page, 'Overview')).toBeVisible();
+  await switchTo(page, 'salma', '/today');
+  await expect(heading(page, 'Today')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Waiting for your answer' })).toHaveCount(0);
   expect(await trpc<unknown[]>(page.request, 'acceptance.waiting', { projectId: DEMO.project }, 'query')).toEqual([]);
   await switchTo(page, 'layla', null);
@@ -502,7 +502,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   // checked for accessibility now, in each language and appearance. The project manager's block offers
   // an answer received outside Almodeer and the removal of a delivery recorded in error; each is left
   // with Cancel.
-  await inEveryLook(browser, 'layla', '/plan', async (look, m) => {
+  await inEveryLook(browser, 'layla', '/plan/schedule', async (look, m) => {
     const block = await openMilestoneIn(look, m, M2);
     await expect(block.getByText(interpolate(m.acceptance.shared, { party: CLIENT }))).toBeVisible();
     await expectAccessible(look);
@@ -522,7 +522,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
     await expect(block).toHaveAttribute('aria-modal', 'true');
   });
   // The client's list, the Accept sheet, and the List defects sheet saying what it needs; each sheet is left with Cancel.
-  await inEveryLook(browser, 'salma', '/overview', async (look, m) => {
+  await inEveryLook(browser, 'salma', '/today', async (look, m) => {
     const c = m.acceptance.client;
     const list = look.getByRole('region', { name: c.title });
     await expect(list.getByRole('listitem').filter({ hasText: M2 })).toBeVisible();
@@ -543,7 +543,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   });
 
   // The client representative accepts it, with today's date and their name.
-  await switchTo(page, 'salma', '/overview');
+  await switchTo(page, 'salma', '/today');
   const waiting = page.getByRole('region', { name: 'Waiting for your answer' });
   const item = waiting.getByRole('listitem').filter({ hasText: M2 });
   await expect(item).toContainText('Delivered on Wednesday, 10 March 2027');
@@ -559,11 +559,11 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
 
   // Opening the project composes the request once, and it waits for the project manager's approval.
   // The next step still leads with Layla's overdue milestone (UX-10), so the way in is the decision row.
-  await switchTo(page, 'layla', '/overview');
+  await switchTo(page, 'layla', '/today');
   await (await waitingForDecision(page, (list) => list.getByText('1 document to approve', { exact: true }))).click();
-  await expect(page).toHaveURL(/\/documents\?view=outgoing/);
+  await expect(page).toHaveURL(/\/plan\/documents\?view=outgoing/);
   await page.locator('#main').getByRole('listitem').filter({ hasText: M2 }).first().click();
-  await expect(page).toHaveURL(/\/documents\/outgoing\/[0-9a-f-]+$/);
+  await expect(page).toHaveURL(/\/plan\/documents\/outgoing\/[0-9a-f-]+$/);
   requestId = page.url().split('/').pop()!;
   await expect(heading(page, M2)).toBeVisible();
   // Code computed the amount from the confirmed fee and the share of clause 8.2, and quotes the clauses it rests on.
@@ -645,13 +645,13 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
 
   // The due date joins the contract's calendar, under Later in April, flagged, with a reminder counted
   // back from the Thursday before it.
-  await page.goto('/commitments?view=dates');
+  await page.goto('/plan/contract?view=dates');
   const payment = region(page, 'Later').getByRole('list', { name: 'April 2027' }).getByRole('listitem').filter({ hasText: `Payment for ${M2}` });
   await expect(payment).toContainText('Saturday, 24 April 2027 (a Saturday, not a working day)');
   await expect(payment).toContainText('Reminder from Thursday, 15 April 2027');
 
   // The client reads the sent request with its clause numbers, never the contract's words.
-  await switchTo(page, 'salma', '/documents?view=sent');
+  await switchTo(page, 'salma', '/plan/documents?view=sent');
   const list = page.getByRole('list', { name: 'Sent' });
   await expect(list.getByRole('listitem').filter({ hasText: M2 })).toContainText('Payment request 1');
   await list.getByRole('link', { name: new RegExp(M2) }).click();
@@ -661,7 +661,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   await expect(page.getByText(FEE_QUOTE)).toHaveCount(0);
 
   // The accepted milestone is still open in the plan, past its date and Layla's: the next step opens it (UX-10).
-  await switchTo(page, 'layla', '/overview');
+  await switchTo(page, 'layla', '/today');
   await expect(page.getByTestId('next-step')).toContainText(M2);
   await page.getByRole('button', { name: 'Open the task' }).click();
   await markTaskDone(page.getByRole('dialog', { name: M2 }));
@@ -670,10 +670,10 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
 });
 
 test('the project manager records the payment; the co-manager reads it', async ({ page }) => {
-  await signInAs(page, USERS.hana.email, `/documents/outgoing/${requestId}`);
+  await signInAs(page, USERS.hana.email, `/plan/documents/outgoing/${requestId}`);
   await expect(page.getByText('Due by Saturday, 24 April 2027').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Mark paid' })).toHaveCount(0);
-  await switchTo(page, 'layla', `/documents/outgoing/${requestId}`);
+  await switchTo(page, 'layla', `/plan/documents/outgoing/${requestId}`);
   await page.getByRole('button', { name: 'Mark paid' }).click();
   const paid = page.getByRole('dialog', { name: `Mark “${M2}” paid` });
   await paid.getByRole('textbox', { name: 'Paid on' }).fill('2027-03-10');
@@ -684,7 +684,7 @@ test('the project manager records the payment; the co-manager reads it', async (
 
 test('the payment request in the Arabic interface, and shown in Arabic', async ({ page }) => {
   await presetLook(page, 'ar', 'light');
-  await signInAs(page, USERS.layla.email, `/documents/outgoing/${requestId}`);
+  await signInAs(page, USERS.layla.email, `/plan/documents/outgoing/${requestId}`);
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByText('طلب دفعة رقم 1').first()).toBeVisible();
   const status = page.getByRole('list', { name: 'الحالة' });
@@ -704,7 +704,7 @@ test('the payment request in the Arabic interface, and shown in Arabic', async (
 });
 
 test('the project manager prepares a payment request for an event, with the day it happened', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/commitments?view=dates');
+  await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
   await page.getByRole('button', { name: 'Prepare the payment request: Signature' }).click();
   const sheet = page.getByRole('dialog', { name: `Prepare the payment request for ${isolate('Signature')}` });
   await expect(sheet.getByRole('button', { name: 'Prepare' })).toBeDisabled();
@@ -716,7 +716,7 @@ test('the project manager prepares a payment request for an event, with the day 
   await sheet.getByRole('button', { name: 'Prepare' }).click();
   await expect(page.getByText('The payment request is composed.')).toBeVisible();
   await page.getByRole('button', { name: 'Open the payment request: Signature' }).click();
-  await expect(page).toHaveURL(/\/documents\/outgoing\/[0-9a-f-]+$/);
+  await expect(page).toHaveURL(/\/plan\/documents\/outgoing\/[0-9a-f-]+$/);
   eventRequestId = page.url().split('/').pop()!;
   await expect(page.getByText('Payment request 2').first()).toBeVisible();
   await expect(page.getByText('SAR 480,000.00').first()).toBeVisible();
@@ -725,7 +725,7 @@ test('the project manager prepares a payment request for an event, with the day 
 
 test('J3: the co-manager changes a rule and edits a draft; approving and marking as sent are the project manager’s', async ({ page }) => {
   // The co-manager changes a rule: one more working day of notice before the steering committee's report.
-  await signInAs(page, USERS.hana.email, '/commitments?view=dates');
+  await signInAs(page, USERS.hana.email, '/plan/contract?view=dates');
   const march = region(page, 'Later').getByRole('list', { name: 'March 2027' });
   await march.getByRole('button', { name: `Actions for ${STEERING}` }).click();
   await page.getByRole('menuitem', { name: 'Change the rule' }).click();
@@ -738,7 +738,7 @@ test('J3: the co-manager changes a rule and edits a draft; approving and marking
   expect((await ruleOf(page, STEERING)).confirmedByName).toBe(USERS.layla.name);
 
   // A draft payment request: the co-manager edits it, and it stays a draft only the project manager approves.
-  await page.goto(`/documents/outgoing/${eventRequestId}`);
+  await page.goto(`/plan/documents/outgoing/${eventRequestId}`);
   const status = page.getByRole('list', { name: 'Status' });
   await expect(status).toContainText('Draft, not approved');
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
@@ -754,11 +754,11 @@ test('J3: the co-manager changes a rule and edits a draft; approving and marking
   expect(await trpcRefusal(page.request, 'outgoing.approve', { id: eventRequestId, version: row.version }, 'mutation')).toEqual(REFUSED);
 
   // Approved by the project manager, it is still not the co-manager's to mark as sent.
-  await switchTo(page, 'layla', `/documents/outgoing/${eventRequestId}`);
+  await switchTo(page, 'layla', `/plan/documents/outgoing/${eventRequestId}`);
   await page.getByRole('button', { name: 'Approve', exact: true }).click();
   await page.getByRole('dialog', { name: 'Approve “The agreement was signed.”' }).getByRole('button', { name: 'Approve', exact: true }).click();
   await expect(page.getByText('Approved.', { exact: true })).toBeVisible();
-  await switchTo(page, 'hana', `/documents/outgoing/${eventRequestId}`);
+  await switchTo(page, 'hana', `/plan/documents/outgoing/${eventRequestId}`);
   await expect(page.getByText('Approved on Wednesday, 10 March 2027').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Mark as sent', exact: true })).toHaveCount(0);
   row = (await outgoingList(page.request)).find((r) => r.id === eventRequestId)!;
@@ -792,7 +792,7 @@ test('J3: the co-manager records a delivery; asking the client and counting sile
 
   // The kick-off is the demo's only delivery whose review ended in silence, and this journey counts it
   // as accepted, so the project manager's prompt and form are checked for accessibility here first.
-  await inEveryLook(browser, 'layla', '/plan', async (look, m) => {
+  await inEveryLook(browser, 'layla', '/plan/schedule', async (look, m) => {
     const block = await openMilestoneIn(look, m, KICKOFF);
     await block.getByRole('button', { name: m.acceptance.recordDeemed, exact: true }).click();
     await expect(block.getByRole('textbox', { name: m.acceptance.deemedField })).toBeVisible();
@@ -814,7 +814,7 @@ test('J3: the co-manager records a delivery; asking the client and counting sile
 });
 
 test('J3: the co-manager stops a rule and confirms one in its place; keeping a fact off the calendar is the project manager’s', async ({ page }) => {
-  await signInAs(page, USERS.hana.email, '/commitments?view=dates');
+  await signInAs(page, USERS.hana.email, '/plan/contract?view=dates');
   await stopRule(page, HANDBOOK);
   // Its fact needs a date again; the co-manager can set one, not keep it off the calendar.
   const needs = region(page, 'Needs a date');
@@ -839,7 +839,7 @@ test('J3: the co-manager stops a rule and confirms one in its place; keeping a f
   expect([confirmed.confirmedByName, confirmed.confirmedOn]).toEqual([USERS.hana.name, '2027-03-10']);
 
   // The project manager settles it with the client: the warranty plan covers the handbook, so it stays off the calendar.
-  await switchTo(page, 'layla', '/commitments?view=dates');
+  await switchTo(page, 'layla', '/plan/contract?view=dates');
   await stopRule(page, HANDBOOK);
   await region(page, 'Needs a date').getByRole('button', { name: `Keep off the calendar: ${HANDBOOK}` }).click();
   const keepOff = page.getByRole('dialog', { name: `Keep “${HANDBOOK}” off the calendar` });
@@ -855,14 +855,17 @@ test('J3: the co-manager stops a rule and confirms one in its place; keeping a f
 
 test('J3: only the managers see the contract’s dates', async ({ page }) => {
   for (const who of ['yousef', 'omar'] as const) {
-    await switchTo(page, who, '/commitments?view=dates');
-    await expect(heading(page, 'Commitments')).toBeVisible();
-    // Asked for the contract's dates, the page falls back to its first segment, drawn without them.
-    await expect(page.getByRole('radio', { name: 'Holding others up', checked: true })).toBeVisible();
-    await expect(page.getByRole('radio', { name: 'Contract dates' })).toHaveCount(0);
+    // Asked for the contract's dates, by their address or by the old one, they open Plan's home, which offers no Contract.
+    for (const path of ['/plan/contract?view=dates', '/commitments?view=dates']) {
+      await switchTo(page, who, path);
+      await expect(heading(page, 'Plan')).toBeVisible();
+      await expect(page).toHaveURL(/\/plan$/);
+      await expect(page.getByRole('list', { name: 'Pages in Plan' }).getByRole('link', { name: 'Contract', exact: true })).toHaveCount(0);
+      await expect(heading(page, 'Contract')).toHaveCount(0);
+    }
     expect(await trpcRefusal(page.request, 'dates.view', { projectId: DEMO.project }, 'query'), who).toEqual(REFUSED);
     // Their Overview lists no contract dates coming up: the project's status has drawn (UX-12), and the list has not.
-    await page.goto('/overview');
+    await page.goto('/today');
     await expect(page.getByRole('list', { name: 'Project status' })).toBeVisible();
     await showMore(page);
     await expect(page.getByRole('heading', { name: 'Coming up' })).toHaveCount(0);
@@ -876,7 +879,7 @@ test('J3: only the managers see the contract’s dates', async ({ page }) => {
 });
 
 test('J3: a sent request reaches the client and those it was shared with, and no one else', async ({ page }) => {
-  await signInAs(page, USERS.salma.email, '/documents?view=sent');
+  await signInAs(page, USERS.salma.email, '/plan/documents?view=sent');
   await expect(page.getByRole('radio', { name: 'Outgoing' })).toHaveCount(0);
   const list = page.getByRole('list', { name: 'Sent' });
   await expect(list.getByRole('listitem').filter({ hasText: M2 })).toContainText('Payment request 1 · SAR 960,000.00 · Paid on Wednesday, 10 March 2027');
@@ -886,7 +889,7 @@ test('J3: a sent request reaches the client and those it was shared with, and no
   expect([403, 404]).toContain(await trpcStatus(page.request, 'outgoing.list', { projectId: DEMO.project, view: 'outgoing' }, 'query'));
 
   // Shared with the team when it was marked as sent: a team member reads its clause numbers, never the contract's words.
-  await switchTo(page, 'yousef', '/documents?view=sent');
+  await switchTo(page, 'yousef', '/plan/documents?view=sent');
   const shared = page.getByRole('list', { name: 'Sent' });
   await expect(shared.getByRole('listitem').filter({ hasText: M2 })).toBeVisible();
   await shared.getByRole('link', { name: new RegExp(M2) }).click();
@@ -897,7 +900,7 @@ test('J3: a sent request reaches the client and those it was shared with, and no
 
   // Not shared with the sponsor, and nothing of it for the vendor's representative.
   for (const who of ['omar', 'rami'] as const) {
-    await switchTo(page, who, '/documents?view=sent');
+    await switchTo(page, who, '/plan/documents?view=sent');
     await expect(page.getByText('Nothing sent to you yet')).toBeVisible();
     expect(await trpc<unknown[]>(page.request, 'outgoing.list', { projectId: DEMO.project, view: 'sent' }, 'query'), who).toEqual([]);
     expect(await trpcStatus(page.request, 'outgoing.get', { projectId: DEMO.project, id: requestId }, 'query'), who).toBe(404);

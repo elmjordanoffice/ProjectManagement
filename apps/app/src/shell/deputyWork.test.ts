@@ -26,7 +26,7 @@ describe('what the Deputy panel lists', () => {
       ['review-risks', 'working'],
     ]);
     expect(items[0]!.why).toBe('6 points in the second opinion are still open, and the scope statement can’t be approved until each has an answer.');
-    expect(items[0]!.action.target).toEqual({ href: '/plans/scope?focus=second-opinion' });
+    expect(items[0]!.action.target).toEqual({ href: '/plan/plans/scope?focus=second-opinion' });
   });
 
   it('shows plans only to those who manage them', () => {
@@ -36,7 +36,7 @@ describe('what the Deputy panel lists', () => {
   it('includes the next meeting whose topic Deputy chose or is choosing, and never one chosen by rule', () => {
     expect(deputyItems(en, 'en', { briefs: [brief({ topic: null })], taskName })).toEqual([]);
     const [ready] = deputyItems(en, 'en', { briefs: [brief({ id: 'old', past: true }), brief({})], taskName });
-    expect(ready).toMatchObject({ key: 'brief-b1', state: 'ready', title: 'Meeting with Qamar Health Cluster', action: { target: { href: '/overview/brief/b1' } } });
+    expect(ready).toMatchObject({ key: 'brief-b1', state: 'ready', title: 'Meeting with Qamar Health Cluster', action: { target: { href: '/today/brief/b1' } } });
     expect(deputyItems(en, 'en', { briefs: [brief({ topic: 'working' })], taskName })[0]!.state).toBe('working');
   });
 

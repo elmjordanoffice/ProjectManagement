@@ -156,8 +156,8 @@ describe('a part of the work bar opening the commitments list', () => {
       expect(stuck.length).toBe(counts.late + counts.atRisk);
     }
     expect(workState(commitments, starts, today).counts).toEqual({ done: 4, moving: 2, late: 7, atRisk: 3, later: 4 });
-    // The sponsor reads no owner's check-in (will miss, at risk), and held up is not one of the dated reasons.
-    expect(workState(commitments, starts, today, true).counts).toEqual({ done: 4, moving: 5, late: 6, atRisk: 1, later: 4 });
+    // The sponsor reads no owner's check-in (will miss, at risk); held up with no owner's mark beside it is behind, and dated.
+    expect(workState(commitments, starts, today, true).counts).toEqual({ done: 4, moving: 4, late: 6, atRisk: 2, later: 4 });
   });
 
   it('keeps no task that is not a commitment, and nothing that starts later', () => {

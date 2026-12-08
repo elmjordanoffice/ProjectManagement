@@ -46,25 +46,25 @@ describe('the Overview’s next step for the manager and co-manager', () => {
     const step = nextStep(en, 'en', { role: 'co_manager', today, commitments: data([internal, root], { chains: [{ steps: ['root', 'x'], downstream: 19 }] } as unknown as Partial<CommitmentsData>) });
     expect(step.rule).toBe('chain');
     expect(step.why).toBe('Write the solution design document is 24 days late. 19 commitments wait on it.');
-    expect(step.action?.target).toEqual({ href: '/commitments?view=chains' });
+    expect(step.action?.target).toEqual({ href: '/run/commitments?view=chains' });
   });
 
   it('then a meeting in the next two days, then a stage ready to move on, then the setup work', () => {
     const briefs = [brief('later', '2027-03-20'), brief('soon', '2027-03-11')];
     const meeting = nextStep(en, 'en', { role: 'manager', today, commitments: data([]), briefs });
     expect(meeting.why).toBe('You meet Qamar Health Cluster tomorrow. The brief is ready.');
-    expect(meeting.action?.target).toEqual({ href: '/overview/brief/soon' });
+    expect(meeting.action?.target).toEqual({ href: '/today/brief/soon' });
 
     const stage = nextStep(en, 'en', { role: 'manager', today, commitments: data([]), briefs: [briefs[0]!], stageReady: { stage: 'initiating', next: 'planning' } });
     expect(stage.why).toBe('Everything for Starting up is ready. The project can move to Planning.');
     expect(stage.action?.label).toBe('Move to Planning');
 
-    const setup = nextStep(en, 'en', { role: 'manager', today, commitments: data([]), setup: { title: 'Answer the second opinion', why: 'Why', href: '/plans' } });
+    const setup = nextStep(en, 'en', { role: 'manager', today, commitments: data([]), setup: { title: 'Answer the second opinion', why: 'Why', href: '/plan/plans' } });
     expect(setup.rule).toBe('setup');
   });
 
   it('offers the contract only until it has been opened, and otherwise says nothing needs them', () => {
-    expect(nextStep(en, 'en', { role: 'manager', today, commitments: data([]), contract: { id: 'c1', opened: false } }).action?.target).toEqual({ href: '/documents/c1' });
+    expect(nextStep(en, 'en', { role: 'manager', today, commitments: data([]), contract: { id: 'c1', opened: false } }).action?.target).toEqual({ href: '/plan/documents/c1' });
     const calm = nextStep(en, 'en', { role: 'manager', today, commitments: data([]), contract: { id: 'c1', opened: true } });
     expect(calm).toEqual({ rule: 'nothing', why: 'Nothing needs you today.', action: null });
   });
@@ -81,11 +81,11 @@ describe('the next step for the other roles', () => {
   it('shows the sponsor the key date against its deadline, or the commitment most at risk', () => {
     const late = nextStep(en, 'en', { role: 'sponsor', today, keyDate: { name: 'Go-live', deadline: '2027-06-30', planned: '2027-07-14', late: true } });
     expect(late.rule).toBe('keyDate');
-    expect(late.action?.target).toEqual({ href: '/plan' });
+    expect(late.action?.target).toEqual({ href: '/plan/schedule' });
     const risky = commitment('r', { name: 'Data migration', reasons: ['at_risk'], due: '2027-04-01' } as Partial<Commitment>);
     const atRisk = nextStep(en, 'en', { role: 'sponsor', today, keyDate: { name: 'Go-live', deadline: '2027-06-30', planned: '2027-06-20', late: false }, commitments: data([risky]) });
     expect(atRisk.rule).toBe('atRisk');
-    expect(atRisk.action?.target).toEqual({ href: '/commitments?view=list&filter=risk' });
+    expect(atRisk.action?.target).toEqual({ href: '/run/commitments?view=list&filter=risk' });
   });
 
   it('sends a client or vendor to what their side owes, and an observer to the contract once', () => {
@@ -113,7 +113,7 @@ describe('the setup step on the plan set', () => {
     const step = setupStep(en, 'en', { reading: reading as never, docs, plans });
     expect(step?.title).toBe('Review 6 points on the scope statement');
     expect(step?.why).toBe('Your plans have 7 review points in all. Answer these before the scope statement can be approved.');
-    expect(step?.href).toBe('/plans/scope?focus=second-opinion');
+    expect(step?.href).toBe('/plan/plans/scope?focus=second-opinion');
   });
 
   it('names the review points in Arabic with the word used on the plan page (UX-24)', () => {

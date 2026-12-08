@@ -48,7 +48,7 @@ export function Passage({ citation }: { citation: Citation }) {
       </Text>
       <View style={{ flexDirection: 'row' }}>
         <PressLink
-          href={`/documents/${citation.documentId}?passage=${citation.passageId}`}
+          href={`/plan/documents/${citation.documentId}?passage=${citation.passageId}`}
           aria-label={`${t.m.review.openInDocument}: ${where}, ${citation.documentTitle}`}
           style={{ minHeight: t.touch ? 44 : 32, justifyContent: 'center' }}
         >

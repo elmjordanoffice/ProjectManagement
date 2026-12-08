@@ -292,7 +292,7 @@ export default function PlanScreen() {
     return () => cancelAnimationFrame(frame);
   }, [params.focus, ready, t.prefs.reduceMotion]);
 
-  const back = <PageBack label={t.m.plans.title} onPress={() => router.navigate('/plans')} style={{ marginBottom: space[2] }} />;
+  const back = <PageBack label={t.m.plans.title} onPress={() => router.navigate('/plan/plans')} style={{ marginBottom: space[2] }} />;
 
   if (!kind) {
     return (
@@ -515,7 +515,7 @@ export default function PlanScreen() {
       {data.lateWork > 0 ? (
         <Notice
           tone="warning"
-          action={data.canManage ? <Button label={t.m.plans.openProjectPlan} size="small" onPress={() => router.push('/plan')} /> : undefined}
+          action={data.canManage ? <Button label={t.m.plans.openProjectPlan} size="small" onPress={() => router.push('/plan/schedule')} /> : undefined}
         >
           {`${t.m.plans.lateWarning} ${pluralise(t.locale, t.m.plans.lateDetail, data.lateWork)}`}
         </Notice>

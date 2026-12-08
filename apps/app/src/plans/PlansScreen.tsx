@@ -43,7 +43,7 @@ function PlanTile({ plan, manages, canApprove }: { plan: PlanItem; manages: bool
   // When it was approved is said below, with who approved it.
   const says = action.key !== 'approved' && action.key !== 'none';
   return (
-    <Tile href={`/plans/${plan.kind}`} padding={space[5]} style={{ flex: 1 }}>
+    <Tile href={`/plan/plans/${plan.kind}`} padding={space[5]} style={{ flex: 1 }}>
       <View style={{ flex: 1, gap: space[3] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
           <View style={{ flex: 1 }}>
@@ -100,7 +100,7 @@ function PlanTile({ plan, manages, canApprove }: { plan: PlanItem; manages: bool
 function KickoffTile({ charterApproved }: { charterApproved: boolean }) {
   const t = useTheme();
   return (
-    <Tile href="/plans/kickoff" padding={space[5]} style={{ flex: 1 }} tone="deputy">
+    <Tile href="/plan/plans/kickoff" padding={space[5]} style={{ flex: 1 }} tone="deputy">
       <View style={{ gap: space[3], flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
           <Icon icon={PresentationIcon} size={20} color={t.c.ink} />
@@ -186,7 +186,7 @@ export default function PlansScreen() {
           icon={ListChecksIcon}
           title={t.m.plans.noFactsTitle}
           body={t.m.plans.noFactsBody}
-          action={{ label: t.m.plans.reviewFacts, onPress: () => router.push('/documents/review') }}
+          action={{ label: t.m.plans.reviewFacts, onPress: () => router.push('/plan/documents/review') }}
         />
       </>
     );

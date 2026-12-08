@@ -52,15 +52,15 @@ type SetupStep = { title: string; why: string; href: Href };
 /** The project manager's step while the documents are added, read and reviewed; null once that work is done. */
 function readingStep(m: Messages, locale: Locale, r: ReadingState, docs: readonly { kind: string; status: string }[]): SetupStep | null {
   const o = m.overview;
-  if (!docs.some((d) => d.kind === 'contract' && d.status !== 'refused' && d.status !== 'failed')) return { title: o.addContract, why: o.addContractWhy, href: '/documents?add=1' };
+  if (!docs.some((d) => d.kind === 'contract' && d.status !== 'refused' && d.status !== 'failed')) return { title: o.addContract, why: o.addContractWhy, href: '/plan/documents?add=1' };
   const run = r.run;
-  if (run?.status === 'queued' || run?.status === 'running') return { title: o.seeReading, why: o.seeReadingWhy, href: '/documents' };
-  if (run?.status === 'failed') return { title: o.readingStopped, why: o.readingStoppedWhy, href: '/documents' };
-  if (!r.counts) return r.ai.available && r.documents.parsed > 0 && r.documents.pending === 0 ? { title: o.startReading, why: o.startReadingWhy, href: '/documents' } : null;
+  if (run?.status === 'queued' || run?.status === 'running') return { title: o.seeReading, why: o.seeReadingWhy, href: '/plan/documents' };
+  if (run?.status === 'failed') return { title: o.readingStopped, why: o.readingStoppedWhy, href: '/plan/documents' };
+  if (!r.counts) return r.ai.available && r.documents.parsed > 0 && r.documents.pending === 0 ? { title: o.startReading, why: o.startReadingWhy, href: '/plan/documents' } : null;
   const c = r.counts;
-  if (c.proposed > 0) return { title: o.reviewFacts, why: pluralise(locale, o.reviewFactsWhy, c.proposed), href: '/documents/review' };
-  if (c.findingsOpen > 0) return { title: o.reviewIssues, why: pluralise(locale, o.reviewIssuesWhy, c.findingsOpen), href: '/documents/review?tab=issues' };
-  if (c.questionsOpen > 0) return { title: o.answerQuestions, why: pluralise(locale, o.answerQuestionsWhy, c.questionsOpen), href: '/documents/review?tab=questions' };
+  if (c.proposed > 0) return { title: o.reviewFacts, why: pluralise(locale, o.reviewFactsWhy, c.proposed), href: '/plan/documents/review' };
+  if (c.findingsOpen > 0) return { title: o.reviewIssues, why: pluralise(locale, o.reviewIssuesWhy, c.findingsOpen), href: '/plan/documents/review?tab=issues' };
+  if (c.questionsOpen > 0) return { title: o.answerQuestions, why: pluralise(locale, o.answerQuestionsWhy, c.questionsOpen), href: '/plan/documents/review?tab=questions' };
   return null;
 }
 
@@ -72,8 +72,8 @@ function readingStep(m: Messages, locale: Locale, r: ReadingState, docs: readonl
 function plansStep(m: Messages, locale: Locale, list: PlanList): SetupStep | null {
   const o = m.overview;
   if (!list.visible || !list.canManage) return null;
-  if (list.plans.some((p) => isRunning(p.draftRun?.status))) return { title: o.draftingPlans, why: o.draftingPlansWhy, href: '/plans' };
-  if (list.factCount > 0 && list.plans.some((p) => !p.current)) return { title: o.draftPlans, why: o.draftPlansWhy, href: '/plans' };
+  if (list.plans.some((p) => isRunning(p.draftRun?.status))) return { title: o.draftingPlans, why: o.draftingPlansWhy, href: '/plan/plans' };
+  if (list.factCount > 0 && list.plans.some((p) => !p.current)) return { title: o.draftPlans, why: o.draftPlansWhy, href: '/plan/plans' };
   const drafts = list.plans.filter((p) => p.current?.status === 'draft');
   const total = drafts.reduce((n, p) => n + (p.review?.open ?? 0), 0);
   for (const p of drafts) {
@@ -81,12 +81,12 @@ function plansStep(m: Messages, locale: Locale, list: PlanList): SetupStep | nul
     const review = p.review;
     if (review && review.open > 0) {
       const why = review.open < total ? pluralise(locale, o.answerReviewOfWhy, review.open, { total, plan }) : pluralise(locale, o.answerReviewWhy, review.open, { plan });
-      return { title: pluralise(locale, o.answerReview, review.open, { plan }), why, href: `/plans/${p.kind}?focus=second-opinion` };
+      return { title: pluralise(locale, o.answerReview, review.open, { plan }), why, href: `/plan/plans/${p.kind}?focus=second-opinion` };
     }
   }
   for (const p of drafts) {
     const plan = m.planKindsInSentence[p.kind];
-    const href: Href = `/plans/${p.kind}`;
+    const href: Href = `/plan/plans/${p.kind}`;
     const review = p.review;
     if (isRunning(review?.status)) continue;
     if (!review || review.stale) return { title: o.askReview, why: interpolate(o.askReviewWhy, { plan }), href };
@@ -136,7 +136,7 @@ export function nextStep(m: Messages, locale: Locale, s: NextStepSources): NextS
   const o = m.overview;
   const data = s.commitments;
   const index = new Map((data?.commitments ?? []).map((c) => [c.taskId, c]));
-  const contract = s.contract && !s.contract.opened ? step('contract', o.readContractWhy, o.readContract, { href: `/documents/${s.contract.id}` }) : null;
+  const contract = s.contract && !s.contract.opened ? step('contract', o.readContractWhy, o.readContract, { href: `/plan/documents/${s.contract.id}` }) : null;
   const nothing: NextStep = { rule: 'nothing', why: o.nothingWhy, action: null };
 
   if (s.role === 'manager' || s.role === 'co_manager') {
@@ -149,7 +149,7 @@ export function nextStep(m: Messages, locale: Locale, s: NextStepSources): NextS
     const chain = data?.chains[0];
     const root = chain ? index.get(chain.steps[0]!) : undefined;
     if (chain && root) {
-      return step('chain', `${lateSentence(m, locale, root)} ${pluralise(locale, o.chainWaits, chain.downstream)}`, o.openChain, { href: '/commitments?view=chains' });
+      return step('chain', `${lateSentence(m, locale, root)} ${pluralise(locale, o.chainWaits, chain.downstream)}`, o.openChain, { href: '/run/commitments?view=chains' });
     }
 
     const soon = (s.briefs ?? []).filter((b) => !b.past && daysBetween(s.today, b.meetsOn) <= 2).sort((a, b) => a.meetsOn.localeCompare(b.meetsOn))[0];
@@ -157,12 +157,12 @@ export function nextStep(m: Messages, locale: Locale, s: NextStepSources): NextS
       const who = briefWho(locale, m, { title: soon.title, with: soon.with, partyName: soon.partyName });
       const ahead = daysBetween(s.today, soon.meetsOn);
       const why = ahead === 0 ? interpolate(o.briefToday, { who }) : ahead === 1 ? interpolate(o.briefTomorrow, { who }) : interpolate(o.briefOn, { who, date: day(locale, soon.meetsOn) });
-      return step('brief', why, o.openBrief, { href: `/overview/brief/${soon.id}` });
+      return step('brief', why, o.openBrief, { href: `/today/brief/${soon.id}` });
     }
 
     if (s.stageReady) {
       const words = { stage: m.stages[s.stageReady.stage], next: m.stages[s.stageReady.next] };
-      return step('stage', interpolate(o.stageReadyWhy, words), interpolate(o.moveStage, { stage: words.next }), { href: '/stages' });
+      return step('stage', interpolate(o.stageReadyWhy, words), interpolate(o.moveStage, { stage: words.next }), { href: '/report/stages' });
     }
 
     if (s.setup) return step('setup', s.setup.why, s.setup.title, { href: s.setup.href });
@@ -180,17 +180,17 @@ export function nextStep(m: Messages, locale: Locale, s: NextStepSources): NextS
 
   if (s.role === 'sponsor') {
     const key = s.keyDate;
-    if (key?.late) return step('keyDate', interpolate(o.keyLateWhy, { name: key.name, planned: day(locale, key.planned), due: day(locale, key.deadline) }), o.seePlan, { href: '/plan' });
+    if (key?.late) return step('keyDate', interpolate(o.keyLateWhy, { name: key.name, planned: day(locale, key.planned), due: day(locale, key.deadline) }), o.seePlan, { href: '/plan/schedule' });
     const top = (data?.commitments ?? []).filter(isAtRisk).sort(byRisk)[0];
     if (top) {
       const why = top.overdue ? lateSentence(m, locale, top) : interpolate(o.riskTopWhy, { name: top.name, date: day(locale, top.due) });
-      return step('atRisk', why, o.seeAtRisk, { href: '/commitments?view=list&filter=risk' });
+      return step('atRisk', why, o.seeAtRisk, { href: '/run/commitments?view=list&filter=risk' });
     }
     return contract ?? nothing;
   }
 
   if (s.role === 'client_rep' || s.role === 'vendor_rep') {
-    if (s.guestWhy) return step('guest', s.guestWhy, o.guestOpen, { href: '/commitments' });
+    if (s.guestWhy) return step('guest', s.guestWhy, o.guestOpen, { href: '/run/commitments' });
     return contract ?? nothing;
   }
 
