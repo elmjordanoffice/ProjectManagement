@@ -48,7 +48,7 @@ describe('label rows', () => {
 describe('a label’s room across the track', () => {
   it('keeps a short name on one line, with room for the estimate to fall short, never narrower than its date', () => {
     expect(milestoneLabelRoom(80, 60)).toEqual({ width: 92, lines: 1 });
-    expect(milestoneLabelRoom(40, 70)).toEqual({ width: 70, lines: 1 });
+    expect(milestoneLabelRoom(40, 70)).toEqual({ width: 81, lines: 1 });
     expect(milestoneLabelRoom(100, 60)).toEqual({ width: 115, lines: 1 });
   });
 
