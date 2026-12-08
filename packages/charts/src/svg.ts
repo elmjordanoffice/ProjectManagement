@@ -32,10 +32,14 @@ function colour(c: ColorRoles, role: Role): string {
   return { ink: c.ink, inkMuted: c.inkMuted, fill: c.fill, line: c.line, link: c.link, red: c.red, amber: c.amber }[role];
 }
 
-/** A label at (x, y), its baseline set from the top of its line; `anchor` is physical. */
-function text(x: number, y: number, words: string, opts: { size?: number; fill?: string; anchor?: 'start' | 'middle' | 'end'; weight?: number; dir: Dir }): string {
+/**
+ * A label at (x, y), its baseline set from the top of its line. `anchor` is physical: start is the
+ * label's left edge at x, end its right edge, as the layouts place marks in physical coordinates
+ * already mirrored for Arabic. The words themselves still run in their own direction.
+ */
+function text(x: number, y: number, words: string, opts: { size?: number; fill?: string; anchor?: 'start' | 'middle' | 'end'; weight?: number }): string {
   const size = opts.size ?? CAPTION;
-  return `<text x="${round(x)}" y="${round(y + size)}" font-size="${size}" font-weight="${opts.weight ?? 500}" fill="${opts.fill ?? light.inkMuted}" text-anchor="${opts.anchor ?? 'start'}" direction="${opts.dir}" unicode-bidi="plaintext">${esc(words)}</text>`;
+  return `<text x="${round(x)}" y="${round(y + size)}" font-size="${size}" font-weight="${opts.weight ?? 500}" fill="${opts.fill ?? light.inkMuted}" text-anchor="${opts.anchor ?? 'start'}" direction="ltr" unicode-bidi="plaintext">${esc(words)}</text>`;
 }
 
 function doc(width: number, height: number, body: string, title: string): SvgVisual {
@@ -66,7 +70,7 @@ export function riskMapSvg(o: {
   const layout = layoutRiskMap({ risks: o.risks, scale: o.scale, grid: 5, width: Math.min(o.width, axis + 5 * 72 + 8), cellMax: 72, axis, dir: o.dir });
   const top = LINE + MARK.labelGap;
   const parts: string[] = [];
-  parts.push(text(o.dir === 'rtl' ? layout.x + layout.width + axis : 0, 0, o.words.likelihood, { anchor: o.dir === 'rtl' ? 'end' : 'start', dir: o.dir }));
+  parts.push(text(o.dir === 'rtl' ? layout.x + layout.width + axis : 0, 0, o.words.likelihood, { anchor: o.dir === 'rtl' ? 'end' : 'start' }));
   for (const cell of layout.cells) {
     const y = top + cell.y;
     parts.push(`<rect x="${cell.x}" y="${y}" width="${cell.size}" height="${cell.size}" rx="${MARK.cellRadius}" fill="${c.fill}"/>`);
@@ -78,21 +82,21 @@ export function riskMapSvg(o: {
     if (cell.riskIds.length > 0) {
       const word = cell.attention ? o.words[cell.attention] : null;
       const cy = y + cell.size / 2 - (word ? LINE / 2 + 2 : FOOTNOTE / 2 + 2);
-      parts.push(text(cell.x + cell.size / 2, cy, String(cell.riskIds.length), { size: FOOTNOTE, weight: 600, fill: c.ink, anchor: 'middle', dir: 'ltr' }));
-      if (word && cell.wordFits) parts.push(text(cell.x + cell.size / 2, cy + LINE, word, { anchor: 'middle', dir: o.dir }));
+      parts.push(text(cell.x + cell.size / 2, cy, String(cell.riskIds.length), { size: FOOTNOTE, weight: 600, fill: c.ink, anchor: 'middle' }));
+      if (word && cell.wordFits) parts.push(text(cell.x + cell.size / 2, cy + LINE, word, { anchor: 'middle' }));
     }
   }
   for (let row = 0; row < layout.grid; row++) {
     const y = top + row * (layout.size + layout.gap) + layout.size / 2 - CAPTION / 2 - 2;
     const label = o.likelihoodSteps[layout.grid - 1 - row] ?? '';
-    parts.push(o.dir === 'rtl' ? text(layout.x + layout.width + MARK.labelLine, y, label, { anchor: 'start', dir: o.dir }) : text(layout.x - MARK.labelLine, y, label, { anchor: 'end', dir: o.dir }));
+    parts.push(o.dir === 'rtl' ? text(layout.x + layout.width + MARK.labelLine, y, label, { anchor: 'start' }) : text(layout.x - MARK.labelLine, y, label, { anchor: 'end' }));
   }
   const below = top + layout.height + MARK.labelGap;
   for (let col = 0; col < layout.grid; col++) {
     const cell = layout.cells.find((x) => x.impact === col + 1)!;
-    parts.push(text(cell.x + cell.size / 2, below, o.impactSteps[col] ?? '', { anchor: 'middle', dir: o.dir }));
+    parts.push(text(cell.x + cell.size / 2, below, o.impactSteps[col] ?? '', { anchor: 'middle' }));
   }
-  parts.push(text(layout.x + layout.width / 2, below + LINE + MARK.labelGap, o.words.impact, { anchor: 'middle', dir: o.dir }));
+  parts.push(text(layout.x + layout.width / 2, below + LINE + MARK.labelGap, o.words.impact, { anchor: 'middle' }));
   return doc(o.width, below + 2 * LINE + 2 * MARK.labelGap, parts.join(''), o.title);
 }
 
@@ -102,7 +106,7 @@ export function partsBarsSvg(o: { bars: readonly (BarInput & { label: string })[
   const layout = layoutPartsBars({ bars: o.bars, width: o.width, thickness: 16, label: LINE, dir: o.dir });
   const parts: string[] = [];
   layout.bars.forEach((bar, i) => {
-    parts.push(text(o.dir === 'rtl' ? o.width : 0, bar.y, o.bars[i]!.label, { size: FOOTNOTE, fill: c.ink, anchor: o.dir === 'rtl' ? 'end' : 'start', dir: o.dir }));
+    parts.push(text(o.dir === 'rtl' ? o.width : 0, bar.y, o.bars[i]!.label, { size: FOOTNOTE, fill: c.ink, anchor: o.dir === 'rtl' ? 'end' : 'start' }));
     const y = bar.y + layout.barOffset;
     if (bar.total === 0) {
       parts.push(`<rect x="0" y="${y}" width="${o.width}" height="${layout.thickness}" rx="${bar.outline.radius}" fill="${c.fill}"/>`);
@@ -134,11 +138,11 @@ export function dateDotsSvg(o: {
   parts.push(`<line x1="0" x2="${o.width}" y1="${layout.axisY}" y2="${layout.axisY}" stroke="${c.line}" stroke-width="${STROKE.baseline}"/>`);
   for (const t of layout.ticks) {
     parts.push(`<line x1="${t.x}" x2="${t.x}" y1="${layout.axisY - 3}" y2="${layout.axisY + 3}" stroke="${c.line}" stroke-width="${STROKE.grid}"/>`);
-    parts.push(text(t.x, layout.axisY + DOT / 2 + 4, o.month(t.day), { anchor: 'middle', dir: o.dir }));
+    parts.push(text(t.x, layout.axisY + DOT / 2 + 4, o.month(t.day), { anchor: 'middle' }));
   }
   if (layout.today !== null) {
     parts.push(`<line x1="${layout.today}" x2="${layout.today}" y1="${LINE}" y2="${layout.axisY + DOT}" stroke="${c.link}" stroke-width="${STROKE.today}"/>`);
-    parts.push(text(layout.today, 0, o.words.today, { anchor: 'middle', fill: c.link, dir: o.dir }));
+    parts.push(text(layout.today, 0, o.words.today, { anchor: 'middle', fill: c.link }));
   }
   for (const d of layout.dots) {
     const stroke = d.late ? c.red : c.ink;
@@ -158,12 +162,12 @@ export function lanesSvg(o: { lanes: readonly (LaneInput & { label: string })[];
   layout.lanes.forEach((lane, i) => {
     const y = top + lane.y;
     parts.push(`<line x1="${layout.plotX}" x2="${layout.plotX + layout.plotWidth}" y1="${y + row}" y2="${y + row}" stroke="${c.line}" stroke-width="${STROKE.grid}"/>`);
-    parts.push(text(o.dir === 'rtl' ? o.width : 0, y + row / 2 - FOOTNOTE / 2 - 2, o.lanes[i]!.label, { size: FOOTNOTE, fill: c.ink, anchor: o.dir === 'rtl' ? 'end' : 'start', dir: o.dir }));
+    parts.push(text(o.dir === 'rtl' ? o.width : 0, y + row / 2 - FOOTNOTE / 2 - 2, o.lanes[i]!.label, { size: FOOTNOTE, fill: c.ink, anchor: o.dir === 'rtl' ? 'end' : 'start' }));
     for (const m of lane.marks) parts.push(`<circle cx="${m.cx}" cy="${top + m.cy}" r="${DOT / 2}" fill="${c.ink}"/>`);
   });
-  for (const w of layout.weeks) parts.push(text(w.x, top + layout.height + MARK.labelGap, o.week(w.day), { anchor: 'middle', dir: o.dir }));
+  for (const w of layout.weeks) parts.push(text(w.x, top + layout.height + MARK.labelGap, o.week(w.day), { anchor: 'middle' }));
   parts.push(`<line x1="${layout.today}" x2="${layout.today}" y1="${LINE}" y2="${top + layout.height}" stroke="${c.link}" stroke-width="${STROKE.today}"/>`);
-  parts.push(text(layout.today, 0, o.words.today, { anchor: 'middle', fill: c.link, dir: o.dir }));
+  parts.push(text(layout.today, 0, o.words.today, { anchor: 'middle', fill: c.link }));
   return doc(o.width, top + layout.height + MARK.labelGap + LINE, parts.join(''), o.title);
 }
 
@@ -178,7 +182,8 @@ export function stakeholderMapSvg(o: {
   c?: ColorRoles;
 }): SvgVisual {
   const c = o.c ?? light;
-  const size = Math.min(400, o.width - LINE - 8);
+  // Small enough to sit on the first page under the register's header, as the tablet drawing would.
+  const size = Math.min(320, o.width - LINE - 8);
   const dot = 28;
   const layout = layoutStakeholderMap({ people: o.people, size, dot, dir: o.dir });
   const x0 = o.dir === 'rtl' ? 0 : LINE + 8;
@@ -188,21 +193,21 @@ export function stakeholderMapSvg(o: {
     parts.push(`<rect x="${x0 + q.x + 1}" y="${top + q.y + 1}" width="${q.width - 2}" height="${q.height - 2}" rx="${MARK.cellRadius}" fill="${c.fill}"/>`);
     const inner = 8;
     const atStart = o.dir === 'rtl' ? x0 + q.x + q.width - inner : x0 + q.x + inner;
-    parts.push(text(atStart, top + q.y + inner, o.quarters[q.key], { size: FOOTNOTE, fill: c.ink, anchor: 'start', dir: o.dir, weight: 600 }));
+    parts.push(text(atStart, top + q.y + inner, o.quarters[q.key], { size: FOOTNOTE, fill: c.ink, anchor: o.dir === 'rtl' ? 'end' : 'start', weight: 600 }));
   }
   parts.push(`<line x1="${x0 + layout.mid}" x2="${x0 + layout.mid}" y1="${top}" y2="${top + size}" stroke="${c.inkMuted}" stroke-width="${STROKE.reference}"/>`);
   parts.push(`<line x1="${x0}" x2="${x0 + size}" y1="${top + layout.mid}" y2="${top + layout.mid}" stroke="${c.inkMuted}" stroke-width="${STROKE.reference}"/>`);
   const initials = new Map(o.people.map((p) => [p.id, p.initials]));
   for (const p of layout.people) {
     parts.push(`<circle cx="${x0 + p.cx}" cy="${top + p.cy}" r="${dot / 2}" fill="${c.card}" stroke="${c.ink}" stroke-width="1.5"/>`);
-    parts.push(text(x0 + p.cx, top + p.cy - CAPTION / 2 - 2, initials.get(p.id) ?? '', { anchor: 'middle', fill: c.ink, weight: 600, dir: 'ltr' }));
+    parts.push(text(x0 + p.cx, top + p.cy - CAPTION / 2 - 2, initials.get(p.id) ?? '', { anchor: 'middle', fill: c.ink, weight: 600 }));
   }
   for (const m of layout.more) {
     parts.push(`<circle cx="${x0 + m.cx}" cy="${top + m.cy}" r="${dot / 2}" fill="${c.ink}"/>`);
-    parts.push(text(x0 + m.cx, top + m.cy - CAPTION / 2 - 2, `+${m.ids.length}`, { anchor: 'middle', fill: c.card, weight: 600, dir: 'ltr' }));
+    parts.push(text(x0 + m.cx, top + m.cy - CAPTION / 2 - 2, `+${m.ids.length}`, { anchor: 'middle', fill: c.card, weight: 600 }));
   }
-  parts.push(text(x0 + size / 2, 0, o.words.influence, { anchor: 'middle', dir: o.dir }));
-  parts.push(text(x0 + size / 2, top + size + MARK.labelGap, o.words.interest, { anchor: 'middle', dir: o.dir }));
+  parts.push(text(x0 + size / 2, 0, o.words.influence, { anchor: 'middle' }));
+  parts.push(text(x0 + size / 2, top + size + MARK.labelGap, o.words.interest, { anchor: 'middle' }));
   return doc(Math.max(o.width, size + LINE + 8), top + size + MARK.labelGap + LINE, parts.join(''), o.title);
 }
 
@@ -213,10 +218,14 @@ export function stepTracksSvg(o: { tracks: readonly (StepTrackInput & { label: s
   const layout = layoutStepTracks({ tracks: o.tracks, width: o.width, steps: o.steps.length, stacked: false, nameWidth, label: LINE, row: 36, dir: o.dir });
   const top = LINE + MARK.labelGap;
   const parts: string[] = [];
-  layout.columns.forEach((x, i) => parts.push(text(x, 0, o.steps[i] ?? '', { anchor: 'middle', dir: o.dir })));
+  // Each step's name centred over its column, and kept inside the drawing at either end.
+  layout.columns.forEach((x, i) => {
+    const half = estimateTextWidth(o.steps[i] ?? '', CAPTION) / 2;
+    parts.push(text(Math.min(Math.max(x, half), o.width - half), 0, o.steps[i] ?? '', { anchor: 'middle' }));
+  });
   layout.tracks.forEach((t, i) => {
     const y = top + t.y;
-    parts.push(text(o.dir === 'rtl' ? o.width : 0, y + layout.row / 2 - FOOTNOTE / 2 - 2, o.tracks[i]!.label, { size: FOOTNOTE, fill: c.ink, anchor: o.dir === 'rtl' ? 'end' : 'start', dir: o.dir }));
+    parts.push(text(o.dir === 'rtl' ? o.width : 0, y + layout.row / 2 - FOOTNOTE / 2 - 2, o.tracks[i]!.label, { size: FOOTNOTE, fill: c.ink, anchor: o.dir === 'rtl' ? 'end' : 'start' }));
     parts.push(`<rect x="${t.path.x}" y="${top + t.path.y - MARK.path / 2}" width="${t.path.width}" height="${MARK.path}" rx="${MARK.path / 2}" fill="${c.fill}"/>`);
     if (t.inked) parts.push(`<rect x="${t.inked.x}" y="${top + t.path.y - MARK.path / 2}" width="${t.inked.width}" height="${MARK.path}" rx="${MARK.path / 2}" fill="${c.ink}"/>`);
     for (const s of t.steps) {
@@ -248,7 +257,7 @@ export function benefitLinksSvg(o: {
     const words = label.length > maxChars ? `${label.slice(0, maxChars - 1)}…` : label;
     return (
       `<rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" rx="${MARK.boxRadius}" fill="${c.fill}"/>` +
-      text(o.dir === 'rtl' ? b.x + b.width - inner : b.x + inner, b.y + b.height / 2 - FOOTNOTE / 2 - 2, words, { size: FOOTNOTE, fill: c.ink, anchor: 'start', dir: o.dir })
+      text(o.dir === 'rtl' ? b.x + b.width - inner : b.x + inner, b.y + b.height / 2 - FOOTNOTE / 2 - 2, words, { size: FOOTNOTE, fill: c.ink, anchor: o.dir === 'rtl' ? 'end' : 'start' })
     );
   };
   const labels = new Map([...o.benefits.map((b) => [b.id, b.label] as const), ...o.deliverables.map((d) => [d.key, d.label] as const)]);

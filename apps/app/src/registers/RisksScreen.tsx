@@ -7,7 +7,7 @@
  * list with what needs attention first, the full table and the export one tap away, and, for the
  * managers, the drafts to confirm and the changes proposed. An entry opens as a sheet from `?entry=`.
  */
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { dateWindow, type Role } from '@almodeer/charts';
@@ -82,7 +82,7 @@ export default function RisksScreen() {
   const all = entries.data?.entries ?? [];
   const today = entries.data?.today ?? '';
   const kinds: readonly RaidKind[] = view === 'risks' ? ['risk'] : filter ? [FILTER_KIND[filter]] : RAID_KINDS;
-  const shown = useMemo(() => all.filter((e) => (kinds as readonly string[]).includes(e.kind)), [all, kinds]);
+  const shown = all.filter((e) => (kinds as readonly string[]).includes(e.kind));
 
   if (reach.isLoading) return <PageSkeleton rows={4} />;
   if (!view) return <Redirect href={'/plan' as Href} />;

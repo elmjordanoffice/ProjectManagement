@@ -137,7 +137,7 @@ function Fields({ detail, w, people }: { detail: EntryDetail; w: Words; people: 
 }
 
 /** The owner's one tap, and each kind's own statuses. */
-function StatusTaps({ detail, onDone }: { detail: EntryDetail; onDone: () => void }) {
+function StatusTaps({ detail }: { detail: EntryDetail }) {
   const t = useTheme();
   const w = { m: t.m, locale: t.locale };
   const trpc = useTRPC();
@@ -157,7 +157,6 @@ function StatusTaps({ detail, onDone }: { detail: EntryDetail; onDone: () => voi
         setPicking(false);
         setNote('');
         toast.success(input.reviewed && input.reviewOn ? interpolate(tap.reviewed, { date: formatDate(t.locale, input.reviewOn, 'long') }) : interpolate(tap.recorded, { status: statusWord(w, e.kind, input.status ?? e.status) }));
-        onDone();
       },
       onError: () => toast.error(t.m.registerPages.form.changedElsewhere),
     }),
@@ -286,7 +285,7 @@ export function EntrySheet({ entryId, onClose }: { entryId: string | null; onClo
               </View>
             </View>
           ) : null}
-          {e.state === 'confirmed' && e.canSetStatus ? <StatusTaps detail={d} onDone={() => undefined} /> : null}
+          {e.state === 'confirmed' && e.canSetStatus ? <StatusTaps detail={d} /> : null}
           <Section title={p.sheet.fields}>
             <Fields detail={d} w={w} people={people} />
           </Section>

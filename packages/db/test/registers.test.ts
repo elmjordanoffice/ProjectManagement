@@ -482,9 +482,9 @@ describe('the owner’s one tap: app.set_entry_status', () => {
   it('Happened and Closed set the status and the closing date; reopening clears it; a note is kept with it', async () => {
     await app.as(U.yousef.id, DEMO.org, async (q) => {
       let { version } = await read(q, FIXTURE.risk('hosting'));
-      [{ version }] = (await tap(q, FIXTURE.risk('hosting'), version as number, 'happened', null, null)) as { version: number }[];
+      [{ version }] = (await tap(q, FIXTURE.risk('hosting'), version as number, 'happened', null, null)) as [{ version: number }];
       expect(await read(q, FIXTURE.risk('hosting'))).toMatchObject({ status: 'happened', closed_on: TODAY });
-      [{ version }] = (await tap(q, FIXTURE.risk('hosting'), version as number, 'closed', null, null, 'Hosting approved in writing.')) as { version: number }[];
+      [{ version }] = (await tap(q, FIXTURE.risk('hosting'), version as number, 'closed', null, null, 'Hosting approved in writing.')) as [{ version: number }];
       expect(await read(q, FIXTURE.risk('hosting'))).toMatchObject({ status: 'closed', closed_on: TODAY, note: 'Hosting approved in writing.' });
       await tap(q, FIXTURE.risk('hosting'), version as number, 'open', null, null);
       expect(await read(q, FIXTURE.risk('hosting'))).toMatchObject({ status: 'open', closed_on: null, note: 'Hosting approved in writing.' });
@@ -718,7 +718,7 @@ describe('deleting a task and putting it back', () => {
       const before = await snapshot();
       expect(before).toEqual({ letters: 1, checks: 1, links: 1, line: planId('hosting'), decision: planId('hosting'), issue: rami });
       const version = Number((await q('select version from plan_task where id = $1', [planId('hosting')]))[0]!.version);
-      const [{ trash }] = (await q('select app.delete_tasks($1, $2) as trash', [DEMO.project, JSON.stringify([{ id: planId('hosting'), version }])])) as { trash: string }[];
+      const [{ trash }] = (await q('select app.delete_tasks($1, $2) as trash', [DEMO.project, JSON.stringify([{ id: planId('hosting'), version }])])) as [{ trash: string }];
       expect(await snapshot()).toEqual({ letters: 0, checks: 0, links: 0, line: null, decision: null, issue: null });
       await q('select * from app.restore_tasks($1)', [trash]);
       expect(await snapshot()).toEqual(before);
