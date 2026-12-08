@@ -419,7 +419,7 @@ export const moneyAr: typeof moneyEn = {
     settleField: 'ملاحظة الحل',
     settle: 'حسم المسألة',
     settled: 'حُسمت المسألة.',
-    slipQuestion: 'لن يُنجَز «{task}» في موعده. فما العمل؟',
+    slipQuestion: '«{task}» لن يُنجَز في موعده. فما العمل؟',
     slipTitle: 'الالتزام',
     slipSaid: 'ذكر {name} في {date} أنه لن يُنجَز في موعده.',
     slipWaiting: plural({

@@ -26,6 +26,7 @@ import { entryNeedsAttention, linksOf, logCounts, mapRisks, raidInOrder, raidPar
 import { useClauses, useEntries, useLinks, useProposals, useRegisterReach, type Entry } from './data';
 import { EntryForm } from './EntryForm';
 import { EntrySheet } from './EntrySheet';
+import { UndatedList } from './Undated';
 import { RegisterGaps } from './GapCheckList';
 import { ExportSheet, type RegisterExport } from './ExportSheet';
 import { FullTable, type FullColumn } from './FullTable';
@@ -166,16 +167,7 @@ export default function RisksScreen() {
       shown.length === 0 ? null : (
         <View style={{ gap: space[3] }}>
           {dots.length > 0 ? <DateLine marks={dots} today={today} title={sentence} summary={dots.map((d) => d.label).join('; ')} onOpen={open} /> : null}
-          {undated.length > 0 ? (
-            <View style={{ gap: space[1], alignItems: 'flex-start' }}>
-              <Text variant="footnote" weight="600">
-                {p.raid.undated}
-              </Text>
-              {undated.map((e) => (
-                <Button key={e.id} label={detailLine(t.locale, [e.label, e.title])} variant="quiet" size="small" onPress={() => open(e.id)} />
-              ))}
-            </View>
-          ) : null}
+          <UndatedList heading={p.raid.undated} items={undated.map((e) => ({ id: e.id, label: detailLine(t.locale, [e.label, e.title]) }))} onOpen={open} />
         </View>
       );
     listed = [...shown].sort((a, b) => Number(b.open) - Number(a.open) || Number(b.pastItsDate) - Number(a.pastItsDate) || (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999'));

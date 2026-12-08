@@ -15,8 +15,7 @@ import { communicationSentence, detailLine, formatDate, interpolate, nextMessage
 import { usePeople } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { space } from '@almodeer/tokens';
-import { Button, ErrorState, PageSkeleton, Text } from '../ui';
+import { Button, ErrorState, PageSkeleton } from '../ui';
 import { PlusIcon } from '../ui/icons';
 import { Lanes, StakeholderMap, type Lane, type MapPerson } from '../visuals';
 import { audienceOf, datedMessages, lessEngaged, messageLanes, stakeholderGroups, stakeholderName, unreachedParties } from './compute';
@@ -26,6 +25,7 @@ import { FullTable, type FullColumn } from './FullTable';
 import { MessageForm, MessageSheet } from './MessageSheet';
 import { AnswerCard, DraftsGroup, RegisterShell, RowsGroup } from './Page';
 import { RegisterGaps } from './GapCheckList';
+import { UndatedList } from './Undated';
 import { StakeholderForm, StakeholderSheet } from './StakeholderSheet';
 import { viewFrom, viewHref, viewsOffered } from './views';
 import { personWord } from './words';
@@ -164,16 +164,7 @@ function CommunicationView({ manages }: { manages: boolean }) {
     <>
       <AnswerCard sentence={title} note={known ? sentence : undefined} onTable={items.length ? () => setTable(true) : undefined} onExport={items.length ? () => setExporting(true) : undefined} testID="register-answer">
         {lanes.length > 0 && known ? <Lanes lanes={lanes} today={dates.data!.today ?? ''} title={title} summary={sentence} onMarkPress={open} /> : null}
-        {undated.length > 0 ? (
-          <View style={{ gap: space[1], alignItems: 'flex-start' }}>
-            <Text variant="footnote" weight="600">
-              {cp.noDate}
-            </Text>
-            {undated.map((i) => (
-              <Button key={i.id} label={detailLine(t.locale, [i.what, audienceOf(i) || cp.noAudience, i.frequency])} variant="quiet" size="small" onPress={() => open(i.id)} />
-            ))}
-          </View>
-        ) : null}
+        <UndatedList heading={cp.noDate} items={undated.map((i) => ({ id: i.id, label: detailLine(t.locale, [i.what, audienceOf(i) || cp.noAudience, i.frequency]) }))} onOpen={open} />
       </AnswerCard>
       <RowsGroup label={p.names.communication} rows={ordered.map(rowOf)} onOpen={open} />
       {manages ? <RegisterGaps register="communication" /> : null}
