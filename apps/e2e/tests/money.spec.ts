@@ -27,8 +27,14 @@ test.describe.configure({ mode: 'serial' });
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FINANCE = path.resolve(here, '../fixtures/finance-costs.xlsx');
-const SEED_SENTENCE = 'SAR 406,500.00 spent of SAR 3,600,000.00, for work worth SAR 374,400.00 by the budget.';
-const IMPORTED_SENTENCE = 'SAR 470,500.00 spent of SAR 3,600,000.00, for work worth SAR 374,400.00 by the budget.';
+/**
+ * The seed's lines and costs, and the work done once the solution design document is written: Design at
+ * 65% by the Schedule's duration-weighted roll-up (10 days at 100%, 15 at 100%, 15 at 50%, 10 at 0%), SAR
+ * 312,000.00, and Start-up's SAR 120,000.00. On the seed as it stands, with the document at 60%, the work
+ * is worth SAR 374,400.00 (docs/spaces-and-registers.md section 18.1).
+ */
+const BUDGET_SENTENCE = 'SAR 406,500.00 spent of SAR 3,600,000.00, for work worth SAR 432,000.00 by the budget.';
+const IMPORTED_SENTENCE = 'SAR 470,500.00 spent of SAR 3,600,000.00, for work worth SAR 432,000.00 by the budget.';
 /** The demo's three client requests, as the Deputy fixtures read them (fixtures/demo-decisions.ts). */
 const TRAINING = 'Please train 60 of our staff as trainers before go-live.';
 const PHARMACY = 'Connect the portal to our pharmacy stock system so patients can see if a medicine is available.';
@@ -52,6 +58,12 @@ test.beforeAll(async ({ browser }) => {
   // The reading, its facts, "About the contract" and the contract's rules, among them 10.1's ten working days to assess a request.
   await setUpContract(page.request);
   await confirmDates(page.request);
+  // The solution design document is written, as journey J2 marks it before the contract's delivery; on its own, this file marks it here.
+  type Task = { id: string; name: string; version: number; status: string };
+  const sdd = (await trpc<{ tasks: Task[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).tasks.find((t) => t.name === 'Write the solution design document')!;
+  if (sdd.status !== 'done') {
+    await trpc(page.request, 'plan.setProgressMany', { projectId: DEMO.project, tasks: [{ taskId: sdd.id, version: sdd.version, status: 'done', percent: 100 }] }, 'mutation');
+  }
   await ctx.close();
 });
 
@@ -68,14 +80,14 @@ const sentence = (page: Page) => page.getByTestId('budget-sentence');
 test('R5: the budget, a finance import left out where it matches no line, and its undo as one change', async ({ page }) => {
   await switchTo(page, 'layla', '/plan/budget');
   await expect(heading(page, 'Budget')).toBeVisible();
-  await expect(sentence(page)).toHaveText(SEED_SENTENCE);
+  await expect(sentence(page)).toHaveText(BUDGET_SENTENCE);
   await expect(page.getByText('No line is over its budget.')).toBeVisible();
   // The visual states its answer: the bars carry the sentence as their name.
-  await expect(page.getByRole('group', { name: `Budget against work done ${SEED_SENTENCE}`, exact: true })).toBeVisible();
+  await expect(page.getByRole('group', { name: `Budget against work done ${BUDGET_SENTENCE}`, exact: true })).toBeVisible();
 
   await switchTo(page, 'hana', '/today');
   await openFromSidebar(page, 'Plan', 'Budget');
-  await expect(sentence(page)).toHaveText(SEED_SENTENCE);
+  await expect(sentence(page)).toHaveText(BUDGET_SENTENCE);
   await page.getByRole('button', { name: 'Import costs', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Import costs from finance' });
   const chooser = page.waitForEvent('filechooser');
@@ -110,7 +122,7 @@ test('R5: the budget, a finance import left out where it matches no line, and it
   await expect(page.getByText('The import was undone.')).toBeVisible();
   await expect(page.getByText('Developer tools and licences')).toHaveCount(0);
   await page.getByRole('radiogroup', { name: 'Budget' }).getByRole('radio', { name: 'Lines', exact: true }).click();
-  await expect(sentence(page)).toHaveText(SEED_SENTENCE);
+  await expect(sentence(page)).toHaveText(BUDGET_SENTENCE);
 
   // Omar, the sponsor, is offered no Budget; Omar, Yousef and Salma are refused the lines and costs.
   await switchTo(page, 'omar', '/today');
