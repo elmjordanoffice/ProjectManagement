@@ -154,4 +154,19 @@ describe('the finance import', () => {
     expect(importAmount(0, 2)).toBeNull();
     expect(importAmount('ten', 2)).toBeNull();
   });
+
+  it('reads the amounts and dates of a sheet written in Arabic: Arabic-Indic digits, the Arabic separators and the riyal’s abbreviation', () => {
+    expect(importAmount('٦٤٬٠٠٠٫٠٠', 2)).toBe(6_400_000n);
+    expect(importAmount('٦٤٠٠٠', 2)).toBe(6_400_000n);
+    expect(importAmount('3,200.00 ر.س', 2)).toBe(320_000n);
+    expect(importAmount('ر.س ٣٬٢٠٠', 2)).toBe(320_000n);
+    expect(importAmount('٣٬٢٠٠٫٠٠ ريال', 2)).toBe(320_000n);
+    expect(importAmount('\u200f(٣٬٢٠٠٫٠٠)', 2)).toBe(-320_000n);
+    expect(importAmount('S.R. 1,500.50', 2)).toBe(150_050n);
+    expect(importAmount('٣٫٢٠٠٫٠٠', 2)).toBeNull();
+    expect(importDate('٠٧/٠٣/٢٠٢٧')).toBe('2027-03-07');
+    expect(importDate('\u200f٠٧/٠٣/٢٠٢٧')).toBe('2027-03-07');
+    expect(importDate('٢٠٢٧-٠٣-٠٧')).toBe('2027-03-07');
+    expect(importDate('٣١/٠٢/٢٠٢٧')).toBeNull();
+  });
 });

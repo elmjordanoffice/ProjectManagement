@@ -201,12 +201,29 @@ const text = (cell: ImportCell | undefined): string => {
   return String(cell).trim();
 };
 
+/**
+ * A cell's text with its numbers in Western form, as finance's sheets in Arabic write them otherwise:
+ * Arabic-Indic digits (as the database's app.fold reads them), the Arabic decimal and thousands marks,
+ * the minus sign, and no direction marks.
+ */
+const western = (s: string): string =>
+  s
+    .replace(/\p{Cf}/gu, '')
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/\u066B/g, '.')
+    .replace(/\u066C/g, ',')
+    .replace(/\u2212/g, '-');
+
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 
-/** A day from a cell: a date cell, an ISO date, "7 March 2027", or 07/03/2027 read day first, as finance in the region writes it. */
+/**
+ * A day from a cell: a date cell, an ISO date, "7 March 2027", or 07/03/2027 read day first, as finance
+ * in the region writes it, in Western or Arabic-Indic digits.
+ */
 export function importDate(cell: ImportCell | undefined): string | null {
   if (cell && typeof cell === 'object') return isIsoDate(cell.date) ? cell.date : null;
-  const s = text(cell);
+  const s = western(text(cell));
   if (isIsoDate(s)) return s;
   const pad = (n: number) => String(n).padStart(2, '0');
   const iso = (y: number, m: number, d: number) => {
@@ -224,8 +241,10 @@ export function importDate(cell: ImportCell | undefined): string | null {
 
 /**
  * An amount from a cell, in whole minor units: a number, or text with digits, group separators and
- * an optional currency word ("64,000.00", "SAR 3,200.00", "-1,500"). Null for anything else, for
- * zero, and for an amount the currency cannot hold exactly, which would have to be rounded.
+ * an optional currency word or abbreviation, its dots included ("64,000.00", "SAR 3,200.00",
+ * "3,200.00 ر.س", "-1,500"), in Western or Arabic-Indic digits with either script's separators
+ * ("٦٤٬٠٠٠٫٠٠"). Null for anything else, for zero, and for an amount the currency cannot hold
+ * exactly, which would have to be rounded.
  */
 export function importAmount(cell: ImportCell | undefined, digits: number): bigint | null {
   let raw: string;
@@ -234,8 +253,9 @@ export function importAmount(cell: ImportCell | undefined, digits: number): bigi
     raw = cell.toFixed(digits);
     if (Math.abs(Number(raw) - cell) > 1e-9 * Math.max(1, Math.abs(cell))) return null;
   } else if (typeof cell === 'string') {
-    raw = cell.replace(/[A-Za-z؀-ۿ\s]/g, '').replace(/,/g, '').replace(/[()]/g, '');
-    if (/^\(.*\)$/.test(cell.trim())) raw = `-${raw}`;
+    const written = western(cell).trim();
+    raw = written.replace(/\p{L}+(?:\.\p{L}+)*\.?/gu, '').replace(/[\s,()]/g, '');
+    if (/^\(.*\)$/.test(written)) raw = `-${raw}`;
   } else {
     return null;
   }
