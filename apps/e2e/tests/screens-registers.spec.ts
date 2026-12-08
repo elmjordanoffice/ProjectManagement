@@ -12,10 +12,13 @@ import { DEMO, USERS, confirmDates, confirmFacts, ensureReading, expectAccessibl
  * views that hold an entry it may read (S2, R11); on a phone every register is a tab, a pill and at
  * most two choices away; and the files open (R10).
  *
- * The registers are entered here as the project manager enters them by hand, each confirmed when
- * saved, so nothing is drafted and Deputy plays no part. The file runs after the contract's journeys
- * (the second "journeys" project), once the facts are confirmed and journey J1 has set the contract's
- * dates, and after the drafting journeys (registers.spec.ts), so it adds to what they leave.
+ * The file runs after the contract's journeys (the second "journeys" project), once the facts are
+ * confirmed and journey J1 has set the contract's dates, and after the drafting journeys
+ * (registers-drafting.spec.ts), so it starts from what they leave: the risks, assumptions, the
+ * hosting dependency, the stakeholders, the matrix and the communication plan as Deputy's
+ * hand-written answers drafted them and the managers confirmed them, the sponsor assumption
+ * verified and the Annex A assumption given a date. What is still missing or only a draft is entered
+ * here by hand, each confirmed when saved.
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -195,13 +198,17 @@ test('every register opens on its sentence and its visual, with its plain list, 
   await expect(heading(page, 'Risks and issues')).toBeVisible();
   const pages: [string, string, string | null][] = [
     ['/plan/risks', '3 risks need attention.', T.testing],
-    ['/plan/risks?view=raid', '6 entries need attention.', T.sponsor],
+    // The three risks, the three open assumptions Deputy drafted with no owner, two of them past their
+    // date, and the interface specification, needed by 25 January 2027 and still waiting.
+    ['/plan/risks?view=raid', '7 entries need attention.', T.interface],
     ['/plan/risks?view=raid&filter=issues', '1 open issue, not past its date.', T.booking],
-    ['/plan/risks?view=raid&filter=assumptions', '4 assumptions not yet verified, 2 past their date.', T.environments],
+    // The sponsor assumption was verified in journey R2.
+    ['/plan/risks?view=raid&filter=assumptions', '3 assumptions not yet verified, 2 past their date.', T.environments],
     ['/plan/risks?view=raid&filter=dependencies', '2 dependencies still waiting, 1 past their date.', T.interface],
     ['/plan/stakeholders', '1 person to manage closely: Salma Rahman.', 'Salma Rahman'],
     ['/plan/stakeholders?view=communication', 'Next: Send the Client a written progress report to Qamar Health Cluster on 11 March 2027.', T.report],
-    ['/plan/team?view=responsibilities', '3 deliverables need one person accountable.', null],
+    // Deputy's letters, confirmed with the risks in journey R1, give every deliverable one person accountable.
+    ['/plan/team?view=responsibilities', 'Every deliverable has one person accountable.', null],
     ['/plan/scope', '0 of 5 deliverables accepted; 5 have no acceptance criteria.', 'Production release'],
     ['/plan/scope?view=benefits', '2 benefits recorded, resting on 1 deliverable; measuring starts after go-live.', T.bookings],
     ['/plan/decisions', '1 lesson recorded; the latest on 10 March 2027.', T.lesson],
