@@ -20,7 +20,7 @@ describe('Recent in the command palette', () => {
       row('risk', { group: 'risks', target: { kind: 'href', href: '/plans/risks?focus=entry-1' } }),
       row('outside', { group: 'documents', target: { kind: 'href', href: 'https://example.com' } }),
       row('protocol', { group: 'documents', target: { kind: 'href', href: '//example.com' } }),
-      { ...row('old'), group: 'decisions' },
+      { ...row('old'), group: 'retired' },
       { id: 'broken', label: 'broken', group: 'tasks', target: { kind: 'run' } },
       null,
     ];

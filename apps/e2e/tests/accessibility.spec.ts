@@ -8,6 +8,8 @@ import {
   DEMO,
   DESIGN_ACCEPTED,
   USERS,
+  confirmFacts,
+  confirmRegisters,
   ensureReading,
   expectAccessible as check,
   heading,
@@ -18,6 +20,7 @@ import {
   showMore,
   signInAs,
   signatureRequest,
+  startRegisters,
   trpc,
 } from './helpers';
 
@@ -58,6 +61,8 @@ const SCREENS: { path: string; title: { en: string; ar: string } }[] = [
   { path: '/plans/charter', title: { en: 'Charter', ar: 'ميثاق المشروع' } },
   { path: '/plans/scope', title: { en: 'Scope statement', ar: 'بيان النطاق' } },
   { path: '/plans/responsibilities', title: { en: 'Responsibility matrix', ar: 'مصفوفة المسؤوليات' } },
+  { path: '/plans/risks', title: { en: 'Risk register', ar: 'سجل المخاطر' } },
+  { path: '/plans/stakeholders', title: { en: 'Stakeholder register', ar: 'سجل أصحاب المصلحة' } },
   { path: '/plans/kickoff', title: { en: 'Kickoff drafts', ar: 'مسودات الانطلاق' } },
   { path: '/settings', title: { en: 'Settings', ar: 'الإعدادات' } },
   { path: '/settings/project', title: { en: 'Project settings', ar: 'إعدادات المشروع' } },
@@ -106,6 +111,10 @@ test.beforeAll(async ({ browser }) => {
   if (scope.versions.length > 0 && !scope.versions.some((v) => v.status === 'draft')) {
     await trpc(page.request, 'plans.newVersion', { documentId: scope.documentId }, 'mutation');
   }
+  // The registers started, and the four plans drawn from them have confirmed rows (journey R1 does this in the journeys).
+  await confirmFacts(page.request);
+  await startRegisters(page.request);
+  await confirmRegisters(page.request, ['risks', 'stakeholders', 'matrix', 'communication']);
   await preparePlanSet(page.request, { approve: ['charter'], challenge: ['scope'] });
   await prepareKickoff(page.request);
   const { parties } = await trpc<{ parties: { id: string; kind: string }[] }>(page.request, 'commitments.list', { projectId: DEMO.project }, 'query');
@@ -149,6 +158,30 @@ for (const locale of ['en', 'ar'] as const) {
           await check(page);
         });
       }
+
+      // Step 3b's drafting and gap checks (docs/spaces-and-registers.md sections 7 and 8): Plan's home
+      // with the checks and the drafts waiting, the sheet that dismisses a check with its reason, and
+      // project memory's results in the palette.
+      test('Plan’s home with its gap checks and drafts, the dismiss sheet, and memory in the palette', async ({ page }) => {
+        const m = MESSAGES[locale];
+        await signInAs(page, USERS.layla.email, '/space/plan');
+        await expect(heading(page, m.nav.spaces.plan)).toBeVisible();
+        const things = page.getByTestId('plan-things');
+        await expect(things.getByRole('heading', { name: m.gapChecks.title })).toBeVisible();
+        await check(page);
+        const dismissing = [m.gapChecks.dismissFor, m.gapChecks.dismissAllFor].map((w) => w.replace('{line}', '')).join('|');
+        await things.getByRole('button', { name: new RegExp(`^(${dismissing})`) }).first().click();
+        const sheet = page.getByRole('dialog', { name: new RegExp(`^(${m.gapChecks.dismissTitle}|${m.gapChecks.dismissAllTitle})$`) });
+        await settled(sheet);
+        await check(page);
+        await page.keyboard.press('Escape');
+        await expect(sheet).toHaveCount(0);
+        await page.keyboard.press('Control+k');
+        await page.getByRole('combobox').fill('Annex');
+        await expect(page.getByRole('option', { name: /Scope disputes because Annex A is missing/ })).toBeVisible();
+        await settled(page.getByRole('listbox'));
+        await check(page);
+      });
 
       test('a meeting brief', async ({ page }) => {
         await signInAs(page, USERS.layla.email, `/overview/brief/${briefId}`);

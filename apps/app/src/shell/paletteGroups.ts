@@ -5,26 +5,35 @@
  *
  * A new kind of result is one more kind in the server's search (apps/server/src/routers/search.ts)
  * and one more entry in HIT_ROWS here: TypeScript asks for the entry, so the palette can never
- * receive a kind it cannot show. Project memory, in Phase 3b, joins this way.
+ * receive a kind it cannot show. Project memory (docs/spaces-and-registers.md section 11) joined
+ * this way: register entries, decisions, stakeholders, change requests, the reading's issues, task
+ * comments and documents sent, each a group of its own, five to a group with "Show more".
  */
 import { interpolate, type Locale, type Messages } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { IconComponent } from '../ui';
 import {
+  ArrowsClockwiseIcon,
   BuildingsIcon,
+  ChatCircleIcon,
   CheckSquareOffsetIcon,
   DiamondIcon,
+  EnvelopeSimpleIcon,
   FileTextIcon,
+  FlagIcon,
   HandshakeIcon,
+  ListChecksIcon,
   NotepadIcon,
+  QuestionIcon,
   ScrollIcon,
   ShieldWarningIcon,
   UserCircleIcon,
 } from '../ui/icons';
-import { day, names } from '../plan/format';
+import { day, isolate, names } from '../plan/format';
+import { ENTRY_PLACE, registerHref } from '../registers/registerHref';
 import type { Group, Target } from './paletteRecent';
 
-export { GROUPS, inGroupOrder, keptFrom, RECENT_MAX, remembered, type Group, type Kept, type Target } from './paletteRecent';
+export { fiveToAGroup, GROUPS, inGroupOrder, keptFrom, MEMORY_GROUPS, PER_GROUP, RECENT_MAX, remembered, type Group, type Kept, type Target } from './paletteRecent';
 
 export type SearchHit = AppRouterOutputs['search']['find']['hits'][number];
 export type HitKind = SearchHit['kind'];
@@ -45,6 +54,20 @@ export function groupLabel(m: Messages, group: Group): string {
       return m.nav.plans;
     case 'risks':
       return m.find.palette.risks;
+    case 'entries':
+      return m.memory.groups.entries;
+    case 'decisions':
+      return m.memory.groups.decisions;
+    case 'stakeholders':
+      return m.memory.groups.stakeholders;
+    case 'requests':
+      return m.memory.groups.requests;
+    case 'issues':
+      return m.memory.groups.issues;
+    case 'comments':
+      return m.memory.groups.comments;
+    case 'sent':
+      return m.memory.groups.sent;
     case 'briefs':
       return m.find.palette.briefs;
     case 'people':
@@ -71,7 +94,8 @@ export interface Row {
   icon: IconComponent;
   /** The language of the label, when it is the document's rather than the interface's. */
   lang?: 'en' | 'ar';
-  target: Target | { kind: 'run'; run: () => void };
+  /** `more` shows the rest of a group in place, without leaving the palette. */
+  target: Target | { kind: 'run'; run: () => void } | { kind: 'more'; group: Group };
 }
 
 /** The icon a kept row is shown with, by the group it came from. */
@@ -80,6 +104,13 @@ export const GROUP_ICONS: Partial<Record<Group, IconComponent>> = {
   commitments: HandshakeIcon,
   plans: ScrollIcon,
   risks: ShieldWarningIcon,
+  entries: ListChecksIcon,
+  decisions: FlagIcon,
+  stakeholders: UserCircleIcon,
+  requests: ArrowsClockwiseIcon,
+  issues: QuestionIcon,
+  comments: ChatCircleIcon,
+  sent: EnvelopeSimpleIcon,
   briefs: NotepadIcon,
   people: UserCircleIcon,
   parties: BuildingsIcon,
@@ -138,10 +169,66 @@ export const HIT_ROWS: { [K in HitKind]: HitRow<K> } = {
   risk: (h, { m }) => ({
     id: `risk-${h.id}`,
     group: 'risks',
-    label: h.risk,
-    detail: join(h.owner && interpolate(m.find.palette.watchedBy, { name: h.owner }), h.draft && m.find.palette.draftRegister),
+    label: h.label ? `${h.label} · ${h.risk}` : h.risk,
+    detail: join(h.owner && interpolate(m.find.palette.watchedBy, { name: h.owner }), h.draft && m.memory.draft),
     icon: ShieldWarningIcon,
-    target: { kind: 'href', href: `/plans/risks?focus=entry-${h.id}` },
+    target: { kind: 'href', href: registerHref('risks', h.id) },
+  }),
+  entry: (h, { m, locale }) => ({
+    id: `entry-${h.id}`,
+    group: 'entries',
+    label: h.label ? `${h.label} · ${h.title}` : h.title,
+    // Words quoted from the entry keep their own direction beside the interface's (UX-49).
+    detail: join(m.memory.entryKinds[h.entryKind], h.draft && m.memory.draft, h.snippet !== h.title && isolate(locale, h.snippet)),
+    icon: ListChecksIcon,
+    target: { kind: 'href', href: registerHref(ENTRY_PLACE[h.entryKind], h.id) },
+  }),
+  decision: (h, { m, locale }) => ({
+    id: `decision-${h.id}`,
+    group: 'decisions',
+    label: h.question,
+    detail: join(h.decided ? m.memory.decided : m.memory.toDecide, h.snippet && isolate(locale, h.snippet)),
+    icon: FlagIcon,
+    target: { kind: 'href', href: `/plan/decisions/${h.id}` },
+  }),
+  stakeholder: (h, { m, locale }) => ({
+    id: `stakeholder-${h.id}`,
+    group: 'stakeholders',
+    label: h.name,
+    detail: join(h.role && isolate(locale, h.role), isolate(locale, h.party), h.draft && m.memory.draft),
+    icon: UserCircleIcon,
+    target: { kind: 'href', href: registerHref('stakeholders', h.id) },
+  }),
+  request: (h) => ({
+    id: `request-${h.id}`,
+    group: 'requests',
+    label: `${h.label} · ${h.snippet}`,
+    icon: ArrowsClockwiseIcon,
+    target: { kind: 'href', href: `/plan/scope/changes/${h.id}` },
+  }),
+  issue: (h) => ({
+    id: `issue-${h.id}`,
+    group: 'issues',
+    label: h.title,
+    detail: h.snippet,
+    icon: QuestionIcon,
+    target: { kind: 'href', href: '/documents/review?tab=issues' },
+  }),
+  comment: (h, { m, locale }) => ({
+    id: `comment-${h.id}`,
+    group: 'comments',
+    label: h.snippet,
+    detail: interpolate(m.memory.commentOn, { task: h.task, date: h.on ? day(locale, h.on, 'short') : '' }),
+    icon: ChatCircleIcon,
+    target: { kind: 'task', id: h.taskId },
+  }),
+  document: (h, { m, locale }) => ({
+    id: `document-${h.id}`,
+    group: 'sent',
+    label: h.title,
+    detail: join(h.sent ? m.memory.sent : m.memory.notSent, h.snippet && isolate(locale, h.snippet)),
+    icon: EnvelopeSimpleIcon,
+    target: { kind: 'href', href: `/documents/outgoing/${h.id}` },
   }),
   passage: (h) => ({
     id: `passage-${h.id}`,
@@ -156,3 +243,4 @@ export const HIT_ROWS: { [K in HitKind]: HitRow<K> } = {
 export function hitRow(hit: SearchHit, w: HitWords): Row {
   return (HIT_ROWS[hit.kind] as HitRow<HitKind>)(hit as never, w);
 }
+

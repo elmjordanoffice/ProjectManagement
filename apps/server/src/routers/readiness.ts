@@ -20,6 +20,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
+import { projectToday } from '../commitments/load';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const keyInput = z.string().refine((k) => READINESS_KEYS.includes(k), 'unknown');
@@ -27,9 +28,11 @@ const keyInput = z.string().refine((k) => READINESS_KEYS.includes(k), 'unknown')
 export const readinessRouter = router({
   get: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
+      // The registers' dates are read on the project's day, which tests and development pin.
+      const today = await projectToday(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const row = (
         await tx.execute<{ evidence: ReadinessEvidence | null; conflicts: number | null; phase: Stage; version: number; manages: boolean; approves: boolean }>(
-          sql`select app.readiness_evidence(p.id) as evidence, app.open_date_conflicts(p.id) as conflicts, p.phase, p.version,
+          sql`select app.readiness_evidence(p.id, ${today}::date) as evidence, app.open_date_conflicts(p.id) as conflicts, p.phase, p.version,
                      app.manages_project(p.id) as manages, app.is_project_manager(p.id) as approves
               from project p where p.id = ${input.projectId}`,
         )

@@ -34,6 +34,9 @@ function hrefFor(subject: DeputyAction['subject']): Href | null {
       return '/plans/kickoff';
     case 'meeting_brief':
       return `/overview/brief/${subject.id}`;
+    // Drafting the registers is about the whole project: its drafts wait on Plan's home.
+    case 'project':
+      return '/space/plan';
     default:
       return null;
   }

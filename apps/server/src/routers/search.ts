@@ -1,35 +1,41 @@
 /**
- * The command palette's search (UX-17): tasks and milestones by name or row number, commitments by
- * who owes them or whom they are owed to, meeting briefs, risks in the risk register and contract
- * passages. Everything is read under the caller's row-level security, so nobody finds anything they
- * could not open: a team member finds no brief, a client finds only the commitments on their own
- * page, and an observer finds no task.
+ * The command palette's search (UX-17) and project memory (docs/spaces-and-registers.md section 11):
+ * tasks and milestones by name or row number, commitments by who owes them or whom they are owed to,
+ * meeting briefs, the risk register, contract passages, and through app.search_memory the other
+ * register entries, decisions, stakeholders, change requests, the reading's issues, task comments and
+ * documents sent. Everything is read under the caller's row-level security, so nobody finds anything
+ * they could not open: a team member finds no brief and only the entries they own or are named in, a
+ * client finds only the commitments on their own page, and an observer finds no task.
  *
- * Each kind of result has its own provider, run in the order the palette shows its groups. A later
- * kind (project memory, in Phase 3b) is one more provider in PROVIDERS and one more group in the
- * app's palette (apps/app/src/shell/paletteGroups.ts).
+ * Each kind of result has its own provider, run in the order the palette shows its groups, and each
+ * is one group in the app's palette (apps/app/src/shell/paletteGroups.ts).
  */
 import { sql, type Tx } from '@almodeer/db';
 import {
+  entryLabel,
   matchRank,
-  parsePlanContent,
   rowNumberIn,
+  snippetAround,
   textMatches,
   type Confidence,
   type MeetingWith,
+  type RegisterKind,
 } from '@almodeer/domain';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
 import { loadCommitments, projectToday, type CommitmentsData } from '../commitments/load';
 
-export const SEARCH_KINDS = ['task', 'commitment', 'brief', 'risk', 'passage'] as const;
+export const SEARCH_KINDS = ['task', 'commitment', 'brief', 'risk', 'entry', 'decision', 'stakeholder', 'request', 'issue', 'comment', 'document', 'passage'] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];
 
 /** Kinds the palette may ask for in full, when what was typed names the kind ("risks", "briefs"). */
 const BROWSABLE = ['brief', 'risk'] as const;
 
-/** At most this many results of each kind, so one kind never pushes the others out of view. */
-const LIMIT: Record<SearchKind, number> = { task: 8, commitment: 5, brief: 5, risk: 5, passage: 8 };
+/**
+ * At most this many results of each kind, so one kind never pushes the others out of view. Memory's
+ * kinds come ten at a time: the palette shows five to a group and the rest under "Show more".
+ */
+const LIMIT: Record<SearchKind, number> = { task: 8, commitment: 5, brief: 5, risk: 10, entry: 10, decision: 10, stakeholder: 10, request: 10, issue: 10, comment: 10, document: 10, passage: 10 };
 
 export type SearchHit =
   | {
@@ -59,8 +65,27 @@ export type SearchHit =
       opensTask: boolean;
     }
   | { kind: 'brief'; id: string; meetsOn: string; with: MeetingWith; partyName: string | null; title: string | null; past: boolean }
-  | { kind: 'risk'; id: string; risk: string; owner: string; sign: string; draft: boolean }
+  | { kind: 'risk'; id: string; label: string | null; risk: string; owner: string; sign: string; draft: boolean }
+  | { kind: 'entry'; id: string; entryKind: RegisterKind; label: string | null; title: string; snippet: string; draft: boolean }
+  | { kind: 'decision'; id: string; question: string; snippet: string; decided: boolean }
+  | { kind: 'stakeholder'; id: string; name: string; party: string; role: string | null; draft: boolean }
+  | { kind: 'request'; id: string; label: string; snippet: string }
+  | { kind: 'issue'; id: string; title: string; snippet: string }
+  | { kind: 'comment'; id: string; taskId: string; task: string; snippet: string; on: string }
+  | { kind: 'document'; id: string; title: string; snippet: string; sent: boolean }
   | { kind: 'passage'; id: string; documentId: string; documentTitle: string; clauseRef: string | null; text: string };
+
+/** One result of project memory (app.search_memory), found as the caller. */
+type MemoryRow = {
+  kind: 'passage' | 'comment' | 'finding' | 'decision' | 'change_request' | 'outgoing' | 'entry' | 'stakeholder';
+  id: string;
+  ref_id: string | null;
+  title: string;
+  body: string | null;
+  label: string | null;
+  state: string | null;
+  sub: string | null;
+};
 
 interface Search {
   tx: Tx;
@@ -76,6 +101,8 @@ interface Search {
   plan: () => Promise<CommitmentsData | null>;
   /** Tasks already found by name or row, which the commitments leave out. */
   seen: Set<string>;
+  /** Project memory for what was typed, read once and shared by the providers that need it. */
+  memory: () => Promise<MemoryRow[]>;
 }
 
 type Provider = (s: Search) => Promise<SearchHit[]>;
@@ -188,51 +215,114 @@ const briefs: Provider = async (s) => {
 };
 
 /**
- * Risks in the risk register: for the manager and co-manager the version they are working on, which
- * may be a draft, and for everyone else who reads plans the approved version only, as Charter and
- * plans shows them (row-level security on plan versions decides the same).
+ * Risks in the live risk register (docs/spaces-and-registers.md section 13): the confirmed risks the
+ * reader may read, and for the managers the drafts waiting for them, marked as drafts. Row-level
+ * security decides who reads which: a team member the risks they own or are named in, the sponsor
+ * every confirmed one, and nobody else any.
  */
 const risks: Provider = async (s) => {
   const all = s.browse.has('risk');
   if (!s.words && !all) return [];
-  const version = (
-    await s.tx.execute<{ content: unknown; status: string }>(
-      sql`select v.content, v.status::text from plan_document d
-          join plan_version v on v.id = case when app.manages_project(d.project_id) then d.current_version_id else d.approved_version_id end
-          where d.project_id = ${s.projectId} and d.kind = 'risks'`,
+  const ids = all ? null : (await s.memory()).filter((r) => r.kind === 'entry' && r.sub === 'risk').map((r) => r.id);
+  if (ids !== null && ids.length === 0) return [];
+  const rows = (
+    await s.tx.execute<{ id: string; number: number | null; title: string; owner: string | null; early_sign: string | null; state: string }>(
+      sql`select e.id, e.number, e.title, pe.name as owner, e.fields->>'earlySign' as early_sign, e.state
+          from register_entry e left join person pe on pe.id = e.owner_person_id
+          where e.project_id = ${s.projectId} and e.kind = 'risk' and e.state <> 'set_aside'
+            ${ids === null ? sql`` : sql`and e.id = any(${sql.param(ids)}::uuid[])`}
+          order by e.state = 'draft', e.number nulls last, e.created_at`,
     )
-  ).rows[0];
-  if (!version) return [];
-  const register = parsePlanContent('risks', version.content).sections.register;
-  if (register?.block !== 'table') return [];
-  return register.rows
-    .map((row) => ({
-      id: row.id,
-      risk: (row.cells.risk ?? '').trim(),
-      owner: (row.cells.owner ?? '').trim(),
-      sign: (row.cells.trigger ?? '').trim(),
-      response: (row.cells.response ?? '').trim(),
-    }))
-    .filter((r) => r.risk !== '' && (all || textMatches(s.query, r.risk, r.owner, r.sign, r.response)))
+  ).rows;
+  const order = ids === null ? null : new Map(ids.map((id, i) => [id, i]));
+  return rows
+    .sort((a, b) => (order ? order.get(a.id)! - order.get(b.id)! : 0))
     .slice(0, LIMIT.risk)
-    .map((r) => ({ kind: 'risk' as const, id: r.id, risk: r.risk, owner: r.owner, sign: r.sign, draft: version.status === 'draft' }));
+    .map((r) => ({
+      kind: 'risk' as const,
+      id: r.id,
+      label: entryLabel('risk', r.number),
+      risk: r.title,
+      owner: r.owner ?? '',
+      sign: r.early_sign ?? '',
+      draft: r.state === 'draft',
+    }));
 };
 
-/** Contract passages by words they contain. Row-level security limits them to documents the caller may read. */
+/** What memory found of one kind, in its order. */
+const memoryOf = async (s: Search, kind: MemoryRow['kind']) => (s.words ? (await s.memory()).filter((r) => r.kind === kind) : []);
+const snippet = (s: Search, body: string | null) => snippetAround(body ?? '', s.query);
+
+/** The other register entries: assumptions, issues, dependencies, lessons and benefits. */
+const entries: Provider = async (s) =>
+  (await memoryOf(s, 'entry'))
+    .filter((r) => r.sub !== 'risk')
+    .slice(0, LIMIT.entry)
+    .map((r) => {
+      const kind = r.sub as RegisterKind;
+      return {
+        kind: 'entry' as const,
+        id: r.id,
+        entryKind: kind,
+        label: entryLabel(kind, r.label === null ? null : Number(r.label)),
+        title: r.title,
+        snippet: snippet(s, r.body),
+        draft: r.state === 'draft',
+      };
+    });
+
+const decisions: Provider = async (s) =>
+  (await memoryOf(s, 'decision')).slice(0, LIMIT.decision).map((r) => ({ kind: 'decision' as const, id: r.id, question: r.title, snippet: snippet(s, r.body), decided: r.state === 'decided' }));
+
+/** Stakeholders: the managers' rows, and for the sponsor the shared rows; nobody else finds any. */
+const stakeholders: Provider = async (s) =>
+  (await memoryOf(s, 'stakeholder'))
+    .slice(0, LIMIT.stakeholder)
+    .map((r) => ({ kind: 'stakeholder' as const, id: r.id, name: r.title, party: r.label ?? '', role: r.body, draft: r.state === 'draft' }));
+
+const requests: Provider = async (s) =>
+  (await memoryOf(s, 'change_request')).slice(0, LIMIT.request).map((r) => ({ kind: 'request' as const, id: r.id, label: `CR${r.label ?? ''}`, snippet: snippet(s, r.body) }));
+
+/** Issues from the contract reading, for the managers. */
+const issues: Provider = async (s) =>
+  (await memoryOf(s, 'finding')).slice(0, LIMIT.issue).map((r) => ({ kind: 'issue' as const, id: r.id, title: r.title, snippet: snippet(s, r.body) }));
+
+const comments: Provider = async (s) =>
+  (await memoryOf(s, 'comment'))
+    .slice(0, LIMIT.comment)
+    .map((r) => ({ kind: 'comment' as const, id: r.id, taskId: r.ref_id ?? '', task: r.title, snippet: snippet(s, r.body), on: r.sub ?? '' }));
+
+/** Documents that leave the project: every one for the managers, those sent and shared with them for anyone else. */
+const documents: Provider = async (s) =>
+  (await memoryOf(s, 'outgoing')).slice(0, LIMIT.document).map((r) => ({ kind: 'document' as const, id: r.id, title: r.title, snippet: snippet(s, r.body), sent: r.state === 'sent' }));
+
+/**
+ * Contract passages by words they contain, and by the words project memory finds once folded and
+ * stemmed (an Arabic word typed without its hamza finds it). Row-level security limits them to
+ * documents the caller may read.
+ */
 const passages: Provider = async (s) => {
   if (!s.words) return [];
   const pattern = `%${s.query.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-  const rows = await s.tx.execute<{ id: string; document_id: string; title: string; clause_ref: string | null; text: string }>(
-    sql`select p.id, p.document_id, d.title, p.clause_ref, p.text from passage p
-        join source_document d on d.id = p.document_id
-        where d.project_id = ${s.projectId} and (p.text ilike ${pattern} or p.clause_ref ilike ${pattern})
-        order by d.created_at, p.ordinal limit ${LIMIT.passage}`,
-  );
-  return rows.rows.map((r) => ({ kind: 'passage' as const, id: r.id, documentId: r.document_id, documentTitle: r.title, clauseRef: r.clause_ref, text: r.text }));
+  const found = (
+    await s.tx.execute<{ id: string; document_id: string; title: string; clause_ref: string | null; text: string }>(
+      sql`select p.id, p.document_id, d.title, p.clause_ref, p.text from passage p
+          join source_document d on d.id = p.document_id
+          where d.project_id = ${s.projectId} and (p.text ilike ${pattern} or p.clause_ref ilike ${pattern})
+          order by d.created_at, p.ordinal limit ${LIMIT.passage}`,
+    )
+  ).rows.map((r) => ({ kind: 'passage' as const, id: r.id, documentId: r.document_id, documentTitle: r.title, clauseRef: r.clause_ref, text: r.text }));
+  const seen = new Set(found.map((p) => p.id));
+  for (const r of await memoryOf(s, 'passage')) {
+    if (found.length >= LIMIT.passage) break;
+    if (seen.has(r.id)) continue;
+    found.push({ kind: 'passage' as const, id: r.id, documentId: r.ref_id ?? '', documentTitle: r.title, clauseRef: r.label, text: r.body ?? '' });
+  }
+  return found;
 };
 
 /** In the order the palette shows them. Tasks come before commitments, which leave out the tasks already found. */
-const PROVIDERS: readonly Provider[] = [tasks, commitments, briefs, risks, passages];
+const PROVIDERS: readonly Provider[] = [tasks, commitments, briefs, risks, entries, decisions, stakeholders, requests, issues, comments, documents, passages];
 
 export const searchRouter = router({
   find: orgProcedure
@@ -247,6 +337,7 @@ export const searchRouter = router({
     .query(({ ctx, input }) =>
       ctx.run(async (tx) => {
         let plan: Promise<CommitmentsData | null> | null = null;
+        let memory: Promise<MemoryRow[]> | null = null;
         const s: Search = {
           tx,
           projectId: input.projectId,
@@ -258,6 +349,11 @@ export const searchRouter = router({
           // Null for anyone who does not see the plan (row-level security decides): they find no task.
           plan: () => (plan ??= loadCommitments(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY)),
           seen: new Set(),
+          // Runs as the caller (SECURITY INVOKER): row-level security filters every row it returns.
+          memory: () =>
+            (memory ??= tx
+              .execute<MemoryRow>(sql`select kind, id, ref_id, title, body, label, state, sub from app.search_memory(${input.projectId}, ${input.query})`)
+              .then((r) => r.rows)),
         };
         // One connection answers one query at a time, so the providers run in turn.
         const hits: SearchHit[] = [];

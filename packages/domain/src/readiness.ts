@@ -37,7 +37,51 @@ export interface ReadinessEvidence {
   acceptances: { recorded: number; waiting: number };
   /** Payment requests due (acceptances with an instalment, and payment events entered) and how many of them were sent. */
   payments: { due: number; sent: number };
+  /** Counts read from the live registers' confirmed rows (docs/spaces-and-registers.md section 17). */
+  registers: RegisterEvidence;
 }
+
+/** What readiness reads from the registers: counts only, never an entry. */
+export interface RegisterEvidence {
+  /** Parties with people on them and no confirmed stakeholder row. */
+  partiesWithoutStakeholder: number;
+  /** Confirmed deliverables, and those without exactly one person on the project accountable. */
+  deliverables: number;
+  deliverablesWithoutOneAccountable: number;
+  /** Confirmed risks, and the open ones with no owner on the project or no response, with no review date, or past it. */
+  risks: number;
+  openRisksWithoutOwnerOrResponse: number;
+  openRisksWithoutReviewDate: number;
+  openRisksPastReview: number;
+  /** Other parties that no confirmed message with an owner reaches. */
+  partiesNotReached: number;
+  decisionsDecided: number;
+  decisionsOpenPastDate: number;
+  /** Requests treated as a change, and how many have their change request sent. */
+  changes: number;
+  changesSent: number;
+  /** Requests still being assessed past their assessment date, or with none. */
+  requestsOpenPastDate: number;
+  requestsOpenWithoutDate: number;
+}
+
+/** The registers' counts before anything is recorded in them. */
+export const NO_REGISTER_EVIDENCE: RegisterEvidence = {
+  partiesWithoutStakeholder: 0,
+  deliverables: 0,
+  deliverablesWithoutOneAccountable: 0,
+  risks: 0,
+  openRisksWithoutOwnerOrResponse: 0,
+  openRisksWithoutReviewDate: 0,
+  openRisksPastReview: 0,
+  partiesNotReached: 0,
+  decisionsDecided: 0,
+  decisionsOpenPastDate: 0,
+  changes: 0,
+  changesSent: 0,
+  requestsOpenPastDate: 0,
+  requestsOpenWithoutDate: 0,
+};
 
 export type ReadinessReason =
   | 'reading_not_done'
@@ -48,8 +92,6 @@ export type ReadinessReason =
   | 'purpose_stated'
   | 'sponsor_missing'
   | 'sponsor_named'
-  | 'register_empty'
-  | 'register_approved'
   | 'issues_open'
   | 'issues_settled'
   | 'email_sent'
@@ -64,7 +106,6 @@ export type ReadinessReason =
   | 'no_risks'
   | 'risks_without_owner'
   | 'risks_owned'
-  | 'communication_empty'
   | 'communication_planned'
   | 'changes_missing'
   | 'changes_described'
@@ -74,6 +115,20 @@ export type ReadinessReason =
   | 'payments_claimed'
   | 'payments_unclaimed'
   | 'no_payments_yet'
+  | 'parties_unknown'
+  | 'parties_known'
+  | 'parties_unreached'
+  | 'no_decision_yet'
+  | 'decisions_late'
+  | 'decisions_logged'
+  | 'changes_unsent'
+  | 'changes_handled'
+  | 'requests_late'
+  | 'requests_undated'
+  | 'requests_checked'
+  | 'risks_past_review'
+  | 'risks_without_review'
+  | 'risks_reviewed'
   | 'marked_ready'
   | 'marked_not_applicable'
   | 'needs_your_mark';
@@ -110,10 +165,11 @@ const CHECKS: Record<string, (e: ReadinessEvidence) => Outcome> = {
     return charter.purposeStated ? ready('purpose_stated', undefined, 'charter') : missing('purpose_missing', undefined, 'charter');
   },
   sponsorNamed: (e) => (e.sponsorNamed ? ready('sponsor_named') : missing('sponsor_missing')),
+  // The four plans drawn from the registers: the live register's confirmed rows, and the plan approved.
   partiesKnown: (e) => {
-    const register = e.approved.stakeholders;
-    if (!register) return missing('plan_not_approved', undefined, 'stakeholders');
-    return register.rows > 0 ? ready('register_approved', register.rows, 'stakeholders') : missing('register_empty', undefined, 'stakeholders');
+    if (!e.approved.stakeholders) return missing('plan_not_approved', undefined, 'stakeholders');
+    const without = e.registers.partiesWithoutStakeholder;
+    return without > 0 ? missing('parties_unknown', without, 'stakeholders') : ready('parties_known', undefined, 'stakeholders');
   },
   gapsRaised: (e) => {
     if (!e.reading.finished) return missing('reading_not_done');
@@ -136,28 +192,52 @@ const CHECKS: Record<string, (e: ReadinessEvidence) => Outcome> = {
     return ready('buffer_held', undefined, 'schedule');
   },
   responsibilities: (e) => {
-    const matrix = e.approved.responsibilities;
-    if (!matrix) return missing('plan_not_approved', undefined, 'responsibilities');
-    if (matrix.rows === 0) return missing('responsibilities_empty', undefined, 'responsibilities');
-    if (matrix.rowsWithoutOneAccountable > 0) return missing('rows_without_accountable', matrix.rowsWithoutOneAccountable, 'responsibilities');
-    return ready('responsibilities_clear', matrix.rows, 'responsibilities');
+    if (!e.approved.responsibilities) return missing('plan_not_approved', undefined, 'responsibilities');
+    const r = e.registers;
+    if (r.deliverables === 0) return missing('responsibilities_empty', undefined, 'responsibilities');
+    if (r.deliverablesWithoutOneAccountable > 0) return missing('rows_without_accountable', r.deliverablesWithoutOneAccountable, 'responsibilities');
+    return ready('responsibilities_clear', r.deliverables, 'responsibilities');
   },
   topRisks: (e) => {
-    const risks = e.approved.risks;
-    if (!risks) return missing('plan_not_approved', undefined, 'risks');
-    if (risks.rows === 0) return missing('no_risks', undefined, 'risks');
-    if (risks.highRisksWithoutOwnerOrResponse > 0) return missing('risks_without_owner', risks.highRisksWithoutOwnerOrResponse, 'risks');
-    return ready('risks_owned', risks.rows, 'risks');
+    if (!e.approved.risks) return missing('plan_not_approved', undefined, 'risks');
+    const r = e.registers;
+    if (r.risks === 0) return missing('no_risks', undefined, 'risks');
+    if (r.openRisksWithoutOwnerOrResponse > 0) return missing('risks_without_owner', r.openRisksWithoutOwnerOrResponse, 'risks');
+    return ready('risks_owned', r.risks, 'risks');
   },
   communication: (e) => {
-    const plan = e.approved.communication;
-    if (!plan) return missing('plan_not_approved', undefined, 'communication');
-    return plan.rows > 0 ? ready('communication_planned', plan.rows, 'communication') : missing('communication_empty', undefined, 'communication');
+    if (!e.approved.communication) return missing('plan_not_approved', undefined, 'communication');
+    const unreached = e.registers.partiesNotReached;
+    return unreached > 0 ? missing('parties_unreached', unreached, 'communication') : ready('communication_planned', undefined, 'communication');
   },
   changeControl: (e) => {
     const scope = e.approved.scope;
     if (!scope) return missing('plan_not_approved', undefined, 'scope');
     return scope.changesDescribed ? ready('changes_described', undefined, 'scope') : missing('changes_missing', undefined, 'scope');
+  },
+  // Running the project, read from the decision log and the change log.
+  decisionsLogged: (e) => {
+    const r = e.registers;
+    if (r.decisionsDecided === 0) return missing('no_decision_yet');
+    if (r.decisionsOpenPastDate > 0) return missing('decisions_late', r.decisionsOpenPastDate);
+    return ready('decisions_logged', r.decisionsDecided);
+  },
+  changesHandled: (e) => {
+    const r = e.registers;
+    return r.changes > r.changesSent ? missing('changes_unsent', r.changes - r.changesSent) : ready('changes_handled', r.changes);
+  },
+  scopeChecked: (e) => {
+    const r = e.registers;
+    if (r.requestsOpenPastDate > 0) return missing('requests_late', r.requestsOpenPastDate);
+    if (r.requestsOpenWithoutDate > 0) return missing('requests_undated', r.requestsOpenWithoutDate);
+    return ready('requests_checked');
+  },
+  risksReviewed: (e) => {
+    const r = e.registers;
+    if (r.risks === 0) return missing('no_risks');
+    if (r.openRisksPastReview > 0) return missing('risks_past_review', r.openRisksPastReview);
+    if (r.openRisksWithoutReviewDate > 0) return missing('risks_without_review', r.openRisksWithoutReviewDate);
+    return ready('risks_reviewed', r.risks);
   },
   acceptanceEvidence: (e) => {
     if (e.acceptances.recorded === 0) return missing('no_acceptance_yet');

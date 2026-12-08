@@ -60,7 +60,9 @@ function item(id: string, text: string, refs: PlanRef[]): ListItem {
 
 const facts = <K extends ContractItemKind>(brief: PlanningBrief, kind: K) => brief.facts.filter((f): f is BriefFact & { fields: ItemFields<K> } => f.kind === kind);
 
-const norm = (s: string) => s.toLocaleLowerCase().replace(/\s+/g, ' ').trim();
+/** A name as criteria are matched to deliverables: case and spacing ignored. */
+export const normName = (s: string) => s.toLocaleLowerCase().replace(/\s+/g, ' ').trim();
+const norm = normName;
 
 const wordsOf = (s: string) => s.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
@@ -88,7 +90,7 @@ const strictlyWithin = (inner: string, outer: string) => inner !== outer && with
  * guide v2"). A criterion still matching two names is left out, so the deliverable shows no
  * acceptance and the check asks for it, rather than showing terms the contract gave another one.
  */
-function deliverableOfCriterion(named: string, titles: readonly string[]): string | null {
+export function deliverableOfCriterion(named: string, titles: readonly string[]): string | null {
   const d = norm(named);
   if (d === '') return null;
   const names = [...new Set(titles.map(norm))];

@@ -383,10 +383,10 @@ export const extractionRejection = pgTable('extraction_rejection', {
 });
 
 /**
- * The jobs this code runs. The database also admits step 3b's draft_registers, check_request and
- * decision_options (0021); each joins this list with its runner.
+ * The jobs this code runs. The database also admits step 3b's check_request and decision_options
+ * (0021); each joins this list with its runner.
  */
-export type JobKind = 'parse_document' | 'read_documents' | 'draft_plan' | 'challenge_plan' | 'draft_kickoff' | 'draft_progress' | 'brief_topic';
+export type JobKind = 'parse_document' | 'read_documents' | 'draft_plan' | 'challenge_plan' | 'draft_kickoff' | 'draft_progress' | 'brief_topic' | 'draft_registers';
 
 export const job = pgTable('job', {
   id: uuid('id').primaryKey(),
@@ -806,12 +806,12 @@ export const outgoingApproval = pgTable('outgoing_approval', {
 });
 
 /**
- * The Deputy jobs this code logs, and what each is about. The check assistant_action_3b also admits
- * step 3b's draft_registers (about the project) and check_request and decision_options (about a
+ * The Deputy jobs this code logs, and what each is about: draft_registers is about the project. The
+ * check assistant_action_3b also admits step 3b's check_request and decision_options (about a
  * decision); each joins this list with its job and the words that name it.
  */
-export type AssistantTask = 'read_documents' | 'draft_plan' | 'challenge_plan' | 'draft_kickoff' | 'draft_progress' | 'brief_topic';
-export type AssistantSubject = 'extraction_run' | 'plan_run' | 'kickoff_draft' | 'progress_draft' | 'meeting_brief';
+export type AssistantTask = 'read_documents' | 'draft_plan' | 'challenge_plan' | 'draft_kickoff' | 'draft_progress' | 'brief_topic' | 'draft_registers';
+export type AssistantSubject = 'extraction_run' | 'plan_run' | 'kickoff_draft' | 'progress_draft' | 'meeting_brief' | 'project';
 
 export const assistantAction = pgTable('assistant_action', {
   id: uuid('id').primaryKey(),

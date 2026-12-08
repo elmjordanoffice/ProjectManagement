@@ -28,45 +28,25 @@ async function find(who: Who, query: string, browse: ('brief' | 'risk')[] = []):
 }
 const of = <K extends SearchHit['kind']>(hits: SearchHit[], kind: K) => hits.filter((h): h is Extract<SearchHit, { kind: K }> => h.kind === kind);
 
-const RISKS = {
-  language: 'en',
-  sections: {
-    register: {
-      block: 'table',
-      rows: [
-        {
-          id: 'r1',
-          cells: { risk: 'The hospital system interface is late', likelihood: 'high', impact: 'high', owner: 'Sami Odeh', response: 'Agree a test harness early', trigger: 'No test endpoint by April' },
-          origin: 'deputy',
-          refs: [],
-          why: null,
-          check: null,
-        },
-        {
-          id: 'r2',
-          cells: { risk: 'Client reviewers are away', likelihood: 'medium', impact: 'medium', owner: 'Layla Haddad', response: 'Book review dates now', trigger: 'Review dates not confirmed' },
-          origin: 'deputy',
-          refs: [],
-          why: null,
-          check: null,
-        },
-      ],
-    },
-  },
-};
+const RISKS = [
+  { id: '01a2309f-0000-7000-8000-0000000000d1', title: 'The hospital system interface is late', owner: DEMO.people.sami, response: 'Agree a test harness early', sign: 'No test endpoint by April' },
+  { id: '01a2309f-0000-7000-8000-0000000000d2', title: 'Client reviewers are away', owner: DEMO.people.layla, response: 'Book review dates now', sign: 'Review dates not confirmed' },
+];
 
-/** A risk register written straight into the database, as a draft or approved, so the search can be tested without drafting it. */
-async function riskRegister(status: 'draft' | 'approved') {
-  await owner.query("delete from plan_document where project_id = $1 and kind = 'risks'", [P]);
-  const doc = (await owner.query<{ id: string }>("insert into plan_document (id, org_id, project_id, kind, created_by) values (app.uuidv7(), $1, $2, 'risks', $3) returning id", [DEMO.org, P, DEMO.users.layla.id])).rows[0]!.id;
-  const version = (
-    await owner.query<{ id: string }>(
-      `insert into plan_version (id, org_id, project_id, document_id, number, content, summary, status, created_by, approved_by, approved_at)
-       values (app.uuidv7(), $1, $2, $3, 1, $4, '{}', $5, $6, $7, $8) returning id`,
-      [DEMO.org, P, doc, JSON.stringify(RISKS), status, DEMO.users.layla.id, status === 'approved' ? DEMO.users.layla.id : null, status === 'approved' ? new Date() : null],
-    )
-  ).rows[0]!.id;
-  await owner.query('update plan_document set current_version_id = $2, approved_version_id = $3 where id = $1', [doc, version, status === 'approved' ? version : null]);
+/**
+ * Two risks written straight into the live risk register (docs/spaces-and-registers.md section 13),
+ * as drafts or confirmed, so the search can be tested without drafting them. Written by the test, not by Deputy.
+ */
+async function riskRegister(state: 'draft' | 'confirmed') {
+  await owner.query('delete from register_entry where id = any($1::uuid[])', [RISKS.map((r) => r.id)]);
+  for (const r of RISKS) {
+    await owner.query(
+      `insert into register_entry (id, org_id, project_id, kind, title, owner_person_id, status, raised_on, fields, state, origin, confirmed_by, created_by)
+       values ($1, $2, $3, 'risk', $4, $5, 'open', '2027-03-01', $6, $7, 'manager', $8, $9)`,
+      [r.id, DEMO.org, P, r.title, r.owner, { likelihood: 4, impact: 4, cause: null, effect: null, response: r.response, earlySign: r.sign }, state,
+        state === 'confirmed' ? DEMO.users.layla.id : null, DEMO.users.layla.id],
+    );
+  }
 }
 
 beforeAll(async () => {
@@ -123,14 +103,14 @@ describe('the project manager', () => {
     expect(of(await find('layla', 'nothing like it'), 'brief')).toEqual([]);
   });
 
-  it('finds risks in the register being worked on, marked as a draft', async () => {
+  it('finds risks in the live register, drafts marked as drafts', async () => {
     await riskRegister('draft');
     expect(of(await find('layla', 'interface'), 'risk')).toEqual([
-      { kind: 'risk', id: 'r1', risk: 'The hospital system interface is late', owner: 'Sami Odeh', sign: 'No test endpoint by April', draft: true },
+      { kind: 'risk', id: RISKS[0]!.id, label: null, risk: 'The hospital system interface is late', owner: 'Sami Odeh', sign: 'No test endpoint by April', draft: true },
     ]);
-    // By owner and early sign as well, and every risk when the words name the register.
-    expect(of(await find('layla', 'review dates'), 'risk').map((r) => r.id)).toEqual(['r2']);
-    expect(of(await find('layla', 'risks', ['risk']), 'risk').map((r) => r.id)).toEqual(['r1', 'r2']);
+    // By early sign and response as well, and every risk when the words name the register.
+    expect(of(await find('layla', 'review dates'), 'risk').map((r) => r.id)).toEqual([RISKS[1]!.id]);
+    expect(of(await find('layla', 'risks', ['risk']), 'risk').map((r) => r.id)).toEqual(RISKS.map((r) => r.id));
   });
 
   it('finds contract passages', async () => {
@@ -146,9 +126,9 @@ describe('other roles find only what they may open', () => {
     expect(of(await find('yousef', 'interface', ['risk']), 'risk')).toEqual([]);
   });
 
-  it('the approved register is found by the sponsor; a team member reads no version of it from step 3b (decision E37), and no client finds it', async () => {
-    await riskRegister('approved');
-    expect(of(await find('omar', 'interface'), 'risk')).toEqual([expect.objectContaining({ id: 'r1', draft: false })]);
+  it('a confirmed risk is found by the sponsor; a team member finds only the risks they own or are named in (decision E37), and no client finds it', async () => {
+    await riskRegister('confirmed');
+    expect(of(await find('omar', 'interface'), 'risk')).toEqual([expect.objectContaining({ id: RISKS[0]!.id, label: 'R1', draft: false })]);
     expect(of(await find('yousef', 'interface', ['risk']), 'risk')).toEqual([]);
     expect(of(await find('salma', 'interface', ['risk']), 'risk')).toEqual([]);
   });

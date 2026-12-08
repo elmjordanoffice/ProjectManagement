@@ -159,14 +159,16 @@ describe('editing a plan', () => {
     );
   });
 
-  it('a matrix column names only the project’s own people', async () => {
+  it('a plan drawn from a register is edited in its register: here it is neither edited nor started again (section 13)', async () => {
     const matrix = (await plan('layla', 'responsibilities')).version!;
+    expect(matrix.composed).toBe(true);
     const m = matrix.content.sections.matrix!;
     if (m.block !== 'matrix') throw new Error('matrix');
-    const stranger = { id: 'col-x', name: 'Someone', personId: '01a2309e-27e8-727b-948b-000000000002' };
-    await expect(
-      api('layla').plans.editSection.mutate({ versionId: matrix.id, rowVersion: matrix.rowVersion, section: 'matrix', value: { ...m, columns: [...m.columns, stranger] } }),
-    ).rejects.toSatisfy((e) => message(e) === 'invalid');
+    await expect(api('layla').plans.editSection.mutate({ versionId: matrix.id, rowVersion: matrix.rowVersion, section: 'matrix', value: m })).rejects.toSatisfy(
+      (e) => message(e) === 'fromRegisters',
+    );
+    const doc = (await plan('layla', 'responsibilities')).documentId!;
+    await expect(api('hana').plans.newVersion.mutate({ documentId: doc })).rejects.toSatisfy((e) => message(e) === 'fromRegisters');
   });
 });
 
@@ -465,6 +467,11 @@ describe('exports', () => {
       const box = /\/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)\s*\]/.exec(Buffer.from(bytes).toString('latin1'))!;
       return Number(box[1]) > Number(box[2]) ? 'across' : 'upright';
     };
+    // The matrix is drawn from its register: a letter for each of the project's people makes it wide.
+    const people = (await owner.query<{ id: string }>('select id from person where project_id = $1 order by name', [P])).rows;
+    for (const person of people) {
+      await api('layla').matrix.setLetter.mutate({ projectId: P, subject: { kind: 'activity', activity: 'Progress report every two weeks' }, personId: person.id, letter: 'I' });
+    }
     const matrix = (await plan('layla', 'responsibilities')).version!.content.sections.matrix!;
     expect(matrix.block === 'matrix' && matrix.columns.length).toBeGreaterThan(8);
     expect(await pageOf('responsibilities', 'docx')).toBe('across');

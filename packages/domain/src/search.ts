@@ -47,3 +47,40 @@ export function rowNumberIn(query: string): number | null {
 export function matchRank(query: string, text: string): 0 | 1 {
   return fold(text).startsWith(fold(query)) ? 0 : 1;
 }
+
+/**
+ * A snippet of a text around the first word of the query it holds (project memory's results,
+ * docs/living-plans.md section 11): up to `radius` characters each side, cut at a space, with an
+ * ellipsis where it was cut. Words are compared folded, as the search compares them, and a word
+ * found by its start counts. With no word found, the text's opening.
+ */
+export function snippetAround(text: string, query: string, radius = 80): string {
+  const plain = text.replace(/\s+/g, ' ').trim();
+  if (plain.length <= radius * 2) return plain;
+  // The folded text, with where each folded character came from in the plain text.
+  let folded = '';
+  const from: number[] = [];
+  for (let i = 0; i < plain.length; i++) {
+    const f = fold(plain[i]!);
+    for (const ch of f) {
+      folded += ch;
+      from.push(i);
+    }
+    if (f === '' && plain[i] === ' ') {
+      folded += ' ';
+      from.push(i);
+    }
+  }
+  const words = fold(query)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((w) => w.length >= 2)
+    // A word's start, so «الاشعار» finds «إشعار» once the article is left out, and "testers" finds "tester".
+    .map((w) => w.replace(/^(وال|بال|كال|فال|لل|ال)/, '').slice(0, Math.max(3, w.length - 2)));
+  const hits = words.map((w) => folded.indexOf(w)).filter((i) => i >= 0);
+  const at = hits.length > 0 ? from[Math.min(...hits)]! : 0;
+  let start = Math.max(0, at - radius);
+  let end = Math.min(plain.length, at + radius);
+  if (start > 0) start = plain.indexOf(' ', start) + 1 || start;
+  if (end < plain.length) end = plain.lastIndexOf(' ', end) > start ? plain.lastIndexOf(' ', end) : end;
+  return `${start > 0 ? '…' : ''}${plain.slice(start, end).trim()}${end < plain.length ? '…' : ''}`;
+}

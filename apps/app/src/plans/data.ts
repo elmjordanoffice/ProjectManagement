@@ -56,12 +56,13 @@ export function usePlanList() {
 
 const pageRunning = (d: PlanPage | undefined) => Boolean(d && (isRunning(d.draftRun?.status) || isRunning(d.review?.status)));
 
-export function usePlanPage(kind: PlanKind, versionId: string | undefined) {
+/** One plan. A plan drawn from a register is composed in `language` when nothing fixes its language yet. */
+export function usePlanPage(kind: PlanKind, versionId: string | undefined, language: 'en' | 'ar') {
   const trpc = useTRPC();
   const { project } = useSession();
   const query = useQuery(
     trpc.plans.get.queryOptions(
-      { projectId: project?.id ?? '', kind, versionId },
+      { projectId: project?.id ?? '', kind, versionId, language },
       { enabled: !!project, refetchInterval: (q) => (pageRunning(q.state.data) ? POLL_MS : false) },
     ),
   );

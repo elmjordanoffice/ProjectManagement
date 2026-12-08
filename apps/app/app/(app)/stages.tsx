@@ -6,6 +6,7 @@ import { STAGES, type ReadinessItem, type Stage } from '@almodeer/domain';
 import { useProject } from '../../src/screens/hooks';
 import { useSession } from '../../src/state/session';
 import { useTheme } from '../../src/theme/ThemeProvider';
+import { usePlanLive } from '../../src/plan/data';
 import { useReadiness } from '../../src/plans/data';
 import { ReadinessPanel } from '../../src/plans/Readiness';
 import { Card, ErrorState, PageHeader, PageSkeleton, Reveal, Text } from '../../src/ui';
@@ -34,6 +35,8 @@ export default function PathScreen() {
   const project = useProject();
   const { orgRole, projectRole } = useSession();
   const readiness = useReadiness();
+  // Readiness reads the plan, the plan set and, from step 3b, the live registers: a change anyone makes shows here at once.
+  usePlanLive();
   const [shown, setShown] = useState<Shown | null>(null);
   // The rule the database applies (app.sees_readiness), known before the list loads, so a guest never
   // sees stage buttons that later stop working.

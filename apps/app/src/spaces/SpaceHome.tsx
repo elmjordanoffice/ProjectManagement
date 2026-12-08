@@ -14,6 +14,8 @@ import { usePartyCommitments } from '../commitments/data';
 import { guestPlanSentence, teamPlanSentence } from '../overview/answers';
 import { TrackCard, WorkCard } from '../overview/TodayVisuals';
 import { useSeesPlan } from '../plan/data';
+import { PlanThings } from '../registers/PlanThings';
+import { usePrepareRegisters } from '../registers/data';
 import { usePeople, useProject } from '../screens/hooks';
 import { useNavBadges } from '../shell/badges';
 import { LANDING, useNav, type SpaceItem } from '../shell/nav';
@@ -63,6 +65,8 @@ function Home({ item }: { item: SpaceItem }) {
   const { projectRole } = useSession();
   const badges = useNavBadges();
   const planSentence = usePlanSentence();
+  // Opening Plan or Run keeps the registers current, for the managers (docs/spaces-and-registers.md section 8).
+  usePrepareRegisters();
   const label = item.label(t.m);
   return (
     <View>
@@ -72,6 +76,7 @@ function Home({ item }: { item: SpaceItem }) {
           <>
             <Sentence text={planSentence} />
             <TrackCard />
+            <PlanThings />
           </>
         ) : item.key === 'run' ? (
           <WorkCard />
