@@ -8,7 +8,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { pluralise, type Messages } from '@almodeer/i18n';
+import { detailLine, pluralise, type Messages } from '@almodeer/i18n';
 import type { RegisterTable } from '@almodeer/domain';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
@@ -204,7 +204,7 @@ export function DraftsGroup({ table, drafts, onOpen }: { table: RegisterTable; d
           <GroupRow
             key={r.id}
             title={r.title}
-            subtitle={[r.byDeputy ? d.byDeputy : d.byCode, r.byDeputy && handWritten ? t.m.drafting.handWritten : null, r.subtitle].filter(Boolean).join(' · ')}
+            subtitle={detailLine(t.locale, [r.byDeputy ? d.byDeputy : d.byCode, r.byDeputy && handWritten ? t.m.drafting.handWritten : null, r.subtitle])}
             leading={r.byDeputy ? <DeputyStone size={14} /> : undefined}
             onPress={() => onOpen(r.id)}
           />
@@ -293,7 +293,7 @@ export function DraftSheet({ table, row, onClose }: { table: RegisterTable; row:
       open
       onClose={onClose}
       title={row.title}
-      description={[row.byDeputy ? d.byDeputy : d.byCode, row.subtitle].filter(Boolean).join(' · ')}
+      description={detailLine(t.locale, [row.byDeputy ? d.byDeputy : d.byCode, row.subtitle])}
       width={480}
       footer={
         <>

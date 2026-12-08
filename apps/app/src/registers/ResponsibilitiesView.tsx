@@ -212,7 +212,7 @@ function MatrixGrid({ rows, columns, manages, onCell }: { rows: MatrixRow[]; col
         </View>
         {columns.map((c) => (
           <View key={c.id} role="columnheader" aria-label={c.name} style={{ width: colWidth, alignItems: 'center' }}>
-            <Text variant="caption" weight="600" tone="muted" align="center" numberOfLines={2}>
+            <Text variant="caption" weight="600" tone="muted" align="center" numberOfLines={2} autoDirection>
               {short(c.name)}
             </Text>
           </View>

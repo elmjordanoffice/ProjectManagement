@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { pluralise } from '@almodeer/i18n';
+import { detailLine, pluralise } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
 import { usePeople } from '../screens/hooks';
@@ -211,7 +211,7 @@ export function ProposalsGroup({ proposals }: { proposals: Proposal[] }) {
       </Text>
       <Group label={p.title}>
         {proposals.map((x) => (
-          <GroupRow key={x.id} title={x.subject} subtitle={[proposalOrigin(t.m, x.origin), x.origin === 'deputy' && handWritten ? t.m.drafting.handWritten : null, x.outOfDate ? p.outOfDate : x.reason].filter(Boolean).join(' · ')} onPress={() => setOpen(x)} />
+          <GroupRow key={x.id} title={x.subject} subtitle={detailLine(t.locale, [proposalOrigin(t.m, x.origin), x.origin === 'deputy' && handWritten ? t.m.drafting.handWritten : null, x.outOfDate ? p.outOfDate : x.reason])} onPress={() => setOpen(x)} />
         ))}
       </Group>
       {open ? <ProposalSheet proposal={open} onClose={() => setOpen(null)} /> : null}

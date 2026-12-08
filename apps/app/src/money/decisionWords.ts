@@ -3,7 +3,7 @@
  * Options worded by code are shown in the reader's language by their id; every other option keeps
  * the words it was written in.
  */
-import { codeOptionText, decisionQuestion, formatDate, interpolate, isolate, type Locale, type Messages } from '@almodeer/i18n';
+import { codeOptionText, decisionQuestion, detailLine, formatDate, interpolate, isolate, type Locale, type Messages } from '@almodeer/i18n';
 import type { DecisionItem, DecisionOptionView } from './data';
 
 type Worded = Pick<DecisionOptionView, 'id' | 'coded'> & { words?: Readonly<Record<string, string>> };
@@ -34,7 +34,7 @@ export function decisionLine(m: Messages, locale: Locale, d: DecisionItem): stri
   const parts = [interpolate(w.decidedOn, { date: day(d.decidedOn!), option: d.chosen ? isolate(optionLabel(locale, d.chosen)) : '' })];
   if (d.outcome) parts.push(interpolate(w.turnedOut, { outcome: w.outcomeWords[d.outcome] }));
   else if (d.lookBackOn) parts.push(interpolate(w.lookBackOn, { date: day(d.lookBackOn) }));
-  return parts.join(' · ');
+  return detailLine(locale, parts);
 }
 
 /** A dot's words on the date line: the question and its date. */

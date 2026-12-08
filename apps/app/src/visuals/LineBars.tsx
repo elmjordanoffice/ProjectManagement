@@ -50,7 +50,7 @@ function Rows({ rows, width, drawing, dir, onOpen }: { rows: readonly LineBarRow
           <View style={{ gap: MARK.labelGap, paddingVertical: space[1] }}>
             {/* On a phone the figures go under the name, so neither is cut short. */}
             <View style={drawing === 'phone' ? { gap: 2 } : { flexDirection: 'row', alignItems: 'baseline', gap: space[2] }}>
-              <Text variant="footnote" weight="600" style={drawing === 'phone' ? undefined : { flex: 1, minWidth: 0 }} numberOfLines={drawing === 'phone' ? 2 : 1}>
+              <Text variant="footnote" weight="600" style={drawing === 'phone' ? undefined : { flex: 1, minWidth: 0 }} numberOfLines={drawing === 'phone' ? 2 : 1} autoDirection>
                 {row.name}
               </Text>
               <Text variant="footnote" tone={row.over ? 'danger' : 'muted'} tabular>

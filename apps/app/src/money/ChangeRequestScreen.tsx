@@ -12,7 +12,7 @@ import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
-import { formatDate, interpolate, isolate, type Locale } from '@almodeer/i18n';
+import { detailLine, formatDate, interpolate, isolate, type Locale } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { WORKING_POLL_MS } from '../commitments/data';
 import { enteredDay, parseDay } from '../lib/dates';
@@ -116,7 +116,7 @@ function Request({ page }: { page: ChangePage }) {
             title={c.assessBy}
             subtitle={
               r.assessBy
-                ? [day(r.assessBy), r.assessRule ? (r.assessRule.clause ? interpolate(c.assessRuleClause, { clause: r.assessRule.clause, rule: isolate(r.assessRule.label) }) : interpolate(c.assessRule, { rule: isolate(r.assessRule.label) })) : c.enteredByManager].join(' · ')
+                ? detailLine(t.locale, [day(r.assessBy), r.assessRule ? (r.assessRule.clause ? interpolate(c.assessRuleClause, { clause: r.assessRule.clause, rule: isolate(r.assessRule.label) }) : interpolate(c.assessRule, { rule: isolate(r.assessRule.label) })) : c.enteredByManager])
                 : c.noResponseTime
             }
             trailing={late ? <Status tone="red" label={t.m.money.decisions.late} /> : undefined}

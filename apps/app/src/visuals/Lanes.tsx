@@ -96,7 +96,7 @@ function Drawn({ lanes, today, width, drawing, dir, onMarkPress }: { lanes: read
       </Place>
       {layout.lanes.map((lane, i) => (
         <Place key={lane.key} style={{ top: top + lane.y + (row - t.text('footnote').lineHeight) / 2, start: dir === 'rtl' ? width - nameWidth + space[2] : 0, width: nameWidth - space[2] }}>
-          <Text variant="footnote" weight="500" numberOfLines={1} style={{ textAlign: dir === 'rtl' ? 'right' : 'left' }}>
+          <Text variant="footnote" weight="500" numberOfLines={1} autoDirection style={{ textAlign: dir === 'rtl' ? 'right' : 'left' }}>
             {lanes[i]!.label}
           </Text>
         </Place>

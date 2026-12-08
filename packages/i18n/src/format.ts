@@ -71,6 +71,50 @@ export function textDirection(text: string, fallback: 'ltr' | 'rtl'): 'ltr' | 'r
   return fallback;
 }
 
+const isIsolated = (text: string) => text.startsWith(ISOLATE_START) && text.endsWith(ISOLATE_END) && splitIsolates(text).length === 1;
+
+/**
+ * A line of details joined with a middle dot: "Design · 28 Feb 2027 · Entered by Hana Aziz". When a
+ * part runs in the other direction from the interface, such as an English name in an Arabic line,
+ * every part is isolated, so the line keeps its parts in their order and each part keeps its own:
+ * without the marks, the 28 of «28 فبراير 2027» joins the English word before it and the date is read
+ * in two pieces. A line in one direction only is joined as it is.
+ */
+export function detailLine(locale: Locale, parts: readonly (string | null | undefined | false)[]): string {
+  const shown = parts.filter((p): p is string => !!p);
+  const base = direction(locale);
+  const own = (p: string) => textDirection(p.replaceAll(ISOLATE_START, '').replaceAll(ISOLATE_END, ''), base);
+  if (shown.every((p) => own(p) === base)) return shown.join(' · ');
+  return shown.map((p) => (isIsolated(p) ? p : isolate(p))).join(' · ');
+}
+
+/**
+ * A line split into its own words and the parts isolated in it (isolate above), in order, so a line
+ * that must fit on one line can cut each isolated part at its own end, in its own direction.
+ */
+export function splitIsolates(text: string): { text: string; isolated: boolean }[] {
+  const out: { text: string; isolated: boolean }[] = [];
+  let depth = 0;
+  let current = '';
+  for (const ch of text) {
+    if (ch === ISOLATE_START && depth === 0 && current) {
+      out.push({ text: current, isolated: false });
+      current = '';
+    }
+    current += ch;
+    if (ch === ISOLATE_START) depth++;
+    else if (ch === ISOLATE_END && depth > 0) {
+      depth--;
+      if (depth === 0) {
+        out.push({ text: current, isolated: true });
+        current = '';
+      }
+    }
+  }
+  if (current) out.push({ text: current, isolated: depth > 0 });
+  return out;
+}
+
 export function pluralise(locale: Locale, message: Plural, count: number, params: Record<string, string | number> = {}): string {
   const rule = new Intl.PluralRules(intlTag(locale)).select(count);
   const template = message[rule] ?? message.other;

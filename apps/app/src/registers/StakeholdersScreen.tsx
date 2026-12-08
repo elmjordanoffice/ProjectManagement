@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import type { QuarterKey } from '@almodeer/charts';
-import { communicationSentence, formatDate, interpolate, nextMessageTitle, stakeholdersSentence } from '@almodeer/i18n';
+import { communicationSentence, detailLine, formatDate, interpolate, nextMessageTitle, stakeholdersSentence } from '@almodeer/i18n';
 import { usePeople } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -52,7 +52,7 @@ function RegisterView({ manages }: { manages: boolean }) {
   const rowOf = (x: StakeholderRow) => ({
     id: x.id,
     title: stakeholderName(x),
-    subtitle: [x.partyName, x.role, quarterOf(x)].filter(Boolean).join(' · '),
+    subtitle: detailLine(t.locale, [x.partyName, x.role, quarterOf(x)]),
     flag: manages && lessEngaged(x) ? s.lessEngagedMark : null,
   });
   const listed = (quarter ? g.placed.filter((x) => x.quarter === quarter) : g.placed).map(rowOf);
@@ -140,7 +140,7 @@ function CommunicationView({ manages }: { manages: boolean }) {
   const rowOf = (i: Item) => ({
     id: i.id,
     title: i.what,
-    subtitle: [audienceOf(i) || cp.noAudience, i.frequency, i.owner ? personWord(w, i.owner) : null, nextOf(i) ? formatDate(t.locale, nextOf(i)!) : null].filter(Boolean).join(' · '),
+    subtitle: detailLine(t.locale, [audienceOf(i) || cp.noAudience, i.frequency, i.owner ? personWord(w, i.owner) : null, nextOf(i) ? formatDate(t.locale, nextOf(i)!) : null]),
     flag: known?.[i.id]?.notice ? cp.notice : null,
   });
   const ordered = [...items].sort((a, b) => (nextOf(a) ?? '9999').localeCompare(nextOf(b) ?? '9999'));

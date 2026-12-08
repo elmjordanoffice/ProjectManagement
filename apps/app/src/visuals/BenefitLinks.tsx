@@ -62,7 +62,6 @@ function Columns({ benefits, deliverables, width, dir, onBenefitPress, onDeliver
   const row = rowHeight(t.touch) + space[3];
   const layout = layoutBenefitLinks({ benefits, deliverables: deliverables.map((d) => d.key), width, row, dir });
   const labels = new Map([...benefits.map((b) => [b.id, b.label] as const), ...deliverables.map((d) => [d.key, d.label] as const)]);
-  const line = t.text('footnote').lineHeight;
   const restsOn = (key: string) => benefits.filter((b) => b.restsOn.includes(key)).map((b) => b.label);
   return (
     <View {...LTR} style={[ltrStyle, { width, height: layout.height }]}>
@@ -75,8 +74,10 @@ function Columns({ benefits, deliverables, width, dir, onBenefitPress, onDeliver
         ))}
       </Svg>
       {[...layout.benefits, ...layout.deliverables].map((b) => (
-        <Place key={`t${b.key}`} style={{ top: b.y + (b.height - line * 2) / 2, start: b.x + space[3], width: b.width - space[6] }}>
-          <Text variant="footnote" weight="500" numberOfLines={2} style={{ textAlign: dir === 'rtl' ? 'right' : 'left' }}>
+        // Benefits and deliverables are people's own words: each runs in its own direction, so an English
+        // benefit on an Arabic page keeps its full stop at its end.
+        <Place key={`t${b.key}`} style={{ top: b.y, height: b.height, start: b.x + space[3], width: b.width - space[6], justifyContent: 'center' }}>
+          <Text variant="footnote" weight="500" numberOfLines={2} autoDirection style={{ textAlign: dir === 'rtl' ? 'right' : 'left' }}>
             {labels.get(b.key) ?? ''}
           </Text>
         </Place>

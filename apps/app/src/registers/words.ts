@@ -4,7 +4,7 @@
  * Kept apart from the components so they can be tested without a renderer.
  */
 import { impactWord, likelihoodWord, type RegisterKind, type RiskPoint, type RiskRating } from '@almodeer/domain';
-import { formatDate, interpolate, isolate, type Locale, type Messages } from '@almodeer/i18n';
+import { detailLine, formatDate, interpolate, isolate, type Locale, type Messages } from '@almodeer/i18n';
 import type { Entry } from './data';
 
 export interface Words {
@@ -44,7 +44,7 @@ export function entryLine(w: Words, e: Entry): string {
     const i = ratingWord(w, 'impact', (f.impact ?? null) as RiskRating | null);
     parts.splice(1, 0, l && i ? interpolate(w.m.registerPages.risks.line, { likelihood: l, impact: i }) : w.m.registerPages.risks.unrated);
   }
-  return parts.filter(Boolean).join(' · ');
+  return detailLine(w.locale, parts);
 }
 
 /** What a row's trailing words say: past its date first, then needing attention, else its status when it is not open. */

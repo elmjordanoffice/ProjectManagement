@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { changeSentence, formatDate, interpolate, pluralise } from '@almodeer/i18n';
+import { changeSentence, detailLine, formatDate, interpolate, pluralise } from '@almodeer/i18n';
 import { changeParts, type ChangeStatus } from '@almodeer/domain';
 import { CHANGE_PART_ROLE } from '@almodeer/charts';
 import { space } from '@almodeer/tokens';
@@ -45,11 +45,11 @@ export function ChangesView({ recordOpen, onRecordOpen }: { recordOpen: boolean;
   const day = (iso: string | null) => (iso ? formatDate(t.locale, iso, 'medium') : '');
   const open = (x: ChangeItem) => router.push(`/plan/scope/changes/${x.id}` as Href);
   const line = (x: ChangeItem) =>
-    [
+    detailLine(t.locale, [
       x.label,
       c.statuses[x.status],
       x.status === 'assessing' && x.assessBy ? interpolate(x.assessBy < log.data!.today ? c.assessByLate : c.assessByLine, { date: day(x.assessBy) }) : interpolate(c.received, { date: day(x.receivedOn) }),
-    ].join(' · ');
+    ]);
   const columns: TableColumn<ChangeItem>[] = [
     { key: 'number', label: c.columns.number, width: 70, compare: (a, b) => a.number - b.number, cell: (x) => <Text variant="footnote" weight="600">{x.label}</Text> },
     { key: 'origin', label: c.columns.origin, width: 90, cell: (x) => <Text variant="footnote">{c.origins[x.origin]}</Text> },

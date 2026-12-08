@@ -58,9 +58,9 @@ export function TaskCard({
   const done = task.status === 'done';
   const width = useContext(CardWidth);
   // The line under the name is the app's own: the phase's name, isolated, and what the task waits for.
-  const why = [detail ? isolate(t.locale, detail) : null, !task.ready && !done && waiting.length > 0 ? interpolate(t.m.tasks.waitingFor, { names: taskNames(t.locale, waiting) }) : null]
-    .filter(Boolean)
-    .join(' · ');
+  const why = [detail ? isolate(t.locale, detail) : null, !task.ready && !done && waiting.length > 0 ? interpolate(t.m.tasks.waitingFor, { names: taskNames(t.locale, waiting) }) : null].filter(
+    (x): x is string => !!x,
+  );
   return (
     <View
       role="listitem"
@@ -111,11 +111,7 @@ export function TaskCard({
               {task.name}
             </Text>
           </View>
-          {why ? (
-            <Text variant="footnote" tone="muted" numberOfLines={1}>
-              {why}
-            </Text>
-          ) : null}
+          {why.length > 0 ? <DetailLine parts={why} numberOfLines={1} /> : null}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: space[2], rowGap: space[1] }}>
           {owners.length > 0 ? (

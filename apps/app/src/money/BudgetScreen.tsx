@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { budgetAmount, budgetSentence, formatDate, formatPercent, interpolate, isolate, pluralise } from '@almodeer/i18n';
+import { budgetAmount, budgetSentence, detailLine, formatDate, formatPercent, interpolate, isolate, pluralise } from '@almodeer/i18n';
 import { minorToDecimal, toMinor } from '@almodeer/domain';
 import { space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
@@ -400,7 +400,7 @@ function Costs({ page, line, onExport }: { page: BudgetPage; line: string | null
             <GroupRow
               key={c.id}
               title={c.description}
-              subtitle={[names.get(c.lineId), formatDate(t.locale, c.incurredOn, 'medium'), source(c)].filter(Boolean).join(' · ')}
+              subtitle={detailLine(t.locale, [names.get(c.lineId), formatDate(t.locale, c.incurredOn, 'medium'), source(c)])}
               trailing={<Text variant="body" tabular tone={c.amountMinor.startsWith('-') ? 'muted' : 'primary'}>{money(c.amountMinor)}</Text>}
               description={money(c.amountMinor)}
               onPress={c.source === 'typed' ? () => setEditing(c) : undefined}

@@ -12,7 +12,7 @@ import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { dateWindow, type Role } from '@almodeer/charts';
 import { IMPACT_WORDS, LIKELIHOOD_WORDS, RAID_KINDS, type RaidKind, type RegisterKind } from '@almodeer/domain';
-import { formatDate, interpolate, logSentence, raidSentence, risksSentence } from '@almodeer/i18n';
+import { detailLine, formatDate, interpolate, logSentence, raidSentence, risksSentence } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useQuery } from '@tanstack/react-query';
 import type { DatesView } from '../living/data';
@@ -261,7 +261,7 @@ export default function RisksScreen() {
         <RowsGroup
           title={p.raid.fromContract}
           label={p.raid.fromContract}
-          rows={contractDuties(calendar.data).map((d) => ({ id: d.key, title: d.label, subtitle: [d.on ? formatDate(t.locale, d.on) : null, d.mark ? p.raid.marks[d.mark] : null].filter(Boolean).join(' · ') || null }))}
+          rows={contractDuties(calendar.data).map((d) => ({ id: d.key, title: d.label, subtitle: detailLine(t.locale, [d.on ? formatDate(t.locale, d.on) : null, d.mark ? p.raid.marks[d.mark] : null]) || null }))}
           onOpen={() => go('/plan/contract?view=dates')}
         />
       ) : null}
