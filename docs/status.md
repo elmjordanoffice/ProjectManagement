@@ -1,6 +1,6 @@
 # Almodeer: status
 
-Updated 7 December 2026 (the interface redesign is finished and its gate passed; building pauses here at the owner's request, before step 3b; Phases 1a, 1b and 2 wait on the Anthropic key).
+Updated 8 December 2026 (step 3b, spaces and registers, is finished and its gate passed; building pauses here at the owner's request, before step 3c; Phases 1a, 1b and 2 wait on the Anthropic key).
 
 Added to on 7 December 2026: the owner's six additions to the brief are designed, and the decisions engineering made under the owner's delegation are recorded below, with what they need from the owner and the customer.
 
@@ -17,9 +17,57 @@ Added to on 7 December 2026: the owner's six additions to the brief are designed
 - **Step 3a (contract dates and money) has passed its gate** (report below). The final independent review's 28 points are settled: 21 fixed, each with a test that failed before the fix, 6 already settled by the merge with the UX pass, and 1 not a problem. Deputy's reading behind its screens is still hand-written test text until the Anthropic key arrives, as for the earlier phases.
 - **The UX pass (the 77 approved recommendations)** is built in all eleven groups and merged into the main line, settings included. What is left is the desktop visuals group's own screenshot review.
 - **The owner's second additions and the interface redesign (7 December 2026)** are mapped against what is built and placed in the build order in `second-additions.md`. The owner answered the fourteen decisions the same day and gave the go-ahead (`prd.md` section 2.4); the accent, left to engineering, is Almodeer orange. The redesign (`redesign.md`) is finished and its gate passed (report below): the shared visuals, the four spaces, phone-native navigation after the owner's first look at the phone, and every screen answering first with one visual.
-- **Paused at the owner's request (7 December 2026)** after the redesign. **Next, when the owner says go:** steps 3b to 3h, then Phases 4 and 5. With the key, run Phases 1a, 1b, 2 and 3 on the live model and agree the thresholds. The store gate follows when the accounts are ready.
+- **Step 3b (spaces and registers) has passed its gate** (report below). Two independent reviews, one of the code and one of the screens, raised 44 points; all are fixed, the code's with tests. Deputy's drafting behind its screens is still hand-written test text until the Anthropic key arrives, as for the earlier steps.
+- **A demo copy can run on Render** from one Docker image (`deploy-render.md`), for fictional data only: anyone with its link can sign in as any demo person.
+- **Paused again at the owner's request (8 December 2026)** after step 3b. **Next, when the owner says go:** steps 3c to 3h, then Phases 4 and 5. With the key, run Phases 1a, 1b, 2 and 3 on the live model and agree the thresholds. The store gate follows when the accounts are ready.
 
 The owner can still redirect anything below, and the open decisions can be answered at any point.
+
+## Step 3b report: spaces and registers (8 December 2026)
+
+**What you can do now.**
+
+- **Four spaces, one home for every page.** Today, Plan, Run and Report are the navigation on every screen size. Each space opens on one sentence that answers its question, at most three things, and "Show more". Every page has one home, and every old link still opens its page.
+- **The project's registers, in Plan.** Risks and issues (the risk register and the RAID log are one record seen two ways), assumptions, dependencies, stakeholders, the responsibility matrix, the communication plan, quality checks, scope and benefits, changes, decisions, lessons, and the budget with its costs. Each opens on a plain list under its sentence, with its full table one tap away and one visual that answers first.
+- **Drafted for you, confirmed by you.** Starting the registers composes the stakeholder rows, the empty responsibility matrix, the communication items and the quality checks by code. With Deputy on, Deputy also drafts risks, assumptions, dependencies and benefits, each naming its source. Nothing reaches the register until you or the co-manager confirms it. An entry that cites nothing, or holds a number or date found in none of its sources, is dropped, and the screen says how many were kept and dropped.
+- **Drafts and proposed changes wait in one place.** Today counts the drafts to confirm and the entries past their date, for the managers only. "Drafts to confirm" leads straight to them: a register's drafts open that register, and Deputy's proposed changes are listed on Plan's home, each opening its sheet to apply or set aside. The Deputy panel lists the same things, register by register.
+- **Gap checks.** Almodeer points out what a register lacks (a top risk with no owner, a stakeholder nobody informs, a dependency with no date, and the rest of section 7 of the design note). Identical checks are grouped, and dismissing one needs a reason, which comes back with the check if it returns.
+- **A live risk register.** The owner of a risk records "Still likely" in one tap, and its review date moves to the next progress report.
+- **Budget and costs.** The budget compares what is spent with the work done, in words: on the demo, "SAR 406,500.00 spent of SAR 3,600,000.00, for work worth SAR 374,400.00 by the budget." Costs import from finance's spreadsheet, Arabic digits and «ر.س» included; a row that matches no line is left out and shown. No cost names a person.
+- **The scope guard and decisions.** A request outside scope becomes a change request, from request to signature. A decision keeps its options and their consequences, the choice and the reason, what happened since, what has changed since, and how it turned out. A slip ("will miss") opens a decision for the managers.
+- **The Schedule answers first.** Plan → Schedule opens on its sentence, the timeline with today marked, and one note, before the table.
+- **Exports.** Every register exports to Excel, Word and PDF, in English and Arabic, from the same "Export" button. "Only entries safe to share outside" is offered only where entries carry that choice.
+- **The sponsor sees dated reasons only.** Omar, the sponsor, reads no one's check-in, no confidence level tied to a person, no slip decision and no draft, anywhere in the product.
+
+**What proves it works.**
+
+- 2,255 unit, database and server tests pass, 489 more than at the redesign. Every type check and lint rule passes.
+- In the browser, 563 of the 565 journeys and accessibility checks passed in the final full run, among them the step's journeys S1 to S3 and R1 to R11. The 2 that did not were a line just added to a check, which read the Arabic number line of a change request too strictly; corrected, it passes in all four versions. The 21 visual baselines match, 17 of them made again for the pages this step changed.
+- 276 screenshots (23 screens, three sizes, two languages, two appearances) were looked at: `design-review/phase-3b/review.md`.
+- Two independent reviews, one of the code and one of the screens, raised 44 points. All are settled (below and in the review).
+- The review of the code found five things that mattered, each fixed with a test that failed before the fix:
+  - the sponsor could read a slip decision, which says that a named person's check-in said "will miss";
+  - a task's history could show a team member or the sponsor drafts and decisions they may not read;
+  - a decision's options could carry the titles of entries and reading issues to people who may not read them;
+  - "Only entries safe to share outside" exported every row of the responsibility matrix and the quality checklist;
+  - the rule that removes a check-in's own words from an issue missed words with an apostrophe or a hyphen.
+- The review of the screens found twelve things that mattered, all fixed: Arabic detail lines that scrambled English names and dates, a late date shown by colour alone, the responsibility matrix running off the tablet, the phone's step track with no step names, cards inside cards on the phone, "Download" and "Export" for the same action, and the Schedule opening on a description instead of its answer, among them.
+
+**Honest limits.**
+
+- Deputy's drafts behind these screens are hand-written test text until the Anthropic key arrives, as for the earlier steps.
+- The phone's 3 by 3 risk map folds the 5 by 5 scale, so a risk at "likely and major" and one at "almost certain and severe" share a cell.
+- Work done is as honest as the progress the team records. A task left at 0% while it is worked on makes spending look ahead of the work.
+- A budget line counts one Schedule task's progress. A line whose work is spread over several tasks has to be split, or it counts the wrong work.
+- The ring on Today is kept on each device. A row emptied on the laptop shows on the phone's ring as gone, not as handled.
+- Gap checks see only what is recorded. A risk nobody wrote down raises no check.
+- Stakeholder quarters rest on the managers' and Deputy's judgement of influence and interest, which nothing in the contract can confirm.
+- A team member who owns the relationship with a stakeholder does not see that stakeholder's row. They see the communication items they own.
+- Dates filled from a task's planned start do not move when the task moves; the manager changes them.
+- Nothing is drafted while nobody opens the project.
+- Search still misses some Arabic broken plurals.
+- On the phone and the tablet the Schedule opens its outline at today, as the approved recommendation UX-09 asks, so its sentence and timeline are one scroll up.
+- Reports, the sponsor's home, health rings and the finish forecast are step 3c; meetings are 3d; minutes are 3e.
 
 ## The interface redesign report (7 December 2026)
 
@@ -454,12 +502,13 @@ Page names here are as they were then; they were renamed on 6 December (Project 
 - Audit of Phases 0 to 2: 64 problems found, 58 fixed with tests, 5 corrected in the documents, 1 waiting on the native builds; visual regression added to CI (audit report above).
 - Phase 3, step 3a, contract dates and money: built, tested and its gate passed (Step 3a report, `living-plans.md`, `design-review/phase-3a/`).
 - The interface redesign: built, tested and its gate passed (redesign report, `redesign.md`, `design-review/redesign/`).
+- Phase 3, step 3b, spaces and registers: built, tested and its gate passed (Step 3b report, `spaces-and-registers.md`, `design-review/phase-3b/`).
 
 ## In progress
 
-Phase 3, living plans: step 3a (contract dates and money) and the interface redesign have passed their gates. Building is paused at the owner's request; step 3b starts when the owner says go. The gates of Phases 1a, 1b and 2 wait on the Anthropic key; the store gate waits on the owner's accounts.
+Phase 3, living plans: step 3a (contract dates and money), the interface redesign and step 3b (spaces and registers) have passed their gates. Building is paused at the owner's request; step 3c starts when the owner says go. The gates of Phases 1a, 1b and 2 wait on the Anthropic key; the store gate waits on the owner's accounts.
 
-The owner's additions are designed in `prd.md` version 2 and in the design notes for the steps after 3a: `spaces-and-registers.md` (3b), `reports-and-sponsor.md` (3c), `meetings-and-minutes.md` (3d and 3e) and `speech-evaluation.md` (3e). The second half of Phase 3 that `living-plans.md` first planned is folded into steps 3b to 3e, so nothing is built twice; each of its sections that moved now opens with a line naming the step and the section that replaces it. Each note also lists the honest limits that its step's report here will state once the step is built (`living-plans.md` section 16, `spaces-and-registers.md` section 19, `reports-and-sponsor.md` section 19.1 and `meetings-and-minutes.md` section 17). Step 3b starts after the 3a gate.
+The owner's additions are designed in `prd.md` version 2 and in the design notes for the steps after 3a: `spaces-and-registers.md` (3b), `reports-and-sponsor.md` (3c), `meetings-and-minutes.md` (3d and 3e) and `speech-evaluation.md` (3e). The second half of Phase 3 that `living-plans.md` first planned is folded into steps 3b to 3e, so nothing is built twice; each of its sections that moved now opens with a line naming the step and the section that replaces it. Each note also lists the honest limits that its step's report here will state once the step is built (`living-plans.md` section 16, `spaces-and-registers.md` section 19, `reports-and-sponsor.md` section 19.1 and `meetings-and-minutes.md` section 17).
 
 ## Open decisions for the owner
 

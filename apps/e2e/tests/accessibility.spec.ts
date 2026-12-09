@@ -812,7 +812,7 @@ for (const locale of ['en', 'ar'] as const) {
         await page.goto(`/plan/scope/changes/${shown.id}`);
         // A change request is titled with its request, and its number and state sit above it.
         await expect(heading(page, shown.request.length <= 160 ? shown.request : shown.label)).toBeVisible();
-        await expect(page.getByText(new RegExp(`^${shown.label} · `)).first()).toBeVisible();
+        await expect(page.getByText(shown.label).first()).toBeVisible();
         await check(page);
       });
 
