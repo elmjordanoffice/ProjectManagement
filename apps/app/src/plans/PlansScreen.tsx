@@ -215,11 +215,18 @@ export default function PlansScreen() {
       main={main}
     />
   );
+  // The sentence shows in every state of the page, the empty ones too, as the count under the title did.
+  const sentenceView = (
+    <Text variant="title2" level={2} testID="plans-sentence">
+      {sentence}
+    </Text>
+  );
 
   if (data.canManage && data.factCount === 0 && !anyDrafted) {
     return (
       <>
         {header()}
+        <View style={{ marginBottom: space[5] }}>{sentenceView}</View>
         <EmptyState
           icon={ListChecksIcon}
           title={t.m.plans.noFactsTitle}
@@ -233,6 +240,7 @@ export default function PlansScreen() {
     return (
       <>
         {header()}
+        <View style={{ marginBottom: space[5] }}>{sentenceView}</View>
         <EmptyState icon={ScrollIcon} title={t.m.plans.hiddenTitle} body={t.m.plans.hiddenBody} />
       </>
     );
@@ -250,9 +258,7 @@ export default function PlansScreen() {
     <View>
       {header(draftAction)}
       <View style={{ gap: space[3], marginBottom: space[5] }}>
-        <Text variant="title2" level={2} testID="plans-sentence">
-          {sentence}
-        </Text>
+        {sentenceView}
         {data.canManage && !data.ai.available ? <Notice>{t.m.plans.deputyOff}</Notice> : null}
         {busy ? (
           <Notice tone="deputy" busy>

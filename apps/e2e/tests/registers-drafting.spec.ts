@@ -300,7 +300,7 @@ test('R3: Omar reads the issue drafted from Dana’s check-in without it or its 
   await page.keyboard.press('Escape');
   const late = page.getByRole('list', { name: 'Dependency log' }).getByRole('button', { name: new RegExp(escape(INTERFACE)) });
   await expect(late).toContainText('Needed by 25 Jan 2027');
-  await expect(late).toContainText('Past its date');
+  await expect(late).toContainText('Late');
   // Yousef wrote the comment it comes from, and owns it.
   const [interfaceEntry] = (await entries(page.request, 'dependencies')).filter((e) => e.title === INTERFACE);
   const { parties } = await trpc<{ parties: { people: { id: string; name: string }[] }[] }>(page.request, 'projects.people', { projectId: DEMO.project }, 'query');
@@ -322,7 +322,7 @@ test('R3: Omar reads the issue drafted from Dana’s check-in without it or its 
   const counted = await waitingForDecision(page, (list) => list.getByRole('link', { name: /^1 entry past its date/ }));
   await counted.click();
   await expect(page).toHaveURL(/\/plan\/risks\?view=raid&filter=dependencies$/);
-  await expect(page.getByRole('list', { name: 'Dependency log' }).getByRole('button', { name: new RegExp(escape(INTERFACE)) })).toContainText('Past its date');
+  await expect(page.getByRole('list', { name: 'Dependency log' }).getByRole('button', { name: new RegExp(escape(INTERFACE)) })).toContainText('Late');
 
   // A duplicate of the hosting approval, confirmed by mistake, is set aside with its reason: it leaves the
   // dependency log, the RAID log, their sentences and visuals, and the export.

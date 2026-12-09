@@ -155,7 +155,7 @@ test('the project manager drafts the plan set, answers each second opinion and a
 
   await openFromSidebar(page, 'Plan', 'Charter and plans');
   await expect(heading(page, 'Charter and plans')).toBeVisible();
-  await expect(page.getByText('0 of 7 approved')).toBeVisible();
+  await expect(page.getByTestId('plans-sentence')).toHaveText('0 of 7 plans approved.');
 
   // Draft all seven, in English.
   await page.getByRole('button', { name: 'Draft the plans' }).click();
@@ -258,7 +258,7 @@ test('the project manager drafts the plan set, answers each second opinion and a
   }
 
   await page.goto('/plan/plans');
-  await expect(page.getByText('7 of 7 approved')).toBeVisible();
+  await expect(page.getByTestId('plans-sentence')).toHaveText('7 of 7 plans approved.');
   await expect(page.getByText(/^Approved on .* by Layla Haddad$/)).toHaveCount(7);
 
   // The risk register is found by typing in the command palette (UX-51).

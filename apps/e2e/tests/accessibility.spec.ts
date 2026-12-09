@@ -802,7 +802,7 @@ for (const locale of ['en', 'ar'] as const) {
 
       test('a client request and its change request', async ({ page }) => {
         await signInAs(page, USERS.layla.email, null);
-        type Log = { log: { id: string; label: string; status: string }[] };
+        type Log = { log: { id: string; label: string; request: string; status: string }[] };
         let log = await trpc<Log>(page.request, 'changes.list', { projectId: DEMO.project }, 'query');
         if (log.log.length === 0) {
           await trpc(page.request, 'changes.record', { projectId: DEMO.project, request: 'Please train 60 of our staff as trainers before go-live.', receivedOn: '2027-03-10', fromPersonId: null, origin: 'client', language: 'en' }, 'mutation');
@@ -810,7 +810,9 @@ for (const locale of ['en', 'ar'] as const) {
         }
         const shown = log.log.find((r) => r.status === 'signed') ?? log.log[0]!;
         await page.goto(`/plan/scope/changes/${shown.id}`);
-        await expect(heading(page, shown.label)).toBeVisible();
+        // A change request is titled with its request, and its number and state sit above it.
+        await expect(heading(page, shown.request.length <= 160 ? shown.request : shown.label)).toBeVisible();
+        await expect(page.getByText(new RegExp(`^${shown.label} · `)).first()).toBeVisible();
         await check(page);
       });
 
