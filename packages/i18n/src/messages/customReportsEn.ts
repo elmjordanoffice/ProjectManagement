@@ -157,6 +157,7 @@ export const customReportsEn = {
     renameTitle: 'Rename this report',
     renamed: 'Renamed',
     remove: 'Remove',
+    more: 'More for this saved report',
     removeTitle: 'Remove this saved report?',
     removeBody: 'It leaves the list for everyone on the project. Nothing already sent changes.',
     removed: 'Removed',

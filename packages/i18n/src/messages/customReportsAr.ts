@@ -194,6 +194,7 @@ export const customReportsAr: typeof customReportsEn = {
     renameTitle: 'إعادة تسمية هذا التقرير',
     renamed: 'أُعيدت تسميته',
     remove: 'حذف',
+    more: 'خيارات أخرى لهذا التقرير المحفوظ',
     removeTitle: 'هل تحذف هذا التقرير المحفوظ؟',
     removeBody: 'يختفي من القائمة لدى جميع من في المشروع، ولا يتغير شيء مما أُرسل.',
     removed: 'حُذف',

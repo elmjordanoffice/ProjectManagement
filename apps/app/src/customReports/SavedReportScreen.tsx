@@ -13,7 +13,7 @@ import { space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, ConfirmDialog, ErrorState, PageBack, PageHeader, PageSkeleton, Sheet, Text, TextField, useToast } from '../ui';
+import { Button, ConfirmDialog, ErrorState, MoreActions, PageBack, PageHeader, PageSkeleton, Sheet, Text, TextField, useToast } from '../ui';
 import { PencilSimpleIcon, TrashIcon } from '../ui/icons';
 import { useOpened, useRefreshSaved } from './data';
 import { RefusalCard, ResultView } from './ResultView';
@@ -62,9 +62,10 @@ export default function SavedReportScreen() {
         factUnder
         action={
           canManage ? (
-            <View style={{ flexDirection: 'row', gap: space[2] }}>
+            <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'center' }}>
               <Button label={c.rename} icon={PencilSimpleIcon} size="small" onPress={() => setRenaming(true)} />
-              <Button label={c.remove} icon={TrashIcon} size="small" onPress={() => setRemoving(true)} />
+              {/* Removing is destructive: it sits in the "⋯" menu, in red, and asks to be confirmed. */}
+              <MoreActions label={c.more} actions={[{ key: 'remove', label: c.remove, icon: TrashIcon, destructive: true, onPress: () => setRemoving(true) }]} />
             </View>
           ) : undefined
         }
