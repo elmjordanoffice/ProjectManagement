@@ -1,11 +1,15 @@
 /**
  * The sponsor never reads another person's confidence (decision E32; docs/spaces-and-registers.md
- * section 16, docs/architecture.md section 4.1). Signed in as Omar Saleh, the sponsor, this reads
- * every table and view the app role may read and calls every function it may call that reads, and
- * fails if any result holds another person's check-in (its id, its confidence or its words), a
- * people prompt, a stakeholder assessment, a rating of someone on our side, a draft or a proposed
- * change, a slip decision (which exists only because an owner said "will miss"), or an event of a draft
- * letter, a quality check or a decision in a task's history. The sponsor still reads their own
+ * section 16, docs/reports-and-sponsor.md section 16, docs/architecture.md section 4.1). Signed in as
+ * Omar Saleh, the sponsor, this reads every table and view the app role may read and calls every
+ * function it may call that reads, every request the sponsor's home makes included (the status, the
+ * budget, the questions addressed to them, "Since you last looked", comments, sent reports and a live
+ * link), and fails if any result holds another person's check-in (its id, its confidence or its
+ * words), a people prompt, a stakeholder assessment, a rating of someone on our side, a draft or a
+ * proposed change, a slip decision (which exists only because an owner said "will miss"), an event of
+ * a draft letter, a quality check or a decision in a task's history, or a task, entry or person id
+ * under the status's confidence reason. The private review is Phase 4's: no table holds one yet, and
+ * no table or function the sponsor reaches holds anything of it. The sponsor still reads their own
  * check-in on a commitment they own, and an issue drafted from Dana Yassin's check-in shows them
  * neither the check-in nor its words. Words are compared as the check-in scrub compares them
  * (packages/domain, comparedWords), so an apostrophe, a hyphen or an Arabic mark hides nothing.
@@ -17,6 +21,7 @@ import { sharesWordRun } from '@almodeer/domain';
 import { planId } from '../seed/plan';
 import { Conn, DEMO, TEST_DB, U, prepareTestDatabase, type Query } from './harness';
 import { FIXTURE, SEEDED, TITLES, addObserver, insertRegisterFixture } from './registers-fixture';
+import { REPORTS, SNAPSHOT, WRITTEN, insertReportFixture } from './reports-fixture';
 
 let app: Conn;
 let owner: pg.Client;
@@ -37,6 +42,7 @@ beforeAll(async () => {
   await owner.connect();
   await addObserver(owner);
   await insertRegisterFixture(owner);
+  await insertReportFixture(owner);
   // More for the sponsor to miss: Yousef's check-in today, the project manager's people prompt about
   // Dana, Yousef's progress draft, Deputy's draft letter and a draft quality check on Yousef's task, a
   // slip decision from a will-miss check-in naming Omar, and Omar's own check-in on a task assigned to them.
@@ -75,6 +81,15 @@ beforeAll(async () => {
   await owner.query('insert into task_assignment (id, org_id, project_id, task_id, person_id) values (app.uuidv7(), $1, $2, $3, $4)', [DEMO.org, DEMO.project, planId('handover'), P.omar]);
   await owner.query("select set_config('app.user_id', $1, true)", [U.omar.id]);
   ownCheckin = (await owner.query("select checkin_id from app.check_in($1, $2, 'likely', null, 'On track for the handover.', null, $3)", [planId('handover'), P.omar, TODAY])).rows[0].checkin_id;
+  // Yousef says at risk on a commitment owed to Qamar: the status records the count, as the server would.
+  await owner.query("select set_config('app.user_id', $1, true)", [U.yousef.id]);
+  await owner.query("select app.check_in($1, $2, 'at_risk', null, 'The hospital has not granted access to its test system.', null, $3)", [planId('m3'), P.yousef, TODAY]);
+  await owner.query("select set_config('app.user_id', $1, true)", [U.layla.id]);
+  const evidence = (await owner.query('select fingerprint from app.status_evidence($1, $2)', [DEMO.project, TODAY])).rows[0].fingerprint;
+  await owner.query('select * from app.record_status($1, $2, $3, $4, $5, $6, $7, $8, $9, 1)', [
+    DEMO.project, TODAY, evidence, SNAPSHOT.status, SNAPSHOT.since, SNAPSHOT.likely, SNAPSHOT.earliest, SNAPSHOT.latest,
+    JSON.stringify([...SNAPSHOT.reasons, { key: 'owed_work_at_risk', count: 1, counting: false, from: TODAY }]),
+  ]);
   await owner.query('commit');
 
   const all = async (text: string) => (await owner.query(text)).rows;
@@ -120,6 +135,8 @@ const WRITES = new Set([
   'create_organisation', 'decide_decision', 'delete_tasks', 'expect_landing', 'finish_job', 'mark_outgoing_sent', 'record_deemed_acceptance',
   'renew_job', 'reopen_outgoing', 'restore_tasks', 'set_entry_status', 'set_invoice_received', 'set_outgoing_outcome', 'set_stage',
   'share_acceptance', 'update_project_details', 'update_task_progress', 'uuidv7',
+  // Step 3c: recording the status, clearing "Since you last looked", live links and the logo.
+  'record_status', 'open_seen_line', 'mark_all_seen', 'make_report_link', 'revoke_report_link', 'set_organisation_logo',
 ]);
 
 /** How each reading function is called: with every project, task, entry, decision, person or document it takes. */
@@ -133,6 +150,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
   const docs = [DEMO.docContract, DEMO.docAnnex];
   const parties = [DEMO.partyUs, DEMO.partyClient, DEMO.partyVendor];
   const documents = await ids(`select id from plan_document where project_id = '${project}'`);
+  const reports = await ids(`select outgoing_id as id from report where project_id = '${project}'`);
+  const subjects = (await owner.query('select distinct subject_type, subject_id from comment where project_id = $1', [project])).rows as { subject_type: string; subject_id: string }[];
   const one = (sql: string, args: unknown[] = []) => [[sql, args]] as [string, unknown[]][];
   const each = (sql: string, list: string[], extra: unknown[] = []) => list.map((id) => [sql, [id, ...extra]] as [string, unknown[]]);
   return {
@@ -189,6 +208,28 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     fold_plain: one("select app.fold_plain(' a  b ') as r"),
     fact_key: one(`select app.fact_key('deliverable', '{"title": "A"}') as r`),
     fact_hash: one(`select app.fact_hash('deliverable', '{"title": "A"}') as r`),
+    // Step 3c: what the sponsor's home and Report ask for.
+    project_status: one('select * from app.project_status($1)', [project]),
+    status_reader: one('select app.status_reader($1) as r', [project]),
+    status_changes: one('select * from app.status_changes($1, null)', [project]),
+    status_evidence: one('select * from app.status_evidence($1, $2)', [project, TODAY]),
+    budget_summary: one('select * from app.budget_summary($1)', [project]),
+    changes_since: one('select * from app.changes_since($1, null)', [project]),
+    visit_seen: one("select * from app.visit_seen($1, 'sponsor_home')", [project]),
+    reads_comment_subject: subjects.map((s) => ['select app.reads_comment_subject($1, $2, $3) as r', [s.subject_type, s.subject_id, project]] as [string, unknown[]]),
+    snapshot_of: one('select app.snapshot_of($1, $2) as r', [WRITTEN.snapshot, project]),
+    is_latest_snapshot: one('select app.is_latest_snapshot($1, $2) as r', [WRITTEN.snapshot, project]),
+    is_project_sponsor: each('select app.is_project_sponsor($1, $2) as r', people, [project]),
+    report_is_draft: each('select app.report_is_draft($1) as r', reports),
+    comment_subject_in: subjects.map((s) => ['select app.comment_subject_in($1, $2, $3, null) as r', [s.subject_type, s.subject_id, project]] as [string, unknown[]]),
+    reads_report: each('select app.reads_report($1, $2) as r', reports, [project]),
+    report_share_refusals: each('select * from app.report_share_refusals($1)', reports),
+    report_by_link: one('select * from app.report_by_link($1)', [REPORTS.token]),
+    report_rules_to_sweep: one('select * from app.report_rules_to_sweep()'),
+    manages_any_project: one('select app.manages_any_project() as r'),
+    valid_recipients: one(`select app.valid_recipients('[{"name": "Omar Saleh", "party": "Sarab Systems"}]') as r`),
+    valid_template_fields: one("select app.valid_template_fields('{org.name}') as r"),
+    valid_report_query: one(`select app.valid_report_query('{"measures": ["tasks"], "period": "this_month"}') as r`),
   };
 }
 
@@ -201,7 +242,14 @@ describe('the sponsor reads no one else’s confidence', () => {
     await app.as(U.omar.id, DEMO.org, async (q: Query) => {
       for (const { table, columns } of await readable()) read[table] = await q(`select ${columns.join(', ')} from ${table}`);
     });
-    expect(Object.keys(read)).toEqual(expect.arrayContaining(['commitment_checkin', 'register_entry', 'risk_register', 'raid_log', 'decision', 'people_prompt', 'progress_draft']));
+    expect(Object.keys(read)).toEqual(
+      expect.arrayContaining([
+        'commitment_checkin', 'register_entry', 'risk_register', 'raid_log', 'decision', 'people_prompt', 'progress_draft',
+        'status_snapshot', 'status_note', 'last_seen', 'report', 'report_figure', 'report_link', 'report_template', 'saved_report', 'comment',
+      ]),
+    );
+    // The status reaches the sponsor through app.project_status only, and reports through app.shared_outgoing.
+    for (const table of ['status_snapshot', 'report', 'report_figure', 'report_link', 'report_template']) expect([table, read[table]]).toEqual([table, []]);
     // Only their own check-in, and no one's progress draft or people prompt.
     expect(read.commitment_checkin!.map((r) => r.id)).toEqual([ownCheckin]);
     expect(read.progress_draft).toEqual([]);
@@ -262,6 +310,35 @@ describe('the sponsor reads no one else’s confidence', () => {
     for (const s of results.shared_stakeholders as { our_side: boolean; influence: string | null; interest: string | null }[]) {
       if (s.our_side) expect([s.influence, s.interest]).toEqual([null, null]);
     }
+  });
+
+  it('app.project_status gives Omar exactly what it gives Layla Haddad, apart from the reasons still building up, and its confidence reason is a count', async () => {
+    const status = (id: string) => app.as(id, DEMO.org, async (q) => (await q('select * from app.project_status($1)', [DEMO.project]))[0]!);
+    const layla = await status(U.layla.id);
+    const omar = await status(U.omar.id);
+    const counting = (layla.reasons as { counting: boolean }[]).filter((r) => r.counting);
+    expect(omar).toEqual({ ...layla, reasons: counting });
+    // Layla reads the confidence reason building up: its key, its count and its first day, and nothing behind it.
+    const confidence = (layla.reasons as Record<string, unknown>[]).find((r) => r.key === 'owed_work_at_risk');
+    expect(confidence).toEqual({ key: 'owed_work_at_risk', count: 1, counting: false, from: TODAY });
+    // The evidence it was computed from counts confidence per day, with no task and no person.
+    const evidence = await app.as(U.omar.id, DEMO.org, async (q) => (await q('select evidence from app.status_evidence($1, $2)', [DEMO.project, TODAY]))[0]!.evidence);
+    expect((evidence as { confidence: unknown[] }).confidence).toEqual([{ on: '2027-03-03', count: 0 }, { on: TODAY, count: 1 }]);
+    const text = JSON.stringify(evidence);
+    for (const person of Object.values(P)) expect(text).not.toContain(person);
+  });
+
+  it('the sponsor’s home holds the questions Layla asked them, and Omar answers them without reading anyone’s check-in', async () => {
+    await app.as(U.omar.id, DEMO.org, async (q) => {
+      const asked = await q('select id, asks, question, context, options from decision where addressed_to_person_id is not null order by decide_by');
+      expect(asked.map((d) => d.id)).toEqual([REPORTS.secondDeveloper, REPORTS.interfaceSpecification]);
+      await q("select app.decide_decision($1, (select version from decision where id = $1), 'approve', 'Yes, for eight weeks.', '{}', null, null, '{}', $2)", [
+        REPORTS.secondDeveloper, TODAY,
+      ]);
+      const text = JSON.stringify(await q('select * from app.changes_since($1, null)', [DEMO.project]));
+      for (const id of forbidden.checkinIds) expect(text).not.toContain(id);
+      expect(text).not.toMatch(/commitment|check_in/);
+    });
   });
 
   it('the issue drafted from Dana Yassin’s check-in shows Omar neither the check-in nor its words', async () => {
