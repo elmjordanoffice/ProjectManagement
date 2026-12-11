@@ -89,7 +89,6 @@ export const reportsAr: typeof reportsEn = {
     addedBy: 'أضافه {name}',
     removedBy: 'حذفه {name}',
     keptDropped: 'أبقى {kept}، وأسقط {dropped}',
-    handWritten: 'إجابة اختبار مكتوبة يدويًا',
     summaryEmpty: 'لا ملخّص بعد. اكتبه، أو دع النائب يصوغه.',
     summaryEmptyNoDeputy: 'لا ملخّص بعد. اكتبه للقرّاء.',
     writeSummary: 'كتابة الملخّص',
@@ -130,7 +129,6 @@ export const reportsAr: typeof reportsEn = {
     pmApproves: 'لا يعتمد التقرير إلا مدير المشروع.',
     sentOn: 'أُرسل في {date}',
     frozen: 'هذه النسخة التي أُرسلت، كما اعتُمدت تمامًا، ولا تتغير.',
-    deliveryLater: 'يأتي التصدير والرابط المباشر وتسجيل الإرسال بعد اعتماد التقرير.',
   },
   approval: {
     title: 'اعتماد هذا التقرير',

@@ -180,7 +180,7 @@ export function ReportsScreen() {
           )
         ) : reports.length === 0 ? (
           view === 'drafts' ? (
-            <EmptyState icon={NotepadIcon} title={w.page.emptyDraftsTitle} body={w.page.emptyDraftsBody} action={{ label: w.page.newReport, onPress: () => setCreating(true) }} />
+            <EmptyState icon={NotepadIcon} title={w.page.emptyDraftsTitle} body={w.page.emptyDraftsBody} />
           ) : (
             <EmptyState icon={NotepadIcon} title={w.page.emptySentTitle} body={w.page.emptySentBody} />
           )

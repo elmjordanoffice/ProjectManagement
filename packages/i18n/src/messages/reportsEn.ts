@@ -86,7 +86,6 @@ export const reportsEn = {
     addedBy: 'Added by {name}',
     removedBy: 'Removed by {name}',
     keptDropped: 'Kept {kept}, dropped {dropped}',
-    handWritten: 'Hand-written test answer',
     summaryEmpty: 'No summary yet. Write one, or let Deputy draft it.',
     summaryEmptyNoDeputy: 'No summary yet. Write one for the readers.',
     writeSummary: 'Write the summary',
@@ -100,7 +99,7 @@ export const reportsEn = {
     removeBlock: 'Remove this block',
     addBlocks: 'Add to this report',
     addBlock: 'Add {block}',
-    addEntry: 'Add {entry}',
+    addEntry: 'Add “{entry}”',
     addEntryTitle: 'Add a register entry',
     addEntryHelp: 'Entries not marked safe to share outside are flagged for this report’s readers.',
     flagged: 'Flagged',
@@ -120,7 +119,6 @@ export const reportsEn = {
     pmApproves: 'Only the project manager approves a report.',
     sentOn: 'Sent on {date}',
     frozen: 'This is the copy that was sent, exactly as approved. It does not change.',
-    deliveryLater: 'Export, the live link and Mark as sent come with the report’s approval.',
   },
   /** The approval dialog (section 12.5). */
   approval: {
