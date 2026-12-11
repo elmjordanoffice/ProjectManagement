@@ -304,7 +304,7 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
       });
 
-      test('Deputy’s panel with its work, a second-opinion fix, and the sponsor’s overview', async ({ page }) => {
+      test('Deputy’s panel with its work, a second-opinion fix, and the sponsor’s home', async ({ page }) => {
         const en = locale === 'en';
         await signInAs(page, USERS.layla.email, '/plan/plans/scope');
         await expect(heading(page, en ? 'Scope statement' : 'بيان النطاق')).toBeVisible();
@@ -322,11 +322,12 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
         await page.keyboard.press('Escape');
 
+        // The sponsor's Today is their own home (docs/reports-and-sponsor.md section 3).
         await signInAs(page, USERS.omar.email, '/today');
-        await expect(page.getByRole('list', { name: en ? 'Project status' : 'حالة المشروع' })).toBeVisible();
-        const atRisk = page.getByRole('list', { name: en ? 'Commitments at risk' : 'التزامات في خطر' });
-        await expect(atRisk).toBeVisible();
-        await settled(atRisk);
+        await expect(page).toHaveURL(/\/sponsor$/);
+        await expect(page.getByTestId('sponsor-needs')).toBeVisible();
+        await expect(page.getByTestId('since-sponsor_home').getByRole('heading')).toBeVisible();
+        await settled(page.getByTestId('sponsor-home'));
         await check(page);
       });
 
