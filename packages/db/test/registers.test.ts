@@ -79,7 +79,8 @@ const EVERY_ROW: Record<(typeof REGISTER_TABLES)[number], number> = {
   cost_import: 0,
   cost_entry: 3,
   change_request: 1,
-  decision: 3,
+  // The fixture's two, the seed's decided one and, from step 3c, its two questions to the sponsor.
+  decision: 5,
   record_link: 2,
   gap_check_answer: 1,
 };
@@ -233,7 +234,7 @@ describe('who reads the registers', () => {
       expect(await rows(q, 'gap_check_answer')).toBe(0);
     });
     await app.as(U.omar.id, DEMO.org, async (q) => {
-      expect(await q('select id from decision')).toEqual([{ id: FIXTURE.sponsorDecision }]);
+      expect(await q('select id from decision where addressed_to_person_id is null')).toEqual([{ id: FIXTURE.sponsorDecision }]);
       expect(await rows(q, 'change_request')).toBe(0);
       expect(await rows(q, 'gap_check_answer')).toBe(0);
     });

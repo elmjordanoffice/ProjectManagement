@@ -510,7 +510,8 @@ describe('the owner without a project role and an observer (step 3b)', () => {
         return n;
       };
       const manager = await seen();
-      expect(manager).toMatchObject({ project: 1, plan_version: 1, register_entry: 1, budget_line: 7, cost_entry: 3, decision: 1 });
+      // The seed's decided decision and, from step 3c, its two questions to the sponsor.
+      expect(manager).toMatchObject({ project: 1, plan_version: 1, register_entry: 1, budget_line: 7, cost_entry: 3, decision: 3 });
       expect(manager.plan_task).toBeGreaterThan(30);
       expect(manager.commitment_checkin).toBeGreaterThan(0);
       for (const user of [U.faris.id, OBSERVER.id]) {

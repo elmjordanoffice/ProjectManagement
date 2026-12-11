@@ -463,9 +463,10 @@ describe('readiness read from the live registers', () => {
       requestsOpenPastDate: 0,
       requestsOpenWithoutDate: 0,
     });
-    // Later: the risks' review date and the request's assessment date have passed, and the open decision is past its date.
+    // Later: the risks' review date and the request's assessment date have passed, and the open decision is past its date, as are the
+    // seed's two questions to the sponsor (step 3c), needed by 15 and 24 March.
     const later = await app.as(U.noura.id, DEMO.org, (q) => evidence(q, '2027-03-25'));
-    expect(later!.registers).toMatchObject({ openRisksPastReview: 5, decisionsOpenPastDate: 1, requestsOpenPastDate: 1 });
+    expect(later!.registers).toMatchObject({ openRisksPastReview: 5, decisionsOpenPastDate: 3, requestsOpenPastDate: 1 });
     // The observer sees the same counts, never a row; the client sees no readiness.
     expect((await app.as(OBSERVER.id, DEMO.org, (q) => evidence(q, '2027-03-10')))!.registers).toEqual(counts!.registers);
     expect(await app.as(U.salma.id, DEMO.org, (q) => evidence(q, '2027-03-10'))).toBeNull();

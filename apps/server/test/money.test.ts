@@ -140,13 +140,13 @@ describe('the budget', () => {
 });
 
 describe('decisions', () => {
-  it('the seeded decision is to look back on today: "No decision to make; 1 to look back on."; who reads it follows who is involved', async () => {
+  it('the seeded decision is to look back on today, beside the two questions asked of the sponsor (step 3c): "2 decisions to make; 1 to look back on."; who reads it follows who is involved', async () => {
     const log = await l.api('layla').decisions.list.query({ projectId: P });
     expect(log.canDecide).toBe(true);
     const review = log.decisions.find((d) => d.id === DESIGN_REVIEW.id)!;
     expect(review).toMatchObject({ status: 'decided', toLookBack: true, chosen: { id: 'workshop', label: 'One review workshop with the client' }, decidedBy: 'Layla Haddad' });
-    expect(decisionSentence('en', decisionCounts(log.decisions, log.today), log.decisions.length)).toBe('No decision to make; 1 to look back on.');
-    expect(decisionSentence('ar', decisionCounts(log.decisions, log.today), log.decisions.length)).toBe('لا قرار بانتظار البتّ، وقرار واحد للمراجعة.');
+    expect(decisionSentence('en', decisionCounts(log.decisions, log.today), log.decisions.length)).toBe('2 decisions to make; 1 to look back on.');
+    expect(decisionSentence('ar', decisionCounts(log.decisions, log.today), log.decisions.length)).toBe('قراران بانتظار البتّ، وقرار واحد للمراجعة.');
     expect((await l.api('yousef').decisions.list.query({ projectId: P })).decisions.map((d) => d.id)).toContain(DESIGN_REVIEW.id);
     expect((await l.api('omar').decisions.list.query({ projectId: P })).decisions.map((d) => d.id)).not.toContain(DESIGN_REVIEW.id);
     for (const who of ['salma', 'rami', 'faris'] as const) expect((await l.api(who).decisions.list.query({ projectId: P })).decisions).toEqual([]);

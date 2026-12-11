@@ -9,6 +9,7 @@ import type { ProjectRole } from '@almodeer/domain';
 import { ANNEX, ANNEX_TITLE, CONTRACT, CONTRACT_TITLE, assemble, type DemoClause } from './contract';
 import { planId, seedPlan } from './plan';
 import { seedRegisters } from './registers';
+import { seedSponsor } from './sponsor';
 
 export const DEMO = {
   org: '01a2309e-2400-7474-937c-3092767fea7f',
@@ -247,6 +248,12 @@ export async function seedDemo(ownerUrl: string): Promise<void> {
       users: { layla: DEMO.users.layla.id, hana: DEMO.users.hana.id },
       people: { layla: DEMO.people.layla, yousef: DEMO.people.yousef },
       reviewDates: { start: review.start, finish: review.finish },
+    });
+    await seedSponsor(client, {
+      org: DEMO.org,
+      project: DEMO.project,
+      users: { layla: DEMO.users.layla.id },
+      people: { omar: DEMO.people.omar },
     });
     // Seeding is setup, not activity: the audit trail starts empty for the demo.
     await client.query('delete from audit_event where org_id = $1', [DEMO.org]);

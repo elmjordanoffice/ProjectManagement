@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { roleUrl } from '../scripts/env';
 import { planId } from '../seed/plan';
 import { DESIGN_REVIEW } from '../seed/registers';
+import { sponsorId } from '../seed/sponsor';
 import { Conn, DEMO, OTHER, TEST_DB, U, prepareTestDatabase, type Query } from './harness';
 import { FIXTURE, OBSERVER, addObserver, insertRegisterFixture } from './registers-fixture';
 
@@ -62,17 +63,19 @@ const decide = (q: Query, id: string, v: number, option: string, reason: string 
   ]);
 
 describe('who reads decisions and change requests', () => {
-  it('the managers read every decision and change request; a team member or the sponsor reads the decisions that involve them, never one on a client request', async () => {
+  it('the managers read every decision and change request; a team member or the sponsor reads the decisions that involve them, never one on a client request, and the sponsor the questions asked them', async () => {
     for (const user of [U.layla, U.hana]) {
       await app.as(user.id, DEMO.org, async (q) => {
-        expect([user.name, await count(q, 'select count(*) as n from decision'), await count(q, 'select count(*) as n from change_request')]).toEqual([user.name, 3, 1]);
+        expect([user.name, await count(q, 'select count(*) as n from decision'), await count(q, 'select count(*) as n from change_request')]).toEqual([user.name, 5, 1]);
       });
     }
     await app.as(U.yousef.id, DEMO.org, async (q) => {
       expect(await q('select id from decision')).toEqual([{ id: DESIGN_REVIEW.id }]);
     });
     await app.as(U.omar.id, DEMO.org, async (q) => {
-      expect(await q('select id from decision')).toEqual([{ id: FIXTURE.sponsorDecision }]);
+      expect((await q('select id from decision')).map((d) => d.id).sort()).toEqual(
+        [FIXTURE.sponsorDecision, sponsorId('decision:second-developer'), sponsorId('decision:interface-specification')].sort(),
+      );
     });
     for (const id of [U.yousef.id, U.omar.id, U.salma.id, U.rami.id, OBSERVER.id, U.faris.id, U.maha.id, U.noura.id]) {
       await app.as(id, DEMO.org, async (q) => {
