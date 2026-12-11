@@ -87,3 +87,21 @@ export function estimateTextWidth(text: string, fontSize: number): number {
   }
   return Math.ceil(em * fontSize);
 }
+
+/**
+ * How many lines a label takes when it wraps at its spaces to fit a width, from the estimate above;
+ * a word wider than the width takes a line of its own. Never fewer than one.
+ */
+export function wrappedLines(text: string, fontSize: number, width: number): number {
+  const words = text.split(/\s+/).filter(Boolean);
+  let lines = 1;
+  let line = '';
+  for (const word of words) {
+    const longer = line ? `${line} ${word}` : word;
+    if (line && estimateTextWidth(longer, fontSize) > width) {
+      lines += 1;
+      line = word;
+    } else line = longer;
+  }
+  return lines;
+}

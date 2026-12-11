@@ -8,9 +8,9 @@
  * start at the top and run clockwise in English and anticlockwise in Arabic. Tapping a ring opens its
  * reasons.
  */
-import { View } from 'react-native';
+import { PixelRatio, Platform, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { CHECK_MARK, layoutHealthRings, type Dir, type Drawing } from '@almodeer/charts';
+import { CHECK_MARK, layoutHealthRings, wrappedLines, type Dir, type Drawing } from '@almodeer/charts';
 import { ringState, ringTitle, type RingDomainWord } from '@almodeer/i18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { Text } from '../ui';
@@ -28,11 +28,20 @@ export interface RingInput {
 
 function Drawn({ rings, width, drawing, dir, onRing }: { rings: readonly RingInput[]; width: number; drawing: Drawing; dir: Dir; onRing?: (domain: RingDomainWord) => void }) {
   const t = useTheme();
-  const name = t.text('footnote').lineHeight;
-  const state = t.text('caption').lineHeight;
-  const labelHeight = name + state * 2;
-  const layout = layoutHealthRings({ checks: rings.map((r) => r.checks.length), width, drawing, labelHeight, dir });
+  const name = t.text('footnote');
+  const state = t.text('caption');
   const words = rings.map((r) => ({ name: ringTitle(t.locale, r.domain), state: ringState(t.locale, r) }));
+  // The words under the rings wrap within each ring's column; the tallest sets the height, so none runs into what follows.
+  const columns = layoutHealthRings({ checks: rings.map((r) => r.checks.length), width, drawing, labelHeight: 0, dir });
+  const scale = Platform.OS === 'web' ? 1 : PixelRatio.getFontScale();
+  const labelHeight = Math.max(
+    name.lineHeight + state.lineHeight * 2,
+    ...columns.rings.map((placed) => {
+      const w = words[placed.index]!;
+      return wrappedLines(w.name, name.fontSize * scale, placed.width) * name.lineHeight + wrappedLines(w.state, state.fontSize * scale, placed.width) * state.lineHeight;
+    }),
+  );
+  const layout = layoutHealthRings({ checks: rings.map((r) => r.checks.length), width, drawing, labelHeight, dir });
   return (
     <View {...LTR} style={[ltrStyle, { width, height: layout.height }]}>
       {layout.rings.map((placed) => {

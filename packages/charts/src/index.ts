@@ -4,7 +4,7 @@
  * exports will draw the same layouts as SVG.
  */
 export * from './sizes';
-export { arcPath, clamp, curve, estimateTextWidth, mirrorSpan, mirrorX, polar, polyline, round } from './geometry';
+export { arcPath, clamp, curve, estimateTextWidth, mirrorSpan, mirrorX, polar, polyline, round, wrappedLines } from './geometry';
 export type { Point } from './geometry';
 export { dayNumber, isoOfDay, minutesOf, monthStarts } from './time';
 export { layoutArcRing, layoutRing, RING_SEGMENT_LIMIT, workloadRing } from './ring';
