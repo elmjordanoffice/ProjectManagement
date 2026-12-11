@@ -9,11 +9,11 @@
  * - `approve`, `reopen`, `cancel`: the project manager alone;
  * - `live`: our organisation's members who may read the report (the managers, and the team or the
  *   sponsor once it is shared with them); observers and guests read the frozen copy;
- * - `rules`, `schedule`, `stopSchedule`: the project manager and the co-manager.
+ * - `rules`, `schedule`, `confirmAgain`, `stopSchedule`: the project manager and the co-manager.
  * Export, live links and "Mark as sent" are the outgoing documents' own routes.
  */
 import { TRPCError } from '@trpc/server';
-import { ALL_DATES, isIsoDate, occurrences, REPORT_KIND_INFO, REPORT_KINDS, reportAudience, type ReportAudience, type ReportKind } from '@almodeer/domain';
+import { ALL_DATES, currencyDigits, isIsoDate, occurrences, REPORT_KIND_INFO, REPORT_KINDS, reportAudience, type ReportAudience, type ReportKind } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { z } from 'zod';
 import { requireManager, requireProjectManager } from '../access';
@@ -221,11 +221,22 @@ export const reportsRouter = router({
       const others =
         input.view === 'sent'
           ? (
-              await tx.execute<{ id: string; kind: string; title: string; to_party_id: string | null; sent_on: string; sent_by: string | null }>(
-                sql`select o.id, o.kind::text as kind, o.title, o.to_party_id, o.sent_on::text, u.name as sent_by from outgoing o left join app_user u on u.id = o.sent_by
+              await tx.execute<{ id: string; kind: string; title: string; to_party_id: string | null; sent_on: string; sent_by: string | null; change_request_id: string | null }>(
+                sql`select o.id, o.kind::text as kind, o.title, o.to_party_id, o.sent_on::text, u.name as sent_by,
+                           (select d.change_request_id from decision d where d.id = o.decision_id) as change_request_id
+                    from outgoing o left join app_user u on u.id = o.sent_by
                     where o.project_id = ${input.projectId} and o.kind <> 'report' and o.status = 'sent' order by o.sent_on desc, o.sequence desc`,
               )
-            ).rows.map((o) => ({ id: o.id, kind: o.kind, title: o.title, party: o.to_party_id ? (parties.get(o.to_party_id) ?? null) : null, sentOn: o.sent_on, sentBy: o.sent_by }))
+            ).rows.map((o) => ({
+              id: o.id,
+              kind: o.kind,
+              title: o.title,
+              party: o.to_party_id ? (parties.get(o.to_party_id) ?? null) : null,
+              sentOn: o.sent_on,
+              sentBy: o.sent_by,
+              // A change request opens its request's page.
+              changeRequestId: o.change_request_id,
+            }))
           : [];
       const shown =
         input.view === 'drafts'
@@ -355,6 +366,7 @@ export const reportsRouter = router({
             ).rows.filter((e) => !c.entries.includes(e.id) && present.has(e.kind === 'risk' ? 'risks' : 'issues'))
           : [];
       const party = report.to_party_id ? ((await tx.execute<{ name: string }>(sql`select name from party where id = ${report.to_party_id}`)).rows[0]?.name ?? null) : null;
+      const currency = (await tx.execute<{ currency: string }>(sql`select currency from project where id = ${report.project_id}`)).rows[0]!.currency;
       const matches = approvalMatches(report);
       return {
         view: 'manager' as const,
@@ -366,6 +378,8 @@ export const reportsRouter = router({
         party,
         status: report.status,
         version: report.version,
+        // The minor digits of the project's amounts, for a figure typed by hand.
+        digits: currencyDigits(currency.trim()),
         occursOn: report.occurs_on,
         period: c.period,
         late: report.status !== 'sent' && report.occurs_on !== null && report.occurs_on < today,
@@ -684,6 +698,26 @@ export const reportsRouter = router({
         return { ruleId, queued };
       }),
     ),
+
+  /**
+   * Confirms a schedule again when the manager who confirmed it has left the project (section 12.9):
+   * the caller becomes its confirming manager, so the worker's sweep prepares its dates again. When
+   * its dates fall stays as it was.
+   */
+  confirmAgain: orgProcedure.input(rowInput).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const rule = (await tx.execute<{ project_id: string }>(sql`select project_id from due_rule where id = ${input.id} and kind = 'report' and status = 'active'`)).rows[0];
+      if (!rule) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      await requireManager(tx, rule.project_id);
+      const rows = (
+        await tx.execute<{ version: number }>(
+          sql`update due_rule set confirmed_by = app.user_id(), updated_at = now(), version = version + 1 where id = ${input.id} and version = ${input.version} returning version`,
+        )
+      ).rows;
+      if (!rows[0]) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
+      return { version: rows[0].version, queued: await queueRuleDates(tx, rule.project_id, input.id, ctx.userId, ctx.config.ALMODEER_TODAY) };
+    }),
+  ),
 
   /** Stops a report rule. Reports already prepared stay. */
   stopSchedule: orgProcedure.input(rowInput).mutation(({ ctx, input }) =>

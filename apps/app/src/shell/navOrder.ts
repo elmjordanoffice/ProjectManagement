@@ -23,7 +23,8 @@ export type Section =
   | 'tasks'
   | 'commitments'
   | 'runDecisions'
-  | 'stages';
+  | 'stages'
+  | 'reports';
 
 export type Space = 'today' | 'plan' | 'run' | 'report';
 
@@ -53,6 +54,7 @@ export const PAGE_HREF: Record<Section, string> = {
   commitments: '/run/commitments',
   runDecisions: '/run/decisions',
   stages: '/report/stages',
+  reports: '/report/reports',
 };
 
 /**
@@ -65,7 +67,7 @@ const IN_SPACE: Record<Space, readonly Section[]> = {
   today: ['today'],
   plan: ['schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents'],
   run: ['tasks', 'commitments', 'runDecisions'],
-  report: ['stages'],
+  report: ['stages', 'reports'],
 };
 
 /** The people without a role on this project: organisation owners, administrators and portfolio leads. */
@@ -79,18 +81,19 @@ export type NavRole = ProjectRole | 'none';
 const ROLE_PAGES: Record<NavRole, readonly Section[]> = {
   // Contract holds the contract's dates and About the contract, which are the managers' to keep (step 3a).
   // Scope and quality's change log and the Budget are the managers' (docs/spaces-and-registers.md section 16).
-  manager: ['today', 'schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'runDecisions', 'stages'],
-  co_manager: ['today', 'schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'runDecisions', 'stages'],
+  manager: ['today', 'schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'runDecisions', 'stages', 'reports'],
+  co_manager: ['today', 'schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'runDecisions', 'stages', 'reports'],
   // The register pages are offered to a team member and the sponsor only while they hold an entry the person may read, and
   // Decisions in Run while a decision involves them (below).
-  team: ['today', 'schedule', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'runDecisions', 'stages'],
+  team: ['today', 'schedule', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'runDecisions', 'stages', 'reports'],
   // The sponsor is assigned no work and cannot edit, so Tasks is not offered; no Budget in step 3b.
-  sponsor: ['today', 'schedule', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'commitments', 'runDecisions', 'stages'],
+  sponsor: ['today', 'schedule', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'commitments', 'runDecisions', 'stages', 'reports'],
   // Clients and vendors see neither the Schedule nor the plan set; Stages shows them the track only.
-  client_rep: ['today', 'team', 'documents', 'commitments', 'stages'],
-  vendor_rep: ['today', 'team', 'documents', 'commitments', 'stages'],
+  // Reports holds the reports sent to their party, once one has been (step 3c).
+  client_rep: ['today', 'team', 'documents', 'commitments', 'stages', 'reports'],
+  vendor_rep: ['today', 'team', 'documents', 'commitments', 'stages', 'reports'],
   // An observer has no plan and no commitments, so no Run: they follow the project from Today and Stages.
-  observer: ['today', 'team', 'documents', 'stages'],
+  observer: ['today', 'team', 'documents', 'stages', 'reports'],
   // Owners, admins and portfolio leads already see readiness (app.sees_readiness), so they have Stages too.
   none: ['today', 'team', 'documents', 'stages'],
 };
@@ -119,6 +122,12 @@ export interface NavFacts {
    * managers always are.
    */
   readsDecisions?: boolean | null;
+  /**
+   * Whether a report has been sent or shared to the person; null or absent while it loads. Everyone
+   * but the managers is offered Report → Reports once one has, and keeps it from then
+   * (docs/reports-and-sponsor.md section 3); the managers always are.
+   */
+  readsReports?: boolean | null;
 }
 
 const isRegisterPage = (section: Section): section is RegisterPage => (REGISTER_PAGES as readonly string[]).includes(section);
@@ -127,6 +136,7 @@ function offered(section: Section, role: ProjectRole | null, facts: NavFacts): b
   if (!ROLE_PAGES[role ?? 'none'].includes(section)) return false;
   if (isRegisterPage(section)) return pageOffered(section, role, facts.registers ?? null);
   if (section === 'runDecisions' && !(role && DOCUMENT_ROLES.includes(role))) return facts.readsDecisions === true;
+  if (section === 'reports' && !(role && DOCUMENT_ROLES.includes(role))) return facts.readsReports === true;
   if (section !== 'documents' || (role && DOCUMENT_ROLES.includes(role))) return true;
   if (facts.readsDocuments === null) return DOCUMENTS_EXPECTED.includes(role ?? 'none');
   return facts.readsDocuments;
@@ -146,8 +156,8 @@ function opensOnHome(space: Space, role: ProjectRole | null): boolean {
   return false;
 }
 
-/** A space's home, where it has one: /plan and /run. */
-export const SPACE_HOME: Partial<Record<Space, string>> = { plan: '/plan', run: '/run' };
+/** A space's home, where it has one: /plan, /run, and /report once Report holds more than one page. */
+export const SPACE_HOME: Partial<Record<Space, string>> = { plan: '/plan', run: '/run', report: '/report' };
 
 export interface SpaceNav {
   key: Space;
@@ -164,7 +174,8 @@ export function spacesFor(role: ProjectRole | null, facts: NavFacts): SpaceNav[]
   return SPACES.flatMap((key) => {
     const pages = IN_SPACE[key].filter((s) => offered(s, role, facts));
     if (pages.length === 0) return [];
-    const home = opensOnHome(key, role);
+    // Report lists its pages on a home of its own once it holds more than Stages (step 3c), so each is two taps from its tab.
+    const home = opensOnHome(key, role) || (key === 'report' && pages.length > 1);
     return [{ key, href: home ? SPACE_HOME[key]! : PAGE_HREF[pages[0]!], home, pages: key === 'today' ? [] : pages }];
   });
 }

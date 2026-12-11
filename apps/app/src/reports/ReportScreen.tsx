@@ -1,0 +1,636 @@
+/**
+ * A report's page, /report/reports/[id] (docs/reports-and-sponsor.md sections 12.1 to 12.5 and 12.8):
+ * the report as code composed it, block by block, each block's figures with where each came from;
+ * Deputy's words around them, or the managers'; and what the person may do with it now.
+ *
+ * - Every figure opens its source: a milestone its task, the status its reasons, the budget the
+ *   budget summary, a register entry its register.
+ * - A figure a manager changed shows "Edited by hand" with the value Almodeer computed beside it.
+ * - What the report's audience gets only on purpose is flagged at once, with the reason, and listed
+ *   again in the approval dialog, where the project manager approves only by ticking "Include these
+ *   on purpose".
+ * - Only the project manager approves, reopens and cancels. Export, the live link and "Mark as sent"
+ *   join the actions once the approval matches (`actions.deliver`).
+ * - Signed-in readers who may read a sent report open its live view: today's data, under their own
+ *   access, with the banner that says so.
+ */
+import { useState } from 'react';
+import { View } from 'react-native';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useMutation } from '@tanstack/react-query';
+import { audienceName, formatDate, formatNumber, interpolate, pluralise, reportKindName } from '@almodeer/i18n';
+import { radius, space } from '@almodeer/tokens';
+import { useTRPCClient } from '../lib/trpc';
+import { HandWrittenNote, Notice } from '../plans/Bits';
+import { useTaskSheet } from '../plan/TaskSheet';
+import { useSession } from '../state/session';
+import { useTheme } from '../theme/ThemeProvider';
+import { Button, Card, DeputyStone, ErrorState, Icon, PageBack, PageHeader, PageSkeleton, Press, Segmented, Sheet, Status, Text, domProps, useToast } from '../ui';
+import { ArrowsClockwiseIcon, CheckSquareIcon, PencilSimpleIcon, PlusIcon, SealCheckIcon, SquareIcon, TrashIcon } from '../ui/icons';
+import { reportsErrorText, useRefreshReports, useReport, useReportLive, type LaidBlock, type LaidFigure, type LaidReport, type ManagedReport, type ReportWords } from './data';
+import { FigureSheet, WordsSheet } from './EditSheets';
+import { flaggedList, sourceTarget } from './figures';
+
+const day = (locale: 'en' | 'ar', iso: string) => formatDate(locale, `${iso}T00:00:00Z`, 'long');
+const STATUS_TONE = { draft: 'grey', approved: 'amber', sent: 'ink', cancelled: 'grey' } as const;
+
+type Opener = (source: LaidFigure['source'] | null) => void;
+
+/** What a reader may open from a report: everything for the managers, a task for those who read the Schedule, nothing for anyone else. */
+type Reach = 'all' | 'tasks' | 'none';
+
+/** Opens a figure's or a line's source where the reader may see it. */
+function useOpener(block: LaidBlock | undefined, onReasons: () => void, reach: Reach): Opener {
+  const router = useRouter();
+  const tasks = useTaskSheet();
+  return (source) => {
+    const target = sourceTarget(source as never);
+    if (!target || reach === 'none' || (reach === 'tasks' && target.kind !== 'task')) return;
+    if (target.kind === 'task') tasks.open(target.taskId);
+    else if (target.kind === 'reasons') {
+      if (block?.key === 'status' || block === undefined) onReasons();
+    } else router.push(target.href as Href);
+  };
+}
+
+function FigureRow({ f, open, onEdit }: { f: LaidFigure; open: Opener | null; onEdit: (() => void) | null }) {
+  const t = useTheme();
+  const w = t.m.reports.report;
+  const opens = open !== null && sourceTarget(f.source as never) !== null;
+  const body = (
+    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+      <View style={{ flexDirection: t.layout === 'phone' ? 'column' : 'row', gap: t.layout === 'phone' ? 0 : space[3], alignItems: t.layout === 'phone' ? 'flex-start' : 'baseline' }}>
+        <Text variant="footnote" tone="muted" autoDirection style={t.layout === 'phone' ? undefined : { flex: 2 }}>
+          {f.label}
+        </Text>
+        <Text variant="body" weight="500" tabular autoDirection style={t.layout === 'phone' ? undefined : { flex: 1 }}>
+          {f.value}
+        </Text>
+      </View>
+      {f.edited ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
+          <Status tone="grey" label={w.editedByHand} />
+          <Text variant="caption" tone="muted" autoDirection>
+            {interpolate(w.editedBy, { name: f.edited.by ?? '', value: f.computedText })}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+  return (
+    <View role="listitem" style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], paddingVertical: space[2], borderTopWidth: 1, borderTopColor: t.c.line }}>
+      {opens ? (
+        <Press
+          role="link"
+          aria-label={interpolate(w.openSource, { label: `${f.label}: ${f.value}` })}
+          onPress={() => open!(f.source)}
+          ring="inner"
+          style={({ hovered }) => ({ flex: 1, minWidth: 0, flexDirection: 'row', minHeight: t.touch ? 44 : 32, alignItems: 'center', borderRadius: radius.xs, backgroundColor: hovered ? t.c.glassHover : 'transparent' })}
+        >
+          {body}
+        </Press>
+      ) : (
+        body
+      )}
+      {onEdit ? <Button label={w.edit} aria-label={interpolate(w.editTitle, { label: f.label })} size="small" variant="quiet" icon={PencilSimpleIcon} onPress={onEdit} /> : null}
+    </View>
+  );
+}
+
+function BlockCard({
+  block,
+  open,
+  flagReason,
+  onEditFigure,
+  onRemove,
+  children,
+}: {
+  block: LaidBlock;
+  open: Opener | null;
+  flagReason: string | null;
+  onEditFigure: ((f: LaidFigure) => void) | null;
+  onRemove: (() => void) | null;
+  children?: React.ReactNode;
+}) {
+  const t = useTheme();
+  const w = t.m.reports.report;
+  return (
+    <Card padding={t.layout === 'phone' ? space[5] : space[6]}>
+      <View style={{ gap: space[3] }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
+          <Text variant="headline" level={2} style={{ flexShrink: 1 }}>
+            {block.heading}
+          </Text>
+          {block.flag ? <Status tone="amber" label={w.flagged} /> : null}
+          <View style={{ flex: 1 }} />
+          {onRemove ? <Button label={w.removeBlock} size="small" variant="quiet" icon={TrashIcon} onPress={onRemove} /> : null}
+        </View>
+        {block.flag && flagReason ? (
+          <Text variant="footnote" tone="muted">
+            {flagReason}
+          </Text>
+        ) : null}
+        {children}
+        {block.lines.length > 0 ? (
+          <View role="list" style={{ gap: space[2] }}>
+            {block.lines.map((line, i) => {
+              const target = open && line.source ? sourceTarget(line.source as never) : null;
+              const text = (
+                <Text variant="body" autoDirection selectable>
+                  {line.text}
+                </Text>
+              );
+              return (
+                <View key={i} role="listitem" style={{ gap: space[1] }}>
+                  {target ? (
+                    <Press role="link" onPress={() => open!(line.source)} ring="inner" style={({ hovered }) => ({ borderRadius: radius.xs, backgroundColor: hovered ? t.c.glassHover : 'transparent' })}>
+                      {text}
+                    </Press>
+                  ) : (
+                    text
+                  )}
+                  {line.flagged ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
+                      <Status tone="amber" label={w.flagged} />
+                      {flagReason ? (
+                        <Text variant="caption" tone="muted">
+                          {flagReason}
+                        </Text>
+                      ) : null}
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
+        {block.empty ? (
+          <Text variant="body" tone="muted">
+            {block.empty}
+          </Text>
+        ) : null}
+        {block.figures.length > 0 ? (
+          <View style={{ gap: space[1], marginTop: space[2] }}>
+            <Text variant="footnote" weight="600">
+              {w.figures}
+            </Text>
+            <View role="list" aria-label={interpolate(w.figuresLabel, { block: block.heading })}>
+              {block.figures.map((f) => (
+                <FigureRow key={f.key} f={f} open={open} onEdit={onEditFigure ? () => onEditFigure(f) : null} />
+              ))}
+            </View>
+          </View>
+        ) : null}
+      </View>
+    </Card>
+  );
+}
+
+/** Who wrote a part of the words: Deputy, edited by a manager, or added by one. */
+function WordMark({ origin, by }: { origin: 'deputy' | 'edited' | 'added'; by: string | null }) {
+  const t = useTheme();
+  const w = t.m.reports.report;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
+      {origin === 'deputy' ? <DeputyStone size={10} /> : null}
+      <Text variant="caption" tone="muted">
+        {origin === 'deputy' ? w.draftedByDeputy : interpolate(origin === 'edited' ? w.editedWords : w.addedBy, { name: by ?? '' })}
+      </Text>
+    </View>
+  );
+}
+
+function SummaryCard({ words, page, onEdit, onDraft, drafting }: { words: (ReportWords & { stale: boolean }) | null; page: ManagedReport | null; onEdit: (() => void) | null; onDraft: (() => void) | null; drafting: boolean }) {
+  const t = useTheme();
+  const w = t.m.reports.report;
+  const empty = !words || (!words.summary && words.points.length === 0);
+  return (
+    <Card padding={t.layout === 'phone' ? space[5] : space[6]}>
+      <View style={{ gap: space[3] }}>
+        <Text variant="headline" level={2}>
+          {t.m.reports.blocks.summary}
+        </Text>
+        {drafting ? <Notice tone="deputy" busy>{w.drafting}</Notice> : null}
+        {words?.handWritten ? <HandWrittenNote /> : null}
+        {empty ? (
+          <Text variant="body" tone="muted">
+            {page?.deputy ? w.summaryEmpty : w.summaryEmptyNoDeputy}
+          </Text>
+        ) : (
+          <>
+            {words!.summary ? (
+              <View style={{ gap: space[1] }}>
+                <Text variant="body" autoDirection selectable>
+                  {words!.summary.text}
+                </Text>
+                <WordMark origin={words!.summary.origin} by={words!.summary.by} />
+              </View>
+            ) : null}
+            {words!.points.length > 0 ? (
+              <View role="list" aria-label={w.points} style={{ gap: space[2] }}>
+                {words!.points.map((p, i) => (
+                  <View key={i} role="listitem" style={{ gap: space[1] }}>
+                    <Text variant="body" autoDirection selectable>
+                      {`• ${p.text}`}
+                    </Text>
+                    <WordMark origin={p.origin} by={p.by} />
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            {words!.kept + words!.dropped > 0 ? (
+              <Text variant="caption" tone="muted">
+                {interpolate(w.keptDropped, { kept: formatNumber(t.locale, words!.kept), dropped: formatNumber(t.locale, words!.dropped) })}
+              </Text>
+            ) : null}
+          </>
+        )}
+        {words?.stale && onDraft ? <Notice action={<Button label={w.draftAgain} size="small" onPress={onDraft} />}>{w.draftAgainHelp}</Notice> : null}
+        {onEdit || (onDraft && empty) ? (
+          <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
+            {onEdit ? <Button label={empty ? w.writeSummary : w.editSummary} size="small" icon={PencilSimpleIcon} onPress={onEdit} /> : null}
+            {onDraft && empty && !drafting ? <Button label={w.draftWords} size="small" onPress={onDraft} /> : null}
+          </View>
+        ) : null}
+      </View>
+    </Card>
+  );
+}
+
+/** The status's reasons, which its figures open (section 12.3: "the status opens its reasons"). */
+function ReasonsSheet({ block, onClose }: { block: LaidBlock; onClose: () => void }) {
+  const t = useTheme();
+  const w = t.m.reports.report;
+  const word = block.figures.find((f) => f.key === 'status.word');
+  const computedHere = (block.figures.find((f) => f.key === 'status.word')?.source as { snapshotId?: string | null } | undefined)?.snapshotId === null;
+  return (
+    <Sheet open onClose={onClose} title={word ? interpolate(w.statusReasonsTitle, { status: word.value }) : w.statusReasons} width={560}>
+      <View role="list" style={{ gap: space[2] }}>
+        {block.lines.map((line, i) => (
+          <Text key={i} role="listitem" variant="body" autoDirection>
+            {line.text}
+          </Text>
+        ))}
+      </View>
+      {computedHere ? (
+        <Text variant="footnote" tone="muted">
+          {w.computedHere}
+        </Text>
+      ) : null}
+    </Sheet>
+  );
+}
+
+/** The approval dialog (section 12.5): every flagged item listed, and approval only with "Include these on purpose" ticked. */
+function ApprovalSheet({ page, laid, onClose }: { page: ManagedReport; laid: LaidReport; onClose: () => void }) {
+  const t = useTheme();
+  const w = t.m.reports.approval;
+  const client = useTRPCClient();
+  const toast = useToast();
+  const refresh = useRefreshReports();
+  const phone = t.layout === 'phone';
+  const flagged = flaggedList(laid.blocks, page.flagged);
+  const [ticked, setTicked] = useState(false);
+  const approve = useMutation({
+    mutationFn: () => client.reports.approve.mutate({ id: page.id, version: page.version, includeOnPurpose: ticked }),
+    onSuccess: async () => {
+      await refresh();
+      onClose();
+    },
+    onError: (e) => toast.error(reportsErrorText(t, e)),
+  });
+  const reason = page.flagged.reason ? t.m.reporting.flags[page.flagged.reason] : null;
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title={w.title}
+      description={w.body}
+      width={560}
+      footer={
+        <>
+          <Button label={t.m.common.cancel} onPress={onClose} block={phone} />
+          <Button label={w.confirm} icon={SealCheckIcon} variant="primary" disabled={flagged.length > 0 && !ticked} loading={approve.isPending} block={phone} onPress={() => approve.mutate()} />
+        </>
+      }
+    >
+      {flagged.length > 0 ? (
+        <View style={{ gap: space[3] }}>
+          <Text variant="headline" level={3}>
+            {w.flaggedTitle}
+          </Text>
+          {reason ? (
+            <Text variant="footnote" tone="muted">
+              {reason}
+            </Text>
+          ) : null}
+          <View role="list" style={{ gap: space[2] }}>
+            {flagged.map((f) => (
+              <View key={f.id} role="listitem" style={{ flexDirection: 'row', gap: space[2], alignItems: 'flex-start' }}>
+                <Status tone="amber" label={t.m.reports.report.flagged} />
+                <Text variant="body" autoDirection style={{ flex: 1 }}>
+                  {f.text}
+                </Text>
+              </View>
+            ))}
+          </View>
+          <Press
+            role="checkbox"
+            aria-checked={ticked}
+            onPress={() => setTicked((v) => !v)}
+            ring="inner"
+            style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: t.touch ? 44 : 36, paddingHorizontal: space[2], borderRadius: radius.xs, backgroundColor: hovered ? t.c.glassHover : 'transparent' })}
+          >
+            <Icon icon={ticked ? CheckSquareIcon : SquareIcon} size={22} color={ticked ? t.c.ink : t.c.inkMuted} />
+            <Text variant="body" weight="600">
+              {w.includeOnPurpose}
+            </Text>
+          </Press>
+          <Text variant="caption" tone="muted">
+            {ticked ? w.includeHelp : w.needsTick}
+          </Text>
+        </View>
+      ) : null}
+    </Sheet>
+  );
+}
+
+/** What can be added to a draft: the blocks its audience may get, flagged where they are, and register entries, flagged when internal. */
+function AddSheet({ page, onClose }: { page: ManagedReport; onClose: () => void }) {
+  const t = useTheme();
+  const w = t.m.reports.report;
+  const client = useTRPCClient();
+  const toast = useToast();
+  const refresh = useRefreshReports();
+  const done = { onSuccess: async () => (await refresh(), onClose()), onError: (e: unknown) => toast.error(reportsErrorText(t, e)) };
+  const addBlock = useMutation({ mutationFn: (key: ManagedReport['addable'][number]['key']) => client.reports.setBlocks.mutate({ id: page.id, version: page.version, add: [key], remove: [] }), ...done });
+  const addEntry = useMutation({ mutationFn: (id: string) => client.reports.setEntries.mutate({ id: page.id, version: page.version, add: [id], remove: [] }), ...done });
+  const reason = page.flagged.reason ? t.m.reporting.flags[page.flagged.reason] : null;
+  return (
+    <Sheet open onClose={onClose} title={w.addBlocks} width={560}>
+      <View style={{ gap: space[2] }}>
+        {page.addable.map((b) => (
+          <View key={b.key} style={{ gap: 2 }}>
+            <Button label={interpolate(w.addBlock, { block: t.m.reports.blocks[b.key] })} icon={PlusIcon} onPress={() => addBlock.mutate(b.key)} loading={addBlock.isPending && addBlock.variables === b.key} />
+            {b.flagged && reason ? (
+              <Text variant="caption" tone="muted">
+                {reason}
+              </Text>
+            ) : null}
+          </View>
+        ))}
+      </View>
+      {page.entryChoices.length > 0 ? (
+        <View style={{ gap: space[2] }}>
+          <Text variant="headline" level={3}>
+            {w.addEntryTitle}
+          </Text>
+          <Text variant="footnote" tone="muted">
+            {w.addEntryHelp}
+          </Text>
+          {page.entryChoices.map((e) => (
+            <Button key={e.id} label={interpolate(w.addEntry, { entry: e.title })} icon={PlusIcon} onPress={() => addEntry.mutate(e.id)} loading={addEntry.isPending && addEntry.variables === e.id} />
+          ))}
+        </View>
+      ) : null}
+    </Sheet>
+  );
+}
+
+/** The blocks of a report in one language, with its words where it has them. */
+function Blocks({
+  laid,
+  words,
+  page,
+  readerOpens,
+  onEditFigure,
+  onRemove,
+  onEditWords,
+  onDraft,
+}: {
+  laid: LaidReport;
+  words: (ReportWords & { stale: boolean }) | null | 'none';
+  page: ManagedReport | null;
+  readerOpens: Reach;
+  onEditFigure: ((f: LaidFigure) => void) | null;
+  onRemove: ((key: LaidBlock['key']) => void) | null;
+  onEditWords: (() => void) | null;
+  onDraft: (() => void) | null;
+}) {
+  const t = useTheme();
+  const [reasons, setReasons] = useState(false);
+  const status = laid.blocks.find((b) => b.key === 'status');
+  const open = useOpener(status, () => setReasons(true), readerOpens);
+  const flagReason = page?.flagged.reason ? t.m.reporting.flags[page.flagged.reason] : null;
+  return (
+    <View style={{ gap: space[4] }} {...domProps({ lang: laid.language, dir: laid.language === 'ar' ? 'rtl' : 'ltr' })}>
+      {laid.blocks.map((b) =>
+        b.key === 'summary' ? (
+          words === 'none' ? null : <SummaryCard key={b.key} words={words} page={page} onEdit={onEditWords} onDraft={onDraft} drafting={page?.drafting ?? false} />
+        ) : (
+          <BlockCard key={b.key} block={b} open={readerOpens === 'none' ? null : open} flagReason={flagReason} onEditFigure={onEditFigure} onRemove={onRemove && b.key !== 'heading' ? () => onRemove(b.key) : null} />
+        ),
+      )}
+      {reasons && status ? <ReasonsSheet block={status} onClose={() => setReasons(false)} /> : null}
+    </View>
+  );
+}
+
+function LiveView({ id, locale, onBack }: { id: string; locale: 'en' | 'ar'; onBack: () => void }) {
+  const t = useTheme();
+  const w = t.m.reports.live;
+  const live = useReportLive(id, locale, true);
+  if (live.isPending) return <PageSkeleton rows={3} />;
+  if (!live.data) return <ErrorState message={reportsErrorText(t, live.error)} onRetry={() => void live.refetch()} />;
+  return (
+    <View style={{ gap: space[4] }}>
+      <Notice action={<Button label={w.back} size="small" onPress={onBack} />}>{live.data.sentOn ? interpolate(w.banner, { date: day(t.locale, live.data.sentOn) }) : w.bannerUnsent}</Notice>
+      <Text variant="footnote" tone="muted">
+        {w.wordsLeftOut}
+      </Text>
+      <Blocks laid={live.data.laid} words="none" page={null} readerOpens="none" onEditFigure={null} onRemove={null} onEditWords={null} onDraft={null} />
+    </View>
+  );
+}
+
+function LanguageChoice({ value, onChange }: { value: 'en' | 'ar'; onChange: (l: 'en' | 'ar') => void }) {
+  const t = useTheme();
+  return (
+    <Segmented
+      label={t.m.outgoing.documentLanguage}
+      value={value}
+      onChange={onChange}
+      segments={[
+        { value: 'en', label: t.m.plans.english },
+        { value: 'ar', label: t.m.plans.arabic },
+      ]}
+    />
+  );
+}
+
+type Dialog = 'approve' | 'reopen' | 'cancel' | 'add' | 'words' | null;
+
+function ManagerReport({ page, language, onLanguage }: { page: ManagedReport; language: 'en' | 'ar'; onLanguage: (l: 'en' | 'ar') => void }) {
+  const t = useTheme();
+  const w = t.m.reports.report;
+  const client = useTRPCClient();
+  const toast = useToast();
+  const refresh = useRefreshReports();
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [figure, setFigure] = useState<LaidFigure | null>(null);
+  const [live, setLive] = useState(false);
+  const a = page.actions;
+  const laid = page.laid.find((l) => l.language === language) ?? page.laid[0]!;
+  const words = page.words[laid.language] ?? null;
+  const onError = (e: unknown) => toast.error(reportsErrorText(t, e));
+  const composeAgain = useMutation({ mutationFn: () => client.reports.composeAgain.mutate({ id: page.id, version: page.version }), onSuccess: async () => (await refresh(), toast.success(w.composedAgain)), onError });
+  const draft = useMutation({ mutationFn: () => client.reports.draftWords.mutate({ id: page.id }), onSuccess: () => refresh(), onError });
+  const remove = useMutation({ mutationFn: (key: LaidBlock['key']) => client.reports.setBlocks.mutate({ id: page.id, version: page.version, add: [], remove: [key] }), onSuccess: () => refresh(), onError });
+  const reopen = useMutation({ mutationFn: () => client.reports.reopen.mutate({ id: page.id, version: page.version }), onSuccess: () => refresh(), onError });
+  const cancel = useMutation({ mutationFn: () => client.reports.cancel.mutate({ id: page.id, version: page.version }), onSuccess: () => refresh(), onError });
+  const flaggedCount = page.flagged.blocks.length + page.flagged.entries.length;
+  const kindFor = interpolate(w.kindFor, { kind: reportKindName(t.locale, page.kind), audience: page.party ?? audienceName(t.locale, page.audience) });
+  const period = page.period.from === page.period.to ? day(t.locale, page.period.to) : interpolate(w.period, { from: day(t.locale, page.period.from), to: day(t.locale, page.period.to) });
+
+  const panel = (
+    <Card padding={space[5]}>
+      <View style={{ gap: space[3] }} role="group" aria-label={w.actionsLabel}>
+        {page.approvedBy && page.approvedOn ? (
+          <Text variant="footnote" tone="muted">
+            {interpolate(w.approvedBy, { name: page.approvedBy, date: day(t.locale, page.approvedOn) })}
+          </Text>
+        ) : null}
+        {page.sentOn ? (
+          <Text variant="footnote" tone="muted">
+            {interpolate(w.sentOn, { date: day(t.locale, page.sentOn) })}
+          </Text>
+        ) : null}
+        {page.laid.length > 1 ? <LanguageChoice value={laid.language} onChange={onLanguage} /> : null}
+        {a.approve ? <Button label={w.approve} icon={SealCheckIcon} variant="primary" onPress={() => setDialog('approve')} /> : null}
+        {page.status === 'draft' && !a.approve ? (
+          <Text variant="caption" tone="muted">
+            {w.pmApproves}
+          </Text>
+        ) : null}
+        {a.composeAgain ? <Button label={w.composeAgain} icon={ArrowsClockwiseIcon} loading={composeAgain.isPending} onPress={() => composeAgain.mutate()} /> : null}
+        {a.edit && (page.addable.length > 0 || page.entryChoices.length > 0) ? <Button label={w.addBlocks} icon={PlusIcon} onPress={() => setDialog('add')} /> : null}
+        {a.live ? <Button label={t.m.reports.live.open} onPress={() => setLive(true)} /> : null}
+        {a.reopen ? <Button label={w.reopen} loading={reopen.isPending} onPress={() => reopen.mutate()} /> : null}
+        {a.cancel ? <Button label={w.cancel} icon={TrashIcon} variant="quiet" loading={cancel.isPending} onPress={() => cancel.mutate()} /> : null}
+        {a.composeAgain ? (
+          <Text variant="caption" tone="muted">
+            {w.composeAgainHelp}
+          </Text>
+        ) : null}
+      </View>
+    </Card>
+  );
+
+  const body = live ? (
+    <LiveView id={page.id} locale={laid.language} onBack={() => setLive(false)} />
+  ) : (
+    <Blocks
+      laid={laid}
+      words={words}
+      page={page}
+      readerOpens="all"
+      onEditFigure={a.edit ? setFigure : null}
+      onRemove={a.edit ? (key) => remove.mutate(key) : null}
+      onEditWords={a.edit ? () => setDialog('words') : null}
+      onDraft={a.edit && page.deputy ? () => draft.mutate() : null}
+    />
+  );
+  return (
+    <>
+      <PageHeader
+        fact={`${kindFor} · ${period}`}
+        title={page.title}
+        action={
+          <View style={{ flexDirection: 'row', gap: space[2] }}>
+            {page.late ? <Status tone="red" label={t.m.reports.page.late} /> : null}
+            <Status tone={STATUS_TONE[page.status]} label={t.m.reports.page.statuses[page.status]} />
+          </View>
+        }
+      />
+      <View style={{ gap: space[4] }}>
+        {flaggedCount > 0 && page.status === 'draft' ? <Notice tone="warning">{pluralise(t.locale, w.flaggedCount, flaggedCount)}</Notice> : null}
+        {(page.status === 'approved' || page.status === 'sent') && !page.approvalMatches ? <Notice tone="warning">{w.approvalStale}</Notice> : null}
+        {page.removed.length > 0
+          ? page.removed.map((r) => (
+              <Text key={r.key} variant="footnote" tone="muted">
+                {`${t.m.reports.blocks[r.key]}: ${interpolate(w.removedBy, { name: r.by })}`}
+              </Text>
+            ))
+          : null}
+        {t.layout === 'phone' ? (
+          <View style={{ gap: space[4] }}>
+            {panel}
+            {body}
+          </View>
+        ) : (
+          <View style={{ flexDirection: 'row', gap: space[5], alignItems: 'flex-start' }}>
+            <View style={{ flex: 1, minWidth: 0 }}>{body}</View>
+            <View style={{ width: t.layout === 'desktop' ? 320 : 260 }}>{panel}</View>
+          </View>
+        )}
+      </View>
+      {dialog === 'approve' ? <ApprovalSheet page={page} laid={laid} onClose={() => setDialog(null)} /> : null}
+      {dialog === 'add' ? <AddSheet page={page} onClose={() => setDialog(null)} /> : null}
+      {dialog === 'words' ? <WordsSheet id={page.id} version={page.version} language={laid.language} words={words} onClose={() => setDialog(null)} /> : null}
+      {figure ? <FigureSheet id={page.id} version={page.version} digits={page.digits} figure={figure} onClose={() => setFigure(null)} /> : null}
+    </>
+  );
+}
+
+export function ReportScreen() {
+  const t = useTheme();
+  const router = useRouter();
+  const { projectRole } = useSession();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const [language, setLanguage] = useState<'en' | 'ar'>(t.locale);
+  const [live, setLive] = useState(false);
+  const page = useReport(id, language);
+  const back = <PageBack label={t.m.reports.page.title} onPress={() => router.push('/report/reports')} style={{ marginBottom: space[3] }} />;
+  if (page.isPending) return <PageSkeleton rows={4} />;
+  if (!page.data) {
+    return (
+      <View>
+        {back}
+        <ErrorState message={reportsErrorText(t, page.error)} onRetry={() => void page.refetch()} />
+      </View>
+    );
+  }
+  const p = page.data;
+  if (p.view === 'manager') {
+    return (
+      <View>
+        {back}
+        <ManagerReport page={p} language={language} onLanguage={setLanguage} />
+      </View>
+    );
+  }
+  const laid = p.laid.find((l) => l.language === language) ?? p.laid[0]!;
+  // Members who read the Schedule open a task from a figure; nothing else of the project is theirs to open from here.
+  const opens: Reach = projectRole === 'team' || projectRole === 'sponsor' ? 'tasks' : 'none';
+  return (
+    <View>
+      {back}
+      <PageHeader fact={interpolate(t.m.reports.report.sentOn, { date: day(t.locale, p.sentOn) })} title={p.title} action={<Status tone="ink" label={t.m.reports.page.statuses.sent} />} />
+      <View style={{ gap: space[4] }}>
+        <View style={{ flexDirection: 'row', gap: space[3], flexWrap: 'wrap', alignItems: 'center' }}>
+          {p.laid.length > 1 ? <LanguageChoice value={laid.language} onChange={setLanguage} /> : null}
+          {p.live && !live ? <Button label={t.m.reports.live.open} onPress={() => setLive(true)} /> : null}
+        </View>
+        {live ? (
+          <LiveView id={p.id} locale={laid.language} onBack={() => setLive(false)} />
+        ) : (
+          <>
+            <Notice>{t.m.reports.report.frozen}</Notice>
+            <Blocks laid={laid} words={p.words[laid.language] ?? null} page={null} readerOpens={opens} onEditFigure={null} onRemove={null} onEditWords={null} onDraft={null} />
+          </>
+        )}
+      </View>
+    </View>
+  );
+}
+

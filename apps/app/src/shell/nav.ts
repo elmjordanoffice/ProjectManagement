@@ -5,6 +5,7 @@ import { pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import { useRegisterReach } from '../registers/data';
 import { useDocuments } from '../screens/hooks';
 import { useDecisionLog } from '../money/data';
+import { useReportsReach } from '../reports/data';
 import { useSession } from '../state/session';
 import type { IconComponent } from '../ui/Icon';
 import {
@@ -17,6 +18,7 @@ import {
   KanbanIcon,
   LightbulbIcon,
   MapTrifoldIcon,
+  NotepadIcon,
   PathIcon,
   PresentationChartIcon,
   RisksIcon,
@@ -75,6 +77,7 @@ export const PAGES: Record<Section, PageItem> = {
   commitments: { key: 'commitments', href: PAGE_HREF.commitments, label: (m) => m.nav.commitments, icon: HandshakeIcon, line: (m) => m.nav.pageLines.commitments },
   runDecisions: { key: 'runDecisions', href: PAGE_HREF.runDecisions, label: (m) => m.money.nav.decisions, icon: SignpostIcon, line: (m) => m.money.nav.lines.decisions },
   stages: { key: 'stages', href: PAGE_HREF.stages, label: (m) => m.nav.stages, icon: PathIcon, line: (m) => m.stagesPage.intro },
+  reports: { key: 'reports', href: PAGE_HREF.reports, label: (m) => m.reports.page.title, icon: NotepadIcon, line: (m) => m.reports.page.line },
 };
 
 /** Each space's icon (Phosphor, drawn filled where the space is the current one) and name. */
@@ -103,19 +106,21 @@ function useNavFacts(): NavFacts {
   const documents = useDocuments();
   const reach = useRegisterReach();
   const decisions = useDecisionLog(projectRole === 'team' || projectRole === 'sponsor');
+  const reports = useReportsReach();
   const readsDecisions = runsProject(projectRole) ? true : decisions.data ? decisions.data.decisions.length > 0 : null;
+  const readsReports = reports.data ? reports.data.offered : null;
   // The decision log is a view of Decisions and lessons, held while a decision involves the person.
   const registers = reach.data ? { ...reach.data.views, log: readsDecisions === true } : null;
-  if (runsProject(projectRole)) return { readsDocuments: true, registers, readsDecisions };
-  return { readsDocuments: documents.data ? documents.data.some((d) => d.access === 'content') : null, registers, readsDecisions };
+  if (runsProject(projectRole)) return { readsDocuments: true, registers, readsDecisions, readsReports };
+  return { readsDocuments: documents.data ? documents.data.some((d) => d.access === 'content') : null, registers, readsDecisions, readsReports };
 }
 
 /** The person's navigation for the current project: their spaces with their sub-pages, and every page they are offered. */
 export function useNav(): { spaces: SpaceItem[]; pages: PageItem[] } {
   const { projectRole } = useSession();
-  const { readsDocuments, registers, readsDecisions } = useNavFacts();
+  const { readsDocuments, registers, readsDecisions, readsReports } = useNavFacts();
   return useMemo(() => {
-    const spaces = spacesFor(projectRole, { readsDocuments, registers, readsDecisions }).map((s) => ({
+    const spaces = spacesFor(projectRole, { readsDocuments, registers, readsDecisions, readsReports }).map((s) => ({
       key: s.key,
       ...SPACE_LOOK[s.key],
       href: s.href,
@@ -123,7 +128,7 @@ export function useNav(): { spaces: SpaceItem[]; pages: PageItem[] } {
       pages: s.pages.map((p) => PAGES[p]),
     }));
     return { spaces, pages: spaces.flatMap((s) => (s.pages.length ? s.pages : [PAGES.today])) };
-  }, [projectRole, readsDocuments, registers, readsDecisions]);
+  }, [projectRole, readsDocuments, registers, readsDecisions, readsReports]);
 }
 
 /** Where the person is: the open path, the page it belongs to and that page's space, or the space whose home is open. */

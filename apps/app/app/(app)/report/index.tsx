@@ -1,7 +1,9 @@
-import { Redirect } from 'expo-router';
-import { PAGE_HREF } from '../../../src/shell/nav';
+import { SpaceHome } from '../../../src/spaces/SpaceHome';
 
-/** Until step 3c, Report's home is Stages (docs/spaces-and-registers.md section 3.3). */
+/**
+ * Report's home. While Report holds Stages alone it opens there (docs/spaces-and-registers.md section
+ * 3.3); once it holds Reports too it lists its pages, each two taps from its tab.
+ */
 export default function ReportHome() {
-  return <Redirect href={PAGE_HREF.stages} />;
+  return <SpaceHome space="report" />;
 }

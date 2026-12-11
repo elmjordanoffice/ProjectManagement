@@ -94,6 +94,8 @@ export const reportsEn = {
     summaryLabel: 'Summary',
     pointsLabel: 'Points',
     addPoint: 'Add a point',
+    pointN: 'Point {n}',
+    removePoint: 'Remove point {n}',
     points: 'Points',
     removeBlock: 'Remove this block',
     addBlocks: 'Add to this report',

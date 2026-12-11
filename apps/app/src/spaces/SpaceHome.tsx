@@ -117,8 +117,11 @@ function Home({ item }: { item: SpaceItem }) {
   );
 }
 
-/** /plan and /run. A space the person does not have opens Today; one without a home of its own opens its one page. */
-export function SpaceHome({ space: key }: { space: 'plan' | 'run' }) {
+/**
+ * /plan, /run and /report. A space the person does not have opens Today; one without a home of its
+ * own opens its one page, as Report does while it holds Stages alone.
+ */
+export function SpaceHome({ space: key }: { space: 'plan' | 'run' | 'report' }) {
   const { spaces } = useNav();
   const item = spaces.find((s) => s.key === key);
   if (!item) return <Redirect href={LANDING as Href} />;

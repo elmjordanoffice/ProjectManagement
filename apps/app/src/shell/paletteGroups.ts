@@ -228,7 +228,8 @@ export const HIT_ROWS: { [K in HitKind]: HitRow<K> } = {
     label: h.title,
     detail: join(h.sent ? m.memory.sent : m.memory.notSent, h.snippet && isolate(locale, h.snippet)),
     icon: EnvelopeSimpleIcon,
-    target: { kind: 'href', href: `/plan/documents/outgoing/${h.id}` },
+    // A report opens in Report → Reports, its home.
+    target: { kind: 'href', href: h.report ? `/report/reports/${h.id}` : `/plan/documents/outgoing/${h.id}` },
   }),
   passage: (h) => ({
     id: `passage-${h.id}`,

@@ -98,13 +98,14 @@ export function useRefreshLiving(): () => Promise<unknown> {
 }
 
 /** The step is safe to repeat, so it runs on every opening; only two openings at the same moment share one run. */
-const preparing = oneAtATime<{ refreshed: number; composed: number; slips: number }>();
+const preparing = oneAtATime<{ refreshed: number; composed: number; slips: number; reports: number }>();
 
 /**
  * Runs the step that prepares work each time a manager opens Today or the contract's dates
  * (docs/living-plans.md 5): it follows the facts after a new reading, composes the payment request
- * for an acceptance the client gave in the app, and opens a slip decision for each commitment its
- * owner says will miss (step 3b). It runs as the person who opened, so the
+ * for an acceptance the client gave in the app, opens a slip decision for each commitment its
+ * owner says will miss (step 3b), and prepares each report due now that the worker's sweep has not
+ * (step 3c). It runs as the person who opened, so the
  * database checks it like any other request; a refusal changes nothing on screen.
  */
 export function usePrepareOnOpen(): void {
@@ -120,6 +121,8 @@ export function usePrepareOnOpen(): void {
     preparing(`${userId}:${projectId}`, () => client.dates.prepare.mutate({ projectId }))
       .then(async (r) => {
         if (r.refreshed > 0 || r.composed > 0) await refreshLiving(qc, trpc);
+        // A report due now that the worker's sweep had not prepared joins Reports → Drafts (step 3c).
+        if (r.reports > 0) await freshen(qc, [trpc.reports.pathFilter(), trpc.outgoing.pathFilter()]);
         // A slip decision opened for a commitment its owner says will miss joins the decision log.
         if (r.slips > 0) await freshen(qc, [trpc.decisions.pathFilter()]);
       })

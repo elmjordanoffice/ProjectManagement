@@ -22,8 +22,8 @@ const outline = (role: NavRole, facts: NavFacts = reads) =>
  * joins the team member's and the sponsor's rows once What we committed to is its first view.
  */
 const BY_ROLE: Record<NavRole, string[]> = {
-  manager: ['today', 'plan: schedule, contract, scope, risks, team, stakeholders, budget, decisions, plans, documents', 'run: tasks, commitments, runDecisions', 'report: stages'],
-  co_manager: ['today', 'plan: schedule, contract, scope, risks, team, stakeholders, budget, decisions, plans, documents', 'run: tasks, commitments, runDecisions', 'report: stages'],
+  manager: ['today', 'plan: schedule, contract, scope, risks, team, stakeholders, budget, decisions, plans, documents', 'run: tasks, commitments, runDecisions', 'report: stages, reports'],
+  co_manager: ['today', 'plan: schedule, contract, scope, risks, team, stakeholders, budget, decisions, plans, documents', 'run: tasks, commitments, runDecisions', 'report: stages, reports'],
   team: ['today', 'plan: schedule, team, plans, documents', 'run: tasks, commitments', 'report: stages'],
   // The sponsor is assigned no work, so their Run holds Commitments alone.
   sponsor: ['today', 'plan: schedule, team, plans, documents', 'run: commitments', 'report: stages'],
@@ -37,8 +37,9 @@ const BY_ROLE: Record<NavRole, string[]> = {
 
 /** Where each role's space names and tabs lead: a space's own home where it has one, otherwise its page. */
 const LEADS_TO: Record<NavRole, Partial<Record<Space, string>>> = {
-  manager: { today: '/today', plan: '/plan', run: '/run', report: '/report/stages' },
-  co_manager: { today: '/today', plan: '/plan', run: '/run', report: '/report/stages' },
+  // With Reports beside Stages, the managers' Report lists its pages on its own home.
+  manager: { today: '/today', plan: '/plan', run: '/run', report: '/report' },
+  co_manager: { today: '/today', plan: '/plan', run: '/run', report: '/report' },
   team: { today: '/today', plan: '/plan', run: '/run', report: '/report/stages' },
   // Run's home answers with the work bar, which the sponsor reads, counted from dated reasons only.
   sponsor: { today: '/today', plan: '/plan', run: '/run', report: '/report/stages' },
@@ -68,11 +69,23 @@ describe('the four spaces, for each role (docs/spaces-and-registers.md section 3
     expect(phoneParent('/run/decisions/abc', spacesFor('manager', reads), true)).toEqual({ kind: 'page', section: 'runDecisions', href: '/run/decisions' });
   });
 
+  it('offer Reports to the managers always, and to everyone else who reads reports once one is sent or shared to them (step 3c)', () => {
+    const sent = { ...reads, readsReports: true };
+    for (const role of ['team', 'sponsor', 'client_rep', 'vendor_rep', 'observer'] as const) {
+      expect(spacesFor(role, sent).find((s) => s.key === 'report')?.pages, role).toEqual(['stages', 'reports']);
+      expect(spacesFor(role, { ...reads, readsReports: false }).find((s) => s.key === 'report')?.pages, role).toEqual(['stages']);
+    }
+    // The organisation's leaders without a project role read no report.
+    expect(spacesFor(null, sent).find((s) => s.key === 'report')?.pages).toEqual(['stages']);
+    expect(sectionFor('/report/reports/abc')).toBe('reports');
+    expect(phoneParent('/report/reports/abc', spacesFor('manager', reads), true)).toEqual({ kind: 'page', section: 'reports', href: '/report/reports' });
+  });
+
   it('lead each space to its home where it has one, and otherwise to its one page', () => {
     for (const role of ROLES) {
       const leads = Object.fromEntries(spacesFor(asRole(role), reads).map((s) => [s.key, s.href]));
       expect(leads, role).toEqual(LEADS_TO[role]);
-      for (const s of spacesFor(asRole(role), reads)) expect(s.home, `${role}: ${s.key}`).toBe(s.href === '/plan' || s.href === '/run');
+      for (const s of spacesFor(asRole(role), reads)) expect(s.home, `${role}: ${s.key}`).toBe(s.href === '/plan' || s.href === '/run' || s.href === '/report');
     }
   });
 
@@ -191,7 +204,8 @@ describe('where a path belongs', () => {
     expect(spaceHomeOf('/plan')).toBe('plan');
     expect(spaceHomeOf('/run')).toBe('run');
     expect(spaceHomeOf('/plan/schedule')).toBeNull();
-    expect(spaceHomeOf('/report')).toBeNull();
+    // Report has a home once it holds more than Stages (step 3c).
+    expect(spaceHomeOf('/report')).toBe('report');
   });
 
   it('marks the link to the open page as the page, and a link that holds it as current', () => {
@@ -208,7 +222,9 @@ describe('on a phone', () => {
     expect(phoneParent('/today', manager)).toBeNull();
     expect(phoneParent('/plan', manager)).toBeNull();
     expect(phoneParent('/run', manager)).toBeNull();
-    expect(phoneParent('/report/stages', manager)).toBeNull();
+    // The managers' Report holds Stages and Reports, so Stages goes back to Report's home; for a role with Stages alone it is the tab's own screen.
+    expect(phoneParent('/report/stages', manager)).toEqual({ kind: 'space', space: 'report', href: '/report' });
+    expect(phoneParent('/report/stages', spacesFor('team', reads))).toBeNull();
     expect(phoneParent('/plan/schedule', manager)).toEqual({ kind: 'space', space: 'plan', href: '/plan' });
     expect(phoneParent('/plan/contract', manager)).toEqual({ kind: 'space', space: 'plan', href: '/plan' });
     expect(phoneParent('/run/commitments', manager)).toEqual({ kind: 'space', space: 'run', href: '/run' });

@@ -97,6 +97,8 @@ export const reportsAr: typeof reportsEn = {
     summaryLabel: 'الملخّص',
     pointsLabel: 'أبرز ما فيه',
     addPoint: 'إضافة فقرة',
+    pointN: 'الفقرة {n}',
+    removePoint: 'حذف الفقرة {n}',
     points: 'أبرز ما فيه',
     removeBlock: 'حذف هذا القسم',
     addBlocks: 'إضافة إلى هذا التقرير',

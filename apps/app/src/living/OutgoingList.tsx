@@ -31,8 +31,12 @@ function rowLine(t: ReturnType<typeof useTheme>, r: OutgoingRow): string {
   return parts.join(' · ');
 }
 
-/** Where a document opens: a change request on its request's page, for the managers; any other document on its own page. */
+/**
+ * Where a document opens: a change request on its request's page, for the managers; a report in
+ * Report → Reports, its home (step 3c); any other document on its own page.
+ */
 function hrefOf(r: OutgoingRow): string {
+  if (r.kind === 'report') return `/report/reports/${r.id}`;
   return r.changeRequestId ? `/plan/scope/changes/${r.changeRequestId}` : `/plan/documents/outgoing/${r.id}`;
 }
 
