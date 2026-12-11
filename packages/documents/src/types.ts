@@ -23,6 +23,8 @@ export interface Paragraph {
   headingLevel?: number;
   /** A table row, its cells joined with " | ". Rows are never headings. */
   row?: boolean;
+  /** Read in two columns, the column it starts in: 0 for the left half of the page, 1 for the right. */
+  column?: 0 | 1;
 }
 
 export interface Passage {

@@ -91,6 +91,14 @@ describe('the read-back check', { timeout: 120_000 }, () => {
     expect(problems).toContainEqual({ kind: 'chart', language: 'en', text: forecast.type === 'chart' ? forecast.chart.alt : '' });
   });
 
+  it('reads a side-by-side PDF by its columns, so an Arabic line that opens with an English name is found in the Arabic', async () => {
+    const report = sampleReport('both');
+    report.versions[0].blocks.push({ type: 'list', items: ['Solution design accepted: due 7 March 2027 (Annex B, M2). Late.'], field: 'milestones.next' });
+    report.versions[1]!.blocks.push({ type: 'list', items: ['\u2068Solution design accepted\u2069: الاستحقاق 7 مارس 2027 (\u2068Annex B, M2\u2069). متأخر.'], field: 'milestones.next' });
+    const file = await renderReport(report, 'pdf', pdf);
+    expect(await readBackReport({ format: 'pdf', ...file }, report)).toEqual([]);
+  });
+
   it('finds an Arabic paragraph printed left to right', async () => {
     const report = sampleReport('ar');
     const file = await renderReport(report, 'docx', pdf);

@@ -180,13 +180,13 @@ export async function readBackPdf(bytes: Uint8Array, html: string, texts: readon
   const read = await readPdf(bytes, { columns: options.pair ? 2 : 1, runningLines: true });
   if ('refused' in read) return [{ kind: 'missing', language: null, text: `PDF refused: ${read.refused}` }];
   const problems: ReadBackProblem[] = [];
-  // Side by side, English is read from the left column of each page and Arabic from the right.
+  // Side by side, English is read from the left column of each page and Arabic from the right: by
+  // where a paragraph stands, since an Arabic line may open with an English name.
   const columns = { en: [] as string[], ar: [] as string[] };
   for (const p of read.paragraphs) {
     const text = forPdf(p.text);
-    const isArabic = directionOf(text, 'ltr') === 'rtl';
-    if (!options.pair || !isArabic) columns.en.push(text);
-    if (!options.pair || isArabic) columns.ar.push(text);
+    if (!options.pair || p.column !== 1) columns.en.push(text);
+    if (!options.pair || p.column === 1) columns.ar.push(text);
   }
   const whole = read.paragraphs.map((p) => forPdf(p.text)).join(' ');
   for (const e of texts) {
