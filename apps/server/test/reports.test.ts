@@ -13,7 +13,7 @@ import { planId } from '../../../packages/db/seed/plan';
 import { FIXTURE, OBSERVER, addObserver, insertRegisterFixture } from '../../../packages/db/test/registers-fixture';
 import { audienceMayCarry } from '../src/exports/reportFields';
 import { client as clientFor, code, message, signIn } from './helpers';
-import { P, startLiving, stopLiving, type Living } from './living-setup';
+import { confirmProposed, fact, P, readAndConfirm, startLiving, stopLiving, type Living } from './living-setup';
 
 let l: Living;
 let observer: ReturnType<typeof clientFor>;
@@ -300,5 +300,18 @@ describe('who may do what, and the live view (sections 12.8 and 15)', { timeout:
     expect(sent.reports.find((r) => r.id === id)).toMatchObject({ status: 'sent', recipients: [{ name: 'Yousef Karim', party: 'Sarab Systems' }] });
     page = await get(id);
     expect(page.actions).toMatchObject({ edit: false, approve: false, live: true });
+  });
+});
+
+describe('what a client report says we owe (section 12.3)', { timeout: 60_000 }, () => {
+  it('names a recurring duty once, at its next date, besides any date gone by unmarked', async () => {
+    // Annex B's monthly report to the steering committee, a duty of ours from 31 March 2027, once the reading is confirmed.
+    await readAndConfirm(l);
+    await confirmProposed(l, 'layla', (await fact(l, 'obligation', 'steering committee')).id, { firstOn: '2027-03-31' });
+    const { id } = await l.api('layla').reports.create.mutate({ projectId: P, kind: 'client_progress', language: 'en', milestoneTaskId: null });
+    const page = await l.api('layla').reports.get.query({ projectId: P, id, locale: 'en' });
+    if (page.view !== 'manager') throw new Error('Expected the managers’ page');
+    const owed = page.laid[0]!.blocks.find((b) => b.key === 'we_owe')!.lines.map((x) => x.text);
+    expect(owed.filter((x) => x.startsWith('Report progress to the steering committee'))).toEqual(['Report progress to the steering committee: due 31 March 2027 (B.3).']);
   });
 });

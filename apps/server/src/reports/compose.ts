@@ -384,9 +384,12 @@ function oweRows(s: ReportSources, req: ComposeRequest, side: 'we' | 'they', f: 
     .filter((t) => t.status !== 'done')
     .filter((t) => (side === 'we' ? counted(t.owedToPartyId) : (s.ownerParties.get(t.id) ?? []).some((p) => counted(p))))
     .filter((t) => (t.deadline ?? t.finish) <= until);
-  const dates = s.calendar.filter(
-    (d) => d.kind === 'duty' && d.state !== 'marked' && d.on <= until && (side === 'we' ? d.owedBy === 'supplier' || d.owedBy === 'both' : d.owedBy === 'client' || d.owedBy === 'both'),
-  );
+  // A recurring duty is owed once at a time: each date gone by unmarked, and the next one.
+  const next = new Set<string>();
+  const dates = s.calendar
+    .filter((d) => d.kind === 'duty' && d.state !== 'marked' && d.on <= until && (side === 'we' ? d.owedBy === 'supplier' || d.owedBy === 'both' : d.owedBy === 'client' || d.owedBy === 'both'))
+    .sort((a, b) => a.on.localeCompare(b.on))
+    .filter((d) => d.on < s.today || (!next.has(d.ruleId) && next.add(d.ruleId)));
   const rows: (ContentRow & { on: string })[] = [
     ...tasks.map((t) => {
       const on = t.deadline ?? t.finish;
