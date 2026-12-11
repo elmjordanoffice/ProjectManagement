@@ -1,15 +1,15 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { ar, en, sinceLineText, sincePreviewText, type Locale } from '@almodeer/i18n';
 import { DEMO, USERS, expectAccessible, planTasks, presetLook, setLanguage, signInAs, trpc } from './helpers';
-import { askTheSponsor, forgetLastLook, lastLookedAgo, shareWeeklyStatus } from './since-database';
+import { forgetLastLook, lastLookedAgo, shareWeeklyStatus } from './since-database';
 
 /**
  * Journey C12, "Since you last looked" (docs/reports-and-sponsor.md sections 13 and 18.3).
  *
  * Omar Saleh's part runs on their home, where the list is block 6, and on the managers' preview of
- * it. Layla Haddad writes the note through the note's own route. No screen asks the sponsor a new
- * question in this step, so the question is asked through the database, as the project manager
- * (since-database.ts), and so is the weekly status shared with Omar.
+ * it. Layla Haddad asks Omar the new question from Run → Decisions, recording it and asking it on its
+ * page, and writes the note through the note's own route. The weekly status shared with Omar is
+ * written through the database, as Layla (since-database.ts).
  *
  * Yousef Karim's part runs on Today in the browser, in both languages and appearances, with the
  * accessibility checks; so does a manager's full list, cleared with "Mark all as seen".
@@ -28,6 +28,35 @@ const WEEKLY = 'Weekly status, 10 March 2027';
 async function signedIn(request: APIRequestContext, email: string): Promise<APIRequestContext> {
   expect((await request.post('/api/auth/dev/sign-in', { data: { email } })).ok()).toBe(true);
   return request;
+}
+
+const OPTIONS = ['Load it now and check it again later', 'Wait for the specification'];
+
+/** Layla records the question on Run → Decisions, addressed to Omar to decide between two options, and asks it from its page. */
+async function askOmar(browser: Browser) {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await presetLook(page, 'en', 'light');
+  await signInAs(page, USERS.layla.email, null);
+  await setLanguage(page.request, 'en');
+  await page.goto('/run/decisions');
+  await expect(page.getByRole('heading', { level: 1, name: 'Decisions' })).toBeVisible();
+  await page.getByRole('button', { name: 'Record a decision', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Record a decision' });
+  await sheet.getByRole('textbox', { name: 'Question' }).fill(QUESTION);
+  for (const [i, label] of OPTIONS.entries()) {
+    await sheet.getByRole('button', { name: 'Add another option', exact: true }).click();
+    await sheet.getByRole('textbox', { name: 'Option', exact: true }).nth(i).fill(label);
+  }
+  await sheet.getByRole('radiogroup', { name: `Ask ${USERS.omar.name}` }).getByRole('radio', { name: /^Decide/ }).click();
+  await sheet.getByRole('button', { name: 'Record', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: QUESTION })).toBeVisible();
+  // Saved as prepared: Omar reads nothing of it until Layla asks it.
+  const ask = page.getByTestId('decision-ask');
+  await expect(ask).toContainText(`Prepared for ${USERS.omar.name}: Decide. ${USERS.omar.name} sees nothing of it until the project manager asks it.`);
+  await ask.getByRole('button', { name: `Ask ${USERS.omar.name}`, exact: true }).click();
+  await expect(ask).toContainText(`Asked of ${USERS.omar.name} by ${USERS.layla.name}: Decide.`);
+  await ctx.close();
 }
 
 /** Block 6 of the sponsor's home, "Since you last looked", once the home has drawn. */
@@ -56,7 +85,7 @@ async function sinceOnToday(page: Page, locale: Locale) {
 }
 
 test.describe('C12, since you last looked', () => {
-  test('Omar’s list on their home starts empty, then holds the weekly status, the question and the note until each is opened or marked seen', async ({ page, playwright }) => {
+  test('Omar’s list on their home starts empty, then holds the weekly status, the question and the note until each is opened or marked seen', async ({ page, browser, playwright }) => {
     const m = MESSAGES.en;
     await presetLook(page, 'en', 'light');
     await forgetLastLook(USERS.omar.email, 'sponsor_home');
@@ -68,7 +97,7 @@ test.describe('C12, since you last looked', () => {
 
     // Layla shares a weekly status with Omar, asks them a new question and writes a note beside the status.
     await shareWeeklyStatus(WEEKLY);
-    await askTheSponsor(QUESTION, ['Load it now and check it again later', 'Wait for the specification']);
+    await askOmar(browser);
     const layla = await signedIn(await playwright.request.newContext({ baseURL: test.info().project.use.baseURL }), USERS.layla.email);
     await trpc(layla, 'status.writeNote', { projectId: DEMO.project, body: NOTE }, 'mutation');
     await layla.dispose();

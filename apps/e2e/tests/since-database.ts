@@ -1,10 +1,8 @@
 /**
- * The steps of journey C12 that no screen or route of this step makes: a question asked of the
- * sponsor, which only the database's own rule records in this step, and a weekly status shared
- * with them, which the reports' screens make. Each is written here as the person who does it,
- * through the database functions, as the database's own fixtures write them
- * (packages/db/test/reports-fixture.ts). They also move a person's last look, to start their list
- * afresh or as if they last looked earlier.
+ * The step of journey C12 that no screen of this step makes, a weekly status shared with the
+ * sponsor, which the reports' screens make: written here as Layla Haddad, through the database
+ * functions, as the database's own fixtures write it (packages/db/test/reports-fixture.ts). And the
+ * moves of a person's last look, to start their list afresh or as if they last looked earlier.
  *
  * Run as the table owner of the end-to-end database, the one the global setup seeds; `pg` is the
  * database package's own.
@@ -56,19 +54,6 @@ export function lastLookedAgo(email: string, interval: string, space: 'today' | 
        values ($1, $2, (select id from app_user where email = $3), $4, now() - $5::interval)
        on conflict (user_id, project_id, space) do update set seen_at = now() - $5::interval, opened = '{}'`,
       [DEMO.org, DEMO.project, email, space, interval],
-    );
-  });
-}
-
-/** A question Layla Haddad asks Omar Saleh to decide, with its two options. */
-export function askTheSponsor(question: string, options: readonly string[]): Promise<void> {
-  return run('layla@sarab.example', async (q) => {
-    await q(
-      `insert into decision (id, org_id, project_id, kind, question, options, raised_on, created_by, addressed_to_person_id, asks, asked_by, asked_at)
-       values (app.uuidv7(), $1, $2, 'general', $3, $4, $5, app.user_id(),
-               (select pe.id from person pe join app_user u on u.id = pe.user_id where pe.project_id = $2 and u.email = 'omar@sarab.example'),
-               'decide', app.user_id(), now())`,
-      [DEMO.org, DEMO.project, question, JSON.stringify(options.map((label, i) => ({ id: `manager-${i + 1}`, label, origin: 'manager', consequence: null }))), TODAY],
     );
   });
 }

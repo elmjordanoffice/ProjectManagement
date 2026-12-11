@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ar, en } from '@almodeer/i18n';
+import { ar, en, interpolate, isolate } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { buildSchedule, EMPTY_PROJECT, JABAL_SAHR, type Call } from '../fixtures/second-project';
@@ -89,6 +89,7 @@ test.describe('accessibility of the new screens', () => {
     { who: 'omar', path: '/sponsor', title: (m) => m.nav.spaces.today, ready: 'sponsor-needs', phone: true },
     { who: 'omar', path: '/sponsor', title: (m) => m.nav.spaces.today, ready: 'sponsor-needs' },
     { who: 'yousef', path: '/report', title: (m) => m.nav.spaces.report, ready: 'report-sentence' },
+    { who: 'salma', path: '/report', title: (m) => m.nav.spaces.report, ready: 'report-sentence' },
     { who: 'layla', path: '/run/commitments', title: (m) => m.commitments.title, ready: 'project-trend' },
     { who: 'layla', path: '/plan/budget', title: (m) => m.money.budget.title, ready: 'budget-forecast' },
   ];
@@ -105,6 +106,33 @@ test.describe('accessibility of the new screens', () => {
           await expectAccessible(page);
         });
       }
+      test(`a decision’s question for the sponsor, its sheet and the prepared question, ${locale}, ${appearance}`, async ({ page }) => {
+        await presetLook(page, locale, appearance);
+        await signInAs(page, USERS.layla.email, null);
+        const decision = await trpc<{ id: string; version: number }>(
+          page.request,
+          'decisions.create',
+          { projectId: DEMO.project, question: 'Do we add a third tester for the user acceptance tests?', context: null, decideBy: '2027-03-22', taskId: null, involved: [], options: [], ask: null },
+          'mutation',
+        );
+        await page.goto(`/run/decisions/${decision.id}`);
+        const omar = locale === 'ar' ? isolate(USERS.omar.name) : USERS.omar.name;
+        const section = page.getByTestId('decision-ask');
+        await section.getByRole('button', { name: interpolate(m.money.ask.action, { name: omar }), exact: true }).click();
+        const sheet = page.getByRole('dialog', { name: interpolate(m.money.ask.action, { name: omar }) });
+        await expect(sheet).toBeVisible();
+        // A question to decide needs options of its own, and says so.
+        await expect(sheet.getByRole('alert')).toHaveText(m.money.errors.askOptions);
+        await expectAccessible(page);
+        await sheet.getByRole('radio', { name: new RegExp(`^${m.money.ask.asks.approve}`) }).click();
+        await sheet.getByRole('button', { name: m.money.ask.prepare, exact: true }).click();
+        await expect(sheet).toHaveCount(0);
+        await expect(section).toContainText(interpolate(m.money.ask.prepared, { name: omar, asks: m.money.ask.asks.approve }));
+        await expect(page.getByTestId('comment-thread')).toBeVisible();
+        await expectAccessible(page);
+        const prepared = await trpc<{ decision: { version: number } }>(page.request, 'decisions.get', { projectId: DEMO.project, id: decision.id }, 'query');
+        await trpc(page.request, 'decisions.remove', { id: decision.id, version: prepared.decision.version }, 'mutation');
+      });
       test(`the sponsor’s answer sheet, the rule and the comment box, ${locale}, ${appearance}`, async ({ page }) => {
         await presetLook(page, locale, appearance);
         await signInAs(page, USERS.omar.email, '/sponsor');
@@ -243,7 +271,7 @@ test('C8: the sponsor’s home, on a phone: the status as Layla sees it, the not
   const salma = await open(browser, 'salma', '/');
   const read = await trpcStatus(salma.request, 'comments.list', { projectId: DEMO.project, subjectType: 'status_snapshot', subjectId: status.snapshotId }, 'query');
   if (read === 200) {
-    expect(await trpc(salma.request, 'comments.list', { projectId: DEMO.project, subjectType: 'status_snapshot', subjectId: status.snapshotId }, 'query')).toEqual({ canWrite: false, comments: [] });
+    expect(await trpc(salma.request, 'comments.list', { projectId: DEMO.project, subjectType: 'status_snapshot', subjectId: status.snapshotId }, 'query')).toEqual({ canWrite: false, comments: [], timeZone: null });
   } else refused(read);
   await Promise.all([layla, omar, salma].map((p) => p.context().close()));
 });
@@ -353,5 +381,19 @@ test('C11: Report and Health: the status Omar sees, the eyebrow to Stages, the r
   await expect(heading(omar, 'Commitments')).toBeVisible();
   await expect(omar.getByTestId('project-trend')).toHaveCount(0);
   refused(await trpcStatus(omar.request, 'status.trend', { projectId: DEMO.project }, 'query'));
-  await Promise.all([layla, empty, omarEmpty, yousef, omar].map((p) => p.context().close()));
+
+  // Qamar's and Bayan's people read on Report's home what their party has been sent, never the live status, and no ring.
+  const guests: Page[] = [];
+  for (const [who, party] of [
+    ['salma', 'Qamar Health Cluster'],
+    ['rami', 'Bayan Hosting'],
+  ] as const) {
+    const guest = await open(browser, who, '/report', { project: DEMO.project });
+    guests.push(guest);
+    await expect(guest.getByTestId('report-sentence')).toHaveText(`No report has been sent to ${party} yet.`);
+    await expect(guest.getByTestId('rings-title')).toHaveCount(0);
+    await expect(guest.getByRole('link', { name: /^Health$/ })).toHaveCount(0);
+    refused(await trpcStatus(guest.request, 'status.health', { projectId: DEMO.project }, 'query'));
+  }
+  await Promise.all([layla, empty, omarEmpty, yousef, omar, ...guests].map((p) => p.context().close()));
 });
