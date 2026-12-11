@@ -91,13 +91,21 @@ function BarButton({ action }: { action: BarAction }) {
   );
 }
 
+/** The least room the small title keeps in the bar before the back button gives up its words. */
+const TITLE_ROOM = 120;
+/** The back button with its chevron alone. */
+const CHEVRON_ONLY = 36;
+
 /**
  * The phone's navigation bar, as iOS draws it (docs/redesign.md section 4, as the owner revised it):
  * over the page's large title, the back button at the leading edge on a pushed screen ("‹ Plan",
  * mirrored in Arabic) and the page's buttons at the trailing edge, tinted with the accent: search on
  * a space's own screen, and the person's account on Today. Once the large title has scrolled under
- * it, the bar turns to glass with the title small in its middle. It is the screen's banner, before
- * the page in reading and focus order, so its back button and main action come first.
+ * it, the bar turns to glass with the title small in its middle, centred between the buttons on either
+ * side and cut short within that room, never over them; where the back button's words and the title
+ * would not both fit, the back button keeps its chevron alone, still named for the page it returns
+ * to. It is the screen's banner, before the page in reading and focus order, so its back button and
+ * main action come first.
  */
 export function NavBar({ collapsed, title, actions }: { collapsed: boolean; title: string | undefined; actions: BarAction[] }) {
   const t = useTheme();
@@ -112,8 +120,18 @@ export function NavBar({ collapsed, title, actions }: { collapsed: boolean; titl
   const own = !parent && nav.spaces.some((s) => s.href === place.pathname);
   const solid = t.prefs.reduceTransparency || t.prefs.moreContrast;
   const fade = { transitionProperty: 'opacity', transitionDuration: `${t.prefs.reduceMotion ? 0 : motion.quick.duration}ms` };
+  // The bar's width and the room each end's buttons take, as drawn, so the small title sits between them.
+  const [bar, setBar] = useState(0);
+  const [lead, setLead] = useState(0);
+  const [trail, setTrail] = useState(0);
+  const gap = space[2];
+  const side = (leading: number) => Math.max(leading, trail) + gap;
+  const shown = !!title && collapsed;
+  // The back button keeps its words while the title still has its room beside it; otherwise its chevron alone.
+  const chevronOnly = !!(parent && back) && shown && bar > 0 && bar - 2 * side(lead) < TITLE_ROOM;
+  const inset = side(chevronOnly ? CHEVRON_ONLY : lead) + space[2];
   return (
-    <View role="banner" style={{ position: 'absolute', top: 0, start: 0, end: 0, height: NAV_BAR_HEIGHT, zIndex: 5 }}>
+    <View role="banner" style={{ position: 'absolute', top: 0, start: 0, end: 0, height: NAV_BAR_HEIGHT, zIndex: 5 }} onLayout={(e) => setBar(Math.floor(e.nativeEvent.layout.width))}>
       {/* The glass appears once content scrolls beneath the bar; until then the bar is the page's own top. */}
       <View
         aria-hidden
@@ -136,16 +154,22 @@ export function NavBar({ collapsed, title, actions }: { collapsed: boolean; titl
               href={parent.href}
               aria-label={interpolate(t.m.nav.back, { page: back })}
               ring="inner"
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 2, height: 44, paddingEnd: space[2], borderRadius: radius.pill, opacity: pressed ? 0.5 : 1, maxWidth: '100%' })}
+              onLayout={(e) => {
+                // Measured with its words only, so the chevron alone does not set the room they need.
+                if (!chevronOnly) setLead(Math.ceil(e.nativeEvent.layout.width));
+              }}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 2, height: 44, paddingEnd: chevronOnly ? 0 : space[2], borderRadius: radius.pill, opacity: pressed ? 0.5 : 1, maxWidth: '100%' })}
             >
               <Icon icon={CaretLeftIcon} size={24} weight="bold" directional color={t.c.accentInk} />
-              <Text variant="body" numberOfLines={1} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE} style={{ color: t.c.accentInk, flexShrink: 1 }}>
-                {back}
-              </Text>
+              {chevronOnly ? null : (
+                <Text variant="body" numberOfLines={1} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE} style={{ color: t.c.accentInk, flexShrink: 1 }}>
+                  {back}
+                </Text>
+              )}
             </PressLink>
           ) : null}
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }} onLayout={(e) => setTrail(Math.ceil(e.nativeEvent.layout.width))}>
           {actions.map((a) => (
             <BarButton key={a.key} action={a} />
           ))}
@@ -154,7 +178,7 @@ export function NavBar({ collapsed, title, actions }: { collapsed: boolean; titl
         </View>
       </View>
       {/* The page's title, small in the middle once its large title has scrolled away. The large title is the heading; this repeats it for the eye only. */}
-      <View aria-hidden pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, start: 96, end: 96, alignItems: 'center', justifyContent: 'center', opacity: collapsed ? 1 : 0 }, web(fade)]}>
+      <View aria-hidden pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, start: inset, end: inset, alignItems: 'center', justifyContent: 'center', opacity: collapsed ? 1 : 0 }, web(fade)]}>
         <Text variant="headline" numberOfLines={1} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>
           {title ?? ''}
         </Text>

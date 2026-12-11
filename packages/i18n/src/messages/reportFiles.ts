@@ -44,10 +44,10 @@ export const reportFilesEn = {
 
 export const reportFilesAr: typeof reportFilesEn = {
   preparedOn: 'أُعدّ في {date}',
-  preparedBy: 'أعدّه {name}',
-  approvedBy: 'اعتمده {name} في {date}',
+  preparedBy: 'من إعداد {name}',
+  approvedBy: 'الاعتماد: {name}، في {date}',
   period: 'المدة: {period}',
-  editedNote: 'عدّله {name} يدويًا. والقيمة التي حسبها التطبيق {value}.',
+  editedNote: 'تعديل يدوي بيد {name}. والقيمة المحسوبة {value}.',
   sources: 'المصادر',
   continued: '{title} (تتمة)',
   templates: {

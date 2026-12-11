@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Modal, PanResponder, Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { corner, radius, shadow, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
@@ -86,6 +86,8 @@ export function Sheet({
   const modalWhenOnTop = useModalOnlyOnTop();
   const medium = phone && detent === 'medium';
   const [tall, setTall] = useState(false);
+  // Once the body has scrolled, a hairline parts it from the title above, so no half-cut line shows under the title.
+  const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     if (open) setTall(false);
   }, [open]);
@@ -148,8 +150,11 @@ export function Sheet({
             </View>
             <IconButton icon={XIcon} label={t.m.common.close} onPress={onClose} />
           </View>
+          <View aria-hidden style={{ height: StyleSheet.hairlineWidth, marginTop: space[2], backgroundColor: scrolled ? t.c.line : 'transparent' }} />
           <ScrollView
-            contentContainerStyle={{ padding: space[6], gap: space[4] }}
+            onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 0)}
+            scrollEventThrottle={32}
+            contentContainerStyle={{ padding: space[6], paddingTop: space[6] - space[2], gap: space[4] }}
             keyboardShouldPersistTaps="handled"
             role={bodyFocusable ? 'region' : undefined}
             tabIndex={bodyFocusable ? 0 : undefined}

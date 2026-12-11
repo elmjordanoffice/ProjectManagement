@@ -32,6 +32,7 @@ import { Card, ErrorState, Group, GroupRow, ICON_INSET, PageSkeleton, PressLink,
 import { BudgetCard, ForecastCard } from './Cards';
 import { useHealth, useManages, useReportHomeFacts, useSponsorHome, useStatus } from './data';
 import { RingsCard } from './Health';
+import { StatusLine } from './StatusBlock';
 import { useReportsList } from '../reports/data';
 import { timelineMarks } from '../reports/figures';
 import { ReportList, ReportsTimeline } from '../reports/ReportsScreen';
@@ -80,7 +81,8 @@ function Missing({ stage }: { stage: Stage }) {
  * The reports on Report's home (section 4.2): the managers' late ones first, then those waiting for
  * approval, under the timeline of every report and schedule; everyone else's, the reports sent or
  * shared to them, newest first, under their timeline where `timeline` asks for it. Nothing for a
- * reader who has none yet.
+ * reader who has none yet. With no report and no schedule at all, the managers' card names the next
+ * step, scheduling a report from the communication plan, rather than repeat that none is scheduled.
  */
 function ReportsThing({ manages, timeline }: { manages: boolean; timeline: boolean }) {
   const t = useTheme();
@@ -94,9 +96,26 @@ function ReportsThing({ manages, timeline }: { manages: boolean; timeline: boole
   if (!manages && sent.data.reports.length === 0) return null;
   const counts = (manages ? drafts.data! : sent.data).counts;
   const n = (x: number) => formatNumber(t.locale, x);
+  if (manages && marks.length === 0) {
+    return (
+      <Card>
+        <View style={{ gap: space[2], alignItems: 'flex-start' }} testID="report-reports">
+          <Text variant="headline" level={2}>
+            {w.page.scheduleFirst}
+          </Text>
+          <PressLink href="/plan/stakeholders?view=communication" style={{ paddingVertical: space[1] }}>
+            <Text variant="body" tone="link">
+              {w.page.scheduleFirstLink}
+            </Text>
+          </PressLink>
+        </View>
+      </Card>
+    );
+  }
   const late = marks.filter((m) => m.late).length;
   const title = manages ? (late > 0 ? pluralise(t.locale, w.page.timelineTitle, late) : w.page.timelineNoneLate) : pluralise(t.locale, w.page.sentenceReader, sent.data.reports.length);
-  const summary = interpolate(w.page.timelineSummary, { sent: n(counts.sent), waiting: n(counts.waiting), scheduled: n(counts.scheduled) });
+  // Waiting for approval are the drafts; an approved report waits only to be sent.
+  const summary = interpolate(w.page.timelineSummary, { sent: n(counts.sent), waiting: n(waiting.filter((r) => r.status === 'draft').length), scheduled: n(counts.scheduled) });
   // At most three, so the card stays one of the three things; Report → Reports holds them all.
   const rows = (manages ? [...waiting].sort((a, b) => Number(b.late) - Number(a.late)) : sent.data.reports).slice(0, 3);
   return (
@@ -186,9 +205,13 @@ export function ReportHome() {
         {phone ? eyebrowLink : null}
       </View>
       <View style={{ gap: space[4], marginBottom: space[6] }}>
-        <Text variant="title2" level={2} testID="report-sentence">
-          {sentence}
-        </Text>
+        <View style={{ gap: space[2] }}>
+          <Text variant="title2" level={2} testID="report-sentence">
+            {sentence}
+          </Text>
+          {/* Beside the status, as on every screen that shows it: its stone, "Since", "Updated", "Why" and how it is set. */}
+          {s ? <StatusLine view={s} /> : null}
+        </View>
         {manages ? (
           health.data ? (
             <RingsCard rings={health.data.rings} money={health.data.money} reasons={false} />
@@ -206,7 +229,8 @@ export function ReportHome() {
       </View>
       <Group label={interpolate(t.m.nav.pagesIn, { space: label })} inset={ICON_INSET}>
         {item.pages.map((page) => (
-          <GroupRow key={page.key} title={page.label(t.m)} subtitle={lines[page.key] ?? page.line?.(t.m, t.locale, { approves: projectRole === 'manager' })} leading={<RowIcon icon={page.icon} />} href={page.href} />
+          // Each page's line is read whole: the sponsor's sentence and a page's own description run to several lines.
+          <GroupRow key={page.key} title={page.label(t.m)} subtitle={lines[page.key] ?? page.line?.(t.m, t.locale, { approves: projectRole === 'manager' })} subtitleLines={5} leading={<RowIcon icon={page.icon} />} href={page.href} />
         ))}
       </Group>
     </View>

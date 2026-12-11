@@ -112,7 +112,10 @@ export const customReportsEn = {
     filter: '{name}: {values}',
     joiner: ' · ',
     answerOne: '{group}: {values}.',
-    answerMost: 'The most: {group}, {values}.',
+    answerMost: '{group} has the most: {values}.',
+    /** Grouped by whether each needs attention: how many of them all do. */
+    answerAttention: plural({ one: '1 of the {total} needs attention.', other: '{count} of the {total} need attention.' }),
+    answerAttentionNone: 'None of the {total} needs attention.',
     answerAll: '{values}.',
     answerTable: 'In all: {values}.',
     nothingShown: 'Nothing here is among what you may read.',

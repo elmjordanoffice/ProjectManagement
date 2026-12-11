@@ -87,8 +87,12 @@ describe('the answer a result’s title states', () => {
         totals: [5],
       },
     };
-    expect(answerSentence(EN, attention)).toBe('The most: Needs attention, 3 open risks.');
-    expect(answerSentence(AR, attention)).toBe('الأكثر: يحتاج إلى انتباه، 3 مخاطر مفتوحة.');
+    expect(answerSentence(EN, attention)).toBe('3 of the 5 open risks need attention.');
+    expect(answerSentence(AR, attention)).toBe('تحتاج إلى انتباه: 3 من 5 مخاطر مفتوحة.');
+    const noneNeed: RunResult = { ...attention, result: { ...attention.result, rows: [{ keys: ['no'], values: [5], items: [[]] }] } };
+    expect(answerSentence(EN, noneNeed)).toBe('None of the 5 open risks needs attention.');
+    const byParty: RunResult = { ...attention, result: { ...attention.result, dimensions: ['party'], rows: [{ keys: ['a'], values: [3], items: [[]] }, { keys: ['b'], values: [2], items: [[]] }] }, names: { a: 'Bayan Hosting', b: 'Sarab Systems' } };
+    expect(answerSentence(EN, byParty)).toBe('Bayan Hosting has the most: 3 open risks.');
     expect(barsOf(EN, attention)?.map((b) => [b.key, b.label, b.parts[0]!.count])).toEqual([
       ['yes', 'Needs attention: 3 open risks', 3],
       ['no', 'Doesn’t need attention: 2 open risks', 2],

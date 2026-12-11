@@ -9,8 +9,11 @@
  * - What the report's audience gets only on purpose is flagged at once, with the reason, and listed
  *   again in the approval dialog, where the project manager approves only by ticking "Include these
  *   on purpose".
- * - Only the project manager approves, reopens and cancels. Export, the live link and "Mark as sent"
- *   join the actions once the approval matches (`actions.deliver`).
+ * - Only the project manager approves, reopens and cancels. Approving is the page's one main action,
+ *   in the phone's bar and in the header's corner on wider screens. Export, the live link and "Mark
+ *   as sent" join the actions once the approval matches (`actions.deliver`). Cancelling the report
+ *   and removing a block are destructive: each sits in a "⋯" menu, in red, and asks to be confirmed.
+ * - On a phone the report comes first, under its language, and what else may be done with it follows.
  * - Signed-in readers who may read a sent report open its live view: today's data, under their own
  *   access, with the banner that says so.
  */
@@ -25,16 +28,16 @@ import { HandWrittenNote, Notice } from '../plans/Bits';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, DeputyStone, ErrorState, Icon, PageBack, PageHeader, PageSkeleton, Press, Segmented, Sheet, Status, Text, domProps, useToast } from '../ui';
+import { Button, Card, ConfirmDialog, DeputyStone, ErrorState, Icon, MoreActions, PageBack, PageHeader, PageSkeleton, Press, Segmented, Sheet, Status, Text, domProps, useToast } from '../ui';
 import { ArrowsClockwiseIcon, CheckSquareIcon, PencilSimpleIcon, PlusIcon, SealCheckIcon, SquareIcon, TrashIcon } from '../ui/icons';
 import { CommentThread } from '../status/Comments';
 import { ReportDeliveryActions } from './delivery/ReportDeliveryActions';
 import { reportsErrorText, useRefreshReports, useReport, useReportLive, type LaidBlock, type LaidFigure, type LaidReport, type ManagedReport, type ReportWords } from './data';
 import { FigureSheet, WordsSheet } from './EditSheets';
 import { flaggedList, sourceTarget } from './figures';
+import { OUTGOING_STATUS_TONE } from '../ui/statusColours';
 
 const day = (locale: 'en' | 'ar', iso: string) => formatDate(locale, `${iso}T00:00:00Z`, 'long');
-const STATUS_TONE = { draft: 'grey', approved: 'amber', sent: 'ink', cancelled: 'grey' } as const;
 
 type Opener = (source: LaidFigure['source'] | null) => void;
 
@@ -104,6 +107,32 @@ function FigureRow({ f, language, open, onEdit }: { f: LaidFigure; language: Loc
   );
 }
 
+/**
+ * A "⋯" button whose menu holds one destructive action, in red, which asks to be confirmed before it
+ * is done (docs/design-system.md section 8.2).
+ */
+function MoreMenu({ label, item, confirm, busy, onConfirm }: { label: string; item: string; confirm: { title: string; body: string; label: string }; busy?: boolean; onConfirm: () => void }) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <MoreActions label={label} actions={[{ key: 'remove', label: item, icon: TrashIcon, destructive: true, onPress: () => setAsking(true) }]} />
+      <ConfirmDialog
+        open={asking}
+        title={confirm.title}
+        body={confirm.body}
+        confirmLabel={confirm.label}
+        destructive
+        busy={busy}
+        onConfirm={() => {
+          setAsking(false);
+          onConfirm();
+        }}
+        onCancel={() => setAsking(false)}
+      />
+    </>
+  );
+}
+
 function BlockCard({
   block,
   language,
@@ -132,7 +161,7 @@ function BlockCard({
           </Text>
           {block.flag ? <Status tone="amber" label={w.flagged} /> : null}
           <View style={{ flex: 1 }} />
-          {onRemove ? <Button label={w.removeBlock} size="small" variant="quiet" icon={TrashIcon} onPress={onRemove} /> : null}
+          {onRemove ? <MoreMenu label={interpolate(w.blockMore, { block: block.heading })} item={w.removeBlock} confirm={{ title: interpolate(w.removeBlockTitle, { block: block.heading }), body: w.removeBlockBody, label: w.removeBlockConfirm }} onConfirm={onRemove} /> : null}
         </View>
         {block.flag && flagReason ? (
           <Text variant="footnote" tone="muted">
@@ -508,6 +537,7 @@ function ManagerReport({ page, language, onLanguage }: { page: ManagedReport; la
   const reopen = useMutation({ mutationFn: () => client.reports.reopen.mutate({ id: page.id, version: page.version }), onSuccess: () => refresh(), onError });
   const cancel = useMutation({ mutationFn: () => client.reports.cancel.mutate({ id: page.id, version: page.version }), onSuccess: () => refresh(), onError });
   const flaggedCount = page.flagged.blocks.length + page.flagged.entries.length;
+  const phone = t.layout === 'phone';
   const kindFor = interpolate(w.kindFor, { kind: reportKindName(t.locale, page.kind), audience: page.party ?? audienceName(t.locale, page.audience) });
   const period = page.period.from === page.period.to ? day(t.locale, page.period.to) : interpolate(w.period, { from: day(t.locale, page.period.from), to: day(t.locale, page.period.to) });
 
@@ -524,8 +554,7 @@ function ManagerReport({ page, language, onLanguage }: { page: ManagedReport; la
             {interpolate(w.sentOn, { date: day(t.locale, page.sentOn) })}
           </Text>
         ) : null}
-        {page.laid.length > 1 ? <LanguageChoice value={laid.language} onChange={onLanguage} /> : null}
-        {a.approve ? <Button label={w.approve} icon={SealCheckIcon} variant="primary" onPress={() => setDialog('approve')} /> : null}
+        {page.laid.length > 1 && !phone ? <LanguageChoice value={laid.language} onChange={onLanguage} /> : null}
         {/* Download, the live link and "Mark as sent", once the latest approval matches the report (section 12.1). */}
         {a.deliver ? <ReportDeliveryActions reportId={page.id} /> : null}
         {page.status === 'draft' && !a.approve ? (
@@ -533,16 +562,17 @@ function ManagerReport({ page, language, onLanguage }: { page: ManagedReport; la
             {w.pmApproves}
           </Text>
         ) : null}
-        {a.composeAgain ? <Button label={w.composeAgain} icon={ArrowsClockwiseIcon} loading={composeAgain.isPending} onPress={() => composeAgain.mutate()} /> : null}
+        {a.composeAgain ? (
+          <View style={{ gap: space[1] }}>
+            <Button label={w.composeAgain} icon={ArrowsClockwiseIcon} loading={composeAgain.isPending} onPress={() => composeAgain.mutate()} />
+            <Text variant="caption" tone="muted">
+              {w.composeAgainHelp}
+            </Text>
+          </View>
+        ) : null}
         {a.edit && (page.addable.length > 0 || page.entryChoices.length > 0) ? <Button label={w.addBlocks} icon={PlusIcon} onPress={() => setDialog('add')} /> : null}
         {a.live ? <Button label={t.m.reports.live.open} onPress={() => setLive(true)} /> : null}
         {a.reopen ? <Button label={w.reopen} loading={reopen.isPending} onPress={() => reopen.mutate()} /> : null}
-        {a.cancel ? <Button label={w.cancel} icon={TrashIcon} variant="quiet" loading={cancel.isPending} onPress={() => cancel.mutate()} /> : null}
-        {a.composeAgain ? (
-          <Text variant="caption" tone="muted">
-            {w.composeAgainHelp}
-          </Text>
-        ) : null}
       </View>
     </Card>
   );
@@ -566,10 +596,21 @@ function ManagerReport({ page, language, onLanguage }: { page: ManagedReport; la
       <PageHeader
         fact={`${kindFor} · ${period}`}
         title={laid.title}
+        // Approving is the page's one main action: in the phone's bar, and in the header's corner on wider screens.
+        main={a.approve ? { label: w.approve, onPress: () => setDialog('approve') } : undefined}
         action={
-          <View style={{ flexDirection: 'row', gap: space[2] }}>
+          <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'center' }}>
             {page.late ? <Status tone="red" label={t.m.reports.page.late} /> : null}
-            <Status tone={STATUS_TONE[page.status]} label={t.m.reports.page.statuses[page.status]} />
+            <Status tone={OUTGOING_STATUS_TONE[page.status]} label={t.m.reports.page.statuses[page.status]} />
+            {a.cancel ? (
+              <MoreMenu
+                label={w.more}
+                item={w.cancel}
+                confirm={{ title: interpolate(w.cancelTitle, { title: laid.title }), body: w.cancelBody, label: w.cancel }}
+                busy={cancel.isPending}
+                onConfirm={() => cancel.mutate()}
+              />
+            ) : null}
           </View>
         }
       />
@@ -583,11 +624,17 @@ function ManagerReport({ page, language, onLanguage }: { page: ManagedReport; la
               </Text>
             ))
           : null}
-        {/* Beside the report where the screen is wide enough for both; above it otherwise, so the report keeps the width. */}
+        {/* Beside the report where the screen is wide enough for both; above it on a tablet, so the report keeps the width; on a phone the report comes first. */}
         {t.layout === 'desktop' ? (
           <View style={{ flexDirection: 'row', gap: space[5], alignItems: 'flex-start' }}>
             <View style={{ flex: 1, minWidth: 0 }}>{body}</View>
             <View style={{ width: 320 }}>{panel}</View>
+          </View>
+        ) : phone ? (
+          <View style={{ gap: space[4] }}>
+            {page.laid.length > 1 ? <LanguageChoice value={laid.language} onChange={onLanguage} /> : null}
+            {body}
+            {panel}
           </View>
         ) : (
           <View style={{ gap: space[4] }}>

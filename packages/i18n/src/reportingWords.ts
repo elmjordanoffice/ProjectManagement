@@ -406,11 +406,11 @@ export function budgetWords(
   b: BudgetForWords,
   money: { currency: string; digits: number },
   reader: 'manager' | 'sponsor',
-): { sentence: string; overBy: string | null; asBudgeted: string | null; rate: string | null; costsTo: string | null } {
+): { sentence: string; forecastLine: string | null; overBy: string | null; asBudgeted: string | null; rate: string | null; costsTo: string | null } {
   const w = words(locale).budget;
   const amount = (minor: bigint) => moneyText(locale, minor, money);
   const costsTo = b.costsTo ? interpolate(w.costsTo, { date: longDate(locale, b.costsTo) }) : null;
-  const none = { overBy: null, asBudgeted: null, rate: null, costsTo };
+  const none = { forecastLine: null, overBy: null, asBudgeted: null, rate: null, costsTo };
   if (b.case === 'no_lines') return { sentence: reader === 'manager' ? w.noLinesManagers : w.noLinesSponsor, ...none, costsTo: null };
   if (b.case === 'no_costs') return { sentence: w.noCosts, ...none };
   const asBudgeted = interpolate(w.asBudgeted, { amount: amount(b.asBudgetedMinor) });
@@ -419,9 +419,13 @@ export function budgetWords(
   const one = locale === 'ar' ? currencyWord : amount(10n ** BigInt(money.digits));
   const rate = b.rateMinor !== null ? interpolate(w.rate, { one, rate: amount(b.rateMinor) }) : null;
   const plain = interpolate(w.sentenceAsBudgeted, { spent: amount(b.spentMinor), earned: amount(b.earnedMinor), budget: amount(b.plannedMinor) });
-  if (b.case === 'too_early') return { sentence: `${plain} ${w.tooEarly}`, overBy: null, asBudgeted, rate, costsTo };
+  if (b.case === 'too_early') return { sentence: `${plain} ${w.tooEarly}`, forecastLine: null, overBy: null, asBudgeted, rate, costsTo };
+  const over = b.overMinor && b.overMinor > 0n ? b.overMinor : null;
   return {
     sentence: interpolate(w.sentence, { spent: amount(b.spentMinor), earned: amount(b.earnedMinor), forecast: amount(b.atRateMinor!), budget: amount(b.plannedMinor) }),
+    forecastLine: over
+      ? interpolate(w.forecastOver, { forecast: amount(b.atRateMinor!), over: amount(over) })
+      : interpolate(w.forecastWithin, { forecast: amount(b.atRateMinor!), budget: amount(b.plannedMinor) }),
     overBy: b.overMinor && b.overMinor > 0n ? interpolate(w.overBy, { amount: amount(b.overMinor) }) : null,
     asBudgeted,
     rate,

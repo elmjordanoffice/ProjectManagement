@@ -50,12 +50,11 @@ import { dayProblemText, livingErrorText, useRefreshLiving, type ManagerPage, ty
 import { MarkSentSheet } from './MarkSentSheet';
 import { methodOptions } from './PaymentEventSheet';
 import { fullDay, occurrenceWords } from './words';
+import { OUTGOING_STATUS_TONE } from '../ui/statusColours';
 
 type Doc = OutgoingPage['doc'];
 type Block = Doc['sections'][number]['blocks'][number];
 type Dialog = 'approve' | 'reopen' | 'cancel' | 'export' | 'markSent' | 'invoice' | 'paid' | 'edit' | null;
-
-const STATUS_TONE = { draft: 'grey', approved: 'amber', sent: 'ink', cancelled: 'grey' } as const;
 
 export default function OutgoingScreen() {
   const t = useTheme();
@@ -429,7 +428,7 @@ function ManagerDocument({ page, language, onLanguage }: { page: ManagerPage; la
         title={page.title}
         action={
           <View style={{ flexDirection: 'row' }}>
-            <Status tone={STATUS_TONE[page.status]} label={page.outcome === 'paid' ? o.paidStatus : o.statuses[page.status]} />
+            <Status tone={OUTGOING_STATUS_TONE[page.status]} label={page.outcome === 'paid' ? o.paidStatus : o.statuses[page.status]} />
           </View>
         }
       />

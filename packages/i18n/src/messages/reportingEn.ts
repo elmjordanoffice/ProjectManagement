@@ -150,6 +150,9 @@ export const reportingEn = {
     sentence: '{spent} spent for work worth {earned}. At the rate so far the work will cost {forecast}, against a budget of {budget}.',
     sentenceAsBudgeted: '{spent} spent for work worth {earned}, against a budget of {budget}.',
     overBy: 'Over budget by {amount}',
+    /** The forecast's answer alone, under the bars of Plan → Budget, whose title already gives what is spent and what the work done is worth. */
+    forecastOver: 'At the rate so far the work will cost {forecast}, {over} over the budget.',
+    forecastWithin: 'At the rate so far the work will cost {forecast}, within the budget of {budget}.',
     asBudgeted: '{amount} if the rest goes as budgeted',
     /** {one} is one whole unit of the currency as an amount ("SAR 1.00"); in Arabic, the currency's word ("ريال"). */
     rate: '{one} of work has cost {rate}',

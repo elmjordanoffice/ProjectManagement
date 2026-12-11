@@ -138,8 +138,10 @@ export function rowLabel(w: Words, run: RunResult, keys: readonly string[]): str
 
 /**
  * The answer a result's title states: "Bayan Hosting: 1 late task, late by 25 working days." for one
- * group; "The most: Needs attention, 3 open risks." for several, by the first measure; the totals
- * with no grouping, or with two; "Nothing to show for this period." when nothing counted.
+ * group; grouped by attention, how many of them all need it, "3 of the 5 open risks need attention.";
+ * for several other groups, the one with the most by the first measure, "Bayan Hosting has the most:
+ * 3 late tasks."; the totals with no grouping, or with two; "Nothing to show for this period." when
+ * nothing counted.
  */
 export function answerSentence(w: Words, run: RunResult): string {
   const r = w.m.customReports.result;
@@ -150,6 +152,12 @@ export function answerSentence(w: Words, run: RunResult): string {
   if (run.result.dimensions.length === 0) return interpolate(r.answerAll, { values: upperFirst(w, valuesOf(w, run, run.result.totals)) });
   if (run.result.dimensions.length === 2) return interpolate(r.answerTable, { values: valuesOf(w, run, run.result.totals) });
   const first = shown[0]!.i;
+  if (run.result.dimensions[0] === 'attention') {
+    const measure = shown[0]!;
+    const total = valueText(w, measure.measure, run.result.totals[first] ?? 0, run);
+    const count = Math.round(rows.find((row) => row.keys[0] === 'yes')?.values[first] ?? 0);
+    return count === 0 ? interpolate(r.answerAttentionNone, { total }) : pluralise(w.locale, r.answerAttention, count, { total });
+  }
   if (rows.length === 1) return interpolate(r.answerOne, { group: rowLabel(w, run, rows[0]!.keys), values: valuesOf(w, run, rows[0]!.values) });
   const most = rows.reduce((best, row) => ((row.values[first] ?? 0) > (best.values[first] ?? 0) ? row : best), rows[0]!);
   return interpolate(r.answerMost, { group: rowLabel(w, run, most.keys), values: valuesOf(w, run, most.values) });

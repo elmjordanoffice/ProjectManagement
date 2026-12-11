@@ -5,7 +5,7 @@
  * listed with the fields it fills, replaced or removed) and the organisation's logo. A refused file is
  * named with every reason, in words. Project managers pick a template when they export a report.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Image, View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { formatDate, interpolate } from '@almodeer/i18n';
@@ -17,7 +17,7 @@ import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { isolate, personName } from '../plan/format';
 import { LOGO_FILE_TYPES, TEMPLATE_FILE_TYPES, deliveryErrorText, uploadOrganisationFile, useRefreshDelivery, type UploadOutcome } from '../reports/delivery/data';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, Divider, ErrorState, Segmented, Sheet, Skeleton, Tag, Text, useToast } from '../ui';
+import { Button, Card, ConfirmDialog, Divider, ErrorState, MoreActions, Segmented, Sheet, Skeleton, Tag, Text, useToast } from '../ui';
 import { ArrowsClockwiseIcon, FileArrowUpIcon, TrashIcon } from '../ui/icons';
 
 type Refusal = { file: string; reasons: string[] } | null;
@@ -46,11 +46,22 @@ export function OrganisationSettingsSheet({ open, onClose }: { open: boolean; on
       ) : (
         <View style={{ gap: space[5] }}>
           <Templates templates={settings.data.templates} />
+          {t.layout === 'phone' ? <Divider /> : null}
           <Logo logo={settings.data.logo} organisation={settings.data.organisation} />
         </View>
       )}
     </Sheet>
   );
+}
+
+/**
+ * One section of the sheet: a card of its own on wider screens; on a phone, where the sheet is itself
+ * the card, the section sits on it with no card of its own (docs/redesign.md section 4.4).
+ */
+function Section({ children }: { children: ReactNode }) {
+  const t = useTheme();
+  if (t.layout === 'phone') return <View>{children}</View>;
+  return <Card padding={space[5]}>{children}</Card>;
 }
 
 type Settings = AppRouterOutputs['organisation']['settings'];
@@ -108,7 +119,7 @@ function Templates({ templates }: { templates: Template[] }) {
   };
 
   return (
-    <Card padding={t.layout === 'phone' ? space[4] : space[5]}>
+    <Section>
       <View style={{ gap: space[4] }} testID="report-templates">
         <View style={{ gap: space[1] }}>
           <Text variant="title2" level={2}>
@@ -178,7 +189,8 @@ function Templates({ templates }: { templates: Template[] }) {
                     loading={busy === tpl.id}
                     onPress={() => void upload(tpl)}
                   />
-                  <Button label={w.remove} aria-label={interpolate(w.removeLabel, { name: tpl.name })} icon={TrashIcon} size="small" variant="quiet" onPress={() => setRemoving(tpl)} />
+                  {/* Removing is destructive: it sits in the template's "⋯" menu, in red, and asks to be confirmed. */}
+                  <MoreActions label={interpolate(w.more, { name: tpl.name })} actions={[{ key: 'remove', label: interpolate(w.removeLabel, { name: tpl.name }), icon: TrashIcon, destructive: true, onPress: () => setRemoving(tpl) }]} />
                 </View>
               </View>
             ))}
@@ -186,7 +198,7 @@ function Templates({ templates }: { templates: Template[] }) {
         )}
       </View>
       {removing ? <RemoveTemplate template={removing} onClose={() => setRemoving(null)} /> : null}
-    </Card>
+    </Section>
   );
 }
 
@@ -231,6 +243,7 @@ function Logo({ logo, organisation }: { logo: Settings['logo']; organisation: st
   const refresh = useRefreshDelivery();
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<Refusal>(null);
+  const [removing, setRemoving] = useState(false);
   const upload = async () => {
     const picked = await pickDocument(LOGO_FILE_TYPES);
     if (!picked) return;
@@ -257,7 +270,7 @@ function Logo({ logo, organisation }: { logo: Settings['logo']; organisation: st
   // Shown at most 48 high and 240 wide, in its own proportions.
   const scale = logo ? Math.min(48 / logo.height, 240 / logo.width, 1) : 1;
   return (
-    <Card padding={t.layout === 'phone' ? space[4] : space[5]}>
+    <Section>
       <View style={{ gap: space[4] }} testID="organisation-logo">
         <View style={{ gap: space[1] }}>
           <Text variant="title2" level={2}>
@@ -282,10 +295,20 @@ function Logo({ logo, organisation }: { logo: Settings['logo']; organisation: st
         )}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
           <Button label={logo ? w.replace : w.upload} icon={FileArrowUpIcon} loading={busy} onPress={() => void upload()} />
-          {logo ? <Button label={w.remove} icon={TrashIcon} variant="quiet" loading={remove.isPending} onPress={() => remove.mutate()} /> : null}
+          {logo ? <MoreActions label={w.more} actions={[{ key: 'remove', label: w.remove, icon: TrashIcon, destructive: true, onPress: () => setRemoving(true) }]} /> : null}
         </View>
+        <ConfirmDialog
+          open={removing}
+          title={w.removeTitle}
+          body={w.removeBody}
+          confirmLabel={w.remove}
+          destructive
+          busy={remove.isPending}
+          onConfirm={() => remove.mutate(undefined, { onSettled: () => setRemoving(false) })}
+          onCancel={() => setRemoving(false)}
+        />
         {refused ? <RefusedFile title={interpolate(w.refusedTitle, { file: refused.file })} reasons={refused.reasons} /> : null}
       </View>
-    </Card>
+    </Section>
   );
 }

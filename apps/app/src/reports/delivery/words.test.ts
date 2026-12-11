@@ -25,8 +25,8 @@ describe('a live link’s history line', () => {
     const made = formatDate('ar', '2027-03-10', 'long');
     const expires = formatDate('ar', '2027-03-17', 'long');
     const last = formatDate('ar', '2027-03-12', 'long');
-    expect(linkLine('ar', ar, link)).toBe(`أنشأ ${FSI}Layla Haddad${PDI} الرابط في ${made}، وينتهي في ${expires}؛ مرات الفتح: 2، آخرها في ${last}.`);
-    expect(linkLine('ar', ar, { ...link, opens: 0, lastOpenedOn: null })).toBe(`أنشأ ${FSI}Layla Haddad${PDI} الرابط في ${made}، وينتهي في ${expires}؛ لم يُفتح بعد.`);
+    expect(linkLine('ar', ar, link)).toBe(`الرابط من إنشاء ${FSI}Layla Haddad${PDI} في ${made}، وينتهي في ${expires}؛ مرات الفتح: 2، آخرها في ${last}.`);
+    expect(linkLine('ar', ar, { ...link, opens: 0, lastOpenedOn: null })).toBe(`الرابط من إنشاء ${FSI}Layla Haddad${PDI} في ${made}، وينتهي في ${expires}؛ لم يُفتح بعد.`);
   });
 });
 

@@ -2905,7 +2905,7 @@ export const ar: Messages = {
     hiddenTitle: 'مواعيد العقد خاصة بمديري المشروع',
     hiddenBody: 'يتولى مدير المشروع والمدير المشارك تقويم العقد.',
     nonWorking: '(يوم {weekday}، ليس يوم عمل)',
-    passed: 'مضى ولم يوسَم',
+    passed: 'فات موعده ولم يُسجَّل',
     reminderFrom: 'يبدأ التذكير في {date}',
     noReminder: 'لا تذكير: حلّ قبل تأكيد القاعدة',
     owedBy: { client: 'على العميل', supplier: 'علينا', both: 'على الطرفين', other: 'على طرف آخر' },

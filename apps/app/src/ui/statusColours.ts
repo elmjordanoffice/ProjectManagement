@@ -22,6 +22,9 @@ export const KEPT_TONE: StatusTone = 'green';
 /** A plan of the plan set: Draft is neutral, Approved green. */
 export const PLAN_STATUS_TONE = { none: 'grey', draft: 'grey', approved: 'green', changes: 'ink' } as const satisfies Record<string, StatusTone>;
 
+/** A document that leaves the project, a report among them: a draft is neutral, approved green, sent ink. */
+export const OUTGOING_STATUS_TONE = { draft: 'grey', approved: 'green', sent: 'ink', cancelled: 'grey' } as const satisfies Record<string, StatusTone>;
+
 /** A second-opinion point: one waiting for an answer is neutral. */
 export const RESPONSE_TONE = { open: 'grey', accepted: 'green', adjusted: 'ink', dismissed: 'grey' } as const satisfies Record<string, StatusTone>;
 

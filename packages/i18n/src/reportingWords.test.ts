@@ -133,6 +133,7 @@ describe('the seeded patient portal on 10 March 2027', () => {
     const w = budgetWords('en', budgetForecast({ ...seed.budget, digits: 2 }), SAR, 'sponsor');
     expect(w).toEqual({
       sentence: 'SAR 406,500.00 spent for work worth SAR 374,400.00. At the rate so far the work will cost SAR 3,908,653.85, against a budget of SAR 3,600,000.00.',
+      forecastLine: 'At the rate so far the work will cost SAR 3,908,653.85, SAR 308,653.85 over the budget.',
       overBy: 'Over budget by SAR 308,653.85',
       asBudgeted: 'SAR 3,632,100.00 if the rest goes as budgeted',
       rate: 'SAR 1.00 of work has cost SAR 1.09',

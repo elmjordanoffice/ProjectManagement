@@ -19,5 +19,8 @@ describe('the one map of status colours (UX-46)', () => {
     expect(map.CONFIDENCE_TONE.likely).toBe('ink');
     expect(map.PROGRESS_TONE.on_track).toBe('ink');
     expect([map.PROGRESS_TONE.done, map.PLAN_STATUS_TONE.approved, map.KEPT_TONE, map.CONFIDENCE_TONE.sure]).toEqual(['green', 'green', 'green', 'green']);
+    // An approved report or document is green, as an approved plan is; amber would read as at risk.
+    expect(map.OUTGOING_STATUS_TONE.approved).toBe('green');
+    expect(map.OUTGOING_STATUS_TONE.draft).toBe('grey');
   });
 });
