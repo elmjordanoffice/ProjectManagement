@@ -287,6 +287,17 @@ describe('organisation templates and the logo (C4)', { timeout: 180_000 }, () =>
     await api('maha').organisation.removeTemplate.mutate({ id: now.id, version: now.version });
     expect((await api('maha').organisation.settings.query()).templates.map((t) => t.id)).toEqual([templates.deck]);
   });
+
+  it('replaces no template retired meanwhile, and keeps nothing of that upload, so uploading again leaves no copy', async () => {
+    const rows = async () => Number((await owner.query('select count(*) as n from report_template where org_id = $1', [DEMO.org])).rows[0].n);
+    const before = await rows();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const again = await upload('maha', '/api/organisation/templates', 'sarab-report.docx', fixture('sarab-report.docx'), { language: 'en', replaces: templates.word });
+      expect([again.status, again.body.error]).toEqual([409, 'changed_elsewhere']);
+    }
+    expect(await rows()).toBe(before);
+    expect((await api('maha').organisation.settings.query()).templates.map((t) => t.id)).toEqual([templates.deck]);
+  });
 });
 
 describe('Organisation settings belong to the organisation’s owners and admins', () => {

@@ -132,20 +132,21 @@ export function deliveryRoutes({ env, db, pdf, files, session, orgHeader }: Deps
     const stored = await files.put(orgId, bytes);
     const name = nameOf(file.name || 'Template');
     const id = await withContext(db, ctx, async (tx) => {
-      const row = (
+      // Replacing keeps the old file for what was made with it, and stops offering it. A template
+      // retired meanwhile is not replaced, and nothing of the upload is kept: an upload again finds
+      // the same refusal rather than leaving two copies.
+      if (replaces) {
+        const retired = await tx.execute(sql`update report_template set status = 'retired', updated_at = now() where id = ${replaces} and status = 'active' returning id`);
+        if (retired.rows.length === 0) return null;
+      }
+      return (
         await tx.execute<{ id: string }>(
           sql`insert into report_template (id, org_id, name, file_key, sha256, file_type, fields, language, uploaded_by)
               values (app.uuidv7(), ${orgId}, ${name}, ${stored.key}, ${stored.sha256}, ${check.info.format}, ${sql.param(check.fields)}::text[],
                       ${templateLanguage(check.fields, chosen)}::document_language, app.user_id())
               returning id`,
         )
-      ).rows[0]!;
-      // Replacing keeps the old file for what was made with it, and stops offering it.
-      if (replaces) {
-        const retired = await tx.execute(sql`update report_template set status = 'retired', updated_at = now() where id = ${replaces} and status = 'active' returning id`);
-        if (retired.rows.length === 0) return null;
-      }
-      return row.id;
+      ).rows[0]!.id;
     });
     if (!id) return refuse(c, 409, 'changed_elsewhere');
     log('info', 'template.upload', { template: id, type: check.info.format, fields: check.fields.length });
