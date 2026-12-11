@@ -32,6 +32,8 @@ const WORDS = {
 
 async function openOrganisationSettings(page: Page, locale: 'en' | 'ar') {
   const w = WORDS[locale];
+  // Today has drawn what it shows before the sheet opens over it, so nothing arrives under the sheet afterwards.
+  await expect(page.getByTestId('next-step')).toBeVisible();
   await page.getByRole('button', { name: w.account }).click();
   await page.getByRole('menuitem', { name: w.menu }).click();
   const sheet = page.getByRole('dialog', { name: w.menu });

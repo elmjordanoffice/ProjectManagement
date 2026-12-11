@@ -98,7 +98,7 @@ function versionOf(content: FrozenReportContent, facts: ReportFacts, language: L
   const names: Partial<Record<TextField, string>> = {
     'org.name': facts.names.organisation,
     'project.name': facts.names.project,
-    'project.code': facts.names.code,
+    ...(facts.names.code ? { 'project.code': facts.names.code } : {}),
     ...(facts.names.client ? { 'project.client': facts.names.client } : {}),
     ...(facts.names.manager ? { 'project.manager': facts.names.manager } : {}),
     ...(facts.names.sponsor ? { 'project.sponsor': facts.names.sponsor } : {}),
