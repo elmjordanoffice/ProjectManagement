@@ -19,7 +19,8 @@ export const sinceEn = {
     one: '1 earlier change is not listed, and clears with the rest.',
     other: '{count} earlier changes are not listed, and clear with the rest.',
   }),
-  showMore: 'Show more',
+  /** Opens the lines after the newest ten; named apart from Today's own "Show more". */
+  showEarlier: 'Show earlier changes',
   loadFailed: 'What changed couldn’t be loaded.',
   /** The managers' preview of the sponsor's home reads the manager's own list (section 11.6). */
   preview: 'Since you last looked, by your own visits. {name}’s list is not shown here.',

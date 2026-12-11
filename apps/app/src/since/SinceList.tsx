@@ -137,7 +137,7 @@ export function SinceList({ projectId, space: which = 'today', previewOf, open, 
         )}
         {more ? (
           <View style={{ alignItems: 'flex-start', paddingHorizontal: space[2], paddingTop: space[1] }}>
-            <Button label={s.showMore} variant="quiet" size="small" onPress={() => setAll(true)} />
+            <Button label={s.showEarlier} variant="quiet" size="small" onPress={() => setAll(true)} />
           </View>
         ) : null}
         {view && lines.length > 0 && (view.earlier > 0 || view.olderCut) ? (
