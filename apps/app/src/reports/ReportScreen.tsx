@@ -583,15 +583,16 @@ function ManagerReport({ page, language, onLanguage }: { page: ManagedReport; la
               </Text>
             ))
           : null}
-        {t.layout === 'phone' ? (
+        {/* Beside the report where the screen is wide enough for both; above it otherwise, so the report keeps the width. */}
+        {t.layout === 'desktop' ? (
+          <View style={{ flexDirection: 'row', gap: space[5], alignItems: 'flex-start' }}>
+            <View style={{ flex: 1, minWidth: 0 }}>{body}</View>
+            <View style={{ width: 320 }}>{panel}</View>
+          </View>
+        ) : (
           <View style={{ gap: space[4] }}>
             {panel}
             {body}
-          </View>
-        ) : (
-          <View style={{ flexDirection: 'row', gap: space[5], alignItems: 'flex-start' }}>
-            <View style={{ flex: 1, minWidth: 0 }}>{body}</View>
-            <View style={{ width: t.layout === 'desktop' ? 320 : 260 }}>{panel}</View>
           </View>
         )}
       </View>
