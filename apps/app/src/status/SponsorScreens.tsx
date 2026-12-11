@@ -4,6 +4,7 @@
  * 11.4 and 11.6). A sponsor of two or more projects opens on a short list, worst first; a row opens
  * that project's home. A sponsor of one project opens on its home directly.
  */
+import { useEffect } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { formatDate, interpolate, pluralise, projectStatusWord, sinceLine, updatedLine } from '@almodeer/i18n';
@@ -47,11 +48,15 @@ export function SponsorScreen() {
   const params = useLocalSearchParams<{ project?: string }>();
   const sponsor = projectRole === 'sponsor';
   const projects = useSponsorProjects(sponsor);
+  const list = projects.data ?? [];
+  const chosen = params.project && list.some((p) => p.id === params.project) ? params.project : list.length === 1 ? list[0]!.id : null;
+  // The project opened becomes the current one, so Plan, Run and Report show it too; this page stays open.
+  useEffect(() => {
+    if (chosen && project?.id !== chosen) setProject(chosen, { stay: true });
+  }, [chosen, project?.id, setProject]);
   if (!sponsor) return <Redirect href={landingFor(projectRole) as Href} />;
   if (projects.isPending) return <PageSkeleton rows={3} />;
   if (!projects.data) return <ErrorState onRetry={() => void projects.refetch()} detail={projects.error?.message} />;
-  const list = projects.data;
-  const chosen = params.project && list.some((p) => p.id === params.project) ? params.project : list.length === 1 ? list[0]!.id : null;
   if (!chosen) {
     const s = t.m.sponsor.home.projects;
     return (
@@ -68,11 +73,7 @@ export function SponsorScreen() {
                 <ProjectRow
                   key={p.id}
                   p={p}
-                  onOpen={() => {
-                    // The project opened becomes the current one, so Plan, Run and Report show it too.
-                    if (project?.id !== p.id) setProject(p.id);
-                    router.push(`${PAGE_HREF.sponsorHome}?project=${p.id}` as Href);
-                  }}
+                  onOpen={() => router.push(`${PAGE_HREF.sponsorHome}?project=${p.id}` as Href)}
                 />
               ))}
             </Group>
