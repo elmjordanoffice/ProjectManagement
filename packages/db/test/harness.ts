@@ -59,6 +59,7 @@ export const OTHER = {
   reportLink: '01a2309f-0000-7000-8000-000000000032',
   savedReport: '01a2309f-0000-7000-8000-000000000033',
   comment: '01a2309f-0000-7000-8000-000000000034',
+  reportQuestion: '01a2309f-0000-7000-8000-000000000035',
 } as const;
 
 /** A reading of the demo contract written by the test harness (not by Deputy), so access rules have rows to act on. */
@@ -377,7 +378,7 @@ async function insertRegisters(c: pg.Client): Promise<void> {
 /**
  * One row of each table of step 3c for the other organisation: a status snapshot with its note, a
  * person's "Since you last looked", a report template, a draft report with a figure and a live link,
- * a saved custom report and a comment on the status.
+ * a saved custom report, a comment on the status, and a question in words waiting for Deputy.
  */
 async function insertReports(c: pg.Client): Promise<void> {
   const base = [OTHER.org, OTHER.project];
@@ -421,6 +422,7 @@ async function insertReports(c: pg.Client): Promise<void> {
   await c.query("insert into comment (id, org_id, project_id, subject_type, subject_id, author_id, body) values ($1, $2, $3, 'status_snapshot', $4, $5, 'Other comment')", [
     OTHER.comment, ...base, OTHER.snapshot, by,
   ]);
+  await c.query("insert into report_question (id, org_id, project_id, asked_by, request) values ($1, $2, $3, $4, 'Other question')", [OTHER.reportQuestion, ...base, by]);
 }
 
 export type Role = 'app' | 'auth' | 'owner';
@@ -539,6 +541,7 @@ export const TENANT_TABLES = [
   'report_link',
   'saved_report',
   'comment',
+  'report_question',
 ] as const;
 
 export function orgColumn(table: (typeof TENANT_TABLES)[number]): string {
