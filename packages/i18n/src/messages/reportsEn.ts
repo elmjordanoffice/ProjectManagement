@@ -100,6 +100,9 @@ export const reportsEn = {
     addBlocks: 'Add to this report',
     addBlock: 'Add {block}',
     addEntry: 'Add “{entry}”',
+    addCustom: 'Add the custom report “{name}”',
+    addCustomTitle: 'Add a saved custom report',
+    addCustomHelp: 'Its figures are counted under your access as the report is composed, and again each time it is composed.',
     addEntryTitle: 'Add a register entry',
     addEntryHelp: 'Entries not marked safe to share outside are flagged for this report’s readers.',
     flagged: 'Flagged',
@@ -180,6 +183,7 @@ export const reportsEn = {
     still_open: 'Still open, to hand on',
     lessons: 'Lessons',
     benefits: 'Benefits',
+    custom: 'Custom reports',
   },
   /** Headings that differ when the report is for our own side. */
   ownSide: { we_owe: 'What we owe other parties', you_owe: 'What other parties owe us' },
@@ -226,6 +230,11 @@ export const reportsEn = {
     needPlain: '{asks}: {name}',
     changed: { milestone_done: '{name}: done on {on}.', decided: '{name}: decided on {on}.', document_sent: '{name}: sent on {on}.' },
     changedSince: 'Since {date}:',
+    customTable: '{name}, from {from} to {to}:',
+    customTableUndated: '{name}:',
+    customTotal: 'In all: {values}.',
+    customFigure: '{name}, {group}: {measure}',
+    customFigureTotal: '{name}, in all: {measure}',
     milestone: '{name}',
     milestoneBaseline: 'Baseline date {date}.',
     milestoneContract: 'Contract date {date}.',
@@ -308,6 +317,7 @@ export const reportsEn = {
     contract_date: 'The contract’s dates',
     tasks: 'The Schedule',
     register_count: 'The registers',
+    custom: 'The saved custom report “{name}”',
   },
   /** Schedule this row (section 12.9). */
   schedule: {

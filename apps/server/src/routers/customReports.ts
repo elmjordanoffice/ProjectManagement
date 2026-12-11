@@ -11,79 +11,17 @@
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { FIXTURE_MODEL } from '@almodeer/ai';
-import { sql, type Tx } from '@almodeer/db';
-import {
-  CATALOGUE_VERSION,
-  fixedValues,
-  ReportQueryDraftSchema,
-  runReport,
-  validateQuery,
-  type Refusal,
-  type ReportQuery,
-  type ReportQueryDraft,
-  type ReportResult,
-  type Weekday,
-} from '@almodeer/domain';
-import { currencyDigits } from '@almodeer/domain';
+import { sql } from '@almodeer/db';
+import { CATALOGUE_VERSION, ReportQueryDraftSchema, validateQuery, type Refusal, type ReportQueryDraft } from '@almodeer/domain';
 import { expectUpdated, requireManager } from '../access';
 import { askQuestion, QUESTION_LIMIT } from '../customReports/jobs';
-import { loadFacts, phasesOf, readParties, type PartyView, type Reader, type ReaderContext } from '../customReports/facts';
-import { todayOf } from '../living/load';
+import { phasesOf, readParties, type PartyView } from '../customReports/facts';
+import { readerContext, readerOf, runDraft } from '../customReports/run';
 import { readPlan } from '../plan/snapshot';
-import { registerRole } from '../registers/load';
 import { orgProcedure, router } from '../trpc';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const nameInput = z.string().trim().min(1).max(200);
-
-/** The result of running a description: refused, in code's terms, or the figures with the names of the records they group by. */
-export type RunOutcome =
-  | { ok: false; refusals: Refusal[]; outdated: boolean }
-  | { ok: true; query: ReportQuery; result: ReportResult; names: Record<string, string>; partial: boolean; currency: string; digits: number };
-
-/** Who may run custom reports: our side of the project. Anyone else is refused. */
-async function readerOf(tx: Tx, projectId: string): Promise<Reader> {
-  const role = await registerRole(tx, projectId);
-  if (!role) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
-  return role;
-}
-
-async function readerContext(tx: Tx, projectId: string, userId: string, pinned: string | undefined): Promise<ReaderContext & { currency: string }> {
-  const role = await readerOf(tx, projectId);
-  const today = await todayOf(tx, projectId, pinned);
-  const project = (await tx.execute<{ working_weekdays: number[]; currency: string }>(sql`select working_weekdays, currency from project where id = ${projectId}`)).rows[0]!;
-  const weekStartsOn = ([...project.working_weekdays].sort((a, b) => a - b)[0] ?? 0) as Weekday;
-  return { projectId, userId, role, today, weekStartsOn, currency: project.currency.trim() };
-}
-
-/**
- * Validates a description against the catalogue, and the values its fixed filters hold, then runs it
- * as the reader. A saved description the catalogue can no longer read is `outdated`.
- */
-async function runDraft(tx: Tx, ctx: ReaderContext & { currency: string }, raw: unknown): Promise<RunOutcome> {
-  const parsed = ReportQueryDraftSchema.safeParse(raw);
-  if (!parsed.success) return { ok: false, refusals: [], outdated: true };
-  const draft = parsed.data;
-  const baselineSaved = (await tx.execute<{ saved: boolean }>(sql`select exists (select 1 from plan_baseline where project_id = ${ctx.projectId}) as saved`)).rows[0]!.saved;
-  const valid = validateQuery(draft, { baselineSaved });
-  if (!valid.ok) return { ok: false, refusals: valid.refusals, outdated: false };
-  const unknown: Refusal[] = valid.query.filters.flatMap((f) => {
-    const fixed = fixedValues(f.name, valid.query.measures);
-    return fixed ? f.values.filter((v) => !fixed.includes(v)).map((name) => ({ kind: 'unknown' as const, name })) : [];
-  });
-  if (unknown.length > 0) return { ok: false, refusals: unknown, outdated: false };
-  const { facts, names } = await loadFacts(tx, ctx, valid.query);
-  const result = runReport(valid.query, facts, { today: ctx.today, weekStartsOn: ctx.weekStartsOn, names });
-  return {
-    ok: true,
-    query: valid.query,
-    result,
-    names: Object.fromEntries(names),
-    partial: ctx.role !== 'manager',
-    currency: ctx.currency,
-    digits: currencyDigits(ctx.currency),
-  };
-}
 
 type SavedRow = { id: string; name: string; request: string | null; query: unknown; catalogue_version: number; owner: string; updated_on: string; version: number; action_id: string | null };
 

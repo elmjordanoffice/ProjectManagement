@@ -72,6 +72,7 @@ export const BLOCK_FIELDS = [
   'still_open',
   'lessons',
   'benefits',
+  'custom',
 ] as const;
 
 /** Fields filled with a picture; each must stand alone. */

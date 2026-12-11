@@ -30,6 +30,7 @@ import {
 import { moveUnfinishedWork } from '@almodeer/schedule';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
+import { runSaved, type RunOutcome } from '../customReports/run';
 import { loadDue } from '../living/load';
 import { runStatus, type StatusRun } from '../status/pipeline';
 import { calendarOf, readPlan, todayIn, type PlanData, type PlanSnapshot } from '../plan/snapshot';
@@ -145,6 +146,8 @@ export interface ReportSources {
   /** Each task's owners' parties, for what a party owes. */
   ownerParties: Map<string, string[]>;
   handover: { done: boolean; note: string | null };
+  /** The saved custom reports the report holds as a block, each run for the reader, under their access. */
+  custom: ReadonlyMap<string, { name: string; run: Extract<RunOutcome, { ok: true }> }>;
 }
 
 /** The Schedule and its baseline as the forecast and the status rule read them, from the plan as stored. */
@@ -232,9 +235,17 @@ function ratingOf(value: unknown): RiskRating | null {
 /**
  * Everything a report of the project may draw on, read as the caller. Null when the caller cannot read
  * the plan. `status` is the status pipeline's run where the caller has it, as for a reader who is not
- * a manager; otherwise the rule is run here, read-only.
+ * a manager; otherwise the rule is run here, read-only. `customIds` are the saved custom reports the
+ * report holds, each run as the caller.
  */
-export async function loadSources(tx: Tx, projectId: string, userId: string, pinnedToday: string | undefined, status: StatusRun | null = null): Promise<ReportSources | null> {
+export async function loadSources(
+  tx: Tx,
+  projectId: string,
+  userId: string,
+  pinnedToday: string | undefined,
+  status: StatusRun | null = null,
+  customIds: readonly string[] = [],
+): Promise<ReportSources | null> {
   const data = await readPlan(tx, projectId, userId);
   if (!data) return null;
   const due = await loadDue(tx, projectId, userId, pinnedToday);
@@ -369,6 +380,13 @@ export async function loadSources(tx: Tx, projectId: string, userId: string, pin
     await tx.execute<{ status: string; note: string }>(sql`select status, note from readiness_mark where project_id = ${projectId} and key = 'handover'`)
   ).rows[0];
 
+  // Each saved custom report the report holds, run as the caller, one after the other in this transaction.
+  const custom = new Map<string, { name: string; run: Extract<RunOutcome, { ok: true }> }>();
+  for (const id of customIds) {
+    const run = await runSaved(tx, projectId, userId, pinnedToday, id);
+    if (run) custom.set(id, run);
+  }
+
   const base = {
     today,
     project: { id: projectId, name: project.name, code: project.code, organisation: project.organisation, timeZone: project.time_zone, currency: project.currency, digits, finishesOn: project.finishes_on },
@@ -390,6 +408,7 @@ export async function loadSources(tx: Tx, projectId: string, userId: string, pin
     calendar,
     ownerParties,
     handover: { done: handover?.status === 'ready', note: handover?.note ?? null },
+    custom,
   };
   return { ...base, status: await statusOf(tx, projectId, userId, pinnedToday, status, { today, timeZone: project.time_zone }) };
 }

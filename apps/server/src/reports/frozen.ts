@@ -7,9 +7,9 @@
  * draft and once more when the project manager approves it, so the approval fingerprint covers them,
  * and the report's files and live link page are made from its content alone.
  */
-import { messages, type Locale } from '@almodeer/i18n';
+import { interpolate, isolate, messages, type Locale } from '@almodeer/i18n';
 import type { ReportContentPart, ReportWords } from '@almodeer/domain';
-import { isListBlock, languagesOf, type ContentBlock, type FigureWords, type ReportContent, type StoredContent } from './content';
+import { fromCustomReport, isListBlock, languagesOf, type ContentBlock, type FigureWords, type ReportContent, type StoredContent } from './content';
 import { layoutReport, reportTitle, type LaidBlock, type LaidFigure, type LaidReport, type StatusTextField } from './layout';
 
 /** The status's sentences an organisation template fills besides its figures (section 12.6). */
@@ -99,11 +99,32 @@ function lineParts(block: ContentBlock, laid: readonly LaidBlock[], layouts: rea
   return at(0, lines).map((text) => ({ type: 'paragraph' as const, text }));
 }
 
+/**
+ * A custom block's parts: for each saved custom report, the line naming it and its period, its table
+ * under the measures' names, filling the template field `custom`, and its totals.
+ */
+function customParts(laid: readonly LaidBlock[], layouts: readonly LaidReport[]): ReportContentPart[] {
+  const tables = laid[0]!.tables ?? [];
+  return tables.flatMap((first, n): ReportContentPart[] => {
+    const at = (i: number) => laid[i]!.tables![n]!;
+    const title = wordsOf(layouts, (_l, i) => at(i).title)!;
+    const header = first.header.map((_h, c) => wordsOf(layouts, (_l, i) => at(i).header[c])!);
+    const rows = first.rows.map((row, r) => row.map((_cell, c) => wordsOf(layouts, (_l, i) => at(i).rows[r]![c])!));
+    const total = wordsOf(layouts, (_l, i) => at(i).total);
+    return [{ type: 'paragraph', text: title }, { type: 'table', header, rows, field: 'custom' }, ...(total ? [{ type: 'paragraph' as const, text: total }] : [])];
+  });
+}
+
 /** Where a figure came from, in words: an end note in our own side's files. */
-function sourceWords(layouts: readonly LaidReport[], figure: (i: number) => LaidFigure): ReportWords | null {
+function sourceWords(content: ReportContent, layouts: readonly LaidReport[], figure: (i: number) => LaidFigure): ReportWords | null {
   return wordsOf(layouts, (laid, i) => {
     const source = figure(i).source;
-    return source ? messages(laid.language).reports.sources[source.measure] : null;
+    if (!source) return null;
+    const sources = messages(laid.language).reports.sources;
+    if (!fromCustomReport(source)) return sources[source.measure];
+    // A saved custom report's value: the report it came from, by its name.
+    const table = content.blocks.flatMap((b) => (b.key === 'custom' ? b.tables : [])).find((t) => t.savedReportId === source.savedReportId);
+    return interpolate(sources.custom, { name: laid.language === 'ar' ? isolate(table?.name ?? '') : (table?.name ?? '') });
   });
 }
 
@@ -125,6 +146,7 @@ export function freezeContent(content: ReportContent, ctx: { title: string; toda
       const parts = summaryParts(content, layouts);
       return parts.length > 0 ? { ...block, heading: wordsOf(layouts, (_l, i) => laid[i]!.heading)!, parts } : { ...block, parts };
     }
+    if (block.key === 'custom') return { ...block, heading: wordsOf(layouts, (_l, i) => laid[i]!.heading)!, parts: customParts(laid, layouts) };
     const parts: ReportContentPart[] = [];
     // A steering committee pack's slide opens with its line of words.
     const slide = content.reportKind === 'steering_pack' ? wordsOf(layouts, (l) => content.words[l.language]?.slides.find((s) => s.slide === block.key)?.text) : null;
@@ -153,7 +175,7 @@ export function freezeContent(content: ReportContent, ctx: { title: string; toda
         label: wordsOf(layouts, (_l, i) => laid(i).label)!,
         shown: wordsOf(layouts, (_l, i) => laid(i).value)!,
         computed: f.edited ? wordsOf(layouts, (_l, i) => laid(i).computedText) : null,
-        source: sourceWords(layouts, laid),
+        source: sourceWords(content, layouts, laid),
       };
       return [key, { ...f, ...words }];
     }),

@@ -10,12 +10,29 @@
  * is flagged the same way. The project manager approves a report holding flagged items only by
  * including them on purpose, which the approval fingerprint covers. No block draws a health ring.
  */
-import { addCalendarDays, BLOCK_RULES, foldRating, REPORT_KIND_INFO, riskNeedsAttention, type BlockRule, type ReportAudience, type ReportBlock, type ReportKind, type RiskRating, type StatusReason } from '@almodeer/domain';
-import { isListBlock, keyPart, type ContentBlock, type ContentBlockKey, type ContentRow, type FigureSource, type FigureSpec, type FigureUnit, type FigureValue, type StoredReasonWords } from './content';
+import {
+  addCalendarDays,
+  BLOCK_RULES,
+  customBlockRule,
+  foldRating,
+  MEASURE_INFO,
+  REPORT_KIND_INFO,
+  riskNeedsAttention,
+  type BlockRule,
+  type ReportAudience,
+  type ReportBlock,
+  type ReportKind,
+  type RiskRating,
+  type StatusReason,
+} from '@almodeer/domain';
+import { isListBlock, keyPart, type ContentBlock, type ContentBlockKey, type ContentRow, type CustomTable, type FigureSource, type FigureSpec, type FigureUnit, type FigureValue, type StoredReasonWords } from './content';
 import type { ReportSources } from './sources';
 
+/** The content blocks a report kind offers; a saved custom report is added as a block of its own (`custom`). */
+type OfferedKey = Exclude<ContentBlockKey, 'custom'>;
+
 /** The content blocks each of the domain's blocks is composed as. */
-const CONTENT_OF: Record<ReportBlock, ContentBlockKey[]> = {
+const CONTENT_OF: Record<ReportBlock, OfferedKey[]> = {
   heading: ['heading'],
   summary: ['summary'],
   status_forecast: ['status'],
@@ -39,7 +56,7 @@ const CONTENT_OF: Record<ReportBlock, ContentBlockKey[]> = {
 };
 
 /** The domain's block a content block belongs to, for its audience rule. */
-const DOMAIN_OF: Record<ContentBlockKey, ReportBlock> = {
+const DOMAIN_OF: Record<OfferedKey, ReportBlock> = {
   heading: 'heading',
   summary: 'summary',
   status: 'status_forecast',
@@ -72,16 +89,26 @@ const DOMAIN_OF: Record<ContentBlockKey, ReportBlock> = {
  * Decisions for a client are those from minutes of meetings with that party, which arrive with step
  * 3e; until then every decision in a client's report is one a manager added, so the block is flagged.
  */
-export function blockRule(key: ContentBlockKey, audience: ReportAudience): 'in' | 'flagged' | 'never' {
+export function blockRule(key: OfferedKey, audience: ReportAudience): 'in' | 'flagged' | 'never' {
   const rule: BlockRule = BLOCK_RULES[DOMAIN_OF[key]][audience];
   if (rule === 'never') return 'never';
   if (rule === 'flagged' || rule === 'minutes_party') return 'flagged';
   return 'in';
 }
 
+/** How an audience gets a saved custom report as a block: the strictest rule of its measures' blocks (section 12.3). */
+const tableRule = (t: Pick<CustomTable, 'measures'>, audience: ReportAudience) => customBlockRule(t.measures, audience);
+
+/** How an audience gets a block as composed: a custom block by the saved reports it holds, any other by its key. */
+export function contentRule(block: ContentBlock, audience: ReportAudience): 'in' | 'flagged' | 'never' {
+  if (block.key !== 'custom') return blockRule(block.key, audience);
+  const rules = block.tables.map((t) => tableRule(t, audience));
+  return rules.includes('never') ? 'never' : rules.includes('flagged') ? 'flagged' : 'in';
+}
+
 /** The blocks a report of a kind offers its audience, in order: those in by default, and those a manager may add, which are flagged. */
-export function blocksOffered(kind: ReportKind, audience: ReportAudience, milestone: boolean): { key: ContentBlockKey; rule: 'in' | 'flagged' }[] {
-  let keys: ContentBlockKey[];
+export function blocksOffered(kind: ReportKind, audience: ReportAudience, milestone: boolean): { key: OfferedKey; rule: 'in' | 'flagged' }[] {
+  let keys: OfferedKey[];
   if (kind === 'milestone_closure') {
     keys = milestone
       ? ['heading', 'summary', 'milestone', 'deliveries', 'payments', 'follow_ups']
@@ -114,6 +141,8 @@ export interface ComposeRequest {
   blocks: ContentBlockKey[];
   /** Register entries not marked safe to share outside that a manager added to a client's or the team's report. */
   addedEntries: string[];
+  /** The saved custom reports a manager added, in order, held in the `custom` block. */
+  custom: string[];
 }
 
 export interface Composition {
@@ -126,13 +155,13 @@ export interface Composition {
 /** The items a report holds that its audience gets only when the project manager includes them on purpose. */
 export function flaggedItems(audience: ReportAudience, blocks: readonly ContentBlock[]): { blocks: ContentBlockKey[]; entries: string[] } {
   if (flagOf(audience) === null) return { blocks: [], entries: [] };
-  const flaggedBlocks = blocks.map((b) => b.key).filter((k) => blockRule(k, audience) === 'flagged');
+  const flaggedBlocks = blocks.filter((b) => contentRule(b, audience) === 'flagged').map((b) => b.key);
   const entries = blocks.flatMap((b) => (isListBlock(b) && (b.key === 'risks' || b.key === 'issues') ? b.rows.filter((r) => r.internal).map((r) => r.id) : []));
   return { blocks: flaggedBlocks, entries };
 }
 
 /** The blocks a new report holds by default. */
-export function defaultBlocks(kind: ReportKind, audience: ReportAudience, milestone: boolean): ContentBlockKey[] {
+export function defaultBlocks(kind: ReportKind, audience: ReportAudience, milestone: boolean): OfferedKey[] {
   return blocksOffered(kind, audience, milestone)
     .filter((b) => b.rule === 'in')
     .map((b) => b.key);
@@ -565,6 +594,41 @@ function entryList(s: ReportSources, kind: 'lesson' | 'benefit'): ContentRow[] {
   return s.entries.filter((e) => e.kind === kind).map((e) => ({ id: e.id, name: e.title, figures: {}, tags: [e.status], source: e.number !== null ? String(e.number) : null }));
 }
 
+/**
+ * A saved custom report as a block holds it (section 12.3): run for whoever composes the report, under
+ * their access. Each value is a figure, with its catalogue measure, the saved report and the group it
+ * counts as its source, so a hand edit, the approval's fingerprint and the sharing rules hold for it as
+ * for any figure. A saved report the audience never gets, or one that no longer runs, is left out.
+ */
+function customTable(s: ReportSources, req: ComposeRequest, savedReportId: string, f: Figures): CustomTable[] {
+  const saved = s.custom.get(savedReportId);
+  if (!saved || tableRule(saved.run.query, req.audience) === 'never') return [];
+  const { query, result } = saved.run;
+  const id = keyPart(savedReportId);
+  const figure = (measure: (typeof query.measures)[number], keys: string[], value: number | null, at: string, label: string) => {
+    if (value === null) return null;
+    const amount = MEASURE_INFO[measure].unit === 'amount';
+    return f.add(`custom.${id}.${at}`, `${saved.name}, ${label}: ${measure}`, amount ? 'minor' : 'count', { measure, savedReportId, keys }, amount ? String(Math.round(value)) : Math.round(value * 10) / 10);
+  };
+  return [
+    {
+      savedReportId,
+      name: saved.name,
+      measures: [...query.measures],
+      dimensions: [...query.dimensions],
+      withheld: result.measures.map((m) => m.withheld),
+      period: result.period,
+      names: saved.run.names,
+      money: { currency: saved.run.currency, digits: saved.run.digits },
+      rows: result.rows.map((row, r) => ({
+        keys: row.keys,
+        figures: query.measures.map((measure, m) => figure(measure, row.keys, row.values[m] ?? null, `r${r}_m${m}`, row.keys.join(' · '))),
+      })),
+      totals: query.measures.map((measure, m) => figure(measure, [], result.totals[m] ?? null, `total_m${m}`, 'in all')),
+    },
+  ];
+}
+
 /** Composes a report's blocks and figures from the project's data. */
 export function composeReport(s: ReportSources, req: ComposeRequest): Composition {
   const f = new Figures();
@@ -572,7 +636,7 @@ export function composeReport(s: ReportSources, req: ComposeRequest): Compositio
   const party = req.partyId ? (s.parties.find((p) => p.id === req.partyId)?.name ?? null) : null;
   const blocks: ContentBlock[] = [];
   for (const key of req.blocks) {
-    if (!offered.has(key)) continue;
+    if (key !== 'custom' && !offered.has(key)) continue;
     switch (key) {
       case 'heading':
         blocks.push({ key, project: s.project.name, code: s.project.code, organisation: s.project.organisation, party, preparedBy: s.preparedBy });
@@ -651,6 +715,11 @@ export function composeReport(s: ReportSources, req: ComposeRequest): Compositio
       case 'benefits':
         blocks.push({ key, rows: entryList(s, 'benefit') });
         break;
+      case 'custom': {
+        const tables = req.custom.flatMap((id) => customTable(s, req, id, f));
+        if (tables.length > 0) blocks.push({ key, tables });
+        break;
+      }
     }
   }
   const entries = [...new Set(blocks.flatMap((b) => (isListBlock(b) && (b.key === 'risks' || b.key === 'issues' || b.key === 'lessons' || b.key === 'benefits') ? b.rows.map((r) => r.id) : [])))];

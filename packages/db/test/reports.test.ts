@@ -755,6 +755,37 @@ describe('sharing a report in the app when it is marked sent', () => {
     });
   });
 
+  it('a saved custom report’s values follow their measures’ rules on approval and when the report is shared', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const custom = (measure: string, unit = 'count', computed: unknown = 2) => ({ key: `custom.saved.r0_m0`, label: `Saved: ${measure}`, unit, measure, computed });
+      const draft = async (report: string, kind: string, audience: string, measure: string, included: string[] = [], unit?: string, computed?: unknown) => {
+        await draftReport(q, { id: report, kind, audience, title: 'With a custom report', blocks: ['heading', 'custom'], figures: [custom(measure, unit, computed)], included, by: U.layla.id });
+        await q("update report_figure set source = source || jsonb_build_object('savedReportId', $2::text, 'keys', '[]'::jsonb) where report_id = $1", [report, REPORTS.saved]);
+      };
+      const approve = (report: string) => q('select app.approve_outgoing($1, (select version from outgoing where id = $1))', [report]);
+      // A team report never holds the costs entered, even on purpose; open risks only on purpose.
+      const team = '01a2309f-0000-7000-8000-0000000000ea';
+      await draft(team, 'weekly_status', 'team', 'spent', ['custom'], 'minor', '100000');
+      await expect(approve(team)).rejects.toThrow(/notForAudience/);
+      const risks = '01a2309f-0000-7000-8000-0000000000eb';
+      await draft(risks, 'weekly_status', 'team', 'risks_open');
+      await expect(approve(risks)).rejects.toThrow(/flaggedNotIncluded/);
+      await q("update outgoing set content = jsonb_set(content, '{includedOnPurpose}', '[\"custom\"]'), version = version + 1 where id = $1", [risks]);
+      await approve(risks);
+      // Counting risks takes in entries not marked safe to share outside: observers are refused; the team got it on purpose.
+      expect(await q('select role, reason from app.report_share_refusals($1)', [risks])).toEqual([{ role: 'observer', reason: 'internal_entries' }]);
+      // Change requests are the managers': the team and observers are refused a sponsor's report counting them.
+      const changes = '01a2309f-0000-7000-8000-0000000000ec';
+      await draft(changes, 'monthly', 'sponsor', 'change_requests');
+      await approve(changes);
+      expect(await q('select role, reason from app.report_share_refusals($1)', [changes])).toEqual([
+        { role: 'team', reason: 'changes' },
+        { role: 'observer', reason: 'changes' },
+      ]);
+    });
+  });
+
   it('marking a scheduled report sent marks its rule’s date done; each date of a rule is prepared once', async () => {
     await app.as(U.layla.id, DEMO.org, async (raw) => {
       const q = guarded(raw);

@@ -12,7 +12,7 @@
  * the shape its files and live link page read (`FrozenReportContent`, packages/domain).
  */
 import { z } from 'zod';
-import { ReportContentLogo, type ReportAudience, type ReportContentPart, type ReportKind, type ReportWords } from '@almodeer/domain';
+import { ReportContentLogo, type Dimension, type Measure, type ReportAudience, type ReportContentPart, type ReportKind, type ReportWords } from '@almodeer/domain';
 
 /** The block keys of `app.report_block_keys()` this code composes. */
 export const CONTENT_BLOCKS = [
@@ -41,6 +41,7 @@ export const CONTENT_BLOCKS = [
   'still_open',
   'lessons',
   'benefits',
+  'custom',
 ] as const;
 export type ContentBlockKey = (typeof CONTENT_BLOCKS)[number];
 
@@ -66,7 +67,12 @@ export type FigureSource =
   | { measure: 'payment_request'; outgoingId: string }
   | { measure: 'contract_date'; ruleId: string; on: string }
   | { measure: 'tasks'; taskIds: string[] }
-  | { measure: 'register_count'; kind: string; entryIds: string[] };
+  | { measure: 'register_count'; kind: string; entryIds: string[] }
+  /** A value of a saved custom report: its catalogue measure, the report, and the group it counts (its keys; none for its total). */
+  | { measure: Measure; savedReportId: string; keys: string[] };
+
+/** Whether a figure is a value of a saved custom report added as a block. */
+export const fromCustomReport = (source: FigureSource): source is Extract<FigureSource, { savedReportId: string }> => 'savedReportId' in source;
 
 /**
  * Whether a figure is the status's own: the status, its "since" day and the finish forecast's dates.
@@ -114,6 +120,25 @@ export type StoredReasonWords =
   | { key: 'likely_after_contract'; firstOn: string; likely: string | null; contract: string }
   | { key: 'cost_forecast_over'; firstOn: string; amounts: { forecastMinor: string; plannedMinor: string; currency: string; digits: number } | null }
   | { key: 'owed_work_at_risk'; firstOn: string; count: number };
+
+/**
+ * A saved custom report as a report holds it (section 12.3), run for whoever composed the report,
+ * under their access: what it counts and by what, the period, the names of the records it groups by,
+ * and for each group and for the totals a figure key per measure (null for a measure the composer
+ * may not read).
+ */
+export interface CustomTable {
+  savedReportId: string;
+  name: string;
+  measures: Measure[];
+  dimensions: Dimension[];
+  withheld: boolean[];
+  period: { from: string; to: string } | null;
+  names: Record<string, string>;
+  money: { currency: string; digits: number };
+  rows: { keys: string[]; figures: (string | null)[] }[];
+  totals: (string | null)[];
+}
 
 /** The blocks that list records, one row each. */
 export const LIST_BLOCKS = [
@@ -176,6 +201,7 @@ export type ContentBlock =
   | { key: 'still_open'; figures: Record<string, string> }
   | { key: 'handover'; done: boolean; note: string | null }
   | { key: 'changed_since'; since: string | null; rows: ContentRow[] }
+  | { key: 'custom'; tables: CustomTable[] }
   | ListBlock;
 
 /**

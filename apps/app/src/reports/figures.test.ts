@@ -37,6 +37,8 @@ describe('where a figure’s source opens (section 12.3)', () => {
     expect(sourceTarget({ measure: 'status', snapshotId: null })).toEqual({ kind: 'reasons' });
     expect(sourceTarget({ measure: 'forecast', taskId: 't9' })).toEqual({ kind: 'reasons' });
     expect(sourceTarget({ measure: 'budget_summary' })).toEqual({ kind: 'href', href: '/plan/budget' });
+    // A value of a saved custom report opens the report it came from.
+    expect(sourceTarget({ measure: 'risks_open', savedReportId: 'r1', keys: ['yes'] })).toEqual({ kind: 'href', href: '/report/reports/custom/r1' });
     expect(sourceTarget({ measure: 'register_entry', entryId: 'e1' })).toEqual({ kind: 'href', href: '/plan/risks?entry=e1' });
     expect(sourceTarget({ measure: 'payment_request', outgoingId: 'o1' })).toEqual({ kind: 'href', href: '/plan/documents/outgoing/o1' });
     expect(sourceTarget(null)).toBeNull();

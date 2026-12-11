@@ -42,6 +42,7 @@ const QUIET_ROUTES = new Set([
   'reports.editWords',
   'reports.setBlocks',
   'reports.setEntries',
+  'reports.setCustom',
   'reports.draftWords',
   'reports.approve',
   'reports.reopen',

@@ -384,6 +384,7 @@ function AddSheet({ page, onClose }: { page: ManagedReport; onClose: () => void 
   const done = { onSuccess: async () => (await refresh(), onClose()), onError: (e: unknown) => toast.error(reportsErrorText(t, e)) };
   const addBlock = useMutation({ mutationFn: (key: ManagedReport['addable'][number]['key']) => client.reports.setBlocks.mutate({ id: page.id, version: page.version, add: [key], remove: [] }), ...done });
   const addEntry = useMutation({ mutationFn: (id: string) => client.reports.setEntries.mutate({ id: page.id, version: page.version, add: [id], remove: [] }), ...done });
+  const addCustom = useMutation({ mutationFn: (id: string) => client.reports.setCustom.mutate({ id: page.id, version: page.version, add: [id], remove: [] }), ...done });
   const reason = page.flagged.reason ? t.m.reporting.flags[page.flagged.reason] : null;
   return (
     <Sheet open onClose={onClose} title={w.addBlocks} width={560}>
@@ -399,6 +400,26 @@ function AddSheet({ page, onClose }: { page: ManagedReport; onClose: () => void 
           </View>
         ))}
       </View>
+      {page.customChoices.length > 0 ? (
+        <View style={{ gap: space[2] }}>
+          <Text variant="headline" level={3}>
+            {w.addCustomTitle}
+          </Text>
+          <Text variant="footnote" tone="muted">
+            {w.addCustomHelp}
+          </Text>
+          {page.customChoices.map((c) => (
+            <View key={c.id} style={{ gap: 2 }}>
+              <Button label={interpolate(w.addCustom, { name: c.name })} icon={PlusIcon} onPress={() => addCustom.mutate(c.id)} loading={addCustom.isPending && addCustom.variables === c.id} />
+              {c.flagged && reason ? (
+                <Text variant="caption" tone="muted">
+                  {reason}
+                </Text>
+              ) : null}
+            </View>
+          ))}
+        </View>
+      ) : null}
       {page.entryChoices.length > 0 ? (
         <View style={{ gap: space[2] }}>
           <Text variant="headline" level={3}>
@@ -534,7 +555,7 @@ function ManagerReport({ page, language, onLanguage }: { page: ManagedReport; la
           </Text>
         ) : null}
         {a.composeAgain ? <Button label={w.composeAgain} icon={ArrowsClockwiseIcon} loading={composeAgain.isPending} onPress={() => composeAgain.mutate()} /> : null}
-        {a.edit && (page.addable.length > 0 || page.entryChoices.length > 0) ? <Button label={w.addBlocks} icon={PlusIcon} onPress={() => setDialog('add')} /> : null}
+        {a.edit && (page.addable.length > 0 || page.entryChoices.length > 0 || page.customChoices.length > 0) ? <Button label={w.addBlocks} icon={PlusIcon} onPress={() => setDialog('add')} /> : null}
         {a.live ? <Button label={t.m.reports.live.open} onPress={() => setLive(true)} /> : null}
         {a.reopen ? <Button label={w.reopen} loading={reopen.isPending} onPress={() => reopen.mutate()} /> : null}
         {a.cancel ? <Button label={w.cancel} icon={TrashIcon} variant="quiet" loading={cancel.isPending} onPress={() => cancel.mutate()} /> : null}

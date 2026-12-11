@@ -786,7 +786,7 @@ What each audience gets by default. "Yes": in by default. "Flagged": left out by
 - **Quotes** from the contract never sit in a report's content. Clause numbers do, as in step 3a.
 - **Charts** in a report are drawn by the shared chart code from the report's own figures, so a chart and the numbers beside it always agree.
 - **"Compose again"** «إعادة التجميع», while the report is a draft, brings every computed value up to date and keeps each hand edit. An edited figure whose computed value has changed shows "Now computed: {value}" «القيمة المحسوبة الآن: {value}». Deputy's words then offer "Draft again", because the lines they cited changed.
-- **A saved custom report** can be added to a draft as a block. Its figures become report figures with their sources, and its rows follow the audience rules like any block.
+- **A saved custom report** can be added to a draft as a block, from "Add to this report" «إضافة إلى هذا التقرير»: "Add the custom report “{name}”" «إضافة التقرير المخصّص «{name}»». It is run under the access of whoever composes the report, and again with every "Compose again"; a live view runs it under the reader's access. Its figures become report figures with their sources (its catalogue measure, the saved report and the group counted), so a hand edit, the approval's fingerprint and the budget rules hold for them as for any figure, and each opens the saved report. Its rows follow the audience rules like any block: each measure follows the block whose records it counts (tasks and commitments the work block, milestones the milestones block, risks and issues the risks block, decisions, change requests and client requests, deliveries, payments and the budget their own blocks, documents sent the change requests block). A count cannot leave out what its audience may not read, so a measure whose block is "Safe only" or offered for that party's minutes is flagged, and one whose block is "Yes, for their own party" or "for those sent to that party" is never offered; the confidence count is in no report. The block is flagged when any of its saved reports is, and in its files each saved report is a table under its measures' names, filling `{{custom}}`.
 
 ### 12.4 Hand edits
 
@@ -810,6 +810,8 @@ The same facts are written differently for a client, a sponsor and the team, and
   - **the team** is refused while the report holds budget figures, register entries not marked safe to share outside, decisions, payments, change requests, or what the project manager needs from the sponsor;
   - **observers** are refused while it holds budget figures, register entries not marked safe to share outside, change requests, or what the project manager needs from the sponsor;
   - **the sponsor** reads everything a report can hold.
+
+  A saved custom report the report holds counts for what its measures count: risks or issues as register entries not marked safe to share outside, decisions, payments, change requests, client requests and documents sent as change requests, and amounts as budget figures.
 
   **Budget figures** here are any amount of money the report holds: the budget block, a figure of the budget summary or a budget measure, a payment's amount, and the amounts the status's cost reasons name in a report for the sponsor (section 9.2). Change requests are the managers' (`docs/architecture.md` section 4.1), and reach the sponsor only in a report for them.
 
@@ -844,7 +846,7 @@ An organisation can upload its own report templates and branding (E16, `docs/prd
 | `{{milestone.name}}`, `{{milestone.deliverables}}`, `{{milestone.baseline_date}}`, `{{milestone.contract_date}}`, `{{milestone.source}}`, `{{milestone.done_on}}`, `{{milestone.acceptance}}`, `{{milestone.payment}}` | The milestone report's own details (section 12.2) |
 | `{{summary}}` | The report's summary |
 | `{{points}}` | Its points, as a list |
-| `{{milestones.done}}`, `{{milestones.next}}`, `{{milestones.expected}}`, `{{work.done}}`, `{{work.next}}`, `{{risks.top}}`, `{{issues.open}}`, `{{decisions}}`, `{{changes}}`, `{{we_owe}}`, `{{you_owe}}`, `{{deliveries}}`, `{{acceptances}}`, `{{payments}}`, `{{final_payments}}`, `{{coming_up}}`, `{{needs_from_sponsor}}`, `{{changed_since}}`, `{{follow_ups}}`, `{{handover}}`, `{{still_open}}`, `{{lessons}}`, `{{benefits}}` | The block of that name, as a table or list |
+| `{{milestones.done}}`, `{{milestones.next}}`, `{{milestones.expected}}`, `{{work.done}}`, `{{work.next}}`, `{{risks.top}}`, `{{issues.open}}`, `{{decisions}}`, `{{changes}}`, `{{we_owe}}`, `{{you_owe}}`, `{{deliveries}}`, `{{acceptances}}`, `{{payments}}`, `{{final_payments}}`, `{{coming_up}}`, `{{needs_from_sponsor}}`, `{{changed_since}}`, `{{follow_ups}}`, `{{handover}}`, `{{still_open}}`, `{{lessons}}`, `{{benefits}}`, `{{custom}}` | The block of that name, as a table or list; `{{custom}}` is each saved custom report the report holds, as a table |
 | `{{chart.forecast}}`, `{{chart.budget}}`, `{{chart.milestones}}`, `{{chart.risk_map}}`, `{{chart.lifecycle}}`, `{{chart.work}}` | That visual, as a picture |
 
 - **A field whose block the audience leaves out** is removed with its paragraph in Word, or its text box in PowerPoint. A slide whose fields are all left out is dropped. No braces are ever left in a file.

@@ -484,3 +484,63 @@ describe('the days a report names are the project’s own (sections 9.7 and 14)'
     }
   });
 });
+
+describe('a saved custom report added to a draft as a block (section 12.3)', { timeout: 120_000 }, () => {
+  const query = (over: Record<string, unknown>) => ({ measures: ['risks_open'], dimensions: ['attention'], filters: [], period: { kind: 'relative' as const, which: 'this' as const, unit: 'year' as const }, sort: null, ...over });
+  const save = async (name: string, over: Record<string, unknown> = {}) =>
+    (await l.api('layla').customReports.save.mutate({ projectId: P, name, request: null, query: query(over) as never, actionId: null })).id;
+
+  it('holds its values as report figures with their sources, follows the audience rules, and is exported as a table', async () => {
+    const risks = await save('Open risks by attention');
+    const spent = await save('Costs by budget line', { measures: ['spent'], dimensions: ['budget_line'] });
+    // For the sponsor both are offered, and neither is flagged.
+    const { id } = await create({ kind: 'monthly', audience: 'sponsor', language: 'both' });
+    let page = await get(id);
+    expect(page.customChoices.map((c) => [c.name, c.flagged])).toEqual([
+      ['Costs by budget line', false],
+      ['Open risks by attention', false],
+    ]);
+    await l.api('layla').reports.setCustom.mutate({ id, version: page.version, add: [risks], remove: [] });
+    page = await get(id);
+    expect(page.customChoices.map((c) => c.id)).toEqual([spent]);
+    const block = page.laid[0]!.blocks.find((b) => b.key === 'custom')!;
+    expect(block.lines[0]!.text).toMatch(/^Open risks by attention, from 1 January 2027 to 31 December 2027:$/);
+    expect(block.lines.at(-1)!.text).toMatch(/^In all: \d+ open risks?\.$/);
+    expect(block.figures.length).toBeGreaterThan(0);
+    for (const f of block.figures) expect(f.source).toMatchObject({ measure: 'risks_open', savedReportId: risks });
+    const rows = (await l.owner.query("select count(*)::int as n from report_figure where report_id = $1 and source ? 'savedReportId'", [id])).rows[0].n;
+    expect(rows).toBe(block.figures.length);
+    // Its files show it as a table in each language, filling the template field `custom`.
+    const stored = FrozenReportContent.parse((await l.owner.query('select content from outgoing where id = $1', [id])).rows[0].content);
+    const parts = stored.blocks.find((b) => b.key === 'custom')!.parts;
+    const table = parts.find((p) => p.type === 'table');
+    expect(table).toMatchObject({ type: 'table', field: 'custom' });
+    if (table?.type !== 'table') throw new Error('Expected a table');
+    expect(table.header).toHaveLength(2);
+    expect(table.header.every((h) => h.en && h.ar)).toBe(true);
+    expect(Object.values(stored.figures).filter((f) => f.source?.en?.includes('Open risks by attention'))).toHaveLength(rows);
+    // Sharing it: its count takes in risks not marked safe to share outside, so the team and observers are refused.
+    await l.api('layla').reports.approve.mutate({ id, version: page.version, includeOnPurpose: true });
+    expect((await l.api('layla').reportDelivery.sendOptions.query({ id })).refusals).toEqual(
+      expect.arrayContaining([
+        { role: 'team', reason: 'internal_entries' },
+        { role: 'observer', reason: 'internal_entries' },
+      ]),
+    );
+
+    // For the team, the open risks are flagged and the costs never offered.
+    const team = await create({ kind: 'weekly_status', audience: 'team' });
+    page = await get(team.id);
+    expect(page.customChoices.map((c) => [c.name, c.flagged])).toEqual([['Open risks by attention', true]]);
+    await expect(l.api('layla').reports.setCustom.mutate({ id: team.id, version: page.version, add: [spent], remove: [] })).rejects.toSatisfy((e) => message(e) === 'notOffered');
+    await l.api('layla').reports.setCustom.mutate({ id: team.id, version: page.version, add: [risks], remove: [] });
+    page = await get(team.id);
+    expect(page.flagged.blocks).toContain('custom');
+    await expect(l.api('layla').reports.approve.mutate({ id: team.id, version: page.version, includeOnPurpose: false })).rejects.toSatisfy((e) => message(e) === 'flagsNotIncluded');
+    // Removing it takes its figures with it.
+    await l.api('layla').reports.setCustom.mutate({ id: team.id, version: page.version, add: [], remove: [risks] });
+    page = await get(team.id);
+    expect(page.laid[0]!.blocks.map((b) => b.key)).not.toContain('custom');
+    expect((await l.owner.query("select count(*)::int as n from report_figure where report_id = $1 and source ? 'savedReportId'", [team.id])).rows[0].n).toBe(0);
+  });
+});

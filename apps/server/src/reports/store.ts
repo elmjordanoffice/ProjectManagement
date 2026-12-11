@@ -187,6 +187,7 @@ export async function createReport(tx: Tx, userId: string, pinnedToday: string |
     milestoneTaskId: r.milestoneTaskId,
     blocks: defaultBlocks(r.kind, r.audience, r.milestoneTaskId !== null),
     addedEntries: [],
+    custom: [],
   };
   const composition = composeReport(sources, request);
   const content: ReportContent = {
@@ -223,7 +224,7 @@ export async function createReport(tx: Tx, userId: string, pinnedToday: string |
  * the blocks the managers added or removed kept as they left them, and the entries they added kept.
  */
 export async function composeAgain(tx: Tx, userId: string, pinnedToday: string | undefined, report: ReportRow, version: number): Promise<number> {
-  const sources = await loadSources(tx, report.project_id, userId, pinnedToday);
+  const sources = await loadSources(tx, report.project_id, userId, pinnedToday, null, customIdsOf(report.content));
   if (!sources) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
   const c = report.content;
   const composedEntries = new Set(composeReport(sources, requestOf(report, c.blocks.map((b) => b.key), [])).entries);
@@ -233,24 +234,30 @@ export async function composeAgain(tx: Tx, userId: string, pinnedToday: string |
   return writeContent(tx, report.id, version, { ...c, blocks: composition.blocks, entries: composition.entries }, rows, pinnedToday);
 }
 
-/** What a report is composed from, as its content says. */
-export function requestOf(report: Pick<ReportRow, 'to_party_id'> & { content: ReportContent }, blocks: ContentBlockKey[], addedEntries: string[]): ComposeRequest {
-  const c = report.content;
-  return { kind: c.reportKind, audience: c.audience, period: c.period, partyId: report.to_party_id, milestoneTaskId: c.milestoneTaskId, blocks, addedEntries };
+/** The saved custom reports a report holds as its `custom` block, in order. */
+export function customIdsOf(content: Pick<ReportContent, 'blocks'>): string[] {
+  return content.blocks.flatMap((b) => (b.key === 'custom' ? b.tables.map((t) => t.savedReportId) : []));
 }
 
-/** Changes the blocks or the entries a draft holds, and composes it again with them. */
+/** What a report is composed from, as its content says, with the saved custom reports it holds unless others are given. */
+export function requestOf(report: Pick<ReportRow, 'to_party_id'> & { content: ReportContent }, blocks: ContentBlockKey[], addedEntries: string[], custom = customIdsOf(report.content)): ComposeRequest {
+  const c = report.content;
+  return { kind: c.reportKind, audience: c.audience, period: c.period, partyId: report.to_party_id, milestoneTaskId: c.milestoneTaskId, blocks, addedEntries, custom };
+}
+
+/** Changes the blocks, the entries or the saved custom reports a draft holds, and composes it again with them. */
 export async function recompose(
   tx: Tx,
   userId: string,
   pinnedToday: string | undefined,
   report: ReportRow,
   version: number,
-  change: { blocks: ContentBlockKey[]; addedEntries: string[]; removed: ReportContent['removed']; includedOnPurpose: string[] },
+  change: { blocks: ContentBlockKey[]; addedEntries: string[]; removed: ReportContent['removed']; includedOnPurpose: string[]; custom?: string[] },
 ): Promise<number> {
-  const sources = await loadSources(tx, report.project_id, userId, pinnedToday);
+  const custom = change.custom ?? customIdsOf(report.content);
+  const sources = await loadSources(tx, report.project_id, userId, pinnedToday, null, custom);
   if (!sources) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
-  const composition = composeReport(sources, requestOf(report, change.blocks, change.addedEntries));
+  const composition = composeReport(sources, requestOf(report, change.blocks, change.addedEntries, custom));
   const rows = await writeFigures(tx, { id: report.id, projectId: report.project_id }, composition.figures);
   return writeContent(
     tx,

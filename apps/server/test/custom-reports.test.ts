@@ -21,7 +21,7 @@ import { planId } from '../../../packages/db/seed/plan';
 import { fixtures } from '../../e2e/fixtures';
 import { createApp } from '../src/app';
 import { loadEnv } from '../src/env';
-import type { RunOutcome } from '../src/routers/customReports';
+import type { RunOutcome } from '../src/customReports/run';
 import { baseEnv, client as clientFor, code, signIn } from './helpers';
 
 const TODAY = '2027-03-10';

@@ -8,6 +8,7 @@
  * audience is someone other than the managers (decision E30). Nothing ever carries anyone's
  * confidence by person, a people prompt or the private review: no block holds them.
  */
+import type { Measure } from './reportCatalogue';
 
 export const REPORT_KINDS = ['weekly_status', 'monthly', 'steering_pack', 'sponsor_summary', 'client_progress', 'milestone_closure'] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
@@ -179,6 +180,58 @@ export function entryInclusion(block: ReportBlock, audience: ReportAudience, ent
   }
 }
 
+/**
+ * The block whose audience rule each measure of the custom report catalogue follows when a saved
+ * custom report is added to a report as a block (section 12.3). The confidence count is in no report:
+ * it counts check-ins, which every report's audience reads only in part or not at all.
+ */
+export const MEASURE_BLOCK: Readonly<Record<Measure, ReportBlock | null>> = {
+  tasks: 'work',
+  tasks_late: 'work',
+  working_days_late: 'work',
+  work_done_days: 'work',
+  commitments: 'work',
+  commitments_overdue: 'work',
+  commitments_at_risk: null,
+  milestones_due: 'milestones',
+  milestones_missed: 'milestones',
+  risks_open: 'risks_issues',
+  risks_attention: 'risks_issues',
+  risks_past_review: 'risks_issues',
+  issues_open: 'risks_issues',
+  decisions: 'decisions',
+  decisions_overdue: 'decisions',
+  change_requests: 'change_requests',
+  client_requests: 'change_requests',
+  documents_sent: 'change_requests',
+  deliveries: 'deliveries',
+  amount_requested: 'payments',
+  amount_paid: 'payments',
+  amount_overdue: 'payments',
+  budget: 'budget',
+  spent: 'budget',
+  work_done_value: 'budget',
+};
+
+/**
+ * How an audience gets a saved custom report added as a block: the strictest rule of its measures'
+ * blocks. A count cannot leave out the records its audience may not read, so a block offered for
+ * entries marked safe to share outside, or for decisions from that party's minutes, is flagged; one
+ * offered only for the audience's own party, or for what was sent to it, is never offered, because a
+ * count is over every party.
+ */
+export function customBlockRule(measures: readonly Measure[], audience: ReportAudience): 'in' | 'flagged' | 'never' {
+  const rules = measures.map((m): 'in' | 'flagged' | 'never' => {
+    const block = MEASURE_BLOCK[m];
+    if (block === null) return 'never';
+    const rule = BLOCK_RULES[block][audience];
+    if (rule === 'yes') return 'in';
+    if (rule === 'flagged' || rule === 'safe_only' || rule === 'minutes_party') return 'flagged';
+    return 'never';
+  });
+  return rules.includes('never') ? 'never' : rules.includes('flagged') ? 'flagged' : 'in';
+}
+
 /** Why a flagged item is flagged for its audience; the sponsor reads everything a report can hold. */
 export function flagReason(audience: ReportAudience): 'internal' | 'not_whole_team' | null {
   return audience === 'client' ? 'internal' : audience === 'team' ? 'not_whole_team' : null;
@@ -219,18 +272,22 @@ export interface ReportHolds {
 export type ShareRefusal = 'budget' | 'internal_entries' | 'decisions' | 'payments' | 'changes' | 'pm_needs';
 
 /**
- * What a report holds, from its blocks, whether any register entry in it is internal, and whether its
- * status names an amount (the cost reasons in a report for the sponsor). The budget and payments
- * blocks hold amounts of their own.
+ * What a report holds, from its blocks, whether any register entry in it is internal, whether its
+ * status names an amount (the cost reasons in a report for the sponsor), and the measures of the
+ * saved custom reports it holds as a block. The budget and payments blocks hold amounts of their own,
+ * and a custom report holds what its measures count: amounts, register entries (a count takes in
+ * those not marked safe to share outside), decisions or change requests.
  */
-export function reportHolds(blocks: readonly ReportBlock[], held: { internalEntries: boolean; statusAmounts: boolean }): ReportHolds {
+export function reportHolds(blocks: readonly ReportBlock[], held: { internalEntries: boolean; statusAmounts: boolean; customMeasures?: readonly Measure[] }): ReportHolds {
   const has = (b: ReportBlock) => blocks.includes(b);
+  const custom = (held.customMeasures ?? []).map((m) => MEASURE_BLOCK[m]);
+  const counts = (b: ReportBlock) => has(b) || custom.includes(b);
   return {
-    budget: has('budget') || has('payments') || held.statusAmounts,
-    internalEntries: held.internalEntries,
-    decisions: has('decisions'),
-    payments: has('payments'),
-    changes: has('change_requests'),
+    budget: counts('budget') || counts('payments') || held.statusAmounts,
+    internalEntries: held.internalEntries || custom.includes('risks_issues'),
+    decisions: counts('decisions'),
+    payments: counts('payments'),
+    changes: counts('change_requests'),
     pmNeeds: has('pm_needs'),
   };
 }

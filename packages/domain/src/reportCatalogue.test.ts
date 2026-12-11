@@ -27,6 +27,7 @@ import {
   REPORT_KIND_INFO,
   REPORT_KINDS,
   reportAudience,
+  customBlockRule,
   reportHolds,
   shareRefusals,
 } from './reports';
@@ -259,6 +260,20 @@ describe('the six ready-made reports', () => {
     const plain = { internalEntries: false, statusAmounts: false };
     expect(shareRefusals('team', reportHolds(['heading', 'summary', 'milestones', 'work', 'coming_up'], plain))).toEqual([]);
     expect(shareRefusals('observer', reportHolds(['risks_issues', 'pm_needs'], { internalEntries: true, statusAmounts: false }))).toEqual(['internal_entries', 'pm_needs']);
+  });
+
+  it('gives a saved custom report added as a block the strictest rule of its measures’ blocks (section 12.3)', () => {
+    expect(['client', 'sponsor', 'team'].map((a) => customBlockRule(['tasks_late'], a as 'client'))).toEqual(['flagged', 'in', 'in']);
+    expect(['client', 'sponsor', 'team'].map((a) => customBlockRule(['risks_open'], a as 'client'))).toEqual(['flagged', 'in', 'flagged']);
+    expect(['client', 'sponsor', 'team'].map((a) => customBlockRule(['spent'], a as 'client'))).toEqual(['flagged', 'in', 'never']);
+    expect(['client', 'sponsor', 'team'].map((a) => customBlockRule(['deliveries'], a as 'client'))).toEqual(['never', 'in', 'in']);
+    expect(['client', 'sponsor', 'team'].map((a) => customBlockRule(['commitments_at_risk'], a as 'client'))).toEqual(['never', 'never', 'never']);
+    expect(customBlockRule(['milestones_missed', 'risks_open'], 'team')).toBe('flagged');
+    expect(customBlockRule(['milestones_missed', 'change_requests'], 'team')).toBe('never');
+    // What it counts keeps the team and observers from reading it, as the block of the same records would.
+    const holds = reportHolds(['heading'], { internalEntries: false, statusAmounts: false, customMeasures: ['risks_open', 'amount_paid', 'change_requests'] });
+    expect(shareRefusals('team', holds)).toEqual(['budget', 'internal_entries', 'payments', 'changes']);
+    expect(shareRefusals('observer', holds)).toEqual(['budget', 'internal_entries', 'changes']);
   });
 
   it('counts any amount a report holds as budget figures: the amounts its status names, and a payment’s', () => {

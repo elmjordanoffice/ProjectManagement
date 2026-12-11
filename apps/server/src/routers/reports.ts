@@ -4,8 +4,8 @@
  * - `reach`, `list` (Sent), `get` (a sent report shared with them): everyone on the project, each
  *   seeing only what they may read; `list`'s Drafts and Scheduled views, and `get` of any report: the
  *   project manager and the co-manager;
- * - `offer`, `create`, `composeAgain`, `editFigure`, `editWords`, `setBlocks`, `setEntries` and
- *   `draftWords`: the project manager and the co-manager, on a draft;
+ * - `offer`, `create`, `composeAgain`, `editFigure`, `editWords`, `setBlocks`, `setEntries`,
+ *   `setCustom` and `draftWords`: the project manager and the co-manager, on a draft;
  * - `approve`, `reopen`, `cancel`: the project manager alone;
  * - `live`: our organisation's members who may read the report (the managers, and the team or the
  *   sponsor once it is shared with them); observers and guests read the frozen copy;
@@ -13,7 +13,22 @@
  * Export, live links and "Mark as sent" are the outgoing documents' own routes.
  */
 import { TRPCError } from '@trpc/server';
-import { ALL_DATES, currencyDigits, dayOnCalendar, isIsoDate, occurrences, REPORT_KIND_INFO, REPORT_KINDS, reportAudience, type ReportAudience, type ReportKind } from '@almodeer/domain';
+import {
+  ALL_DATES,
+  currencyDigits,
+  customBlockRule,
+  dayOnCalendar,
+  isIsoDate,
+  MEASURES,
+  occurrences,
+  REPORT_KIND_INFO,
+  REPORT_KINDS,
+  reportAudience,
+  ReportQueryDraftSchema,
+  type Measure,
+  type ReportAudience,
+  type ReportKind,
+} from '@almodeer/domain';
 import { sql, type Db, type Tx } from '@almodeer/db';
 import { z } from 'zod';
 import { requireManager, requireProjectManager } from '../access';
@@ -27,7 +42,7 @@ import { draftingNow, holdsSummary, queueDraftWords } from '../reports/jobs';
 import { titleIn } from '../reports/frozen';
 import { deputyLines, layoutReport, outsideCopy, type LaidReport } from '../reports/layout';
 import { loadSources } from '../reports/sources';
-import { composeAgain, composedFigures, createReport, editFigure, mustReadReport, readyForApproval, recompose, requestOf, writeWords, type ReportRow } from '../reports/store';
+import { composeAgain, composedFigures, createReport, customIdsOf, editFigure, mustReadReport, readyForApproval, recompose, requestOf, writeWords, type ReportRow } from '../reports/store';
 import { queueRuleDates } from '../reports/sweep';
 import { refreshStatus } from '../status/pipeline';
 
@@ -64,6 +79,22 @@ async function draftOf(tx: Tx, id: string): Promise<ReportRow> {
   await requireManager(tx, report.project_id);
   if (report.status !== 'draft') throw bad('notDraft');
   return report;
+}
+
+/**
+ * The saved custom reports a manager may add to a draft (section 12.3): those its audience may get,
+ * each flagged where it is, and not in it already.
+ */
+async function customChoices(tx: Tx, report: ReportRow): Promise<{ id: string; name: string; flagged: boolean }[]> {
+  const held = new Set(customIdsOf(report.content));
+  const rows = (await tx.execute<{ id: string; name: string; query: unknown }>(sql`select id, name, query from saved_report where project_id = ${report.project_id} order by lower(name), id`)).rows;
+  return rows.flatMap((r) => {
+    const query = ReportQueryDraftSchema.safeParse(r.query);
+    const measures = query.success ? query.data.measures.filter((m): m is Measure => (MEASURES as readonly string[]).includes(m)) : [];
+    if (held.has(r.id) || measures.length === 0 || measures.length !== query.data?.measures.length) return [];
+    const rule = customBlockRule(measures, report.content.audience);
+    return rule === 'never' ? [] : [{ id: r.id, name: r.name, flagged: rule === 'flagged' }];
+  });
 }
 
 /** Approved or sent, and the latest approval is of exactly this content. */
@@ -436,6 +467,7 @@ export const reportsRouter = router({
         removed: c.removed,
         addable: addable.map((b) => ({ key: b.key, flagged: b.rule === 'flagged' })),
         entryChoices,
+        customChoices: draft ? await customChoices(tx, report) : [],
         actions: {
           edit: draft,
           composeAgain: draft,
@@ -502,15 +534,17 @@ export const reportsRouter = router({
     return ctx.run(async (tx) => {
       const report = await draftOf(tx, input.id);
       const c = report.content;
-      const offered = blocksOffered(c.reportKind, c.audience, c.milestoneTaskId !== null).map((b) => b.key);
+      const offered: ContentBlockKey[] = blocksOffered(c.reportKind, c.audience, c.milestoneTaskId !== null).map((b) => b.key);
+      // A saved custom report is added with setCustom, which names it; here its block can only be removed.
       if (input.add.some((k) => !offered.includes(k)) || input.remove.includes('heading')) throw bad('notOffered');
       const me = (await tx.execute<{ name: string }>(sql`select name from app_user where id = app.user_id()`)).rows[0]!.name;
       const keys = new Set<ContentBlockKey>([...c.blocks.map((b) => b.key), ...input.add]);
       for (const k of input.remove) keys.delete(k);
-      // In the kind's own order.
-      const blocks = offered.filter((k) => keys.has(k));
+      // In the kind's own order, the saved custom reports last.
+      const blocks: ContentBlockKey[] = [...offered.filter((k) => keys.has(k)), ...(keys.has('custom') ? (['custom'] as const) : [])];
       const removed = [...c.removed.filter((r) => !input.add.includes(r.key)), ...input.remove.filter((k) => c.blocks.some((b) => b.key === k)).map((key) => ({ key, by: me }))];
-      const composed = new Set(composeReport((await loadSources(tx, report.project_id, ctx.userId, ctx.config.ALMODEER_TODAY))!, requestOf(report, blocks, [])).entries);
+      const custom = keys.has('custom') ? customIdsOf(c) : [];
+      const composed = new Set(composeReport((await loadSources(tx, report.project_id, ctx.userId, ctx.config.ALMODEER_TODAY, null, custom))!, requestOf(report, blocks, [], custom)).entries);
       const added = c.entries.filter((e) => !composed.has(e));
       return {
         version: await recompose(tx, ctx.userId, ctx.config.ALMODEER_TODAY, report, input.version, {
@@ -518,6 +552,38 @@ export const reportsRouter = router({
           addedEntries: added,
           removed,
           includedOnPurpose: c.includedOnPurpose.filter((k) => blocks.includes(k as ContentBlockKey) || c.entries.includes(k)),
+          custom,
+        }),
+      };
+    });
+  }),
+
+  /**
+   * Adds or removes a saved custom report (section 12.3). Its block holds each one added, run under
+   * the composing manager's access; one its audience never gets is not offered, and one flagged for it
+   * is flagged at once, like any block. Removing the last empties the block.
+   */
+  setCustom: orgProcedure.input(rowInput.extend({ add: z.array(z.uuid()).max(10), remove: z.array(z.uuid()).max(10) })).mutation(async ({ ctx, input }) => {
+    const projectId = await projectOfReport(ctx, input.id);
+    if (projectId) await statusNow(ctx, projectId);
+    return ctx.run(async (tx) => {
+      const report = await draftOf(tx, input.id);
+      const c = report.content;
+      const offered = new Map((await customChoices(tx, report)).map((choice) => [choice.id, choice]));
+      if (input.add.some((id) => !offered.has(id))) throw bad('notOffered');
+      const custom = [...customIdsOf(c).filter((id) => !input.remove.includes(id)), ...input.add.filter((id) => !customIdsOf(c).includes(id))];
+      const keys = c.blocks.map((b) => b.key).filter((k) => k !== 'custom');
+      const blocks: ContentBlockKey[] = custom.length > 0 ? [...keys, 'custom'] : keys;
+      const sources = await loadSources(tx, report.project_id, ctx.userId, ctx.config.ALMODEER_TODAY, null, custom);
+      if (!sources) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
+      const composed = new Set(composeReport(sources, requestOf(report, blocks, [], custom)).entries);
+      return {
+        version: await recompose(tx, ctx.userId, ctx.config.ALMODEER_TODAY, report, input.version, {
+          blocks,
+          addedEntries: c.entries.filter((e) => !composed.has(e)),
+          removed: c.removed,
+          includedOnPurpose: custom.length > 0 ? c.includedOnPurpose : c.includedOnPurpose.filter((k) => k !== 'custom'),
+          custom,
         }),
       };
     });
@@ -630,7 +696,7 @@ export const reportsRouter = router({
         sentOn = shared.sent_on;
       }
       const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
-      const sources = await loadSources(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY, status);
+      const sources = await loadSources(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY, status, customIdsOf(content));
       if (!sources) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
       // Under the reader's access: what they may not read is not composed. The period runs to today.
       const composition = composeReport(sources, { ...requestOf({ to_party_id: toParty, content }, content.blocks.map((b) => b.key), []), period: { from: content.period.from, to: today } });

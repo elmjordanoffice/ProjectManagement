@@ -9,6 +9,7 @@
  * Code words every sentence; nothing here computes a figure the composer did not.
  */
 import { createHash } from 'node:crypto';
+import { MEASURE_INFO, NO_VALUE, REPORT_KINDS, type Dimension, type Measure } from '@almodeer/domain';
 import {
   audienceName,
   budgetWords,
@@ -17,10 +18,12 @@ import {
   formatDate,
   formatNumber,
   interpolate,
+  intlTag,
   isolate,
   likelyToMissLabel,
   messages,
   moneyText,
+  pluralise,
   projectStatusWord,
   reasonLines,
   reportKindName,
@@ -33,8 +36,8 @@ import {
   type StatusReader,
 } from '@almodeer/i18n';
 import type { ReportChart } from '../exports/reportCharts';
-import { flagOf, blockRule } from './compose';
-import { computedOnly, isListBlock, type ContentBlock, type ListBlock, type ContentBlockKey, type ContentRow, type FigureSource, type FigureUnit, type FigureValue, type ReportContent, type StoredReasonWords } from './content';
+import { contentRule, flagOf } from './compose';
+import { computedOnly, isListBlock, type ContentBlock, type CustomTable, type ListBlock, type ContentBlockKey, type ContentRow, type FigureSource, type FigureUnit, type FigureValue, type ReportContent, type StoredReasonWords } from './content';
 
 /** A figure row as stored, with who edited it by hand. */
 export interface FigureRow {
@@ -86,6 +89,15 @@ export interface LaidBlock {
   chart: ReportChart | null;
   /** The status block's sentences an organisation template fills (section 12.6), in this language. */
   fields?: Partial<Record<StatusTextField, string>>;
+  /** A saved custom report's table, as its files show it: a line naming it, its header and its rows. */
+  tables?: LaidTable[];
+}
+
+export interface LaidTable {
+  title: string;
+  header: string[];
+  rows: string[][];
+  total: string | null;
 }
 
 /** The template fields the status block words besides its figures: its sentence with the likely finish, its time and the note. */
@@ -339,6 +351,80 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
   }
 }
 
+/** One value a saved custom report groups by, named in a language: a party's or a phase's name, a state, a week, a month or a quarter. */
+function groupName(locale: Locale, dimension: Dimension, key: string, names: Readonly<Record<string, string>>): string {
+  const c = messages(locale).customReports;
+  if (key === NO_VALUE) return dimension === 'party' ? c.none.party : dimension === 'phase' ? c.none.phase : c.none.other;
+  switch (dimension) {
+    case 'party':
+    case 'phase':
+    case 'budget_line':
+      return own(locale, names[key] ?? key);
+    case 'state':
+      return c.states[key as keyof typeof c.states] ?? key;
+    case 'attention':
+      return c.attention[key as keyof typeof c.attention] ?? key;
+    case 'document_kind':
+      return (REPORT_KINDS as readonly string[]).includes(key) ? reportKindName(locale, key as (typeof REPORT_KINDS)[number]) : (c.documentKinds[key as keyof typeof c.documentKinds] ?? key);
+    case 'week':
+      return interpolate(c.week, { date: day(locale, key) });
+    case 'month':
+      return new Intl.DateTimeFormat(intlTag(locale), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${key}-01T00:00:00Z`));
+    case 'quarter':
+      return interpolate(c.periods.quarter, { quarter: c.periods.quarterNames[Number(key.slice(6)) - 1] ?? key.slice(6), year: key.slice(0, 4) });
+  }
+}
+
+/** A row of a saved custom report named by its groups, joined. */
+const groupOf = (locale: Locale, t: CustomTable, keys: readonly string[]) => keys.map((k, i) => groupName(locale, t.dimensions[i]!, k, t.names)).join(messages(locale).customReports.result.joiner);
+
+/** A saved custom report's value with its measure, as its answer says it: "1 late task", "SAR 960,000.00 requested". */
+function valuePhrase(locale: Locale, t: CustomTable, measure: Measure, value: number): string {
+  const phrase = messages(locale).customReports.values[measure];
+  return MEASURE_INFO[measure].unit === 'amount' ? pluralise(locale, phrase, 0, { amount: moneyText(locale, BigInt(Math.round(value)), t.money) }) : pluralise(locale, phrase, value);
+}
+
+/**
+ * A saved custom report's lines and table, from its figures as shown, so a hand edit shows wherever
+ * the value is used: a line naming it and its period, a line for each group with its values, and the
+ * totals; the table holds the same values under each measure's name, for its files.
+ */
+function customLines(locale: Locale, block: Extract<ContentBlock, { key: 'custom' }>, shown: Shown): { lines: LaidLine[]; tables: LaidTable[] } {
+  const l = words(locale).lines;
+  const r = messages(locale).customReports.result;
+  const lines: LaidLine[] = [];
+  const tables: LaidTable[] = [];
+  const line = (text: string): LaidLine => ({ text, recordId: null, source: null, flagged: false });
+  for (const t of block.tables) {
+    const measures = t.measures.map((measure, m) => ({ measure, m })).filter(({ m }) => !t.withheld[m]);
+    const valueOf = (key: string | null) => {
+      const v = shown.raw(key ?? undefined);
+      return v === null ? null : Number(v);
+    };
+    const values = (keys: readonly (string | null)[]) =>
+      measures.flatMap(({ measure, m }) => {
+        const v = valueOf(keys[m] ?? null);
+        return v === null ? [] : [valuePhrase(locale, t, measure, v)];
+      }).join(locale === 'ar' ? '، ' : ', ');
+    const title = t.period ? interpolate(l.customTable, { name: own(locale, t.name), from: day(locale, t.period.from), to: day(locale, t.period.to) }) : interpolate(l.customTableUndated, { name: own(locale, t.name) });
+    lines.push(line(title));
+    if (t.dimensions.length > 0) for (const row of t.rows) lines.push(line(interpolate(r.answerOne, { group: groupOf(locale, t, row.keys), values: values(row.figures) })));
+    const total = interpolate(l.customTotal, { values: values(t.totals) });
+    lines.push(line(total));
+    const custom = messages(locale).reporting.custom;
+    tables.push({
+      title,
+      header: [...t.dimensions.map((d) => custom.dimensions[d]), ...measures.map(({ measure }) => custom.measures[measure])],
+      rows: (t.dimensions.length > 0 ? t.rows : [{ keys: [], figures: t.totals }]).map((row) => [
+        ...row.keys.map((k, i) => groupName(locale, t.dimensions[i]!, k, t.names)),
+        ...measures.map(({ m }) => shown.text(row.figures[m] ?? undefined)),
+      ]),
+      total: t.dimensions.length > 0 ? total : null,
+    });
+  }
+  return { lines, tables };
+}
+
 /** The figures a block shows, labelled by their role and record. */
 function blockFigures(locale: Locale, block: ContentBlock, shown: Shown): LaidFigure[] {
   const out: LaidFigure[] = [];
@@ -355,6 +441,21 @@ function blockFigures(locale: Locale, block: ContentBlock, shown: Shown): LaidFi
     for (const r of [...block.done, ...block.next]) push(r.figures.finish, 'finish', r.name);
   } else if (block.key === 'changed_since') {
     for (const r of block.rows) push(r.figures.on, 'on', r.name);
+  } else if (block.key === 'custom') {
+    const l = words(locale).lines;
+    for (const t of block.tables) {
+      const measure = (m: number) => messages(locale).reporting.custom.measures[t.measures[m]!];
+      t.rows.forEach((row) =>
+        row.figures.forEach((key, m) => {
+          const f = key ? shown.figure(key, interpolate(l.customFigure, { name: own(locale, t.name), group: groupOf(locale, t, row.keys), measure: measure(m) })) : null;
+          if (f) out.push(f);
+        }),
+      );
+      t.totals.forEach((key, m) => {
+        const f = key ? shown.figure(key, interpolate(l.customFigureTotal, { name: own(locale, t.name), measure: measure(m) })) : null;
+        if (f) out.push(f);
+      });
+    }
   } else if (isListBlock(block)) {
     for (const r of block.rows) for (const [role, key] of Object.entries(r.figures)) push(key, role, r.name);
   }
@@ -507,7 +608,7 @@ export function layoutReport(content: ReportContent, ctx: LayoutContext): LaidRe
     const headingKey = block.key;
     const heading =
       (headingKey === 'we_owe' || headingKey === 'you_owe') && content.audience !== 'client' ? w.ownSide[headingKey] : w.blocks[headingKey];
-    const blockFlag = flag !== null && blockRule(block.key, content.audience) === 'flagged' ? flag : null;
+    const blockFlag = flag !== null && contentRule(block, content.audience) === 'flagged' ? flag : null;
     const base = { key: block.key, heading, flag: blockFlag, figures: blockFigures(locale, block, shown), chart: null as ReportChart | null, empty: null as string | null };
     switch (block.key) {
       case 'heading': {
@@ -525,6 +626,10 @@ export function layoutReport(content: ReportContent, ctx: LayoutContext): LaidRe
       case 'budget': {
         const { lines, chart } = budgetLines(locale, block, shown);
         return { ...base, lines, chart };
+      }
+      case 'custom': {
+        const { lines, tables } = customLines(locale, block, shown);
+        return { ...base, lines, tables };
       }
       case 'work': {
         const l = w.lines;

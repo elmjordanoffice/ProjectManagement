@@ -127,6 +127,8 @@ export type SourceTarget = { kind: 'task'; taskId: string } | { kind: 'reasons' 
 export function sourceTarget(source: FigureSource | null | undefined): SourceTarget | null {
   if (!source) return null;
   const s = source;
+  // A value of a saved custom report opens that report, which runs again under the reader's access.
+  if (typeof s.savedReportId === 'string') return { kind: 'href', href: `/report/reports/custom/${s.savedReportId}` };
   switch (s.measure) {
     case 'task':
     case 'moved_schedule':
