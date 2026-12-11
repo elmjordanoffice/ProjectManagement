@@ -31,6 +31,7 @@ import { clauseOf, daysFrom, nextTitle, runSentence, scheduleSentence, stuckSent
 export function VisualCard({
   title,
   note,
+  moved,
   children,
   more,
   testID,
@@ -40,6 +41,8 @@ export function VisualCard({
   title: string;
   /** A muted line under the title, for what the visual says beside the answer. */
   note?: string;
+  /** The line under the title saying what moved since the reader last opened the space (docs/design-system.md section 14.5). */
+  moved?: ReactNode;
   children?: ReactNode;
   more?: { label: string; onPress: () => void };
   testID?: string;
@@ -60,6 +63,7 @@ export function VisualCard({
             {note}
           </Text>
         ) : null}
+        {moved}
         {children}
         {more ? (
           <View style={{ alignItems: 'flex-start' }}>
@@ -118,7 +122,7 @@ export function partList(...parts: WorkPartKind[]): Href {
  * Today. On Run's home (`answer`) its title is Run's sentence, which goes on to the people waiting on
  * the reader's own stuck commitments, so the space's answer is said once.
  */
-export function WorkCard({ grow, answer }: { grow?: boolean; answer?: boolean }) {
+export function WorkCard({ grow, answer, since }: { grow?: boolean; answer?: boolean; since?: ReactNode }) {
   const t = useTheme();
   const router = useRouter();
   const work = useWork();
@@ -127,7 +131,7 @@ export function WorkCard({ grow, answer }: { grow?: boolean; answer?: boolean })
   const { state } = work;
   const title = answer ? runSentence(t.m, t.locale, state, work.waiting.length) : stuckSentence(t.m, t.locale, state);
   return (
-    <VisualCard title={title} testID="work-card" grow={grow}>
+    <VisualCard title={title} testID="work-card" grow={grow} moved={since}>
       {state.started > 0 ? <WorkBar counts={state.counts} title={title} onPartPress={(kind) => router.push(partList(kind))} /> : null}
     </VisualCard>
   );
@@ -142,7 +146,7 @@ export function WorkCard({ grow, answer }: { grow?: boolean; answer?: boolean })
  * muted note under the timeline says these are the planned dates and where the key date lands with
  * unfinished work moved after today, worked out without changing the plan.
  */
-export function TrackCard({ answer, schedule }: { answer?: string; schedule?: boolean }) {
+export function TrackCard({ answer, schedule, since }: { answer?: string; schedule?: boolean; since?: ReactNode }) {
   const t = useTheme();
   const trpc = useTRPC();
   const { project } = useSession();
@@ -159,7 +163,7 @@ export function TrackCard({ answer, schedule }: { answer?: string; schedule?: bo
   const heading = schedule && milestones.length > 0 ? scheduleSentence(t.m, t.locale, key, milestones) : (answer ?? title);
   const contractDate = key?.deadline ?? snapshot.contractFinish;
   return (
-    <VisualCard title={heading} note={answer ? title : undefined} testID="track-card">
+    <VisualCard title={heading} note={answer ? title : undefined} moved={since} testID="track-card">
       {milestones.length > 0 ? (
         <>
           <MilestoneTrack
