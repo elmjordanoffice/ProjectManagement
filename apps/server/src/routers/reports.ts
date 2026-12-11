@@ -356,6 +356,10 @@ export const reportsRouter = router({
           words: wordsView(content, laid, {}),
           // Observers and guests read the frozen copy; members of our organisation who read it may open the live view.
           live: who?.org !== 'guest' && (who?.role === 'team' || who?.role === 'sponsor'),
+          // Who reads its comments besides the managers, for the comment box's words (section 11.2).
+          commentReaders: (
+            await tx.execute<{ team: boolean; sponsor: boolean }>(sql`select team, sponsor from app.report_comment_readers(${shared.id}, ${input.projectId})`)
+          ).rows[0] ?? { team: false, sponsor: false },
         };
       }
       const report = await mustReadReport(tx, input.id);
@@ -402,6 +406,8 @@ export const reportsRouter = router({
         approvedOn: report.approved_on,
         approvalMatches: matches,
         sentOn: report.sent_on,
+        // Who reads its comments besides the managers, for the comment box's words (section 11.2).
+        commentReaders: { team: report.shared_with_roles.includes('team'), sponsor: report.shared_with_roles.includes('sponsor') },
         recipients: report.recipients ?? [],
         laid,
         words: wordsView(c, laid, linesKeys),

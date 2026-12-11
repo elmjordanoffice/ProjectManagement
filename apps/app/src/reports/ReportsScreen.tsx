@@ -3,8 +3,9 @@
  * the sentence that states the answer, the reports timeline, then the views. The managers have
  * Drafts (every report not yet sent, late ones first in red), Scheduled (each schedule with its next
  * date, its dates gone by unsent, and any whose confirming manager has left) and Sent (the history,
- * with the other documents sent). Everyone else has the reports sent and shared with them. "New
- * report" is the managers' one main action.
+ * with the other documents sent) and Custom (custom reports in words or chosen, and the saved ones,
+ * section 12.11). Everyone else has the reports sent and shared with them, and Custom where they read
+ * custom reports. "New report" is the managers' one main action.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -19,8 +20,13 @@ import { ArrowRightIcon, FileTextIcon, NotepadIcon, PlusIcon } from '../ui/icons
 import { DateLine } from '../visuals';
 import { Notice } from '../plans/Bits';
 import { useManages } from '../living/data';
+import { CustomReports } from '../customReports/CustomReports';
+import { useReadsCustomReports } from '../customReports/data';
 import { reportsErrorText, useRefreshReports, useReportsList, type ReportListRow, type ReportRule, type ReportsView } from './data';
 import { timelineMarks } from './figures';
+
+/** The views of Report → Reports: the report lists, and the custom reports. */
+type Shown = ReportsView | 'custom';
 import { NewReportSheet } from './NewReportSheet';
 
 const day = (locale: 'en' | 'ar', iso: string) => formatDate(locale, `${iso}T00:00:00Z`, 'long');
@@ -122,10 +128,13 @@ export function ReportsScreen() {
   const w = t.m.reports;
   const router = useRouter();
   const manages = useManages();
+  const readsCustom = useReadsCustomReports();
   const params = useLocalSearchParams<{ view?: string; new?: string }>();
-  const view: ReportsView = manages ? (params.view === 'scheduled' || params.view === 'sent' ? params.view : 'drafts') : 'sent';
+  // The managers have every view; everyone else the sent reports, and the custom reports where they read them.
+  const offered: Shown[] = [...(manages ? (['drafts', 'scheduled'] as const) : []), 'sent', ...(readsCustom ? (['custom'] as const) : [])];
+  const view: Shown = offered.find((v) => v === params.view) ?? offered[0]!;
   const [creating, setCreating] = useState(params.new === '1');
-  const list = useReportsList(view);
+  const list = useReportsList(view === 'custom' ? 'sent' : view);
   // The timeline draws every report and schedule, whichever view is open.
   const drafts = useReportsList('drafts', manages);
   const sent = useReportsList('sent');
@@ -138,7 +147,7 @@ export function ReportsScreen() {
   const late = marks.filter((m) => m.late).length;
   const title = late > 0 ? pluralise(t.locale, w.page.timelineTitle, late) : w.page.timelineNoneLate;
   const summary = interpolate(w.page.timelineSummary, { sent: n(counts.sent), waiting: n(counts.waiting), scheduled: n(counts.scheduled) });
-  const views = (['drafts', 'scheduled', 'sent'] as const).map((v) => ({ value: v, label: w.page.views[v] }));
+  const views = offered.map((v) => ({ value: v, label: w.page.views[v] }));
   const reports = list.data.reports;
   const rules = list.data.rules;
   return (
@@ -166,8 +175,10 @@ export function ReportsScreen() {
             </View>
           </Card>
         ) : null}
-        {manages ? <Segmented label={w.page.viewsLabel} value={view} segments={views} onChange={(v) => router.setParams({ view: v === 'drafts' ? undefined : v })} views /> : null}
-        {view === 'scheduled' ? (
+        {offered.length > 1 ? <Segmented label={w.page.viewsLabel} value={view} segments={views} onChange={(v) => router.setParams({ view: v === offered[0] ? undefined : v })} views /> : null}
+        {view === 'custom' ? (
+          <CustomReports />
+        ) : view === 'scheduled' ? (
           rules.length === 0 ? (
             <EmptyState icon={NotepadIcon} title={w.page.emptyScheduledTitle} body={w.page.emptyScheduledBody} />
           ) : (

@@ -27,6 +27,8 @@ import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, DeputyStone, ErrorState, Icon, PageBack, PageHeader, PageSkeleton, Press, Segmented, Sheet, Status, Text, domProps, useToast } from '../ui';
 import { ArrowsClockwiseIcon, CheckSquareIcon, PencilSimpleIcon, PlusIcon, SealCheckIcon, SquareIcon, TrashIcon } from '../ui/icons';
+import { CommentThread } from '../status/Comments';
+import { ReportDeliveryActions } from './delivery/ReportDeliveryActions';
 import { reportsErrorText, useRefreshReports, useReport, useReportLive, type LaidBlock, type LaidFigure, type LaidReport, type ManagedReport, type ReportWords } from './data';
 import { FigureSheet, WordsSheet } from './EditSheets';
 import { flaggedList, sourceTarget } from './figures';
@@ -522,6 +524,8 @@ function ManagerReport({ page, language, onLanguage }: { page: ManagedReport; la
         ) : null}
         {page.laid.length > 1 ? <LanguageChoice value={laid.language} onChange={onLanguage} /> : null}
         {a.approve ? <Button label={w.approve} icon={SealCheckIcon} variant="primary" onPress={() => setDialog('approve')} /> : null}
+        {/* Download, the live link and "Mark as sent", once the latest approval matches the report (section 12.1). */}
+        {a.deliver ? <ReportDeliveryActions reportId={page.id} /> : null}
         {page.status === 'draft' && !a.approve ? (
           <Text variant="caption" tone="muted">
             {w.pmApproves}
@@ -590,6 +594,9 @@ function ManagerReport({ page, language, onLanguage }: { page: ManagedReport; la
           </View>
         )}
       </View>
+      <View style={{ marginTop: space[5] }}>
+        <CommentThread target={{ projectId: page.projectId, subjectType: 'report', subjectId: page.id, readers: { kind: 'report', ...page.commentReaders } }} />
+      </View>
       {dialog === 'approve' ? <ApprovalSheet page={page} laid={laid} onClose={() => setDialog(null)} /> : null}
       {dialog === 'add' ? <AddSheet page={page} onClose={() => setDialog(null)} /> : null}
       {dialog === 'words' ? <WordsSheet id={page.id} version={page.version} language={laid.language} words={words} onClose={() => setDialog(null)} /> : null}
@@ -601,7 +608,7 @@ function ManagerReport({ page, language, onLanguage }: { page: ManagedReport; la
 export function ReportScreen() {
   const t = useTheme();
   const router = useRouter();
-  const { projectRole } = useSession();
+  const { project, projectRole } = useSession();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [language, setLanguage] = useState<'en' | 'ar'>(t.locale);
   const [live, setLive] = useState(false);
@@ -645,6 +652,7 @@ export function ReportScreen() {
             <Blocks laid={laid} words={p.words[laid.language] ?? null} page={null} readerOpens={opens} onEditFigure={null} onRemove={null} onEditWords={null} onDraft={null} />
           </>
         )}
+        {project ? <CommentThread target={{ projectId: project.id, subjectType: 'report', subjectId: p.id, readers: { kind: 'report', ...p.commentReaders } }} /> : null}
       </View>
     </View>
   );

@@ -19,6 +19,7 @@ import { Button, DeputyStone, Skeleton, Status, Text } from '../ui';
 import { ArrowRightIcon } from '../ui/icons';
 import type { DeputyAction } from './data';
 import { logOutcome } from './words';
+import { CUSTOM_HREF } from '../customReports/SavedReportScreen';
 
 /** The roles that can have rows: the managers read every job, the team and the sponsor their own. */
 const LOG_ROLES: readonly ProjectRole[] = ['manager', 'co_manager', 'team', 'sponsor'];
@@ -26,7 +27,7 @@ const LOG_ROLES: readonly ProjectRole[] = ['manager', 'co_manager', 'team', 'spo
 /** Where a job's work can be opened. A progress draft has no page of its own: it is opened from its task. */
 function hrefFor(subject: DeputyAction['subject'], task: DeputyAction['task']): Href | null {
   // A question for a custom report keeps no words once answered: its answer is used, or saved, among the custom reports.
-  if (task === 'custom_report_query') return '/report/reports/custom';
+  if (task === 'custom_report_query') return CUSTOM_HREF;
   switch (subject.type) {
     case 'extraction_run':
       return '/plan/documents/review';

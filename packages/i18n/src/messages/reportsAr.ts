@@ -5,7 +5,7 @@ export const reportsAr: typeof reportsEn = {
   page: {
     title: 'تقارير المشروع',
     line: 'تقارير تُعَدّ من بيانات المشروع ويعتمدها مدير المشروع، وسجلّ ما أُرسل.',
-    views: { drafts: 'المسودات', scheduled: 'المُجدوَلة', sent: 'المُرسَلة' },
+    views: { drafts: 'المسودات', scheduled: 'المُجدوَلة', sent: 'المُرسَلة', custom: 'المخصّصة' },
     viewsLabel: 'أي التقارير',
     newReport: 'تقرير جديد',
     sentence: 'المُرسَلة: {sent} · بانتظار الاعتماد: {waiting} · المُجدوَلة: {scheduled}.',

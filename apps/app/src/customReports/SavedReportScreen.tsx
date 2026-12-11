@@ -19,7 +19,7 @@ import { useOpened, useRefreshSaved } from './data';
 import { RefusalCard, ResultView } from './ResultView';
 
 /** Where the custom reports are listed: the Custom view of Report → Reports. */
-export const CUSTOM_HREF = '/report/reports/custom' as Href;
+export const CUSTOM_HREF = '/report/reports?view=custom' as Href;
 
 export default function SavedReportScreen() {
   const t = useTheme();

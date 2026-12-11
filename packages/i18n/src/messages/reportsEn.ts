@@ -13,7 +13,7 @@ export const reportsEn = {
     title: 'Reports',
     /** The sub-page's line on Report's home and in the palette. */
     line: 'Reports prepared from the project’s data, approved by the project manager, and the history of what was sent.',
-    views: { drafts: 'Drafts', scheduled: 'Scheduled', sent: 'Sent' },
+    views: { drafts: 'Drafts', scheduled: 'Scheduled', sent: 'Sent', custom: 'Custom' },
     viewsLabel: 'Which reports',
     newReport: 'New report',
     /** The sentence that states the answer (section 4.3). */
