@@ -14,10 +14,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /**
  * Routes that change no evidence: the status and its note, comments, the sponsor's answers (decisions
- * are not evidence), the person's own settings, invitations, search, Deputy's drafts, briefs and the
- * plan documents.
+ * are not evidence), the person's own settings, invitations, search, Deputy's drafts, briefs, the
+ * plan documents, the reader's own "Since you last looked", custom reports and the organisation's
+ * templates and logo.
  */
-const QUIET = ['status.', 'comments.', 'sponsor.', 'me.', 'invitations.', 'search.', 'deputy.', 'briefs.', 'drafting.', 'kickoff.', 'plans.'];
+const QUIET = ['status.', 'comments.', 'sponsor.', 'me.', 'invitations.', 'search.', 'deputy.', 'briefs.', 'drafting.', 'kickoff.', 'plans.', 'since.', 'customReports.', 'organisation.'];
 
 /** Every id in a request's input, one level deep and in arrays of ids, with the project it names, if any. */
 function idsIn(input: unknown): { projectId: string | null; ids: string[] } {

@@ -153,6 +153,8 @@ describe('the first visit', () => {
 describe('each kind of line, for each role who gets it and for those who must not', () => {
   const lists = {} as Record<Who, SinceLine[]>;
   let checkinId = '';
+  /** The status that stood before it moved: saving the baseline again ran the rule, which recorded the later likely finish. */
+  let before = { status: '', likely: '' };
 
   beforeAll(async () => {
     await freshStart(...WHO);
@@ -171,7 +173,10 @@ describe('each kind of line, for each role who gets it and for those who must no
     checkinId = await as('hana', async (q) => (await q("select checkin_id from app.check_in($1, $2, 'at_risk', null, $3, null, $4)", [waitedOn.taskId, waitedOn.owners[0]!.personId, CHECKIN_NOTE, TODAY])).rows[0].checkin_id);
     // The baseline saved again.
     await api('hana').plan.saveBaseline.mutate({ projectId: P });
-    // The status moves: off track, with the likely finish later than in the first snapshot. Then Layla's note beside it.
+    // The status moves: off track, with the likely finish later than in the snapshot before. Then Layla's note beside it.
+    before = (
+      await owner.query<{ status: string; likely: string }>('select status::text, likely_on::text as likely from status_snapshot where project_id = $1 order by computed_at desc limit 1', [P])
+    ).rows[0]!;
     await recordStatus('off_track', '2027-12-20');
     await as('layla', (q) =>
       q('insert into status_note (id, org_id, project_id, snapshot_id, body, written_by) values (app.uuidv7(), $1, $2, (select snapshot_id from app.project_status($2)), $3, $4)', [
@@ -301,10 +306,19 @@ describe('each kind of line, for each role who gets it and for those who must no
   });
 
   it('says what the status became and where the likely finish moved from, to everyone who reads the status; the leaders read the status word alone', () => {
-    const omars = lists.omar.find((l) => l.kind === 'status')!;
-    expect(omars.kind === 'status' && [omars.status, omars.likely, omars.before]).toEqual(['off_track', '2027-12-20', { status: 'at_risk', likely: SNAPSHOT.likely }]);
-    const faris = lists.faris.find((l) => l.kind === 'status')!;
+    expect(before.status).toBe('at_risk');
+    const omars = lists.omar.find((l) => l.kind === 'status' && l.status === 'off_track')!;
+    expect(omars.kind === 'status' && [omars.status, omars.likely, omars.before]).toEqual(['off_track', '2027-12-20', before]);
+    const faris = lists.faris.find((l) => l.kind === 'status' && l.status === 'off_track')!;
     expect(faris.kind === 'status' && [faris.status, faris.likely, faris.before]).toEqual(['off_track', null, { status: 'at_risk', likely: null }]);
+  });
+
+  it('runs the status rule before it lists the status, as every read of the status does', () => {
+    // The move to off track was written by hand; the list's own read ran the rule on the evidence, which records At risk again.
+    for (const who of ['omar', 'faris'] as const) {
+      const newest = lists[who].find((l) => l.kind === 'status')!;
+      expect(newest.kind === 'status' && [newest.status, newest.before?.status], who).toEqual(['at_risk', 'off_track']);
+    }
   });
 
   it('gives the sponsor the question asked them, and the managers the sponsor’s answer', () => {

@@ -5,12 +5,17 @@
  * `seen_at` moves to the newest line they were shown, never to the time of the visit, so a change
  * made while they looked still shows next time. A visit alone clears nothing. Only the reader's own
  * row is ever read or written (app.visit_seen, app.open_seen_line, app.mark_all_seen).
+ *
+ * A list that holds the status first has the status pipeline run the rule and record any change, as
+ * every read of the status does (docs/architecture.md section 3.9.2), so a change of status shows here
+ * as soon as it shows on the status itself.
  */
-import { SINCE_SPACES, unopenedShown } from '@almodeer/domain';
+import { inSpace, SINCE_SPACES, unopenedShown } from '@almodeer/domain';
 import { sql } from '@almodeer/db';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
 import { composeSince } from '../since/compose';
+import { refreshStatus } from '../status/pipeline';
 
 const spaceInput = z.object({ projectId: z.uuid(), space: z.enum(SINCE_SPACES) });
 /** The time of the newest line the person was shown, as the list gave it. */
@@ -18,9 +23,10 @@ const newestShown = z.iso.datetime();
 
 export const sinceRouter = router({
   /** The reader's list for a space. The first visit starts it, empty; no visit clears a line. */
-  list: orgProcedure.input(spaceInput).query(({ ctx, input }) =>
-    ctx.run((tx) => composeSince(tx, { projectId: input.projectId, space: input.space, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY })),
-  ),
+  list: orgProcedure.input(spaceInput).query(async ({ ctx, input }) => {
+    if (inSpace(input.space, { kind: 'status' })) await refreshStatus(ctx.db, ctx.orgId, ctx.userId, input.projectId, ctx.config.ALMODEER_TODAY);
+    return ctx.run((tx) => composeSince(tx, { projectId: input.projectId, space: input.space, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY }));
+  }),
 
   /**
    * Opening a line: its id joins the lines opened, and the list clears once nothing it showed is left
