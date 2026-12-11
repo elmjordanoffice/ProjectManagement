@@ -25,7 +25,7 @@ import { CONTENT_BLOCKS, parseContent, type ContentBlockKey, type FigureValue, t
 import { draftingNow, holdsSummary, queueDraftWords } from '../reports/jobs';
 import { deputyLines, layoutReport, type LaidReport } from '../reports/layout';
 import { loadSources } from '../reports/sources';
-import { composeAgain, composedFigures, createReport, editFigure, includeOnPurpose, mustReadReport, recompose, requestOf, writeWords, type ReportRow } from '../reports/store';
+import { composeAgain, composedFigures, createReport, editFigure, mustReadReport, readyForApproval, recompose, requestOf, writeWords, type ReportRow } from '../reports/store';
 import { queueRuleDates } from '../reports/sweep';
 
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
@@ -423,7 +423,7 @@ export const reportsRouter = router({
   editFigure: orgProcedure.input(rowInput.extend({ key: z.string().min(1).max(120), value: figureValue })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const report = await draftOf(tx, input.id);
-      return { version: await editFigure(tx, report, input.version, input.key, input.value as FigureValue) };
+      return { version: await editFigure(tx, ctx.config.ALMODEER_TODAY, report, input.version, input.key, input.value as FigureValue) };
     }),
   ),
 
@@ -446,7 +446,7 @@ export const reportsRouter = router({
           summary: input.summary ? keep(before.summary, input.summary) : null,
           points: input.points.map((p, i) => keep(before.points.find((b) => b.text === p) ?? before.points[i], p)),
         };
-        return { version: await writeWords(tx, report, input.version, { ...report.content.words, [input.language]: words }) };
+        return { version: await writeWords(tx, ctx.config.ALMODEER_TODAY, report, input.version, { ...report.content.words, [input.language]: words }) };
       }),
     ),
 
@@ -528,9 +528,8 @@ export const reportsRouter = router({
       const flagged = flaggedItems(report.content.audience, report.content.blocks);
       const needed = [...flagged.blocks, ...flagged.entries];
       if (needed.length > 0 && !input.includeOnPurpose) throw bad('flagsNotIncluded');
-      let version = input.version;
-      const same = JSON.stringify([...report.content.includedOnPurpose].sort()) === JSON.stringify([...needed].sort());
-      if (!same) version = await includeOnPurpose(tx, report, version, needed);
+      // What is included on purpose, the logo and the words as they read today are written first, so the fingerprint covers them.
+      const version = await readyForApproval(tx, ctx.config.ALMODEER_TODAY, report, input.version, needed);
       const approved = (await tx.execute<{ v: number }>(sql`select app.approve_outgoing(${report.id}, ${version}) as v`)).rows[0]!.v;
       // Deputy's words, where it drafted them, are approved with the report.
       await recordEvent(tx, { type: 'outgoing', id: report.id }, 'approved');

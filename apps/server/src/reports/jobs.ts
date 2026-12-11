@@ -229,7 +229,7 @@ export async function runDraftReport(db: Db, ai: AiSetup, job: ClaimedJob, today
       }
       const words: ReportContent['words'] = { ...report.content.words };
       for (const [language, d] of Object.entries(drafted) as ['en' | 'ar', { words: ReportWords; key: string }][]) words[language] = asWords(d.words, model === FIXTURE_MODEL, d.key);
-      await writeWords(tx, report, report.version, words);
+      await writeWords(tx, today, report, report.version, words);
       await log(tx, job, {
         projectId: report.project_id,
         model,

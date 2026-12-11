@@ -7,10 +7,12 @@
  * The database reads `kind`, `blocks[].key`, `figures[key].value` and `.edited`, `entries` and
  * `includedOnPurpose`; the rest is what code composed. Blocks hold the project's own names and the
  * keys of their figures, never a figure's value: values are read from `figures`, so a hand edit
- * shows wherever the figure is used. Nothing here is worded: `layout.ts` words it in a language.
+ * shows wherever the figure is used. Nothing composed is worded: `layout.ts` words it in a language,
+ * and `frozen.ts` writes those words into the stored content in each of the report's languages, in
+ * the shape its files and live link page read (`FrozenReportContent`, packages/domain).
  */
 import { z } from 'zod';
-import type { ReportAudience, ReportKind } from '@almodeer/domain';
+import { ReportContentLogo, type ReportAudience, type ReportContentPart, type ReportKind, type ReportWords } from '@almodeer/domain';
 
 /** The block keys of `app.report_block_keys()` this code composes. */
 export const CONTENT_BLOCKS = [
@@ -163,18 +165,26 @@ export type ContentBlock =
   | ListBlock;
 
 /**
- * A figure as the report shows it: the value shown and whether it was edited by hand (the two the
- * database checks against the figure's row), and what the history copy keeps beside it: its unit,
- * label and source, the value Almodeer computed, and who edited it.
+ * A figure as the report holds it: the value shown and whether it was edited by hand (the two the
+ * database checks against the figure's row), its unit, where it came from, the value Almodeer
+ * computed, and who edited it.
  */
 export interface ContentFigure {
   value: FigureValue;
   edited: boolean;
   unit: FigureUnit;
-  label: string;
-  source: FigureSource;
-  computed: FigureValue;
-  by: string | null;
+  /** Where it came from (`report_figure.source`), which the app opens. */
+  from: FigureSource;
+  computedValue: FigureValue;
+  editedBy: string | null;
+}
+
+/** A figure's words in each of the report's languages, as the stored content keeps them: its label, its value as shown, the value computed when edited by hand, and its source. */
+export interface FigureWords {
+  label: ReportWords;
+  shown: ReportWords;
+  computed: ReportWords | null;
+  source: ReportWords | null;
 }
 
 /** One part of the words, as shown: Deputy's, edited by a manager, or added by one. */
@@ -217,6 +227,18 @@ export interface ReportContent {
   /** Blocks a manager removed, kept in the history copy as "Removed by {name}". */
   removed: { key: ContentBlockKey; by: string }[];
   words: { en?: Words; ar?: Words };
+  /** The organisation's logo file, written when the project manager approves the report. */
+  logo?: ReportContentLogo | null;
+}
+
+/**
+ * The content as stored: what code composed, with the words it shows in each of the report's
+ * languages, so the fingerprint covers them and its files and live link page need nothing else.
+ */
+export interface StoredContent extends Omit<ReportContent, 'blocks' | 'figures'> {
+  title: ReportWords;
+  blocks: (ContentBlock & { heading?: ReportWords; parts: ReportContentPart[] })[];
+  figures: Record<string, ContentFigure & FigureWords>;
 }
 
 const figureValue = z.union([z.string(), z.number(), z.null()]);
@@ -231,7 +253,7 @@ const words = z.object({
   linesKey: z.string().nullable(),
 });
 
-/** The content as stored, checked where it matters for reading it back; blocks are code's own. */
+/** The content as stored, read back as code composed it; the words beside it are written afresh with every change. */
 export const ReportContentSchema = z.object({
   kind: z.literal('report'),
   reportKind: z.enum(['weekly_status', 'monthly', 'steering_pack', 'sponsor_summary', 'client_progress', 'milestone_closure']),
@@ -243,16 +265,20 @@ export const ReportContentSchema = z.object({
   blocks: z.array(z.looseObject({ key: z.enum(CONTENT_BLOCKS) })),
   figures: z.record(
     z.string(),
-    z.object({ value: figureValue, edited: z.boolean(), unit: z.enum(FIGURE_UNITS), label: z.string(), source: z.looseObject({ measure: z.string() }), computed: figureValue, by: z.string().nullable() }),
+    z.object({ value: figureValue, edited: z.boolean(), unit: z.enum(FIGURE_UNITS), from: z.looseObject({ measure: z.string() }), computedValue: figureValue, editedBy: z.string().nullable() }),
   ),
   entries: z.array(z.string()),
   includedOnPurpose: z.array(z.string()),
   removed: z.array(z.object({ key: z.enum(CONTENT_BLOCKS), by: z.string() })),
   words: z.object({ en: words.optional(), ar: words.optional() }),
+  logo: ReportContentLogo.nullable().optional(),
 });
 
+/** The content as code composed it, without the words stored beside it, which are written afresh from it. */
 export function parseContent(raw: unknown): ReportContent {
-  return ReportContentSchema.parse(raw) as unknown as ReportContent;
+  const parsed = ReportContentSchema.parse(raw);
+  const blocks = parsed.blocks.map(({ heading: _heading, parts: _parts, ...block }) => block);
+  return { ...parsed, blocks } as unknown as ReportContent;
 }
 
 /** The languages a report is written in, one run each. */

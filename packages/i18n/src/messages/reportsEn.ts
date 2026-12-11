@@ -294,6 +294,22 @@ export const reportsEn = {
     milestone: '{kind}: {name}',
     closure: '{kind}: the whole project',
   },
+  /** Where a figure comes from, as an end note in our own side's files (section 12.4). */
+  sources: {
+    task: 'The Schedule',
+    moved_schedule: 'The Schedule, with unfinished work moved to after today',
+    status: 'The project’s status and its reasons',
+    forecast: 'The finish forecast',
+    budget_summary: 'Budget lines and the costs entered',
+    register_entry: 'The risks and issues registers',
+    decision: 'The decision log',
+    change_request: 'The change log',
+    acceptance: 'Acceptance records',
+    payment_request: 'Payment requests',
+    contract_date: 'The contract’s dates',
+    tasks: 'The Schedule',
+    register_count: 'The registers',
+  },
   /** Schedule this row (section 12.9). */
   schedule: {
     action: 'Schedule this row',

@@ -8,11 +8,10 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEMO } from '@almodeer/db';
-import { REPORT_KIND_INFO, REPORT_KINDS } from '@almodeer/domain';
+import { FrozenReportContent, REPORT_KIND_INFO, REPORT_KINDS } from '@almodeer/domain';
 import { planId } from '../../../packages/db/seed/plan';
 import { FIXTURE, OBSERVER, addObserver, insertRegisterFixture } from '../../../packages/db/test/registers-fixture';
-import { assertAudience } from '../src/exports/report';
-import { reportDocumentOf } from '../src/reports/layout';
+import { audienceMayCarry } from '../src/exports/reportFields';
 import { client as clientFor, code, message, signIn } from './helpers';
 import { P, startLiving, stopLiving, type Living } from './living-setup';
 
@@ -60,9 +59,13 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
     // No ring is in any report: none in what it holds, and none in the files made from it.
     const text = JSON.stringify(page);
     expect(text).not.toMatch(/\brings?\b|"ring/i);
-    const doc = reportDocumentOf((await l.owner.query('select content from outgoing where id = $1', [id])).rows[0].content, page.laid, () => 'Prepared with Almodeer');
-    expect(() => assertAudience(doc)).not.toThrow();
-    expect(doc.versions[0].blocks.every((b) => b.type !== 'chart' || ['forecast', 'budget', 'milestones', 'risk_map'].includes(b.chart.kind))).toBe(true);
+    // What it says is stored in its content in the shape its files and live link page read, with no field its audience may not carry.
+    const stored = FrozenReportContent.parse((await l.owner.query('select content from outgoing where id = $1', [id])).rows[0].content);
+    const parts = stored.blocks.flatMap((b) => b.parts);
+    for (const part of parts) if ('field' in part && part.field) expect(audienceMayCarry(audience, part.field), part.field).toBe(true);
+    for (const part of parts) if (part.type === 'figures') for (const key of part.keys) expect(stored.figures[key]?.shown.en).toBeTruthy();
+    expect(parts.every((p) => p.type !== 'chart' || ['forecast', 'budget', 'milestones'].includes(p.chart.en!.kind))).toBe(true);
+    for (const figure of Object.values(stored.figures)) expect(figure.label.en && figure.shown.en && figure.source?.en).toBeTruthy();
     // Each figure as shown is written into the content as its row has it, so approval's figure check holds.
     const rows = (await l.owner.query('select key from report_figure where report_id = $1 order by key', [id])).rows.map((r) => r.key);
     const shown = Object.keys((await l.owner.query('select content from outgoing where id = $1', [id])).rows[0].content.figures).sort();
@@ -132,13 +135,35 @@ describe('hand edits (section 12.4)', { timeout: 60_000 }, () => {
     expect((await get(id, 'en', 'hana')).laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === key)?.edited).toBeNull();
   });
 
-  it('approves a report with a figure edited by hand, and the approval covers the edit', async () => {
-    const { id } = await create({ kind: 'monthly' });
+  it('approves a report with a figure edited by hand, and the approval covers the edit, the words in both languages and the logo', async () => {
+    const logo = { key: 'org/logo-test.png', sha256: 'a'.repeat(64), type: 'image/png' };
+    await l.owner.query('update organisation set logo_key = $1, logo_sha256 = $2, logo_type = $3 where id = $4', [logo.key, logo.sha256, logo.type, DEMO.org]);
+    const { id } = await create({ kind: 'monthly', language: 'both' });
+    await l.built.worker.drain();
     const page = await get(id);
     const v = (await l.api('layla').reports.editFigure.mutate({ id, version: page.version, key: 'budget.spent', value: '41000000' })).version;
     await l.api('layla').reports.approve.mutate({ id, version: v, includeOnPurpose: false });
-    const row = (await l.owner.query('select content from outgoing where id = $1', [id])).rows[0].content;
-    expect(row.figures['budget.spent']).toMatchObject({ value: '41000000', edited: true, computed: '40650000', by: 'Layla Haddad' });
+    await l.owner.query('update organisation set logo_key = null, logo_sha256 = null, logo_type = null where id = $1', [DEMO.org]);
+    const row = (await l.owner.query('select content, content_hash from outgoing where id = $1', [id])).rows[0];
+    const stored = FrozenReportContent.parse(row.content);
+    expect(stored.figures['budget.spent']).toMatchObject({
+      value: '41000000',
+      edited: true,
+      computedValue: '40650000',
+      editedBy: 'Layla Haddad',
+      label: { en: 'Spent', ar: expect.any(String) },
+      shown: { en: 'SAR 410,000.00', ar: expect.stringContaining('410,000.00') },
+      computed: { en: 'SAR 406,500.00', ar: expect.stringContaining('406,500.00') },
+      source: { en: 'Budget lines and the costs entered', ar: 'بنود الميزانية والتكاليف المسجّلة' },
+    });
+    expect(stored.title).toEqual({ en: expect.stringMatching(/^Monthly report, /), ar: expect.stringMatching(/^التقرير الشهري، /) });
+    expect(stored.logo).toEqual(logo);
+    const summary = stored.blocks.find((b) => b.key === 'summary')!;
+    expect(summary.parts[0]).toMatchObject({ type: 'paragraph', field: 'summary', text: { en: expect.any(String), ar: expect.any(String) } });
+    expect(stored.blocks.find((b) => b.key === 'budget')!.parts).toContainEqual(expect.objectContaining({ type: 'chart', chart: { en: expect.objectContaining({ kind: 'budget' }), ar: expect.objectContaining({ kind: 'budget' }) } }));
+    // The approval's fingerprint is of this content, words and logo included.
+    const approval = (await l.owner.query('select content_hash from outgoing_approval where outgoing_id = $1', [id])).rows[0];
+    expect(approval.content_hash).toBe(row.content_hash);
     // Once approved it changes no more: a figure edited now is refused.
     const now = await get(id);
     await expect(l.api('layla').reports.editFigure.mutate({ id, version: now.version, key: 'budget.spent', value: null })).rejects.toSatisfy((e) => message(e) === 'notDraft');

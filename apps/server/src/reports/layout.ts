@@ -2,8 +2,8 @@
  * A report's content in words, in one language (docs/reports-and-sponsor.md sections 12.3 and 12.4):
  * each block's heading and lines, its figures as shown with their sources and hand edits, and its
  * visual. One layout serves the report's page, the numbered lines Deputy words around (E1…), and the
- * export model (`ReportDocument`, apps/server/src/exports/report.ts), so a report reads the same in
- * the app, in Deputy's lines and in a file.
+ * words stored in its content for its files and live link page (frozen.ts), so a report reads the
+ * same in the app, in Deputy's lines and in a file.
  *
  * Figures are read from the content as shown, so a figure edited by hand shows wherever it is used.
  * Code words every sentence; nothing here computes a figure the composer did not.
@@ -30,9 +30,8 @@ import {
   type ReasonForWords,
 } from '@almodeer/i18n';
 import type { ReportChart } from '../exports/reportCharts';
-import type { ReportBlock as ExportBlock, ReportDocument, ReportFigure, ReportVersion } from '../exports/report';
 import { flagOf, blockRule } from './compose';
-import { isListBlock, languagesOf, type ContentBlock, type ListBlock, type ContentBlockKey, type ContentRow, type FigureSource, type FigureUnit, type FigureValue, type ReportContent, type StoredReasonWords } from './content';
+import { isListBlock, type ContentBlock, type ListBlock, type ContentBlockKey, type ContentRow, type FigureSource, type FigureUnit, type FigureValue, type ReportContent, type StoredReasonWords } from './content';
 
 /** A figure row as stored, with who edited it by hand. */
 export interface FigureRow {
@@ -183,10 +182,10 @@ class Shown {
       unit: f.unit,
       value: figureText(this.locale, f.unit, f.value, this.money),
       raw: f.value,
-      computedText: figureText(this.locale, f.unit, f.computed, this.money),
-      computed: f.computed,
-      edited: f.edited ? { by: f.by } : null,
-      source: f.source,
+      computedText: figureText(this.locale, f.unit, f.computedValue, this.money),
+      computed: f.computedValue,
+      edited: f.edited ? { by: f.editedBy } : null,
+      source: f.from,
     };
   }
 }
@@ -561,35 +560,4 @@ export function deputyLines(content: ReportContent, laid: LaidReport): DeputyLin
   }
   const key = createHash('sha256').update(JSON.stringify(lines)).digest('hex');
   return { lines, slides, key };
-}
-
-/** A laid-out report as one language's version of the export model. Sources and edited notes go only to our own side (section 12.4). */
-export function exportVersion(content: ReportContent, laid: LaidReport, footer: string): ReportVersion {
-  const ourSide = content.audience !== 'client';
-  const words = content.words[laid.language];
-  const blocks: ExportBlock[] = [];
-  const sourceText = (f: LaidFigure) => (ourSide ? f.label : null);
-  for (const block of laid.blocks) {
-    if (block.key === 'heading') continue;
-    if (block.key === 'summary') {
-      if (!words?.summary && (words?.points.length ?? 0) === 0) continue;
-      blocks.push({ type: 'heading', text: block.heading });
-      if (words?.summary) blocks.push({ type: 'paragraph', text: words.summary.text, field: 'summary' });
-      if (words && words.points.length > 0) blocks.push({ type: 'list', items: words.points.map((p) => p.text), field: 'points' });
-      continue;
-    }
-    blocks.push({ type: 'heading', text: block.heading });
-    for (const line of block.lines) blocks.push({ type: 'paragraph', text: line.text });
-    if (block.empty) blocks.push({ type: 'paragraph', text: block.empty });
-    const figures: ReportFigure[] = block.figures.map((f) => ({ label: f.label, value: f.value, edited: ourSide && f.edited ? { computed: f.computedText, by: f.edited.by ?? '' } : null, source: sourceText(f) }));
-    if ((block.key === 'status' || block.key === 'budget') && figures.length > 0) blocks.push({ type: 'figures', figures });
-    if (block.chart) blocks.push({ type: 'chart', chart: block.chart });
-  }
-  return { language: laid.language, title: laid.title, period: laid.period, meta: laid.meta, blocks, footer, fields: {} };
-}
-
-/** The report as the export model: one version, or English then Arabic for both side by side. */
-export function reportDocumentOf(content: ReportContent, layouts: LaidReport[], footer: (locale: Locale) => string): ReportDocument {
-  const versions = languagesOf(content.language).map((language) => exportVersion(content, layouts.find((l) => l.language === language)!, footer(language)));
-  return { audience: content.audience, versions: versions as ReportDocument['versions'], logo: null };
 }

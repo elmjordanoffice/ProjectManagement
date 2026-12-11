@@ -34,4 +34,5 @@ export * from './status';
 export * from './rings';
 export * from './reportCatalogue';
 export * from './reports';
+export * from './reportDelivery';
 export * from './reportSchedule';
