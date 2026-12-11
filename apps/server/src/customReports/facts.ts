@@ -365,6 +365,7 @@ async function sponsorTotal(tx: Tx, measure: Measure, ctx: ReaderContext, query:
 type SentRow = {
   id: string;
   kind: string;
+  sequence: number;
   title: string;
   to_party_id: string | null;
   on: string;
@@ -384,11 +385,11 @@ async function documentFacts(tx: Tx, ctx: ReaderContext, partyBy: PartyBy, keyOf
     ctx.role === 'manager'
       ? (
           await tx.execute<SentRow>(
-            sql`select o.id, o.kind::text, o.title, o.to_party_id, o.sent_on::text as on, o.recipients, u.name as sent_by, r.kind::text as report_kind, false as by_link
+            sql`select o.id, o.kind::text, o.sequence, o.title, o.to_party_id, o.sent_on::text as on, o.recipients, u.name as sent_by, r.kind::text as report_kind, false as by_link
                 from outgoing o left join report r on r.outgoing_id = o.id left join app_user u on u.id = o.sent_by
                 where o.project_id = ${ctx.projectId} and o.status = 'sent'
                 union all
-                select o.id, o.kind::text, o.title, o.to_party_id, ${projectDay(sql.raw('l.first_opened_at'), ctx.today)} as on, null, null, r.kind::text, true
+                select o.id, o.kind::text, o.sequence, o.title, o.to_party_id, ${projectDay(sql.raw('l.first_opened_at'), ctx.today)} as on, null, null, r.kind::text, true
                 from outgoing o join report r on r.outgoing_id = o.id join project p on p.id = o.project_id
                 join lateral (select min(x.first_opened_at) as first_opened_at from report_link x where x.report_id = o.id and x.open_count > 0) l on l.first_opened_at is not null
                 where o.project_id = ${ctx.projectId} and o.status = 'approved'`,
@@ -396,7 +397,7 @@ async function documentFacts(tx: Tx, ctx: ReaderContext, partyBy: PartyBy, keyOf
         ).rows
       : (
           await tx.execute<SentRow>(
-            sql`select s.id, s.kind::text, s.title, s.to_party_id, s.sent_on::text as on, s.recipients, s.sent_by_name as sent_by, s.report_kind::text, false as by_link
+            sql`select s.id, s.kind::text, s.sequence, s.title, s.to_party_id, s.sent_on::text as on, s.recipients, s.sent_by_name as sent_by, s.report_kind::text, false as by_link
                 from app.shared_outgoing(${ctx.projectId}) s`,
           )
         ).rows;
@@ -414,7 +415,7 @@ async function documentFacts(tx: Tx, ctx: ReaderContext, partyBy: PartyBy, keyOf
           type: 'outgoing' as const,
           id: d.id,
           label: d.title,
-          document: { on: d.on, kind, title: d.title, partyId: party === OURS ? null : party, recipients: d.recipients ?? [], sentBy: d.sent_by, byLink: d.by_link },
+          document: { on: d.on, kind, sequence: d.sequence, title: d.title, partyId: party === OURS ? null : party, recipients: d.recipients ?? [], sentBy: d.sent_by, byLink: d.by_link },
         },
       };
     });

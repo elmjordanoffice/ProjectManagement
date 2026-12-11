@@ -78,6 +78,8 @@ export interface SentDocument {
   /** The day it was sent, or first opened by link. */
   on: string;
   kind: DocumentKindValue;
+  /** Its number among the project's documents of its kind: "Payment request 1". */
+  sequence: number;
   title: string;
   /** The party it went to; null for our own side. */
   partyId: string | null;

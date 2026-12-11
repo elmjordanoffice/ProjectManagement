@@ -197,14 +197,15 @@ export function documentGroups(w: Words, run: RunResult): { reports: DocumentLin
   for (const item of run.result.totalItems[index] ?? []) {
     const doc = item.document;
     if (!doc) continue;
-    const kind = valueLabel(w, 'document_kind', doc.kind, run.names);
     const party = doc.partyId ? (run.names[doc.partyId] ?? '') : (run.names.ours ?? '');
     const report = (REPORT_KINDS as readonly string[]).includes(doc.kind);
+    // A report is named by its title and described by its kind; any other document by its kind and number, "Payment request 1", and described by its title.
+    const numbered = doc.kind === 'change_request' ? w.m.money.changeDoc.title : w.m.outgoingDoc.paymentRequest;
     const line: DocumentLine = {
       id: item.id,
       report,
-      title: item.label,
-      line: interpolate(doc.byLink ? d.opened : d.sent, { kind, date: longDate(w, doc.on) }),
+      title: report ? item.label : interpolate(numbered, { number: formatNumber(w.locale, doc.sequence) }),
+      line: interpolate(doc.byLink ? d.opened : d.sent, { kind: report ? valueLabel(w, 'document_kind', doc.kind, run.names) : own(w, item.label), date: longDate(w, doc.on) }),
       to:
         doc.recipients.length > 0
           ? interpolate(d.to, { names: join(w, doc.recipients.map((r) => interpolate(d.recipient, { name: own(w, r.name), party: own(w, r.party) }))) })

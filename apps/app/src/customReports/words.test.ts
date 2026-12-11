@@ -111,10 +111,10 @@ describe('the history question', () => {
       type: 'outgoing' as const,
       id,
       label: title,
-      document: { on: '2027-03-10', kind, title, partyId: 'client-id', recipients, sentBy: byLink ? null : 'Layla Haddad', byLink },
+      document: { on: '2027-03-10', kind, sequence: 1, title, partyId: 'client-id', recipients, sentBy: byLink ? null : 'Layla Haddad', byLink },
     });
     const items = [
-      doc('pr', 'payment_request', 'Payment request 1', []),
+      doc('pr', 'payment_request', 'Solution design accepted', []),
       doc('cp', 'client_progress', 'Progress report, 11 March 2027', [
         { name: 'Salma Rahman', party: 'Qamar Health Cluster' },
         { name: 'Khalid Mansour', party: 'Qamar Health Cluster' },
@@ -138,7 +138,7 @@ describe('the history question', () => {
         },
         { id: 'sp', report: true, title: 'Steering committee pack', line: 'Steering committee pack · first opened by link on 10 March 2027', to: 'To Qamar Health Cluster', by: null, byLink: true },
       ],
-      other: [{ id: 'pr', report: false, title: 'Payment request 1', line: 'Payment request · sent on 10 March 2027', to: 'To Qamar Health Cluster', by: 'Marked sent by Layla Haddad', byLink: false }],
+      other: [{ id: 'pr', report: false, title: 'Payment request 1', line: 'Solution design accepted · sent on 10 March 2027', to: 'To Qamar Health Cluster', by: 'Marked sent by Layla Haddad', byLink: false }],
     });
     expect(answerSentence(EN, run)).toBe('3 documents sent.');
     expect(documentGroups(EN, delays)).toBeNull();

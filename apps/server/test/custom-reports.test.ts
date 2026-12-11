@@ -406,6 +406,7 @@ describe('the history question: "What did we tell Qamar in March 2027?" (section
 
   const history = draft({ measures: ['documents_sent'], filters: [{ name: 'party', values: [DEMO.partyClient] }], period: { kind: 'month', year: 2027, month: 3 } });
   const listed = (o: RunOutcome) => ok(o).result.totalItems[0]!.map((i) => ({ title: i.label, kind: i.document!.kind, on: i.document!.on, to: i.document!.recipients.map((r) => r.name), byLink: i.document!.byLink }));
+  const numbered = (o: RunOutcome) => ok(o).result.totalItems[0]!.map((i) => [i.document!.kind, i.document!.sequence]);
 
   it('lists each report sent to Qamar Health Cluster that month with its recipients, and the one shared by link, not marked sent', async () => {
     const { answer } = await ask('What did we tell Qamar in March 2027?');
@@ -438,6 +439,7 @@ describe('the history question: "What did we tell Qamar in March 2027?" (section
       ['Progress report, 11 March 2027', 'client_progress'],
       ['Steering committee pack, March 2027', 'steering_pack'],
     ]);
+    expect(numbered(await run('layla', history))[0]).toEqual(['payment_request', 1]);
     expect(rows.map((r) => r.title)).not.toContain('Weekly status, 10 March 2027');
     expect(rows.map((r) => r.title)).not.toContain('Progress report, 25 February 2027');
   });
