@@ -103,6 +103,19 @@ describe('the difficult topic', () => {
     expect(unsupportedValues('Due 3 March 2027, 2 tasks wait.', 'due 2027-03-03, 2 other commitments wait on it')).toEqual([]);
     expect(unsupportedValues('Due 4 March 2027.', 'due 2027-03-03')).toEqual(['2027-03-04']);
   });
+
+  it('holds a day and month without a year to the dates it cites, and takes no figure from inside them', () => {
+    const pool = 'due 2027-03-03; 2 other commitments wait on it';
+    expect(unsupportedValues('Due on 3 March.', pool)).toEqual([]);
+    expect(unsupportedValues('Due on March 3rd.', pool)).toEqual([]);
+    expect(unsupportedValues('Due on 13 March.', pool)).toEqual(['03-13']);
+    expect(unsupportedValues('مستحق في ١٣ مارس.', pool)).toEqual(['03-13']);
+    // The day, month and year of a cited date vouch for no figure: "3 days" and "2027 tasks" are not in the pool.
+    expect(unsupportedValues('It is 3 days late.', pool)).toEqual(['3']);
+    expect(unsupportedValues('٢٠٢٧ مهمة تنتظره.', pool)).toEqual(['2027']);
+    // "may" the word is not May.
+    expect(unsupportedValues('It may 2 tasks.', pool)).toEqual([]);
+  });
 });
 
 class OneAnswer implements AiProvider {

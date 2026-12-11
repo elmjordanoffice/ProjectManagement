@@ -84,6 +84,34 @@ describe('the checks on a report’s words (section 14)', () => {
     expect(out).toMatchObject({ kept: 2, dropped: 1 });
   });
 
+  it('holds a day and month without a year to the cited dates, and counts no number inside a cited date as a figure', () => {
+    const forecast: ReportWordsInput = {
+      kindName: 'Weekly status report',
+      audience: 'sponsor',
+      period: '4 to 10 March 2027',
+      slides: [],
+      lines: [
+        { ref: 'E1', text: 'At risk since 8 March 2027.' },
+        { ref: 'E2', text: 'Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).' },
+      ],
+    };
+    const kept = (text: string) => checkReportWords({ summary: { text, refs: ['E2'] }, points: [], slides: [] }, forecast).summary !== null;
+    // A day and month the cited lines do not date, in English and in Arabic, with either digits.
+    expect(kept('The likely finish is 26 December, after the contract date of 31 August 2027.')).toBe(false);
+    expect(kept('The finish moved to 8 September.')).toBe(false);
+    expect(kept('The finish moved to September 8.')).toBe(false);
+    expect(kept('يُتوقَّع الانتهاء في 26 ديسمبر.')).toBe(false);
+    expect(kept('يُتوقَّع الانتهاء في ٢٦ ديسمبر.')).toBe(false);
+    // A figure whose digits the lines hold only inside a date.
+    expect(kept('Go-live is now 31 days past the contract date.')).toBe(false);
+    expect(kept('بقي ٢٦ يومًا على موعد العقد.')).toBe(false);
+    // A day and month the lines do date, and a figure they write outside their dates.
+    expect(kept('The likely finish is 8 December, after the contract date of 31 August 2027 (Clause 4.4).')).toBe(true);
+    expect(kept('If the rest goes to plan, it finishes on 26 September.')).toBe(true);
+    expect(kept('يُتوقَّع الانتهاء في ٨ ديسمبر، بعد موعد العقد في 31 أغسطس 2027 (البند 4.4).')).toBe(true);
+    expect(kept('أو في ٢٦ سبتمبر إذا سار الباقي وفق الخطة.')).toBe(true);
+  });
+
   it('keeps one line per slide of a steering committee pack, for slides it was given', () => {
     const pack = { ...INPUT, slides: [{ key: 'milestones', heading: 'Milestones' }, { key: 'coming_up', heading: 'Coming up' }] };
     const out = checkReportWords(
