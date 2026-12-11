@@ -63,7 +63,8 @@ export default defineConfig({
     // Step 3b's journeys build on the approved plans and the contract's dates, so they run after living, in name order:
     // money.spec.ts (the budget, decisions and change requests), registers-drafting.spec.ts (drafting, gap checks, memory and
     // the plans drawn from the registers), then screens-registers.spec.ts (the register pages), which builds on what they leave.
-    { name: 'journeys', testMatch: /(living|money|registers-drafting|screens-registers)\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    // Step 3c's "Since you last looked" (journey C12) follows them, in name order.
+    { name: 'journeys', testMatch: /(living|money|registers-drafting|screens-registers|since)\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     // Axe measures the settled page: entrance animations fade cards in, and text caught mid-fade reads as low contrast.
     { name: 'accessibility', testMatch: /accessibility\.spec\.ts/, use: { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
