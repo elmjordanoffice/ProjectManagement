@@ -64,8 +64,9 @@ export default defineConfig({
     // money.spec.ts (the budget, decisions and change requests), registers-drafting.spec.ts (drafting, gap checks, memory and
     // the plans drawn from the registers), then screens-registers.spec.ts (the register pages), which builds on what they leave.
     // Step 3c's custom reports (custom-reports.spec.ts) come first in name order, before the money journeys record acceptances;
+    // the history question (journey C6, report-history.spec.ts) follows the contract's journeys, which send Payment request 1;
     // "Since you last looked" (journey C12, since.spec.ts) follows the others.
-    { name: 'journeys', testMatch: /(living|money|registers-drafting|screens-registers|custom-reports|since)\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    { name: 'journeys', testMatch: /(living|money|registers-drafting|report-history|screens-registers|custom-reports|since)\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     // Axe measures the settled page: entrance animations fade cards in, and text caught mid-fade reads as low contrast.
     { name: 'accessibility', testMatch: /accessibility\.spec\.ts/, use: { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' } },
     // Step 3c's journeys of the status and the sponsor (C8 to C11), with the accessibility of their screens. They make the

@@ -92,6 +92,7 @@ test('the sponsor’s commitments at risk show their dated reasons only, never a
   await expect(page).toHaveURL(/\/sponsor$/);
   await page.goto('/run/commitments');
   await expect(heading(page, 'Commitments')).toBeVisible();
+  await page.getByRole('radio', { name: 'List', exact: true }).click();
   // Dana Yassin's check-in marks UX design and clickable prototype at risk, and it is overdue: Omar sees it as overdue only.
   const ux = page.getByRole('main').getByRole('row').filter({ hasText: 'UX design and clickable prototype' });
   await expect(ux).toContainText('Past its due date');

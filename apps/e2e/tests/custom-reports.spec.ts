@@ -1,15 +1,14 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { DEMO, USERS, confirmFacts, confirmRegisters, ensureReading, expectAccessible, heading, prepareSentRequest, presetLook, signInAs, startRegisters, trpc } from './helpers';
+import { DEMO, USERS, confirmFacts, confirmRegisters, ensureReading, expectAccessible, heading, presetLook, signInAs, startRegisters, trpc } from './helpers';
 
 /**
- * Custom reports in words and the history question (docs/reports-and-sponsor.md section 18.3,
- * journeys C7 and C6). Deputy's answers are the HAND-WRITTEN fixtures in fixtures/demo-reports.ts,
- * never a model.
+ * Custom reports in words (docs/reports-and-sponsor.md section 18.3, journey C7). Deputy's answers
+ * are the HAND-WRITTEN fixtures in fixtures/demo-reports.ts, never a model.
  *
  * C7 starts from the demo as seeded, with the risks Deputy's hand-written answer drafted confirmed
- * by the project manager, as the drafting journeys leave them, and no acceptance recorded. C6 needs
- * reports marked sent from Report → Reports, which this file does not build: it asks the history
- * question as far as the screens here allow, with Payment request 1 sent as journey J2 sends it.
+ * by the project manager, as the drafting journeys leave them, and no acceptance recorded. The
+ * history question, journey C6, is in report-history.spec.ts: it needs Payment request 1 sent, as
+ * journey J2 sends it, which would come before the contract's dates are set if it ran here.
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -160,20 +159,4 @@ test('C7: team members, the sponsor and Qamar’s people are refused anything th
   expect(saved.reports.map((r) => r.name)).toContain('Risks by attention');
   const asked = await page.request.post('/trpc/customReports.ask', { data: { json: { projectId: DEMO.project, request: 'Open risks by attention' } }, headers: { 'x-almodeer-org': DEMO.org } });
   expect(asked.status()).toBe(403);
-});
-
-test('C6, as far as this step’s screens go: "What did we tell Qamar in March 2027?" lists Payment request 1 under Other documents once it is sent', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, null);
-  await prepareSentRequest(page.request);
-  await page.goto(CUSTOM);
-  await ask(page, 'What did we tell Qamar in March 2027?');
-  await expect(page.getByText(/Documents sent · Party: Qamar Health Cluster · March 2027/)).toBeVisible();
-  const documents = page.getByTestId('custom-documents');
-  const other = documents.getByRole('list', { name: 'Other documents' });
-  await expect(other.getByRole('button', { name: /Payment request 1/ })).toBeVisible();
-  // The row's lines are shown once and read once more after its name, so the first is the one in view.
-  await expect(other.getByText(/Solution design accepted · sent on 10 March 2027/).first()).toBeVisible();
-  await expect(other.getByText(/To Qamar Health Cluster/).first()).toBeVisible();
-  // No report has been marked sent yet: the reports group appears once Report → Reports marks one sent.
-  await expect(documents.getByRole('list', { name: 'Reports' })).toHaveCount(0);
 });
