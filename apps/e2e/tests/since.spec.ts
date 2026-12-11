@@ -235,11 +235,13 @@ test.describe('C12, since you last looked', () => {
     test(`Run’s work bar says under its title what became overdue since the last look there, and opens it (${locale}, ${appearance})`, async ({ page }) => {
       const m = MESSAGES[locale];
       await presetLook(page, locale, appearance);
-      // Layla last opened Run five days ago, on the project's 5 March 2027: what fell due since is now overdue.
-      await lastLookedAgo(USERS.layla.email, '5 days', 'run');
+      // Layla last opened Run 27 days ago, on the project's 11 February 2027: what fell due since is now overdue. That holds
+      // Write the solution design document, due on 14 February and still late after the contract's journeys, which settle
+      // Solution design accepted, due on 7 March, with the client's acceptance.
+      await lastLookedAgo(USERS.layla.email, '27 days', 'run');
       await signInAs(page, USERS.layla.email, '/run');
       const moved = page.getByTestId('work-card').getByTestId('moved-run');
-      await expect(moved).toHaveText(new RegExp(`^${m.since.moved.run.other!.split('{date}')[0]}${locale === 'ar' ? '5 مارس 2027' : '5 March 2027'}`));
+      await expect(moved).toHaveText(new RegExp(`^${m.since.moved.run.other!.split('{date}')[0]}${locale === 'ar' ? '11 فبراير 2027' : '11 February 2027'}`));
       await expectAccessible(page);
       await moved.click();
       const sheet = page.getByRole('dialog', { name: m.since.title });

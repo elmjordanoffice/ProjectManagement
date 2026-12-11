@@ -37,11 +37,14 @@ interface Plan {
   people: { id: string; name: string }[];
 }
 
-/** Does something that changes the plan, and waits for the server's answer to it. */
+/**
+ * Does something that changes the plan, and waits until the app has read the plan again, which it
+ * does once the server has answered and the step to undo or redo next is kept.
+ */
 async function answered(page: Page, act: () => Promise<void>): Promise<void> {
-  const answer = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/trpc/plan.'));
+  const read = page.waitForResponse((r) => r.request().method() === 'GET' && r.url().includes('/trpc/') && r.url().includes('plan.get'));
   await act();
-  await answer;
+  await read;
 }
 
 const planOf = (page: Page) => trpc<Plan>(page.request, 'plan.get', { projectId: DEMO.project }, 'query');
@@ -80,7 +83,7 @@ test('the project manager chooses rows with Shift and Ctrl, shifts their dates i
 
   try {
     // Ctrl+Z undoes the whole change; Ctrl+Shift+Z and Ctrl+Y redo it, as in Office. Each waits for the app to have the
-    // server's answer, which keeps the step to redo or undo next: the change is saved a moment before the answer arrives.
+    // server's answer and the step to redo or undo next: the change is saved a moment before the answer arrives.
     await answered(page, () => page.keyboard.press('ControlOrMeta+z'));
     await expect.poll(() => startsOf(page, [ENVS, RESULTS])).toEqual(before);
     await answered(page, () => page.keyboard.press('ControlOrMeta+Shift+z'));
