@@ -27,3 +27,4 @@ export * from './registerPlans';
 export * from './registerDrafts';
 export * from './budget';
 export * from './decisions';
+export * from './forecast';

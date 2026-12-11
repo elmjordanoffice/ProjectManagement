@@ -1,0 +1,283 @@
+/**
+ * The finish forecast (docs/reports-and-sponsor.md section 6): when the project will finish, as a
+ * range against the contract date, worked out by code from the Schedule, its baseline and the
+ * progress recorded on each task. Nothing here names a person.
+ *
+ * 1. If the rest goes to plan: the Schedule as "Move unfinished work to after today" would set it
+ *    (UX-40, `moveUnfinishedWork`), in memory. The key date's finish there is the earliest date.
+ * 2. The pace so far: of the work free to go ahead (done, under way, or waiting for nothing
+ *    unfinished), the days of work done against the days of work the baseline planned by today.
+ * 3. At the pace so far: the working days left to the earliest date, divided by the pace and rounded
+ *    up, counted from the working day after today, give the likely date.
+ * 4. The latest date is the likely date in this first version: nothing yet measures how much the
+ *    pace varies.
+ *
+ * With too little data the forecast says why and gives the earliest date alone (section 6.3).
+ */
+import {
+  createCalendar,
+  moveUnfinishedWork,
+  plannedPercentAt,
+  waitingOn,
+  type Calendar,
+  type ConstraintType,
+  type LinkType,
+  type MoveInput,
+  type MoveResult,
+  type TaskStatus,
+} from '@almodeer/schedule';
+
+/** The thresholds of the forecast, rule version 1 (decision E25). */
+export const FORECAST_THRESHOLDS = {
+  /** No pace is measured before this many working days since the baseline's first task started. */
+  minWorkingDays: 20,
+  /** Nor before the baseline has planned this share of its work by today, as a whole percent. */
+  minPlannedPercent: 5,
+  /** Below this pace no likely date is given, as a fraction: a pace below 1 in 5. */
+  minPace: { done: 1, planned: 5 },
+} as const;
+
+/** A task of the Schedule as the forecast and the status rule read it: no people, no notes. */
+export interface ScheduleTaskEvidence {
+  id: string;
+  parentId: string | null;
+  position: number;
+  name: string;
+  /** Working days; 0 makes a milestone. */
+  duration: number;
+  mode: 'auto' | 'manual';
+  manualStart: string | null;
+  constraintType: ConstraintType;
+  constraintDate: string | null;
+  deadline: string | null;
+  /** Where the contract sets the deadline, such as "Clause 4.4". A deadline with a source is a date the contract sets. */
+  deadlineSource: string | null;
+  /** A second date the contract gives for the same deadline, open with the client until settled. */
+  altDeadline: string | null;
+  altDeadlineSource: string | null;
+  percentComplete: number;
+  status: TaskStatus;
+  /** Owed to a party outside the team, such as the client, to whom the contract's milestones are owed. */
+  owedToParty: boolean;
+}
+
+export interface ScheduleLinkEvidence {
+  id: string;
+  predecessorId: string;
+  successorId: string;
+  type: LinkType;
+  lag: number;
+  lagUnit: 'd' | '%';
+}
+
+/** The saved baseline: when, and each task's dates and duration then. */
+export interface BaselineEvidence {
+  savedOn: string;
+  tasks: Readonly<Record<string, { start: string; finish: string; duration: number }>>;
+}
+
+/** The Schedule and its baseline, as the project's records hold them. */
+export interface ScheduleEvidence {
+  startsOn: string | null;
+  /** The project's finish date: the contract's, which the key date carries. */
+  finishesOn: string | null;
+  calendar: { workingWeekdays: readonly number[]; holidays: readonly string[] };
+  tasks: readonly ScheduleTaskEvidence[];
+  links: readonly ScheduleLinkEvidence[];
+  baseline: BaselineEvidence | null;
+}
+
+/**
+ * - range: the earliest and likely dates;
+ * - no_baseline: no baseline is saved, so the pace cannot be measured;
+ * - too_early: fewer than 20 working days since the baseline's first task started, or the baseline
+ *   planned less than 5% of its work by today;
+ * - too_slow: a pace below 0.2, so no likely date is given;
+ * - no_schedule: the Schedule has no task.
+ */
+export type ForecastCase = 'range' | 'no_baseline' | 'too_early' | 'too_slow' | 'no_schedule';
+
+export interface FinishForecast {
+  case: ForecastCase;
+  today: string;
+  /** The key date it measures: the milestone due on the project's finish date. Null: it measures the Schedule's finish. */
+  key: { taskId: string; name: string } | null;
+  /** The contract date it is measured against, and where the contract sets it; null with no key date and no finish date. */
+  contract: { date: string; source: string | null } | null;
+  /** If the rest goes to plan; null only with no Schedule. */
+  earliest: string | null;
+  /** At the pace so far; null unless the case is a range. */
+  likely: string | null;
+  /** The latest date of the range: the likely date in this first version. */
+  latest: string | null;
+  /** The pace so far, when it was measured: days of work done and planned by today, and their ratio, at most 1. */
+  pace: { doneDays: number; plannedDays: number; value: number } | null;
+  /** Working days left from today to the earliest date. */
+  remaining: number | null;
+  /** Working days the remaining work takes at the pace so far. */
+  needed: number | null;
+  baselineSavedOn: string | null;
+  /**
+   * The finish the status rule reads: the likely date, or the earliest when the forecast has too
+   * little data. Null with no Schedule, and with a pace below 0.2, which counts as after the contract date.
+   */
+  finish: string | null;
+  /** Where the finish falls against the contract date, and by how many working days; `after` with no day count when the pace is below 0.2. */
+  against: { side: 'before' | 'on' | 'after'; workingDays: number | null } | null;
+  /** The two dates are one: the pace is 1, or nothing is left to do. */
+  oneDate: boolean;
+}
+
+/** The engine's calendar for the project's working week and holidays. */
+export function calendarFor(evidence: Pick<ScheduleEvidence, 'calendar'>): Calendar {
+  return createCalendar({ workingWeekdays: evidence.calendar.workingWeekdays, holidays: evidence.calendar.holidays });
+}
+
+/** The Schedule in the engine's terms, as the server's plan schedules it: a project with no start starts today. */
+export function moveInputOf(evidence: ScheduleEvidence, today: string, calendar: Calendar = calendarFor(evidence)): MoveInput {
+  return {
+    projectStart: evidence.startsOn ?? today,
+    calendar,
+    today,
+    tasks: evidence.tasks.map((t) => ({
+      id: t.id,
+      parentId: t.parentId,
+      order: t.position,
+      duration: t.duration,
+      mode: t.mode,
+      start: t.manualStart,
+      constraint: { type: t.constraintType, date: t.constraintDate },
+      deadline: t.deadline,
+      percentComplete: t.percentComplete,
+      status: t.status,
+    })),
+    links: evidence.links.map((l) => ({ id: l.id, predecessorId: l.predecessorId, successorId: l.successorId, type: l.type, lag: { value: l.lag, unit: l.lagUnit } })),
+  };
+}
+
+/** The key date: the last-planned milestone due on the project's finish date, as the plan picks it (UX-01). */
+export function keyTaskOf(evidence: Pick<ScheduleEvidence, 'tasks' | 'finishesOn'>, moved: MoveResult): ScheduleTaskEvidence | null {
+  if (!evidence.finishesOn) return null;
+  const byId = new Map(evidence.tasks.map((t) => [t.id, t]));
+  const key = moved.after.tasks
+    .filter((t) => !t.summary && t.milestone && byId.get(t.id)?.deadline === evidence.finishesOn)
+    .sort((a, b) => b.finish.localeCompare(a.finish))[0];
+  return key ? byId.get(key.id)! : null;
+}
+
+/**
+ * The pace so far over the work free to go ahead, in hundredths of a day of work done and whole days
+ * of work planned (each task's percent complete times its duration, against the baseline's plan at
+ * the start of today). Tasks added after the baseline have no planned work and are left out.
+ */
+export function paceSoFar(evidence: ScheduleEvidence, moved: MoveResult, today: string, calendar: Calendar): { doneHundredths: number; plannedDays: number } {
+  const baseline = evidence.baseline;
+  if (!baseline) return { doneHundredths: 0, plannedDays: 0 };
+  const order = new Map(moved.before.tasks.map((t, i) => [t.id, i]));
+  const waits = waitingOn(moved.tasks, moveInputOf(evidence, today, calendar).links, order);
+  const leaves = moved.before.tasks.filter((t) => !t.summary);
+  const byId = new Map(evidence.tasks.map((t) => [t.id, t]));
+  let doneHundredths = 0;
+  let plannedDays = 0;
+  for (const leaf of leaves) {
+    const task = byId.get(leaf.id)!;
+    const span = baseline.tasks[leaf.id];
+    const free = task.status !== 'not_started' || (waits.get(leaf.id) ?? []).length === 0;
+    if (!span || !free) continue;
+    doneHundredths += Math.round(task.percentComplete) * task.duration;
+    // plannedPercentAt gives whole working days of the baseline's span as a percent; back to days, exactly.
+    plannedDays += Math.round((plannedPercentAt(span, today, calendar) * span.duration) / 100);
+  }
+  return { doneHundredths, plannedDays };
+}
+
+/** Whether a pace can be measured yet: 20 working days since the baseline's first task started, and 5% of its work planned by today. */
+export function paceMeasurable(evidence: ScheduleEvidence, moved: MoveResult, today: string, calendar: Calendar): boolean {
+  const baseline = evidence.baseline;
+  if (!baseline) return false;
+  const leaves = moved.before.tasks.filter((t) => !t.summary && baseline.tasks[t.id]);
+  if (leaves.length === 0) return false;
+  const spans = leaves.map((t) => baseline.tasks[t.id]!);
+  const firstStart = spans.map((s) => s.start).sort()[0]!;
+  if (calendar.workdaysBetween(firstStart, today) < FORECAST_THRESHOLDS.minWorkingDays) return false;
+  const total = spans.reduce((a, s) => a + s.duration, 0);
+  const planned = spans.reduce((a, s) => a + Math.round((plannedPercentAt(s, today, calendar) * s.duration) / 100), 0);
+  return total > 0 && planned * 100 >= total * FORECAST_THRESHOLDS.minPlannedPercent;
+}
+
+/** The working days needed for the remaining work at the pace so far, rounded up, worked in whole numbers. */
+function neededAt(remaining: number, doneHundredths: number, plannedDays: number): number {
+  if (doneHundredths >= plannedDays * 100) return remaining;
+  const numerator = remaining * plannedDays * 100;
+  return Math.floor(numerator / doneHundredths) + (numerator % doneHundredths === 0 ? 0 : 1);
+}
+
+/** Where a date falls against the contract date, counted in working days. */
+function against(date: string, contract: string, calendar: Calendar): FinishForecast['against'] {
+  if (date === contract) return { side: 'on', workingDays: 0 };
+  return date < contract ? { side: 'before', workingDays: calendar.workdaysBetween(date, contract) } : { side: 'after', workingDays: calendar.workdaysBetween(contract, date) };
+}
+
+/**
+ * The finish forecast on a day. `moved` may be given when the caller has already moved the
+ * Schedule for the same day; otherwise it is worked out here.
+ */
+export function finishForecast(evidence: ScheduleEvidence, today: string, given?: { moved: MoveResult; calendar: Calendar }): FinishForecast {
+  const calendar = given?.calendar ?? calendarFor(evidence);
+  const moved = given?.moved ?? moveUnfinishedWork(moveInputOf(evidence, today, calendar));
+  const baselineSavedOn = evidence.baseline?.savedOn ?? null;
+  const empty: FinishForecast = {
+    case: 'no_schedule',
+    today,
+    key: null,
+    contract: null,
+    earliest: null,
+    likely: null,
+    latest: null,
+    pace: null,
+    remaining: null,
+    needed: null,
+    baselineSavedOn,
+    finish: null,
+    against: null,
+    oneDate: false,
+  };
+  if (!moved.after.tasks.some((t) => !t.summary)) return empty;
+
+  const key = keyTaskOf(evidence, moved);
+  const earliest = key ? moved.after.tasks.find((t) => t.id === key.id)!.finish : moved.after.projectFinish;
+  const contract = key ? { date: key.deadline!, source: key.deadlineSource } : evidence.finishesOn ? { date: evidence.finishesOn, source: null } : null;
+  const base = { ...empty, key: key ? { taskId: key.id, name: key.name } : null, contract, earliest };
+  const remaining = Math.max(0, calendar.workdaysBetween(today, earliest));
+  const standIn = (c: 'no_baseline' | 'too_early'): FinishForecast => ({
+    ...base,
+    case: c,
+    remaining,
+    finish: earliest,
+    against: contract ? against(earliest, contract.date, calendar) : null,
+  });
+
+  if (!evidence.baseline) return standIn('no_baseline');
+  if (!paceMeasurable(evidence, moved, today, calendar)) return standIn('too_early');
+  const { doneHundredths, plannedDays } = paceSoFar(evidence, moved, today, calendar);
+  if (plannedDays === 0) return standIn('too_early');
+  const pace = { doneDays: doneHundredths / 100, plannedDays, value: Math.min(1, doneHundredths / (plannedDays * 100)) };
+  const { done, planned } = FORECAST_THRESHOLDS.minPace;
+  if (doneHundredths * planned < plannedDays * 100 * done) {
+    return { ...base, case: 'too_slow', pace, remaining, finish: null, against: contract ? { side: 'after', workingDays: null } : null };
+  }
+  const needed = remaining === 0 ? 0 : neededAt(remaining, doneHundredths, plannedDays);
+  const likely = remaining === 0 ? earliest : calendar.addWorkdays(today, needed);
+  return {
+    ...base,
+    case: 'range',
+    likely,
+    latest: likely,
+    pace,
+    remaining,
+    needed,
+    finish: likely,
+    against: contract ? against(likely, contract.date, calendar) : null,
+    oneDate: likely === earliest,
+  };
+}
