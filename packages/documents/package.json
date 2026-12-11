@@ -10,7 +10,8 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "fixtures": "tsx scripts/fixtures.ts"
+    "fixtures": "tsx scripts/fixtures.ts",
+    "template-fixtures": "tsx scripts/templateFixtures.ts"
   },
   "dependencies": {
     "fast-xml-parser": "^5.12.1",

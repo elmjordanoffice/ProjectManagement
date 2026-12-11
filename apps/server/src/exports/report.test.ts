@@ -1,0 +1,163 @@
+/**
+ * Reports exported in Almodeer's own layout (docs/reports-and-sponsor.md section 1, item 2): the
+ * sample report as PDF, Word and PowerPoint, each in English, Arabic and both side by side, nine
+ * files, each read back with the readers of packages/documents. Every block's text is found in its
+ * language and direction, no field is left in braces, and each chart in a file is the SVG that
+ * packages/charts draws from the same data.
+ */
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { afterAll, describe, expect, it } from 'vitest';
+import { budgetForecastSvg, finishForecastSvg, isoOfDay, milestoneTrackSvg } from '@almodeer/charts';
+import { countPdfImages, readDocxLayout, readPdf, readPptx } from '@almodeer/documents';
+import { formatDate, formatMoneyMinor } from '@almodeer/i18n';
+import { sampleReport, sampleVersion } from '../../test/fixtures/sample-report';
+import { readBackDocx, readBackReport, expectedCharts, expectedTexts } from './readBack';
+import { PdfRenderer, renderHtml } from './render';
+import { assertAudience, exportDocOf, renderReport, type ReportDocument, type ReportFormat } from './report';
+import { CHART_WIDTH, type ReportChart } from './reportCharts';
+
+const pdf = new PdfRenderer();
+afterAll(() => pdf.stop());
+
+const LANGUAGES = ['en', 'ar', 'both'] as const;
+const FORMATS: ReportFormat[] = ['pdf', 'docx', 'pptx'];
+
+describe('the nine files of one report', { timeout: 180_000 }, () => {
+  for (const languages of LANGUAGES) {
+    for (const format of FORMATS) {
+      it(`${format.toUpperCase()} in ${languages === 'both' ? 'both languages side by side' : languages === 'en' ? 'English' : 'Arabic'} reads back with every block's text in its direction, no braces and the same charts`, async () => {
+        const report = sampleReport(languages);
+        const file = await renderReport(report, format, pdf);
+        expect(file.bytes.length).toBeGreaterThan(1000);
+        expect(await readBackReport({ format, ...file }, report)).toEqual([]);
+      });
+    }
+  }
+});
+
+/** The sample's charts drawn straight by packages/charts, as the app's visuals draw them, without the export module in between. */
+function chartsByHand(language: 'en' | 'ar', width: number): string[] {
+  const version = sampleVersion(language, 'sponsor');
+  const dir = language === 'ar' ? 'rtl' : 'ltr';
+  const month = (day: number) => formatDate(language, isoOfDay(day), 'month');
+  return version.blocks.flatMap((b) => {
+    if (b.type !== 'chart') return [];
+    const c: ReportChart = b.chart;
+    if (c.kind === 'forecast') return [finishForecastSvg({ today: c.today, earliest: c.earliest, likely: c.likely, contract: c.contract, width, words: c.words, month, title: c.title, dir }).svg];
+    if (c.kind === 'budget') return [budgetForecastSvg({ plannedMinor: c.plannedMinor, spentMinor: c.spentMinor, earnedMinor: c.earnedMinor, forecastMinor: c.forecastMinor, width, words: c.words, title: c.title, dir }).svg];
+    if (c.kind === 'milestones') return [milestoneTrackSvg({ milestones: c.milestones, today: c.today, contractDate: c.contractDate, width, words: c.words, month, title: c.title, dir }).svg];
+    return [];
+  });
+}
+
+describe('one chart set', { timeout: 120_000 }, () => {
+  it('puts in Word the very SVG packages/charts draws from the same data, with its PNG fallback', async () => {
+    const file = await renderReport(sampleReport('ar'), 'docx', pdf);
+    const pictures = readDocxLayout(file.bytes).pictures;
+    expect(pictures.map((p) => p.svg)).toEqual(chartsByHand('ar', CHART_WIDTH.page));
+    expect(pictures.every((p) => p.png && p.png.length > 1000)).toBe(true);
+  });
+
+  it('puts in PowerPoint the same drawings at the slide’s width, and in each column at the column’s width', async () => {
+    const one = readPptx((await renderReport(sampleReport('en'), 'pptx', pdf)).bytes);
+    expect(one.flatMap((s) => s.pictures.map((p) => p.svg))).toEqual(chartsByHand('en', CHART_WIDTH.slide));
+    const both = readPptx((await renderReport(sampleReport('both'), 'pptx', pdf)).bytes);
+    const svgs = both.flatMap((s) => s.pictures.map((p) => p.svg));
+    for (const svg of [...chartsByHand('en', CHART_WIDTH.slideColumn), ...chartsByHand('ar', CHART_WIDTH.slideColumn)]) expect(svgs).toContain(svg);
+  });
+
+  it('prints in the PDF the same SVG, in the page Chromium prints', async () => {
+    const file = await renderReport(sampleReport('en'), 'pdf', pdf);
+    for (const svg of chartsByHand('en', CHART_WIDTH.page)) expect(file.html).toContain(svg);
+  });
+});
+
+describe('the read-back check', { timeout: 120_000 }, () => {
+  it('finds a block left out, a field left in braces and a chart drawn from other data', async () => {
+    const report = sampleReport('en');
+    const file = await renderReport(report, 'docx', pdf);
+    const files = unzipSync(file.bytes);
+    const doc = strFromU8(files['word/document.xml']!)
+      .replace('Project kick-off was completed on 17 January 2027.', '{{summary}}')
+      .replace(/Scope disputes because Annex A is missing\./, 'Something else.');
+    files['word/document.xml'] = strToU8(doc);
+    const changed = zipSync(files);
+    const other: ReportDocument = sampleReport('en');
+    const forecast = other.versions[0].blocks.find((b) => b.type === 'chart' && b.chart.kind === 'forecast')!;
+    if (forecast.type === 'chart' && forecast.chart.kind === 'forecast') forecast.chart.likely = '2027-12-09';
+    const problems = readBackDocx(changed, expectedTexts(report), expectedCharts(other, 'docx'));
+    expect(problems).toContainEqual({ kind: 'braces', language: null, text: expect.stringContaining('{{summary}}') });
+    expect(problems).toContainEqual({ kind: 'missing', language: 'en', text: 'Scope disputes because Annex A is missing.' });
+    expect(problems).toContainEqual({ kind: 'chart', language: 'en', text: forecast.type === 'chart' ? forecast.chart.alt : '' });
+  });
+
+  it('finds an Arabic paragraph printed left to right', async () => {
+    const report = sampleReport('ar');
+    const file = await renderReport(report, 'docx', pdf);
+    const files = unzipSync(file.bytes);
+    // Every paragraph's own direction taken out, as a writer that ignored direction would leave it.
+    files['word/document.xml'] = strToU8(strFromU8(files['word/document.xml']!).replace(/<w:bidi\/>/g, '').replace(/<w:rtl\/>/g, ''));
+    const problems = readBackDocx(zipSync(files), expectedTexts(report), []);
+    expect(problems.some((p) => p.kind === 'direction' && p.text === sampleVersion('ar', 'sponsor').title)).toBe(true);
+  });
+});
+
+describe('figures, notes and the audience', () => {
+  it('prints a figure edited by hand with the value Almodeer computed beside it, and sources as numbered end notes', () => {
+    const doc = exportDocOf(sampleVersion('en', 'sponsor'), { chartWidth: CHART_WIDTH.page, landscape: false, branding: null });
+    const figures = doc.sections.flatMap((s) => s.blocks).find((b) => b.type === 'figures');
+    const sar = (minor: string) => formatMoneyMinor('en', minor, 2, 'SAR');
+    expect(figures).toMatchObject({
+      rows: [
+        { label: 'Budget', value: sar('360000000'), note: null, ref: 1 },
+        { label: 'Spent', value: sar('40650000'), note: null, ref: 2 },
+        { label: 'Work done', value: sar('38000000'), note: `Edited by hand by Hana Aziz. Almodeer computed ${sar('37440000')}.`, ref: 3 },
+        { label: 'At the rate so far', value: sar('390865385'), note: null, ref: 4 },
+      ],
+    });
+    expect(doc.sections.at(-1)).toEqual({ heading: 'Sources', blocks: [{ type: 'list', items: expect.arrayContaining([{ text: '[3] Budget lines and the Schedule’s progress', sources: null }]) }] });
+    expect(doc.meta[0]).toBe('Period: 1 to 10 March 2027');
+    expect(renderHtml(doc)).toContain(`Edited by hand by Hana Aziz. Almodeer computed ${sar('37440000')}.`);
+  });
+
+  it('refuses a team report that carries the budget, and two languages whose blocks differ', () => {
+    const team = sampleReport('en', 'sponsor');
+    team.audience = 'team';
+    expect(() => assertAudience(team)).toThrow('A team report cannot carry chart.budget');
+    const both = sampleReport('both');
+    both.versions[1]!.blocks.pop();
+    expect(() => assertAudience(both)).toThrow('The two languages do not have the same blocks');
+  });
+
+  it('draws no health ring: a report can carry the forecast, budget, milestones and risk map only', () => {
+    const kinds: ReportChart['kind'][] = ['forecast', 'budget', 'milestones', 'risk_map'];
+    const charts = sampleReport('both').versions.flatMap((v) => v.blocks.flatMap((b) => (b.type === 'chart' ? [b.chart.kind] : [])));
+    expect(charts.every((k) => kinds.includes(k))).toBe(true);
+  });
+});
+
+describe('branding on the PDF', { timeout: 120_000 }, () => {
+  const logo = { data: new Uint8Array(0), type: 'png' as const, width: 600, height: 200, alt: 'Sarab Systems' };
+
+  it('runs the header and footer text on every page, sets headings in a dark accent and prints the logo', async () => {
+    const png = await pdf.png('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="200"><rect width="600" height="200" fill="#0F6E6E"/></svg>', 300, 100);
+    const report = sampleReport('ar', 'sponsor', { ...logo, data: new Uint8Array(png) });
+    const file = await renderReport(report, 'pdf', pdf, { logo: report.logo, accent: '0F6E6E', header: 'Sarab Systems: التقرير الشهري', footer: 'Fictional template made by hand for Almodeer’s tests.' });
+    expect(file.html).toContain('h1,h2{color:#0F6E6E}');
+    const read = await readPdf(file.bytes, { runningLines: true });
+    if ('refused' in read) throw new Error('refused');
+    expect(read.pageCount).toBeGreaterThan(1);
+    const headers = read.paragraphs.filter((p) => p.text.includes('Sarab Systems')).map((p) => p.pageStart);
+    expect(new Set(headers).size).toBe(read.pageCount);
+    expect(read.paragraphs.filter((p) => p.text.includes('Fictional template made by hand')).length).toBe(read.pageCount);
+    expect(await countPdfImages(file.bytes)).toBeGreaterThanOrEqual(1);
+    expect(await readBackReport({ format: 'pdf', ...file }, report)).toEqual([]);
+  });
+
+  it('keeps a light accent off the headings, on the rules only', async () => {
+    const report = sampleReport('en');
+    const html = (await renderReport(report, 'pdf', pdf, { logo: null, accent: 'F2C94C', header: null, footer: null })).html!;
+    expect(html).not.toContain('h1,h2{color:#F2C94C}');
+    expect(html).toContain('h2{border-bottom-color:#F2C94C}');
+  });
+});

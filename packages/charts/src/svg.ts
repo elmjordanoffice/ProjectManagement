@@ -22,13 +22,14 @@ export interface SvgVisual {
 }
 
 const FONT = "'Plex Arabic', 'IBM Plex Sans Arabic', 'Inter', sans-serif";
-const CAPTION = 11;
-const FOOTNOTE = 12;
-const LINE = 16;
+/** Type sizes and the line height of labels in exported visuals; shared with the report visuals (svgReport.ts). */
+export const CAPTION = 11;
+export const FOOTNOTE = 12;
+export const LINE = 16;
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-function colour(c: ColorRoles, role: Role): string {
+export function colour(c: ColorRoles, role: Role): string {
   return { ink: c.ink, inkMuted: c.inkMuted, fill: c.fill, line: c.line, link: c.link, red: c.red, amber: c.amber }[role];
 }
 
@@ -37,12 +38,12 @@ function colour(c: ColorRoles, role: Role): string {
  * label's left edge at x, end its right edge, as the layouts place marks in physical coordinates
  * already mirrored for Arabic. The words themselves still run in their own direction.
  */
-function text(x: number, y: number, words: string, opts: { size?: number; fill?: string; anchor?: 'start' | 'middle' | 'end'; weight?: number }): string {
+export function text(x: number, y: number, words: string, opts: { size?: number; fill?: string; anchor?: 'start' | 'middle' | 'end'; weight?: number }): string {
   const size = opts.size ?? CAPTION;
   return `<text x="${round(x)}" y="${round(y + size)}" font-size="${size}" font-weight="${opts.weight ?? 500}" fill="${opts.fill ?? light.inkMuted}" text-anchor="${opts.anchor ?? 'start'}" direction="ltr" unicode-bidi="plaintext">${esc(words)}</text>`;
 }
 
-function doc(width: number, height: number, body: string, title: string): SvgVisual {
+export function doc(width: number, height: number, body: string, title: string): SvgVisual {
   const w = Math.ceil(width);
   const h = Math.ceil(height);
   return {

@@ -4,6 +4,12 @@
  * which shapes Arabic correctly, with IBM Plex Sans Arabic embedded. Each paragraph and cell takes
  * its direction from its own text, so an English fact in an Arabic document, or the reverse, reads
  * correctly.
+ *
+ * Reports (docs/reports-and-sponsor.md section 12.7) add three things to the same pipeline: figures,
+ * each with the note beside one edited by hand; branding from an organisation template (its logo,
+ * its accent colour on headings when that reaches 4.5:1 against white, and the plain text of its
+ * header and footer, run on every page of the PDF); and English and Arabic side by side, block by
+ * block, on A4 across (`renderDocxPair`, `renderHtmlPair`).
  */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -27,6 +33,7 @@ import {
 } from 'docx';
 import { chromium, type Browser } from 'playwright-core';
 import { ISOLATE_END, ISOLATE_START, messages, textDirection, type Locale } from '@almodeer/i18n';
+import { contrastRatio } from '@almodeer/tokens';
 
 export type ExportBlock =
   | { type: 'paragraph'; text: string; sources: string | null }
@@ -43,7 +50,25 @@ export type ExportBlock =
    * fallback made from it (`withPngs`), scaled to the page's width; a visual without one is left out
    * of the Word file.
    */
-  | { type: 'visual'; svg: string; alt: string; width: number; height: number; png?: Uint8Array };
+  | { type: 'visual'; svg: string; alt: string; width: number; height: number; png?: Uint8Array }
+  /**
+   * A report's figures: each label and value, with the note beside a figure edited by hand and the
+   * number of its end note, where the export carries them (docs/reports-and-sponsor.md section 12.4).
+   */
+  | { type: 'figures'; rows: { label: string; value: string; note: string | null; ref: number | null }[] };
+
+/** An organisation's branding on an export: its logo, and from a chosen template its accent colour and header and footer text. */
+export interface ExportBranding {
+  logo: { data: Uint8Array; type: 'png' | 'jpeg'; width: number; height: number; alt: string } | null;
+  /** Six hex digits. Headings take it when it reaches 4.5:1 against white; otherwise it marks the rules only. */
+  accent: string | null;
+  /** Plain text run at the top and the foot of every page of the PDF. */
+  header: string | null;
+  footer: string | null;
+}
+
+/** Whether an accent colour is dark enough to set headings in: 4.5:1 against white. */
+export const accentForHeadings = (accent: string) => contrastRatio(`#${accent}`, '#FFFFFF') >= 4.5;
 
 export interface ExportDoc {
   language: Locale;
@@ -55,6 +80,18 @@ export interface ExportDoc {
   footer: string;
   /** Printed across the page, for a table too wide to read upright (a matrix with many people). */
   landscape: boolean;
+  branding?: ExportBranding | null;
+}
+
+/**
+ * The direction a line of an export runs in: a leading right-to-left or Arabic letter mark decides it,
+ * as Arabic amounts carry one ("‏3,600,000.00 SAR") so they sit right in Arabic text; otherwise its
+ * first strong character outside an isolated part, falling back to the document's direction.
+ */
+export function directionOf(text: string, base: 'ltr' | 'rtl'): 'ltr' | 'rtl' {
+  if (/^[\u200f\u061c]/.test(text)) return 'rtl';
+  if (text.startsWith('\u200e')) return 'ltr';
+  return textDirection(text, base);
 }
 
 /** Tables with more columns than this are printed in a smaller type, across the page. */
@@ -104,13 +141,13 @@ function run(text: string, rtl: boolean, opts: { bold?: boolean; color?: string;
  * numbers and stops in order.
  */
 function para(text: string, base: 'ltr' | 'rtl', opts: { bold?: boolean; color?: string; size?: number; heading?: (typeof HeadingLevel)[keyof typeof HeadingLevel]; bullet?: boolean; before?: number; after?: number } = {}) {
-  const dir = textDirection(text, base);
+  const dir = directionOf(text, base);
   return new Paragraph({
     bidirectional: dir === 'rtl',
     heading: opts.heading,
     bullet: opts.bullet ? { level: 0 } : undefined,
     spacing: { before: opts.before ?? 0, after: opts.after ?? 120 },
-    children: isolatedParts(text).map((part) => run(part.text, (part.isolated ? textDirection(part.text, dir) : dir) === 'rtl', opts)),
+    children: isolatedParts(text).map((part) => run(part.text, (part.isolated ? directionOf(part.text, dir) : dir) === 'rtl', opts)),
   });
 }
 
@@ -205,70 +242,180 @@ function docxImage(block: Extract<ExportBlock, { type: 'visual' }> & { png: Uint
   });
 }
 
-export async function renderDocx(doc: ExportDoc): Promise<Buffer> {
-  const base = doc.language === 'ar' ? 'rtl' : 'ltr';
-  const sourceLabel = messages(doc.language).exports.source;
-  const children: (Paragraph | Table)[] = [
+/** A report's figures as a borderless two-column table: the label muted, the value with its end note's number and, under it, the note on a hand edit. */
+function docxFigures(block: Extract<ExportBlock, { type: 'figures' }>, base: 'ltr' | 'rtl') {
+  const none = { style: BorderStyle.NONE, size: 0, color: 'auto' };
+  const borders = { top: none, bottom: none, left: none, right: none };
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    visuallyRightToLeft: base === 'rtl',
+    rows: block.rows.map(
+      (r) =>
+        new TableRow({
+          cantSplit: true,
+          children: [
+            new TableCell({ borders, width: { size: 45, type: WidthType.PERCENTAGE }, margins: { top: 40, bottom: 40, right: 100, left: 100 }, children: [para(r.label, base, { color: MUTED, size: 19, after: 0 })] }),
+            new TableCell({
+              borders,
+              width: { size: 55, type: WidthType.PERCENTAGE },
+              margins: { top: 40, bottom: 40, right: 100, left: 100 },
+              children: [para(r.ref ? `${r.value} [${r.ref}]` : r.value, base, { bold: true, size: 21, after: 0 }), ...(r.note ? [para(r.note, base, { color: MUTED, size: 17, after: 0 })] : [])],
+            }),
+          ],
+        }),
+    ),
+  });
+}
+
+/** The Word paragraphs and tables of a list of blocks, in a column `room` pixels wide. */
+function docxBlocks(blocks: readonly ExportBlock[], base: 'ltr' | 'rtl', room: number, sourceLabel: string): (Paragraph | Table)[] {
+  const children: (Paragraph | Table)[] = [];
+  for (const block of blocks) {
+    switch (block.type) {
+      case 'paragraph':
+        children.push(para(block.text, base));
+        if (block.sources) children.push(sourcesPara(block.sources, base, sourceLabel));
+        break;
+      case 'list':
+        for (const item of block.items) {
+          children.push(para(item.text, base, { bullet: true, after: item.sources ? 20 : 80 }));
+          if (item.sources) children.push(sourcesPara(item.sources, base, sourceLabel));
+        }
+        break;
+      case 'table':
+        children.push(docxTable(block, base), new Paragraph({ spacing: { after: 80 } }));
+        break;
+      case 'note':
+        children.push(para(block.text, base, { color: MUTED, size: 19 }));
+        break;
+      case 'fields':
+        children.push(docxFields(block, base), new Paragraph({ spacing: { after: 80 } }));
+        break;
+      case 'figures':
+        children.push(docxFigures(block, base), new Paragraph({ spacing: { after: 80 } }));
+        break;
+      case 'signatures':
+        children.push(docxSignatures(block, base));
+        break;
+      case 'visual':
+        if (block.png) children.push(docxImage({ ...block, png: block.png }, room));
+        break;
+    }
+  }
+  return children;
+}
+
+/** The organisation's logo at the head of the first page, 48 pixels high at most. */
+function docxLogo(branding: ExportBranding | null | undefined, base: 'ltr' | 'rtl'): Paragraph[] {
+  const logo = branding?.logo;
+  if (!logo) return [];
+  const scale = Math.min(1, 48 / logo.height, 240 / logo.width);
+  return [
+    new Paragraph({
+      bidirectional: base === 'rtl',
+      spacing: { after: 200 },
+      children: [
+        new ImageRun({
+          type: logo.type === 'jpeg' ? 'jpg' : 'png',
+          data: Buffer.from(logo.data),
+          transformation: { width: Math.round(logo.width * scale), height: Math.round(logo.height * scale) },
+          altText: { name: logo.alt.slice(0, 120), description: logo.alt, title: logo.alt.slice(0, 120) },
+        }),
+      ],
+    }),
+  ];
+}
+
+const docxPage = (landscape: boolean) => ({
+  page: {
+    size: { orientation: landscape ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT },
+    margin: { top: 1134, bottom: 1134, left: 1077, right: 1077 },
+  },
+});
+
+function docxFooter(text: string, base: 'ltr' | 'rtl') {
+  return new Footer({
+    children: [
+      new Paragraph({
+        bidirectional: base === 'rtl',
+        alignment: AlignmentType.CENTER,
+        children: [run(`${text} · `, base === 'rtl', { color: MUTED, size: 16 }), new TextRun({ children: [PageNumber.CURRENT], color: MUTED, size: 16 })],
+      }),
+    ],
+  });
+}
+
+const DOCX_STYLES = { default: { document: { run: { font: { ascii: 'Calibri', hAnsi: 'Calibri', cs: 'Arial' } } } } };
+
+function docxHead(doc: ExportDoc, base: 'ltr' | 'rtl'): Paragraph[] {
+  return [
     para(doc.title, base, { heading: HeadingLevel.TITLE, bold: true, size: 40, after: 160 }),
     ...doc.meta.map((line) => para(line, base, { color: MUTED, size: 19, after: 40 })),
     ...(doc.warning ? [para(doc.warning, base, { bold: true, size: 21, before: 160, after: 120 })] : []),
   ];
+}
+
+const docxHeading = (heading: string, base: 'ltr' | 'rtl') => para(heading, base, { heading: HeadingLevel.HEADING_1, bold: true, size: 28, before: 280, after: 100 });
+
+export async function renderDocx(doc: ExportDoc): Promise<Buffer> {
+  const base = doc.language === 'ar' ? 'rtl' : 'ltr';
+  const sourceLabel = messages(doc.language).exports.source;
+  const children: (Paragraph | Table)[] = [...docxLogo(doc.branding, base), ...docxHead(doc, base)];
   for (const section of doc.sections) {
-    children.push(para(section.heading, base, { heading: HeadingLevel.HEADING_1, bold: true, size: 28, before: 280, after: 100 }));
-    for (const block of section.blocks) {
-      switch (block.type) {
-        case 'paragraph':
-          children.push(para(block.text, base));
-          if (block.sources) children.push(sourcesPara(block.sources, base, sourceLabel));
-          break;
-        case 'list':
-          for (const item of block.items) {
-            children.push(para(item.text, base, { bullet: true, after: item.sources ? 20 : 80 }));
-            if (item.sources) children.push(sourcesPara(item.sources, base, sourceLabel));
-          }
-          break;
-        case 'table':
-          children.push(docxTable(block, base), new Paragraph({ spacing: { after: 80 } }));
-          break;
-        case 'note':
-          children.push(para(block.text, base, { color: MUTED, size: 19 }));
-          break;
-        case 'fields':
-          children.push(docxFields(block, base), new Paragraph({ spacing: { after: 80 } }));
-          break;
-        case 'signatures':
-          children.push(docxSignatures(block, base));
-          break;
-        case 'visual':
-          if (block.png) children.push(docxImage({ ...block, png: block.png }, doc.landscape ? IMAGE_WIDTH_ACROSS : IMAGE_WIDTH_UPRIGHT));
-          break;
-      }
-    }
+    // A report's opening blocks come before its first heading, in a section of their own with none.
+    if (section.heading) children.push(docxHeading(section.heading, base));
+    children.push(...docxBlocks(section.blocks, base, doc.landscape ? IMAGE_WIDTH_ACROSS : IMAGE_WIDTH_UPRIGHT, sourceLabel));
   }
   const document = new Document({
     creator: 'Almodeer',
     title: doc.title,
-    styles: { default: { document: { run: { font: { ascii: 'Calibri', hAnsi: 'Calibri', cs: 'Arial' } } } } },
+    styles: DOCX_STYLES,
+    sections: [{ properties: docxPage(doc.landscape), footers: { default: docxFooter(doc.footer, base) }, children }],
+  });
+  return Packer.toBuffer(document);
+}
+
+/** The width of each language's column on A4 across, in pixels at 96 to the inch. */
+export const PAIR_COLUMN_WIDTH = 470;
+
+/**
+ * Checks that two documents can stand side by side: the same sections, each with the same number of
+ * blocks, so each block's English sits beside its Arabic.
+ */
+function assertPaired(en: ExportDoc, ar: ExportDoc): void {
+  if (en.language !== 'en' || ar.language !== 'ar') throw new Error('Side by side takes the English document, then the Arabic one');
+  const shape = (d: ExportDoc) => d.sections.map((s) => s.blocks.map((b) => b.type).join(',')).join('|');
+  if (shape(en) !== shape(ar) || en.meta.length !== ar.meta.length) throw new Error('The two languages do not have the same blocks');
+}
+
+/**
+ * English and Arabic side by side in Word, on A4 across: one borderless table of two columns, English
+ * on the left and Arabic on the right, a row for each block so the two stay level.
+ */
+export async function renderDocxPair(en: ExportDoc, ar: ExportDoc): Promise<Buffer> {
+  assertPaired(en, ar);
+  const none = { style: BorderStyle.NONE, size: 0, color: 'auto' };
+  const borders = { top: none, bottom: none, left: none, right: none };
+  const cell = (children: (Paragraph | Table)[]) =>
+    new TableCell({ borders, width: { size: 50, type: WidthType.PERCENTAGE }, margins: { top: 0, bottom: 0, left: 120, right: 120 }, children: children.length > 0 ? children : [new Paragraph({})] });
+  const row = (left: (Paragraph | Table)[], right: (Paragraph | Table)[]) => new TableRow({ children: [cell(left), cell(right)] });
+  const rows: TableRow[] = [row(docxHead({ ...en, meta: [] }, 'ltr'), docxHead({ ...ar, meta: [] }, 'rtl'))];
+  en.meta.forEach((line, i) => rows.push(row([para(line, 'ltr', { color: MUTED, size: 19, after: 40 })], [para(ar.meta[i]!, 'rtl', { color: MUTED, size: 19, after: 40 })])));
+  const labels = { en: messages('en').exports.source, ar: messages('ar').exports.source };
+  en.sections.forEach((section, si) => {
+    const other = ar.sections[si]!;
+    if (section.heading || other.heading) rows.push(row(section.heading ? [docxHeading(section.heading, 'ltr')] : [], other.heading ? [docxHeading(other.heading, 'rtl')] : []));
+    section.blocks.forEach((block, bi) => rows.push(row(docxBlocks([block], 'ltr', PAIR_COLUMN_WIDTH, labels.en), docxBlocks([other.blocks[bi]!], 'rtl', PAIR_COLUMN_WIDTH, labels.ar))));
+  });
+  const document = new Document({
+    creator: 'Almodeer',
+    title: `${en.title} · ${ar.title}`,
+    styles: DOCX_STYLES,
     sections: [
       {
-        properties: {
-          page: {
-            size: { orientation: doc.landscape ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT },
-            margin: { top: 1134, bottom: 1134, left: 1077, right: 1077 },
-          },
-        },
-        footers: {
-          default: new Footer({
-            children: [
-              new Paragraph({
-                bidirectional: base === 'rtl',
-                alignment: AlignmentType.CENTER,
-                children: [run(`${doc.footer} · `, base === 'rtl', { color: MUTED, size: 16 }), new TextRun({ children: [PageNumber.CURRENT], color: MUTED, size: 16 })],
-              }),
-            ],
-          }),
-        },
-        children,
+        properties: docxPage(true),
+        footers: { default: docxFooter(`${en.footer} · ${ar.footer}`, 'ltr') },
+        children: [...docxLogo(en.branding, 'ltr'), new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows })],
       },
     ],
   });
@@ -294,52 +441,72 @@ export function fonts(): string {
   return fontFaces;
 }
 
-/** The page Chromium prints. An isolated part keeps its marks there: Chromium draws it in its own direction. */
-export function renderHtml(doc: ExportDoc): string {
-  const base = doc.language === 'ar' ? 'rtl' : 'ltr';
-  const sourceLabel = messages(doc.language).exports.source;
-  const dir = (text: string) => textDirection(text, base);
+/** One block as HTML, each paragraph and cell in the direction of its own text. */
+function htmlBlock(b: ExportBlock, base: 'ltr' | 'rtl', sourceLabel: string): string {
+  const dir = (text: string) => directionOf(text, base);
   const p = (text: string, cls = '') => `<p dir="${dir(text)}"${cls ? ` class="${cls}"` : ''}>${escapeHtml(text)}</p>`;
-  const sources = (s: string | null) => (s ? `<p class="src" dir="${dir(s)}">${escapeHtml(sourceLabel)}: <span dir="${dir(s)}">${escapeHtml(s)}</span></p>` : '');
-  const body = doc.sections
-    .map((section) => {
-      const blocks = section.blocks
-        .map((b) => {
-          switch (b.type) {
-            case 'paragraph':
-              return p(b.text) + sources(b.sources);
-            case 'list':
-              return `<ul>${b.items.map((i) => `<li dir="${dir(i.text)}">${escapeHtml(i.text)}${sources(i.sources)}</li>`).join('')}</ul>`;
-            case 'table':
-              return `<table${b.header.length > WIDE_TABLE ? ' class="wide"' : ''}><thead><tr>${b.header.map((h) => `<th dir="${dir(h)}">${escapeHtml(h)}</th>`).join('')}</tr></thead><tbody>${b.rows
-                .map((r) => `<tr>${r.map((c) => `<td dir="${dir(c)}">${escapeHtml(c)}</td>`).join('')}</tr>`)
-                .join('')}</tbody></table>`;
-            case 'note':
-              return p(b.text, 'note');
-            case 'fields':
-              return `<table class="fields"><tbody>${b.rows
-                .map((r) => `<tr><th scope="row" dir="${dir(r.label)}">${escapeHtml(r.label)}</th><td dir="${dir(r.value)}">${escapeHtml(r.value)}</td></tr>`)
-                .join('')}</tbody></table>`;
-            case 'visual':
-              return `<figure class="visual" role="img" aria-label="${escapeHtml(b.alt)}">${b.svg}</figure>`;
-            case 'signatures':
-              return `<div class="signatures">${b.parties
-                .map(
-                  (party) =>
-                    `<div class="party"><p class="party-heading" dir="${dir(party.heading)}">${escapeHtml(party.heading)}</p>${party.lines
-                      .map((line) => `<p class="line" dir="${dir(line)}">${escapeHtml(line)}</p>`)
-                      .join('')}</div>`,
-                )
-                .join('')}</div>`;
-          }
+  const sources = (src: string | null) => (src ? `<p class="src" dir="${dir(src)}">${escapeHtml(sourceLabel)}: <span dir="${dir(src)}">${escapeHtml(src)}</span></p>` : '');
+  switch (b.type) {
+    case 'paragraph':
+      return p(b.text) + sources(b.sources);
+    case 'list':
+      return `<ul>${b.items.map((i) => `<li dir="${dir(i.text)}">${escapeHtml(i.text)}${sources(i.sources)}</li>`).join('')}</ul>`;
+    case 'table':
+      return `<table${b.header.length > WIDE_TABLE ? ' class="wide"' : ''}><thead><tr>${b.header.map((h) => `<th dir="${dir(h)}">${escapeHtml(h)}</th>`).join('')}</tr></thead><tbody>${b.rows
+        .map((r) => `<tr>${r.map((c) => `<td dir="${dir(c)}">${escapeHtml(c)}</td>`).join('')}</tr>`)
+        .join('')}</tbody></table>`;
+    case 'note':
+      return p(b.text, 'note');
+    case 'fields':
+      return `<table class="fields"><tbody>${b.rows
+        .map((r) => `<tr><th scope="row" dir="${dir(r.label)}">${escapeHtml(r.label)}</th><td dir="${dir(r.value)}">${escapeHtml(r.value)}</td></tr>`)
+        .join('')}</tbody></table>`;
+    case 'figures':
+      return `<table class="fields figures"><tbody>${b.rows
+        .map((r) => {
+          const value = r.ref ? `${r.value} [${r.ref}]` : r.value;
+          return `<tr><th scope="row" dir="${dir(r.label)}">${escapeHtml(r.label)}</th><td><p class="value" dir="${dir(value)}">${escapeHtml(value)}</p>${r.note ? `<p class="src" dir="${dir(r.note)}">${escapeHtml(r.note)}</p>` : ''}</td></tr>`;
         })
-        .join('');
-      return `<section><h2 dir="${dir(section.heading)}">${escapeHtml(section.heading)}</h2>${blocks}</section>`;
-    })
-    .join('');
-  return `<!doctype html><html lang="${doc.language}" dir="${base}"><head><meta charset="utf-8"><title>${escapeHtml(doc.title)}</title><style>
-${fonts()}
-@page{size:A4${doc.landscape ? ' landscape' : ''};margin:18mm 17mm 20mm}
+        .join('')}</tbody></table>`;
+    case 'visual':
+      return `<figure class="visual" role="img" aria-label="${escapeHtml(b.alt)}">${b.svg}</figure>`;
+    case 'signatures':
+      return `<div class="signatures">${b.parties
+        .map(
+          (party) =>
+            `<div class="party"><p class="party-heading" dir="${dir(party.heading)}">${escapeHtml(party.heading)}</p>${party.lines
+              .map((line) => `<p class="line" dir="${dir(line)}">${escapeHtml(line)}</p>`)
+              .join('')}</div>`,
+        )
+        .join('')}</div>`;
+  }
+}
+
+function htmlHead(doc: ExportDoc, base: 'ltr' | 'rtl'): string {
+  const dir = (text: string) => directionOf(text, base);
+  return `<h1 dir="${dir(doc.title)}">${escapeHtml(doc.title)}</h1>${doc.meta.map((line) => `<p dir="${dir(line)}" class="meta">${escapeHtml(line)}</p>`).join('')}${doc.warning ? `<p dir="${dir(doc.warning)}" class="warning">${escapeHtml(doc.warning)}</p>` : ''}`;
+}
+
+const htmlHeading = (heading: string, base: 'ltr' | 'rtl') => (heading ? `<h2 dir="${directionOf(heading, base)}">${escapeHtml(heading)}</h2>` : '');
+
+/** The logo at the head of the page, 48 pixels high at most, at the reading start. */
+function htmlLogo(branding: ExportBranding | null | undefined): string {
+  const logo = branding?.logo;
+  if (!logo) return '';
+  const scale = Math.min(1, 48 / logo.height, 240 / logo.width);
+  return `<p class="logo"><img src="data:image/${logo.type};base64,${Buffer.from(logo.data).toString('base64')}" width="${Math.round(logo.width * scale)}" height="${Math.round(logo.height * scale)}" alt="${escapeHtml(logo.alt)}"></p>`;
+}
+
+/**
+ * The page's styles: the bundled faces, the page size, and from a template its accent on headings
+ * when that reaches 4.5:1 against white, or on the rules under them otherwise.
+ */
+function htmlStyle(landscape: boolean, branding: ExportBranding | null | undefined): string {
+  const accent = branding?.accent ?? null;
+  const headings = accent && accentForHeadings(accent) ? `h1,h2{color:#${accent}}` : '';
+  const rules = accent ? `h2{border-bottom-color:#${accent}}` : '';
+  return `${fonts()}
+@page{size:A4${landscape ? ' landscape' : ''};margin:18mm 17mm 20mm}
 *{box-sizing:border-box}
 body{margin:0;font-family:'Plex Arabic',sans-serif;font-size:10.5pt;line-height:1.6;color:#${INK}}
 h1{font-size:22pt;font-weight:600;margin:0 0 6pt}
@@ -366,7 +533,65 @@ table.fields th{width:35%;color:#${MUTED};font-weight:400}
 footer{margin-top:18pt;color:#${MUTED};font-size:8.5pt}
 figure.visual{margin:6pt 0 10pt;break-inside:avoid}
 figure.visual svg{display:block;max-width:100%;height:auto}
-</style></head><body><h1 dir="${dir(doc.title)}">${escapeHtml(doc.title)}</h1>${doc.meta.map((line) => p(line, 'meta')).join('')}${doc.warning ? p(doc.warning, 'warning') : ''}${body}<footer dir="${base}">${escapeHtml(doc.footer)}</footer></body></html>`;
+table.figures td{padding:2pt 6pt 2pt 0}
+table.figures .value{font-weight:600;margin:0}
+table.figures .src{margin:1pt 0 0}
+p.logo{margin:0 0 10pt}
+p.logo img{display:inline-block}
+table.frame{width:100%;border-collapse:collapse;margin:0;font-size:inherit}
+table.frame>thead>tr>td,table.frame>tfoot>tr>td,table.frame>tbody>tr>td.framed{border:0;padding:0;background:none}
+table.frame>tbody>tr{break-inside:auto}
+td.running{color:#${MUTED};font-size:8.5pt;line-height:1.4}
+td.running.head{padding-bottom:6mm !important}
+td.running.foot{padding-top:6mm !important}
+${headings}${rules}`;
+}
+
+/**
+ * Wraps the page's content so a template's header and footer text run on every page: Chromium
+ * repeats a table's head and foot on each page it spans, and draws them in the bundled faces, as it
+ * cannot in its own header and footer.
+ */
+function framed(content: string, branding: ExportBranding | null | undefined, base: 'ltr' | 'rtl'): string {
+  const header = branding?.header ?? null;
+  const footer = branding?.footer ?? null;
+  if (!header && !footer) return content;
+  const line = (text: string) => text.split('\n').map((l) => `<span dir="${directionOf(l, base)}">${escapeHtml(l)}</span>`).join('<br>');
+  return `<table class="frame"><thead><tr><td class="running head" dir="${header ? directionOf(header, base) : base}">${header ? line(header) : ''}</td></tr></thead><tfoot><tr><td class="running foot" dir="${footer ? directionOf(footer, base) : base}">${footer ? line(footer) : ''}</td></tr></tfoot><tbody><tr><td class="framed">${content}</td></tr></tbody></table>`;
+}
+
+/** The page Chromium prints. An isolated part keeps its marks there: Chromium draws it in its own direction. */
+export function renderHtml(doc: ExportDoc): string {
+  const base = doc.language === 'ar' ? 'rtl' : 'ltr';
+  const sourceLabel = messages(doc.language).exports.source;
+  const body = doc.sections.map((section) => `<section>${htmlHeading(section.heading, base)}${section.blocks.map((b) => htmlBlock(b, base, sourceLabel)).join('')}</section>`).join('');
+  const content = `${htmlLogo(doc.branding)}${htmlHead(doc, base)}${body}<footer dir="${base}">${escapeHtml(doc.footer)}</footer>`;
+  return `<!doctype html><html lang="${doc.language}" dir="${base}"><head><meta charset="utf-8"><title>${escapeHtml(doc.title)}</title><style>
+${htmlStyle(doc.landscape, doc.branding)}
+</style></head><body>${framed(content, doc.branding, base)}</body></html>`;
+}
+
+/**
+ * English and Arabic side by side for the PDF, on A4 across: a row for each block, English on the
+ * left and Arabic on the right, each column in its own language and direction.
+ */
+export function renderHtmlPair(en: ExportDoc, ar: ExportDoc): string {
+  assertPaired(en, ar);
+  const labels = { en: messages('en').exports.source, ar: messages('ar').exports.source };
+  const pair = (left: string, right: string, cls = '') => `<div class="pair${cls ? ` ${cls}` : ''}"><div class="col" lang="en" dir="ltr">${left}</div><div class="col" lang="ar" dir="rtl">${right}</div></div>`;
+  const rows: string[] = [pair(htmlHead(en, 'ltr'), htmlHead(ar, 'rtl'), 'head')];
+  en.sections.forEach((section, si) => {
+    const other = ar.sections[si]!;
+    if (section.heading || other.heading) rows.push(pair(htmlHeading(section.heading, 'ltr'), htmlHeading(other.heading, 'rtl'), 'heading'));
+    section.blocks.forEach((block, bi) => rows.push(pair(htmlBlock(block, 'ltr', labels.en), htmlBlock(other.blocks[bi]!, 'rtl', labels.ar))));
+  });
+  rows.push(pair(`<footer dir="ltr">${escapeHtml(en.footer)}</footer>`, `<footer dir="rtl">${escapeHtml(ar.footer)}</footer>`));
+  const content = `${htmlLogo(en.branding)}${rows.join('')}`;
+  return `<!doctype html><html lang="en" dir="ltr"><head><meta charset="utf-8"><title>${escapeHtml(`${en.title} · ${ar.title}`)}</title><style>
+${htmlStyle(true, en.branding)}
+.pair{display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
+.pair.heading{break-after:avoid}
+</style></head><body>${framed(content, en.branding, 'ltr')}</body></html>`;
 }
 
 /**

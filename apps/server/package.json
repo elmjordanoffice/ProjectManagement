@@ -17,6 +17,7 @@
     "@almodeer/domain": "workspace:*",
     "@almodeer/i18n": "workspace:*",
     "@almodeer/schedule": "workspace:*",
+    "@almodeer/tokens": "workspace:*",
     "@expo-google-fonts/ibm-plex-sans-arabic": "^0.4.2",
     "@hono/node-server": "^2.1.11",
     "@hono/trpc-server": "^0.4.2",

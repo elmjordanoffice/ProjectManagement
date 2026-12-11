@@ -1,0 +1,231 @@
+/**
+ * Reads an exported report back and says what is wrong with it (docs/reports-and-sponsor.md section
+ * 1, item 2): PDF with the PDF reader of packages/documents, Word and PowerPoint with its readers of
+ * the files' own XML. Each block's text must be in the file, in its language's column when both
+ * languages stand side by side, each paragraph and cell in the direction of its own text; no field
+ * may be left in braces; and each chart must be the very SVG packages/charts draws from the same data
+ * at the width its place gives. An empty list means the file passed.
+ *
+ * A PDF's direction is read from the page Chromium printed, since a PDF keeps glyphs, not
+ * paragraphs; the PDF itself must hold every text, read back in logical order.
+ */
+import { readDocxLayout, readPdf, readPptx, type FillValue, type ReadParagraph } from '@almodeer/documents';
+import type { Locale } from '@almodeer/i18n';
+import { directionOf } from './render';
+import { editedNote, periodLine, type ReportDocument, type ReportFormat, type ReportVersion } from './report';
+import { CHART_WIDTH, drawReportChart } from './reportCharts';
+
+export interface ReadBackProblem {
+  kind: 'missing' | 'direction' | 'braces' | 'chart';
+  language: Locale | null;
+  /** The text, field or chart title concerned. */
+  text: string;
+}
+
+export interface ExpectedText {
+  text: string;
+  language: Locale;
+  rtl: boolean;
+}
+
+export interface ExpectedChart {
+  svg: string;
+  alt: string;
+  language: Locale;
+}
+
+/** Text as a reader compares it: compatibility forms folded, direction marks and isolates taken out, spaces collapsed. */
+export function comparable(text: string): string {
+  return text
+    .normalize('NFKC')
+    .replace(/[⁦-⁩‎‏؜­]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const BRACES = /\{\{|\}\}/;
+
+function expect(text: string, v: ReportVersion): ExpectedText {
+  return { text, language: v.language, rtl: directionOf(text, v.language === 'ar' ? 'rtl' : 'ltr') === 'rtl' };
+}
+
+/** Every text a file in Almodeer's own layout must hold, for each version. */
+export function expectedTexts(report: ReportDocument): ExpectedText[] {
+  return report.versions.flatMap((v) => {
+    const out = [expect(v.title, v), expect(periodLine(v), v), ...v.meta.map((m) => expect(m, v))];
+    for (const b of v.blocks) {
+      switch (b.type) {
+        case 'heading':
+        case 'paragraph':
+          out.push(expect(b.text, v));
+          break;
+        case 'list':
+          out.push(...b.items.map((i) => expect(i, v)));
+          break;
+        case 'table':
+          out.push(...[...b.header, ...b.rows.flat()].filter((c) => c.trim()).map((c) => expect(c, v)));
+          break;
+        case 'figures':
+          for (const f of b.figures) out.push(expect(f.label, v), expect(f.value, v), ...(f.edited ? [expect(editedNote(v.language, f.edited), v)] : []), ...(f.source ? [expect(f.source, v)] : []));
+          break;
+        case 'chart':
+          break;
+      }
+    }
+    return out;
+  });
+}
+
+/** Every chart a file in Almodeer's own layout must carry, drawn afresh at the width the format gives it. */
+export function expectedCharts(report: ReportDocument, format: ReportFormat): ExpectedChart[] {
+  const pair = report.versions.length > 1;
+  const width = format === 'pptx' ? (pair ? CHART_WIDTH.slideColumn : CHART_WIDTH.slide) : pair ? CHART_WIDTH.pageColumn : CHART_WIDTH.page;
+  return report.versions.flatMap((v) => v.blocks.flatMap((b) => (b.type === 'chart' ? [{ svg: drawReportChart(b.chart, width, v.language).svg, alt: b.chart.alt, language: v.language }] : [])));
+}
+
+/** Finds each text among a file's paragraphs, and checks the paragraph, or the run holding it, runs in the text's direction. */
+function checkParagraphs(paragraphs: readonly ReadParagraph[], texts: readonly ExpectedText[]): ReadBackProblem[] {
+  const problems: ReadBackProblem[] = [];
+  const read = paragraphs.map((p) => ({ p, text: comparable(p.text), runs: p.runs.map((r) => ({ ...r, text: comparable(r.text) })) }));
+  for (const e of texts) {
+    const want = comparable(e.text);
+    const exact = read.filter((r) => r.text === want);
+    const holding = exact.length > 0 ? exact : read.filter((r) => r.text.includes(want));
+    if (holding.length === 0) {
+      problems.push({ kind: 'missing', language: e.language, text: e.text });
+      continue;
+    }
+    const rightWay = holding.some((r) => r.p.rtl === e.rtl || r.runs.some((run) => run.text === want && run.rtl === e.rtl));
+    if (!rightWay) problems.push({ kind: 'direction', language: e.language, text: e.text });
+  }
+  return problems;
+}
+
+function checkPictures(pictures: readonly { svg: string | null; alt: string }[], charts: readonly ExpectedChart[]): ReadBackProblem[] {
+  return charts.filter((c) => !pictures.some((p) => p.svg === c.svg && p.alt === c.alt)).map((c) => ({ kind: 'chart' as const, language: c.language, text: c.alt }));
+}
+
+const braces = (texts: readonly string[]): ReadBackProblem[] => texts.filter((t) => BRACES.test(t)).map((text) => ({ kind: 'braces' as const, language: null, text }));
+
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/** Reads a Word file back against what it must hold. */
+export function readBackDocx(bytes: Uint8Array, texts: readonly ExpectedText[], charts: readonly ExpectedChart[]): ReadBackProblem[] {
+  const layout = readDocxLayout(bytes);
+  const all = [...layout.paragraphs, ...layout.headers.flat(), ...layout.footers.flat()];
+  return [...checkParagraphs(all, texts), ...braces(all.map((p) => p.text)), ...checkPictures(layout.pictures, charts)];
+}
+
+/** Reads a PowerPoint file back from its slides' XML against what it must hold. */
+export function readBackPptx(bytes: Uint8Array, texts: readonly ExpectedText[], charts: readonly ExpectedChart[]): ReadBackProblem[] {
+  const slides = readPptx(bytes);
+  const all = slides.flatMap((s) => s.paragraphs);
+  return [...checkParagraphs(all, texts), ...braces(all.map((p) => p.text)), ...checkPictures(slides.flatMap((s) => s.pictures), charts)];
+}
+
+/** Arabic vowel marks, which a PDF's text cannot always give back: a font draws shadda and fatha as one glyph with no character. */
+const MARKS = /[\u064b-\u065f\u0670\u06d6-\u06ed]/g;
+const forPdf = (text: string) => comparable(text).replace(MARKS, '');
+
+const ARABIC = /[\u0600-\u06ff]/;
+const LATIN_OR_DIGIT = /[A-Za-z0-9]/;
+const bare = (word: string) => word.replace(/^[.,:;!?()«»"'[\]،؛]+|[.,:;!?()«»"'[\]،؛]+$/g, '');
+
+/**
+ * Whether one paragraph read from a PDF holds every word of a text that mixes Arabic with Latin
+ * letters or digits, in any order: the marks that set such a line's order are invisible, so a PDF
+ * cannot give them back, and its reader may put an amount before or after the word beside it.
+ */
+function holdsMixed(paragraphs: readonly string[], text: string): boolean {
+  if (!ARABIC.test(text) || !LATIN_OR_DIGIT.test(text)) return false;
+  const words = text.split(' ').map(bare).filter(Boolean);
+  return paragraphs.some((p) => {
+    const counts = new Map<string, number>();
+    for (const w of p.split(' ').map(bare)) counts.set(w, (counts.get(w) ?? 0) + 1);
+    return words.every((w) => {
+      const n = counts.get(w) ?? 0;
+      counts.set(w, n - 1);
+      return n > 0;
+    });
+  });
+}
+
+/**
+ * Whether read text holds a text: whole, or with a line break inside it, or as its words in order a
+ * little apart, as the cells of a table row read when a narrow column wraps them beside each other.
+ */
+function holds(read: string, text: string): boolean {
+  if (read.includes(text) || read.replace(/ /g, '').includes(text.replace(/ /g, ''))) return true;
+  const words = text.split(' ');
+  const tokens = read.split(' ');
+  for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i] !== words[0]) continue;
+    let k = 1;
+    const limit = Math.min(tokens.length, i + words.length * 4 + 12);
+    for (let j = i + 1; j < limit && k < words.length; j++) if (tokens[j] === words[k]) k++;
+    if (k === words.length) return true;
+  }
+  return false;
+}
+
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Reads a PDF back: every text in the PDF, in its language's column when side by side; each text in
+ * an element of its own direction in the page Chromium printed; each chart's SVG in that page.
+ */
+export async function readBackPdf(bytes: Uint8Array, html: string, texts: readonly ExpectedText[], charts: readonly ExpectedChart[], options: { pair: boolean }): Promise<ReadBackProblem[]> {
+  const read = await readPdf(bytes, { columns: options.pair ? 2 : 1, runningLines: true });
+  if ('refused' in read) return [{ kind: 'missing', language: null, text: `PDF refused: ${read.refused}` }];
+  const problems: ReadBackProblem[] = [];
+  // Side by side, English is read from the left column of each page and Arabic from the right.
+  const columns = { en: [] as string[], ar: [] as string[] };
+  for (const p of read.paragraphs) {
+    const text = forPdf(p.text);
+    const isArabic = directionOf(text, 'ltr') === 'rtl';
+    if (!options.pair || !isArabic) columns.en.push(text);
+    if (!options.pair || isArabic) columns.ar.push(text);
+  }
+  const whole = read.paragraphs.map((p) => forPdf(p.text)).join(' ');
+  for (const e of texts) {
+    const where = options.pair ? columns[e.language].join(' ') : whole;
+    const paragraphs = options.pair ? columns[e.language] : read.paragraphs.map((p) => forPdf(p.text));
+    if (!holds(where, forPdf(e.text)) && !holdsMixed(paragraphs, forPdf(e.text))) problems.push({ kind: 'missing', language: e.language, text: e.text });
+    // In the page printed: the element whose whole text it is, else the first that holds it.
+    const escaped = escapeRegExp(escapeHtml(e.text));
+    const found = new RegExp(`dir="(ltr|rtl)"[^>]*>${escaped}<`).exec(html) ?? new RegExp(`dir="(ltr|rtl)"[^>]*>[^<]*?${escaped}`).exec(html);
+    if (!found) problems.push({ kind: 'missing', language: e.language, text: `${e.text} (in the page printed)` });
+    else if ((found[1] === 'rtl') !== e.rtl) problems.push({ kind: 'direction', language: e.language, text: e.text });
+  }
+  problems.push(...braces(read.paragraphs.map((p) => p.text)));
+  problems.push(...charts.filter((c) => !html.includes(c.svg)).map((c) => ({ kind: 'chart' as const, language: c.language, text: c.alt })));
+  return problems;
+}
+
+/** Reads a report in Almodeer's own layout back, whatever its format. */
+export async function readBackReport(file: { format: ReportFormat; bytes: Uint8Array; html: string | null }, report: ReportDocument): Promise<ReadBackProblem[]> {
+  const texts = expectedTexts(report);
+  const charts = expectedCharts(report, file.format);
+  if (file.format === 'docx') return readBackDocx(file.bytes, texts, charts);
+  if (file.format === 'pptx') return readBackPptx(file.bytes, texts, charts);
+  if (!file.html) throw new Error('A PDF is read back with the page it was printed from');
+  return readBackPdf(file.bytes, file.html, texts, charts, { pair: report.versions.length > 1 });
+}
+
+/** Reads a filled template back against the values it was filled with: every text, list item, table cell and chart, and no field left in braces. */
+export function readBackTemplate(file: { format: 'docx' | 'pptx'; bytes: Uint8Array }, values: Record<string, FillValue>, language: Locale): ReadBackProblem[] {
+  const texts: ExpectedText[] = [];
+  const charts: ExpectedChart[] = [];
+  const add = (t: { text: string; rtl: boolean }) => {
+    if (t.text.trim()) texts.push({ text: t.text, rtl: t.rtl, language: t.rtl ? 'ar' : language });
+  };
+  for (const v of Object.values(values)) {
+    if (v.kind === 'text') add(v);
+    else if (v.kind === 'list') v.items.forEach(add);
+    else if (v.kind === 'table') [...v.header, ...v.rows.flat()].forEach(add);
+    else if (v.kind === 'image' && v.svg !== null) charts.push({ svg: v.svg, alt: v.alt, language });
+  }
+  return file.format === 'docx' ? readBackDocx(file.bytes, texts, charts) : readBackPptx(file.bytes, texts, charts);
+}

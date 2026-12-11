@@ -38,7 +38,11 @@ export type { BenefitInput, BenefitLinksLayout, PlacedBox } from './benefitLinks
 export { benefitLinksSvg, dateDotsSvg, lanesSvg, partsBarsSvg, riskMapSvg, stakeholderMapSvg, stepTracksSvg } from './svg';
 export type { SvgVisual } from './svg';
 export { layoutBudgetBars, layoutLineBars } from './budget';
-export type { BudgetBarsLayout, LineBar, LineBarInput, LineBarsLayout, MoneyBar } from './budget';
+export type { BudgetBarsLayout, ForecastBar, LineBar, LineBarInput, LineBarsLayout, MoneyBar } from './budget';
+export { layoutFinishForecast } from './forecast';
+export type { FinishForecastInput, FinishForecastLayout, ForecastState } from './forecast';
+export { budgetForecastSvg, finishForecastSvg, milestoneTrackSvg, wrapWords } from './svgReport';
+export type { BudgetForecastWords, FinishForecastWords, TrackMilestoneInput } from './svgReport';
 export { DATE_DOT, layoutDateLine } from './dateLine';
 export type { DateLineLayout, DateMarkInput, PlacedDateMark } from './dateLine';
 export { CHANGE_PART_ROLE, layoutPartsBar } from './partsBar';
