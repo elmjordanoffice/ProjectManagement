@@ -5,7 +5,8 @@
  * date, its dates gone by unsent, and any whose confirming manager has left) and Sent (the history,
  * with the other documents sent) and Custom (custom reports in words or chosen, and the saved ones,
  * section 12.11). Everyone else has the reports sent and shared with them, and Custom where they read
- * custom reports. "New report" is the managers' one main action.
+ * custom reports. "New report" is the managers' one main action, except on the Custom view, where
+ * asking Deputy is.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -179,7 +180,12 @@ export function ReportsScreen() {
   const rules = list.data.rules;
   return (
     <View>
-      <PageHeader title={w.page.title} main={manages ? { label: w.page.newReport, icon: PlusIcon, onPress: () => setCreating(true) } : undefined} />
+      <PageHeader
+        title={w.page.title}
+        // On the Custom view, asking Deputy is the one main action, so "New report" waits beside the title as a plain button.
+        main={manages && view !== 'custom' ? { label: w.page.newReport, icon: PlusIcon, onPress: () => setCreating(true) } : undefined}
+        action={manages && view === 'custom' ? <Button label={w.page.newReport} icon={PlusIcon} onPress={() => setCreating(true)} /> : undefined}
+      />
       <View style={{ gap: space[5] }}>
         <Text variant="title2" level={2} testID="reports-sentence">
           {sentence}
