@@ -3,17 +3,13 @@
  * work" does. The plan never does this by itself: late work keeps the dates it was planned for until
  * the project manager asks, sees the preview, and applies it as one change that can be undone.
  *
- * Work not yet started that the plan still has starting before today starts today instead: an
- * automatic task gets a "start no earlier than" today, a manual one today as its start. Work under
- * way that the plan has finishing before today keeps what is done where it was and has what is left
- * start today, so it runs longer. A task fixed by a hard constraint (must start or finish on, start
- * or finish no later than, finish no earlier than) is left as it is and listed, because moving it
- * would change what the constraint says. Tasks that wait for moved work move with it through their
- * links; they are not edited themselves.
+ * The dates are moved by `moveUnfinishedWork` in packages/schedule, which the finish forecast and
+ * the status rule also read (docs/reports-and-sponsor.md section 6.1). This file reads the plan,
+ * hands it over in the engine's terms, and words the preview with the plan's names and stored fields.
  */
 import type { Tx } from '@almodeer/db';
-import type { Calendar, ConstraintType } from '@almodeer/schedule';
-import { computePlan, readPlan, todayIn, type PlanData, type PlanTaskView, type TaskRow } from './snapshot';
+import { firstDayFrom, moveUnfinishedWork, type ConstraintType, type MoveFields as EngineFields, type MoveInput, type MoveTaskInput } from '@almodeer/schedule';
+import { calendarOf, computePlan, readPlan, todayIn, type PlanData, type PlanTaskView, type TaskRow } from './snapshot';
 
 /** The fields a move changes, as stored. */
 export interface MoveFields {
@@ -52,12 +48,6 @@ export interface MovePreview {
   missed: { taskId: string; name: string; deadline: string; finish: string; newly: boolean }[];
 }
 
-/** Constraints that fix a date; moving the task would break what they say. */
-const FIXED: ReadonlySet<ConstraintType> = new Set(['MSO', 'MFO', 'SNLT', 'FNLT', 'FNET']);
-
-/** The day moved work starts: today, or the next working day when today is not one. */
-const firstDayFrom = (calendar: Calendar, today: string) => (calendar.isWorkday(today) ? today : calendar.nextWorkday(today));
-
 /** Unfinished work the plan still has before `from`: not started but due to start, or under way but due to finish. */
 const plannedBefore = (t: PlanTaskView, from: string) =>
   !t.summary && t.status !== 'done' && t.percentComplete < 100 && (t.percentComplete === 0 ? t.start < from : t.finish < from);
@@ -81,59 +71,54 @@ const fieldsOf = (row: TaskRow): MoveFields => ({
   duration: row.duration,
 });
 
+/** The plan's tasks and links in the engine's terms, as computePlan schedules them. */
+function moveInput(data: PlanData, today: string): MoveInput {
+  return {
+    projectStart: data.project.starts_on ?? today,
+    calendar: calendarOf(data.project),
+    today,
+    tasks: data.tasks.map(
+      (t): MoveTaskInput => ({
+        id: t.id,
+        parentId: t.parent_id,
+        order: t.position,
+        duration: t.duration,
+        mode: t.mode,
+        start: t.manual_start,
+        constraint: { type: t.constraint_type, date: t.constraint_date },
+        deadline: t.deadline,
+        percentComplete: t.percent_complete,
+        status: t.status,
+      }),
+    ),
+    links: data.links.map((l) => ({ id: l.id, predecessorId: l.predecessor_id, successorId: l.successor_id, type: l.type, lag: { value: l.lag, unit: l.lag_unit } })),
+  };
+}
+
+/** A stored row with the engine's fields of a move written back in its own columns. */
+const withFields = (row: TaskRow, f: EngineFields): TaskRow => ({
+  ...row,
+  constraint_type: f.constraint.type,
+  constraint_date: f.constraint.date,
+  manual_start: f.start,
+  duration: f.duration,
+});
+
 export function planMoveUnfinished(data: PlanData, today: string): MovePreview {
-  const { snapshot: before, calendar } = computePlan(data, today);
-  const from = firstDayFrom(calendar, today);
-  const rows = new Map(data.tasks.map((t) => [t.id, { ...t }]));
-  const edited = new Map<string, 'starts' | 'resumes'>();
-  const kept = new Map<string, ConstraintType>();
-  const late = (t: PlanTaskView) => !kept.has(t.id) && plannedBefore(t, from);
-
-  const plannedBeforeToday = before.tasks.filter(late).length;
-  let after = before;
-  // Each round moves the late work that nothing else late holds back; what waits for it may then be
-  // pushed past today by its links and need no edit of its own. Every round edits at least one task.
-  for (let round = 0; round <= data.tasks.length; round++) {
-    const due = after.tasks.filter(late);
-    if (due.length === 0) break;
-    const dueIds = new Set(due.map((t) => t.id));
-    const first = due.filter((t) => !t.waitingOn.some((id) => dueIds.has(id)));
-    for (const t of first.length > 0 ? first : due) {
-      const row = rows.get(t.id)!;
-      if (t.percentComplete === 0) {
-        if (row.mode === 'manual') row.manual_start = from;
-        else if (FIXED.has(row.constraint_type)) {
-          kept.set(t.id, row.constraint_type);
-          continue;
-        } else {
-          row.constraint_type = 'SNET';
-          row.constraint_date = from;
-        }
-      } else {
-        // What is done stays where it was; what is left, in proportion, starts today.
-        const doneDays = calendar.workdaysBetween(t.start, from);
-        const left = Math.max(1, Math.ceil((t.duration * (100 - t.percentComplete)) / 100));
-        row.duration = doneDays + left;
-      }
-      edited.set(t.id, t.percentComplete === 0 ? 'starts' : 'resumes');
-    }
-    after = computePlan({ ...data, tasks: [...rows.values()] }, today).snapshot;
-  }
-
-  const was = new Map(before.tasks.map((t) => [t.id, t]));
+  const { snapshot: before } = computePlan(data, today);
+  const move = moveUnfinishedWork(moveInput(data, today));
   const original = new Map(data.tasks.map((t) => [t.id, t]));
-  const moved: MovePreview['moved'] = after.tasks
-    .filter((t) => !t.summary)
-    .map((t) => ({ t, b: was.get(t.id)! }))
-    .filter(({ t, b }) => t.start !== b.start || t.finish !== b.finish)
-    .map(({ t, b }) => ({ taskId: t.id, name: t.name, startBefore: b.start, startAfter: t.start, finishBefore: b.finish, finishAfter: t.finish, how: edited.get(t.id) ?? 'follows' }));
+  const changed = new Map(move.edits.map((e) => [e.taskId, withFields(original.get(e.taskId)!, e.after)]));
+  const after = computePlan({ ...data, tasks: data.tasks.map((t) => changed.get(t.id) ?? t) }, today).snapshot;
+  const was = new Map(before.tasks.map((t) => [t.id, t]));
+  const name = (id: string) => original.get(id)!.name;
   return {
     today,
-    from,
-    plannedBeforeToday,
-    moved,
-    kept: [...kept].map(([taskId, constraint]) => ({ taskId, name: original.get(taskId)!.name, constraint })),
-    updates: [...edited.keys()].map((id) => ({ taskId: id, version: original.get(id)!.version, before: fieldsOf(original.get(id)!), after: fieldsOf(rows.get(id)!) })),
+    from: move.from,
+    plannedBeforeToday: move.plannedBeforeToday,
+    moved: move.moved.map((m) => ({ taskId: m.taskId, name: name(m.taskId), startBefore: m.startBefore, startAfter: m.startAfter, finishBefore: m.finishBefore, finishAfter: m.finishAfter, how: m.how })),
+    kept: move.kept.map((k) => ({ taskId: k.taskId, name: name(k.taskId), constraint: k.constraint })),
+    updates: move.edits.map((e) => ({ taskId: e.taskId, version: original.get(e.taskId)!.version, before: fieldsOf(original.get(e.taskId)!), after: fieldsOf(changed.get(e.taskId)!) })),
     keyDate:
       before.keyDate && after.keyDate
         ? { name: before.keyDate.name, deadline: before.keyDate.deadline, before: before.keyDate.planned, after: after.keyDate.planned }

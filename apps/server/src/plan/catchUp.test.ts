@@ -1,0 +1,70 @@
+import { moveUnfinishedWork } from '@almodeer/schedule';
+import { describe, expect, it } from 'vitest';
+import { planId, seedMoveInput, seedPlanData, SEED_TIME_ZONE, type SeedPlan } from '../../../../packages/schedule/src/test/seedPlan';
+import { planMoveUnfinished } from './catchUp';
+import type { PlanData } from './snapshot';
+
+/** The seed's plan as readPlan would return it to the project manager. */
+function planData(seed: SeedPlan): PlanData {
+  return {
+    projectId: 'project',
+    project: { starts_on: seed.startsOn, finishes_on: seed.finishesOn, working_weekdays: [0, 1, 2, 3, 4], holidays: [], time_zone: SEED_TIME_ZONE, version: 1, manages: true, role: 'manager' },
+    tasks: seed.tasks.map((t, i) => ({
+      id: t.id,
+      parent_id: t.parentId,
+      position: t.position,
+      name: t.name,
+      duration: t.duration,
+      mode: 'auto',
+      manual_start: null,
+      constraint_type: t.constraint.type,
+      constraint_date: t.constraint.date,
+      deadline: t.deadline,
+      deadline_source: t.deadlineSource,
+      alt_deadline: t.altDeadline,
+      alt_deadline_source: t.altDeadlineSource,
+      percent_complete: t.percentComplete,
+      status: t.status,
+      notes: null,
+      owed_to_party_id: t.owedToPartyId,
+      version: i + 1,
+      comments: 0,
+    })),
+    links: seed.links.map((l) => ({ id: l.id, predecessor_id: l.predecessorId, successor_id: l.successorId, type: l.type, lag: l.lag, lag_unit: 'd', version: 1 })),
+    assignments: [],
+    people: [],
+    parties: [],
+    baseline: null,
+    managerPersonId: null,
+    myUserId: 'user-layla',
+  };
+}
+
+describe('the preview of "Move unfinished work to after today" (UX-40)', () => {
+  it('gives the dates moveUnfinishedWork gives, on the seeded patient portal', async () => {
+    const seed = await seedPlanData();
+    const preview = planMoveUnfinished(planData(seed), seed.today);
+    const move = moveUnfinishedWork(seedMoveInput(seed));
+    expect(preview.moved.map(({ name: _name, ...m }) => m)).toEqual(move.moved);
+    expect(preview.kept).toEqual([]);
+    expect(preview.updates.map((u) => u.taskId)).toEqual(move.edits.map((e) => e.taskId));
+    expect(preview.plannedBeforeToday).toBe(move.plannedBeforeToday);
+    expect(preview.keyDate).toEqual({ name: 'Go-live', deadline: '2027-08-31', before: '2027-08-22', after: '2027-09-26' });
+    expect(preview.planEnd).toEqual({ before: '2027-09-26', after: '2027-10-31' });
+    const missed = new Map(preview.missed.map((m) => [m.taskId, m]));
+    expect(missed.get(planId('m3'))).toMatchObject({ finish: '2027-05-30', deadline: '2027-04-30', newly: true });
+    expect(missed.get(planId('m2'))).toMatchObject({ finish: '2027-04-04', newly: false });
+  });
+
+  it('writes each edit back in the stored fields', async () => {
+    const seed = await seedPlanData();
+    const preview = planMoveUnfinished(planData(seed), seed.today);
+    const sdd = preview.updates.find((u) => u.taskId === planId('sdd'))!;
+    // Written to the design document: 32 working days gone since it started on 25 January, and 6 of its 15 days left at 60% done.
+    expect(sdd.before).toEqual({ constraintType: 'ASAP', constraintDate: null, manualStart: null, duration: 15 });
+    expect(sdd.after).toEqual({ constraintType: 'ASAP', constraintDate: null, manualStart: null, duration: 38 });
+    // Only the two documents under way are edited; everything else follows them through its links.
+    expect(preview.updates.map((u) => u.taskId)).toEqual([planId('sdd'), planId('ux')]);
+    expect(preview.moved.filter((m) => m.how !== 'follows').map((m) => m.name)).toEqual(['Write the solution design document', 'UX design and clickable prototype']);
+  });
+});
