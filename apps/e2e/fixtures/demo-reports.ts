@@ -3,9 +3,10 @@
  * demo project (docs/reports-and-sponsor.md section 18.2). A person wrote them for the end-to-end
  * tests and the screenshot matrix; they are not model output and must never be presented as
  * Deputy's work. Runs they answer record the model as "hand-written-e2e-fixture", and the app labels
- * the words as a hand-written test answer.
+ * the words as test text written by hand.
  *
- * One answer for each report kind. The 11 March client progress report carries the words of section
+ * One answer for each report kind that holds a summary: the sponsor's one-page summary holds the
+ * sponsor home's blocks only (section 12.2), so Deputy is not asked for it. The 11 March client progress report carries the words of section
  * 18.2 in English and in Arabic, each citing the milestone lines; its Arabic answer holds one point
  * with a date its lines do not hold, which code drops ("Kept 3, dropped 1"). Answers find the lines
  * they cite by phrases in what the server sends (E1…), so they stay valid whatever numbers the
@@ -28,7 +29,6 @@ const KINDS: [string, RegExp][] = [
   ['weekly_status', /^(Weekly status|تقرير الحالة الأسبوعي)\./],
   ['monthly', /^(Monthly report|التقرير الشهري)\./],
   ['steering_pack', /^(Steering committee pack|ملف اللجنة التوجيهية)\./],
-  ['sponsor_summary', /^(Sponsor one-page summary|ملخّص الراعي في صفحة واحدة)\./],
   ['milestone_closure', /^(Milestone and closure report|تقرير المعلَم والإغلاق)\./],
 ];
 
@@ -86,7 +86,7 @@ export const DEMO_REPORTS = {
           slides: [],
         };
       default:
-        // The weekly status, the monthly report and the sponsor's one-page summary.
+        // The weekly status and the monthly report.
         return {
           summary: cited([designWords])[0] ?? cited([{ text: ar ? 'تُعرض أدناه حالة المشروع ومعالمه.' : 'The project’s status and milestones are set out below.', refs: [first] }])[0]!,
           points: cited([{ text: ar ? 'Integration complete هو المعلَم التالي، وموعده 30 أبريل 2027.' : 'Integration complete is the next milestone, due on 30 April 2027.', refs: [integration] }]),

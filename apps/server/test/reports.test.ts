@@ -221,13 +221,24 @@ describe('Deputy’s words (section 14)', { timeout: 60_000 }, () => {
 
   it('prepares every report with Deputy switched off, and the managers write the summary', async () => {
     l.refusing.add('draft_report');
-    const { id } = await create({ kind: 'sponsor_summary' });
+    const { id } = await create({ kind: 'monthly' });
     await l.built.worker.drain();
     const page = await get(id);
     expect(page.words.en).toBeNull();
     await l.api('layla').reports.editWords.mutate({ id, version: page.version, language: 'en', summary: 'The design is late; the rest is on plan.', points: [] });
     expect((await get(id)).words.en?.summary).toMatchObject({ origin: 'added', by: 'Layla Haddad' });
     l.refusing.delete('draft_report');
+  });
+
+  it('asks Deputy for no words on the sponsor’s one-page summary, which holds the sponsor home’s blocks only', async () => {
+    const created = await create({ kind: 'sponsor_summary' });
+    expect(created.drafting).toBe(false);
+    await l.built.worker.drain();
+    const page = await get(created.id);
+    expect(page.laid[0]!.blocks.map((b) => b.key)).not.toContain('summary');
+    expect(page.words.en).toBeNull();
+    expect(await l.api('layla').reports.draftWords.mutate({ id: created.id })).toEqual({ queued: false });
+    await expect(l.api('layla').reports.editWords.mutate({ id: created.id, version: page.version, language: 'en', summary: 'A summary.', points: [] })).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
   });
 });
 

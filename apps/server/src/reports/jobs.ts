@@ -24,8 +24,16 @@ import { createReport, readReport, writeWords } from './store';
 const DONE: JobOutcome = { outcome: 'done' };
 const asJob = (job: ClaimedJob) => ({ userId: job.requested_by, orgId: job.org_id });
 
-/** Queues Deputy's words for a draft as the manager asking, unless a run is already queued or running for it. */
+/** Whether a report holds the summary Deputy words. The sponsor's one-page summary holds the sponsor home's blocks only (section 12.2). */
+export const holdsSummary = (content: Pick<ReportContent, 'blocks'>) => content.blocks.some((b) => b.key === 'summary');
+
+/**
+ * Queues Deputy's words for a draft as the manager asking, unless the report holds no summary for
+ * them or a run is already queued or running for it.
+ */
 export async function queueDraftWords(tx: Tx, reportId: string): Promise<boolean> {
+  const report = await readReport(tx, reportId);
+  if (!report || !holdsSummary(report.content)) return false;
   const busy = (await tx.execute(sql`select 1 from job where kind = 'draft_report' and subject_id = ${reportId} and status in ('queued', 'running')`)).rows.length > 0;
   if (busy) return false;
   await tx.execute(sql`insert into job (id, org_id, kind, subject_id, requested_by, payload) values (app.uuidv7(), app.org_id(), 'draft_report', ${reportId}, app.user_id(), '{}'::jsonb)`);

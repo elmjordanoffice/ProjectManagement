@@ -22,7 +22,7 @@ import { recordEvent } from '../living/actions';
 import { loadDue, todayOf } from '../living/load';
 import { blocksOffered, composeReport, flaggedItems, flagOf } from '../reports/compose';
 import { CONTENT_BLOCKS, parseContent, type ContentBlockKey, type FigureValue, type ReportContent, type Word, type Words } from '../reports/content';
-import { draftingNow, queueDraftWords } from '../reports/jobs';
+import { draftingNow, holdsSummary, queueDraftWords } from '../reports/jobs';
 import { deputyLines, layoutReport, type LaidReport } from '../reports/layout';
 import { loadSources } from '../reports/sources';
 import { composeAgain, composedFigures, createReport, editFigure, includeOnPurpose, mustReadReport, recompose, requestOf, writeWords, type ReportRow } from '../reports/store';
@@ -437,7 +437,7 @@ export const reportsRouter = router({
     .mutation(({ ctx, input }) =>
       ctx.run(async (tx) => {
         const report = await draftOf(tx, input.id);
-        if (report.content.language !== 'both' && report.content.language !== input.language) throw bad('invalid');
+        if ((report.content.language !== 'both' && report.content.language !== input.language) || !holdsSummary(report.content)) throw bad('invalid');
         const me = (await tx.execute<{ name: string }>(sql`select name from app_user where id = app.user_id()`)).rows[0]!.name;
         const before: Words = report.content.words[input.language] ?? { summary: null, points: [], slides: [], kept: 0, dropped: 0, handWritten: false, linesKey: null };
         const keep = (old: Word | null | undefined, text: string): Word => (old && old.text === text ? old : old ? { text, refs: [], origin: 'edited', by: me } : { text, refs: [], origin: 'added', by: me });
