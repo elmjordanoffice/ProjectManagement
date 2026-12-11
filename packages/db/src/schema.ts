@@ -392,10 +392,24 @@ export const extractionRejection = pgTable('extraction_rejection', {
 });
 
 /**
- * The jobs this code runs. The database also admits step 3b's check_request and decision_options
- * (0021); each joins this list with its runner.
+ * The jobs the queue admits (migration 0027), each with its runner: step 3c's prepare_report (the
+ * worker's sweep queues it for a report rule's date), draft_report (Deputy words a report) and
+ * custom_report_query (Deputy turns a question into a custom report).
  */
-export type JobKind = 'parse_document' | 'read_documents' | 'draft_plan' | 'challenge_plan' | 'draft_kickoff' | 'draft_progress' | 'brief_topic' | 'draft_registers' | 'check_request' | 'decision_options';
+export type JobKind =
+  | 'parse_document'
+  | 'read_documents'
+  | 'draft_plan'
+  | 'challenge_plan'
+  | 'draft_kickoff'
+  | 'draft_progress'
+  | 'brief_topic'
+  | 'draft_registers'
+  | 'check_request'
+  | 'decision_options'
+  | 'prepare_report'
+  | 'draft_report'
+  | 'custom_report_query';
 
 export const job = pgTable('job', {
   id: uuid('id').primaryKey(),
@@ -827,12 +841,23 @@ export const outgoingApproval = pgTable('outgoing_approval', {
 });
 
 /**
- * The Deputy jobs this code logs, and what each is about: draft_registers is about the project. The
- * check assistant_action_3b also admits step 3b's check_request and decision_options (about a
- * decision); each joins this list with its job and the words that name it.
+ * The Deputy jobs this code logs, and what each is about (assistant_action_3c, migration 0027):
+ * draft_registers and custom_report_query are about the project, check_request and decision_options
+ * about a decision, and draft_report about the report's document. Each has its words in the Deputy log.
  */
-export type AssistantTask = 'read_documents' | 'draft_plan' | 'challenge_plan' | 'draft_kickoff' | 'draft_progress' | 'brief_topic' | 'check_request' | 'decision_options' | 'draft_registers';
-export type AssistantSubject = 'extraction_run' | 'plan_run' | 'kickoff_draft' | 'progress_draft' | 'meeting_brief' | 'decision' | 'project';
+export type AssistantTask =
+  | 'read_documents'
+  | 'draft_plan'
+  | 'challenge_plan'
+  | 'draft_kickoff'
+  | 'draft_progress'
+  | 'brief_topic'
+  | 'check_request'
+  | 'decision_options'
+  | 'draft_registers'
+  | 'draft_report'
+  | 'custom_report_query';
+export type AssistantSubject = 'extraction_run' | 'plan_run' | 'kickoff_draft' | 'progress_draft' | 'meeting_brief' | 'decision' | 'project' | 'outgoing';
 
 export const assistantAction = pgTable('assistant_action', {
   id: uuid('id').primaryKey(),
