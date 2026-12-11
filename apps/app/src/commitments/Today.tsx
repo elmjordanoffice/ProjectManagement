@@ -186,11 +186,11 @@ export function DecisionCards({ decisions, onPeople, primary }: { decisions: Ret
 
 /**
  * What sits under "Show more" for the manager and co-manager: their own commitments, the
- * commitments at risk, the contract dates coming up, the risks and issues, the project at a glance,
- * and what was prepared for them. On a tablet what was prepared and the people prompts sit side by
- * side (UX-53).
+ * commitments at risk, the contract dates coming up with what changed since they last looked beside
+ * them (`since`), the risks and issues, the project at a glance, and what was prepared for them. On a
+ * tablet what was prepared and the people prompts sit side by side (UX-53).
  */
-export function ManagerMore({ glance, prompts }: { glance?: ReactNode; prompts: PeoplePromptsState }) {
+export function ManagerMore({ glance, prompts, since }: { glance?: ReactNode; prompts: PeoplePromptsState; since?: ReactNode }) {
   const t = useTheme();
   const trpc = useTRPC();
   const { project } = useSession();
@@ -210,6 +210,7 @@ export function ManagerMore({ glance, prompts }: { glance?: ReactNode; prompts: 
       {data ? <YourCommitments data={data} /> : null}
       {data || commitmentsFailed ? <AtRisk data={data} /> : null}
       <ComingUp />
+      {since}
       <RisksCard />
       {glance}
       {t.layout === 'tablet' && people ? (
