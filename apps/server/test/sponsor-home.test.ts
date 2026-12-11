@@ -120,6 +120,31 @@ describe('what the sponsor’s home hands Omar', () => {
     expect(read.report).toEqual({ kind: 'none' });
   });
 
+  it('block 5 holds the two questions Layla asked Omar, earliest “decide by” first, and the preview holds the same', async () => {
+    // The pinned date has reached Wednesday 17 March 2027, so the approval due on Monday 15 March is late.
+    const omar = await api('omar').sponsor.home.query({ projectId: P });
+    expect(omar.asks.map((a) => ({ asks: a.asks, decideBy: a.decideBy, late: a.late, question: a.question, why: a.why, options: a.options.map((o) => o.id) }))).toEqual([
+      {
+        asks: 'approve',
+        decideBy: '2027-03-15',
+        late: true,
+        question: 'Add a second developer to the integration with the hospital information system for eight weeks.',
+        why: 'The integration now needs 40 working days, against 35 in the baseline.',
+        options: ['approve', 'decline'],
+      },
+      {
+        asks: 'escalate',
+        decideBy: '2027-03-24',
+        late: false,
+        question: 'Ask Qamar for the interface specification of the hospital information system.',
+        why: 'Section 5 of the solution design, the integration design, waits for it.',
+        options: ['take_on', 'back_to_project'],
+      },
+    ]);
+    expect(omar.managerName).toBe('Layla Haddad');
+    expect((await api('layla').sponsor.home.query({ projectId: P })).asks).toEqual(omar.asks);
+  });
+
   it('the managers read whose answer it is, so the sponsor’s answers are filtered, not empty; their preview hands them what Omar reads', async () => {
     const layla = await everything('layla');
     expect(layla.status.owedNames).toEqual([{ task: 'Integration complete', owners: ['Yousef Karim'] }]);
