@@ -188,7 +188,7 @@ export const SHARE_ROLES = ['team', 'sponsor', 'observer'] as const;
 export type ShareRole = (typeof SHARE_ROLES)[number];
 
 /** Why a role cannot be ticked (app.report_share_refusals). */
-export const SHARE_REFUSAL_REASONS = ['budget', 'internal_entries', 'decisions', 'payments', 'needs_from_sponsor'] as const;
+export const SHARE_REFUSAL_REASONS = ['budget', 'internal_entries', 'decisions', 'payments', 'changes', 'needs_from_sponsor'] as const;
 export type ShareRefusalReason = (typeof SHARE_REFUSAL_REASONS)[number];
 
 /** A role the database refuses to tick, and why. */

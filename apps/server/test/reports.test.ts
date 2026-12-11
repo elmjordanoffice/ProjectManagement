@@ -342,3 +342,84 @@ describe('what a client report says we owe (section 12.3)', { timeout: 60_000 },
     expect(owed.filter((x) => x.startsWith('Report progress to the steering committee'))).toEqual(['Report progress to the steering committee: due 31 March 2027 (B.3).']);
   });
 });
+
+describe('budget figures never reach the team or observers, even on purpose (sections 2 and 12.5)', { timeout: 120_000 }, () => {
+  const sponsorOnly = ['risks', 'issues', 'decisions', 'changes', 'needs_from_sponsor'] as const;
+  const statusWords = (page: Managed) => page.laid[0]!.blocks.find((b) => b.key === 'status')!.lines.map((x) => x.text);
+  const plain = 'The costs entered are more than the whole budget.';
+  const amounts = 'Costs entered, SAR 3,706,500.00, are more than the whole budget, SAR 3,600,000.00.';
+  const recipient = async (id: string, name: string) => (await l.api('layla').reportDelivery.sendOptions.query({ id })).recipients.find((r) => r.name === name)!.pick;
+  /** Every key that names an amount in a document's content as a reader's own session reads it. */
+  const amountKeys = async (who: string, id: string) => {
+    const c = await l.pools.app.connect();
+    try {
+      await c.query('begin');
+      await c.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [who, DEMO.org]);
+      const content = (await c.query('select content from app.shared_outgoing($1) where id = $2', [P, id])).rows[0]?.content;
+      await c.query('rollback');
+      return { read: content !== undefined, keys: JSON.stringify(content ?? {}).match(/"[A-Za-z]*Minor"|"unit":"minor"/g) ?? [] };
+    } finally {
+      c.release();
+    }
+  };
+
+  it('words a shared report’s status without amounts, refuses the team and observers a report whose status names them, and gives their sessions no amount', async () => {
+    // A weekly status for the sponsor, sent while the costs are within the budget, and shared with the team and observers.
+    const early = await create({ kind: 'weekly_status', audience: 'sponsor' });
+    let page = await get(early.id);
+    await l.api('layla').reports.setBlocks.mutate({ id: early.id, version: page.version, add: [], remove: [...sponsorOnly] });
+    page = await get(early.id);
+    let v = (await l.api('layla').reports.approve.mutate({ id: early.id, version: page.version, includeOnPurpose: true })).version;
+    expect((await l.api('layla').reportDelivery.sendOptions.query({ id: early.id })).refusals).toEqual([]);
+    await l.api('layla').reportDelivery.markSent.mutate({ id: early.id, version: v, sentOn: '2027-03-10', share: ['team', 'observer', 'sponsor'], recipients: [await recipient(early.id, 'Omar Saleh')] });
+
+    // A cost takes the costs entered past the whole budget: Off track at once.
+    const line = (await l.owner.query('select id from budget_line where project_id = $1 order by created_at, id limit 1', [P])).rows[0].id as string;
+    await l.api('layla').budget.addCost.mutate({ projectId: P, cost: { lineId: line, amountMinor: '330000000', incurredOn: '2027-03-09', description: 'Servers bought outright', reference: null } });
+    expect((await l.api('omar').status.read.query({ projectId: P })).status).toBe('off_track');
+
+    // Yousef's live view of it names no amount: they read no budget.
+    const live = await l.api('yousef').reports.live.query({ projectId: P, id: early.id, locale: 'en' });
+    expect(live.laid.blocks.find((b) => b.key === 'status')!.lines.map((x) => x.text)).toContain(plain);
+    expect(JSON.stringify(live)).not.toMatch(/SAR|ريال/);
+
+    // A weekly status for the sponsor now names the amounts, so the team and observer ticks are refused, on the sheet and by the database.
+    const sponsor = await create({ kind: 'weekly_status', audience: 'sponsor' });
+    page = await get(sponsor.id);
+    await l.api('layla').reports.setBlocks.mutate({ id: sponsor.id, version: page.version, add: [], remove: [...sponsorOnly] });
+    page = await get(sponsor.id);
+    expect(statusWords(page)).toContain(amounts);
+    v = (await l.api('layla').reports.approve.mutate({ id: sponsor.id, version: page.version, includeOnPurpose: true })).version;
+    expect((await l.api('layla').reportDelivery.sendOptions.query({ id: sponsor.id })).refusals).toEqual([
+      { role: 'team', reason: 'budget' },
+      { role: 'observer', reason: 'budget' },
+    ]);
+    for (const share of [['team'], ['observer']] as const) {
+      await expect(
+        l.api('layla').reportDelivery.markSent.mutate({ id: sponsor.id, version: v, sentOn: '2027-03-10', share: [...share], recipients: [await recipient(sponsor.id, 'Omar Saleh')] }),
+      ).rejects.toSatisfy((e) => message(e) === 'shareRefused');
+    }
+    await l.api('layla').reportDelivery.markSent.mutate({ id: sponsor.id, version: v, sentOn: '2027-03-10', share: ['sponsor'], recipients: [await recipient(sponsor.id, 'Omar Saleh')] });
+    expect(JSON.stringify(await l.api('omar').reports.get.query({ projectId: P, id: sponsor.id, locale: 'en' }))).toContain(amounts);
+    await expect(l.api('yousef').reports.get.query({ projectId: P, id: sponsor.id, locale: 'en' })).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
+
+    // A weekly status for the team keeps the cost reason without its amounts, and is shared with the team and observers.
+    const team = await create({ kind: 'weekly_status', audience: 'team' });
+    page = await get(team.id);
+    expect(statusWords(page)).toContain(plain);
+    expect(JSON.stringify(page.laid)).not.toMatch(/SAR/);
+    v = (await l.api('layla').reports.approve.mutate({ id: team.id, version: page.version, includeOnPurpose: true })).version;
+    expect((await l.api('layla').reportDelivery.sendOptions.query({ id: team.id })).refusals).toEqual([]);
+    await l.api('layla').reportDelivery.markSent.mutate({ id: team.id, version: v, sentOn: '2027-03-10', share: ['team', 'observer'], recipients: [await recipient(team.id, 'Yousef Karim')] });
+    for (const reader of [l.api('yousef'), observer]) {
+      const shared = await reader.reports.get.query({ projectId: P, id: team.id, locale: 'en' });
+      expect(JSON.stringify(shared)).toContain(plain);
+      expect(JSON.stringify(shared)).not.toMatch(/SAR/);
+    }
+    // No amount is in what the team's and observers' sessions read of any report shared with them.
+    for (const who of [DEMO.users.yousef.id, OBSERVER.id]) {
+      for (const id of [early.id, team.id]) expect(await amountKeys(who, id)).toEqual({ read: true, keys: [] });
+      expect(await amountKeys(who, sponsor.id)).toEqual({ read: false, keys: [] });
+    }
+  });
+});

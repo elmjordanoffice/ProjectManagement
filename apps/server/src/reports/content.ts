@@ -99,14 +99,20 @@ export interface ContentRow {
   internal?: boolean;
 }
 
-/** A status reason in the sponsor's words, as the status block keeps it: amounts as decimal strings. */
+/**
+ * A status reason as the status block keeps it, for its readers' words (docs/reports-and-sponsor.md
+ * section 9.2). The amounts of the two cost reasons are kept only in a report for the sponsor composed
+ * by a reader of the budget, as decimal strings; every other report keeps those reasons without them,
+ * as team members and observers read them. A payment overdue keeps its day only: its title and amount
+ * are in the managers' words alone, and no report is in those.
+ */
 export type StoredReasonWords =
   | { key: 'key_date_missed' | 'contract_date_missed'; items: { taskId: string; name: string; due: string; source: string | null; owedToParty: boolean }[] }
   | { key: 'duty_missed'; items: { label: string; due: string; clause: string | null }[] }
-  | { key: 'payment_overdue'; items: { label: string; due: string; amountMinor: string }[] }
-  | { key: 'spent_over_budget'; spentMinor: string; plannedMinor: string; currency: string; digits: number }
+  | { key: 'payment_overdue'; items: { due: string }[] }
+  | { key: 'spent_over_budget'; amounts: { spentMinor: string; plannedMinor: string; currency: string; digits: number } | null }
   | { key: 'likely_after_contract'; firstOn: string; likely: string | null; contract: string }
-  | { key: 'cost_forecast_over'; firstOn: string; forecastMinor: string | null; plannedMinor: string; currency: string; digits: number }
+  | { key: 'cost_forecast_over'; firstOn: string; amounts: { forecastMinor: string; plannedMinor: string; currency: string; digits: number } | null }
   | { key: 'owed_work_at_risk'; firstOn: string; count: number };
 
 /** The blocks that list records, one row each. */

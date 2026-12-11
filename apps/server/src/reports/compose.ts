@@ -174,8 +174,13 @@ class Figures {
   }
 }
 
-/** A reason as the status block keeps it, for the words of its readers. */
-function storedReason(r: StatusReason): StoredReasonWords {
+/**
+ * A reason as the status block keeps it, for the words of its readers. The cost reasons keep their
+ * amounts only when `amounts` says the report may hold them; a payment overdue keeps its day alone.
+ * Budget figures never reach team members or observers (section 2): a report holding any amount is
+ * never shared with them (`app.share_refusals`), and a report for anyone but the sponsor holds none here.
+ */
+function storedReason(r: StatusReason, amounts: boolean): StoredReasonWords {
   switch (r.key) {
     case 'key_date_missed':
     case 'contract_date_missed':
@@ -183,13 +188,17 @@ function storedReason(r: StatusReason): StoredReasonWords {
     case 'duty_missed':
       return { key: r.key, items: r.items.map((i) => ({ label: i.label, due: i.due, clause: i.clause })) };
     case 'payment_overdue':
-      return { key: r.key, items: r.items.map((i) => ({ label: i.label, due: i.due, amountMinor: String(i.amountMinor) })) };
+      return { key: r.key, items: r.items.map((i) => ({ due: i.due })) };
     case 'spent_over_budget':
-      return { key: r.key, spentMinor: String(r.spentMinor), plannedMinor: String(r.plannedMinor), currency: r.currency, digits: r.digits };
+      return { key: r.key, amounts: amounts ? { spentMinor: String(r.spentMinor), plannedMinor: String(r.plannedMinor), currency: r.currency, digits: r.digits } : null };
     case 'likely_after_contract':
       return { key: r.key, firstOn: r.firstOn, likely: r.likely, contract: r.contract };
     case 'cost_forecast_over':
-      return { key: r.key, firstOn: r.firstOn, forecastMinor: r.forecastMinor === null ? null : String(r.forecastMinor), plannedMinor: String(r.plannedMinor), currency: r.currency, digits: r.digits };
+      return {
+        key: r.key,
+        firstOn: r.firstOn,
+        amounts: amounts && r.forecastMinor !== null ? { forecastMinor: String(r.forecastMinor), plannedMinor: String(r.plannedMinor), currency: r.currency, digits: r.digits } : null,
+      };
     case 'owed_work_at_risk':
       return { key: r.key, firstOn: r.firstOn, count: r.count };
   }
@@ -249,9 +258,16 @@ function expectedRows(s: ReportSources, req: ComposeRequest, f: Figures): Conten
     });
 }
 
-function statusBlock(s: ReportSources, f: Figures): ContentBlock | null {
+/**
+ * The status block: the status, its day and the finish forecast as figures, and the reasons in the
+ * sponsor's words. The cost reasons name their amounts only in a report for the sponsor composed by
+ * someone who reads the budget (`app.budget_summary` gave them a row): the managers, or the sponsor's
+ * own live view.
+ */
+function statusBlock(s: ReportSources, req: ComposeRequest, f: Figures): ContentBlock | null {
   const st = s.status;
   if (!st) return null;
+  const amounts = req.audience === 'sponsor' && s.budget !== null;
   const fc = st.forecast;
   const statusSource: FigureSource = { measure: 'status', snapshotId: st.snapshotId };
   const forecastSource: FigureSource = { measure: 'forecast', taskId: fc.key?.taskId ?? null };
@@ -270,7 +286,7 @@ function statusBlock(s: ReportSources, f: Figures): ContentBlock | null {
     timeZone: s.project.timeZone,
     computedOn: s.today,
     money: { currency: s.project.currency, digits: s.project.digits },
-    reasons: st.reasons.map(storedReason),
+    reasons: st.reasons.map((r) => storedReason(r, amounts)),
     forecast: {
       case: fc.case,
       keyName: fc.key?.name ?? null,
@@ -565,7 +581,7 @@ export function composeReport(s: ReportSources, req: ComposeRequest): Compositio
         blocks.push({ key });
         break;
       case 'status': {
-        const b = statusBlock(s, f);
+        const b = statusBlock(s, req, f);
         if (b) blocks.push(b);
         break;
       }

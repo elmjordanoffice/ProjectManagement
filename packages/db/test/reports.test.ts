@@ -681,6 +681,59 @@ describe('sharing a report in the app when it is marked sent', () => {
     });
   });
 
+  it('counts any amount a report holds as budget figures, the status’s included, and refuses the team and observers change requests too', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const refusals = (report: string) => q('select role, reason from app.report_share_refusals($1)', [report]);
+      const status = (amounts: unknown) => ({ key: 'status', reasons: [{ key: 'spent_over_budget', amounts }], money: { currency: 'SAR', digits: 2 } });
+      const named = { spentMinor: '370650000', plannedMinor: '360000000', currency: 'SAR', digits: 2 };
+      // A sponsor's report whose status names the costs entered against the budget.
+      await draftReport(q, { id, kind: 'weekly_status', audience: 'sponsor', title: 'Weekly', blocks: ['heading', 'status'], figures: STATUS_FIGURES, by: U.layla.id });
+      const c = await q('select content from outgoing where id = $1', [id]).then((r) => r[0]!.content as Record<string, unknown>);
+      await q('update outgoing set content = $2, version = version + 1 where id = $1', [id, JSON.stringify({ ...c, blocks: [{ key: 'heading' }, status(named)] })]);
+      await q('select app.approve_outgoing($1, (select version from outgoing where id = $1))', [id]);
+      expect(await refusals(id)).toEqual([
+        { role: 'team', reason: 'budget' },
+        { role: 'observer', reason: 'budget' },
+      ]);
+      await expect(send(q, ['team'])).rejects.toThrow(/shareRefused/);
+      await expect(send(q, ['observer'])).rejects.toThrow(/shareRefused/);
+      // The same status without the amounts may be shared with them.
+      await q('select app.reopen_outgoing($1, (select version from outgoing where id = $1))', [id]);
+      await q('update outgoing set content = $2, version = version + 1 where id = $1', [id, JSON.stringify({ ...c, blocks: [{ key: 'heading' }, status(null)] })]);
+      await q('select app.approve_outgoing($1, (select version from outgoing where id = $1))', [id]);
+      expect(await refusals(id)).toEqual([]);
+      await q('select app.cancel_outgoing($1, (select version from outgoing where id = $1))', [id]);
+      // A payment's amount is an amount too, and change requests are the managers'.
+      const other = '01a2309f-0000-7000-8000-0000000000e8';
+      await draftReport(q, {
+        id: other,
+        kind: 'monthly',
+        audience: 'sponsor',
+        title: 'Monthly',
+        blocks: ['heading', 'payments', 'changes'],
+        figures: [{ key: 'payments.request_1.amount', label: 'Payment request 1: amount', unit: 'minor', measure: 'payment_request', computed: '96000000' }],
+        by: U.layla.id,
+      });
+      await q('select app.approve_outgoing($1, 1)', [other]);
+      expect(await refusals(other)).toEqual([
+        { role: 'team', reason: 'budget' },
+        { role: 'team', reason: 'changes' },
+        { role: 'team', reason: 'payments' },
+        { role: 'observer', reason: 'budget' },
+        { role: 'observer', reason: 'changes' },
+      ]);
+      // A team report never holds the amounts its status could name, even on purpose.
+      const team = '01a2309f-0000-7000-8000-0000000000e9';
+      await draftReport(q, { id: team, kind: 'weekly_status', audience: 'team', title: 'Weekly', blocks: ['heading'], by: U.layla.id });
+      const tc = await q('select content from outgoing where id = $1', [team]).then((r) => r[0]!.content as Record<string, unknown>);
+      await q('update outgoing set content = $2, version = version + 1 where id = $1', [team, JSON.stringify({ ...tc, blocks: [{ key: 'heading' }, status(named)], includedOnPurpose: ['status'] })]);
+      await expect(q('select app.approve_outgoing($1, (select version from outgoing where id = $1))', [team])).rejects.toThrow(/notForAudience/);
+      await q('update outgoing set content = $2, version = version + 1 where id = $1', [team, JSON.stringify({ ...tc, blocks: [{ key: 'heading' }, status(null)] })]);
+      await q('select app.approve_outgoing($1, (select version from outgoing where id = $1))', [team]);
+    });
+  });
+
   it('marking a scheduled report sent marks its rule’s date done; each date of a rule is prepared once', async () => {
     await app.as(U.layla.id, DEMO.org, async (raw) => {
       const q = guarded(raw);

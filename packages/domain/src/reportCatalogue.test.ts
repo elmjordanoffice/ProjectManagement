@@ -250,13 +250,23 @@ describe('the six ready-made reports', () => {
     expect([flagReason('client'), flagReason('team'), flagReason('sponsor')]).toEqual(['internal', 'not_whole_team', null]);
   });
 
-  it('refuses the team and observer ticks while the monthly report holds budget figures (section 1, item 3)', () => {
+  it('refuses the team and observer ticks while the monthly report holds budget figures or change requests (section 1, item 3)', () => {
     const blocks = offeredBlocks('monthly', 'sponsor').map((b) => b.block);
-    const holds = reportHolds(blocks, false);
-    expect(shareRefusals('team', holds)).toEqual(['budget', 'decisions', 'payments']);
-    expect(shareRefusals('observer', holds)).toEqual(['budget']);
+    const holds = reportHolds(blocks, { internalEntries: false, statusAmounts: false });
+    expect(shareRefusals('team', holds)).toEqual(['budget', 'decisions', 'payments', 'changes']);
+    expect(shareRefusals('observer', holds)).toEqual(['budget', 'changes']);
     expect(shareRefusals('sponsor', holds)).toEqual([]);
-    expect(shareRefusals('team', reportHolds(['heading', 'summary', 'milestones', 'work', 'coming_up'], false))).toEqual([]);
-    expect(shareRefusals('observer', reportHolds(['risks_issues', 'pm_needs'], true))).toEqual(['internal_entries', 'pm_needs']);
+    const plain = { internalEntries: false, statusAmounts: false };
+    expect(shareRefusals('team', reportHolds(['heading', 'summary', 'milestones', 'work', 'coming_up'], plain))).toEqual([]);
+    expect(shareRefusals('observer', reportHolds(['risks_issues', 'pm_needs'], { internalEntries: true, statusAmounts: false }))).toEqual(['internal_entries', 'pm_needs']);
+  });
+
+  it('counts any amount a report holds as budget figures: the amounts its status names, and a payment’s', () => {
+    const status = reportHolds(['heading', 'status_forecast', 'milestones'], { internalEntries: false, statusAmounts: true });
+    expect(shareRefusals('team', status)).toEqual(['budget']);
+    expect(shareRefusals('observer', status)).toEqual(['budget']);
+    expect(shareRefusals('team', reportHolds(['heading', 'status_forecast'], { internalEntries: false, statusAmounts: false }))).toEqual([]);
+    expect(shareRefusals('observer', reportHolds(['heading', 'payments'], { internalEntries: false, statusAmounts: false }))).toEqual(['budget']);
+    expect(shareRefusals('observer', reportHolds(['heading', 'change_requests'], { internalEntries: false, statusAmounts: false }))).toEqual(['changes']);
   });
 });

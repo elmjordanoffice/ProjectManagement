@@ -30,6 +30,7 @@ import {
   type Locale,
   type ProjectStatusWord,
   type ReasonForWords,
+  type StatusReader,
 } from '@almodeer/i18n';
 import type { ReportChart } from '../exports/reportCharts';
 import { flagOf, blockRule } from './compose';
@@ -141,21 +142,31 @@ export function reportTitle(locale: Locale, kind: ReportContent['reportKind'], d
   return interpolate(t.dated, { kind: name, date: day(locale, date) });
 }
 
-/** A stored reason as its words read it. */
-function reasonForWords(r: StoredReasonWords): ReasonForWords {
+/**
+ * A stored reason as its words read it, and whose words: the sponsor's, naming the cost reasons'
+ * amounts, only in a report for the sponsor that keeps them; everyone else's otherwise, which name
+ * none. A report is never in the managers' words, so a payment's title and amount are never stored;
+ * a part the words never read is filled here only so the shared words can be called with one shape.
+ */
+function reasonForWords(r: StoredReasonWords, audience: ReportContent['audience'], money: { currency: string; digits: number }): { reason: ReasonForWords; reader: StatusReader } {
+  const reader: StatusReader = audience === 'sponsor' ? 'sponsor' : 'other';
   switch (r.key) {
     case 'payment_overdue':
-      return { key: r.key, items: r.items.map((i) => ({ ...i, amountMinor: BigInt(i.amountMinor) })) };
+      return { reason: { key: r.key, items: r.items.map((i) => ({ label: '', due: i.due, amountMinor: 0n })) }, reader };
     case 'spent_over_budget':
-      return { ...r, spentMinor: BigInt(r.spentMinor), plannedMinor: BigInt(r.plannedMinor) };
+      return r.amounts
+        ? { reason: { key: r.key, ...r.amounts, spentMinor: BigInt(r.amounts.spentMinor), plannedMinor: BigInt(r.amounts.plannedMinor) }, reader }
+        : { reason: { key: r.key, spentMinor: 0n, plannedMinor: 0n, ...money }, reader: 'other' };
     case 'likely_after_contract':
-      return { ...r, back: null };
+      return { reason: { ...r, back: null }, reader };
     case 'cost_forecast_over':
-      return { ...r, forecastMinor: r.forecastMinor === null ? null : BigInt(r.forecastMinor), plannedMinor: BigInt(r.plannedMinor), back: null };
+      return r.amounts
+        ? { reason: { key: r.key, firstOn: r.firstOn, ...r.amounts, forecastMinor: BigInt(r.amounts.forecastMinor), plannedMinor: BigInt(r.amounts.plannedMinor), back: null }, reader }
+        : { reason: { key: r.key, firstOn: r.firstOn, forecastMinor: null, plannedMinor: 0n, ...money, back: null }, reader: 'other' };
     case 'owed_work_at_risk':
-      return { ...r, back: null };
+      return { reason: { ...r, back: null }, reader };
     default:
-      return r;
+      return { reason: r, reader };
   }
 }
 
@@ -376,12 +387,12 @@ function statusLines(
   const status = shown.raw(block.figures.word) as ProjectStatusWord | null;
   const since = shown.date(block.figures.since);
   const forecast = forecastOf(block, shown);
-  const reader = content.audience === 'sponsor' ? 'sponsor' : 'other';
   const lines: LaidLine[] = [];
   const statusSource: FigureSource = { measure: 'status', snapshotId: block.snapshotId };
   if (status && since) lines.push({ text: interpolate(l.statusLine, { status: projectStatusWord(locale, status), since: day(locale, since) }), recordId: null, source: statusSource, flagged: false });
   for (const r of block.reasons) {
-    for (const text of reasonLines(locale, reasonForWords(r), reader, { money: block.money })) lines.push({ text, recordId: null, source: statusSource, flagged: false });
+    const { reason, reader } = reasonForWords(r, content.audience, block.money);
+    for (const text of reasonLines(locale, reason, reader, { money: block.money })) lines.push({ text, recordId: null, source: statusSource, flagged: false });
   }
   lines.push({ text: forecastSentence(locale, forecast, 'other'), recordId: null, source: { measure: 'forecast', taskId: null }, flagged: false });
   const note = block.note ? interpolate(l.noteLine, { name: own(locale, block.note.by), date: day(locale, block.note.on), body: own(locale, block.note.body) }) : null;

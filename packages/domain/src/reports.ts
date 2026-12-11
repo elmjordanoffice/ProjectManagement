@@ -204,30 +204,44 @@ export function allowedFigures(kind: ReportKind, audience: ReportAudience, inclu
 
 /** What a report holds, for the sharing ticks of "Mark as sent". */
 export interface ReportHolds {
+  /** Budget figures: any amount of money it holds, the budget's, a payment's, or one its status names. */
   budget: boolean;
   /** Register entries not marked safe to share outside. */
   internalEntries: boolean;
   decisions: boolean;
   payments: boolean;
+  /** Change requests, which are the managers' (docs/architecture.md section 4.1). */
+  changes: boolean;
   /** What the project manager needs from the sponsor. */
   pmNeeds: boolean;
 }
 
-export type ShareRefusal = 'budget' | 'internal_entries' | 'decisions' | 'payments' | 'pm_needs';
+export type ShareRefusal = 'budget' | 'internal_entries' | 'decisions' | 'payments' | 'changes' | 'pm_needs';
 
-/** What a report holds, from its blocks and whether any register entry in it is internal. */
-export function reportHolds(blocks: readonly ReportBlock[], internalEntries: boolean): ReportHolds {
+/**
+ * What a report holds, from its blocks, whether any register entry in it is internal, and whether its
+ * status names an amount (the cost reasons in a report for the sponsor). The budget and payments
+ * blocks hold amounts of their own.
+ */
+export function reportHolds(blocks: readonly ReportBlock[], held: { internalEntries: boolean; statusAmounts: boolean }): ReportHolds {
   const has = (b: ReportBlock) => blocks.includes(b);
-  return { budget: has('budget'), internalEntries, decisions: has('decisions'), payments: has('payments'), pmNeeds: has('pm_needs') };
+  return {
+    budget: has('budget') || has('payments') || held.statusAmounts,
+    internalEntries: held.internalEntries,
+    decisions: has('decisions'),
+    payments: has('payments'),
+    changes: has('change_requests'),
+    pmNeeds: has('pm_needs'),
+  };
 }
 
 /**
  * Why a role cannot be ticked to read a sent report in the app (section 12.5), the first reason
- * first; empty when it can. The team is refused while the report holds budget figures, register
- * entries not marked safe to share outside, decisions, payments, or what the project manager needs
- * from the sponsor; observers while it holds budget figures, such entries, or what the project
- * manager needs. The sponsor reads everything a report can hold. `app.mark_outgoing_sent` refuses
- * the same ticks.
+ * first; empty when it can. The team is refused while the report holds budget figures (any amount),
+ * register entries not marked safe to share outside, decisions, payments, change requests, or what
+ * the project manager needs from the sponsor; observers while it holds budget figures, such entries,
+ * change requests, or what the project manager needs. The sponsor reads everything a report can hold.
+ * `app.mark_outgoing_sent` refuses the same ticks.
  */
 export function shareRefusals(role: 'team' | 'observer' | 'sponsor', holds: ReportHolds): ShareRefusal[] {
   if (role === 'sponsor') return [];
@@ -236,6 +250,7 @@ export function shareRefusals(role: 'team' | 'observer' | 'sponsor', holds: Repo
   if (holds.internalEntries) out.push('internal_entries');
   if (role === 'team' && holds.decisions) out.push('decisions');
   if (role === 'team' && holds.payments) out.push('payments');
+  if (holds.changes) out.push('changes');
   if (holds.pmNeeds) out.push('pm_needs');
   return out;
 }

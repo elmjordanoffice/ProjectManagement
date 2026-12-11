@@ -275,6 +275,7 @@ export const reportingEn = {
       internal_entries: 'Holds register entries not marked safe to share outside, which the whole team does not read.',
       decisions: 'Holds decisions, which the whole team does not read.',
       payments: 'Holds payments, which the team does not see.',
+      changes: 'Holds change requests, which the team does not see.',
       pm_needs: 'Holds what the project manager needs from the sponsor, which is for the sponsor.',
     },
     observer: {
@@ -282,6 +283,7 @@ export const reportingEn = {
       internal_entries: 'Holds register entries not marked safe to share outside, which observers do not read.',
       decisions: 'Holds decisions, which observers do not read.',
       payments: 'Holds payments, which observers do not see.',
+      changes: 'Holds change requests, which observers do not see.',
       pm_needs: 'Holds what the project manager needs from the sponsor, which is for the sponsor.',
     },
   },
