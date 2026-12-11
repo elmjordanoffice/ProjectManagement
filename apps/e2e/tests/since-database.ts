@@ -1,10 +1,10 @@
 /**
- * The steps of journey C12 whose screens other tracks of step 3c build: the project manager's note
- * beside the status, a question asked of the sponsor and a weekly status shared with them, and the
- * status recorded as the rule records it on the first read. Each is written here as the person who
- * does it, through the database functions those screens call, as the database's own fixtures write
- * them (packages/db/test/reports-fixture.ts); integration switches each to its screen or route. They
- * also move a person's last look, to start their list afresh or as if they last looked earlier.
+ * The steps of journey C12 that no screen or route of this step makes: a question asked of the
+ * sponsor, which only the database's own rule records in this step, and a weekly status shared
+ * with them, which the reports' screens make. Each is written here as the person who does it,
+ * through the database functions, as the database's own fixtures write them
+ * (packages/db/test/reports-fixture.ts). They also move a person's last look, to start their list
+ * afresh or as if they last looked earlier.
  *
  * Run as the table owner of the end-to-end database, the one the global setup seeds; `pg` is the
  * database package's own.
@@ -57,34 +57,6 @@ export function lastLookedAgo(email: string, interval: string, space: 'today' | 
        on conflict (user_id, project_id, space) do update set seen_at = now() - $5::interval, opened = '{}'`,
       [DEMO.org, DEMO.project, email, space, interval],
     );
-  });
-}
-
-/**
- * The status as the rule records it on the seed's first read (docs/reports-and-sponsor.md sections
- * 9.8 and 18.1), when none is recorded yet: At risk since 8 March 2027, with the likely finish and the
- * cost forecast building up. Recorded through app.record_status, on the evidence as it stands.
- */
-export function recordFirstStatus(): Promise<void> {
-  return run('layla@sarab.example', async (q) => {
-    const [{ n }] = (await q('select count(*)::int as n from status_snapshot where project_id = $1', [DEMO.project])).rows as [{ n: number }];
-    if (n > 0) return;
-    const [{ fingerprint }] = (await q('select fingerprint from app.status_evidence($1, $2)', [DEMO.project, TODAY])).rows as [{ fingerprint: string }];
-    const reasons = [
-      { key: 'contract_date_missed', count: 1, counting: true, from: '2027-03-08', ids: [(await q("select id from plan_task where project_id = $1 and name = 'Solution design accepted'", [DEMO.project])).rows[0]!.id] },
-      { key: 'likely_after_contract', count: 1, counting: false, from: TODAY },
-      { key: 'cost_forecast_over', count: 1, counting: false, from: TODAY },
-    ];
-    await q("select * from app.record_status($1, $2, $3, 'at_risk', '2027-03-08', '2027-12-08', '2027-09-26', '2027-12-08', $4, 1)", [DEMO.project, TODAY, fingerprint, JSON.stringify(reasons)]);
-  });
-}
-
-/** Layla Haddad's note beside the status, written under the status as it stands. */
-export function writeNote(body: string): Promise<void> {
-  return run('layla@sarab.example', async (q) => {
-    await q('insert into status_note (id, org_id, project_id, snapshot_id, body, written_by) values (app.uuidv7(), $1, $2, (select snapshot_id from app.project_status($2)), $3, app.user_id())', [
-      DEMO.org, DEMO.project, body,
-    ]);
   });
 }
 

@@ -1,17 +1,15 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { ar, en, sinceLineText, type Locale } from '@almodeer/i18n';
-import { DEMO, USERS, expectAccessible, planTasks, presetLook, signInAs, trpc } from './helpers';
-import { askTheSponsor, forgetLastLook, lastLookedAgo, recordFirstStatus, shareWeeklyStatus, writeNote } from './since-database';
+import { ar, en, sinceLineText, sincePreviewText, type Locale } from '@almodeer/i18n';
+import { DEMO, USERS, expectAccessible, planTasks, presetLook, setLanguage, signInAs, trpc } from './helpers';
+import { askTheSponsor, forgetLastLook, lastLookedAgo, shareWeeklyStatus } from './since-database';
 
 /**
  * Journey C12, "Since you last looked" (docs/reports-and-sponsor.md sections 13 and 18.3).
  *
- * The sponsor's list is block 6 of their home, which another track of step 3c builds; until it is
- * mounted there, Omar Saleh's part of the journey reads the list through the route the block will
- * call, `since.list` for the space `sponsor_home`. The weekly status shared with Omar, the question
- * asked of them and Layla Haddad's note are written as Layla through the database functions the
- * reports screens, the questions to the sponsor and the note box will call (since-database.ts).
- * Integration moves Omar's steps onto their home and those three onto their screens.
+ * Omar Saleh's part runs on their home, where the list is block 6, and on the managers' preview of
+ * it. Layla Haddad writes the note through the note's own route. No screen asks the sponsor a new
+ * question in this step, so the question is asked through the database, as the project manager
+ * (since-database.ts), and so is the weekly status shared with Omar.
  *
  * Yousef Karim's part runs on Today in the browser, in both languages and appearances, with the
  * accessibility checks; so does a manager's full list, cleared with "Mark all as seen".
@@ -32,7 +30,13 @@ async function signedIn(request: APIRequestContext, email: string): Promise<APIR
   return request;
 }
 
-const omarsList = (request: APIRequestContext) => trpc<View>(request, 'since.list', { projectId: DEMO.project, space: 'sponsor_home' }, 'query');
+/** Block 6 of the sponsor's home, "Since you last looked", once the home has drawn. */
+async function sinceOnHome(page: Page) {
+  await expect(page.getByTestId('sponsor-home')).toBeVisible();
+  const block = page.getByTestId('since-sponsor_home');
+  await expect(block.getByRole('heading', { name: en.since.title })).toBeVisible();
+  return block;
+}
 
 /** Today's "Since you last looked", under "Show more", as the reader sees it. */
 async function sinceOnToday(page: Page, locale: Locale) {
@@ -52,36 +56,59 @@ async function sinceOnToday(page: Page, locale: Locale) {
 }
 
 test.describe('C12, since you last looked', () => {
-  test('Omar’s list starts empty, then holds the weekly status, the question and the note until each is opened or marked seen', async ({ request, playwright }) => {
-    // The status the note is written beside, as the rule records it on the seed's first read.
-    await recordFirstStatus();
+  test('Omar’s list on their home starts empty, then holds the weekly status, the question and the note until each is opened or marked seen', async ({ page, playwright }) => {
+    const m = MESSAGES.en;
+    await presetLook(page, 'en', 'light');
     await forgetLastLook(USERS.omar.email, 'sponsor_home');
-    const omar = await signedIn(request, USERS.omar.email);
-    const first = await omarsList(omar);
-    expect([first.firstVisit, first.lines]).toEqual([true, []]);
+    await signInAs(page, USERS.omar.email, null);
+    await setLanguage(page.request, 'en');
+    await page.goto('/sponsor');
+    let block = await sinceOnHome(page);
+    await expect(block.getByTestId('since-empty')).toHaveText(m.since.firstVisit);
 
-    // Layla shares a weekly status with Omar, asks them a new question and writes a note.
+    // Layla shares a weekly status with Omar, asks them a new question and writes a note beside the status.
     await shareWeeklyStatus(WEEKLY);
     await askTheSponsor(QUESTION, ['Load it now and check it again later', 'Wait for the specification']);
-    await writeNote(NOTE);
+    const layla = await signedIn(await playwright.request.newContext({ baseURL: test.info().project.use.baseURL }), USERS.layla.email);
+    await trpc(layla, 'status.writeNote', { projectId: DEMO.project, body: NOTE }, 'mutation');
+    await layla.dispose();
 
-    const next = await omarsList(omar);
-    expect(next.firstVisit).toBe(false);
-    expect(next.lines.map((l) => l.kind).sort()).toEqual(['note', 'question', 'shared']);
-    expect(new Set(next.lines.map((l) => l.who))).toEqual(new Set([USERS.layla.name]));
+    const list = (b: typeof block) => b.getByRole('list', { name: m.since.title });
+    const shared = (b: typeof block) => list(b).getByRole('button', { name: sinceLineText('en', { kind: 'shared', title: WEEKLY }) });
+    const asked = (b: typeof block) => list(b).getByRole('button', { name: sinceLineText('en', { kind: 'question', asks: 'decide', question: QUESTION }) });
+    const noted = (b: typeof block) => list(b).getByRole('button', { name: sinceLineText('en', { kind: 'note', body: NOTE }) });
+    await page.reload();
+    block = await sinceOnHome(page);
+    for (const line of [shared, asked, noted]) {
+      await expect(line(block)).toBeVisible();
+      // Beneath each, who made the change: Layla.
+      await expect(line(block)).toContainText(USERS.layla.name);
+    }
+    await expect(list(block).getByRole('listitem')).toHaveCount(3);
+    await expectAccessible(page);
 
-    // Leaving and coming back still lists all three: a visit alone clears nothing.
-    const again = await omarsList(omar);
-    expect(again.lines.map((l) => l.id)).toEqual(next.lines.map((l) => l.id));
+    // Leaving the home and coming back still lists all three: a visit alone clears nothing.
+    await page.goto('/plan');
+    await expect(page.getByRole('heading', { level: 1, name: m.nav.spaces.plan })).toBeVisible();
+    await page.goto('/sponsor');
+    block = await sinceOnHome(page);
+    await expect(list(block).getByRole('listitem')).toHaveCount(3);
 
-    // Opening one clears it; "Mark all as seen" clears the rest.
-    const opened = next.lines.find((l) => l.kind === 'question')!;
-    await trpc(omar, 'since.open', { projectId: DEMO.project, space: 'sponsor_home', lineId: opened.id, newest: next.newest }, 'mutation');
-    const left = await omarsList(omar);
-    expect(left.lines.map((l) => l.kind).sort()).toEqual(['note', 'shared']);
-    await trpc(omar, 'since.markAll', { projectId: DEMO.project, space: 'sponsor_home', newest: left.newest }, 'mutation');
-    const none = await omarsList(omar);
-    expect([none.firstVisit, none.lines]).toEqual([false, []]);
+    // The question opens where Omar answers it, block 5, and its line clears.
+    await asked(block).click();
+    const needs = page.getByTestId('sponsor-needs');
+    await expect(needs).toBeInViewport();
+    await expect(needs.getByTestId('sponsor-ask').filter({ hasText: QUESTION })).toBeVisible();
+    await expect(asked(block)).toBeHidden();
+    await expect(list(block).getByRole('listitem')).toHaveCount(2);
+
+    // "Mark all as seen" clears the rest, and it stays cleared.
+    await block.getByRole('button', { name: m.since.markAll }).click();
+    await expect(block.getByTestId('since-empty')).toHaveText(m.since.nothingNew);
+    await page.reload();
+    block = await sinceOnHome(page);
+    await expect(block.getByTestId('since-empty')).toHaveText(m.since.nothingNew);
+    await expectAccessible(page);
 
     // Hana Aziz, the co-manager, reads the same note in their own list, written by Layla.
     const hana = await signedIn(await playwright.request.newContext({ baseURL: test.info().project.use.baseURL }), USERS.hana.email);
@@ -89,6 +116,22 @@ test.describe('C12, since you last looked', () => {
     const hanas = await trpc<View>(hana, 'since.list', { projectId: DEMO.project, space: 'today' }, 'query');
     expect(hanas.lines.some((l) => l.kind === 'note')).toBe(true);
     await hana.dispose();
+  });
+
+  test('the managers’ preview of the sponsor’s home ends with the manager’s own list, and says so', async ({ page }) => {
+    const m = MESSAGES.en;
+    await presetLook(page, 'en', 'light');
+    await lastLookedAgo(USERS.layla.email, '1 hour', 'sponsor_home');
+    await signInAs(page, USERS.layla.email, null);
+    await setLanguage(page.request, 'en');
+    await page.goto('/report/sponsor');
+    await expect(page.getByTestId('sponsor-preview-banner')).toBeVisible();
+    const block = page.getByTestId('since-sponsor_home');
+    await expect(block.getByRole('heading', { name: m.since.title })).toBeVisible();
+    await expect(block.getByText(sincePreviewText('en', USERS.omar.name))).toBeVisible();
+    // The list is Layla's own: the question waiting for Omar is not on it.
+    await expect(block.getByRole('button', { name: sinceLineText('en', { kind: 'question', asks: 'decide', question: QUESTION }) })).toHaveCount(0);
+    await expectAccessible(page);
   });
 
   for (const locale of ['en', 'ar'] as const) {
