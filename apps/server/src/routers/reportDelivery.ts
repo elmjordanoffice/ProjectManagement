@@ -113,6 +113,7 @@ export const reportDeliveryRouter = router({
       ).rows;
       return {
         canManage: (await tx.execute<{ ok: boolean }>(sql`select app.is_project_manager(${row.project_id}) as ok`)).rows[0]?.ok ?? false,
+        status: row.status,
         approved: reportApproved(row),
         links: links.map((l) => ({
           id: l.id,
