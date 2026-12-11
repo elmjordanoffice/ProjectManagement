@@ -14,6 +14,8 @@ import { Button, DateField, Sheet, Text } from '../ui';
 import { Chips } from './Chips';
 import { dimensionName, dimensionsFor, filtersFor, MEASURE_AREAS, measureName, needsPeriod, periodText, valueLabel, type Catalogue } from './words';
 
+const upperFirst = (locale: string, text: string) => (locale === 'en' ? text.charAt(0).toUpperCase() + text.slice(1) : text);
+
 const RELATIVE = ['this:week', 'this:month', 'this:quarter', 'this:year', 'last:week', 'last:month', 'last:quarter', 'last:year'] as const;
 type PeriodChoice = (typeof RELATIVE)[number] | 'named' | 'range';
 
@@ -128,7 +130,7 @@ export function QueryForm({
           <Chips
             label={f.groupBy}
             hint={f.groupHint}
-            chips={offeredDimensions.map((d) => ({ value: d, label: dimensionName(w, d), disabled: dimensions.length >= QUERY_LIMITS.dimensions }))}
+            chips={offeredDimensions.map((d) => ({ value: d, label: upperFirst(t.locale, dimensionName(w, d)), disabled: dimensions.length >= QUERY_LIMITS.dimensions }))}
             chosen={dimensions}
             onToggle={(d) => setDimensions((was) => toggleIn(was, d))}
           />
@@ -175,7 +177,7 @@ export function QueryForm({
             {offeredFilters.map((x) => (
               <Chips
                 key={x.name}
-                label={dimensionName(w, x.name)}
+                label={upperFirst(t.locale, dimensionName(w, x.name))}
                 chips={x.values.map((v) => ({ value: v, label: valueLabel(w, x.name, v, names) }))}
                 chosen={filters[x.name] ?? []}
                 onToggle={(v) => setFilters((was) => ({ ...was, [x.name]: toggleIn(was[x.name] ?? [], v) }))}

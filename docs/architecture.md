@@ -349,7 +349,7 @@ The design is `docs/reports-and-sponsor.md`.
 
 ### 3.9.1 What step 3c's database built differently, and why
 
-Built in `packages/db/migrations/0026_status_and_sponsor.sql` and `0027_reports.sql`. Where the build differs from the plan above as it was first written, the text above now says what was built; this list says why.
+Built in `packages/db/migrations/0026_status_and_sponsor.sql`, `0027_reports.sql` and `0028_report_questions.sql`. Where the build differs from the plan above as it was first written, the text above now says what was built; this list says why.
 
 - **A report's languages, period, rule and date live on its document only.** The plan gave `report` its own languages and period beside `outgoing`'s, with a rule that the two stay equal. Kept once, on `outgoing`, they cannot differ, and minutes (step 3e) read the same columns.
 - **A communication item's rule is read through the rule.** The plan gave both `due_rule` and `communication_item` a link to the other. One link (`due_rule.communication_item_id`, one live rule per item) cannot disagree with itself.
@@ -360,6 +360,7 @@ Built in `packages/db/migrations/0026_status_and_sponsor.sql` and `0027_reports.
 - **A guest's commitment lines carry no name.** Section 13 of the design gives a client or vendor representative the date changes of their side's commitments, which no history view shows them; with no history to follow, the line says what changed and not who.
 - **Budget changes in "Since you last looked" are counts.** The audit trail holds no amounts (section 4), so the line says that costs or budget lines changed and when; the amounts come from `app.budget_summary`, which the same readers already have.
 - **The worker's sweep answers no one else.** `app.report_rules_to_sweep()` crosses organisations, as `app.claim_job` does, so it returns rows only to a connection acting for no one, which only the worker opens.
+- **A question in words waits in its own table until Deputy answers it.** `custom_report_query` runs as a job, and a job's payload holds ids, times and versions only (section 3.8), while a question can be asked without being saved. So `report_question` (`0028_report_questions.sql`) keeps the words as typed: read and removed only by the manager who asked, and removed by the job in the transaction that records Deputy's answer, or when it gives up. The job's payload holds the project's id; What Deputy did keeps the checked answer as catalogue names, ids and refusal kinds, never the question.
 - **Readiness's `reportsOnTime` (`docs/reports-and-sponsor.md` section 17) is not computed in the database.** It needs each report rule's dates, which `packages/domain/src/dueDates.ts` works out on the server, so `app.readiness_evidence` is unchanged by these two migrations.
 
 ### 3.10 Meetings (step 3d)
@@ -446,7 +447,7 @@ Each step adds one migration, named for its step. Its number is fixed when it is
 |---|---|---|
 | 3a | `0013_living_contract.sql`, on the step 3a branch (its number can change when the branches merge) | Section 3.7 |
 | 3b | `…_3b_registers.sql` | Section 3.8: the register tables, `register_proposal`, the search functions, `job.payload`, `plan_version.composed`, the check-in read policy that leaves out the sponsor except for their own check-ins, and the carry-over of the four plans (section 3.8.1) |
-| 3c | `0026_status_and_sponsor.sql` and `0027_reports.sql` | Section 3.9. The first holds the status, the budget summary, the questions to the sponsor and "Since you last looked" (`app.changes_since`, `last_seen`); the second the reports, with `outgoing.recipients`, `outgoing.language` widened to `both`, the organisation's logo columns, templates, live links, saved reports, comments and `app.report_rules_to_sweep()`. Two files, because the second is long and each reads as one part of the design |
+| 3c | `0026_status_and_sponsor.sql` and `0027_reports.sql` | Section 3.9. The first holds the status, the budget summary, the questions to the sponsor and "Since you last looked" (`app.changes_since`, `last_seen`); the second the reports, with `outgoing.recipients`, `outgoing.language` widened to `both`, the organisation's logo columns, templates, live links, saved reports, comments and `app.report_rules_to_sweep()`. Two files, because the second is long and each reads as one part of the design. `0028_report_questions.sql` adds `report_question`, where a question in words waits for Deputy (section 3.9.1) |
 | 3d | `…_3d_meetings.sql` | Section 3.10, with `app.invitee_availability` |
 | 3e | `…_3e_minutes.sql` | Section 3.11, with the step 3e columns of `meeting_proposal`, `meeting`, `meeting_attendee`, `decision`, `organisation` and `outgoing`, and the minutes' sharing rules in `app.mark_outgoing_sent`, `app.shared_outgoing` and `app.approve_outgoing` |
 

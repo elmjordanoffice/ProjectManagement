@@ -179,6 +179,8 @@ export function barsOf(w: Words, run: RunResult): Bar[] | null {
 
 export interface DocumentLine {
   id: string;
+  /** A report, listed first and opened in Report → Reports. */
+  report: boolean;
   title: string;
   line: string;
   to: string;
@@ -197,8 +199,10 @@ export function documentGroups(w: Words, run: RunResult): { reports: DocumentLin
     if (!doc) continue;
     const kind = valueLabel(w, 'document_kind', doc.kind, run.names);
     const party = doc.partyId ? (run.names[doc.partyId] ?? '') : (run.names.ours ?? '');
+    const report = (REPORT_KINDS as readonly string[]).includes(doc.kind);
     const line: DocumentLine = {
       id: item.id,
+      report,
       title: item.label,
       line: interpolate(doc.byLink ? d.opened : d.sent, { kind, date: longDate(w, doc.on) }),
       to:
@@ -208,7 +212,7 @@ export function documentGroups(w: Words, run: RunResult): { reports: DocumentLin
       by: doc.sentBy ? interpolate(d.by, { name: own(w, doc.sentBy) }) : null,
       byLink: doc.byLink,
     };
-    ((REPORT_KINDS as readonly string[]).includes(doc.kind) ? groups.reports : groups.other).push(line);
+    (report ? groups.reports : groups.other).push(line);
   }
   return groups;
 }

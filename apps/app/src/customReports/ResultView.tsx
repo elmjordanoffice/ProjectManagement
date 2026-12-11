@@ -9,7 +9,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
-import type { Measure, ReportItem, ReportQueryDraft } from '@almodeer/domain';
+import { REPORT_KINDS, type Measure, type ReportItem, type ReportQueryDraft } from '@almodeer/domain';
 import { customReportWords, interpolate, refusalLines, type RefusalForWords } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { VisualCard } from '../overview/TodayVisuals';
@@ -158,7 +158,7 @@ function Documents({ groups }: { groups: { reports: DocumentLine[]; other: Docum
             subtitleLines={4}
             trailing={l.byLink ? <Tag label={d.byLink} /> : undefined}
             description={l.byLink ? d.byLink : undefined}
-            onPress={() => router.push(`/plan/documents/outgoing/${l.id}` as Href)}
+            onPress={() => router.push(documentHref(l.id, l.report))}
           />
         ))}
       </Group>
@@ -171,6 +171,9 @@ function Documents({ groups }: { groups: { reports: DocumentLine[]; other: Docum
   );
 }
 
+/** A sent document's page: a report's in Report → Reports, any other document's in Plan → Documents. */
+const documentHref = (id: string, report: boolean) => (report ? `/report/reports/${id}` : `/plan/documents/outgoing/${id}`) as Href;
+
 /** Where an item opens: its task, its entry, its decision, its request or its document. */
 function hrefOf(item: ReportItem, measure: Measure): Href | null {
   switch (item.type) {
@@ -181,7 +184,7 @@ function hrefOf(item: ReportItem, measure: Measure): Href | null {
     case 'change_request':
       return `/plan/scope/changes/${item.id}` as Href;
     case 'outgoing':
-      return `/plan/documents/outgoing/${item.id}` as Href;
+      return documentHref(item.id, !!item.document && (REPORT_KINDS as readonly string[]).includes(item.document.kind));
     case 'budget_line':
     case 'cost':
       return registerHref('budget') as Href;
