@@ -1,0 +1,570 @@
+/**
+ * The status rule (docs/reports-and-sponsor.md section 9; decisions E9, E20 and E24). One written
+ * rule sets the project's status from its records, the same for the project manager and the sponsor:
+ * nobody chooses it, and no setting, role or step can change, hide or delay it.
+ *
+ * The server reads the evidence (`app.status_evidence`, the same for whoever asks), runs this rule
+ * with the day and the latest snapshot, and records any change through `app.record_status`. The rule
+ * works in whole days in the project's time zone and in working days on the project's calendar.
+ *
+ * - Reasons from a dated record (a missed date, an unpaid payment request, a duty, costs beyond the
+ *   budget) count at once, from the day after their date, and clear at once when the record changes.
+ * - Reasons from figures that move with every edit (the likely finish, the cost forecast) must hold
+ *   10 working days in a row. They count from the first snapshot that recorded them, and a reason
+ *   recorded on two snapshots is taken to have held on the days between.
+ * - The confidence reason must hold 5 working days in a row, counted per day from the check-in
+ *   history, so it is dated exactly. It counts only commitments owed to a party or carrying a date
+ *   the contract sets, and only as a count: never a person, a task or a check-in.
+ * - A reason that had to hold stops counting once it has not held for 5 working days in a row.
+ */
+import { moveUnfinishedWork, type Calendar } from '@almodeer/schedule';
+import { currencyDigits } from './budget';
+import { budgetForecast, type BudgetForecast } from './budgetForecast';
+import { calendarFor, finishForecast, moveInputOf, type FinishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
+import { addCalendarDays } from './workCalendar';
+
+/** The rule's version and the day it came into use. A change to the rule is a new version, shown with its date. */
+export const STATUS_RULE = { version: 1, since: '2026-12-07' } as const;
+
+export const PROJECT_STATUSES = ['on_track', 'at_risk', 'off_track'] as const;
+export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+
+/** The reasons, the most serious first, in the order of section 9.2. */
+export const STATUS_REASON_KEYS = [
+  'key_date_missed',
+  'spent_over_budget',
+  'likely_after_contract',
+  'contract_date_missed',
+  'duty_missed',
+  'payment_overdue',
+  'cost_forecast_over',
+  'owed_work_at_risk',
+] as const;
+export type StatusReasonKey = (typeof STATUS_REASON_KEYS)[number];
+
+/** How long a reason must hold, in working days (decision E24). */
+export const STATUS_HOLDS = {
+  /** The confidence reason. */
+  confidence: 5,
+  /** The likely finish and the cost forecast. */
+  figures: 10,
+  /** A reason that had to hold stops counting once it has not held for this many working days in a row. */
+  clearing: 5,
+  /** Today's warning looks this many working days ahead. */
+  lookAhead: 5,
+} as const;
+
+/**
+ * What each reason counts and when it begins to count:
+ * - `date`: at once, from the day after the record's date;
+ * - `figure`: after 10 working days in a row, counted from the first snapshot that recorded it;
+ * - `daily`: after 5 working days in a row, counted per day from the check-in history.
+ */
+export const STATUS_REASON_RULES: Readonly<Record<StatusReasonKey, { status: Exclude<ProjectStatus, 'on_track'>; counts: 'date' | 'figure' | 'daily'; holdDays: number }>> = {
+  key_date_missed: { status: 'off_track', counts: 'date', holdDays: 0 },
+  spent_over_budget: { status: 'off_track', counts: 'date', holdDays: 0 },
+  likely_after_contract: { status: 'off_track', counts: 'figure', holdDays: STATUS_HOLDS.figures },
+  contract_date_missed: { status: 'at_risk', counts: 'date', holdDays: 0 },
+  duty_missed: { status: 'at_risk', counts: 'date', holdDays: 0 },
+  payment_overdue: { status: 'at_risk', counts: 'date', holdDays: 0 },
+  cost_forecast_over: { status: 'at_risk', counts: 'figure', holdDays: STATUS_HOLDS.figures },
+  owed_work_at_risk: { status: 'at_risk', counts: 'daily', holdDays: STATUS_HOLDS.confidence },
+};
+
+const RANK: Record<ProjectStatus, number> = { on_track: 0, at_risk: 1, off_track: 2 };
+
+/** Whether a status is worse than another. */
+export const worseStatus = (a: ProjectStatus, b: ProjectStatus): boolean => RANK[a] > RANK[b];
+
+// ---------------------------------------------------------------------------------------------
+// The evidence
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * What the rule reads: the records `app.status_evidence` returns, the same whoever asks, with no
+ * person in them. Amounts are whole minor units written as decimal strings and dates are YYYY-MM-DD,
+ * so the evidence is plain JSON and its fingerprint is exact (`evidenceText`).
+ */
+export interface StatusEvidence {
+  /** The Schedule, its baseline and progress, and the project's dates and calendar. */
+  schedule: ScheduleEvidence;
+  /** The milestones owed to a party whose acceptance is recorded: accepted, or counted as accepted under the contract. */
+  accepted: readonly string[];
+  /**
+   * Our duties: the dates of step 3a's contract rules owed by us, not under "Earlier" and not marked
+   * done, whatever their date (the warning looks ahead). A report rule's date is marked done when its
+   * report is marked sent.
+   */
+  duties: readonly { id: string; on: string; label: string; clause: string | null }[];
+  /** The payment requests sent, with their due date and whether they are marked paid. */
+  payments: readonly { id: string; label: string; amountMinor: string; dueOn: string; paid: boolean }[];
+  /** The budget's totals, with the costs entered summed by their date; null with no budget line. */
+  budget: { currency: string; lines: number; plannedMinor: string; earnedMinor: string; costs: readonly { on: string; amountMinor: string }[] } | null;
+  /**
+   * How many commitments owed to a party or carrying a date the contract sets have their owners'
+   * latest answer at risk or will miss: each entry holds from its day until the next, oldest first.
+   */
+  confidence: readonly { from: string; count: number }[];
+}
+
+/** Whether a commitment's answers count for the status: it is owed to a party, or carries a date the contract sets. */
+export function countsForConfidence(task: Pick<ScheduleTaskEvidence, 'owedToParty' | 'deadline' | 'deadlineSource' | 'altDeadline' | 'altDeadlineSource'>): boolean {
+  return task.owedToParty || (task.deadline !== null && task.deadlineSource !== null) || (task.altDeadline !== null && task.altDeadlineSource !== null);
+}
+
+// ---------------------------------------------------------------------------------------------
+// The snapshot
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * A reason as a snapshot records it. It holds the rule's key, its count, and the day it began to
+ * count or, while it builds up, the day it was first recorded. A reason from a dated record also
+ * holds the ids of the tasks, duties or payment requests behind it. A figure's reason keeps the day
+ * it was first recorded and, once it has stopped holding while it still counts, the first day it
+ * did not hold. The confidence reason holds its key, its count and its day only: never a task,
+ * entry or person id.
+ */
+export type StoredReason =
+  | { key: 'key_date_missed' | 'contract_date_missed' | 'duty_missed' | 'payment_overdue' | 'spent_over_budget'; counting: true; count: number; since: string; ids: string[] }
+  | { key: 'likely_after_contract' | 'cost_forecast_over'; counting: boolean; count: number; since: string; firstOn: string; absentSince: string | null }
+  | { key: 'owed_work_at_risk'; counting: boolean; count: number; since: string };
+
+/** What a status snapshot records, apart from its time and the evidence's fingerprint. */
+export interface StoredStatus {
+  ruleVersion: number;
+  status: ProjectStatus;
+  since: string;
+  finish: { earliest: string | null; likely: string | null; latest: string | null };
+  /** The reasons that count, and those still building up, in the order of section 9.2. */
+  reasons: StoredReason[];
+}
+
+/** Whether a computed status differs from the latest snapshot, so a new one is appended: its status, finish or reasons changed. */
+export function snapshotChanged(previous: StoredStatus | null, next: StoredStatus): boolean {
+  if (!previous) return true;
+  return evidenceText(previous) !== evidenceText(next);
+}
+
+/**
+ * Any JSON value written as Postgres writes jsonb as text: keys ordered by length, then byte by byte,
+ * with ", " between items and ": " after keys. The evidence fingerprint is the SHA-256 of this text,
+ * so the server's fingerprint of the evidence it ran the rule on equals the database's
+ * `sha256(app.status_evidence(project, day)::text)`. Numbers must be integers; amounts are strings.
+ */
+export function evidenceText(value: unknown): string {
+  if (value === null || value === undefined) return 'null';
+  if (typeof value === 'string') return JSON.stringify(value);
+  if (typeof value === 'number') {
+    if (!Number.isInteger(value)) throw new RangeError('Evidence holds whole numbers only; write amounts as strings');
+    return String(value);
+  }
+  if (typeof value === 'boolean') return value ? 'true' : 'false';
+  if (typeof value === 'bigint') throw new RangeError('Evidence holds amounts as decimal strings');
+  if (Array.isArray(value)) return `[${value.map(evidenceText).join(', ')}]`;
+  const encoder = new TextEncoder();
+  const keys = Object.keys(value as object)
+    .filter((k) => (value as Record<string, unknown>)[k] !== undefined)
+    .map((k) => ({ k, bytes: encoder.encode(k) }))
+    .sort((a, b) => {
+      if (a.bytes.length !== b.bytes.length) return a.bytes.length - b.bytes.length;
+      for (let i = 0; i < a.bytes.length; i++) if (a.bytes[i] !== b.bytes[i]) return a.bytes[i]! - b.bytes[i]!;
+      return 0;
+    });
+  if (keys.length === 0) return '{}';
+  return `{${keys.map(({ k }) => `${JSON.stringify(k)}: ${evidenceText((value as Record<string, unknown>)[k])}`).join(', ')}}`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The reasons as computed
+// ---------------------------------------------------------------------------------------------
+
+/** A date the contract sets, as a reason names it. */
+export interface MissedDate {
+  taskId: string;
+  name: string;
+  due: string;
+  source: string | null;
+  /** A milestone owed to a party: met once done or accepted. */
+  owedToParty: boolean;
+}
+
+interface ReasonTiming {
+  status: Exclude<ProjectStatus, 'on_track'>;
+  /** Counting: the day it began to count. Building up: the first day it held. */
+  since: string;
+  counting: boolean;
+  /** For a reason still building up: the day it counts from if it still holds. */
+  countsFrom: string | null;
+  count: number;
+}
+
+/** A reason as the rule computed it, with what its words name. */
+export type StatusReason = ReasonTiming &
+  (
+    | { key: 'key_date_missed' | 'contract_date_missed'; items: MissedDate[] }
+    | { key: 'duty_missed'; items: { id: string; label: string; due: string; clause: string | null }[] }
+    | { key: 'payment_overdue'; items: { id: string; label: string; due: string; amountMinor: bigint }[] }
+    | { key: 'spent_over_budget'; spentMinor: bigint; plannedMinor: bigint; currency: string; digits: number }
+    | {
+        key: 'likely_after_contract';
+        /** The first day it held. */
+        firstOn: string;
+        /** The likely finish today, or the earliest standing in for it; null at a pace below 0.2. */
+        likely: string | null;
+        contract: string;
+        /** Counting, but no longer after the contract date: since when, and the day it stops counting if that lasts. */
+        back: { since: string; clearsOn: string } | null;
+      }
+    | { key: 'cost_forecast_over'; firstOn: string; forecastMinor: bigint | null; plannedMinor: bigint; currency: string; digits: number; back: { since: string; clearsOn: string } | null }
+    | { key: 'owed_work_at_risk'; firstOn: string; back: { since: string; clearsOn: string } | null }
+  );
+
+export interface StatusResult {
+  ruleVersion: number;
+  day: string;
+  status: ProjectStatus;
+  since: string;
+  /** The reasons that count, the most serious first. */
+  reasons: StatusReason[];
+  /** The reasons that hold but have not held long enough: the managers' "Not counting yet". */
+  building: StatusReason[];
+  forecast: FinishForecast;
+  /** Null with no budget line. */
+  budget: BudgetForecast | null;
+  /** What the snapshot records. */
+  stored: StoredStatus;
+}
+
+export interface StatusInput {
+  /** The project's today. */
+  day: string;
+  evidence: StatusEvidence;
+  /** The latest snapshot; null before the first. */
+  previous: StoredStatus | null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Holding for days
+// ---------------------------------------------------------------------------------------------
+
+interface Held {
+  counting: boolean;
+  /** Counting: the day it began to count. */
+  since: string | null;
+  /** The first day of the run that holds now, or that led to counting. */
+  firstOn: string | null;
+  /** Counting and not holding: the first working day it did not hold. */
+  absentSince: string | null;
+  /** The day it stopped counting, when it did so on a day before today. */
+  clearedOn: string | null;
+}
+
+/**
+ * Walks the working days from `from` to the day before `day` with what held on each, then adds
+ * whether it holds on `day` itself. A reason counts from the working day after the last of `need`
+ * days in a row, and stops counting from the working day after 5 days in a row on which it did not
+ * hold. A day that is not a working day belongs to the next working day.
+ */
+function hold(cal: Calendar, from: string, day: string, holdsOn: (d: string) => boolean, today: boolean, need: number): Held {
+  let mode: 'idle' | 'building' | 'counting' = 'idle';
+  let run = 0;
+  let first: string | null = null;
+  let since: string | null = null;
+  let absent = 0;
+  let absentSince: string | null = null;
+  let clearedOn: string | null = null;
+  const end = cal.index(day);
+  for (let i = cal.index(from); i < end; i++) {
+    const w = cal.dateAt(i);
+    const h = holdsOn(w);
+    if (mode === 'counting') {
+      if (h) {
+        absent = 0;
+        absentSince = null;
+      } else {
+        absent++;
+        absentSince ??= w;
+        if (absent >= STATUS_HOLDS.clearing) {
+          mode = 'idle';
+          clearedOn = cal.dateAt(i + 1);
+          first = since = absentSince = null;
+          absent = 0;
+        }
+      }
+    } else if (h) {
+      if (mode === 'idle') {
+        mode = 'building';
+        first = w;
+        run = 0;
+      }
+      run++;
+      if (run >= need) {
+        mode = 'counting';
+        since = cal.dateAt(cal.index(first!) + need);
+      }
+    } else {
+      mode = 'idle';
+      first = null;
+    }
+  }
+  if (mode === 'counting') return { counting: true, since, firstOn: first, absentSince: today ? null : (absentSince ?? day), clearedOn };
+  if (!today) return { counting: false, since: null, firstOn: null, absentSince: null, clearedOn };
+  return { counting: false, since: null, firstOn: mode === 'building' ? first : day, absentSince: null, clearedOn };
+}
+
+/** The day a reason still building up counts from, if it still holds. */
+const countsFrom = (cal: Calendar, firstOn: string, need: number) => cal.dateAt(cal.index(firstOn) + need);
+
+/** A counting reason no longer holding: since when, and the day it stops counting if that lasts. */
+const backOf = (cal: Calendar, held: Held) => (held.counting && held.absentSince ? { since: held.absentSince, clearsOn: cal.dateAt(cal.index(held.absentSince) + STATUS_HOLDS.clearing) } : null);
+
+/**
+ * A figure's reason, from the latest snapshot: one recorded as holding is taken to have held from
+ * its first day until today; one recorded as no longer holding, not since its first such day.
+ */
+function figureHeld(cal: Calendar, key: 'likely_after_contract' | 'cost_forecast_over', previous: StoredStatus | null, day: string, today: boolean): Held {
+  const stored = previous?.reasons.find((r): r is Extract<StoredReason, { key: typeof key }> => r.key === key);
+  if (!stored) return hold(cal, day, day, () => false, today, STATUS_HOLDS.figures);
+  const absent = stored.absentSince;
+  return hold(cal, stored.firstOn, day, (d) => absent === null || cal.index(d) < cal.index(absent), today, STATUS_HOLDS.figures);
+}
+
+/** The confidence reason, counted per day from the evidence's counts. */
+function confidenceHeld(cal: Calendar, counts: StatusEvidence['confidence'], day: string): { held: Held; count: number } {
+  const sorted = [...counts].sort((a, b) => a.from.localeCompare(b.from));
+  const countOn = (d: string) => sorted.filter((c) => c.from <= d).at(-1)?.count ?? 0;
+  const first = sorted.find((c) => c.count > 0 && c.from <= day);
+  if (!first) return { held: { counting: false, since: null, firstOn: null, absentSince: null, clearedOn: null }, count: 0 };
+  const held = hold(cal, first.from, day, (d) => countOn(d) > 0, countOn(day) > 0, STATUS_HOLDS.confidence);
+  // A reason still counting on a day it does not hold keeps the count it last had.
+  const last = held.absentSince ? sorted.filter((c) => c.from < held.absentSince! && c.count > 0).at(-1)?.count ?? 0 : countOn(day);
+  return { held, count: last };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Dates the contract sets
+// ---------------------------------------------------------------------------------------------
+
+/** A date the contract sets on a task of the Schedule, with where its work stands. */
+export interface ContractDate {
+  taskId: string;
+  name: string;
+  /** The earlier of the two dates while both are open with the client. */
+  due: string;
+  source: string | null;
+  owedToParty: boolean;
+  /** The key date: the milestone due on the project's finish date, which has its own reason. */
+  key: boolean;
+  done: boolean;
+  /** Its acceptance is recorded: accepted, or counted as accepted under the contract. */
+  accepted: boolean;
+  /** Done, or for a milestone owed to a party, done or accepted. */
+  met: boolean;
+  /** Its finish with unfinished work moved after today. */
+  expected: string;
+}
+
+/**
+ * Every Schedule deadline with a source, and the key date: the dates the contract sets. While two
+ * dates are open as an issue, the earlier one counts, as step 3a's reminder does.
+ */
+export function contractDates(evidence: Pick<StatusEvidence, 'schedule' | 'accepted'>, forecast: Pick<FinishForecast, 'key'>, moved: { before: { tasks: readonly { id: string; percentComplete: number }[] }; after: { tasks: readonly { id: string; finish: string }[] } }): ContractDate[] {
+  const accepted = new Set(evidence.accepted);
+  const percent = new Map(moved.before.tasks.map((t) => [t.id, t.percentComplete]));
+  const expected = new Map(moved.after.tasks.map((t) => [t.id, t.finish]));
+  const out: ContractDate[] = [];
+  for (const t of evidence.schedule.tasks) {
+    const key = forecast.key?.taskId === t.id;
+    // The key date is the contract's finish date, whether or not the milestone names its clause.
+    const dates = [
+      t.deadline && (t.deadlineSource || key) ? { due: t.deadline, source: t.deadlineSource } : null,
+      t.altDeadline && t.altDeadlineSource ? { due: t.altDeadline, source: t.altDeadlineSource } : null,
+    ].filter((d): d is { due: string; source: string | null } => d !== null);
+    if (dates.length === 0 || !expected.has(t.id)) continue;
+    const first = dates.sort((a, b) => a.due.localeCompare(b.due))[0]!;
+    const done = (percent.get(t.id) ?? t.percentComplete) >= 100;
+    const isAccepted = t.owedToParty && accepted.has(t.id);
+    out.push({
+      taskId: t.id,
+      name: t.name,
+      due: first.due,
+      source: first.source,
+      owedToParty: t.owedToParty,
+      key,
+      done,
+      accepted: isAccepted,
+      met: done || isAccepted,
+      expected: expected.get(t.id)!,
+    });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The rule
+// ---------------------------------------------------------------------------------------------
+
+const minDate = (dates: readonly string[]) => [...dates].sort()[0]!;
+const maxDate = (dates: readonly string[]) => [...dates].sort().at(-1)!;
+const order = (r: { key: StatusReasonKey }) => STATUS_REASON_KEYS.indexOf(r.key);
+
+/** The budget's forecast from the evidence's totals; null with no budget line. */
+function budgetOf(evidence: StatusEvidence): { forecast: BudgetForecast; currency: string; digits: number; passedOn: string | null } | null {
+  const b = evidence.budget;
+  if (!b || b.lines === 0) return null;
+  const digits = currencyDigits(b.currency);
+  const costs = [...b.costs].sort((x, y) => x.on.localeCompare(y.on));
+  const plannedMinor = BigInt(b.plannedMinor);
+  const spentMinor = costs.reduce((a, c) => a + BigInt(c.amountMinor), 0n);
+  const forecast = budgetForecast({ lines: b.lines, plannedMinor, spentMinor, earnedMinor: BigInt(b.earnedMinor), costs: costs.length, costsTo: costs.at(-1)?.on ?? null, digits });
+  // The day the costs entered, summed by their date, first pass the whole budget.
+  let running = 0n;
+  let passedOn: string | null = null;
+  for (const c of costs) {
+    running += BigInt(c.amountMinor);
+    if (running > plannedMinor) {
+      passedOn = c.on;
+      break;
+    }
+  }
+  return { forecast, currency: b.currency, digits, passedOn };
+}
+
+/** The project's status on a day, from the evidence and the latest snapshot. */
+export function projectStatus(input: StatusInput): StatusResult {
+  const { day, evidence, previous } = input;
+  const cal = calendarFor(evidence.schedule);
+  const moved = moveUnfinishedWork(moveInputOf(evidence.schedule, day, cal));
+  const forecast = finishForecast(evidence.schedule, day, { moved, calendar: cal });
+  const budget = budgetOf(evidence);
+  const dates = contractDates(evidence, forecast, moved);
+  const dayAfter = (d: string) => addCalendarDays(d, 1);
+  const all: StatusReason[] = [];
+  const timing = (key: StatusReasonKey, since: string, count: number): ReasonTiming => ({ status: STATUS_REASON_RULES[key].status, since, counting: true, countsFrom: null, count });
+
+  // At once, from the day after the date.
+  const missedKey = dates.filter((d) => d.key && !d.done && d.due < day).map(({ taskId, name, due, source, owedToParty }) => ({ taskId, name, due, source, owedToParty }));
+  if (missedKey.length > 0) all.push({ key: 'key_date_missed', items: missedKey, ...timing('key_date_missed', dayAfter(minDate(missedKey.map((d) => d.due))), missedKey.length) });
+  const missed = dates.filter((d) => !d.key && !d.met && d.due < day).map(({ taskId, name, due, source, owedToParty }) => ({ taskId, name, due, source, owedToParty }));
+  if (missed.length > 0) all.push({ key: 'contract_date_missed', items: missed, ...timing('contract_date_missed', dayAfter(minDate(missed.map((d) => d.due))), missed.length) });
+  const duties = evidence.duties.filter((d) => d.on < day).map((d) => ({ id: d.id, label: d.label, due: d.on, clause: d.clause }));
+  if (duties.length > 0) all.push({ key: 'duty_missed', items: duties, ...timing('duty_missed', dayAfter(minDate(duties.map((d) => d.due))), duties.length) });
+  const overdue = evidence.payments.filter((p) => !p.paid && p.dueOn < day).map((p) => ({ id: p.id, label: p.label, due: p.dueOn, amountMinor: BigInt(p.amountMinor) }));
+  if (overdue.length > 0) all.push({ key: 'payment_overdue', items: overdue, ...timing('payment_overdue', dayAfter(minDate(overdue.map((p) => p.due))), overdue.length) });
+  if (budget?.forecast.spentOver) {
+    const since = budget.passedOn && budget.passedOn < day ? budget.passedOn : day;
+    all.push({ key: 'spent_over_budget', spentMinor: budget.forecast.spentMinor, plannedMinor: budget.forecast.plannedMinor, currency: budget.currency, digits: budget.digits, ...timing('spent_over_budget', since, 1) });
+  }
+
+  // Held for days.
+  const held = new Map<StatusReasonKey, Held>();
+  const timed = (key: StatusReasonKey, h: Held, count: number): ReasonTiming | null => {
+    held.set(key, h);
+    const status = STATUS_REASON_RULES[key].status;
+    if (h.counting) return { status, since: h.since!, counting: true, countsFrom: null, count };
+    if (!h.firstOn) return null;
+    return { status, since: h.firstOn, counting: false, countsFrom: countsFrom(cal, h.firstOn, STATUS_REASON_RULES[key].holdDays), count };
+  };
+  if (forecast.contract) {
+    const t = timed('likely_after_contract', figureHeld(cal, 'likely_after_contract', previous, day, forecast.against?.side === 'after'), 1);
+    if (t) all.push({ key: 'likely_after_contract', firstOn: held.get('likely_after_contract')!.firstOn!, likely: forecast.finish, contract: forecast.contract.date, back: backOf(cal, held.get('likely_after_contract')!), ...t });
+  }
+  if (budget) {
+    const t = timed('cost_forecast_over', figureHeld(cal, 'cost_forecast_over', previous, day, budget.forecast.forecastOver), 1);
+    if (t) {
+      all.push({
+        key: 'cost_forecast_over',
+        firstOn: held.get('cost_forecast_over')!.firstOn!,
+        forecastMinor: budget.forecast.atRateMinor,
+        plannedMinor: budget.forecast.plannedMinor,
+        currency: budget.currency,
+        digits: budget.digits,
+        back: backOf(cal, held.get('cost_forecast_over')!),
+        ...t,
+      });
+    }
+  }
+  const confidence = confidenceHeld(cal, evidence.confidence, day);
+  const tc = timed('owed_work_at_risk', confidence.held, confidence.count);
+  if (tc) all.push({ key: 'owed_work_at_risk', firstOn: confidence.held.firstOn!, back: backOf(cal, confidence.held), ...tc });
+
+  all.sort((a, b) => order(a) - order(b));
+  const reasons = all.filter((r) => r.counting);
+  const building = all.filter((r) => !r.counting);
+  const status: ProjectStatus = reasons.reduce<ProjectStatus>((worst, r) => (worseStatus(r.status, worst) ? r.status : worst), 'on_track');
+
+  // "Since": the day the status took the level it has now.
+  const atLevel = reasons.filter((r) => r.status === status).map((r) => r.since);
+  let since: string;
+  if (previous && previous.status === status) since = previous.since;
+  else if (previous && worseStatus(previous.status, status)) {
+    // Getting better: from the day the worse status ended, which a cleared held reason dates and anything else dates today.
+    const ended = previous.reasons
+      .filter((r) => r.counting && worseStatus(STATUS_REASON_RULES[r.key].status, status))
+      .map((r) => held.get(r.key)?.clearedOn ?? day);
+    const end = ended.length > 0 ? maxDate(ended) : day;
+    since = atLevel.length > 0 ? maxDate([end, minDate(atLevel)]) : end;
+  } else since = atLevel.length > 0 ? minDate(atLevel) : day;
+
+  const stored: StoredStatus = {
+    ruleVersion: STATUS_RULE.version,
+    status,
+    since,
+    finish: { earliest: forecast.earliest, likely: forecast.likely, latest: forecast.latest },
+    reasons: all.map(storedOf),
+  };
+  return { ruleVersion: STATUS_RULE.version, day, status, since, reasons, building, forecast, budget: budget?.forecast ?? null, stored };
+}
+
+/** A reason as the snapshot records it: the confidence reason with its count and day only. */
+function storedOf(r: StatusReason): StoredReason {
+  switch (r.key) {
+    case 'key_date_missed':
+    case 'contract_date_missed':
+      return { key: r.key, counting: true, count: r.count, since: r.since, ids: r.items.map((i) => i.taskId) };
+    case 'duty_missed':
+    case 'payment_overdue':
+      return { key: r.key, counting: true, count: r.count, since: r.since, ids: r.items.map((i) => i.id) };
+    case 'spent_over_budget':
+      return { key: r.key, counting: true, count: r.count, since: r.since, ids: [] };
+    case 'likely_after_contract':
+    case 'cost_forecast_over':
+      return { key: r.key, counting: r.counting, count: r.count, since: r.since, firstOn: r.firstOn, absentSince: r.back?.since ?? null };
+    case 'owed_work_at_risk':
+      return { key: r.key, counting: r.counting, count: r.count, since: r.since };
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Today's warning
+// ---------------------------------------------------------------------------------------------
+
+export interface StatusChangeAhead {
+  /** The first day the status would change. */
+  on: string;
+  status: ProjectStatus;
+  /** For a change for the worse: the reasons of the new status that make it so, whose conditions the warning names. */
+  reasons: StatusReason[];
+}
+
+/**
+ * Runs the rule for each of the next five working days, with the records as they are now and only
+ * the day moving, as though the status were read on each. Nothing is recorded. `worse` is the
+ * warning; `better` is the plain line under the status.
+ */
+export function foreseeStatus(input: StatusInput, days: number = STATUS_HOLDS.lookAhead): { today: StatusResult; worse: StatusChangeAhead | null; better: StatusChangeAhead | null } {
+  const today = projectStatus(input);
+  const cal = calendarFor(input.evidence.schedule);
+  let worse: StatusChangeAhead | null = null;
+  let better: StatusChangeAhead | null = null;
+  let previous = today.stored;
+  let day = input.day;
+  for (let k = 0; k < days; k++) {
+    day = cal.nextWorkday(day);
+    const next = projectStatus({ day, evidence: input.evidence, previous });
+    previous = next.stored;
+    if (!worse && worseStatus(next.status, today.status)) worse = { on: day, status: next.status, reasons: next.reasons.filter((r) => r.status === next.status) };
+    if (!better && worseStatus(today.status, next.status)) better = { on: day, status: next.status, reasons: [] };
+  }
+  return { today, worse, better };
+}

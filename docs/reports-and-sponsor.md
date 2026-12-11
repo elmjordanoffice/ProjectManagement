@@ -218,7 +218,7 @@ On 10 March 2027, before the journeys confirm anything:
 
 The **schedule** ring reads "4 need attention · 2 without data":
 - red: 1 contract date missed, Solution design accepted, due 7 March 2027 (Annex B, M2);
-- amber: 5 contract dates expected to be missed. With unfinished work moved after today, Integration complete lands on 30 May 2027 (due 30 April 2027, Annex B, M3); Production environment ready on 30 May 2027 (due 13 May 2027, Annex B, B.5); Release for user acceptance testing on 11 July 2027 (due 15 June 2027, clause 4.3); User acceptance testing complete on 29 August 2027 (due 3 August 2027, Annex B, M5); and Go-live on 26 September 2027 (due 31 August 2027, clause 4.4);
+- amber: 5 contract dates expected to be missed. With unfinished work moved after today, Integration complete lands on 30 May 2027 (due 30 April 2027, Annex B, M3); Production environment ready on 30 May 2027 (due 13 May 2027, Annex B, B.5); Release for user acceptance testing on 11 July 2027 (due 15 June 2027, Clause 4.3); User acceptance testing complete on 29 August 2027 (due 3 August 2027, Annex B, M5); and Go-live on 26 September 2027 (due 31 August 2027, Clause 4.4);
 - amber: 1 piece of critical-path work at risk, UX design and clickable prototype, which Dana Yassin said was at risk on 4 March 2027;
 - red: the likely finish, 8 December 2027, is after the contract date;
 - without data: dependencies, because none is confirmed yet, and our contract duties, because the seed confirms no contract rule.
@@ -267,7 +267,7 @@ The likely date is the one at the pace so far, because nothing yet shows that th
 
 **The basis is stated** under the method: the baseline and the day it was saved, the Schedule as it is today, progress as recorded on each task, and the project calendar (Sunday to Thursday on the demo, with no holidays entered).
 
-**Where the code lives.** The pure date-moving part of "Move unfinished work to after today" is `planMoveUnfinished` in `apps/server/src/plan/catchUp.ts` on the UX branch, with the parts of `computePlan` (`apps/server/src/plan/snapshot.ts`) it uses. It moves to `packages/schedule/src/catchUp.ts` as `moveUnfinishedWork`, over the engine's own types. The server's UX-40 preview calls it, and so do `packages/domain/src/forecast.ts` and `status.ts`. `packages/domain` gains `@almodeer/schedule` as a dependency. `packages/schedule` depends on nothing, so no cycle is made, and `packages/domain` never imports server code.
+**Where the code lives.** The pure date-moving part of "Move unfinished work to after today" is `moveUnfinishedWork` in `packages/schedule/src/catchUp.ts`, over the engine's own types; it was `planMoveUnfinished` in `apps/server/src/plan/catchUp.ts`, with the parts of `computePlan` (`apps/server/src/plan/snapshot.ts`) it used. The server's UX-40 preview, still `planMoveUnfinished`, hands it the plan and words its result, and `packages/domain/src/forecast.ts` and `status.ts` call it too. `packages/domain` has `@almodeer/schedule` as a dependency. `packages/schedule` depends on nothing, so no cycle is made, and `packages/domain` never imports server code.
 
 ### 6.2 What the reader sees
 
@@ -325,7 +325,7 @@ On 10 March 2027, computed with `packages/schedule` on the seed:
 - **Pace:** the work free to go ahead is Confirm the sponsor and single point of contact, Mobilise the team and tools, Requirements workshops, Write the solution design document, UX design and clickable prototype, Anonymised test data from the client, Write the operations handbook, and Keep the phone booking line running. They have 36.5 days of work done, of the 50 that the baseline (saved on 1 December 2026) planned by today: a pace of 0.73.
 - **Likely:** 142 working days are left from 10 March to Go-live on the moved Schedule. At 0.73 they take 195 working days, which gives Wednesday 8 December 2027.
 
-Layla and Omar read: "Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (clause 4.4)." The dot and the band past 31 August are red. On Layla's Report home and Health page the forecast's card is titled "Likely to finish on 8 December 2027, after the contract date." «يُتوقَّع الانتهاء في 8 ديسمبر 2027، بعد موعد العقد.»
+Layla and Omar read: "Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4)." The dot and the band past 31 August are red. On Layla's Report home and Health page the forecast's card is titled "Likely to finish on 8 December 2027, after the contract date." «يُتوقَّع الانتهاء في 8 ديسمبر 2027، بعد موعد العقد.»
 
 **A check on the method.** Earned schedule over the whole baseline instead (how far along the baseline the work done would sit, against the working days gone since the baseline's start) gives a pace of 0.424. The 142 working days left then take 335, and the likely Go-live is 21 June 2028. That figure counts the build's delay twice: the build has not started because the design is late, and the moved Schedule already counts that. So the pace uses work free to go ahead only.
 
@@ -497,7 +497,7 @@ English:
 > The status is set from the project's records by the rule below. Nobody chooses it. The project manager can add a note beside it, but cannot change, hide or delay it. The sponsor and the project manager see the same status.
 >
 > **Off track**
-> - at once, when the contract's finish date for {key} ({date}, {source}) has passed and {key} is not done; *(Go-live, 31 August 2027, clause 4.4)*
+> - at once, when the contract's finish date for {key} ({date}, {source}) has passed and {key} is not done; *(Go-live, 31 August 2027, Clause 4.4)*
 > - at once, when the costs entered are more than the whole budget;
 > - after 10 working days in a row in which the likely finish is after that date.
 >
@@ -519,14 +519,14 @@ Arabic:
 > تُحدَّد هذه الحالة من سجلات المشروع وفق القاعدة أدناه، ولا يختارها أحد. لمدير المشروع أن يضيف ملاحظة بجانبها، وليس له أن يغيّرها أو يخفيها أو يؤخّرها. ويرى الراعي ومدير المشروع الحالة نفسها.
 >
 > **خارج المسار**
-> - فورًا، إذا مضى موعد الانتهاء الذي يحدده العقد لـ{key} ({date}، {source}) ولم يُنجَز.
+> - فورًا، إذا مضى موعد الانتهاء الذي يحدده العقد لـ{key} ({date}، {source}) ولم يُنجَز {key} بعد.
 > - فورًا، إذا تجاوزت التكاليف المسجّلة الميزانية كلها.
 > - بعد 10 أيام عمل متتالية يقع فيها موعد الانتهاء المتوقَّع بعد ذلك الموعد.
 >
 > **معرّض للخطر**
 > - فورًا، إذا مضى موعد آخر يحدده العقد ولم يُنجَز العمل المرتبط به، أو لم يُنجَز ولم يُقبَل إن كان معلَمًا مستحقًا لطرف آخر.
 > - فورًا، إذا مضى موعد عملٍ يُلزمنا به العقد دون أن نؤدّيه.
-> - فورًا، إذا تجاوزت دفعةٌ مستحقة على العميل موعد سدادها.
+> - فورًا، إذا فات موعد سداد دفعةٍ مستحقة على العميل.
 > - بعد 10 أيام عمل متتالية تتجاوز فيها التكلفة المتوقَّعة الميزانية.
 > - بعد 5 أيام عمل متتالية يكون فيها آخرُ تقدير للمسؤول عن التزامٍ مستحق لطرف آخر، أو عن التزامٍ يحدد العقد موعده، «في خطر» أو «سيتأخر».
 >
@@ -599,9 +599,9 @@ Before the rule changes what the sponsor sees, Today warns the project manager, 
 - **How it is foreseen.** Each time Today opens, the server runs the rule for each of the next five working days, with the records as they are now and only the day moving. The first day on which the status would get worse is the warning. Five working days matches step 3a's default reminder. Nothing is recorded.
 - **Who sees it:** the project manager and the co-manager, in the card slot step 3b reserved above the next step (`docs/spaces-and-registers.md` section 4). While it shows, it counts as one item in their Today ring, handled when its cause is gone.
 - **Dates, not hours.** The rule works in whole days in the project's time zone, so the warning names the day the change takes effect. E9's example, "Tomorrow at 9:00 the sponsor will see At risk unless 7.1 is accepted", reads in this design as "From tomorrow, {date}, {sponsor} will see At risk unless {task} is done or accepted."
-- **A change for the better** shows as a plain line under the status, with no warning colour: "From {date}, {sponsor} will see {status}." «اعتبارًا من {date}، سيرى {sponsor} الحالة «{status}».»
+- **A change for the better** shows as a plain line under the status, with no warning colour: "From {date}, {sponsor} will see {status}." «اعتبارًا من {date}، ستظهر لـ{sponsor} الحالة «{status}».»
 
-**The wording:** "From {date}, {sponsor} will see {status} unless {condition}." «اعتبارًا من {date}، سيرى {sponsor} الحالة «{status}» ما لم {condition}.» Several conditions are joined with "and" «و». In Arabic every condition follows «ما لم», so its verb is in the jussive, and so is each verb joined to it by «و» or «أو»; the table gives the forms.
+**The wording:** "From {date}, {sponsor} will see {status} unless {condition}." «اعتبارًا من {date}، ستظهر لـ{sponsor} الحالة «{status}» ما لم {condition}.» The Arabic names the sponsor after «لـ», so the verb agrees with «الحالة» and the line reads correctly whoever holds the role. Several conditions are joined with "and" «و». In Arabic every condition follows «ما لم», so its verb is in the jussive, and so is each verb joined to it by «و» or «أو»; the table gives the forms.
 
 | Reason | Condition, English | Condition, Arabic |
 |---|---|---|
@@ -616,7 +616,7 @@ Before the rule changes what the sponsor sees, Today warns the project manager, 
 
 `spent_over_budget` cannot be foreseen: it follows a cost being entered.
 
-**Two buttons:** "See why" «لماذا» opens the reasons, and "Add a note for {sponsor}" «أضف ملاحظة لـ{sponsor}» opens the note (project manager only).
+**Two buttons:** "See why" «لماذا» opens the reasons, and "Add a note for {sponsor}" «إضافة ملاحظة لـ{sponsor}» opens the note (project manager only).
 
 **The project at a glance** on Today gains one line for the managers: "What the sponsor sees: {status}, since {date}." «ما يراه الراعي: «{status}» منذ {date}.» It opens Report → What the sponsor sees.
 
@@ -651,7 +651,7 @@ The strings in this section are the ones `packages/i18n` uses for the sponsor's 
 With no milestone left open, or none in the Schedule, the block's line in the table of empty states below stands as its title.
 
 **On the demo** on 10 March 2027:
-- block 1 reads "At risk. Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (clause 4.4).";
+- block 1 reads "At risk. Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).";
 - block 2 is titled "Solution design accepted is late, now expected on 4 April 2027." and shows Project kick-off, done, 17 January 2027; Solution design accepted, due 7 March 2027 (Annex B, M2), "Late", expected 4 April 2027; and Integration complete, due 30 April 2027 (Annex B, M3), expected 30 May 2027, "Expected after its due date";
 - block 4 reads "No risk confirmed yet." with its explanatory line (below) until step 3b's journeys confirm the risks. Then it shows "The testing release is planned for the wrong one of its two dates.", "Scope disputes because Annex A is missing." and "The production environment is late because hosting is not approved.";
 - block 5 shows the two seeded decisions (section 18.1), captioned "Approve · Needed by Monday 15 March 2027" «موافقة · مطلوب بحلول الاثنين 15 مارس 2027» and "Escalated to you · Needed by Wednesday 24 March 2027" «مُصعَّد إليك · مطلوب بحلول الأربعاء 24 مارس 2027».
@@ -803,7 +803,7 @@ The same facts are written differently for a client, a sponsor and the team, and
 - **Flagged if added.** A manager can add a flagged block or entry. It is flagged at once with the reason for its audience:
   - client: "Internal: not marked safe to share outside." «داخلي: لم يُعلَّم آمنًا للمشاركة خارجيًا.»;
   - team: "Not for the whole team: in the register, a team member reads only the entries they own or are named in." «ليس للفريق كله: لا يقرأ عضو الفريق في السجل إلا البنود التي هو مسؤول عنها أو مذكور فيها.»
-- **Approving.** The approval dialog lists every flagged item, and the project manager approves only by ticking "Include these on purpose" «أدرِجها عن قصد». The choice is recorded in the content's list of entries included on purpose, so the approval fingerprint covers it and `app.approve_outgoing` accepts it (`docs/architecture.md` section 4.1).
+- **Approving.** The approval dialog lists every flagged item, and the project manager approves only by ticking "Include these on purpose" «إدراجها عن قصد». The choice is recorded in the content's list of entries included on purpose, so the approval fingerprint covers it and `app.approve_outgoing` accepts it (`docs/architecture.md` section 4.1).
 - **Who reads it in the app.** When the project manager marks a report sent, they tick who in the app may read it (section 12.9). A role can be ticked only when the report holds nothing withheld from that role, apart from what was included on purpose for the report's own audience:
   - **the team** is refused while the report holds budget figures, register entries not marked safe to share outside, decisions, payments, or what the project manager needs from the sponsor;
   - **observers** are refused while it holds budget figures, register entries not marked safe to share outside, or what the project manager needs from the sponsor;
@@ -1170,8 +1170,8 @@ End-to-end journeys are in `apps/e2e/tests/reports.spec.ts` and `apps/e2e/tests/
 **Server and database tests:**
 - `apps/server/test/reports-schedule.test.ts`: item 6 of section 1, with the sweep and the job queue run at each pinned date. It also checks that a rule whose confirming manager has left is skipped and shown on Today.
 - `apps/server/test/status.test.ts`: on the seed, At risk since 8 March 2027, updated at 09:00 on 10 March 2027; the Off track warning from 17 March 2027; item 15 of section 1, with the status read as Layla and as Omar on each working day from 10 to 24 March 2027, the two always the same, on the seed and on the cost fixture with and without its correction; on the seed, Off track since 24 March 2027, and the cost reason applying the same day. Recording Salma's acceptance of Solution design accepted clears its reason at once. On Jabal Sahr, At risk since 15 March 2027, and the warning gone. Days missed are dated correctly when nobody opened the project in between. No route's input accepts a status, a reason or a finish. The trend's route answers Layla Haddad and Hana Aziz and refuses Yousef Karim, Omar Saleh, Salma Rahman and an observer; the rings' route answers Layla and Hana and refuses Omar, Yousef, Salma, Rami Aoun and an observer; and no report composed for any audience it allows, and no export of one in any format, holds a ring (section 1, items 16 and 17; `docs/architecture.md` section 4.1).
-- `packages/schedule/src/catchUp.test.ts`: `moveUnfinishedWork` on the seed gives the dates of section 5.4, and the UX-40 preview gives the same dates through it.
-- `packages/domain/src/status.test.ts`, `forecast.test.ts`, `budgetForecast.test.ts`, `confidenceTrend.test.ts` and `reportCatalogue.test.ts`: every reason, holding and clearing, every too-little-data case, the demo's figures, the trend's points, and every accepted and refused pair of the catalogue.
+- `packages/schedule/src/catchUp.test.ts`: `moveUnfinishedWork` on the seed gives the dates of section 5.4; `apps/server/src/plan/catchUp.test.ts`: the UX-40 preview gives the same dates through it.
+- `packages/domain/src/status.test.ts`, `forecast.test.ts`, `budgetForecast.test.ts`, `confidenceTrend.test.ts`, `rings.test.ts` and `reportCatalogue.test.ts`, and `packages/i18n/src/reportingWords.test.ts` for their words: every reason, holding and clearing, every too-little-data case, the demo's figures, the trend's points, and every accepted and refused pair of the catalogue.
 - `packages/db/test/sponsor.test.ts` and `reports.test.ts`: section 16, including the refused sharing ticks, comments for Salma and an observer, and `app.changes_since` returning nothing a reader's history views do not show.
 
 ### 18.4 Checked at build time
@@ -1187,6 +1187,8 @@ The demo's figures in this note are worked out from the seed as it stands on the
 - the cost fixture's amounts and Jabal Sahr's dates (section 18.2).
 
 The tests of section 18.3 hold these figures, so one that no longer holds fails a test instead of passing unnoticed.
+
+**Computed so far.** The domain code of this step computes these figures from the seed's own TypeScript, read without a database (`packages/domain/src/test/seedProject.ts`), and its tests pin them: the moved Schedule's dates; the forecast and the check on the method; the budget figures, R5's included; the schedule, finance, governance, scope, stakeholders and risk rings, and the resources ring's checks other than people over capacity; the status, its reasons, the days they count from and the warning, on the seed, on Jabal Sahr and on the cost fixture; the custom report's late task; and the trend. Each matches this note. Four still need the database, the server or the journeys: "Updated 10 March 2027, 09:00", the seeded snapshot's time; the two decisions addressed to Omar Saleh, which the database track seeds; people over capacity, which the server's workload counts; and the rings once the journeys confirm the registers and contract rules (journey C11).
 
 **Names.** "Jabal Sahr clinics booking", "Jabal Sahr Clinics" and "Cost hold fixture" are names written by us. Before their fixtures are committed, each is checked against public listings of companies and healthcare providers, and renamed if it matches a real organisation (section 1, item 19).
 
