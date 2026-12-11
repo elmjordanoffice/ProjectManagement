@@ -24,7 +24,9 @@ import { logOutcome } from './words';
 const LOG_ROLES: readonly ProjectRole[] = ['manager', 'co_manager', 'team', 'sponsor'];
 
 /** Where a job's work can be opened. A progress draft has no page of its own: it is opened from its task. */
-function hrefFor(subject: DeputyAction['subject']): Href | null {
+function hrefFor(subject: DeputyAction['subject'], task: DeputyAction['task']): Href | null {
+  // A question for a custom report keeps no words once answered: its answer is used, or saved, among the custom reports.
+  if (task === 'custom_report_query') return '/report/reports/custom';
   switch (subject.type) {
     case 'extraction_run':
       return '/plan/documents/review';
@@ -107,7 +109,7 @@ function ActionRow({ action: a, onOpen }: { action: DeputyAction; onOpen?: () =>
   const t = useTheme();
   const router = useRouter();
   const d = t.m.deputyLog;
-  const href = a.status === 'succeeded' ? hrefFor(a.subject) : null;
+  const href = a.status === 'succeeded' ? hrefFor(a.subject, a.task) : null;
   const counts = a.kept + a.dropped > 0 ? interpolate(d.keptDropped, { kept: formatNumber(t.locale, a.kept), dropped: formatNumber(t.locale, a.dropped) }) : null;
   // The project's day, which the server gives as a calendar date.
   const day = formatDate(t.locale, `${a.on}T00:00:00Z`, 'medium');

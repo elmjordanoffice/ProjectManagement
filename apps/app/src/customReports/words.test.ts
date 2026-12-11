@@ -1,0 +1,163 @@
+import { describe, expect, it } from 'vitest';
+import { ar, en, FSI, PDI } from '@almodeer/i18n';
+import { answerSentence, barsOf, cellText, describeQuery, dimensionsFor, documentGroups, filtersFor, periodText, valueLabel, valueText, type RunResult } from './words';
+
+const EN = { m: en, locale: 'en' as const };
+const AR = { m: ar, locale: 'ar' as const };
+const plain = (s: string) => s.replace(new RegExp(`[${FSI}${PDI}]`, 'g'), '');
+const names = { ours: 'Sarab Systems', 'vendor-id': 'Bayan Hosting', 'client-id': 'Qamar Health Cluster' };
+const money = { currency: 'SAR', digits: 2 };
+const year = { from: '2027-01-01', to: '2027-12-31' };
+
+/** The demo's "show delays by vendor this year", as the server returns it. */
+const delays: RunResult = {
+  ok: true,
+  query: { measures: ['tasks_late', 'working_days_late'], dimensions: ['party'], filters: [{ name: 'party_kind', values: ['vendor'] }], period: { kind: 'relative', which: 'this', unit: 'year' }, sort: null },
+  result: {
+    period: year,
+    measures: [
+      { measure: 'tasks_late', unit: 'count', withheld: false },
+      { measure: 'working_days_late', unit: 'working_days', withheld: false },
+    ],
+    dimensions: ['party'],
+    rows: [{ keys: ['vendor-id'], values: [1, 25], items: [[{ type: 'task', id: 't', label: 'Production environment ready' }], [{ type: 'task', id: 't', label: 'Production environment ready' }]] }],
+    totals: [1, 25],
+    totalItems: [[{ type: 'task', id: 't', label: 'Production environment ready' }], [{ type: 'task', id: 't', label: 'Production environment ready' }]],
+    chart: 'sorted_bars',
+    empty: false,
+  },
+  names,
+  partial: false,
+  ...money,
+};
+
+describe('what a report counts, in words', () => {
+  it('names the measures, the grouping, each filter and the period with its days', () => {
+    expect(describeQuery(EN, delays.query, names, year)).toBe('Late tasks and working days late by party · Kind of party: Vendor · This year (1 January 2027 to 31 December 2027)');
+    expect(plain(describeQuery(AR, delays.query, names, year))).toBe('المهام المتأخرة وأيام التأخّر حسب الطرف · نوع الطرف: المورّد · هذا العام (من 1 يناير 2027 إلى 31 ديسمبر 2027)');
+    const history = { measures: ['documents_sent'], dimensions: [], filters: [{ name: 'party', values: ['client-id'] }], period: { kind: 'month' as const, year: 2027, month: 3 }, sort: null };
+    expect(describeQuery(EN, history, names, { from: '2027-03-01', to: '2027-03-31' })).toBe('Documents sent · Party: Qamar Health Cluster · March 2027');
+    expect(plain(describeQuery(AR, history, names, null))).toBe('المستندات المُرسَلة · الطرف: Qamar Health Cluster · مارس 2027');
+  });
+
+  it('words every kind of period, and each value a grouping can hold', () => {
+    expect(periodText(EN, { kind: 'quarter', year: 2027, quarter: 1 }, null)).toBe('Q1 2027');
+    expect(periodText(AR, { kind: 'quarter', year: 2027, quarter: 1 }, null)).toBe('الربع الأول من 2027');
+    expect(periodText(EN, { kind: 'range', from: '2027-02-01', to: '2027-02-14' }, null)).toBe('1 February 2027 to 14 February 2027');
+    expect(periodText(EN, { kind: 'relative', which: 'last', unit: 'month' }, { from: '2027-02-01', to: '2027-02-28' })).toBe('Last month (1 February 2027 to 28 February 2027)');
+    expect(valueLabel(EN, 'week', '2027-03-07', names)).toBe('Week of 7 March 2027');
+    expect(valueLabel(EN, 'quarter', '2027-Q2', names)).toBe('Q2 2027');
+    expect(valueLabel(EN, 'attention', 'yes', names)).toBe('Needs attention');
+    expect(valueLabel(EN, 'document_kind', 'client_progress', names)).toBe('Client progress report');
+    expect(valueLabel(EN, 'document_kind', 'payment_request', names)).toBe('Payment request');
+    expect(valueLabel(EN, 'party', 'none', names)).toBe('No owner');
+    expect(valueLabel(AR, 'party', 'vendor-id', names)).toBe(`${FSI}Bayan Hosting${PDI}`);
+  });
+
+  it('says each value with its measure, with Arabic plural forms, and amounts as money', () => {
+    expect(valueText(EN, 'tasks_late', 1, money)).toBe('1 late task');
+    expect(valueText(EN, 'working_days_late', 25, money)).toBe('late by 25 working days');
+    expect([1, 2, 3, 11, 100].map((n) => valueText(AR, 'tasks_late', n, money))).toEqual(['مهمة متأخرة واحدة', 'مهمتان متأخرتان', '3 مهام متأخرة', '11 مهمة متأخرة', '100 مهمة متأخرة']);
+    expect([1, 2, 3, 25].map((n) => valueText(AR, 'working_days_late', n, money))).toEqual(['تأخّر بيوم عمل واحد', 'تأخّر بيومَي عمل', 'تأخّر بـ3 أيام عمل', 'تأخّر بـ25 يوم عمل']);
+    expect(valueText(AR, 'risks_open', 0, money)).toBe('لا مخاطر مفتوحة');
+    expect(valueText(EN, 'amount_requested', 96000000, money)).toBe('SAR 960,000.00 requested');
+    expect(cellText(EN, 'budget', 360000000, money)).toBe('SAR 3,600,000.00');
+    expect(cellText(EN, 'work_done_days', 36.5, money)).toBe('36.5');
+    expect(cellText(EN, 'tasks', null, money)).toBe('');
+  });
+});
+
+describe('the answer a result’s title states', () => {
+  it('Bayan Hosting: 1 late task, late by 25 working days', () => {
+    expect(answerSentence(EN, delays)).toBe('Bayan Hosting: 1 late task, late by 25 working days.');
+    expect(plain(answerSentence(AR, delays))).toBe('Bayan Hosting: مهمة متأخرة واحدة، تأخّر بـ25 يوم عمل.');
+  });
+
+  it('the most of several groups, the totals with none, and nothing to show for an empty period', () => {
+    const attention: RunResult = {
+      ...delays,
+      result: {
+        ...delays.result,
+        measures: [{ measure: 'risks_open', unit: 'count', withheld: false }],
+        dimensions: ['attention'],
+        rows: [
+          { keys: ['yes'], values: [3], items: [[]] },
+          { keys: ['no'], values: [2], items: [[]] },
+        ],
+        totals: [5],
+      },
+    };
+    expect(answerSentence(EN, attention)).toBe('The most: Needs attention, 3 open risks.');
+    expect(answerSentence(AR, attention)).toBe('الأكثر: يحتاج إلى انتباه، 3 مخاطر مفتوحة.');
+    expect(barsOf(EN, attention)?.map((b) => [b.key, b.label, b.parts[0]!.count])).toEqual([
+      ['yes', 'Needs attention: 3 open risks', 3],
+      ['no', 'Doesn’t need attention: 2 open risks', 2],
+    ]);
+    const total: RunResult = { ...attention, result: { ...attention.result, dimensions: [], rows: [{ keys: [], values: [5], items: [[]] }], chart: 'table' } };
+    expect(answerSentence(EN, total)).toBe('5 open risks.');
+    expect(barsOf(EN, total)).toBeNull();
+    const empty: RunResult = { ...delays, result: { ...delays.result, rows: [], totals: [0, 0], empty: true } };
+    expect(answerSentence(EN, empty)).toBe('Nothing to show for this period.');
+    expect(answerSentence(AR, empty)).toBe('لا شيء يُعرض لهذه المدة.');
+    expect(barsOf(EN, empty)).toBeNull();
+    const withheld: RunResult = { ...total, result: { ...total.result, measures: [{ measure: 'amount_requested', unit: 'amount', withheld: true }], totals: [null] } };
+    expect(answerSentence(EN, withheld)).toBe('Nothing here is among what you may read.');
+  });
+});
+
+describe('the history question', () => {
+  it('lists the reports, then the other documents, each with when it was sent, to whom and by whom', () => {
+    const doc = (id: string, kind: 'client_progress' | 'payment_request' | 'steering_pack', title: string, recipients: { name: string; party: string }[], byLink = false) => ({
+      type: 'outgoing' as const,
+      id,
+      label: title,
+      document: { on: '2027-03-10', kind, title, partyId: 'client-id', recipients, sentBy: byLink ? null : 'Layla Haddad', byLink },
+    });
+    const items = [
+      doc('pr', 'payment_request', 'Payment request 1', []),
+      doc('cp', 'client_progress', 'Progress report, 11 March 2027', [
+        { name: 'Salma Rahman', party: 'Qamar Health Cluster' },
+        { name: 'Khalid Mansour', party: 'Qamar Health Cluster' },
+      ]),
+      doc('sp', 'steering_pack', 'Steering committee pack', [], true),
+    ];
+    const run: RunResult = {
+      ...delays,
+      result: { ...delays.result, measures: [{ measure: 'documents_sent', unit: 'count', withheld: false }], dimensions: [], rows: [{ keys: [], values: [3], items: [items] }], totals: [3], totalItems: [items], chart: 'table' },
+    };
+    expect(documentGroups(EN, run)).toEqual({
+      reports: [
+        {
+          id: 'cp',
+          title: 'Progress report, 11 March 2027',
+          line: 'Client progress report · sent on 10 March 2027',
+          to: 'To Salma Rahman (Qamar Health Cluster), Khalid Mansour (Qamar Health Cluster)',
+          by: 'Marked sent by Layla Haddad',
+          byLink: false,
+        },
+        { id: 'sp', title: 'Steering committee pack', line: 'Steering committee pack · first opened by link on 10 March 2027', to: 'To Qamar Health Cluster', by: null, byLink: true },
+      ],
+      other: [{ id: 'pr', title: 'Payment request 1', line: 'Payment request · sent on 10 March 2027', to: 'To Qamar Health Cluster', by: 'Marked sent by Layla Haddad', byLink: false }],
+    });
+    expect(answerSentence(EN, run)).toBe('3 documents sent.');
+    expect(documentGroups(EN, delays)).toBeNull();
+  });
+});
+
+describe('the form offers only what the catalogue accepts', () => {
+  it('groupings and filters every chosen measure accepts, and no person anywhere', () => {
+    expect(dimensionsFor(['tasks_late'])).toEqual(['week', 'month', 'quarter', 'party', 'phase', 'state']);
+    expect(dimensionsFor(['risks_open'])).toEqual(['week', 'month', 'quarter', 'attention']);
+    expect(dimensionsFor(['tasks_late', 'risks_open'])).toEqual(['week', 'month', 'quarter']);
+    expect(dimensionsFor(['budget'])).toEqual(['budget_line']);
+    const catalogue = { parties: [{ id: 'ours', name: 'Sarab Systems', kind: 'ours' as const }], phases: [{ id: 'p', name: 'Design' }], budgetLines: [] };
+    expect(filtersFor(['tasks_late'], catalogue).map((f) => [f.name, f.values])).toEqual([
+      ['party', ['ours']],
+      ['party_kind', ['ours', 'client', 'vendor']],
+      ['phase', ['p']],
+      ['state', ['not_started', 'in_progress', 'done']],
+    ]);
+    expect(filtersFor(['budget'], catalogue)).toEqual([]);
+    expect(JSON.stringify([dimensionsFor(['tasks', 'commitments']), filtersFor(['tasks'], catalogue)])).not.toMatch(/person|owner/);
+  });
+});
