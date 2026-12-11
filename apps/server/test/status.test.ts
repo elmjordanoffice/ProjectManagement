@@ -243,6 +243,39 @@ describe('the rings and the confidence trend stay with the managers', () => {
     }
   });
 
+  it('the rings the server assembles from the database read as section 5.4 says on 10 March 2027, before the journeys confirm anything', async () => {
+    const { rings } = await api('layla').status.health.query({ projectId: P });
+    const by = Object.fromEntries(rings.map((r) => [r.domain, r]));
+    const states = (domain: string) => Object.fromEntries(by[domain]!.checks.map((c) => [c.key, c.state]));
+    expect(rings.map((r) => r.domain)).toEqual(['governance', 'scope', 'schedule', 'finance', 'stakeholders', 'resources', 'risk']);
+    expect({ attention: by.governance!.attention, noData: by.governance!.noData }).toEqual({ attention: 0, noData: 0 });
+    expect({ attention: by.scope!.attention, noData: by.scope!.noData }).toEqual({ attention: 0, noData: 2 });
+    expect({ attention: by.schedule!.attention, noData: by.schedule!.noData }).toEqual({ attention: 4, noData: 2 });
+    expect(states('schedule')).toEqual({
+      dates_missed: 'late',
+      dates_expected_missed: 'attention',
+      critical_at_risk: 'attention',
+      finish_after_contract: 'late',
+      dependencies_late: 'no_data',
+      duties_late: 'no_data',
+    });
+    const expected = by.schedule!.checks.find((c) => c.key === 'dates_expected_missed')!;
+    expect(expected.items.map((i) => [i.name, i.expected, i.date])).toEqual([
+      ['Integration complete', '2027-05-30', '2027-04-30'],
+      ['Production environment ready', '2027-05-30', '2027-05-13'],
+      ['Release for user acceptance testing', '2027-07-11', '2027-06-15'],
+      ['User acceptance testing complete', '2027-08-29', '2027-08-03'],
+      ['Go-live', '2027-09-26', '2027-08-31'],
+    ]);
+    expect(by.finance!.attention).toBe(1);
+    expect(states('finance')).toMatchObject({ forecast_over: 'late', lines_over: 'fine' });
+    expect(by.stakeholders!.attention).toBe(1);
+    expect(by.stakeholders!.noData).toBe(3);
+    expect(states('resources')).toMatchObject({ unassigned: 'fine', accountability: 'no_data' });
+    expect(by.resources!.checks.find((c) => c.key === 'over_capacity')!.count).toBe(2);
+    expect(by.risk!.tooLittleData).toBe(true);
+  });
+
   it('the trend’s route answers Layla and Hana, and refuses Yousef, Omar, Salma and an observer', async () => {
     for (const who of ['layla', 'hana'] as const) expect(await api(who).status.trend.query({ projectId: P })).toMatchObject({ checkins: 5, weeks: 2, enough: false, points: [] });
     for (const who of ['yousef', 'omar', 'salma', 'observer'] as const) {
