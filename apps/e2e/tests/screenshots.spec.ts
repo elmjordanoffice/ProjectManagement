@@ -26,6 +26,7 @@ import {
   startRegisters,
   trpc,
 } from './helpers';
+import { TEMPLATE, organisationUploads, reportFilesFixture } from './report-files-fixture';
 
 /**
  * The screenshot matrix for the screen review (docs/design-system.md section 12): every screen at
@@ -281,6 +282,65 @@ function registerShots(): Shot[] {
 }
 
 /** The gate 3a screens (docs/living-plans.md 4 to 7, 12.1), as the project manager unless `as` says otherwise. */
+/**
+ * Step 3c's delivery of reports: Organisation settings as Maha Qasim, the admin, with the templates
+ * listed and with a refused upload; the export and live link sheets of the approved client progress
+ * report, opened from its page; and the live link page for a link that serves it and one that has
+ * expired. The reports are the HAND-WRITTEN fixture of packages/db/test/report-files-fixture.ts.
+ */
+function reportFileShots(): Shot[] {
+  // The project manager's request context signs in again as Maha, who uploads as C4 has it.
+  const uploads = async (request: APIRequestContext) => {
+    expect((await request.post('/api/auth/dev/sign-in', { data: { email: USERS.maha.email } })).ok()).toBe(true);
+    await organisationUploads(request);
+  };
+  const settings = async (p: Page, ar: boolean) => {
+    // A phone names the account button by its purpose; wider screens by the person.
+    await p.getByRole('button', { name: ar ? /Maha Qasim|الحساب والإعدادات/ : /Maha Qasim|Account and settings/ }).filter({ visible: true }).first().click();
+    await p.getByRole('menuitem', { name: ar ? 'إعدادات المؤسسة' : 'Organisation settings' }).click();
+    const sheet = p.getByRole('dialog', { name: ar ? 'إعدادات المؤسسة' : 'Organisation settings' });
+    await expect(sheet.getByRole('heading', { name: 'sarab-steering' })).toBeVisible();
+    return sheet;
+  };
+  const report = (name: string, button: [string, string]): Shot => ({
+    name,
+    signedIn: true,
+    path: async () => `/report/reports/${reportFilesFixture().client}`,
+    ready: async (p, ar) => {
+      await p.getByRole('button', { name: ar ? button[1] : button[0], exact: true }).click();
+      await expect(p.getByRole('dialog')).toBeVisible();
+      await expect(p.getByRole('dialog').getByRole('progressbar')).toHaveCount(0);
+    },
+  });
+  const live = (name: string, token: 'live' | 'expired'): Shot => ({
+    name,
+    signedIn: false,
+    path: async () => `/r/${reportFilesFixture().tokens[token]}`,
+    ready: (p) => expect(p.getByRole('heading', { level: 1 })).toBeVisible(),
+  });
+  return [
+    { name: 'organisation-settings', signedIn: true, as: 'maha', path: '/', prepare: uploads, ready: async (p, ar) => void (await settings(p, ar)) },
+    {
+      name: 'organisation-settings-refused',
+      signedIn: true,
+      as: 'maha',
+      path: '/',
+      prepare: uploads,
+      ready: async (p, ar) => {
+        const sheet = await settings(p, ar);
+        const chooser = p.waitForEvent('filechooser');
+        await sheet.getByRole('button', { name: ar ? 'ارفع قالبًا' : 'Upload a template' }).click();
+        await (await chooser).setFiles(TEMPLATE('sarab-report.pdf'));
+        await scrollToTop(p, sheet.getByRole('alert'));
+      },
+    },
+    report('report-export', ['Download', 'تنزيل']),
+    report('report-live-link', ['Live link', 'الرابط الحي']),
+    live('live-link-page', 'live'),
+    live('live-link-expired', 'expired'),
+  ];
+}
+
 function contractShots(): Shot[] {
   const shot = (name: string, path: Shot['path'], ready: Shot['ready'], as?: Shot['as'], prepare: Shot['prepare'] = contract): Shot => ({
     name,
@@ -749,6 +809,7 @@ const SHOTS: Shot[] = [
   },
   ...contractShots(),
   ...registerShots(),
+  ...reportFileShots(),
 ];
 
 // Deputy's reading has to exist before the review screens can be shot.
