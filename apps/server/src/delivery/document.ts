@@ -71,14 +71,18 @@ function versionOf(content: FrozenReportContent, facts: ReportFacts, language: L
     const edited = ours && f.edited && f.computed && f.editedBy ? { computed: wordsIn(f.computed, language), by: f.editedBy } : null;
     return { label: wordsIn(f.label, language), value: wordsIn(f.shown, language), edited, source: ours && f.source ? wordsIn(f.source, language) : null };
   };
-  const part = (p: ReportContentPart): ReportBlock => {
+  const part = (p: ReportContentPart): ReportBlock | null => {
     switch (p.type) {
       case 'paragraph':
         return { type: 'paragraph', text: wordsIn(p.text, language), ...(p.field ? { field: p.field } : {}) };
       case 'figures':
         return { type: 'figures', figures: p.keys.map(figure), field: blockField(p.field) };
-      case 'list':
-        return { type: 'list', items: p.items.map((i) => wordsIn(i, language)), field: blockField(p.field) };
+      case 'list': {
+        // Deputy's points are drafted in each language on its own, so one language's list can hold a
+        // point the other's does not: each language shows the points it has, and no list when it has none.
+        const items = p.items.flatMap((i) => (i[language] === undefined ? [] : [i[language]!]));
+        return items.length === 0 ? null : { type: 'list', items, field: blockField(p.field) };
+      }
       case 'table':
         return { type: 'table', header: p.header.map((h) => wordsIn(h, language)), rows: p.rows.map((r) => r.map((c) => wordsIn(c, language))), field: blockField(p.field) };
       case 'chart': {
@@ -91,7 +95,10 @@ function versionOf(content: FrozenReportContent, facts: ReportFacts, language: L
   const blocks: ReportBlock[] = [];
   for (const b of content.blocks) {
     if (b.heading) blocks.push({ type: 'heading', text: wordsIn(b.heading, language) });
-    for (const p of b.parts) blocks.push(part(p));
+    for (const p of b.parts) {
+      const shown = part(p);
+      if (shown) blocks.push(shown);
+    }
   }
   const long = (day: string | null) => (day ? formatDate(language, day, 'long') : '');
   const period = facts.periodFrom && facts.periodTo ? periodWords(language, facts.periodFrom, facts.periodTo) : long(facts.dated);
