@@ -1,0 +1,1143 @@
+/**
+ * The status, the sponsor's questions and reports (migrations 0026 and 0027, docs/reports-and-sponsor.md
+ * sections 9, 11, 12, 13 and 16, docs/architecture.md sections 3.9 and 4.1): who reads and writes each
+ * new table, role by role; one status that no one writes directly, recorded only on the evidence as it
+ * stands and read in full by the managers; the project manager's note; the budget as totals; the
+ * questions addressed to the sponsor; reports changing only while a draft, approved only as their
+ * figures and flagged entries allow, and shared in the app only with roles that may read all of them;
+ * live links; templates and the logo; saved custom reports; comments no guest or observer reads;
+ * "Since you last looked" and its bounds; the report jobs and the worker's sweep.
+ */
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { roleUrl } from '../scripts/env';
+import { planId } from '../seed/plan';
+import { Conn, DEMO, OTHER, TEST_DB, U, prepareTestDatabase, type Query } from './harness';
+import { FIXTURE, OBSERVER, TITLES, addObserver, insertRegisterFixture } from './registers-fixture';
+import { BUDGET_FIGURES, MILESTONE_FIGURES, NOTE, REPORTS, REPORT_TABLES, SNAPSHOT, TODAY, WRITTEN, draftReport, insertReportFixture } from './reports-fixture';
+
+let app: Conn;
+let owner: pg.Client;
+
+/** An auditor from outside, invited to the project as an observer: an organisation guest. */
+const AUDITOR = { id: '01a230a2-0000-7000-8000-0000000000c2', email: 'auditor@outside.example', name: 'Outside auditor' } as const;
+
+beforeAll(async () => {
+  await prepareTestDatabase();
+  owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
+  await owner.connect();
+  await addObserver(owner);
+  await owner.query('insert into auth."user" (id, name, email, email_verified) values ($1, $2, $3, true)', [AUDITOR.id, AUDITOR.name, AUDITOR.email]);
+  await owner.query('insert into app_user (id, email, name, email_verified) values ($1, $2, $3, true)', [AUDITOR.id, AUDITOR.email, AUDITOR.name]);
+  await owner.query("insert into membership (id, org_id, user_id, role) values (app.uuidv7(), $1, $2, 'guest')", [DEMO.org, AUDITOR.id]);
+  await owner.query("insert into project_member (id, org_id, project_id, user_id, role, party_id) values (app.uuidv7(), $1, $2, $3, 'observer', $4)", [
+    DEMO.org, DEMO.project, AUDITOR.id, DEMO.partyClient,
+  ]);
+  await insertRegisterFixture(owner);
+  await insertReportFixture(owner);
+  app = await Conn.open('app');
+}, 60_000);
+
+afterAll(async () => {
+  await app?.close();
+  await owner?.end();
+});
+
+const P = DEMO.people;
+const count = async (q: Query, text: string, params?: unknown[]) => Number((await q(text, params))[0]!.n);
+const rows = (q: Query, table: string) => count(q, `select count(*) as n from ${table}`);
+const actAs = (q: Query, userId: string) => q("select set_config('app.user_id', $1, true)", [userId]);
+
+/** Runs each statement in a savepoint, so one refusal does not abort the rest of the test's transaction. */
+const guarded =
+  (q: Query): Query =>
+  async (text, params) => {
+    await q('savepoint attempt');
+    try {
+      const result = await q(text, params);
+      await q('release savepoint attempt');
+      return result;
+    } catch (e) {
+      await q('rollback to savepoint attempt');
+      throw e;
+    }
+  };
+
+/** Everyone the tests read as, with their part on the project. */
+const EVERYONE = [
+  ['Layla Haddad (project manager)', U.layla.id],
+  ['Hana Aziz (co-manager)', U.hana.id],
+  ['Yousef Karim (team member)', U.yousef.id],
+  ['Omar Saleh (sponsor)', U.omar.id],
+  ['Salma Rahman (client representative)', U.salma.id],
+  ['Rami Aoun (vendor representative)', U.rami.id],
+  ['the observer', OBSERVER.id],
+  ['the outside auditor (observer, organisation guest)', AUDITOR.id],
+  ['Faris Nasser (owner, no project role)', U.faris.id],
+  ['Maha Qasim (admin, no project role)', U.maha.id],
+  ['Noura Al-Faisal (portfolio lead, no project role)', U.noura.id],
+] as const;
+type Who = (typeof EVERYONE)[number][0];
+
+/** How many rows of each new table each person reads, with the fixture as written. */
+const READS: Record<(typeof REPORT_TABLES)[number], Partial<Record<Who, number>>> = {
+  status_snapshot: { 'Layla Haddad (project manager)': 1, 'Hana Aziz (co-manager)': 1 },
+  status_note: { 'Layla Haddad (project manager)': 1, 'Hana Aziz (co-manager)': 1, 'Yousef Karim (team member)': 1, 'Omar Saleh (sponsor)': 1, 'the observer': 1 },
+  last_seen: {},
+  report_template: { 'Layla Haddad (project manager)': 1, 'Hana Aziz (co-manager)': 1, 'Faris Nasser (owner, no project role)': 1, 'Maha Qasim (admin, no project role)': 1 },
+  report: { 'Layla Haddad (project manager)': 4, 'Hana Aziz (co-manager)': 4 },
+  report_figure: { 'Layla Haddad (project manager)': 5, 'Hana Aziz (co-manager)': 5 },
+  report_link: { 'Layla Haddad (project manager)': 1, 'Hana Aziz (co-manager)': 1 },
+  saved_report: { 'Layla Haddad (project manager)': 1, 'Hana Aziz (co-manager)': 1, 'Yousef Karim (team member)': 1, 'Omar Saleh (sponsor)': 1 },
+  comment: { 'Layla Haddad (project manager)': 8, 'Hana Aziz (co-manager)': 8, 'Yousef Karim (team member)': 4, 'Omar Saleh (sponsor)': 6 },
+};
+
+describe('who reads the new tables', () => {
+  it('each person reads exactly what their role allows of every table step 3c adds', async () => {
+    for (const [who, id] of EVERYONE) {
+      await app.as(id, DEMO.org, async (q) => {
+        for (const table of REPORT_TABLES) expect([who, table, await rows(q, table)]).toEqual([who, table, READS[table][who] ?? 0]);
+      });
+    }
+  });
+
+  it('the comments a team member and the sponsor read are those on subjects they read: never another party’s report, an entry they are not named in, or a question not theirs', async () => {
+    const ids = (q: Query) => q('select id from comment order by id').then((r) => r.map((x) => x.id as string).sort());
+    const C = REPORTS.comments;
+    await app.as(U.yousef.id, DEMO.org, async (q) => {
+      // The status, the weekly status shared with the team, and the hosting risk they own; not the monthly report, the client's, or Annex A.
+      expect(await ids(q)).toEqual([C.omarOnStatus, C.laylaOnStatus, C.laylaOnWeekly, C.yousefOnHosting].sort());
+    });
+    await app.as(U.omar.id, DEMO.org, async (q) => {
+      // The status, the monthly report shared with the sponsor, both risks and the question addressed to them; not the client's report or the team's weekly.
+      expect(await ids(q)).toEqual([C.omarOnStatus, C.laylaOnStatus, C.omarOnMonthly, C.yousefOnHosting, C.laylaOnAnnex, C.omarOnQuestion].sort());
+    });
+  });
+
+  it('Salma Rahman reads no comment on the report sent to Qamar Health Cluster, though they read the report; neither does an observer on the report shared with observers', async () => {
+    await app.as(U.salma.id, DEMO.org, async (q) => {
+      expect((await q('select id from app.shared_outgoing($1)', [DEMO.project])).map((r) => r.id)).toEqual([REPORTS.client]);
+      expect(await q('select id from comment')).toEqual([]);
+      expect(await q('select app.reads_comment_subject($1, $2, $3) as r', ['report', REPORTS.client, DEMO.project])).toEqual([{ r: false }]);
+    });
+    await app.as(OBSERVER.id, DEMO.org, async (q) => {
+      expect((await q('select id from app.shared_outgoing($1)', [DEMO.project])).map((r) => r.id)).toEqual([REPORTS.weekly]);
+      expect(await q('select id from comment')).toEqual([]);
+    });
+  });
+
+  it('the token’s hash is never read through the app role, not even by the project manager', async () => {
+    await expect(app.as(U.layla.id, DEMO.org, (q) => q('select token_hash from report_link'))).rejects.toThrow(/permission denied/);
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      expect(await q('select report_id, open_count from report_link')).toEqual([{ report_id: REPORTS.client, open_count: 0 }]);
+    });
+  });
+
+  it('the other organisation reads one of each of its rows, and none of the demo’s; the demo reads none of its', async () => {
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => {
+      for (const table of REPORT_TABLES) expect([table, await rows(q, table)]).toEqual([table, 1]);
+    });
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      for (const table of REPORT_TABLES) expect([table, await count(q, `select count(*) as n from ${table} where org_id = $1`, [OTHER.org])]).toEqual([table, 0]);
+    });
+  });
+});
+
+describe('one status for everyone', () => {
+  const reasons = JSON.stringify(SNAPSHOT.reasons);
+  const fingerprint = async (q: Query, day = TODAY) => (await q('select fingerprint from app.status_evidence($1, $2)', [DEMO.project, day]))[0]?.fingerprint as string | undefined;
+  const record = (q: Query, fp: string | undefined, over: Partial<{ status: string; since: string; reasons: string; day: string }> = {}) =>
+    q('select * from app.record_status($1, $2, $3, $4, $5, $6, $7, $8, $9, 1)', [
+      DEMO.project, over.day ?? TODAY, fp, over.status ?? SNAPSHOT.status, over.since ?? SNAPSHOT.since, SNAPSHOT.likely, SNAPSHOT.earliest, SNAPSHOT.latest, over.reasons ?? reasons,
+    ]);
+
+  it('no role inserts, changes or deletes a snapshot directly, and not even the table owner changes or deletes one', async () => {
+    for (const [who, id] of EVERYONE) {
+      await app.as(id, DEMO.org, async (raw) => {
+        const q = guarded(raw);
+        await expect(
+          q(
+            `insert into status_snapshot (id, org_id, project_id, status, since_on, computed_on, rule_version, evidence_key)
+             values (app.uuidv7(), $1, $2, 'on_track', $3, $3, 1, repeat('a', 64))`,
+            [DEMO.org, DEMO.project, TODAY],
+          ),
+          who,
+        ).rejects.toThrow(/permission denied/);
+        await expect(q("update status_snapshot set status = 'on_track'"), who).rejects.toThrow(/permission denied/);
+        await expect(q('delete from status_snapshot'), who).rejects.toThrow(/permission denied/);
+      });
+    }
+    await owner.query('begin');
+    try {
+      await expect(owner.query("update status_snapshot set status = 'on_track' where id = $1", [WRITTEN.snapshot])).rejects.toThrow(/only added/);
+    } finally {
+      await owner.query('rollback');
+    }
+    await owner.query('begin');
+    try {
+      await expect(owner.query('delete from status_snapshot where id = $1', [WRITTEN.snapshot])).rejects.toThrow(/only added/);
+    } finally {
+      await owner.query('rollback');
+    }
+  });
+
+  it('app.record_status appends only when the status, its day, the finish or the reasons change, whoever reads, and records no one', async () => {
+    await app.as(U.omar.id, DEMO.org, async (q) => {
+      // The same snapshot, its reasons in another order, adds nothing.
+      const [same] = await record(q, await fingerprint(q), { reasons: JSON.stringify([...SNAPSHOT.reasons].reverse()) });
+      expect(same).toEqual({ snapshot_id: WRITTEN.snapshot, appended: false });
+      // The sponsor's own request records a change the rule found, and nothing names them.
+      const [changed] = await record(q, await fingerprint(q), {
+        reasons: JSON.stringify([...SNAPSHOT.reasons, { key: 'owed_work_at_risk', count: 1, counting: false, from: TODAY }]),
+      });
+      expect(changed!.appended).toBe(true);
+      await actAs(q, U.layla.id);
+      expect(Object.keys((await q('select * from status_snapshot where id = $1', [changed!.snapshot_id]))[0]!).sort()).toEqual(
+        ['computed_at', 'computed_on', 'earliest_on', 'evidence_key', 'id', 'latest_on', 'likely_on', 'org_id', 'project_id', 'reasons', 'rule_version', 'since_on', 'status'].sort(),
+      );
+      expect(await count(q, 'select count(*) as n from status_snapshot')).toBe(2);
+    });
+  });
+
+  it('a snapshot computed from other evidence, for a day before the latest, or with reasons the rule does not write, is refused', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const before = await fingerprint(q);
+      // A task's progress changes the evidence, so a snapshot computed before it is refused.
+      await q('update plan_task set percent_complete = 70, status = $2, version = version + 1 where id = $1', [planId('sdd'), 'in_progress']);
+      await expect(record(q, before, { status: 'off_track' })).rejects.toThrow(/evidenceChanged/);
+      await expect(record(q, 'f'.repeat(64))).rejects.toThrow(/evidenceChanged/);
+      await expect(record(q, await fingerprint(q, '2027-03-09'), { day: '2027-03-09', status: 'on_track', since: '2027-03-01' })).rejects.toThrow(/staleDay/);
+      const now = await fingerprint(q);
+      for (const bad of [
+        // The confidence reason never names a task, an entry or a person.
+        [{ key: 'owed_work_at_risk', count: 1, counting: true, from: TODAY, ids: [planId('ux')] }],
+        // A reason that applies at once is never still building up.
+        [{ key: 'contract_date_missed', count: 1, counting: false, from: TODAY }],
+        // A reason holds no amount, no name and no words.
+        [{ key: 'spent_over_budget', count: 1, counting: true, from: TODAY, amount: '40650000' }],
+        [{ key: 'contract_date_missed', count: 1, counting: true, from: TODAY, ids: [P.dana] }, { key: 'contract_date_missed', count: 1, counting: true, from: TODAY }],
+        [{ key: 'made_up', count: 1, counting: true, from: TODAY }],
+      ]) {
+        await expect(record(q, now, { reasons: JSON.stringify(bad) }), JSON.stringify(bad)).rejects.toThrow(/badReasons/);
+      }
+    });
+  });
+
+  it('app.status_evidence is the same for every reader it admits, names no person and counts confidence only, and gives Salma Rahman and Rami Aoun nothing', async () => {
+    const read = (id: string) => app.as(id, DEMO.org, async (q) => (await q('select evidence, fingerprint from app.status_evidence($1, $2)', [DEMO.project, TODAY]))[0]);
+    const layla = await read(U.layla.id);
+    for (const id of [U.hana.id, U.yousef.id, U.omar.id, OBSERVER.id, U.maha.id]) expect(await read(id)).toEqual(layla);
+    for (const id of [U.salma.id, U.rami.id, AUDITOR.id]) expect(await read(id)).toBeUndefined();
+    const text = JSON.stringify(layla!.evidence);
+    for (const person of Object.values(P)) expect(text).not.toContain(person);
+    for (const user of Object.values(U)) expect(text).not.toContain(user.id);
+    const checkins = (await owner.query('select id from commitment_checkin where project_id = $1', [DEMO.project])).rows.map((r) => r.id as string);
+    for (const id of checkins) expect(text).not.toContain(id);
+    expect(text).not.toMatch(/at_risk|will_miss|"likely"|"sure"/);
+    expect(Object.keys(layla!.evidence as object).sort()).toEqual(
+      ['acceptances', 'baseline', 'budget', 'confidence', 'day', 'duties', 'facts', 'links', 'parties', 'payments', 'project', 'requests', 'tasks'].sort(),
+    );
+    for (const c of (layla!.evidence as { confidence: Record<string, unknown>[] }).confidence) expect(Object.keys(c).sort()).toEqual(['count', 'on']);
+  });
+
+  it('counts a commitment owed to a party whose owner says at risk, and none on internal work', async () => {
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      const confidence = async () => (await q('select evidence->$2 as c from app.status_evidence($1, $3)', [DEMO.project, 'confidence', '2027-03-12']))[0]!.c;
+      // Dana's at risk on the UX design is internal work: it counts nowhere.
+      expect(await confidence()).toEqual([{ on: '2027-03-03', count: 0 }]);
+      // Integration complete is owed to Qamar; Yousef owns it and says at risk on 11 March.
+      await actAs(q, U.yousef.id);
+      await q("select app.check_in($1, $2, 'at_risk', null, null, null, '2027-03-11')", [planId('m3'), P.yousef]);
+      expect(await confidence()).toEqual([{ on: '2027-03-03', count: 0 }, { on: '2027-03-11', count: 1 }]);
+      // Back to likely the next day.
+      await q("select app.check_in($1, $2, 'likely', null, null, null, '2027-03-12')", [planId('m3'), P.yousef]);
+      expect(await confidence()).toEqual([{ on: '2027-03-03', count: 0 }, { on: '2027-03-11', count: 1 }, { on: '2027-03-12', count: 0 }]);
+    });
+  });
+
+  it('app.project_status gives the managers every reason, the readers the reasons that count, the leaders the status alone, and guests nothing', async () => {
+    const status = (id: string) => app.as(id, DEMO.org, async (q) => (await q('select * from app.project_status($1)', [DEMO.project]))[0]);
+    const layla = (await status(U.layla.id))!;
+    expect(layla).toMatchObject({ status: 'at_risk', note: NOTE, note_status: 'at_risk', note_by_name: 'Layla Haddad', snapshot_id: WRITTEN.snapshot });
+    expect((layla.reasons as { key: string }[]).map((r) => r.key).sort()).toEqual(['contract_date_missed', 'cost_forecast_over', 'likely_after_contract']);
+    expect(await status(U.hana.id)).toEqual(layla);
+    for (const id of [U.yousef.id, U.omar.id, OBSERVER.id]) {
+      expect(await status(id)).toEqual({ ...layla, reasons: [SNAPSHOT.reasons[0]] });
+    }
+    // Faris, Maha and Noura read the word, since when and when it was updated: nothing else.
+    for (const id of [U.faris.id, U.maha.id, U.noura.id]) {
+      const row = (await status(id))!;
+      expect(Object.entries(row).filter(([, v]) => v !== null).map(([k]) => k).sort()).toEqual(['since_on', 'status', 'updated_at']);
+    }
+    for (const id of [U.salma.id, U.rami.id, AUDITOR.id]) expect(await status(id)).toBeUndefined();
+  });
+
+  it('app.status_changes lists the snapshots after a moment, to the readers of the status, and the word alone to the leaders', async () => {
+    await app.as(U.yousef.id, DEMO.org, async (q) => {
+      expect((await q('select status from app.status_changes($1, $2)', [DEMO.project, '2000-01-01']))).toEqual([{ status: 'at_risk' }]);
+      expect(await q('select status from app.status_changes($1, now())', [DEMO.project])).toEqual([]);
+    });
+    await app.as(U.noura.id, DEMO.org, async (q) => {
+      expect(await q('select snapshot_id, status, likely_on from app.status_changes($1, null)', [DEMO.project])).toEqual([{ snapshot_id: null, status: 'at_risk', likely_on: null }]);
+    });
+    for (const id of [U.salma.id, AUDITOR.id]) {
+      await app.as(id, DEMO.org, async (q) => expect(await q('select * from app.status_changes($1, null)', [DEMO.project])).toEqual([]));
+    }
+  });
+});
+
+describe('the project manager’s note', () => {
+  const note = (q: Query, snapshot: string, body = 'Acceptance expected next week.') =>
+    q('insert into status_note (id, org_id, project_id, snapshot_id, body, written_by) values (app.uuidv7(), $1, $2, $3, $4, app.user_id()) returning written_by', [
+      DEMO.org, DEMO.project, snapshot, body,
+    ]);
+
+  it('is written by the project manager alone, under the latest snapshot, as themselves, and never changed or deleted', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      expect(await note(q, WRITTEN.snapshot)).toEqual([{ written_by: U.layla.id }]);
+      await expect(note(q, WRITTEN.snapshot, ' ')).rejects.toThrow(/check constraint/);
+      await expect(note(q, WRITTEN.snapshot, 'x'.repeat(501))).rejects.toThrow(/check constraint/);
+      await expect(q("update status_note set body = 'Changed'")).rejects.toThrow(/permission denied/);
+      await expect(q('delete from status_note')).rejects.toThrow(/permission denied/);
+      for (const id of [U.hana.id, U.yousef.id, U.omar.id, U.salma.id, U.maha.id]) {
+        await actAs(q, id);
+        await expect(note(q, WRITTEN.snapshot)).rejects.toThrow(/row-level security/);
+      }
+    });
+  });
+
+  it('a note under a snapshot that is no longer the latest is refused', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const [{ fingerprint }] = (await q('select fingerprint from app.status_evidence($1, $2)', [DEMO.project, TODAY])) as [{ fingerprint: string }];
+      await q("select * from app.record_status($1, $2, $3, 'off_track', $2, null, null, null, '[]', 1)", [DEMO.project, TODAY, fingerprint]);
+      await expect(note(q, WRITTEN.snapshot)).rejects.toThrow(/staleSnapshot/);
+      const [{ snapshot_id }] = (await q('select snapshot_id from app.project_status($1)', [DEMO.project])) as [{ snapshot_id: string }];
+      await note(q, snapshot_id);
+      // The newest note shows, with the status it was written under.
+      expect(await q('select note, note_status, status from app.project_status($1)', [DEMO.project])).toEqual([
+        { note: 'Acceptance expected next week.', note_status: 'off_track', status: 'off_track' },
+      ]);
+    });
+  });
+});
+
+describe('the budget as totals', () => {
+  it('the managers and the sponsor read the totals and the forecast to completion of docs/reports-and-sponsor.md section 7.5; nobody else reads anything', async () => {
+    for (const id of [U.layla.id, U.hana.id, U.omar.id]) {
+      await app.as(id, DEMO.org, async (q) => {
+        expect(await q('select * from app.budget_summary($1)', [DEMO.project])).toEqual([
+          {
+            currency: 'SAR',
+            budget_minor: '360000000',
+            spent_minor: '40650000',
+            work_done_minor: '37440000',
+            costs_to: expect.any(Date),
+            as_budgeted_minor: '363210000',
+            at_rate_minor: '390865385',
+            lines: 7,
+            costs: 3,
+          },
+        ]);
+      });
+    }
+    for (const [who, id] of EVERYONE.filter(([, id]) => ![U.layla.id, U.hana.id, U.omar.id].includes(id as never))) {
+      await app.as(id, DEMO.org, async (q) => expect([who, await q('select * from app.budget_summary($1)', [DEMO.project])]).toEqual([who, []]));
+    }
+  });
+
+  it('after journey R5’s import of SAR 64,000.00 on Build and integrate, the forecast at the rate so far is SAR 4,524,038.46', async () => {
+    await app.as(U.hana.id, DEMO.org, async (q) => {
+      await q(
+        "insert into cost_entry (id, org_id, project_id, line_id, amount_minor, incurred_on, description, created_by) select app.uuidv7(), org_id, project_id, id, 6400000, '2027-03-07', 'Integration costs', $1 from budget_line where name = 'Build and integrate'",
+        [U.hana.id],
+      );
+      expect(await q('select spent_minor, at_rate_minor from app.budget_summary($1)', [DEMO.project])).toEqual([{ spent_minor: '47050000', at_rate_minor: '452403846' }]);
+    });
+  });
+
+  it('gives no forecast at the rate so far before the work done reaches 5% of the budget', async () => {
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      await q("update plan_task set percent_complete = 0, status = 'not_started', version = version + 1 where parent_id in (select id from plan_task where name in ('Start-up', 'Design'))");
+      expect(await q('select work_done_minor, as_budgeted_minor, at_rate_minor from app.budget_summary($1)', [DEMO.project])).toEqual([
+        { work_done_minor: '0', as_budgeted_minor: '400650000', at_rate_minor: null },
+      ]);
+    });
+  });
+});
+
+describe('questions addressed to the sponsor', () => {
+  const decide = (q: Query, id: string, option: string, reason: string) =>
+    q("select app.decide_decision($1, (select version from decision where id = $1), $2, $3, '{}', null, null, '{}', $4) as v", [id, option, reason, TODAY]);
+
+  it('Omar Saleh reads the two questions Layla Haddad asked them, and approves the second developer with a one-line reason', async () => {
+    await app.as(U.omar.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      expect((await q('select id, asks, decide_by::text from decision where addressed_to_person_id is not null order by decide_by')).map((r) => [r.id, r.asks, r.decide_by])).toEqual([
+        [REPORTS.secondDeveloper, 'approve', '2027-03-15'],
+        [REPORTS.interfaceSpecification, 'escalate', '2027-03-24'],
+      ]);
+      await expect(decide(q, REPORTS.secondDeveloper, 'approve', 'Yes, for eight weeks.\nNo longer.')).rejects.toThrow(/oneLineReason/);
+      await expect(decide(q, REPORTS.secondDeveloper, 'take_on', 'Yes.')).rejects.toThrow(/unknownOption/);
+      await decide(q, REPORTS.secondDeveloper, 'approve', 'Yes, for eight weeks, inside the budget for the build.');
+      await decide(q, REPORTS.interfaceSpecification, 'take_on', 'I will raise it with Qamar’s sponsor on Sunday.');
+      expect(await q('select chosen_option, decided_by from decision where id = $1', [REPORTS.secondDeveloper])).toEqual([{ chosen_option: 'approve', decided_by: U.omar.id }]);
+      // Nothing else is theirs to decide, even a decision that involves them, and nothing is theirs to edit.
+      await expect(decide(q, FIXTURE.sponsorDecision, 'o1', 'The sponsor.')).rejects.toThrow(/only the project manager decides/);
+      expect(await q("update decision set context = 'Changed' returning id")).toEqual([]);
+    });
+  });
+
+  it('the co-manager prepares a question that the sponsor does not read until the project manager asks it; once asked it stays as asked', async () => {
+    await app.as(U.hana.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const options = JSON.stringify([{ id: 'approve', label: 'approve', origin: 'code', consequence: null }, { id: 'decline', label: 'decline', origin: 'code', consequence: null }]);
+      const [{ id }] = (await q(
+        `insert into decision (id, org_id, project_id, kind, question, options, raised_on, addressed_to_person_id, asks, created_by)
+         values (app.uuidv7(), $1, $2, 'general', 'Approve the hosting company?', $3, $4, $5, 'approve', $6) returning id`,
+        [DEMO.org, DEMO.project, options, TODAY, P.omar, U.hana.id],
+      )) as [{ id: string }];
+      await expect(q('update decision set asked_at = now() where id = $1', [id])).rejects.toThrow(/only the project manager asks/);
+      await actAs(q, U.omar.id);
+      expect(await q('select id from decision where id = $1', [id])).toEqual([]);
+      await expect(decide(q, id, 'approve', 'Yes.')).rejects.toThrow(/only the project manager decides/);
+      await actAs(q, U.layla.id);
+      expect(await q('update decision set asked_at = now() where id = $1 returning asked_by', [id])).toEqual([{ asked_by: U.layla.id }]);
+      await expect(q("update decision set question = 'Approve another company?' where id = $1", [id])).rejects.toThrow(/askedChanged/);
+      await expect(q('update decision set asked_at = null where id = $1', [id])).rejects.toThrow(/stays asked/);
+      await actAs(q, U.omar.id);
+      expect(await q('select question from decision where id = $1', [id])).toEqual([{ question: 'Approve the hosting company?' }]);
+    });
+  });
+
+  it('a question goes only to the sponsor, on a general decision, with the choices its kind offers', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const ask = (person: string, asks: string, ids: string[], kind = 'general') =>
+        q(
+          `insert into decision (id, org_id, project_id, kind, question, options, raised_on, addressed_to_person_id, asks, asked_at, created_by)
+           values (app.uuidv7(), $1, $2, $3, 'A question?', $4, $5, $6, $7, now(), $8)`,
+          [DEMO.org, DEMO.project, kind, JSON.stringify(ids.map((i) => ({ id: i, label: i, origin: 'code', consequence: null }))), TODAY, person, asks, U.layla.id],
+        );
+      await expect(ask(P.yousef, 'approve', ['approve', 'decline'])).rejects.toThrow(/notSponsor/);
+      await expect(ask(P.omar, 'approve', ['yes', 'no'])).rejects.toThrow(/askOptions/);
+      await expect(ask(P.omar, 'escalate', ['approve', 'decline'])).rejects.toThrow(/askOptions/);
+      await expect(ask(P.omar, 'approve', ['approve', 'decline'], 'slip')).rejects.toThrow(/check constraint/);
+      await ask(P.omar, 'escalate', ['take_on', 'back_to_project']);
+    });
+  });
+});
+
+describe('reports change only while a draft', () => {
+  it('the managers draft and edit; nobody else writes a report or a figure', async () => {
+    await app.as(U.hana.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      expect(await q("update report_figure set edited = '2' where report_id = $1 returning edited_by", [REPORTS.draft])).toEqual([]);
+      await draftReport(q, { id: '01a2309f-0000-7000-8000-0000000000e1', kind: 'monthly', audience: 'sponsor', title: 'Monthly report', blocks: ['heading'], figures: MILESTONE_FIGURES, by: U.hana.id });
+      // A figure edited by hand keeps the value computed, and records who edited it.
+      expect(
+        await q("update report_figure set edited = '2' where report_id = $1 returning computed, edited, edited_by, edited_at is not null as at", ['01a2309f-0000-7000-8000-0000000000e1']),
+      ).toEqual([{ computed: 1, edited: 2, edited_by: U.hana.id, at: true }]);
+      for (const id of [U.yousef.id, U.omar.id, U.salma.id, U.maha.id]) {
+        await actAs(q, id);
+        await expect(
+          draftReport(q, { id: '01a2309f-0000-7000-8000-0000000000e2', kind: 'monthly', audience: 'sponsor', title: 'Monthly report', blocks: ['heading'], by: id }),
+        ).rejects.toThrow(/row-level security/);
+        expect(await q("update report set kind = 'monthly' returning outgoing_id")).toEqual([]);
+        expect(await q("update report_figure set edited = '9' returning id")).toEqual([]);
+      }
+    });
+  });
+
+  it('a sent report and its figures never change, and no report is deleted', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      await expect(q("update report set audience = 'team' where outgoing_id = $1", [REPORTS.monthly])).rejects.toThrow(/only a draft report changes/);
+      await expect(q("update report_figure set edited = '1' where report_id = $1", [REPORTS.monthly])).rejects.toThrow(/only a draft report changes/);
+      await expect(q('delete from report_figure where report_id = $1', [REPORTS.monthly])).rejects.toThrow(/only a draft report changes/);
+      await expect(
+        q("insert into report_figure (id, org_id, project_id, report_id, key, label, unit, source) values (app.uuidv7(), $1, $2, $3, 'x', 'X', 'count', '{\"measure\": \"tasks\"}')", [
+          DEMO.org, DEMO.project, REPORTS.monthly,
+        ]),
+      ).rejects.toThrow(/only a draft report changes/);
+      await expect(q('delete from report where outgoing_id = $1', [REPORTS.draft])).rejects.toThrow(/permission denied/);
+      await expect(q("update outgoing set recipients = '[]' where id = $1", [REPORTS.monthly])).rejects.toThrow(/permission denied/);
+    });
+  });
+
+  it('a report document has its report row, and the audience fits the kind', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      await expect(
+        q("insert into report (outgoing_id, org_id, project_id, kind, audience) values ($1, $2, $3, 'sponsor_summary', 'team')", [REPORTS.draft, DEMO.org, DEMO.project]),
+      ).rejects.toThrow(/duplicate key|report_audience_kind/);
+      await expect(
+        draftReport(q, { id: '01a2309f-0000-7000-8000-0000000000e3', kind: 'client_progress', audience: 'sponsor', title: 'Progress', blocks: [], by: U.layla.id }),
+      ).rejects.toThrow(/report_audience_kind/);
+    });
+    // Committed without its row, a report document is refused at the end of the transaction.
+    await expect(
+      app.commitAs(U.layla.id, DEMO.org, (q) =>
+        q("insert into outgoing (id, org_id, project_id, kind, title, language, content, created_by) values (app.uuidv7(), $1, $2, 'report', 'Report', 'en', '{}', $3)", [
+          DEMO.org, DEMO.project, U.layla.id,
+        ]),
+      ),
+    ).rejects.toThrow(/has its report row/);
+  });
+
+  it('only reports may be written in both languages, and minutes still wait for step 3e', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      await draftReport(q, { id: '01a2309f-0000-7000-8000-0000000000e4', kind: 'monthly', audience: 'sponsor', title: 'Both', language: 'both', blocks: [], by: U.layla.id });
+      await expect(
+        q("insert into outgoing (id, org_id, project_id, kind, title, language, to_party_id, change_request_id, decision_id, content, created_by) values (app.uuidv7(), $1, $2, 'change_request', 'CR', 'both', $3, $4, $5, '{}', $6)", [
+          DEMO.org, DEMO.project, DEMO.partyClient, FIXTURE.change, FIXTURE.requestDecision, U.layla.id,
+        ]),
+      ).rejects.toThrow(/outgoing_language_3c/);
+      await expect(
+        q("insert into outgoing (id, org_id, project_id, kind, title, language, content, created_by) values (app.uuidv7(), $1, $2, 'minutes', 'Minutes', 'en', '{}', $3)", [
+          DEMO.org, DEMO.project, U.layla.id,
+        ]),
+      ).rejects.toThrow(/outgoing_kind_3c/);
+    });
+  });
+});
+
+describe('approving a report', () => {
+  const id = '01a2309f-0000-7000-8000-0000000000e5';
+  const approve = (q: Query) => q('select app.approve_outgoing($1, (select version from outgoing where id = $1)) as v', [id]);
+  const content = (q: Query) => q('select content from outgoing where id = $1', [id]).then((r) => r[0]!.content as Record<string, unknown>);
+  const setContent = (q: Query, c: unknown) => q('update outgoing set content = $2, version = version + 1 where id = $1', [id, JSON.stringify(c)]);
+
+  it('Hana adds the internal risk on the delay penalty to a client progress report: approval is refused until it is included on purpose, and the fingerprint covers that choice', async () => {
+    await app.as(U.hana.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      await draftReport(q, {
+        id,
+        kind: 'client_progress',
+        audience: 'client',
+        title: 'Progress report 2',
+        toParty: DEMO.partyClient,
+        blocks: ['heading', 'milestones', 'risks'],
+        figures: MILESTONE_FIGURES,
+        entries: [FIXTURE.risk('annex'), FIXTURE.risk('penalty')],
+        by: U.hana.id,
+      });
+      await actAs(q, U.layla.id);
+      expect((await q('select title from register_entry where id = $1', [FIXTURE.risk('penalty')]))[0]!.title).toBe(TITLES.penalty);
+      await expect(approve(q)).rejects.toThrow(/flaggedNotIncluded/);
+      const c = await content(q);
+      await setContent(q, { ...c, includedOnPurpose: [FIXTURE.risk('penalty')] });
+      const before = (await q('select content_hash from outgoing where id = $1', [id]))[0]!.content_hash;
+      await approve(q);
+      const [approval] = await q('select content_hash from outgoing_approval where outgoing_id = $1', [id]);
+      expect(approval!.content_hash).toBe(before);
+      // The choice is in the content the fingerprint covers: without it, the fingerprint differs.
+      expect(before).not.toBe((await q("select encode(sha256(convert_to($1::jsonb::text, 'UTF8')), 'hex') as h", [JSON.stringify(c)]))[0]!.h);
+    });
+  });
+
+  it('a client report holding the status, the budget or decisions needs them included on purpose; what the project manager needs never goes to a client', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      await draftReport(q, { id, kind: 'steering_pack', audience: 'client', title: 'Pack', toParty: DEMO.partyClient, blocks: ['heading', 'status', 'budget'], figures: BUDGET_FIGURES, by: U.layla.id });
+      await expect(approve(q)).rejects.toThrow(/flaggedNotIncluded/);
+      const c = await content(q);
+      await setContent(q, { ...c, includedOnPurpose: ['status', 'budget'] });
+      await approve(q);
+      await q('select app.reopen_outgoing($1, (select version from outgoing where id = $1))', [id]);
+      await setContent(q, { ...c, blocks: [...(c.blocks as unknown[]), { key: 'needs_from_sponsor' }], includedOnPurpose: ['status', 'budget', 'needs_from_sponsor'] });
+      await expect(approve(q)).rejects.toThrow(/notForAudience/);
+    });
+  });
+
+  it('budget figures never go in a team report, even on purpose', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      await draftReport(q, { id, kind: 'weekly_status', audience: 'team', title: 'Weekly', blocks: ['heading'], figures: BUDGET_FIGURES, included: ['budget'], by: U.layla.id });
+      await expect(approve(q)).rejects.toThrow(/notForAudience/);
+    });
+  });
+
+  it('a figure row changed without the content is refused; a figure edited after reopening approves with a new fingerprint', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      await draftReport(q, { id, kind: 'monthly', audience: 'sponsor', title: 'Monthly', blocks: ['heading', 'milestones'], figures: MILESTONE_FIGURES, by: U.layla.id });
+      await approve(q);
+      const first = (await q('select content_hash from outgoing where id = $1', [id]))[0]!.content_hash;
+      await q('select app.reopen_outgoing($1, (select version from outgoing where id = $1))', [id]);
+      // Hana edits the figure by hand, but the content still shows the value computed.
+      await actAs(q, U.hana.id);
+      await q("update report_figure set edited = '2' where report_id = $1", [id]);
+      await actAs(q, U.layla.id);
+      await expect(approve(q)).rejects.toThrow(/figuresChanged/);
+      const c = await content(q);
+      await setContent(q, { ...c, figures: { 'milestones.late': { value: 2, edited: true, label: 'Milestones late' } } });
+      await approve(q);
+      const approvals = await q('select content_hash from outgoing_approval where outgoing_id = $1 order by approved_at', [id]);
+      expect(approvals.map((a) => a.content_hash)).toEqual([first, expect.not.stringMatching(first as string)]);
+    });
+  });
+
+  it('a block the database does not know, an entry not of the project, and a client report to no client are refused', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      await draftReport(q, { id, kind: 'monthly', audience: 'sponsor', title: 'Monthly', blocks: ['heading', 'rings'], by: U.layla.id });
+      await expect(approve(q)).rejects.toThrow(/unknownBlock/);
+      await setContent(q, { kind: 'report', blocks: [{ key: 'risks' }], entries: [OTHER.entry], includedOnPurpose: [] });
+      await expect(approve(q)).rejects.toThrow(/unknownEntry/);
+      await setContent(q, { kind: 'report', blocks: [{ key: 'risks' }], entries: [FIXTURE.draftAssumption], includedOnPurpose: [] });
+      await expect(approve(q)).rejects.toThrow(/unknownEntry/);
+      await q("update report set kind = 'steering_pack', audience = 'client' where outgoing_id = $1", [id]);
+      await setContent(q, { kind: 'report', blocks: [{ key: 'heading' }] });
+      await expect(approve(q)).rejects.toThrow(/audienceParty/);
+      await q('update outgoing set to_party_id = $2, version = version + 1 where id = $1', [id, DEMO.partyVendor]);
+      await expect(approve(q)).rejects.toThrow(/audienceParty/);
+    });
+  });
+});
+
+describe('sharing a report in the app when it is marked sent', () => {
+  const id = '01a2309f-0000-7000-8000-0000000000e6';
+  const recipients = JSON.stringify([{ name: 'Omar Saleh', party: 'Sarab Systems', personId: P.omar }]);
+  const send = (q: Query, roles: string[], who: string | null = recipients) =>
+    q("select app.mark_outgoing_sent($1, (select version from outgoing where id = $1), $2, $3::project_role[], null, null, $4) as v", [id, TODAY, roles, who]);
+
+  it('Layla marks the monthly report sent to Omar: the team and observer ticks are refused while it holds budget figures, on the sheet and by the database', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      await draftReport(q, {
+        id,
+        kind: 'monthly',
+        audience: 'sponsor',
+        title: 'Monthly report',
+        blocks: ['heading', 'status', 'budget', 'risks', 'decisions', 'needs_from_sponsor'],
+        figures: BUDGET_FIGURES,
+        entries: [FIXTURE.risk('testing')],
+        by: U.layla.id,
+      });
+      await q('select app.approve_outgoing($1, 1)', [id]);
+      expect(await q('select role, reason from app.report_share_refusals($1)', [id])).toEqual([
+        { role: 'team', reason: 'budget' },
+        { role: 'team', reason: 'decisions' },
+        { role: 'team', reason: 'internal_entries' },
+        { role: 'team', reason: 'needs_from_sponsor' },
+        { role: 'observer', reason: 'budget' },
+        { role: 'observer', reason: 'internal_entries' },
+        { role: 'observer', reason: 'needs_from_sponsor' },
+      ]);
+      await expect(send(q, ['sponsor', 'team'])).rejects.toThrow(/shareRefused/);
+      await expect(send(q, ['observer'])).rejects.toThrow(/shareRefused/);
+      await expect(send(q, ['sponsor'], null)).rejects.toThrow(/recipientsRequired/);
+      await expect(send(q, ['sponsor'], JSON.stringify([{ name: 'Omar Saleh' }]))).rejects.toThrow(/badRecipients/);
+      await send(q, ['sponsor']);
+      expect(await q('select shared_with_roles::text[] as shared_with_roles, recipients from outgoing where id = $1', [id])).toEqual([
+        { shared_with_roles: ['sponsor'], recipients: [{ name: 'Omar Saleh', party: 'Sarab Systems', personId: P.omar }] },
+      ]);
+      // Only the managers see the reasons.
+      await actAs(q, U.omar.id);
+      expect(await q('select * from app.report_share_refusals($1)', [id])).toEqual([]);
+    });
+  });
+
+  it('budget figures never reach the team, even included on purpose for a sponsor report; what was included for a team report counts for the team only', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      await draftReport(q, { id, kind: 'monthly', audience: 'sponsor', title: 'Monthly', blocks: ['heading', 'budget'], figures: BUDGET_FIGURES, included: ['budget'], by: U.layla.id });
+      await q('select app.approve_outgoing($1, 1)', [id]);
+      await expect(send(q, ['team'])).rejects.toThrow(/shareRefused/);
+      await q('select app.cancel_outgoing($1, (select version from outgoing where id = $1))', [id]);
+      const team = '01a2309f-0000-7000-8000-0000000000e7';
+      await draftReport(q, {
+        id: team,
+        kind: 'weekly_status',
+        audience: 'team',
+        title: 'Weekly',
+        blocks: ['heading', 'risks', 'decisions'],
+        entries: [FIXTURE.risk('hosting')],
+        included: ['decisions', FIXTURE.risk('hosting')],
+        by: U.layla.id,
+      });
+      await q('select app.approve_outgoing($1, 1)', [team]);
+      expect(await q('select role, reason from app.report_share_refusals($1)', [team])).toEqual([{ role: 'observer', reason: 'internal_entries' }]);
+      await expect(q("select app.mark_outgoing_sent($1, 2, $2, '{team,observer}', null, null, $3)", [team, TODAY, recipients])).rejects.toThrow(/shareRefused/);
+      await q("select app.mark_outgoing_sent($1, 2, $2, '{team,sponsor}', null, null, $3)", [team, TODAY, recipients]);
+      await actAs(q, U.yousef.id);
+      expect((await q('select id from app.shared_outgoing($1)', [DEMO.project])).map((r) => r.id)).toContain(team);
+    });
+  });
+
+  it('marking a scheduled report sent marks its rule’s date done; each date of a rule is prepared once', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const [{ id: rule }] = (await q(
+        `insert into due_rule (id, org_id, project_id, kind, mode, label, owed_by, source, every_n, every_unit, first_on, confirmed_by, confirmed_on,
+           communication_item_id, audience_party_id, language, owner_person_id)
+         values (app.uuidv7(), $1, $2, 'report', 'repeats', 'Progress report', 'supplier', 'manager', 2, 'weeks', '2027-03-11', $3, $4, $5, $6, 'en', $7) returning id`,
+        [DEMO.org, DEMO.project, U.layla.id, TODAY, FIXTURE.message('report'), DEMO.partyClient, P.hana],
+      )) as [{ id: string }];
+      await draftReport(q, { id, kind: 'client_progress', audience: 'client', title: 'Progress report 2', toParty: DEMO.partyClient, blocks: ['heading'], by: U.layla.id });
+      await q("update outgoing set rule_id = $2, occurs_on = '2027-03-11', version = version + 1 where id = $1", [id, rule]);
+      await expect(
+        q(
+          "insert into outgoing (id, org_id, project_id, kind, title, language, rule_id, occurs_on, content, created_by) values (app.uuidv7(), $1, $2, 'report', 'Again', 'en', $3, '2027-03-11', '{}', $4)",
+          [DEMO.org, DEMO.project, rule, U.layla.id],
+        ),
+      ).rejects.toThrow(/duplicate key/);
+      await q("insert into due_mark (id, org_id, project_id, rule_id, occurs_on, status, marked_by) values (app.uuidv7(), $1, $2, $3, '2027-03-11', 'not_needed', $4)", [
+        DEMO.org, DEMO.project, rule, U.layla.id,
+      ]);
+      await q('select app.approve_outgoing($1, (select version from outgoing where id = $1))', [id]);
+      await send(q, []);
+      expect(await q('select status, marked_by from due_mark where rule_id = $1', [rule])).toEqual([{ status: 'done', marked_by: U.layla.id }]);
+      // A rule's documents are reports scheduled by report rules; a rule of the communication plan schedules a report row; a report rule's owner is on our side.
+      const [{ id: duty }] = (await q(
+        "insert into due_rule (id, org_id, project_id, mode, label, owed_by, source, every_n, every_unit, first_on, confirmed_by, confirmed_on) values (app.uuidv7(), $1, $2, 'repeats', 'Duty', 'supplier', 'manager', 2, 'weeks', '2027-03-11', $3, $4) returning id",
+        [DEMO.org, DEMO.project, U.layla.id, TODAY],
+      )) as [{ id: string }];
+      await expect(q("update outgoing set rule_id = $2, occurs_on = '2027-03-25' where id = $1", [REPORTS.draft, duty])).rejects.toThrow(/scheduled by a report rule/);
+      await expect(q('update due_rule set owner_person_id = $2 where id = $1', [rule, P.salma])).rejects.toThrow(/on our side/);
+      await expect(q('update due_rule set communication_item_id = $2 where id = $1', [rule, FIXTURE.message('standup')])).rejects.toThrow(/schedules a report/);
+    });
+  });
+});
+
+describe('live links', () => {
+  const token = 'L'.repeat(43);
+  const anonymous = <T>(fn: (q: Query) => Promise<T>) => app.as(null, null, fn);
+  /** An open by a holder with no session, kept, as the page's request is. */
+  const opened = <T>(fn: (q: Query) => Promise<T>) => app.commitAs(null, null, fn);
+
+  it('a holder with no session reads the frozen, approved version, and each open is counted and audited with ids only', async () => {
+    const page = await opened((q) => q('select * from app.report_by_link($1)', [REPORTS.token]));
+    expect(page).toHaveLength(1);
+    expect(page[0]).toMatchObject({
+      available: true,
+      org_name: 'Sarab Systems',
+      project_name: 'Qamar patient portal',
+      party_name: 'Qamar Health Cluster',
+      title: 'Progress report 1',
+      report_kind: 'client_progress',
+      audience: 'client',
+      approved_by_name: 'Layla Haddad',
+      sent_on: expect.any(Date),
+    });
+    await opened((q) => q('select * from app.report_by_link($1)', [REPORTS.token]));
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      expect(await q('select open_count, first_opened_at <= last_opened_at as ordered from report_link where id = $1', [WRITTEN.link])).toEqual([{ open_count: 2, ordered: true }]);
+      await actAs(q, U.faris.id);
+      const audit = await q("select actor_user_id, details from audit_event where action = 'report_link.open' and subject_id = $1", [WRITTEN.link]);
+      expect(audit).toHaveLength(2);
+      for (const a of audit) expect(a).toEqual({ actor_user_id: null, details: { report: REPORTS.client } });
+    });
+  });
+
+  it('the project manager alone makes a link, for an approved report, from a 32-byte token, for 1 to 90 days and 30 by default', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const [made] = await q('select link_id, expires_at - now() as life from app.make_report_link($1, $2)', [REPORTS.monthly, token]);
+      expect(made!.life).toMatchObject({ days: 30 });
+      expect(await q('select token_hash = encode(sha256(convert_to($2, \'UTF8\')), \'hex\') as stored from report_link where id = $1', [made!.link_id, token]).catch((e: Error) => e.message)).toMatch(
+        /permission denied/,
+      );
+      for (const days of [0, 91]) await expect(q('select * from app.make_report_link($1, $2, $3)', [REPORTS.monthly, 'M'.repeat(43), days])).rejects.toThrow(/linkDays/);
+      await expect(q('select * from app.make_report_link($1, $2, 7)', [REPORTS.monthly, 'short'])).rejects.toThrow(/badToken/);
+      await expect(q('select * from app.make_report_link($1, $2, 7)', [REPORTS.draft, 'N'.repeat(43)])).rejects.toThrow(/notApproved/);
+      await expect(q('select * from app.make_report_link($1, $2, 7)', [REPORTS.monthly, token])).rejects.toThrow(/duplicate key/);
+      await actAs(q, U.hana.id);
+      await expect(q('select * from app.make_report_link($1, $2, 7)', [REPORTS.monthly, 'P'.repeat(43)])).rejects.toThrow(/only the project manager/);
+      for (const id of [U.omar.id, U.yousef.id, U.salma.id]) {
+        await actAs(q, id);
+        await expect(q('select * from app.make_report_link($1, $2, 7)', [REPORTS.monthly, 'Q'.repeat(43)])).rejects.toThrow(/not found/);
+      }
+    });
+  });
+
+  it('an expired, revoked or unknown link serves nothing, and one whose report was reopened serves nothing until approved as it was', async () => {
+    const read = () => anonymous((q) => q('select available, org_name, title, content from app.report_by_link($1)', [REPORTS.token]));
+    const closed = [{ available: false, org_name: 'Sarab Systems', title: null, content: null }];
+    // Expired: the link was made 8 days ago for 7 days.
+    await owner.query('begin');
+    try {
+      await owner.query("update report_link set created_at = now() - interval '8 days', expires_at = now() - interval '1 day' where id = $1", [WRITTEN.link]);
+      const expired = await owner.query('select available, org_name, title, content from app.report_by_link($1)', [REPORTS.token]);
+      expect(expired.rows).toEqual(closed);
+    } finally {
+      await owner.query('rollback');
+    }
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      await q('select app.revoke_report_link($1)', [WRITTEN.link]);
+      expect(await q('select * from app.report_by_link($1)', [REPORTS.token]).then((r) => r.map((x) => [x.available, x.content]))).toEqual([[false, null]]);
+    });
+    expect(await anonymous((q) => q('select * from app.report_by_link($1)', ['Z'.repeat(43)]))).toEqual([]);
+    expect(await anonymous((q) => q('select * from app.report_by_link($1)', ['not a token']))).toEqual([]);
+    // Approved again on other content after reopening, the link made for the first approval serves nothing.
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      const id = '01a2309f-0000-7000-8000-0000000000e8';
+      await draftReport(q, { id, kind: 'monthly', audience: 'sponsor', title: 'Monthly', blocks: ['heading'], by: U.layla.id });
+      await q('select app.approve_outgoing($1, 1)', [id]);
+      await q('select * from app.make_report_link($1, $2, 7)', [id, token]);
+      expect((await q('select available from app.report_by_link($1)', [token]))[0]!.available).toBe(true);
+      await q('select app.reopen_outgoing($1, 2)', [id]);
+      expect((await q('select available from app.report_by_link($1)', [token]))[0]!.available).toBe(false);
+      // A new title is not part of the fingerprint, so the same content approved again serves again; new content does not.
+      await q("update outgoing set title = 'Monthly report, March', version = version + 1 where id = $1", [id]);
+      await q('select app.approve_outgoing($1, 4)', [id]);
+      expect((await q('select available from app.report_by_link($1)', [token]))[0]!.available).toBe(true);
+      await q('select app.reopen_outgoing($1, 5)', [id]);
+      await q(`update outgoing set content = content || '{"blocks": [{"key": "heading"}, {"key": "summary"}]}', version = version + 1 where id = $1`, [id]);
+      await q('select app.approve_outgoing($1, 7)', [id]);
+      expect((await q('select available from app.report_by_link($1)', [token]))[0]!.available).toBe(false);
+    });
+    expect(await read()).toEqual([{ available: true, org_name: 'Sarab Systems', title: 'Progress report 1', content: expect.objectContaining({ kind: 'report' }) }]);
+  });
+
+  it('only the project manager revokes a link', async () => {
+    for (const id of [U.hana.id, U.omar.id]) {
+      await expect(app.as(id, DEMO.org, (q) => q('select app.revoke_report_link($1)', [WRITTEN.link]))).rejects.toThrow(id === U.hana.id ? /only the project manager/ : /not found/);
+    }
+  });
+});
+
+describe('templates and the logo', () => {
+  const upload = (q: Query, by: string, over: Partial<{ type: string; fields: string[]; usedFor: string }> = {}) =>
+    q(
+      `insert into report_template (id, org_id, name, file_key, sha256, file_type, fields, used_for, language, uploaded_by)
+       values (app.uuidv7(), $1, 'Steering pack', 'templates/steering.pptx', repeat('2', 64), $2, $3, $4, 'en', $5) returning id`,
+      [DEMO.org, over.type ?? 'pptx', over.fields ?? ['project.name', 'risks.top'], over.usedFor ?? 'report', by],
+    );
+
+  it('owners and admins upload and retire templates; a PDF, a file with no field and a minutes template are refused; managers read them, nobody else', async () => {
+    await app.as(U.maha.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      await upload(q, U.maha.id);
+      await expect(upload(q, U.maha.id, { type: 'pdf' })).rejects.toThrow(/check constraint/);
+      await expect(upload(q, U.maha.id, { fields: [] })).rejects.toThrow(/check constraint/);
+      await expect(upload(q, U.maha.id, { fields: ['{{project.name}}'] })).rejects.toThrow(/check constraint/);
+      await expect(upload(q, U.maha.id, { usedFor: 'minutes' })).rejects.toThrow(/report_template_used_for_3c/);
+      expect(await q("update report_template set status = 'retired' where id = $1 returning status", [REPORTS.template])).toEqual([{ status: 'retired' }]);
+      await expect(q("update report_template set file_key = 'other' where id = $1", [REPORTS.template])).rejects.toThrow(/permission denied/);
+      for (const id of [U.layla.id, U.hana.id, U.yousef.id, U.noura.id]) {
+        await actAs(q, id);
+        await expect(upload(q, id)).rejects.toThrow(/row-level security/);
+        expect(await q("update report_template set name = 'Renamed' returning id")).toEqual([]);
+      }
+      // A retired template is not picked again.
+      await actAs(q, U.layla.id);
+      await expect(
+        draftReport(q, { id: '01a2309f-0000-7000-8000-0000000000e9', kind: 'monthly', audience: 'sponsor', title: 'M', blocks: [], by: U.layla.id, template: REPORTS.template }),
+      ).rejects.toThrow(/templateRetired/);
+    });
+  });
+
+  it('owners and admins set the logo; the organisation’s members read it; nobody else sets it', async () => {
+    await app.as(U.maha.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      await q("select app.set_organisation_logo('logos/sarab-logo.png', repeat('3', 64), 'image/png')");
+      await expect(q("select app.set_organisation_logo('logos/sarab.gif', repeat('3', 64), 'image/gif')")).rejects.toThrow(/check constraint/);
+      for (const id of [U.layla.id, U.omar.id, U.salma.id]) {
+        await actAs(q, id);
+        expect(await q('select logo_key, logo_type from organisation where id = $1', [DEMO.org])).toEqual([{ logo_key: 'logos/sarab-logo.png', logo_type: 'image/png' }]);
+        await expect(q("select app.set_organisation_logo('logos/mine.png', repeat('4', 64), 'image/png')")).rejects.toThrow(/owners and admins/);
+      }
+      await actAs(q, U.faris.id);
+      const [audit] = await q("select action, details from audit_event where action = 'organisation.logo'");
+      expect(audit).toEqual({ action: 'organisation.logo', details: { type: 'image/png' } });
+    });
+  });
+});
+
+describe('saved custom reports', () => {
+  const save = (q: Query, by: string, query: unknown = { measures: ['tasks_late'], dimensions: ['party'], filters: [], period: { kind: 'this_year' } }) =>
+    q("insert into saved_report (id, org_id, project_id, owner_id, name, query, catalogue_version) values (app.uuidv7(), $1, $2, $3, 'Delays by party', $4, 1) returning id", [
+      DEMO.org, DEMO.project, by, JSON.stringify(query),
+    ]);
+
+  it('the managers save them; team members and the sponsor open them; nobody else reads or writes them', async () => {
+    await app.as(U.hana.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      await save(q, U.hana.id);
+      await expect(save(q, U.layla.id)).rejects.toThrow(/row-level security/);
+      await expect(save(q, U.hana.id, { measures: [], period: null })).rejects.toThrow(/check constraint/);
+      await expect(save(q, U.hana.id, { measures: ['a', 'b', 'c', 'd'], period: null })).rejects.toThrow(/check constraint/);
+      for (const id of [U.yousef.id, U.omar.id, U.salma.id, OBSERVER.id]) {
+        await actAs(q, id);
+        await expect(save(q, id)).rejects.toThrow(/row-level security/);
+        expect(await q("update saved_report set name = 'Mine' returning id")).toEqual([]);
+        expect(await q('delete from saved_report returning id')).toEqual([]);
+      }
+    });
+  });
+});
+
+describe('comments', () => {
+  const write = (q: Query, type: string, subject: string, body = 'A comment.') =>
+    q('insert into comment (id, org_id, project_id, subject_type, subject_id, author_id, body) values (app.uuidv7(), $1, $2, $3, $4, app.user_id(), $5) returning author_id', [
+      DEMO.org, DEMO.project, type, subject, body,
+    ]);
+
+  it('Omar Saleh writes on the status, a report shared with sponsors and a question to them; not on a report not shared with them', async () => {
+    await app.as(U.omar.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      expect(await write(q, 'status_snapshot', WRITTEN.snapshot)).toEqual([{ author_id: U.omar.id }]);
+      await write(q, 'report', REPORTS.monthly);
+      await write(q, 'decision', REPORTS.interfaceSpecification);
+      await expect(write(q, 'report', REPORTS.client)).rejects.toThrow(/row-level security/);
+      await expect(write(q, 'report', REPORTS.weekly)).rejects.toThrow(/row-level security/);
+      await expect(write(q, 'decision', FIXTURE.requestDecision)).rejects.toThrow(/row-level security/);
+      // Written as themselves, whoever the row claims, and only added.
+      expect(
+        await q("insert into comment (id, org_id, project_id, subject_type, subject_id, author_id, body) values (app.uuidv7(), $1, $2, 'status_snapshot', $3, $4, 'As Layla.') returning author_id", [
+          DEMO.org, DEMO.project, WRITTEN.snapshot, U.layla.id,
+        ]),
+      ).toEqual([{ author_id: U.omar.id }]);
+      await expect(q("update comment set body = 'Changed'")).rejects.toThrow(/permission denied/);
+      await expect(q('delete from comment')).rejects.toThrow(/permission denied/);
+    });
+  });
+
+  it('Yousef Karim reads none on a report not shared with the team, and writes none there or on an entry they are not named in', async () => {
+    await app.as(U.yousef.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      expect(await q('select id from comment where subject_id = $1', [REPORTS.monthly])).toEqual([]);
+      await expect(write(q, 'report', REPORTS.monthly)).rejects.toThrow(/row-level security/);
+      await expect(write(q, 'register_entry', FIXTURE.risk('annex'))).rejects.toThrow(/row-level security/);
+      await write(q, 'register_entry', FIXTURE.risk('hosting'));
+      await write(q, 'report', REPORTS.weekly);
+    });
+  });
+
+  it('no client or vendor representative, observer or leader without a project role writes a comment', async () => {
+    for (const id of [U.salma.id, U.rami.id, OBSERVER.id, AUDITOR.id, U.faris.id, U.maha.id]) {
+      await app.as(id, DEMO.org, async (raw) => {
+        const q = guarded(raw);
+        await expect(write(q, 'status_snapshot', WRITTEN.snapshot)).rejects.toThrow(/row-level security/);
+        await expect(write(q, 'report', REPORTS.client)).rejects.toThrow(/row-level security/);
+      });
+    }
+  });
+
+  it('a reply is on its subject, and an open decision deleted takes its comments with it; the owner changes none either', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      await expect(
+        q(
+          "insert into comment (id, org_id, project_id, subject_type, subject_id, reply_to_id, author_id, body) values (app.uuidv7(), $1, $2, 'report', $3, $4, app.user_id(), 'Reply')",
+          [DEMO.org, DEMO.project, REPORTS.monthly, REPORTS.comments.omarOnStatus],
+        ),
+      ).rejects.toThrow(/same subject/);
+      await expect(write(q, 'decision', OTHER.decision)).rejects.toThrow(/own project|row-level security/);
+      await write(q, 'decision', FIXTURE.sponsorDecision);
+      await q('delete from decision where id = $1', [FIXTURE.sponsorDecision]);
+      expect(await q('select id from comment where subject_id = $1', [FIXTURE.sponsorDecision])).toEqual([]);
+    });
+    await owner.query('begin');
+    try {
+      await expect(owner.query("update comment set body = 'Changed' where id = $1", [REPORTS.comments.omarOnStatus])).rejects.toThrow(/only added/);
+    } finally {
+      await owner.query('rollback');
+    }
+  });
+});
+
+describe('since you last looked', () => {
+  const visit = (q: Query, space = 'today') => q('select * from app.visit_seen($1, $2)', [DEMO.project, space]).then((r) => r[0]!);
+
+  it('a first visit starts the list, and a visit alone clears nothing; opening the last line, or Mark all as seen, moves seen_at to the newest line listed', async () => {
+    await app.as(U.omar.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const first = await visit(q, 'sponsor_home');
+      expect(first.first_visit).toBe(true);
+      expect(first.opened).toEqual([]);
+      const again = await visit(q, 'sponsor_home');
+      expect(again).toEqual({ ...first, first_visit: false });
+      const [a, b, c] = ['01a2309f-0000-7000-8000-0000000000a1', '01a2309f-0000-7000-8000-0000000000a2', '01a2309f-0000-7000-8000-0000000000a3'];
+      const open = (line: string, unopened: string[]) =>
+        q("select * from app.open_seen_line($1, 'sponsor_home', $2, $3, now() - interval '1 minute')", [DEMO.project, line, unopened]).then((r) => r[0]!);
+      expect((await open(a, [a, b, c])).opened).toEqual([a]);
+      expect(await visit(q, 'sponsor_home')).toMatchObject({ seen_at: first.seen_at, opened: [a] });
+      expect((await open(b, [a, b, c])).opened).toEqual([a, b]);
+      // Opening the last line clears the list, and seen_at never moves back.
+      const cleared = await open(c, [a, b, c]);
+      expect(cleared.opened).toEqual([]);
+      expect((cleared.seen_at as Date).getTime()).toBeGreaterThanOrEqual((first.seen_at as Date).getTime());
+      // Mark all as seen, never past now.
+      const [{ seen }] = (await q("select app.mark_all_seen($1, 'sponsor_home', now() + interval '1 day') as seen, now() as now", [DEMO.project])) as [{ seen: Date }];
+      expect(seen.getTime()).toBeLessThanOrEqual(Date.now() + 1000);
+      await expect(visit(q, 'elsewhere')).rejects.toThrow(/check constraint/);
+    });
+  });
+
+  it('keeps at most 200 opened lines, and only its owner reads it', async () => {
+    await app.as(U.yousef.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      await visit(q);
+      const lines = Array.from({ length: 201 }, (_, i) => `01a2309f-0000-7000-8000-${String(i).padStart(12, '0')}`);
+      for (const line of lines.slice(0, 200)) await q("select app.open_seen_line($1, 'today', $2, $3, null)", [DEMO.project, line, lines]);
+      await expect(q("select app.open_seen_line($1, 'today', $2, $3, null)", [DEMO.project, lines[200], [...lines, '01a2309f-0000-7000-8000-ffffffffffff']])).rejects.toThrow(/tooManyOpened/);
+      await expect(q("update last_seen set opened = '{}'")).rejects.toThrow(/permission denied/);
+      await expect(q("insert into last_seen (org_id, project_id, user_id, space, seen_at) values ($1, $2, $3, 'run', now())", [DEMO.org, DEMO.project, U.yousef.id])).rejects.toThrow(
+        /permission denied/,
+      );
+      expect(await rows(q, 'last_seen')).toBe(1);
+      await actAs(q, U.layla.id);
+      expect(await rows(q, 'last_seen')).toBe(0);
+    });
+  });
+
+  it('app.changes_since gives Yousef Karim no line about Annex A and no budget change, and only task lines their task history shows', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const since = (await q("select now() - interval '1 microsecond' as t"))[0]!.t;
+      await q("update register_entry set review_on = '2027-03-20' where id = $1", [FIXTURE.risk('annex')]);
+      await q("update register_entry set review_on = '2027-03-21' where id = $1", [FIXTURE.risk('hosting')]);
+      await q('update plan_task set duration = 20, version = version + 1 where id = $1', [planId('sdd')]);
+      await q(
+        "insert into cost_entry (id, org_id, project_id, line_id, amount_minor, incurred_on, description, created_by) select app.uuidv7(), org_id, project_id, id, 100000, $1, 'Licences', $2 from budget_line where name = 'Design'",
+        [TODAY, U.layla.id],
+      );
+      // Dana's check-in recorded by the manager: never a line.
+      await q("select app.check_in($1, $2, 'will_miss', null, 'The clinicians want another round.', null, $3)", [planId('ux'), P.dana, TODAY]);
+      const lines = async () => (await q('select subject_type, subject_id, action, fields, actor_name, events from app.changes_since($1, $2)', [DEMO.project, since])) as {
+        subject_type: string; subject_id: string | null; action: string; fields: string[] | null; actor_name: string | null; events: number;
+      }[];
+      const layla = await lines();
+      expect(new Set(layla.map((l) => l.subject_type))).toEqual(new Set(['plan_task', 'register_entry', 'budget']));
+      expect(layla.find((l) => l.subject_type === 'budget')).toMatchObject({ action: 'budget.costs', subject_id: null, actor_name: null, events: 1 });
+      expect(JSON.stringify(layla)).not.toMatch(/commitment|check_in|100000|Licences|clinicians/);
+
+      await actAs(q, U.yousef.id);
+      const yousef = await lines();
+      expect(yousef.filter((l) => l.subject_type === 'register_entry').map((l) => l.subject_id)).toEqual([FIXTURE.risk('hosting')]);
+      expect(yousef.filter((l) => l.subject_type === 'budget')).toEqual([]);
+      expect(JSON.stringify(yousef)).not.toContain(FIXTURE.risk('annex'));
+      // Every task line is one the task's own history shows Yousef.
+      for (const l of yousef.filter((x) => x.subject_type === 'plan_task')) {
+        const history = (await q('select action, actor_name from app.task_history($1)', [l.subject_id])) as { action: string; actor_name: string }[];
+        expect(history).toContainEqual({ action: l.action, actor_name: l.actor_name });
+      }
+      expect(yousef.find((l) => l.subject_id === planId('sdd'))).toMatchObject({ action: 'plan_task.update', fields: ['duration'], actor_name: 'Layla Haddad' });
+
+      await actAs(q, U.omar.id);
+      const omar = await lines();
+      expect(omar.map((l) => l.subject_type).sort()).toEqual(['budget', 'plan_task', 'register_entry', 'register_entry']);
+      expect(JSON.stringify(omar)).not.toMatch(/commitment|check_in|will_miss/);
+
+      // An observer, the leaders without a project role and a vendor representative with no commitment of their side moved read nothing.
+      for (const id of [OBSERVER.id, AUDITOR.id, U.faris.id, U.noura.id, U.rami.id]) {
+        await actAs(q, id);
+        expect([id, await lines()]).toEqual([id, []]);
+      }
+    });
+  });
+
+  it('a client representative is told only when their own side’s commitment moved, with no name', async () => {
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      const since = (await q("select now() - interval '1 microsecond' as t"))[0]!.t;
+      // The design review is Salma's; the data task is Salma's too; the solution design is ours.
+      await q('update plan_task set duration = 12, version = version + 1 where id = $1', [planId('review')]);
+      await q("update plan_task set notes = 'Clause 7.1.', version = version + 1 where id = $1", [planId('data')]);
+      await q('update plan_task set duration = 16, version = version + 1 where id = $1', [planId('sdd')]);
+      await actAs(q, U.salma.id);
+      expect(await q('select subject_id, fields, actor_id, actor_name from app.changes_since($1, $2)', [DEMO.project, since])).toEqual([
+        { subject_id: planId('review'), fields: ['duration'], actor_id: null, actor_name: null },
+      ]);
+    });
+  });
+
+  it('reaches back at most 30 days, however early the moment asked for', async () => {
+    await owner.query('begin');
+    try {
+      await owner.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [U.layla.id, DEMO.org]);
+      await owner.query('update plan_task set duration = 18, version = version + 1 where id = $1', [planId('sdd')]);
+      await owner.query('update plan_task set duration = 19, version = version + 1 where id = $1', [planId('ux')]);
+      // The first change made 31 days ago, the second 29.
+      await owner.query("update audit_event set at = now() - interval '31 days' where subject_id = $1 and action = 'plan_task.update'", [planId('sdd')]);
+      await owner.query("update audit_event set at = now() - interval '29 days' where subject_id = $1 and action = 'plan_task.update'", [planId('ux')]);
+      const lines = (await owner.query("select subject_id from app.changes_since($1, now() - interval '60 days')", [DEMO.project])).rows.map((r) => r.subject_id as string);
+      expect(lines).toContain(planId('ux'));
+      expect(lines).not.toContain(planId('sdd'));
+    } finally {
+      await owner.query('rollback');
+    }
+  });
+});
+
+describe('the report jobs and the worker’s sweep', () => {
+  it('a prepare_report job names its rule’s date and version, and one is queued at a time for each date', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const job = (kind: string, subject: string, payload: unknown) =>
+        q('insert into job (id, org_id, kind, subject_id, requested_by, payload) values (app.uuidv7(), $1, $2, $3, $4, $5)', [DEMO.org, kind, subject, U.layla.id, JSON.stringify(payload)]);
+      const rule = '01a2309f-0000-7000-8000-0000000000d1';
+      await job('prepare_report', rule, { on: '2027-03-11', version: 1 });
+      await expect(job('prepare_report', rule, { on: '2027-03-11', version: 2 })).rejects.toThrow(/duplicate key/);
+      await job('prepare_report', rule, { on: '2027-03-25', version: 1 });
+      await expect(job('prepare_report', rule, { on: 'next week', version: 1 })).rejects.toThrow(/job_prepare_report/);
+      await job('draft_report', REPORTS.draft, {});
+      await job('custom_report_query', DEMO.project, {});
+      await expect(job('send_report', rule, {})).rejects.toThrow(/job_kind_check/);
+    });
+  });
+
+  it('Deputy’s log admits a report’s draft on its document and a custom report query on the project, and still holds back minutes', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const action = (task: string, type: string, subject: string) =>
+        q("insert into assistant_action (id, org_id, project_id, task, subject_type, subject_id, requested_by, input_key, status) values (app.uuidv7(), $1, $2, $3, $4, $5, app.user_id(), repeat('a', 64), 'succeeded')", [
+          DEMO.org, DEMO.project, task, type, subject,
+        ]);
+      await action('draft_report', 'outgoing', REPORTS.draft);
+      await action('custom_report_query', 'project', DEMO.project);
+      await expect(action('custom_report_query', 'outgoing', REPORTS.draft)).rejects.toThrow(/assistant_action_3c/);
+      await expect(action('draft_report', 'project', DEMO.project)).rejects.toThrow(/assistant_action_3c/);
+      await expect(action('draft_minutes', 'outgoing', REPORTS.draft)).rejects.toThrow(/assistant_action_3c/);
+    });
+  });
+
+  it('app.report_rules_to_sweep gives the worker the active report rules whose confirming manager still manages the project, ids only, and a signed-in caller nothing', async () => {
+    await owner.query('begin');
+    try {
+      const rule = (by: string) =>
+        owner.query(
+          `insert into due_rule (id, org_id, project_id, kind, mode, label, owed_by, source, every_n, every_unit, first_on, confirmed_by, confirmed_on)
+           values (app.uuidv7(), $1, $2, 'report', 'repeats', 'Report', 'supplier', 'manager', 2, 'weeks', '2027-03-11', $3, $4) returning id, version`,
+          [DEMO.org, DEMO.project, by, TODAY],
+        );
+      const laylas = (await rule(U.layla.id)).rows[0];
+      await rule(U.yousef.id);
+      await owner.query("insert into due_rule (id, org_id, project_id, mode, label, owed_by, source, every_n, every_unit, first_on, confirmed_by, confirmed_on) values (app.uuidv7(), $1, $2, 'repeats', 'Duty', 'supplier', 'manager', 2, 'weeks', '2027-03-11', $3, $4)", [
+        DEMO.org, DEMO.project, U.layla.id, TODAY,
+      ]);
+      await owner.query("select set_config('app.user_id', '', true), set_config('app.org_id', '', true)");
+      const swept = (await owner.query('select * from app.report_rules_to_sweep()')).rows;
+      expect(swept).toEqual([{ rule_id: laylas.id, project_id: DEMO.project, org_id: DEMO.org, confirmed_by: U.layla.id, version: laylas.version }]);
+      await owner.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [U.layla.id, DEMO.org]);
+      expect((await owner.query('select * from app.report_rules_to_sweep()')).rows).toEqual([]);
+      // A manager who left the project: their rule is skipped.
+      await owner.query("delete from project_member where project_id = $1 and user_id = $2", [DEMO.project, U.layla.id]);
+      await owner.query("select set_config('app.user_id', '', true)");
+      expect((await owner.query('select * from app.report_rules_to_sweep()')).rows).toEqual([]);
+    } finally {
+      await owner.query('rollback');
+    }
+  });
+});
+
+describe('the audit trail', () => {
+  it('holds ids, kinds, states and versions of the step’s writes, never a note, a figure, a comment’s words, a token or a recipient', async () => {
+    await app.as(U.faris.id, DEMO.org, async (q) => {
+      const audit = await q("select action, details from audit_event where org_id = $1 and action ~ '^(status_|report|comment|saved_report|organisation)'", [DEMO.org]);
+      expect(new Set(audit.map((a) => a.action))).toEqual(
+        new Set([
+          'status_snapshot.record', 'status_note.write', 'report_template.upload', 'report.compose', 'report_figure.add', 'report_link.make', 'report_link.open',
+          'saved_report.save', 'comment.add',
+        ]),
+      );
+      const text = JSON.stringify(audit);
+      for (const secret of [NOTE, 'Thank you', 'Salma Rahman', 'Khalid', REPORTS.token, '360000000', 'Open risks by attention']) expect(text).not.toContain(secret);
+    });
+  });
+});

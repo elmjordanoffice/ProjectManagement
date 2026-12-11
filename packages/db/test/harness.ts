@@ -51,6 +51,14 @@ export const OTHER = {
   decision: '01a2309f-0000-7000-8000-00000000002a',
   link: '01a2309f-0000-7000-8000-00000000002b',
   gap: '01a2309f-0000-7000-8000-00000000002c',
+  snapshot: '01a2309f-0000-7000-8000-00000000002d',
+  note: '01a2309f-0000-7000-8000-00000000002e',
+  template: '01a2309f-0000-7000-8000-00000000002f',
+  report: '01a2309f-0000-7000-8000-000000000030',
+  figure: '01a2309f-0000-7000-8000-000000000031',
+  reportLink: '01a2309f-0000-7000-8000-000000000032',
+  savedReport: '01a2309f-0000-7000-8000-000000000033',
+  comment: '01a2309f-0000-7000-8000-000000000034',
 } as const;
 
 /** A reading of the demo contract written by the test harness (not by Deputy), so access rules have rows to act on. */
@@ -152,6 +160,7 @@ export async function prepareTestDatabase(): Promise<void> {
     await insertCommitments(c);
     await insertLiving(c);
     await insertRegisters(c);
+    await insertReports(c);
     const p = await c.query('select id, text from passage where document_id = $1 and length(text) > 40 order by ordinal limit 1', [DEMO.docContract]);
     READING.passage = p.rows[0].id;
     READING.quote = (p.rows[0].text as string).slice(0, 30);
@@ -365,6 +374,55 @@ async function insertRegisters(c: pg.Client): Promise<void> {
   );
 }
 
+/**
+ * One row of each table of step 3c for the other organisation: a status snapshot with its note, a
+ * person's "Since you last looked", a report template, a draft report with a figure and a live link,
+ * a saved custom report and a comment on the status.
+ */
+async function insertReports(c: pg.Client): Promise<void> {
+  const base = [OTHER.org, OTHER.project];
+  const by = OTHER.pm.id;
+  await c.query(
+    `insert into status_snapshot (id, org_id, project_id, status, since_on, computed_on, rule_version, evidence_key)
+     values ($1, $2, $3, 'on_track', '2027-03-01', '2027-03-10', 1, repeat('a', 64))`,
+    [OTHER.snapshot, ...base],
+  );
+  await c.query("insert into status_note (id, org_id, project_id, snapshot_id, body, written_by) values ($1, $2, $3, $4, 'Other note', $5)", [
+    OTHER.note, ...base, OTHER.snapshot, by,
+  ]);
+  await c.query("insert into last_seen (org_id, project_id, user_id, space, seen_at) values ($1, $2, $3, 'today', now())", [...base, by]);
+  await c.query(
+    `insert into report_template (id, org_id, name, file_key, sha256, file_type, fields, language, uploaded_by)
+     values ($1, $2, 'Other template', 'other/template', repeat('c', 64), 'docx', '{org.name}', 'en', $3)`,
+    [OTHER.template, OTHER.org, by],
+  );
+  await c.query(
+    `insert into outgoing (id, org_id, project_id, kind, title, language, content, created_by) values ($1, $2, $3, 'report', 'Other report', 'en', '{"kind": "report"}', $4)`,
+    [OTHER.report, ...base, by],
+  );
+  await c.query("insert into report (outgoing_id, org_id, project_id, kind, audience, template_id) values ($1, $2, $3, 'weekly_status', 'team', $4)", [
+    OTHER.report, ...base, OTHER.template,
+  ]);
+  await c.query(
+    `insert into report_figure (id, org_id, project_id, report_id, key, label, unit, source, computed)
+     values ($1, $2, $3, $4, 'tasks.done', 'Tasks done', 'count', '{"measure": "tasks"}', '3')`,
+    [OTHER.figure, ...base, OTHER.report],
+  );
+  await c.query(
+    `insert into report_link (id, org_id, project_id, report_id, token_hash, approval_hash, expires_at, created_by)
+     values ($1, $2, $3, $4, repeat('d', 64), repeat('e', 64), now() + interval '30 days', $5)`,
+    [OTHER.reportLink, ...base, OTHER.report, by],
+  );
+  await c.query(
+    `insert into saved_report (id, org_id, project_id, owner_id, name, query, catalogue_version)
+     values ($1, $2, $3, $4, 'Other saved report', '{"measures": ["tasks"], "period": "this_month"}', 1)`,
+    [OTHER.savedReport, ...base, by],
+  );
+  await c.query("insert into comment (id, org_id, project_id, subject_type, subject_id, author_id, body) values ($1, $2, $3, 'status_snapshot', $4, $5, 'Other comment')", [
+    OTHER.comment, ...base, OTHER.snapshot, by,
+  ]);
+}
+
 export type Role = 'app' | 'auth' | 'owner';
 
 /** A connection as one of the database roles, with helpers to run statements in a request context. */
@@ -472,6 +530,15 @@ export const TENANT_TABLES = [
   'decision',
   'record_link',
   'gap_check_answer',
+  'status_snapshot',
+  'status_note',
+  'last_seen',
+  'report_template',
+  'report',
+  'report_figure',
+  'report_link',
+  'saved_report',
+  'comment',
 ] as const;
 
 export function orgColumn(table: (typeof TENANT_TABLES)[number]): string {
