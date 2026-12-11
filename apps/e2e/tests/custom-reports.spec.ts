@@ -123,7 +123,8 @@ test('C7: the saved report is renamed, and a refused rename or removal is not of
   const rename = page.getByRole('dialog', { name: 'Rename this report' });
   await rename.getByRole('textbox', { name: 'Name' }).fill('Risks by attention');
   await rename.getByRole('button', { name: 'Rename' }).click();
-  await expect(heading(page, 'Risks by attention')).toBeVisible();
+  // The whole title: a name is matched in part, and the old one holds the new.
+  await expect(heading(page, /^Risks by attention$/)).toBeVisible();
 });
 
 /** The Custom view with a result, as Layla, in each language and appearance; then the refusal and the saved report. */
