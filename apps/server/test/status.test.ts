@@ -13,8 +13,9 @@ import path from 'node:path';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, createPool, DEMO, withContext } from '@almodeer/db';
-import { evidenceText, projectStatus } from '@almodeer/domain';
-import { updatedLine, warningLine, type ReasonForWords } from '@almodeer/i18n';
+import { strFromU8, unzipSync } from 'fflate';
+import { evidenceText, FrozenReportContent, projectStatus, REPORT_KIND_INFO, REPORT_KINDS } from '@almodeer/domain';
+import { ar, en, updatedLine, warningLine, type ReasonForWords } from '@almodeer/i18n';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { addObserver, OBSERVER } from '../../../packages/db/test/registers-fixture';
 import { roleUrl } from '../../../packages/db/scripts/env';
@@ -23,6 +24,9 @@ import { seedEvidence, seedProject } from '../../../packages/domain/src/test/see
 import { buildSchedule, insertShells, JABAL_SAHR, type Call } from '../../e2e/fixtures/second-project';
 import { createApp } from '../src/app';
 import { loadEnv } from '../src/env';
+import { reportDocument } from '../src/delivery/document';
+import { readReport, reportFacts } from '../src/delivery/load';
+import { renderReport } from '../src/exports/report';
 import { appRouter } from '../src/router';
 import { readStatusEvidence } from '../src/status/evidence';
 import { recordSeededStatus } from '../src/status/seed';
@@ -274,6 +278,37 @@ describe('the rings and the confidence trend stay with the managers', () => {
     expect(states('resources')).toMatchObject({ unassigned: 'fine', accountability: 'no_data' });
     expect(by.resources!.checks.find((c) => c.key === 'over_capacity')!.count).toBe(2);
     expect(by.risk!.tooLittleData).toBe(true);
+  });
+
+  it('no report composed for any audience it allows, and no export of one in any format, holds a ring (section 1, item 17)', { timeout: 240_000 }, async () => {
+    // What only the rings say, in both languages: their title and page, a ring's state, and Report's line about them.
+    const ringWords = [en, ar].flatMap((m) => {
+      const r = m.reporting.rings;
+      return [r.title, r.page, r.allFine, r.tooLittleData, r.noneNeedAttention, ...Object.values(r.withoutData), ...Object.values(r.showMore)].map((w) => w.split('{count}').map((piece) => piece.trim()).sort((a, b) => b.length - a.length)[0]!).filter((w) => w.length > 3);
+    });
+    const held = (text: string) => ringWords.filter((w) => text.includes(w));
+    const cases = REPORT_KINDS.flatMap((kind) => REPORT_KIND_INFO[kind].audiences.map((audience) => ({ kind, audience })));
+    for (const { kind, audience } of cases) {
+      const milestoneTaskId = kind === 'milestone_closure' && audience === 'client' ? planId('m2') : null;
+      const { id } = await api('layla').reports.create.mutate({ projectId: P, kind, audience, language: 'both', milestoneTaskId });
+      const docs = await withContext(createDb(pools.app), { userId: DEMO.users.layla.id, orgId: DEMO.org }, async (tx) => {
+        const row = (await readReport(tx, id))!;
+        const content = FrozenReportContent.parse(row.content);
+        // No chart but the forecast, the budget, the milestones and the risk map: the rings have no drawing in a report.
+        for (const part of content.blocks.flatMap((b) => b.parts)) if (part.type === 'chart') expect(['forecast', 'budget', 'milestones', 'risk_map'], `${kind} for ${audience}`).toContain(part.chart.en?.kind ?? part.chart.ar?.kind);
+        expect(held(JSON.stringify(content)), `${kind} for ${audience}`).toEqual([]);
+        const facts = await reportFacts(tx, row, '2027-03-10');
+        return (['en', 'ar', 'both'] as const).map((language) => ({ language, doc: reportDocument(content, facts, language, null) }));
+      });
+      for (const { language, doc } of docs) {
+        for (const format of ['pdf', 'docx', 'pptx'] as const) {
+          const file = await renderReport(doc, format, built.pdf);
+          // A PDF is printed from the page Chromium laid out; a Word or PowerPoint file is its package's parts.
+          const text = format === 'pdf' ? file.html! : Object.values(unzipSync(file.bytes)).map((part) => strFromU8(part)).join('\n');
+          expect(held(text), `${kind} for ${audience}, ${format}, ${language}`).toEqual([]);
+        }
+      }
+    }
   });
 
   it('the trend’s route answers Layla and Hana, and refuses Yousef, Omar, Salma and an observer', async () => {
