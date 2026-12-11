@@ -62,41 +62,43 @@ function FigureRow({ f, language, open, onEdit }: { f: LaidFigure; language: Loc
   const t = useTheme();
   const w = t.m.reports.report;
   const opens = open !== null && sourceTarget(f.source as never) !== null;
-  const body = (
-    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-      <View style={{ flexDirection: t.layout === 'phone' ? 'column' : 'row', gap: t.layout === 'phone' ? 0 : space[3], alignItems: t.layout === 'phone' ? 'flex-start' : 'baseline' }}>
-        <Text variant="footnote" tone="muted" lang={language} style={t.layout === 'phone' ? undefined : { flex: 2 }}>
-          {f.label}
-        </Text>
-        <Text variant="body" weight="500" tabular lang={language} style={t.layout === 'phone' ? undefined : { flex: 1 }}>
-          {f.value}
-        </Text>
-      </View>
-      {f.edited ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
-          <Status tone="grey" label={w.editedByHand} />
-          <Text variant="caption" tone="muted">
-            {interpolate(w.editedBy, { name: f.edited.by ?? '', value: f.computedText })}
-          </Text>
-        </View>
-      ) : null}
+  const figure = (
+    <View style={{ flex: 1, minWidth: 0, flexDirection: t.layout === 'phone' ? 'column' : 'row', gap: t.layout === 'phone' ? 0 : space[3], alignItems: t.layout === 'phone' ? 'flex-start' : 'baseline' }}>
+      {/* The space after the label keeps it apart from the value for whoever reads the text without its layout, as a check of a link's name does. */}
+      <Text variant="footnote" tone="muted" lang={language} style={t.layout === 'phone' ? undefined : { flex: 2 }}>
+        {f.label}{' '}
+      </Text>
+      <Text variant="body" weight="500" tabular lang={language} style={t.layout === 'phone' ? undefined : { flex: 1 }}>
+        {f.value}
+      </Text>
     </View>
   );
   return (
     <View role="listitem" style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], paddingVertical: space[2], borderTopWidth: 1, borderTopColor: t.c.line }}>
-      {opens ? (
-        <Press
-          role="link"
-          aria-label={interpolate(w.openSource, { label: `${f.label}: ${f.value}` })}
-          onPress={() => open!(f.source)}
-          ring="inner"
-          style={({ hovered }) => ({ flex: 1, minWidth: 0, flexDirection: 'row', minHeight: t.touch ? 44 : 32, alignItems: 'center', borderRadius: radius.xs, backgroundColor: hovered ? t.c.glassHover : 'transparent' })}
-        >
-          {body}
-        </Press>
-      ) : (
-        body
-      )}
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        {opens ? (
+          // The link's name holds the label and value as they read, so a person who speaks them reaches it.
+          <Press
+            role="link"
+            aria-label={interpolate(w.openSource, { label: `${f.label} ${f.value}` })}
+            onPress={() => open!(f.source)}
+            ring="inner"
+            style={({ hovered }) => ({ flexDirection: 'row', minHeight: t.touch ? 44 : 32, alignItems: 'center', borderRadius: radius.xs, backgroundColor: hovered ? t.c.glassHover : 'transparent' })}
+          >
+            {figure}
+          </Press>
+        ) : (
+          figure
+        )}
+        {f.edited ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
+            <Status tone="grey" label={w.editedByHand} />
+            <Text variant="caption" tone="muted">
+              {interpolate(w.editedBy, { name: f.edited.by ?? '', value: f.computedText })}
+            </Text>
+          </View>
+        ) : null}
+      </View>
       {onEdit ? <Button label={w.edit} aria-label={interpolate(w.editTitle, { label: f.label })} size="small" variant="quiet" icon={PencilSimpleIcon} onPress={onEdit} /> : null}
     </View>
   );
