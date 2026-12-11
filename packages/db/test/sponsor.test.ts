@@ -224,6 +224,7 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     report_is_draft: each('select app.report_is_draft($1) as r', reports),
     comment_subject_in: subjects.map((s) => ['select app.comment_subject_in($1, $2, $3, null) as r', [s.subject_type, s.subject_id, project]] as [string, unknown[]]),
     reads_report: each('select app.reads_report($1, $2) as r', reports, [project]),
+    report_comment_readers: each('select * from app.report_comment_readers($1, $2)', reports, [project]),
     report_share_refusals: each('select * from app.report_share_refusals($1)', reports),
     report_by_link: one('select * from app.report_by_link($1)', [REPORTS.token]),
     report_rules_to_sweep: one('select * from app.report_rules_to_sweep()'),

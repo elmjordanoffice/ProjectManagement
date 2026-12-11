@@ -10,10 +10,33 @@
  *
  * The evidence stays on the server: nothing here is returned by a route.
  */
-import { ALL_DATES, occurrences, type ScheduleEvidence, type StatusEvidence } from '@almodeer/domain';
+import { ALL_DATES, occurrences, type DueRule, type ScheduleEvidence, type StatusEvidence } from '@almodeer/domain';
 import type { ConstraintType, LinkType } from '@almodeer/schedule';
 import { sql, type Tx } from '@almodeer/db';
 import { loadDue } from '../living/load';
+
+/** A dated rule of the contract (a duty, a report or a meeting), with its marks, as the evidence holds it. */
+export interface EvidenceDuty {
+  id: string;
+  kind: 'duty' | 'report' | 'meeting';
+  mode: DueRule['mode'];
+  owedBy: DueRule['owedBy'];
+  source: DueRule['source'];
+  factId: string | null;
+  factKey: string | null;
+  anchor: 'fact' | 'task_start' | 'task_finish' | 'date' | null;
+  anchorOn: string | null;
+  offsetN: number | null;
+  offsetUnit: string | null;
+  offsetDirection: 'before' | 'after' | null;
+  everyN: number | null;
+  everyUnit: 'weeks' | 'months' | null;
+  firstOn: string | null;
+  untilOn: string | null;
+  remindDays: number;
+  confirmedOn: string;
+  marks: { on: string; status: 'done' | 'not_needed' }[];
+}
 
 /** The evidence exactly as `app.status_evidence` writes it (migration 0026). */
 export interface RawEvidence {
@@ -42,8 +65,8 @@ export interface RawEvidence {
   acceptances: { id: string; taskId: string; partyId: string | null; status: string }[];
   requests: { id: string; receivedOn: string; decided: boolean }[];
   payments: { id: string; toPartyId: string | null; sentOn: string | null; dueOn: string | null; outcome: string | null; outcomeOn: string | null }[];
-  duties: { id: string; kind: string; owedBy: string }[];
-  facts: unknown[];
+  duties: EvidenceDuty[];
+  facts: { id: string; kind: string; key: string; hash: string; fields: unknown }[];
   budget: { budgetMinor: string; spentMinor: string; workDoneMinor: string; costsTo: string | null; lines: number; costs: number };
   confidence: { on: string; count: number }[];
 }
@@ -72,12 +95,21 @@ export interface ReadEvidence {
 }
 
 /**
+ * The records `app.status_evidence` gives for a project's day, with the database's fingerprint: the
+ * one place the server reads them. Null when the reader is not admitted (`app.sees_readiness`).
+ */
+export async function readEvidenceRecords(tx: Tx, projectId: string, day: string): Promise<{ evidence: RawEvidence; fingerprint: string } | null> {
+  const row = (await tx.execute<{ evidence: RawEvidence | null; fingerprint: string }>(sql`select evidence, fingerprint from app.status_evidence(${projectId}, ${day}::date)`)).rows[0];
+  return row?.evidence ? { evidence: row.evidence, fingerprint: row.fingerprint } : null;
+}
+
+/**
  * Reads the evidence for a project's day and maps it to what the rule reads. Run by a manager of the
  * project (the status pipeline acts as one), so the names, titles, amounts and rules it adds are
  * all readable. Null when the reader is not admitted (`app.sees_readiness`) or the project is gone.
  */
 export async function readStatusEvidence(tx: Tx, projectId: string, day: string, userId: string, pinned: string | undefined): Promise<ReadEvidence | null> {
-  const row = (await tx.execute<{ evidence: RawEvidence; fingerprint: string }>(sql`select evidence, fingerprint from app.status_evidence(${projectId}, ${day}::date)`)).rows[0];
+  const row = await readEvidenceRecords(tx, projectId, day);
   if (!row) return null;
   const raw = row.evidence;
 

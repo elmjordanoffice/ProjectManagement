@@ -4,47 +4,20 @@
  * own today. The database leaves this key to the server because only the server dates a rule
  * (docs/architecture.md section 3.9.1).
  *
- * Everyone who sees readiness reads the same counts: the rules and their marks come from
- * `app.status_evidence`, which gives every reader `app.sees_readiness` admits the same evidence, and
- * which never leaves the server. Marking a report sent marks its rule's date done, so a date is
+ * Everyone who sees readiness reads the same counts: the rules and their marks come from the status
+ * evidence (`readEvidenceRecords` in ../status/evidence.ts), which gives every reader
+ * `app.sees_readiness` admits the same records, and which never leaves the server. Marking a report sent marks its rule's date done, so a date is
  * handled once its report is sent. Whether the latest report went out after its date needs the day
  * it was marked sent, which only the managers read; for everyone else the counts stand without it.
  */
 import { reportsOnTime, type DueContext, type DueRule, type ReportScheduleEvidence, type SentReport } from '@almodeer/domain';
 import { createCalendar } from '@almodeer/schedule';
 import { sql, type Tx } from '@almodeer/db';
-
-type EvidenceRule = {
-  id: string;
-  kind: 'duty' | 'report' | 'meeting';
-  mode: DueRule['mode'];
-  owedBy: DueRule['owedBy'];
-  source: DueRule['source'];
-  factId: string | null;
-  factKey: string | null;
-  anchor: 'fact' | 'task_start' | 'task_finish' | 'date' | null;
-  anchorOn: string | null;
-  offsetN: number | null;
-  offsetUnit: string | null;
-  offsetDirection: 'before' | 'after' | null;
-  everyN: number | null;
-  everyUnit: 'weeks' | 'months' | null;
-  firstOn: string | null;
-  untilOn: string | null;
-  remindDays: number;
-  confirmedOn: string;
-  marks: { on: string; status: 'done' | 'not_needed' }[];
-};
-
-type Evidence = {
-  project: { finishesOn: string | null; workingWeekdays: number[]; holidays: string[] };
-  duties: EvidenceRule[];
-  facts: { id: string; key: string; hash: string }[];
-};
+import { readEvidenceRecords } from '../status/evidence';
 
 /** The report rules' evidence for readiness, read the same for every reader readiness admits. Undefined when the reader sees no readiness. */
 export async function reportReadiness(tx: Tx, projectId: string, today: string): Promise<ReportScheduleEvidence | undefined> {
-  const evidence = (await tx.execute<{ evidence: Evidence | null }>(sql`select evidence from app.status_evidence(${projectId}, ${today}::date)`)).rows[0]?.evidence;
+  const evidence = (await readEvidenceRecords(tx, projectId, today))?.evidence;
   if (!evidence) return undefined;
   const rules: DueRule[] = evidence.duties
     .filter((r) => r.kind === 'report')
