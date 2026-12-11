@@ -1,0 +1,127 @@
+/**
+ * The sponsor's home at /sponsor, which takes the place of their Today and keeps Today's name, and
+ * Report → What the sponsor sees, the managers' preview of it (docs/reports-and-sponsor.md sections 3,
+ * 11.4 and 11.6). A sponsor of two or more projects opens on a short list, worst first; a row opens
+ * that project's home. A sponsor of one project opens on its home directly.
+ */
+import { useEffect } from 'react';
+import { View } from 'react-native';
+import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { formatDate, interpolate, pluralise, projectStatusWord, sinceLine, updatedLine } from '@almodeer/i18n';
+import { identityFor, space } from '@almodeer/tokens';
+import { useSession } from '../state/session';
+import { useTheme } from '../theme/ThemeProvider';
+import { landingFor, PAGE_HREF } from '../shell/nav';
+import { Card, Dot, ErrorState, Group, GroupRow, PageHeader, PageSkeleton, Status, Text } from '../ui';
+import { useSponsorHome, useSponsorProjects, type SponsorProject } from './data';
+import { SponsorHomeView } from './SponsorHome';
+import { statusTone } from './words';
+
+/** One project on the short list: its colour dot and name, its status since when, its likely finish against the contract, what waits for the sponsor, and "Updated". */
+function ProjectRow({ p, onOpen }: { p: SponsorProject; onOpen: () => void }) {
+  const t = useTheme();
+  const s = t.m.sponsor.home.projects;
+  const date = (d: string) => formatDate(t.locale, d, 'long');
+  const lines = [
+    `${projectStatusWord(t.locale, p.status)} · ${sinceLine(t.locale, p.since)}`,
+    p.likely ? (p.contract ? interpolate(s.likely, { likely: date(p.likely), contract: date(p.contract) }) : interpolate(s.likelyNoContract, { likely: date(p.likely) })) : null,
+    p.waiting > 0 ? pluralise(t.locale, s.waiting, p.waiting) : null,
+    updatedLine(t.locale, p.updated.at, p.timeZone, p.updated.on),
+  ].filter((x): x is string => !!x);
+  return (
+    <GroupRow
+      title={p.name}
+      subtitle={lines.join(' · ')}
+      leading={<Dot color={identityFor(p.id)} size={10} />}
+      trailing={<Status tone={statusTone(p.status)} label={projectStatusWord(t.locale, p.status)} />}
+      onPress={onOpen}
+      description={interpolate(s.open, { name: p.name })}
+    />
+  );
+}
+
+/** /sponsor: the sponsor's home, or the short list of their projects. */
+export function SponsorScreen() {
+  const t = useTheme();
+  const router = useRouter();
+  const { project, projectRole, setProject } = useSession();
+  const params = useLocalSearchParams<{ project?: string }>();
+  const sponsor = projectRole === 'sponsor';
+  const projects = useSponsorProjects(sponsor);
+  const list = projects.data ?? [];
+  const chosen = params.project && list.some((p) => p.id === params.project) ? params.project : list.length === 1 ? list[0]!.id : null;
+  // The project opened becomes the current one, so Plan, Run and Report show it too; this page stays open.
+  useEffect(() => {
+    if (chosen && project?.id !== chosen) setProject(chosen, { stay: true });
+  }, [chosen, project?.id, setProject]);
+  if (!sponsor) return <Redirect href={landingFor(projectRole) as Href} />;
+  if (projects.isPending) return <PageSkeleton rows={3} />;
+  if (!projects.data) return <ErrorState onRetry={() => void projects.refetch()} detail={projects.error?.message} />;
+  if (!chosen) {
+    const s = t.m.sponsor.home.projects;
+    return (
+      <View>
+        <PageHeader title={t.m.nav.spaces.today} />
+        {list.length === 0 ? (
+          <Card>
+            <Text variant="body">{s.none}</Text>
+          </Card>
+        ) : (
+          <View testID="sponsor-projects">
+            <Group title={s.title}>
+              {list.map((p) => (
+                <ProjectRow
+                  key={p.id}
+                  p={p}
+                  onOpen={() => router.push(`${PAGE_HREF.sponsorHome}?project=${p.id}` as Href)}
+                />
+              ))}
+            </Group>
+          </View>
+        )}
+      </View>
+    );
+  }
+  return (
+    <View>
+      <PageHeader title={t.m.nav.spaces.today} />
+      <SponsorHomeView projectId={chosen} preview={false} />
+    </View>
+  );
+}
+
+/** Report → What the sponsor sees: the sponsor's home exactly as the sponsor sees it, with their buttons inert. */
+export function SponsorPreviewScreen() {
+  const t = useTheme();
+  const { project, projectRole } = useSession();
+  const manages = projectRole === 'manager' || projectRole === 'co_manager';
+  const home = useSponsorHome(manages ? (project?.id ?? null) : null);
+  const p = t.m.sponsor.home.preview;
+  if (!manages) return <Redirect href={'/report' as Href} />;
+  if (!project || home.isPending) return <PageSkeleton rows={4} />;
+  const name = home.data?.sponsorName ?? null;
+  return (
+    <View>
+      <PageHeader title={t.m.sponsor.report.pages.sponsorView} subtitle={t.m.sponsor.report.pageLines.sponsorView} />
+      {home.data && !name ? (
+        <Card>
+          <Text variant="body">{p.noSponsor}</Text>
+        </Card>
+      ) : (
+        <View style={{ gap: space[5] }}>
+          <Card>
+            <View style={{ gap: space[1] }} testID="sponsor-preview-banner">
+              <Text variant="headline" level={2}>
+                {name ? interpolate(p.banner, { name }) : p.bannerNoName}
+              </Text>
+              <Text variant="footnote" tone="muted">
+                {p.inert}
+              </Text>
+            </View>
+          </Card>
+          <SponsorHomeView projectId={project.id} preview />
+        </View>
+      )}
+    </View>
+  );
+}

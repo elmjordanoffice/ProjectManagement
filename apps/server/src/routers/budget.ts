@@ -28,6 +28,7 @@ import { financeBytes, financeFileInput, readFinanceSheet, type FinanceFile } fr
 import { loadBudget } from '../budget/load';
 import { todayOf } from '../living/load';
 import { REGISTER_FORMATS, signRegisterLink } from '../money/links';
+import { readBudgetSummary } from './status';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
@@ -67,6 +68,19 @@ export const budgetRouter = router({
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
       return loadBudget(tx, input.projectId, await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY));
+    }),
+  ),
+
+  /**
+   * The forecast to completion (docs/reports-and-sponsor.md section 7): the budget's totals from
+   * `app.budget_summary`, with what the rest would cost as budgeted and at the rate so far. Plan →
+   * Budget is the managers' page, so only they are answered here; the sponsor reads the same totals
+   * on their home.
+   */
+  forecast: orgProcedure.input(projectInput).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await requireManager(tx, input.projectId);
+      return readBudgetSummary(tx, input.projectId);
     }),
   ),
 

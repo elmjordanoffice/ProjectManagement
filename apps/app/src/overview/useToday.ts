@@ -12,6 +12,9 @@ import type { DecisionRow } from '../commitments/decisions';
 import { kept, keptKey, personKey } from '../lib/kept';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
+import { useWarning } from '../status/data';
+import { warningKey, warningText } from '../status/words';
+import { PAGE_HREF } from '../shell/navOrder';
 import { useTheme } from '../theme/ThemeProvider';
 import { ringCount, todayItems, type KeptRing, type TodayItem } from './answers';
 
@@ -34,13 +37,17 @@ export function useTodayItems(decisions: { rows: readonly DecisionRow[]; loading
   const commitments = useCommitments();
   const party = usePartyCommitments(guest);
   const waiting = useQuery(trpc.acceptance.waiting.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && role === 'client_rep' }));
-  const items = todayItems(t.m, {
+  // Today's warning of a change the sponsor will see counts as one item while it shows (docs/reports-and-sponsor.md section 10).
+  const warning = useWarning();
+  const listed = todayItems(t.m, {
     role,
     decisions: managing && !decisions.loading && !decisions.failed ? decisions.rows : null,
     commitments: commitments.data,
     party: party.data,
     deliveries: waiting.data,
   });
+  const warned = managing ? warningKey(warning.data) : null;
+  const items = listed && warned ? [...listed, { key: warned, label: warningText(t.locale, warning.data).worse ?? '', target: { href: PAGE_HREF.sponsorView } }] : listed;
   const counted = (managing && !decisions.failed) || (role === 'team' && !commitments.isError) || (guest && !party.isError && !waiting.isError);
   return { items: counted ? items : null, counted, today: commitments.data?.today ?? party.data?.today ?? '' };
 }

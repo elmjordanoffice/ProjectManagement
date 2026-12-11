@@ -1,7 +1,6 @@
-import { Redirect } from 'expo-router';
-import { PAGE_HREF } from '../../../src/shell/nav';
+import { ReportHome } from '../../../src/status/ReportHome';
 
-/** Until step 3c, Report's home is Stages (docs/spaces-and-registers.md section 3.3). */
-export default function ReportHome() {
-  return <Redirect href={PAGE_HREF.stages} />;
+/** Report's home (docs/reports-and-sponsor.md section 4); a role without one opens Stages. */
+export default function Report() {
+  return <ReportHome />;
 }

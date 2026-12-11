@@ -1,0 +1,392 @@
+/**
+ * One status for everyone (docs/reports-and-sponsor.md sections 1, 9, 10 and 18.3; docs/architecture.md
+ * sections 3.9 and 4.1). The server reads `app.status_evidence`, maps it to what the rule reads, runs
+ * the rule and records through `app.record_status`. These tests read the status as Layla Haddad and
+ * as Omar Saleh with the pinned date moved one working day at a time, on the seed, on the cost fixture
+ * with and without its correction, and on Jabal Sahr clinics booking; prove that no route takes a
+ * status, a reason or a finish, or returns the evidence; and that the rings and the confidence trend
+ * answer the managers alone.
+ */
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createDb, createPool, DEMO, withContext } from '@almodeer/db';
+import { evidenceText, projectStatus } from '@almodeer/domain';
+import { updatedLine, warningLine, type ReasonForWords } from '@almodeer/i18n';
+import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
+import { addObserver, OBSERVER } from '../../../packages/db/test/registers-fixture';
+import { roleUrl } from '../../../packages/db/scripts/env';
+import { planId } from '../../../packages/db/seed/plan';
+import { seedEvidence, seedProject } from '../../../packages/domain/src/test/seedProject';
+import { buildSchedule, insertShells, JABAL_SAHR, type Call } from '../../e2e/fixtures/second-project';
+import { createApp } from '../src/app';
+import { loadEnv } from '../src/env';
+import { appRouter } from '../src/router';
+import { readStatusEvidence } from '../src/status/evidence';
+import { recordSeededStatus } from '../src/status/seed';
+import { COST_HOLD, insertCostHold } from './fixtures/cost-hold';
+import { baseEnv, client as clientFor, code, signIn } from './helpers';
+
+const P = DEMO.project;
+const env = loadEnv({ ...baseEnv, ALMODEER_TODAY: '2027-03-10' });
+let pools: { app: pg.Pool; auth: pg.Pool };
+let built: ReturnType<typeof createApp>;
+let owner: pg.Client;
+type Who = 'layla' | 'hana' | 'yousef' | 'omar' | 'salma' | 'rami' | 'observer';
+const cookies = {} as Record<Who, string>;
+const api = (who: Who) => clientFor(built.app, cookies[who]);
+
+/** The same fixture again, corrected on Tuesday 23 March 2027, so the uncorrected one keeps its own days. */
+const CORRECTED = {
+  ...COST_HOLD,
+  project: '01a2309e-9c00-7000-8000-00000000d001',
+  partyUs: '01a2309e-9c00-7000-8000-00000000d002',
+  personLayla: '01a2309e-9c00-7000-8000-00000000d004',
+  personOmar: '01a2309e-9c00-7000-8000-00000000d005',
+  build: '01a2309e-9c00-7000-8000-00000000d010',
+  live: '01a2309e-9c00-7000-8000-00000000d011',
+  line: '01a2309e-9c00-7000-8000-00000000d020',
+  cost: '01a2309e-9c00-7000-8000-00000000d030',
+  code: 'CHKC',
+} as const;
+
+/** A tRPC call by its path, as the e2e fixture makes them. */
+function caller(who: Who): Call {
+  return async <T>(procedure: string, input: unknown, kind: 'query' | 'mutation') => {
+    const [space, name] = procedure.split('.') as [string, string];
+    const node = (api(who) as unknown as Record<string, Record<string, { query: (i: unknown) => Promise<T>; mutate: (i: unknown) => Promise<T> }>>)[space]![name]!;
+    return kind === 'query' ? node.query(input) : node.mutate(input);
+  };
+}
+
+beforeAll(async () => {
+  await prepareTestDatabase();
+  owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
+  await owner.connect();
+  await addObserver(owner);
+  await insertCostHold(owner);
+  await insertCostHold(owner, CORRECTED);
+  await insertShells((text, params) => owner.query(text, params as unknown[]));
+  await recordSeededStatus(roleUrl('owner', TEST_DB));
+  pools = { app: createPool(baseEnv.DATABASE_URL), auth: createPool(baseEnv.AUTH_DATABASE_URL) };
+  built = createApp(env, pools, { ai: () => ({ available: false, reason: 'off', effort: 'high' }) });
+  for (const [who, email] of [
+    ['layla', DEMO.users.layla.email],
+    ['hana', DEMO.users.hana.email],
+    ['yousef', DEMO.users.yousef.email],
+    ['omar', DEMO.users.omar.email],
+    ['salma', DEMO.users.salma.email],
+    ['rami', DEMO.users.rami.email],
+    ['observer', OBSERVER.email],
+  ] as const) {
+    cookies[who] = await signIn(built.app, email);
+  }
+  await buildSchedule(caller('layla'));
+}, 120_000);
+
+afterAll(async () => {
+  await built?.pdf.stop();
+  await owner?.end();
+  await pools?.app.end();
+  await pools?.auth.end();
+});
+
+const read = (who: Who, projectId: string = P) => api(who).status.read.query({ projectId });
+const keys = (rs: readonly { key: string }[]) => rs.map((r) => r.key);
+/** The time of day in Riyadh, as screens show it. */
+const riyadhTime = (at: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Riyadh', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(at));
+
+describe('the seeded first snapshot and the evidence', () => {
+  it('on the seed, Layla and Omar read At risk since 8 March 2027, updated at 09:00 on 10 March 2027', async () => {
+    const layla = await read('layla');
+    const omar = await read('omar');
+    for (const v of [layla, omar]) {
+      expect(v).toMatchObject({ status: 'at_risk', since: '2027-03-08', updated: { on: '2027-03-10' }, timeZone: 'Asia/Riyadh' });
+      expect(riyadhTime(v.updated.at)).toBe('09:00');
+      expect(updatedLine('en', v.updated.at, v.timeZone, v.updated.on)).toBe('Updated 10 March 2027, 09:00');
+    }
+    expect(omar.updated).toEqual(layla.updated);
+    expect(omar.snapshotId).toBe(layla.snapshotId);
+    expect(keys(layla.reasons)).toEqual(['contract_date_missed']);
+    expect(keys(layla.building)).toEqual(['likely_after_contract', 'cost_forecast_over']);
+    expect(layla.building.every((r) => r.countsFrom === '2027-03-24')).toBe(true);
+    // The sponsor reads the reasons that count, never those still building up.
+    expect(keys(omar.reasons)).toEqual(['contract_date_missed']);
+    expect(omar.building).toEqual([]);
+    expect(omar.forecast).toMatchObject({ earliest: '2027-09-26', likely: '2027-12-08', contract: { date: '2027-08-31', source: 'Clause 4.4' } });
+    // Exactly one snapshot: the seed's, which the first reads found unchanged.
+    expect((await owner.query('select count(*)::int as n from status_snapshot where project_id = $1', [P])).rows[0].n).toBe(1);
+  });
+
+  it('maps app.status_evidence to what the rule reads, with the seed’s own figures, and the domain writes its text as Postgres does', async () => {
+    const db = createDb(pools.app);
+    const got = await withContext(db, { userId: DEMO.users.layla.id, orgId: DEMO.org }, (tx) => readStatusEvidence(tx, P, '2027-03-10', DEMO.users.layla.id, '2027-03-10'));
+    expect(got).not.toBeNull();
+    // The fingerprint is the SHA-256 of the evidence's text, which evidenceText writes as Postgres writes jsonb.
+    expect(createHash('sha256').update(evidenceText(got!.raw)).digest('hex')).toBe(got!.fingerprint);
+    const seed = seedEvidence(await seedProject());
+    const e = got!.evidence;
+    expect(e.budget).toEqual(seed.budget);
+    expect(e.confidence).toEqual(seed.confidence);
+    expect(e.accepted).toEqual([]);
+    expect(e.payments).toEqual([]);
+    expect(e.duties).toEqual([]);
+    const byId = (ts: readonly { id: string }[]) => new Map(ts.map((t) => [t.id, t]));
+    const theirs = byId(seed.schedule.tasks);
+    expect(e.schedule.tasks.length).toBe(seed.schedule.tasks.length);
+    for (const t of e.schedule.tasks) expect(t, t.name).toEqual(theirs.get(t.id));
+    expect(e.schedule.baseline?.savedOn).toBe(seed.schedule.baseline?.savedOn);
+    const server = projectStatus({ day: '2027-03-10', evidence: e, previous: null });
+    const domain = projectStatus({ day: '2027-03-10', evidence: seed, previous: null });
+    expect(server.stored).toEqual(domain.stored);
+    expect(server.forecast).toEqual(domain.forecast);
+    expect(server.forecast).toMatchObject({ pace: { doneDays: 36.5, plannedDays: 50, value: 0.73 }, remaining: 142, needed: 195 });
+    expect(server.budget).toMatchObject({ atRateMinor: 390_865_385n, asBudgetedMinor: 363_210_000n, earnedMinor: 37_440_000n });
+  });
+});
+
+/** A reason the warning names, in the shape its words read. */
+function toWords(r: { key: string } & Record<string, unknown>): ReasonForWords {
+  if (r.key === 'likely_after_contract') return { key: r.key, firstOn: r.firstOn as string, likely: r.likely as string | null, contract: r.contract as string, back: null };
+  if (r.key === 'contract_date_missed') return { key: r.key, items: r.items as { name: string; due: string; source: string | null; owedToParty: boolean }[] };
+  throw new Error(`No words here for ${r.key}`);
+}
+
+describe('Jabal Sahr clinics booking, on 10 March 2027', () => {
+  it('is On track for Omar, while Layla is warned of At risk from Monday 15 March 2027', async () => {
+    const omar = await read('omar', JABAL_SAHR.project);
+    expect({ status: omar.status, reasons: omar.reasons }).toEqual({ status: 'on_track', reasons: [] });
+    const w = (await api('layla').status.warning.query({ projectId: JABAL_SAHR.project }))!;
+    expect(w.worse).toMatchObject({ on: '2027-03-15', status: 'at_risk' });
+    expect(warningLine('en', { on: w.worse!.on, status: w.worse!.status, reasons: w.worse!.reasons.map(toWords) }, w.sponsorName, { money: w.money })).toBe(
+      'From Monday 15 March 2027, Omar Saleh will see At risk unless Clinic list loaded is done.',
+    );
+    // The sponsor is never warned: the warning is the managers'.
+    await expect(api('omar').status.warning.query({ projectId: JABAL_SAHR.project })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+  });
+});
+
+describe('no route takes or returns the status’s makings', () => {
+  /** Every key an input schema accepts, at any depth. */
+  function inputKeys(schema: unknown, out = new Set<string>()): Set<string> {
+    const def = (schema as { _zod?: { def?: Record<string, unknown> } } | undefined)?._zod?.def;
+    if (!def) return out;
+    if (def.type === 'object') {
+      for (const [k, v] of Object.entries(def.shape as Record<string, unknown>)) {
+        out.add(k);
+        inputKeys(v, out);
+      }
+    }
+    for (const part of ['in', 'out', 'innerType', 'element', 'left', 'right', 'schema']) if (def[part]) inputKeys(def[part], out);
+    for (const option of (def.options as unknown[] | undefined) ?? []) inputKeys(option, out);
+    return out;
+  }
+  const procedures = (appRouter as unknown as { _def: { procedures: Record<string, { _def: { inputs: unknown[] } }> } })._def.procedures;
+
+  it('no route’s input accepts a status, a reason, a day it holds since, a finish or a fingerprint', () => {
+    const forbidden = /^(projectStatus|reasons|since|sinceOn|likely|likelyOn|earliest|earliestOn|latest|latestOn|finish|ruleVersion|fingerprint|evidenceKey|snapshot|snapshotId|computedOn|computedAt)$/;
+    const found: string[] = [];
+    for (const [name, p] of Object.entries(procedures)) {
+      for (const input of p._def.inputs) for (const k of inputKeys(input)) if (forbidden.test(k)) found.push(`${name}: ${k}`);
+    }
+    // A plan file brought in holds each task's own finish, which the Schedule reads like any other task date; it is not the project's finish.
+    expect(found).toEqual(['transfer.previewImport: finish', 'transfer.applyImport: finish']);
+    // The status's own routes take the project, and the note its words: nothing else.
+    for (const name of ['status.read', 'status.warning', 'status.health', 'status.trend', 'status.notes', 'sponsor.home']) {
+      expect([name, [...inputKeys(procedures[name]!._def.inputs[0])]]).toEqual([name, ['projectId']]);
+    }
+    expect([...inputKeys(procedures['status.writeNote']!._def.inputs[0])].sort()).toEqual(['body', 'projectId']);
+  });
+
+  it('a request carrying a status changes nothing', async () => {
+    const before = await read('layla');
+    const sneaky = { projectId: P, status: 'on_track', reasons: [], since: '2027-03-01', likely: '2027-08-01' } as unknown as { projectId: string };
+    await api('layla').status.read.query(sneaky);
+    await api('omar').sponsor.home.query(sneaky);
+    const after = await read('layla');
+    expect({ status: after.status, since: after.since, reasons: keys(after.reasons), snapshot: after.snapshotId }).toEqual({
+      status: before.status,
+      since: before.since,
+      reasons: keys(before.reasons),
+      snapshot: before.snapshotId,
+    });
+  });
+
+  it('only the status module reads app.status_evidence, and no route’s answer holds its fingerprint or its records', async () => {
+    const src = path.resolve(__dirname, '../src');
+    const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(path.join(dir, f)).isDirectory() ? files(path.join(dir, f)) : [path.join(dir, f)]));
+    const readers = files(src).filter((f) => f.endsWith('.ts') && readFileSync(f, 'utf8').includes('app.status_evidence('));
+    expect(readers.map((f) => path.relative(src, f))).toEqual(['status/evidence.ts']);
+    await owner.query('begin');
+    await owner.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [DEMO.users.layla.id, DEMO.org]);
+    const fingerprint = (await owner.query('select fingerprint from app.status_evidence($1, $2)', [P, '2027-03-10'])).rows[0].fingerprint as string;
+    await owner.query('commit');
+    for (const who of ['layla', 'omar'] as const) {
+      const a = api(who);
+      const answers: unknown[] = [await a.status.read.query({ projectId: P }), await a.status.notes.query({ projectId: P }), await a.sponsor.home.query({ projectId: P }), await a.sponsor.projects.query(), await a.status.reportHome.query({ projectId: P })];
+      if (who === 'layla') answers.push(await a.status.warning.query({ projectId: P }), await a.status.health.query({ projectId: P }), await a.status.trend.query({ projectId: P }), await a.budget.forecast.query({ projectId: P }));
+      const text = JSON.stringify(answers, (_, v) => (typeof v === 'bigint' ? v.toString() : v));
+      expect(text, who).not.toContain(fingerprint);
+      // The evidence's own parts, which only it holds together.
+      expect(text, who).not.toMatch(/"owedToPartyId"|"anchorFactKey"|"invoiceReceivedOn"|"reviewRuleId"/);
+    }
+  });
+});
+
+describe('the rings and the confidence trend stay with the managers', () => {
+  it('the rings’ route answers Layla and Hana, and refuses Omar, Yousef, Salma, Rami and an observer', async () => {
+    for (const who of ['layla', 'hana'] as const) expect((await api(who).status.health.query({ projectId: P })).rings.length).toBe(7);
+    for (const who of ['omar', 'yousef', 'salma', 'rami', 'observer'] as const) {
+      await expect(api(who).status.health.query({ projectId: P }), who).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    }
+  });
+
+  it('the rings the server assembles from the database read as section 5.4 says on 10 March 2027, before the journeys confirm anything', async () => {
+    const { rings } = await api('layla').status.health.query({ projectId: P });
+    const by = Object.fromEntries(rings.map((r) => [r.domain, r]));
+    const states = (domain: string) => Object.fromEntries(by[domain]!.checks.map((c) => [c.key, c.state]));
+    expect(rings.map((r) => r.domain)).toEqual(['governance', 'scope', 'schedule', 'finance', 'stakeholders', 'resources', 'risk']);
+    expect({ attention: by.governance!.attention, noData: by.governance!.noData }).toEqual({ attention: 0, noData: 0 });
+    expect({ attention: by.scope!.attention, noData: by.scope!.noData }).toEqual({ attention: 0, noData: 2 });
+    expect({ attention: by.schedule!.attention, noData: by.schedule!.noData }).toEqual({ attention: 4, noData: 2 });
+    expect(states('schedule')).toEqual({
+      dates_missed: 'late',
+      dates_expected_missed: 'attention',
+      critical_at_risk: 'attention',
+      finish_after_contract: 'late',
+      dependencies_late: 'no_data',
+      duties_late: 'no_data',
+    });
+    const expected = by.schedule!.checks.find((c) => c.key === 'dates_expected_missed')!;
+    expect(expected.items.map((i) => [i.name, i.expected, i.date])).toEqual([
+      ['Integration complete', '2027-05-30', '2027-04-30'],
+      ['Production environment ready', '2027-05-30', '2027-05-13'],
+      ['Release for user acceptance testing', '2027-07-11', '2027-06-15'],
+      ['User acceptance testing complete', '2027-08-29', '2027-08-03'],
+      ['Go-live', '2027-09-26', '2027-08-31'],
+    ]);
+    expect(by.finance!.attention).toBe(1);
+    expect(states('finance')).toMatchObject({ forecast_over: 'late', lines_over: 'fine' });
+    expect(by.stakeholders!.attention).toBe(1);
+    expect(by.stakeholders!.noData).toBe(3);
+    expect(states('resources')).toMatchObject({ unassigned: 'fine', accountability: 'no_data' });
+    expect(by.resources!.checks.find((c) => c.key === 'over_capacity')!.count).toBe(2);
+    expect(by.risk!.tooLittleData).toBe(true);
+  });
+
+  it('the trend’s route answers Layla and Hana, and refuses Yousef, Omar, Salma and an observer', async () => {
+    for (const who of ['layla', 'hana'] as const) expect(await api(who).status.trend.query({ projectId: P })).toMatchObject({ checkins: 5, weeks: 2, enough: false, points: [] });
+    for (const who of ['yousef', 'omar', 'salma', 'observer'] as const) {
+      await expect(api(who).status.trend.query({ projectId: P }), who).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    }
+  });
+
+  it('the warning answers the managers alone, and guests read no status', async () => {
+    for (const who of ['omar', 'yousef', 'observer'] as const) await expect(api(who).status.warning.query({ projectId: P }), who).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    for (const who of ['salma', 'rami'] as const) await expect(read(who), who).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+  });
+});
+
+describe('the pinned date moved one working day at a time', () => {
+  const DAYS = ['2027-03-10', '2027-03-11', '2027-03-14', '2027-03-15', '2027-03-16', '2027-03-17', '2027-03-18', '2027-03-21', '2027-03-22', '2027-03-23', '2027-03-24'];
+  const seen: Record<string, { day: string; status: string; since: string; omarReasons: string[]; laylaBuilding: string[]; laylaReasons: string[] }[]> = { seed: [], cost: [], corrected: [] };
+  const warnings: Record<string, string | null> = {};
+
+  it('reads every project as Layla and as Omar on each day, the two always the same', async () => {
+    const correctedCost = async () => {
+      const page = await api('layla').budget.page.query({ projectId: CORRECTED.project });
+      const cost = page.costs.find((c) => c.id === CORRECTED.cost)!;
+      await api('layla').budget.updateCost.mutate({
+        id: cost.id,
+        version: cost.version,
+        cost: { lineId: CORRECTED.line, amountMinor: String(CORRECTED.correctedMinor), incurredOn: '2027-02-28', description: 'Booking pages, February, corrected', reference: null },
+      });
+    };
+    for (const day of DAYS) {
+      env.ALMODEER_TODAY = day;
+      // The correction is made through the server on Tuesday 23 March 2027, after 9 working days.
+      if (day === '2027-03-23') await correctedCost();
+      for (const [name, projectId] of [
+        ['seed', P],
+        ['cost', COST_HOLD.project],
+        ['corrected', CORRECTED.project],
+      ] as const) {
+        const layla = await read('layla', projectId);
+        const omar = await read('omar', projectId);
+        expect({ day, name, status: omar.status, since: omar.since, updated: omar.updated }).toEqual({ day, name, status: layla.status, since: layla.since, updated: layla.updated });
+        expect(omar.building, `${day} ${name}`).toEqual([]);
+        seen[name]!.push({ day, status: layla.status, since: layla.since, omarReasons: keys(omar.reasons), laylaBuilding: keys(layla.building), laylaReasons: keys(layla.reasons) });
+      }
+      const w = await api('layla').status.warning.query({ projectId: P });
+      warnings[day] = w?.worse ? warningLine('en', { on: w.worse.on, status: w.worse.status, reasons: w.worse.reasons.map(toWords) }, w.sponsorName, { money: w.money }) : null;
+      if (day === '2027-03-15') {
+        // Jabal Sahr, last read on 10 March: Clinic list loaded, due Sunday 14 March, counts from the day after it, and the warning is gone.
+        const jsb = await read('omar', JABAL_SAHR.project);
+        expect({ status: jsb.status, since: jsb.since, reasons: keys(jsb.reasons) }).toEqual({ status: 'at_risk', since: '2027-03-15', reasons: ['contract_date_missed'] });
+        expect((await read('layla', JABAL_SAHR.project)).status).toBe('at_risk');
+        expect((await api('layla').status.warning.query({ projectId: JABAL_SAHR.project }))?.worse ?? null).toBeNull();
+      }
+    }
+  }, 240_000);
+
+  it('on the seed, both read At risk through Tuesday 23 March, the likely finish under the managers’ “Not counting yet” only, and Off track on Wednesday 24 March', () => {
+    for (const s of seen.seed!.slice(0, -1)) {
+      expect({ day: s.day, status: s.status, since: s.since, omar: s.omarReasons }).toEqual({ day: s.day, status: 'at_risk', since: '2027-03-08', omar: ['contract_date_missed'] });
+      expect(s.laylaBuilding, s.day).toEqual(['likely_after_contract', 'cost_forecast_over']);
+    }
+    const last = seen.seed!.at(-1)!;
+    expect(last).toMatchObject({ day: '2027-03-24', status: 'off_track', since: '2027-03-24', laylaBuilding: [] });
+    // The cost reason applies the same day.
+    expect(last.omarReasons).toEqual(['likely_after_contract', 'contract_date_missed', 'cost_forecast_over']);
+  });
+
+  it('warns Layla from Wednesday 17 March of Off track on 24 March, and not before', () => {
+    expect(warnings['2027-03-10']).toBeNull();
+    expect(warnings['2027-03-16']).toBeNull();
+    expect(warnings['2027-03-17']).toBe('From Wednesday 24 March 2027, Omar Saleh will see Off track unless the likely finish comes back to 31 August 2027 or earlier.');
+  });
+
+  it('on the cost fixture, both read On track through 23 March and At risk from Wednesday 24 March', () => {
+    for (const s of seen.cost!.slice(0, -1)) expect({ day: s.day, status: s.status, building: s.laylaBuilding }).toEqual({ day: s.day, status: 'on_track', building: ['cost_forecast_over'] });
+    expect(seen.cost!.at(-1)).toMatchObject({ status: 'at_risk', since: '2027-03-24', omarReasons: ['cost_forecast_over'] });
+  });
+
+  it('corrected on 23 March after 9 working days, the cost fixture’s status never changes on either screen', () => {
+    for (const s of seen.corrected!) expect({ day: s.day, status: s.status, since: s.since }).toEqual({ day: s.day, status: 'on_track', since: '2027-03-10' });
+    expect(seen.corrected!.find((s) => s.day === '2027-03-23')!.laylaBuilding).toEqual([]);
+  });
+
+  it('recording Salma Rahman’s acceptance of Solution design accepted clears its reason at once, recorded by the change itself', async () => {
+    const layla = api('layla');
+    const delivery = await layla.acceptance.deliver.mutate({ taskId: planId('m2'), deliveredOn: '2027-03-24', reviewRuleId: null, payFactId: null });
+    const shared = await layla.acceptance.share.mutate({ id: delivery.id, version: delivery.version });
+    await api('salma').acceptance.answer.mutate({ id: delivery.id, version: shared.version, projectId: P, accept: true, note: null });
+    // Nobody has read the status since: the change itself ran the rule and recorded what it found.
+    const latest = (await owner.query('select status, reasons from status_snapshot where project_id = $1 order by computed_at desc, id desc limit 1', [P])).rows[0];
+    expect(keys(latest.reasons)).not.toContain('contract_date_missed');
+    const omar = await read('omar');
+    expect(keys(omar.reasons)).toEqual(['likely_after_contract', 'cost_forecast_over']);
+    expect(omar.status).toBe('off_track');
+  });
+});
+
+
+describe('the project’s confidence trend, once a third week holds a check-in', () => {
+  it('Layla records Dana Yassin’s answer on 10 March 2027, still at risk, and the line reads 0, 0, 1 and 1', async () => {
+    const before = env.ALMODEER_TODAY;
+    env.ALMODEER_TODAY = '2027-03-10';
+    try {
+      const layla = api('layla');
+      await layla.commitments.checkIn.mutate({ projectId: P, taskId: planId('ux'), personId: DEMO.people.dana, confidence: 'at_risk' });
+      const trend = await layla.status.trend.query({ projectId: P });
+      expect({ checkins: trend.checkins, weeks: trend.weeks, enough: trend.enough }).toEqual({ checkins: 6, weeks: 3, enough: true });
+      expect(trend.points.map((p) => p.count)).toEqual([0, 0, 1, 1]);
+      // Counts only: no task, person or check-in behind a point.
+      expect(Object.keys(trend.points[0]!).sort()).toEqual(['count', 'weekOf']);
+    } finally {
+      env.ALMODEER_TODAY = before;
+    }
+  });
+});

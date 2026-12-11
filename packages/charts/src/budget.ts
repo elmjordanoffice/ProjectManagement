@@ -25,12 +25,16 @@ export interface MoneyBar {
   overWidth: number;
 }
 
-/** The forecast to completion, from where spending ends: the part within the budget, dashed, and the part beyond it, red. */
+/**
+ * The forecast to completion, from where spending ends: the part within the budget, dashed, the part
+ * beyond it, red (zero wide when within it), and the physical x where the forecast ends.
+ */
 export interface ForecastBar {
   x: number;
   width: number;
   overX: number;
   overWidth: number;
+  endX: number;
 }
 
 export interface BudgetBarsLayout {
@@ -69,7 +73,7 @@ export function layoutBudgetBars({
   plannedMinor: bigint;
   spentMinor: bigint;
   earnedMinor: bigint;
-  /** The forecast to completion at the rate so far, drawn as a continuation of spending. */
+  /** The forecast to completion at the rate so far, drawn as a continuation of spending; null with too little data. */
   forecastMinor?: bigint | null;
   width: number;
   thickness: number;
@@ -102,6 +106,7 @@ export function layoutBudgetBars({
       width: round(within),
       overX: physical(overFrom, over, width, dir),
       overWidth: round(over),
+      endX: physical(end, 0, width, dir),
     };
   }
   return {

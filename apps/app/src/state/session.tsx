@@ -23,7 +23,8 @@ export interface Session {
   projectsLoading: boolean;
   project: ProjectSummary | null;
   projectRole: ProjectRole | null;
-  setProject: (id: string) => void;
+  /** Makes a project the current one and opens Today, or, with `stay`, keeps the page open (a page that already shows that project). */
+  setProject: (id: string, opts?: { stay?: boolean }) => void;
   signOut: () => Promise<void>;
 }
 
@@ -127,10 +128,10 @@ function OrgSession({ me, org, chooseOrg, children }: { me: Me; org: Organisatio
   );
 
   const setProject = useCallback(
-    (id: string) => {
+    (id: string, opts?: { stay?: boolean }) => {
       local.set(`project:${org.id}`, id);
       setChosenProjects((chosen) => ({ ...chosen, [org.id]: id }));
-      router.replace('/');
+      if (!opts?.stay) router.replace('/');
     },
     [org.id, router],
   );

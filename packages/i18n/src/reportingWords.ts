@@ -55,10 +55,14 @@ export function sinceLine(locale: Locale, date: string): string {
   return interpolate(words(locale).status.since, { date: longDate(locale, date) });
 }
 
-/** "Updated 10 March 2027, 09:00": the latest snapshot's time, in the project's time zone. */
-export function updatedLine(locale: Locale, at: Date | string, timeZone: string): string {
+/**
+ * "Updated 10 March 2027, 09:00": the latest snapshot's time, in the project's time zone. `day` is
+ * the project's day the rule ran for, when known: the demo pins the project's day but not the clock,
+ * and outside tests and the demo it is the day of `at` in the project's time zone.
+ */
+export function updatedLine(locale: Locale, at: Date | string, timeZone: string, day?: string): string {
   const when = typeof at === 'string' ? new Date(at) : at;
-  const date = new Intl.DateTimeFormat(intlTag(locale), { day: 'numeric', month: 'long', year: 'numeric', timeZone }).format(when);
+  const date = day ? longDate(locale, day) : new Intl.DateTimeFormat(intlTag(locale), { day: 'numeric', month: 'long', year: 'numeric', timeZone }).format(when);
   const time = new Intl.DateTimeFormat(intlTag(locale), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone }).format(when);
   return interpolate(words(locale).status.updated, { date, time });
 }

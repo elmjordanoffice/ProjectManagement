@@ -27,7 +27,12 @@ export const STROKE = {
   connectorLongest: 1.5,
   selected: 2,
   attention: 2,
+  /** Planned or forecast values, drawn dashed in FORECAST_DASH. */
+  forecast: 2,
 } as const;
+
+/** The dash of planned or forecast values (docs/design-system.md section 14.2). */
+export const FORECAST_DASH = '4 3';
 
 /** A ring's stroke is its diameter divided by 12, rounded: 96 gives 8, 64 gives 5. */
 export function ringStroke(diameter: number): number {

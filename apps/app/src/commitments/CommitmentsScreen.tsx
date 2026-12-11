@@ -15,6 +15,7 @@ import { formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
+import { ProjectTrend } from '../status/Trend';
 import { Avatar, Button, byText, EmptyState, ErrorState, PageHeader, PageSkeleton, Press, Segmented, Table, Tag, Text, useTableRoom, type TableColumn } from '../ui';
 import { ArrowRightIcon, BuildingsIcon, FunnelIcon, HandshakeIcon, LinkBreakIcon, UsersThreeIcon } from '../ui/icons';
 import { usePlan, usePlanLive, useSeesPlan } from '../plan/data';
@@ -374,6 +375,8 @@ function TeamCommitments() {
       ) : (
         <PeopleMap data={data} />
       )}
+      {/* The project's confidence trend, for the managers only (docs/reports-and-sponsor.md section 5.5), after the view's own answer. */}
+      <ProjectTrend />
     </View>
   );
 }

@@ -55,7 +55,7 @@ const newOptionId = (options: readonly DecisionOption[]) => {
  * (and, for a request, the confirmed scope facts it was read against), the contract dates they cite
  * and a request's assessment date, and the dates of the decision's task and the tasks cited.
  */
-async function evidenceFor(tx: Tx, row: DecisionRow, userId: string, today: string, pinned: string | undefined): Promise<DecisionEvidence> {
+export async function evidenceFor(tx: Tx, row: DecisionRow, userId: string, today: string, pinned: string | undefined): Promise<DecisionEvidence> {
   const options = optionsOf(row);
   const cites = options.flatMap((o) => o.cites ?? []);
   const facts = await currentFacts(tx, row.project_id);

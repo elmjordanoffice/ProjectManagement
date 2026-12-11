@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjectRole } from '@almodeer/domain';
-import { LANDING, PAGE_HREF, currentness, pagesFor, phoneParent, sectionFor, spaceHomeOf, spaceOf, spacesFor, type NavFacts, type NavRole, type Section, type Space } from './navOrder';
+import { isLanding, LANDING, landingFor, PAGE_HREF, currentness, pagesFor, phoneParent, sectionFor, spaceHomeOf, spaceOf, spacesFor, type NavFacts, type NavRole, type Section, type Space } from './navOrder';
 
 const reads = { readsDocuments: true };
 const readsNone = { readsDocuments: false };
@@ -22,8 +22,9 @@ const outline = (role: NavRole, facts: NavFacts = reads) =>
  * joins the team member's and the sponsor's rows once What we committed to is its first view.
  */
 const BY_ROLE: Record<NavRole, string[]> = {
-  manager: ['today', 'plan: schedule, contract, scope, risks, team, stakeholders, budget, decisions, plans, documents', 'run: tasks, commitments, runDecisions', 'report: stages'],
-  co_manager: ['today', 'plan: schedule, contract, scope, risks, team, stakeholders, budget, decisions, plans, documents', 'run: tasks, commitments, runDecisions', 'report: stages'],
+  // Report → Health and What the sponsor sees are the managers' (decision E30; docs/reports-and-sponsor.md section 3).
+  manager: ['today', 'plan: schedule, contract, scope, risks, team, stakeholders, budget, decisions, plans, documents', 'run: tasks, commitments, runDecisions', 'report: stages, health, sponsorView'],
+  co_manager: ['today', 'plan: schedule, contract, scope, risks, team, stakeholders, budget, decisions, plans, documents', 'run: tasks, commitments, runDecisions', 'report: stages, health, sponsorView'],
   team: ['today', 'plan: schedule, team, plans, documents', 'run: tasks, commitments', 'report: stages'],
   // The sponsor is assigned no work, so their Run holds Commitments alone.
   sponsor: ['today', 'plan: schedule, team, plans, documents', 'run: commitments', 'report: stages'],
@@ -37,15 +38,17 @@ const BY_ROLE: Record<NavRole, string[]> = {
 
 /** Where each role's space names and tabs lead: a space's own home where it has one, otherwise its page. */
 const LEADS_TO: Record<NavRole, Partial<Record<Space, string>>> = {
-  manager: { today: '/today', plan: '/plan', run: '/run', report: '/report/stages' },
-  co_manager: { today: '/today', plan: '/plan', run: '/run', report: '/report/stages' },
-  team: { today: '/today', plan: '/plan', run: '/run', report: '/report/stages' },
-  // Run's home answers with the work bar, which the sponsor reads, counted from dated reasons only.
-  sponsor: { today: '/today', plan: '/plan', run: '/run', report: '/report/stages' },
+  // Report's home answers with the status for those who read it in full (docs/reports-and-sponsor.md section 4).
+  manager: { today: '/today', plan: '/plan', run: '/run', report: '/report' },
+  co_manager: { today: '/today', plan: '/plan', run: '/run', report: '/report' },
+  team: { today: '/today', plan: '/plan', run: '/run', report: '/report' },
+  // Run's home answers with the work bar, which the sponsor reads, counted from dated reasons only. The
+  // sponsor's Today is their own home, and their Report holds Stages alone until a report is sent to them.
+  sponsor: { today: '/sponsor', plan: '/plan', run: '/run', report: '/report/stages' },
   // A guest's Run holds their Commitments alone, and their party's list cannot say what has started.
   client_rep: { today: '/today', plan: '/plan', run: '/run/commitments', report: '/report/stages' },
   vendor_rep: { today: '/today', plan: '/plan', run: '/run/commitments', report: '/report/stages' },
-  observer: { today: '/today', plan: '/plan', report: '/report/stages' },
+  observer: { today: '/today', plan: '/plan', report: '/report' },
   none: { today: '/today', plan: '/plan', report: '/report/stages' },
 };
 
@@ -72,13 +75,13 @@ describe('the four spaces, for each role (docs/spaces-and-registers.md section 3
     for (const role of ROLES) {
       const leads = Object.fromEntries(spacesFor(asRole(role), reads).map((s) => [s.key, s.href]));
       expect(leads, role).toEqual(LEADS_TO[role]);
-      for (const s of spacesFor(asRole(role), reads)) expect(s.home, `${role}: ${s.key}`).toBe(s.href === '/plan' || s.href === '/run');
+      for (const s of spacesFor(asRole(role), reads)) expect(s.home, `${role}: ${s.key}`).toBe(s.href === '/plan' || s.href === '/run' || s.href === '/report');
     }
   });
 
   it('offer every page of a space in it and in no other, with Today a page of its own', () => {
     for (const role of ROLES) {
-      const inSpaces = spacesFor(asRole(role), reads).flatMap((s) => (s.pages.length ? s.pages : ['today' as Section]));
+      const inSpaces = spacesFor(asRole(role), reads).flatMap((s) => (s.pages.length ? s.pages : [(s.href === PAGE_HREF.sponsorHome ? 'sponsorHome' : 'today') as Section]));
       expect(inSpaces, role).toEqual(pagesFor(asRole(role), reads));
     }
   });
@@ -118,8 +121,11 @@ describe('the four spaces, for each role (docs/spaces-and-registers.md section 3
     }
   });
 
-  it('land everyone on Today', () => {
+  it('land everyone on Today, and the sponsor on their own home in its place', () => {
     expect(LANDING).toBe('/today');
+    for (const role of ROLES) expect(landingFor(asRole(role)), role).toBe(role === 'sponsor' ? '/sponsor' : '/today');
+    expect(isLanding('/sponsor')).toBe(true);
+    expect(isLanding('/report')).toBe(false);
   });
 });
 
@@ -162,7 +168,8 @@ describe('where a path belongs', () => {
   it('gives every page one home, inside its space', () => {
     const prefix: Record<Space, string> = { today: '/today', plan: '/plan/', run: '/run/', report: '/report/' };
     for (const [section, href] of Object.entries(PAGE_HREF) as [Section, string][]) {
-      expect(href.startsWith(prefix[spaceOf(section)]), section).toBe(true);
+      // The sponsor's home is their Today, at an address of its own (docs/reports-and-sponsor.md section 3).
+      expect(section === 'sponsorHome' ? href === '/sponsor' : href.startsWith(prefix[spaceOf(section)]), section).toBe(true);
       expect(sectionFor(href)).toBe(section);
     }
     expect(new Set(Object.values(PAGE_HREF)).size).toBe(Object.keys(PAGE_HREF).length);
@@ -191,7 +198,8 @@ describe('where a path belongs', () => {
     expect(spaceHomeOf('/plan')).toBe('plan');
     expect(spaceHomeOf('/run')).toBe('run');
     expect(spaceHomeOf('/plan/schedule')).toBeNull();
-    expect(spaceHomeOf('/report')).toBeNull();
+    expect(spaceHomeOf('/report')).toBe('report');
+    expect(spaceHomeOf('/report/stages')).toBeNull();
   });
 
   it('marks the link to the open page as the page, and a link that holds it as current', () => {
@@ -208,7 +216,11 @@ describe('on a phone', () => {
     expect(phoneParent('/today', manager)).toBeNull();
     expect(phoneParent('/plan', manager)).toBeNull();
     expect(phoneParent('/run', manager)).toBeNull();
-    expect(phoneParent('/report/stages', manager)).toBeNull();
+    expect(phoneParent('/report', manager)).toBeNull();
+    expect(phoneParent('/report/stages', manager)).toEqual({ kind: 'space', space: 'report', href: '/report' });
+    expect(phoneParent('/report/health', manager)).toEqual({ kind: 'space', space: 'report', href: '/report' });
+    expect(phoneParent('/report/stages', spacesFor('sponsor', reads))).toBeNull();
+    expect(phoneParent('/sponsor', spacesFor('sponsor', reads))).toBeNull();
     expect(phoneParent('/plan/schedule', manager)).toEqual({ kind: 'space', space: 'plan', href: '/plan' });
     expect(phoneParent('/plan/contract', manager)).toEqual({ kind: 'space', space: 'plan', href: '/plan' });
     expect(phoneParent('/run/commitments', manager)).toEqual({ kind: 'space', space: 'run', href: '/run' });

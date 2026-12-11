@@ -23,7 +23,10 @@ export type Section =
   | 'tasks'
   | 'commitments'
   | 'runDecisions'
-  | 'stages';
+  | 'stages'
+  | 'health'
+  | 'sponsorView'
+  | 'sponsorHome';
 
 export type Space = 'today' | 'plan' | 'run' | 'report';
 
@@ -53,6 +56,9 @@ export const PAGE_HREF: Record<Section, string> = {
   commitments: '/run/commitments',
   runDecisions: '/run/decisions',
   stages: '/report/stages',
+  health: '/report/health',
+  sponsorView: '/report/sponsor',
+  sponsorHome: '/sponsor',
 };
 
 /**
@@ -62,10 +68,11 @@ export const PAGE_HREF: Record<Section, string> = {
  * Team and roles, and Decisions in Run after Commitments.
  */
 const IN_SPACE: Record<Space, readonly Section[]> = {
-  today: ['today'],
+  today: ['today', 'sponsorHome'],
   plan: ['schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents'],
   run: ['tasks', 'commitments', 'runDecisions'],
-  report: ['stages'],
+  // Report → Reports, between Stages and Health, comes with the reports (docs/reports-and-sponsor.md section 3).
+  report: ['stages', 'health', 'sponsorView'],
 };
 
 /** The people without a role on this project: organisation owners, administrators and portfolio leads. */
@@ -79,13 +86,15 @@ export type NavRole = ProjectRole | 'none';
 const ROLE_PAGES: Record<NavRole, readonly Section[]> = {
   // Contract holds the contract's dates and About the contract, which are the managers' to keep (step 3a).
   // Scope and quality's change log and the Budget are the managers' (docs/spaces-and-registers.md section 16).
-  manager: ['today', 'schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'runDecisions', 'stages'],
-  co_manager: ['today', 'schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'runDecisions', 'stages'],
+  // Report → Health and What the sponsor sees are the managers' (decision E30; docs/reports-and-sponsor.md section 3).
+  manager: ['today', 'schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'runDecisions', 'stages', 'health', 'sponsorView'],
+  co_manager: ['today', 'schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'runDecisions', 'stages', 'health', 'sponsorView'],
   // The register pages are offered to a team member and the sponsor only while they hold an entry the person may read, and
   // Decisions in Run while a decision involves them (below).
   team: ['today', 'schedule', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'runDecisions', 'stages'],
-  // The sponsor is assigned no work and cannot edit, so Tasks is not offered; no Budget in step 3b.
-  sponsor: ['today', 'schedule', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'commitments', 'runDecisions', 'stages'],
+  // The sponsor is assigned no work and cannot edit, so Tasks is not offered, and reads the budget's totals on
+  // their own home, which takes the place of their Today (docs/reports-and-sponsor.md section 3).
+  sponsor: ['sponsorHome', 'schedule', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'commitments', 'runDecisions', 'stages'],
   // Clients and vendors see neither the Schedule nor the plan set; Stages shows them the track only.
   client_rep: ['today', 'team', 'documents', 'commitments', 'stages'],
   vendor_rep: ['today', 'team', 'documents', 'commitments', 'stages'],
@@ -132,22 +141,29 @@ function offered(section: Section, role: ProjectRole | null, facts: NavFacts): b
   return facts.readsDocuments;
 }
 
+/** The roles whose Report opens on its home (docs/reports-and-sponsor.md sections 3 and 4.2). */
+const REPORT_HOME_ROLES: readonly ProjectRole[] = ['manager', 'co_manager', 'team', 'observer'];
+
 /**
  * Whether a space opens on a home of its own, which says its sentence, shows its visual and lists
  * its sub-pages (docs/spaces-and-registers.md sections 3.1 and 3.2). Plan always does: every role has
  * a Plan sentence it may read. Run does for those who read the Schedule and the commitments, whose
  * work bar and sentence are its answer; a client's or vendor's Run holds their Commitments alone and
  * opens there, as their party's list carries no start dates to count what has started. Today is a
- * page itself, and until step 3c Report's home is Stages.
+ * page itself. Report does for the managers, team members and observers, who read the status
+ * (docs/reports-and-sponsor.md section 4); the sponsor's Report holds Stages alone until a report is
+ * sent to them, and the organisation's leaders without a project role read no report, so theirs
+ * opens on Stages; a client's or vendor's Report shows the track alone.
  */
 function opensOnHome(space: Space, role: ProjectRole | null): boolean {
   if (space === 'plan') return true;
   if (space === 'run') return !!role && PLAN_ROLES.includes(role);
+  if (space === 'report') return !!role && REPORT_HOME_ROLES.includes(role);
   return false;
 }
 
-/** A space's home, where it has one: /plan and /run. */
-export const SPACE_HOME: Partial<Record<Space, string>> = { plan: '/plan', run: '/run' };
+/** A space's home, where it has one: /plan, /run and /report. */
+export const SPACE_HOME: Partial<Record<Space, string>> = { plan: '/plan', run: '/run', report: '/report' };
 
 export interface SpaceNav {
   key: Space;
@@ -181,6 +197,16 @@ export function spaceOf(section: Section): Space {
 
 /** Where everyone lands: Today (decisions E1 and E10). */
 export const LANDING = PAGE_HREF.today;
+
+/** The sponsor lands on their own home, which takes the place of their Today (docs/reports-and-sponsor.md section 3). */
+export function landingFor(role: ProjectRole | null): string {
+  return role === 'sponsor' ? PAGE_HREF.sponsorHome : LANDING;
+}
+
+/** Whether a path is a Today: the one everyone lands on, or the sponsor's home in its place. */
+export function isLanding(pathname: string): boolean {
+  return pathname === LANDING || pathname === PAGE_HREF.sponsorHome;
+}
 
 const SECTIONS = Object.keys(PAGE_HREF) as Section[];
 
@@ -216,7 +242,7 @@ export function phoneParent(pathname: string, spaces: SpaceNav[], manages = fals
   const section = sectionFor(pathname);
   if (!section) return null;
   const space = spaceOf(section);
-  if (space === 'today') return pathname === LANDING ? null : { kind: 'space', space, href: LANDING };
+  if (space === 'today') return isLanding(pathname) ? null : { kind: 'space', space, href: LANDING };
   if (pathname.startsWith(OUTGOING_PREFIX)) return { kind: 'page', section, href: `${PAGE_HREF.documents}?view=${manages ? 'outgoing' : 'sent'}` };
   if (pathname.startsWith(CHANGE_PREFIX)) return { kind: 'page', section, href: `${PAGE_HREF.scope}?view=changes` };
   if (pathname !== PAGE_HREF[section]) return { kind: 'page', section, href: PAGE_HREF[section] };

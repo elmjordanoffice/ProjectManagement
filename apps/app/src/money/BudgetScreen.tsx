@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { budgetAmount, budgetSentence, detailLine, formatDate, formatPercent, interpolate, isolate, pluralise } from '@almodeer/i18n';
+import { budgetAmount, budgetSentence, budgetWords, detailLine, formatDate, formatPercent, interpolate, isolate, pluralise } from '@almodeer/i18n';
 import { minorToDecimal, toMinor } from '@almodeer/domain';
 import { space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
@@ -39,6 +39,7 @@ import { BudgetBars, LineBars } from '../visuals';
 import { parseDay } from '../lib/dates';
 import { moneyErrorText, useBudget, useManagesProject, useRefreshMoney, type BudgetCost, type BudgetLine, type BudgetPage } from './data';
 import { AnswerCard } from '../registers/Page';
+import { useBudgetSummary } from '../status/data';
 import { FullTable, type FullColumn } from '../registers/FullTable';
 import { ExportSheet } from './ExportSheet';
 import { ImportSheet } from './ImportSheet';
@@ -120,6 +121,7 @@ function Lines({ page, onExport }: { page: BudgetPage; onExport: () => void }) {
   const [table, setTable] = useState(false);
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<BudgetLine | null>(null);
+  const summary = useBudgetSummary();
   const sentence = budgetSentence(t.locale, { ...page, lines: page.lines.length });
   if (page.lines.length === 0) {
     return (
@@ -132,6 +134,8 @@ function Lines({ page, onExport }: { page: BudgetPage; onExport: () => void }) {
   const planned = BigInt(page.plannedMinor);
   const spent = BigInt(page.spentMinor);
   const earned = BigInt(page.earnedMinor);
+  const atRate = summary.data && summary.data.forecast.case === 'forecast' ? summary.data.forecast.atRateMinor : null;
+  const forecastWords = summary.data ? { case: summary.data.forecast.case, ...budgetWords(t.locale, summary.data.forecast, summary.data.money, 'manager') } : null;
   const over = (l: BudgetLine) => BigInt(l.overMinor) > 0n;
   const columns: FullColumn<BudgetLine>[] = [
     { key: 'name', label: b.columns.name, text: (l) => l.name },
@@ -156,16 +160,31 @@ function Lines({ page, onExport }: { page: BudgetPage; onExport: () => void }) {
           planned={planned}
           spent={spent}
           earned={earned}
+          forecast={atRate}
           title={b.visualTitle}
           words={{
             spent: interpolate(b.spentLabel, { amount: money(spent) }),
             earned: interpolate(b.earnedLabel, { amount: money(earned) }),
             budget: interpolate(b.budgetLabel, { amount: money(planned) }),
-            over: spent > planned ? interpolate(b.overBy, { amount: money(spent - planned) }) : null,
+            forecast: atRate !== null ? interpolate(t.m.sponsor.visuals.budgetForecast, { amount: money(atRate) }) : null,
+            over: forecastWords?.overBy ?? (spent > planned ? interpolate(b.overBy, { amount: money(spent - planned) }) : null),
             summary: sentence,
           }}
           onSpent={() => router.setParams({ view: 'costs' })}
         />
+        {/* The forecast to completion, both ways, with the newest cost date (docs/reports-and-sponsor.md section 7). */}
+        {forecastWords ? (
+          <View style={{ gap: space[1] }} testID="budget-forecast">
+            {forecastWords.case === 'forecast' ? <Text variant="body">{forecastWords.sentence}</Text> : null}
+            {[forecastWords.asBudgeted, forecastWords.rate, forecastWords.costsTo, forecastWords.case === 'too_early' ? t.m.reporting.budget.tooEarly : null]
+              .filter((x): x is string => !!x)
+              .map((line) => (
+                <Text key={line} variant="footnote" tone="muted" tabular>
+                  {line}
+                </Text>
+              ))}
+          </View>
+        ) : null}
         <Text variant="footnote" tone="muted">
           {b.workDoneRule}
         </Text>

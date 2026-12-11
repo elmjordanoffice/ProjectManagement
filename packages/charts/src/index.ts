@@ -4,7 +4,7 @@
  * exports will draw the same layouts as SVG.
  */
 export * from './sizes';
-export { arcPath, clamp, curve, estimateTextWidth, mirrorSpan, mirrorX, polar, polyline, round } from './geometry';
+export { arcPath, clamp, curve, estimateTextWidth, mirrorSpan, mirrorX, polar, polyline, round, wrappedLines } from './geometry';
 export type { Point } from './geometry';
 export { dayNumber, isoOfDay, minutesOf, monthStarts } from './time';
 export { layoutArcRing, layoutRing, RING_SEGMENT_LIMIT, workloadRing } from './ring';
@@ -39,8 +39,8 @@ export { benefitLinksSvg, dateDotsSvg, lanesSvg, partsBarsSvg, riskMapSvg, stake
 export type { SvgVisual } from './svg';
 export { layoutBudgetBars, layoutLineBars } from './budget';
 export type { BudgetBarsLayout, ForecastBar, LineBar, LineBarInput, LineBarsLayout, MoneyBar } from './budget';
-export { layoutFinishForecast } from './forecast';
-export type { FinishForecastInput, FinishForecastLayout, ForecastState } from './forecast';
+export { layoutFinishForecast, layoutTrend } from './forecast';
+export type { FinishForecastInput, FinishForecastLayout, ForecastState, TrendLayout } from './forecast';
 export { budgetForecastSvg, finishForecastSvg, milestoneTrackSvg, wrapWords } from './svgReport';
 export type { BudgetForecastWords, FinishForecastWords, TrackMilestoneInput } from './svgReport';
 export { DATE_DOT, layoutDateLine } from './dateLine';
@@ -48,3 +48,5 @@ export type { DateLineLayout, DateMarkInput, PlacedDateMark } from './dateLine';
 export { CHANGE_PART_ROLE, layoutPartsBar } from './partsBar';
 export type { PartInput as BarPartInput, PartsBarLayout, PlacedPart as PlacedBarPart } from './partsBar';
 export { budgetBarsSvg, dateLineSvg, lineBarsSvg, partsBarSvg, roleHex } from './svgMoney';
+export { CHECK_MARK, layoutHealthRings } from './health';
+export type { CheckMark, HealthRingsLayout, PlacedHealthRing } from './health';

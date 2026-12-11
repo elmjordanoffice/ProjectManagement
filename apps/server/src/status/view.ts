@@ -1,0 +1,222 @@
+/**
+ * The status as each reader reads it (docs/reports-and-sponsor.md sections 9.2, 9.6 and 15;
+ * docs/architecture.md section 3.9). The pipeline runs first, then `app.project_status` says what
+ * this reader gets: the managers every reason, those still building up among them, with the names
+ * behind the confidence reason from the check-ins they already read; the sponsor, team members and
+ * observers the reasons that count, the sponsor with the amounts of the two cost reasons and the
+ * others without; the organisation's leaders without a project role the word, since when and when
+ * it was updated. Guests read no status. The reasons' words are composed in the app from these parts
+ * by packages/i18n, the same for every reader of the same kind.
+ */
+import { countsForConfidence, currencyDigits, STATUS_RULE, type FinishForecast, type ProjectStatus, type StatusResult, type StatusReason } from '@almodeer/domain';
+import { sql, withContext, type Db, type Tx } from '@almodeer/db';
+import { dayIn } from './evidence';
+import { refreshStatus, type StatusRun } from './pipeline';
+
+/** How a reader reads the status: their words, and whether they read it in full. */
+export type StatusReaderKind = 'manager' | 'sponsor' | 'other' | 'leader';
+
+type Back = { since: string; clearsOn: string } | null;
+
+/** A reason as a reader receives it: what its words name, and nothing the reader may not read. */
+export type ReasonView = { since: string; counting: boolean; countsFrom: string | null; count: number } & (
+  | { key: 'key_date_missed' | 'contract_date_missed'; items: { name: string; due: string; source: string | null; owedToParty: boolean }[] }
+  | { key: 'duty_missed'; items: { label: string; due: string; clause: string | null }[] }
+  /** The payment request's title and amount go to the managers only; everyone else reads the day it fell due. */
+  | { key: 'payment_overdue'; items: { label: string | null; due: string; amountMinor: bigint | null }[] }
+  /** The amounts go to the readers of `app.budget_summary` only: the managers and the sponsor. */
+  | { key: 'spent_over_budget'; spentMinor: bigint | null; plannedMinor: bigint | null; currency: string; digits: number }
+  | { key: 'likely_after_contract'; firstOn: string; likely: string | null; contract: string; back: Back }
+  | { key: 'cost_forecast_over'; firstOn: string; forecastMinor: bigint | null; plannedMinor: bigint | null; currency: string; digits: number; back: Back }
+  | { key: 'owed_work_at_risk'; firstOn: string; back: Back }
+);
+
+/** The finish forecast as its words and its drawing read it, with the calendar its method names. */
+export type ForecastView = Pick<FinishForecast, 'case' | 'today' | 'key' | 'contract' | 'earliest' | 'likely' | 'latest' | 'pace' | 'remaining' | 'needed' | 'baselineSavedOn' | 'against' | 'oneDate'> & {
+  calendar: { workingWeekdays: number[]; holidays: string[] };
+};
+
+export interface NoteView {
+  id: string;
+  body: string;
+  byName: string;
+  at: string;
+  /** The status it was written under, and whether the status has changed since. */
+  under: ProjectStatus;
+  changedSince: boolean;
+}
+
+export interface StatusView {
+  projectId: string;
+  reader: StatusReaderKind;
+  status: ProjectStatus;
+  since: string;
+  /** "Updated": the project's day the rule ran for, and the moment it was recorded. */
+  updated: { on: string; at: string };
+  timeZone: string;
+  /** The snapshot a comment on the status is about; null for the leaders, who read no comment. */
+  snapshotId: string | null;
+  /** The reasons that count. */
+  reasons: ReasonView[];
+  /** The managers' "Not counting yet". */
+  building: ReasonView[];
+  /** For the managers: the commitments behind the confidence reason, each with its owners. */
+  owedNames: { task: string; owners: string[] }[];
+  forecast: ForecastView | null;
+  money: { currency: string; digits: number };
+  /** "How this status is set": the key date, the rule's version and the day it came into use. */
+  rule: { key: { name: string; due: string; source: string | null } | null; version: number; since: string };
+  note: NoteView | null;
+  /** The project's sponsor, whom the managers' sentences name; null when the project has none. */
+  sponsorName: string | null;
+}
+
+/** A reason in the parts this reader may read. */
+export function reasonView(r: StatusReason, reader: Exclude<StatusReaderKind, 'leader'>): ReasonView {
+  const base = { since: r.since, counting: r.counting, countsFrom: r.countsFrom, count: r.count };
+  const amounts = reader === 'manager' || reader === 'sponsor';
+  switch (r.key) {
+    case 'key_date_missed':
+    case 'contract_date_missed':
+      return { ...base, key: r.key, items: r.items.map(({ name, due, source, owedToParty }) => ({ name, due, source, owedToParty })) };
+    case 'duty_missed':
+      return { ...base, key: r.key, items: r.items.map(({ label, due, clause }) => ({ label, due, clause })) };
+    case 'payment_overdue':
+      return { ...base, key: r.key, items: r.items.map((i) => ({ label: reader === 'manager' ? i.label : null, due: i.due, amountMinor: reader === 'manager' ? i.amountMinor : null })) };
+    case 'spent_over_budget':
+      return { ...base, key: r.key, spentMinor: amounts ? r.spentMinor : null, plannedMinor: amounts ? r.plannedMinor : null, currency: r.currency, digits: r.digits };
+    case 'likely_after_contract':
+      return { ...base, key: r.key, firstOn: r.firstOn, likely: r.likely, contract: r.contract, back: r.back };
+    case 'cost_forecast_over':
+      return { ...base, key: r.key, firstOn: r.firstOn, forecastMinor: amounts ? r.forecastMinor : null, plannedMinor: amounts ? r.plannedMinor : null, currency: r.currency, digits: r.digits, back: r.back };
+    case 'owed_work_at_risk':
+      return { ...base, key: r.key, firstOn: r.firstOn, back: r.back };
+  }
+}
+
+export function forecastView(run: StatusRun): ForecastView {
+  const f = run.result.forecast;
+  const cal = run.read.evidence.schedule.calendar;
+  return {
+    case: f.case,
+    today: f.today,
+    key: f.key,
+    contract: f.contract,
+    earliest: f.earliest,
+    likely: f.likely,
+    latest: f.latest,
+    pace: f.pace,
+    remaining: f.remaining,
+    needed: f.needed,
+    baselineSavedOn: f.baselineSavedOn,
+    against: f.against,
+    oneDate: f.oneDate,
+    calendar: { workingWeekdays: [...cal.workingWeekdays], holidays: [...cal.holidays] },
+  };
+}
+
+/** The project's sponsor by name: the person who holds the sponsor's role on the project. */
+export async function sponsorName(tx: Tx, projectId: string): Promise<string | null> {
+  return (
+    (
+      await tx.execute<{ name: string }>(
+        sql`select coalesce(pe.name, u.name) as name from project_member m join app_user u on u.id = m.user_id left join person pe on pe.id = m.person_id
+            where m.project_id = ${projectId} and m.role = 'sponsor' order by m.created_at limit 1`,
+      )
+    ).rows[0]?.name ?? null
+  );
+}
+
+/**
+ * For the managers: the commitments owed to another party or carrying a contract date whose owners'
+ * latest answer is at risk or will miss, each with those owners, from the check-ins they read.
+ */
+export async function owedNamesOf(tx: Tx, projectId: string, run: StatusRun): Promise<{ task: string; owners: string[] }[]> {
+  const counted = new Map(run.read.evidence.schedule.tasks.filter((t) => t.status !== 'done' && countsForConfidence(t)).map((t) => [t.id, t.name]));
+  if (counted.size === 0) return [];
+  const rows = (
+    await tx.execute<{ task_id: string; name: string; confidence: string }>(
+      sql`select distinct on (k.task_id, k.person_id) k.task_id, pe.name, k.confidence
+          from commitment_checkin k
+          join task_assignment a on a.task_id = k.task_id and a.person_id = k.person_id
+          join person pe on pe.id = k.person_id
+          where k.project_id = ${projectId} and k.checked_on <= ${run.day}::date
+          order by k.task_id, k.person_id, k.checked_on desc, k.created_at desc, k.id desc`,
+    )
+  ).rows;
+  const byTask = new Map<string, string[]>();
+  for (const r of rows) {
+    if (!counted.has(r.task_id) || (r.confidence !== 'at_risk' && r.confidence !== 'will_miss')) continue;
+    byTask.set(r.task_id, [...(byTask.get(r.task_id) ?? []), r.name]);
+  }
+  return [...byTask].map(([id, owners]) => ({ task: counted.get(id)!, owners: owners.sort() })).sort((a, b) => a.task.localeCompare(b.task));
+}
+
+type ProjectStatusRow = {
+  snapshot_id: string | null;
+  status: ProjectStatus;
+  since_on: string;
+  updated_at: string;
+  note_id: string | null;
+  note: string | null;
+  note_by_name: string | null;
+  note_at: string | null;
+  note_status: ProjectStatus | null;
+};
+
+/** Who reads the status, and how much: null for a guest or anyone who cannot see the project. */
+export async function readerKind(tx: Tx, projectId: string): Promise<StatusReaderKind | null> {
+  const row = (await tx.execute<{ r: string | null; role: string | null }>(sql`select app.status_reader(${projectId}) as r, app.project_role(${projectId})::text as role`)).rows[0];
+  if (!row?.r) return null;
+  if (row.r === 'manager') return 'manager';
+  if (row.r === 'leader') return 'leader';
+  return row.role === 'sponsor' ? 'sponsor' : 'other';
+}
+
+/**
+ * The status as this reader reads it, inside their own transaction, from the run the pipeline just
+ * made. `as` reads it as another kind of reader would, never as more: the managers' preview of the
+ * sponsor's home reads it as the sponsor does.
+ */
+export async function composeStatus(tx: Tx, projectId: string, run: StatusRun | null, as?: 'sponsor'): Promise<StatusView | null> {
+  const own = await readerKind(tx, projectId);
+  if (!own) return null;
+  const reader: StatusReaderKind = as === 'sponsor' && own === 'manager' ? 'sponsor' : own;
+  const row = (await tx.execute<ProjectStatusRow>(sql`select snapshot_id, status, since_on::text, updated_at, note_id, note, note_by_name, note_at, note_status from app.project_status(${projectId})`)).rows[0];
+  if (!row?.status) return null;
+  const project = (await tx.execute<{ time_zone: string; currency: string }>(sql`select time_zone, currency from project where id = ${projectId}`)).rows[0]!;
+  const timeZone = project.time_zone;
+  const currency = project.currency.trim();
+  const at = new Date(row.updated_at).toISOString();
+  // The project's day the snapshot was computed for, which the pipeline's run knows; screens name "Updated" on it.
+  const on = run?.snapshot && run.snapshot.computedAt === at ? run.snapshot.computedOn : dayIn(at, timeZone);
+  const base = { projectId, reader, status: row.status, since: row.since_on, updated: { on, at }, timeZone, money: { currency, digits: currencyDigits(currency) } };
+  const rule = { key: null, version: STATUS_RULE.version, since: STATUS_RULE.since };
+  if (reader === 'leader' || !run) {
+    return { ...base, snapshotId: null, reasons: [], building: [], owedNames: [], forecast: null, rule, note: null, sponsorName: null };
+  }
+  const result: StatusResult = run.result;
+  const f = result.forecast;
+  const keyName = f.key && f.contract ? { name: f.key.name, due: f.contract.date, source: f.contract.source } : null;
+  return {
+    ...base,
+    snapshotId: row.snapshot_id,
+    reasons: result.reasons.map((r) => reasonView(r, reader)),
+    building: reader === 'manager' ? result.building.map((r) => reasonView(r, reader)) : [],
+    owedNames: reader === 'manager' && result.reasons.concat(result.building).some((r) => r.key === 'owed_work_at_risk') ? await owedNamesOf(tx, projectId, run) : [],
+    forecast: forecastView(run),
+    rule: { ...rule, key: keyName },
+    note:
+      row.note_id && row.note && row.note_at && row.note_status
+        ? { id: row.note_id, body: row.note, byName: row.note_by_name ?? '', at: new Date(row.note_at).toISOString(), under: row.note_status, changedSince: row.note_status !== row.status }
+        : null,
+    sponsorName: await sponsorName(tx, projectId),
+  };
+}
+
+/** Runs the pipeline for the reader, then composes what they read. */
+export async function readStatus(db: Db, ctx: { orgId: string; userId: string; pinned: string | undefined }, projectId: string, as?: 'sponsor'): Promise<{ view: StatusView | null; run: StatusRun | null }> {
+  const run = await refreshStatus(db, ctx.orgId, ctx.userId, projectId, ctx.pinned);
+  const view = await withContext(db, { userId: ctx.userId, orgId: ctx.orgId }, (tx) => composeStatus(tx, projectId, run, as));
+  return { view, run };
+}

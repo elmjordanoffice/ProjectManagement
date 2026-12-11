@@ -8,7 +8,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Description, Icon, MenuItem, MenuSection, Popover, Press, PressLink, Spinner, Text, domProps, web, type BarAction, type PressRef } from '../ui';
 import { CaretDownIcon, CaretLeftIcon, MagnifyingGlassIcon } from '../ui/icons';
 import { AccountMenu } from './AccountMenu';
-import { LANDING, phoneParent, type SpaceNav } from './navOrder';
+import { isLanding, phoneParent, type SpaceNav } from './navOrder';
 import { PAGES, SPACE_LOOK, useCurrentPlace, useNav } from './nav';
 import { useShell } from './ShellContext';
 
@@ -150,7 +150,7 @@ export function NavBar({ collapsed, title, actions }: { collapsed: boolean; titl
             <BarButton key={a.key} action={a} />
           ))}
           {own ? <BarButton action={{ key: 'search', label: t.m.nav.search, icon: MagnifyingGlassIcon, onPress: shell.openPalette }} /> : null}
-          {place.pathname === LANDING ? <AccountMenu variant="rail" /> : null}
+          {isLanding(place.pathname) ? <AccountMenu variant="rail" /> : null}
         </View>
       </View>
       {/* The page's title, small in the middle once its large title has scrolled away. The large title is the heading; this repeats it for the eye only. */}

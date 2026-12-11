@@ -12,7 +12,7 @@ import { layoutBudgetBars } from './budget';
 import { layoutFinishForecast, type FinishForecastInput } from './forecast';
 import { estimateTextWidth, round } from './geometry';
 import { layoutMilestoneList, layoutMilestoneTrack, milestoneLabelRoom } from './milestones';
-import { drawingFor, MARK, SIZES, STROKE, type Dir } from './sizes';
+import { drawingFor, FORECAST_DASH, MARK, SIZES, STROKE, type Dir } from './sizes';
 import { CAPTION, colour, doc, FOOTNOTE, LINE, text, type SvgVisual } from './svg';
 
 /** Splits words into at most `lines` lines no wider than `width`; the last line keeps what is left. */
@@ -139,8 +139,8 @@ export interface BudgetForecastWords {
 
 /**
  * Two bars on one money scale up to the budget, spent in ink and work done in muted ink, each with its
- * amount; the forecast to completion continues the spending bar, dashed up to the budget and red past
- * it. On a phone the bars are 12 thick with their labels beneath; wider, 16 thick with the labels at
+ * amount; the forecast to completion continues the spending bar, dashed, in muted ink up to the budget
+ * and red past it. On a phone the bars are 12 thick with their labels beneath; wider, 16 thick with the labels at
  * their ends, as the app's BudgetBars draws them. Amounts are whole minor units as strings.
  */
 export function budgetForecastSvg(o: {
@@ -183,9 +183,11 @@ export function budgetForecastSvg(o: {
   }
   const f = layout.forecast;
   if (f) {
-    // Dashed while within the budget, as planned and forecast values are drawn; red past it.
-    if (f.width > 0) parts.push(`<rect x="${round(offsetX + f.x + 1)}" y="${1}" width="${round(Math.max(0, f.width - 2))}" height="${thickness - 2}" fill="none" stroke="${c.inkMuted}" stroke-width="${STROKE.selected}" stroke-dasharray="4 3"/>`);
-    if (f.overWidth > 0) parts.push(`<rect x="${round(offsetX + f.overX)}" y="0" width="${f.overWidth}" height="${thickness}" fill="${c.red}"/>`);
+    // Dashed, as planned and forecast values are drawn: muted within the budget, red past it.
+    const dashed = (x: number, width: number, stroke: string) =>
+      `<rect x="${round(offsetX + x + 1)}" y="1" width="${round(Math.max(0, width - 2))}" height="${thickness - 2}" fill="none" stroke="${stroke}" stroke-width="${STROKE.forecast}" stroke-dasharray="${FORECAST_DASH}"/>`;
+    if (f.width > 0) parts.push(dashed(f.x, f.width, c.inkMuted));
+    if (f.overWidth > 0) parts.push(dashed(f.overX, f.overWidth, c.red));
   }
   parts.push(`<line x1="${round(budgetEnd)}" x2="${round(budgetEnd)}" y1="0" y2="${round(barsHeight - (phone ? LINE + MARK.labelGap : 0))}" stroke="${c.inkMuted}" stroke-width="${STROKE.reference}"/>`);
   rows.forEach(({ top }, i) => {

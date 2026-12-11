@@ -22,3 +22,6 @@ export { BudgetBars, type BudgetBarsWords } from './BudgetBars';
 export { DateLine, type DateLineMark } from './DateLine';
 export { LineBars, type LineBarRow } from './LineBars';
 export { PartsBar, type PartsBarPart } from './PartsBar';
+export { FinishForecast, type ForecastMarks } from './FinishForecast';
+export { HealthRings, type RingInput } from './HealthRings';
+export { TrendLine } from './TrendLine';

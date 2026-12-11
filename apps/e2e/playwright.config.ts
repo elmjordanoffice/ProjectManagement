@@ -68,6 +68,9 @@ export default defineConfig({
     { name: 'journeys', testMatch: /(living|money|registers-drafting|screens-registers|custom-reports|since)\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     // Axe measures the settled page: entrance animations fade cards in, and text caught mid-fade reads as low contrast.
     { name: 'accessibility', testMatch: /accessibility\.spec\.ts/, use: { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' } },
+    // Step 3c's journeys of the status and the sponsor (C8 to C11), with the accessibility of their screens. They make the
+    // database afresh before they start, so they read the status exactly as seeded, whatever ran before them.
+    { name: 'sponsor', testMatch: /sponsor\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
     // Visual regression (`pnpm --filter @almodeer/e2e visual`). It seeds the database afresh before its first picture.
     // Chromium sees only the fonts the app bundles (fonts/fonts.conf) and smooths text without hinting
