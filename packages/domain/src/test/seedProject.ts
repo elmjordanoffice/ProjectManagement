@@ -8,7 +8,9 @@
 import { BUDGET_LINES, registerId, seedRegisters } from '../../../db/seed/registers';
 import { insertsInto, planId, recordingClient, SEED_IDS, seedPlanData, type SeedPlan } from '../../../schedule/src/test/seedPlan';
 import { budgetFigures } from '../budget';
+import { atRiskSeries, type TrendCommitment } from '../confidenceTrend';
 import type { ScheduleEvidence } from '../forecast';
+import { countsForConfidence, type StatusEvidence } from '../status';
 
 export { planId, registerId, SEED_IDS };
 
@@ -81,5 +83,47 @@ export async function seedProject(): Promise<SeedProject> {
       costs: costs.length,
       costsTo: costs.map((c) => c.on).sort().at(-1) ?? null,
     },
+  };
+}
+
+/** The seed's commitments (assigned leaf tasks), each with its owners' check-ins by person id. */
+export function seedCommitments(seed: SeedProject, extra: SeedPlan['checkins'] = []): (TrendCommitment & { taskId: string })[] {
+  const assigned = new Set(seed.plan.assignments.map((a) => a.taskId));
+  const checkins = [...seed.plan.checkins, ...extra];
+  return seed.plan.tasks
+    .filter((t) => assigned.has(t.id) && !seed.plan.tasks.some((c) => c.parentId === t.id))
+    .map((t) => ({
+      taskId: t.id,
+      doneOn: null,
+      checkins: checkins.filter((k) => k.taskId === t.id).map((k) => ({ owner: k.personId, on: k.checkedOn, confidence: k.confidence })),
+    }));
+}
+
+/**
+ * The evidence app.status_evidence would return for the seed: its Schedule and baseline, its budget
+ * totals with the costs summed by date, and the per-day count of commitments owed to a party or
+ * carrying a contract date whose owners say at risk or will miss. The seed records no acceptance,
+ * no payment request and no contract rule, so no duty.
+ */
+export function seedEvidence(seed: SeedProject, extra: SeedPlan['checkins'] = []): StatusEvidence {
+  const byDay = new Map<string, bigint>();
+  for (const c of seed.costs) byDay.set(c.on, (byDay.get(c.on) ?? 0n) + c.amountMinor);
+  const counted = new Set(seed.schedule.tasks.filter(countsForConfidence).map((t) => t.id));
+  return {
+    schedule: seed.schedule,
+    accepted: [],
+    duties: [],
+    payments: [],
+    budget: {
+      currency: 'SAR',
+      lines: seed.budget.lines,
+      plannedMinor: String(seed.budget.plannedMinor),
+      earnedMinor: String(seed.budget.earnedMinor),
+      costs: [...byDay].sort(([a], [b]) => a.localeCompare(b)).map(([on, amount]) => ({ on, amountMinor: String(amount) })),
+    },
+    confidence: atRiskSeries(
+      seedCommitments(seed, extra).filter((c) => counted.has(c.taskId)),
+      seed.plan.today,
+    ),
   };
 }
