@@ -9,6 +9,7 @@ export const USERS = {
   hana: { email: 'hana@sarab.example', name: 'Hana Aziz' },
   yousef: { email: 'yousef@sarab.example', name: 'Yousef Karim' },
   omar: { email: 'omar@sarab.example', name: 'Omar Saleh' },
+  maha: { email: 'maha@sarab.example', name: 'Maha Qasim' },
   salma: { email: 'salma@qamar-health.example', name: 'Salma Rahman' },
   rami: { email: 'rami@bayan-hosting.example', name: 'Rami Aoun' },
 } as const;
