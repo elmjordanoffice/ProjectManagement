@@ -587,7 +587,8 @@ for (const locale of ['en', 'ar'] as const) {
       });
 
       test('the sent documents, empty, as a reader nothing was shared with', async ({ page }) => {
-        await signInAs(page, USERS.omar.email, '/plan/documents?view=sent');
+        // Rami Aoun, for Bayan Hosting, to whom nothing is sent: the sponsor has the weekly status journey C12 shares with them.
+        await signInAs(page, USERS.rami.email, '/plan/documents?view=sent');
         await expect(page.getByText(m.outgoing.emptySentTitle, { exact: true })).toBeVisible();
         await check(page);
       });
