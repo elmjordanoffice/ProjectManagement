@@ -11,13 +11,15 @@
  *   still missing for the current stage.
  * - An observer reads the status with the likely finish in its sentence, then the same readiness
  *   items; the reports shared with observers join with Report → Reports.
- * The sponsor, the organisation's leaders without a project role, and client and vendor
- * representatives have no home here: their Report opens on Stages.
+ * - A client's or vendor's representative never reads the live status: they read how many reports
+ *   have been sent to their party; the reports themselves join with Report → Reports.
+ * The sponsor and the organisation's leaders without a project role have no home here: their
+ * Report opens on Stages.
  */
 import { View } from 'react-native';
 import { Redirect, useRouter, type Href } from 'expo-router';
 import { STAGES, type ReadinessItem, type Stage } from '@almodeer/domain';
-import { formatNumber, interpolate, reportEyebrow, reportsLine, reportStatusSentence, ringsShowMore, sponsorStatusSentence } from '@almodeer/i18n';
+import { formatNumber, interpolate, partyReportsSentence, reportEyebrow, reportsLine, reportStatusSentence, ringsShowMore, sponsorStatusSentence } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useReadiness } from '../plans/data';
 import { useProject } from '../screens/hooks';
@@ -104,9 +106,12 @@ export function ReportHome() {
   const item = spaces.find((s) => s.key === 'report');
   if (!item) return <Redirect href={'/today' as Href} />;
   if (!item.home) return <Redirect href={item.href as Href} />;
-  if (project.isPending || status.isPending) return <PageSkeleton rows={3} />;
-  if (!project.data || !status.data) return <ErrorState onRetry={() => void status.refetch()} detail={status.error?.message} />;
-  const s = status.data;
+  // Clients and vendors never read the live status: their sentence is what has been sent to their party.
+  const guest = projectRole === 'client_rep' || projectRole === 'vendor_rep';
+  const said = guest ? facts : status;
+  if (project.isPending || said.isPending) return <PageSkeleton rows={3} />;
+  if (!project.data || !said.data) return <ErrorState onRetry={() => void said.refetch()} detail={said.error?.message} />;
+  const s = guest ? null : status.data;
   const stage = project.data.phase as Stage;
   const stageIndex = STAGES.indexOf(stage);
   const phone = t.layout === 'phone';
@@ -114,8 +119,9 @@ export function ReportHome() {
   const eyebrow = reportEyebrow(t.locale, stageIndex + 1, t.m.stages[stage]);
   const observer = projectRole === 'observer';
   const sentence = [
-    reportStatusSentence(t.locale, { status: s.status, since: s.since, sponsor: manages ? s.sponsorName : null, forecast: observer ? s.forecast : null }),
+    s ? reportStatusSentence(t.locale, { status: s.status, since: s.since, sponsor: manages ? s.sponsorName : null, forecast: observer ? s.forecast : null }) : null,
     manages && facts.data?.kind === 'managers' ? reportsLine(t.locale, facts.data) : null,
+    facts.data?.kind === 'party' ? partyReportsSentence(t.locale, facts.data) : null,
   ]
     .filter(Boolean)
     .join(' ');
@@ -145,12 +151,12 @@ export function ReportHome() {
           ) : (
             <Skeleton height={140} />
           )
-        ) : projectRole === 'team' && s.forecast ? (
+        ) : projectRole === 'team' && s?.forecast ? (
           <ForecastCard forecast={s.forecast} reader="other" testID="report-forecast" />
         ) : null}
-        {manages && s.forecast ? <ForecastCard forecast={s.forecast} reader="manager" testID="report-forecast" onContract={() => router.push('/plan/schedule' as Href)} /> : null}
+        {manages && s?.forecast ? <ForecastCard forecast={s.forecast} reader="manager" testID="report-forecast" onContract={() => router.push('/plan/schedule' as Href)} /> : null}
         {manages && health.data?.budget ? <BudgetCard budget={health.data.budget} reader="manager" testID="report-budget" onSpent={() => router.push('/plan/budget' as Href)} /> : null}
-        {!manages ? <Missing stage={stage} /> : null}
+        {!manages && !guest ? <Missing stage={stage} /> : null}
       </View>
       <Group label={interpolate(t.m.nav.pagesIn, { space: label })} inset={ICON_INSET}>
         {item.pages.map((page) => (

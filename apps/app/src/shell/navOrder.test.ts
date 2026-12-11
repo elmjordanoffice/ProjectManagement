@@ -45,9 +45,10 @@ const LEADS_TO: Record<NavRole, Partial<Record<Space, string>>> = {
   // Run's home answers with the work bar, which the sponsor reads, counted from dated reasons only. The
   // sponsor's Today is their own home, and their Report holds Stages alone until a report is sent to them.
   sponsor: { today: '/sponsor', plan: '/plan', run: '/run', report: '/report/stages' },
-  // A guest's Run holds their Commitments alone, and their party's list cannot say what has started.
-  client_rep: { today: '/today', plan: '/plan', run: '/run/commitments', report: '/report/stages' },
-  vendor_rep: { today: '/today', plan: '/plan', run: '/run/commitments', report: '/report/stages' },
+  // A guest's Run holds their Commitments alone, and their party's list cannot say what has started. Their
+  // Report's home says how many reports their party has been sent.
+  client_rep: { today: '/today', plan: '/plan', run: '/run/commitments', report: '/report' },
+  vendor_rep: { today: '/today', plan: '/plan', run: '/run/commitments', report: '/report' },
   observer: { today: '/today', plan: '/plan', report: '/report' },
   none: { today: '/today', plan: '/plan', report: '/report/stages' },
 };

@@ -142,7 +142,7 @@ function offered(section: Section, role: ProjectRole | null, facts: NavFacts): b
 }
 
 /** The roles whose Report opens on its home (docs/reports-and-sponsor.md sections 3 and 4.2). */
-const REPORT_HOME_ROLES: readonly ProjectRole[] = ['manager', 'co_manager', 'team', 'observer'];
+const REPORT_HOME_ROLES: readonly ProjectRole[] = ['manager', 'co_manager', 'team', 'observer', 'client_rep', 'vendor_rep'];
 
 /**
  * Whether a space opens on a home of its own, which says its sentence, shows its visual and lists
@@ -150,10 +150,11 @@ const REPORT_HOME_ROLES: readonly ProjectRole[] = ['manager', 'co_manager', 'tea
  * a Plan sentence it may read. Run does for those who read the Schedule and the commitments, whose
  * work bar and sentence are its answer; a client's or vendor's Run holds their Commitments alone and
  * opens there, as their party's list carries no start dates to count what has started. Today is a
- * page itself. Report does for the managers, team members and observers, who read the status
+ * page itself. Report does for the managers, team members and observers, who read the status, and
+ * for client and vendor representatives, who read how many reports their party has been sent
  * (docs/reports-and-sponsor.md section 4); the sponsor's Report holds Stages alone until a report is
  * sent to them, and the organisation's leaders without a project role read no report, so theirs
- * opens on Stages; a client's or vendor's Report shows the track alone.
+ * opens on Stages.
  */
 function opensOnHome(space: Space, role: ProjectRole | null): boolean {
   if (space === 'plan') return true;
