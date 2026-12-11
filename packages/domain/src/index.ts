@@ -31,3 +31,4 @@ export * from './forecast';
 export * from './budgetForecast';
 export * from './confidenceTrend';
 export * from './status';
+export * from './rings';

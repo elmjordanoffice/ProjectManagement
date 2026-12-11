@@ -1,0 +1,225 @@
+import { moveUnfinishedWork } from '@almodeer/schedule';
+import { describe, expect, it } from 'vitest';
+import { DESIGN_REVIEW } from '../../db/seed/registers';
+import { budgetForecast } from './budgetForecast';
+import { buildCommitments } from './commitments';
+import { calendarFor, finishForecast, moveInputOf } from './forecast';
+import { healthRings, ringsNeedingAttention, RING_CHECKS, RING_DOMAINS, type Ring, type RingRecords } from './rings';
+import { contractDates } from './status';
+import { planId, SEED_IDS, seedEvidence, seedProject, type SeedProject } from './test/seedProject';
+
+/** Records with nothing in them: what an empty project gives. */
+function empty(today = '2027-03-10'): RingRecords {
+  return {
+    today,
+    decisions: [],
+    requests: [],
+    deliverables: null,
+    qualityChecks: [],
+    contractDates: [],
+    criticalPath: [],
+    commitments: [],
+    forecast: { case: 'no_schedule', today, key: null, contract: null, earliest: null, likely: null, latest: null, pace: null, remaining: null, needed: null, baselineSavedOn: null, finish: null, against: null, oneDate: false },
+    dependencies: null,
+    duties: null,
+    lines: [],
+    budget: null,
+    acceptances: [],
+    payments: [],
+    reports: { rules: 0, late: [] },
+    owedToClient: [],
+    communication: { items: 0, unreached: [] },
+    engagement: { set: 0, gaps: 0 },
+    overCapacity: null,
+    tasks: { count: 0, unassigned: [] },
+    accountability: { rows: 0, gaps: [] },
+    risks: null,
+    assumptions: null,
+    issues: null,
+  };
+}
+
+const ring = (rings: Ring[], domain: Ring['domain']) => rings.find((r) => r.domain === domain)!;
+const states = (r: Ring) => Object.fromEntries(r.checks.map((c) => [c.key, c.state]));
+
+describe('the health rings', () => {
+  it('are seven, in the fixed order, one segment per check, with no score', () => {
+    const rings = healthRings(empty());
+    expect(rings.map((r) => r.domain)).toEqual(['governance', 'scope', 'schedule', 'finance', 'stakeholders', 'resources', 'risk']);
+    expect(rings.map((r) => r.checks.length)).toEqual(RING_DOMAINS.map((d) => RING_CHECKS[d].length));
+    expect(JSON.stringify(rings)).not.toMatch(/score/i);
+  });
+
+  it('draw a ring whose checks all have no data as an outline, with what would feed it', () => {
+    const rings = healthRings(empty());
+    expect(rings.filter((r) => r.tooLittleData).map((r) => [r.domain, r.feed])).toEqual([
+      ['schedule', 'contract_dates'],
+      ['stakeholders', 'communication'],
+      ['resources', 'responsibilities'],
+      ['risk', 'risk_register'],
+    ]);
+    // Governance, scope and finance have checks that are never without data: nothing recorded is fine.
+    expect(ring(rings, 'governance')).toMatchObject({ attention: 0, noData: 1, tooLittleData: false });
+    expect(ringsNeedingAttention(rings)).toBe(0);
+  });
+
+  it('governance: decisions past their date are late, one addressed to the sponsor says who it waits for', () => {
+    const r = healthRings({
+      ...empty(),
+      decisions: [
+        { id: 'd1', question: 'Add a second developer?', status: 'open', decideBy: '2027-03-09', raisedOn: '2027-03-02', addressedTo: 'Omar Saleh' },
+        { id: 'd2', question: 'Which review format?', status: 'open', decideBy: '2027-03-10', raisedOn: '2027-03-01', addressedTo: null },
+      ],
+      requests: [{ id: 'q1', title: 'Add a pharmacy page', status: 'drafted', assessBy: null }],
+    });
+    const g = ring(r, 'governance');
+    expect(states(g)).toEqual({ decisions_late: 'late', changes_unsent: 'attention' });
+    expect(g.checks[0]!.items).toEqual([{ kind: 'decision', id: 'd1', name: 'Add a second developer?', date: '2027-03-09', waitingFor: { name: 'Omar Saleh', since: '2027-03-02' } }]);
+  });
+
+  it('scope: deliverables without criteria, checks not passed, and client requests past their assessment date', () => {
+    const r = healthRings({
+      ...empty(),
+      deliverables: [{ id: 'f1', name: 'Solution design document', criteria: 0 }, { id: 'f2', name: 'Training', criteria: 2 }],
+      qualityChecks: [{ id: 'c1', name: 'Accessibility', status: 'passed' }, { id: 'c2', name: 'Load test', status: 'not_checked' }, { id: 'c3', name: 'N/A', status: 'not_applicable' }],
+      requests: [{ id: 'q1', title: 'Add a pharmacy page', status: 'assessing', assessBy: '2027-03-09' }, { id: 'q2', title: 'Export to PDF', status: 'assessing', assessBy: '2027-03-10' }],
+    });
+    const s = ring(r, 'scope');
+    expect(states(s)).toEqual({ no_criteria: 'attention', checks_not_passed: 'attention', requests_late: 'late' });
+    expect(s.checks.map((c) => c.items.map((i) => i.id))).toEqual([['f1'], ['c2'], ['q1']]);
+  });
+
+  it('finance: lines over their budget, the forecast above it, unbilled acceptances and overdue payments', () => {
+    const budget = budgetForecast({ lines: 1, plannedMinor: 10_000_000n, spentMinor: 3_000_000n, earnedMinor: 2_000_000n, costs: 1, costsTo: '2027-02-28', digits: 2 });
+    const r = healthRings({
+      ...empty(),
+      lines: [{ id: 'l1', name: 'Hosting', plannedMinor: 100n, spentMinor: 150n }],
+      budget,
+      acceptances: [{ id: 'a1', name: 'Solution design accepted', acceptedOn: '2027-03-08', paymentRequestSent: false }],
+      payments: [{ id: 'p1', label: 'Payment request 1', amountMinor: 96_000_000n, dueOn: '2027-03-09', paid: false }],
+    });
+    const f = ring(r, 'finance');
+    expect(states(f)).toEqual({ lines_over: 'attention', forecast_over: 'late', acceptances_unbilled: 'attention', payments_overdue: 'late' });
+    expect(f.checks[0]!.items[0]!.amountMinor).toBe(50n);
+    expect(f.checks[1]!.items[0]!.amountMinor).toBe(5_000_000n);
+    // With too little to forecast, the forecast check has no data.
+    expect(states(ring(healthRings({ ...empty(), budget: budgetForecast({ lines: 1, plannedMinor: 100n, spentMinor: 0n, earnedMinor: 0n, costs: 0, costsTo: null, digits: 2 }) }), 'finance')).forecast_over).toBe('no_data');
+  });
+
+  it('stakeholders and resources count people only as numbers', () => {
+    const r = healthRings({
+      ...empty(),
+      reports: { rules: 1, late: [{ id: 'r1', name: 'Client progress report', due: '2027-03-11' }] },
+      owedToClient: [{ taskId: 't1', name: 'Solution design accepted', reasons: ['overdue'] }, { taskId: 't2', name: 'Integration complete', reasons: [] }],
+      communication: { items: 2, unreached: [{ id: 'v', name: 'Bayan Hosting' }] },
+      engagement: { set: 2, gaps: 1 },
+      overCapacity: 2,
+      tasks: { count: 3, unassigned: [{ id: 't3', name: 'Write the handbook' }] },
+      accountability: { rows: 4, gaps: [{ id: 'row1', name: 'Training materials', gap: 'two' }] },
+    });
+    expect(states(ring(r, 'stakeholders'))).toEqual({ reports_late: 'late', owed_to_client_at_risk: 'attention', parties_unreached: 'attention', engagement_gaps: 'attention' });
+    expect(ring(r, 'stakeholders').checks[3]).toEqual({ key: 'engagement_gaps', state: 'attention', count: 1, items: [] });
+    expect(states(ring(r, 'resources'))).toEqual({ over_capacity: 'late', unassigned: 'attention', accountability: 'attention' });
+    expect(ring(r, 'resources').checks[0]).toEqual({ key: 'over_capacity', state: 'late', count: 2, items: [] });
+  });
+
+  it('risk: risks that need attention and lack an owner, a response or a review date; past review; assumptions; issues', () => {
+    const r = healthRings({
+      ...empty(),
+      risks: [
+        { id: 'r1', title: 'Hosting late', open: true, needsAttention: true, ownerOnProject: true, hasResponse: true, reviewOn: null },
+        { id: 'r2', title: 'Scope disputes', open: true, needsAttention: true, ownerOnProject: false, hasResponse: true, reviewOn: '2027-03-01' },
+        { id: 'r3', title: 'Closed', open: false, needsAttention: false, ownerOnProject: false, hasResponse: false, reviewOn: '2027-01-01' },
+      ],
+      assumptions: [{ id: 'a1', title: 'Test data in time', open: true, verifyBy: null }],
+      issues: [{ id: 'i1', title: 'No interface specification', open: true, ownerOnProject: false, reviewOn: null }],
+    });
+    const k = ring(r, 'risk');
+    expect(states(k)).toEqual({ risks_incomplete: 'attention', risks_past_review: 'late', assumptions_unverified: 'attention', issues: 'attention' });
+    expect(k.checks[0]!.items.map((i) => [i.id, i.lacks])).toEqual([['r1', ['review_date']], ['r2', ['owner']]]);
+    expect(k.checks[1]!.items.map((i) => i.id)).toEqual(['r2']);
+    const late = healthRings({ ...empty(), issues: [{ id: 'i1', title: 'x', open: true, ownerOnProject: true, reviewOn: '2027-03-01' }] });
+    expect(ring(late, 'risk').checks[3]).toMatchObject({ state: 'late', items: [{ issue: 'past_review' }] });
+  });
+});
+
+/** The rings' records for the seed on 10 March 2027, before the journeys confirm anything. */
+function seedRecords(seed: SeedProject): RingRecords {
+  const { plan } = seed;
+  const evidence = seedEvidence(seed);
+  const cal = calendarFor(seed.schedule);
+  const moved = moveUnfinishedWork(moveInputOf(seed.schedule, plan.today, cal));
+  const forecast = finishForecast(seed.schedule, plan.today, { moved, calendar: cal });
+  const parents = new Set(plan.tasks.map((t) => t.parentId));
+  const assignees = (id: string) => plan.assignments.filter((a) => a.taskId === id).map((a) => a.personId);
+  const commitments = buildCommitments({
+    today: plan.today,
+    tasks: moved.before.tasks.map((s, i) => {
+      const t = plan.tasks.find((x) => x.id === s.id)!;
+      return { id: s.id, name: t.name, row: i + 1, summary: s.summary, milestone: s.milestone, start: s.start, finish: s.finish, deadline: t.deadline, baselineFinish: plan.baseline.tasks[s.id]?.finish ?? null, percentComplete: s.percentComplete, status: t.status, progress: s.progress, critical: s.critical, totalSlack: s.totalSlack, assignees: assignees(s.id), owedToPartyId: t.owedToPartyId, notes: null };
+    }),
+    links: plan.links,
+    checkins: plan.checkins.map((k, i) => ({ id: `c${i}`, taskId: k.taskId, personId: k.personId, confidence: k.confidence, percent: k.percent, note: null, noteSource: null, checkedOn: k.checkedOn, createdAt: `${k.checkedOn}T09:00:00Z`, recordedBy: null })),
+    managerPersonId: SEED_IDS.people.layla,
+  });
+  // The person rows' names, as packages/db/seed/demo.ts writes them.
+  const names: Record<string, string> = { [SEED_IDS.people.dana]: 'Dana Yassin', [SEED_IDS.people.yousef]: 'Yousef Karim', [SEED_IDS.people.tariq]: 'Tariq Habib', [SEED_IDS.people.salma]: 'Salma Rahman', [SEED_IDS.people.rami]: 'Rami Aoun' };
+  return {
+    ...empty(plan.today),
+    decisions: [{ id: DESIGN_REVIEW.id, question: DESIGN_REVIEW.question, status: 'decided', decideBy: null, raisedOn: DESIGN_REVIEW.decidedOn, addressedTo: null }],
+    contractDates: contractDates(evidence, forecast, moved),
+    criticalPath: moved.after.criticalPath,
+    commitments: commitments.map((c) => ({ taskId: c.taskId, name: c.name, done: c.kept, owners: c.owners.map((o) => ({ name: names[o.personId] ?? o.personId, confidence: o.confidence, on: o.checkedOn })) })),
+    forecast,
+    lines: seed.lines,
+    budget: budgetForecast({ ...seed.budget, digits: 2 }),
+    owedToClient: commitments.filter((c) => c.owedToPartyId === SEED_IDS.clientParty && !c.kept).map((c) => ({ taskId: c.taskId, name: c.name, reasons: c.reasons })),
+    tasks: { count: plan.tasks.filter((t) => !parents.has(t.id) && t.status !== 'done').length, unassigned: plan.tasks.filter((t) => !parents.has(t.id) && t.status !== 'done' && assignees(t.id).length === 0).map((t) => ({ id: t.id, name: t.name })) },
+  };
+}
+
+describe('the seeded patient portal on 10 March 2027 (section 5.4)', () => {
+  it('the schedule ring: 4 need attention, 2 without data', async () => {
+    const rings = healthRings(seedRecords(await seedProject()));
+    const s = ring(rings, 'schedule');
+    expect([s.attention, s.noData]).toEqual([4, 2]);
+    expect(states(s)).toEqual({ dates_missed: 'late', dates_expected_missed: 'attention', critical_at_risk: 'attention', finish_after_contract: 'late', dependencies_late: 'no_data', duties_late: 'no_data' });
+    const items = (key: string) => s.checks.find((c) => c.key === key)!.items;
+    expect(items('dates_missed')).toEqual([{ kind: 'task', id: planId('m2'), name: 'Solution design accepted', date: '2027-03-07', source: 'Annex B, M2', expected: '2027-04-04' }]);
+    expect(items('dates_expected_missed').map((i) => [i.name, i.expected, i.date, i.source])).toEqual([
+      ['Integration complete', '2027-05-30', '2027-04-30', 'Annex B, M3'],
+      ['Production environment ready', '2027-05-30', '2027-05-13', 'Annex B, B.5'],
+      ['Release for user acceptance testing', '2027-07-11', '2027-06-15', 'Clause 4.3'],
+      ['User acceptance testing complete', '2027-08-29', '2027-08-03', 'Annex B, M5'],
+      ['Go-live', '2027-09-26', '2027-08-31', 'Clause 4.4'],
+    ]);
+    expect(items('critical_at_risk')).toEqual([{ kind: 'task', id: planId('ux'), name: 'UX design and clickable prototype', owners: [{ name: 'Dana Yassin', confidence: 'at_risk', on: '2027-03-04' }] }]);
+    expect(items('finish_after_contract')).toEqual([{ kind: 'forecast', id: planId('m6'), name: 'Go-live', date: '2027-08-31', source: 'Clause 4.4', expected: '2027-12-08' }]);
+  });
+
+  it('the finance ring: 1 needs attention, the forecast at the rate so far above the budget', async () => {
+    const f = ring(healthRings(seedRecords(await seedProject())), 'finance');
+    expect([f.attention, f.noData]).toEqual([1, 0]);
+    expect(states(f)).toEqual({ lines_over: 'fine', forecast_over: 'late', acceptances_unbilled: 'fine', payments_overdue: 'fine' });
+    expect(f.checks[1]!.items[0]!.amountMinor).toBe(30_865_385n);
+  });
+
+  it('governance all fine; scope all fine with 2 without data; risk with too little data', async () => {
+    const rings = healthRings(seedRecords(await seedProject()));
+    expect(ring(rings, 'governance')).toMatchObject({ attention: 0, noData: 0 });
+    expect(ring(rings, 'scope')).toMatchObject({ attention: 0, noData: 2 });
+    expect(ring(rings, 'risk')).toMatchObject({ tooLittleData: true, feed: 'risk_register' });
+  });
+
+  it('stakeholders: Solution design accepted, owed to Qamar Health Cluster and overdue; the rest without data', async () => {
+    const st = ring(healthRings(seedRecords(await seedProject())), 'stakeholders');
+    expect(states(st)).toEqual({ reports_late: 'no_data', owed_to_client_at_risk: 'attention', parties_unreached: 'no_data', engagement_gaps: 'no_data' });
+    // Overdue, and held up by the design work it waits for, as Run → Commitments says.
+    expect(st.checks[1]!.items.map((i) => [i.name, i.reasons])).toEqual([['Solution design accepted', ['overdue', 'held_up']]]);
+  });
+
+  it('resources: every unfinished task has someone; accountability has no data', async () => {
+    const res = ring(healthRings(seedRecords(await seedProject())), 'resources');
+    expect(states(res)).toMatchObject({ unassigned: 'fine', accountability: 'no_data' });
+  });
+});
