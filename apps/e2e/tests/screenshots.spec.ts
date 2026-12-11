@@ -280,6 +280,90 @@ function registerShots(): Shot[] {
   ];
 }
 
+/**
+ * The status and the sponsor's screens (docs/reports-and-sponsor.md sections 4 to 11): Report's home,
+ * Health and What the sponsor sees as the project manager; the sponsor's home, phone first, with its
+ * answer sheet and the rule's words, as Omar Saleh. They show the status as seeded, so take them on a
+ * freshly seeded database, before shots that change the Schedule or the contract's dates.
+ */
+function statusShots(): Shot[] {
+  const at = (page: Page, testID: string) => expect(page.getByTestId(testID).first()).toBeVisible();
+  const title = (p: Page, ar: boolean, pick: (m: Messages) => string) => h1(p, pick(enMessages), pick(arMessages), ar);
+  return [
+    {
+      name: 'report',
+      signedIn: true,
+      path: '/report',
+      ready: async (p, ar) => {
+        await title(p, ar, (m) => m.nav.spaces.report);
+        await at(p, 'rings-title');
+        await at(p, 'report-forecast');
+      },
+    },
+    {
+      name: 'report-health',
+      signedIn: true,
+      path: '/report/health',
+      ready: async (p, ar) => {
+        await title(p, ar, (m) => m.sponsor.report.pages.health);
+        await at(p, 'ring-reasons');
+      },
+    },
+    {
+      name: 'report-sponsor',
+      signedIn: true,
+      path: '/report/sponsor',
+      ready: async (p, ar) => {
+        await title(p, ar, (m) => m.sponsor.report.pages.sponsorView);
+        await at(p, 'sponsor-milestones-title');
+      },
+    },
+    {
+      name: 'sponsor-home',
+      signedIn: true,
+      as: 'omar',
+      path: '/sponsor',
+      ready: async (p, ar) => {
+        await title(p, ar, (m) => m.nav.spaces.today);
+        await at(p, 'sponsor-milestones-title');
+      },
+    },
+    {
+      name: 'sponsor-home-asks',
+      signedIn: true,
+      as: 'omar',
+      path: '/sponsor',
+      ready: async (p, ar) => {
+        await title(p, ar, (m) => m.nav.spaces.today);
+        await scrollToTop(p, p.getByTestId('sponsor-risks'));
+      },
+    },
+    {
+      name: 'sponsor-answer',
+      signedIn: true,
+      as: 'omar',
+      path: '/sponsor',
+      ready: async (p, ar) => {
+        const m = ar ? arMessages : enMessages;
+        await at(p, 'sponsor-ask');
+        await p.getByTestId('sponsor-ask').first().getByRole('button', { name: m.sponsor.home.asks.buttons.approve, exact: true }).click();
+        await expect(p.getByRole('dialog', { name: m.sponsor.home.asks.sheetTitle.approve })).toBeVisible();
+      },
+    },
+    {
+      name: 'status-rule',
+      signedIn: true,
+      as: 'omar',
+      path: '/sponsor',
+      ready: async (p, ar) => {
+        const m = ar ? arMessages : enMessages;
+        await p.getByRole('button', { name: m.reporting.status.howSet }).first().click();
+        await at(p, 'status-rule');
+      },
+    },
+  ];
+}
+
 /** The gate 3a screens (docs/living-plans.md 4 to 7, 12.1), as the project manager unless `as` says otherwise. */
 function contractShots(): Shot[] {
   const shot = (name: string, path: Shot['path'], ready: Shot['ready'], as?: Shot['as'], prepare: Shot['prepare'] = contract): Shot => ({
@@ -747,6 +831,7 @@ const SHOTS: Shot[] = [
       await expect(p.getByText(ar ? /من \S+ جاهزة/ : /of \d+ ready/).first()).toBeVisible();
     },
   },
+  ...statusShots(),
   ...contractShots(),
   ...registerShots(),
 ];
