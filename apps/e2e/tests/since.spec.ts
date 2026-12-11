@@ -159,5 +159,24 @@ test.describe('C12, since you last looked', () => {
       await expect(block.getByTestId('since-empty')).toHaveText(m.since.nothingNew);
       await expectAccessible(page);
     });
+
+    test(`Run’s work bar says under its title what became overdue since the last look there, and opens it (${locale}, ${appearance})`, async ({ page }) => {
+      const m = MESSAGES[locale];
+      await presetLook(page, locale, appearance);
+      // Layla last opened Run five days ago, on the project's 5 March 2027: what fell due since is now overdue.
+      await lastLookedAgo(USERS.layla.email, '5 days', 'run');
+      await signInAs(page, USERS.layla.email, '/run');
+      const moved = page.getByTestId('work-card').getByTestId('moved-run');
+      await expect(moved).toHaveText(new RegExp(`^${m.since.moved.run.other!.split('{date}')[0]}${locale === 'ar' ? '5 مارس 2027' : '5 March 2027'}`));
+      await expectAccessible(page);
+      await moved.click();
+      const sheet = page.getByRole('dialog', { name: m.since.title });
+      await expect(sheet.getByRole('list', { name: m.since.title })).toBeVisible();
+      await expectAccessible(page);
+      await sheet.getByRole('button', { name: m.since.markAll }).click();
+      await expect(sheet.getByTestId('since-empty')).toHaveText(m.since.nothingNew);
+      await page.keyboard.press('Escape');
+      await expect(moved).toBeHidden();
+    });
   }
 });
