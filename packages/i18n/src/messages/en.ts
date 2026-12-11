@@ -1,6 +1,7 @@
 import type { Plural } from '../format';
 import { moneyEn } from './moneyEn';
 import { reportingEn } from './reportingEn';
+import { sinceEn } from './sinceEn';
 
 const plural = (p: Plural): Plural => p;
 
@@ -3691,6 +3692,7 @@ export const en = {
   },
   money: moneyEn,
   reporting: reportingEn,
+  since: sinceEn,
 };
 
 export type Messages = typeof en;

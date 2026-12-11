@@ -11,3 +11,4 @@ export function messages(locale: Locale) {
 }
 export { budgetAmount, budgetSentence, codeOptionText, decisionQuestion, changeSentence, decisionSentence, type ChangeStatusKey } from './moneyWords';
 export * from './reportingWords';
+export * from './sinceWords';
