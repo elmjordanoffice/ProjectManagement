@@ -161,6 +161,8 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
   // One history per project in one organisation: switching either starts a new one.
   const scope = `${org.id}:${projectId}`;
   const [history] = useState(() => new UndoHistory());
+  // Undo and redo take their turns: one pressed while another is on its way waits for it, so it finds the step that one keeps.
+  const [turns] = useState(() => ({ last: Promise.resolve() }));
   const [own] = useState(() => new OwnChanges());
   const [people] = useState(() => new OwnLists<Assignee>((a) => `${a.personId}|${a.allocation}`));
   const [predecessors] = useState(() => new OwnLists<IncomingLink>((l) => `${l.predecessorId}|${l.type}|${l.lag}|${l.lagUnit}`));
@@ -206,7 +208,9 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
       return error instanceof UndoRefused || (!!code && REFUSED.has(code));
     };
 
-    const undo: PlanActions['undo'] = async (id) => {
+    const inTurn = (run: () => Promise<void>): Promise<void> => (turns.last = turns.last.then(run, run));
+
+    const undo: PlanActions['undo'] = (id) => inTurn(async () => {
       const step = history.take(scope, id);
       if (!step) {
         toast.success(t.m.plan.nothingToUndo);
@@ -220,9 +224,9 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
         toast.error(refused(error) ? t.m.plan.cannotUndo : t.m.plan.errors.generic);
       }
       await refresh();
-    };
+    });
 
-    const redo: PlanActions['redo'] = async () => {
+    const redo: PlanActions['redo'] = () => inTurn(async () => {
       const step = history.takeRedo(scope);
       if (!step?.reapply) {
         toast.success(t.m.plan.nothingToRedo);
@@ -236,7 +240,7 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
         toast.error(refused(error) ? t.m.plan.cannotRedo : t.m.plan.errors.generic);
       }
       await refresh();
-    };
+    });
 
     // A change that finished after the person moved to another project kept no step.
     const saved = (id: number | null): Saved => ({ undo: () => void (id === null ? toast.success(t.m.plan.nothingToUndo) : undo(id)) });
