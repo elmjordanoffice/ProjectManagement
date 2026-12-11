@@ -26,6 +26,7 @@ import {
   startRegisters,
   trpc,
 } from './helpers';
+import { customReportShots } from './customReportShots';
 
 /**
  * The screenshot matrix for the screen review (docs/design-system.md section 12): every screen at
@@ -749,6 +750,7 @@ const SHOTS: Shot[] = [
   },
   ...contractShots(),
   ...registerShots(),
+  ...customReportShots(),
 ];
 
 // Deputy's reading has to exist before the review screens can be shot.
