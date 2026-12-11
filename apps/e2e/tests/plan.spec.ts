@@ -986,10 +986,12 @@ test('the Overview asks the project manager once a week to move unfinished work,
 });
 
 test('the sponsor sees Go-live’s forecast but is not offered the move; a client representative sees the agreed date alone', async ({ page }) => {
+  // The sponsor's Today is their own home (docs/reports-and-sponsor.md section 3): its status gives the likely finish, and its milestones Go-live.
   await signInAs(page, USERS.omar.email, '/today');
+  await expect(page).toHaveURL(/\/sponsor$/);
   await expect(heading(page, 'Today')).toBeVisible();
-  await showMore(page);
-  await expect(page.getByTestId('overview-key-date')).toContainText('Planned 22 August 2027');
+  await expect(page.getByTestId('status-sentence')).toContainText('Likely to finish on');
+  await expect(page.getByTestId('sponsor-milestones')).toContainText('Go-live');
   await expect(page.getByTestId('move-unfinished-prompt')).toHaveCount(0);
   await page.goto('/plan/schedule');
   await expect(heading(page, 'Schedule')).toBeVisible();

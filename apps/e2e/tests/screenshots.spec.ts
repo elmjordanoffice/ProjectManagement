@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ar as arMessages, en as enMessages, isolate, type Messages } from '@almodeer/i18n';
+import { ar as arMessages, en as enMessages, interpolate, isolate, type Messages } from '@almodeer/i18n';
 import {
   CHANGE_QUOTE,
   DEMO,
@@ -364,7 +364,56 @@ function statusShots(): Shot[] {
         await at(p, 'status-rule');
       },
     },
+    // Report's home for a client's representative: what their party has been sent, never the live status.
+    {
+      name: 'report-guest',
+      signedIn: true,
+      as: 'salma',
+      path: '/report',
+      ready: async (p, ar) => {
+        await title(p, ar, (m) => m.nav.spaces.report);
+        await at(p, 'report-sentence');
+      },
+    },
+    // A decision's question for the sponsor (section 11.2): the sheet that prepares or asks it, on an open decision of its own.
+    {
+      name: 'decision-ask',
+      signedIn: true,
+      path: async (request) => `/run/decisions/${await openDecisionForAsk(request)}`,
+      ready: async (p, ar) => {
+        const m = ar ? arMessages : enMessages;
+        const ask = interpolate(m.money.ask.action, { name: ar ? isolate(USERS.omar.name) : USERS.omar.name });
+        await p.getByTestId('decision-ask').getByRole('button', { name: ask, exact: true }).click();
+        await expect(p.getByRole('dialog', { name: ask })).toBeVisible();
+      },
+    },
   ];
+}
+
+/** One open decision with options of its own, recorded once for the shots of the question to the sponsor. */
+let askDecision: string | null = null;
+async function openDecisionForAsk(request: APIRequestContext): Promise<string> {
+  askDecision ??= (
+    await trpc<{ id: string }>(
+      request,
+      'decisions.create',
+      {
+        projectId: DEMO.project,
+        question: 'Do we load the clinic list before the specification arrives?',
+        context: null,
+        decideBy: '2027-03-22',
+        taskId: null,
+        involved: [],
+        options: [
+          { label: 'Load it now and check it again later', consequence: null },
+          { label: 'Wait for the specification', consequence: null },
+        ],
+        ask: null,
+      },
+      'mutation',
+    )
+  ).id;
+  return askDecision;
 }
 
 /**

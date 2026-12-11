@@ -863,10 +863,15 @@ test('J3: only the managers see the contract’s dates', async ({ page }) => {
       await expect(heading(page, 'Contract')).toHaveCount(0);
     }
     expect(await trpcRefusal(page.request, 'dates.view', { projectId: DEMO.project }, 'query'), who).toEqual(REFUSED);
-    // Their Overview lists no contract dates coming up: the project's status has drawn (UX-12), and the list has not.
+    // Their Today lists no contract dates coming up: the project's status has drawn (UX-12), and the list has not. The
+    // sponsor's Today is their own home (docs/reports-and-sponsor.md section 3), which holds no such list either.
     await page.goto('/today');
-    await expect(page.getByRole('list', { name: 'Project status' })).toBeVisible();
-    await showMore(page);
+    if (who === 'omar') {
+      await expect(page.getByTestId('sponsor-home')).toBeVisible();
+    } else {
+      await expect(page.getByRole('list', { name: 'Project status' })).toBeVisible();
+      await showMore(page);
+    }
     await expect(page.getByRole('heading', { name: 'Coming up' })).toHaveCount(0);
     await expect(page.getByRole('list', { name: 'Coming up' })).toHaveCount(0);
   }

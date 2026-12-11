@@ -316,19 +316,21 @@ const SPACES: Record<Who, Partial<Record<SpaceName, string[]>>> = {
     Today: [],
     Plan: ['Schedule', 'Contract', 'Scope and quality', 'Risks and issues', 'Team and roles', 'Stakeholders', 'Budget', 'Decisions and lessons', 'Charter and plans', 'Documents'],
     Run: ['Tasks', 'Commitments', 'Decisions'],
-    Report: ['Stages'],
+    // Health and What the sponsor sees are the managers' (decision E30; docs/reports-and-sponsor.md section 3).
+    Report: ['Stages', 'Health', 'What the sponsor sees'],
   },
   hana: {
     Today: [],
     Plan: ['Schedule', 'Contract', 'Scope and quality', 'Risks and issues', 'Team and roles', 'Stakeholders', 'Budget', 'Decisions and lessons', 'Charter and plans', 'Documents'],
     Run: ['Tasks', 'Commitments', 'Decisions'],
-    Report: ['Stages'],
+    Report: ['Stages', 'Health', 'What the sponsor sees'],
   },
   // The contract's dates and About the contract, the change log and the budget are the managers' (steps 3a and 3b). The
   // decision pages are offered while a decision involves them: the seeded one does (docs/living-plans.md section 15).
   yousef: { Today: [], Plan: ['Schedule', 'Team and roles', 'Decisions and lessons', 'Charter and plans', 'Documents'], Run: ['Tasks', 'Commitments', 'Decisions'], Report: ['Stages'] },
-  // The sponsor is assigned no work, so their Run holds Commitments alone.
-  omar: { Today: [], Plan: ['Schedule', 'Team and roles', 'Charter and plans', 'Documents'], Run: ['Commitments'], Report: ['Stages'] },
+  // The sponsor is assigned no work, so their Run holds no Tasks. They read the two questions the seed asks of them
+  // (docs/reports-and-sponsor.md section 18.1), so the decision pages are theirs.
+  omar: { Today: [], Plan: ['Schedule', 'Team and roles', 'Decisions and lessons', 'Charter and plans', 'Documents'], Run: ['Commitments', 'Decisions'], Report: ['Stages'] },
   salma: { Today: [], Plan: ['Team and roles', 'Documents'], Run: ['Commitments'], Report: ['Stages'] },
   rami: { Today: [], Plan: ['Team and roles', 'Documents'], Run: ['Commitments'], Report: ['Stages'] },
   // No text is shared with the owner and they have no project role: no Documents and no Run; Stages, since they see readiness.
@@ -337,16 +339,17 @@ const SPACES: Record<Who, Partial<Record<SpaceName, string[]>>> = {
 
 /**
  * The spaces that open on a home of their own, saying the space's sentence and listing its sub-pages:
- * Plan for everyone, and Run for those who read the work bar. Today is its own page; Report's home is
- * Stages until step 3c; a client's or vendor's Run is their Commitments page.
+ * Plan for everyone, Run for those who read the work bar, and Report for those who read the status or
+ * what their party has been sent (docs/reports-and-sponsor.md section 4). Today is its own page; the
+ * sponsor's Report and the owner's are Stages; a client's or vendor's Run is their Commitments page.
  */
 const HOMES: Record<Who, SpaceName[]> = {
-  layla: ['Plan', 'Run'],
-  hana: ['Plan', 'Run'],
-  yousef: ['Plan', 'Run'],
+  layla: ['Plan', 'Run', 'Report'],
+  hana: ['Plan', 'Run', 'Report'],
+  yousef: ['Plan', 'Run', 'Report'],
   omar: ['Plan', 'Run'],
-  salma: ['Plan'],
-  rami: ['Plan'],
+  salma: ['Plan', 'Report'],
+  rami: ['Plan', 'Report'],
   faris: ['Plan'],
 };
 
@@ -380,7 +383,8 @@ test('everyone lands on Today, and the sidebar, each space’s home and the comm
     const spaces = SPACES[who];
     await signInFresh(page, who);
     await expect(heading(page, 'Today'), who).toBeVisible();
-    await expect(page).toHaveURL(/\/today$/);
+    // The sponsor's Today is their own home (docs/reports-and-sponsor.md section 3).
+    await expect(page).toHaveURL(who === 'omar' ? /\/sponsor$/ : /\/today$/);
     const names = Object.keys(spaces) as SpaceName[];
     expect(await navNames(page), who).toEqual(names);
     for (const space of names) {
@@ -617,9 +621,10 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   await expect(heading(page, 'Run')).toBeVisible();
   expect(await namesIn(pages('Run'), 'link')).toEqual(SPACES.layla.Run);
   await expect(pages('Run').getByRole('link', { name: 'Commitments', exact: true })).toHaveAccessibleDescription(/\d+ of yours at risk$/);
-  // Report holds Stages alone, so its tab opens Stages itself.
+  // Report opens on its home, which lists its pages, Health and What the sponsor sees among them (docs/reports-and-sponsor.md section 3).
   await bar.getByRole('link', { name: 'Report', exact: true }).click();
-  await expect(heading(page, 'Stages')).toBeVisible();
+  await expect(heading(page, 'Report')).toBeVisible();
+  expect(await namesIn(pages('Report'), 'link')).toEqual(SPACES.layla.Report);
   await expect(page.getByRole('link', { name: /^Back to / })).toHaveCount(0);
 
   // Every sub-page, for every role, is two taps from the tab bar: its tab, then its row on the space's home,

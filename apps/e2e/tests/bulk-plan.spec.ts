@@ -37,6 +37,13 @@ interface Plan {
   people: { id: string; name: string }[];
 }
 
+/** Does something that changes the plan, and waits for the server's answer to it. */
+async function answered(page: Page, act: () => Promise<void>): Promise<void> {
+  const answer = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/trpc/plan.'));
+  await act();
+  await answer;
+}
+
 const planOf = (page: Page) => trpc<Plan>(page.request, 'plan.get', { projectId: DEMO.project }, 'query');
 const startsOf = async (page: Page, names: string[]) => {
   const plan = await planOf(page);
@@ -72,14 +79,15 @@ test('the project manager chooses rows with Shift and Ctrl, shifts their dates i
   const shifted = await startsOf(page, [ENVS, RESULTS]);
 
   try {
-    // Ctrl+Z undoes the whole change; Ctrl+Shift+Z and Ctrl+Y redo it, as in Office.
-    await page.keyboard.press('ControlOrMeta+z');
+    // Ctrl+Z undoes the whole change; Ctrl+Shift+Z and Ctrl+Y redo it, as in Office. Each waits for the app to have the
+    // server's answer, which keeps the step to redo or undo next: the change is saved a moment before the answer arrives.
+    await answered(page, () => page.keyboard.press('ControlOrMeta+z'));
     await expect.poll(() => startsOf(page, [ENVS, RESULTS])).toEqual(before);
-    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await answered(page, () => page.keyboard.press('ControlOrMeta+Shift+z'));
     await expect.poll(() => startsOf(page, [ENVS, RESULTS])).toEqual(shifted);
-    await toolbar(page).getByRole('button', { name: 'Undo', exact: true }).click();
+    await answered(page, () => toolbar(page).getByRole('button', { name: 'Undo', exact: true }).click());
     await expect.poll(() => startsOf(page, [ENVS, RESULTS])).toEqual(before);
-    await page.keyboard.press('Control+y');
+    await answered(page, () => page.keyboard.press('Control+y'));
     await expect.poll(() => startsOf(page, [ENVS, RESULTS])).toEqual(shifted);
     await expect(page.getByText('Redone.').first()).toBeVisible();
     await toolbar(page).getByRole('button', { name: 'Redo', exact: true }).click();

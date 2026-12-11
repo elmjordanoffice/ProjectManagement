@@ -86,16 +86,20 @@ test('Run’s home says its sentence once, as the title of its work bar: who wai
   await setLanguage(page.request, 'en');
 });
 
-test('the sponsor’s commitments at risk on Today show their dated reasons only, never a mark from an owner’s check-in', async ({ page }) => {
+test('the sponsor’s commitments at risk show their dated reasons only, never a mark from an owner’s check-in', async ({ page }) => {
+  // The sponsor's Today is their own home (docs/reports-and-sponsor.md section 3), so they read the commitments on Run → Commitments.
   await openAs(page, 'omar', 'en', '/today');
-  const list = page.getByRole('list', { name: 'Commitments at risk' });
+  await expect(page).toHaveURL(/\/sponsor$/);
+  await page.goto('/run/commitments');
+  await expect(heading(page, 'Commitments')).toBeVisible();
   // Dana Yassin's check-in marks UX design and clickable prototype at risk, and it is overdue: Omar sees it as overdue only.
-  const ux = list.getByRole('listitem').filter({ hasText: 'UX design and clickable prototype' });
+  const ux = page.getByRole('main').getByRole('row').filter({ hasText: 'UX design and clickable prototype' });
   await expect(ux).toContainText('Past its due date');
   for (const words of ['Its owner says it is at risk', 'Its owner says it will miss its date', 'At risk', 'Will miss', 'Likely', 'Sure']) {
-    await expect(list.getByText(words, { exact: true }), words).toHaveCount(0);
+    await expect(ux.getByText(words, { exact: true }), words).toHaveCount(0);
   }
-  await expect(list.getByText(/^Its owner says/)).toHaveCount(0);
+  await expect(ux.getByText(/^Its owner says/)).toHaveCount(0);
+  await expect(ux.getByText(/^Dana Yassin: “/)).toHaveCount(0);
 });
 
 test('the Today ring is kept on the device: no request sends it and no response carries it', async ({ page }) => {
