@@ -54,6 +54,7 @@ import { KeyDateColumn } from '../../../src/plan/KeyDate';
 import { MoveUnfinishedPrompt } from '../../../src/plan/MoveUnfinished';
 import { useTaskSheet } from '../../../src/plan/TaskSheet';
 import { usePrepareRegisters } from '../../../src/registers/data';
+import { SinceList } from '../../../src/since/SinceList';
 
 /** The Today ring's size where it leads the screen. */
 const HERO_RING = 136;
@@ -639,8 +640,18 @@ export default function Today() {
     </View>
   ) : null;
 
+  // What changed since the person last looked, beside "Coming up" for the managers, so the two read as one list
+  // (docs/reports-and-sponsor.md section 13). The sponsor's list is on their own home.
+  const since = p.myRole === 'sponsor' ? null : <SinceList projectId={p.id} />;
   // The rest of each role's Overview, under "Show more"; observers and people with no project role have the project at a glance alone, so it shows at once.
-  const rest = manages ? <ManagerMore glance={glance} prompts={prompts} /> : p.myRole !== null && p.myRole !== 'observer' ? glance : null;
+  const rest = manages ? (
+    <ManagerMore glance={glance} prompts={prompts} since={since} />
+  ) : p.myRole !== null && p.myRole !== 'observer' ? (
+    <View style={{ gap: space[6] }}>
+      {since}
+      {glance}
+    </View>
+  ) : null;
 
   return (
     <View style={{ gap: space[5] }}>
@@ -760,7 +771,10 @@ export default function Today() {
           {more ? rest : null}
         </View>
       ) : (
-        glance
+        <>
+          {glance}
+          {since}
+        </>
       )}
 
       {manages ? <PeoplePromptsSheet open={peopleSheet} onClose={() => setPeopleSheet(false)} prompts={prompts} /> : null}

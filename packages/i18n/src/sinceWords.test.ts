@@ -1,0 +1,172 @@
+import { describe, expect, it } from 'vitest';
+import { ISOLATE_END, ISOLATE_START, type Locale } from './format';
+import { ar, en } from './index';
+import { earlierNotListedText, movedText, overdueSinceText, sinceDetail, sinceLineText, sincePreviewText, type SinceLineForWords } from './sinceWords';
+
+/** Text with its isolating marks taken out, to compare with the words as written. */
+const plain = (text: string) => text.replaceAll(ISOLATE_START, '').replaceAll(ISOLATE_END, '');
+const both = (fn: (locale: Locale) => string) => [plain(fn('en')), plain(fn('ar'))];
+
+const SAR = { currency: 'SAR', digits: 2 };
+
+/** One line of every kind, with the demo's names. */
+const LINES: SinceLineForWords[] = [
+  { kind: 'task_comment', task: 'Write the solution design document' },
+  { kind: 'comment', on: 'status', reply: false },
+  { kind: 'comment', on: 'risk', name: 'Scope disputes because Annex A is missing.', reply: true },
+  { kind: 'comment', on: 'decision', name: 'Add a second developer', reply: false },
+  { kind: 'comment', on: 'other', name: 'Weekly status, 10 March 2027', reply: false },
+  { kind: 'checkin', task: 'UX design and clickable prototype' },
+  { kind: 'task_changed', task: 'Build appointment booking', fields: ['dates', 'duration', 'links'] },
+  { kind: 'milestone_done', task: 'Project kick-off' },
+  { kind: 'overdue', task: 'Solution design accepted', due: '2027-03-07' },
+  { kind: 'baseline', again: true },
+  { kind: 'status', status: 'at_risk', since: '2027-03-08', likely: '2027-12-08', before: null },
+  { kind: 'note', body: 'Qamar has the solution design for review.' },
+  { kind: 'risk', risk: 'The production environment is late because hosting is not approved.', change: 'added' },
+  { kind: 'question', asks: 'approve', question: 'Add a second developer to the integration for eight weeks.' },
+  { kind: 'answer', choice: 'approve', option: null, question: 'Add a second developer to the integration for eight weeks.' },
+  { kind: 'report_prepared', title: 'Weekly status, 11 March 2027', scheduled: true },
+  { kind: 'shared', title: 'Weekly status, 10 March 2027' },
+  { kind: 'budget', part: 'costs', count: 3, amount: { minor: '40650000', ...SAR } },
+  { kind: 'delivery', task: 'Solution design accepted', deliveredOn: '2027-03-01', reviewDue: '2027-03-15' },
+];
+
+describe('each line of "Since you last looked", in both languages', () => {
+  it('fills every placeholder and names what changed, never a person as its subject', () => {
+    for (const line of LINES) {
+      for (const locale of ['en', 'ar'] as const) {
+        const text = sinceLineText(locale, line);
+        expect(text, `${line.kind} ${locale}`).not.toMatch(/[{}]/);
+        expect(text.length, line.kind).toBeGreaterThan(0);
+        expect(text, line.kind).not.toMatch(/Layla|Omar|Hana|Yousef/);
+      }
+    }
+  });
+
+  it('says what changed in a task and which fields', () => {
+    expect(both((l) => sinceLineText(l, LINES[6]!))).toEqual([
+      'Changed in Build appointment booking: the dates, the length and the links.',
+      'ما تغيّر في «Build appointment booking»: التواريخ والمدة والروابط.',
+    ]);
+    expect(both((l) => sinceLineText(l, { kind: 'task_changed', task: 'Go-live', fields: ['deadline'] }))).toEqual([
+      'Changed in Go-live: the deadline.',
+      'ما تغيّر في «Go-live»: الموعد النهائي.',
+    ]);
+  });
+
+  it('words an item newly overdue as the status reason does, with the day it became overdue beneath', () => {
+    expect(both((l) => sinceLineText(l, LINES[8]!))).toEqual([
+      'Solution design accepted was due on 7 March 2027 and is not done.',
+      'كان موعد «Solution design accepted» في 7 مارس 2027، ولم يُنجَز بعد.',
+    ]);
+    expect(both((l) => overdueSinceText(l, '2027-03-08'))).toEqual(['Overdue since 8 March 2027', 'متأخر منذ 8 مارس 2027']);
+  });
+
+  it('says what the status became, and where the likely finish moved from and to', () => {
+    expect(both((l) => sinceLineText(l, LINES[10]!))).toEqual([
+      'The status is now At risk, since 8 March 2027. The likely finish is now 8 December 2027.',
+      'حالة المشروع الآن «معرّض للخطر» منذ 8 مارس 2027. موعد الانتهاء المتوقَّع الآن 8 ديسمبر 2027.',
+    ]);
+    const moved: SinceLineForWords = { kind: 'status', status: 'at_risk', since: '2027-03-08', likely: '2027-12-08', before: { status: 'at_risk', likely: '2027-09-26' } };
+    expect(both((l) => sinceLineText(l, moved))).toEqual([
+      'The likely finish moved from 26 September 2027 to 8 December 2027.',
+      'تغيّر موعد الانتهاء المتوقَّع من 26 سبتمبر 2027 إلى 8 ديسمبر 2027.',
+    ]);
+    const worse: SinceLineForWords = { kind: 'status', status: 'off_track', since: '2027-03-24', likely: '2027-12-08', before: { status: 'at_risk', likely: '2027-12-08' } };
+    expect(both((l) => sinceLineText(l, worse))).toEqual(['The status is now Off track, since 24 March 2027.', 'حالة المشروع الآن «خارج المسار» منذ 24 مارس 2027.']);
+    const leader: SinceLineForWords = { kind: 'status', status: 'at_risk', since: '2027-03-08', likely: null, before: { status: 'on_track', likely: null } };
+    expect(both((l) => sinceLineText(l, leader))).toEqual(['The status is now At risk, since 8 March 2027.', 'حالة المشروع الآن «معرّض للخطر» منذ 8 مارس 2027.']);
+  });
+
+  it('words a question to the sponsor by what is asked, and its answer for the managers', () => {
+    expect(both((l) => sinceLineText(l, LINES[13]!))).toEqual([
+      'For your approval: Add a second developer to the integration for eight weeks.',
+      'مطلوبة موافقتك: Add a second developer to the integration for eight weeks.',
+    ]);
+    expect(both((l) => sinceLineText(l, { kind: 'question', asks: 'escalate', question: 'Ask Qamar for the interface specification.' }))).toEqual([
+      'Escalated to you: Ask Qamar for the interface specification.',
+      'مُصعَّد إليك: Ask Qamar for the interface specification.',
+    ]);
+    expect(both((l) => sinceLineText(l, { kind: 'answer', choice: null, option: 'Wait for the specification', question: 'How do we start the integration?' }))).toEqual([
+      'Decided, choosing Wait for the specification: How do we start the integration?',
+      'اتُّخذ القرار باختيار «Wait for the specification»: How do we start the integration?',
+    ]);
+  });
+
+  it('gives the budget as totals, with the count in the form Arabic needs', () => {
+    const costs = (count: number) => sinceLineText('ar', { kind: 'budget', part: 'costs', count, amount: { minor: '40650000', ...SAR } });
+    expect([1, 2, 3, 11, 100].map(costs)).toEqual([
+      'تغيّرت التكاليف المسجّلة مرة واحدة، ومجموعها الآن 406,500.00 ريال.',
+      'تغيّرت التكاليف المسجّلة مرتين، ومجموعها الآن 406,500.00 ريال.',
+      'تغيّرت التكاليف المسجّلة 3 مرات، ومجموعها الآن 406,500.00 ريال.',
+      'تغيّرت التكاليف المسجّلة 11 مرة، ومجموعها الآن 406,500.00 ريال.',
+      'تغيّرت التكاليف المسجّلة 100 مرة، ومجموعها الآن 406,500.00 ريال.',
+    ]);
+    expect(sinceLineText('en', LINES[17]!)).toBe('Costs entered changed 3 times. They now total SAR 406,500.00.');
+    expect(sinceLineText('en', { kind: 'budget', part: 'lines', count: 1, amount: { minor: '360000000', ...SAR } })).toBe('The budget lines changed once. The budget is now SAR 3,600,000.00.');
+  });
+
+  it('keeps an English title its own direction inside an Arabic line', () => {
+    expect(sinceLineText('ar', LINES[16]!)).toBe(`وصلك: «${ISOLATE_START}Weekly status, 10 March 2027${ISOLATE_END}».`);
+  });
+});
+
+describe('around the lines', () => {
+  it('puts who and when beneath a line, and when alone where no one is named', () => {
+    expect(sinceDetail('en', 'Layla Haddad', '10 Mar, 14:05')).toBe('Layla Haddad · 10 Mar, 14:05');
+    expect(sinceDetail('en', null, '10 Mar, 14:05')).toBe('10 Mar, 14:05');
+    expect(plain(sinceDetail('ar', 'Layla Haddad', '10 مارس، 14:05'))).toBe('Layla Haddad · 10 مارس، 14:05');
+  });
+
+  it('counts the earlier changes not listed in the form each count needs', () => {
+    expect([1, 2, 5, 11, 100].map((n) => earlierNotListedText('ar', n))).toEqual([
+      'تغيير أقدم لا يظهر هنا، ويُمحى مع الباقي.',
+      'تغييران أقدم لا يظهران هنا، ويُمحيان مع الباقي.',
+      'تغييرات أقدم لا تظهر هنا: 5. وتُمحى مع الباقي.',
+      'تغييرات أقدم لا تظهر هنا: 11. وتُمحى مع الباقي.',
+      'تغييرات أقدم لا تظهر هنا: 100. وتُمحى مع الباقي.',
+    ]);
+    expect([1, 12].map((n) => earlierNotListedText('en', n))).toEqual([
+      '1 earlier change is not listed, and clears with the rest.',
+      '12 earlier changes are not listed, and clear with the rest.',
+    ]);
+  });
+
+  it('says under a visual’s title what moved since the last look, and on what day', () => {
+    expect(both((l) => movedText(l, 'plan', 2, '2027-03-05'))).toEqual([
+      'Since you last looked, on 5 March 2027: 2 changes to the milestones.',
+      'منذ زيارتك الأخيرة في 5 مارس 2027: تغييران على المعالم.',
+    ]);
+    expect([1, 3, 11].map((n) => movedText('ar', 'run', n, '2027-03-05'))).toEqual([
+      'ما فات موعده من الالتزامات منذ زيارتك الأخيرة في 5 مارس 2027: التزام واحد.',
+      'ما فات موعده من الالتزامات منذ زيارتك الأخيرة في 5 مارس 2027: 3 التزامات.',
+      'ما فات موعده من الالتزامات منذ زيارتك الأخيرة في 5 مارس 2027: 11 التزامًا.',
+    ]);
+    expect(movedText('en', 'run', 1, '2027-03-05')).toBe('Since you last looked, on 5 March 2027: 1 more commitment overdue.');
+  });
+
+  it('says in the managers’ preview that the list is their own', () => {
+    expect(both((l) => sincePreviewText(l, 'Omar Saleh'))).toEqual([
+      'Since you last looked, by your own visits. Omar Saleh’s list is not shown here.',
+      'منذ آخر زيارة لك، بحسب زياراتك أنت. لا تظهر هنا قائمة Omar Saleh.',
+    ]);
+  });
+
+  it('uses the words the design gives for the list’s states', () => {
+    expect([en.since.title, en.since.markAll, en.since.firstVisit, en.since.nothingNew, en.since.olderNotListed]).toEqual([
+      'Since you last looked',
+      'Mark all as seen',
+      'Nothing yet. From now on, this lists what changes between your visits.',
+      'Nothing has changed since your last visit.',
+      'Older changes are not listed.',
+    ]);
+    expect([ar.since.title, ar.since.markAll, ar.since.firstVisit, ar.since.nothingNew, ar.since.olderNotListed]).toEqual([
+      'منذ آخر زيارة لك',
+      'اطّلعتُ على الكل',
+      'لا شيء بعد. من الآن فصاعدًا تظهر هنا التغييرات بين زياراتك.',
+      'لم يتغيّر شيء منذ زيارتك الأخيرة.',
+      'التغييرات الأقدم لا تظهر هنا.',
+    ]);
+  });
+});

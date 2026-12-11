@@ -19,6 +19,7 @@ import { usePlan, useSeesPlan } from '../plan/data';
 import { PlanThings } from '../registers/PlanThings';
 import { usePrepareRegisters } from '../registers/data';
 import { usePeople, useProject } from '../screens/hooks';
+import { MovedLine } from '../since/MovedLine';
 import { useNavBadges } from '../shell/badges';
 import { LANDING, useNav, type SpaceItem } from '../shell/nav';
 import { useSession } from '../state/session';
@@ -72,14 +73,15 @@ function Sentence({ text }: { text: string | null | undefined }) {
 function PlanAnswer() {
   const sees = useSeesPlan();
   const sentence = usePlanSentence();
+  const { project } = useSession();
   if (!sees) return <Sentence text={sentence} />;
   if (sentence === undefined) return <LoadingCard />;
-  return <TrackCard answer={sentence ?? undefined} />;
+  return <TrackCard answer={sentence ?? undefined} since={project ? <MovedLine projectId={project.id} space="plan" /> : undefined} />;
 }
 
 function Home({ item }: { item: SpaceItem }) {
   const t = useTheme();
-  const { projectRole } = useSession();
+  const { projectRole, project } = useSession();
   const badges = useNavBadges();
   // Opening Plan or Run keeps the registers current, for the managers (docs/spaces-and-registers.md section 8).
   usePrepareRegisters();
@@ -94,7 +96,7 @@ function Home({ item }: { item: SpaceItem }) {
             <PlanThings />
           </>
         ) : item.key === 'run' ? (
-          <WorkCard answer />
+          <WorkCard answer since={project ? <MovedLine projectId={project.id} space="run" /> : undefined} />
         ) : null}
       </View>
       <Group label={interpolate(t.m.nav.pagesIn, { space: label })} inset={ICON_INSET}>

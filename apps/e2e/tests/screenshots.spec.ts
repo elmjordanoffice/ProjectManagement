@@ -27,6 +27,7 @@ import {
   trpc,
 } from './helpers';
 import { customReportShots } from './customReportShots';
+import { forgetLastLook, lastLookedAgo } from './since-database';
 
 /**
  * The screenshot matrix for the screen review (docs/design-system.md section 12): every screen at
@@ -746,6 +747,33 @@ const SHOTS: Shot[] = [
     ready: async (p, ar) => {
       await h1(p, 'Stages', 'المراحل', ar);
       await expect(p.getByText(ar ? /من \S+ جاهزة/ : /of \d+ ready/).first()).toBeVisible();
+    },
+  },
+  // "Since you last looked" on Today, beside "Coming up" (docs/reports-and-sponsor.md section 13): a
+  // team member's first visit, which holds nothing yet, and the project manager's list as it reads when
+  // they last cleared it five days ago.
+  {
+    name: 'today-since-empty',
+    signedIn: true,
+    as: 'yousef',
+    path: '/today',
+    prepare: () => forgetLastLook(USERS.yousef.email),
+    ready: async (p, ar) => {
+      await todayReady(p, ar, false);
+      await showMore(p, ar ? { more: 'عرض المزيد', less: 'عرض أقل' } : undefined);
+      await expect(p.getByTestId('since-empty')).toBeVisible();
+      await scrollToTop(p, p.getByTestId('since-today'));
+    },
+  },
+  {
+    name: 'today-since-filled',
+    signedIn: true,
+    path: '/today',
+    prepare: () => lastLookedAgo(USERS.layla.email, '5 days'),
+    ready: async (p, ar) => {
+      await todayMore(p, ar);
+      await expect(p.getByTestId('since-today').getByRole('list')).toBeVisible();
+      await scrollToTop(p, p.getByTestId('since-today'));
     },
   },
   ...contractShots(),

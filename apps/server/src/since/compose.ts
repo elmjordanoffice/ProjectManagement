@@ -1,0 +1,520 @@
+/**
+ * "Since you last looked" (docs/reports-and-sponsor.md section 13; docs/architecture.md sections 3.9
+ * and 4.1), composed for one reader under their own access: every query runs in their session, so
+ * each source's own row-level security, and the definer functions built for this list, decide what
+ * they may read. The audit trail is read only through app.changes_since, the status only through
+ * app.status_changes, and documents shared with them only through app.shared_outgoing.
+ *
+ * Which reader gets which kind of line is packages/domain's (`SINCE_KINDS_FOR`). A line says what
+ * changed, names who changed it where the record names its author, gives when, and opens its item.
+ * Nobody's own changes are listed back to them where the record says who made them. Each line's id is
+ * drawn from what it is about, so the same change keeps the same id from one visit to the next and
+ * `last_seen` can hold the ids of the lines opened.
+ */
+import { createHash } from 'node:crypto';
+import { sql, type Tx } from '@almodeer/db';
+import {
+  addCalendarDays,
+  currencyDigits,
+  inSpace,
+  newlyOverdue,
+  overdueFrom,
+  projectDayOf,
+  SINCE_KINDS_FOR,
+  SINCE_MAX_LINES,
+  SINCE_TASK_FIELDS,
+  sinceFloor,
+  sinceList,
+  sinceReader,
+  type Commitment,
+  type ProjectClock,
+  type ProjectRole,
+  type SinceKind,
+  type SinceReader,
+  type SinceSpace,
+} from '@almodeer/domain';
+import type { ProjectStatusWord, SinceAsksWord, SinceChoiceWord, SinceLineForWords } from '@almodeer/i18n';
+import { TRPCError } from '@trpc/server';
+import { loadCommitments } from '../commitments/load';
+import { todayIn, type PlanTaskView } from '../plan/snapshot';
+
+/** What a line opens: its task, the status, a risk, a decision, a report, another document, the budget, the Schedule or the deliveries waiting for an answer. */
+export type SinceTarget =
+  | { task: string }
+  | { status: true }
+  | { entry: string }
+  | { decision: string }
+  | { report: string }
+  | { document: string }
+  | { budget: true }
+  | { schedule: true }
+  | { deliveries: true };
+
+/** A line as the app shows it: what changed (the words read it), who and when, and what it opens. */
+export type SinceLine = SinceLineForWords & {
+  id: string;
+  /** When it changed, as an ISO timestamp. */
+  at: string;
+  /** Who changed it, where the record names its author and the reader may read the name. */
+  who: string | null;
+  opens: SinceTarget;
+  /** For a change to a task: whether it is a milestone, which Plan's home lists. */
+  milestone?: boolean;
+  /** For an item newly overdue: the project's day it became overdue. */
+  overdueOn?: string;
+};
+
+export interface SinceView {
+  /** The person's first visit to this list: it starts now, and holds nothing yet. */
+  firstVisit: boolean;
+  /** The project's day of the last clearing, for "since you last looked, on {date}". */
+  lastLookDay: string;
+  lines: SinceLine[];
+  /** Lines newer than the last clearing that the list, full at 200, does not hold; they clear with the rest. */
+  earlier: number;
+  /** The last clearing is more than 30 days ago, so older changes are not listed. */
+  olderCut: boolean;
+  /** The time of the newest line listed. */
+  newest: string | null;
+}
+
+/** A stable id for a line, drawn from what it is about (a version 8 UUID, so `last_seen.opened` can hold it). */
+export function lineId(key: string): string {
+  const h = createHash('sha256').update(`almodeer-since:${key}`).digest('hex');
+  const variant = ((parseInt(h[16]!, 16) & 0x3) | 0x8).toString(16);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-${variant}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+const iso = (at: Date | string) => new Date(at).toISOString();
+
+/** Everything one composition reads once and the sources share. */
+interface Reading {
+  tx: Tx;
+  projectId: string;
+  reader: SinceReader;
+  kinds: ReadonlySet<SinceKind>;
+  /** The last clearing, and the earliest moment the list reaches back to. */
+  seenAt: Date;
+  floor: Date;
+  clock: ProjectClock;
+  lastLookDay: string;
+  /** The reader's person on the project, if they have one. */
+  me: string | null;
+  /** The plan as the reader sees it, for those who read it. */
+  plan: { tasks: Map<string, PlanTaskView>; commitments: Commitment[] } | null;
+  /** The documents sent and shared with the reader, by id. */
+  shared: Map<string, { title: string; kind: string; who: string | null; at: Date | null }>;
+  /** Lines the sources had beyond the 200 each returns: earlier than any listed, so never listed. */
+  unreturned: number;
+}
+
+/** Counts the lines a source had beyond those it returned. */
+function beyond(r: Reading, rows: readonly { total: number }[]): void {
+  r.unreturned += Math.max(0, (rows[0]?.total ?? 0) - rows.length);
+}
+
+/** The tasks a team member owns and those they wait on: what their lines about tasks are about. */
+function teamTasks(r: Reading): { own: Set<string>; waitedOn: Set<string> } {
+  const commitments = r.plan?.commitments ?? [];
+  return {
+    own: new Set(commitments.filter((c) => c.owners.some((o) => o.personId === r.me)).map((c) => c.taskId)),
+    waitedOn: new Set(commitments.filter((c) => r.me !== null && c.waiting.includes(r.me)).map((c) => c.taskId)),
+  };
+}
+
+/** Comments on a task: the managers every task's, a team member their own tasks'. Never the reader's own. */
+async function taskComments(r: Reading): Promise<SinceLine[]> {
+  const own = r.reader === 'team' ? [...teamTasks(r).own] : null;
+  const rows = await r.tx.execute<{ id: string; task_id: string; task: string; at: Date; who: string | null; total: number }>(
+    sql`select c.id, c.task_id, t.name as task, c.created_at as at, u.name as who, count(*) over ()::int as total
+        from task_comment c
+        join plan_task t on t.id = c.task_id
+        left join app_user u on u.id = c.author_id
+        where c.project_id = ${r.projectId} and c.created_at > ${r.floor} and c.author_id <> app.user_id()
+          ${own ? sql`and c.task_id = any(${sql.param(own)}::uuid[])` : sql``}
+        order by c.created_at desc, c.id
+        limit ${SINCE_MAX_LINES}`,
+  );
+  beyond(r, rows.rows);
+  return rows.rows.map((c) => ({ kind: 'task_comment', task: c.task, id: lineId(`task_comment:${c.id}`), at: iso(c.at), who: c.who, opens: { task: c.task_id } }));
+}
+
+/**
+ * Comments on the status, a register entry, a decision or a report: the managers every one; a team
+ * member and the sponsor the replies to their own. Each is read only where its subject is (the
+ * comment table's own policy), and never the reader's own.
+ */
+async function comments(r: Reading): Promise<SinceLine[]> {
+  const repliesOnly = r.reader !== 'manager';
+  const rows = await r.tx.execute<{ id: string; subject_type: string; subject_id: string; at: Date; who: string | null; reply: boolean; entry_kind: string | null; name: string | null; total: number }>(
+    sql`select c.id, c.subject_type, c.subject_id, c.created_at as at, u.name as who, coalesce(r.author_id = app.user_id(), false) as reply,
+               e.kind::text as entry_kind,
+               coalesce(e.title, d.question, o.title) as name, count(*) over ()::int as total
+        from comment c
+        left join comment r on r.id = c.reply_to_id
+        left join app_user u on u.id = c.author_id
+        left join register_entry e on c.subject_type = 'register_entry' and e.id = c.subject_id
+        left join decision d on c.subject_type = 'decision' and d.id = c.subject_id
+        left join outgoing o on c.subject_type = 'report' and o.id = c.subject_id
+        where c.project_id = ${r.projectId} and c.created_at > ${r.floor} and c.author_id <> app.user_id()
+          ${repliesOnly ? sql`and r.author_id = app.user_id()` : sql``}
+        order by c.created_at desc, c.id
+        limit ${SINCE_MAX_LINES}`,
+  );
+  beyond(r, rows.rows);
+  return rows.rows.flatMap((c): SinceLine[] => {
+    const base = { id: lineId(`comment:${c.id}`), at: iso(c.at), who: c.who, reply: c.reply };
+    if (c.subject_type === 'status_snapshot') return [{ ...base, kind: 'comment', on: 'status', opens: { status: true } }];
+    if (c.subject_type === 'register_entry' && c.name) return [{ ...base, kind: 'comment', on: c.entry_kind === 'risk' ? 'risk' : 'other', name: c.name, opens: { entry: c.subject_id } }];
+    if (c.subject_type === 'decision' && c.name) return [{ ...base, kind: 'comment', on: 'decision', name: c.name, opens: { decision: c.subject_id } }];
+    // A report's title: the managers read the document; anyone else reads it as it was shared with them.
+    const title = c.name ?? r.shared.get(c.subject_id)?.title;
+    if (c.subject_type === 'report' && title) return [{ ...base, kind: 'comment', on: 'other', name: title, opens: { report: c.subject_id } }];
+    return [];
+  });
+}
+
+/** New check-ins: the managers every one, a team member those on the commitments they wait on. Never the sponsor, and never the reader's own. */
+async function checkins(r: Reading): Promise<SinceLine[]> {
+  const waitedOn = r.reader === 'team' ? [...teamTasks(r).waitedOn] : null;
+  if (waitedOn?.length === 0) return [];
+  const rows = await r.tx.execute<{ id: string; task_id: string; task: string; at: Date; who: string; total: number }>(
+    sql`select k.id, k.task_id, t.name as task, k.created_at as at, pe.name as who, count(*) over ()::int as total
+        from commitment_checkin k
+        join plan_task t on t.id = k.task_id
+        join person pe on pe.id = k.person_id
+        where k.project_id = ${r.projectId} and k.created_at > ${r.floor}
+          and k.created_by <> app.user_id() and pe.user_id is distinct from app.user_id()
+          ${waitedOn ? sql`and k.task_id = any(${sql.param(waitedOn)}::uuid[])` : sql``}
+        order by k.created_at desc, k.id
+        limit ${SINCE_MAX_LINES}`,
+  );
+  beyond(r, rows.rows);
+  return rows.rows.map((k) => ({ kind: 'checkin', task: k.task, id: lineId(`checkin:${k.id}`), at: iso(k.at), who: k.who, opens: { task: k.task_id } }));
+}
+
+type ChangeRow = { at: Date; subject_type: string; subject_id: string | null; action: string; fields: string[] | null; actor_id: string | null; actor_name: string | null; events: number; total: number };
+
+/**
+ * What app.changes_since gives the reader: changes to tasks and their links, to register entries and,
+ * as totals, to the budget. Of a task's changes the list says its dates, length, date rule, deadline
+ * and links, and a milestone marked done, each with who made it; a team member hears of their own
+ * tasks and those they wait on, the sponsor of milestones done and deadlines changed. Of the
+ * registers it says a risk added, closed or changed.
+ */
+async function auditLines(r: Reading, userId: string): Promise<SinceLine[]> {
+  const rows = (await r.tx.execute<ChangeRow>(sql`select at, subject_type, subject_id, action, fields, actor_id, actor_name, events, total from app.changes_since(${r.projectId}, ${r.seenAt})`)).rows;
+  beyond(r, rows);
+  const out: SinceLine[] = [];
+  const team = r.reader === 'team' ? teamTasks(r) : null;
+  // A guest reads no plan: the names of their side's commitments come from their own list.
+  const guestNames =
+    r.reader === 'client_rep' || r.reader === 'vendor_rep'
+      ? new Map((await r.tx.execute<{ task_id: string; name: string }>(sql`select task_id, name from app.my_party_commitments(${r.projectId})`)).rows.map((c) => [c.task_id, c.name]))
+      : null;
+  const entries = rows.some((e) => e.subject_type === 'register_entry')
+    ? new Map(
+        (
+          await r.tx.execute<{ id: string; kind: string; title: string; status: string; state: string }>(
+            sql`select id, kind::text, title, status, state::text from register_entry where project_id = ${r.projectId}`,
+          )
+        ).rows.map((e) => [e.id, e]),
+      )
+    : new Map<string, { id: string; kind: string; title: string; status: string; state: string }>();
+  const budget = rows.some((e) => e.subject_type === 'budget')
+    ? (await r.tx.execute<{ currency: string; budget_minor: string; spent_minor: string }>(sql`select currency, budget_minor::text, spent_minor::text from app.budget_summary(${r.projectId})`)).rows[0]
+    : undefined;
+  const doneSaid = new Set<string>();
+  for (const e of rows) {
+    if (e.subject_type === 'plan_task' && e.subject_id) {
+      if (e.actor_id === userId) continue;
+      const task = r.plan?.tasks.get(e.subject_id);
+      const name = task?.name ?? guestNames?.get(e.subject_id);
+      if (!name) continue;
+      // A team member hears only of their own tasks and those they wait on.
+      if (team && !team.own.has(e.subject_id) && !team.waitedOn.has(e.subject_id)) continue;
+      const changed = e.fields ?? [];
+      const base = { at: iso(e.at), who: e.actor_name, opens: { task: e.subject_id }, milestone: task?.milestone ?? false };
+      // A milestone marked done: the newest change to its progress, once it is done.
+      if (r.kinds.has('milestone_done') && task?.milestone && task.status === 'done' && changed.includes('progress') && !doneSaid.has(task.id)) {
+        doneSaid.add(task.id);
+        out.push({ ...base, kind: 'milestone_done', task: name, id: lineId(`milestone_done:${task.id}:${iso(e.at)}`) });
+      }
+      // The sponsor hears of a task's dates only where a contract deadline changed.
+      const fields = SINCE_TASK_FIELDS.filter((f) => changed.includes(f) && (r.reader !== 'sponsor' || f === 'deadline'));
+      if (fields.length > 0) out.push({ ...base, kind: 'task_changed', task: name, fields, id: lineId(`task_changed:${e.subject_id}:${e.action}:${iso(e.at)}:${fields.join(',')}`) });
+    } else if (e.subject_type === 'register_entry' && e.subject_id && r.kinds.has('risk')) {
+      const entry = entries.get(e.subject_id);
+      if (!entry || entry.kind !== 'risk' || entry.state !== 'confirmed') continue;
+      const change = e.action === 'register_entry.add' || e.action === 'register_entry.confirm' ? 'added'
+        : e.action === 'register_entry.status' ? (entry.status === 'closed' ? 'closed' : 'changed')
+        : e.action === 'register_entry.change' || e.action === 'register_entry.apply' ? 'changed'
+        : null;
+      if (!change) continue;
+      out.push({ kind: 'risk', risk: entry.title, change, id: lineId(`risk:${entry.id}:${e.action}:${iso(e.at)}`), at: iso(e.at), who: null, opens: { entry: entry.id } });
+    } else if (e.subject_type === 'budget' && budget && r.kinds.has('budget')) {
+      const part = e.action === 'budget.lines' ? 'lines' : 'costs';
+      const minor = part === 'lines' ? budget.budget_minor : budget.spent_minor;
+      out.push({
+        kind: 'budget',
+        part,
+        count: e.events,
+        amount: { minor, currency: budget.currency, digits: currencyDigits(budget.currency) },
+        id: lineId(`budget:${part}:${iso(e.at)}`),
+        at: iso(e.at),
+        who: null,
+        opens: { budget: true },
+      });
+    }
+  }
+  return out;
+}
+
+/** Items newly overdue: the managers every commitment, a team member their own, the sponsor milestones only. */
+function overdue(r: Reading): SinceLine[] {
+  const items = (r.plan?.commitments ?? []).filter(
+    (c) => r.reader === 'manager' || (r.reader === 'team' && c.owners.some((o) => o.personId === r.me)) || (r.reader === 'sponsor' && c.milestone),
+  );
+  return newlyOverdue(
+    items.map((c) => ({ c, due: c.due, done: c.kept })),
+    r.lastLookDay,
+    r.clock.today,
+  ).map(({ c }) => ({
+    kind: 'overdue',
+    task: c.name,
+    due: c.due,
+    id: lineId(`overdue:${c.taskId}:${c.due}`),
+    at: iso(overdueFrom(r.clock, c.due)),
+    who: null,
+    opens: { task: c.taskId },
+    milestone: c.milestone,
+    overdueOn: addCalendarDays(c.due, 1),
+  }));
+}
+
+/** The baseline saved, or saved again, by someone else: the managers and the sponsor. */
+async function baselines(r: Reading): Promise<SinceLine[]> {
+  const rows = await r.tx.execute<{ id: string; at: Date; who: string | null; again: boolean; total: number }>(
+    sql`select b.id, b.saved_at as at, u.name as who,
+               exists (select 1 from plan_baseline x where x.project_id = b.project_id and (x.saved_at, x.id) < (b.saved_at, b.id)) as again, count(*) over ()::int as total
+        from plan_baseline b
+        left join app_user u on u.id = b.saved_by
+        where b.project_id = ${r.projectId} and b.saved_at > ${r.floor} and b.saved_by <> app.user_id()
+        order by b.saved_at desc, b.id
+        limit ${SINCE_MAX_LINES}`,
+  );
+  beyond(r, rows.rows);
+  return rows.rows.map((b) => ({ kind: 'baseline', again: b.again, id: lineId(`baseline:${b.id}`), at: iso(b.at), who: b.who, opens: { schedule: true } }));
+}
+
+/**
+ * The status changed, or the likely finish moved: each snapshot recorded since the last clearing,
+ * against the one before it. A snapshot that changed only its reasons says nothing new here. The
+ * organisation's leaders without a project role get the status word alone (app.status_changes).
+ */
+async function statusLines(r: Reading): Promise<SinceLine[]> {
+  const rows = (
+    await r.tx.execute<{ snapshot_id: string | null; status: ProjectStatusWord; since_on: string; updated_at: Date; likely_on: string | null }>(
+      sql`select snapshot_id, status::text as status, since_on::text, updated_at, likely_on::text from app.status_changes(${r.projectId}, null)`,
+    )
+  ).rows;
+  return rows.flatMap((s, i): SinceLine[] => {
+    if (new Date(s.updated_at).getTime() <= r.seenAt.getTime()) return [];
+    const older = rows[i + 1];
+    const before = older ? { status: older.status, likely: older.likely_on } : null;
+    if (before && before.status === s.status && before.likely === s.likely_on) return [];
+    return [
+      {
+        kind: 'status',
+        status: s.status,
+        since: s.since_on,
+        likely: s.likely_on,
+        before,
+        id: lineId(`status:${s.snapshot_id ?? `${iso(s.updated_at)}:${s.status}`}`),
+        at: iso(s.updated_at),
+        who: null,
+        opens: { status: true },
+      },
+    ];
+  });
+}
+
+/** The project manager's notes beside the status, to those who read the note. */
+async function notes(r: Reading): Promise<SinceLine[]> {
+  const rows = await r.tx.execute<{ id: string; body: string; at: Date; who: string | null; total: number }>(
+    sql`select n.id, n.body, n.written_at as at, u.name as who, count(*) over ()::int as total
+        from status_note n
+        left join app_user u on u.id = n.written_by
+        where n.project_id = ${r.projectId} and n.written_at > ${r.floor} and n.written_by <> app.user_id()
+        order by n.written_at desc, n.id
+        limit ${SINCE_MAX_LINES}`,
+  );
+  beyond(r, rows.rows);
+  return rows.rows.map((n) => ({ kind: 'note', body: n.body, id: lineId(`note:${n.id}`), at: iso(n.at), who: n.who, opens: { status: true } }));
+}
+
+/** The questions the project manager asked the sponsor reading the list. */
+async function questions(r: Reading): Promise<SinceLine[]> {
+  const rows = await r.tx.execute<{ id: string; question: string; asks: SinceAsksWord; at: Date; who: string | null; total: number }>(
+    sql`select d.id, d.question, d.asks, d.asked_at as at, u.name as who, count(*) over ()::int as total
+        from decision d
+        left join app_user u on u.id = d.asked_by
+        where d.project_id = ${r.projectId} and d.asked_at > ${r.floor}
+          and d.addressed_to_person_id in (select pe.id from person pe where pe.project_id = ${r.projectId} and pe.user_id = app.user_id())
+        order by d.asked_at desc, d.id
+        limit ${SINCE_MAX_LINES}`,
+  );
+  beyond(r, rows.rows);
+  return rows.rows.map((d) => ({ kind: 'question', asks: d.asks, question: d.question, id: lineId(`question:${d.id}`), at: iso(d.at), who: d.who, opens: { decision: d.id } }));
+}
+
+/** The sponsor's answers to the questions asked them, for the managers. */
+async function answers(r: Reading): Promise<SinceLine[]> {
+  const rows = await r.tx.execute<{ id: string; question: string; asks: SinceAsksWord; chosen: string; options: { id: string; label: string }[]; at: Date; who: string | null; total: number }>(
+    sql`select d.id, d.question, d.asks, d.chosen_option as chosen, d.options, d.decided_at as at, u.name as who, count(*) over ()::int as total
+        from decision d
+        join person pe on pe.id = d.addressed_to_person_id
+        left join app_user u on u.id = d.decided_by
+        where d.project_id = ${r.projectId} and d.asked_at is not null and d.status = 'decided'
+          and d.decided_at > ${r.floor} and d.decided_by = pe.user_id and d.decided_by <> app.user_id()
+        order by d.decided_at desc, d.id
+        limit ${SINCE_MAX_LINES}`,
+  );
+  beyond(r, rows.rows);
+  return rows.rows.map((d) => {
+    const coded = d.asks === 'decide' ? null : (d.chosen as SinceChoiceWord);
+    return {
+      kind: 'answer',
+      choice: coded,
+      option: coded ? null : (d.options.find((o) => o.id === d.chosen)?.label ?? null),
+      question: d.question,
+      id: lineId(`answer:${d.id}`),
+      at: iso(d.at),
+      who: d.who,
+      opens: { decision: d.id },
+    };
+  });
+}
+
+/** Reports prepared, for the managers: on schedule, or by someone else. */
+async function reportsPrepared(r: Reading): Promise<SinceLine[]> {
+  const rows = await r.tx.execute<{ id: string; title: string; at: Date; scheduled: boolean; who: string | null; total: number }>(
+    sql`select o.id, o.title, o.created_at as at, o.rule_id is not null as scheduled, u.name as who, count(*) over ()::int as total
+        from outgoing o
+        left join app_user u on u.id = o.created_by
+        where o.project_id = ${r.projectId} and o.kind = 'report' and o.status <> 'cancelled' and o.created_at > ${r.floor}
+          and (o.rule_id is not null or o.created_by <> app.user_id())
+        order by o.created_at desc, o.id
+        limit ${SINCE_MAX_LINES}`,
+  );
+  beyond(r, rows.rows);
+  return rows.rows.map((o) => ({
+    kind: 'report_prepared',
+    title: o.title,
+    scheduled: o.scheduled,
+    id: lineId(`report_prepared:${o.id}`),
+    at: iso(o.at),
+    // A report prepared on schedule is the rule's, whoever confirmed it.
+    who: o.scheduled ? null : o.who,
+    opens: { report: o.id },
+  }));
+}
+
+/** Documents and reports sent or shared to the reader, from the moment each was sent. */
+function shared(r: Reading): SinceLine[] {
+  return [...r.shared.entries()].flatMap(([id, d]): SinceLine[] =>
+    d.at && d.at.getTime() > r.floor.getTime()
+      ? [{ kind: 'shared', title: d.title, id: lineId(`shared:${id}`), at: iso(d.at), who: d.who, opens: d.kind === 'report' ? { report: id } : { document: id } }]
+      : [],
+  );
+}
+
+/** Deliveries waiting for a client representative's answer, from when they were asked. */
+async function deliveries(r: Reading): Promise<SinceLine[]> {
+  const rows = await r.tx.execute<{ id: string; task_name: string; delivered_on: string; review_due: string | null; at: Date }>(
+    sql`select id, task_name, delivered_on::text, review_due::text, shared_at as at
+        from app.my_party_acceptances(${r.projectId})
+        where status = 'delivered' and answered_at is null and shared_at > ${r.floor}`,
+  );
+  return rows.rows.map((a) => ({
+    kind: 'delivery',
+    task: a.task_name,
+    deliveredOn: a.delivered_on,
+    reviewDue: a.review_due,
+    id: lineId(`delivery:${a.id}:${a.delivered_on}`),
+    at: iso(a.at),
+    who: null,
+    opens: { deliveries: true },
+  }));
+}
+
+/**
+ * The reader's list for a space. A visit reads the reader's `last_seen` row through
+ * app.visit_seen, which creates it on the first visit and clears nothing.
+ */
+export async function composeSince(tx: Tx, input: { projectId: string; space: SinceSpace; userId: string; pinned: string | undefined }): Promise<SinceView> {
+  const { projectId, space } = input;
+  const visit = (
+    await tx.execute<{ seen_at: Date; opened: string[]; first_visit: boolean }>(sql`select seen_at, opened::text[] as opened, first_visit from app.visit_seen(${projectId}, ${space})`)
+  ).rows[0];
+  const head = (
+    await tx.execute<{ now: Date; time_zone: string; role: ProjectRole | null; status_reader: string | null }>(
+      sql`select now() as now, p.time_zone, app.project_role(p.id)::text as role, app.status_reader(p.id) as status_reader from project p where p.id = ${projectId}`,
+    )
+  ).rows[0];
+  if (!visit || !head) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+  const now = new Date(head.now);
+  const seenAt = new Date(visit.seen_at);
+  const clock: ProjectClock = { today: todayIn(head.time_zone, input.pinned), timeZone: head.time_zone, now };
+  const lastLookDay = projectDayOf(clock, seenAt);
+  if (visit.first_visit) return { firstVisit: true, lastLookDay, lines: [], earlier: 0, olderCut: false, newest: null };
+
+  const reader = sinceReader(head.role);
+  const kinds = new Set(SINCE_KINDS_FOR[reader]);
+  const readsPlan = reader === 'manager' || reader === 'team' || reader === 'sponsor';
+  const loaded = readsPlan ? await loadCommitments(tx, projectId, input.userId, input.pinned) : null;
+  const me = (await tx.execute<{ id: string }>(sql`select id from person where project_id = ${projectId} and user_id = app.user_id() limit 1`)).rows[0]?.id ?? null;
+  const sharedRows = kinds.has('shared')
+    ? (
+        await tx.execute<{ id: string; title: string; kind: string; who: string | null; at: Date | null }>(
+          sql`select s.id, s.title, s.kind::text, s.sent_by_name as who, t.sent_at as at
+              from app.shared_outgoing(${projectId}) s left join app.shared_outgoing_sent_at(${projectId}) t on t.id = s.id`,
+        )
+      ).rows
+    : [];
+  const r: Reading = {
+    tx,
+    projectId,
+    reader,
+    kinds,
+    seenAt,
+    floor: sinceFloor(seenAt, now),
+    clock,
+    lastLookDay,
+    me,
+    plan: loaded ? { tasks: new Map(loaded.snapshot.tasks.map((t) => [t.id, t])), commitments: loaded.commitments } : null,
+    shared: new Map(sharedRows.map((s) => [s.id, { title: s.title, kind: s.kind, who: s.who, at: s.at ? new Date(s.at) : null }])),
+    unreturned: 0,
+  };
+
+  const lines: SinceLine[] = [];
+  if (kinds.has('task_comment')) lines.push(...(await taskComments(r)));
+  if (kinds.has('comment')) lines.push(...(await comments(r)));
+  if (kinds.has('checkin')) lines.push(...(await checkins(r)));
+  if (kinds.has('task_changed') || kinds.has('milestone_done') || kinds.has('risk') || kinds.has('budget')) lines.push(...(await auditLines(r, input.userId)));
+  if (kinds.has('overdue')) lines.push(...overdue(r));
+  if (kinds.has('baseline')) lines.push(...(await baselines(r)));
+  if (kinds.has('status') && head.status_reader) lines.push(...(await statusLines(r)));
+  if (kinds.has('note') && (head.status_reader === 'manager' || head.status_reader === 'reader')) lines.push(...(await notes(r)));
+  if (kinds.has('question')) lines.push(...(await questions(r)));
+  if (kinds.has('answer')) lines.push(...(await answers(r)));
+  if (kinds.has('report_prepared')) lines.push(...(await reportsPrepared(r)));
+  if (kinds.has('shared')) lines.push(...shared(r));
+  if (kinds.has('delivery')) lines.push(...(await deliveries(r)));
+
+  const list = sinceList(
+    lines.filter((l) => inSpace(space, l)),
+    { seenAt, opened: visit.opened, now },
+  );
+  return { firstVisit: false, lastLookDay, ...list, earlier: list.earlier + r.unreturned };
+}

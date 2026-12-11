@@ -1,0 +1,240 @@
+/**
+ * "Since you last looked" (docs/reports-and-sponsor.md section 13; decision E29): what changed since
+ * each person last cleared their list, for them alone and only what they may read. The server
+ * composes the lines under the reader's own access; this module holds what does not need the
+ * database: who gets which kind of line, the bounds of the list, which lines a space shows, and how
+ * a day of the project's calendar is placed on the clock that `last_seen.seen_at` keeps.
+ *
+ * The list clears line by line. `last_seen` holds when the person last cleared it (`seen_at`) and
+ * the lines opened since. The list holds every line newer than `seen_at`, back at most 30 days, that
+ * is not among those ids, newest first, at most 200. `seen_at` moves only when nothing listed is
+ * left unopened, and then to the time of the newest line listed; a visit alone clears nothing.
+ */
+import type { ProjectRole } from './roles';
+import { addCalendarDays } from './workCalendar';
+
+/** How far back the list reaches, in days (E29). */
+export const SINCE_DAYS = 30;
+/** How many lines the list holds at most (E29), so the ids opened never pass it either. */
+export const SINCE_MAX_LINES = 200;
+/** A long list shows the newest this many, then "Show more". */
+export const SINCE_FIRST_SHOWN = 10;
+
+/**
+ * The spaces with a list of their own: Today's, beside "Coming up"; the sponsor's home, block 6; and
+ * the homes of Plan and Run, whose visual says under its title what moved (docs/design-system.md
+ * section 14.5). Each keeps its own `last_seen` row.
+ */
+export const SINCE_SPACES = ['today', 'plan', 'run', 'sponsor_home'] as const;
+export type SinceSpace = (typeof SINCE_SPACES)[number];
+
+/** Every kind of line, one per row of section 13's table, with a task's changes split from a milestone marked done. */
+export const SINCE_KINDS = [
+  'task_comment',
+  'comment',
+  'checkin',
+  'task_changed',
+  'milestone_done',
+  'overdue',
+  'baseline',
+  'status',
+  'note',
+  'risk',
+  'question',
+  'answer',
+  'report_prepared',
+  'shared',
+  'budget',
+  'delivery',
+] as const;
+export type SinceKind = (typeof SINCE_KINDS)[number];
+
+/**
+ * Who reads the list, by what they may read: the project manager and co-manager; a team member; the
+ * sponsor; a client or vendor representative; an observer; and the organisation's owners, admins and
+ * portfolio leads without a project role, who read the status word only.
+ */
+export type SinceReader = 'manager' | 'team' | 'sponsor' | 'client_rep' | 'vendor_rep' | 'observer' | 'leader';
+
+export function sinceReader(projectRole: ProjectRole | null): SinceReader {
+  if (projectRole === null) return 'leader';
+  if (projectRole === 'manager' || projectRole === 'co_manager') return 'manager';
+  return projectRole;
+}
+
+/**
+ * The kinds each reader gets (section 13's table). The sponsor never gets a check-in, and no reader
+ * gets a people prompt, workload by person or the private review: no kind here comes from them.
+ * - Comments: the managers every comment on a task or on the status, a risk, a decision or a report;
+ *   a team member those on their own tasks and the replies to their comments; the sponsor the
+ *   replies to theirs.
+ * - Changes to tasks: the managers every task; a team member their tasks and those they wait on; the
+ *   sponsor milestones done and contract deadlines changed; a client or vendor representative their
+ *   side's commitments whose date changed.
+ * - Items newly overdue: the managers every commitment; a team member their own; the sponsor
+ *   milestones only.
+ */
+export const SINCE_KINDS_FOR: Record<SinceReader, readonly SinceKind[]> = {
+  manager: ['task_comment', 'comment', 'checkin', 'task_changed', 'milestone_done', 'overdue', 'baseline', 'status', 'note', 'risk', 'answer', 'report_prepared', 'budget'],
+  team: ['task_comment', 'comment', 'checkin', 'task_changed', 'milestone_done', 'overdue', 'status', 'note', 'risk', 'shared'],
+  sponsor: ['comment', 'task_changed', 'milestone_done', 'overdue', 'baseline', 'status', 'note', 'risk', 'question', 'shared', 'budget'],
+  client_rep: ['task_changed', 'shared', 'delivery'],
+  vendor_rep: ['task_changed', 'shared'],
+  observer: ['status', 'note', 'shared'],
+  leader: ['status'],
+};
+
+/** What changed in a task, by the audit trail's field names, that "Since you last looked" says. */
+export const SINCE_TASK_FIELDS = ['dates', 'duration', 'constraint', 'deadline', 'links'] as const;
+export type SinceTaskField = (typeof SINCE_TASK_FIELDS)[number];
+
+/** The part of a line a space decides on: its kind, and for a task's changes whether it is a milestone. */
+export interface SpaceLine {
+  kind: SinceKind;
+  milestone?: boolean;
+}
+
+/**
+ * Whether a space lists a line. Today and the sponsor's home list everything the reader gets. Plan's
+ * home lists what moved on its timeline: milestones whose dates changed and milestones marked done.
+ * Run's home lists what moved into the late part of its work bar: commitments newly overdue.
+ */
+export function inSpace(space: SinceSpace, line: SpaceLine): boolean {
+  switch (space) {
+    case 'today':
+    case 'sponsor_home':
+      return true;
+    case 'plan':
+      return line.kind === 'milestone_done' || (line.kind === 'task_changed' && line.milestone === true);
+    case 'run':
+      return line.kind === 'overdue';
+  }
+}
+
+const DAY_MS = 86_400_000;
+
+/** The calendar day an instant falls on in a time zone, as YYYY-MM-DD. */
+export function dayIn(timeZone: string, at: Date): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+}
+
+/** How far a time zone's clock is ahead of UTC at an instant, in milliseconds. */
+function zoneOffset(timeZone: string, at: number): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+    second: 'numeric',
+  }).formatToParts(new Date(at));
+  const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  const local = Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute'), part('second'));
+  return local - (at - (at % 1000));
+}
+
+/** The instant a calendar day begins in a time zone. */
+export function dayStartIn(timeZone: string, day: string): Date {
+  const midnight = Date.parse(`${day}T00:00:00Z`);
+  // The offset at the guess, then at the corrected instant, so a change of offset that night is followed.
+  let at = midnight - zoneOffset(timeZone, midnight);
+  at = midnight - zoneOffset(timeZone, at);
+  return new Date(at);
+}
+
+/** Calendar days from one ISO date to another. */
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
+}
+
+/**
+ * The project's clock: the project's today, and the real day it stands for. Outside tests the two
+ * are the same day; with today pinned (ALMODEER_TODAY), the project's calendar moves day for day with
+ * the real one from the pinned day, so a day of the project and a moment `last_seen` keeps can be
+ * compared.
+ */
+export interface ProjectClock {
+  /** The project's today. */
+  today: string;
+  /** The project's time zone. */
+  timeZone: string;
+  /** Now, by the database's clock, which keeps `seen_at` and every record's time. */
+  now: Date;
+}
+
+/** The project's day a moment fell on: the real day it fell on, moved as the project's today is. */
+export function projectDayOf(clock: ProjectClock, at: Date): string {
+  return addCalendarDays(clock.today, -daysBetween(dayIn(clock.timeZone, at), dayIn(clock.timeZone, clock.now)));
+}
+
+/** The moment a day of the project began, on the real clock. */
+export function projectDayStart(clock: ProjectClock, day: string): Date {
+  const shift = daysBetween(clock.today, dayIn(clock.timeZone, clock.now));
+  return dayStartIn(clock.timeZone, addCalendarDays(day, shift));
+}
+
+/**
+ * Items newly overdue since the last look (section 13): due after the day of the last look and before
+ * today, and not done. An item due on the day of the last look was due that day, not overdue, when
+ * the person looked; one due today is not overdue yet.
+ */
+export function newlyOverdue<T extends { due: string; done: boolean }>(items: readonly T[], lastLookDay: string, today: string): T[] {
+  return items.filter((i) => !i.done && i.due > lastLookDay && i.due < today);
+}
+
+/** The moment an item due on a day became overdue: the start of the day after it, on the project's clock. */
+export function overdueFrom(clock: ProjectClock, due: string): Date {
+  return projectDayStart(clock, addCalendarDays(due, 1));
+}
+
+/** The part of a line the list is cut from: its id and its time. */
+export interface TimedLine {
+  id: string;
+  /** When it changed, as an ISO timestamp. */
+  at: string;
+}
+
+/** Newest first; lines of the same moment by id, so the order is the same every time. */
+const newestFirst = (a: TimedLine, b: TimedLine) => Date.parse(b.at) - Date.parse(a.at) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+/** The earliest moment the list reaches back to: the last clearing, but never more than 30 days ago. */
+export function sinceFloor(seenAt: Date, now: Date): Date {
+  return new Date(Math.max(seenAt.getTime(), now.getTime() - SINCE_DAYS * DAY_MS));
+}
+
+export interface SinceList<L extends TimedLine> {
+  /** The lines listed, newest first, at most 200. */
+  lines: L[];
+  /** How many lines newer than the last clearing are not listed because the list is full; they clear with the rest. */
+  earlier: number;
+  /** Whether the last clearing is more than 30 days ago, so older changes are not listed. */
+  olderCut: boolean;
+  /** The time of the newest line listed: where "Mark all as seen" and the last line opened move `seen_at`. */
+  newest: string | null;
+}
+
+/** The list as its owner sees it: every line newer than the last clearing and inside 30 days, not opened, newest first, at most 200. */
+export function sinceList<L extends TimedLine>(lines: readonly L[], seen: { seenAt: Date; opened: readonly string[]; now: Date }): SinceList<L> {
+  const floor = sinceFloor(seen.seenAt, seen.now).getTime();
+  const opened = new Set(seen.opened);
+  const open = lines.filter((l) => Date.parse(l.at) > floor && !opened.has(l.id)).sort(newestFirst);
+  const listed = open.slice(0, SINCE_MAX_LINES);
+  return {
+    lines: listed,
+    earlier: open.length - listed.length,
+    olderCut: seen.now.getTime() - seen.seenAt.getTime() > SINCE_DAYS * DAY_MS,
+    newest: listed[0]?.at ?? null,
+  };
+}
+
+/**
+ * The lines still unopened among those the person was shown, for clearing: the list as it is now,
+ * cut to the lines no newer than the newest one they were shown, so a change made during the visit is
+ * neither cleared unseen nor kept from clearing the rest.
+ */
+export function unopenedShown<L extends TimedLine>(list: readonly L[], newestShown: string): string[] {
+  const upTo = Date.parse(newestShown);
+  return list.filter((l) => Date.parse(l.at) <= upTo).map((l) => l.id);
+}

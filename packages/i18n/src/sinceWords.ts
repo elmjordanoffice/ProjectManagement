@@ -1,0 +1,134 @@
+/**
+ * The words of "Since you last looked" (docs/reports-and-sponsor.md section 13): each line from what
+ * the server composed, the line beneath it with who and when, and the line under a visual's title
+ * saying what moved (docs/design-system.md section 14.5). Nothing here computes; the types are the
+ * parts of a line the words read. In an Arabic sentence, names, titles and the people's own words
+ * keep their own direction.
+ */
+import { detailLine, formatDate, interpolate, isolate, pluralise, type Locale } from './format';
+import { ar } from './messages/ar';
+import { en } from './messages/en';
+import { moneyText, projectStatusWord, type ProjectStatusWord } from './reportingWords';
+
+const words = (locale: Locale) => (locale === 'ar' ? ar : en).since;
+/** Text of the project's own, or of a person's, set apart from an Arabic sentence. */
+const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
+const longDate = (locale: Locale, date: string) => formatDate(locale, date, 'long');
+
+export type SinceTaskFieldWord = 'dates' | 'duration' | 'constraint' | 'deadline' | 'links';
+export type SinceAsksWord = 'decide' | 'approve' | 'escalate';
+export type SinceChoiceWord = 'approve' | 'decline' | 'take_on' | 'back_to_project';
+
+/** The parts of a line its words read, by kind (packages/domain `SINCE_KINDS`). */
+export type SinceLineForWords =
+  | { kind: 'task_comment'; task: string }
+  | { kind: 'comment'; on: 'status'; reply: boolean }
+  | { kind: 'comment'; on: 'risk' | 'decision' | 'other'; name: string; reply: boolean }
+  | { kind: 'checkin'; task: string }
+  | { kind: 'task_changed'; task: string; fields: readonly SinceTaskFieldWord[] }
+  | { kind: 'milestone_done'; task: string }
+  | { kind: 'overdue'; task: string; due: string }
+  | { kind: 'baseline'; again: boolean }
+  | { kind: 'status'; status: ProjectStatusWord; since: string; likely: string | null; before: { status: ProjectStatusWord; likely: string | null } | null }
+  | { kind: 'note'; body: string }
+  | { kind: 'risk'; risk: string; change: 'added' | 'closed' | 'changed' }
+  | { kind: 'question'; asks: SinceAsksWord; question: string }
+  | { kind: 'answer'; choice: SinceChoiceWord | null; option: string | null; question: string }
+  | { kind: 'report_prepared'; title: string; scheduled: boolean }
+  | { kind: 'shared'; title: string }
+  | { kind: 'budget'; part: 'costs' | 'lines'; count: number; amount: { minor: string; currency: string; digits: number } }
+  | { kind: 'delivery'; task: string; deliveredOn: string; reviewDue: string | null };
+
+/** "the dates and the length", «التواريخ والمدة»: the fields of a task that changed, in the order given. */
+function fieldList(locale: Locale, fields: readonly SinceTaskFieldWord[]): string {
+  const l = words(locale).lines;
+  const named = fields.map((f) => l.fields[f]);
+  if (named.length <= 1) return named.join('');
+  return `${named.slice(0, -1).join(l.fieldsJoin)}${l.fieldsLast}${named.at(-1)}`;
+}
+
+/** The status line: the status the snapshot holds and, where the likely finish moved, where it moved from and to. */
+function statusText(locale: Locale, line: Extract<SinceLineForWords, { kind: 'status' }>): string {
+  const l = words(locale).lines;
+  const status = interpolate(l.status, { status: projectStatusWord(locale, line.status), date: longDate(locale, line.since) });
+  const finish = line.likely
+    ? line.before?.likely
+      ? interpolate(l.finishMoved, { before: longDate(locale, line.before.likely), likely: longDate(locale, line.likely) })
+      : interpolate(l.finishNow, { likely: longDate(locale, line.likely) })
+    : null;
+  if (!line.before) return finish ? `${status} ${finish}` : status;
+  const parts = [line.before.status !== line.status ? status : null, line.likely !== line.before.likely ? finish : null].filter((p): p is string => !!p);
+  return parts.length > 0 ? parts.join(' ') : status;
+}
+
+/** What a line says changed. */
+export function sinceLineText(locale: Locale, line: SinceLineForWords): string {
+  const l = words(locale).lines;
+  switch (line.kind) {
+    case 'task_comment':
+      return interpolate(l.taskComment, { task: line.task });
+    case 'comment': {
+      const forms = line.reply ? l.reply : l.comment;
+      return line.on === 'status' ? forms.status : interpolate(forms[line.on], { name: line.name });
+    }
+    case 'checkin':
+      return interpolate(l.checkin, { task: line.task });
+    case 'task_changed':
+      return interpolate(l.taskChanged, { task: line.task, fields: fieldList(locale, line.fields) });
+    case 'milestone_done':
+      return interpolate(l.milestoneDone, { task: line.task });
+    case 'overdue':
+      return interpolate(l.overdue, { task: line.task, date: longDate(locale, line.due) });
+    case 'baseline':
+      return line.again ? l.baselineAgain : l.baseline;
+    case 'status':
+      return statusText(locale, line);
+    case 'note':
+      return interpolate(l.note, { body: own(locale, line.body) });
+    case 'risk':
+      return interpolate(l.risk[line.change], { risk: line.risk });
+    case 'question':
+      return interpolate(l.question[line.asks], { question: own(locale, line.question) });
+    case 'answer':
+      return line.choice
+        ? interpolate(l.answer[line.choice], { question: own(locale, line.question) })
+        : interpolate(l.answer.decide, { option: line.option ?? '', question: own(locale, line.question) });
+    case 'report_prepared':
+      return interpolate(line.scheduled ? l.reportScheduled : l.reportPrepared, { title: line.title });
+    case 'shared':
+      return interpolate(l.shared, { title: line.title });
+    case 'budget':
+      return pluralise(locale, l.budget[line.part], line.count, {
+        amount: moneyText(locale, BigInt(line.amount.minor), { currency: line.amount.currency, digits: line.amount.digits }),
+      });
+    case 'delivery': {
+      const params = { task: line.task, date: longDate(locale, line.deliveredOn) };
+      return line.reviewDue ? interpolate(l.deliveryDue, { ...params, due: longDate(locale, line.reviewDue) }) : interpolate(l.delivery, params);
+    }
+  }
+}
+
+/** The muted line beneath a line: who changed it, where the record names them, and when. */
+export function sinceDetail(locale: Locale, who: string | null, when: string): string {
+  return detailLine(locale, [who, when]);
+}
+
+/** "Overdue since 8 March 2027": when an item became overdue, the day after it was due. */
+export function overdueSinceText(locale: Locale, day: string): string {
+  return interpolate(words(locale).overdueSince, { date: longDate(locale, day) });
+}
+
+/** "{n} earlier changes are not listed, and clear with the rest." */
+export function earlierNotListedText(locale: Locale, count: number): string {
+  return pluralise(locale, words(locale).earlierNotListed, count);
+}
+
+/** The managers' preview of the sponsor's home: their own list, said so, never the sponsor's. */
+export function sincePreviewText(locale: Locale, sponsor: string): string {
+  return interpolate(words(locale).preview, { name: own(locale, sponsor) });
+}
+
+/** The line under a visual's title on Plan's or Run's home: how much moved since the last look, and on what day. */
+export function movedText(locale: Locale, space: 'plan' | 'run', count: number, lastLookDay: string): string {
+  return pluralise(locale, words(locale).moved[space], count, { date: longDate(locale, lastLookDay) });
+}
