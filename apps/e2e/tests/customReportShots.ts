@@ -36,7 +36,12 @@ async function savedReport(request: APIRequestContext): Promise<string> {
   return (await trpc<{ id: string }>(request, 'customReports.save', { projectId: DEMO.project, name: SAVED, request: SAVED, query, actionId: null }, 'mutation')).id;
 }
 
-const ready = (page: Page, ar: boolean) => expect(page.getByRole('heading', { level: 1, name: ar ? 'التقارير المخصّصة' : 'Custom reports' })).toBeVisible();
+/** The view has drawn what it asks and what is saved, past its loading state. */
+async function ready(page: Page, ar: boolean) {
+  await expect(page.getByRole('heading', { level: 1, name: ar ? 'التقارير المخصّصة' : 'Custom reports' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: ar ? 'طلب تقرير بالكلمات' : 'Ask in words' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: ar ? 'التقارير المحفوظة' : 'Saved reports' })).toBeVisible();
+}
 
 /** Asks in words, as the project manager does, and waits for what comes back. */
 async function asked(page: Page, ar: boolean, words: string) {
