@@ -11,7 +11,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "db:setup": "pnpm --filter @almodeer/db run setup",
-    "db:seed": "pnpm --filter @almodeer/db run seed",
+    "db:seed": "pnpm --filter @almodeer/db run seed && pnpm --filter @almodeer/server exec tsx scripts/seed-status.ts",
     "dev:server": "pnpm --filter @almodeer/server dev",
     "dev:app": "pnpm --filter @almodeer/app web",
     "build:web": "pnpm --filter @almodeer/app build:web",

@@ -1,0 +1,173 @@
+/**
+ * The status rule's evidence, as the rule reads it (docs/reports-and-sponsor.md section 9.5;
+ * docs/architecture.md section 3.9). `app.status_evidence(project, day)` returns the records the rule
+ * rests on, the same for whoever asks, with no person, name or amount beyond the budget's totals, and
+ * the database's own fingerprint of them. The rule (packages/domain `StatusEvidence`) also needs what
+ * its reasons name: each task's name, each payment request's title and amount, the dates our duties
+ * fall on with their labels and clauses, and the costs by the day they were incurred. Those are read
+ * here, beside the evidence, by a manager of the project, who reads them all; none of them changes
+ * the status, and the fingerprint stays the database's.
+ *
+ * The evidence stays on the server: nothing here is returned by a route.
+ */
+import { ALL_DATES, occurrences, type ScheduleEvidence, type StatusEvidence } from '@almodeer/domain';
+import type { ConstraintType, LinkType } from '@almodeer/schedule';
+import { sql, type Tx } from '@almodeer/db';
+import { loadDue } from '../living/load';
+
+/** The evidence exactly as `app.status_evidence` writes it (migration 0026). */
+export interface RawEvidence {
+  day: string;
+  project: { startsOn: string | null; finishesOn: string | null; timeZone: string; workingWeekdays: number[]; holidays: string[]; currency: string };
+  parties: { id: string; kind: string }[];
+  tasks: {
+    id: string;
+    parentId: string | null;
+    position: number;
+    duration: number;
+    mode: 'auto' | 'manual';
+    manualStart: string | null;
+    constraintType: ConstraintType;
+    constraintDate: string | null;
+    deadline: string | null;
+    deadlineSource: string | null;
+    altDeadline: string | null;
+    altDeadlineSource: string | null;
+    percentComplete: number;
+    status: 'not_started' | 'in_progress' | 'done';
+    owedToPartyId: string | null;
+  }[];
+  links: { id: string; predecessorId: string; successorId: string; type: LinkType; lag: number; lagUnit: 'd' | '%' }[];
+  baseline: { id: string; savedAt: string; tasks: Record<string, { start: string; finish: string; duration: number }> } | null;
+  acceptances: { id: string; taskId: string; partyId: string | null; status: string }[];
+  requests: { id: string; receivedOn: string; decided: boolean }[];
+  payments: { id: string; toPartyId: string | null; sentOn: string | null; dueOn: string | null; outcome: string | null; outcomeOn: string | null }[];
+  duties: { id: string; kind: string; owedBy: string }[];
+  facts: unknown[];
+  budget: { budgetMinor: string; spentMinor: string; workDoneMinor: string; costsTo: string | null; lines: number; costs: number };
+  confidence: { on: string; count: number }[];
+}
+
+/** The parties outside the team: a task owed to one of them is owed to another party. */
+const OUR_SIDE = new Set(['internal', 'sponsor']);
+
+/** An acceptance that counts as met: accepted, or counted as accepted under the contract. */
+const ACCEPTED = new Set(['accepted', 'deemed']);
+
+/** Our duties' kinds: the contract's own duties and its reports (a report rule's date is marked done when its report is sent). */
+const DUTY_KINDS = new Set(['duty', 'report']);
+
+/** The day of a moment in a time zone, as YYYY-MM-DD. */
+export function dayIn(at: string | Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(typeof at === 'string' ? new Date(at) : at);
+  const get = (type: string) => parts.find((p) => p.type === type)!.value;
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+
+/** What the rule reads, with the database's fingerprint and the evidence as the database wrote it. */
+export interface ReadEvidence {
+  raw: RawEvidence;
+  fingerprint: string;
+  evidence: StatusEvidence;
+}
+
+/**
+ * Reads the evidence for a project's day and maps it to what the rule reads. Run by a manager of the
+ * project (the status pipeline acts as one), so the names, titles, amounts and rules it adds are
+ * all readable. Null when the reader is not admitted (`app.sees_readiness`) or the project is gone.
+ */
+export async function readStatusEvidence(tx: Tx, projectId: string, day: string, userId: string, pinned: string | undefined): Promise<ReadEvidence | null> {
+  const row = (await tx.execute<{ evidence: RawEvidence; fingerprint: string }>(sql`select evidence, fingerprint from app.status_evidence(${projectId}, ${day}::date)`)).rows[0];
+  if (!row) return null;
+  const raw = row.evidence;
+
+  const names = new Map(
+    (await tx.execute<{ id: string; name: string }>(sql`select id, name from plan_task where project_id = ${projectId}`)).rows.map((r) => [r.id, r.name]),
+  );
+  const outside = new Set(raw.parties.filter((p) => !OUR_SIDE.has(p.kind)).map((p) => p.id));
+  const schedule: ScheduleEvidence = {
+    startsOn: raw.project.startsOn,
+    finishesOn: raw.project.finishesOn,
+    calendar: { workingWeekdays: raw.project.workingWeekdays, holidays: raw.project.holidays },
+    // The order the plan reads them in: parents first, then by position, so the engine numbers them as the Schedule does.
+    tasks: [...raw.tasks]
+      .sort((a, b) => (a.parentId === null ? 0 : 1) - (b.parentId === null ? 0 : 1) || (a.parentId ?? '').localeCompare(b.parentId ?? '') || a.position - b.position || a.id.localeCompare(b.id))
+      .map((t) => ({
+        id: t.id,
+        parentId: t.parentId,
+        position: t.position,
+        name: names.get(t.id) ?? '',
+        duration: t.duration,
+        mode: t.mode,
+        manualStart: t.manualStart,
+        constraintType: t.constraintType,
+        constraintDate: t.constraintDate,
+        deadline: t.deadline,
+        deadlineSource: t.deadlineSource,
+        altDeadline: t.altDeadline,
+        altDeadlineSource: t.altDeadlineSource,
+        percentComplete: t.percentComplete,
+        status: t.status,
+        owedToParty: t.owedToPartyId !== null && outside.has(t.owedToPartyId),
+      })),
+    links: raw.links.map((l) => ({ id: l.id, predecessorId: l.predecessorId, successorId: l.successorId, type: l.type, lag: l.lag, lagUnit: l.lagUnit })),
+    baseline: raw.baseline ? { savedOn: dayIn(raw.baseline.savedAt, raw.project.timeZone), tasks: raw.baseline.tasks } : null,
+  };
+
+  // Payment requests sent: their titles and amounts, which the reasons name for the managers.
+  const sent = raw.payments.filter((p) => p.dueOn !== null);
+  const titled = sent.length
+    ? new Map(
+        (
+          await tx.execute<{ id: string; title: string; amount_minor: string | null }>(
+            sql`select id, title, (content->>'amountMinor') as amount_minor from outgoing where id = any(${sql.param(sent.map((p) => p.id))}::uuid[])`,
+          )
+        ).rows.map((r) => [r.id, r]),
+      )
+    : new Map<string, { title: string; amount_minor: string | null }>();
+
+  // Our duties' dates, from the contract's rules as Contract → Dates works them out.
+  const ours = raw.duties.filter((d) => DUTY_KINDS.has(d.kind) && (d.owedBy === 'supplier' || d.owedBy === 'both'));
+  const duties: StatusEvidence['duties'][number][] = [];
+  if (ours.length > 0) {
+    const due = await loadDue(tx, projectId, userId, pinned);
+    const wanted = new Set(ours.map((d) => d.id));
+    for (const rule of due.rules) {
+      if (!wanted.has(rule.id)) continue;
+      for (const o of occurrences(rule, { ...due.ctx, today: day }, ALL_DATES)) {
+        if (o.on === null || o.state === 'earlier' || o.state === 'marked') continue;
+        duties.push({ id: rule.id, on: o.on, label: o.subject?.label ?? rule.label, clause: rule.clause });
+      }
+    }
+    duties.sort((a, b) => a.on.localeCompare(b.on) || a.label.localeCompare(b.label));
+  }
+
+  // The costs entered, summed by the day they were incurred, so the day they pass the budget is known.
+  const costs =
+    raw.budget.costs > 0
+      ? (
+          await tx.execute<{ on: string; amount_minor: string }>(
+            sql`select incurred_on::text as on, sum(amount_minor)::text as amount_minor from cost_entry where project_id = ${projectId} group by incurred_on order by incurred_on`,
+          )
+        ).rows.map((r) => ({ on: r.on, amountMinor: r.amount_minor }))
+      : [];
+
+  const evidence: StatusEvidence = {
+    schedule,
+    accepted: [...new Set(raw.acceptances.filter((a) => ACCEPTED.has(a.status)).map((a) => a.taskId))],
+    duties,
+    payments: sent.map((p) => ({
+      id: p.id,
+      label: titled.get(p.id)?.title ?? '',
+      amountMinor: titled.get(p.id)?.amount_minor ?? '0',
+      dueOn: p.dueOn!,
+      paid: p.outcome === 'paid',
+    })),
+    budget:
+      raw.budget.lines === 0
+        ? null
+        : { currency: raw.project.currency.trim(), lines: raw.budget.lines, plannedMinor: raw.budget.budgetMinor, earnedMinor: raw.budget.workDoneMinor, costs },
+    confidence: raw.confidence.map((c) => ({ from: c.on, count: c.count })),
+  };
+  return { raw, fingerprint: row.fingerprint, evidence };
+}
