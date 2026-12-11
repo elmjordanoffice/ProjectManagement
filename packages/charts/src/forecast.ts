@@ -1,0 +1,140 @@
+/**
+ * The finish forecast (docs/design-system.md section 14.4; docs/reports-and-sponsor.md section 6.2):
+ * one time axis with today marked, the contract date as a reference line, the forecast as a band
+ * from its earliest to its latest date, and the likely date as a dot. The part of the band past the
+ * contract date is amber, or red with the dot when the likely date itself is past it. Labels for
+ * today and the contract date sit above the axis, those for the likely and earliest dates below it,
+ * each in the first row where it overlaps nothing. Time runs right to left in Arabic.
+ *
+ * The app and the exports draw from this one layout: the app with react-native-svg and measured
+ * label widths, the exports through `finishForecastSvg` with estimated ones.
+ */
+import { packLabels, trackX, monthTicks, type PlacedLabel } from './milestones';
+import { round } from './geometry';
+import { type Dir } from './sizes';
+import { dayNumber, isoOfDay } from './time';
+
+/** Where the likely date falls against the contract date; `unknown` without a likely date or a contract date. */
+export type ForecastState = 'before' | 'on' | 'after' | 'unknown';
+
+export interface FinishForecastInput {
+  /** ISO dates. */
+  today: string;
+  /** If the rest goes to plan. */
+  earliest: string;
+  /** At the pace so far; null when the forecast has too little data (section 6.3), which draws no band and no dot. */
+  likely: string | null;
+  /** The band's far end; the likely date in this first version. */
+  latest?: string | null;
+  /** The contract date, drawn as a reference line; null when there is none to measure against. */
+  contract: string | null;
+}
+
+export interface FinishForecastLayout {
+  width: number;
+  dir: Dir;
+  from: number;
+  to: number;
+  inset: number;
+  today: { x: number; label: PlacedLabel | null };
+  earliest: { x: number; label: PlacedLabel | null };
+  likely: { x: number; label: PlacedLabel | null } | null;
+  contract: { x: number; label: PlacedLabel | null } | null;
+  /** The band from the earliest to the latest date, physical start and width. Null without a likely date. */
+  band: { x: number; width: number } | null;
+  /** The part of the band past the contract date: amber, or red when the likely date is past it. */
+  past: { x: number; width: number; red: boolean } | null;
+  state: ForecastState;
+  /** Rows of labels above the axis (today, contract) and below it (likely, earliest). */
+  topRows: number;
+  bottomRows: number;
+  /** Month starts, thinned so their labels never crowd. */
+  ticks: { day: number; x: number }[];
+}
+
+/** Room at either end of the axis, so a dot or line there is whole. */
+const INSET = 8;
+
+/** A physical span between two x positions. */
+function span(a: number, b: number): { x: number; width: number } {
+  return { x: round(Math.min(a, b)), width: round(Math.abs(b - a)) };
+}
+
+export function layoutFinishForecast({
+  today,
+  earliest,
+  likely,
+  latest,
+  contract,
+  width,
+  dir = 'ltr',
+  labelWidths = {},
+  minTickGap = 56,
+}: FinishForecastInput & {
+  width: number;
+  dir?: Dir;
+  /** How wide each label is, to place them; a label with no width is not placed. */
+  labelWidths?: { today?: number; contract?: number; likely?: number; earliest?: number };
+  minTickGap?: number;
+}): FinishForecastLayout {
+  const far = latest ?? likely;
+  const days = [today, earliest, likely, far, contract].filter((d): d is string => !!d).map(dayNumber);
+  const from = Math.min(...days);
+  const to = Math.max(...days);
+  const axis = { width, dir, from, to, inset: INSET };
+  const at = (iso: string) => trackX(axis, iso);
+  const xToday = at(today);
+  const xEarliest = at(earliest);
+  const xLikely = likely ? at(likely) : null;
+  const xFar = far ? at(far) : null;
+  const xContract = contract ? at(contract) : null;
+
+  let state: ForecastState = 'unknown';
+  if (likely && contract) {
+    const d = dayNumber(likely) - dayNumber(contract);
+    state = d < 0 ? 'before' : d === 0 ? 'on' : 'after';
+  }
+  const band = xFar !== null ? span(xEarliest, xFar) : null;
+  let past: FinishForecastLayout['past'] = null;
+  if (band && far && contract && dayNumber(far) > dayNumber(contract)) {
+    const startDay = Math.max(dayNumber(earliest), dayNumber(contract));
+    past = { ...span(at(isoOfDay(startDay)), xFar!), red: state === 'after' };
+  }
+
+  const w = labelWidths;
+  const top = packLabels(
+    [
+      ...(contract && w.contract ? [{ id: 'contract', center: xContract!, width: w.contract }] : []),
+      ...(w.today ? [{ id: 'today', center: xToday, width: w.today }] : []),
+    ],
+    width,
+    2,
+  );
+  const bottom = packLabels(
+    [
+      ...(likely && w.likely ? [{ id: 'likely', center: xLikely!, width: w.likely }] : []),
+      // The earliest date is named on its own only when it is not the likely date.
+      ...(w.earliest && (!likely || likely !== earliest) ? [{ id: 'earliest', center: xEarliest, width: w.earliest }] : []),
+    ],
+    width,
+    2,
+  );
+  const rows = (placed: Map<string, PlacedLabel | null>) => [...placed.values()].reduce((n, l) => (l ? Math.max(n, l.row + 1) : n), 0);
+  return {
+    width,
+    dir,
+    from,
+    to,
+    inset: INSET,
+    today: { x: xToday, label: top.get('today') ?? null },
+    earliest: { x: xEarliest, label: bottom.get('earliest') ?? null },
+    likely: xLikely === null ? null : { x: xLikely, label: bottom.get('likely') ?? null },
+    contract: xContract === null ? null : { x: xContract, label: top.get('contract') ?? null },
+    band,
+    past,
+    state,
+    topRows: rows(top),
+    bottomRows: rows(bottom),
+    ticks: monthTicks(from, to, (day) => trackX(axis, isoOfDay(day)), minTickGap).map((day) => ({ day, x: trackX(axis, isoOfDay(day)) })),
+  };
+}
