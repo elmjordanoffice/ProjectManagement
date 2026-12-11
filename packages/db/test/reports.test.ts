@@ -1098,6 +1098,35 @@ describe('since you last looked', () => {
     });
   });
 
+  it('gives anyone but the managers a register entry’s changes only from its confirming on', async () => {
+    await app.as(U.hana.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const since = (await q("select now() - interval '1 microsecond' as t"))[0]!.t;
+      const risk = '01a2309f-0000-7000-8000-0000000000f1';
+      // Hana drafts a risk naming Yousef and rewords the draft; it is confirmed, then changed once more.
+      await q(
+        `insert into register_entry (id, org_id, project_id, kind, title, status, raised_on, named_person_ids, origin, created_by, fields)
+         values ($1, $2, $3, 'risk', 'The test servers arrive late.', 'open', $4, array[$5]::uuid[], 'manager', $6, '{}')`,
+        [risk, DEMO.org, DEMO.project, TODAY, P.yousef, U.hana.id],
+      );
+      await q("update register_entry set title = 'The test servers arrive late, so testing starts late.' where id = $1", [risk]);
+      const changes = async () =>
+        ((await q("select action from app.changes_since($1, $2) where subject_type = 'register_entry' and subject_id = $3 order by action", [DEMO.project, since, risk])) as { action: string }[]).map((r) => r.action);
+      expect(await changes()).toEqual(['register_entry.change', 'register_entry.draft']);
+      await q("update register_entry set state = 'confirmed' where id = $1", [risk]);
+      for (const reader of [U.yousef.id, U.omar.id]) {
+        await actAs(q, reader);
+        expect([reader, await changes()]).toEqual([reader, ['register_entry.confirm']]);
+      }
+      // The managers read every change, the draft's included.
+      await actAs(q, U.hana.id);
+      expect(await changes()).toEqual(['register_entry.change', 'register_entry.confirm', 'register_entry.draft']);
+      await q("update register_entry set review_on = '2027-03-24' where id = $1", [risk]);
+      await actAs(q, U.yousef.id);
+      expect(await changes()).toEqual(['register_entry.change', 'register_entry.confirm']);
+    });
+  });
+
   it('a client representative is told only when their own side’s commitment moved, with no name', async () => {
     await app.as(U.layla.id, DEMO.org, async (q) => {
       const since = (await q("select now() - interval '1 microsecond' as t"))[0]!.t;
