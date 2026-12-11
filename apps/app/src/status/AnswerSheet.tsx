@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { codeOptionText, interpolate } from '@almodeer/i18n';
+import { codeOptionText, interpolate, isolate } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { errorCode, useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
@@ -56,13 +56,13 @@ export function AnswerSheet({ ask, managerName, onClose }: { ask: SponsorAsk | n
       open
       onClose={onClose}
       title={a.sheetTitle[ask.asks]}
-      description={ask.question}
+      description={isolate(ask.question)}
       footer={<Button label={answer.isPending ? a.sending : a.send} variant="primary" disabled={!valid || answer.isPending} onPress={() => answer.mutate()} />}
     >
       <View style={{ gap: space[4] }}>
         {ask.why ? (
           <Text variant="body" tone="muted">
-            {interpolate(a.why, { why: ask.why })}
+            {interpolate(a.why, { why: isolate(ask.why) })}
           </Text>
         ) : null}
         <RadioGroup

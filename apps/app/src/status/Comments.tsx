@@ -79,7 +79,9 @@ export function CommentThread({ target, timeZone }: { target: CommentTarget; tim
                     {interpolate(c.replyingTo, { name: parent.authorName })}
                   </Text>
                 ) : null}
-                <Text variant="body">{x.body}</Text>
+                <Text variant="body" autoDirection>
+                  {x.body}
+                </Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], flexWrap: 'wrap' }}>
                   <Text variant="caption" weight="500" tone="muted">
                     {commentMeta(t.locale, x, timeZone)}

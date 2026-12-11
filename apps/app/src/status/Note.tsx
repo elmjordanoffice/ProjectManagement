@@ -39,7 +39,9 @@ function Earlier({ view }: { view: StatusView }) {
       {open
         ? earlier.map((n) => (
             <View key={n.id} style={{ gap: space[1] }}>
-              <Text variant="body">{n.body}</Text>
+              <Text variant="body" autoDirection>
+                {n.body}
+              </Text>
               <Text variant="caption" weight="500" tone="muted">
                 {n.under ? noteMeta(t.locale, { byName: n.byName, at: n.at, under: n.under }, view.timeZone) : n.byName}
               </Text>
@@ -91,7 +93,7 @@ export function NotePanel({ view, canWrite }: { view: StatusView; canWrite: bool
           <Text variant="headline" level={3}>
             {n.headingNoName}
           </Text>
-          <Text variant="body" testID="status-note-body">
+          <Text variant="body" autoDirection testID="status-note-body">
             {view.note.body}
           </Text>
           <Text variant="caption" weight="500" tone="muted">
