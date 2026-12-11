@@ -9,6 +9,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated, requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
+import { afterChange } from '../status/afterChange';
 import { busyDuring } from '../plan/workload';
 import { planMoveUnfinished } from '../plan/catchUp';
 import { calendarOf, computePlan, POSITION_GAP, readPlan, todayIn, type PlanSnapshot, type ScheduleMode } from '../plan/snapshot';
@@ -549,12 +550,17 @@ export const planRouter = router({
   ),
 
   /** Puts back what deleteTasks removed, for the person who deleted it: the undo of a deletion. */
-  restoreTasks: orgProcedure.input(z.object({ trashId: z.uuid() })).mutation(({ ctx, input }) =>
-    ctx.run(async (tx) => {
+  restoreTasks: orgProcedure.input(z.object({ trashId: z.uuid() })).mutation(async ({ ctx, input }) => {
+    const restored = await ctx.run(async (tx) => {
       const rows = (await tx.execute<{ task_id: string; version: number }>(sql`select task_id, version from app.restore_tasks(${input.trashId})`)).rows;
-      return { tasks: rows.map((r) => ({ taskId: r.task_id, version: r.version })) };
-    }),
-  ),
+      const project = rows[0] ? ((await tx.execute<{ project_id: string }>(sql`select project_id from plan_task where id = ${rows[0].task_id}`)).rows[0]?.project_id ?? null) : null;
+      return { tasks: rows.map((r) => ({ taskId: r.task_id, version: r.version })), project };
+    });
+    // The tasks are back on the Schedule, which the status rests on. Only app.restore_tasks reads the
+    // trash, so the project is found from the tasks restored, and the rule runs as after any change.
+    if (restored.project) await afterChange(ctx.db, { userId: ctx.userId, orgId: ctx.orgId }, [restored.project], ctx.config.ALMODEER_TODAY);
+    return { tasks: restored.tasks };
+  }),
 
   /**
    * Moves several tasks to new starts in one change, the way moving one does: an automatic task

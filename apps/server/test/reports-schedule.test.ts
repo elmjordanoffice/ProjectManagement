@@ -11,8 +11,10 @@
  * managers. The contract is read with the HAND-WRITTEN end-to-end answers, never model output.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DEMO } from '@almodeer/db';
+import { createDb, DEMO } from '@almodeer/db';
 import { FIXTURE, insertRegisterFixture } from '../../../packages/db/test/registers-fixture';
+import { planId } from '../../../packages/db/seed/plan';
+import { projectsTouched } from '../src/status/afterChange';
 import { message } from './helpers';
 import { confirmProposed, fact, P, readAndConfirm, startLiving, stopLiving, type Living } from './living-setup';
 
@@ -187,5 +189,58 @@ describe('a rule whose confirming manager has left (section 12.9)', { timeout: 1
     expect(opened.reports).toBe(1);
     const pack = (await l.owner.query('select o.occurs_on::text as on, o.language::text as language, r.audience::text as audience, o.to_party_id from outgoing o join report r on r.outgoing_id = o.id where o.rule_id = $1', [hanaRule])).rows;
     expect(pack).toEqual([{ on: '2027-04-28', language: 'both', audience: 'client', to_party_id: DEMO.partyClient }]);
+  });
+});
+
+describe('the status after a change to its evidence (section 9.5, item 4)', { timeout: 120_000 }, () => {
+  it('finds the project of every route that changes the evidence, and of none of a report’s own routes', async () => {
+    const db = createDb(l.pools.app);
+    const who = { userId: DEMO.users.layla.id, orgId: DEMO.org };
+    const first = async (table: string) => (await l.owner.query(`select id from ${table} where project_id = $1 order by id limit 1`, [P])).rows[0]!.id as string;
+    const report = (await l.owner.query("select id from outgoing where project_id = $1 and kind = 'report' order by id limit 1", [P])).rows[0]!.id as string;
+    // A charter drafted by hand: approving a plan document can save the Schedule's baseline.
+    const charter = (await l.owner.query("insert into plan_document (id, org_id, project_id, kind, created_by) values (app.uuidv7(), $1, $2, 'charter', $3) returning id", [DEMO.org, P, DEMO.users.layla.id])).rows[0]!.id as string;
+    await l.owner.query("insert into plan_version (id, org_id, project_id, document_id, number, content, summary, status, created_by) values (app.uuidv7(), $1, $2, $3, 1, $4, '{}', 'draft', $5)", [
+      DEMO.org, P, charter, { language: 'en', sections: {} }, DEMO.users.layla.id,
+    ]);
+    const changes: [string, unknown][] = [
+      ['reports.schedule', { itemId: FIXTURE.message('report') }],
+      ['reports.confirmAgain', { id: ruleId, version: 1 }],
+      ['reports.stopSchedule', { id: ruleId, version: 1 }],
+      ['reading.review', { action: 'confirm', itemId: await first('contract_item'), version: 1 }],
+      ['reading.setFinding', { findingId: await first('finding'), version: 1, status: 'resolved' }],
+      ['plans.approve', { versionId: await first('plan_version'), rowVersion: 1 }],
+    ];
+    for (const [path, input] of changes) expect([path, await projectsTouched(db, who, path, input)]).toEqual([path, [P]]);
+    for (const [path, input] of [
+      ['reports.editFigure', { id: report, version: 1, key: 'status.word', value: null }],
+      ['reports.approve', { id: report, version: 1, includeOnPurpose: true }],
+      ['plans.editSection', { versionId: await first('plan_version'), rowVersion: 1 }],
+    ] as [string, unknown][]) {
+      expect([path, await projectsTouched(db, who, path, input)]).toEqual([path, []]);
+    }
+  });
+
+  it('records the status when a report rule whose dates went by unsent is stopped, before anyone reads it', async () => {
+    l.setToday('2027-04-25');
+    const latest = async () => (await l.owner.query<{ reasons: { key: string; ids?: string[] }[] }>('select reasons from status_snapshot where project_id = $1 order by computed_at desc, id desc limit 1', [P])).rows[0]!.reasons;
+    // The 25 March and 8 April reports went by unsent: our duty is missed.
+    await l.api('layla').status.read.query({ projectId: P });
+    expect((await latest()).find((r) => r.key === 'duty_missed')?.ids).toContain(ruleId);
+    const rule = (await l.owner.query('select version from due_rule where id = $1', [ruleId])).rows[0]!.version as number;
+    await l.api('layla').reports.stopSchedule.mutate({ id: ruleId, version: rule });
+    // Nobody has read the status since; the change recorded it.
+    expect((await latest()).find((r) => r.key === 'duty_missed')?.ids ?? []).not.toContain(ruleId);
+  });
+
+  it('records the status again when deleted tasks are put back, though no one reads the trash they come from', async () => {
+    const missed = async () => (await l.owner.query<{ reasons: { key: string; ids?: string[] }[] }>('select reasons from status_snapshot where project_id = $1 order by computed_at desc, id desc limit 1', [P])).rows[0]!.reasons.find((r) => r.key === 'contract_date_missed')?.ids ?? [];
+    // Solution design accepted was due on 7 March 2027 and is not done or accepted.
+    expect(await missed()).toContain(planId('m2'));
+    const version = (await l.owner.query('select version from plan_task where id = $1', [planId('m2')])).rows[0]!.version as number;
+    const { trashId } = await l.api('layla').plan.deleteTasks.mutate({ projectId: P, tasks: [{ taskId: planId('m2'), version }] });
+    expect(await missed()).not.toContain(planId('m2'));
+    await l.api('layla').plan.restoreTasks.mutate({ trashId });
+    expect(await missed()).toContain(planId('m2'));
   });
 });
