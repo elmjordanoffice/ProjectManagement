@@ -45,7 +45,8 @@ test('C6: "What did we tell Qamar in March 2027?" lists the client progress repo
   const reports = documents.getByRole('list', { name: 'Reports' });
   await expect(reports.getByRole('button', { name: new RegExp(`^${progress.title}`) })).toBeVisible();
   // The row's lines are shown once and read once more after its name, so the first is the one in view.
-  await expect(reports.getByText(/To Salma Rahman \(Qamar Health Cluster\), Khalid Mansour \(Qamar Health Cluster\)/).first()).toBeVisible();
+  // Both recipients, in the order the sheet offered them, by name.
+  await expect(reports.getByText(/To Khalid Mansour \(Qamar Health Cluster\), Salma Rahman \(Qamar Health Cluster\)/).first()).toBeVisible();
   await expect(documents.getByText(weekly.title)).toHaveCount(0);
   const other = documents.getByRole('list', { name: 'Other documents' });
   await expect(other.getByRole('button', { name: /Payment request 1/ })).toBeVisible();
