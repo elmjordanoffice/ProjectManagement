@@ -7,7 +7,8 @@ import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { useOnline } from '../lib/query';
 import { Avatar, Description, Divider, Icon, Kbd, MenuItem, MenuSection, Popover, Press, Text, domProps, isWeb, type PressRef } from '../ui';
-import { CaretUpDownIcon, EnvelopeSimpleIcon, GearSixIcon, InfoIcon, KeyboardIcon, SignOutIcon, UserCircleIcon } from '../ui/icons';
+import { BuildingsIcon, CaretUpDownIcon, EnvelopeSimpleIcon, GearSixIcon, InfoIcon, KeyboardIcon, SignOutIcon, UserCircleIcon } from '../ui/icons';
+import { OrganisationSettingsSheet } from '../settings/OrganisationSettings';
 import { useShell } from './ShellContext';
 
 /** The person's avatar, with a small dot that is green while the app is online. */
@@ -69,6 +70,9 @@ export function AccountMenu({ variant = 'card' }: { variant?: 'card' | 'rail' | 
   const shell = useShell();
   const anchor = useRef<PressRef>(null);
   const [open, setOpen] = useState(false);
+  // Organisation settings are for the organisation's owners and admins, with or without a project role.
+  const [orgOpen, setOrgOpen] = useState(false);
+  const runsOrg = session.orgRole === 'owner' || session.orgRole === 'admin';
   const describedBy = useId();
   const router = useRouter();
   const user = session.me.user;
@@ -163,6 +167,16 @@ export function AccountMenu({ variant = 'card' }: { variant?: 'card' | 'rail' | 
                 router.push('/settings');
               }}
             />
+            {runsOrg ? (
+              <MenuItem
+                icon={BuildingsIcon}
+                label={t.m.reportDelivery.organisation.menu}
+                onPress={() => {
+                  setOpen(false);
+                  setOrgOpen(true);
+                }}
+              />
+            ) : null}
             {/* Shortcuts are for a keyboard: a phone has none to list. */}
             {isWeb && t.layout !== 'phone' ? (
               <MenuItem
@@ -197,6 +211,7 @@ export function AccountMenu({ variant = 'card' }: { variant?: 'card' | 'rail' | 
           </MenuSection>
         </View>
       </Popover>
+      {runsOrg ? <OrganisationSettingsSheet open={orgOpen} onClose={() => setOrgOpen(false)} /> : null}
     </>
   );
 }
