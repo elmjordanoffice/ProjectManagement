@@ -288,10 +288,11 @@ describe('the pinned date moved one working day at a time', () => {
       }
       const w = await api('layla').status.warning.query({ projectId: P });
       warnings[day] = w?.worse ? warningLine('en', { on: w.worse.on, status: w.worse.status, reasons: w.worse.reasons.map(toWords) }, w.sponsorName, { money: w.money }) : null;
-      if (day === '2027-03-18') {
-        // Jabal Sahr was last read on 10 March: the missed date still counts from the day after it.
+      if (day === '2027-03-15') {
+        // Jabal Sahr, last read on 10 March: Clinic list loaded, due Sunday 14 March, counts from the day after it, and the warning is gone.
         const jsb = await read('omar', JABAL_SAHR.project);
         expect({ status: jsb.status, since: jsb.since, reasons: keys(jsb.reasons) }).toEqual({ status: 'at_risk', since: '2027-03-15', reasons: ['contract_date_missed'] });
+        expect((await read('layla', JABAL_SAHR.project)).status).toBe('at_risk');
         expect((await api('layla').status.warning.query({ projectId: JABAL_SAHR.project }))?.worse ?? null).toBeNull();
       }
     }
@@ -338,3 +339,21 @@ describe('the pinned date moved one working day at a time', () => {
   });
 });
 
+
+describe('the project’s confidence trend, once a third week holds a check-in', () => {
+  it('Layla records Dana Yassin’s answer on 10 March 2027, still at risk, and the line reads 0, 0, 1 and 1', async () => {
+    const before = env.ALMODEER_TODAY;
+    env.ALMODEER_TODAY = '2027-03-10';
+    try {
+      const layla = api('layla');
+      await layla.commitments.checkIn.mutate({ projectId: P, taskId: planId('ux'), personId: DEMO.people.dana, confidence: 'at_risk' });
+      const trend = await layla.status.trend.query({ projectId: P });
+      expect({ checkins: trend.checkins, weeks: trend.weeks, enough: trend.enough }).toEqual({ checkins: 6, weeks: 3, enough: true });
+      expect(trend.points.map((p) => p.count)).toEqual([0, 0, 1, 1]);
+      // Counts only: no task, person or check-in behind a point.
+      expect(Object.keys(trend.points[0]!).sort()).toEqual(['count', 'weekOf']);
+    } finally {
+      env.ALMODEER_TODAY = before;
+    }
+  });
+});
