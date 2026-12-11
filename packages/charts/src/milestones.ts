@@ -22,11 +22,18 @@ export interface MilestoneInput {
   labelWidth: number;
 }
 
+/**
+ * How a label's words sit in its box, physically: centred on their mark, or held to the edge of the
+ * visual they were pushed against, so they stay as close to their mark as the width allows.
+ */
+export type LabelAlign = 'left' | 'center' | 'right';
+
 export interface PlacedLabel {
   /** Physical start of the label's box. */
   x: number;
   width: number;
   row: number;
+  align: LabelAlign;
 }
 
 export interface MilestoneMark {
@@ -68,7 +75,9 @@ export function milestoneStates<T extends { date: string; done: boolean }>(miles
 
 /**
  * Places labels, in the order given (most important first), each centred on its mark and kept
- * inside the width, in the first row where it overlaps nothing. A label with no room gets null.
+ * inside the width, in the first row where it overlaps nothing. A label with no room gets null. A
+ * label pushed against either edge of the width is held to that edge, so its words sit as near
+ * their mark as they can.
  */
 export function packLabels(
   items: readonly { id: string; center: number; width: number }[],
@@ -80,13 +89,15 @@ export function packLabels(
   const out = new Map<string, PlacedLabel | null>();
   for (const item of items) {
     const w = Math.min(item.width, width);
-    const x = clamp(item.center - w / 2, 0, Math.max(0, width - w));
+    const centred = item.center - w / 2;
+    const x = clamp(centred, 0, Math.max(0, width - w));
+    const align: LabelAlign = x > centred + 0.5 ? 'left' : x < centred - 0.5 ? 'right' : 'center';
     let placed: PlacedLabel | null = null;
     for (let row = 0; row < maxRows; row++) {
       const taken = (rows[row] ??= []);
       if (taken.every((s) => x + w + gap <= s.start || x >= s.end + gap)) {
         taken.push({ start: x, end: x + w });
-        placed = { x: round(x), width: w, row };
+        placed = { x: round(x), width: w, row, align };
         break;
       }
     }

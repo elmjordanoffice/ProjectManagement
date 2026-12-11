@@ -11,7 +11,7 @@ import { light, type ColorRoles } from '@almodeer/tokens';
 import { layoutBudgetChart } from './budget';
 import { layoutFinishForecast, type FinishForecastInput } from './forecast';
 import { estimateTextWidth, round } from './geometry';
-import { layoutMilestoneList, layoutMilestoneTrack, milestoneLabelRoom, type MonthTick } from './milestones';
+import { layoutMilestoneList, layoutMilestoneTrack, milestoneLabelRoom, type LabelAlign, type MonthTick } from './milestones';
 import { drawingFor, FORECAST_DASH, MARK, SIZES, STROKE, type Dir } from './sizes';
 import { CAPTION, colour, doc, FOOTNOTE, LINE, text, type SvgVisual } from './svg';
 
@@ -33,6 +33,10 @@ export function wrapWords(words: string, width: number, size: number, lines: num
 /** The x a label's words start from, its box placed physically: the left edge left to right, the right edge right to left. */
 const labelX = (box: { x: number; width: number }, dir: Dir) => (dir === 'rtl' ? box.x + box.width : box.x);
 const labelAnchor = (dir: Dir) => (dir === 'rtl' ? 'end' : 'start');
+
+/** Where a label's words sit in the box the layout gave it, and the anchor that puts them there. */
+const alignedX = (box: { x: number; width: number; align: LabelAlign }) => (box.align === 'left' ? box.x : box.align === 'right' ? box.x + box.width : box.x + box.width / 2);
+const alignedAnchor = (box: { align: LabelAlign }) => (box.align === 'left' ? 'start' : box.align === 'right' ? 'end' : 'middle');
 
 /** Each month's name in the box the layout gave it beside its gridline; a name with no box is left out. */
 function monthLabels(ticks: readonly MonthTick[], y: number, dir: Dir, month: (day: number) => string): string[] {
@@ -104,15 +108,15 @@ export function finishForecastSvg(o: FinishForecastInput & { width: number; word
   } else {
     parts.push(`<circle cx="${layout.earliest.x}" cy="${round(axisY)}" r="${MARK.labelGap}" fill="${c.card}" stroke="${c.inkMuted}" stroke-width="1.5"/>`);
   }
-  if (layout.today.label) parts.push(text(labelX(layout.today.label, o.dir), topY(layout.today.label.row), o.words.today, { anchor: labelAnchor(o.dir), fill: c.link }));
-  if (layout.contract?.label && o.words.contract) parts.push(text(labelX(layout.contract.label, o.dir), topY(layout.contract.label.row), o.words.contract, { anchor: labelAnchor(o.dir) }));
+  if (layout.today.label) parts.push(text(alignedX(layout.today.label), topY(layout.today.label.row), o.words.today, { anchor: alignedAnchor(layout.today.label), fill: c.link }));
+  if (layout.contract?.label && o.words.contract) parts.push(text(alignedX(layout.contract.label), topY(layout.contract.label.row), o.words.contract, { anchor: alignedAnchor(layout.contract.label) }));
   const belowY = (row: number) => below + row * rowHeight;
   if (layout.likely?.label && o.words.likely) {
     const l = layout.likely.label;
-    parts.push(text(labelX(l, o.dir), belowY(l.row), o.words.likely, { anchor: labelAnchor(o.dir), fill: missing ? c.red : c.ink, weight: 600 }));
-    if (missing) parts.push(text(labelX(l, o.dir), belowY(l.row) + LINE, o.words.miss, { anchor: labelAnchor(o.dir), fill: c.red }));
+    parts.push(text(alignedX(l), belowY(l.row), o.words.likely, { anchor: alignedAnchor(l), fill: missing ? c.red : c.ink, weight: 600 }));
+    if (missing) parts.push(text(alignedX(l), belowY(l.row) + LINE, o.words.miss, { anchor: alignedAnchor(l), fill: c.red }));
   }
-  if (layout.earliest.label) parts.push(text(labelX(layout.earliest.label, o.dir), belowY(layout.earliest.label.row), o.words.earliest, { anchor: labelAnchor(o.dir) }));
+  if (layout.earliest.label) parts.push(text(alignedX(layout.earliest.label), belowY(layout.earliest.label.row), o.words.earliest, { anchor: alignedAnchor(layout.earliest.label) }));
   parts.push(...monthLabels(layout.ticks, ticksY, o.dir, o.month));
   return doc(o.width, height, parts.join(''), o.title);
 }
@@ -189,7 +193,7 @@ export function budgetForecastSvg(o: {
   for (const l of chart.labels) {
     l.lines.forEach((key, i) => {
       const fill = key === 'over' ? c.red : key === 'spent' || key === 'earned' ? c.ink : c.inkMuted;
-      parts.push(text(labelX(l, o.dir), l.y + i * LINE, words[key], { size: key === 'spent' || key === 'earned' ? FOOTNOTE : CAPTION, fill, anchor: labelAnchor(o.dir) }));
+      parts.push(text(alignedX(l), l.y + i * LINE, words[key], { size: key === 'spent' || key === 'earned' ? FOOTNOTE : CAPTION, fill, anchor: alignedAnchor(l) }));
     });
   }
   return doc(o.width, chart.height, parts.join(''), o.title);

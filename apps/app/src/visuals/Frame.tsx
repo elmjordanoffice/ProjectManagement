@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { PixelRatio, Platform, View, type ViewStyle } from 'react-native';
-import { drawingFor, estimateTextWidth, type Dir, type Drawing } from '@almodeer/charts';
+import { drawingFor, estimateTextWidth, type Dir, type Drawing, type LabelAlign } from '@almodeer/charts';
 import type { TextStyleName } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { domProps } from '../ui';
@@ -29,6 +29,19 @@ export function Place({ style, children }: { style: ViewStyle; children: ReactNo
  */
 export function Anchored({ box, top, width, dir, children }: { box: { x: number; width: number }; top: number; width: number; dir: Dir; children: ReactNode }) {
   return <Place style={dir === 'rtl' ? { end: width - (box.x + box.width), top } : { start: box.x, top }}>{children}</Place>;
+}
+
+/**
+ * A label placed at the box a layout gave it, its words held as the layout says, as a report's file
+ * anchors them: to the box's left or right edge, at their own width, where the label was pushed
+ * against that edge of the visual; centred on their mark otherwise. So a label sits as near its mark
+ * as the width allows, and is never cut short or broken across lines when an estimate of its width
+ * falls short. `width` is the visual's width.
+ */
+export function LabelAt({ box, top, width, children }: { box: { x: number; width: number; align: LabelAlign }; top: number; width: number; children: ReactNode }) {
+  if (box.align === 'left') return <Place style={{ start: box.x, top, alignItems: 'flex-start' }}>{children}</Place>;
+  if (box.align === 'right') return <Place style={{ end: width - (box.x + box.width), top, alignItems: 'flex-end' }}>{children}</Place>;
+  return <Place style={{ start: box.x, top, width: box.width, alignItems: 'center' }}>{children}</Place>;
 }
 
 export interface FrameInfo {

@@ -12,7 +12,7 @@ export type { RingLayout, RingSegment, WorkloadRing } from './ring';
 export { layoutWorkBar, proportionalWidths, WORK_PART_ROLE, WORK_PARTS, workPartVector } from './workBar';
 export type { WorkBarLayout, WorkCounts, WorkLabel, WorkLabelGroup, WorkPart, WorkPartKind } from './workBar';
 export { LABEL_WRAP, layoutMilestoneList, layoutMilestoneTrack, milestoneLabelRoom, milestoneStates, monthGridlines, monthTicks, packLabels, trackX } from './milestones';
-export type { MilestoneInput, MilestoneMark, MilestoneRow, MilestoneState, MilestoneTrackLayout, MonthTick, PlacedLabel } from './milestones';
+export type { LabelAlign, MilestoneInput, MilestoneMark, MilestoneRow, MilestoneState, MilestoneTrackLayout, MonthTick, PlacedLabel } from './milestones';
 export { assignLanes, dayWindow, groupByDay, layoutTimeBlocks } from './timeBlocks';
 export type { DayWindow, PlacedBlock, TimeBlocksLayout, TimeEvent } from './timeBlocks';
 export { chainLevels, layoutChain, longestChain } from './chain';

@@ -12,7 +12,7 @@
  *   2 px muted tick across the bar.
  */
 import { clamp, labelRoom, round } from './geometry';
-import { packLabels } from './milestones';
+import { packLabels, type LabelAlign } from './milestones';
 import { barRadius, MARK, SIZES, type Dir, type Drawing, type Role } from './sizes';
 
 export interface MoneyBar {
@@ -123,10 +123,11 @@ export function layoutBudgetBars({
 /** A label of budget against work done: which words it holds, its box, and its lines top to bottom. */
 export interface BudgetLabel {
   key: 'spent' | 'earned' | 'budget' | 'forecast';
-  /** Physical start and width of its box, and its top. */
+  /** Physical start and width of its box, its top, and how its words sit in it. */
   x: number;
   width: number;
   y: number;
+  align: LabelAlign;
   /** The words in it, top to bottom: its own, then "Over budget by" where that belongs to it. */
   lines: ('spent' | 'earned' | 'budget' | 'forecast' | 'over')[];
 }
@@ -180,9 +181,10 @@ export function layoutBudgetChart({
     const rowGap = line + MARK.labelGap + MARK.labelLine;
     const rows = bars.bars.map((bar, i) => ({ kind: bar.kind, top: i * (thickness + rowGap) }));
     const barsBottom = rows[rows.length - 1]!.top + thickness;
+    const start: LabelAlign = dir === 'rtl' ? 'right' : 'left';
     const beneath = (key: 'spent' | 'earned', top: number): BudgetLabel => {
       const w = room(widths[key]);
-      return { key, x: dir === 'rtl' ? width - w : 0, width: w, y: top + thickness + MARK.labelGap, lines: [key] };
+      return { key, x: dir === 'rtl' ? width - w : 0, width: w, y: top + thickness + MARK.labelGap, align: start, lines: [key] };
     };
     const captions: BudgetLabel['lines'] = ['budget', ...(widths.forecast !== null ? (['forecast'] as const) : []), ...(widths.over !== null ? (['over'] as const) : [])];
     const captionsTop = barsBottom + line + MARK.labelGap + MARK.labelLine;
@@ -190,7 +192,7 @@ export function layoutBudgetChart({
       bars,
       rows,
       budgetLine: { x: budgetX, y1: 0, y2: barsBottom },
-      labels: [beneath('spent', rows[0]!.top), beneath('earned', rows[1]!.top), { key: 'budget', x: 0, width, y: captionsTop, lines: captions }],
+      labels: [beneath('spent', rows[0]!.top), beneath('earned', rows[1]!.top), { key: 'budget', x: 0, width, y: captionsTop, align: start, lines: captions }],
       height: captionsTop + captions.length * line,
     };
   }
@@ -219,7 +221,7 @@ export function layoutBudgetChart({
   const labels: BudgetLabel[] = above.map((a) => {
     const at = placed.get(a.id)!;
     const lines: BudgetLabel['lines'] = [a.id, ...(overOn === a.id ? (['over'] as const) : [])];
-    return { key: a.id, x: at ? at.x : clamp(a.center - a.width / 2, 0, Math.max(0, width - a.width)), width: a.width, y: at ? rowTop(at.row) : 0, lines };
+    return { key: a.id, x: at ? at.x : clamp(a.center - a.width / 2, 0, Math.max(0, width - a.width)), width: a.width, y: at ? rowTop(at.row) : 0, align: at ? at.align : 'center', lines };
   });
   // The work done's amount at the end of its bar, where the rest of the track leaves room; beneath the bar otherwise.
   const earnedEnd = dir === 'rtl' ? earned.x : earned.x + earned.width;
@@ -227,9 +229,11 @@ export function layoutBudgetChart({
   const after = dir === 'rtl' ? earnedEnd - MARK.labelLine - ew : earnedEnd + MARK.labelLine;
   const crossesBudget = after < budgetX + MARK.labelGap && after + ew > budgetX - MARK.labelGap;
   const fits = after >= 0 && after + ew <= width && !crossesBudget;
+  // Its words start at the bar's end: the label's left edge in English, its right edge in Arabic.
+  const fromBar: LabelAlign = dir === 'rtl' ? 'right' : 'left';
   const earnedLabel: BudgetLabel = fits
-    ? { key: 'earned', x: round(after), width: ew, y: rows[1]!.top + thickness / 2 - line / 2, lines: ['earned'] }
-    : { key: 'earned', x: dir === 'rtl' ? width - ew : 0, width: ew, y: barsBottom + MARK.labelGap, lines: ['earned'] };
+    ? { key: 'earned', x: round(after), width: ew, y: rows[1]!.top + thickness / 2 - line / 2, align: fromBar, lines: ['earned'] }
+    : { key: 'earned', x: dir === 'rtl' ? width - ew : 0, width: ew, y: barsBottom + MARK.labelGap, align: fromBar, lines: ['earned'] };
   const budgetLabel = labels.find((l) => l.key === 'budget')!;
   return {
     bars,

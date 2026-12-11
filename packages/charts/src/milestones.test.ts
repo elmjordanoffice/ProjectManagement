@@ -35,13 +35,14 @@ describe('label rows', () => {
       300,
       3,
     );
-    expect(placed.get('a')).toEqual({ x: 20, width: 60, row: 0 });
+    expect(placed.get('a')).toEqual({ x: 20, width: 60, row: 0, align: 'center' });
     expect(placed.get('b')!.row).toBe(1);
     expect(placed.get('c')!.row).toBe(0);
     expect(placed.get('d')!.row).toBe(2);
     expect(placed.get('e')).toBeNull();
-    expect(packLabels([{ id: 'edge', center: 5, width: 60 }], 300, 1).get('edge')!.x).toBe(0);
-    expect(packLabels([{ id: 'edge', center: 298, width: 60 }], 300, 1).get('edge')!.x).toBe(240);
+    // A label pushed against an edge is held to that edge, so its words stay as near their mark as they can.
+    expect(packLabels([{ id: 'edge', center: 5, width: 60 }], 300, 1).get('edge')).toMatchObject({ x: 0, align: 'left' });
+    expect(packLabels([{ id: 'edge', center: 298, width: 60 }], 300, 1).get('edge')).toMatchObject({ x: 240, align: 'right' });
   });
 });
 

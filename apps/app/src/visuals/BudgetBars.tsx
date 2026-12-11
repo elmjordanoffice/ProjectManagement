@@ -16,7 +16,7 @@ import { FORECAST_DASH, layoutBudgetChart, MARK, STROKE, type Dir, type Drawing 
 import { useTheme } from '../theme/ThemeProvider';
 import { Text } from '../ui';
 import { roleColour } from './colour';
-import { Anchored, Frame, LTR, ltrStyle, useLabelWidth } from './Frame';
+import { Frame, LabelAt, LTR, ltrStyle, useLabelWidth } from './Frame';
 import { MarkTargets } from './Marks';
 
 export interface BudgetBarsWords {
@@ -102,7 +102,7 @@ function Drawn({
         <Line x1={chart.budgetLine.x} x2={chart.budgetLine.x} y1={chart.budgetLine.y1} y2={chart.budgetLine.y2} stroke={t.c.inkMuted} strokeWidth={STROKE.reference} />
       </Svg>
       {chart.labels.map((l) => (
-        <Anchored key={`label-${l.key}`} box={l} top={l.y} width={width} dir={dir}>
+        <LabelAt key={`label-${l.key}`} box={l} top={l.y} width={width}>
           {l.lines.map((key) =>
             key === 'spent' || key === 'earned' ? (
               <Text key={key} variant="footnote" weight="500" tabular>
@@ -114,7 +114,7 @@ function Drawn({
               </Text>
             ),
           )}
-        </Anchored>
+        </LabelAt>
       ))}
       <MarkTargets
         marks={chart.rows.flatMap((row, i) => {

@@ -109,6 +109,8 @@ describe('budget against work done, with the forecast to completion', () => {
       const forecast = label(l, 'forecast');
       expect(forecast.lines).toEqual(['forecast', 'over']);
       expect(forecast.x <= l.bars.forecast!.endX && l.bars.forecast!.endX <= forecast.x + forecast.width).toBe(true);
+      // The forecast ends at the visual's far edge, so its words are held to that edge, beside its end.
+      expect(forecast.align).toBe(dir === 'rtl' ? 'left' : 'right');
       // Labels above the bars overlap nothing, and the work done's amount sits on its bar's row, past its end.
       const above = l.labels.filter((x) => x.key !== 'earned');
       for (const a of above) for (const b of above) if (a !== b && a.y === b.y) expect(a.x + a.width <= b.x || b.x + b.width <= a.x).toBe(true);

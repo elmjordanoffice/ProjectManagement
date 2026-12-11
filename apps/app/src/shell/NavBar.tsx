@@ -101,10 +101,10 @@ const CHEVRON_ONLY = 36;
  * over the page's large title, the back button at the leading edge on a pushed screen ("‹ Plan",
  * mirrored in Arabic) and the page's buttons at the trailing edge, tinted with the accent: search on
  * a space's own screen, and the person's account on Today. Once the large title has scrolled under
- * it, the bar turns to glass with the title small in its middle, centred between the buttons on either
- * side and cut short within that room, never over them; where the back button's words and the title
- * would not both fit, the back button keeps its chevron alone, still named for the page it returns
- * to. It is the screen's banner, before the page in reading and focus order, so its back button and
+ * it, the bar turns to glass with the title small in its middle; where the buttons leave it too little
+ * room there, it moves off centre into the room between them, and is cut short within that room,
+ * never drawn over them. Where even that is too little, the back button keeps its chevron alone,
+ * still named for the page it returns to. It is the screen's banner, before the page in reading and focus order, so its back button and
  * main action come first.
  */
 export function NavBar({ collapsed, title, actions }: { collapsed: boolean; title: string | undefined; actions: BarAction[] }) {
@@ -124,12 +124,16 @@ export function NavBar({ collapsed, title, actions }: { collapsed: boolean; titl
   const [bar, setBar] = useState(0);
   const [lead, setLead] = useState(0);
   const [trail, setTrail] = useState(0);
-  const gap = space[2];
-  const side = (leading: number) => Math.max(leading, trail) + gap;
+  const gap = space[3];
   const shown = !!title && collapsed;
-  // The back button keeps its words while the title still has its room beside it; otherwise its chevron alone.
-  const chevronOnly = !!(parent && back) && shown && bar > 0 && bar - 2 * side(lead) < TITLE_ROOM;
-  const inset = side(chevronOnly ? CHEVRON_ONLY : lead) + space[2];
+  // The small title sits in the bar's middle while it has its room there; else it moves off centre into
+  // the room between the buttons; and only where that is still too little does the back button give up
+  // its words for its chevron alone.
+  const centred = Math.max(lead, trail) + gap;
+  const between = (leading: number) => bar - (leading + gap) - (trail + gap);
+  const chevronOnly = !!(parent && back) && shown && bar > 0 && bar - 2 * centred < TITLE_ROOM && between(lead) < TITLE_ROOM;
+  const insets =
+    bar - 2 * centred >= TITLE_ROOM ? { start: centred, end: centred } : { start: (chevronOnly ? CHEVRON_ONLY : lead) + gap, end: trail + gap };
   return (
     <View role="banner" style={{ position: 'absolute', top: 0, start: 0, end: 0, height: NAV_BAR_HEIGHT, zIndex: 5 }} onLayout={(e) => setBar(Math.floor(e.nativeEvent.layout.width))}>
       {/* The glass appears once content scrolls beneath the bar; until then the bar is the page's own top. */}
@@ -178,7 +182,7 @@ export function NavBar({ collapsed, title, actions }: { collapsed: boolean; titl
         </View>
       </View>
       {/* The page's title, small in the middle once its large title has scrolled away. The large title is the heading; this repeats it for the eye only. */}
-      <View aria-hidden pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, start: inset, end: inset, alignItems: 'center', justifyContent: 'center', opacity: collapsed ? 1 : 0 }, web(fade)]}>
+      <View aria-hidden pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, ...insets, alignItems: 'center', justifyContent: 'center', opacity: collapsed ? 1 : 0 }, web(fade)]}>
         <Text variant="headline" numberOfLines={1} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>
           {title ?? ''}
         </Text>

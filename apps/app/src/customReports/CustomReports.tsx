@@ -8,7 +8,7 @@
  * The Reports screen mounts it as its Custom view: `<CustomReports />`. It reads the project from the
  * session and renders nothing for a role custom reports do not serve.
  */
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
@@ -87,15 +87,6 @@ function Builder({ catalogue }: { catalogue: Catalogue }) {
   const failed = answer.data?.state === 'failed';
   const words = request.trim();
   const choose = () => setForm(true);
-  // Once an answer arrives, the result, or why the report cannot be made, is brought into view: it is what was asked for.
-  const answerRef = useRef<ComponentRef<typeof View> | null>(null);
-  const shown = !working && ((answered && !answered.draft) || (draft && run.data)) ? `${askId ?? ''}|${JSON.stringify(draft)}` : null;
-  useEffect(() => {
-    if (!shown) return;
-    const el = answerRef.current as unknown as { style?: { scrollMarginTop?: string }; scrollIntoView?: (o: object) => void } | null;
-    if (el?.style) el.style.scrollMarginTop = '64px';
-    el?.scrollIntoView?.({ block: 'start', behavior: t.prefs.reduceMotion ? 'auto' : 'smooth' });
-  }, [shown, t.prefs.reduceMotion]);
 
   return (
     <View style={{ gap: space[4] }}>
@@ -131,7 +122,6 @@ function Builder({ catalogue }: { catalogue: Catalogue }) {
         </View>
       ) : null}
       {failed && !working ? <Notice tone="warning" action={<Button label={c.ask.choose} size="small" onPress={choose} />}>{c.ask.failed}</Notice> : null}
-      <View ref={answerRef} />
       {answered && !working ? (
         <View style={{ gap: space[2] }}>
           {answered.handWritten ? <HandWrittenNote /> : null}

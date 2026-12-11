@@ -18,7 +18,7 @@ import { forecastChartWords, formatDate } from '@almodeer/i18n';
 import { isoOfDay, layoutFinishForecast, MARK, SIZES, STROKE, type Dir, type Drawing, type PlacedLabel } from '@almodeer/charts';
 import { useTheme } from '../theme/ThemeProvider';
 import { Text } from '../ui';
-import { Anchored, Frame, LTR, ltrStyle, useLabelWidth } from './Frame';
+import { Anchored, Frame, LabelAt, LTR, ltrStyle, useLabelWidth } from './Frame';
 import { MarkTargets } from './Marks';
 
 export interface ForecastMarks {
@@ -98,21 +98,21 @@ function Drawn({ marks, width, drawing, dir, onLikely, onContract }: { marks: Fo
         )}
       </Svg>
       {layout.today.label ? (
-        <Anchored box={layout.today.label} top={topY(layout.today.label.row)} width={width} dir={dir}>
+        <LabelAt box={layout.today.label} top={topY(layout.today.label.row)} width={width}>
           <Text variant="caption" tone="link">
             {words.today}
           </Text>
-        </Anchored>
+        </LabelAt>
       ) : null}
       {layout.contract?.label && words.contract ? (
-        <Anchored box={layout.contract.label} top={topY(layout.contract.label.row)} width={width} dir={dir}>
+        <LabelAt box={layout.contract.label} top={topY(layout.contract.label.row)} width={width}>
           <Text variant="caption" tone="muted" tabular>
             {words.contract}
           </Text>
-        </Anchored>
+        </LabelAt>
       ) : null}
       {layout.likely?.label && words.likely ? (
-        <Anchored box={layout.likely.label} top={belowY(layout.likely.label.row)} width={width} dir={dir}>
+        <LabelAt box={layout.likely.label} top={belowY(layout.likely.label.row)} width={width}>
           <Text variant="caption" weight="600" tone={missing ? 'danger' : 'primary'} tabular>
             {words.likely}
           </Text>
@@ -121,14 +121,14 @@ function Drawn({ marks, width, drawing, dir, onLikely, onContract }: { marks: Fo
               {words.miss}
             </Text>
           ) : null}
-        </Anchored>
+        </LabelAt>
       ) : null}
       {layout.earliest.label ? (
-        <Anchored box={layout.earliest.label} top={belowY(layout.earliest.label.row)} width={width} dir={dir}>
+        <LabelAt box={layout.earliest.label} top={belowY(layout.earliest.label.row)} width={width}>
           <Text variant="caption" tone="muted" tabular>
             {words.earliest}
           </Text>
-        </Anchored>
+        </LabelAt>
       ) : null}
       {months.map((m) => (
         <Anchored key={m.day} box={m} top={ticksY} width={width} dir={dir}>
