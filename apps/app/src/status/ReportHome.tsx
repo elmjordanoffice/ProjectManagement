@@ -5,21 +5,23 @@
  * lifecycle track lives.
  *
  * - The managers read what the sponsor sees and what waits in the reports, over the seven health
- *   rings; the finish forecast and budget against work done follow. The reports themselves, late
- *   ones first, join the three things with Report → Reports.
- * - A team member reads the project's status over the finish forecast, then the readiness items
- *   still missing for the current stage.
- * - An observer reads the status with the likely finish in its sentence, then the same readiness
- *   items; the reports shared with observers join with Report → Reports.
+ *   rings; then the reports, late ones first and those waiting for approval, with the reports
+ *   timeline; the finish forecast; and budget against work done.
+ * - A team member reads the project's status over the finish forecast, then the reports shared with
+ *   the team, newest first, and the readiness items still missing for the current stage.
+ * - An observer reads the status with the likely finish in its sentence, over the reports timeline
+ *   of the reports shared with observers, then those reports, newest first, and the same readiness
+ *   items.
+ * - The sponsor, once a report has been sent to them, reads the status over the timeline of the
+ *   reports sent to them, then those reports, newest first, and the readiness items.
  * - A client's or vendor's representative never reads the live status: they read how many reports
- *   have been sent to their party; the reports themselves join with Report → Reports.
- * The sponsor and the organisation's leaders without a project role have no home here: their
- * Report opens on Stages.
+ *   have been sent to their party, over the timeline of those reports, then the reports, newest first.
+ * The organisation's leaders without a project role have no home here: their Report opens on Stages.
  */
 import { View } from 'react-native';
 import { Redirect, useRouter, type Href } from 'expo-router';
 import { STAGES, type ReadinessItem, type Stage } from '@almodeer/domain';
-import { formatNumber, interpolate, partyReportsSentence, reportEyebrow, reportsLine, reportStatusSentence, ringsShowMore, sponsorStatusSentence } from '@almodeer/i18n';
+import { formatNumber, interpolate, partyReportsSentence, pluralise, reportEyebrow, reportsLine, reportStatusSentence, ringsShowMore, sponsorStatusSentence } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useReadiness } from '../plans/data';
 import { useProject } from '../screens/hooks';
@@ -30,6 +32,9 @@ import { Card, ErrorState, Group, GroupRow, ICON_INSET, PageSkeleton, PressLink,
 import { BudgetCard, ForecastCard } from './Cards';
 import { useHealth, useManages, useReportHomeFacts, useSponsorHome, useStatus } from './data';
 import { RingsCard } from './Health';
+import { useReportsList } from '../reports/data';
+import { timelineMarks } from '../reports/figures';
+import { ReportList, ReportsTimeline } from '../reports/ReportsScreen';
 
 /** A stage's readiness: how many of its items are ready, of those that apply. */
 function readyOf(items: readonly ReadinessItem[]): { ready: number; total: number } {
@@ -66,6 +71,45 @@ function Missing({ stage }: { stage: Stage }) {
             ))}
           </View>
         )}
+      </View>
+    </Card>
+  );
+}
+
+/**
+ * The reports on Report's home (section 4.2): the managers' late ones first, then those waiting for
+ * approval, under the timeline of every report and schedule; everyone else's, the reports sent or
+ * shared to them, newest first, under their timeline where `timeline` asks for it. Nothing for a
+ * reader who has none yet.
+ */
+function ReportsThing({ manages, timeline }: { manages: boolean; timeline: boolean }) {
+  const t = useTheme();
+  const w = t.m.reports;
+  const drafts = useReportsList('drafts', manages);
+  const sent = useReportsList('sent');
+  if (sent.isPending || (manages && drafts.isPending)) return <Skeleton height={140} />;
+  if (!sent.data || (manages && !drafts.data)) return null;
+  const waiting = manages ? drafts.data!.reports : [];
+  const marks = timelineMarks([...waiting, ...sent.data.reports], manages ? drafts.data!.rules : []);
+  if (!manages && sent.data.reports.length === 0) return null;
+  const counts = (manages ? drafts.data! : sent.data).counts;
+  const n = (x: number) => formatNumber(t.locale, x);
+  const late = marks.filter((m) => m.late).length;
+  const title = manages ? (late > 0 ? pluralise(t.locale, w.page.timelineTitle, late) : w.page.timelineNoneLate) : pluralise(t.locale, w.page.sentenceReader, sent.data.reports.length);
+  const summary = interpolate(w.page.timelineSummary, { sent: n(counts.sent), waiting: n(counts.waiting), scheduled: n(counts.scheduled) });
+  // At most three, so the card stays one of the three things; Report → Reports holds them all.
+  const rows = (manages ? [...waiting].sort((a, b) => Number(b.late) - Number(a.late)) : sent.data.reports).slice(0, 3);
+  return (
+    <Card>
+      <View style={{ gap: space[3] }} testID="report-reports">
+        {timeline && marks.length > 0 ? (
+          <ReportsTimeline marks={marks} today={sent.data.today} title={title} summary={summary} />
+        ) : (
+          <Text variant="headline" level={2}>
+            {title}
+          </Text>
+        )}
+        {rows.length > 0 ? <ReportList rows={rows} label={w.page.title} /> : null}
       </View>
     </Card>
   );
@@ -154,6 +198,8 @@ export function ReportHome() {
         ) : projectRole === 'team' && s?.forecast ? (
           <ForecastCard forecast={s.forecast} reader="other" testID="report-forecast" />
         ) : null}
+        {/* The managers' first thing; a team member's after their forecast; everyone else's visual, the timeline of the reports sent to them. */}
+        <ReportsThing manages={manages} timeline={projectRole !== 'team'} />
         {manages && s?.forecast ? <ForecastCard forecast={s.forecast} reader="manager" testID="report-forecast" onContract={() => router.push('/plan/schedule' as Href)} /> : null}
         {manages && health.data?.budget ? <BudgetCard budget={health.data.budget} reader="manager" testID="report-budget" onSpent={() => router.push('/plan/budget' as Href)} /> : null}
         {!manages && !guest ? <Missing stage={stage} /> : null}

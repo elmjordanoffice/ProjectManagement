@@ -24,10 +24,10 @@ import { CustomReports } from '../customReports/CustomReports';
 import { useReadsCustomReports } from '../customReports/data';
 import { reportsErrorText, useRefreshReports, useReportsList, type ReportListRow, type ReportRule, type ReportsView } from './data';
 import { timelineMarks } from './figures';
+import { NewReportSheet } from './NewReportSheet';
 
 /** The views of Report → Reports: the report lists, and the custom reports. */
 type Shown = ReportsView | 'custom';
-import { NewReportSheet } from './NewReportSheet';
 
 const day = (locale: 'en' | 'ar', iso: string) => formatDate(locale, `${iso}T00:00:00Z`, 'long');
 
@@ -67,7 +67,7 @@ function ReportRow({ r }: { r: ReportListRow }) {
   );
 }
 
-function ReportList({ rows, label }: { rows: readonly ReportListRow[]; label: string }) {
+export function ReportList({ rows, label }: { rows: readonly ReportListRow[]; label: string }) {
   const t = useTheme();
   if (t.layout === 'phone') {
     return (
@@ -123,6 +123,33 @@ function RuleCard({ rule }: { rule: ReportRule }) {
   );
 }
 
+/**
+ * The reports timeline (docs/design-system.md section 14.4): sent reports as ink dots, those prepared
+ * and waiting as rings, scheduled ones as muted rings, a report due and unsent red with "Late". A
+ * report's dot opens it.
+ */
+export function ReportsTimeline({ marks, today, title, summary }: { marks: ReturnType<typeof timelineMarks>; today: string; title: string; summary: string }) {
+  const t = useTheme();
+  const router = useRouter();
+  const w = t.m.reports;
+  return (
+    <View style={{ gap: space[3] }}>
+      <Text variant="headline" level={2}>
+        {title}
+      </Text>
+      <DateLine
+        marks={marks.map((m) => ({ id: m.id, on: m.on, filled: m.filled, late: m.late, label: `${m.label} · ${day(t.locale, m.on)}${m.late ? ` · ${w.page.late}` : ''}` }))}
+        today={today}
+        title={title}
+        summary={summary}
+        onOpen={(id) => {
+          if (!id.includes(':')) router.push(`/report/reports/${id}`);
+        }}
+      />
+    </View>
+  );
+}
+
 export function ReportsScreen() {
   const t = useTheme();
   const w = t.m.reports;
@@ -159,20 +186,7 @@ export function ReportsScreen() {
         </Text>
         {marks.length > 0 ? (
           <Card padding={t.layout === 'phone' ? space[5] : space[6]}>
-            <View style={{ gap: space[3] }}>
-              <Text variant="headline" level={2}>
-                {title}
-              </Text>
-              <DateLine
-                marks={marks.map((m) => ({ id: m.id, on: m.on, filled: m.filled, late: m.late, label: `${m.label} · ${day(t.locale, m.on)}${m.late ? ` · ${w.page.late}` : ''}` }))}
-                today={list.data.today}
-                title={title}
-                summary={summary}
-                onOpen={(id) => {
-                  if (!id.includes(':')) router.push(`/report/reports/${id}`);
-                }}
-              />
-            </View>
+            <ReportsTimeline marks={marks} today={list.data.today} title={title} summary={summary} />
           </Card>
         ) : null}
         {offered.length > 1 ? <Segmented label={w.page.viewsLabel} value={view} segments={views} onChange={(v) => router.setParams({ view: v === offered[0] ? undefined : v })} views /> : null}
