@@ -93,7 +93,7 @@ afterAll(async () => {
   await pools?.auth.end();
 });
 
-const read = (who: Who, projectId = P) => api(who).status.read.query({ projectId });
+const read = (who: Who, projectId: string = P) => api(who).status.read.query({ projectId });
 const keys = (rs: readonly { key: string }[]) => rs.map((r) => r.key);
 /** The time of day in Riyadh, as screens show it. */
 const riyadhTime = (at: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Riyadh', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(at));
