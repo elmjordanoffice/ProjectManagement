@@ -1,7 +1,8 @@
 /**
  * The words of exported reports and of organisation templates (docs/reports-and-sponsor.md sections
- * 12.4, 12.6 and 12.7): the details under a report's title, the note beside a figure edited by hand,
- * the end notes, a slide continued, and why an uploaded template or logo is refused. English first;
+ * 12.4, 12.6 and 12.7): the details under a report's title, the note beside a figure edited by hand
+ * ("Edited by hand by …"), the end notes, a slide continued, and why an uploaded template or logo is
+ * refused. English first;
  * the Arabic has exactly the same shape.
  */
 export const reportFilesEn = {
@@ -10,14 +11,11 @@ export const reportFilesEn = {
   approvedBy: 'Approved by {name} on {date}',
   period: 'Period: {period}',
   /** Beside a figure a manager changed, in exports to our own side (section 12.4). */
-  editedByHand: 'Edited by hand',
   editedNote: 'Edited by hand by {name}. Almodeer computed {value}.',
   /** The heading of the end notes that give each figure's source. */
   sources: 'Sources',
   /** The title of a slide that carries on a list or table too long for the one before it. */
   continued: '{title} (continued)',
-  /** The visual's place in a slide or page with no title of its own. */
-  untitled: 'Report',
   templates: {
     pdf: 'PDF templates cannot be filled reliably. Upload the Word or PowerPoint file the PDF was made from. PDFs are then printed in Almodeer’s own layout, with your logo, your template’s colours and its header and footer.',
     macros: 'This file holds macros, which Almodeer does not accept. Save it without macros and upload it again.',
@@ -36,8 +34,6 @@ export const reportFilesEn = {
       master: 'the slide master',
       notes: 'the footnotes',
     },
-    /** On the export sheet once a template is chosen (section 12.7). */
-    pdfLayout: 'The PDF uses Almodeer’s layout with your logo, colours, header and footer. The Word file uses your template.',
   },
   logo: {
     notImage: 'The logo must be a PNG or JPEG image.',
@@ -51,11 +47,9 @@ export const reportFilesAr: typeof reportFilesEn = {
   preparedBy: 'أعدّه {name}',
   approvedBy: 'اعتمده {name} في {date}',
   period: 'المدة: {period}',
-  editedByHand: 'عُدِّل يدويًا',
   editedNote: 'عدّله {name} يدويًا. والقيمة التي حسبها التطبيق {value}.',
   sources: 'المصادر',
   continued: '{title} (تتمة)',
-  untitled: 'تقرير',
   templates: {
     pdf: 'لا يمكن تعبئة قوالب PDF بصورة موثوقة. ارفع ملف Word أو PowerPoint الذي صُنع منه. وتُطبع ملفات PDF عندئذٍ بالتنسيق المعتمد في التطبيق، مع شعار مؤسستك وألوان قالبك وترويسته وتذييله.',
     macros: 'يتضمن هذا الملف وحدات ماكرو، ولا يقبلها التطبيق. احفظه دونها ثم ارفعه مجددًا.',
@@ -74,7 +68,6 @@ export const reportFilesAr: typeof reportFilesEn = {
       master: 'الشريحة الرئيسية',
       notes: 'الحواشي',
     },
-    pdfLayout: 'يُطبع ملف PDF بتنسيق التطبيق مع شعار مؤسستك وألوان قالبك وترويسته وتذييله، ويُستخدم قالبك في ملف Word.',
   },
   logo: {
     notImage: 'يجب أن يكون الشعار صورة بصيغة PNG أو JPEG.',

@@ -8,7 +8,9 @@
  * managers and appear in no report (E30).
  */
 import { budgetForecastSvg, finishForecastSvg, milestoneTrackSvg, riskMapSvg, isoOfDay, type BudgetForecastWords, type FinishForecastWords, type RiskInput, type SvgVisual, type TrackMilestoneInput } from '@almodeer/charts';
+import { columnWidth } from '@almodeer/documents';
 import { formatDate, type Locale } from '@almodeer/i18n';
+import { PAIR_COLUMN_WIDTH } from './render';
 
 interface ChartBase {
   /** The visual's title, which states its answer (docs/design-system.md section 14.5). */
@@ -46,7 +48,7 @@ export const CHART_FIELD: Record<ReportChartKind, `chart.${string}`> = {
  * an A4 page upright gets the tablet drawing, a language's column on A4 across or on a slide the
  * phone drawing, a full slide the desktop drawing.
  */
-export const CHART_WIDTH = { page: 640, pageColumn: 470, slide: 1184, slideColumn: 576 } as const;
+export const CHART_WIDTH = { page: 640, pageColumn: PAIR_COLUMN_WIDTH, slide: columnWidth(1), slideColumn: columnWidth(2) } as const;
 
 /** Draws a report's visual at a width, in the version's language. */
 export function drawReportChart(chart: ReportChart, width: number, language: Locale): SvgVisual {

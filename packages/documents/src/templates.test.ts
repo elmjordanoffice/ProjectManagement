@@ -140,6 +140,9 @@ describe('filling a Word template', () => {
   it('removes a paragraph whose block the audience leaves out, keeping an empty one where a cell needs it', () => {
     expect(layout.paragraphs.some((p) => p.text.includes('budget'))).toBe(false);
     expect(doc).toMatch(/<w:tc><w:p><\/w:p><\/w:tc>/);
+    // Two left out of one cell still leave the one paragraph a cell must hold.
+    const two = fillTemplate(word(`<w:tbl><w:tr><w:tc>${para(run('{{budget.spent}}'))}${para(run('{{budget.total}}'))}</w:tc></w:tr></w:tbl>`), { 'report.title': text('x'), 'budget.spent': { kind: 'omit' }, 'budget.total': { kind: 'omit' } }, { continued });
+    expect(strFromU8(unzipSync(two)['word/document.xml']!)).toMatch(/<w:tc><w:p><\/w:p><\/w:tc>/);
   });
 
   it('embeds a chart as its SVG with the PNG fallback and alternative text, and the logo as a picture', () => {

@@ -71,7 +71,7 @@ export interface PptxDeck {
 // ---------------------------------------------------------------------------------------------
 // Geometry, in pixels at 96 to the inch; one pixel is 9525 EMU.
 
-export const SLIDE = { width: 1280, height: 720 } as const;
+const SLIDE = { width: 1280, height: 720 } as const;
 const EMU = 9525;
 const MARGIN = 48;
 const TITLE = { top: 32, height: 72 };
@@ -199,7 +199,7 @@ interface Ctx {
 }
 
 /** A run's properties: language, size, weight, colour, fonts and, right to left, its direction. */
-export function runProps(r: PptxRun, p: PptxParagraph, ctx: Ctx, size: number): string {
+function runProps(r: PptxRun, p: PptxParagraph, ctx: Ctx, size: number): string {
   const bold = r.bold ?? p.bold ?? false;
   const lang = r.rtl ? ctx.languages.rtl : ctx.languages.ltr;
   const alt = r.rtl ? ctx.languages.ltr : ctx.languages.rtl;
@@ -207,7 +207,7 @@ export function runProps(r: PptxRun, p: PptxParagraph, ctx: Ctx, size: number): 
 }
 
 /** A paragraph: aligned to its reading start, a bullet when it is a list item, then its runs. */
-export function paragraphXml(p: PptxParagraph, ctx: Ctx, size: number, spaceAfter = 6): string {
+function paragraphXml(p: PptxParagraph, ctx: Ctx, size: number, spaceAfter = 6): string {
   const bullet = p.bullet ? `<a:buFont typeface="Arial"/><a:buChar char="•"/>` : '<a:buNone/>';
   const indent = p.bullet ? ' marL="228600" indent="-228600"' : ' marL="0" indent="0"';
   const runs = p.runs
@@ -220,7 +220,7 @@ export function paragraphXml(p: PptxParagraph, ctx: Ctx, size: number, spaceAfte
 
 const xfrm = (x: number, y: number, w: number, h: number, tag = 'a:xfrm') => `<${tag}><a:off x="${emu(x)}" y="${emu(y)}"/><a:ext cx="${emu(w)}" cy="${emu(h)}"/></${tag}>`;
 
-export function textBoxXml(id: number, name: string, paragraphs: string, box: { x: number; y: number; width: number; height: number }, placeholder: string | null = null): string {
+function textBoxXml(id: number, name: string, paragraphs: string, box: { x: number; y: number; width: number; height: number }, placeholder: string | null = null): string {
   return (
     `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${escapeXml(name)}"/><p:cNvSpPr${placeholder ? '><a:spLocks noGrp="1"/></p:cNvSpPr>' : ' txBox="1"/>'}<p:nvPr>${placeholder ? `<p:ph type="${placeholder}"/>` : ''}</p:nvPr></p:nvSpPr>` +
     `<p:spPr>${xfrm(box.x, box.y, box.width, box.height)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>` +
@@ -261,7 +261,7 @@ export function pictureXml(id: number, name: string, alt: string, rels: { png: s
   );
 }
 
-export const SP_TREE_START = '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>';
+const SP_TREE_START = '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>';
 
 interface Media {
   name: string;

@@ -530,6 +530,8 @@ function fillWordPart(xml: string, values: Record<string, FillValue>, ctx: WordC
   const edits: XmlEdit[] = [];
   const replaced: { start: number; end: number }[] = [];
   const inside = (el: XmlElement) => replaced.some((r) => el.start >= r.start && el.end <= r.end);
+  // How many paragraphs each container still holds as fields are left out: a cell, header or body keeps at least one.
+  const remaining = new Map<XmlElement, number>();
   for (const p of descendants(root, 'w:p')) {
     if (inside(p)) continue;
     const pieces = piecesOf(p, 'w:t');
@@ -550,8 +552,12 @@ function fillWordPart(xml: string, values: Record<string, FillValue>, ctx: WordC
     };
     // A paragraph must remain where its container needs one, and one holding a section break keeps it.
     const container = p.parent!;
-    const lastOne = childElements(container, 'w:p').length === 1 || !!firstChild(pPrEl, 'w:sectPr');
-    const remove = () => replace(lastOne ? emptyParagraph(xml, p) : '');
+    const remove = () => {
+      const left = (remaining.get(container) ?? childElements(container, 'w:p').length) - 1;
+      const keep = left === 0 || !!firstChild(pPrEl, 'w:sectPr');
+      if (!keep) remaining.set(container, left);
+      replace(keep ? emptyParagraph(xml, p) : '');
+    };
     if (matches.some((m) => values[m.name]!.kind === 'omit')) {
       remove();
       continue;
@@ -622,7 +628,9 @@ function fillWord(files: Files, main: string, values: Record<string, FillValue>)
       nextRel: 1,
       media: () => {
         used.png = true;
-        return ++media;
+        do media++;
+        while (files[`word/media/almodeer${media}.png`]);
+        return media;
       },
       docPr: () => ++docPr,
       textWidth,
@@ -893,7 +901,9 @@ function fillSlides(files: Files, main: string, format: TemplateFormat, values: 
       nextRel: 1,
       media: () => {
         used.png = true;
-        return ++media;
+        do media++;
+        while (files[`ppt/media/almodeer${media}.png`]);
+        return media;
       },
       nextId: () => ++id,
       slideSize,
@@ -927,7 +937,9 @@ function fillSlides(files: Files, main: string, format: TemplateFormat, values: 
     let pending = filled.more;
     const added: string[] = [];
     while (pending.size > 0) {
-      const part = `ppt/slides/slide${++slideCount}.xml`;
+      do slideCount++;
+      while (files[`ppt/slides/slide${slideCount}.xml`]);
+      const part = `ppt/slides/slide${slideCount}.xml`;
       const copyCtx = ctxFor(part, source);
       // A copy keeps the slide's layout but not its notes, which belong to the slide itself.
       const ownRels = files[relsPath(s.part)] ? strFromU8(files[relsPath(s.part)]!) : '';
