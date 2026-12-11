@@ -185,6 +185,8 @@ describe('reasons from a dated record count at once, from the day after the date
     const r = projectStatus({ day: '2027-03-12', evidence, previous: null });
     expect(r.reasons).toEqual([expect.objectContaining({ key: 'duty_missed', since: '2027-03-12', items: [{ id: 'rule-1:2027-03-11', label: 'Written progress report', due: '2027-03-11', clause: '6.2' }] })]);
     expect(r.stored.reasons).toEqual([{ key: 'duty_missed', counting: true, count: 1, since: '2027-03-12', ids: ['rule-1:2027-03-11'] }]);
+    // Marked done, it leaves the evidence and the reason clears at once.
+    expect(projectStatus({ day: '2027-03-13', evidence: jabalSahr(), previous: r.stored })).toMatchObject({ status: 'on_track', reasons: [] });
   });
 
   it('a payment the client owes, until it is marked paid', () => {
@@ -198,6 +200,9 @@ describe('reasons from a dated record count at once, from the day after the date
     const r = projectStatus({ day: '2027-03-10', evidence, previous: null });
     expect(r.status).toBe('off_track');
     expect(r.reasons[0]).toMatchObject({ key: 'spent_over_budget', since: '2027-03-03', spentMinor: 11000000n, plannedMinor: 10000000n, currency: 'SAR', digits: 2 });
+    // A larger budget brings the costs back within it: the reason clears at once.
+    const larger = { ...evidence, budget: { ...evidence.budget, plannedMinor: '12000000', earnedMinor: '2400000' } };
+    expect(keys(projectStatus({ day: '2027-03-11', evidence: larger, previous: r.stored }))).not.toContain('spent_over_budget');
   });
 });
 
@@ -238,6 +243,31 @@ describe('the cost forecast holds 10 working days in a row (section 1, item 15)'
     const days = readDaily((day) => costHold(day >= '2027-03-29' && day <= '2027-03-31' ? '2000000' : '3000000'), '2027-03-10', '2027-04-12');
     for (const { day, result } of days.filter((d) => d.day >= '2027-03-24')) expect([day, result.status]).toEqual([day, 'at_risk']);
     expect(days.at(-1)!.result.reasons[0]).toMatchObject({ since: '2027-03-24', back: null });
+  });
+});
+
+describe('the likely finish holds 10 working days in a row', () => {
+  // Jabal Sahr with Booking live due on 31 March 2027: with no baseline the earliest date, mid April, stands in for the likely finish.
+  const due = (finishesOn: string): StatusEvidence => {
+    const evidence = jabalSahr();
+    const tasks = evidence.schedule.tasks.map((t) => (t.id === 'live' ? { ...t, deadline: finishesOn } : t));
+    return { ...evidence, schedule: { ...evidence.schedule, finishesOn, tasks } };
+  };
+
+  it('builds up from the first read, counts from the eleventh working day, and clears after 5 working days back within the date', () => {
+    // On 28 March the client agrees to move the date to 31 May 2027: the likely finish is back before it.
+    const days = readDaily((day) => due(day < '2027-03-28' ? '2027-03-31' : '2027-05-31'), '2027-03-01', '2027-04-08');
+    const at = (day: string) => days.find((d) => d.day === day)!.result;
+    expect(at('2027-03-01').building).toEqual([expect.objectContaining({ key: 'likely_after_contract', since: '2027-03-01', countsFrom: '2027-03-15', contract: '2027-03-31' })]);
+    expect(at('2027-03-14').status).toBe('on_track');
+    // Clinic list loaded is missed from 15 March too; the likely finish makes it Off track.
+    expect(at('2027-03-15')).toMatchObject({ status: 'off_track', since: '2027-03-15' });
+    expect(at('2027-03-15').reasons[0]).toMatchObject({ key: 'likely_after_contract', counting: true, firstOn: '2027-03-01' });
+    // Still counting through Thursday 1 April, gone from Sunday 4 April.
+    expect(at('2027-03-28').reasons[0]).toMatchObject({ key: 'likely_after_contract', back: { since: '2027-03-28', clearsOn: '2027-04-04' } });
+    expect(at('2027-04-01').status).toBe('off_track');
+    expect(at('2027-04-04')).toMatchObject({ status: 'at_risk', since: '2027-04-04' });
+    expect(keys(at('2027-04-04'))).toEqual(['contract_date_missed']);
   });
 });
 
