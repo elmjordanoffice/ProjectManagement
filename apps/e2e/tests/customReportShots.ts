@@ -15,7 +15,8 @@ export interface CustomReportShot {
   ready: (page: Page, ar: boolean) => Promise<void>;
 }
 
-const CUSTOM = '/report/reports/custom';
+/** Report → Reports' Custom view. */
+const CUSTOM = '/report/reports?view=custom';
 const SAVED = 'Open risks by attention';
 
 /** The confirmed risks the saved report counts; each step is skipped once done. */
@@ -38,7 +39,8 @@ async function savedReport(request: APIRequestContext): Promise<string> {
 
 /** The view has drawn what it asks and what is saved, past its loading state. */
 async function ready(page: Page, ar: boolean) {
-  await expect(page.getByRole('heading', { level: 1, name: ar ? 'التقارير المخصّصة' : 'Custom reports' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: ar ? 'تقارير المشروع' : 'Reports' })).toBeVisible();
+  await expect(page.getByRole('radio', { name: ar ? 'المخصّصة' : 'Custom' })).toBeChecked();
   await expect(page.getByRole('textbox', { name: ar ? 'طلب تقرير بالكلمات' : 'Ask in words' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: ar ? 'التقارير المحفوظة' : 'Saved reports' })).toBeVisible();
 }

@@ -12,7 +12,8 @@ import { DEMO, USERS, confirmFacts, confirmRegisters, ensureReading, expectAcces
  */
 test.describe.configure({ mode: 'serial' });
 
-const CUSTOM = '/report/reports/custom';
+/** Report → Reports' Custom view, where custom reports are asked and saved (section 12.11). */
+const CUSTOM = '/report/reports?view=custom';
 const HOSTING = 'The production environment is late because hosting is not approved.';
 const ANNEX = 'Scope disputes because Annex A is missing.';
 
@@ -26,6 +27,12 @@ async function ask(page: Page, words: string, ar = false) {
 
 const answer = (page: Page) => page.getByTestId('custom-answer');
 
+/** Reports is open on its Custom view. */
+async function customView(page: Page, ar = false) {
+  await expect(heading(page, ar ? 'تقارير المشروع' : 'Reports')).toBeVisible();
+  await expect(page.getByRole('radio', { name: ar ? 'المخصّصة' : 'Custom' })).toBeChecked();
+}
+
 test.beforeAll(async ({ browser }) => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
@@ -38,8 +45,10 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test('C7: Layla asks in words, reads the late vendor task as a table and bars, and saves "Open risks by attention"', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, CUSTOM);
-  await expect(heading(page, 'Custom reports')).toBeVisible();
+  // The custom reports' own address, kept for links made before they joined Reports, opens the Custom view.
+  await signInAs(page, USERS.layla.email, '/report/reports/custom');
+  await expect(page).toHaveURL(/\/report\/reports\?view=custom$/);
+  await customView(page);
 
   await ask(page, 'show delays by vendor this quarter');
   await expect(answer(page)).toHaveText('Nothing to show for this period.');
@@ -124,7 +133,7 @@ async function lookAt(browser: Browser, locale: 'en' | 'ar', appearance: 'light'
   await presetLook(page, locale, appearance);
   const ar = locale === 'ar';
   await signInAs(page, USERS.layla.email, CUSTOM);
-  await expect(heading(page, ar ? 'التقارير المخصّصة' : 'Custom reports')).toBeVisible();
+  await customView(page, ar);
   await expectAccessible(page);
   await ask(page, 'show delays by vendor this year', ar);
   await expect(answer(page)).toBeVisible();

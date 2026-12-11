@@ -8,7 +8,7 @@ import { USERS, prepareSentRequest, signInAs } from './helpers';
  * Payment request 1 (journey J2), so asking it never sets the contract's dates before journey J1
  * does. Deputy's answer is the HAND-WRITTEN fixture in fixtures/demo-reports.ts, never a model.
  */
-const CUSTOM = '/report/reports/custom';
+const CUSTOM = '/report/reports?view=custom';
 
 /** Asks in words, as the project manager does, and waits for Deputy to have read the question. */
 async function ask(page: Page, words: string) {
