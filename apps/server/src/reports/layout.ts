@@ -61,7 +61,8 @@ export interface LaidFigure {
   edited: { by: string | null } | null;
   /** Whether a manager may change it by hand: never the status, its "since" day or the forecast's dates. */
   editable: boolean;
-  source: FigureSource;
+  /** Where it came from; none in a copy read outside our organisation (`outsideCopy`). */
+  source: FigureSource | null;
 }
 
 export interface LaidLine {
@@ -568,6 +569,23 @@ export function layoutReport(content: ReportContent, ctx: LayoutContext): LaidRe
   });
   const kindFor = interpolate(w.report.kindFor, { kind: reportKindName(locale, content.reportKind), audience: party && content.audience === 'client' ? own(locale, party) : audienceName(locale, content.audience) });
   return { language: locale, title: ctx.title, period: periodText(locale, content.period), meta: [kindFor, ...(ctx.meta ?? [])], blocks };
+}
+
+/**
+ * A report as it reads outside our organisation (section 12.4): a client's files and live link page
+ * carry no note beside a figure edited by hand, no editor's name and no source, because the client
+ * cannot open our sources, so the copy a client's or vendor's representative reads in the app carries
+ * none either. Each figure shows the value as sent, and no line or figure opens a record.
+ */
+export function outsideCopy(laid: LaidReport): LaidReport {
+  return {
+    ...laid,
+    blocks: laid.blocks.map((b) => ({
+      ...b,
+      lines: b.lines.map((l) => ({ ...l, source: null })),
+      figures: b.figures.map((f) => ({ ...f, computed: f.raw, computedText: f.value, edited: null, editable: false, source: null })),
+    })),
+  };
 }
 
 /** What Deputy reads: each block's lines, numbered E1…, leaving out what is flagged and not included on purpose. */

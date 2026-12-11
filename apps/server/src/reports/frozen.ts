@@ -101,7 +101,10 @@ function lineParts(block: ContentBlock, laid: readonly LaidBlock[], layouts: rea
 
 /** Where a figure came from, in words: an end note in our own side's files. */
 function sourceWords(layouts: readonly LaidReport[], figure: (i: number) => LaidFigure): ReportWords | null {
-  return wordsOf(layouts, (laid, i) => messages(laid.language).reports.sources[figure(i).source.measure]);
+  return wordsOf(layouts, (laid, i) => {
+    const source = figure(i).source;
+    return source ? messages(laid.language).reports.sources[source.measure] : null;
+  });
 }
 
 /** A report's title in a language: the document's own in its language, and composed in the other for a report in both. */

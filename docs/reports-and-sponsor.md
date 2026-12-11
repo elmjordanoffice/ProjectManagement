@@ -794,6 +794,7 @@ What each audience gets by default. "Yes": in by default. "Flagged": left out by
 - **The status is never edited by hand.** The status block's figures, the status, its "since" day, the likely finish, the finish if the rest goes to plan and the contract date, are the rule's (section 9), so no route takes a hand edit of them and the database refuses one (`report_figure_computed_only`). The report's page offers no edit beside them. "Compose again" is the only way they change, so no report, file or live link states a status the rule did not give.
 - **Words** Deputy drafted carry "Drafted by Deputy" «صاغه النائب» until a manager edits them; then they carry "Edited by {name}" «عدّله {name}». A paragraph a manager adds carries "Added by {name}" «أضافه {name}». A block a manager removes stays in the history copy, marked "Removed by {name}" «حذفه {name}».
 - **Exports to our own side** (team, sponsor) carry a short note beside each edited figure, and the sources as end notes. Exports to a client carry neither, because the client cannot open our sources. The history copy keeps both.
+- **A report read in the app outside our organisation** reads as its files do. A client's or vendor's representative, and anyone reading a report written for a client, gets each figure as sent with no computed value beside it, no editor's name, no source and no mark of who drafted or edited the words.
 
 ### 12.5 Audience rules
 
@@ -881,7 +882,7 @@ The fourth format (E15).
 - **Recorded.** Making and revoking a link, and every open of it by a link holder, are recorded. `report_link` gains how many times it was opened and when first and last, written by `app.report_by_link`, and each event adds an audit row with ids only, never the reader's address. The report's history shows "Link made by {name} on {date}, expires {date}; opened {n} times, last on {date}." «أنشأ {name} الرابط في {date}، وينتهي في {date}؛ مرات الفتح: {n}، آخرها في {date}.» Before the first open it ends "not opened yet" «لم يُفتح بعد». A link made for a report that is approved but not yet marked sent still shows in history (section 12.10).
 - **For signed-in readers inside the organisation** who may read the report, the managers, team members and the sponsor: "Live view" «العرض الحي» recomposes the same report from today's data, under the reader's own access, with the banner "Live: this is today's data, not what was sent on {date}." «عرض حي: هذه بيانات اليوم، لا ما أُرسل في {date}.» The live view shows the code's blocks only, because Deputy's words belong to the sent version. Observers read the frozen copy: a view recomposed under their access would hold almost nothing, because they read no Schedule, register or budget.
 - **An expired, revoked or unknown token** shows "This link has expired or is no longer available. Ask {organisation} for a new one." «انتهت صلاحية هذا الرابط أو لم يعد متاحًا. اطلب رابطًا جديدًا من {organisation}.» and nothing else.
-- Guests signed in to the app read reports sent to their party through Sent, frozen, as in step 3a. Only our organisation's members get the live view.
+- Guests signed in to the app read reports sent to their party through Sent, frozen, as in step 3a, and as their files read (section 12.4). Only our organisation's members get the live view.
 
 ### 12.9 Prepared on schedule
 

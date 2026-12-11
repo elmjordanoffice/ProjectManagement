@@ -246,7 +246,7 @@ function SummaryCard({
                 <Text variant="body" lang={language} selectable>
                   {words!.summary.text}
                 </Text>
-                <WordMark origin={words!.summary.origin} by={words!.summary.by} />
+                {words!.summary.origin ? <WordMark origin={words!.summary.origin} by={words!.summary.by} /> : null}
               </View>
             ) : null}
             {words!.points.length > 0 ? (
@@ -256,7 +256,7 @@ function SummaryCard({
                     <Text variant="body" lang={language} selectable>
                       {`• ${p.text}`}
                     </Text>
-                    <WordMark origin={p.origin} by={p.by} />
+                    {p.origin ? <WordMark origin={p.origin} by={p.by} /> : null}
                   </View>
                 ))}
               </View>

@@ -25,7 +25,7 @@ import { blocksOffered, composeReport, flaggedItems, flagOf } from '../reports/c
 import { CONTENT_BLOCKS, parseContent, type ContentBlockKey, type FigureValue, type ReportContent, type Word, type Words } from '../reports/content';
 import { draftingNow, holdsSummary, queueDraftWords } from '../reports/jobs';
 import { titleIn } from '../reports/frozen';
-import { deputyLines, layoutReport, type LaidReport } from '../reports/layout';
+import { deputyLines, layoutReport, outsideCopy, type LaidReport } from '../reports/layout';
 import { loadSources } from '../reports/sources';
 import { composeAgain, composedFigures, createReport, editFigure, mustReadReport, readyForApproval, recompose, requestOf, writeWords, type ReportRow } from '../reports/store';
 import { queueRuleDates } from '../reports/sweep';
@@ -95,14 +95,28 @@ async function readSharedReports(tx: Tx, projectId: string, id?: string): Promis
   ).rows;
 }
 
-/** The words of each language the report is in, as the page shows them, with whether their lines changed since. */
-function wordsView(content: ReportContent, laid: LaidReport[], linesKeys: Partial<Record<'en' | 'ar', string>>) {
+/** A part of the words as a page shows it: with who wrote it, or, outside our organisation, with no mark at all. */
+type ShownWord = Omit<Word, 'origin'> & { origin: Word['origin'] | null };
+type ShownWords = Omit<Words, 'summary' | 'points' | 'slides'> & { summary: ShownWord | null; points: ShownWord[]; slides: (ShownWord & { slide: string })[]; stale: boolean };
+
+/**
+ * The words of each language the report is in, as the page shows them, with whether their lines
+ * changed since. Outside our organisation they read as the client's files do (section 12.4): the
+ * words alone, with no mark of who drafted or edited them and no count of Deputy's parts.
+ */
+function wordsView(content: ReportContent, laid: LaidReport[], linesKeys: Partial<Record<'en' | 'ar', string>>, outside = false) {
+  const plain = <T extends Word>(w: T): T & ShownWord => ({ ...w, refs: [], origin: null, by: null });
   return Object.fromEntries(
     laid.map((l) => {
       const w: Words | undefined = content.words[l.language];
-      return [l.language, w ? { ...w, stale: w.linesKey !== null && linesKeys[l.language] !== undefined && w.linesKey !== linesKeys[l.language] } : null];
+      if (!w) return [l.language, null];
+      const stale = w.linesKey !== null && linesKeys[l.language] !== undefined && w.linesKey !== linesKeys[l.language];
+      const shown: ShownWords = outside
+        ? { ...w, summary: w.summary && plain(w.summary), points: w.points.map(plain), slides: w.slides.map(plain), kept: 0, dropped: 0, stale }
+        : { ...w, stale };
+      return [l.language, shown];
     }),
-  ) as Partial<Record<'en' | 'ar', (Words & { stale: boolean }) | null>>;
+  ) as Partial<Record<'en' | 'ar', ShownWords | null>>;
 }
 
 export const reportsRouter = router({
@@ -342,9 +356,11 @@ export const reportsRouter = router({
         const shared = (await readSharedReports(tx, input.projectId, input.id))[0];
         if (!shared) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
         const content = parseContent(shared.content);
-        const languages = content.language === 'both' ? (['en', 'ar'] as const) : ([content.language] as const);
-        const laid = languages.map((locale) => layoutReport(content, { locale, title: titleIn(content, shared.title, locale), today }));
         const who = (await tx.execute<{ role: string | null; org: string | null }>(sql`select app.project_role(${input.projectId})::text as role, app.org_role()::text as org`)).rows[0];
+        // A client's or vendor's representative, and anyone reading a report written for a client, read exactly what its files say (section 12.4).
+        const outside = who?.org === 'guest' || content.audience === 'client';
+        const languages = content.language === 'both' ? (['en', 'ar'] as const) : ([content.language] as const);
+        const laid = languages.map((locale) => layoutReport(content, { locale, title: titleIn(content, shared.title, locale), today })).map((l) => (outside ? outsideCopy(l) : l));
         return {
           view: 'shared' as const,
           id: shared.id,
@@ -354,7 +370,7 @@ export const reportsRouter = router({
           status: 'sent' as const,
           sentOn: shared.sent_on,
           laid,
-          words: wordsView(content, laid, {}),
+          words: wordsView(content, laid, {}, outside),
           // Observers and guests read the frozen copy; members of our organisation who read it may open the live view.
           live: who?.org !== 'guest' && (who?.role === 'team' || who?.role === 'sponsor'),
           // Who reads its comments besides the managers, for the comment box's words (section 11.2).

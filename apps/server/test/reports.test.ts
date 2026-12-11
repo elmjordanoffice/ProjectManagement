@@ -55,7 +55,7 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
     if (audience === 'team') expect(blocks).not.toContain('budget');
     if (audience === 'team') expect(blocks).not.toContain('needs_from_sponsor');
     if (audience === 'client') for (const k of ['status', 'milestones_expected', 'budget', 'work', 'decisions', 'needs_from_sponsor', 'changed_since']) expect(blocks).not.toContain(k);
-    for (const figure of page.laid[0]!.blocks.flatMap((b) => b.figures)) expect(figure.source.measure).toMatch(/^[a-z_]+$/);
+    for (const figure of page.laid[0]!.blocks.flatMap((b) => b.figures)) expect(figure.source?.measure).toMatch(/^[a-z_]+$/);
     // No ring is in any report: none in what it holds, and none in the files made from it.
     const text = JSON.stringify(page);
     expect(text).not.toMatch(/\brings?\b|"ring/i);
@@ -327,6 +327,31 @@ describe('who may do what, and the live view (sections 12.8 and 15)', { timeout:
     expect(sent.reports.find((r) => r.id === id)).toMatchObject({ status: 'sent', recipients: [{ name: 'Yousef Karim', party: 'Sarab Systems' }] });
     page = await get(id);
     expect(page.actions).toMatchObject({ edit: false, approve: false, live: true });
+  });
+});
+
+describe('the copy a client’s representative reads in the app (sections 12.4 and 12.8)', { timeout: 60_000 }, () => {
+  it('is what their files carry: no value computed beside a figure edited by hand, no editor’s name and no source', async () => {
+    const { id } = await create({ kind: 'client_progress' });
+    let page = await get(id, 'en', 'hana');
+    const planned = page.laid[0]!.blocks.find((b) => b.key === 'milestones')!.figures.find((f) => f.key.endsWith('.planned'))!;
+    let v = (await l.api('hana').reports.editFigure.mutate({ id, version: page.version, key: planned.key, value: '2027-05-20' })).version;
+    v = (await l.api('hana').reports.editWords.mutate({ id, version: v, language: 'en', summary: 'The design review is with Qamar Health Cluster.', points: [] })).version;
+    page = await get(id);
+    expect(page.laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === planned.key)).toMatchObject({ edited: { by: 'Hana Aziz' }, computedText: planned.value });
+    v = (await l.api('layla').reports.approve.mutate({ id, version: page.version, includeOnPurpose: true })).version;
+    const salma = (await l.api('layla').reportDelivery.sendOptions.query({ id })).recipients.find((r) => r.name === 'Salma Rahman')!.pick;
+    await l.api('layla').reportDelivery.markSent.mutate({ id, version: v, sentOn: '2027-03-10', share: [], recipients: [salma] });
+    const shared = await l.api('salma').reports.get.query({ projectId: P, id, locale: 'en' });
+    if (shared.view !== 'shared') throw new Error('Expected the shared copy');
+    const figures = shared.laid.flatMap((laid) => laid.blocks.flatMap((b) => b.figures));
+    expect(figures.find((f) => f.key === planned.key)).toMatchObject({ value: '20 May 2027', computedText: '20 May 2027', edited: null, source: null, editable: false });
+    expect(figures.every((f) => f.edited === null && f.source === null && f.computedText === f.value)).toBe(true);
+    expect(shared.laid.flatMap((laid) => laid.blocks.flatMap((b) => b.lines)).every((x) => x.source === null)).toBe(true);
+    expect(shared.words.en?.summary).toEqual(expect.objectContaining({ text: 'The design review is with Qamar Health Cluster.', origin: null, by: null }));
+    expect(JSON.stringify([shared.laid, shared.words])).not.toContain('Hana Aziz');
+    // The managers' history copy keeps both values and who edited it.
+    expect((await get(id)).laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === planned.key)).toMatchObject({ edited: { by: 'Hana Aziz' } });
   });
 });
 
