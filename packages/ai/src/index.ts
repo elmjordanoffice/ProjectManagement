@@ -10,3 +10,4 @@ export * from './planning';
 export * from './daily';
 export * from './registers';
 export * from './decisions';
+export * from './reports';
