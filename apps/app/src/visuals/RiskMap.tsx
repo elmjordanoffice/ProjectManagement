@@ -148,6 +148,7 @@ function Drawn({
               key={`c${c.likelihood}-${c.impact}`}
               pointerEvents="none"
               accessible={!onCellPress}
+              role={onCellPress ? undefined : 'img'}
               aria-label={onCellPress ? undefined : name(c)}
               style={{ position: 'absolute', start: c.x, top: title + c.y, width: c.size, height: c.size, alignItems: 'center', justifyContent: 'center' }}
             >
@@ -169,6 +170,7 @@ function Drawn({
             key={`c${c.likelihood}-${c.impact}`}
             pointerEvents="none"
             accessible={!onCellPress}
+            role={onCellPress ? undefined : 'img'}
             aria-label={onCellPress ? undefined : name(c)}
             style={{ position: 'absolute', start: c.x, top: title + c.y, width: c.size, height: c.size, padding: space[1], justifyContent: 'space-between' }}
           >
