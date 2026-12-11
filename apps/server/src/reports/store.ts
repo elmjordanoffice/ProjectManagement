@@ -1,0 +1,289 @@
+/**
+ * Reports as the database keeps them (docs/architecture.md section 3.9): an `outgoing` document of
+ * kind `report` with its `report` row and one `report_figure` row per figure. Writing a report writes
+ * its figures and its content in the same transaction, so each figure's shown value and edited mark
+ * in the content always match its row, as `app.approve_outgoing` checks (`figuresChanged`).
+ *
+ * Everything here runs as the caller, under row-level security: the managers read and write drafts;
+ * a sent report reaches anyone else only through `app.shared_outgoing`.
+ */
+import { TRPCError } from '@trpc/server';
+import type { ReportAudience, ReportKind } from '@almodeer/domain';
+import { sql, type Tx } from '@almodeer/db';
+import { composeReport, defaultBlocks, periodFor, type ComposeRequest } from './compose';
+import { parseContent, type ContentBlockKey, type FigureSource, type FigureSpec, type FigureUnit, type FigureValue, type ReportContent } from './content';
+import { reportTitle, type FigureRow } from './layout';
+import { loadSources, type ReportSources } from './sources';
+
+export interface ReportRow {
+  id: string;
+  project_id: string;
+  title: string;
+  language: 'en' | 'ar' | 'both';
+  to_party_id: string | null;
+  status: 'draft' | 'approved' | 'sent' | 'cancelled';
+  content: ReportContent;
+  content_hash: string;
+  approved_hash: string | null;
+  approved_by_name: string | null;
+  approved_on: string | null;
+  sent_on: string | null;
+  sent_by_name: string | null;
+  recipients: { name: string; party: string }[] | null;
+  shared_with_roles: string[];
+  rule_id: string | null;
+  occurs_on: string | null;
+  period_from: string;
+  period_to: string;
+  kind: ReportKind;
+  audience: ReportAudience;
+  template_id: string | null;
+  version: number;
+  created_at: Date;
+}
+
+/** A report the caller manages, with its content parsed; undefined when it is not theirs to read. */
+export async function readReport(tx: Tx, id: string): Promise<ReportRow | undefined> {
+  const row = (
+    await tx.execute<Omit<ReportRow, 'content'> & { content: unknown }>(
+      sql`select o.id, o.project_id, o.title, o.language::text as language, o.to_party_id, o.status::text as status, o.content, o.content_hash,
+                 (select ap.content_hash from outgoing_approval ap where ap.outgoing_id = o.id order by ap.approved_at desc, ap.id desc limit 1) as approved_hash,
+                 ua.name as approved_by_name, (o.approved_at at time zone pr.time_zone)::date::text as approved_on, o.sent_on::text,
+                 us.name as sent_by_name, o.recipients, o.shared_with_roles::text[], o.rule_id, o.occurs_on::text, o.period_from::text, o.period_to::text,
+                 r.kind::text as kind, r.audience::text as audience, r.template_id, o.version, o.created_at
+          from outgoing o join report r on r.outgoing_id = o.id join project pr on pr.id = o.project_id
+          left join app_user ua on ua.id = o.approved_by left join app_user us on us.id = o.sent_by
+          where o.id = ${id} and o.kind = 'report'`,
+    )
+  ).rows[0];
+  return row ? { ...row, content: parseContent(row.content) } : undefined;
+}
+
+export async function mustReadReport(tx: Tx, id: string): Promise<ReportRow> {
+  const row = await readReport(tx, id);
+  if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+  return row;
+}
+
+/** A report's figure rows, with who edited each by hand. */
+export async function readFigures(tx: Tx, reportId: string): Promise<(FigureRow & { id: string })[]> {
+  return (
+    await tx.execute<{ id: string; key: string; label: string; unit: FigureUnit; source: FigureSource; computed: FigureValue; edited: FigureValue | null; edited_by: string | null }>(
+      sql`select f.id, f.key, f.label, f.unit, f.source, f.computed, f.edited, u.name as edited_by
+          from report_figure f left join app_user u on u.id = f.edited_by where f.report_id = ${reportId} order by f.key`,
+    )
+  ).rows.map((f) => ({ id: f.id, key: f.key, label: f.label, unit: f.unit, source: f.source, computed: f.computed, edited: f.edited, editedBy: f.edited_by }));
+}
+
+/**
+ * The figures object of the content, from the rows: the value shown and whether it was edited by hand
+ * to differ from the value computed, with the figure's unit, label and source, the computed value and
+ * who edited it, which the history copy keeps.
+ */
+export function contentFigures(rows: readonly FigureRow[]): ReportContent['figures'] {
+  const same = (a: FigureValue, b: FigureValue) => JSON.stringify(a) === JSON.stringify(b);
+  return Object.fromEntries(
+    rows.map((r) => {
+      const edited = r.edited !== null && !same(r.edited, r.computed);
+      return [r.key, { value: r.edited ?? r.computed ?? null, edited, unit: r.unit, label: r.label, source: r.source, computed: r.computed, by: edited ? r.editedBy : null }];
+    }),
+  );
+}
+
+/** The figures a composition gives, as the content shows them before any hand edit: for the live view, which holds no edit. */
+export function composedFigures(specs: readonly FigureSpec[]): ReportContent['figures'] {
+  return contentFigures(specs.map((s) => ({ key: s.key, label: s.label, unit: s.unit, source: s.source, computed: s.computed, edited: null, editedBy: null })));
+}
+
+/**
+ * Writes a composition's figures: a new figure is added, a figure still composed takes its new
+ * computed value and keeps any hand edit, and a figure no longer composed is removed. Returns the rows
+ * as they now stand.
+ */
+async function writeFigures(tx: Tx, report: { id: string; projectId: string }, specs: readonly FigureSpec[]): Promise<(FigureRow & { id: string })[]> {
+  const existing = await readFigures(tx, report.id);
+  const keys = new Set(specs.map((s) => s.key));
+  for (const old of existing) if (!keys.has(old.key)) await tx.execute(sql`delete from report_figure where id = ${old.id}`);
+  for (const spec of specs) {
+    const found = existing.find((e) => e.key === spec.key);
+    if (found) {
+      if (JSON.stringify(found.computed) === JSON.stringify(spec.computed) && JSON.stringify(found.source) === JSON.stringify(spec.source) && found.label === spec.label && found.unit === spec.unit) continue;
+      await tx.execute(sql`update report_figure set label = ${spec.label}, unit = ${spec.unit}, source = ${JSON.stringify(spec.source)}::jsonb,
+                             computed = ${JSON.stringify(spec.computed)}::jsonb, updated_at = now() where id = ${found.id}`);
+    } else {
+      await tx.execute(sql`insert into report_figure (id, org_id, project_id, report_id, key, label, unit, source, computed)
+                           values (app.uuidv7(), app.org_id(), ${report.projectId}, ${report.id}, ${spec.key}, ${spec.label}, ${spec.unit},
+                                   ${JSON.stringify(spec.source)}::jsonb, ${JSON.stringify(spec.computed)}::jsonb)`);
+    }
+  }
+  return readFigures(tx, report.id);
+}
+
+export interface NewReport {
+  projectId: string;
+  kind: ReportKind;
+  audience: ReportAudience;
+  language: 'en' | 'ar' | 'both';
+  partyId: string | null;
+  milestoneTaskId: string | null;
+  /** The rule and date that scheduled it, when the communication plan did. */
+  rule: { id: string; on: string; communicationItemId: string | null; templateId: string | null } | null;
+}
+
+/** The previous report of the same rule, or of the same kind and audience, before a date: its period starts after it. */
+async function previousDate(tx: Tx, r: NewReport, date: string): Promise<string | null> {
+  const row = (
+    await tx.execute<{ on: string | null }>(
+      sql`select max(coalesce(o.occurs_on, o.period_to))::text as on from outgoing o join report rp on rp.outgoing_id = o.id
+          where o.project_id = ${r.projectId} and o.status <> 'cancelled' and coalesce(o.occurs_on, o.period_to) < ${date}::date
+            and ${r.rule ? sql`o.rule_id = ${r.rule.id}` : sql`rp.kind = ${r.kind}::report_kind and rp.audience = ${r.audience}::report_audience`}`,
+    )
+  ).rows[0];
+  return row?.on ?? null;
+}
+
+/** Writes a document's content, keeping its figures as their rows say. */
+async function writeContent(tx: Tx, id: string, version: number, content: ReportContent, rows: readonly FigureRow[]): Promise<number> {
+  const full: ReportContent = { ...content, figures: contentFigures(rows) };
+  const updated = (
+    await tx.execute<{ version: number }>(
+      sql`update outgoing set content = ${JSON.stringify(full)}::jsonb, updated_at = now(), version = version + 1
+          where id = ${id} and version = ${version} and status = 'draft' returning version`,
+    )
+  ).rows[0];
+  if (!updated) {
+    const status = (await tx.execute<{ status: string }>(sql`select status from outgoing where id = ${id}`)).rows[0]?.status;
+    throw new TRPCError(status === undefined ? { code: 'NOT_FOUND', message: 'notFound' } : status !== 'draft' ? { code: 'BAD_REQUEST', message: 'notDraft' } : { code: 'CONFLICT', message: 'changedElsewhere' });
+  }
+  return updated.version;
+}
+
+/**
+ * Composes a new report from the project's data and writes it as a draft, with its figures. Returns
+ * its id, or null when the caller cannot read the project's plan.
+ */
+export async function createReport(tx: Tx, userId: string, pinnedToday: string | undefined, r: NewReport): Promise<{ id: string; sources: ReportSources } | null> {
+  const sources = await loadSources(tx, r.projectId, userId, pinnedToday);
+  if (!sources) return null;
+  const date = r.rule?.on ?? sources.today;
+  const previous = await previousDate(tx, r, date);
+  const startsOn = sources.schedule.startsOn;
+  const period = periodFor(r.kind, date, previous, startsOn);
+  const milestone = r.milestoneTaskId ? (sources.plan.tasks.find((t) => t.id === r.milestoneTaskId)?.name ?? null) : null;
+  const request: ComposeRequest = {
+    kind: r.kind,
+    audience: r.audience,
+    period,
+    partyId: r.partyId,
+    milestoneTaskId: r.milestoneTaskId,
+    blocks: defaultBlocks(r.kind, r.audience, r.milestoneTaskId !== null),
+    addedEntries: [],
+  };
+  const composition = composeReport(sources, request);
+  const content: ReportContent = {
+    kind: 'report',
+    reportKind: r.kind,
+    audience: r.audience,
+    language: r.language,
+    period,
+    date,
+    milestoneTaskId: r.milestoneTaskId,
+    blocks: composition.blocks,
+    figures: {},
+    entries: composition.entries,
+    includedOnPurpose: [],
+    removed: [],
+    words: {},
+  };
+  const titleLocale = r.language === 'ar' ? 'ar' : 'en';
+  const title = reportTitle(titleLocale, r.kind, date, milestone);
+  const id = (await tx.execute<{ id: string }>(sql`select app.uuidv7() as id`)).rows[0]!.id;
+  await tx.execute(sql`insert into outgoing (id, org_id, project_id, kind, title, language, to_party_id, period_from, period_to, rule_id, occurs_on, content, created_by)
+                       values (${id}, app.org_id(), ${r.projectId}, 'report', ${title}, ${r.language}::document_language, ${r.partyId}, ${period.from}::date, ${period.to}::date,
+                               ${r.rule?.id ?? null}::uuid, ${r.rule?.on ?? null}::date, ${JSON.stringify(content)}::jsonb, app.user_id())`);
+  await tx.execute(sql`insert into report (outgoing_id, org_id, project_id, kind, audience, template_id, communication_item_id)
+                       values (${id}, app.org_id(), ${r.projectId}, ${r.kind}::report_kind, ${r.audience}::report_audience, ${r.rule?.templateId ?? null}::uuid,
+                               ${r.rule?.communicationItemId ?? null}::uuid)`);
+  const rows = await writeFigures(tx, { id, projectId: r.projectId }, composition.figures);
+  await writeContent(tx, id, 1, content, rows);
+  return { id, sources };
+}
+
+/**
+ * "Compose again" (section 12.3): every computed value is brought up to date, each hand edit kept,
+ * the blocks the managers added or removed kept as they left them, and the entries they added kept.
+ */
+export async function composeAgain(tx: Tx, userId: string, pinnedToday: string | undefined, report: ReportRow, version: number): Promise<number> {
+  const sources = await loadSources(tx, report.project_id, userId, pinnedToday);
+  if (!sources) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
+  const c = report.content;
+  const composedEntries = new Set(composeReport(sources, requestOf(report, c.blocks.map((b) => b.key), [])).entries);
+  const added = c.entries.filter((e) => !composedEntries.has(e));
+  const composition = composeReport(sources, requestOf(report, c.blocks.map((b) => b.key), added));
+  const rows = await writeFigures(tx, { id: report.id, projectId: report.project_id }, composition.figures);
+  return writeContent(tx, report.id, version, { ...c, blocks: composition.blocks, entries: composition.entries }, rows);
+}
+
+/** What a report is composed from, as its content says. */
+export function requestOf(report: Pick<ReportRow, 'to_party_id'> & { content: ReportContent }, blocks: ContentBlockKey[], addedEntries: string[]): ComposeRequest {
+  const c = report.content;
+  return { kind: c.reportKind, audience: c.audience, period: c.period, partyId: report.to_party_id, milestoneTaskId: c.milestoneTaskId, blocks, addedEntries };
+}
+
+/** Changes the blocks or the entries a draft holds, and composes it again with them. */
+export async function recompose(
+  tx: Tx,
+  userId: string,
+  pinnedToday: string | undefined,
+  report: ReportRow,
+  version: number,
+  change: { blocks: ContentBlockKey[]; addedEntries: string[]; removed: ReportContent['removed']; includedOnPurpose: string[] },
+): Promise<number> {
+  const sources = await loadSources(tx, report.project_id, userId, pinnedToday);
+  if (!sources) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
+  const composition = composeReport(sources, requestOf(report, change.blocks, change.addedEntries));
+  const rows = await writeFigures(tx, { id: report.id, projectId: report.project_id }, composition.figures);
+  return writeContent(
+    tx,
+    report.id,
+    version,
+    { ...report.content, blocks: composition.blocks, entries: composition.entries, removed: change.removed, includedOnPurpose: change.includedOnPurpose },
+    rows,
+  );
+}
+
+/** A manager changes one figure by hand, or takes the computed value back (null). */
+export async function editFigure(tx: Tx, report: ReportRow, version: number, key: string, value: FigureValue | null): Promise<number> {
+  const figure = (await readFigures(tx, report.id)).find((f) => f.key === key);
+  if (!figure) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+  if (value !== null && !fitsUnit(figure.unit, value)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'badValue' });
+  const edited = value === null || JSON.stringify(value) === JSON.stringify(figure.computed) ? null : value;
+  await tx.execute(sql`update report_figure set edited = ${edited === null ? null : JSON.stringify(edited)}::jsonb, updated_at = now() where id = ${figure.id}`);
+  return writeContent(tx, report.id, version, report.content, await readFigures(tx, report.id));
+}
+
+/** Whether a value can stand for a figure of its unit: a calendar date, an amount in whole minor units, a count, a status word, or text. */
+export function fitsUnit(unit: FigureUnit, value: FigureValue): boolean {
+  switch (unit) {
+    case 'date':
+      return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+    case 'minor':
+      return typeof value === 'string' && /^\d{1,15}$/.test(value);
+    case 'count':
+      return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < 1_000_000;
+    case 'status':
+      return value === 'on_track' || value === 'at_risk' || value === 'off_track';
+    case 'text':
+      return typeof value === 'string' && value.trim().length > 0 && value.length <= 300;
+  }
+}
+
+/** Writes a draft's words, as they stand. */
+export async function writeWords(tx: Tx, report: ReportRow, version: number, words: ReportContent['words']): Promise<number> {
+  return writeContent(tx, report.id, version, { ...report.content, words }, await readFigures(tx, report.id));
+}
+
+/** Writes what the project manager includes on purpose into the content, just before approving it, so the fingerprint covers the choice. */
+export async function includeOnPurpose(tx: Tx, report: ReportRow, version: number, included: string[]): Promise<number> {
+  return writeContent(tx, report.id, version, { ...report.content, includedOnPurpose: included }, await readFigures(tx, report.id));
+}

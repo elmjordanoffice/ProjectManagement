@@ -42,7 +42,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   const files = options.files ?? new LocalEncryptedStore(env.FILE_STORAGE_DIR, env.FILE_ENCRYPTION_KEY);
   const fromEnv = aiFromEnv(process.env);
   const ai = options.ai ?? (() => fromEnv);
-  const worker = new Worker(db, files, ai, env.ALMODEER_TODAY);
+  const worker = new Worker(db, files, ai, () => env.ALMODEER_TODAY);
   const events = new PlanEvents(pools.app);
   const pdf = new PdfRenderer(env.CHROMIUM_PATH);
   const app = new Hono();

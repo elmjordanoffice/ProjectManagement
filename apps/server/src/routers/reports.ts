@@ -1,0 +1,699 @@
+/**
+ * Report → Reports and a report's page (docs/reports-and-sponsor.md sections 3, 12.1 to 12.5 and
+ * 12.8 to 12.10). Who may call each:
+ * - `reach`, `list` (Sent), `get` (a sent report shared with them): everyone on the project, each
+ *   seeing only what they may read; `list`'s Drafts and Scheduled views, and `get` of any report: the
+ *   project manager and the co-manager;
+ * - `offer`, `create`, `composeAgain`, `editFigure`, `editWords`, `setBlocks`, `setEntries` and
+ *   `draftWords`: the project manager and the co-manager, on a draft;
+ * - `approve`, `reopen`, `cancel`: the project manager alone;
+ * - `live`: our organisation's members who may read the report (the managers, and the team or the
+ *   sponsor once it is shared with them); observers and guests read the frozen copy;
+ * - `rules`, `schedule`, `stopSchedule`: the project manager and the co-manager.
+ * Export, live links and "Mark as sent" are the outgoing documents' own routes.
+ */
+import { TRPCError } from '@trpc/server';
+import { ALL_DATES, isIsoDate, occurrences, REPORT_KIND_INFO, REPORT_KINDS, reportAudience, type ReportAudience, type ReportKind } from '@almodeer/domain';
+import { sql, type Tx } from '@almodeer/db';
+import { z } from 'zod';
+import { requireManager, requireProjectManager } from '../access';
+import { orgProcedure, router } from '../trpc';
+import { recordEvent } from '../living/actions';
+import { loadDue, todayOf } from '../living/load';
+import { blocksOffered, composeReport, flaggedItems, flagOf } from '../reports/compose';
+import { CONTENT_BLOCKS, parseContent, type ContentBlockKey, type FigureValue, type ReportContent, type Word, type Words } from '../reports/content';
+import { draftingNow, queueDraftWords } from '../reports/jobs';
+import { deputyLines, layoutReport, type LaidReport } from '../reports/layout';
+import { loadSources } from '../reports/sources';
+import { composeAgain, composedFigures, createReport, editFigure, includeOnPurpose, mustReadReport, recompose, requestOf, writeWords, type ReportRow } from '../reports/store';
+import { queueRuleDates } from '../reports/sweep';
+
+const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
+const projectInput = z.object({ projectId: z.uuid() });
+const rowInput = z.object({ id: z.uuid(), version: z.number().int() });
+const localeInput = z.enum(['en', 'ar']);
+const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
+const figureValue = z.union([z.string().max(300), z.number(), z.null()]);
+
+async function manages(tx: Tx, projectId: string): Promise<boolean> {
+  return (await tx.execute<{ ok: boolean }>(sql`select app.manages_project(${projectId}) as ok`)).rows[0]?.ok ?? false;
+}
+
+async function isProjectManager(tx: Tx, projectId: string): Promise<boolean> {
+  return (await tx.execute<{ ok: boolean }>(sql`select app.is_project_manager(${projectId}) as ok`)).rows[0]?.ok ?? false;
+}
+
+/** A report the caller manages, in a project, and a draft when the step changes it. */
+async function draftOf(tx: Tx, id: string): Promise<ReportRow> {
+  const report = await mustReadReport(tx, id);
+  await requireManager(tx, report.project_id);
+  if (report.status !== 'draft') throw bad('notDraft');
+  return report;
+}
+
+/** Approved or sent, and the latest approval is of exactly this content. */
+const approvalMatches = (r: Pick<ReportRow, 'status' | 'approved_hash' | 'content_hash'>) => (r.status === 'approved' || r.status === 'sent') && r.approved_hash !== null && r.approved_hash === r.content_hash;
+
+/** A sent report shared with the caller, through app.shared_outgoing. */
+type SharedReport = {
+  id: string;
+  title: string;
+  language: 'en' | 'ar' | 'both';
+  to_party_id: string | null;
+  sent_on: string;
+  sent_by_name: string | null;
+  content: unknown;
+  recipients: { name: string; party: string }[] | null;
+  report_kind: ReportKind;
+  audience: ReportAudience;
+  period_from: string;
+  period_to: string;
+};
+
+async function readSharedReports(tx: Tx, projectId: string, id?: string): Promise<SharedReport[]> {
+  return (
+    await tx.execute<SharedReport>(
+      sql`select id, title, language::text as language, to_party_id, sent_on::text, sent_by_name, content, recipients, report_kind::text as report_kind,
+                 audience::text as audience, period_from::text, period_to::text
+          from app.shared_outgoing(${projectId}) where kind = 'report' ${id ? sql`and id = ${id}` : sql``} order by sent_on desc, id desc`,
+    )
+  ).rows;
+}
+
+/** The words of each language the report is in, as the page shows them, with whether their lines changed since. */
+function wordsView(content: ReportContent, laid: LaidReport[], linesKeys: Partial<Record<'en' | 'ar', string>>) {
+  return Object.fromEntries(
+    laid.map((l) => {
+      const w: Words | undefined = content.words[l.language];
+      return [l.language, w ? { ...w, stale: w.linesKey !== null && linesKeys[l.language] !== undefined && w.linesKey !== linesKeys[l.language] } : null];
+    }),
+  ) as Partial<Record<'en' | 'ar', (Words & { stale: boolean }) | null>>;
+}
+
+export const reportsRouter = router({
+  /**
+   * Whether Report → Reports is offered (section 3): always to the managers, and to everyone else once
+   * a report has been sent or shared to them, so they keep it from then.
+   */
+  reach: orgProcedure.input(projectInput).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      if (await manages(tx, input.projectId)) return { offered: true, manages: true };
+      return { offered: (await readSharedReports(tx, input.projectId)).length > 0, manages: false };
+    }),
+  ),
+
+  /**
+   * Report → Reports. Drafts: every report not yet sent, newest first, late ones marked. Scheduled:
+   * each report rule with its next date and the dates gone by unsent, and the rules whose confirming
+   * manager has left. Sent: the history, newest first, with the reports shared by link and not marked
+   * sent, and the other documents sent. Everyone else gets Sent, as it is shared with them.
+   */
+  list: orgProcedure.input(projectInput.extend({ view: z.enum(['drafts', 'scheduled', 'sent']) })).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      const managing = await manages(tx, input.projectId);
+      const parties = new Map((await tx.execute<{ id: string; name: string }>(sql`select id, name from party where project_id = ${input.projectId}`)).rows.map((p) => [p.id, p.name]));
+      if (!managing) {
+        if (input.view !== 'sent') throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
+        const shared = await readSharedReports(tx, input.projectId);
+        return {
+          view: 'shared' as const,
+          today,
+          counts: { sent: shared.length, waiting: 0, scheduled: 0, late: 0 },
+          reports: shared.map((r) => ({
+            id: r.id,
+            title: r.title,
+            kind: r.report_kind,
+            audience: r.audience,
+            party: r.to_party_id ? (parties.get(r.to_party_id) ?? null) : null,
+            period: { from: r.period_from, to: r.period_to },
+            status: 'sent' as const,
+            ruleId: null as string | null,
+            occursOn: null as string | null,
+            sentOn: r.sent_on as string | null,
+            sentBy: r.sent_by_name,
+            recipients: r.recipients ?? [],
+            late: false,
+            sharedByLink: false,
+            approvalMatches: true,
+          })),
+          rules: [],
+          others: [],
+        };
+      }
+      const rows = (
+        await tx.execute<{
+          id: string; title: string; kind: ReportKind; audience: ReportAudience; to_party_id: string | null; period_from: string; period_to: string;
+          status: 'draft' | 'approved' | 'sent' | 'cancelled'; rule_id: string | null; occurs_on: string | null; sent_on: string | null; sent_by: string | null;
+          recipients: { name: string; party: string }[] | null; matches: boolean; opened: boolean;
+        }>(
+          sql`select o.id, o.title, r.kind::text as kind, r.audience::text as audience, o.to_party_id, o.period_from::text, o.period_to::text, o.status::text as status,
+                     o.rule_id, o.occurs_on::text, o.sent_on::text, u.name as sent_by, o.recipients,
+                     coalesce((select ap.content_hash from outgoing_approval ap where ap.outgoing_id = o.id order by ap.approved_at desc, ap.id desc limit 1) = o.content_hash, false) as matches,
+                     exists (select 1 from report_link l where l.report_id = o.id and l.open_count > 0) as opened
+              from outgoing o join report r on r.outgoing_id = o.id left join app_user u on u.id = o.sent_by
+              where o.project_id = ${input.projectId} and o.kind = 'report' and o.status <> 'cancelled'
+              order by coalesce(o.sent_on, o.occurs_on, o.period_to) desc, o.created_at desc`,
+        )
+      ).rows;
+      const view = (r: (typeof rows)[number]) => ({
+        id: r.id,
+        title: r.title,
+        kind: r.kind,
+        audience: r.audience,
+        party: r.to_party_id ? (parties.get(r.to_party_id) ?? null) : null,
+        period: { from: r.period_from, to: r.period_to },
+        status: r.status,
+        ruleId: r.rule_id,
+        occursOn: r.occurs_on,
+        sentOn: r.sent_on,
+        sentBy: r.sent_by,
+        recipients: r.recipients ?? [],
+        // A report not marked sent by its date is late from the next day (section 12.9).
+        late: r.status !== 'sent' && r.occurs_on !== null && r.occurs_on < today,
+        sharedByLink: r.status === 'approved' && r.opened,
+        approvalMatches: r.matches,
+      });
+      const due = await loadDue(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
+      const items = new Map(
+        (
+          await tx.execute<{ id: string; report_kind: ReportKind | null; what: string }>(sql`select id, report_kind::text as report_kind, what from communication_item where project_id = ${input.projectId}`)
+        ).rows.map((i) => [i.id, i]),
+      );
+      const ruleRows = (
+        await tx.execute<{ id: string; communication_item_id: string | null; audience_party_id: string | null; party_kind: string | null; still_manages: boolean; version: number }>(
+          sql`select r.id, r.communication_item_id, r.audience_party_id, pa.kind::text as party_kind, r.version,
+                     exists (select 1 from project_member pm join membership m on m.org_id = pm.org_id and m.user_id = pm.user_id
+                             where pm.project_id = r.project_id and pm.user_id = r.confirmed_by and pm.role in ('manager', 'co_manager') and m.role <> 'guest') as still_manages
+              from due_rule r left join party pa on pa.id = r.audience_party_id
+              where r.project_id = ${input.projectId} and r.kind = 'report' and r.status = 'active' order by r.created_at`,
+        )
+      ).rows;
+      const reports = rows.map(view);
+      const rules = ruleRows.map((rr) => {
+        const rule = due.rules.find((x) => x.id === rr.id)!;
+        const dates = rule ? occurrences(rule, due.ctx, ALL_DATES).filter((o) => o.on !== null && o.state !== 'earlier') : [];
+        const next = dates.find((o) => o.on! >= today)?.on ?? null;
+        const own = reports.filter((r) => r.ruleId === rr.id);
+        const lateDates = dates.filter((o) => o.on! < today && o.state === 'passed' && !own.some((r) => r.occursOn === o.on && r.status === 'sent')).map((o) => o.on!);
+        const item = rr.communication_item_id ? items.get(rr.communication_item_id) : undefined;
+        const kind: ReportKind = item?.report_kind ?? (rr.party_kind === 'client' ? 'client_progress' : 'monthly');
+        return {
+          id: rr.id,
+          version: rr.version,
+          label: rule?.label ?? item?.what ?? '',
+          kind,
+          party: rr.audience_party_id ? (parties.get(rr.audience_party_id) ?? null) : null,
+          next,
+          nextReportId: next ? (own.find((r) => r.occursOn === next)?.id ?? null) : null,
+          late: lateDates,
+          skipped: !rr.still_manages,
+        };
+      });
+      const waiting = reports.filter((r) => r.status === 'draft' || r.status === 'approved').length;
+      const counts = {
+        sent: reports.filter((r) => r.status === 'sent').length,
+        waiting,
+        scheduled: rules.filter((r) => r.next !== null).length,
+        // Late reports prepared, and late dates of a rule that have no report at all.
+        late: reports.filter((r) => r.late).length + rules.reduce((a, r) => a + r.late.filter((d) => !reports.some((x) => x.ruleId === r.id && x.occursOn === d)).length, 0),
+      };
+      const others =
+        input.view === 'sent'
+          ? (
+              await tx.execute<{ id: string; kind: string; title: string; to_party_id: string | null; sent_on: string; sent_by: string | null }>(
+                sql`select o.id, o.kind::text as kind, o.title, o.to_party_id, o.sent_on::text, u.name as sent_by from outgoing o left join app_user u on u.id = o.sent_by
+                    where o.project_id = ${input.projectId} and o.kind <> 'report' and o.status = 'sent' order by o.sent_on desc, o.sequence desc`,
+              )
+            ).rows.map((o) => ({ id: o.id, kind: o.kind, title: o.title, party: o.to_party_id ? (parties.get(o.to_party_id) ?? null) : null, sentOn: o.sent_on, sentBy: o.sent_by }))
+          : [];
+      const shown =
+        input.view === 'drafts'
+          ? reports.filter((r) => r.status === 'draft' || (r.status === 'approved' && !r.sharedByLink))
+          : input.view === 'sent'
+            ? reports.filter((r) => r.status === 'sent' || r.sharedByLink)
+            : [];
+      return { view: 'manager' as const, today, counts, reports: shown, rules: input.view === 'scheduled' || input.view === 'drafts' ? rules : [], others };
+    }),
+  ),
+
+  /** What the "New report" sheet offers: each kind with its audiences, the client parties, and the milestones a milestone report can be about. */
+  offer: orgProcedure.input(projectInput).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await requireManager(tx, input.projectId);
+      const parties = (await tx.execute<{ id: string; name: string }>(sql`select id, name from party where project_id = ${input.projectId} and kind = 'client' order by name`)).rows;
+      const milestones = (
+        await tx.execute<{ id: string; name: string; owed: boolean }>(
+          sql`select t.id, t.name, t.owed_to_party_id is not null as owed from plan_task t
+              where t.project_id = ${input.projectId} and t.duration = 0 and not exists (select 1 from plan_task c where c.parent_id = t.id) order by t.position`,
+        )
+      ).rows;
+      return {
+        kinds: REPORT_KINDS.map((kind) => ({ kind, audiences: [...REPORT_KIND_INFO[kind].audiences], defaultAudience: REPORT_KIND_INFO[kind].defaultAudience })),
+        parties,
+        milestones,
+        deputy: ctx.ai().available,
+      };
+    }),
+  ),
+
+  /**
+   * Starts a report from Reports → "New report": composed from the project's data now, as a draft.
+   * A client report goes to a client party; a milestone report about a milestone owed to a party is
+   * written for that party.
+   */
+  create: orgProcedure
+    .input(
+      projectInput.extend({
+        kind: z.enum(REPORT_KINDS),
+        audience: z.enum(['client', 'sponsor', 'team']).optional(),
+        partyId: z.uuid().nullable().optional(),
+        language: z.enum(['en', 'ar', 'both']),
+        milestoneTaskId: z.uuid().nullable().optional(),
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        await requireManager(tx, input.projectId);
+        const milestone = input.kind === 'milestone_closure' && input.milestoneTaskId ? input.milestoneTaskId : null;
+        const owedTo = milestone
+          ? ((await tx.execute<{ party: string | null }>(sql`select t.owed_to_party_id as party from plan_task t where t.id = ${milestone} and t.project_id = ${input.projectId}`)).rows[0]?.party ?? null)
+          : null;
+        const audience: ReportAudience = input.audience ?? reportAudience(input.kind, { milestoneOwedToParty: owedTo !== null });
+        if (!REPORT_KIND_INFO[input.kind].audiences.includes(audience)) throw bad('notForAudience');
+        let partyId: string | null = null;
+        if (audience === 'client') {
+          const clients = (await tx.execute<{ id: string }>(sql`select id from party where project_id = ${input.projectId} and kind = 'client' order by name`)).rows.map((p) => p.id);
+          partyId = input.partyId && clients.includes(input.partyId) ? input.partyId : owedTo && clients.includes(owedTo) ? owedTo : (clients[0] ?? null);
+          if (!partyId) throw bad('noClientParty');
+        }
+        const created = await createReport(tx, ctx.userId, ctx.config.ALMODEER_TODAY, {
+          projectId: input.projectId,
+          kind: input.kind,
+          audience,
+          language: input.language,
+          partyId,
+          milestoneTaskId: milestone,
+          rule: null,
+        });
+        if (!created) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
+        // Deputy words it when it is set up; every report works without.
+        const drafting = ctx.ai().available ? await queueDraftWords(tx, created.id) : false;
+        return { id: created.id, drafting };
+      }),
+    ),
+
+  /**
+   * One report. The managers get it as composed, with its figures and their sources, what is
+   * flagged for its audience, the blocks and entries they may add, and what they may do. Everyone
+   * else gets a sent report shared with them: the frozen copy, exactly as approved.
+   */
+  get: orgProcedure.input(projectInput.extend({ id: z.uuid(), locale: localeInput })).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      if (!(await manages(tx, input.projectId))) {
+        const shared = (await readSharedReports(tx, input.projectId, input.id))[0];
+        if (!shared) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+        const content = parseContent(shared.content);
+        const languages = content.language === 'both' ? (['en', 'ar'] as const) : ([content.language] as const);
+        const laid = languages.map((locale) => layoutReport(content, { locale, title: shared.title, today }));
+        const who = (await tx.execute<{ role: string | null; org: string | null }>(sql`select app.project_role(${input.projectId})::text as role, app.org_role()::text as org`)).rows[0];
+        return {
+          view: 'shared' as const,
+          id: shared.id,
+          title: shared.title,
+          kind: shared.report_kind,
+          audience: shared.audience,
+          status: 'sent' as const,
+          sentOn: shared.sent_on,
+          laid,
+          words: wordsView(content, laid, {}),
+          // Observers and guests read the frozen copy; members of our organisation who read it may open the live view.
+          live: who?.org !== 'guest' && (who?.role === 'team' || who?.role === 'sponsor'),
+        };
+      }
+      const report = await mustReadReport(tx, input.id);
+      if (report.project_id !== input.projectId) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      const c = report.content;
+      const languages = c.language === 'both' ? (['en', 'ar'] as const) : ([c.language] as const);
+      const laid = languages.map((locale) => layoutReport(c, { locale, title: report.title, today }));
+      const linesKeys: Partial<Record<'en' | 'ar', string>> = Object.fromEntries(laid.map((l) => [l.language, deputyLines(c, l).key]));
+      const pm = await isProjectManager(tx, report.project_id);
+      const draft = report.status === 'draft';
+      const flagged = flaggedItems(c.audience, c.blocks);
+      const present = new Set(c.blocks.map((b) => b.key));
+      const addable = draft ? blocksOffered(c.reportKind, c.audience, c.milestoneTaskId !== null).filter((b) => !present.has(b.key)) : [];
+      // Register entries a manager may add to a client's or the team's report, each flagged when added.
+      const entryChoices =
+        draft && flagOf(c.audience) !== null && (present.has('risks') || present.has('issues'))
+          ? (
+              await tx.execute<{ id: string; kind: 'risk' | 'issue'; title: string; safe: boolean }>(
+                sql`select e.id, e.kind::text as kind, e.title, e.sharing = 'external_safe' as safe from register_entry e
+                    where e.project_id = ${report.project_id} and e.state = 'confirmed' and e.status = 'open' and e.kind in ('risk', 'issue')
+                    order by e.kind, e.number nulls last`,
+              )
+            ).rows.filter((e) => !c.entries.includes(e.id) && present.has(e.kind === 'risk' ? 'risks' : 'issues'))
+          : [];
+      const party = report.to_party_id ? ((await tx.execute<{ name: string }>(sql`select name from party where id = ${report.to_party_id}`)).rows[0]?.name ?? null) : null;
+      const matches = approvalMatches(report);
+      return {
+        view: 'manager' as const,
+        id: report.id,
+        projectId: report.project_id,
+        title: report.title,
+        kind: report.kind,
+        audience: report.audience,
+        party,
+        status: report.status,
+        version: report.version,
+        occursOn: report.occurs_on,
+        period: c.period,
+        late: report.status !== 'sent' && report.occurs_on !== null && report.occurs_on < today,
+        approvedBy: report.approved_by_name,
+        approvedOn: report.approved_on,
+        approvalMatches: matches,
+        sentOn: report.sent_on,
+        recipients: report.recipients ?? [],
+        laid,
+        words: wordsView(c, laid, linesKeys),
+        drafting: await draftingNow(tx, report.id),
+        deputy: ctx.ai().available,
+        flagged: { blocks: flagged.blocks, entries: flagged.entries, reason: flagOf(c.audience) },
+        includedOnPurpose: c.includedOnPurpose,
+        removed: c.removed,
+        addable: addable.map((b) => ({ key: b.key, flagged: b.rule === 'flagged' })),
+        entryChoices,
+        actions: {
+          edit: draft,
+          composeAgain: draft,
+          approve: pm && draft,
+          reopen: pm && report.status === 'approved',
+          cancel: pm && (draft || report.status === 'approved'),
+          // Export, the live link and "Mark as sent" are the outgoing documents' own, once the approval matches.
+          deliver: matches,
+          live: report.status === 'sent',
+        },
+      };
+    }),
+  ),
+
+  /** "Compose again": every computed value brought up to date, each hand edit kept. */
+  composeAgain: orgProcedure.input(rowInput).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const report = await draftOf(tx, input.id);
+      return { version: await composeAgain(tx, ctx.userId, ctx.config.ALMODEER_TODAY, report, input.version) };
+    }),
+  ),
+
+  /** A manager changes a figure by hand, or takes the computed value back with null. The figure keeps both values (section 12.4). */
+  editFigure: orgProcedure.input(rowInput.extend({ key: z.string().min(1).max(120), value: figureValue })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const report = await draftOf(tx, input.id);
+      return { version: await editFigure(tx, report, input.version, input.key, input.value as FigureValue) };
+    }),
+  ),
+
+  /**
+   * The managers' words: the summary and the points of one language. A part Deputy drafted that a
+   * manager changes becomes "Edited by {name}"; a part they add, "Added by {name}". Deputy's parts
+   * left as they were keep their mark.
+   */
+  editWords: orgProcedure
+    .input(rowInput.extend({ language: localeInput, summary: z.string().trim().max(2000).nullable(), points: z.array(z.string().trim().min(1).max(2000)).max(8) }))
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        const report = await draftOf(tx, input.id);
+        if (report.content.language !== 'both' && report.content.language !== input.language) throw bad('invalid');
+        const me = (await tx.execute<{ name: string }>(sql`select name from app_user where id = app.user_id()`)).rows[0]!.name;
+        const before: Words = report.content.words[input.language] ?? { summary: null, points: [], slides: [], kept: 0, dropped: 0, handWritten: false, linesKey: null };
+        const keep = (old: Word | null | undefined, text: string): Word => (old && old.text === text ? old : old ? { text, refs: [], origin: 'edited', by: me } : { text, refs: [], origin: 'added', by: me });
+        const words: Words = {
+          ...before,
+          summary: input.summary ? keep(before.summary, input.summary) : null,
+          points: input.points.map((p, i) => keep(before.points.find((b) => b.text === p) ?? before.points[i], p)),
+        };
+        return { version: await writeWords(tx, report, input.version, { ...report.content.words, [input.language]: words }) };
+      }),
+    ),
+
+  /**
+   * Adds or removes blocks. A block flagged for the report's audience is flagged at once when added;
+   * a block removed stays in the history copy as "Removed by {name}". A block the audience never
+   * gets is not offered.
+   */
+  setBlocks: orgProcedure.input(rowInput.extend({ add: z.array(z.enum(CONTENT_BLOCKS)).max(30), remove: z.array(z.enum(CONTENT_BLOCKS)).max(30) })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const report = await draftOf(tx, input.id);
+      const c = report.content;
+      const offered = blocksOffered(c.reportKind, c.audience, c.milestoneTaskId !== null).map((b) => b.key);
+      if (input.add.some((k) => !offered.includes(k)) || input.remove.includes('heading')) throw bad('notOffered');
+      const me = (await tx.execute<{ name: string }>(sql`select name from app_user where id = app.user_id()`)).rows[0]!.name;
+      const keys = new Set<ContentBlockKey>([...c.blocks.map((b) => b.key), ...input.add]);
+      for (const k of input.remove) keys.delete(k);
+      // In the kind's own order.
+      const blocks = offered.filter((k) => keys.has(k));
+      const removed = [...c.removed.filter((r) => !input.add.includes(r.key)), ...input.remove.filter((k) => c.blocks.some((b) => b.key === k)).map((key) => ({ key, by: me }))];
+      const composed = new Set(composeReport((await loadSources(tx, report.project_id, ctx.userId, ctx.config.ALMODEER_TODAY))!, requestOf(report, blocks, [])).entries);
+      const added = c.entries.filter((e) => !composed.has(e));
+      return {
+        version: await recompose(tx, ctx.userId, ctx.config.ALMODEER_TODAY, report, input.version, {
+          blocks,
+          addedEntries: added,
+          removed,
+          includedOnPurpose: c.includedOnPurpose.filter((k) => blocks.includes(k as ContentBlockKey) || c.entries.includes(k)),
+        }),
+      };
+    }),
+  ),
+
+  /** Adds or removes a register entry a manager chose: one not marked safe to share outside is flagged for a client or the team (section 12.5). */
+  setEntries: orgProcedure.input(rowInput.extend({ add: z.array(z.uuid()).max(20), remove: z.array(z.uuid()).max(20) })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const report = await draftOf(tx, input.id);
+      const c = report.content;
+      const sources = await loadSources(tx, report.project_id, ctx.userId, ctx.config.ALMODEER_TODAY);
+      if (!sources) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
+      const blocks = c.blocks.map((b) => b.key);
+      const composed = new Set(composeReport(sources, requestOf(report, blocks, [])).entries);
+      const added = new Set(c.entries.filter((e) => !composed.has(e)));
+      for (const id of input.add) {
+        if (!sources.entries.some((e) => e.id === id && (e.kind === 'risk' || e.kind === 'issue') && e.status === 'open')) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+        added.add(id);
+      }
+      for (const id of input.remove) added.delete(id);
+      return {
+        version: await recompose(tx, ctx.userId, ctx.config.ALMODEER_TODAY, report, input.version, {
+          blocks,
+          addedEntries: [...added],
+          removed: c.removed,
+          includedOnPurpose: c.includedOnPurpose.filter((k) => !input.remove.includes(k)),
+        }),
+      };
+    }),
+  ),
+
+  /** Asks Deputy for the words, or for them again once the lines they cited changed. Only while Deputy is set up. */
+  draftWords: orgProcedure.input(z.object({ id: z.uuid() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await draftOf(tx, input.id);
+      if (!ctx.ai().available) throw bad('deputyOff');
+      return { queued: await queueDraftWords(tx, input.id) };
+    }),
+  ),
+
+  /**
+   * The project manager approves (section 12.5). A report holding flagged items is approved only
+   * with "Include these on purpose" ticked: the choice is written into the content first, so the
+   * approval's fingerprint covers it, and the database checks it again.
+   */
+  approve: orgProcedure.input(rowInput.extend({ includeOnPurpose: z.boolean() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const report = await mustReadReport(tx, input.id);
+      await requireProjectManager(tx, report.project_id);
+      if (report.status !== 'draft') throw bad('notDraft');
+      const flagged = flaggedItems(report.content.audience, report.content.blocks);
+      const needed = [...flagged.blocks, ...flagged.entries];
+      if (needed.length > 0 && !input.includeOnPurpose) throw bad('flagsNotIncluded');
+      let version = input.version;
+      const same = JSON.stringify([...report.content.includedOnPurpose].sort()) === JSON.stringify([...needed].sort());
+      if (!same) version = await includeOnPurpose(tx, report, version, needed);
+      const approved = (await tx.execute<{ v: number }>(sql`select app.approve_outgoing(${report.id}, ${version}) as v`)).rows[0]!.v;
+      // Deputy's words, where it drafted them, are approved with the report.
+      await recordEvent(tx, { type: 'outgoing', id: report.id }, 'approved');
+      return { version: approved };
+    }),
+  ),
+
+  reopen: orgProcedure.input(rowInput).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const report = await mustReadReport(tx, input.id);
+      await requireProjectManager(tx, report.project_id);
+      return { version: (await tx.execute<{ v: number }>(sql`select app.reopen_outgoing(${report.id}, ${input.version}) as v`)).rows[0]!.v };
+    }),
+  ),
+
+  cancel: orgProcedure.input(rowInput).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const report = await mustReadReport(tx, input.id);
+      await requireProjectManager(tx, report.project_id);
+      return { version: (await tx.execute<{ v: number }>(sql`select app.cancel_outgoing(${report.id}, ${input.version}) as v`)).rows[0]!.v };
+    }),
+  ),
+
+  /**
+   * The internal live view (section 12.8): the same report composed again from today's data, under
+   * the reader's own access, with the code's blocks only, because Deputy's words belong to the sent
+   * version. For our organisation's members who may read the report; observers and guests read the
+   * frozen copy.
+   */
+  live: orgProcedure.input(projectInput.extend({ id: z.uuid(), locale: localeInput })).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const managing = await manages(tx, input.projectId);
+      let content: ReportContent;
+      let toParty: string | null;
+      let title: string;
+      let sentOn: string | null;
+      if (managing) {
+        const report = await mustReadReport(tx, input.id);
+        if (report.project_id !== input.projectId) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+        ({ content, title } = report);
+        toParty = report.to_party_id;
+        sentOn = report.sent_on;
+      } else {
+        const who = (await tx.execute<{ role: string | null; org: string | null }>(sql`select app.project_role(${input.projectId})::text as role, app.org_role()::text as org`)).rows[0];
+        if (who?.org === 'guest' || (who?.role !== 'team' && who?.role !== 'sponsor')) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
+        const shared = (await readSharedReports(tx, input.projectId, input.id))[0];
+        if (!shared) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+        content = parseContent(shared.content);
+        toParty = shared.to_party_id;
+        title = shared.title;
+        sentOn = shared.sent_on;
+      }
+      const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      const sources = await loadSources(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
+      if (!sources) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
+      // Under the reader's access: what they may not read is not composed. The period runs to today.
+      const composition = composeReport(sources, { ...requestOf({ to_party_id: toParty, content }, content.blocks.map((b) => b.key), []), period: { from: content.period.from, to: today } });
+      const live: ReportContent = { ...content, period: { from: content.period.from, to: today }, blocks: composition.blocks, figures: composedFigures(composition.figures), entries: composition.entries, words: {} };
+      return { sentOn, laid: layoutReport(live, { locale: input.locale, title, today }) };
+    }),
+  ),
+
+  /** The report rules of the communication plan's rows, for "Schedule this row" (section 12.9). */
+  rules: orgProcedure.input(projectInput).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await requireManager(tx, input.projectId);
+      const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      const due = await loadDue(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
+      const rows = (
+        await tx.execute<{ id: string; communication_item_id: string | null; audience_party_id: string | null; language: string | null; every_n: number | null; every_unit: string | null; first_on: string | null; remind_days: number; version: number; report_kind: ReportKind | null; template_id: string | null }>(
+          sql`select r.id, r.communication_item_id, r.audience_party_id, r.language::text as language, r.every_n, r.every_unit::text as every_unit, r.first_on::text, r.remind_days, r.version,
+                     ci.report_kind::text as report_kind, ci.template_id
+              from due_rule r left join communication_item ci on ci.id = r.communication_item_id
+              where r.project_id = ${input.projectId} and r.kind = 'report' and r.status = 'active'`,
+        )
+      ).rows;
+      const templates = (await tx.execute<{ id: string; name: string; language: string }>(sql`select id, name, language::text as language from report_template where status = 'active' order by name`)).rows;
+      return {
+        today,
+        rules: rows.map((r) => {
+          const rule = due.rules.find((x) => x.id === r.id);
+          const next = rule ? (occurrences(rule, due.ctx, ALL_DATES).find((o) => o.on !== null && o.on >= today)?.on ?? null) : null;
+          return {
+            id: r.id,
+            itemId: r.communication_item_id,
+            kind: r.report_kind,
+            partyId: r.audience_party_id,
+            language: r.language,
+            every: r.every_n && r.every_unit ? { n: r.every_n, unit: r.every_unit as 'weeks' | 'months' } : null,
+            firstOn: r.first_on,
+            remindDays: r.remind_days,
+            templateId: r.template_id,
+            next,
+            version: r.version,
+          };
+        }),
+        templates,
+      };
+    }),
+  ),
+
+  /**
+   * "Schedule this row" (section 12.9): a report row of the communication plan becomes a report rule
+   * with its kind, the party it is for, its languages and its template. When the row answers an
+   * obligation that already has a rule, the two become one. Confirming or changing a rule queues its
+   * dates due now at once, as the sweep would.
+   */
+  schedule: orgProcedure
+    .input(
+      z.object({
+        itemId: z.uuid(),
+        kind: z.enum(REPORT_KINDS),
+        audiencePartyId: z.uuid().nullable(),
+        language: z.enum(['en', 'ar', 'both']),
+        templateId: z.uuid().nullable(),
+        every: z.object({ n: z.number().int().min(1).max(12), unit: z.enum(['weeks', 'months']) }),
+        firstOn: isoDate,
+        remindDays: z.number().int().min(0).max(60),
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        const item = (
+          await tx.execute<{ id: string; project_id: string; what: string; kind: string | null; state: string; owner_person_id: string | null; obligation_fact_key: string | null }>(
+            sql`select id, project_id, what, kind::text as kind, state::text as state, owner_person_id, obligation_fact_key from communication_item where id = ${input.itemId}`,
+          )
+        ).rows[0];
+        if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+        await requireManager(tx, item.project_id);
+        if (item.state !== 'confirmed' || item.kind !== 'report') throw bad('invalid');
+        const party = input.audiencePartyId
+          ? (await tx.execute<{ kind: string }>(sql`select kind::text as kind from party where id = ${input.audiencePartyId} and project_id = ${item.project_id}`)).rows[0]
+          : undefined;
+        if (input.audiencePartyId && !party) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+        // A client report goes to a client party; a steering pack is for the client when its party is the client.
+        if (input.kind === 'client_progress' && party?.kind !== 'client') throw bad('audienceParty');
+        const today = await todayOf(tx, item.project_id, ctx.config.ALMODEER_TODAY);
+        await tx.execute(sql`update communication_item set report_kind = ${input.kind}::report_kind, template_id = ${input.templateId}::uuid, updated_at = now(), version = version + 1 where id = ${item.id}`);
+        // The rule this row already has, or the rule of the obligation it answers, which becomes its rule.
+        const existing = (
+          await tx.execute<{ id: string; version: number; every_n: number | null; every_unit: string | null; first_on: string | null }>(
+            sql`select id, version, every_n, every_unit::text as every_unit, first_on::text from due_rule
+                where project_id = ${item.project_id} and status = 'active' and (communication_item_id = ${item.id} or (${item.obligation_fact_key}::text is not null and fact_fact_key = ${item.obligation_fact_key}))
+                order by communication_item_id is not null desc, created_at limit 1`,
+          )
+        ).rows[0];
+        let ruleId: string;
+        if (existing) {
+          const redated = existing.every_n !== input.every.n || existing.every_unit !== input.every.unit || existing.first_on !== input.firstOn;
+          await tx.execute(sql`update due_rule set kind = 'report', mode = 'repeats', every_n = ${input.every.n}::smallint, every_unit = ${input.every.unit}::due_unit,
+                                 first_on = ${input.firstOn}::date, remind_days = ${input.remindDays}::smallint, audience_party_id = ${input.audiencePartyId}::uuid,
+                                 language = ${input.language}::document_language, communication_item_id = ${item.id}, owner_person_id = ${item.owner_person_id}::uuid,
+                                 ${redated ? sql`confirmed_by = app.user_id(), confirmed_on = ${today}::date,` : sql.empty()} updated_at = now(), version = version + 1
+                               where id = ${existing.id}`);
+          ruleId = existing.id;
+        } else {
+          ruleId = (await tx.execute<{ id: string }>(sql`select app.uuidv7() as id`)).rows[0]!.id;
+          await tx.execute(sql`insert into due_rule (id, org_id, project_id, kind, mode, label, owed_by, source, every_n, every_unit, first_on, on_silence, remind_days,
+                                 audience_party_id, language, communication_item_id, owner_person_id, confirmed_by, confirmed_on)
+                               values (${ruleId}, app.org_id(), ${item.project_id}, 'report', 'repeats', ${item.what}, 'supplier', 'manager', ${input.every.n}::smallint,
+                                 ${input.every.unit}::due_unit, ${input.firstOn}::date, 'nothing', ${input.remindDays}::smallint, ${input.audiencePartyId}::uuid,
+                                 ${input.language}::document_language, ${item.id}, ${item.owner_person_id}::uuid, app.user_id(), ${today}::date)`);
+        }
+        const queued = await queueRuleDates(tx, item.project_id, ruleId, ctx.userId, ctx.config.ALMODEER_TODAY);
+        return { ruleId, queued };
+      }),
+    ),
+
+  /** Stops a report rule. Reports already prepared stay. */
+  stopSchedule: orgProcedure.input(rowInput).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const rule = (await tx.execute<{ project_id: string }>(sql`select project_id from due_rule where id = ${input.id} and kind = 'report'`)).rows[0];
+      if (!rule) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      await requireManager(tx, rule.project_id);
+      const rows = (await tx.execute<{ version: number }>(sql`update due_rule set status = 'stopped', updated_at = now(), version = version + 1 where id = ${input.id} and version = ${input.version} returning version`)).rows;
+      if (!rows[0]) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
+      return { version: rows[0].version };
+    }),
+  ),
+});

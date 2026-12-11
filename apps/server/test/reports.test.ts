@@ -1,0 +1,268 @@
+/**
+ * Reports composed from the project's data (docs/reports-and-sponsor.md sections 12.1 to 12.5, 12.8
+ * and 14; section 1, items 1 and 3): each of the six ready-made reports for each audience it allows,
+ * every figure with its source, no ring in any report, the same figures worded for the client and the
+ * team, hand edits kept through "Compose again", the audience's flags and the approval that needs them
+ * included on purpose, Deputy's words checked and counted, every report without Deputy, and the
+ * internal live view. Deputy's words come from the HAND-WRITTEN end-to-end answers.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DEMO } from '@almodeer/db';
+import { REPORT_KIND_INFO, REPORT_KINDS } from '@almodeer/domain';
+import { planId } from '../../../packages/db/seed/plan';
+import { FIXTURE, OBSERVER, addObserver, insertRegisterFixture } from '../../../packages/db/test/registers-fixture';
+import { assertAudience } from '../src/exports/report';
+import { reportDocumentOf } from '../src/reports/layout';
+import { client as clientFor, code, message, signIn } from './helpers';
+import { P, startLiving, stopLiving, type Living } from './living-setup';
+
+let l: Living;
+let observer: ReturnType<typeof clientFor>;
+
+beforeAll(async () => {
+  l = await startLiving();
+  await addObserver(l.owner);
+  await insertRegisterFixture(l.owner);
+  observer = clientFor(l.built.app, await signIn(l.built.app, OBSERVER.email));
+}, 120_000);
+
+afterAll(() => stopLiving(l));
+
+type Get = Awaited<ReturnType<ReturnType<Living['api']>['reports']['get']['query']>>;
+type Managed = Extract<Get, { view: 'manager' }>;
+
+async function create(input: { kind: (typeof REPORT_KINDS)[number]; audience?: 'client' | 'sponsor' | 'team'; language?: 'en' | 'ar' | 'both'; milestoneTaskId?: string | null }, who: 'layla' | 'hana' = 'layla') {
+  return l.api(who).reports.create.mutate({ projectId: P, language: input.language ?? 'en', kind: input.kind, audience: input.audience, milestoneTaskId: input.milestoneTaskId ?? null });
+}
+
+async function get(id: string, locale: 'en' | 'ar' = 'en', who: 'layla' | 'hana' = 'layla'): Promise<Managed> {
+  const page = await l.api(who).reports.get.query({ projectId: P, id, locale });
+  if (page.view !== 'manager') throw new Error('Expected the managers’ page');
+  return page;
+}
+
+const keys = (page: Managed) => page.laid[0]!.blocks.map((b) => b.key);
+
+describe('the six reports, for each audience they allow (section 12.2)', { timeout: 120_000 }, () => {
+  const cases = REPORT_KINDS.flatMap((kind) => REPORT_KIND_INFO[kind].audiences.map((audience) => ({ kind, audience })));
+
+  it.each(cases)('composes the $kind for the $audience, each figure with its source, and no ring', async ({ kind, audience }) => {
+    const milestoneTaskId = kind === 'milestone_closure' && audience === 'client' ? planId('m2') : null;
+    const { id } = await create({ kind, audience, milestoneTaskId });
+    const page = await get(id);
+    const blocks = keys(page);
+    expect(blocks[0]).toBe('heading');
+    // What the audience never gets is never composed; what is flagged is left out until a manager adds it.
+    if (audience === 'team') expect(blocks).not.toContain('budget');
+    if (audience === 'team') expect(blocks).not.toContain('needs_from_sponsor');
+    if (audience === 'client') for (const k of ['status', 'milestones_expected', 'budget', 'work', 'decisions', 'needs_from_sponsor', 'changed_since']) expect(blocks).not.toContain(k);
+    for (const figure of page.laid[0]!.blocks.flatMap((b) => b.figures)) expect(figure.source.measure).toMatch(/^[a-z_]+$/);
+    // No ring is in any report: none in what it holds, and none in the files made from it.
+    const text = JSON.stringify(page);
+    expect(text).not.toMatch(/\brings?\b|"ring/i);
+    const doc = reportDocumentOf((await l.owner.query('select content from outgoing where id = $1', [id])).rows[0].content, page.laid, () => 'Prepared with Almodeer');
+    expect(() => assertAudience(doc)).not.toThrow();
+    expect(doc.versions[0].blocks.every((b) => b.type !== 'chart' || ['forecast', 'budget', 'milestones', 'risk_map'].includes(b.chart.kind))).toBe(true);
+    // Each figure as shown is written into the content as its row has it, so approval's figure check holds.
+    const rows = (await l.owner.query('select key from report_figure where report_id = $1 order by key', [id])).rows.map((r) => r.key);
+    const shown = Object.keys((await l.owner.query('select content from outgoing where id = $1', [id])).rows[0].content.figures).sort();
+    expect(shown).toEqual(rows);
+  });
+
+  it('gives a client report the milestones owed to the client, with due and planned dates but no expected date', async () => {
+    const { id } = await create({ kind: 'client_progress' });
+    const page = await get(id);
+    const milestones = page.laid[0]!.blocks.find((b) => b.key === 'milestones')!;
+    expect(milestones.lines.map((x) => x.text)).toEqual([
+      expect.stringContaining('Project kick-off: done on 17 January 2027.'),
+      expect.stringMatching(/^Solution design accepted: due 7 March 2027 \(Annex B, M2\), planned .+\. Late\.$/),
+      expect.stringMatching(/^Integration complete: due 30 April 2027 \(Annex B, M3\), planned /),
+    ]);
+    expect(JSON.stringify(page.laid)).not.toContain('expected');
+    expect(page.party).toBe('Qamar Health Cluster');
+  });
+
+  it('opens each figure’s source: a milestone its task, the status its reasons, the budget the budget summary', async () => {
+    const { id } = await create({ kind: 'monthly' });
+    const figures = (await get(id)).laid[0]!.blocks.flatMap((b) => b.figures);
+    expect(figures.find((f) => f.key === `milestones.${planId('m2').replace(/-/g, '_')}.due`)?.source).toEqual({ measure: 'task', taskId: planId('m2') });
+    expect(figures.find((f) => f.key === 'status.word')?.source).toMatchObject({ measure: 'status' });
+    expect(figures.find((f) => f.key === 'budget.total')?.source).toEqual({ measure: 'budget_summary' });
+    const status = (await get(id)).laid[0]!.blocks.find((b) => b.key === 'status')!;
+    // No status is recorded on this branch's test database yet: code worked it out from the records, read-only.
+    expect(status.lines[0]!.text).toBe('At risk, since 8 March 2027.');
+    expect(status.lines.map((x) => x.text)).toContain('Solution design accepted was due on 7 March 2027 (Annex B, M2) and is not done or accepted.');
+    const budget = (await get(id)).laid[0]!.blocks.find((b) => b.key === 'budget')!;
+    expect(budget.lines[0]!.text).toBe('SAR 406,500.00 spent for work worth SAR 374,400.00. At the rate so far the work will cost SAR 3,908,653.85, against a budget of SAR 3,600,000.00.');
+  });
+
+  it('carries the same figures for the client and for the team, worded for each', async () => {
+    const client = await create({ kind: 'client_progress' });
+    const team = await create({ kind: 'weekly_status', audience: 'team' });
+    await l.built.worker.drain();
+    const figuresOf = async (id: string) => Object.fromEntries((await get(id)).laid[0]!.blocks.flatMap((b) => b.figures).map((f) => [f.key, f.value]));
+    const a = await figuresOf(client.id);
+    const b = await figuresOf(team.id);
+    const shared = Object.keys(a).filter((k) => k in b);
+    expect(shared).toContain(`milestones.${planId('m2').replace(/-/g, '_')}.due`);
+    for (const k of shared) expect(a[k]).toBe(b[k]);
+    const words = async (id: string) => (await get(id)).words.en?.summary?.text ?? '';
+    expect(await words(client.id)).toContain('Project kick-off was completed on 17 January 2027.');
+    expect(await words(team.id)).not.toBe(await words(client.id));
+  });
+});
+
+describe('hand edits (section 12.4)', { timeout: 60_000 }, () => {
+  it('shows a figure Hana changes as edited by hand, with the value Almodeer computed, and keeps it through Compose again', async () => {
+    const { id } = await create({ kind: 'monthly' }, 'hana');
+    let page = await get(id, 'en', 'hana');
+    const key = `milestones.${planId('m3').replace(/-/g, '_')}.planned`;
+    const before = page.laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === key)!;
+    const version = (await l.api('hana').reports.editFigure.mutate({ id, version: page.version, key, value: '2027-05-20' })).version;
+    page = await get(id, 'en', 'hana');
+    const edited = page.laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === key)!;
+    expect(edited).toMatchObject({ value: '20 May 2027', edited: { by: 'Hana Aziz' }, computedText: before.value });
+    expect(page.laid[0]!.blocks.find((b) => b.key === 'milestones')!.lines.some((x) => x.text.includes('planned 20 May 2027'))).toBe(true);
+    const again = await l.api('hana').reports.composeAgain.mutate({ id, version });
+    page = await get(id, 'en', 'hana');
+    expect(page.laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === key)).toMatchObject({ value: '20 May 2027', edited: { by: 'Hana Aziz' } });
+    // A value that does not fit the figure is refused; the computed value taken back clears the mark.
+    await expect(l.api('hana').reports.editFigure.mutate({ id, version: again.version, key, value: 'soon' })).rejects.toSatisfy((e) => message(e) === 'badValue');
+    await l.api('hana').reports.editFigure.mutate({ id, version: again.version, key, value: null });
+    expect((await get(id, 'en', 'hana')).laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === key)?.edited).toBeNull();
+  });
+
+  it('approves a report with a figure edited by hand, and the approval covers the edit', async () => {
+    const { id } = await create({ kind: 'monthly' });
+    const page = await get(id);
+    const v = (await l.api('layla').reports.editFigure.mutate({ id, version: page.version, key: 'budget.spent', value: '41000000' })).version;
+    await l.api('layla').reports.approve.mutate({ id, version: v, includeOnPurpose: false });
+    const row = (await l.owner.query('select content from outgoing where id = $1', [id])).rows[0].content;
+    expect(row.figures['budget.spent']).toMatchObject({ value: '41000000', edited: true, computed: '40650000', by: 'Layla Haddad' });
+    // Once approved it changes no more: a figure edited now is refused.
+    const now = await get(id);
+    await expect(l.api('layla').reports.editFigure.mutate({ id, version: now.version, key: 'budget.spent', value: null })).rejects.toSatisfy((e) => message(e) === 'notDraft');
+  });
+});
+
+describe('the audience’s flags and approval (section 12.5)', { timeout: 60_000 }, () => {
+  it('flags an internal risk Hana adds to a client progress report, and Layla approves only by including it on purpose', async () => {
+    const { id } = await create({ kind: 'client_progress' }, 'hana');
+    let page = await get(id, 'en', 'hana');
+    // The risk marked safe to share outside is in by default and not flagged.
+    const risks = () => page.laid[0]!.blocks.find((b) => b.key === 'risks')!;
+    expect(risks().lines.map((x) => [x.text, x.flagged])).toEqual([[expect.stringContaining('Scope disputes because Annex A is missing.'), false]]);
+    expect(page.entryChoices.map((e) => e.title)).toContain('A late go-live triggers the delay penalty.');
+    await l.api('hana').reports.setEntries.mutate({ id, version: page.version, add: [FIXTURE.risk('penalty')], remove: [] });
+    page = await get(id, 'en', 'hana');
+    expect(risks().lines.find((x) => x.text.includes('delay penalty'))?.flagged).toBe(true);
+    expect(page.flagged).toEqual({ blocks: [], entries: [FIXTURE.risk('penalty')], reason: 'internal' });
+    // The co-manager prepares; only the project manager approves.
+    await expect(l.api('hana').reports.approve.mutate({ id, version: page.version, includeOnPurpose: true })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    await expect(l.api('layla').reports.approve.mutate({ id, version: page.version, includeOnPurpose: false })).rejects.toSatisfy((e) => message(e) === 'flagsNotIncluded');
+    // A direct call that skips the dialog is refused by the database.
+    await l.owner.query('begin');
+    await l.owner.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [DEMO.users.layla.id, DEMO.org]);
+    await expect(l.owner.query('select app.approve_outgoing($1, $2)', [id, page.version])).rejects.toThrow(/flaggedNotIncluded/);
+    await l.owner.query('rollback');
+    await l.api('layla').reports.approve.mutate({ id, version: page.version, includeOnPurpose: true });
+    const content = (await l.owner.query('select content, status from outgoing where id = $1', [id])).rows[0];
+    expect(content.status).toBe('approved');
+    expect(content.content.includedOnPurpose).toEqual([FIXTURE.risk('penalty')]);
+  });
+
+  it('flags a block the client gets only on purpose, and refuses a block the audience never gets', async () => {
+    const { id } = await create({ kind: 'steering_pack', audience: 'client' });
+    let page = await get(id);
+    expect(page.addable).toContainEqual({ key: 'status', flagged: true });
+    await l.api('layla').reports.setBlocks.mutate({ id, version: page.version, add: ['status'], remove: [] });
+    page = await get(id);
+    expect(page.laid[0]!.blocks.find((b) => b.key === 'status')?.flag).toBe('internal');
+    expect(page.flagged.blocks).toEqual(['status']);
+    await expect(l.api('layla').reports.setBlocks.mutate({ id, version: page.version, add: ['needs_from_sponsor'], remove: [] })).rejects.toSatisfy((e) => message(e) === 'notOffered');
+    // A block removed stays in the history copy as removed by its manager.
+    await l.api('layla').reports.setBlocks.mutate({ id, version: page.version, add: [], remove: ['coming_up'] });
+    page = await get(id);
+    expect(page.removed).toEqual([{ key: 'coming_up', by: 'Layla Haddad' }]);
+    await l.api('layla').reports.approve.mutate({ id, version: page.version, includeOnPurpose: true });
+  });
+
+  it('flags for the team what the whole team does not read', async () => {
+    const { id } = await create({ kind: 'weekly_status', audience: 'team' });
+    const page = await get(id);
+    expect(page.addable).toContainEqual({ key: 'decisions', flagged: true });
+    expect(page.laid[0]!.blocks.find((b) => b.key === 'risks')!.lines.every((x) => !x.flagged)).toBe(true);
+  });
+});
+
+describe('Deputy’s words (section 14)', { timeout: 60_000 }, () => {
+  it('words the client progress report in both languages, each run checked on its own: Kept 3, dropped 1 in Arabic', async () => {
+    const { id, drafting } = await create({ kind: 'client_progress', language: 'both' });
+    expect(drafting).toBe(true);
+    await l.built.worker.drain();
+    const page = await get(id);
+    expect(page.words.en).toMatchObject({ kept: 3, dropped: 0, handWritten: true, stale: false });
+    expect(page.words.en?.summary).toMatchObject({ text: 'Project kick-off was completed on 17 January 2027. Solution design accepted was due on 7 March 2027 and is not yet accepted.', origin: 'deputy' });
+    expect(page.words.ar).toMatchObject({ kept: 3, dropped: 1, handWritten: true });
+    expect(page.words.ar?.points.map((p) => p.text)).not.toContain('يُتوقَّع قبول التصميم في 21 مارس 2027.');
+    // What Deputy did names the report, with no text in the log.
+    const action = (await l.owner.query("select task, subject_type, subject_id, kept, dropped from assistant_action where subject_id = $1", [id])).rows[0];
+    expect(action).toEqual({ task: 'draft_report', subject_type: 'outgoing', subject_id: id, kept: 6, dropped: 1 });
+    expect(l.logs.join('')).not.toContain('Project kick-off was completed');
+    // A manager's edit marks the words as theirs; a part added is marked so.
+    await l.api('hana').reports.editWords.mutate({ id, version: page.version, language: 'en', summary: 'Kick-off is done and the design is with Qamar.', points: [...page.words.en!.points.map((p) => p.text), 'Hana adds a point.'] });
+    const after = await get(id);
+    expect(after.words.en?.summary).toMatchObject({ origin: 'edited', by: 'Hana Aziz' });
+    expect(after.words.en?.points.at(-1)).toMatchObject({ origin: 'added', by: 'Hana Aziz' });
+    // Composed again with other figures, Deputy's words offer "Draft again".
+    await l.api('hana').reports.editFigure.mutate({ id, version: after.version, key: `milestones.${planId('m3').replace(/-/g, '_')}.planned`, value: '2027-05-20' });
+    expect((await get(id)).words.ar?.stale).toBe(true);
+  });
+
+  it('prepares every report with Deputy switched off, and the managers write the summary', async () => {
+    l.refusing.add('draft_report');
+    const { id } = await create({ kind: 'sponsor_summary' });
+    await l.built.worker.drain();
+    const page = await get(id);
+    expect(page.words.en).toBeNull();
+    await l.api('layla').reports.editWords.mutate({ id, version: page.version, language: 'en', summary: 'The design is late; the rest is on plan.', points: [] });
+    expect((await get(id)).words.en?.summary).toMatchObject({ origin: 'added', by: 'Layla Haddad' });
+    l.refusing.delete('draft_report');
+  });
+});
+
+describe('who may do what, and the live view (sections 12.8 and 15)', { timeout: 60_000 }, () => {
+  it('keeps drafts from everyone but the managers', async () => {
+    const { id } = await create({ kind: 'weekly_status', audience: 'team' });
+    for (const who of ['yousef', 'omar', 'salma'] as const) {
+      await expect(l.api(who).reports.get.query({ projectId: P, id, locale: 'en' })).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
+      await expect(l.api(who).reports.create.mutate({ projectId: P, kind: 'weekly_status', language: 'en' })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    }
+    expect((await l.api('yousef').reports.reach.query({ projectId: P })).offered).toBe(false);
+  });
+
+  it('shows a sent report to the team it is shared with, offers them the live view of today’s data, and gives observers the frozen copy', async () => {
+    const { id } = await create({ kind: 'weekly_status', audience: 'team' });
+    let page = await get(id);
+    const approved = (await l.api('layla').reports.approve.mutate({ id, version: page.version, includeOnPurpose: true })).version;
+    await l.owner.query('begin');
+    await l.owner.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [DEMO.users.layla.id, DEMO.org]);
+    await l.owner.query("select app.mark_outgoing_sent($1, $2, '2027-03-10', array['team', 'observer']::project_role[], null, null, $3)", [id, approved, JSON.stringify([{ name: 'Yousef Karim', party: 'Sarab Systems' }])]);
+    await l.owner.query('commit');
+    expect((await l.api('yousef').reports.reach.query({ projectId: P })).offered).toBe(true);
+    const shared = await l.api('yousef').reports.get.query({ projectId: P, id, locale: 'en' });
+    expect(shared).toMatchObject({ view: 'shared', live: true, sentOn: '2027-03-10' });
+    const live = await l.api('yousef').reports.live.query({ projectId: P, id, locale: 'ar' });
+    expect(live.sentOn).toBe('2027-03-10');
+    expect(live.laid.blocks.map((b) => b.key)).not.toContain('budget');
+    // Observers read the frozen copy only.
+    const frozen = await observer.reports.get.query({ projectId: P, id, locale: 'en' });
+    expect(frozen).toMatchObject({ view: 'shared', live: false });
+    await expect(observer.reports.live.query({ projectId: P, id, locale: 'en' })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    // The managers' Sent lists it with who it went to.
+    const sent = await l.api('layla').reports.list.query({ projectId: P, view: 'sent' });
+    expect(sent.reports.find((r) => r.id === id)).toMatchObject({ status: 'sent', recipients: [{ name: 'Yousef Karim', party: 'Sarab Systems' }] });
+    page = await get(id);
+    expect(page.actions).toMatchObject({ edit: false, approve: false, live: true });
+  });
+});

@@ -21,6 +21,7 @@ import { z } from 'zod';
 import { requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { projectToday } from '../commitments/load';
+import { reportReadiness } from '../reports/readiness';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const keyInput = z.string().refine((k) => READINESS_KEYS.includes(k), 'unknown');
@@ -39,7 +40,8 @@ export const readinessRouter = router({
       ).rows[0];
       if (!row?.evidence) return { visible: false as const };
       // A deadline the contract gives two dates for is an issue still open with the client (UX-79).
-      const evidence: ReadinessEvidence = { ...row.evidence, dateConflicts: row.conflicts ?? 0 };
+      // Reports going out on schedule are dated by the server, from the report rules (step 3c).
+      const evidence: ReadinessEvidence = { ...row.evidence, dateConflicts: row.conflicts ?? 0, reports: today ? await reportReadiness(tx, input.projectId, today) : undefined };
       const marks = (
         await tx.execute<{ key: string; status: ReadinessMarkStatus; note: string; marked_at: Date; marker: string | null }>(
           sql`select m.key, m.status, m.note, m.marked_at, u.name as marker from readiness_mark m left join app_user u on u.id = m.marked_by where m.project_id = ${input.projectId}`,
