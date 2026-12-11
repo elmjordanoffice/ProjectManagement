@@ -37,6 +37,7 @@ import { clauseOf, currentFacts, factById, loadDue, todayOf, type LiveFact } fro
 import { prepare, refreshReviewEnds } from '../living/prepare';
 import { composeSlips } from '../decisions/slips';
 import { exactQuote, passageOf, storeQuote } from '../living/quotes';
+import { prepareDueReports } from '../reports/jobs';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
@@ -415,13 +416,16 @@ export const datesRouter = router({
 
   /**
    * The step that runs on opening the Overview or Contract dates (docs/living-plans.md 5), which also
-   * opens a slip decision for each commitment its owner says will miss (step 3b). Safe to repeat.
+   * opens a slip decision for each commitment its owner says will miss (step 3b), and prepares each
+   * report due now that the worker's sweep has not (step 3c). Safe to repeat.
    */
   prepare: orgProcedure.input(projectInput).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
       const prepared = await prepare(tx, input.projectId);
-      return { ...prepared, slips: await composeSlips(tx, ctx.orgId, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY) };
+      // Reports due now that the worker's sweep has not prepared: the catch-up (step 3c).
+      const reports = await prepareDueReports(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY, ctx.ai());
+      return { ...prepared, reports, slips: await composeSlips(tx, ctx.orgId, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY) };
     }),
   ),
 });

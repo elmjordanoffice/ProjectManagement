@@ -12,9 +12,10 @@
  */
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { AiError, draftReportWords, FIXTURE_MODEL, NO_USAGE, REPORT_PROMPT_VERSIONS, addUsage, type AiSetup, type ReportWords, type Usage } from '@almodeer/ai';
-import { reportAudience, type ReportAudience, type ReportKind } from '@almodeer/domain';
+import { reportAudience, reportDatesDue, type ReportAudience, type ReportKind } from '@almodeer/domain';
 import { reportKindName } from '@almodeer/i18n';
 import { recordAction, type Sent } from '../living/actions';
+import { loadDue } from '../living/load';
 import { backoff, MAX_ATTEMPTS, type ClaimedJob, type JobOutcome } from '../pipeline';
 import { languagesOf, type ReportContent, type Word, type Words } from './content';
 import { deputyLines, layoutReport, periodText } from './layout';
@@ -63,37 +64,68 @@ export function scheduledReport(rule: Pick<RuleRow, 'report_kind' | 'party_kind'
   return { kind, audience, partyId: audience === 'client' ? rule.audience_party_id : null };
 }
 
+async function readRule(tx: Tx, ruleId: string): Promise<RuleRow | undefined> {
+  return (
+    await tx.execute<RuleRow>(
+      sql`select r.id, r.project_id, r.status::text, r.kind::text, r.version, r.language::text as language, r.audience_party_id, pa.kind::text as party_kind,
+                 r.communication_item_id, ci.report_kind::text as report_kind, ci.template_id, ci.language::text as item_language
+          from due_rule r
+          left join party pa on pa.id = r.audience_party_id
+          left join communication_item ci on ci.id = r.communication_item_id
+          where r.id = ${ruleId}`,
+    )
+  ).rows[0];
+}
+
+/**
+ * Prepares a rule's date as the caller, unless its report exists: composes the report and, when
+ * Deputy is set up, queues its words. Returns the report's id, or null when nothing was prepared.
+ */
+async function prepareRuleDate(tx: Tx, rule: RuleRow, on: string, userId: string, today: string | undefined, ai: AiSetup): Promise<string | null> {
+  if ((await tx.execute(sql`select 1 from outgoing where rule_id = ${rule.id} and occurs_on = ${on}::date`)).rows.length > 0) return null;
+  const what = scheduledReport(rule);
+  if (what.audience === 'client' && !what.partyId) return null;
+  const created = await createReport(tx, userId, today, {
+    projectId: rule.project_id,
+    kind: what.kind,
+    audience: what.audience,
+    language: rule.language ?? rule.item_language ?? 'en',
+    partyId: what.partyId,
+    milestoneTaskId: null,
+    rule: { id: rule.id, on, communicationItemId: rule.communication_item_id, templateId: rule.template_id },
+  });
+  if (created && ai.available) await queueDraftWords(tx, created.id);
+  return created?.id ?? null;
+}
+
 export async function runPrepareReport(db: Db, ai: AiSetup, job: ClaimedJob, today: string | undefined): Promise<JobOutcome> {
-  const payload = (await db.execute<{ on: string; version: number }>(sql`select payload->>'on' as on, (payload->>'version')::int as version from job where id = ${job.id}`)).rows[0];
-  if (!payload) return DONE;
   await withContext(db, asJob(job), async (tx) => {
-    const rule = (
-      await tx.execute<RuleRow>(
-        sql`select r.id, r.project_id, r.status::text, r.kind::text, r.version, r.language::text as language, r.audience_party_id, pa.kind::text as party_kind,
-                   r.communication_item_id, ci.report_kind::text as report_kind, ci.template_id, ci.language::text as item_language
-            from due_rule r
-            left join party pa on pa.id = r.audience_party_id
-            left join communication_item ci on ci.id = r.communication_item_id
-            where r.id = ${job.subject_id}`,
-      )
-    ).rows[0];
+    // The job is read as the manager it runs as, as its row-level security allows.
+    const payload = (await tx.execute<{ on: string; version: number }>(sql`select payload->>'on' as on, (payload->>'version')::int as version from job where id = ${job.id}`)).rows[0];
+    if (!payload) return;
+    const rule = await readRule(tx, job.subject_id);
     // A rule that stopped or changed since the sweep queued this date is the sweep's to look at again.
     if (!rule || rule.status !== 'active' || rule.kind !== 'report' || rule.version !== payload.version) return;
-    if ((await tx.execute(sql`select 1 from outgoing where rule_id = ${rule.id} and occurs_on = ${payload.on}::date`)).rows.length > 0) return;
-    const what = scheduledReport(rule);
-    if (what.audience === 'client' && !what.partyId) return;
-    const created = await createReport(tx, job.requested_by, today, {
-      projectId: rule.project_id,
-      kind: what.kind,
-      audience: what.audience,
-      language: rule.language ?? rule.item_language ?? 'en',
-      partyId: what.partyId,
-      milestoneTaskId: null,
-      rule: { id: rule.id, on: payload.on, communicationItemId: rule.communication_item_id, templateId: rule.template_id },
-    });
-    if (created && ai.available) await queueDraftWords(tx, created.id);
+    await prepareRuleDate(tx, rule, payload.on, job.requested_by, today, ai);
   });
   return DONE;
+}
+
+/**
+ * Preparing on open, the catch-up (section 12.9): when a manager opens the project, each report rule's
+ * dates due now that have no report yet are prepared as that manager. The sweep normally prepared
+ * them already, so this prepares nothing more; it reaches a date the sweep could not, such as a rule
+ * whose confirming manager has left. Returns how many reports it prepared.
+ */
+export async function prepareDueReports(tx: Tx, projectId: string, userId: string, today: string | undefined, ai: AiSetup): Promise<number> {
+  const due = await loadDue(tx, projectId, userId, today);
+  let prepared = 0;
+  for (const dueRule of due.rules.filter((r) => r.kind === 'report' && r.status === 'active')) {
+    const rule = await readRule(tx, dueRule.id);
+    if (!rule) continue;
+    for (const on of reportDatesDue(dueRule, due.ctx)) if (await prepareRuleDate(tx, rule, on, userId, today, ai)) prepared++;
+  }
+  return prepared;
 }
 
 // ---------------------------------------------------------------------------------------------
