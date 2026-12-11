@@ -324,7 +324,7 @@ describe('the live link (C5)', { timeout: 60_000 }, () => {
     const page = await api(null).liveLink.open.mutate({ token });
     if (!page.available) throw new Error('unavailable');
     expect(page).toMatchObject({ organisation: 'Sarab Systems', project: 'Qamar patient portal', party: 'Qamar Health Cluster', approvedBy: 'Layla Haddad', language: 'both' });
-    expect(page.approvedAt.toISOString().slice(0, 10)).toBe(TODAY);
+    expect(page.approvedOn).toBe(TODAY);
     expect(page.versions.map((v) => v.title)).toEqual(['Progress report 1', 'تقرير التقدّم 1']);
     expect(JSON.stringify(page.versions)).toContain('Scope disputes because Annex A is missing.');
     expect(page.logo).toMatchObject({ width: 600, height: 200 });

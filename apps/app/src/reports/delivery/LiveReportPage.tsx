@@ -91,7 +91,7 @@ function Report({ shown }: { shown: Shown }) {
   // The report's own language, which a report in one language keeps on a page read in the other.
   const lang = version.language;
   const sections = sectionsOf(version.blocks);
-  const approved = interpolate(w.approved, { name: personName(t.locale, shown.approvedBy), date: formatDate(t.locale, shown.approvedAt, 'long', 'local') });
+  const approved = interpolate(w.approved, { name: personName(t.locale, shown.approvedBy), date: formatDate(t.locale, shown.approvedOn, 'long') });
   const origin = [shown.project, shown.party].filter(Boolean).map((s) => isolate(t.locale, s!)).join(' · ');
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.c.bg }} contentContainerStyle={{ alignItems: 'center', padding: phone ? space[4] : space[8] }}>

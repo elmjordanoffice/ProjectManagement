@@ -9,7 +9,7 @@
  * Opening counts, so it is a mutation, asked once by the page: a read a browser could repeat or keep
  * would count opens nobody made. The token is never logged.
  */
-import { FrozenReportContent, type ReportKind, type ReportLanguage } from '@almodeer/domain';
+import { dayOnCalendar, FrozenReportContent, type ReportKind, type ReportLanguage } from '@almodeer/domain';
 import { sql } from '@almodeer/db';
 import { z } from 'zod';
 import type { ReportAudience } from '../exports/reportFields';
@@ -31,10 +31,9 @@ type LinkRow = {
   period_to: string | null;
   content: unknown;
   approved_by_name: string | null;
-  approved_at: Date | null;
+  /** The day of its latest approval in UTC: a link holder's page knows no project, and so no project's time zone. */
+  approved_on: string | null;
 };
-
-const DAY_MS = 86_400_000;
 
 export const liveLinkRouter = router({
   open: publicProcedure.input(z.object({ token: z.string().max(100) })).mutation(async ({ ctx, input }) => {
@@ -46,13 +45,13 @@ export const liveLinkRouter = router({
       return (
         await tx.execute<LinkRow>(
           sql`select available, org_name, project_name, party_name, title, report_kind, audience, language::text as language,
-                     period_from::text, period_to::text, content, approved_by_name, approved_at
+                     period_from::text, period_to::text, content, approved_by_name, (approved_at at time zone 'UTC')::date::text as approved_on
               from app.report_by_link(${input.token})`,
         )
       ).rows[0];
     });
     if (!row) return unavailable(null);
-    if (!row.available || !row.report_kind || !row.audience || !row.language || !row.approved_at) return unavailable(row.org_name);
+    if (!row.available || !row.report_kind || !row.audience || !row.language || !row.approved_on) return unavailable(row.org_name);
     const organisation = row.org_name ?? '';
     const content = FrozenReportContent.parse(row.content);
     const facts = {
@@ -71,9 +70,6 @@ export const liveLinkRouter = router({
     };
     const doc = reportDocument(content, facts, row.language, null);
     const logo = await frozenLogo(ctx.files, content.logo, organisation);
-    // On a clock pinned for development and tests, the approval reads as given on the pinned calendar.
-    const pinned = ctx.config.ALMODEER_TODAY;
-    const shift = pinned ? Date.parse(`${pinned}T00:00:00Z`) - Date.parse(`${todayIn('UTC')}T00:00:00Z`) : 0;
     return {
       available: true as const,
       organisation,
@@ -83,7 +79,8 @@ export const liveLinkRouter = router({
       audience: row.audience,
       language: row.language,
       approvedBy: row.approved_by_name ?? '',
-      approvedAt: new Date(new Date(row.approved_at).getTime() + Math.round(shift / DAY_MS) * DAY_MS),
+      // On a clock pinned for development and tests, the approval reads as given on the pinned calendar.
+      approvedOn: dayOnCalendar(row.approved_on, todayIn('UTC'), todayIn('UTC', ctx.config.ALMODEER_TODAY)),
       versions: doc.versions.map((v) => ({ language: v.language, title: v.title, period: v.period, blocks: v.blocks })),
       logo: logo ? { uri: `data:image/${logo.type};base64,${Buffer.from(logo.data).toString('base64')}`, width: logo.width, height: logo.height } : null,
     };

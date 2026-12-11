@@ -23,7 +23,6 @@ export const reportDeliveryEn = {
     /** Under the template list when the PDF is chosen with an organisation template (section 12.7). */
     pdfWithTemplate: 'The PDF uses Almodeer’s layout with your logo, colours, header and footer. The Word file uses your template.',
     noTemplate: 'No organisation template fits this format, language and audience, so Almodeer’s own layout is used.',
-    templateLanguage: { en: 'English', ar: 'Arabic', both: 'English and Arabic' },
     templateKind: { docx: 'Word', pptx: 'PowerPoint', potx: 'PowerPoint template' },
     templateOption: '{name} ({kind})',
     /** For a client audience, said once above the options. */
@@ -67,13 +66,11 @@ export const reportDeliveryEn = {
     unavailableUnknown: 'This link has expired or is no longer available. Ask whoever sent it for a new one.',
     version: 'Language of the report',
     logo: 'The logo of {organisation}',
-    prepared: 'Prepared with Almodeer',
   },
   send: {
     recipients: 'Sent to',
     recipientsHelp: 'Tick each person you sent it to. Their names and parties are kept with the report as they are now.',
     recipient: '{name}, {party}',
-    recipientsNeeded: 'Tick at least one person you sent it to.',
     readers: 'Who reads it in Almodeer, besides the managers',
     readersClient: 'The client’s representatives read it once it is marked as sent. Tick who else reads it.',
     readersOurs: 'Tick who reads it in Almodeer.',
@@ -144,7 +141,6 @@ export const reportDeliveryAr: typeof reportDeliveryEn = {
     ownLayout: 'تنسيق التطبيق',
     pdfWithTemplate: 'يُطبع ملف PDF بتنسيق التطبيق مع شعار مؤسستك وألوان قالبك وترويسته وتذييله، ويُستخدم قالبك في ملف Word.',
     noTemplate: 'لا يناسب هذه الصيغة واللغة والجمهور أيُّ قالب من قوالب المؤسسة، فيُستخدم تنسيق التطبيق.',
-    templateLanguage: { en: 'الإنجليزية', ar: 'العربية', both: 'الإنجليزية والعربية' },
     templateKind: { docx: 'Word', pptx: 'PowerPoint', potx: 'قالب PowerPoint' },
     templateOption: '{name} ({kind})',
     clientNote: 'يُستبعد من ملف العميل ما لا يتضمنه تقرير العميل، والمصادر، وملاحظات التعديل اليدوي.',
@@ -185,13 +181,11 @@ export const reportDeliveryAr: typeof reportDeliveryEn = {
     unavailableUnknown: 'انتهت صلاحية هذا الرابط أو لم يعد متاحًا. اطلب رابطًا جديدًا ممن أرسله إليك.',
     version: 'لغة التقرير',
     logo: 'شعار {organisation}',
-    prepared: 'أُعدّ في المدير',
   },
   send: {
     recipients: 'أُرسل إلى',
     recipientsHelp: 'حدّد كل من أرسلته إليه. تُحفظ أسماؤهم وجهاتهم مع التقرير كما هي الآن.',
     recipient: '{name}، {party}',
-    recipientsNeeded: 'حدّد شخصًا واحدًا على الأقل أرسلته إليه.',
     readers: 'من يقرؤه في التطبيق، إلى جانب المديرَين',
     readersClient: 'يقرؤه ممثلو العميل بعد تسجيله مرسَلًا. حدّد من يقرؤه غيرهم.',
     readersOurs: 'حدّد من يقرؤه في التطبيق.',
@@ -199,7 +193,7 @@ export const reportDeliveryAr: typeof reportDeliveryEn = {
   organisation: {
     menu: 'إعدادات المؤسسة',
     title: 'إعدادات المؤسسة',
-    body: 'لـ{organisation}. يغيّرها مالكو المؤسسة ومشرفوها.',
+    body: 'تخصّ {organisation}، ولا يغيّرها إلا مالكوها ومشرفوها.',
     adminsOnly: 'لا يغيّر إعدادات المؤسسة إلا مالكوها ومشرفوها.',
     templates: {
       title: 'قوالب التقارير',
