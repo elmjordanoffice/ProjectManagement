@@ -216,6 +216,7 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     budget_summary: one('select * from app.budget_summary($1)', [project]),
     changes_since: one('select * from app.changes_since($1, null)', [project]),
     visit_seen: one("select * from app.visit_seen($1, 'sponsor_home')", [project]),
+    shared_outgoing_sent_at: one('select * from app.shared_outgoing_sent_at($1)', [project]),
     reads_comment_subject: subjects.map((s) => ['select app.reads_comment_subject($1, $2, $3) as r', [s.subject_type, s.subject_id, project]] as [string, unknown[]]),
     snapshot_of: one('select app.snapshot_of($1, $2) as r', [WRITTEN.snapshot, project]),
     is_latest_snapshot: one('select app.is_latest_snapshot($1, $2) as r', [WRITTEN.snapshot, project]),
