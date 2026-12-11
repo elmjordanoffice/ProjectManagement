@@ -27,8 +27,8 @@ import {
   trpc,
 } from './helpers';
 import { customReportShots } from './customReportShots';
-import { forgetLastLook, lastLookedAgo } from './since-database';
-import { TEMPLATE, organisationUploads, reportFilesFixture } from './report-files-fixture';
+import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
+import { TEMPLATE, createReport, organisationUploads, worded } from './report-delivery';
 
 /**
  * The screenshot matrix for the screen review (docs/design-system.md section 12): every screen at
@@ -495,11 +495,36 @@ async function openDecisionForAsk(request: APIRequestContext): Promise<string> {
   return askDecision;
 }
 
+let approvedWork: Promise<{ id: string; live: string; expired: string }> | null = null;
+
+/**
+ * The approved report the delivery shots open, set up once for the run: Maha Qasim's logo and two
+ * templates uploaded first, so it carries the logo; then the client progress report prepared in English
+ * and Arabic from the project, worded with the HAND-WRITTEN answers of fixtures/demo-reports.ts and
+ * approved by Layla, with a live link and a 7-day one made eight days ago, so expired.
+ */
+const approvedReport = (request: APIRequestContext) =>
+  (approvedWork ??= (async () => {
+    expect((await request.post('/api/auth/dev/sign-in', { data: { email: USERS.maha.email } })).ok()).toBe(true);
+    await organisationUploads(request);
+    expect((await request.post('/api/auth/dev/sign-in', { data: { email: USERS.layla.email } })).ok()).toBe(true);
+    await registers(request);
+    const { id } = await createReport(request, 'client_progress', { language: 'both' });
+    await worded(request, id);
+    const { version } = await trpc<{ version: number }>(request, 'reports.get', { projectId: DEMO.project, id, locale: 'en' }, 'query');
+    await trpc(request, 'reports.approve', { id, version, includeOnPurpose: false }, 'mutation');
+    const link = async (days: number) => (await trpc<{ url: string }>(request, 'reportDelivery.makeLink', { id, days }, 'mutation')).url.split('/r/')[1]!;
+    const live = await link(30);
+    const expired = await link(7);
+    await linkMadeDaysAgo(expired, 8);
+    return { id, live, expired };
+  })());
+
 /**
  * Step 3c's delivery of reports: Organisation settings as Maha Qasim, the admin, with the templates
  * listed and with a refused upload; the export and live link sheets of the approved client progress
  * report, opened from its page; and the live link page for a link that serves it and one that has
- * expired. The reports are the HAND-WRITTEN fixture of packages/db/test/report-files-fixture.ts.
+ * expired.
  */
 function reportFileShots(): Shot[] {
   // The project manager's request context signs in again as Maha, who uploads as C4 has it.
@@ -518,7 +543,7 @@ function reportFileShots(): Shot[] {
   const report = (name: string, button: [string, string]): Shot => ({
     name,
     signedIn: true,
-    path: async () => `/report/reports/${reportFilesFixture().client}`,
+    path: async (r) => `/report/reports/${(await approvedReport(r)).id}`,
     ready: async (p, ar) => {
       await p.getByRole('button', { name: ar ? button[1] : button[0], exact: true }).click();
       await expect(p.getByRole('dialog')).toBeVisible();
@@ -528,7 +553,7 @@ function reportFileShots(): Shot[] {
   const live = (name: string, token: 'live' | 'expired'): Shot => ({
     name,
     signedIn: false,
-    path: async () => `/r/${reportFilesFixture().tokens[token]}`,
+    path: async (r) => `/r/${(await approvedReport(r))[token]}`,
     ready: (p) => expect(p.getByRole('heading', { level: 1 })).toBeVisible(),
   });
   return [

@@ -1,59 +1,22 @@
-import { expect, test, type APIRequestContext } from '@playwright/test';
-import { DEMO, USERS, confirmFacts, confirmRegisters, ensureReading, expectAccessible, presetLook, signInAs, startRegisters, trpc } from './helpers';
+import { expect, test } from '@playwright/test';
+import { DEMO, USERS, expectAccessible, presetLook, signInAs, trpc, trpcRefusal } from './helpers';
+import { ANNEX, PENALTY, approveOnPage, createReport, reportsSetUp, worded } from './report-delivery';
 
 /**
  * Reports (docs/reports-and-sponsor.md section 18.3): journey C1, the six ready-made reports drafted
- * from the project's data, and journey C3 up to the project manager's approval. Deputy's words are
- * the HAND-WRITTEN answers in fixtures/demo-reports.ts, served through the real draft_report job and
- * its checks; none is model output, and the page labels them as test text written by hand.
+ * from the project's data, and journey C3, the flags of a client's report and the refused ticks of a
+ * monthly report marked sent. Deputy's words are the HAND-WRITTEN answers in fixtures/demo-reports.ts,
+ * served through the real draft_report job and its checks; none is model output, and the page labels
+ * them as test text written by hand.
  *
- * The file runs with the contract's and the registers' journeys, and sets up what it needs where it is
- * not there yet: the reading confirmed, the registers Deputy drafted confirmed by the project manager,
- * and "Scope disputes because Annex A is missing." marked safe to share outside, as journey R10 marks it.
+ * The file runs first on the reports' own database (playwright.config.ts), before any acceptance is
+ * recorded, and sets up what it needs: the reading confirmed, the registers Deputy drafted confirmed by
+ * the project manager, and "Scope disputes because Annex A is missing." marked safe to share outside,
+ * as journey R10 marks it.
  */
 test.describe.configure({ mode: 'serial' });
 
-const ANNEX = 'Scope disputes because Annex A is missing.';
-const PENALTY = 'A late go-live triggers the delay penalty.';
 const KINDS = ['weekly_status', 'monthly', 'steering_pack', 'sponsor_summary', 'client_progress', 'milestone_closure'] as const;
-
-type Entry = { id: string; title: string; description: string | null; owner: { id: string } | null; named: { id: string }[]; status: string; reviewOn: string | null; closedOn: string | null; sharing: string; fields: Record<string, unknown>; version: number };
-
-/** The reading confirmed, the risks and issues confirmed, and the Annex A risk marked safe to share outside. */
-async function setUp(request: APIRequestContext): Promise<void> {
-  await ensureReading(request);
-  await confirmFacts(request);
-  await startRegisters(request);
-  await confirmRegisters(request, ['risks', 'issues', 'communication']);
-  const risks = (await trpc<{ entries: Entry[] }>(request, 'registers.entries', { projectId: DEMO.project, view: 'risks' }, 'query')).entries;
-  const annex = risks.find((e) => e.title === ANNEX)!;
-  if (annex.sharing !== 'external_safe') {
-    await trpc(
-      request,
-      'registers.correct',
-      {
-        entryId: annex.id,
-        version: annex.version,
-        entry: { title: annex.title, description: annex.description, ownerPersonId: annex.owner?.id ?? null, namedPersonIds: annex.named.map((p) => p.id), reviewOn: annex.reviewOn, sharing: 'external_safe' },
-        fields: annex.fields,
-        status: annex.status,
-        closedOn: annex.closedOn,
-      },
-      'mutation',
-    );
-  }
-}
-
-type Created = { id: string; drafting: boolean };
-const create = (request: APIRequestContext, kind: (typeof KINDS)[number], extra: Record<string, unknown> = {}) =>
-  trpc<Created>(request, 'reports.create', { projectId: DEMO.project, kind, language: 'en', ...extra }, 'mutation');
-
-/** Waits until Deputy's words are on the report. */
-async function worded(request: APIRequestContext, id: string): Promise<void> {
-  await expect
-    .poll(async () => (await trpc<{ drafting: boolean }>(request, 'reports.get', { projectId: DEMO.project, id, locale: 'en' }, 'query')).drafting, { timeout: 30_000, intervals: [500] })
-    .toBe(false);
-}
 
 const ids: Record<string, string> = {};
 
@@ -61,7 +24,7 @@ test.beforeAll(async ({ browser }) => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   await signInAs(page, USERS.layla.email, null);
-  await setUp(page.request);
+  await reportsSetUp(page.request);
   await ctx.close();
 });
 
@@ -83,7 +46,7 @@ test('C1: Layla prepares each of the six reports, each holding a summary worded 
   await expect(page.getByText(/expected/i)).toHaveCount(0);
   // The other five, each drafted with the fixture's words.
   for (const kind of KINDS.filter((k) => k !== 'client_progress')) {
-    const created = await create(page.request, kind);
+    const created = await createReport(page.request, kind);
     ids[kind] = created.id;
     await worded(page.request, created.id);
   }
@@ -110,11 +73,11 @@ test('C1: a milestone opens its task, the status its reasons, the budget the bud
   await figures.getByRole('link', { name: /Solution design accepted: due/ }).click();
   await expect(page.getByRole('dialog', { name: 'Solution design accepted' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.getByRole('list', { name: 'The figures of Status and finish forecast' }).getByRole('link', { name: /^Open where it comes from: Status: At risk$/ }).click();
+  await page.getByRole('list', { name: 'The figures of Status and finish forecast' }).getByRole('link', { name: /^Open where it comes from: Status At risk$/ }).click();
   const why = page.getByRole('dialog', { name: 'Why the status is At risk' });
   await expect(why.getByText('Solution design accepted was due on 7 March 2027 (Annex B, M2) and is not done or accepted.')).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.getByRole('list', { name: 'The figures of Budget against work done' }).getByRole('link', { name: /^Open where it comes from: Budget: SAR 3,600,000\.00$/ }).click();
+  await page.getByRole('list', { name: 'The figures of Budget against work done' }).getByRole('link', { name: /^Open where it comes from: Budget SAR 3,600,000\.00$/ }).click();
   await expect(page).toHaveURL(/\/plan\/budget$/);
 });
 
@@ -133,7 +96,7 @@ test('C1: Hana edits a figure by hand, and it shows "Edited by hand" with the va
 
 test('C3: an internal risk Hana adds to a client progress report is flagged, and Layla approves only by including it on purpose', async ({ page, browser }) => {
   await signInAs(page, USERS.hana.email, null);
-  const { id } = await create(page.request, 'client_progress');
+  const { id } = await createReport(page.request, 'client_progress');
   ids.c3 = id;
   await worded(page.request, id);
   await page.goto(`/report/reports/${id}`);
@@ -168,6 +131,35 @@ test('C3: an internal risk Hana adds to a client progress report is flagged, and
   await layla.close();
 });
 
+test('C3: Layla approves the monthly report, which holds the budget, and marks it sent to Omar; the team and observer ticks are greyed out with their reasons, and a direct call sharing it with the team is refused', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, null);
+  await approveOnPage(page, ids.monthly!);
+  await page.getByRole('button', { name: 'Mark as sent', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: /^Mark “Monthly report.*” as sent$/ });
+  await sheet.getByRole('textbox', { name: 'Sent on' }).fill('10 March 2027');
+  const readers = sheet.getByRole('group', { name: 'Who reads it in Almodeer, besides the managers' });
+  // Greyed out, with the reasons beside them in words.
+  const team = readers.getByRole('checkbox', { name: 'The team' });
+  await expect(team).toBeDisabled();
+  await expect(team).toHaveAccessibleDescription(/Holds budget figures, which the team does not see\./);
+  const observers = readers.getByRole('checkbox', { name: 'Observers' });
+  await expect(observers).toBeDisabled();
+  await expect(observers).toHaveAccessibleDescription(/Holds budget figures, which observers do not see\./);
+  await expect(sheet.getByText('Holds budget figures, which the team does not see.', { exact: false })).toBeVisible();
+  // A direct call ticking the team is refused by the database, for the same reasons.
+  const options = await trpc<{ version: number; recipients: { name: string; pick: unknown }[] }>(page.request, 'reportDelivery.sendOptions', { id: ids.monthly }, 'query');
+  const omar = options.recipients.find((r) => r.name === USERS.omar.name)!;
+  const refused = await trpcRefusal(page.request, 'reportDelivery.markSent', { id: ids.monthly, version: options.version, sentOn: '2027-03-10', share: ['sponsor', 'team'], recipients: [omar.pick] }, 'mutation');
+  expect(refused.message).toBe('shareRefused');
+  // Sent to Omar, and read by the sponsor in the app.
+  await sheet.getByRole('group', { name: 'Sarab Systems' }).getByRole('checkbox', { name: 'Omar Saleh, Sarab Systems' }).click();
+  await readers.getByRole('checkbox', { name: 'The sponsor' }).click();
+  await sheet.getByRole('button', { name: 'Mark as sent', exact: true }).click();
+  await expect(sheet).toBeHidden();
+  const sent = await trpc<{ status: string }>(page.request, 'reports.get', { projectId: DEMO.project, id: ids.monthly, locale: 'en' }, 'query');
+  expect(sent.status).toBe('sent');
+});
+
 /** Every new screen passes axe in both languages and appearances: the reports list, a report with a flag, and the approval dialog. */
 for (const locale of ['en', 'ar'] as const) {
   for (const appearance of ['light', 'dark'] as const) {
@@ -177,7 +169,7 @@ for (const locale of ['en', 'ar'] as const) {
       await presetLook(page, locale, appearance);
       await signInAs(page, USERS.layla.email, null);
       // A draft with a flag, which the dialog lists.
-      const { id } = await create(page.request, 'client_progress');
+      const { id } = await createReport(page.request, 'client_progress');
       await worded(page.request, id);
       const report = await trpc<{ version: number; entryChoices: { id: string; title: string }[] }>(page.request, 'reports.get', { projectId: DEMO.project, id, locale }, 'query');
       const penalty = report.entryChoices.find((e) => e.title === PENALTY)!;

@@ -138,6 +138,14 @@ export async function setLanguage(request: APIRequestContext, locale: 'en' | 'ar
 }
 
 /**
+ * Saves the signed-in person's language and appearance on their account, as Settings does. A journey
+ * that reads English sets it first: the accessibility checks before it leave accounts in Arabic and dark.
+ */
+export async function setLook(request: APIRequestContext, locale: 'en' | 'ar', appearance: 'light' | 'dark'): Promise<void> {
+  await trpc(request, 'me.updatePreferences', { locale, appearance }, 'mutation');
+}
+
+/**
  * Makes sure the demo project has a finished reading, asking for one in English if needed. The
  * end-to-end server answers from hand-written fixtures (fixtures/demo-reading.ts), not a model.
  */

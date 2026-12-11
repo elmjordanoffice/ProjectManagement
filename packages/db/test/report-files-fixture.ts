@@ -7,8 +7,9 @@
  * live link page read (packages/domain/src/reportDelivery.ts): its blocks' words in each language, its
  * figures as shown, its charts' data and the logo it was approved with.
  *
- * Until report preparation is merged, the server tests and the browser journeys write these straight
- * to the database, as the table owner acting as each person, through the functions the app uses.
+ * The server's delivery tests write these straight to the database, as the table owner acting as each
+ * person, through the functions the app uses, so each file's words and figures are known exactly. The
+ * browser journeys deliver reports the app prepares from the project instead.
  */
 import { createHash } from 'node:crypto';
 import type pg from 'pg';
@@ -22,16 +23,12 @@ function fixtureId(key: string): string {
   return `01a230a0-${h.slice(0, 4)}-7${h.slice(5, 8)}-${variant}${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
-/** A live link's token: 32 bytes as base64url, as the server draws them. */
-const tokenOf = (key: string) => createHash('sha256').update(`almodeer-report-files-fixture:token:${key}`).digest('base64url');
-
 export const REPORT_FILES = {
   client: fixtureId('client-progress'),
   monthly: fixtureId('monthly'),
   steering: fixtureId('steering'),
   /** A draft, which nothing may export, link or mark sent. */
   draft: fixtureId('draft'),
-  tokens: { live: tokenOf('live'), expired: tokenOf('expired') },
 } as const;
 
 export const TODAY = '2027-03-10';
@@ -385,54 +382,4 @@ export async function draftReport(run: Run, spec: Spec, logo: LogoRef | null): P
 export async function approveReport(run: Run, id: string): Promise<void> {
   await actAs(run, U.layla.id);
   await run('select app.approve_outgoing($1, (select version from outgoing where id = $1))', [id]);
-}
-
-/**
- * A 7-day link made eight days ago, as the project manager would have made it then: the clock has
- * since moved past its expiry. Written as the table owner, since app.make_report_link dates a link now.
- */
-export async function insertExpiredLink(run: Run, report: string, token: string): Promise<void> {
-  await run(
-    `insert into report_link (id, org_id, project_id, report_id, token_hash, approval_hash, expires_at, created_by, created_at)
-     select app.uuidv7(), o.org_id, o.project_id, o.id, encode(sha256(convert_to($2, 'UTF8')), 'hex'), o.content_hash, now() - interval '1 day', $3, now() - interval '8 days'
-     from outgoing o where o.id = $1`,
-    [report, token, U.layla.id],
-  );
-}
-
-/**
- * The fixture for the browser journeys: the client progress report and the monthly report approved,
- * the client progress report marked sent to Salma Rahman and Khalid Mansour, a 30-day live link to it
- * and a 7-day one made eight days ago, so expired. Carries the organisation's logo when it has one.
- * Written once: a second run finds it written and changes nothing.
- */
-export async function insertReportFilesJourneyFixture(c: pg.Client): Promise<void> {
-  const run: Run = (text, params) => c.query(text, params as unknown[]);
-  await c.query('begin');
-  try {
-    if ((await c.query('select 1 from outgoing where id = $1', [REPORT_FILES.client])).rows.length > 0) {
-      await c.query('commit');
-      return;
-    }
-    const org = (await c.query('select logo_key, logo_sha256, logo_type from organisation where id = $1', [DEMO.org])).rows[0];
-    const logo: LogoRef | null = org?.logo_key ? { key: org.logo_key, sha256: org.logo_sha256, type: org.logo_type } : null;
-    for (const spec of [clientProgress([]), monthly([])]) {
-      await draftReport(run, spec, logo);
-      await approveReport(run, spec.id);
-    }
-    await run("select app.mark_outgoing_sent($1, (select version from outgoing where id = $1), $2, '{}'::project_role[], null, null, $3)", [
-      REPORT_FILES.client,
-      TODAY,
-      JSON.stringify([
-        { name: 'Salma Rahman', party: 'Qamar Health Cluster', personId: DEMO.people.salma, partyId: DEMO.partyClient },
-        { name: 'Khalid Mansour', party: 'Qamar Health Cluster', personId: DEMO.people.khalid, partyId: DEMO.partyClient },
-      ]),
-    ]);
-    await run('select app.make_report_link($1, $2, 30)', [REPORT_FILES.client, REPORT_FILES.tokens.live]);
-    await insertExpiredLink(run, REPORT_FILES.client, REPORT_FILES.tokens.expired);
-    await c.query('commit');
-  } catch (e) {
-    await c.query('rollback');
-    throw e;
-  }
 }

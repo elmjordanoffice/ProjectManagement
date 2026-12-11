@@ -1,11 +1,9 @@
 import { defineConfig } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { PORT, SERVER_ENV } from './server-env';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-export const E2E_DB = 'almodeer_e2e';
-const PORT = 8788;
-const url = (role: string) => `postgres://almodeer_${role}:almodeer_${role}@${process.env.PG_HOST ?? 'localhost:5432'}/${E2E_DB}`;
 
 /**
  * End-to-end runs use the built web app (`pnpm build:web`) served by the real server, against a
@@ -33,28 +31,10 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 60_000,
     cwd: path.resolve(here, '../..'),
-    env: {
-      NODE_ENV: 'test',
-      PORT: String(PORT),
-      DATABASE_URL: url('app'),
-      AUTH_DATABASE_URL: url('auth'),
-      BETTER_AUTH_SECRET: 'e2e-secret-that-is-long-enough-for-better-auth',
-      BETTER_AUTH_URL: `http://localhost:${PORT}`,
-      APP_ORIGIN: `http://localhost:${PORT}`,
-      ALMODEER_DEV_SIGNIN: '1',
-      WEB_DIST: path.resolve(here, '../app/dist'),
-      FILE_STORAGE_DIR: path.resolve(here, '.data/files'),
-      FILE_ENCRYPTION_KEY: Buffer.alloc(32, 5).toString('base64'),
-      FILE_SIGNING_SECRET: 'e2e-signing-secret-that-is-long-enough',
-      // Deputy answers from hand-written fixtures (fixtures/index.ts), never a live model.
-      AI_PROVIDER: 'fixture',
-      AI_FIXTURES: path.resolve(here, 'fixtures/index.ts'),
-      // The demo plan is dated around this day, so late tasks, this week's work and the workload stay the same in every run.
-      ALMODEER_TODAY: '2027-03-10',
-    },
+    env: SERVER_ENV,
   },
   projects: [
-    { name: 'journeys', testMatch: /(journeys|reading|plan|startup|commitments|session|report-files)\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    { name: 'journeys', testMatch: /(journeys|reading|plan|startup|commitments|session)\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     // The contract's journeys build on the reading and the approved plans that the journeys above walk
     // through from the demo as seeded. Files in a project run in name order, which would put living
     // before plan, reading and startup, so it is a second project of the same name: projects run in
@@ -69,8 +49,11 @@ export default defineConfig({
     { name: 'journeys', testMatch: /(living|money|registers-drafting|report-history|screens-registers|custom-reports|since)\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     // Step 3c's report journeys (docs/reports-and-sponsor.md section 18.3) read the project as the reading and the contract's
     // dates leave it, with no acceptance recorded, which journey J2 above records. So they run on their own, on a fresh
-    // database, and set up the rest they need themselves: `playwright test --project=reports`.
+    // database, and set up the rest they need themselves: `playwright test --project=reports`. Delivering the reports
+    // (report-files.spec.ts: exports, templates and the live link) comes after preparing them, as a second project of the
+    // same name, since it marks a milestone done that the report journeys read as late.
     { name: 'reports', testMatch: /\/reports\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    { name: 'reports', testMatch: /\/report-files\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     // Axe measures the settled page: entrance animations fade cards in, and text caught mid-fade reads as low contrast.
     { name: 'accessibility', testMatch: /accessibility\.spec\.ts/, use: { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' } },
     // Step 3c's journeys of the status and the sponsor (C8 to C11), with the accessibility of their screens. They make the
