@@ -128,6 +128,8 @@ export const FrozenReportContent = z.looseObject({
   title: ReportWords.optional(),
   blocks: z.array(ReportContentBlock).max(60),
   figures: z.record(z.string(), ReportContentFigure).default({}),
+  /** Template fields worded outside the figures, in each language: the status's sentence with the likely finish, its time and the project manager's note. */
+  fields: z.record(z.string(), ReportWords).optional(),
   entries: z.array(z.string()).default([]),
   includedOnPurpose: z.array(z.string()).default([]),
   logo: ReportContentLogo.nullable().optional(),

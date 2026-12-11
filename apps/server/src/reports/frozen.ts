@@ -10,7 +10,10 @@
 import { messages, type Locale } from '@almodeer/i18n';
 import type { ReportContentPart, ReportWords } from '@almodeer/domain';
 import { isListBlock, languagesOf, type ContentBlock, type FigureWords, type ReportContent, type StoredContent } from './content';
-import { layoutReport, reportTitle, type LaidBlock, type LaidFigure, type LaidReport } from './layout';
+import { layoutReport, reportTitle, type LaidBlock, type LaidFigure, type LaidReport, type StatusTextField } from './layout';
+
+/** The status's sentences an organisation template fills besides its figures (section 12.6). */
+const STATUS_TEXT_FIELDS: readonly StatusTextField[] = ['status.sentence', 'status.updated', 'status.note'];
 
 /** The template field each list block fills (section 12.6), where it fills one. */
 const LIST_FIELDS: Partial<Record<ContentBlock['key'], string>> = {
@@ -153,5 +156,14 @@ export function freezeContent(content: ReportContent, ctx: { title: string; toda
     }),
   );
 
-  return { ...content, title: wordsOf(layouts, (l) => l.title)!, blocks, figures };
+  // The status's sentences a template fills, in each language that words them.
+  const statusOf = (laid: LaidReport) => laid.blocks.find((b) => b.key === 'status');
+  const fields = Object.fromEntries(
+    STATUS_TEXT_FIELDS.flatMap((field) => {
+      const said = wordsOf(layouts, (laid) => statusOf(laid)?.fields?.[field]);
+      return said ? [[field, said]] : [];
+    }),
+  );
+
+  return { ...content, title: wordsOf(layouts, (l) => l.title)!, blocks, figures, fields };
 }

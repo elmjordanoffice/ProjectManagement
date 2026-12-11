@@ -118,11 +118,12 @@ function versionOf(content: FrozenReportContent, facts: ReportFacts, language: L
     ...(facts.approvedBy ? { 'report.approved_by': facts.approvedBy } : {}),
     ...(facts.approvedOn ? { 'report.approved_on': long(facts.approvedOn) } : {}),
   };
-  // The status, forecast, budget and milestone fields are figures of the content, as shown.
+  // The status, forecast, budget and milestone fields are figures of the content, as shown, or its words for the status's sentences.
   const shown: Partial<Record<TextField, string>> = {};
   for (const f of TEXT_FIELDS) {
-    const held = content.figures[f];
-    if (held && !(f in names)) shown[f] = wordsIn(held.shown, language);
+    if (f in names) continue;
+    const held = content.figures[f]?.shown ?? content.fields?.[f];
+    if (held) shown[f] = wordsIn(held, language);
   }
   const meta = [
     ...(facts.dated ? [interpolate(m.reportFiles.preparedOn, { date: long(facts.dated) })] : []),

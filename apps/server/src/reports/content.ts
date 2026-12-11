@@ -239,6 +239,8 @@ export interface StoredContent extends Omit<ReportContent, 'blocks' | 'figures'>
   title: ReportWords;
   blocks: (ContentBlock & { heading?: ReportWords; parts: ReportContentPart[] })[];
   figures: Record<string, ContentFigure & FigureWords>;
+  /** The status's sentences an organisation template fills besides the figures, in each language. */
+  fields: Record<string, ReportWords>;
 }
 
 const figureValue = z.union([z.string(), z.number(), z.null()]);

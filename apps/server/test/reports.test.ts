@@ -66,6 +66,11 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
     for (const part of parts) if (part.type === 'figures') for (const key of part.keys) expect(stored.figures[key]?.shown.en).toBeTruthy();
     expect(parts.every((p) => p.type !== 'chart' || ['forecast', 'budget', 'milestones'].includes(p.chart.en!.kind))).toBe(true);
     for (const figure of Object.values(stored.figures)) expect(figure.label.en && figure.shown.en && figure.source?.en).toBeTruthy();
+    // A report with the status words the sentences a template fills beside its figures: the status with the likely finish, and its time.
+    if (blocks.includes('status')) {
+      expect(stored.fields?.['status.sentence']?.en).toMatch(/^At risk\. Likely to finish on /);
+      expect(stored.fields?.['status.updated']?.en).toMatch(/^Updated 10 March 2027, \d\d:\d\d$/);
+    } else expect(stored.fields ?? {}).toEqual({});
     // Each figure as shown is written into the content as its row has it, so approval's figure check holds.
     const rows = (await l.owner.query('select key from report_figure where report_id = $1 order by key', [id])).rows.map((r) => r.key);
     const shown = Object.keys((await l.owner.query('select content from outgoing where id = $1', [id])).rows[0].content.figures).sort();

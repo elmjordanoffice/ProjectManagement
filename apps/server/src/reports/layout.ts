@@ -24,6 +24,8 @@ import {
   projectStatusWord,
   reasonLines,
   reportKindName,
+  sponsorStatusSentence,
+  updatedLine,
   type ForecastForWords,
   type Locale,
   type ProjectStatusWord,
@@ -78,7 +80,12 @@ export interface LaidBlock {
   empty: string | null;
   figures: LaidFigure[];
   chart: ReportChart | null;
+  /** The status block's sentences an organisation template fills (section 12.6), in this language. */
+  fields?: Partial<Record<StatusTextField, string>>;
 }
+
+/** The template fields the status block words besides its figures: its sentence with the likely finish, its time and the note. */
+export type StatusTextField = 'status.sentence' | 'status.updated' | 'status.note';
 
 export interface LaidReport {
   language: Locale;
@@ -356,7 +363,12 @@ function forecastOf(block: Extract<ContentBlock, { key: 'status' }>, shown: Show
   };
 }
 
-function statusLines(locale: Locale, block: Extract<ContentBlock, { key: 'status' }>, shown: Shown, content: ReportContent): { lines: LaidLine[]; chart: ReportChart | null } {
+function statusLines(
+  locale: Locale,
+  block: Extract<ContentBlock, { key: 'status' }>,
+  shown: Shown,
+  content: ReportContent,
+): { lines: LaidLine[]; chart: ReportChart | null; fields: Partial<Record<StatusTextField, string>> } {
   const l = words(locale).lines;
   const status = shown.raw(block.figures.word) as ProjectStatusWord | null;
   const since = shown.date(block.figures.since);
@@ -369,7 +381,14 @@ function statusLines(locale: Locale, block: Extract<ContentBlock, { key: 'status
     for (const text of reasonLines(locale, reasonForWords(r), reader, { money: block.money })) lines.push({ text, recordId: null, source: statusSource, flagged: false });
   }
   lines.push({ text: forecastSentence(locale, forecast, 'other'), recordId: null, source: { measure: 'forecast', taskId: null }, flagged: false });
-  if (block.note) lines.push({ text: interpolate(l.noteLine, { name: own(locale, block.note.by), date: day(locale, block.note.on), body: own(locale, block.note.body) }), recordId: null, source: null, flagged: false });
+  const note = block.note ? interpolate(l.noteLine, { name: own(locale, block.note.by), date: day(locale, block.note.on), body: own(locale, block.note.body) }) : null;
+  if (note) lines.push({ text: note, recordId: null, source: null, flagged: false });
+  // The status's sentence as everyone but the managers reads it, with the likely finish; its time on the day it was composed for.
+  const fields: Partial<Record<StatusTextField, string>> = {
+    ...(status ? { 'status.sentence': sponsorStatusSentence(locale, status, forecast) } : {}),
+    ...(block.updatedAt ? { 'status.updated': updatedLine(locale, block.updatedAt, block.timeZone, block.computedOn) } : {}),
+    ...(note ? { 'status.note': note } : {}),
+  };
   const c = words(locale).charts;
   const chart: ReportChart | null =
     forecast.earliest && forecast.case !== 'no_schedule'
@@ -390,7 +409,7 @@ function statusLines(locale: Locale, block: Extract<ContentBlock, { key: 'status
           },
         }
       : null;
-  return { lines, chart };
+  return { lines, chart, fields };
 }
 
 function budgetLines(locale: Locale, block: Extract<ContentBlock, { key: 'budget' }>, shown: Shown): { lines: LaidLine[]; chart: ReportChart | null } {
@@ -485,8 +504,8 @@ export function layoutReport(content: ReportContent, ctx: LayoutContext): LaidRe
       case 'summary':
         return { ...base, lines: [] };
       case 'status': {
-        const { lines, chart } = statusLines(locale, block, shown, content);
-        return { ...base, lines, chart };
+        const { lines, chart, fields } = statusLines(locale, block, shown, content);
+        return { ...base, lines, chart, fields };
       }
       case 'budget': {
         const { lines, chart } = budgetLines(locale, block, shown);
