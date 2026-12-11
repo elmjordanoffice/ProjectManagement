@@ -15,7 +15,7 @@ import { AiError, draftReportWords, FIXTURE_MODEL, NO_USAGE, REPORT_PROMPT_VERSI
 import { reportAudience, reportDatesDue, type ReportAudience, type ReportKind } from '@almodeer/domain';
 import { reportKindName } from '@almodeer/i18n';
 import { recordAction, type Sent } from '../living/actions';
-import { loadDue } from '../living/load';
+import { loadDue, todayOf } from '../living/load';
 import { backoff, MAX_ATTEMPTS, type ClaimedJob, type JobOutcome } from '../pipeline';
 import { languagesOf, type ReportContent, type Word, type Words } from './content';
 import { deputyLines, layoutReport, periodText } from './layout';
@@ -195,7 +195,8 @@ export async function runDraftReport(db: Db, ai: AiSetup, job: ClaimedJob, today
     const loaded = await withContext(db, asJob(job), async (tx) => {
       const report = await readReport(tx, job.subject_id);
       if (!report || report.status !== 'draft') return null;
-      const day = today ?? new Date().toISOString().slice(0, 10);
+      // The project's own today, as the report's page lays it out, so Deputy's lines are the page's.
+      const day = await todayOf(tx, report.project_id, today);
       const runs = languagesOf(report.content.language).map((language) => {
         const laid = layoutReport(report.content, { locale: language, title: report.title, today: day });
         const lines = deputyLines(report.content, laid);

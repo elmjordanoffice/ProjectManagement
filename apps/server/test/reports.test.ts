@@ -448,3 +448,39 @@ describe('budget figures never reach the team or observers, even on purpose (sec
     }
   });
 });
+
+describe('the days a report names are the project’s own (sections 9.7 and 14)', { timeout: 120_000 }, () => {
+  it('dates the project manager’s note on the project’s calendar, as the pinned date sets it', async () => {
+    await l.api('layla').status.writeNote.mutate({ projectId: P, body: 'Qamar has the solution design for review.' });
+    const { id } = await create({ kind: 'weekly_status', audience: 'sponsor' });
+    const status = (await l.owner.query('select content from outgoing where id = $1', [id])).rows[0].content.blocks.find((b: { key: string }) => b.key === 'status');
+    expect(status.note).toMatchObject({ by: 'Layla Haddad', on: '2027-03-10' });
+    expect(JSON.stringify((await get(id)).laid)).toContain('10 March 2027');
+  });
+
+  it('lays out Deputy’s lines on the project’s today, not the UTC day, so its words match the page', async () => {
+    // A time zone whose day is not the UTC day right now: fourteen hours ahead from 10:00 UTC, eleven behind before.
+    const zone = new Date().getUTCHours() >= 10 ? 'Pacific/Kiritimati' : 'Pacific/Pago_Pago';
+    const day = (timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const [local, utc] = [day(zone), day('UTC')];
+    expect(local).not.toBe(utc);
+    const pinned = l.env.ALMODEER_TODAY;
+    const was = (await l.owner.query('select time_zone from project where id = $1', [P])).rows[0].time_zone as string;
+    await l.owner.query('update project set time_zone = $2 where id = $1', [P, zone]);
+    l.setToday(undefined);
+    try {
+      // A question to the sponsor due on the earlier of the two days, so a line says whether it is still needed by then.
+      const due = local < utc ? local : utc;
+      const asked = await l.api('layla').decisions.create.mutate({ projectId: P, question: 'Approve a second test environment?', context: null, decideBy: due, taskId: null, involved: [], options: [], ask: null });
+      await l.api('layla').decisions.addressSponsor.mutate({ id: asked.id, version: asked.version, personId: DEMO.people.omar, asks: 'approve', decideBy: due, ask: true });
+      const { id } = await create({ kind: 'weekly_status', audience: 'sponsor' });
+      await l.built.worker.drain();
+      const page = await get(id);
+      expect(page.laid[0]!.blocks.find((b) => b.key === 'needs_from_sponsor')!.lines.some((x) => x.text.includes('Approve a second test environment'))).toBe(true);
+      expect(page.words.en).toMatchObject({ stale: false });
+    } finally {
+      await l.owner.query('update project set time_zone = $2 where id = $1', [P, was]);
+      l.setToday(pinned);
+    }
+  });
+});

@@ -15,6 +15,8 @@ import {
   budgetForecast,
   contractDates,
   currencyDigits,
+  dayIn,
+  dayOnCalendar,
   moveInputOf,
   occurrences,
   type BudgetForecast,
@@ -30,7 +32,7 @@ import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { loadDue } from '../living/load';
 import { runStatus, type StatusRun } from '../status/pipeline';
-import { calendarOf, readPlan, type PlanData, type PlanSnapshot } from '../plan/snapshot';
+import { calendarOf, readPlan, todayIn, type PlanData, type PlanSnapshot } from '../plan/snapshot';
 
 export interface StatusSource {
   status: ProjectStatus;
@@ -182,7 +184,7 @@ export function scheduleEvidenceOf(data: PlanData): ScheduleEvidence {
  * The status block's source: the snapshot the pipeline recorded, with the reasons that count worded
  * from the pipeline's own run of the rule; that run's status where no snapshot is recorded.
  */
-async function statusOf(tx: Tx, projectId: string, userId: string, pinnedToday: string | undefined, given: StatusRun | null): Promise<StatusSource> {
+async function statusOf(tx: Tx, projectId: string, userId: string, pinnedToday: string | undefined, given: StatusRun | null, calendar: { today: string; timeZone: string }): Promise<StatusSource> {
   // A manager composing runs the rule here; a reader who is not one is given the pipeline's run, made as a manager.
   const run = given ?? (await runStatus(tx, projectId, userId, pinnedToday, { record: false }));
   if (!run) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
@@ -199,7 +201,11 @@ async function statusOf(tx: Tx, projectId: string, userId: string, pinnedToday: 
       note_at: string | Date | null;
     }>(sql`select snapshot_id, status, since_on::text, updated_at, reasons, note, note_by_name, note_at from app.project_status(${projectId})`)
   ).rows[0];
-  const note = recorded?.note && recorded.note_by_name && recorded.note_at ? { body: recorded.note, by: recorded.note_by_name, on: new Date(recorded.note_at).toISOString().slice(0, 10) } : null;
+  // The day the note was written, in the project's time zone and on its calendar, as every other day of the report is.
+  const note =
+    recorded?.note && recorded.note_by_name && recorded.note_at
+      ? { body: recorded.note, by: recorded.note_by_name, on: dayOnCalendar(dayIn(calendar.timeZone, new Date(recorded.note_at)), todayIn(calendar.timeZone), calendar.today) }
+      : null;
   if (!recorded?.snapshot_id) {
     return { status: computed.status, since: computed.since, snapshotId: null, updatedAt: null, reasons: computed.reasons, forecast: computed.forecast, note };
   }
@@ -385,5 +391,5 @@ export async function loadSources(tx: Tx, projectId: string, userId: string, pin
     ownerParties,
     handover: { done: handover?.status === 'ready', note: handover?.note ?? null },
   };
-  return { ...base, status: await statusOf(tx, projectId, userId, pinnedToday, status) };
+  return { ...base, status: await statusOf(tx, projectId, userId, pinnedToday, status, { today, timeZone: project.time_zone }) };
 }
