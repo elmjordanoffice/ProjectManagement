@@ -1,0 +1,91 @@
+/**
+ * The live link page, /r/[token] (docs/reports-and-sponsor.md section 12.8): anyone holding a live
+ * link reads the approved, frozen report it was made for, and nothing else in the project. No session
+ * is needed: app.report_by_link checks the token against its stored hash, serves the report only
+ * while the link has not expired or been revoked and the report still matches the approval the link
+ * was made for, counts the open and audits it with ids only. An expired, revoked or unknown token
+ * gives the organisation's name at most, for "Ask {organisation} for a new one".
+ *
+ * Opening counts, so it is a mutation, asked once by the page: a read a browser could repeat or keep
+ * would count opens nobody made. The token is never logged.
+ */
+import { FrozenReportContent, type ReportKind, type ReportLanguage } from '@almodeer/domain';
+import { sql } from '@almodeer/db';
+import { z } from 'zod';
+import type { ReportAudience } from '../exports/reportFields';
+import { reportDocument } from '../delivery/document';
+import { frozenLogo } from '../delivery/load';
+import { todayIn } from '../plan/snapshot';
+import { publicProcedure, router } from '../trpc';
+
+type LinkRow = {
+  available: boolean;
+  org_name: string | null;
+  project_name: string | null;
+  party_name: string | null;
+  title: string | null;
+  report_kind: ReportKind | null;
+  audience: ReportAudience | null;
+  language: ReportLanguage | null;
+  period_from: string | null;
+  period_to: string | null;
+  content: unknown;
+  approved_by_name: string | null;
+  approved_at: Date | null;
+};
+
+const DAY_MS = 86_400_000;
+
+export const liveLinkRouter = router({
+  open: publicProcedure.input(z.object({ token: z.string().max(100) })).mutation(async ({ ctx, input }) => {
+    const unavailable = (organisation: string | null) => ({ available: false as const, organisation });
+    if (!/^[A-Za-z0-9_-]{43}$/.test(input.token)) return unavailable(null);
+    // A transaction acting for no one: the link is the only key, and app.report_by_link the only door.
+    const row = await ctx.db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', '', true), set_config('app.org_id', '', true)`);
+      return (
+        await tx.execute<LinkRow>(
+          sql`select available, org_name, project_name, party_name, title, report_kind, audience, language::text as language,
+                     period_from::text, period_to::text, content, approved_by_name, approved_at
+              from app.report_by_link(${input.token})`,
+        )
+      ).rows[0];
+    });
+    if (!row) return unavailable(null);
+    if (!row.available || !row.report_kind || !row.audience || !row.language || !row.approved_at) return unavailable(row.org_name);
+    const organisation = row.org_name ?? '';
+    const content = FrozenReportContent.parse(row.content);
+    const facts = {
+      kind: row.report_kind,
+      audience: row.audience,
+      language: row.language,
+      title: row.title ?? '',
+      periodFrom: row.period_from,
+      periodTo: row.period_to,
+      dated: null,
+      preparedBy: null,
+      // The page says who approved it in its own sentence, so its lines under the title name no one.
+      approvedBy: null,
+      approvedOn: null,
+      names: { organisation, project: row.project_name ?? '', code: '', client: row.party_name, manager: null, sponsor: null },
+    };
+    const doc = reportDocument(content, facts, row.language, null);
+    const logo = await frozenLogo(ctx.files, content.logo, organisation);
+    // On a clock pinned for development and tests, the approval reads as given on the pinned calendar.
+    const pinned = ctx.config.ALMODEER_TODAY;
+    const shift = pinned ? Date.parse(`${pinned}T00:00:00Z`) - Date.parse(`${todayIn('UTC')}T00:00:00Z`) : 0;
+    return {
+      available: true as const,
+      organisation,
+      project: row.project_name ?? '',
+      party: row.party_name,
+      kind: row.report_kind,
+      audience: row.audience,
+      language: row.language,
+      approvedBy: row.approved_by_name ?? '',
+      approvedAt: new Date(new Date(row.approved_at).getTime() + Math.round(shift / DAY_MS) * DAY_MS),
+      versions: doc.versions.map((v) => ({ language: v.language, title: v.title, period: v.period, blocks: v.blocks })),
+      logo: logo ? { uri: `data:image/${logo.type};base64,${Buffer.from(logo.data).toString('base64')}`, width: logo.width, height: logo.height } : null,
+    };
+  }),
+});

@@ -30,6 +30,9 @@ import { gapsRouter } from './routers/gaps';
 import { draftingRouter } from './routers/drafting';
 import { decisionsRouter } from './routers/decisions';
 import { changesRouter } from './routers/changes';
+import { reportDeliveryRouter } from './routers/reportDelivery';
+import { organisationRouter } from './routers/organisation';
+import { liveLinkRouter } from './routers/liveLink';
 
 export const appRouter = router({
   me: meRouter,
@@ -63,6 +66,9 @@ export const appRouter = router({
   drafting: draftingRouter,
   decisions: decisionsRouter,
   changes: changesRouter,
+  reportDelivery: reportDeliveryRouter,
+  organisation: organisationRouter,
+  liveLink: liveLinkRouter,
 });
 
 export type AppRouter = typeof appRouter;
