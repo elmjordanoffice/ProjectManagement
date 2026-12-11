@@ -5,7 +5,7 @@
  *
  * - Budget against work done: two measures on one money scale up to the total budget, spent to date
  *   in ink and the value of the work done in muted ink. The budget is the track each bar sits on; the
- *   part of spending beyond the budget is red. The forecast to completion is step 3c's.
+ *   part of spending beyond the budget is red. The forecast to completion continues spending, dashed.
  * - Budget lines: one bar per line on one money scale, spent in ink up to the line's budget and red
  *   beyond it, the budget as a 1.5 muted mark, as capacity is on workload bars, and the work done as a
  *   2 px muted tick across the bar.
@@ -31,6 +31,11 @@ export interface BudgetBarsLayout {
   /** The budget's track, from the reading start. */
   track: { x: number; width: number };
   bars: MoneyBar[];
+  /**
+   * The forecast to completion as spending's dashed continuation: the part within the budget, the
+   * part past it (red, zero wide when within it), and where the forecast ends; null without one.
+   */
+  forecast: { x: number; width: number; overX: number; overWidth: number; endX: number } | null;
 }
 
 /** Where an amount falls across a width on a scale up to `max`, from the reading start. */
@@ -42,11 +47,16 @@ function scaled(amount: bigint, max: bigint, width: number): number {
 
 const physical = (from: number, span: number, width: number, dir: Dir) => round(dir === 'rtl' ? width - from - span : from);
 
-/** The two bars of budget against work done. The scale reaches the budget, or the spending when it is over. */
+/**
+ * The two bars of budget against work done. The scale reaches the budget, or the spending or the
+ * forecast when it is over. With a forecast to completion (step 3c), spending continues as a dashed
+ * part up to the forecast, and the forecast's part past the budget is red.
+ */
 export function layoutBudgetBars({
   plannedMinor,
   spentMinor,
   earnedMinor,
+  forecastMinor = null,
   width,
   thickness,
   dir = 'ltr',
@@ -54,11 +64,13 @@ export function layoutBudgetBars({
   plannedMinor: bigint;
   spentMinor: bigint;
   earnedMinor: bigint;
+  /** The forecast at the rate so far; null with too little data. */
+  forecastMinor?: bigint | null;
   width: number;
   thickness: number;
   dir?: Dir;
 }): BudgetBarsLayout {
-  const max = [plannedMinor, spentMinor, earnedMinor].reduce((a, b) => (b > a ? b : a), 0n);
+  const max = [plannedMinor, spentMinor, earnedMinor, forecastMinor ?? 0n].reduce((a, b) => (b > a ? b : a), 0n);
   const budgetW = scaled(plannedMinor, max, width);
   const bar = (kind: MoneyBar['kind'], amount: bigint, role: Role): MoneyBar => {
     const within = scaled(amount > plannedMinor ? plannedMinor : amount, max, width);
@@ -72,12 +84,28 @@ export function layoutBudgetBars({
       overWidth: round(over),
     };
   };
+  // The dashed continuation of spending: from what is spent to the forecast, within the budget, then the part past it.
+  let forecast: BudgetBarsLayout['forecast'] = null;
+  if (forecastMinor !== null && forecastMinor > spentMinor) {
+    const fromW = scaled(spentMinor > plannedMinor ? plannedMinor : spentMinor, max, width);
+    const toW = scaled(forecastMinor > plannedMinor ? plannedMinor : forecastMinor, max, width);
+    const overFrom = scaled(spentMinor > plannedMinor ? spentMinor : plannedMinor, max, width);
+    const over = forecastMinor > plannedMinor ? scaled(forecastMinor, max, width) - overFrom : 0;
+    forecast = {
+      x: physical(fromW, toW - fromW, width, dir),
+      width: round(Math.max(0, toW - fromW)),
+      overX: physical(overFrom, over, width, dir),
+      overWidth: round(Math.max(0, over)),
+      endX: round(dir === 'rtl' ? width - scaled(forecastMinor, max, width) : scaled(forecastMinor, max, width)),
+    };
+  }
   return {
     width,
     thickness,
     radius: barRadius(thickness),
     track: { x: physical(0, budgetW, width, dir), width: round(budgetW) },
     bars: [bar('spent', spentMinor, 'ink'), bar('earned', earnedMinor, 'inkMuted')],
+    forecast,
   };
 }
 

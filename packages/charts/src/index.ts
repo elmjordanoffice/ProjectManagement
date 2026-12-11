@@ -44,3 +44,7 @@ export type { DateLineLayout, DateMarkInput, PlacedDateMark } from './dateLine';
 export { CHANGE_PART_ROLE, layoutPartsBar } from './partsBar';
 export type { PartInput as BarPartInput, PartsBarLayout, PlacedPart as PlacedBarPart } from './partsBar';
 export { budgetBarsSvg, dateLineSvg, lineBarsSvg, partsBarSvg, roleHex } from './svgMoney';
+export { layoutFinishForecast, layoutTrend } from './forecast';
+export type { ForecastLayout, ForecastLayoutInput, TrendLayout } from './forecast';
+export { CHECK_MARK, layoutHealthRings } from './health';
+export type { CheckMark, HealthRingsLayout, PlacedHealthRing } from './health';
