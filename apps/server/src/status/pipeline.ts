@@ -26,7 +26,7 @@ export interface DbReason {
   /** The day it began to count or, while it builds up, the day it was first recorded. */
   from: string;
   ids?: string[];
-  /** A figure's reason still counting: the first working day it did not hold (migration 0028). */
+  /** A figure's reason still counting: the first working day it did not hold (migration 0029). */
   absent?: string;
 }
 
