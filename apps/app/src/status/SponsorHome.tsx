@@ -20,7 +20,8 @@ import { askCaption, formatDate, interpolate, milestonesTitle, needsHeading, nee
 import type { RiskRating } from '@almodeer/domain';
 import { space } from '@almodeer/tokens';
 import { mapRisks } from '../registers/compute';
-import { useEntries } from '../registers/data';
+import { useQuery } from '@tanstack/react-query';
+import { useTRPC } from '../lib/trpc';
 import { ratingWord } from '../registers/words';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -108,11 +109,12 @@ function Milestones({ home }: { home: SponsorHome }) {
 }
 
 /** Block 4: the three confirmed open risks that matter most, numbered on the risk map. */
-function Risks() {
+function Risks({ projectId }: { projectId: string }) {
   const t = useTheme();
+  const trpc = useTRPC();
   const r = t.m.sponsor.home.risks;
   const p = t.m.registerPages;
-  const entries = useEntries('risks');
+  const entries = useQuery(trpc.registers.entries.queryOptions({ projectId, view: 'risks' }));
   const grid: 3 | 5 = t.layout === 'phone' ? 3 : 5;
   if (entries.isPending) return <Skeleton height={120} />;
   const confirmed = (entries.data?.entries ?? []).filter((e) => e.kind === 'risk' && e.state === 'confirmed');
@@ -263,7 +265,7 @@ export function SponsorHomeView({ projectId, preview }: { projectId: string; pre
   );
   const risks = (
     <Block heading={t.m.sponsor.home.blocks.risks} testID="sponsor-risks">
-      <Risks />
+      <Risks projectId={projectId} />
     </Block>
   );
   const asks = <Needs home={h} preview={preview} anchor={needs} />;

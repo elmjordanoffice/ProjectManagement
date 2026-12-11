@@ -43,10 +43,9 @@ export function useStatus(projectId?: string) {
   return useQuery(trpc.status.read.queryOptions({ projectId: id }, { enabled: !!id && readsStatus(projectRole, orgRole) }));
 }
 
-export function useStatusNotes(enabled: boolean) {
+export function useStatusNotes(projectId: string, enabled: boolean) {
   const trpc = useTRPC();
-  const { project } = useSession();
-  return useQuery(trpc.status.notes.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && enabled }));
+  return useQuery(trpc.status.notes.queryOptions({ projectId }, { enabled: !!projectId && enabled }));
 }
 
 export function useWarning() {

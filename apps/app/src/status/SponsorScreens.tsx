@@ -69,7 +69,8 @@ export function SponsorScreen() {
                   key={p.id}
                   p={p}
                   onOpen={() => {
-                    setProject(p.id);
+                    // The project opened becomes the current one, so Plan, Run and Report show it too.
+                    if (project?.id !== p.id) setProject(p.id);
                     router.push(`${PAGE_HREF.sponsorHome}?project=${p.id}` as Href);
                   }}
                 />
@@ -80,8 +81,6 @@ export function SponsorScreen() {
       </View>
     );
   }
-  // A project opened from the list becomes the current one, so Plan, Run and Report show it too.
-  if (project?.id !== chosen) setProject(chosen);
   const name = list.find((p) => p.id === chosen)?.name ?? project?.name ?? '';
   return (
     <View>

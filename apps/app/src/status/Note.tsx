@@ -21,7 +21,7 @@ const MAX = 500;
 function Earlier({ view }: { view: StatusView }) {
   const t = useTheme();
   const [open, setOpen] = useState(false);
-  const notes = useStatusNotes(open);
+  const notes = useStatusNotes(view.projectId, open);
   const earlier = (notes.data ?? []).filter((n) => n.id !== view.note?.id);
   return (
     <View style={{ gap: space[2] }}>
