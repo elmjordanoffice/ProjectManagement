@@ -127,6 +127,7 @@ export const outgoingKind = pgEnum('outgoing_kind', ['payment_request', 'change_
 export const outgoingStatus = pgEnum('outgoing_status', ['draft', 'approved', 'sent', 'cancelled']);
 export const outgoingOutcome = pgEnum('outgoing_outcome', ['paid', 'signed', 'declined', 'withdrawn']);
 export const assistantEvent = pgEnum('assistant_event', ['approved', 'rejected', 'superseded']);
+export const projectStatus = pgEnum('project_status', ['on_track', 'at_risk', 'off_track']);
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const timestamps = {
@@ -1092,6 +1093,11 @@ export const decision = pgTable('decision', {
   outcomeNote: text('outcome_note'),
   outcomeBy: uuid('outcome_by'),
   outcomeOn: date('outcome_on', { mode: 'string' }),
+  /** A question addressed to the sponsor (0026): to whom, what is asked, and when the project manager asked it. */
+  addressedToPersonId: uuid('addressed_to_person_id'),
+  asks: text('asks').$type<'decide' | 'approve' | 'escalate'>(),
+  askedBy: uuid('asked_by'),
+  askedAt: ts('asked_at'),
   createdBy: uuid('created_by').notNull(),
   ...versioned,
 });
@@ -1124,4 +1130,47 @@ export const gapCheckAnswer = pgTable('gap_check_answer', {
   answeredAt: ts('answered_at').notNull().defaultNow(),
   updatedAt: ts('updated_at').notNull().defaultNow(),
   version: integer('version').notNull().default(1),
+});
+
+// ---------------------------------------------------------------------------------------------
+// Step 3c: the status, the sponsor and "Since you last looked" (0026)
+// ---------------------------------------------------------------------------------------------
+
+/** One snapshot of the status, as the rule computed it. Append-only; written only by app.record_status, read in full by the managers. */
+export const statusSnapshot = pgTable('status_snapshot', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  status: projectStatus('status').notNull(),
+  sinceOn: date('since_on', { mode: 'string' }).notNull(),
+  computedOn: date('computed_on', { mode: 'string' }).notNull(),
+  likelyOn: date('likely_on', { mode: 'string' }),
+  earliestOn: date('earliest_on', { mode: 'string' }),
+  latestOn: date('latest_on', { mode: 'string' }),
+  reasons: jsonb('reasons').notNull().$type<{ key: string; count: number; counting: boolean; from: string; ids?: string[] }[]>(),
+  ruleVersion: smallint('rule_version').notNull(),
+  evidenceKey: char('evidence_key', { length: 64 }).notNull(),
+  computedAt: ts('computed_at').notNull().defaultNow(),
+});
+
+/** The project manager's note beside the status. Append-only. */
+export const statusNote = pgTable('status_note', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  snapshotId: uuid('snapshot_id').notNull(),
+  body: text('body').notNull(),
+  writtenBy: uuid('written_by').notNull(),
+  writtenAt: ts('written_at').notNull().defaultNow(),
+});
+
+/** What a person has cleared of "Since you last looked", per project and space. Its owner's alone. */
+export const lastSeen = pgTable('last_seen', {
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  userId: uuid('user_id').notNull(),
+  space: text('space').notNull().$type<'today' | 'plan' | 'run' | 'report' | 'sponsor_home'>(),
+  seenAt: ts('seen_at').notNull(),
+  opened: uuid('opened').array().notNull().default(sql`'{}'`),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
 });
