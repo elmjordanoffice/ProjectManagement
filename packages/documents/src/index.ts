@@ -10,3 +10,5 @@ export { imageInfo, type ImageInfo } from './images';
 export { writePptx, paginate, columnWidth, SLIDE, type PptxDeck, type PptxSlide, type PptxBlock, type PptxParagraph, type PptxRun, type PptxImage } from './pptx';
 export { readPptx, readDocxLayout, type ReadSlide, type ReadParagraph, type ReadRun, type ReadPicture, type ReadTable, type ReadDocxLayout } from './officeRead';
 export { readTemplate, fillTemplate, fillPlainText, MAX_TEMPLATE_BYTES, type TemplateInfo, type TemplateField, type TemplateFormat, type TemplateRefusal, type FieldPlace, type FillValue, type FillText } from './templates';
+export { readPdf, countPdfImages } from './pdf';
+export { readDocx } from './docx';
