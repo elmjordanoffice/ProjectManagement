@@ -6,8 +6,8 @@
  * reaches back 30 days and holds 200 lines; items newly overdue count from the day of the last look;
  * Plan's and Run's homes list what moved on their visual; and a report shared with the person is
  * listed. The changes are made as each person, through the database functions the app uses, with
- * the table owner standing in for the screens that other tracks build (the reports, the note and the
- * questions to the sponsor).
+ * the table owner standing in for the screens (the reports, the note and the questions to the
+ * sponsor), which journey C12 goes through in the browser.
  */
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

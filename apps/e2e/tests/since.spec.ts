@@ -1,15 +1,16 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { ar, en, sinceLineText, sincePreviewText, type Locale } from '@almodeer/i18n';
-import { DEMO, USERS, expectAccessible, planTasks, presetLook, setLanguage, signInAs, trpc } from './helpers';
-import { forgetLastLook, lastLookedAgo, shareWeeklyStatus } from './since-database';
+import { forgetLastLook, lastLookedAgo } from './database-clock';
+import { DEMO, USERS, expectAccessible, mainNav, openSpace, planTasks, presetLook, setLanguage, signInAs, trpc } from './helpers';
+import { approveOnPage, markSentOnPage, prepareOnPage } from './report-delivery';
 
 /**
  * Journey C12, "Since you last looked" (docs/reports-and-sponsor.md sections 13 and 18.3).
  *
  * Omar Saleh's part runs on their home, where the list is block 6, and on the managers' preview of
- * it. Layla Haddad asks Omar the new question from Run → Decisions, recording it and asking it on its
- * page, and writes the note through the note's own route. The weekly status shared with Omar is
- * written through the database, as Layla (since-database.ts).
+ * it. Layla Haddad prepares a weekly status for the sponsor from Reports, approves it and marks it sent
+ * to Omar, ticking the sponsor to read it in the app; asks Omar the new question from Run → Decisions,
+ * recording it and asking it on its page; and writes the note through the note's own route.
  *
  * Yousef Karim's part runs on Today in the browser, in both languages and appearances, with the
  * accessibility checks; so does a manager's full list, cleared with "Mark all as seen".
@@ -22,6 +23,7 @@ const MESSAGES = { en, ar } as const;
 const SDD = 'Write the solution design document';
 const QUESTION = 'Do we load the clinic list before the specification arrives?';
 const NOTE = 'Qamar has the solution design for review. We expect their acceptance next week.';
+/** The weekly status's title as composed on the demo's day. */
 const WEEKLY = 'Weekly status, 10 March 2027';
 
 /** Signs a request context in as someone, for the steps that go through the API. */
@@ -56,6 +58,20 @@ async function askOmar(browser: Browser) {
   await expect(ask).toContainText(`Prepared for ${USERS.omar.name}: Decide. ${USERS.omar.name} sees nothing of it until the project manager asks it.`);
   await ask.getByRole('button', { name: `Ask ${USERS.omar.name}`, exact: true }).click();
   await expect(ask).toContainText(`Asked of ${USERS.omar.name} by ${USERS.layla.name}: Decide.`);
+  await ctx.close();
+}
+
+/** Layla prepares a weekly status for the sponsor, approves it and marks it sent to Omar, read by the sponsor in the app. */
+async function shareWeeklyStatus(browser: Browser): Promise<void> {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await presetLook(page, 'en', 'light');
+  await signInAs(page, USERS.layla.email, null);
+  await setLanguage(page.request, 'en');
+  const weekly = await prepareOnPage(page, 'weekly_status', { audience: 'Sponsor' });
+  expect(weekly.title).toBe(WEEKLY);
+  await approveOnPage(page, weekly.id);
+  await markSentOnPage(page, WEEKLY, [{ name: USERS.omar.name, party: 'Sarab Systems' }], ['The sponsor']);
   await ctx.close();
 }
 
@@ -94,9 +110,13 @@ test.describe('C12, since you last looked', () => {
     await page.goto('/sponsor');
     let block = await sinceOnHome(page);
     await expect(block.getByTestId('since-empty')).toHaveText(m.since.firstVisit);
+    // Nothing has been sent or shared to Omar yet, so their Report holds Stages alone.
+    await openSpace(page, 'Report');
+    await expect(mainNav(page).getByRole('link', { name: 'Stages', exact: true })).toBeVisible();
+    await expect(mainNav(page).getByRole('link', { name: 'Reports', exact: true })).toHaveCount(0);
 
     // Layla shares a weekly status with Omar, asks them a new question and writes a note beside the status.
-    await shareWeeklyStatus(WEEKLY);
+    await shareWeeklyStatus(browser);
     await askOmar(browser);
     const layla = await signedIn(await playwright.request.newContext({ baseURL: test.info().project.use.baseURL }), USERS.layla.email);
     await trpc(layla, 'status.writeNote', { projectId: DEMO.project, body: NOTE }, 'mutation');
@@ -106,7 +126,7 @@ test.describe('C12, since you last looked', () => {
     const shared = (b: typeof block) => list(b).getByRole('button', { name: sinceLineText('en', { kind: 'shared', title: WEEKLY }) });
     const asked = (b: typeof block) => list(b).getByRole('button', { name: sinceLineText('en', { kind: 'question', asks: 'decide', question: QUESTION }) });
     const noted = (b: typeof block) => list(b).getByRole('button', { name: sinceLineText('en', { kind: 'note', body: NOTE }) });
-    await page.reload();
+    await page.goto('/sponsor');
     block = await sinceOnHome(page);
     for (const line of [shared, asked, noted]) {
       await expect(line(block)).toBeVisible();
@@ -138,6 +158,12 @@ test.describe('C12, since you last looked', () => {
     block = await sinceOnHome(page);
     await expect(block.getByTestId('since-empty')).toHaveText(m.since.nothingNew);
     await expectAccessible(page);
+
+    // Omar's Report now offers Reports, holding that weekly status, and keeps offering it from now on.
+    await openSpace(page, 'Report');
+    await mainNav(page).getByRole('link', { name: 'Reports', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: m.reports.page.title })).toBeVisible();
+    await expect(page.getByRole('list', { name: m.reports.page.views.sent }).getByText(WEEKLY, { exact: true })).toBeVisible();
 
     // Hana Aziz, the co-manager, reads the same note in their own list, written by Layla.
     const hana = await signedIn(await playwright.request.newContext({ baseURL: test.info().project.use.baseURL }), USERS.hana.email);
@@ -219,12 +245,13 @@ test.describe('C12, since you last looked', () => {
     test(`a manager’s list of what changed, cleared with "Mark all as seen" (${locale}, ${appearance})`, async ({ page }) => {
       const m = MESSAGES[locale];
       await presetLook(page, locale, appearance);
-      // Hana last looked an hour ago: the comments, the weekly status Layla prepared and Layla's note are new to them.
+      // Hana last looked an hour ago: the comments, the weekly status Layla prepared and Layla's note are new to them. Journey C6
+      // prepared a weekly status of the same day for the team too, so the line is there once for each.
       await lastLookedAgo(USERS.hana.email, '1 hour');
       await signInAs(page, USERS.hana.email, '/today');
       const block = await sinceOnToday(page, locale);
       const list = block.getByRole('list', { name: m.since.title });
-      await expect(list.getByRole('button', { name: sinceLineText(locale, { kind: 'report_prepared', title: WEEKLY, scheduled: false }) })).toBeVisible();
+      await expect(list.getByRole('button', { name: sinceLineText(locale, { kind: 'report_prepared', title: WEEKLY, scheduled: false }) }).first()).toBeVisible();
       await expect(list.getByRole('button', { name: new RegExp(`^${m.since.lines.note.split('{body}')[0]!.trim()}`) })).toBeVisible();
       await expectAccessible(page);
       await block.getByRole('button', { name: m.since.markAll }).click();

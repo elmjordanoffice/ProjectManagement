@@ -1,12 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
-import { USERS, prepareSentRequest, signInAs } from './helpers';
+import { USERS, prepareSentRequest, setLook, signInAs } from './helpers';
+import { approveOnPage, markSentOnPage, prepareOnPage } from './report-delivery';
 
 /**
- * The history question, journey C6 (docs/reports-and-sponsor.md sections 12.10 and 18.3): "What did
- * we tell Qamar in March 2027?" lists the reports and the other documents sent to Qamar Health
- * Cluster that month, each with its recipients. It runs after the contract's journeys, which send
- * Payment request 1 (journey J2), so asking it never sets the contract's dates before journey J1
- * does. Deputy's answer is the HAND-WRITTEN fixture in fixtures/demo-reports.ts, never a model.
+ * The history question, journey C6 (docs/reports-and-sponsor.md sections 12.10 and 18.3): Layla
+ * prepares the client progress report, approves it and marks it sent on 10 March 2027 to Salma Rahman
+ * and Khalid Mansour, and marks a weekly status sent to the team. "What did we tell Qamar in March
+ * 2027?" then lists the progress report with both recipients, and Payment request 1 under Other
+ * documents; the weekly status, which went to our own team, is not listed.
+ *
+ * It runs after the contract's journeys, which send Payment request 1 (journey J2), so asking it never
+ * sets the contract's dates before journey J1 does. Deputy's words and answer are the HAND-WRITTEN
+ * fixtures in fixtures/demo-reports.ts, never a model.
  */
 const CUSTOM = '/report/reports?view=custom';
 
@@ -17,21 +22,33 @@ async function ask(page: Page, words: string) {
   await expect(page.getByText('Deputy is reading your question…')).toBeHidden({ timeout: 30_000 });
 }
 
-test('C6, as far as this step’s screens go: "What did we tell Qamar in March 2027?" lists the client progress report with both recipients, and Payment request 1 under Other documents once it is sent', async ({ page }) => {
+test('C6: "What did we tell Qamar in March 2027?" lists the client progress report sent to Salma and Khalid, and Payment request 1 under Other documents, but not the weekly status sent to the team', async ({ page }) => {
+  test.setTimeout(120_000);
   await signInAs(page, USERS.layla.email, null);
+  await setLook(page.request, 'en', 'light');
   await prepareSentRequest(page.request);
+
+  const progress = await prepareOnPage(page, 'client_progress');
+  await approveOnPage(page, progress.id);
+  await markSentOnPage(page, progress.title, [
+    { name: 'Salma Rahman', party: 'Qamar Health Cluster' },
+    { name: 'Khalid Mansour', party: 'Qamar Health Cluster' },
+  ]);
+  const weekly = await prepareOnPage(page, 'weekly_status');
+  await approveOnPage(page, weekly.id);
+  await markSentOnPage(page, weekly.title, [{ name: USERS.yousef.name, party: 'Sarab Systems' }], ['The team']);
+
   await page.goto(CUSTOM);
   await ask(page, 'What did we tell Qamar in March 2027?');
   await expect(page.getByText(/Documents sent · Party: Qamar Health Cluster · March 2027/)).toBeVisible();
   const documents = page.getByTestId('custom-documents');
+  const reports = documents.getByRole('list', { name: 'Reports' });
+  await expect(reports.getByRole('button', { name: new RegExp(`^${progress.title}`) })).toBeVisible();
+  // The row's lines are shown once and read once more after its name, so the first is the one in view.
+  await expect(reports.getByText(/To Salma Rahman \(Qamar Health Cluster\), Khalid Mansour \(Qamar Health Cluster\)/).first()).toBeVisible();
+  await expect(documents.getByText(weekly.title)).toHaveCount(0);
   const other = documents.getByRole('list', { name: 'Other documents' });
   await expect(other.getByRole('button', { name: /Payment request 1/ })).toBeVisible();
-  // The row's lines are shown once and read once more after its name, so the first is the one in view.
   await expect(other.getByText(/Solution design accepted · sent on 10 March 2027/).first()).toBeVisible();
   await expect(other.getByText(/To Qamar Health Cluster/).first()).toBeVisible();
-  // The client progress report marked sent on 10 March 2027 to Salma Rahman and Khalid Mansour (report-files.spec.ts
-  // writes the approved reports) is listed under Reports, with both recipients.
-  const reports = documents.getByRole('list', { name: 'Reports' });
-  await expect(reports.getByRole('button', { name: /^Progress report 1/ })).toBeVisible();
-  await expect(reports.getByText(/To Salma Rahman \(Qamar Health Cluster\), Khalid Mansour \(Qamar Health Cluster\)/).first()).toBeVisible();
 });

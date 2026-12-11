@@ -1150,7 +1150,18 @@ All hand-written, and labelled as such.
 
 ### 18.3 Journeys and tests
 
-End-to-end journeys are in `apps/e2e/tests/reports.spec.ts` and `apps/e2e/tests/sponsor.spec.ts`. They are numbered C1 to C12, apart from step 3b's S and R journeys. Like step 3b's, they start after the reading fixture has run and journey J1 of `docs/living-plans.md` has set the contract dates. Unless a journey says otherwise, no acceptance is recorded, so Solution design accepted is still late; journey J2 records Salma's acceptance, which clears that reason.
+End-to-end journeys are numbered C1 to C12, apart from step 3b's S and R journeys. Like step 3b's, they start after the reading fixture has run. Unless a journey says otherwise, no acceptance is recorded, so Solution design accepted is still late; journey J2 records Salma's acceptance, which clears that reason. They are in these files of `apps/e2e/tests/`, each run by the Playwright project named (`apps/e2e/playwright.config.ts`):
+
+| File | Journeys | Project |
+|---|---|---|
+| `reports.spec.ts` | C1, C3, and the accessibility of Reports, a report and its approval dialog | `reports`, on a fresh database, before any acceptance |
+| `report-files.spec.ts` | C2, C4, C5, and the accessibility of Organisation settings, the live link page and the export, live link and Mark as sent sheets | `reports`, after `reports.spec.ts`: C5 marks Solution design accepted done |
+| `report-history.spec.ts` | C6 | `journeys`, after journey J2 has sent Payment request 1 |
+| `custom-reports.spec.ts` | C7, with its screens' accessibility | `journeys`, before journey J2 |
+| `sponsor.spec.ts` | C8 to C11, with their screens' accessibility | `sponsor`, on a fresh database |
+| `since.spec.ts` | C12, with its screens' accessibility | `journeys`, last |
+
+C2 and C4 read each downloaded file back with the server's own check (`apps/server/scripts/read-back-report.ts`, through `apps/server/src/exports/readBack.ts`). The moves of the clock no screen makes, a person's last look and a live link's age, are written through the database (`apps/e2e/tests/database-clock.ts`); everything else goes through the app's screens and routes.
 
 | Journey | What it proves |
 |---|---|
@@ -1168,6 +1179,8 @@ End-to-end journeys are in `apps/e2e/tests/reports.spec.ts` and `apps/e2e/tests/
 | C12, since you last looked | Omar's first visit reads "Nothing yet." Layla then shares a weekly status with Omar, asks a new question of them, and writes a note. Omar's Report now offers Reports, holding that weekly status. Omar's next visit lists three lines; leaving and coming back still lists all three; opening one clears it, and "Mark all as seen" clears the rest. Yousef's Today shows Layla's new comment on their task, which clears when opened |
 
 **Server and database tests:**
+- `apps/server/test/reports.test.ts`: each of the six reports for each audience it allows, every figure with its source, the flags and the approval, Deputy's words checked, and the live view; `apps/server/test/report-files.test.ts`: C2 to C5 through the routes, on hand-written approved reports whose words and figures are known exactly; `apps/server/src/delivery/document.test.ts`: a report's frozen content as its files and live link page read it, each language holding only the points drafted in it.
+- `apps/server/test/custom-reports.test.ts`: custom reports and the history question; `apps/server/test/since.test.ts`: "Since you last looked" for each role; `apps/server/test/sponsor-ask.test.ts`: asking the sponsor; `apps/server/test/sponsor-home.test.ts` and `sponsor-reads.test.ts`: no confidence of anyone else in anything the sponsor's pages read.
 - `apps/server/test/reports-schedule.test.ts`: item 6 of section 1, with the sweep and the job queue run at each pinned date. It also checks that a rule whose confirming manager has left is skipped and shown on Today.
 - `apps/server/test/status.test.ts`: on the seed, At risk since 8 March 2027, updated at 09:00 on 10 March 2027; the Off track warning from 17 March 2027; item 15 of section 1, with the status read as Layla and as Omar on each working day from 10 to 24 March 2027, the two always the same, on the seed and on the cost fixture with and without its correction; on the seed, Off track since 24 March 2027, and the cost reason applying the same day. Recording Salma's acceptance of Solution design accepted clears its reason at once. On Jabal Sahr, At risk since 15 March 2027, and the warning gone. Days missed are dated correctly when nobody opened the project in between. No route's input accepts a status, a reason or a finish. The trend's route answers Layla Haddad and Hana Aziz and refuses Yousef Karim, Omar Saleh, Salma Rahman and an observer; the rings' route answers Layla and Hana and refuses Omar, Yousef, Salma, Rami Aoun and an observer; and no report composed for any audience it allows, and no export of one in any format, holds a ring (section 1, items 16 and 17; `docs/architecture.md` section 4.1).
 - `packages/schedule/src/catchUp.test.ts`: `moveUnfinishedWork` on the seed gives the dates of section 5.4; `apps/server/src/plan/catchUp.test.ts`: the UX-40 preview gives the same dates through it.
