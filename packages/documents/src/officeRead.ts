@@ -82,7 +82,8 @@ function drawingParagraph(p: XmlElement): ReadParagraph {
     if (c.name === 'a:r' || c.name === 'a:fld') {
       const rPr = firstChild(c, 'a:rPr');
       const rtl = firstChild(rPr, 'a:rtl');
-      runs.push({ text: descendants(c, 'a:t').map((t) => t.children.map((x) => (x.kind === 'text' ? x.text : '')).join('')).join(''), rtl: rtl ? on(rtl.attrs.val) : false, lang: rPr?.attrs.lang ?? null });
+      const text = descendants(c, 'a:t').map((t) => t.children.map((x) => (x.kind === 'text' ? x.text : '')).join('')).join('');
+      if (text) runs.push({ text, rtl: rtl ? on(rtl.attrs.val) : false, lang: rPr?.attrs.lang ?? null });
     } else if (c.name === 'a:br') runs.push({ text: '\n', rtl: false, lang: null });
   }
   return { text: runs.map((r) => r.text).join(''), rtl: firstChild(p, 'a:pPr')?.attrs.rtl === '1', runs };
