@@ -282,7 +282,7 @@ describe('change requests', () => {
     });
   });
 
-  it('a request decision names its request, and its change request document names both; reports and minutes wait for their steps', async () => {
+  it('a request decision names its request, and its change request document names both; minutes wait for their step', async () => {
     await app.as(U.layla.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
       await expect(
@@ -299,8 +299,7 @@ describe('change requests', () => {
       expect(await document('change_request', FIXTURE.change, FIXTURE.requestDecision)).toEqual([{ sequence: 1 }]);
       await expect(document('change_request', FIXTURE.change, FIXTURE.requestDecision)).rejects.toThrow(/duplicate key/);
       await expect(document('change_request', null, null)).rejects.toThrow(/outgoing_change_request/);
-      await expect(document('report', null, null)).rejects.toThrow(/outgoing_kind_3b/);
-      await expect(document('minutes', null, null)).rejects.toThrow(/outgoing_kind_3b/);
+      await expect(document('minutes', null, null)).rejects.toThrow(/outgoing_kind_3c/);
     });
   });
 });

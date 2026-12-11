@@ -157,6 +157,12 @@ export const AUDITED = [
   ['gap_check_answer', 'gap_check_answer_audit'],
   ['status_snapshot', 'status_snapshot_audit'],
   ['status_note', 'status_note_audit'],
+  ['report_template', 'report_template_audit'],
+  ['report', 'report_audit'],
+  ['report_figure', 'report_figure_audit'],
+  ['report_link', 'report_link_audit'],
+  ['saved_report', 'saved_report_audit'],
+  ['comment', 'comment_audit'],
 ] as const;
 
 /** Replaces the demo organisation and its users. Safe to run repeatedly. */

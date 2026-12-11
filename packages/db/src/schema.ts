@@ -128,6 +128,10 @@ export const outgoingStatus = pgEnum('outgoing_status', ['draft', 'approved', 's
 export const outgoingOutcome = pgEnum('outgoing_outcome', ['paid', 'signed', 'declined', 'withdrawn']);
 export const assistantEvent = pgEnum('assistant_event', ['approved', 'rejected', 'superseded']);
 export const projectStatus = pgEnum('project_status', ['on_track', 'at_risk', 'off_track']);
+export const reportKind = pgEnum('report_kind', ['weekly_status', 'monthly', 'steering_pack', 'sponsor_summary', 'client_progress', 'milestone_closure']);
+export const reportAudience = pgEnum('report_audience', ['client', 'sponsor', 'team']);
+/** A document's language: English, Arabic, or both side by side (0027). */
+export const documentLanguage = pgEnum('document_language', ['en', 'ar', 'both']);
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const timestamps = {
@@ -152,6 +156,10 @@ export const organisation = pgTable('organisation', {
   name: text('name').notNull(),
   kind: orgKind('kind').notNull(),
   dataRegion: text('data_region').notNull().default('me-central-1'),
+  /** The organisation's logo (0027): its stored file, fingerprint and type. Owners and admins set it through app.set_organisation_logo. */
+  logoKey: text('logo_key'),
+  logoSha256: char('logo_sha256', { length: 64 }),
+  logoType: text('logo_type').$type<'image/png' | 'image/jpeg'>(),
   ...versioned,
 });
 
@@ -719,6 +727,12 @@ export const dueRule = pgTable('due_rule', {
   confirmedBy: uuid('confirmed_by').notNull(),
   confirmedOn: date('confirmed_on', { mode: 'string' }).notNull(),
   confirmedAt: ts('confirmed_at').notNull().defaultNow(),
+  /** A report rule's preparer, the party it is for, its language and the communication item it schedules (0027). */
+  ownerPersonId: uuid('owner_person_id'),
+  audiencePartyId: uuid('audience_party_id'),
+  meetingWith: meetingWith('meeting_with'),
+  language: documentLanguage('language'),
+  communicationItemId: uuid('communication_item_id'),
   ...versioned,
 });
 
@@ -768,7 +782,7 @@ export const outgoing = pgTable('outgoing', {
   kind: outgoingKind('kind').notNull(),
   sequence: integer('sequence').notNull(),
   title: text('title').notNull(),
-  language: locale('language').notNull(),
+  language: documentLanguage('language').notNull(),
   toPartyId: uuid('to_party_id'),
   sharedWithRoles: projectRole('shared_with_roles').array().notNull().default(sql`'{}'`),
   acceptanceId: uuid('acceptance_id'),
@@ -792,6 +806,12 @@ export const outgoing = pgTable('outgoing', {
   outcome: outgoingOutcome('outcome'),
   outcomeOn: date('outcome_on', { mode: 'string' }),
   outcomeBy: uuid('outcome_by'),
+  /** A report's rule and the date of it the report is for, its period, and who it went to, frozen when marked sent (0027). */
+  ruleId: uuid('rule_id'),
+  occursOn: date('occurs_on', { mode: 'string' }),
+  periodFrom: date('period_from', { mode: 'string' }),
+  periodTo: date('period_to', { mode: 'string' }),
+  recipients: jsonb('recipients').$type<{ name: string; party: string; personId?: string; partyId?: string }[]>(),
   createdBy: uuid('created_by').notNull(),
   ...versioned,
 });
@@ -958,6 +978,9 @@ export const communicationItem = pgTable('communication_item', {
   kind: text('kind').$type<CommunicationKind>(),
   language: locale('language'),
   ...factLink('obligation'),
+  /** The report a row scheduled as a report is prepared as, and its template (0027). */
+  reportKind: reportKind('report_kind'),
+  templateId: uuid('template_id'),
   ...fromPlan,
   ...registerRow,
 });
@@ -1133,7 +1156,7 @@ export const gapCheckAnswer = pgTable('gap_check_answer', {
 });
 
 // ---------------------------------------------------------------------------------------------
-// Step 3c: the status, the sponsor and "Since you last looked" (0026)
+// Step 3c: the status, the sponsor and reports (0026, 0027)
 // ---------------------------------------------------------------------------------------------
 
 /** One snapshot of the status, as the rule computed it. Append-only; written only by app.record_status, read in full by the managers. */
@@ -1173,4 +1196,96 @@ export const lastSeen = pgTable('last_seen', {
   seenAt: ts('seen_at').notNull(),
   opened: uuid('opened').array().notNull().default(sql`'{}'`),
   updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+/** An organisation's report template, a Word or PowerPoint file with named fields. */
+export const reportTemplate = pgTable('report_template', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  name: text('name').notNull(),
+  fileKey: text('file_key').notNull(),
+  sha256: char('sha256', { length: 64 }).notNull(),
+  fileType: text('file_type').notNull().$type<'docx' | 'pptx' | 'potx'>(),
+  fields: text('fields').array().notNull(),
+  usedFor: text('used_for').notNull().default('report').$type<'report' | 'minutes'>(),
+  language: documentLanguage('language').notNull(),
+  status: text('status').notNull().default('active').$type<'active' | 'retired'>(),
+  uploadedBy: uuid('uploaded_by').notNull(),
+  uploadedAt: ts('uploaded_at').notNull().defaultNow(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+  version: integer('version').notNull().default(1),
+});
+
+/** A report: its outgoing document (one to one), kind, audience, template and the communication item that scheduled it. */
+export const report = pgTable('report', {
+  outgoingId: uuid('outgoing_id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  kind: reportKind('kind').notNull(),
+  audience: reportAudience('audience').notNull(),
+  templateId: uuid('template_id'),
+  communicationItemId: uuid('communication_item_id'),
+  ...versioned,
+});
+
+/** One figure of a report, with where it came from, the value as computed and as edited by hand. */
+export const reportFigure = pgTable('report_figure', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  reportId: uuid('report_id').notNull(),
+  key: text('key').notNull(),
+  label: text('label').notNull(),
+  unit: text('unit').notNull(),
+  source: jsonb('source').notNull().$type<{ measure: string } & Record<string, unknown>>(),
+  computed: jsonb('computed').$type<unknown>(),
+  edited: jsonb('edited').$type<unknown>(),
+  editedBy: uuid('edited_by'),
+  editedAt: ts('edited_at'),
+  ...versioned,
+});
+
+/** A live link to a report. `token_hash` has no select grant for the app role. */
+export const reportLink = pgTable('report_link', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  reportId: uuid('report_id').notNull(),
+  tokenHash: char('token_hash', { length: 64 }).notNull(),
+  approvalHash: char('approval_hash', { length: 64 }).notNull(),
+  expiresAt: ts('expires_at').notNull(),
+  revokedAt: ts('revoked_at'),
+  revokedBy: uuid('revoked_by'),
+  createdBy: uuid('created_by').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  openCount: integer('open_count').notNull().default(0),
+  firstOpenedAt: ts('first_opened_at'),
+  lastOpenedAt: ts('last_opened_at'),
+});
+
+/** A custom report saved by a manager, run under the access of whoever opens it. */
+export const savedReport = pgTable('saved_report', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  ownerId: uuid('owner_id').notNull(),
+  name: text('name').notNull(),
+  request: text('request'),
+  query: jsonb('query').notNull().$type<Record<string, unknown>>(),
+  catalogueVersion: smallint('catalogue_version').notNull(),
+  actionId: uuid('action_id'),
+  ...versioned,
+});
+
+/** A comment on the status, a register entry, a decision or a report. Internal, and only added. */
+export const comment = pgTable('comment', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  subjectType: text('subject_type').notNull().$type<'status_snapshot' | 'register_entry' | 'decision' | 'report'>(),
+  subjectId: uuid('subject_id').notNull(),
+  replyToId: uuid('reply_to_id'),
+  authorId: uuid('author_id').notNull(),
+  body: text('body').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
 });
