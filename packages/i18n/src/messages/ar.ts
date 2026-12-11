@@ -1,6 +1,7 @@
 import type { Messages } from './en';
 import { moneyAr } from './moneyAr';
 import { reportingAr } from './reportingAr';
+import { sponsorAr } from './sponsorAr';
 
 /**
  * Every user-facing string in Arabic (Modern Standard Arabic). Written to read naturally, not
@@ -4483,4 +4484,5 @@ export const ar: Messages = {
   },
   money: moneyAr,
   reporting: reportingAr,
+  sponsor: sponsorAr,
 };
