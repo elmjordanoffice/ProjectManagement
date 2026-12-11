@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  askOptions,
   changeParts,
   changeRequestGaps,
   changesSince,
@@ -173,5 +174,23 @@ describe('issues decided with options worded by code', () => {
   it('looks back on a slip the day after its new date', () => {
     expect(slipLookBack('2027-03-31')).toBe('2027-04-01');
     expect(slipLookBack('2027-12-31')).toBe('2028-01-01');
+  });
+});
+
+describe('what a question to the sponsor offers (docs/reports-and-sponsor.md section 11.2)', () => {
+  const own = [{ id: 'manager-1', label: 'Load it now', origin: 'manager' as const, consequence: null }];
+  it('offers its own options to decide between, and refuses a question to decide with none', () => {
+    expect(askOptions('decide', own)).toEqual({ options: own });
+    expect(askOptions('decide', [])).toEqual({ refused: 'askOptions' });
+  });
+
+  it('offers the choices code words for an approval or an escalation, and never drops options of its own', () => {
+    expect(askOptions('approve', [])).toEqual({ options: ['approve', 'decline'].map((id) => ({ id, label: id, origin: 'code', consequence: null })) });
+    expect(askOptions('escalate', [])).toEqual({ options: ['take_on', 'back_to_project'].map((id) => ({ id, label: id, origin: 'code', consequence: null })) });
+    expect(askOptions('approve', own)).toEqual({ refused: 'askOwnOptions' });
+    // Prepared as an approval, then turned into an escalation: the approval's choices are replaced.
+    const approval = askOptions('approve', []);
+    expect('options' in approval && askOptions('escalate', approval.options)).toEqual({ options: ['take_on', 'back_to_project'].map((id) => ({ id, label: id, origin: 'code', consequence: null })) });
+    expect('options' in approval && askOptions('decide', approval.options)).toEqual({ refused: 'askOptions' });
   });
 });

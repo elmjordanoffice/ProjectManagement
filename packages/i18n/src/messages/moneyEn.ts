@@ -37,6 +37,11 @@ export const moneyEn = {
     first_date: { label: 'Work to {date} (clause {clause}).', consequence: 'The plan keeps {date}. Clause {other} gives {otherDate}.' },
     second_date: { label: 'Work to {date} (clause {clause}).', consequence: 'The plan keeps {date}. Clause {other} gives {otherDate}.' },
     confirm_date: { label: 'Ask {client} to confirm the date in writing.', consequence: 'Both dates stand until {client} answers.' },
+    // A question addressed to the sponsor (docs/reports-and-sponsor.md section 11.2), as the managers read its choices.
+    approve: { label: 'Approve', consequence: 'Nothing changes by itself: the project manager then makes the change, with this approval as its reason.' },
+    decline: { label: 'Decline', consequence: 'Nothing changes.' },
+    take_on: { label: 'The sponsor takes this on', consequence: 'The sponsor deals with it.' },
+    back_to_project: { label: 'Back to the project, with the sponsor’s guidance', consequence: 'The project deals with it, guided by the reason the sponsor gives.' },
   },
   /** The rows this step adds to "Waiting for your decision" on Today (docs/spaces-and-registers.md section 4). */
   today: {
@@ -497,6 +502,34 @@ export const moneyEn = {
     downloading: 'Preparing the file…',
     failed: 'The file couldn’t be prepared. Try again.',
   },
+  /** Asking the sponsor (docs/reports-and-sponsor.md section 11.2), on a decision's page and in "Record a decision". */
+  ask: {
+    title: 'For the sponsor',
+    action: 'Ask {name}',
+    what: 'What is asked',
+    asks: { decide: 'Decide', approve: 'Approve', escalate: 'Escalate' },
+    hints: {
+      decide: 'They choose one of this decision’s options.',
+      approve: 'They approve or decline.',
+      escalate: 'They take it on, or send it back to the project with their guidance.',
+    },
+    who: 'Who is asked',
+    prepare: 'Save as prepared',
+    prepared: 'Prepared for {name}: {asks}. {name} sees nothing of it until the project manager asks it.',
+    onlyPm: 'Only the project manager asks it.',
+    asked: 'Asked of {name} by {by}: {asks}.',
+    frozen: 'The question and its options stay as {name} read them.',
+    waiting: 'Waiting for {name}’s answer, which shows here once given.',
+    answerHome: 'Answer it on your home',
+    change: 'Change what is asked',
+    withdraw: 'Remove the question',
+    noSponsor: 'The project has no sponsor to ask yet.',
+    recordField: 'Ask the sponsor',
+    recordNone: 'Not now',
+    recordHelp: 'Saved as prepared. The project manager asks it from the decision’s page.',
+    askedToast: 'Asked of {name}.',
+    preparedToast: 'Saved as prepared.',
+  },
   errors: {
     alreadyDecided: 'This decision has already been made. The latest is shown.',
     notDecided: 'Record how it turned out once it is decided.',
@@ -518,5 +551,11 @@ export const moneyEn = {
     optionsByCode: 'This decision’s options are worded by Almodeer.',
     noConsequence: 'This option says nothing that follows from it.',
     sponsorOnSlip: 'The sponsor isn’t named on a slip, which comes from an owner’s check-in. To ask for the sponsor’s agreement to a new date, record a decision of its own.',
+    askOptions: 'Add the options to choose between first, or ask for an approval or an escalation.',
+    askOwnOptions: 'This decision has options of its own: ask the sponsor to decide between them, or remove them first.',
+    askedChanged: 'This question has been asked of the sponsor, so it stays as they read it.',
+    askedOfSponsor: 'This question was asked of the sponsor, who answers it.',
+    notSponsor: 'Only the project’s sponsor can be asked.',
+    noSponsor: 'The project has no sponsor to ask yet.',
   },
 };

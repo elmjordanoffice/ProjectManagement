@@ -8,20 +8,25 @@
  * consequence, and how it turned out, with the lesson that outcome drafts. A decision on an issue of
  * the reading settles that issue only when a manager confirms the resolution it fills in; a slip
  * shows, from code, who waits on its commitment, the critical path and its deadline. Only the
- * project manager decides; the co-manager prepares the options and records outcomes. A client
- * request's decision lives on its request's page.
+ * project manager decides; the co-manager prepares the options and records outcomes. A general
+ * decision can be addressed to the sponsor (docs/reports-and-sponsor.md section 11.2): either
+ * manager prepares the question, the project manager asks it, and from then it stays as the sponsor
+ * read it and is theirs to answer. Its comments are under it. A client request's decision lives on
+ * its request's page.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { DECISION_OUTCOMES, type DecisionOutcome } from '@almodeer/domain';
+import { ASK_CHOICES, DECISION_OUTCOMES, SPONSOR_ASKS, type DecisionOutcome, type SponsorAsk } from '@almodeer/domain';
 import { detailLine, formatDate, formatPercent, interpolate, isolate, pluralise } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { WORKING_POLL_MS } from '../commitments/data';
 import { parseDay } from '../lib/dates';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { Notice } from '../plans/Bits';
+import { PAGE_HREF } from '../shell/navOrder';
+import { CommentThread } from '../status/Comments';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, ConfirmDialog, DateField, ErrorState, Group, GroupRow, PageBack, PageHeader, PageSkeleton, RadioGroup, Sheet, Tag, Text, TextField, useToast } from '../ui';
@@ -61,8 +66,10 @@ export default function DecisionScreen({ space: where }: { space: 'plan' | 'run'
         <About page={p} />
         {p.slip ? <SlipFacts page={p} /> : null}
         <Options page={p} />
+        <AskSponsor page={p} />
         {p.decision.status === 'decided' ? <Decided page={p} /> : <Deciding page={p} />}
-        {p.canManage && p.decision.status === 'open' && p.decision.kind !== 'request' ? <Remove page={p} backHref={backHref} /> : null}
+        {p.canManage && p.decision.status === 'open' && p.decision.kind !== 'request' && !p.ask?.askedAt ? <Remove page={p} backHref={backHref} /> : null}
+        {project ? <CommentThread target={{ projectId: project.id, subjectType: 'decision', subjectId: p.decision.id, readers: { kind: 'decision' } }} /> : null}
       </View>
     </View>
   );
@@ -171,7 +178,7 @@ function OptionCard({ page, option }: { page: DecisionPage; option: DecisionOpti
           </View>
         ) : null}
         {raising ? <RaiseRisk page={page} option={option} consequence={consequence!} onClose={() => setRaising(false)} /> : null}
-        {page.canManage && page.decision.status === 'open' && option.origin !== 'code' ? (
+        {page.canManage && page.decision.status === 'open' && option.origin !== 'code' && !page.ask?.askedAt ? (
           <View style={{ alignItems: 'flex-start' }}>
             <Button label={w.removeOption} icon={TrashIcon} size="small" variant="quiet" loading={remove.isPending} onPress={() => remove.mutate()} />
           </View>
@@ -222,7 +229,7 @@ function Options({ page }: { page: DecisionPage }) {
       ) : (
         page.options.map((o) => <OptionCard key={o.id} page={page} option={o} />)
       )}
-      {deputy && open && page.decision.kind === 'general' ? (
+      {deputy && open && page.decision.kind === 'general' && !page.ask?.askedAt ? (
         <View style={{ gap: space[2] }}>
           {deputy.running ? <Notice tone="deputy" busy>{w.deputyAsking}</Notice> : null}
           {deputy.failed && !deputy.running ? <Notice tone="warning">{w.deputyFailed}</Notice> : null}
@@ -253,7 +260,7 @@ function Options({ page }: { page: DecisionPage }) {
           ) : null}
         </View>
       ) : null}
-      {page.canManage && open && page.decision.kind === 'general' ? (
+      {page.canManage && open && page.decision.kind === 'general' && !page.ask?.askedAt && (!page.ask || page.ask.asks === 'decide') ? (
         <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
           <Button label={w.addOption} icon={PlusIcon} variant="secondary" onPress={() => setAdding(true)} />
           {deputy?.available ? <Button label={page.options.some((o) => o.origin === 'deputy') ? w.askDeputyAgain : w.askDeputy} variant="secondary" loading={ask.isPending || deputy.running} onPress={() => ask.mutate()} /> : null}
@@ -307,7 +314,8 @@ function Deciding({ page }: { page: DecisionPage }) {
     onError: (e) => toast.error(moneyErrorText(t, e)),
   });
   if (!page.canDecide) {
-    return page.canManage ? (
+    // A question asked of the sponsor is theirs to answer; its section says so.
+    return page.canManage && !page.ask?.askedAt ? (
       <Text variant="footnote" tone="muted">
         {w.onlyPm}
       </Text>
@@ -601,6 +609,164 @@ function Outcome({ page }: { page: DecisionPage }) {
         )
       ) : null}
     </View>
+  );
+}
+
+/** The options a question to the sponsor would offer as their own: those not worded by code for an approval or an escalation. */
+const ownOptions = (page: DecisionPage) => page.options.filter((o) => !(o.origin === 'code' && ([...ASK_CHOICES.approve, ...ASK_CHOICES.escalate] as string[]).includes(o.id)));
+
+/**
+ * The question for the sponsor (docs/reports-and-sponsor.md section 11.2): either manager addresses
+ * an open general decision to the project's sponsor, saying what is asked and by when, and saves it
+ * as prepared, which the sponsor reads nothing of; the project manager asks it. Once asked it says
+ * who asked and when, stays as the sponsor read it, and waits for the sponsor's answer, which they
+ * give on their home.
+ */
+function AskSponsor({ page }: { page: DecisionPage }) {
+  const t = useTheme();
+  const router = useRouter();
+  const client = useTRPCClient();
+  const toast = useToast();
+  const refresh = useRefreshMoney();
+  const { projectRole } = useSession();
+  const w = t.m.money.ask;
+  const d = page.decision;
+  const ask = page.ask;
+  const [editing, setEditing] = useState(false);
+  const own = (name: string) => (t.locale === 'ar' ? isolate(name) : name);
+  const pm = projectRole === 'manager';
+  const withdraw = useMutation({
+    mutationFn: () => client.decisions.withdrawAsk.mutate({ id: d.id, version: d.version }),
+    onSuccess: () => refresh(),
+    onError: (e) => toast.error(moneyErrorText(t, e)),
+  });
+  const askNow = useMutation({
+    mutationFn: () => client.decisions.addressSponsor.mutate({ id: d.id, version: d.version, personId: ask!.person.id, asks: ask!.asks, decideBy: d.decideBy, ask: true }),
+    onSuccess: async () => {
+      toast.success(interpolate(w.askedToast, { name: own(ask!.person.name) }));
+      await refresh();
+    },
+    onError: (e) => toast.error(moneyErrorText(t, e)),
+  });
+  if (d.kind !== 'general') return null;
+  const preparing = page.canManage && d.status === 'open' && !ask?.askedAt;
+  if (!ask && !preparing) return null;
+  const first = page.sponsors[0] ?? null;
+  return (
+    <View style={{ gap: space[3] }} testID="decision-ask">
+      <Text variant="headline" level={2}>
+        {w.title}
+      </Text>
+      {!ask ? (
+        first ? (
+          <View style={{ alignItems: 'flex-start' }}>
+            <Button label={interpolate(w.action, { name: own(first.name) })} variant="secondary" onPress={() => setEditing(true)} />
+          </View>
+        ) : (
+          <Text variant="body" tone="muted">
+            {w.noSponsor}
+          </Text>
+        )
+      ) : ask.askedAt ? (
+        <Card padding={space[4]}>
+          <View style={{ gap: space[2] }}>
+            <Text variant="body">
+              {interpolate(w.asked, { name: own(ask.person.name), by: own(ask.askedBy ?? ''), asks: w.asks[ask.asks] })}
+            </Text>
+            <Text variant="footnote" tone="muted">
+              {interpolate(w.frozen, { name: own(ask.person.name) })}
+            </Text>
+            {d.status === 'open' ? (
+              <Text variant="footnote" tone="muted">
+                {interpolate(w.waiting, { name: own(ask.person.name) })}
+              </Text>
+            ) : null}
+            {ask.mine && d.status === 'open' ? (
+              <View style={{ alignItems: 'flex-start' }}>
+                <Button label={w.answerHome} variant="secondary" size="small" onPress={() => router.push(PAGE_HREF.sponsorHome as Href)} />
+              </View>
+            ) : null}
+          </View>
+        </Card>
+      ) : (
+        <Card padding={space[4]}>
+          <View style={{ gap: space[3] }}>
+            <Text variant="body">{interpolate(w.prepared, { name: own(ask.person.name), asks: w.asks[ask.asks] })}</Text>
+            {!pm ? (
+              <Text variant="footnote" tone="muted">
+                {w.onlyPm}
+              </Text>
+            ) : null}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+              {pm ? <Button label={interpolate(w.action, { name: own(ask.person.name) })} variant="secondary" loading={askNow.isPending} onPress={() => askNow.mutate()} /> : null}
+              <Button label={w.change} variant="quiet" onPress={() => setEditing(true)} />
+              <Button label={w.withdraw} icon={TrashIcon} variant="quiet" loading={withdraw.isPending} onPress={() => withdraw.mutate()} />
+            </View>
+          </View>
+        </Card>
+      )}
+      {preparing && editing ? <AskSheet page={page} pm={pm} onClose={() => setEditing(false)} /> : null}
+    </View>
+  );
+}
+
+/** What is asked of the sponsor, of whom and by when; saved as prepared, or asked by the project manager. */
+function AskSheet({ page, pm, onClose }: { page: DecisionPage; pm: boolean; onClose: () => void }) {
+  const t = useTheme();
+  const client = useTRPCClient();
+  const toast = useToast();
+  const refresh = useRefreshMoney();
+  const w = t.m.money.ask;
+  const d = page.decision;
+  const own = (name: string) => (t.locale === 'ar' ? isolate(name) : name);
+  const [person, setPerson] = useState<string>(page.ask?.person.id ?? page.sponsors[0]?.personId ?? '');
+  const [asks, setAsks] = useState<SponsorAsk>(page.ask?.asks ?? (ownOptions(page).length > 0 ? 'decide' : 'approve'));
+  const [decideBy, setDecideBy] = useState(d.decideBy ?? '');
+  const day = decideBy.trim() ? parseDay(decideBy) : null;
+  const name = page.sponsors.find((x) => x.personId === person)?.name ?? '';
+  // A question to decide offers the decision's own options; an approval or an escalation offers code's choices, so it needs none of its own.
+  const optionsProblem = asks === 'decide' ? (ownOptions(page).length === 0 ? t.m.money.errors.askOptions : null) : ownOptions(page).length > 0 ? t.m.money.errors.askOwnOptions : null;
+  const valid = !!person && !optionsProblem && (decideBy.trim() === '' || day !== null);
+  const save = useMutation({
+    mutationFn: (now: boolean) => client.decisions.addressSponsor.mutate({ id: d.id, version: d.version, personId: person, asks, decideBy: day, ask: now }),
+    onSuccess: async (_, now) => {
+      toast.success(now ? interpolate(w.askedToast, { name: own(name) }) : w.preparedToast);
+      onClose();
+      await refresh();
+    },
+    onError: (e) => toast.error(moneyErrorText(t, e)),
+  });
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title={interpolate(w.action, { name: own(name) })}
+      width={560}
+      footer={
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], justifyContent: 'flex-end' }}>
+          <Button label={w.prepare} variant={pm ? 'secondary' : 'primary'} disabled={!valid} loading={save.isPending && !save.variables} onPress={() => save.mutate(false)} />
+          {pm ? <Button label={interpolate(w.action, { name: own(name) })} variant="primary" disabled={!valid} loading={save.isPending && !!save.variables} onPress={() => save.mutate(true)} /> : null}
+        </View>
+      }
+    >
+      <View style={{ gap: space[4] }}>
+        {page.sponsors.length > 1 ? (
+          <RadioGroup<string> label={w.who} value={person} onChange={setPerson} options={page.sponsors.map((x) => ({ value: x.personId, label: x.name }))} />
+        ) : null}
+        <RadioGroup<SponsorAsk> label={w.what} value={asks} onChange={setAsks} options={SPONSOR_ASKS.map((x) => ({ value: x, label: w.asks[x], hint: w.hints[x] }))} />
+        {optionsProblem ? (
+          <Text variant="footnote" tone="danger" role="alert">
+            {optionsProblem}
+          </Text>
+        ) : null}
+        <DateField label={t.m.money.decisions.decideByField} value={decideBy} onChangeText={setDecideBy} />
+        {!pm ? (
+          <Text variant="footnote" tone="muted">
+            {w.onlyPm}
+          </Text>
+        ) : null}
+      </View>
+    </Sheet>
   );
 }
 

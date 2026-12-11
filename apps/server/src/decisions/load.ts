@@ -24,6 +24,7 @@ import {
   type DecisionStatus,
   type DeputyReading,
   type PersonRef,
+  type SponsorAsk,
 } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
@@ -60,6 +61,11 @@ export type DecisionRow = {
   outcome_note: string | null;
   outcome_on: string | null;
   outcome_by_name: string | null;
+  /** A question addressed to the sponsor (docs/reports-and-sponsor.md section 11.2): to whom, what is asked, and when and by whom it was asked. */
+  addressed_to_person_id: string | null;
+  asks: SponsorAsk | null;
+  asked_at: string | null;
+  asked_by_name: string | null;
   version: number;
 };
 
@@ -70,8 +76,9 @@ export async function readDecisions(tx: Tx, projectId: string, id?: string): Pro
       sql`select d.id, d.project_id, d.kind, d.question, d.context, d.change_request_id, d.task_id, d.issue_id, d.finding_id, d.replaces_id,
                  d.involved_person_ids::text[], d.agreed_with_person_ids::text[], d.decide_by::text, d.options, d.deputy_reading, d.raised_on::text,
                  d.status, d.chosen_option, d.reason, d.evidence, ub.name as decided_by_name, d.decided_on::text, d.new_due_on::text, d.look_back_on::text,
-                 d.outcome, d.outcome_note, d.outcome_on::text, uo.name as outcome_by_name, d.version
-          from decision d left join app_user ub on ub.id = d.decided_by left join app_user uo on uo.id = d.outcome_by
+                 d.outcome, d.outcome_note, d.outcome_on::text, uo.name as outcome_by_name,
+                 d.addressed_to_person_id, d.asks, to_char(d.asked_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as asked_at, ua.name as asked_by_name, d.version
+          from decision d left join app_user ub on ub.id = d.decided_by left join app_user uo on uo.id = d.outcome_by left join app_user ua on ua.id = d.asked_by
           where d.project_id = ${projectId} ${id ? sql`and d.id = ${id}` : sql``}
           order by d.raised_on, d.created_at, d.id`,
     )
