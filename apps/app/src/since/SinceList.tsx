@@ -129,7 +129,7 @@ export function SinceList({ projectId, space: which = 'today', previewOf, open, 
               return (
                 <View key={line.id} role="listitem">
                   {i > 0 ? <View aria-hidden style={{ height: StyleSheet.hairlineWidth, marginStart: space[4], backgroundColor: t.c.line }} /> : null}
-                  <GroupRow title={words.text} subtitle={words.detail} subtitleAuto onPress={() => onOpen(line, newest ?? line.at)} />
+                  <GroupRow title={words.text} titleLines={3} subtitle={words.detail} subtitleAuto onPress={() => onOpen(line, newest ?? line.at)} />
                 </View>
               );
             })}

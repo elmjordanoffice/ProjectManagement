@@ -10,11 +10,11 @@ import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { RING_DOMAINS } from '@almodeer/domain';
 import { checkReason, ringFeed, ringState, ringsShowMore, ringTitle, type RingDomainWord } from '@almodeer/i18n';
-import { space } from '@almodeer/tokens';
+import { radius, space } from '@almodeer/tokens';
 import { VisualCard } from '../overview/TodayVisuals';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, ErrorState, PageHeader, PageSkeleton, Text } from '../ui';
+import { Button, Card, ErrorState, PageHeader, PageSkeleton, Press, Text } from '../ui';
 import { HealthRings } from '../visuals';
 import { BudgetCard, ForecastCard } from './Cards';
 import { useHealth, useManages, type HealthRing } from './data';
@@ -54,6 +54,26 @@ export function itemTarget(item: Pick<Item, 'kind' | 'id'>): { task: string } | 
   }
 }
 
+/**
+ * One reason's item, in the link's blue, opening what it names. Its words wrap inside the card, as long
+ * as they run, rather than being cut on one line; on touch it is at least a fingertip tall.
+ */
+function ReasonLink({ label, onPress }: { label: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Press
+      role="button"
+      onPress={onPress}
+      ring="inner"
+      style={({ pressed }) => ({ minHeight: t.touch ? 44 : 28, justifyContent: 'center', paddingVertical: space[1], borderRadius: radius.xs, opacity: pressed ? 0.6 : 1 })}
+    >
+      <Text variant="body" tone="link">
+        {label}
+      </Text>
+    </Press>
+  );
+}
+
 /** Where a check that counts without naming opens: the people over capacity on Workload, the engagement gaps on the stakeholder register. */
 const COUNT_TARGET: Partial<Record<string, string>> = { over_capacity: '/run/tasks?view=workload', engagement_gaps: '/plan/stakeholders' };
 
@@ -86,14 +106,13 @@ function RingReasons({ ring, money }: { ring: HealthRing; money: { currency: str
         reasons.map(({ check, reason }) => (
           <View key={check.key} style={{ gap: space[1] }}>
             <Text variant="body" weight="500">
-              {reason.items.length > 0 ? `${reason.heading}:` : reason.heading}
+              {/* A heading that already ends in its count after a colon («…فاتت: موعد واحد») takes no second one. */}
+              {reason.items.length > 0 && !reason.heading.includes(':') ? `${reason.heading}:` : reason.heading}
             </Text>
             {reason.items.map((text, i) => {
               const target = itemTarget(check.items[i]!);
               return target ? (
-                <View key={`${check.key}-${i}`} style={{ alignItems: 'flex-start' }}>
-                  <Button label={text} variant="quiet" size="small" onPress={() => open(target)} />
-                </View>
+                <ReasonLink key={`${check.key}-${i}`} label={text} onPress={() => open(target)} />
               ) : (
                 <Text key={`${check.key}-${i}`} variant="body">
                   {text}

@@ -55,8 +55,9 @@ describe('the sponsor’s home and Report’s words', () => {
     expect(reportsLine('en', { waiting: 2, nextDue: '2027-03-11' })).toBe('2 reports wait for your approval.');
     expect(reportsLine('ar', { waiting: 12, nextDue: null })).toBe('بانتظار اعتمادك: 12 تقريرًا.');
     expect(reportsLine('ar', { waiting: 0, nextDue: '2027-03-11' })).toBe('موعد استحقاق التقرير التالي 11 مارس 2027.');
-    expect(plain(partyReportsSentence('ar', { party: 'Qamar Health Cluster', sent: 0 }))).toBe('لم يُرسَل أي تقرير إلى Qamar Health Cluster بعد.');
-    expect(partyReportsSentence('en', { party: 'Qamar Health Cluster', sent: 1 })).toBe('1 report has been sent to Qamar Health Cluster.');
+    // The party's name is one unit, never broken across lines.
+    expect(plain(partyReportsSentence('ar', { party: 'Qamar Health Cluster', sent: 0 }))).toBe('لم يُرسَل أي تقرير إلى Qamar\u00a0Health\u00a0Cluster بعد.');
+    expect(partyReportsSentence('en', { party: 'Qamar Health Cluster', sent: 1 })).toBe('1 report has been sent to Qamar\u00a0Health\u00a0Cluster.');
     expect(reportEyebrow('en', 1, 'Starting up')).toBe('Report · Stage 1 of 4 · Starting up');
     expect(reportEyebrow('ar', 1, 'الانطلاق')).toBe('التقارير · المرحلة 1 من 4 · الانطلاق');
   });

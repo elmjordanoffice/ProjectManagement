@@ -47,7 +47,8 @@ export function reportsLine(locale: Locale, input: { waiting: number; nextDue: s
 /** A client's or vendor's representative's sentence: the reports sent to their party. */
 export function partyReportsSentence(locale: Locale, input: { party: string; sent: number }): string {
   const w = words(locale).report;
-  const party = own(locale, input.party);
+  // The party's name is kept on one line and, in Arabic, set apart from the sentence.
+  const party = own(locale, noBreak(input.party));
   return input.sent === 0 ? interpolate(w.noneToParty, { party }) : pluralise(locale, w.sentToParty, input.sent, { party });
 }
 

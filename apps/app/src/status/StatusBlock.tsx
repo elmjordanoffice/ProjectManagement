@@ -87,10 +87,50 @@ function WhyList({ view }: { view: StatusView }) {
 }
 
 /**
+ * The status as a line beside a space's sentence, on Report's home (docs/reports-and-sponsor.md
+ * section 9.6): the word and its stone, "Since" and "Updated", then "Why", with the managers' "Not
+ * counting yet", and "How this status is set". No card of its own: the sentence above it already
+ * says who sees it.
+ */
+export function StatusLine({ view }: { view: StatusView }) {
+  const t = useTheme();
+  const [why, setWhy] = useState(false);
+  const [rule, setRule] = useState(false);
+  const full = view.reader !== 'leader';
+  const hasWhy = full && (view.reasons.length > 0 || view.building.length > 0);
+  return (
+    <View style={{ gap: space[1] }} testID="report-status">
+      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: space[3], rowGap: space[1] }}>
+        <View testID="status-word">
+          <Status tone={statusTone(view.status)} label={projectStatusWord(t.locale, view.status)} />
+        </View>
+        <Text variant="caption" weight="500" tone="muted" testID="status-since">
+          {sinceLine(t.locale, view.since)}
+        </Text>
+        <Text variant="caption" weight="500" tone="muted" tabular testID="status-updated">
+          {updatedLine(t.locale, view.updated.at, view.timeZone, view.updated.on)}
+        </Text>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space[1], marginStart: -space[3] }}>
+        {hasWhy ? (
+          <Button label={t.m.reporting.status.why} variant="quiet" size="small" icon={why ? CaretUpIcon : CaretDownIcon} iconEnd aria-expanded={why} onPress={() => setWhy(!why)} />
+        ) : null}
+        <Button label={t.m.reporting.status.howSet} variant="quiet" size="small" onPress={() => setRule(true)} />
+      </View>
+      {why && hasWhy ? <WhyList view={view} /> : null}
+      <HowSetSheet open={rule} onClose={() => setRule(false)} view={view} />
+    </View>
+  );
+}
+
+/**
  * The status block. `sentence` follows the word (the sponsor's home carries the forecast in it);
  * `beneath` sits under the status (the line that jumps to what waits for the sponsor); `notes` shows
- * the note, and lets the project manager write one when `canWrite`; `comments` holds the thread on
- * the status for those who comment.
+ * the note, and lets the project manager write one when `canWrite`; `comments` is the thread on the
+ * status for those who comment: its button joins "Why" and "How this status is set" in one row, and
+ * what it shows while open follows them. On a phone the controls sit close together, so the status,
+ * its note and the milestone track all show above the fold. With no note, the status takes the
+ * card's full width.
  */
 export function StatusBlock({
   view,
@@ -107,7 +147,7 @@ export function StatusBlock({
   heading?: string;
   notes?: boolean;
   canWrite?: boolean;
-  comments?: ReactNode;
+  comments?: { toggle: ReactNode; panel: ReactNode };
 }) {
   const t = useTheme();
   const [why, setWhy] = useState(false);
@@ -116,15 +156,20 @@ export function StatusBlock({
   const word = projectStatusWord(t.locale, view.status);
   const full = view.reader !== 'leader';
   const hasWhy = full && (view.reasons.length > 0 || view.building.length > 0);
+  // The note is absent with no note written, unless the project manager may write one here.
+  const note = full && notes && (view.note || canWrite) ? <NotePanel view={view} canWrite={canWrite} /> : null;
   const status = (
-    <View style={{ gap: space[3], flex: wide ? 1 : undefined, minWidth: 0 }}>
-      {heading ? (
-        <Text variant="headline" level={2}>
-          {heading}
-        </Text>
-      ) : null}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], flexWrap: 'wrap' }} testID="status-word">
-        <Status tone={statusTone(view.status)} label={word} />
+    <View style={{ gap: wide ? space[3] : space[2], flex: wide ? 1 : undefined, minWidth: 0 }}>
+      {/* The block's heading with the status word and its stone beside it. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: space[3], rowGap: space[2], flexWrap: 'wrap' }}>
+        {heading ? (
+          <Text variant="headline" level={2}>
+            {heading}
+          </Text>
+        ) : null}
+        <View testID="status-word">
+          <Status tone={statusTone(view.status)} label={word} />
+        </View>
       </View>
       {sentence ? (
         <Text variant={wide ? 'title2' : 'headline'} level={3} testID="status-sentence">
@@ -139,17 +184,21 @@ export function StatusBlock({
           {updatedLine(t.locale, view.updated.at, view.timeZone, view.updated.on)}
         </Text>
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-        {hasWhy ? (
-          <Button label={t.m.reporting.status.why} variant="quiet" size="small" icon={why ? CaretUpIcon : CaretDownIcon} iconEnd aria-expanded={why} onPress={() => setWhy(!why)} />
-        ) : null}
-        <Button label={t.m.reporting.status.howSet} variant="quiet" size="small" onPress={() => setRule(true)} />
+      {/* The controls sit close together: one row of quiet buttons, wrapping where it must, with the line to what waits under it. */}
+      <View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space[1], marginStart: -space[3] }}>
+          {hasWhy ? (
+            <Button label={t.m.reporting.status.why} variant="quiet" size="small" icon={why ? CaretUpIcon : CaretDownIcon} iconEnd aria-expanded={why} onPress={() => setWhy(!why)} />
+          ) : null}
+          <Button label={t.m.reporting.status.howSet} variant="quiet" size="small" onPress={() => setRule(true)} />
+          {comments?.toggle ?? null}
+        </View>
+        {beneath ? <View style={{ marginStart: -space[3] }}>{beneath}</View> : null}
       </View>
       {why && hasWhy ? <WhyList view={view} /> : null}
-      {beneath}
+      {comments?.panel ? <View testID="comment-thread">{comments.panel}</View> : null}
     </View>
   );
-  const note = full && notes ? <NotePanel view={view} canWrite={canWrite} /> : null;
   return (
     <Card padding={wide ? space[6] : space[5]}>
       <View style={{ gap: space[5] }}>
@@ -164,7 +213,6 @@ export function StatusBlock({
             {note}
           </>
         )}
-        {comments}
       </View>
       <HowSetSheet open={rule} onClose={() => setRule(false)} view={view} />
     </Card>

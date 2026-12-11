@@ -148,7 +148,7 @@ test.describe('accessibility of the new screens', () => {
         await expectAccessible(page);
         await page.keyboard.press('Escape');
         await expect(page.getByTestId('status-rule')).toHaveCount(0);
-        await page.getByTestId('comment-thread').getByRole('button', { name: m.sponsor.comments.heading, exact: true }).click();
+        await page.getByRole('button', { name: m.sponsor.comments.heading, exact: true }).click();
         await expect(page.getByTestId('comment-box')).toBeVisible();
         await expectAccessible(page);
       });
@@ -219,12 +219,12 @@ test('C8: the sponsor’s home, on a phone: the status as Layla sees it, the not
   expect(log.decisions.filter((d) => /second developer|interface specification/.test(d.question)).map((d) => d.status)).toEqual(['decided', 'decided']);
 
   // Omar comments on the status, from the thread's one button.
-  await home.getByTestId('comment-thread').getByRole('button', { name: 'Comments', exact: true }).click();
+  await home.getByRole('button', { name: 'Comments', exact: true }).click();
   await home.getByRole('textbox', { name: 'Your comment' }).fill('Thank you. I will call Qamar’s sponsor on Sunday.');
   await home.getByRole('button', { name: 'Comment', exact: true }).click();
   await expect(home.getByTestId('comment-thread')).toContainText('Thank you. I will call Qamar’s sponsor on Sunday.');
   await expect(home.getByTestId('comment-thread')).toContainText('The project manager, the co-manager, the team and the sponsor can read this.');
-  await expect(home.getByTestId('comment-thread').getByRole('button', { name: '1 comment', exact: true })).toHaveAttribute('aria-expanded', 'true');
+  await expect(home.getByRole('button', { name: '1 comment', exact: true })).toHaveAttribute('aria-expanded', 'true');
 
   // Nothing on the home edits the project, and direct calls to change a task, a risk or a budget line are refused.
   const buttons = (await home.getByRole('button').allInnerTexts()).map((b) => b.trim());

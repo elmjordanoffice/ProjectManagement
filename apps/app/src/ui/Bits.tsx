@@ -167,8 +167,10 @@ export function Tag({ label, outline, lang }: { label: string; outline?: boolean
   );
 }
 
-/** A status stone and its word. The word carries the meaning; the colour only repeats it. */
-export function Status({ tone, label }: { tone: 'green' | 'amber' | 'red' | 'grey' | 'ink'; label: string }) {
+export type StoneTone = 'green' | 'amber' | 'red' | 'grey' | 'ink';
+
+/** A status stone alone, for a line whose own words name the status beside it. Hidden from screen readers, which read the words. */
+export function Stone({ tone }: { tone: StoneTone }) {
   const t = useTheme();
   const fill = {
     green: t.c.green,
@@ -178,18 +180,25 @@ export function Status({ tone, label }: { tone: 'green' | 'amber' | 'red' | 'gre
     ink: t.c.ink,
   }[tone];
   return (
+    <View
+      aria-hidden
+      style={{
+        width: 10,
+        height: 8,
+        borderRadius: 5,
+        backgroundColor: fill,
+        borderWidth: tone === 'amber' ? 1 : 0,
+        borderColor: t.c.amberEdge,
+      }}
+    />
+  );
+}
+
+/** A status stone and its word. The word carries the meaning; the colour only repeats it. */
+export function Status({ tone, label }: { tone: StoneTone; label: string }) {
+  return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <View
-        aria-hidden
-        style={{
-          width: 10,
-          height: 8,
-          borderRadius: 5,
-          backgroundColor: fill,
-          borderWidth: tone === 'amber' ? 1 : 0,
-          borderColor: t.c.amberEdge,
-        }}
-      />
+      <Stone tone={tone} />
       {/* A long label wraps beside its dot rather than running past its container. */}
       <Text variant="footnote" weight="500" style={{ flexShrink: 1 }}>
         {label}
