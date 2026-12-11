@@ -1,5 +1,5 @@
 /** Reading and writing the plan's dates, lengths and links the way people type them. */
-import { formatDate, formatPercent, FSI, interpolate, intlTag, PDI, pluralise, type Locale, type Messages, type Plural } from '@almodeer/i18n';
+import { formatDate, formatPercent, FSI, interpolate, intlTag, PDI, pluralise, shortMonths, type Locale, type Messages, type Plural } from '@almodeer/i18n';
 import { parsePredecessors, type Calendar, type PredecessorParse } from '@almodeer/schedule';
 import { westernDigits } from '../lib/dates';
 import type { PlanLink } from './data';
@@ -87,12 +87,12 @@ export function dayCompact(locale: Locale, iso: string, today: string): string {
   // The year is left out when it is this year, and written in full otherwise: "10 يناير 27" reads
   // as a day number in Arabic (UX-70).
   const year = iso.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric';
-  return new Intl.DateTimeFormat(intlTag(locale), { day: 'numeric', month: 'short', year, timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
+  return shortMonths(locale, new Intl.DateTimeFormat(intlTag(locale), { day: 'numeric', month: 'short', year, timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`)));
 }
 
 /** "10 Mar, 14:05": a moment on the person's own clock, such as when a comment was written. */
 export function dateTime(locale: Locale, at: Date | string): string {
-  return new Intl.DateTimeFormat(intlTag(locale), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(at));
+  return shortMonths(locale, new Intl.DateTimeFormat(intlTag(locale), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(at)));
 }
 
 /** The weekday's name; 0 is Sunday. */
