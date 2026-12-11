@@ -364,8 +364,6 @@ function TeamCommitments() {
         data.commitments.length > 0 ? [pluralise(t.locale, t.m.commitments.openCount, open), atRisk > 0 ? pluralise(t.locale, t.m.commitments.riskCount, atRisk) : null].filter(Boolean).join(' · ') : undefined,
         data.commitments.length > 0 ? <ExportCommitments /> : undefined,
       )}
-      {/* The project's confidence trend, for the managers only (docs/reports-and-sponsor.md section 5.5). */}
-      <ProjectTrend />
       {data.commitments.length === 0 ? (
         <EmptyState icon={HandshakeIcon} title={t.m.commitments.noneTitle} body={t.m.commitments.noneBody} />
       ) : tab === 'chains' ? (
@@ -377,6 +375,8 @@ function TeamCommitments() {
       ) : (
         <PeopleMap data={data} />
       )}
+      {/* The project's confidence trend, for the managers only (docs/reports-and-sponsor.md section 5.5), after the view's own answer. */}
+      <ProjectTrend />
     </View>
   );
 }
