@@ -12,8 +12,12 @@ import { refreshStatus } from './pipeline';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** Routes that change no evidence: the status and its note, comments, the sponsor's answers, the person's own settings and the reading. */
-const QUIET = ['status.', 'comments.', 'sponsor.', 'me.', 'invitations.', 'reading.', 'search.', 'deputy.', 'briefs.', 'drafting.', 'kickoff.', 'plans.'];
+/**
+ * Routes that change no evidence: the status and its note, comments, the sponsor's answers (decisions
+ * are not evidence), the person's own settings, invitations, search, Deputy's drafts, briefs and the
+ * plan documents.
+ */
+const QUIET = ['status.', 'comments.', 'sponsor.', 'me.', 'invitations.', 'search.', 'deputy.', 'briefs.', 'drafting.', 'kickoff.', 'plans.'];
 
 /** Every id in a request's input, one level deep and in arrays of ids, with the project it names, if any. */
 function idsIn(input: unknown): { projectId: string | null; ids: string[] } {
