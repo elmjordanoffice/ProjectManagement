@@ -65,6 +65,10 @@ export function refreshFromPlan(qc: QueryClient, trpc: ReturnType<typeof useTRPC
     qc.invalidateQueries(trpc.registers.pathFilter()),
     qc.invalidateQueries(trpc.gaps.pathFilter()),
     qc.invalidateQueries(trpc.drafting.pathFilter()),
+    // The status, its note and comments, and the sponsor's home: the rule runs again on every change (docs/reports-and-sponsor.md section 9.5).
+    qc.invalidateQueries(trpc.status.pathFilter()),
+    qc.invalidateQueries(trpc.sponsor.pathFilter()),
+    qc.invalidateQueries(trpc.comments.pathFilter()),
   ]);
 }
 

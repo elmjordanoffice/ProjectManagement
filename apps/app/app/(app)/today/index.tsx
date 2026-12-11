@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import { Redirect, useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { identityFor, partyColor, radius, space } from '@almodeer/tokens';
 import { formatDate, formatNumber, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
@@ -49,11 +49,12 @@ import { TodayListSheet } from '../../../src/overview/TodayList';
 import { NextCard, PeopleCard, TrackCard, WorkCard } from '../../../src/overview/TodayVisuals';
 import { useShowMore, useTodayItems, useTodayRing } from '../../../src/overview/useToday';
 import { useNav } from '../../../src/shell/nav';
-import { PLAN_ROLES } from '../../../src/shell/navOrder';
+import { PAGE_HREF, PLAN_ROLES } from '../../../src/shell/navOrder';
 import { KeyDateColumn } from '../../../src/plan/KeyDate';
 import { MoveUnfinishedPrompt } from '../../../src/plan/MoveUnfinished';
 import { useTaskSheet } from '../../../src/plan/TaskSheet';
 import { usePrepareRegisters } from '../../../src/registers/data';
+import { SponsorSeesLine, WarningCard } from '../../../src/status/Warning';
 
 /** The Today ring's size where it leads the screen. */
 const HERO_RING = 136;
@@ -252,6 +253,8 @@ export default function Today() {
     else setSeeking(target.seek);
   };
 
+  // The sponsor's Today is their own home (docs/reports-and-sponsor.md section 3).
+  if (role === 'sponsor') return <Redirect href={PAGE_HREF.sponsorHome as Href} />;
   if (!session.projectsLoading && !session.project) {
     return (
       <>
@@ -347,6 +350,11 @@ export default function Today() {
               <Text variant="body" tone="muted" autoDirection style={{ marginTop: space[1] }}>
                 {`${t.m.overview.client}: ${p.clientName}`}
               </Text>
+            ) : null}
+            {manages ? (
+              <View style={{ marginTop: space[2] }}>
+                <SponsorSeesLine />
+              </View>
             ) : null}
             <View
               style={{
@@ -721,6 +729,9 @@ export default function Today() {
           </Card>
         </Reveal>
       ) : null}
+
+      {/* The slot step 3b reserved above the three things: Today's warning of a change the sponsor will see (docs/reports-and-sponsor.md section 10). */}
+      {manages ? <WarningCard /> : null}
 
       {beside ? (
         <View style={{ flexDirection: 'row', gap: space[4], alignItems: 'flex-start' }}>

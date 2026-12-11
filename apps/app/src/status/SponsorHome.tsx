@@ -1,0 +1,305 @@
+/**
+ * The sponsor's home (docs/reports-and-sponsor.md section 11; docs/design-system.md section 14.4):
+ * the sponsor never needs to ask "where are we?". Its blocks, in this order, on every width and for
+ * screen readers alike: the status with its note; the milestones done and next; budget spent against
+ * work done; the top three risks; and what the project manager needs from the sponsor, each answered
+ * with a one-line reason. "Since you last looked" joins as the sixth block. It edits nothing, draws
+ * no health ring and holds no one's check-in or confidence.
+ *
+ * Phone first: one column, the status, its note and the milestone track above the fold. Tablet: the
+ * status and note across the top, then two columns. Desktop: the status and note across the top, the
+ * milestone track at full width, budget and risks side by side, then what the project manager needs.
+ *
+ * The project manager and the co-manager see exactly this on Report → What the sponsor sees, from
+ * the same functions, with the sponsor's buttons inert and labelled as the sponsor's view.
+ */
+import { useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { View } from 'react-native';
+import { IMPACT_WORDS, LIKELIHOOD_WORDS } from '@almodeer/domain';
+import { askCaption, formatDate, interpolate, milestonesTitle, needsHeading, needsLine, pluralise, riskLines, sponsorStatusSentence } from '@almodeer/i18n';
+import type { RiskRating } from '@almodeer/domain';
+import { space } from '@almodeer/tokens';
+import { mapRisks } from '../registers/compute';
+import { useEntries } from '../registers/data';
+import { ratingWord } from '../registers/words';
+import { useSession } from '../state/session';
+import { useTheme } from '../theme/ThemeProvider';
+import { Button, Card, ErrorState, PageSkeleton, Skeleton, Status, Text } from '../ui';
+import { MilestoneTrack, RiskMap } from '../visuals';
+import { AnswerSheet } from './AnswerSheet';
+import { BudgetCard } from './Cards';
+import { CommentThread } from './Comments';
+import { useSponsorHome, type SponsorAsk, type SponsorHome } from './data';
+import { StatusBlock } from './StatusBlock';
+import { milestoneRows, topRisks } from './words';
+
+function Block({ heading, children, testID }: { heading: string; children: ReactNode; testID?: string }) {
+  const t = useTheme();
+  return (
+    <Card padding={t.layout === 'phone' ? space[5] : space[6]} style={{ flex: 1 }}>
+      <View style={{ gap: space[3] }} testID={testID}>
+        <Text variant="headline" level={2}>
+          {heading}
+        </Text>
+        {children}
+      </View>
+    </Card>
+  );
+}
+
+/** Block 2: the milestone track with milestones only, titled by the milestone that matters most, then the last two done and the next two. */
+function Milestones({ home }: { home: SponsorHome }) {
+  const t = useTheme();
+  const m = t.m.sponsor.home.milestones;
+  const title = milestonesTitle(t.locale, home.milestones);
+  const { done, next } = milestoneRows(home.milestones);
+  const date = (d: string) => formatDate(t.locale, d, 'long');
+  const contract = home.status.forecast?.contract ?? null;
+  return (
+    <Block heading={t.m.sponsor.home.blocks.milestones} testID="sponsor-milestones">
+      <Text variant="headline" weight="500" testID="sponsor-milestones-title">
+        {title}
+      </Text>
+      {home.milestones.length > 0 ? (
+        <>
+          <MilestoneTrack
+            milestones={home.milestones.map((x) => ({ id: x.id, name: x.name, date: x.done ? x.doneOn! : x.expected!, due: x.due, done: x.done, late: x.late, key: x.key }))}
+            today={home.today}
+            contractDate={contract?.date ?? null}
+            contractClause={contract?.source ?? null}
+            title={title}
+          />
+          <View style={{ gap: space[2] }}>
+            {done.length === 0 ? (
+              <Text variant="footnote" tone="muted">
+                {m.noneDone}
+              </Text>
+            ) : null}
+            {[...done, ...next].map((x) => (
+              <View key={x.id} style={{ gap: 2 }} testID="sponsor-milestone">
+                <Text variant="body" weight="500" autoDirection>
+                  {x.name}
+                </Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space[3], rowGap: 2, alignItems: 'center' }}>
+                  {x.done && x.doneOn ? (
+                    <Text variant="footnote" tone="muted" tabular>
+                      {interpolate(m.done, { date: date(x.doneOn) })}
+                    </Text>
+                  ) : null}
+                  {!x.done && x.due ? (
+                    <Text variant="footnote" tone="muted" tabular>
+                      {interpolate(m.due, { date: x.source ? `${date(x.due)} (${x.source})` : date(x.due) })}
+                    </Text>
+                  ) : null}
+                  {!x.done && x.expected ? (
+                    <Text variant="footnote" tone="muted" tabular>
+                      {interpolate(m.expected, { date: date(x.expected) })}
+                    </Text>
+                  ) : null}
+                  {x.late ? <Status tone="red" label={m.lateWord} /> : x.expectedAfter ? <Status tone="amber" label={m.expectedAfterWord} /> : null}
+                </View>
+              </View>
+            ))}
+          </View>
+        </>
+      ) : null}
+    </Block>
+  );
+}
+
+/** Block 4: the three confirmed open risks that matter most, numbered on the risk map. */
+function Risks() {
+  const t = useTheme();
+  const r = t.m.sponsor.home.risks;
+  const p = t.m.registerPages;
+  const entries = useEntries('risks');
+  const grid: 3 | 5 = t.layout === 'phone' ? 3 : 5;
+  if (entries.isPending) return <Skeleton height={120} />;
+  const confirmed = (entries.data?.entries ?? []).filter((e) => e.kind === 'risk' && e.state === 'confirmed');
+  const top = topRisks(confirmed);
+  const { placed } = mapRisks(confirmed, grid);
+  return (
+    <>
+      {confirmed.length === 0 ? (
+        <Text variant="body" testID="sponsor-risks-none">
+          {r.noneConfirmed}
+        </Text>
+      ) : top.length === 0 ? (
+        <Text variant="body">{r.noneOpen}</Text>
+      ) : (
+        <>
+          <RiskMap
+            risks={placed}
+            scale={5}
+            top={top.map((e) => e.id)}
+            title={pluralise(t.locale, r.mapTitle, confirmed.filter((e) => e.open).length)}
+            words={{ likelihood: LIKELIHOOD_WORDS.map((x) => p.likelihood[x]), impact: IMPACT_WORDS.map((x) => p.impact[x]) }}
+          />
+          <View role="list" style={{ gap: space[3] }}>
+            {top.map((e, i) => {
+              const lines = riskLinesFor(t, e);
+              return (
+                <View key={e.id} role="listitem" style={{ flexDirection: 'row', gap: space[3] }}>
+                  <Text variant="body" weight="600" tabular>
+                    {`${i + 1}.`}
+                  </Text>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text variant="body" weight="500" autoDirection>
+                      {e.title}
+                    </Text>
+                    <Text variant="footnote" tone="muted">
+                      {`${lines.rating} ${lines.line}`}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        </>
+      )}
+    </>
+  );
+}
+
+/** One risk's rating, and its owner and review date, in the words of section 11.1. */
+function riskLinesFor(t: ReturnType<typeof useTheme>, e: { fields: Record<string, unknown>; owner?: { name: string; onProject: boolean } | null; reviewOn: string | null }) {
+  const w = { m: t.m, locale: t.locale };
+  const likelihood = ratingWord(w, 'likelihood', (e.fields.likelihood ?? null) as RiskRating | null);
+  const impact = ratingWord(w, 'impact', (e.fields.impact ?? null) as RiskRating | null);
+  const hasResponse = typeof e.fields.response === 'string' && e.fields.response.trim() !== '';
+  return riskLines(t.locale, { likelihood, impact, owner: e.owner?.onProject ? e.owner.name : null, reviewOn: e.reviewOn, hasResponse });
+}
+
+/** Block 5: what the project manager needs from the sponsor, earliest "decide by" date first. */
+function Needs({ home, preview, anchor }: { home: SponsorHome; preview: boolean; anchor: RefObject<ComponentRef<typeof View> | null> }) {
+  const t = useTheme();
+  const a = t.m.sponsor.home.asks;
+  const [open, setOpen] = useState<SponsorAsk | null>(null);
+  return (
+    <View ref={anchor}>
+      <Block heading={needsHeading(t.locale, home.managerName)} testID="sponsor-needs">
+        {home.asks.length === 0 ? (
+          <Text variant="body">{a.nothing}</Text>
+        ) : (
+          <View role="list" style={{ gap: space[5] }}>
+            {home.asks.map((ask, i) => {
+              const caption = askCaption(t.locale, ask);
+              return (
+                <View key={ask.id} role="listitem" style={{ gap: space[2] }} testID="sponsor-ask">
+                  <Text variant="caption" weight="500" tone="muted">
+                    {caption.kind}
+                    {caption.date ? ' · ' : ''}
+                    {caption.date ? (
+                      <Text variant="caption" weight="500" tone={ask.late ? 'danger' : 'muted'}>
+                        {caption.date}
+                      </Text>
+                    ) : null}
+                  </Text>
+                  <Text variant="body" weight="500" autoDirection>
+                    {ask.question}
+                  </Text>
+                  {ask.why ? (
+                    <Text variant="footnote" tone="muted" autoDirection>
+                      {ask.why}
+                    </Text>
+                  ) : null}
+                  <View style={{ alignItems: 'flex-start' }}>
+                    <Button
+                      label={ask.asks === 'approve' ? a.buttons.approve : a.buttons.decide}
+                      variant={i === 0 ? 'primary' : 'secondary'}
+                      disabled={preview}
+                      onPress={() => setOpen(ask)}
+                    />
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        )}
+      </Block>
+      {preview ? null : <AnswerSheet ask={open} managerName={home.managerName} onClose={() => setOpen(null)} />}
+    </View>
+  );
+}
+
+/** The blocks of one project's home, laid out for the width it has. */
+export function SponsorHomeView({ projectId, preview }: { projectId: string; preview: boolean }) {
+  const t = useTheme();
+  const { projectRole } = useSession();
+  const home = useSponsorHome(projectId);
+  const needs = useRef<ComponentRef<typeof View> | null>(null);
+  if (home.isPending) return <PageSkeleton rows={4} />;
+  if (!home.data) return <ErrorState onRetry={() => void home.refetch()} detail={home.error?.message} />;
+  const h = home.data;
+  const phone = t.layout === 'phone';
+  const desktop = t.layout === 'desktop';
+  const waiting = h.asks.length;
+  const jump = () => (needs.current as unknown as { scrollIntoView?: (o: object) => void } | null)?.scrollIntoView?.({ block: 'start', behavior: t.prefs.reduceMotion ? 'auto' : 'smooth' });
+  const status = (
+    <StatusBlock
+      view={h.status}
+      heading={t.m.sponsor.home.blocks.status}
+      sentence={sponsorStatusSentence(t.locale, h.status.status, h.status.forecast)}
+      canWrite={preview && projectRole === 'manager'}
+      beneath={
+        waiting > 0 ? (
+          <View style={{ alignItems: 'flex-start' }}>
+            <Button label={needsLine(t.locale, h.managerName, waiting)} variant="quiet" size="small" onPress={jump} />
+          </View>
+        ) : null
+      }
+      comments={
+        h.status.snapshotId ? (
+          <CommentThread target={{ projectId, subjectType: 'status_snapshot', subjectId: h.status.snapshotId, readers: { kind: 'status' } }} timeZone={h.status.timeZone} />
+        ) : null
+      }
+    />
+  );
+  const milestones = <Milestones home={h} />;
+  const budget = (
+    <Block heading={t.m.sponsor.home.blocks.budget} testID="sponsor-budget">
+      <BudgetCard budget={h.budget} reader="sponsor" bare />
+    </Block>
+  );
+  const risks = (
+    <Block heading={t.m.sponsor.home.blocks.risks} testID="sponsor-risks">
+      <Risks />
+    </Block>
+  );
+  const asks = <Needs home={h} preview={preview} anchor={needs} />;
+  const gap = phone ? space[4] : space[5];
+  return (
+    <View style={{ gap }} testID="sponsor-home">
+      {status}
+      {phone ? (
+        <>
+          {milestones}
+          {budget}
+          {risks}
+          {asks}
+        </>
+      ) : desktop ? (
+        <>
+          {milestones}
+          <View style={{ flexDirection: 'row', gap, alignItems: 'stretch' }}>
+            {budget}
+            {risks}
+          </View>
+          {asks}
+        </>
+      ) : (
+        <View style={{ flexDirection: 'row', gap, alignItems: 'flex-start' }}>
+          <View style={{ flex: 1, gap }}>
+            {milestones}
+            {budget}
+          </View>
+          <View style={{ flex: 1, gap }}>
+            {risks}
+            {asks}
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+

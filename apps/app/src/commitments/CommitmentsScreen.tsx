@@ -15,6 +15,7 @@ import { formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
+import { ProjectTrend } from '../status/Trend';
 import { Avatar, Button, byText, EmptyState, ErrorState, PageHeader, PageSkeleton, Press, Segmented, Table, Tag, Text, useTableRoom, type TableColumn } from '../ui';
 import { ArrowRightIcon, BuildingsIcon, FunnelIcon, HandshakeIcon, LinkBreakIcon, UsersThreeIcon } from '../ui/icons';
 import { usePlan, usePlanLive, useSeesPlan } from '../plan/data';
@@ -363,6 +364,8 @@ function TeamCommitments() {
         data.commitments.length > 0 ? [pluralise(t.locale, t.m.commitments.openCount, open), atRisk > 0 ? pluralise(t.locale, t.m.commitments.riskCount, atRisk) : null].filter(Boolean).join(' · ') : undefined,
         data.commitments.length > 0 ? <ExportCommitments /> : undefined,
       )}
+      {/* The project's confidence trend, for the managers only (docs/reports-and-sponsor.md section 5.5). */}
+      <ProjectTrend />
       {data.commitments.length === 0 ? (
         <EmptyState icon={HandshakeIcon} title={t.m.commitments.noneTitle} body={t.m.commitments.noneBody} />
       ) : tab === 'chains' ? (

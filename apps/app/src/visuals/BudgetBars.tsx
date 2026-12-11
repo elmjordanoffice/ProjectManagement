@@ -3,8 +3,10 @@
  * 6.10): two measures on one money scale up to the total budget, spent to date in ink and the value of
  * the work done in muted ink, each labelled with its amount, on the budget's track; spending beyond the
  * budget is red with its words. 12 thick on a phone with the labels beneath, 16 elsewhere with the
- * labels at their ends. The forecast to completion is step 3c's, and lines over time need the history
- * of progress that step 3c records, so every drawing shows the two bars.
+ * labels at their ends. With the forecast to completion (docs/reports-and-sponsor.md section 7.3),
+ * spending continues as a dashed outline up to the forecast, its part past the budget red, with
+ * "Over budget by" in words. Lines over time need status snapshots on two different days; until the
+ * history holds them, every drawing shows the two bars.
  */
 import { View } from 'react-native';
 import Svg, { Line, Rect } from 'react-native-svg';
@@ -19,8 +21,10 @@ export interface BudgetBarsWords {
   spent: string;
   earned: string;
   budget: string;
-  /** "Over budget by {amount}", when spending is beyond the budget. */
+  /** "Over budget by {amount}", when spending, or the forecast to completion, is beyond the budget. */
   over: string | null;
+  /** "Forecast {amount}", when the forecast to completion is drawn. */
+  forecast?: string | null;
   /** The text equivalent: what the two bars say in one sentence. */
   summary: string;
 }
@@ -29,6 +33,7 @@ function Drawn({
   planned,
   spent,
   earned,
+  forecast,
   words,
   width,
   drawing,
@@ -39,6 +44,7 @@ function Drawn({
   planned: bigint;
   spent: bigint;
   earned: bigint;
+  forecast: bigint | null;
   words: BudgetBarsWords;
   width: number;
   drawing: Drawing;
@@ -54,13 +60,13 @@ function Drawn({
   // On wider drawings each label sits at its bar's end when it fits there, and above the bar otherwise.
   const labelRoom = phone ? 0 : Math.max(labelWidth(words.spent), labelWidth(words.earned)) + MARK.labelLine * 2;
   const barWidth = Math.max(MARK.minTarget, width - labelRoom);
-  const layout = layoutBudgetBars({ plannedMinor: planned, spentMinor: spent, earnedMinor: earned, width: barWidth, thickness, dir });
+  const layout = layoutBudgetBars({ plannedMinor: planned, spentMinor: spent, earnedMinor: earned, forecastMinor: forecast, width: barWidth, thickness, dir });
   const rowGap = phone ? line + MARK.labelGap + MARK.labelLine : MARK.labelLine * 2;
   const rows = layout.bars.map((bar, i) => ({ bar, top: i * (thickness + rowGap) }));
   const barsHeight = rows.length * thickness + (rows.length - 1) * rowGap + (phone ? line + MARK.labelGap : 0);
   const budgetEnd = dir === 'rtl' ? layout.track.x : layout.track.x + layout.track.width;
   const offsetX = dir === 'rtl' ? labelRoom : 0;
-  const height = barsHeight + MARK.labelLine + line + (words.over ? line : 0);
+  const height = barsHeight + MARK.labelLine + line + (words.over ? line : 0) + (words.forecast ? line : 0);
   const words2 = [words.spent, words.earned];
   return (
     <View {...LTR} style={[ltrStyle, { width, height }]}>
@@ -72,6 +78,13 @@ function Drawn({
           <Rect key={bar.kind} x={offsetX + bar.x} y={top} width={bar.width} height={thickness} rx={layout.radius} fill={roleColour(t.c, bar.role)} />
         ))}
         {rows.map(({ bar, top }) => (bar.overWidth > 0 ? <Rect key={`over-${bar.kind}`} x={offsetX + bar.overX} y={top} width={bar.overWidth} height={thickness} fill={t.c.red} /> : null))}
+        {/* The forecast to completion continues spending, dashed; its part past the budget is red. */}
+        {layout.forecast && layout.forecast.width > 0 ? (
+          <Rect x={offsetX + layout.forecast.x + 1} y={rows[0]!.top + 1} width={Math.max(0, layout.forecast.width - 2)} height={thickness - 2} fill="none" stroke={t.c.inkMuted} strokeWidth={2} strokeDasharray="4 3" />
+        ) : null}
+        {layout.forecast && layout.forecast.overWidth > 0 ? (
+          <Rect x={offsetX + layout.forecast.overX + 1} y={rows[0]!.top + 1} width={Math.max(0, layout.forecast.overWidth - 2)} height={thickness - 2} fill="none" stroke={t.c.red} strokeWidth={2} strokeDasharray="4 3" />
+        ) : null}
         <Line x1={offsetX + budgetEnd} x2={offsetX + budgetEnd} y1={0} y2={barsHeight - (phone ? line + MARK.labelGap : 0)} stroke={t.c.inkMuted} strokeWidth={STROKE.reference} />
       </Svg>
       {rows.map(({ bar, top }, i) => {
@@ -99,6 +112,11 @@ function Drawn({
         <Text variant="caption" weight="500" tone="muted" tabular>
           {words.budget}
         </Text>
+        {words.forecast ? (
+          <Text variant="caption" weight="500" tone="muted" tabular>
+            {words.forecast}
+          </Text>
+        ) : null}
         {words.over ? (
           <Text variant="caption" weight="500" tone="danger" tabular>
             {words.over}
@@ -120,6 +138,7 @@ export function BudgetBars({
   planned,
   spent,
   earned,
+  forecast = null,
   title,
   words,
   onSpent,
@@ -128,6 +147,8 @@ export function BudgetBars({
   planned: bigint;
   spent: bigint;
   earned: bigint;
+  /** The forecast to completion at the rate so far, drawn as spending's dashed continuation; null with too little data. */
+  forecast?: bigint | null;
   /** The visual's title, which states the answer; read before the summary. */
   title: string;
   words: BudgetBarsWords;
@@ -138,7 +159,7 @@ export function BudgetBars({
 }) {
   return (
     <Frame name={`${title} ${words.summary}`} group={!!(onSpent || onEarned)}>
-      {(f) => <Drawn planned={planned} spent={spent} earned={earned} words={words} width={f.width} drawing={f.drawing} dir={f.dir} onSpent={onSpent} onEarned={onEarned} />}
+      {(f) => <Drawn planned={planned} spent={spent} earned={earned} forecast={forecast} words={words} width={f.width} drawing={f.drawing} dir={f.dir} onSpent={onSpent} onEarned={onEarned} />}
     </Frame>
   );
 }

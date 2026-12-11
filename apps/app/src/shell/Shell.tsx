@@ -14,7 +14,7 @@ import { BarActionsContext, Canvas, OfflineBanner, PageTitleContext, Press, Text
 import { AboutSheet } from './About';
 import { CommandPalette } from './CommandPalette';
 import { DeputyPanel, DeputySheet } from './Deputy';
-import { LANDING, PAGE_HREF, PAGES, SPACE_LOOK, sectionFor } from './nav';
+import { isLanding, PAGE_HREF, PAGES, SPACE_LOOK, sectionFor } from './nav';
 import { spaceHomeOf } from './navOrder';
 import { NAV_BAR_HEIGHT, NavBar } from './NavBar';
 import { ShellContext, type ShellControls } from './ShellContext';
@@ -227,7 +227,7 @@ export function Shell({ children }: { children: ReactNode }) {
   );
   const tabBarTop = insets.bottom + space[2] + TAB_BAR_HEIGHT;
   // The bar's small title: Today is named as its tab is; another page by its heading, or by its name.
-  const barTitle = pathname === LANDING ? SPACE_LOOK.today.label(t.m) : (pageName ?? sectionName);
+  const barTitle = isLanding(pathname) ? SPACE_LOOK.today.label(t.m) : (pageName ?? sectionName);
   const main = fullBleed ? (
     <View
       role="main"
@@ -257,7 +257,7 @@ export function Shell({ children }: { children: ReactNode }) {
           onLayout={(e) => setColumnStart(Math.round(e.nativeEvent.layout.x))}
         >
           {/* On a phone the project's name, which opens the projects to switch to, sits over Today's large title. */}
-          {phone && pathname === LANDING ? <ContextSwitcher variant="line" /> : null}
+          {phone && isLanding(pathname) ? <ContextSwitcher variant="line" /> : null}
           <View style={{ width: '100%', maxWidth: pageWidth, alignSelf: 'flex-start' }}>{page}</View>
         </View>
       </ScrollView>

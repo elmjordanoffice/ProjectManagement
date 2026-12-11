@@ -12,6 +12,7 @@ import {
   ChartBarHorizontalIcon,
   CheckSquareOffsetIcon,
   ClipboardTextIcon,
+  EyeIcon,
   FilesIcon,
   HandshakeIcon,
   KanbanIcon,
@@ -24,13 +25,14 @@ import {
   SignatureIcon,
   SignpostIcon,
   SunHorizonIcon,
+  TargetIcon,
   UsersThreeIcon,
   WalletIcon,
 } from '../ui/icons';
 import type { NavBadge } from './badges';
 import { PAGE_HREF, sectionFor, spaceHomeOf, spaceOf, spacesFor, type NavFacts, type Section, type Space } from './navOrder';
 
-export { LANDING, PAGE_HREF, PLAN_ROLES, sectionFor, type Section, type Space } from './navOrder';
+export { isLanding, landingFor, LANDING, PAGE_HREF, PLAN_ROLES, sectionFor, type Section, type Space } from './navOrder';
 
 export interface PageItem {
   key: Section;
@@ -75,6 +77,10 @@ export const PAGES: Record<Section, PageItem> = {
   commitments: { key: 'commitments', href: PAGE_HREF.commitments, label: (m) => m.nav.commitments, icon: HandshakeIcon, line: (m) => m.nav.pageLines.commitments },
   runDecisions: { key: 'runDecisions', href: PAGE_HREF.runDecisions, label: (m) => m.money.nav.decisions, icon: SignpostIcon, line: (m) => m.money.nav.lines.decisions },
   stages: { key: 'stages', href: PAGE_HREF.stages, label: (m) => m.nav.stages, icon: PathIcon, line: (m) => m.stagesPage.intro },
+  health: { key: 'health', href: PAGE_HREF.health, label: (m) => m.sponsor.report.pages.health, icon: TargetIcon, line: (m) => m.sponsor.report.pageLines.health },
+  sponsorView: { key: 'sponsorView', href: PAGE_HREF.sponsorView, label: (m) => m.sponsor.report.pages.sponsorView, icon: EyeIcon, line: (m) => m.sponsor.report.pageLines.sponsorView },
+  // The sponsor's own home takes the place of their Today, and keeps Today's name (docs/reports-and-sponsor.md section 3).
+  sponsorHome: { key: 'sponsorHome', href: PAGE_HREF.sponsorHome, label: (m) => m.nav.spaces.today, icon: SunHorizonIcon },
 };
 
 /** Each space's icon (Phosphor, drawn filled where the space is the current one) and name. */
@@ -122,7 +128,7 @@ export function useNav(): { spaces: SpaceItem[]; pages: PageItem[] } {
       home: s.home,
       pages: s.pages.map((p) => PAGES[p]),
     }));
-    return { spaces, pages: spaces.flatMap((s) => (s.pages.length ? s.pages : [PAGES.today])) };
+    return { spaces, pages: spaces.flatMap((s) => (s.pages.length ? s.pages : [s.href === PAGE_HREF.sponsorHome ? PAGES.sponsorHome : PAGES.today])) };
   }, [projectRole, readsDocuments, registers, readsDecisions]);
 }
 
