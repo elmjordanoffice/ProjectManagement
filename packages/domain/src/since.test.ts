@@ -12,7 +12,6 @@ import {
   SINCE_MAX_LINES,
   sinceList,
   sinceReader,
-  unopenedShown,
   type ProjectClock,
 } from './since';
 
@@ -141,8 +140,23 @@ describe('the list', () => {
     expect(list.lines.map((l) => l.id)).toEqual(['a', 'b']);
   });
 
-  it('clears only what the person was shown: a line newer than the newest shown is not among the lines to open', () => {
+  it('clears only what the person was shown: a line newer than the newest shown is not in the window to open', () => {
     const shown = [line('new during the visit', minutes(1)), line('shown 1', minutes(5)), line('shown 2', minutes(8))];
-    expect(unopenedShown(shown, shown[1]!.at)).toEqual(['shown 1', 'shown 2']);
+    const seen = { seenAt: new Date(NOW.getTime() - minutes(60)), opened: [], now: NOW };
+    expect(sinceList(shown, seen, shown[1]!.at).window).toEqual(['shown 1', 'shown 2']);
+    expect(sinceList(shown, seen).window).toEqual(['new during the visit', 'shown 1', 'shown 2']);
+  });
+
+  it('keeps its 200 as lines are opened: no earlier line slides in, and the window holds every line opened', () => {
+    const lines = Array.from({ length: 300 }, (_, i) => line(`l${String(i).padStart(3, '0')}`, minutes(i + 1)));
+    const seen = { seenAt: new Date(NOW.getTime() - days(1)), now: NOW };
+    const shown = sinceList(lines, { ...seen, opened: [] });
+    expect([shown.lines.length, shown.earlier]).toEqual([200, 100]);
+    const opened = shown.lines.slice(0, 150).map((l) => l.id);
+    const after = sinceList(lines, { ...seen, opened });
+    expect(after.lines.map((l) => l.id)).toEqual(shown.lines.slice(150).map((l) => l.id));
+    expect([after.earlier, after.newest, after.window]).toEqual([100, shown.newest, shown.window]);
+    // The newest line opened stays the window's newest, so clearing moves past it.
+    expect(after.newest).toBe(lines[0]!.at);
   });
 });

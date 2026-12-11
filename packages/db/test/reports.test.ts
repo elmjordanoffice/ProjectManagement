@@ -1035,13 +1035,23 @@ describe('since you last looked', () => {
     });
   });
 
-  it('keeps at most 200 opened lines, and only its owner reads it', async () => {
+  it('weighs the window of at most 200 lines the person was shown, keeps only its ids opened, and only its owner reads it', async () => {
     await app.as(U.yousef.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
       await visit(q);
       const lines = Array.from({ length: 201 }, (_, i) => `01a2309f-0000-7000-8000-${String(i).padStart(12, '0')}`);
-      for (const line of lines.slice(0, 200)) await q("select app.open_seen_line($1, 'today', $2, $3, null)", [DEMO.project, line, lines]);
-      await expect(q("select app.open_seen_line($1, 'today', $2, $3, null)", [DEMO.project, lines[200], [...lines, '01a2309f-0000-7000-8000-ffffffffffff']])).rejects.toThrow(/tooManyOpened/);
+      const open = (line: string, window: string[]) => q("select seen_at, opened::text[] as opened from app.open_seen_line($1, 'today', $2, $3, now())", [DEMO.project, line, window]).then((r) => r[0]!);
+      // A window holds 200 lines at most, and a line opened is one of those shown.
+      await expect(open(lines[0]!, lines)).rejects.toThrow(/tooManyOpened/);
+      const window = lines.slice(0, 200);
+      await expect(open(lines[200]!, window)).rejects.toThrow(/lineNotShown/);
+      for (const line of window.slice(0, 199)) await open(line, window);
+      expect(((await visit(q)).opened as string[]).length).toBe(199);
+      // Ids opened that the window shown no longer holds are let go, so they never pass the window.
+      const later = [lines[200]!, ...window.slice(1)];
+      expect(((await open(lines[200]!, later)).opened as string[]).length).toBe(199);
+      // Opening the window's last line clears the list.
+      expect((await open(window[199]!, later)).opened).toEqual([]);
       await expect(q("update last_seen set opened = '{}'")).rejects.toThrow(/permission denied/);
       await expect(q("insert into last_seen (org_id, project_id, user_id, space, seen_at) values ($1, $2, $3, 'run', now())", [DEMO.org, DEMO.project, U.yousef.id])).rejects.toThrow(
         /permission denied/,

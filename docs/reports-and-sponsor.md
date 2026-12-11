@@ -1032,10 +1032,10 @@ UX-39 merges here: what changed since each person's last visit, for the sponsor 
 - **Each line** says what changed, who changed it where the record names its author, and when. It opens its item.
 
 **When a line clears.**
-- `last_seen` holds, per person, project and space, `seen_at` and the ids of the lines opened since. The list holds every line newer than `seen_at` that is not among those ids, newest first.
-- Opening a line adds its id, and the line leaves the list.
-- `seen_at` moves only when nothing listed is left unopened: when the person opens the last line, or taps "Mark all as seen" «اطّلعتُ على الكل». It then moves to the time of the newest line that was listed, not to the time of the visit, so a change made during the visit still shows next time, and the opened ids are emptied. A visit alone never clears a line.
-- **Bounds.** The list goes back at most 30 days; older lines drop off, with "Older changes are not listed." «التغييرات الأقدم لا تظهر هنا.» at its end. It holds at most 200 lines, newest first. Beyond that it says "{n} earlier changes are not listed, and clear with the rest." «تغييرات أقدم لا تظهر هنا: {n}. وتُمحى مع الباقي.», so the opened ids never pass 200.
+- `last_seen` holds, per person, project and space, `seen_at` and the ids of the lines opened since. The list's window is the newest 200 lines newer than `seen_at`, opened or not; the list holds those of them not among the opened ids, newest first.
+- Opening a line adds its id, and the line leaves the list. The window keeps its place, so opening a line never lets an earlier one in.
+- `seen_at` moves only when every line of the window is opened: when the person opens the last line, or taps "Mark all as seen" «اطّلعتُ على الكل». It then moves to the time of the window's newest line, not to the time of the visit, so a change made during the visit still shows next time, and the opened ids are emptied. A visit alone never clears a line.
+- **Bounds.** The list goes back at most 30 days; older lines drop off, with "Older changes are not listed." «التغييرات الأقدم لا تظهر هنا.» at its end. It holds at most 200 lines, newest first. Beyond that it says "{n} earlier changes are not listed, and clear with the rest." «تغييرات أقدم لا تظهر هنا: {n}. وتُمحى مع الباقي.»: those lines are older than every line of the window, so once the window is cleared, `seen_at` has passed them too. Only the window's ids are kept as opened, so they never pass 200, and every line the list shows can be opened or marked seen until it is empty.
 - Only its owner reads or writes `last_seen`.
 - **Calm:** no count of activity per person, no badge on the block and no colour. A long list shows the newest 10, then "Show more".
 - **The first visit** reads "Nothing yet. From now on, this lists what changes between your visits." «لا شيء بعد. من الآن فصاعدًا تظهر هنا التغييرات بين زياراتك.» and creates the person's `last_seen` row with `seen_at` set to that moment.

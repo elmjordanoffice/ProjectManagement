@@ -74,7 +74,7 @@ export interface SinceView {
   earlier: number;
   /** The last clearing is more than 30 days ago, so older changes are not listed. */
   olderCut: boolean;
-  /** The time of the newest line listed. */
+  /** The time of the newest line of the window, opened or not, where clearing moves `seen_at`. */
   newest: string | null;
 }
 
@@ -452,7 +452,10 @@ async function deliveries(r: Reading): Promise<SinceLine[]> {
  * The reader's list for a space. A visit reads the reader's `last_seen` row through
  * app.visit_seen, which creates it on the first visit and clears nothing.
  */
-export async function composeSince(tx: Tx, input: { projectId: string; space: SinceSpace; userId: string; pinned: string | undefined }): Promise<SinceView> {
+export async function composeSince(
+  tx: Tx,
+  input: { projectId: string; space: SinceSpace; userId: string; pinned: string | undefined; upTo?: string },
+): Promise<SinceView & { window: string[] }> {
   const { projectId, space } = input;
   const visit = (
     await tx.execute<{ seen_at: Date; opened: string[]; first_visit: boolean }>(sql`select seen_at, opened::text[] as opened, first_visit from app.visit_seen(${projectId}, ${space})`)
@@ -467,7 +470,7 @@ export async function composeSince(tx: Tx, input: { projectId: string; space: Si
   const seenAt = new Date(visit.seen_at);
   const clock: ProjectClock = { today: todayIn(head.time_zone, input.pinned), timeZone: head.time_zone, now };
   const lastLookDay = projectDayOf(clock, seenAt);
-  if (visit.first_visit) return { firstVisit: true, lastLookDay, lines: [], earlier: 0, olderCut: false, newest: null };
+  if (visit.first_visit) return { firstVisit: true, lastLookDay, lines: [], earlier: 0, olderCut: false, newest: null, window: [] };
 
   const reader = sinceReader(head.role);
   const kinds = new Set(SINCE_KINDS_FOR[reader]);
@@ -512,9 +515,11 @@ export async function composeSince(tx: Tx, input: { projectId: string; space: Si
   if (kinds.has('shared')) lines.push(...shared(r));
   if (kinds.has('delivery')) lines.push(...(await deliveries(r)));
 
+  // Each source returns its newest 200 lines, so the window, the newest 200 of all, is always among them.
   const list = sinceList(
     lines.filter((l) => inSpace(space, l)),
     { seenAt, opened: visit.opened, now },
+    input.upTo,
   );
   return { firstVisit: false, lastLookDay, ...list, earlier: list.earlier + r.unreturned };
 }

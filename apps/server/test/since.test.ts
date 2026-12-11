@@ -418,6 +418,38 @@ describe('the bounds (E29)', () => {
   });
 });
 
+describe('beyond 200 lines (E29)', () => {
+  it('keeps the 200 it shows as they are opened, so every line shown opens, and the list empties with the earlier lines', { timeout: 180_000 }, async () => {
+    await freshStart('hana');
+    const snapshot = (await owner.query('select id from status_snapshot where project_id = $1 order by computed_at desc, id desc limit 1', [P])).rows[0].id as string;
+    // Layla comments 150 times on a task and 150 times on the status: two sources, 300 lines for Hana.
+    await as('layla', async (q) => {
+      await q(
+        `insert into task_comment (id, org_id, project_id, task_id, author_id, body, created_at)
+         select app.uuidv7(), $1, $2, $3, $4, 'Task note ' || n, now() + n * interval '1 millisecond' from generate_series(1, 150) n`,
+        [DEMO.org, P, planId('sdd'), USER.layla],
+      );
+      await q(
+        `insert into comment (id, org_id, project_id, subject_type, subject_id, author_id, body, created_at)
+         select app.uuidv7(), $1, $2, 'status_snapshot', $3, $4, 'Status note ' || n, now() + (150 + n) * interval '1 millisecond' from generate_series(1, 150) n`,
+        [DEMO.org, P, snapshot, USER.layla],
+      );
+    });
+    const shown = await look('hana');
+    expect([shown.lines.length, shown.earlier >= 100]).toEqual([200, true]);
+    const ids = shown.lines.map((l) => l.id);
+    for (const [i, line] of shown.lines.entries()) {
+      const opened = await api('hana').since.open.mutate({ projectId: P, space: 'today', lineId: line.id, newest: shown.newest! });
+      expect([i, opened.cleared]).toEqual([i, i === ids.length - 1]);
+      // Opening a line never lets an earlier one into the list.
+      if (i % 50 === 0) expect((await look('hana')).lines.map((l) => l.id)).toEqual(ids.slice(i + 1));
+    }
+    // The earlier lines the list left out clear with the rest.
+    expect(await look('hana')).toMatchObject({ lines: [], earlier: 0 });
+    await owner.query("delete from task_comment where project_id = $1 and body like 'Task note %'", [P]);
+  });
+});
+
 describe('items newly overdue, and what each space lists', () => {
   it('lists the commitments due after the day of the last look and before today, by role: every one, their own, milestones', async () => {
     for (const who of ['layla', 'yousef', 'omar'] as const) await lookedAgo(who, 'today', '5 days');

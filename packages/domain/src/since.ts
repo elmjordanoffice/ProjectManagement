@@ -6,9 +6,10 @@
  * a day of the project's calendar is placed on the clock that `last_seen.seen_at` keeps.
  *
  * The list clears line by line. `last_seen` holds when the person last cleared it (`seen_at`) and
- * the lines opened since. The list holds every line newer than `seen_at`, back at most 30 days, that
- * is not among those ids, newest first, at most 200. `seen_at` moves only when nothing listed is
- * left unopened, and then to the time of the newest line listed; a visit alone clears nothing.
+ * the lines opened since. The list's window is the newest 200 lines newer than `seen_at`, back at most
+ * 30 days, opened or not; the list holds those of them not among the ids opened, newest first. `seen_at`
+ * moves only when every line of the window is opened, and then to the time of its newest line, which
+ * clears the earlier lines with it; a visit alone clears nothing.
  */
 import type { ProjectRole } from './roles';
 import { addCalendarDays } from './workCalendar';
@@ -205,36 +206,37 @@ export function sinceFloor(seenAt: Date, now: Date): Date {
 }
 
 export interface SinceList<L extends TimedLine> {
-  /** The lines listed, newest first, at most 200. */
+  /** The lines listed, newest first: those of the window not opened yet. */
   lines: L[];
   /** How many lines newer than the last clearing are not listed because the list is full; they clear with the rest. */
   earlier: number;
   /** Whether the last clearing is more than 30 days ago, so older changes are not listed. */
   olderCut: boolean;
-  /** The time of the newest line listed: where "Mark all as seen" and the last line opened move `seen_at`. */
+  /** The time of the newest line of the window, opened or not: where "Mark all as seen" and the last line opened move `seen_at`. */
   newest: string | null;
-}
-
-/** The list as its owner sees it: every line newer than the last clearing and inside 30 days, not opened, newest first, at most 200. */
-export function sinceList<L extends TimedLine>(lines: readonly L[], seen: { seenAt: Date; opened: readonly string[]; now: Date }): SinceList<L> {
-  const floor = sinceFloor(seen.seenAt, seen.now).getTime();
-  const opened = new Set(seen.opened);
-  const open = lines.filter((l) => Date.parse(l.at) > floor && !opened.has(l.id)).sort(newestFirst);
-  const listed = open.slice(0, SINCE_MAX_LINES);
-  return {
-    lines: listed,
-    earlier: open.length - listed.length,
-    olderCut: seen.now.getTime() - seen.seenAt.getTime() > SINCE_DAYS * DAY_MS,
-    newest: listed[0]?.at ?? null,
-  };
+  /** The ids of the lines in the window, opened or not: what must all be opened before the list clears. */
+  window: string[];
 }
 
 /**
- * The lines still unopened among those the person was shown, for clearing: the list as it is now,
- * cut to the lines no newer than the newest one they were shown, so a change made during the visit is
- * neither cleared unseen nor kept from clearing the rest.
+ * The list as its owner sees it. Its window is the newest 200 lines newer than the last clearing and
+ * inside 30 days, opened or not, so opening a line never lets an earlier one in: the list holds the
+ * window's lines not yet opened, newest first, and says how many earlier lines the window leaves out.
+ * Once every line of the window is opened, `seen_at` moves to the window's newest line, which clears
+ * the earlier lines with the rest, so the ids opened never pass 200. With `upTo`, the window is the one
+ * the person was shown when the newest line they saw was at that time: a line added since is not in it.
  */
-export function unopenedShown<L extends TimedLine>(list: readonly L[], newestShown: string): string[] {
-  const upTo = Date.parse(newestShown);
-  return list.filter((l) => Date.parse(l.at) <= upTo).map((l) => l.id);
+export function sinceList<L extends TimedLine>(lines: readonly L[], seen: { seenAt: Date; opened: readonly string[]; now: Date }, upTo?: string): SinceList<L> {
+  const floor = sinceFloor(seen.seenAt, seen.now).getTime();
+  const until = upTo === undefined ? Infinity : Date.parse(upTo);
+  const opened = new Set(seen.opened);
+  const all = lines.filter((l) => Date.parse(l.at) > floor && Date.parse(l.at) <= until).sort(newestFirst);
+  const window = all.slice(0, SINCE_MAX_LINES);
+  return {
+    lines: window.filter((l) => !opened.has(l.id)),
+    earlier: all.length - window.length,
+    olderCut: seen.now.getTime() - seen.seenAt.getTime() > SINCE_DAYS * DAY_MS,
+    newest: window[0]?.at ?? null,
+    window: window.map((l) => l.id),
+  };
 }
