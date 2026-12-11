@@ -242,23 +242,17 @@ export interface LoggedDecision {
   decideBy: string | null;
   lookBackOn: string | null;
   outcome: DecisionOutcome | null;
-  /** Asked of the sponsor, who answers it (docs/reports-and-sponsor.md section 11.2). */
-  askedOfSponsor?: boolean;
 }
 
 export function pastDecideBy(d: Pick<LoggedDecision, 'status' | 'decideBy'>, today: string): boolean {
   return d.status === 'open' && d.decideBy !== null && d.decideBy < today;
 }
 
-/**
- * Decisions to make, those of them past their "decide by" date, and decided ones to look back on. A
- * question asked of the sponsor is the sponsor's to answer, so it is not one of the managers' to make.
- */
+/** Decisions to make, those of them past their "decide by" date, and decided ones to look back on. */
 export function decisionCounts(decisions: readonly LoggedDecision[], today: string): { open: number; late: number; lookBack: number } {
-  const theirs = decisions.filter((d) => !d.askedOfSponsor);
   return {
-    open: theirs.filter((d) => d.status === 'open').length,
-    late: theirs.filter((d) => pastDecideBy(d, today)).length,
+    open: decisions.filter((d) => d.status === 'open').length,
+    late: decisions.filter((d) => pastDecideBy(d, today)).length,
     lookBack: decisions.filter((d) => toLookBackOn(d, today)).length,
   };
 }

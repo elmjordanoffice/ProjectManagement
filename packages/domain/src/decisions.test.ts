@@ -194,11 +194,3 @@ describe('what a question to the sponsor offers (docs/reports-and-sponsor.md sec
     expect('options' in approval && askOptions('decide', approval.options)).toEqual({ refused: 'askOptions' });
   });
 });
-
-describe('the managers’ decisions to make (docs/reports-and-sponsor.md section 11.2)', () => {
-  it('leave out a question asked of the sponsor, which the sponsor answers', () => {
-    const asked = d({ id: 'asked', decideBy: '2027-03-09', askedOfSponsor: true });
-    const own = d({ id: 'own', decideBy: '2027-03-09' });
-    expect(decisionCounts([asked, own], TODAY)).toEqual({ open: 1, late: 1, lookBack: 0 });
-  });
-});
