@@ -72,7 +72,7 @@ export type SearchHit =
   | { kind: 'request'; id: string; label: string; snippet: string }
   | { kind: 'issue'; id: string; title: string; snippet: string }
   | { kind: 'comment'; id: string; taskId: string; task: string; snippet: string; on: string }
-  | { kind: 'document'; id: string; title: string; snippet: string; sent: boolean }
+  | { kind: 'document'; id: string; title: string; snippet: string; sent: boolean; report: boolean }
   | { kind: 'passage'; id: string; documentId: string; documentTitle: string; clauseRef: string | null; text: string };
 
 /** One result of project memory (app.search_memory), found as the caller. */
@@ -295,9 +295,16 @@ const comments: Provider = async (s) =>
     .slice(0, LIMIT.comment)
     .map((r) => ({ kind: 'comment' as const, id: r.id, taskId: r.ref_id ?? '', task: r.title, snippet: snippet(s, r.body), on: r.sub ?? '' }));
 
-/** Documents that leave the project: every one for the managers, those sent and shared with them for anyone else. */
+/**
+ * Documents that leave the project: every one for the managers, those sent and shared with them for
+ * anyone else. A report joins project memory once it is marked sent (docs/reports-and-sponsor.md
+ * section 12.10): a draft is still the managers' work in Report → Reports.
+ */
 const documents: Provider = async (s) =>
-  (await memoryOf(s, 'outgoing')).slice(0, LIMIT.document).map((r) => ({ kind: 'document' as const, id: r.id, title: r.title, snippet: snippet(s, r.body), sent: r.state === 'sent' }));
+  (await memoryOf(s, 'outgoing'))
+    .filter((r) => r.sub !== 'report' || r.state === 'sent')
+    .slice(0, LIMIT.document)
+    .map((r) => ({ kind: 'document' as const, id: r.id, title: r.title, snippet: snippet(s, r.body), sent: r.state === 'sent', report: r.sub === 'report' }));
 
 /**
  * Contract passages by words they contain, and by the words project memory finds once folded and

@@ -6,6 +6,7 @@ import { customReportsEn } from './customReportsEn';
 import { sinceEn } from './sinceEn';
 import { reportDeliveryEn } from './reportDelivery';
 import { sponsorEn } from './sponsorEn';
+import { reportsEn } from './reportsEn';
 
 const plural = (p: Plural): Plural => p;
 
@@ -2204,6 +2205,10 @@ export const en = {
     risks_past_review: plural({ one: '1 open risk is past its review date.', other: '{count} open risks are past their review date.' }),
     risks_without_review: plural({ one: '1 open risk has no review date.', other: '{count} open risks have no review date.' }),
     risks_reviewed: plural({ one: 'The risk is reviewed on its date.', other: 'Each of the {count} risks is reviewed on its date.' }),
+    no_report_rule: 'No report is scheduled yet.',
+    reports_unsent: plural({ one: '1 report due is not marked sent.', other: '{count} reports due are not marked sent.' }),
+    reports_late: 'The latest report was sent after its date.',
+    reports_on_time: plural({ one: 'The report due went out by its date.', other: 'Every report due went out, the latest by its date.' }),
     marked_ready: 'Marked ready by the project manager.',
     marked_not_applicable: 'Marked as not applying to this project.',
     needs_your_mark: 'Almodeer can’t see this yet. The project manager marks it once it’s done.',
@@ -2748,6 +2753,7 @@ export const en = {
       check_request: 'Checked a client request',
       decision_options: 'Listed options for a decision',
       draft_registers: 'Drafted the registers',
+      draft_report: 'Drafted the words of a report',
       custom_report_query: 'Turned a question into a custom report',
     },
     keptDropped: 'Kept {kept}, dropped {dropped}',
@@ -3702,6 +3708,7 @@ export const en = {
   since: sinceEn,
   reportDelivery: reportDeliveryEn,
   sponsor: sponsorEn,
+  reports: reportsEn,
 };
 
 export type Messages = typeof en;

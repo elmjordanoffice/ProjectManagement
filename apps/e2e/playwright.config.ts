@@ -67,6 +67,10 @@ export default defineConfig({
     // the history question (journey C6, report-history.spec.ts) follows the contract's journeys, which send Payment request 1;
     // "Since you last looked" (journey C12, since.spec.ts) follows the others.
     { name: 'journeys', testMatch: /(living|money|registers-drafting|report-history|screens-registers|custom-reports|since)\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    // Step 3c's report journeys (docs/reports-and-sponsor.md section 18.3) read the project as the reading and the contract's
+    // dates leave it, with no acceptance recorded, which journey J2 above records. So they run on their own, on a fresh
+    // database, and set up the rest they need themselves: `playwright test --project=reports`.
+    { name: 'reports', testMatch: /\/reports\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     // Axe measures the settled page: entrance animations fade cards in, and text caught mid-fade reads as low contrast.
     { name: 'accessibility', testMatch: /accessibility\.spec\.ts/, use: { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' } },
     // Step 3c's journeys of the status and the sponsor (C8 to C11), with the accessibility of their screens. They make the

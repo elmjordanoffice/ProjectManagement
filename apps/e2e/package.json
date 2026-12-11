@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "playwright test --project=journeys --project=accessibility --project=sponsor --trace off && playwright test --project=visual --trace off",
+    "test": "playwright test --project=journeys --project=accessibility --project=sponsor --trace off && playwright test --project=reports --trace off && playwright test --project=visual --trace off",
     "visual": "playwright test --project=visual --trace off",
     "screenshots": "playwright test --project=screenshots --trace off",
     "typecheck": "tsc -p tsconfig.json"

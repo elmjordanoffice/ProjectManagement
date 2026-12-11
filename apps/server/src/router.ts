@@ -38,6 +38,7 @@ import { liveLinkRouter } from './routers/liveLink';
 import { statusRouter } from './routers/status';
 import { sponsorRouter } from './routers/sponsor';
 import { commentsRouter } from './routers/comments';
+import { reportsRouter } from './routers/reports';
 
 export const appRouter = router({
   me: meRouter,
@@ -79,6 +80,7 @@ export const appRouter = router({
   status: statusRouter,
   sponsor: sponsorRouter,
   comments: commentsRouter,
+  reports: reportsRouter,
 });
 
 export type AppRouter = typeof appRouter;

@@ -5,6 +5,7 @@
  */
 import { READINESS, type Stage } from './path';
 import type { PlanKind, PlanSummary } from './plans';
+import type { ReportScheduleEvidence } from './reportSchedule';
 
 export const READINESS_STATUSES = ['ready', 'missing', 'not_applicable'] as const;
 export type ReadinessStatus = (typeof READINESS_STATUSES)[number];
@@ -39,6 +40,11 @@ export interface ReadinessEvidence {
   payments: { due: number; sent: number };
   /** Counts read from the live registers' confirmed rows (docs/spaces-and-registers.md section 17). */
   registers: RegisterEvidence;
+  /**
+   * Reports going out on schedule (docs/reports-and-sponsor.md section 17), worked out on the server
+   * from the report rules' dates (reportSchedule.ts), which the database cannot date.
+   */
+  reports?: ReportScheduleEvidence;
 }
 
 /** What readiness reads from the registers: counts only, never an entry. */
@@ -129,6 +135,10 @@ export type ReadinessReason =
   | 'risks_past_review'
   | 'risks_without_review'
   | 'risks_reviewed'
+  | 'no_report_rule'
+  | 'reports_unsent'
+  | 'reports_late'
+  | 'reports_on_time'
   | 'marked_ready'
   | 'marked_not_applicable'
   | 'needs_your_mark';
@@ -238,6 +248,14 @@ const CHECKS: Record<string, (e: ReadinessEvidence) => Outcome> = {
     if (r.openRisksPastReview > 0) return missing('risks_past_review', r.openRisksPastReview);
     if (r.openRisksWithoutReviewDate > 0) return missing('risks_without_review', r.openRisksWithoutReviewDate);
     return ready('risks_reviewed', r.risks);
+  },
+  // A report counts as late from the day after its date, whether or not it was prepared.
+  reportsOnTime: (e) => {
+    const r = e.reports;
+    if (!r || r.rules === 0) return missing('no_report_rule');
+    if (r.unsent > 0) return missing('reports_unsent', r.unsent);
+    if (r.latestLate) return missing('reports_late');
+    return ready('reports_on_time', r.due);
   },
   acceptanceEvidence: (e) => {
     if (e.acceptances.recorded === 0) return missing('no_acceptance_yet');

@@ -1,0 +1,563 @@
+/**
+ * A report's content in words, in one language (docs/reports-and-sponsor.md sections 12.3 and 12.4):
+ * each block's heading and lines, its figures as shown with their sources and hand edits, and its
+ * visual. One layout serves the report's page, the numbered lines Deputy words around (E1…), and the
+ * words stored in its content for its files and live link page (frozen.ts), so a report reads the
+ * same in the app, in Deputy's lines and in a file.
+ *
+ * Figures are read from the content as shown, so a figure edited by hand shows wherever it is used.
+ * Code words every sentence; nothing here computes a figure the composer did not.
+ */
+import { createHash } from 'node:crypto';
+import {
+  audienceName,
+  budgetWords,
+  forecastSentence,
+  forecastTitle,
+  formatDate,
+  formatNumber,
+  interpolate,
+  isolate,
+  likelyToMissLabel,
+  messages,
+  moneyText,
+  projectStatusWord,
+  reasonLines,
+  reportKindName,
+  type ForecastForWords,
+  type Locale,
+  type ProjectStatusWord,
+  type ReasonForWords,
+} from '@almodeer/i18n';
+import type { ReportChart } from '../exports/reportCharts';
+import { flagOf, blockRule } from './compose';
+import { isListBlock, type ContentBlock, type ListBlock, type ContentBlockKey, type ContentRow, type FigureSource, type FigureUnit, type FigureValue, type ReportContent, type StoredReasonWords } from './content';
+
+/** A figure row as stored, with who edited it by hand. */
+export interface FigureRow {
+  key: string;
+  label: string;
+  unit: FigureUnit;
+  source: FigureSource;
+  computed: FigureValue;
+  edited: FigureValue | null;
+  editedBy: string | null;
+}
+
+export interface LaidFigure {
+  key: string;
+  label: string;
+  unit: FigureUnit;
+  /** As shown, in words. */
+  value: string;
+  raw: FigureValue;
+  /** What Almodeer computed, in words and as stored. */
+  computedText: string;
+  computed: FigureValue;
+  /** Changed by hand to differ from the value computed. */
+  edited: { by: string | null } | null;
+  source: FigureSource;
+}
+
+export interface LaidLine {
+  text: string;
+  /** The record it names, which it opens. */
+  recordId: string | null;
+  source: FigureSource | null;
+  /** A register entry left out for this audience unless included on purpose. */
+  flagged: boolean;
+}
+
+export interface LaidBlock {
+  key: ContentBlockKey;
+  heading: string;
+  /** Flagged for the report's audience: in only when included on purpose (section 12.5). */
+  flag: 'internal' | 'not_whole_team' | null;
+  lines: LaidLine[];
+  /** Said when the block has nothing to list. */
+  empty: string | null;
+  figures: LaidFigure[];
+  chart: ReportChart | null;
+}
+
+export interface LaidReport {
+  language: Locale;
+  title: string;
+  period: string;
+  meta: string[];
+  blocks: LaidBlock[];
+}
+
+export interface LayoutContext {
+  locale: Locale;
+  /** The report's title, as its document holds it. */
+  title: string;
+  /** Today, for the visuals' today line. */
+  today: string;
+  /** Lines under the title: who prepared and approved it. */
+  meta?: string[];
+}
+
+const words = (locale: Locale) => messages(locale).reports;
+const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
+const day = (locale: Locale, iso: string) => formatDate(locale, iso, 'long');
+
+/** A figure's value in words. */
+export function figureText(locale: Locale, unit: FigureUnit, value: FigureValue, money: { currency: string; digits: number }): string {
+  if (value === null) return '–';
+  switch (unit) {
+    case 'date':
+      return day(locale, String(value));
+    case 'minor':
+      return moneyText(locale, BigInt(value), money);
+    case 'count':
+      return formatNumber(locale, Number(value));
+    case 'status':
+      return projectStatusWord(locale, value as ProjectStatusWord);
+    case 'text':
+      return String(value);
+  }
+}
+
+/** The period in words: "1 to 10 March 2027" as two dates, or one day. */
+export function periodText(locale: Locale, period: { from: string; to: string }): string {
+  return period.from === period.to ? day(locale, period.to) : interpolate(words(locale).report.period, { from: day(locale, period.from), to: day(locale, period.to) });
+}
+
+/** The default title of a report: its kind and date, a milestone's name, or the whole project. */
+export function reportTitle(locale: Locale, kind: ReportContent['reportKind'], date: string, milestone: string | null): string {
+  const t = words(locale).titles;
+  const name = reportKindName(locale, kind);
+  if (kind === 'milestone_closure') return milestone ? interpolate(t.milestone, { kind: name, name: milestone }) : interpolate(t.closure, { kind: name });
+  return interpolate(t.dated, { kind: name, date: day(locale, date) });
+}
+
+/** A stored reason as its words read it. */
+function reasonForWords(r: StoredReasonWords): ReasonForWords {
+  switch (r.key) {
+    case 'payment_overdue':
+      return { key: r.key, items: r.items.map((i) => ({ ...i, amountMinor: BigInt(i.amountMinor) })) };
+    case 'spent_over_budget':
+      return { ...r, spentMinor: BigInt(r.spentMinor), plannedMinor: BigInt(r.plannedMinor) };
+    case 'likely_after_contract':
+      return { ...r, back: null };
+    case 'cost_forecast_over':
+      return { ...r, forecastMinor: r.forecastMinor === null ? null : BigInt(r.forecastMinor), plannedMinor: BigInt(r.plannedMinor), back: null };
+    case 'owed_work_at_risk':
+      return { ...r, back: null };
+    default:
+      return r;
+  }
+}
+
+/** The figures as the content shows them, in words. */
+class Shown {
+  constructor(
+    private readonly content: ReportContent,
+    private readonly locale: Locale,
+    private readonly money: { currency: string; digits: number },
+  ) {}
+
+  raw(key: string | undefined): FigureValue {
+    if (!key) return null;
+    return this.content.figures[key]?.value ?? null;
+  }
+
+  text(key: string | undefined): string {
+    const f = key ? this.content.figures[key] : undefined;
+    return f ? figureText(this.locale, f.unit, f.value, this.money) : '–';
+  }
+
+  date(key: string | undefined): string | null {
+    const v = this.raw(key);
+    return typeof v === 'string' ? v : null;
+  }
+
+  figure(key: string, label: string): LaidFigure | null {
+    const f = this.content.figures[key];
+    if (!f) return null;
+    return {
+      key,
+      label,
+      unit: f.unit,
+      value: figureText(this.locale, f.unit, f.value, this.money),
+      raw: f.value,
+      computedText: figureText(this.locale, f.unit, f.computedValue, this.money),
+      computed: f.computedValue,
+      edited: f.edited ? { by: f.editedBy } : null,
+      source: f.from,
+    };
+  }
+}
+
+const ROLE_LABELS = (locale: Locale) => words(locale).roles;
+
+/** The label of a figure: its role, with the record it belongs to where it has one. */
+function labelOf(locale: Locale, role: string, name: string | null): string {
+  const roles = ROLE_LABELS(locale) as Record<string, string>;
+  const word = roles[role] ?? role;
+  // A name that ends a sentence loses its full stop before the role: "Scope disputes because Annex A is missing: review by".
+  return name ? interpolate(roles.named!, { name: own(locale, name.replace(/[.。؟?]$/, '')), role: word }) : word;
+}
+
+/** Joins a row's sentences, each with its record's source, as "{text} ({source})". */
+const withSource = (locale: Locale, text: string, source: string | null | undefined) => (source ? interpolate(words(locale).lines.source, { text, source: own(locale, source) }) : text);
+const sentences = (...parts: (string | null | false | undefined)[]) => parts.filter((p): p is string => !!p).join(' ');
+
+function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: ReportContent, today: string): LaidLine[] {
+  const l = words(locale).lines;
+  const name = (r: ContentRow) => own(locale, r.name);
+  const line = (r: ContentRow, text: string, source: FigureSource | null): LaidLine => ({ text, recordId: r.id, source, flagged: r.internal === true && flagOf(content.audience) !== null });
+  switch (block.key) {
+    case 'milestones':
+      return block.rows.map((r) => {
+        const head = r.figures.done
+          ? interpolate(l.milestoneDone, { name: name(r), done: shown.text(r.figures.done) })
+          : r.figures.due
+            ? interpolate(l.milestoneOpen, { name: name(r), due: withSource(locale, shown.text(r.figures.due), r.source), planned: shown.text(r.figures.planned) })
+            : interpolate(l.milestonePlanned, { name: name(r), planned: shown.text(r.figures.planned) });
+        return line(r, sentences(head, r.tags.includes('late') && l.late, r.tags.includes('accepted') && l.accepted, r.tags.includes('deemed') && l.deemed), { measure: 'task', taskId: r.id });
+      });
+    case 'milestones_expected':
+      return block.rows.map((r) =>
+        line(
+          r,
+          sentences(
+            r.figures.due
+              ? interpolate(l.expected, { name: name(r), expected: shown.text(r.figures.expected), due: withSource(locale, shown.text(r.figures.due), r.source) })
+              : interpolate(l.expectedNoDue, { name: name(r), expected: shown.text(r.figures.expected) }),
+            r.tags.includes('expected_after') && l.expectedAfter,
+          ),
+          { measure: 'task', taskId: r.id },
+        ),
+      );
+    case 'milestone':
+      return block.rows.map((r) =>
+        line(
+          r,
+          sentences(
+            interpolate(l.milestone, { name: name(r) }),
+            r.figures.baseline && interpolate(l.milestoneBaseline, { date: shown.text(r.figures.baseline) }),
+            r.figures.contract && interpolate(l.milestoneContract, { date: withSource(locale, shown.text(r.figures.contract), r.source) }),
+            r.figures.done ? interpolate(l.milestoneDoneOn, { date: shown.text(r.figures.done) }) : l.milestoneNotDone,
+            r.tags.includes('accepted') && l.accepted,
+            r.tags.includes('deemed') && l.deemed,
+          ),
+          { measure: 'task', taskId: r.id },
+        ),
+      );
+    case 'risks':
+      return block.rows.map((r) => {
+        const like = r.tags.find((x) => x.startsWith('likelihood_'))?.slice('likelihood_'.length) as keyof typeof l.ratings | undefined;
+        const impact = r.tags.find((x) => x.startsWith('impact_'))?.slice('impact_'.length) as keyof typeof l.ratings | undefined;
+        const head = like && impact ? interpolate(l.risk, { name: name(r), likelihood: l.ratings[like], impact: l.ratings[impact] }) : interpolate(l.riskUnrated, { name: name(r) });
+        return line(r, sentences(head, r.figures.review && interpolate(l.reviewBy, { date: shown.text(r.figures.review) })), { measure: 'register_entry', entryId: r.id });
+      });
+    case 'issues':
+    case 'lessons':
+    case 'benefits':
+      return block.rows.map((r) => line(r, sentences(interpolate(l.entry, { name: name(r) }), r.figures.review && interpolate(l.reviewBy, { date: shown.text(r.figures.review) })), { measure: 'register_entry', entryId: r.id }));
+    case 'decisions':
+      return block.rows.map((r) => {
+        const text = r.figures.decided
+          ? r.source
+            ? interpolate(l.decided, { name: name(r), date: shown.text(r.figures.decided), chosen: own(locale, r.source) })
+            : interpolate(l.decidedPlain, { name: name(r), date: shown.text(r.figures.decided) })
+          : r.figures.decideBy
+            ? interpolate(l.toDecide, { name: name(r), date: shown.text(r.figures.decideBy) })
+            : interpolate(l.toDecidePlain, { name: name(r) });
+        return line(r, text, { measure: 'decision', decisionId: r.id });
+      });
+    case 'changes':
+      return block.rows.map((r) => {
+        const state = (r.tags[0] ?? 'assessing') as keyof typeof l.changeStates;
+        const stateText = interpolate(l.changeStates[state] ?? l.changeStates.assessing, { date: shown.text(r.figures.sent) });
+        return line(r, sentences(interpolate(l.change, { number: formatNumber(locale, Number(r.source ?? 0)), name: name(r) }), stateText), { measure: 'change_request', changeRequestId: r.id });
+      });
+    case 'we_owe':
+    case 'you_owe':
+      return block.rows.map((r) => line(r, sentences(interpolate(l.owe, { name: name(r), due: withSource(locale, shown.text(r.figures.due), r.source) }), r.tags.includes('overdue') && l.overdue), null));
+    case 'deliveries':
+      return block.rows.map((r) => {
+        const state = (r.tags[0] ?? 'delivered') as keyof typeof l.deliveryStates;
+        return line(
+          r,
+          sentences(interpolate(l.delivery, { name: name(r), delivered: shown.text(r.figures.delivered) }), interpolate(l.deliveryStates[state] ?? l.deliveryStates.delivered, { date: shown.text(r.figures.accepted) })),
+          { measure: 'acceptance', acceptanceId: r.id, taskId: r.id },
+        );
+      });
+    case 'payments':
+    case 'final_payments':
+      return block.rows.map((r) =>
+        line(
+          r,
+          sentences(
+            interpolate(l.payment, { name: name(r), amount: shown.text(r.figures.amount) }),
+            r.figures.sent ? interpolate(l.paymentSent, { sent: shown.text(r.figures.sent) }) : l.paymentDraft,
+            r.figures.due && interpolate(l.paymentDue, { due: shown.text(r.figures.due) }),
+            r.figures.paid && interpolate(l.paymentPaid, { paid: shown.text(r.figures.paid) }),
+            r.tags.includes('overdue') && l.overdue,
+          ),
+          { measure: 'payment_request', outgoingId: r.id },
+        ),
+      );
+    case 'coming_up':
+      return block.rows.map((r) => line(r, interpolate(l.comingUp, { name: name(r), on: withSource(locale, shown.text(r.figures.on), r.source) }), null));
+    case 'needs_from_sponsor':
+      return block.rows.map((r) => {
+        const asks = l.asks[(r.tags[0] ?? 'decide') as keyof typeof l.asks] ?? l.asks.decide;
+        const date = shown.date(r.figures.decideBy);
+        const text = date
+          ? interpolate(date < today ? l.needWas : l.need, { asks, name: name(r), date: shown.text(r.figures.decideBy) })
+          : interpolate(l.needPlain, { asks, name: name(r) });
+        return line(r, text, { measure: 'decision', decisionId: r.id });
+      });
+    case 'follow_ups':
+      return block.rows.map((r) => line(r, interpolate(l.followUp, { name: name(r), finish: shown.text(r.figures.finish) }), { measure: 'task', taskId: r.id }));
+  }
+}
+
+/** The figures a block shows, labelled by their role and record. */
+function blockFigures(locale: Locale, block: ContentBlock, shown: Shown): LaidFigure[] {
+  const out: LaidFigure[] = [];
+  const push = (key: string | undefined, role: string, name: string | null) => {
+    if (!key) return;
+    const f = shown.figure(key, labelOf(locale, role, name));
+    if (f) out.push(f);
+  };
+  if (block.key === 'status' || block.key === 'budget' || block.key === 'still_open') {
+    for (const [role, key] of Object.entries(block.figures)) push(key, role, null);
+  } else if (block.key === 'work') {
+    push(block.figures.done, 'workDoneCount', null);
+    push(block.figures.next, 'workNextCount', null);
+    for (const r of [...block.done, ...block.next]) push(r.figures.finish, 'finish', r.name);
+  } else if (block.key === 'changed_since') {
+    for (const r of block.rows) push(r.figures.on, 'on', r.name);
+  } else if (isListBlock(block)) {
+    for (const r of block.rows) for (const [role, key] of Object.entries(r.figures)) push(key, role, r.name);
+  }
+  return out;
+}
+
+function forecastOf(block: Extract<ContentBlock, { key: 'status' }>, shown: Shown): ForecastForWords {
+  const f = block.forecast;
+  return {
+    case: f.case,
+    key: f.keyName ? { name: f.keyName } : null,
+    contract: shown.date(block.figures.contractDate) ? { date: shown.date(block.figures.contractDate)!, source: f.contractSource } : null,
+    earliest: shown.date(block.figures.earliest),
+    likely: shown.date(block.figures.likely),
+    pace: f.pace,
+    remaining: f.remaining,
+    needed: f.needed,
+    baselineSavedOn: f.baselineSavedOn,
+    against: f.against,
+    oneDate: f.oneDate,
+  };
+}
+
+function statusLines(locale: Locale, block: Extract<ContentBlock, { key: 'status' }>, shown: Shown, content: ReportContent): { lines: LaidLine[]; chart: ReportChart | null } {
+  const l = words(locale).lines;
+  const status = shown.raw(block.figures.word) as ProjectStatusWord | null;
+  const since = shown.date(block.figures.since);
+  const forecast = forecastOf(block, shown);
+  const reader = content.audience === 'sponsor' ? 'sponsor' : 'other';
+  const lines: LaidLine[] = [];
+  const statusSource: FigureSource = { measure: 'status', snapshotId: block.snapshotId };
+  if (status && since) lines.push({ text: interpolate(l.statusLine, { status: projectStatusWord(locale, status), since: day(locale, since) }), recordId: null, source: statusSource, flagged: false });
+  for (const r of block.reasons) {
+    for (const text of reasonLines(locale, reasonForWords(r), reader, { money: block.money })) lines.push({ text, recordId: null, source: statusSource, flagged: false });
+  }
+  lines.push({ text: forecastSentence(locale, forecast, 'other'), recordId: null, source: { measure: 'forecast', taskId: null }, flagged: false });
+  if (block.note) lines.push({ text: interpolate(l.noteLine, { name: own(locale, block.note.by), date: day(locale, block.note.on), body: own(locale, block.note.body) }), recordId: null, source: null, flagged: false });
+  const c = words(locale).charts;
+  const chart: ReportChart | null =
+    forecast.earliest && forecast.case !== 'no_schedule'
+      ? {
+          kind: 'forecast',
+          title: forecastTitle(locale, forecast, 'other'),
+          alt: forecastSentence(locale, forecast, 'other'),
+          today: block.computedOn,
+          earliest: forecast.earliest,
+          likely: forecast.likely,
+          contract: forecast.contract?.date ?? null,
+          words: {
+            today: messages(locale).visuals.today,
+            contract: forecast.contract ? (forecast.contract.source ? interpolate(c.contract, { date: day(locale, forecast.contract.date), source: own(locale, forecast.contract.source) }) : day(locale, forecast.contract.date)) : null,
+            likely: forecast.likely ? interpolate(c.likely, { date: day(locale, forecast.likely) }) : null,
+            earliest: interpolate(c.earliest, { date: day(locale, forecast.earliest) }),
+            miss: likelyToMissLabel(locale),
+          },
+        }
+      : null;
+  return { lines, chart };
+}
+
+function budgetLines(locale: Locale, block: Extract<ContentBlock, { key: 'budget' }>, shown: Shown): { lines: LaidLine[]; chart: ReportChart | null } {
+  const money = { currency: block.currency, digits: block.digits };
+  const amount = (key: string | undefined) => (key && shown.raw(key) !== null ? BigInt(shown.raw(key)!) : null);
+  const planned = amount(block.figures.total) ?? 0n;
+  const spent = amount(block.figures.spent) ?? 0n;
+  const earned = amount(block.figures.workDone) ?? 0n;
+  const atRate = amount(block.figures.forecast);
+  const unit = 10n ** BigInt(block.digits);
+  const w = budgetWords(
+    locale,
+    {
+      case: block.case,
+      plannedMinor: planned,
+      spentMinor: spent,
+      earnedMinor: earned,
+      asBudgetedMinor: amount(block.figures.asBudgeted) ?? 0n,
+      atRateMinor: atRate,
+      overMinor: atRate !== null && atRate > planned ? atRate - planned : null,
+      // What one unit of work has cost, worked out from the figures as shown.
+      rateMinor: earned > 0n && spent > 0n ? (spent * unit * 2n + earned) / (earned * 2n) : null,
+      costsTo: shown.date(block.figures.costsTo),
+    },
+    money,
+    'sponsor',
+  );
+  const lines = [w.sentence, w.overBy, w.asBudgeted, w.rate, w.costsTo]
+    .filter((x): x is string => !!x)
+    .map((text) => ({ text, recordId: null, source: { measure: 'budget_summary' } as FigureSource, flagged: false }));
+  const c = words(locale).charts;
+  const m = (minor: bigint) => moneyText(locale, minor, money);
+  const chart: ReportChart | null =
+    block.case === 'no_lines'
+      ? null
+      : {
+          kind: 'budget',
+          title: w.sentence.split(/(?<=[.؟])\s/)[0] ?? w.sentence,
+          alt: w.sentence,
+          plannedMinor: String(planned),
+          spentMinor: String(spent),
+          earnedMinor: String(earned),
+          forecastMinor: atRate === null ? null : String(atRate),
+          words: { spent: interpolate(c.spent, { amount: m(spent) }), earned: interpolate(c.earned, { amount: m(earned) }), budget: interpolate(c.budget, { amount: m(planned) }), forecast: atRate === null ? null : interpolate(c.forecast, { amount: m(atRate) }), over: w.overBy },
+        };
+  return { lines, chart };
+}
+
+function milestoneChart(locale: Locale, block: ListBlock, shown: Shown, content: ReportContent, today: string): ReportChart | null {
+  if (block.rows.length === 0) return null;
+  const l = words(locale).lines;
+  const short = (iso: string) => formatDate(locale, iso, 'medium');
+  const marks = block.rows.map((r) => {
+    const date = shown.date(r.figures.done) ?? shown.date(r.figures.due) ?? shown.date(r.figures.planned) ?? today;
+    const late = r.tags.includes('late');
+    return { id: r.id, name: r.name, date, done: r.tags.includes('done'), late, dateText: late ? `${short(date)} · ${messages(locale).visuals.late}` : short(date) };
+  });
+  const lines = rowLines(locale, block, shown, content, today);
+  return {
+    kind: 'milestones',
+    title: lines[0]?.text ?? interpolate(l.entry, { name: '' }),
+    alt: lines.map((x) => x.text).join(' '),
+    today,
+    contractDate: null,
+    milestones: marks,
+    words: { today: messages(locale).visuals.today, contract: null },
+  };
+}
+
+/** A report's content laid out in words in one language. */
+export function layoutReport(content: ReportContent, ctx: LayoutContext): LaidReport {
+  const { locale } = ctx;
+  const budget = content.blocks.find((b): b is Extract<ContentBlock, { key: 'budget' }> => b.key === 'budget');
+  const money = budget ? { currency: budget.currency, digits: budget.digits } : { currency: 'SAR', digits: 2 };
+  const shown = new Shown(content, locale, money);
+  const w = words(locale);
+  const flag = flagOf(content.audience);
+  const party = content.blocks.find((b): b is Extract<ContentBlock, { key: 'heading' }> => b.key === 'heading')?.party ?? null;
+  const blocks: LaidBlock[] = content.blocks.map((block) => {
+    const headingKey = block.key;
+    const heading =
+      (headingKey === 'we_owe' || headingKey === 'you_owe') && content.audience !== 'client' ? w.ownSide[headingKey] : w.blocks[headingKey];
+    const blockFlag = flag !== null && blockRule(block.key, content.audience) === 'flagged' ? flag : null;
+    const base = { key: block.key, heading, flag: blockFlag, figures: blockFigures(locale, block, shown), chart: null as ReportChart | null, empty: null as string | null };
+    switch (block.key) {
+      case 'heading': {
+        const text = block.party
+          ? interpolate(w.lines.heading, { project: own(locale, block.project), party: own(locale, block.party), name: own(locale, block.preparedBy) })
+          : interpolate(w.lines.headingOwn, { project: own(locale, block.project), name: own(locale, block.preparedBy) });
+        return { ...base, lines: [{ text: `${text} ${periodText(locale, content.period)}.`, recordId: null, source: null, flagged: false }] };
+      }
+      case 'summary':
+        return { ...base, lines: [] };
+      case 'status': {
+        const { lines, chart } = statusLines(locale, block, shown, content);
+        return { ...base, lines, chart };
+      }
+      case 'budget': {
+        const { lines, chart } = budgetLines(locale, block, shown);
+        return { ...base, lines, chart };
+      }
+      case 'work': {
+        const l = w.lines;
+        const lines: LaidLine[] = [
+          { text: interpolate(l.workLead, { done: shown.text(block.figures.done), next: shown.text(block.figures.next) }), recordId: null, source: { measure: 'tasks', taskIds: block.done.map((r) => r.id) }, flagged: false },
+          ...block.done.map((r) => ({ text: interpolate(l.workDone, { name: own(locale, r.name), finish: shown.text(r.figures.finish) }), recordId: r.id, source: { measure: 'task', taskId: r.id } as FigureSource, flagged: false })),
+          ...block.next.map((r) => ({ text: interpolate(l.workNext, { name: own(locale, r.name), finish: shown.text(r.figures.finish) }), recordId: r.id, source: { measure: 'task', taskId: r.id } as FigureSource, flagged: false })),
+        ];
+        return { ...base, lines };
+      }
+      case 'still_open':
+        return {
+          ...base,
+          lines: [
+            {
+              text: interpolate(w.lines.stillOpen, { risks: shown.text(block.figures.risks), issues: shown.text(block.figures.issues), commitments: shown.text(block.figures.commitments) }),
+              recordId: null,
+              source: null,
+              flagged: false,
+            },
+          ],
+        };
+      case 'handover':
+        return { ...base, lines: [{ text: block.done ? w.lines.handoverDone : w.lines.handoverOpen, recordId: null, source: null, flagged: false }] };
+      case 'changed_since': {
+        const lines = block.rows.map((r) => ({
+          text: interpolate(w.lines.changed[(r.tags[0] ?? 'milestone_done') as keyof typeof w.lines.changed], { name: own(locale, r.name), on: shown.text(r.figures.on) }),
+          recordId: r.id,
+          source: null,
+          flagged: false,
+        }));
+        return { ...base, lines: block.since && lines.length > 0 ? [{ text: interpolate(w.lines.changedSince, { date: day(locale, block.since) }), recordId: null, source: null, flagged: false }, ...lines] : lines, empty: lines.length === 0 ? w.report.nothing : null };
+      }
+      default: {
+        if (!isListBlock(block)) return { ...base, lines: [] };
+        const lines = rowLines(locale, block, shown, content, ctx.today);
+        const empty = lines.length > 0 ? null : block.key === 'risks' && content.audience === 'client' ? w.report.noSafeRisk : w.report.nothing;
+        const chart = block.key === 'milestones' ? milestoneChart(locale, block, shown, content, ctx.today) : null;
+        return { ...base, lines, empty, chart };
+      }
+    }
+  });
+  const kindFor = interpolate(w.report.kindFor, { kind: reportKindName(locale, content.reportKind), audience: party && content.audience === 'client' ? own(locale, party) : audienceName(locale, content.audience) });
+  return { language: locale, title: ctx.title, period: periodText(locale, content.period), meta: [kindFor, ...(ctx.meta ?? [])], blocks };
+}
+
+/** What Deputy reads: each block's lines, numbered E1…, leaving out what is flagged and not included on purpose. */
+export interface DeputyLines {
+  lines: { ref: string; text: string }[];
+  slides: { key: string; heading: string }[];
+  /** A fingerprint of the lines, so the words know when they were drafted from lines that have since changed. */
+  key: string;
+}
+
+export function deputyLines(content: ReportContent, laid: LaidReport): DeputyLines {
+  const included = new Set(content.includedOnPurpose);
+  const lines: { ref: string; text: string }[] = [];
+  const slides: { key: string; heading: string }[] = [];
+  for (const block of laid.blocks) {
+    if (block.key === 'summary') continue;
+    if (block.flag && !included.has(block.key)) continue;
+    for (const line of block.lines) {
+      if (line.flagged && !(line.recordId && included.has(line.recordId))) continue;
+      lines.push({ ref: `E${lines.length + 1}`, text: line.text });
+    }
+    if (content.reportKind === 'steering_pack' && block.key !== 'heading') slides.push({ key: block.key, heading: block.heading });
+  }
+  const key = createHash('sha256').update(JSON.stringify(lines)).digest('hex');
+  return { lines, slides, key };
+}

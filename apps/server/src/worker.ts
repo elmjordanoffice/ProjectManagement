@@ -12,6 +12,8 @@ import { failDailyJob, runDailyJob } from './commitments/jobs';
 import { failRegistersJob, runRegistersJob } from './registers/drafting';
 import { failDecisionJob, runDecisionJob } from './decisions/jobs';
 import { failCustomReportJob, runCustomReportJob } from './customReports/jobs';
+import { failDraftReport, runDraftReport, runPrepareReport } from './reports/jobs';
+import { SWEEP_MS, sweepReports } from './reports/sweep';
 
 /**
  * How long a job stays with a worker that has stopped renewing its lease. A running job renews its
@@ -27,16 +29,34 @@ export class Worker {
   private running = false;
   private current: Promise<unknown> = Promise.resolve();
   private timer: NodeJS.Timeout | null = null;
+  private sweepTimer: NodeJS.Timeout | null = null;
+  private sweeping: Promise<unknown> = Promise.resolve();
 
   constructor(
     private readonly db: Db,
     private readonly files: FileStore,
     private readonly ai: () => AiSetup,
-    /** The pinned date in development and tests (ALMODEER_TODAY), which plans read milestones against. */
-    private readonly today?: string,
+    /**
+     * The pinned date in development and tests (ALMODEER_TODAY), which plans read milestones against:
+     * a date, or where to read it each time, so the worker follows the date the server follows.
+     */
+    private readonly pinned?: string | (() => string | undefined),
     /** Tests shorten the lease to see it renewed. */
     private readonly leaseSeconds = LEASE_SECONDS,
   ) {}
+
+  private get today(): string | undefined {
+    return typeof this.pinned === 'function' ? this.pinned() : this.pinned;
+  }
+
+  /**
+   * Sweeps the report rules and queues each report due now in its project's own today (decision
+   * E27). The worker does this when it starts and then every 15 minutes; tests call it at each
+   * pinned date.
+   */
+  async sweepReports(): Promise<number> {
+    return sweepReports(this.db, this.today);
+  }
 
   /** Extends the lease on a job this worker holds. Returns whether it still holds the job: false once another worker has claimed it. */
   private async renew(job: ClaimedJob): Promise<boolean> {
@@ -69,6 +89,10 @@ export class Worker {
         return runDecisionJob(this.db, this.ai(), job, this.today);
       case 'custom_report_query':
         return runCustomReportJob(this.db, this.ai(), job, this.today);
+      case 'prepare_report':
+        return runPrepareReport(this.db, this.ai(), job, this.today);
+      case 'draft_report':
+        return runDraftReport(this.db, this.ai(), job, this.today);
       default:
         log('warn', 'job.unknown_kind', { kind: job.kind, job: job.id });
         return { outcome: 'failed', error: UNKNOWN_KIND };
@@ -96,6 +120,8 @@ export class Worker {
         return failDecisionJob(this.db, job, 'internal');
       case 'custom_report_query':
         return failCustomReportJob(this.db, job, 'internal');
+      case 'draft_report':
+        return failDraftReport(this.db, job, 'internal');
     }
   }
 
@@ -136,6 +162,11 @@ export class Worker {
   start(): void {
     if (this.running) return;
     this.running = true;
+    const sweep = () => {
+      this.sweeping = this.sweepReports().catch((error: unknown) => log('warn', 'reports.sweep_failed', { error: error instanceof Error ? error.name : 'unknown' }));
+    };
+    sweep();
+    this.sweepTimer = setInterval(sweep, SWEEP_MS);
     const tick = () => {
       if (!this.running) return;
       this.current = this.runOnce().then(
@@ -153,6 +184,7 @@ export class Worker {
   async stop(): Promise<void> {
     this.running = false;
     if (this.timer) clearTimeout(this.timer);
-    await this.current;
+    if (this.sweepTimer) clearInterval(this.sweepTimer);
+    await Promise.all([this.current, this.sweeping]);
   }
 }

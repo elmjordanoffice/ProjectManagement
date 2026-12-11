@@ -19,6 +19,7 @@ import { audienceOf } from './compute';
 import { useMessageDates, useRefreshRegisters, type Item, type MessageDates } from './data';
 import { ReasonSheet } from './Page';
 import { personWord, writtenTitle } from './words';
+import { ScheduleRowSheet } from '../reports/ScheduleRowSheet';
 
 const NONE = 'none';
 
@@ -175,6 +176,7 @@ export function MessageSheet({ id, items, dates, manages, onClose }: { id: strin
   const phone = t.layout === 'phone';
   const [correcting, setCorrecting] = useState(false);
   const [settingAside, setSettingAside] = useState(false);
+  const [scheduling, setScheduling] = useState(false);
   const item = items.find((x) => x.id === id) ?? null;
   const confirm = useMutation(
     trpc.registers.confirm.mutationOptions({
@@ -231,6 +233,8 @@ export function MessageSheet({ id, items, dates, manages, onClose }: { id: strin
             <>
               <Divider />
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+                {/* A report row is prepared on its dates once scheduled (step 3c). */}
+                {item.kind === 'report' ? <Button label={t.m.reports.schedule.action} block={phone} onPress={() => setScheduling(true)} /> : null}
                 <Button label={p.sheet.correct} block={phone} onPress={() => setCorrecting(true)} />
                 <Button label={p.sheet.setAside} variant="quiet" block={phone} onPress={() => setSettingAside(true)} />
               </View>
@@ -239,6 +243,7 @@ export function MessageSheet({ id, items, dates, manages, onClose }: { id: strin
         </View>
       )}
       {item && correcting ? <MessageForm item={item} onClose={() => setCorrecting(false)} /> : null}
+      {item && scheduling ? <ScheduleRowSheet row={item} onClose={() => setScheduling(false)} /> : null}
       <ReasonSheet
         open={settingAside && !!item}
         title={p.sheet.setAsideTitle}

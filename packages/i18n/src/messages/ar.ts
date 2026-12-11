@@ -6,6 +6,7 @@ import { customReportsAr } from './customReportsAr';
 import { sinceAr } from './sinceAr';
 import { reportDeliveryAr } from './reportDelivery';
 import { sponsorAr } from './sponsorAr';
+import { reportsAr } from './reportsAr';
 
 /**
  * Every user-facing string in Arabic (Modern Standard Arabic). Written to read naturally, not
@@ -2790,6 +2791,10 @@ export const ar: Messages = {
     risks_past_review: { zero: 'لم يفت موعد مراجعة أي خطر مفتوح.', one: 'خطر مفتوح واحد فات موعد مراجعته.', two: 'خطران مفتوحان فات موعد مراجعتهما.', few: '{count} مخاطر مفتوحة فات موعد مراجعتها.', many: '{count} خطرًا مفتوحًا فات موعد مراجعتها.', other: '{count} خطر مفتوح فات موعد مراجعتها.' },
     risks_without_review: { zero: 'لكل خطر مفتوح موعد مراجعة.', one: 'خطر مفتوح واحد بلا موعد مراجعة.', two: 'خطران مفتوحان بلا موعد مراجعة.', few: '{count} مخاطر مفتوحة بلا موعد مراجعة.', many: '{count} خطرًا مفتوحًا بلا موعد مراجعة.', other: '{count} خطر مفتوح بلا موعد مراجعة.' },
     risks_reviewed: { zero: 'لا مخاطر.', one: 'يُراجَع الخطر في موعده.', two: 'يُراجَع كل من الخطرين في موعده.', few: 'يُراجَع كل من المخاطر الـ{count} في موعده.', many: 'يُراجَع كل من المخاطر الـ{count} في موعده.', other: 'يُراجَع كل من المخاطر الـ{count} في موعده.' },
+    no_report_rule: 'لم يُجدول أي تقرير بعد.',
+    reports_unsent: { zero: 'سُجّل كل تقرير مستحق مرسَلًا.', one: 'تقرير مستحق واحد لم يُسجَّل مرسَلًا.', two: 'تقريران مستحقان لم يُسجَّلا مرسَلَين.', few: '{count} تقارير مستحقة لم تُسجَّل مرسَلة.', many: '{count} تقريرًا مستحقًا لم تُسجَّل مرسَلة.', other: '{count} تقرير مستحق لم تُسجَّل مرسَلة.' },
+    reports_late: 'أُرسل آخر تقرير بعد موعده.',
+    reports_on_time: { zero: 'لا تقارير مستحقة.', one: 'أُرسل التقرير المستحق في موعده.', two: 'أُرسل التقريران المستحقان، وآخرهما في موعده.', few: 'أُرسلت التقارير المستحقة كلها، وآخرها في موعده.', many: 'أُرسلت التقارير المستحقة كلها، وآخرها في موعده.', other: 'أُرسلت التقارير المستحقة كلها، وآخرها في موعده.' },
     marked_ready: 'علّمه مدير المشروع جاهزًا.',
     marked_not_applicable: 'عُلّم بأنه لا ينطبق على هذا المشروع.',
     needs_your_mark: 'لا يمكن التحقق من هذا تلقائيًا بعد، ويعلّمه مدير المشروع حين يُنجَز.',
@@ -3378,6 +3383,7 @@ export const ar: Messages = {
       check_request: 'تحقّق من طلب للعميل',
       decision_options: 'اقترح خيارات لقرار',
       draft_registers: 'صاغ مسودات السجلات',
+      draft_report: 'صاغ نص تقرير',
       custom_report_query: 'حوّل سؤالًا إلى تقرير مخصّص',
     },
     keptDropped: 'أبقى {kept}، وأسقط {dropped}',
@@ -4494,4 +4500,5 @@ export const ar: Messages = {
   since: sinceAr,
   reportDelivery: reportDeliveryAr,
   sponsor: sponsorAr,
+  reports: reportsAr,
 };

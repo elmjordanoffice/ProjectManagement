@@ -24,6 +24,7 @@ export type Section =
   | 'commitments'
   | 'runDecisions'
   | 'stages'
+  | 'reports'
   | 'health'
   | 'sponsorView'
   | 'sponsorHome';
@@ -56,6 +57,7 @@ export const PAGE_HREF: Record<Section, string> = {
   commitments: '/run/commitments',
   runDecisions: '/run/decisions',
   stages: '/report/stages',
+  reports: '/report/reports',
   health: '/report/health',
   sponsorView: '/report/sponsor',
   sponsorHome: '/sponsor',
@@ -71,8 +73,7 @@ const IN_SPACE: Record<Space, readonly Section[]> = {
   today: ['today', 'sponsorHome'],
   plan: ['schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents'],
   run: ['tasks', 'commitments', 'runDecisions'],
-  // Report → Reports, between Stages and Health, comes with the reports (docs/reports-and-sponsor.md section 3).
-  report: ['stages', 'health', 'sponsorView'],
+  report: ['stages', 'reports', 'health', 'sponsorView'],
 };
 
 /** The people without a role on this project: organisation owners, administrators and portfolio leads. */
@@ -87,19 +88,21 @@ const ROLE_PAGES: Record<NavRole, readonly Section[]> = {
   // Contract holds the contract's dates and About the contract, which are the managers' to keep (step 3a).
   // Scope and quality's change log and the Budget are the managers' (docs/spaces-and-registers.md section 16).
   // Report → Health and What the sponsor sees are the managers' (decision E30; docs/reports-and-sponsor.md section 3).
-  manager: ['today', 'schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'runDecisions', 'stages', 'health', 'sponsorView'],
-  co_manager: ['today', 'schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'runDecisions', 'stages', 'health', 'sponsorView'],
+  manager: ['today', 'schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'runDecisions', 'stages', 'reports', 'health', 'sponsorView'],
+  co_manager: ['today', 'schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'runDecisions', 'stages', 'reports', 'health', 'sponsorView'],
   // The register pages are offered to a team member and the sponsor only while they hold an entry the person may read, and
   // Decisions in Run while a decision involves them (below).
-  team: ['today', 'schedule', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'runDecisions', 'stages'],
+  // Everyone but the managers is offered Reports once a report has been sent or shared to them (below).
+  team: ['today', 'schedule', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'runDecisions', 'stages', 'reports'],
   // The sponsor is assigned no work and cannot edit, so Tasks is not offered, and reads the budget's totals on
   // their own home, which takes the place of their Today (docs/reports-and-sponsor.md section 3).
-  sponsor: ['sponsorHome', 'schedule', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'commitments', 'runDecisions', 'stages'],
-  // Clients and vendors see neither the Schedule nor the plan set; Stages shows them the track only.
-  client_rep: ['today', 'team', 'documents', 'commitments', 'stages'],
-  vendor_rep: ['today', 'team', 'documents', 'commitments', 'stages'],
-  // An observer has no plan and no commitments, so no Run: they follow the project from Today and Stages.
-  observer: ['today', 'team', 'documents', 'stages'],
+  sponsor: ['sponsorHome', 'schedule', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'commitments', 'runDecisions', 'stages', 'reports'],
+  // Clients and vendors see neither the Schedule nor the plan set; Stages shows them the track only, and Reports
+  // holds the reports sent to their party, once one has been.
+  client_rep: ['today', 'team', 'documents', 'commitments', 'stages', 'reports'],
+  vendor_rep: ['today', 'team', 'documents', 'commitments', 'stages', 'reports'],
+  // An observer has no plan and no commitments, so no Run: they follow the project from Today, Stages and the reports shared with them.
+  observer: ['today', 'team', 'documents', 'stages', 'reports'],
   // Owners, admins and portfolio leads already see readiness (app.sees_readiness), so they have Stages too.
   none: ['today', 'team', 'documents', 'stages'],
 };
@@ -128,6 +131,12 @@ export interface NavFacts {
    * managers always are.
    */
   readsDecisions?: boolean | null;
+  /**
+   * Whether a report has been sent or shared to the person; null or absent while it loads. Everyone
+   * but the managers is offered Report → Reports once one has, and keeps it from then
+   * (docs/reports-and-sponsor.md section 3); the managers always are.
+   */
+  readsReports?: boolean | null;
 }
 
 const isRegisterPage = (section: Section): section is RegisterPage => (REGISTER_PAGES as readonly string[]).includes(section);
@@ -136,6 +145,7 @@ function offered(section: Section, role: ProjectRole | null, facts: NavFacts): b
   if (!ROLE_PAGES[role ?? 'none'].includes(section)) return false;
   if (isRegisterPage(section)) return pageOffered(section, role, facts.registers ?? null);
   if (section === 'runDecisions' && !(role && DOCUMENT_ROLES.includes(role))) return facts.readsDecisions === true;
+  if (section === 'reports' && !(role && DOCUMENT_ROLES.includes(role))) return facts.readsReports === true;
   if (section !== 'documents' || (role && DOCUMENT_ROLES.includes(role))) return true;
   if (facts.readsDocuments === null) return DOCUMENTS_EXPECTED.includes(role ?? 'none');
   return facts.readsDocuments;
@@ -153,13 +163,13 @@ const REPORT_HOME_ROLES: readonly ProjectRole[] = ['manager', 'co_manager', 'tea
  * page itself. Report does for the managers, team members and observers, who read the status, and
  * for client and vendor representatives, who read how many reports their party has been sent
  * (docs/reports-and-sponsor.md section 4); the sponsor's Report holds Stages alone until a report is
- * sent to them, and the organisation's leaders without a project role read no report, so theirs
- * opens on Stages.
+ * sent to them, and opens on its home once it holds Reports too; the organisation's leaders without a
+ * project role read no report, so theirs opens on Stages.
  */
-function opensOnHome(space: Space, role: ProjectRole | null): boolean {
+function opensOnHome(space: Space, role: ProjectRole | null, pages: readonly Section[]): boolean {
   if (space === 'plan') return true;
   if (space === 'run') return !!role && PLAN_ROLES.includes(role);
-  if (space === 'report') return !!role && REPORT_HOME_ROLES.includes(role);
+  if (space === 'report') return (!!role && REPORT_HOME_ROLES.includes(role)) || pages.length > 1;
   return false;
 }
 
@@ -181,7 +191,7 @@ export function spacesFor(role: ProjectRole | null, facts: NavFacts): SpaceNav[]
   return SPACES.flatMap((key) => {
     const pages = IN_SPACE[key].filter((s) => offered(s, role, facts));
     if (pages.length === 0) return [];
-    const home = opensOnHome(key, role);
+    const home = opensOnHome(key, role, pages);
     return [{ key, href: home ? SPACE_HOME[key]! : PAGE_HREF[pages[0]!], home, pages: key === 'today' ? [] : pages }];
   });
 }

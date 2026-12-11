@@ -312,18 +312,19 @@ type Who = 'layla' | 'hana' | 'yousef' | 'omar' | 'salma' | 'rami' | 'faris';
  * to a team member or the sponsor while a decision involves them.
  */
 const SPACES: Record<Who, Partial<Record<SpaceName, string[]>>> = {
+  // The managers always have Reports (step 3c); everyone else is offered it once a report is sent to them, and the seed sends none.
   layla: {
     Today: [],
     Plan: ['Schedule', 'Contract', 'Scope and quality', 'Risks and issues', 'Team and roles', 'Stakeholders', 'Budget', 'Decisions and lessons', 'Charter and plans', 'Documents'],
     Run: ['Tasks', 'Commitments', 'Decisions'],
-    // Health and What the sponsor sees are the managers' (decision E30; docs/reports-and-sponsor.md section 3).
-    Report: ['Stages', 'Health', 'What the sponsor sees'],
+    // Report → Reports is the managers' always; Health and What the sponsor sees are theirs alone (decision E30; docs/reports-and-sponsor.md section 3).
+    Report: ['Stages', 'Reports', 'Health', 'What the sponsor sees'],
   },
   hana: {
     Today: [],
     Plan: ['Schedule', 'Contract', 'Scope and quality', 'Risks and issues', 'Team and roles', 'Stakeholders', 'Budget', 'Decisions and lessons', 'Charter and plans', 'Documents'],
     Run: ['Tasks', 'Commitments', 'Decisions'],
-    Report: ['Stages', 'Health', 'What the sponsor sees'],
+    Report: ['Stages', 'Reports', 'Health', 'What the sponsor sees'],
   },
   // The contract's dates and About the contract, the change log and the budget are the managers' (steps 3a and 3b). The
   // decision pages are offered while a decision involves them: the seeded one does (docs/living-plans.md section 15).
@@ -621,7 +622,7 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   await expect(heading(page, 'Run')).toBeVisible();
   expect(await namesIn(pages('Run'), 'link')).toEqual(SPACES.layla.Run);
   await expect(pages('Run').getByRole('link', { name: 'Commitments', exact: true })).toHaveAccessibleDescription(/\d+ of yours at risk$/);
-  // Report opens on its home, which lists its pages, Health and What the sponsor sees among them (docs/reports-and-sponsor.md section 3).
+  // Report opens on its home, which lists its pages: Reports, Health and What the sponsor sees among them (docs/reports-and-sponsor.md section 3).
   await bar.getByRole('link', { name: 'Report', exact: true }).click();
   await expect(heading(page, 'Report')).toBeVisible();
   expect(await namesIn(pages('Report'), 'link')).toEqual(SPACES.layla.Report);

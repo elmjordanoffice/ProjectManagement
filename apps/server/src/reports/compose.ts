@@ -1,0 +1,642 @@
+/**
+ * Composes the six ready-made reports from the project's data (docs/reports-and-sponsor.md sections
+ * 12.2, 12.3 and 12.5): which blocks a report holds for its audience, what each block lists, and
+ * every figure in it, each with the measure and the records it counted. Pure: `sources.ts` reads the
+ * project, and this decides what a report says.
+ *
+ * Audience rules. A block a report's audience never gets is never composed. A block flagged for the
+ * audience is left out unless a manager adds it, and is flagged at once; a register entry not marked
+ * safe to share outside is left out of a client's or the team's report unless a manager adds it, and
+ * is flagged the same way. The project manager approves a report holding flagged items only by
+ * including them on purpose, which the approval fingerprint covers. No block draws a health ring.
+ */
+import { addCalendarDays, BLOCK_RULES, foldRating, REPORT_KIND_INFO, riskNeedsAttention, type BlockRule, type ReportAudience, type ReportBlock, type ReportKind, type RiskRating, type StatusReason } from '@almodeer/domain';
+import { isListBlock, keyPart, type ContentBlock, type ContentBlockKey, type ContentRow, type FigureSource, type FigureSpec, type FigureUnit, type FigureValue, type StoredReasonWords } from './content';
+import type { ReportSources } from './sources';
+
+/** The content blocks each of the domain's blocks is composed as. */
+const CONTENT_OF: Record<ReportBlock, ContentBlockKey[]> = {
+  heading: ['heading'],
+  summary: ['summary'],
+  status_forecast: ['status'],
+  milestones: ['milestones'],
+  milestones_expected: ['milestones_expected'],
+  work: ['work'],
+  budget: ['budget'],
+  risks_issues: ['risks', 'issues'],
+  decisions: ['decisions'],
+  change_requests: ['changes'],
+  owe_need: ['we_owe', 'you_owe'],
+  deliveries: ['deliveries'],
+  payments: ['payments'],
+  coming_up: ['coming_up'],
+  pm_needs: ['needs_from_sponsor'],
+  what_changed: ['changed_since'],
+  handover: ['handover'],
+  still_open: ['still_open'],
+  lessons: ['lessons'],
+  benefits: ['benefits'],
+};
+
+/** The domain's block a content block belongs to, for its audience rule. */
+const DOMAIN_OF: Record<ContentBlockKey, ReportBlock> = {
+  heading: 'heading',
+  summary: 'summary',
+  status: 'status_forecast',
+  milestones: 'milestones',
+  milestones_expected: 'milestones_expected',
+  milestone: 'milestones',
+  work: 'work',
+  budget: 'budget',
+  risks: 'risks_issues',
+  issues: 'risks_issues',
+  decisions: 'decisions',
+  changes: 'change_requests',
+  we_owe: 'owe_need',
+  you_owe: 'owe_need',
+  deliveries: 'deliveries',
+  payments: 'payments',
+  final_payments: 'payments',
+  coming_up: 'coming_up',
+  needs_from_sponsor: 'pm_needs',
+  changed_since: 'what_changed',
+  follow_ups: 'still_open',
+  handover: 'handover',
+  still_open: 'still_open',
+  lessons: 'lessons',
+  benefits: 'benefits',
+};
+
+/**
+ * How an audience gets a block: in by default, flagged (left out unless a manager adds it), or never.
+ * Decisions for a client are those from minutes of meetings with that party, which arrive with step
+ * 3e; until then every decision in a client's report is one a manager added, so the block is flagged.
+ */
+export function blockRule(key: ContentBlockKey, audience: ReportAudience): 'in' | 'flagged' | 'never' {
+  const rule: BlockRule = BLOCK_RULES[DOMAIN_OF[key]][audience];
+  if (rule === 'never') return 'never';
+  if (rule === 'flagged' || rule === 'minutes_party') return 'flagged';
+  return 'in';
+}
+
+/** The blocks a report of a kind offers its audience, in order: those in by default, and those a manager may add, which are flagged. */
+export function blocksOffered(kind: ReportKind, audience: ReportAudience, milestone: boolean): { key: ContentBlockKey; rule: 'in' | 'flagged' }[] {
+  let keys: ContentBlockKey[];
+  if (kind === 'milestone_closure') {
+    keys = milestone
+      ? ['heading', 'summary', 'milestone', 'deliveries', 'payments', 'follow_ups']
+      : ['heading', 'summary', 'milestones', 'final_payments', 'handover', 'still_open', 'lessons', 'benefits', 'budget'];
+  } else {
+    keys = REPORT_KIND_INFO[kind].blocks.flatMap((b) => CONTENT_OF[b]);
+  }
+  if (!REPORT_KIND_INFO[kind].audiences.includes(audience)) return [];
+  return keys.flatMap((key) => {
+    // Open follow-ups name our own work, so they stay in the sponsor's milestone report.
+    const rule = key === 'follow_ups' && audience !== 'sponsor' ? 'never' : blockRule(key, audience);
+    return rule === 'never' ? [] : [{ key, rule }];
+  });
+}
+
+/** Why an item is flagged for its audience (section 12.5): internal for a client, not for the whole team for the team. */
+export function flagOf(audience: ReportAudience): 'internal' | 'not_whole_team' | null {
+  return audience === 'client' ? 'internal' : audience === 'team' ? 'not_whole_team' : null;
+}
+
+export interface ComposeRequest {
+  kind: ReportKind;
+  audience: ReportAudience;
+  period: { from: string; to: string };
+  /** The client party a client report is addressed to. */
+  partyId: string | null;
+  /** For a milestone report, the milestone; null for the closure report. */
+  milestoneTaskId: string | null;
+  /** The blocks the report holds: those in by default when composed first, and as the managers left them when composed again. */
+  blocks: ContentBlockKey[];
+  /** Register entries not marked safe to share outside that a manager added to a client's or the team's report. */
+  addedEntries: string[];
+}
+
+export interface Composition {
+  blocks: ContentBlock[];
+  figures: FigureSpec[];
+  /** The register entries the report holds. */
+  entries: string[];
+}
+
+/** The items a report holds that its audience gets only when the project manager includes them on purpose. */
+export function flaggedItems(audience: ReportAudience, blocks: readonly ContentBlock[]): { blocks: ContentBlockKey[]; entries: string[] } {
+  if (flagOf(audience) === null) return { blocks: [], entries: [] };
+  const flaggedBlocks = blocks.map((b) => b.key).filter((k) => blockRule(k, audience) === 'flagged');
+  const entries = blocks.flatMap((b) => (isListBlock(b) && (b.key === 'risks' || b.key === 'issues') ? b.rows.filter((r) => r.internal).map((r) => r.id) : []));
+  return { blocks: flaggedBlocks, entries };
+}
+
+/** The blocks a new report holds by default. */
+export function defaultBlocks(kind: ReportKind, audience: ReportAudience, milestone: boolean): ContentBlockKey[] {
+  return blocksOffered(kind, audience, milestone)
+    .filter((b) => b.rule === 'in')
+    .map((b) => b.key);
+}
+
+/** The period a report covers (section 12.2), from its date and the previous report of its rule or kind. */
+export function periodFor(kind: ReportKind, date: string, previous: string | null, projectStart: string | null): { from: string; to: string } {
+  const start = projectStart && projectStart <= date ? projectStart : date;
+  switch (kind) {
+    case 'weekly_status':
+      return { from: addCalendarDays(date, -6), to: date };
+    case 'monthly':
+      return { from: `${date.slice(0, 8)}01`, to: date };
+    case 'steering_pack':
+      return { from: previous && previous < date ? addCalendarDays(previous, 1) : `${date.slice(0, 8)}01`, to: date };
+    case 'client_progress':
+      return { from: previous && previous < date ? addCalendarDays(previous, 1) : start, to: date };
+    case 'sponsor_summary':
+      return { from: date, to: date };
+    case 'milestone_closure':
+      return { from: start, to: date };
+  }
+}
+
+/** The length of a report's period in days, for what comes next: a week, a month, or the period itself. */
+function nextWindow(kind: ReportKind, period: { from: string; to: string }): number {
+  if (kind === 'weekly_status') return 7;
+  if (kind === 'sponsor_summary' || kind === 'monthly' || kind === 'steering_pack') return 31;
+  const days = Math.round((Date.parse(period.to) - Date.parse(period.from)) / 86_400_000) + 1;
+  return Math.min(Math.max(days, 14), 31);
+}
+
+class Figures {
+  readonly specs: FigureSpec[] = [];
+
+  add(key: string, label: string, unit: FigureUnit, source: FigureSource, computed: FigureValue): string {
+    if (!this.specs.some((f) => f.key === key)) this.specs.push({ key, label, unit, source, computed });
+    return key;
+  }
+}
+
+/** A reason as the status block keeps it, for the words of its readers. */
+function storedReason(r: StatusReason): StoredReasonWords {
+  switch (r.key) {
+    case 'key_date_missed':
+    case 'contract_date_missed':
+      return { key: r.key, items: r.items.map((i) => ({ taskId: i.taskId, name: i.name, due: i.due, source: i.source, owedToParty: i.owedToParty })) };
+    case 'duty_missed':
+      return { key: r.key, items: r.items.map((i) => ({ label: i.label, due: i.due, clause: i.clause })) };
+    case 'payment_overdue':
+      return { key: r.key, items: r.items.map((i) => ({ label: i.label, due: i.due, amountMinor: String(i.amountMinor) })) };
+    case 'spent_over_budget':
+      return { key: r.key, spentMinor: String(r.spentMinor), plannedMinor: String(r.plannedMinor), currency: r.currency, digits: r.digits };
+    case 'likely_after_contract':
+      return { key: r.key, firstOn: r.firstOn, likely: r.likely, contract: r.contract };
+    case 'cost_forecast_over':
+      return { key: r.key, firstOn: r.firstOn, forecastMinor: r.forecastMinor === null ? null : String(r.forecastMinor), plannedMinor: String(r.plannedMinor), currency: r.currency, digits: r.digits };
+    case 'owed_work_at_risk':
+      return { key: r.key, firstOn: r.firstOn, count: r.count };
+  }
+}
+
+const inPeriod = (on: string | null, period: { from: string; to: string }) => on !== null && on >= period.from && on <= period.to;
+const byDate = <T>(of: (x: T) => string) => (a: T, b: T) => (of(a) < of(b) ? -1 : of(a) > of(b) ? 1 : 0);
+
+/** The milestones of the Schedule that are not summaries, with what code knows of each. */
+function milestonesOf(s: ReportSources) {
+  const dates = new Map(s.dates.map((d) => [d.taskId, d]));
+  return s.plan.tasks
+    .filter((t) => t.milestone && !t.summary)
+    .map((t) => {
+      const d = dates.get(t.id);
+      return { task: t, due: d?.due ?? t.deadline, source: d?.source ?? t.deadlineSource, met: d?.met ?? t.status === 'done', accepted: d?.accepted ?? false };
+    });
+}
+
+/** The milestone rows of a report: done in its period, then the next two open, for a client only those owed to its party. */
+function milestoneRows(s: ReportSources, req: ComposeRequest, f: Figures): ContentRow[] {
+  const all = milestonesOf(s).filter((m) => req.audience !== 'client' || m.task.owedToPartyId === req.partyId);
+  const deemed = new Set(s.acceptances.filter((a) => a.status === 'deemed').map((a) => a.taskId));
+  let done = all.filter((m) => m.task.status === 'done' && inPeriod(m.task.finish, req.period));
+  // The sponsor's one page shows the last two done, whenever they were.
+  if (req.kind === 'sponsor_summary') done = all.filter((m) => m.task.status === 'done').sort(byDate((m) => m.task.finish)).slice(-2);
+  if (req.kind === 'milestone_closure') done = all.filter((m) => m.task.owedToPartyId !== null);
+  const open = req.kind === 'milestone_closure' ? [] : all.filter((m) => !m.met).sort(byDate((m) => m.task.finish)).slice(0, 2);
+  return [...done.sort(byDate((m) => m.task.finish)), ...open].map((m) => {
+    const id = keyPart(m.task.id);
+    const source: FigureSource = { measure: 'task', taskId: m.task.id };
+    const figures: Record<string, string> = {};
+    if (m.due) figures.due = f.add(`milestones.${id}.due`, `${m.task.name}: due date`, 'date', source, m.due);
+    figures.planned = f.add(`milestones.${id}.planned`, `${m.task.name}: planned date`, 'date', source, m.task.finish);
+    if (m.task.status === 'done') figures.done = f.add(`milestones.${id}.done_on`, `${m.task.name}: done`, 'date', source, m.task.finish);
+    const tags = [
+      m.task.status === 'done' ? 'done' : null,
+      m.accepted ? (deemed.has(m.task.id) ? 'deemed' : 'accepted') : null,
+      !m.met && m.due !== null && m.due < s.today ? 'late' : null,
+    ].filter((x): x is string => x !== null);
+    return { id: m.task.id, name: m.task.name, figures, tags, source: m.source ?? null };
+  });
+}
+
+/** The expected dates of the open milestones, on the Schedule with unfinished work moved after today. */
+function expectedRows(s: ReportSources, req: ComposeRequest, f: Figures): ContentRow[] {
+  return milestonesOf(s)
+    .filter((m) => !m.met)
+    .sort(byDate((m) => m.task.finish))
+    .slice(0, 4)
+    .map((m) => {
+      const id = keyPart(m.task.id);
+      const expected = s.moved.get(m.task.id) ?? m.task.finish;
+      const figures: Record<string, string> = { expected: f.add(`milestones_expected.${id}.expected`, `${m.task.name}: expected date`, 'date', { measure: 'moved_schedule', taskId: m.task.id }, expected) };
+      if (m.due) figures.due = f.add(`milestones.${id}.due`, `${m.task.name}: due date`, 'date', { measure: 'task', taskId: m.task.id }, m.due);
+      return { id: m.task.id, name: m.task.name, figures, tags: m.due && expected > m.due ? ['expected_after'] : [], source: m.source ?? null };
+    });
+}
+
+function statusBlock(s: ReportSources, f: Figures): ContentBlock | null {
+  const st = s.status;
+  if (!st) return null;
+  const fc = st.forecast;
+  const statusSource: FigureSource = { measure: 'status', snapshotId: st.snapshotId };
+  const forecastSource: FigureSource = { measure: 'forecast', taskId: fc.key?.taskId ?? null };
+  const figures: Record<string, string> = {
+    word: f.add('status.word', 'Status', 'status', statusSource, st.status),
+    since: f.add('status.since', 'Status since', 'date', statusSource, st.since),
+  };
+  if (fc.earliest) figures.earliest = f.add('forecast.earliest', 'Finish if the rest goes to plan', 'date', forecastSource, fc.earliest);
+  if (fc.likely) figures.likely = f.add('forecast.likely', 'Likely finish', 'date', forecastSource, fc.likely);
+  if (fc.contract) figures.contractDate = f.add('forecast.contract_date', 'Contract date', 'date', forecastSource, fc.contract.date);
+  return {
+    key: 'status',
+    figures,
+    snapshotId: st.snapshotId,
+    updatedAt: st.updatedAt,
+    timeZone: s.project.timeZone,
+    computedOn: s.today,
+    money: { currency: s.project.currency, digits: s.project.digits },
+    reasons: st.reasons.map(storedReason),
+    forecast: {
+      case: fc.case,
+      keyName: fc.key?.name ?? null,
+      contractSource: fc.contract?.source ?? null,
+      pace: fc.pace,
+      remaining: fc.remaining,
+      needed: fc.needed,
+      baselineSavedOn: fc.baselineSavedOn,
+      against: fc.against,
+      oneDate: fc.oneDate,
+    },
+    note: st.note,
+  };
+}
+
+function budgetBlock(s: ReportSources, f: Figures): ContentBlock {
+  const b = s.budget;
+  if (!b || b.case === 'no_lines') return { key: 'budget', case: 'no_lines', currency: s.project.currency, digits: s.project.digits, figures: {} };
+  const source: FigureSource = { measure: 'budget_summary' };
+  const figures: Record<string, string> = {
+    total: f.add('budget.total', 'Budget', 'minor', source, String(b.plannedMinor)),
+    spent: f.add('budget.spent', 'Spent', 'minor', source, String(b.spentMinor)),
+    workDone: f.add('budget.work_done', 'Work done', 'minor', source, String(b.earnedMinor)),
+  };
+  if (b.case !== 'no_costs') figures.asBudgeted = f.add('budget.as_budgeted', 'If the rest goes as budgeted', 'minor', source, String(b.asBudgetedMinor));
+  if (b.atRateMinor !== null) figures.forecast = f.add('budget.forecast', 'At the rate so far', 'minor', source, String(b.atRateMinor));
+  if (b.costsTo) figures.costsTo = f.add('budget.costs_to', 'Costs entered up to', 'date', source, b.costsTo);
+  return { key: 'budget', case: b.case, currency: b.currency, digits: b.digits, figures };
+}
+
+/** Open risks or issues, those that need attention first, then the higher rated. A client's or the team's report holds the safe ones and those a manager added. */
+function entryRows(s: ReportSources, req: ComposeRequest, kind: 'risk' | 'issue', f: Figures): ContentRow[] {
+  const flag = flagOf(req.audience);
+  const limit = req.kind === 'sponsor_summary' ? 3 : 5;
+  const points = (r: RiskRating | null) => (r === null ? 0 : typeof r === 'number' ? r : r === 'high' ? 5 : r === 'medium' ? 3 : 1);
+  // Those that need attention first, as the register says (section 11.1, block 4), then the higher rated.
+  const score = (e: ReportSources['entries'][number]) => {
+    const attention = riskNeedsAttention({ status: e.status, likelihood: e.likelihood, impact: e.impact, ownerOnProject: e.ownerName !== null, response: e.response, reviewOn: e.reviewOn }, s.today);
+    return (attention ? 100 : 0) + points(e.likelihood) * points(e.impact);
+  };
+  const open = s.entries.filter((e) => e.kind === kind && e.status === 'open').sort((a, b) => score(b) - score(a) || (a.number ?? 0) - (b.number ?? 0));
+  const chosen = flag ? open.filter((e) => e.safe).slice(0, limit) : open.slice(0, limit);
+  for (const id of req.addedEntries) {
+    const e = open.find((x) => x.id === id);
+    if (e && !chosen.includes(e)) chosen.push(e);
+  }
+  return chosen.map((e) => {
+    const figures: Record<string, string> = {};
+    if (e.reviewOn) figures.review = f.add(`${kind}s.${keyPart(e.id)}.review_on`, `${e.title}: review by`, 'date', { measure: 'register_entry', entryId: e.id }, e.reviewOn);
+    const tags = e.likelihood !== null && e.impact !== null ? [`likelihood_${foldRating(e.likelihood)}`, `impact_${foldRating(e.impact)}`] : [];
+    return { id: e.id, name: e.title, figures, tags, source: e.number !== null ? String(e.number) : null, internal: !e.safe };
+  });
+}
+
+/** Leaf tasks of the Schedule that are not milestones. */
+const workTasks = (s: ReportSources) => s.plan.tasks.filter((t) => !t.summary && !t.milestone);
+
+function workBlock(s: ReportSources, req: ComposeRequest, f: Figures): ContentBlock {
+  const nextTo = addCalendarDays(req.period.to, nextWindow(req.kind, req.period));
+  const done = workTasks(s).filter((t) => t.status === 'done' && inPeriod(t.finish, req.period)).sort(byDate((t) => t.finish));
+  const next = workTasks(s).filter((t) => t.status !== 'done' && t.finish > req.period.to && t.finish <= nextTo).sort(byDate((t) => t.finish));
+  const row = (prefix: string) => (t: (typeof done)[number]) => ({
+    id: t.id,
+    name: t.name,
+    figures: { finish: f.add(`work.${prefix}.${keyPart(t.id)}`, `${t.name}: finish`, 'date', { measure: 'task', taskId: t.id }, t.finish) },
+    tags: [],
+  });
+  return {
+    key: 'work',
+    done: done.slice(0, 10).map(row('done')),
+    next: next.slice(0, 10).map(row('next')),
+    figures: {
+      done: f.add('work.done_count', 'Work finished', 'count', { measure: 'tasks', taskIds: done.map((t) => t.id) }, done.length),
+      next: f.add('work.next_count', 'Work due next', 'count', { measure: 'tasks', taskIds: next.map((t) => t.id) }, next.length),
+    },
+  };
+}
+
+function decisionRows(s: ReportSources, req: ComposeRequest, f: Figures): ContentRow[] {
+  // The steering committee decides: its pack lists the decisions still open; other reports, those decided in their period.
+  const chosen =
+    req.kind === 'steering_pack'
+      ? s.decisions.filter((d) => d.status === 'open' && d.kind !== 'request')
+      : s.decisions.filter((d) => d.status === 'decided' && inPeriod(d.decidedOn, req.period) && d.kind !== 'request');
+  return chosen.slice(0, 8).map((d) => {
+    const source: FigureSource = { measure: 'decision', decisionId: d.id };
+    const figures: Record<string, string> = {};
+    if (d.decidedOn) figures.decided = f.add(`decisions.${keyPart(d.id)}.decided_on`, `${d.question}: decided`, 'date', source, d.decidedOn);
+    else if (d.decideBy) figures.decideBy = f.add(`decisions.${keyPart(d.id)}.decide_by`, `${d.question}: decide by`, 'date', source, d.decideBy);
+    return { id: d.id, name: d.question, figures, tags: d.chosen ? [] : ['open'], source: d.chosen };
+  });
+}
+
+function changeRows(s: ReportSources, req: ComposeRequest, f: Figures): ContentRow[] {
+  const chosen = req.audience === 'client' ? s.changes.filter((c) => c.documentStatus === 'sent' && c.toPartyId === req.partyId) : s.changes;
+  return chosen.slice(0, 10).map((c) => {
+    const figures: Record<string, string> = {};
+    if (c.sentOn) figures.sent = f.add(`changes.${keyPart(c.id)}.sent_on`, `Change request ${c.number}: sent`, 'date', { measure: 'change_request', changeRequestId: c.id }, c.sentOn);
+    const state = c.outcome ?? (c.documentStatus === 'sent' ? 'sent' : c.documentStatus ? 'drafted' : 'assessing');
+    return { id: c.id, name: c.request, figures, tags: [state], source: String(c.number) };
+  });
+}
+
+/** What we owe the report's party (or any party outside the team), and what they owe us: open commitments and contract dates in the next two periods. */
+function oweRows(s: ReportSources, req: ComposeRequest, side: 'we' | 'they', f: Figures): ContentRow[] {
+  const until = addCalendarDays(s.today, 2 * nextWindow(req.kind, req.period));
+  const outside = new Set(s.parties.filter((p) => p.kind !== 'internal' && p.kind !== 'sponsor').map((p) => p.id));
+  const counted = (party: string | null) => (req.partyId ? party === req.partyId : party !== null && outside.has(party));
+  const tasks = workTasks(s)
+    .concat(s.plan.tasks.filter((t) => t.milestone && !t.summary))
+    .filter((t) => t.status !== 'done')
+    .filter((t) => (side === 'we' ? counted(t.owedToPartyId) : (s.ownerParties.get(t.id) ?? []).some((p) => counted(p))))
+    .filter((t) => (t.deadline ?? t.finish) <= until);
+  // A recurring duty is owed once at a time: each date gone by unmarked, and the next one.
+  const next = new Set<string>();
+  const dates = s.calendar
+    .filter((d) => d.kind === 'duty' && d.state !== 'marked' && d.on <= until && (side === 'we' ? d.owedBy === 'supplier' || d.owedBy === 'both' : d.owedBy === 'client' || d.owedBy === 'both'))
+    .sort((a, b) => a.on.localeCompare(b.on))
+    .filter((d) => d.on < s.today || (!next.has(d.ruleId) && next.add(d.ruleId)));
+  const rows: (ContentRow & { on: string })[] = [
+    ...tasks.map((t) => {
+      const on = t.deadline ?? t.finish;
+      return {
+        id: t.id,
+        name: t.name,
+        on,
+        figures: { due: f.add(`${side === 'we' ? 'we_owe' : 'you_owe'}.${keyPart(t.id)}`, `${t.name}: due`, 'date', { measure: 'task', taskId: t.id }, on) },
+        tags: on < s.today ? ['overdue'] : [],
+        source: t.deadlineSource,
+      };
+    }),
+    ...dates.map((d) => ({
+      id: d.ruleId,
+      name: d.label,
+      on: d.on,
+      figures: { due: f.add(`${side === 'we' ? 'we_owe' : 'you_owe'}.${keyPart(d.ruleId)}_${d.on.replace(/-/g, '')}`, `${d.label}: due`, 'date', { measure: 'contract_date', ruleId: d.ruleId, on: d.on }, d.on) },
+      tags: d.on < s.today ? ['overdue'] : [],
+      source: d.clause,
+    })),
+  ];
+  // Overdue first, then by date.
+  return rows
+    .sort((a, b) => Number(b.on < s.today) - Number(a.on < s.today) || byDate<{ on: string }>((x) => x.on)(a, b))
+    .slice(0, 10)
+    .map(({ on: _on, ...row }) => row);
+}
+
+function deliveryRows(s: ReportSources, req: ComposeRequest, f: Figures): ContentRow[] {
+  const chosen = s.acceptances
+    .filter((a) => (req.partyId ? a.partyId === req.partyId : true))
+    .filter((a) => (req.milestoneTaskId ? a.taskId === req.milestoneTaskId : inPeriod(a.deliveredOn, req.period) || a.status === 'delivered' || inPeriod(a.acceptedOn ?? a.deemedOn, req.period)));
+  return chosen.map((a) => {
+    const source: FigureSource = { measure: 'acceptance', acceptanceId: a.id, taskId: a.taskId };
+    const figures: Record<string, string> = { delivered: f.add(`deliveries.${keyPart(a.id)}.delivered_on`, `${a.taskName}: delivered`, 'date', source, a.deliveredOn) };
+    const answered = a.acceptedOn ?? a.deemedOn;
+    if (answered) figures.accepted = f.add(`deliveries.${keyPart(a.id)}.accepted_on`, `${a.taskName}: accepted`, 'date', source, answered);
+    return { id: a.id, name: a.taskName, figures, tags: [a.status], source: null };
+  });
+}
+
+function paymentRows(s: ReportSources, req: ComposeRequest, final: boolean, f: Figures): ContentRow[] {
+  const chosen = s.payments
+    .filter((p) => (req.partyId ? p.toPartyId === req.partyId : true))
+    .filter((p) => (req.milestoneTaskId ? p.acceptanceTaskId === req.milestoneTaskId : final || p.status === 'sent'));
+  return chosen.map((p) => {
+    const source: FigureSource = { measure: 'payment_request', outgoingId: p.id };
+    const id = keyPart(p.id);
+    const block = final ? 'final_payments' : 'payments';
+    const figures: Record<string, string> = { amount: f.add(`${block}.${id}.amount`, `${p.title}: amount`, 'minor', source, p.amountMinor) };
+    if (p.sentOn) figures.sent = f.add(`${block}.${id}.sent_on`, `${p.title}: sent`, 'date', source, p.sentOn);
+    if (p.dueOn) figures.due = f.add(`${block}.${id}.due_on`, `${p.title}: due`, 'date', source, p.dueOn);
+    if (p.outcome === 'paid' && p.outcomeOn) figures.paid = f.add(`${block}.${id}.paid_on`, `${p.title}: paid`, 'date', source, p.outcomeOn);
+    const tags = [p.outcome === 'paid' ? 'paid' : p.status === 'sent' && p.dueOn !== null && p.dueOn < s.today ? 'overdue' : p.status];
+    return { id: p.id, name: p.title, figures, tags, source: null };
+  });
+}
+
+/** What comes next: milestones planned or due in the next period, and the contract's dates in it; for a client, theirs and ours owed to them. */
+function comingUpRows(s: ReportSources, req: ComposeRequest, f: Figures): ContentRow[] {
+  const until = addCalendarDays(s.today, nextWindow(req.kind, req.period));
+  const milestones = milestonesOf(s)
+    .filter((m) => !m.met && (req.audience !== 'client' || m.task.owedToPartyId === req.partyId))
+    .map((m) => ({ m, on: m.due && m.due >= s.today ? m.due : m.task.finish }))
+    .filter((x) => x.on > s.today && x.on <= until);
+  const dates = s.calendar.filter((d) => d.on > s.today && d.on <= until && d.state !== 'marked' && (req.audience !== 'client' || d.owedBy !== 'other'));
+  const rows = [
+    ...milestones.map(({ m, on }) => ({
+      id: m.task.id,
+      name: m.task.name,
+      on,
+      figures: { on: f.add(`coming_up.${keyPart(m.task.id)}`, `${m.task.name}: date`, 'date', { measure: 'task', taskId: m.task.id }, on) },
+      tags: ['milestone'],
+      source: m.source ?? null,
+    })),
+    ...dates.map((d) => ({
+      id: d.ruleId,
+      name: d.label,
+      on: d.on,
+      figures: { on: f.add(`coming_up.${keyPart(d.ruleId)}_${d.on.replace(/-/g, '')}`, `${d.label}: date`, 'date', { measure: 'contract_date', ruleId: d.ruleId, on: d.on }, d.on) },
+      tags: [d.owedBy === 'client' ? 'client_owes' : 'we_owe'],
+      source: d.clause,
+    })),
+  ];
+  return rows
+    .sort(byDate((r) => r.on))
+    .slice(0, 10)
+    .map(({ on: _on, ...row }) => row);
+}
+
+function sponsorNeedRows(s: ReportSources, f: Figures): ContentRow[] {
+  return s.decisions
+    .filter((d) => d.addressedToSponsor && d.status === 'open')
+    .sort(byDate((d) => d.decideBy ?? '9999-12-31'))
+    .map((d): ContentRow => ({
+      id: d.id,
+      name: d.question,
+      figures: d.decideBy ? { decideBy: f.add(`needs_from_sponsor.${keyPart(d.id)}`, `${d.question}: needed by`, 'date', { measure: 'decision', decisionId: d.id }, d.decideBy) } : ({} as Record<string, string>),
+      tags: [d.asks ?? 'decide', ...(d.decideBy && d.decideBy < s.today ? ['overdue'] : [])],
+      source: null,
+    }));
+}
+
+/** What changed since the period began: milestones done, decisions made and documents sent. */
+function changedRows(s: ReportSources, req: ComposeRequest, f: Figures): ContentRow[] {
+  const since = { from: req.period.from, to: s.today };
+  const milestones = milestonesOf(s)
+    .filter((m) => m.task.status === 'done' && inPeriod(m.task.finish, since))
+    .map((m) => ({ id: m.task.id, name: m.task.name, on: m.task.finish, tags: ['milestone_done'], source: { measure: 'task', taskId: m.task.id } as FigureSource }));
+  const decided = s.decisions
+    .filter((d) => d.status === 'decided' && inPeriod(d.decidedOn, since) && d.kind !== 'request')
+    .map((d) => ({ id: d.id, name: d.question, on: d.decidedOn!, tags: ['decided'], source: { measure: 'decision', decisionId: d.id } as FigureSource }));
+  const sent = s.payments
+    .filter((p) => p.status === 'sent' && inPeriod(p.sentOn, since))
+    .map((p) => ({ id: p.id, name: p.title, on: p.sentOn!, tags: ['document_sent'], source: { measure: 'payment_request', outgoingId: p.id } as FigureSource }));
+  return [...milestones, ...decided, ...sent]
+    .sort(byDate((r) => r.on))
+    .slice(0, 10)
+    .map((r) => ({ id: r.id, name: r.name, figures: { on: f.add(`changed_since.${keyPart(r.id)}`, `${r.name}: date`, 'date', r.source, r.on) }, tags: r.tags, source: null }));
+}
+
+function milestoneRow(s: ReportSources, req: ComposeRequest, f: Figures): ContentRow[] {
+  const t = s.plan.tasks.find((x) => x.id === req.milestoneTaskId);
+  if (!t) return [];
+  const source: FigureSource = { measure: 'task', taskId: t.id };
+  const id = keyPart(t.id);
+  const figures: Record<string, string> = {};
+  if (t.baseline) figures.baseline = f.add(`milestone.${id}.baseline`, `${t.name}: baseline date`, 'date', source, t.baseline.finish);
+  if (t.deadline) figures.contract = f.add(`milestone.${id}.contract`, `${t.name}: contract date`, 'date', source, t.deadline);
+  if (t.status === 'done') figures.done = f.add(`milestone.${id}.done_on`, `${t.name}: done`, 'date', source, t.finish);
+  const accepted = s.acceptances.find((a) => a.taskId === t.id);
+  return [{ id: t.id, name: t.name, figures, tags: [t.status === 'done' ? 'done' : 'open', ...(accepted && accepted.status !== 'delivered' ? [accepted.status] : [])], source: t.deadlineSource }];
+}
+
+/** The open work that follows the milestone: tasks that wait on it and are not done. */
+function followUpRows(s: ReportSources, req: ComposeRequest, f: Figures): ContentRow[] {
+  const after = new Set(s.plan.links.filter((l) => l.predecessorId === req.milestoneTaskId).map((l) => l.successorId));
+  return s.plan.tasks
+    .filter((t) => after.has(t.id) && t.status !== 'done')
+    .map((t) => ({ id: t.id, name: t.name, figures: { finish: f.add(`follow_ups.${keyPart(t.id)}`, `${t.name}: planned finish`, 'date', { measure: 'task', taskId: t.id }, t.finish) }, tags: [], source: null }));
+}
+
+function stillOpenBlock(s: ReportSources, f: Figures): ContentBlock {
+  const open = (kind: 'risk' | 'issue') => s.entries.filter((e) => e.kind === kind && e.status === 'open');
+  const commitments = workTasks(s).filter((t) => t.status !== 'done' && t.assignees.length > 0);
+  return {
+    key: 'still_open',
+    figures: {
+      risks: f.add('still_open.risks', 'Open risks', 'count', { measure: 'register_count', kind: 'risk', entryIds: open('risk').map((e) => e.id) }, open('risk').length),
+      issues: f.add('still_open.issues', 'Open issues', 'count', { measure: 'register_count', kind: 'issue', entryIds: open('issue').map((e) => e.id) }, open('issue').length),
+      commitments: f.add('still_open.commitments', 'Open commitments', 'count', { measure: 'tasks', taskIds: commitments.map((t) => t.id) }, commitments.length),
+    },
+  };
+}
+
+function entryList(s: ReportSources, kind: 'lesson' | 'benefit'): ContentRow[] {
+  return s.entries.filter((e) => e.kind === kind).map((e) => ({ id: e.id, name: e.title, figures: {}, tags: [e.status], source: e.number !== null ? String(e.number) : null }));
+}
+
+/** Composes a report's blocks and figures from the project's data. */
+export function composeReport(s: ReportSources, req: ComposeRequest): Composition {
+  const f = new Figures();
+  const offered = new Set(blocksOffered(req.kind, req.audience, req.milestoneTaskId !== null).map((b) => b.key));
+  const party = req.partyId ? (s.parties.find((p) => p.id === req.partyId)?.name ?? null) : null;
+  const blocks: ContentBlock[] = [];
+  for (const key of req.blocks) {
+    if (!offered.has(key)) continue;
+    switch (key) {
+      case 'heading':
+        blocks.push({ key, project: s.project.name, code: s.project.code, organisation: s.project.organisation, party, preparedBy: s.preparedBy });
+        break;
+      case 'summary':
+        blocks.push({ key });
+        break;
+      case 'status': {
+        const b = statusBlock(s, f);
+        if (b) blocks.push(b);
+        break;
+      }
+      case 'milestones':
+        blocks.push({ key, rows: milestoneRows(s, req, f) });
+        break;
+      case 'milestones_expected':
+        blocks.push({ key, rows: expectedRows(s, req, f) });
+        break;
+      case 'milestone':
+        blocks.push({ key, rows: milestoneRow(s, req, f) });
+        break;
+      case 'work':
+        blocks.push(workBlock(s, req, f));
+        break;
+      case 'budget':
+        blocks.push(budgetBlock(s, f));
+        break;
+      case 'risks':
+        blocks.push({ key, rows: entryRows(s, req, 'risk', f) });
+        break;
+      case 'issues':
+        blocks.push({ key, rows: entryRows(s, req, 'issue', f) });
+        break;
+      case 'decisions':
+        blocks.push({ key, rows: decisionRows(s, req, f) });
+        break;
+      case 'changes':
+        blocks.push({ key, rows: changeRows(s, req, f) });
+        break;
+      case 'we_owe':
+        blocks.push({ key, rows: oweRows(s, req, 'we', f) });
+        break;
+      case 'you_owe':
+        blocks.push({ key, rows: oweRows(s, req, 'they', f) });
+        break;
+      case 'deliveries':
+        blocks.push({ key, rows: deliveryRows(s, req, f) });
+        break;
+      case 'payments':
+        blocks.push({ key, rows: paymentRows(s, req, false, f) });
+        break;
+      case 'final_payments':
+        blocks.push({ key, rows: paymentRows(s, req, true, f) });
+        break;
+      case 'coming_up':
+        blocks.push({ key, rows: comingUpRows(s, req, f) });
+        break;
+      case 'needs_from_sponsor':
+        blocks.push({ key, rows: sponsorNeedRows(s, f) });
+        break;
+      case 'changed_since':
+        blocks.push({ key, since: req.period.from, rows: changedRows(s, req, f) });
+        break;
+      case 'follow_ups':
+        blocks.push({ key, rows: followUpRows(s, req, f) });
+        break;
+      case 'handover':
+        blocks.push({ key, done: s.handover.done, note: s.handover.note });
+        break;
+      case 'still_open':
+        blocks.push(stillOpenBlock(s, f));
+        break;
+      case 'lessons':
+        blocks.push({ key, rows: entryList(s, 'lesson') });
+        break;
+      case 'benefits':
+        blocks.push({ key, rows: entryList(s, 'benefit') });
+        break;
+    }
+  }
+  const entries = [...new Set(blocks.flatMap((b) => (isListBlock(b) && (b.key === 'risks' || b.key === 'issues' || b.key === 'lessons' || b.key === 'benefits') ? b.rows.map((r) => r.id) : [])))];
+  return { blocks, figures: f.specs, entries };
+}

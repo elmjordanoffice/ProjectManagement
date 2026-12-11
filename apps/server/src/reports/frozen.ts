@@ -1,0 +1,157 @@
+/**
+ * What a report says, written into its stored content in each of its languages (`FrozenReportContent`
+ * in packages/domain/src/reportDelivery.ts; docs/architecture.md section 3.9): its title, each
+ * block's heading and parts (paragraphs, figures by key, lists and charts' data, each list naming the
+ * template field it fills), and each figure's label, value as shown, the value computed when it was
+ * edited by hand, who edited it and its source. The words are written afresh with every change to a
+ * draft and once more when the project manager approves it, so the approval fingerprint covers them,
+ * and the report's files and live link page are made from its content alone.
+ */
+import { messages, type Locale } from '@almodeer/i18n';
+import type { ReportContentPart, ReportWords } from '@almodeer/domain';
+import { isListBlock, languagesOf, type ContentBlock, type FigureWords, type ReportContent, type StoredContent } from './content';
+import { layoutReport, reportTitle, type LaidBlock, type LaidFigure, type LaidReport } from './layout';
+
+/** The template field each list block fills (section 12.6), where it fills one. */
+const LIST_FIELDS: Partial<Record<ContentBlock['key'], string>> = {
+  milestones_expected: 'milestones.expected',
+  risks: 'risks.top',
+  issues: 'issues.open',
+  decisions: 'decisions',
+  changes: 'changes',
+  we_owe: 'we_owe',
+  you_owe: 'you_owe',
+  deliveries: 'deliveries',
+  payments: 'payments',
+  final_payments: 'final_payments',
+  coming_up: 'coming_up',
+  needs_from_sponsor: 'needs_from_sponsor',
+  changed_since: 'changed_since',
+  follow_ups: 'follow_ups',
+  handover: 'handover',
+  still_open: 'still_open',
+  lessons: 'lessons',
+  benefits: 'benefits',
+};
+
+/** The blocks whose figures stand on their own, beside their sentences; every other block's figures are in its lines. */
+const FIGURE_BLOCKS = new Set<ContentBlock['key']>(['status', 'budget']);
+
+/** Words in each of the report's languages, from what each language's layout says; null when no language says anything. */
+function wordsOf(layouts: readonly LaidReport[], pick: (laid: LaidReport, i: number) => string | null | undefined): ReportWords | null {
+  const out: ReportWords = {};
+  layouts.forEach((laid, i) => {
+    const text = pick(laid, i);
+    if (text !== null && text !== undefined) out[laid.language] = text;
+  });
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+/** The name of the milestone a milestone report is about, as the project holds it. */
+function milestoneName(content: ReportContent): string | null {
+  if (!content.milestoneTaskId) return null;
+  for (const block of content.blocks) if (isListBlock(block)) for (const row of block.rows) if (row.id === content.milestoneTaskId) return row.name;
+  return null;
+}
+
+/** The parts of the summary block: Deputy's or the managers' summary, then the points, in each language that has them. */
+function summaryParts(content: ReportContent, layouts: readonly LaidReport[]): ReportContentPart[] {
+  const parts: ReportContentPart[] = [];
+  const summary = wordsOf(layouts, (laid) => content.words[laid.language]?.summary?.text);
+  if (summary) parts.push({ type: 'paragraph', text: summary, field: 'summary' });
+  // Each language is drafted on its own and keeps the points its check kept, so the lists can differ in length.
+  const count = Math.max(0, ...layouts.map((laid) => content.words[laid.language]?.points.length ?? 0));
+  const items = Array.from({ length: count }, (_, i) => wordsOf(layouts, (laid) => content.words[laid.language]?.points[i]?.text)).filter((w): w is ReportWords => w !== null);
+  if (items.length > 0) parts.push({ type: 'list', items, field: 'points' });
+  return parts;
+}
+
+/** The list parts of a block's lines, split where a block fills two template fields. */
+function lineParts(block: ContentBlock, laid: readonly LaidBlock[], layouts: readonly LaidReport[]): ReportContentPart[] {
+  const at = (from: number, to: number) =>
+    Array.from({ length: to - from }, (_, j) => wordsOf(layouts, (_l, i) => laid[i]!.lines[from + j]?.text)).filter((w): w is ReportWords => w !== null);
+  const lines = laid[0]!.lines.length;
+  if (block.key === 'milestones') {
+    // Done milestones fill one field and those still to come another; the lines follow the rows.
+    const done = block.rows.filter((r) => r.figures.done).length;
+    const parts: ReportContentPart[] = [];
+    if (done > 0) parts.push({ type: 'list', items: at(0, done), field: 'milestones.done' });
+    if (lines > done) parts.push({ type: 'list', items: at(done, lines), field: 'milestones.next' });
+    return parts;
+  }
+  if (block.key === 'work') {
+    const lead: ReportContentPart = { type: 'paragraph', text: at(0, 1)[0]! };
+    const done = 1 + block.done.length;
+    const parts: ReportContentPart[] = [lead];
+    if (block.done.length > 0) parts.push({ type: 'list', items: at(1, done), field: 'work.done' });
+    if (block.next.length > 0) parts.push({ type: 'list', items: at(done, lines), field: 'work.next' });
+    return parts;
+  }
+  if (block.key === 'changed_since' && block.since && lines > 0) {
+    return [{ type: 'paragraph', text: at(0, 1)[0]! }, { type: 'list', items: at(1, lines), field: 'changed_since' }];
+  }
+  if (lines === 0) return [];
+  const field = LIST_FIELDS[block.key];
+  if (field || isListBlock(block)) return [{ type: 'list', items: at(0, lines), ...(field ? { field } : {}) }];
+  return at(0, lines).map((text) => ({ type: 'paragraph' as const, text }));
+}
+
+/** Where a figure came from, in words: an end note in our own side's files. */
+function sourceWords(layouts: readonly LaidReport[], figure: (i: number) => LaidFigure): ReportWords | null {
+  return wordsOf(layouts, (laid, i) => messages(laid.language).reports.sources[figure(i).source.measure]);
+}
+
+/** A report's title in a language: the document's own in its language, and composed in the other for a report in both. */
+export function titleIn(content: ReportContent, title: string, locale: Locale): string {
+  const own: Locale = content.language === 'ar' ? 'ar' : 'en';
+  return locale === own ? title : reportTitle(locale, content.reportKind, content.date, milestoneName(content));
+}
+
+/** The stored content of a report: what code composed, with its words in each of its languages. */
+export function freezeContent(content: ReportContent, ctx: { title: string; today: string }): StoredContent {
+  const languages = languagesOf(content.language);
+  const layouts = languages.map((locale) => layoutReport(content, { locale, title: titleIn(content, ctx.title, locale), today: ctx.today }));
+
+  const blocks = content.blocks.map((block, b) => {
+    const laid = layouts.map((l) => l.blocks[b]!);
+    if (block.key === 'heading') return { ...block, parts: [] };
+    if (block.key === 'summary') {
+      const parts = summaryParts(content, layouts);
+      return parts.length > 0 ? { ...block, heading: wordsOf(layouts, (_l, i) => laid[i]!.heading)!, parts } : { ...block, parts };
+    }
+    const parts: ReportContentPart[] = [];
+    // A steering committee pack's slide opens with its line of words.
+    const slide = content.reportKind === 'steering_pack' ? wordsOf(layouts, (l) => content.words[l.language]?.slides.find((s) => s.slide === block.key)?.text) : null;
+    if (slide) parts.push({ type: 'paragraph', text: slide });
+    if (FIGURE_BLOCKS.has(block.key) && laid[0]!.figures.length > 0) parts.push({ type: 'figures', keys: laid[0]!.figures.map((f) => f.key) });
+    parts.push(...lineParts(block, laid, layouts));
+    const empty = wordsOf(layouts, (_l, i) => laid[i]!.empty);
+    if (empty) parts.push({ type: 'paragraph', text: empty });
+    if (laid.every((l) => l.chart)) parts.push({ type: 'chart', chart: Object.fromEntries(layouts.map((l, i) => [l.language, laid[i]!.chart!])) });
+    return { ...block, heading: wordsOf(layouts, (_l, i) => laid[i]!.heading)!, parts };
+  });
+
+  // Each figure's words, from the first block that shows it.
+  const laidFigures = new Map<string, LaidFigure>();
+  layouts.forEach((laid, i) => {
+    for (const block of laid.blocks) for (const f of block.figures) if (!laidFigures.has(`${i}:${f.key}`)) laidFigures.set(`${i}:${f.key}`, f);
+  });
+  const figures = Object.fromEntries(
+    Object.entries(content.figures).map(([key, f]) => {
+      const laid = (i: number) => {
+        const found = laidFigures.get(`${i}:${key}`);
+        if (!found) throw new Error(`A report figure is in no block: ${key}`);
+        return found;
+      };
+      const words: FigureWords = {
+        label: wordsOf(layouts, (_l, i) => laid(i).label)!,
+        shown: wordsOf(layouts, (_l, i) => laid(i).value)!,
+        computed: f.edited ? wordsOf(layouts, (_l, i) => laid(i).computedText) : null,
+        source: sourceWords(layouts, laid),
+      };
+      return [key, { ...f, ...words }];
+    }),
+  );
+
+  return { ...content, title: wordsOf(layouts, (l) => l.title)!, blocks, figures };
+}

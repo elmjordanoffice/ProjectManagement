@@ -90,7 +90,7 @@ export const outgoingRouter = router({
       if (input.view === 'sent') {
         return (await readShared(tx, input.projectId)).map((r) => ({
           id: r.id,
-          kind: r.kind,
+          kind: r.kind as 'payment_request' | 'change_request' | 'report',
           // A change request opens its request's page for the managers; everyone else opens the document.
           changeRequestId: null as string | null,
           sequence: r.sequence,
@@ -115,10 +115,18 @@ export const outgoingRouter = router({
       ).rows;
       const rows = await Promise.all(ids.map((r) => mustRead(tx, r.id)));
       const changes = await readChangeDocs(tx, { projectId: input.projectId });
+      // Reports are outgoing documents too (step 3c): listed here, and kept in Report → Reports.
+      const reports = (
+        await tx.execute<{ id: string; sequence: number; title: string; status: OutgoingStatus; sent_on: string | null; matches: boolean; version: number }>(
+          sql`select o.id, o.sequence, o.title, o.status, o.sent_on::text, o.version,
+                     coalesce((select ap.content_hash from outgoing_approval ap where ap.outgoing_id = o.id order by ap.approved_at desc, ap.id desc limit 1) = o.content_hash, false) as matches
+              from outgoing o where o.project_id = ${input.projectId} and o.kind = 'report' order by o.sequence desc`,
+        )
+      ).rows;
       return [
         ...rows.map((r) => ({
           id: r.id,
-          kind: r.kind as 'payment_request' | 'change_request',
+          kind: r.kind as 'payment_request' | 'change_request' | 'report',
           changeRequestId: null as string | null,
           sequence: r.sequence,
           title: r.title,
@@ -148,6 +156,23 @@ export const outgoingRouter = router({
           outcome: r.outcome,
           outcomeOn: r.outcome_on,
           approvalMatches: changeApprovalMatches(r),
+          version: r.version as number | null,
+        })),
+        ...reports.map((r) => ({
+          id: r.id,
+          kind: 'report' as const,
+          changeRequestId: null as string | null,
+          sequence: r.sequence,
+          title: r.title,
+          status: r.status,
+          amount: null,
+          sentOn: r.sent_on,
+          invoiceReceivedOn: null as string | null,
+          dueOn: null as string | null,
+          dueNonWorking: false,
+          outcome: null,
+          outcomeOn: null as string | null,
+          approvalMatches: r.matches,
           version: r.version as number | null,
         })),
       ];

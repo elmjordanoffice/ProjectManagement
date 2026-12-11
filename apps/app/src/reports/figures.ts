@@ -1,0 +1,156 @@
+/**
+ * What the report screens work out for themselves (docs/reports-and-sponsor.md sections 12.4, 12.5
+ * and 12.10): what a manager typed for a figure, read for its unit; the reports timeline's marks;
+ * and what the approval dialog lists as flagged. Figures themselves are computed by the server.
+ */
+import { parseDay, westernDigits } from '../lib/dates';
+
+export type FigureUnit = 'date' | 'minor' | 'count' | 'status' | 'text';
+/** Where a figure came from: the measure and the records it counted. */
+export type FigureSource = { measure: string } & Record<string, unknown>;
+export type FigureValue = string | number | null;
+
+/** A whole amount in minor units as the field shows it, with its decimal point: "40650000" with 2 digits is "406500.00". */
+export function amountInput(minor: string, digits: number): string {
+  const plain = minor.replace(/^-/, '').padStart(digits + 1, '0');
+  return digits === 0 ? plain : `${plain.slice(0, -digits)}.${plain.slice(-digits)}`;
+}
+
+/**
+ * What a manager typed for a figure, as the figure's value: a calendar day for a date, an amount in
+ * whole minor units for money (written with or without separators, in either set of digits), a whole
+ * number for a count, or text. Null when it cannot be read.
+ */
+export function readFigureInput(unit: FigureUnit, text: string, digits: number): FigureValue | null {
+  const plain = westernDigits(text).replace(/٬/g, ',').replace(/٫/g, '.').trim();
+  if (!plain) return null;
+  switch (unit) {
+    case 'date':
+      return parseDay(plain);
+    case 'minor': {
+      const m = /^(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?$/.exec(plain);
+      if (!m || (m[2] ?? '').length > digits) return null;
+      const whole = m[1]!.replace(/,/g, '');
+      const minor = `${whole}${(m[2] ?? '').padEnd(digits, '0')}`.replace(/^0+(?=\d)/, '');
+      return minor.length <= 15 ? minor : null;
+    }
+    case 'count':
+      return /^\d{1,6}$/.test(plain) ? Number(plain) : null;
+    case 'status':
+      return plain === 'on_track' || plain === 'at_risk' || plain === 'off_track' ? plain : null;
+    case 'text':
+      return plain.length <= 300 ? plain : null;
+  }
+}
+
+/** The field's starting text for a figure's value. */
+export function figureInputOf(unit: FigureUnit, value: FigureValue, digits: number): string {
+  if (value === null) return '';
+  if (unit === 'minor') return amountInput(String(value), digits);
+  return String(value);
+}
+
+/** A report or a rule's date as the reports timeline draws it (docs/design-system.md section 14.4). */
+export interface TimelineMark {
+  id: string;
+  on: string;
+  /** Sent: a filled dot; waiting for approval or scheduled: a ring. */
+  filled: boolean;
+  /** Due and unsent: red, with "Late". */
+  late: boolean;
+  kind: 'sent' | 'waiting' | 'scheduled';
+  label: string;
+}
+
+interface ListedReport {
+  id: string;
+  status: string;
+  occursOn: string | null;
+  sentOn: string | null;
+  period: { to: string };
+  late: boolean;
+  title: string;
+}
+
+interface ListedRule {
+  id: string;
+  label: string;
+  next: string | null;
+  nextReportId: string | null;
+  late: readonly string[];
+}
+
+/**
+ * The reports timeline: sent reports as dots on the day they were sent, those waiting for approval as
+ * rings on their date, the next date of each schedule not yet prepared as a ring, and each date gone
+ * by with no report sent, red. Each report or date appears once.
+ */
+export function timelineMarks(reports: readonly ListedReport[], rules: readonly ListedRule[]): TimelineMark[] {
+  const marks: TimelineMark[] = reports.map((r) =>
+    r.status === 'sent'
+      ? { id: r.id, on: r.sentOn ?? r.period.to, filled: true, late: false, kind: 'sent', label: r.title }
+      : { id: r.id, on: r.occursOn ?? r.period.to, filled: false, late: r.late, kind: 'waiting', label: r.title },
+  );
+  for (const rule of rules) {
+    if (rule.next && !rule.nextReportId) marks.push({ id: `${rule.id}:${rule.next}`, on: rule.next, filled: false, late: false, kind: 'scheduled', label: rule.label });
+    for (const on of rule.late) {
+      if (reports.some((r) => r.occursOn === on && r.status !== 'sent')) continue;
+      marks.push({ id: `${rule.id}:${on}`, on, filled: false, late: true, kind: 'scheduled', label: rule.label });
+    }
+  }
+  return marks.sort((a, b) => (a.on < b.on ? -1 : a.on > b.on ? 1 : 0));
+}
+
+/** The flagged items the approval dialog lists: each flagged block by its heading, and each flagged entry by its line. */
+export function flaggedList(
+  blocks: readonly { key: string; heading: string; lines: readonly { recordId: string | null; text: string; flagged: boolean }[] }[],
+  flagged: { blocks: readonly string[]; entries: readonly string[] },
+): { id: string; text: string }[] {
+  const out: { id: string; text: string }[] = [];
+  for (const b of blocks) {
+    if (flagged.blocks.includes(b.key)) out.push({ id: b.key, text: b.heading });
+    for (const line of b.lines) if (line.flagged && line.recordId && flagged.entries.includes(line.recordId) && !out.some((x) => x.id === line.recordId)) out.push({ id: line.recordId, text: line.text });
+  }
+  return out;
+}
+
+/** What opening a figure's source does: its task's sheet, the status's reasons on the report, or a page. */
+export type SourceTarget = { kind: 'task'; taskId: string } | { kind: 'reasons' } | { kind: 'href'; href: string };
+
+/**
+ * Where a figure's source opens, as the reader may see it (section 12.3): a milestone or a task its
+ * task, the status and the forecast their reasons, the budget the budget summary, a register entry
+ * its register, a decision its page, a payment request or change request its document, a contract
+ * date the contract's dates. Null for a source with nowhere to open.
+ */
+export function sourceTarget(source: FigureSource | null | undefined): SourceTarget | null {
+  if (!source) return null;
+  const s = source;
+  switch (s.measure) {
+    case 'task':
+    case 'moved_schedule':
+    case 'acceptance':
+      return { kind: 'task', taskId: String(s.taskId) };
+    case 'status':
+    case 'forecast':
+      return { kind: 'reasons' };
+    case 'budget_summary':
+      return { kind: 'href', href: '/plan/budget' };
+    case 'register_entry':
+      return { kind: 'href', href: `/plan/risks?entry=${String(s.entryId)}` };
+    case 'decision':
+      return { kind: 'href', href: `/plan/decisions/${String(s.decisionId)}` };
+    case 'change_request':
+      return { kind: 'href', href: `/plan/scope/changes/${String(s.changeRequestId)}` };
+    case 'payment_request':
+      return { kind: 'href', href: `/plan/documents/outgoing/${String(s.outgoingId)}` };
+    case 'contract_date':
+      return { kind: 'href', href: '/plan/contract?view=dates' };
+    case 'tasks':
+      return { kind: 'href', href: '/run/tasks' };
+    case 'register_count':
+      return { kind: 'href', href: '/plan/risks' };
+    default:
+      return null;
+  }
+}

@@ -44,6 +44,13 @@ const NAMED_REFUSALS = new Set([
   'askOptions',
   'askedChanged',
   'notSponsor',
+  // Approving a report (migration 0027).
+  'flaggedNotIncluded',
+  'notForAudience',
+  'audienceParty',
+  'figuresChanged',
+  'unknownBlock',
+  'unknownEntry',
 ]);
 
 /** Maps database refusals to API errors, so a row-level security refusal reads as "not allowed", not "server error". */

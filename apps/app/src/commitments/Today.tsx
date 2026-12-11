@@ -35,6 +35,7 @@ import { useRegisterCounts } from '../registers/counts';
 import { briefTitle } from './briefWords';
 import { CommitmentRow } from './CommitmentsScreen';
 import { useCommitments, type BriefListItem, type CommitmentsData, type PeoplePrompt } from './data';
+import { PreparedReports } from '../reports/PreparedReports';
 import { decisionAction, decisionRows, type DecisionRow } from './decisions';
 
 const AT_RISK_SHOWN = 5;
@@ -201,6 +202,7 @@ export function ManagerMore({ glance, prompts, since }: { glance?: ReactNode; pr
   const prepared = (
     <View style={{ gap: space[3] }}>
       <SectionTitle title={t.m.today.preparedTitle} />
+      <PreparedReports />
       <Briefs briefs={briefs.data ?? []} failed={briefs.isError && !briefs.data} onRetry={() => void briefs.refetch()} data={data} commitmentsFailed={commitmentsFailed} />
     </View>
   );
