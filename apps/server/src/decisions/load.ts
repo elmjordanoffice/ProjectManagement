@@ -138,6 +138,8 @@ export interface OptionView extends DecisionOption {
 export interface DecisionListItem {
   id: string;
   kind: DecisionKind;
+  /** Asked of the sponsor, who answers it: not the managers' to make (docs/reports-and-sponsor.md section 11.2). */
+  askedOfSponsor: boolean;
   question: string;
   raisedOn: string;
   decideBy: string | null;
@@ -166,10 +168,11 @@ export const optionView = (o: DecisionOption): OptionView => ({ ...o, coded: o.o
 export function listItem(row: DecisionRow, people: Map<string, PersonRef>, tasks: Map<string, string>, today: string): DecisionListItem {
   const options = optionsOf(row);
   const chosen = options.find((o) => o.id === row.chosen_option);
-  const decision = { status: row.status, decideBy: row.decide_by, lookBackOn: row.look_back_on, outcome: row.outcome };
+  const decision = { status: row.status, decideBy: row.decide_by, lookBackOn: row.look_back_on, outcome: row.outcome, askedOfSponsor: row.asked_at !== null };
   return {
     id: row.id,
     kind: row.kind,
+    askedOfSponsor: decision.askedOfSponsor,
     question: row.question,
     raisedOn: row.raised_on,
     decideBy: row.decide_by,

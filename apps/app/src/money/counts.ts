@@ -18,8 +18,9 @@ export function useMoneyCounts(): { counts: MoneyCounts | undefined; loading: bo
     counts: counted
       ? {
           requestsToCheck: (changes.data?.log ?? []).filter((c) => c.status === 'assessing').length,
-          // A request's decision is counted as a request to check, and a slip as a commitment that will miss, not again as a decision to make.
-          toDecide: decisions.data!.decisions.filter((d) => d.status === 'open' && d.kind === 'general').length,
+          // A request's decision is counted as a request to check, and a slip as a commitment that will miss, not again as a decision to make;
+          // a question asked of the sponsor is theirs to answer.
+          toDecide: decisions.data!.decisions.filter((d) => d.status === 'open' && d.kind === 'general' && !d.askedOfSponsor).length,
           toLookBack: counted.lookBack,
           slips: decisions.data!.decisions.filter((d) => d.status === 'open' && d.kind === 'slip').map((d) => d.id),
         }
