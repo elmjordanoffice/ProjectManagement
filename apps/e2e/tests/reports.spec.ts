@@ -127,7 +127,7 @@ test('C1: Hana edits a figure by hand, and it shows "Edited by hand" with the va
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(sheet).toBeHidden();
   await expect(figures.getByText('Edited by hand', { exact: true })).toBeVisible();
-  await expect(figures.getByText(/^Edited by hand by Hana Aziz\. Almodeer computed 25 April 2027\.$/)).toBeVisible();
+  await expect(figures.getByText(/^By Hana Aziz\. Almodeer computed 25 April 2027\.$/)).toBeVisible();
   await expect(figures.getByText('20 May 2027')).toBeVisible();
 });
 
