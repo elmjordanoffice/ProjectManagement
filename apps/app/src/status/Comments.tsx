@@ -27,8 +27,11 @@ export interface CommentTarget {
   readers: CommentSubject;
 }
 
-/** The thread and its box; nothing at all for someone who reads no comment on the subject. */
-export function CommentThread({ target, timeZone }: { target: CommentTarget; timeZone: string }) {
+/**
+ * The thread and its box; nothing at all for someone who reads no comment on the subject. Times are
+ * shown in the project's time zone: `timeZone` where the page has it, else the thread's own.
+ */
+export function CommentThread({ target, timeZone: given }: { target: CommentTarget; timeZone?: string }) {
   const t = useTheme();
   const client = useTRPCClient();
   const toast = useToast();
@@ -49,6 +52,7 @@ export function CommentThread({ target, timeZone }: { target: CommentTarget; tim
     onError: (e) => toast.error(errorCode(e) === 'notAllowed' ? t.m.common.notAllowed : t.m.common.errorBody),
   });
   if (!thread.data || !thread.data.canWrite) return null;
+  const timeZone = given ?? thread.data.timeZone ?? 'UTC';
   const comments = thread.data.comments;
   const byId = new Map(comments.map((x) => [x.id, x]));
   return (

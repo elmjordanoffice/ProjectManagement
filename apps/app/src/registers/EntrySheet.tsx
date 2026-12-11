@@ -28,6 +28,7 @@ import { entryNeedsAttention } from './compute';
 import { EntryForm } from './EntryForm';
 import { ReasonSheet } from './Page';
 import { personWord, ratingWord, statusWord, writtenTitle, type Words } from './words';
+import { CommentThread } from '../status/Comments';
 
 type Tap = { key: string; label: string; status: string | null; reviewed: boolean };
 
@@ -372,6 +373,10 @@ export function EntrySheet({ entryId, onClose }: { entryId: string | null; onClo
               </Text>
             ) : null}
           </Section>
+          {/* Comments on a risk (docs/reports-and-sponsor.md section 11.2), for those who read it; its box says who can read them. */}
+          {e.kind === 'risk' && e.state === 'confirmed' && project ? (
+            <CommentThread target={{ projectId: project.id, subjectType: 'register_entry', subjectId: e.id, readers: { kind: 'risk' } }} />
+          ) : null}
           {e.state === 'confirmed' && manages ? (
             <>
               <Divider />
