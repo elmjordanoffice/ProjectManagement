@@ -127,7 +127,7 @@ export function StatusBlock({
         <Status tone={statusTone(view.status)} label={word} />
       </View>
       {sentence ? (
-        <Text variant="title2" level={3} testID="status-sentence">
+        <Text variant={wide ? 'title2' : 'headline'} level={3} testID="status-sentence">
           {sentence}
         </Text>
       ) : null}

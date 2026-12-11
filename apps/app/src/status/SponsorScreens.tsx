@@ -61,7 +61,7 @@ export function SponsorScreen() {
     const s = t.m.sponsor.home.projects;
     return (
       <View>
-        <PageHeader title={t.m.nav.spaces.today} fact={s.title} />
+        <PageHeader title={t.m.nav.spaces.today} />
         {list.length === 0 ? (
           <Card>
             <Text variant="body">{s.none}</Text>
@@ -82,10 +82,9 @@ export function SponsorScreen() {
       </View>
     );
   }
-  const name = list.find((p) => p.id === chosen)?.name ?? project?.name ?? '';
   return (
     <View>
-      <PageHeader title={t.m.nav.spaces.today} fact={name} />
+      <PageHeader title={t.m.nav.spaces.today} />
       <SponsorHomeView projectId={chosen} preview={false} />
     </View>
   );

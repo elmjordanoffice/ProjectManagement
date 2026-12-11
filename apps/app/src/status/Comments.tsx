@@ -3,16 +3,18 @@
  * risk, a decision or a report wherever another page puts one. Comments are internal: the server
  * gives the thread only to members of our organisation who read its subject, and an empty thread
  * with no box to anyone else. The box says exactly who can read what is written in it. Replies stay
- * in the same thread. Nothing is sent by email or notification.
+ * in the same thread. Nothing is sent by email or notification. The thread opens from one button,
+ * named by how many comments it holds, so it never pushes what follows it below the fold.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { commentMeta, commentReaders, interpolate, type CommentSubject } from '@almodeer/i18n';
+import { commentMeta, commentReaders, interpolate, pluralise, type CommentSubject } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { errorCode, useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Text, TextField, useToast } from '../ui';
+import { CaretDownIcon, CaretUpIcon } from '../ui/icons';
 import { useComments, useRefreshStatus } from './data';
 
 const MAX = 2000;
@@ -36,6 +38,7 @@ export function CommentThread({ target, timeZone }: { target: CommentTarget; tim
   const thread = useComments(subject);
   const [body, setBody] = useState('');
   const [replyTo, setReplyTo] = useState<{ id: string; name: string } | null>(null);
+  const [open, setOpen] = useState(false);
   const add = useMutation({
     mutationFn: () => client.comments.add.mutate({ ...subject, replyTo: replyTo?.id ?? null, body: body.trim() }),
     onSuccess: async () => {
@@ -50,10 +53,18 @@ export function CommentThread({ target, timeZone }: { target: CommentTarget; tim
   const byId = new Map(comments.map((x) => [x.id, x]));
   return (
     <View style={{ gap: space[3] }} testID="comment-thread">
-      <Text variant="headline" level={3}>
-        {c.heading}
-      </Text>
-      {comments.length === 0 ? (
+      <View style={{ alignItems: 'flex-start' }}>
+        <Button
+          label={comments.length === 0 ? c.heading : pluralise(t.locale, c.count, comments.length)}
+          variant="quiet"
+          size="small"
+          icon={open ? CaretUpIcon : CaretDownIcon}
+          iconEnd
+          aria-expanded={open}
+          onPress={() => setOpen(!open)}
+        />
+      </View>
+      {!open ? null : comments.length === 0 ? (
         <Text variant="footnote" tone="muted">
           {c.none}
         </Text>
@@ -88,28 +99,30 @@ export function CommentThread({ target, timeZone }: { target: CommentTarget; tim
           })}
         </View>
       )}
-      <View style={{ gap: space[2] }}>
-        {replyTo ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
-            <Text variant="footnote" tone="muted">
-              {interpolate(c.replyingTo, { name: replyTo.name })}
-            </Text>
-            <Button label={c.cancelReply} variant="quiet" size="small" onPress={() => setReplyTo(null)} />
+      {open ? (
+        <View style={{ gap: space[2] }}>
+          {replyTo ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
+              <Text variant="footnote" tone="muted">
+                {interpolate(c.replyingTo, { name: replyTo.name })}
+              </Text>
+              <Button label={c.cancelReply} variant="quiet" size="small" onPress={() => setReplyTo(null)} />
+            </View>
+          ) : null}
+          <TextField
+            label={replyTo ? interpolate(c.replyLabel, { name: replyTo.name }) : c.label}
+            help={commentReaders(t.locale, target.readers)}
+            value={body}
+            onChangeText={setBody}
+            multiline
+            maxLength={MAX}
+            testID="comment-box"
+          />
+          <View style={{ alignItems: 'flex-start' }}>
+            <Button label={replyTo ? c.reply : c.add} variant="secondary" disabled={body.trim().length === 0 || add.isPending} onPress={() => add.mutate()} />
           </View>
-        ) : null}
-        <TextField
-          label={replyTo ? interpolate(c.replyLabel, { name: replyTo.name }) : c.label}
-          help={commentReaders(t.locale, target.readers)}
-          value={body}
-          onChangeText={setBody}
-          multiline
-          maxLength={MAX}
-          testID="comment-box"
-        />
-        <View style={{ alignItems: 'flex-start' }}>
-          <Button label={replyTo ? c.reply : c.add} variant="secondary" disabled={body.trim().length === 0 || add.isPending} onPress={() => add.mutate()} />
         </View>
-      </View>
+      ) : null}
     </View>
   );
 }

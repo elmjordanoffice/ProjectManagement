@@ -125,6 +125,7 @@ export const sponsorAr: typeof sponsorEn = {
   },
   comments: {
     heading: 'التعليقات',
+    count: plural({ zero: 'لا تعليقات', one: 'تعليق واحد', two: 'تعليقان', few: '{count} تعليقات', many: '{count} تعليقًا', other: '{count} تعليق' }),
     none: 'لا تعليق بعد.',
     label: 'تعليقك',
     add: 'إضافة تعليق',

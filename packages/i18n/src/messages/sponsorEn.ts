@@ -107,6 +107,8 @@ export const sponsorEn = {
   /** Comments on a subject (section 11.2). */
   comments: {
     heading: 'Comments',
+    /** The button that opens a thread holding comments. */
+    count: plural({ one: '1 comment', other: '{count} comments' }),
     none: 'No comment yet.',
     label: 'Your comment',
     add: 'Comment',
