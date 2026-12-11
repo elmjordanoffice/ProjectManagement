@@ -124,6 +124,12 @@ export const BUDGET_FIGURES: Figure[] = [
   { key: 'budget.spent', label: 'Spent', unit: 'minor', measure: 'budget_summary', computed: '40650000' },
 ];
 export const MILESTONE_FIGURES: Figure[] = [{ key: 'milestones.late', label: 'Milestones late', unit: 'count', measure: 'milestones_missed', computed: 1 }];
+/** The status block's own figures: the status, its day and the likely finish, which only the rule sets. */
+export const STATUS_FIGURES: Figure[] = [
+  { key: 'status.word', label: 'Status', unit: 'status', measure: 'status', computed: 'at_risk' },
+  { key: 'status.since', label: 'Status since', unit: 'date', measure: 'status', computed: '2027-03-08' },
+  { key: 'forecast.likely', label: 'Likely finish', unit: 'date', measure: 'forecast', computed: '2027-12-08' },
+];
 
 /** Approves and marks sent, as Layla, with the roles ticked and who it went to. */
 async function approveAndSend(c: pg.Client, id: string, roles: string[], recipients: { name: string; party: string }[]): Promise<void> {

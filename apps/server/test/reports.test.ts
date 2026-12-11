@@ -140,6 +140,26 @@ describe('hand edits (section 12.4)', { timeout: 60_000 }, () => {
     expect((await get(id, 'en', 'hana')).laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === key)?.edited).toBeNull();
   });
 
+  it('takes no hand edit of the status, its day or the finish forecast, so a client’s copy states the status the rule gives', async () => {
+    const { id } = await create({ kind: 'steering_pack', audience: 'client' }, 'hana');
+    let page = await get(id, 'en', 'hana');
+    await l.api('hana').reports.setBlocks.mutate({ id, version: page.version, add: ['status'], remove: [] });
+    page = await get(id, 'en', 'hana');
+    const status = page.laid[0]!.blocks.find((b) => b.key === 'status')!;
+    expect(status.figures.map((f) => f.key).sort()).toEqual(['forecast.contract_date', 'forecast.earliest', 'forecast.likely', 'status.since', 'status.word']);
+    expect(status.figures.every((f) => !f.editable)).toBe(true);
+    for (const f of status.figures) {
+      const value = f.unit === 'status' ? 'on_track' : '2027-03-01';
+      await expect(l.api('hana').reports.editFigure.mutate({ id, version: page.version, key: f.key, value }), f.key).rejects.toSatisfy((e) => message(e) === 'notEditable');
+    }
+    // Any other figure still takes a hand edit.
+    expect(page.laid[0]!.blocks.find((b) => b.key === 'milestones')!.figures.every((f) => f.editable)).toBe(true);
+    const approved = await l.api('layla').reports.approve.mutate({ id, version: page.version, includeOnPurpose: true });
+    expect(approved.version).toBeGreaterThan(page.version);
+    const stored = FrozenReportContent.parse((await l.owner.query('select content from outgoing where id = $1', [id])).rows[0].content);
+    expect(stored.figures['status.word']).toMatchObject({ value: 'at_risk', edited: false, shown: { en: 'At risk' } });
+  });
+
   it('approves a report with a figure edited by hand, and the approval covers the edit, the words in both languages and the logo', async () => {
     const logo = { key: 'org/logo-test.png', sha256: 'a'.repeat(64), type: 'image/png' };
     await l.owner.query('update organisation set logo_key = $1, logo_sha256 = $2, logo_type = $3 where id = $4', [logo.key, logo.sha256, logo.type, DEMO.org]);

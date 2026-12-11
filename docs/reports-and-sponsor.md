@@ -791,6 +791,7 @@ What each audience gets by default. "Yes": in by default. "Flagged": left out by
 ### 12.4 Hand edits
 
 - **A figure** the managers change keeps both values. It shows "Edited by hand" «عُدِّل يدويًا», with the computed value and who edited it, in the app and in the history copy.
+- **The status is never edited by hand.** The status block's figures, the status, its "since" day, the likely finish, the finish if the rest goes to plan and the contract date, are the rule's (section 9), so no route takes a hand edit of them and the database refuses one (`report_figure_computed_only`). The report's page offers no edit beside them. "Compose again" is the only way they change, so no report, file or live link states a status the rule did not give.
 - **Words** Deputy drafted carry "Drafted by Deputy" «صاغه النائب» until a manager edits them; then they carry "Edited by {name}" «عدّله {name}». A paragraph a manager adds carries "Added by {name}" «أضافه {name}». A block a manager removes stays in the history copy, marked "Removed by {name}" «حذفه {name}».
 - **Exports to our own side** (team, sponsor) carry a short note beside each edited figure, and the sources as end notes. Exports to a client carry neither, because the client cannot open our sources. The history copy keeps both.
 

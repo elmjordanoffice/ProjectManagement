@@ -14,7 +14,7 @@ import { roleUrl } from '../scripts/env';
 import { planId } from '../seed/plan';
 import { Conn, DEMO, OTHER, TEST_DB, U, prepareTestDatabase, type Query } from './harness';
 import { FIXTURE, OBSERVER, TITLES, addObserver, insertRegisterFixture } from './registers-fixture';
-import { BUDGET_FIGURES, MILESTONE_FIGURES, NOTE, REPORTS, REPORT_TABLES, SNAPSHOT, TODAY, WRITTEN, draftReport, insertReportFixture } from './reports-fixture';
+import { BUDGET_FIGURES, MILESTONE_FIGURES, NOTE, REPORTS, REPORT_TABLES, SNAPSHOT, STATUS_FIGURES, TODAY, WRITTEN, draftReport, insertReportFixture } from './reports-fixture';
 
 let app: Conn;
 let owner: pg.Client;
@@ -578,6 +578,18 @@ describe('approving a report', () => {
       await approve(q);
       const approvals = await q('select content_hash from outgoing_approval where outgoing_id = $1 order by approved_at', [id]);
       expect(approvals.map((a) => a.content_hash)).toEqual([first, expect.not.stringMatching(first as string)]);
+    });
+  });
+
+  it('the status, its day and the finish forecast are never edited by hand, whoever writes the figure; any other figure may be', async () => {
+    await app.as(U.hana.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      await draftReport(q, { id, kind: 'monthly', audience: 'sponsor', title: 'Monthly', blocks: ['heading', 'status', 'milestones'], figures: [...STATUS_FIGURES, ...MILESTONE_FIGURES], by: U.hana.id });
+      for (const [key, value] of [['status.word', '"on_track"'], ['status.since', '"2027-03-01"'], ['forecast.likely', '"2027-08-31"']]) {
+        await expect(q('update report_figure set edited = $3::jsonb where report_id = $1 and key = $2', [id, key, value]), key).rejects.toThrow(/report_figure_computed_only/);
+      }
+      await q("update report_figure set edited = '2' where report_id = $1 and key = 'milestones.late'", [id]);
+      expect(await q('select key from report_figure where report_id = $1 and edited is not null', [id])).toEqual([{ key: 'milestones.late' }]);
     });
   });
 

@@ -2,14 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { amountInput, figureInputOf, flaggedList, readFigureInput, sourceTarget, timelineMarks } from './figures';
 
 describe('a figure a manager changes by hand (section 12.4)', () => {
-  it('reads a date, an amount, a count and a status for their units', () => {
+  it('reads a date, an amount and a count for their units', () => {
     expect(readFigureInput('date', '20 May 2027', 2)).toBe('2027-05-20');
     expect(readFigureInput('date', '٢٠٢٧-٠٥-٢٠', 2)).toBe('2027-05-20');
     expect(readFigureInput('minor', '406,500.00', 2)).toBe('40650000');
     expect(readFigureInput('minor', '406500', 2)).toBe('40650000');
     expect(readFigureInput('minor', '٤٠٦٬٥٠٠٫٥', 2)).toBe('40650050');
     expect(readFigureInput('count', '12', 2)).toBe(12);
-    expect(readFigureInput('status', 'at_risk', 2)).toBe('at_risk');
   });
 
   it('refuses what is not a value of its unit', () => {
@@ -18,6 +17,8 @@ describe('a figure a manager changes by hand (section 12.4)', () => {
     expect(readFigureInput('minor', '4,06,500', 2)).toBeNull();
     expect(readFigureInput('count', '1.5', 2)).toBeNull();
     expect(readFigureInput('status', 'fine', 2)).toBeNull();
+    // The status is the rule's, never typed by hand.
+    expect(readFigureInput('status', 'at_risk', 2)).toBeNull();
     expect(readFigureInput('text', '   ', 2)).toBeNull();
   });
 

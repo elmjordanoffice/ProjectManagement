@@ -12,7 +12,7 @@ import type { ReportAudience, ReportKind } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { composeReport, defaultBlocks, periodFor, type ComposeRequest } from './compose';
 import { todayOf } from '../living/load';
-import { parseContent, type ContentBlockKey, type FigureSource, type FigureSpec, type FigureUnit, type FigureValue, type ReportContent } from './content';
+import { computedOnly, parseContent, type ContentBlockKey, type FigureSource, type FigureSpec, type FigureUnit, type FigureValue, type ReportContent } from './content';
 import { freezeContent } from './frozen';
 import { reportTitle, type FigureRow } from './layout';
 import { loadSources, type ReportSources } from './sources';
@@ -262,17 +262,21 @@ export async function recompose(
   );
 }
 
-/** A manager changes one figure by hand, or takes the computed value back (null). */
+/**
+ * A manager changes one figure by hand, or takes the computed value back (null). The status, its
+ * "since" day and the forecast's dates are never edited by hand (`computedOnly`).
+ */
 export async function editFigure(tx: Tx, pinnedToday: string | undefined, report: ReportRow, version: number, key: string, value: FigureValue | null): Promise<number> {
   const figure = (await readFigures(tx, report.id)).find((f) => f.key === key);
   if (!figure) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+  if (value !== null && computedOnly(figure.source)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'notEditable' });
   if (value !== null && !fitsUnit(figure.unit, value)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'badValue' });
   const edited = value === null || JSON.stringify(value) === JSON.stringify(figure.computed) ? null : value;
   await tx.execute(sql`update report_figure set edited = ${edited === null ? null : JSON.stringify(edited)}::jsonb, updated_at = now() where id = ${figure.id}`);
   return writeContent(tx, report.id, version, report.content, await readFigures(tx, report.id), pinnedToday);
 }
 
-/** Whether a value can stand for a figure of its unit: a calendar date, an amount in whole minor units, a count, a status word, or text. */
+/** Whether a value can stand for a figure of its unit when typed by hand: a calendar date, an amount in whole minor units, a count, or text. A status never is. */
 export function fitsUnit(unit: FigureUnit, value: FigureValue): boolean {
   switch (unit) {
     case 'date':
@@ -282,7 +286,7 @@ export function fitsUnit(unit: FigureUnit, value: FigureValue): boolean {
     case 'count':
       return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < 1_000_000;
     case 'status':
-      return value === 'on_track' || value === 'at_risk' || value === 'off_track';
+      return false;
     case 'text':
       return typeof value === 'string' && value.trim().length > 0 && value.length <= 300;
   }

@@ -185,7 +185,7 @@ function BlockCard({
             </Text>
             <View role="list" aria-label={interpolate(w.figuresLabel, { block: block.heading })}>
               {block.figures.map((f) => (
-                <FigureRow key={f.key} f={f} language={language} open={open} onEdit={onEditFigure ? () => onEditFigure(f) : null} />
+                <FigureRow key={f.key} f={f} language={language} open={open} onEdit={onEditFigure && f.editable ? () => onEditFigure(f) : null} />
               ))}
             </View>
           </View>

@@ -6,11 +6,11 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { interpolate, projectStatusWord } from '@almodeer/i18n';
+import { interpolate } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, DateField, IconButton, RadioGroup, Sheet, Text, TextField, domProps, useToast } from '../ui';
+import { Button, DateField, IconButton, Sheet, Text, TextField, domProps, useToast } from '../ui';
 import { PlusIcon, TrashIcon } from '../ui/icons';
 import { reportsErrorText, useRefreshReports, type LaidFigure, type ReportWords } from './data';
 import { figureInputOf, readFigureInput, type FigureUnit } from './figures';
@@ -52,13 +52,6 @@ export function FigureSheet({ id, version, digits, figure, onClose }: { id: stri
       </Text>
       {unit === 'date' ? (
         <DateField label={w.newValue} value={text} onChangeText={setText} />
-      ) : unit === 'status' ? (
-        <RadioGroup
-          label={w.newValue}
-          value={text === 'on_track' || text === 'at_risk' || text === 'off_track' ? text : null}
-          options={(['on_track', 'at_risk', 'off_track'] as const).map((s) => ({ value: s, label: projectStatusWord(t.locale, s) }))}
-          onChange={setText}
-        />
       ) : (
         <TextField label={w.newValue} value={text} onChangeText={setText} keyboardType={unit === 'text' ? 'default' : 'decimal-pad'} error={text.trim() && value === null ? t.m.reports.errors.badValue : undefined} />
       )}

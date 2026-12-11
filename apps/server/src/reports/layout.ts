@@ -33,7 +33,7 @@ import {
 } from '@almodeer/i18n';
 import type { ReportChart } from '../exports/reportCharts';
 import { flagOf, blockRule } from './compose';
-import { isListBlock, type ContentBlock, type ListBlock, type ContentBlockKey, type ContentRow, type FigureSource, type FigureUnit, type FigureValue, type ReportContent, type StoredReasonWords } from './content';
+import { computedOnly, isListBlock, type ContentBlock, type ListBlock, type ContentBlockKey, type ContentRow, type FigureSource, type FigureUnit, type FigureValue, type ReportContent, type StoredReasonWords } from './content';
 
 /** A figure row as stored, with who edited it by hand. */
 export interface FigureRow {
@@ -58,6 +58,8 @@ export interface LaidFigure {
   computed: FigureValue;
   /** Changed by hand to differ from the value computed. */
   edited: { by: string | null } | null;
+  /** Whether a manager may change it by hand: never the status, its "since" day or the forecast's dates. */
+  editable: boolean;
   source: FigureSource;
 }
 
@@ -192,6 +194,7 @@ class Shown {
       computedText: figureText(this.locale, f.unit, f.computedValue, this.money),
       computed: f.computedValue,
       edited: f.edited ? { by: f.editedBy } : null,
+      editable: !computedOnly(f.from),
       source: f.from,
     };
   }

@@ -19,7 +19,7 @@ export function amountInput(minor: string, digits: number): string {
 /**
  * What a manager typed for a figure, as the figure's value: a calendar day for a date, an amount in
  * whole minor units for money (written with or without separators, in either set of digits), a whole
- * number for a count, or text. Null when it cannot be read.
+ * number for a count, or text. Null when it cannot be read, and always for the status.
  */
 export function readFigureInput(unit: FigureUnit, text: string, digits: number): FigureValue | null {
   const plain = westernDigits(text).replace(/٬/g, ',').replace(/٫/g, '.').trim();
@@ -37,7 +37,8 @@ export function readFigureInput(unit: FigureUnit, text: string, digits: number):
     case 'count':
       return /^\d{1,6}$/.test(plain) ? Number(plain) : null;
     case 'status':
-      return plain === 'on_track' || plain === 'at_risk' || plain === 'off_track' ? plain : null;
+      // The status is the rule's, the same for everyone: never typed by hand.
+      return null;
     case 'text':
       return plain.length <= 300 ? plain : null;
   }

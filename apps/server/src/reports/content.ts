@@ -68,6 +68,14 @@ export type FigureSource =
   | { measure: 'tasks'; taskIds: string[] }
   | { measure: 'register_count'; kind: string; entryIds: string[] };
 
+/**
+ * Whether a figure is the status's own: the status, its "since" day and the finish forecast's dates.
+ * There is one status for everyone (docs/reports-and-sponsor.md sections 2 and 9), so no one edits
+ * these by hand; "Compose again" is the only way they change. `report_figure_computed_only` in the
+ * database refuses a hand edit of them too.
+ */
+export const computedOnly = (source: Pick<FigureSource, 'measure'>) => source.measure === 'status' || source.measure === 'forecast';
+
 /** A figure as code composed it: the row `report_figure` keeps. */
 export interface FigureSpec {
   key: string;
