@@ -1,0 +1,230 @@
+/**
+ * The sponsor's home (docs/reports-and-sponsor.md section 11): the status with its note, the
+ * milestones done and next, budget against work done as totals, and what the project manager needs
+ * from the sponsor, each answered with a one-line reason. The top three risks come from the risk
+ * register as the sponsor already reads it, and "Since you last looked" is its own route. The home
+ * draws no health ring and holds no one's check-in or confidence: the status reaches the sponsor
+ * through `app.project_status`, the budget through `app.budget_summary`.
+ *
+ * The project manager and co-manager read the same home as the sponsor reads it, from the same
+ * functions, on Report → What the sponsor sees: the status in the sponsor's words, and the questions
+ * the sponsor has been asked. Nobody else reads it.
+ */
+import { calendarFor, contractDates, moveInputOf, type DecisionOption, type ProjectStatus } from '@almodeer/domain';
+import { moveUnfinishedWork } from '@almodeer/schedule';
+import { sql, withContext, type Tx } from '@almodeer/db';
+import { TRPCError } from '@trpc/server';
+import { z } from 'zod';
+import { orgProcedure, router } from '../trpc';
+import { mustReadDecision, optionsOf } from '../decisions/load';
+import { evidenceFor } from './decisions';
+import { todayOf } from '../living/load';
+import { refreshStatus, type StatusRun } from '../status/pipeline';
+import { composeStatus } from '../status/view';
+import { readBudgetSummary } from './status';
+
+const projectInput = z.object({ projectId: z.uuid() });
+const notAllowed = () => new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
+
+/** A milestone as block 2 reads it. */
+export interface MilestoneView {
+  id: string;
+  name: string;
+  done: boolean;
+  /** Done: the day it finished on the Schedule. */
+  doneOn: string | null;
+  /** Its date the contract sets, and where. */
+  due: string | null;
+  source: string | null;
+  /** Open: its date on the Schedule with unfinished work moved after today. */
+  expected: string | null;
+  /** Past its due date and not done (or, owed to a party, not accepted). */
+  late: boolean;
+  /** The moved Schedule lands it after its due date. */
+  expectedAfter: boolean;
+  key: boolean;
+}
+
+/**
+ * Block 2: every milestone of the Schedule, done or open, with its due date and source and its date
+ * on the Schedule with unfinished work moved after today (section 6.1).
+ */
+export function milestonesOf(run: StatusRun): MilestoneView[] {
+  const evidence = run.read.evidence;
+  const calendar = calendarFor(evidence.schedule);
+  const moved = moveUnfinishedWork(moveInputOf(evidence.schedule, run.day, calendar));
+  const dates = new Map(contractDates(evidence, run.result.forecast, moved).map((d) => [d.taskId, d]));
+  const before = new Map(moved.before.tasks.map((t) => [t.id, t]));
+  const names = new Map(evidence.schedule.tasks.map((t) => [t.id, t]));
+  const accepted = new Set(evidence.accepted);
+  return moved.after.tasks
+    .filter((t) => t.milestone && !t.summary)
+    .map((t) => {
+      const task = names.get(t.id)!;
+      const date = dates.get(t.id);
+      const done = date?.met ?? (task.percentComplete >= 100 || (task.owedToParty && accepted.has(t.id)));
+      const due = date?.due ?? task.deadline;
+      return {
+        id: t.id,
+        name: task.name,
+        done,
+        doneOn: done ? (before.get(t.id)?.finish ?? t.finish) : null,
+        due,
+        source: date?.source ?? task.deadlineSource,
+        expected: done ? null : t.finish,
+        late: !done && due !== null && due < run.day,
+        expectedAfter: !done && due !== null && due >= run.day && t.finish > due,
+        key: run.result.forecast.key?.taskId === t.id,
+      };
+    })
+    .sort((a, b) => (a.doneOn ?? a.expected ?? '').localeCompare(b.doneOn ?? b.expected ?? '') || a.name.localeCompare(b.name));
+}
+
+/** A question the project manager asked the sponsor, as block 5 shows it. */
+export interface AskView {
+  id: string;
+  version: number;
+  asks: 'decide' | 'approve' | 'escalate';
+  question: string;
+  why: string | null;
+  decideBy: string | null;
+  /** Past its "decide by" date with the question still open. */
+  late: boolean;
+  options: DecisionOption[];
+}
+
+async function asksOf(tx: Tx, projectId: string, today: string): Promise<AskView[]> {
+  const rows = (
+    await tx.execute<{ id: string; version: number; asks: AskView['asks']; question: string; context: string | null; decide_by: string | null }>(
+      sql`select d.id, d.version, d.asks, d.question, d.context, d.decide_by::text
+          from decision d
+          where d.project_id = ${projectId} and d.asked_at is not null and d.status = 'open'
+            and app.is_project_sponsor(d.addressed_to_person_id, d.project_id)
+          order by d.decide_by nulls last, d.asked_at, d.id`,
+    )
+  ).rows;
+  const out: AskView[] = [];
+  for (const r of rows) {
+    const row = await mustReadDecision(tx, r.id);
+    out.push({ id: r.id, version: r.version, asks: r.asks, question: r.question, why: r.context, decideBy: r.decide_by, late: r.decide_by !== null && r.decide_by < today, options: optionsOf(row) });
+  }
+  return out;
+}
+
+/** The project manager by name, whom block 5's heading names. */
+async function managerName(tx: Tx, projectId: string): Promise<string | null> {
+  return (
+    (
+      await tx.execute<{ name: string }>(
+        sql`select coalesce(pe.name, u.name) as name from project_member m join app_user u on u.id = m.user_id left join person pe on pe.id = m.person_id
+            where m.project_id = ${projectId} and m.role = 'manager' order by m.created_at limit 1`,
+      )
+    ).rows[0]?.name ?? null
+  );
+}
+
+/** Who reads this project's sponsor's home: the sponsor themselves, or the managers' preview of it. */
+async function homeReader(tx: Tx, projectId: string): Promise<'sponsor' | 'preview' | null> {
+  const row = (await tx.execute<{ manages: boolean; role: string | null }>(sql`select app.manages_project(${projectId}) as manages, app.project_role(${projectId})::text as role`)).rows[0];
+  if (row?.manages) return 'preview';
+  return row?.role === 'sponsor' ? 'sponsor' : null;
+}
+
+/** The order of the short list: off track, then at risk, then on track. */
+const WORST: Record<ProjectStatus, number> = { off_track: 0, at_risk: 1, on_track: 2 };
+
+export const sponsorRouter = router({
+  /**
+   * The sponsor's projects, worst first (section 11.4): off track, then at risk, then on track; then
+   * the nearest contract finish date; then the name. Each with its status, its likely finish against
+   * the contract date, and how many questions wait for the sponsor.
+   */
+  projects: orgProcedure.query(async ({ ctx }) => {
+    const projects = await ctx.run(
+      async (tx) =>
+        (
+          await tx.execute<{ id: string; name: string; code: string; finishes_on: string | null }>(
+            sql`select p.id, p.name, p.code, p.finishes_on::text from project p join project_member m on m.project_id = p.id
+                where m.user_id = app.user_id() and m.role = 'sponsor' and p.org_id = app.org_id() order by p.name, p.id`,
+          )
+        ).rows,
+    );
+    const rows = [];
+    for (const p of projects) {
+      const run = await refreshStatus(ctx.db, ctx.orgId, ctx.userId, p.id, ctx.config.ALMODEER_TODAY);
+      const row = await withContext(ctx.db, { userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
+        const view = await composeStatus(tx, p.id, run);
+        if (!view) return null;
+        const today = await todayOf(tx, p.id, ctx.config.ALMODEER_TODAY);
+        const waiting = (await asksOf(tx, p.id, today)).length;
+        return {
+          id: p.id,
+          name: p.name,
+          code: p.code,
+          status: view.status,
+          since: view.since,
+          updated: view.updated,
+          timeZone: view.timeZone,
+          likely: view.forecast?.likely ?? view.forecast?.earliest ?? null,
+          contract: view.forecast?.contract?.date ?? p.finishes_on,
+          waiting,
+        };
+      });
+      if (row) rows.push(row);
+    }
+    return rows.sort(
+      (a, b) => WORST[a.status] - WORST[b.status] || (a.contract ?? '9999-12-31').localeCompare(b.contract ?? '9999-12-31') || a.name.localeCompare(b.name),
+    );
+  }),
+
+  /**
+   * One project's home as the sponsor reads it: the status in the sponsor's words with the note,
+   * the milestones, the budget's totals and what the project manager needs from them. The managers
+   * read the same, as the sponsor reads it, for Report → What the sponsor sees.
+   */
+  home: orgProcedure.input(projectInput).query(async ({ ctx, input }) => {
+    const reader = await ctx.run((tx) => homeReader(tx, input.projectId));
+    if (!reader) throw notAllowed();
+    const run = await refreshStatus(ctx.db, ctx.orgId, ctx.userId, input.projectId, ctx.config.ALMODEER_TODAY);
+    return ctx.run(async (tx) => {
+      const status = await composeStatus(tx, input.projectId, run, 'sponsor');
+      if (!status || !run) throw notAllowed();
+      return {
+        preview: reader === 'preview',
+        today: run.day,
+        status,
+        milestones: milestonesOf(run),
+        budget: await readBudgetSummary(tx, input.projectId),
+        asks: await asksOf(tx, input.projectId, run.day),
+        managerName: await managerName(tx, input.projectId),
+        sponsorName: status.sponsorName,
+      };
+    });
+  }),
+
+  /**
+   * The sponsor answers a question addressed to them (section 11.2): approve or decline, take it on
+   * or send it back with guidance, or choose one of a decision's options, each with a reason of one
+   * line. `app.decide_decision` lets only the person addressed answer, and refuses a reason that runs
+   * over more than one line; nothing else in the project changes.
+   */
+  answer: orgProcedure
+    .input(z.object({ id: z.uuid(), version: z.number().int(), optionId: z.string().min(1).max(64), reason: z.string().trim().min(1).max(500) }))
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        const row = await mustReadDecision(tx, input.id);
+        const role = (await tx.execute<{ role: string | null }>(sql`select app.project_role(${row.project_id})::text as role`)).rows[0]?.role;
+        if (role !== 'sponsor') throw notAllowed();
+        if (/[\r\n\u2028\u2029]/.test(input.reason)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'oneLineReason' });
+        const today = await todayOf(tx, row.project_id, ctx.config.ALMODEER_TODAY);
+        const evidence = await evidenceFor(tx, row, ctx.userId, today, ctx.config.ALMODEER_TODAY);
+        const version = (
+          await tx.execute<{ v: number }>(
+            sql`select app.decide_decision(${row.id}, ${input.version}, ${input.optionId}, ${input.reason}, '{}'::uuid[], null::date, null::date,
+                                           ${JSON.stringify(evidence)}::jsonb, ${today}::date) as v`,
+          )
+        ).rows[0]!.v;
+        return { version };
+      }),
+    ),
+});

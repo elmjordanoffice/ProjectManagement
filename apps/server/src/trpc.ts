@@ -6,6 +6,7 @@ import type { AiSetup } from '@almodeer/ai';
 import type { Env } from './env';
 import type { FileStore } from './files';
 import { log } from './logger';
+import { afterChange, projectsTouched } from './status/afterChange';
 
 export interface Context {
   db: Db;
@@ -36,6 +37,7 @@ const NAMED_REFUSALS = new Set([
   'changeIncomplete',
   'alreadyDecided',
   'sponsorOnSlip',
+  'oneLineReason',
 ]);
 
 /** Maps database refusals to API errors, so a row-level security refusal reads as "not allowed", not "server error". */
@@ -105,4 +107,14 @@ export const orgProcedure = authedProcedure.use(async ({ ctx, next }) => {
   });
   if (!orgRole) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAMember' });
   return next({ ctx: { ...ctx, orgId, orgRole, run } });
+}).use(async ({ ctx, type, path, getRawInput, next }) => {
+  // After a change to a project's records, the status rule runs again and records any change
+  // (docs/reports-and-sponsor.md section 9.5): the projects are found before the change, while what
+  // it deletes still exists.
+  if (type !== 'mutation') return next();
+  const who = { userId: ctx.userId, orgId: ctx.orgId };
+  const projects = await projectsTouched(ctx.db, who, path, await getRawInput()).catch(() => []);
+  const result = await next();
+  if (result.ok && projects.length > 0) await afterChange(ctx.db, who, projects, ctx.config.ALMODEER_TODAY);
+  return result;
 });

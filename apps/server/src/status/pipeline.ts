@@ -104,6 +104,8 @@ export interface StatusRun {
   timeZone: string;
   read: ReadEvidence;
   result: StatusResult;
+  /** The snapshot the rule read as the latest before this run, as the rule reads it. */
+  previous: StoredStatus | null;
   /** The latest snapshot once the run is recorded: the day it was computed for and the moment it was recorded. */
   snapshot: { id: string; computedOn: string; computedAt: string; appended: boolean } | null;
 }
@@ -124,7 +126,7 @@ export async function runStatus(tx: Tx, projectId: string, userId: string, pinne
   const previous = latest && latest.computed_on <= day ? storedOf(latest, calendar) : null;
   const result = projectStatus({ day, evidence: read.evidence, previous });
   const asStored = latest ? { id: latest.id, computedOn: latest.computed_on, computedAt: new Date(latest.computed_at).toISOString(), appended: false } : null;
-  if (!options.record || (latest && latest.computed_on > day)) return { day, timeZone: project.time_zone, read, result, snapshot: asStored };
+  if (!options.record || (latest && latest.computed_on > day)) return { day, timeZone: project.time_zone, read, result, previous, snapshot: asStored };
   const s = result.stored;
   const recorded = (
     await tx.execute<{ snapshot_id: string; appended: boolean }>(
@@ -138,6 +140,7 @@ export async function runStatus(tx: Tx, projectId: string, userId: string, pinne
     timeZone: project.time_zone,
     read,
     result,
+    previous,
     snapshot: now ? { id: now.id, computedOn: now.computed_on, computedAt: new Date(now.computed_at).toISOString(), appended: recorded.appended } : null,
   };
 }
