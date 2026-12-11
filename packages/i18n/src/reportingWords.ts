@@ -386,7 +386,10 @@ export function budgetWords(
   if (b.case === 'no_lines') return { sentence: reader === 'manager' ? w.noLinesManagers : w.noLinesSponsor, ...none, costsTo: null };
   if (b.case === 'no_costs') return { sentence: w.noCosts, ...none };
   const asBudgeted = interpolate(w.asBudgeted, { amount: amount(b.asBudgetedMinor) });
-  const rate = b.rateMinor !== null ? interpolate(w.rate, { one: amount(10n ** BigInt(money.digits)), rate: amount(b.rateMinor) }) : null;
+  // "SAR 1.00 of work has cost SAR 1.09"; Arabic says «كلّف كل ريال من العمل 1.09 ريال».
+  const currencyWord = (all(locale).money.budget.currency as Record<string, string>)[money.currency] ?? money.currency;
+  const one = locale === 'ar' ? currencyWord : amount(10n ** BigInt(money.digits));
+  const rate = b.rateMinor !== null ? interpolate(w.rate, { one, rate: amount(b.rateMinor) }) : null;
   const plain = interpolate(w.sentenceAsBudgeted, { spent: amount(b.spentMinor), earned: amount(b.earnedMinor), budget: amount(b.plannedMinor) });
   if (b.case === 'too_early') return { sentence: `${plain} ${w.tooEarly}`, overBy: null, asBudgeted, rate, costsTo };
   return {

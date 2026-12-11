@@ -135,6 +135,7 @@ describe('the seeded patient portal on 10 March 2027', () => {
       rate: 'SAR 1.00 of work has cost SAR 1.09',
       costsTo: 'Costs entered up to 28 February 2027',
     });
+    expect(budgetWords('ar', budgetForecast({ ...seed.budget, digits: 2 }), SAR, 'sponsor').rate).toBe('كلّف كل ريال من العمل 1.09 ريال');
     expect(budgetWords('ar', budgetForecast({ ...seed.budget, digits: 2 }), SAR, 'sponsor').sentence).toBe(
       'أُنفق 406,500.00 ريال مقابل عمل قيمته 374,400.00 ريال. وبمعدل الإنفاق الحالي ستبلغ التكلفة 3,908,653.85 ريال، والميزانية 3,600,000.00 ريال.',
     );

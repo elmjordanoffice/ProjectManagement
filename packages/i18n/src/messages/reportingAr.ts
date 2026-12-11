@@ -148,7 +148,7 @@ export const reportingAr: typeof reportingEn = {
     sentenceAsBudgeted: 'أُنفق {spent} مقابل عمل قيمته {earned}، والميزانية {budget}.',
     overBy: 'تتجاوز الميزانية بمبلغ {amount}',
     asBudgeted: '{amount} إذا جرى الباقي وفق الميزانية',
-    rate: 'كلّف ما قيمته {one} من العمل {rate}',
+    rate: 'كلّف كل {one} من العمل {rate}',
     costsTo: 'التكاليف مسجّلة حتى {date}',
     noLinesManagers: 'أضف بنود الميزانية، أو استوردها من جدول الإدارة المالية، لتقارن الإنفاق بالعمل المنجز.',
     noLinesSponsor: 'لم تُدخَل الميزانية بعد.',

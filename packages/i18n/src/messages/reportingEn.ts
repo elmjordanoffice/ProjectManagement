@@ -151,6 +151,7 @@ export const reportingEn = {
     sentenceAsBudgeted: '{spent} spent for work worth {earned}, against a budget of {budget}.',
     overBy: 'Over budget by {amount}',
     asBudgeted: '{amount} if the rest goes as budgeted',
+    /** {one} is one whole unit of the currency as an amount ("SAR 1.00"); in Arabic, the currency's word ("ريال"). */
     rate: '{one} of work has cost {rate}',
     costsTo: 'Costs entered up to {date}',
     noLinesManagers: 'Add budget lines, or import them from finance’s spreadsheet, to compare spending with work done.',
