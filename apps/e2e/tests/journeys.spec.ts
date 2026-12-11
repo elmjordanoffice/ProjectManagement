@@ -312,17 +312,18 @@ type Who = 'layla' | 'hana' | 'yousef' | 'omar' | 'salma' | 'rami' | 'faris';
  * to a team member or the sponsor while a decision involves them.
  */
 const SPACES: Record<Who, Partial<Record<SpaceName, string[]>>> = {
+  // The managers always have Reports (step 3c); everyone else is offered it once a report is sent to them, and the seed sends none.
   layla: {
     Today: [],
     Plan: ['Schedule', 'Contract', 'Scope and quality', 'Risks and issues', 'Team and roles', 'Stakeholders', 'Budget', 'Decisions and lessons', 'Charter and plans', 'Documents'],
     Run: ['Tasks', 'Commitments', 'Decisions'],
-    Report: ['Stages'],
+    Report: ['Stages', 'Reports'],
   },
   hana: {
     Today: [],
     Plan: ['Schedule', 'Contract', 'Scope and quality', 'Risks and issues', 'Team and roles', 'Stakeholders', 'Budget', 'Decisions and lessons', 'Charter and plans', 'Documents'],
     Run: ['Tasks', 'Commitments', 'Decisions'],
-    Report: ['Stages'],
+    Report: ['Stages', 'Reports'],
   },
   // The contract's dates and About the contract, the change log and the budget are the managers' (steps 3a and 3b). The
   // decision pages are offered while a decision involves them: the seeded one does (docs/living-plans.md section 15).
@@ -337,12 +338,13 @@ const SPACES: Record<Who, Partial<Record<SpaceName, string[]>>> = {
 
 /**
  * The spaces that open on a home of their own, saying the space's sentence and listing its sub-pages:
- * Plan for everyone, and Run for those who read the work bar. Today is its own page; Report's home is
- * Stages until step 3c; a client's or vendor's Run is their Commitments page.
+ * Plan for everyone, and Run for those who read the work bar. Today is its own page; Report opens on
+ * its home where it holds more than Stages, as it does for the managers from step 3c; a client's or
+ * vendor's Run is their Commitments page.
  */
 const HOMES: Record<Who, SpaceName[]> = {
-  layla: ['Plan', 'Run'],
-  hana: ['Plan', 'Run'],
+  layla: ['Plan', 'Run', 'Report'],
+  hana: ['Plan', 'Run', 'Report'],
   yousef: ['Plan', 'Run'],
   omar: ['Plan', 'Run'],
   salma: ['Plan'],
@@ -617,9 +619,10 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   await expect(heading(page, 'Run')).toBeVisible();
   expect(await namesIn(pages('Run'), 'link')).toEqual(SPACES.layla.Run);
   await expect(pages('Run').getByRole('link', { name: 'Commitments', exact: true })).toHaveAccessibleDescription(/\d+ of yours at risk$/);
-  // Report holds Stages alone, so its tab opens Stages itself.
+  // The managers' Report holds Stages and Reports, so its tab opens Report's home, which lists both.
   await bar.getByRole('link', { name: 'Report', exact: true }).click();
-  await expect(heading(page, 'Stages')).toBeVisible();
+  await expect(heading(page, 'Report')).toBeVisible();
+  expect(await namesIn(pages('Report'), 'link')).toEqual(SPACES.layla.Report);
   await expect(page.getByRole('link', { name: /^Back to / })).toHaveCount(0);
 
   // Every sub-page, for every role, is two taps from the tab bar: its tab, then its row on the space's home,
