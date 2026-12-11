@@ -8,7 +8,8 @@
  * date is amber; when the likely date is past it, that part and the dot are red, with "Likely to miss
  * the contract date" under the likely date. With too little data for a likely date, the earliest date
  * alone is drawn, as a hollow dot, with no band. Today and the contract date are labelled above the
- * axis, the likely and earliest dates below it, each placed by the layout from its measured width.
+ * axis, the likely and earliest dates below it, each placed by the layout with room to be drawn
+ * whole, never cut short; each month is named beside its gridline where its name fits.
  * 96 high on a phone, 120 on a tablet and 140 on desktop, or as tall as a second row of labels needs.
  */
 import { View } from 'react-native';
@@ -17,7 +18,7 @@ import { forecastChartWords, formatDate } from '@almodeer/i18n';
 import { isoOfDay, layoutFinishForecast, MARK, SIZES, STROKE, type Dir, type Drawing, type PlacedLabel } from '@almodeer/charts';
 import { useTheme } from '../theme/ThemeProvider';
 import { Text } from '../ui';
-import { Frame, LTR, ltrStyle, Place, useLabelWidth } from './Frame';
+import { Anchored, Frame, LTR, ltrStyle, useLabelWidth } from './Frame';
 import { MarkTargets } from './Marks';
 
 export interface ForecastMarks {
@@ -53,6 +54,7 @@ function Drawn({ marks, width, drawing, dir, onLikely, onContract }: { marks: Fo
       likely: words.likely ? Math.max(room(words.likely)!, missWidth + MARK.labelGap) : undefined,
       earliest: room(words.earliest),
     },
+    monthWidth: (day) => labelWidth(formatDate(t.locale, isoOfDay(day), 'month'), 'caption'),
   });
   const missing = layout.state === 'after';
   const topBand = layout.topRows * (cap + MARK.labelGap);
@@ -66,13 +68,8 @@ function Drawn({ marks, width, drawing, dir, onLikely, onContract }: { marks: Fo
   const lineTop = (label: PlacedLabel | null) => (label ? topY(label.row) + cap : 0);
   const lineEnd = axisY + thickness / 2 + MARK.labelGap;
   const dot = MARK.labelGap + 1;
-  // Each month's name beside its gridline, on the side time runs toward, where it fits.
-  const months = layout.ticks.flatMap((tick) => {
-    const name = formatDate(t.locale, isoOfDay(tick.day), 'month');
-    const w = labelWidth(name, 'caption') + MARK.labelGap;
-    const fits = dir === 'rtl' ? tick.x - MARK.labelGap - w >= 0 : tick.x + MARK.labelGap + w <= width;
-    return fits ? [{ day: tick.day, name, x: dir === 'rtl' ? tick.x - MARK.labelGap - w : tick.x + MARK.labelGap, width: w }] : [];
-  });
+  // Each month's name beside its gridline, on the side time runs toward, in the box the layout gave it.
+  const months = layout.ticks.flatMap((tick) => (tick.label ? [{ day: tick.day, name: formatDate(t.locale, isoOfDay(tick.day), 'month'), ...tick.label }] : []));
   return (
     <View {...LTR} style={[ltrStyle, { width, height }]}>
       <Svg width={width} height={height} style={{ position: 'absolute', top: 0, start: 0 }}>
@@ -101,44 +98,44 @@ function Drawn({ marks, width, drawing, dir, onLikely, onContract }: { marks: Fo
         )}
       </Svg>
       {layout.today.label ? (
-        <Place style={{ start: layout.today.label.x, top: topY(layout.today.label.row), width: layout.today.label.width }}>
-          <Text variant="caption" tone="link" numberOfLines={1}>
+        <Anchored box={layout.today.label} top={topY(layout.today.label.row)} width={width} dir={dir}>
+          <Text variant="caption" tone="link">
             {words.today}
           </Text>
-        </Place>
+        </Anchored>
       ) : null}
       {layout.contract?.label && words.contract ? (
-        <Place style={{ start: layout.contract.label.x, top: topY(layout.contract.label.row), width: layout.contract.label.width }}>
-          <Text variant="caption" tone="muted" tabular numberOfLines={1}>
+        <Anchored box={layout.contract.label} top={topY(layout.contract.label.row)} width={width} dir={dir}>
+          <Text variant="caption" tone="muted" tabular>
             {words.contract}
           </Text>
-        </Place>
+        </Anchored>
       ) : null}
       {layout.likely?.label && words.likely ? (
-        <Place style={{ start: layout.likely.label.x, top: belowY(layout.likely.label.row), width: layout.likely.label.width }}>
-          <Text variant="caption" weight="600" tone={missing ? 'danger' : 'primary'} tabular numberOfLines={1}>
+        <Anchored box={layout.likely.label} top={belowY(layout.likely.label.row)} width={width} dir={dir}>
+          <Text variant="caption" weight="600" tone={missing ? 'danger' : 'primary'} tabular>
             {words.likely}
           </Text>
           {missing ? (
-            <Text variant="caption" tone="danger" numberOfLines={1}>
+            <Text variant="caption" tone="danger">
               {words.miss}
             </Text>
           ) : null}
-        </Place>
+        </Anchored>
       ) : null}
       {layout.earliest.label ? (
-        <Place style={{ start: layout.earliest.label.x, top: belowY(layout.earliest.label.row), width: layout.earliest.label.width }}>
-          <Text variant="caption" tone="muted" tabular numberOfLines={1}>
+        <Anchored box={layout.earliest.label} top={belowY(layout.earliest.label.row)} width={width} dir={dir}>
+          <Text variant="caption" tone="muted" tabular>
             {words.earliest}
           </Text>
-        </Place>
+        </Anchored>
       ) : null}
       {months.map((m) => (
-        <Place key={m.day} style={{ start: m.x, top: ticksY, width: m.width }}>
-          <Text variant="caption" tone="muted" numberOfLines={1}>
+        <Anchored key={m.day} box={m} top={ticksY} width={width} dir={dir}>
+          <Text variant="caption" tone="muted">
             {m.name}
           </Text>
-        </Place>
+        </Anchored>
       ))}
       <MarkTargets
         marks={[

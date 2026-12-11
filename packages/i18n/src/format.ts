@@ -139,7 +139,9 @@ const DATE_STYLES: Record<'full' | 'long' | 'medium' | 'short' | 'month', Intl.D
  */
 export function formatDate(locale: Locale, value: Date | string, style: keyof typeof DATE_STYLES = 'medium', zone: 'stored' | 'local' = 'stored'): string {
   const date = typeof value === 'string' ? new Date(value) : value;
-  return new Intl.DateTimeFormat(intlTag(locale), { ...DATE_STYLES[style], ...(zone === 'stored' ? { timeZone: 'UTC' } : {}) }).format(date);
+  const text = new Intl.DateTimeFormat(intlTag(locale), { ...DATE_STYLES[style], ...(zone === 'stored' ? { timeZone: 'UTC' } : {}) }).format(date);
+  // Every short month has three letters, as "Aug" beside "Sep", where British usage would write "Sept".
+  return locale === 'en' && DATE_STYLES[style].month === 'short' ? text.replace(/\bSept\b/, 'Sep') : text;
 }
 
 export function formatMoney(locale: Locale, amount: number, currency: string): string {

@@ -3646,7 +3646,7 @@ export const en = {
     },
     milestones: {
       contract: 'Contract date · {date}',
-      contractClause: 'Contract date · {date} · clause {clause}',
+      contractClause: 'Contract date · {date} · {clause}',
       done: '{name}: done, {date}',
       now: '{name}: next, planned for {date}',
       upcoming: '{name}: planned for {date}',
@@ -3654,8 +3654,17 @@ export const en = {
       /** A milestone's row on a phone. */
       planned: 'Planned {date}',
       plannedDue: 'Planned {planned} · due {due}',
+      /** A milestone's row on the sponsor's home: done on its date, or expected on the moved Schedule. */
+      doneOn: 'Done {date}',
+      expected: 'Expected {date}',
+      expectedDue: 'Expected {expected} · due {due}',
+      expectedAfter: 'Expected after its due date',
+      nowExpected: '{name}: next, expected on {date}',
+      upcomingExpected: '{name}: expected on {date}',
+      lateExpected: '{name}: late, expected on {date}',
       summary: plural({ one: '{done} of 1 milestone done.', other: '{done} of {count} milestones done.' }),
       next: 'Next: {name}, planned for {date}.',
+      nextExpected: 'Next: {name}, expected on {date}.',
       empty: 'No milestones in the Schedule yet.',
     },
     people: {

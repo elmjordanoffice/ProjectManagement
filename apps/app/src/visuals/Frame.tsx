@@ -21,6 +21,16 @@ export function Place({ style, children }: { style: ViewStyle; children: ReactNo
   return <View style={[{ position: 'absolute' }, style]}>{children}</View>;
 }
 
+/**
+ * A label placed at the box a layout gave it, held by its start edge (its left in English, its right
+ * in Arabic, where the words begin, as a report's file anchors them) and as wide as its own words, so
+ * a label is never cut short or broken across lines when an estimate of its width falls short.
+ * `width` is the visual's width.
+ */
+export function Anchored({ box, top, width, dir, children }: { box: { x: number; width: number }; top: number; width: number; dir: Dir; children: ReactNode }) {
+  return <Place style={dir === 'rtl' ? { end: width - (box.x + box.width), top } : { start: box.x, top }}>{children}</Place>;
+}
+
 export interface FrameInfo {
   width: number;
   drawing: Drawing;

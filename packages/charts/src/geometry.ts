@@ -89,6 +89,17 @@ export function estimateTextWidth(text: string, fontSize: number): number {
 }
 
 /**
+ * How far a width estimate may fall short of the drawn text: a label is given this much more room
+ * than its estimate, so it is drawn whole and never cut short.
+ */
+export const LABEL_SLACK = 1.15;
+
+/** The room a label of an estimated width takes, with the slack above. */
+export function labelRoom(width: number): number {
+  return Math.ceil(width * LABEL_SLACK);
+}
+
+/**
  * How many lines a label takes when it wraps at its spaces to fit a width, from the estimate above;
  * a word wider than the width takes a line of its own. Never fewer than one.
  */

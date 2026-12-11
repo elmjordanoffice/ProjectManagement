@@ -7,7 +7,7 @@
 import { formatDate, interpolate, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
-import { forecastSentence, forecastTitle, likelyToMissLabel, projectStatusWord, weekdayDate, type ForecastForWords, type ProjectStatusWord } from './reportingWords';
+import { contractSource, forecastSentence, forecastTitle, likelyToMissLabel, noBreak, projectStatusWord, weekdayDate, type ForecastForWords, type ProjectStatusWord } from './reportingWords';
 
 const words = (locale: Locale) => (locale === 'ar' ? ar : en).sponsor;
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
@@ -171,10 +171,11 @@ export function forecastChartWords(
   marks: { earliest: string; likely: string | null; contract: { date: string; source: string | null } | null },
 ): { today: string; contract: string | null; likely: string | null; earliest: string; miss: string } {
   const v = words(locale).visuals;
-  const short = (date: string) => formatDate(locale, date, 'medium');
+  // Each date and the clause stay whole on a line.
+  const short = (date: string) => noBreak(formatDate(locale, date, 'medium'));
   const contract = marks.contract
     ? marks.contract.source
-      ? interpolate(v.contractLineSource, { date: short(marks.contract.date), source: own(locale, marks.contract.source) })
+      ? interpolate(v.contractLineSource, { date: short(marks.contract.date), source: noBreak(contractSource(locale, marks.contract.source)) })
       : interpolate(v.contractLine, { date: short(marks.contract.date) })
     : null;
   return {

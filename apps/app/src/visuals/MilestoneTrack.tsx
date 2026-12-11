@@ -3,15 +3,21 @@
  * milestones, the one now and those upcoming on one time axis with today and the contract date.
  * Across on tablet and desktop, with labels in up to four rows so none overlaps, a long name wrapping
  * onto a second line rather than being cut; down on a phone, one row per milestone, its name on up to
- * two lines, with today as a line between rows and no word below the phone's 13 points. The marker of
- * the milestone now slides along the track to its place, and today's line from the day the person
- * last looked.
+ * two lines, with today as a line between rows and no word below the phone's 13 points. Today's line
+ * slides from the day the person last looked. No milestone is outlined: the outline in the link's
+ * blue marks a selected mark, and nothing on the track is selected.
+ *
+ * On the Schedule's timeline a milestone's row reads its planned date, with its due date where it
+ * has one ("Planned 25 Apr · due 30 Apr"). On the sponsor's home it reads what the sponsor is told:
+ * a done milestone its done date, an open one its expected date on the moved Schedule and its due
+ * date ("Expected 4 Apr · due 7 Mar"), with "Late" or "Expected after its due date". Dates are never
+ * broken across lines.
  */
 import { Fragment, useId } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedProps, type SharedValue } from 'react-native-reanimated';
 import Svg, { Line, Polygon } from 'react-native-svg';
-import { formatDate, interpolate } from '@almodeer/i18n';
+import { formatDate, interpolate, noBreak } from '@almodeer/i18n';
 import {
   dayNumber,
   isoOfDay,
@@ -29,20 +35,16 @@ import {
 } from '@almodeer/charts';
 import { space } from '@almodeer/tokens';
 import { useTheme, type Theme } from '../theme/ThemeProvider';
-import { Description, Press, Text, domProps } from '../ui';
-import { Frame, LTR, ltrStyle, Place, useLabelWidth } from './Frame';
+import { Description, Press, Status, Text, domProps } from '../ui';
+import { Anchored, Frame, LTR, ltrStyle, Place, useLabelWidth } from './Frame';
 import { MarkTargets, useRoving } from './Marks';
 import { milestoneName, milestoneSummary } from './names';
 import { CrossFade, useMarkValues } from './useMarkMotion';
 
-const AnimatedPolygon = Animated.createAnimatedComponent(Polygon);
 const AnimatedLine = Animated.createAnimatedComponent(Line);
 
 /** Half the diagonal of a 13 px square turned 45 degrees. */
 const HALF = (MARK.diamond * Math.SQRT2) / 2;
-/** Room for a month's name beside its gridline. */
-const MONTH_WIDTH = 44;
-
 
 export interface TrackMilestone {
   id: string;
@@ -53,33 +55,34 @@ export interface TrackMilestone {
   done: boolean;
   /** Past its date or its deadline. */
   late?: boolean;
+  /** Expected, on the moved Schedule, after its due date. */
+  expectedAfter?: boolean;
   /** The key date, named at every size. */
   key?: boolean;
 }
+
+/**
+ * What a milestone's date is: `planned`, the Schedule's planned date (the timeline); `expected`, its
+ * done date once done and otherwise its expected date on the moved Schedule (the sponsor's home).
+ */
+export type TrackDates = 'planned' | 'expected';
 
 function diamond(x: number, y: number, h: number): string {
   'worklet';
   return `${x},${y - h} ${x + h},${y} ${x},${y + h} ${x - h},${y}`;
 }
 
-/** "Contract date · 31 Aug 2027 · clause 4.4". */
+/** "Contract date · 31 Aug 2027 · Clause 4.4", the date and the clause each kept on one line. */
 function contractWords(t: Theme, date: string, clause?: string | null): string {
   const v = t.m.visuals.milestones;
-  const when = formatDate(t.locale, date, 'medium');
-  return clause ? interpolate(v.contractClause, { date: when, clause }) : interpolate(v.contract, { date: when });
+  const when = noBreak(formatDate(t.locale, date, 'medium'));
+  return clause ? interpolate(v.contractClause, { date: when, clause: noBreak(interpolate(t.m.plans.labels.clause, { ref: clause })) }) : interpolate(v.contract, { date: when });
 }
 
 function diamondLook(t: Theme, state: MilestoneState, late: boolean): { fill: string; stroke?: string } {
   if (late && state !== 'done') return { fill: t.c.red };
   if (state === 'upcoming') return { fill: t.c.card, stroke: t.c.inkMuted };
   return { fill: t.c.ink };
-}
-
-/** The outline round the milestone now, which slides along the track when it changes. */
-function NowMarker({ values, y }: { values: SharedValue<number[]>; y: number }) {
-  const t = useTheme();
-  const props = useAnimatedProps(() => ({ points: diamond(values.value[0] ?? 0, y, HALF + 4) }));
-  return <AnimatedPolygon fill="none" stroke={t.c.link} strokeWidth={STROKE.selected} animatedProps={props} />;
 }
 
 function TodayLine({ values, y1, y2 }: { values: SharedValue<number[]>; y1: number; y2: number }) {
@@ -96,6 +99,7 @@ function Across({
   lastSeenOn,
   width,
   dir,
+  dates,
   onMilestonePress,
 }: {
   milestones: readonly TrackMilestone[];
@@ -105,6 +109,7 @@ function Across({
   lastSeenOn?: string | null;
   width: number;
   dir: Dir;
+  dates: TrackDates;
   onMilestonePress?: (id: string) => void;
 }) {
   const t = useTheme();
@@ -128,11 +133,10 @@ function Across({
     dir,
     todayLabelWidth: labelWidth(t.m.visuals.today, 'caption'),
     contractLabelWidth: labelWidth(contractText, 'caption'),
+    monthWidth: (day) => labelWidth(formatDate(t.locale, isoOfDay(day), 'month'), 'caption'),
   });
   // Today's line slides from the day the person last looked, placed on the same axis.
   const seenX = lastSeenOn && layout.today ? trackX(layout, lastSeenOn) : null;
-  const now = layout.marks.find((m) => m.state === 'now');
-  const nowValues = useMarkValues([now?.x ?? 0]);
   const todayValues = useMarkValues([layout.today?.x ?? 0], seenX == null ? null : [seenX]);
   const cap = t.text('caption').lineHeight;
   const topBand = layout.topRows * (cap + MARK.labelGap);
@@ -163,7 +167,6 @@ function Across({
               const look = diamondLook(t, m.state, m.late);
               return <Polygon key={m.id} points={diamond(m.x, markY, HALF)} fill={look.fill} stroke={look.stroke} strokeWidth={look.stroke ? STROKE.reference : 0} />;
             })}
-            {now ? <NowMarker values={nowValues} y={markY} /> : null}
           </Svg>
           {layout.today?.label ? (
             <Place style={{ start: layout.today.label.x, top: topLabelY(layout.today.label.row) }}>
@@ -195,13 +198,15 @@ function Across({
               </View>
             );
           })}
-          {layout.ticks.map((tick) => (
-            <Place key={tick.day} style={{ start: dir === 'rtl' ? tick.x - MARK.labelGap - MONTH_WIDTH : tick.x + MARK.labelGap, width: MONTH_WIDTH, top: height - cap }}>
-              <Text variant="caption" tone="muted" style={{ textAlign: dir === 'rtl' ? 'right' : 'left' }}>
-                {formatDate(t.locale, isoOfDay(tick.day), 'month')}
-              </Text>
-            </Place>
-          ))}
+          {layout.ticks.map((tick) =>
+            tick.label ? (
+              <Anchored key={tick.day} box={tick.label} top={height - cap} width={width} dir={dir}>
+                <Text variant="caption" tone="muted">
+                  {formatDate(t.locale, isoOfDay(tick.day), 'month')}
+                </Text>
+              </Anchored>
+            ) : null,
+          )}
         </View>
       </CrossFade>
       {onMilestonePress ? (
@@ -210,7 +215,7 @@ function Across({
             const source = byId.get(m.id)!;
             return {
               key: m.id,
-              label: milestoneName({ m: t.m, locale: t.locale }, { name: source.name, date: formatDate(t.locale, m.date, 'medium'), state: m.state, late: m.late }),
+              label: milestoneName({ m: t.m, locale: t.locale }, { name: source.name, date: formatDate(t.locale, m.date, 'medium'), state: m.state, late: m.late }, dates),
               x: m.x - HALF,
               y: markY - HALF,
               width: HALF * 2,
@@ -229,12 +234,14 @@ function Down({
   today,
   contractDate,
   contractClause,
+  dates,
   onMilestonePress,
 }: {
   milestones: readonly TrackMilestone[];
   today: string;
   contractDate?: string | null;
   contractClause?: string | null;
+  dates: TrackDates;
   onMilestonePress?: (id: string) => void;
 }) {
   const t = useTheme();
@@ -245,7 +252,8 @@ function Down({
   const order = new Map(list.rows.flatMap((r) => (r.kind === 'milestone' ? [r.id] : [])).map((id, i) => [id, i]));
   const roving = useRoving(order.size);
   const spine = 32;
-  const short = (iso: string) => formatDate(t.locale, iso, 'short');
+  // A date is never broken across lines: «31 أغسطس» stays whole.
+  const short = (iso: string) => noBreak(formatDate(t.locale, iso, 'short'));
   // Today falls between two rows; drawn there, it stays between them however tall a two-line name makes a row.
   const todayAt = list.todayY === null ? null : Math.round(list.todayY / row);
   const todayRule = (
@@ -274,7 +282,6 @@ function Down({
           ) : (
             <Line x1={mid - HALF} x2={mid + HALF} y1={row / 2} y2={row / 2} stroke={t.c.inkMuted} strokeWidth={STROKE.reference} />
           )}
-          {r.kind === 'milestone' && r.state === 'now' ? <Polygon points={diamond(mid, row / 2, HALF + 4)} fill="none" stroke={t.c.link} strokeWidth={STROKE.selected} /> : null}
         </Svg>
       </View>
     );
@@ -292,30 +299,41 @@ function Down({
     }
     const source = byId.get(r.id)!;
     const late = r.late && r.state !== 'done';
-    const when = source.due && source.due !== source.date
-      ? interpolate(t.m.visuals.milestones.plannedDue, { planned: short(source.date), due: short(source.due) })
-      : interpolate(t.m.visuals.milestones.planned, { date: short(source.date) });
+    const v = t.m.visuals.milestones;
+    const due = source.due && source.due !== source.date ? source.due : null;
+    const when =
+      dates === 'expected'
+        ? source.done
+          ? interpolate(v.doneOn, { date: short(source.date) })
+          : due
+            ? interpolate(v.expectedDue, { expected: short(source.date), due: short(due) })
+            : interpolate(v.expected, { date: short(source.date) })
+        : due
+          ? interpolate(v.plannedDue, { planned: short(source.date), due: short(due) })
+          : interpolate(v.planned, { date: short(source.date) });
     const body = (
       <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: row, gap: space[2] }}>
         {cell(r, i)}
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, gap: 2, paddingVertical: space[1] }}>
           <Text variant="footnote" weight={r.key ? '600' : '500'} autoDirection numberOfLines={2}>
             {source.name}
           </Text>
-          <View style={{ flexDirection: 'row', gap: space[1] }}>
-            <Text variant="footnote" tone="muted" tabular>
-              {when}
-            </Text>
+          <Text variant="footnote" tone="muted" tabular>
+            {when}
             {late ? (
-              <Text variant="footnote" tone="danger">
-                {t.m.visuals.late}
-              </Text>
+              <>
+                {' · '}
+                <Text variant="footnote" tone="danger">
+                  {t.m.visuals.late}
+                </Text>
+              </>
             ) : null}
-          </View>
+          </Text>
+          {!late && !source.done && source.expectedAfter ? <Status tone="amber" label={v.expectedAfter} /> : null}
         </View>
       </View>
     );
-    const label = milestoneName({ m: t.m, locale: t.locale }, { name: source.name, date: formatDate(t.locale, source.date, 'medium'), state: r.state, late: r.late });
+    const label = milestoneName({ m: t.m, locale: t.locale }, { name: source.name, date: formatDate(t.locale, source.date, 'medium'), state: r.state, late: r.late }, dates);
     return onMilestonePress ? (
       // Named by its words on screen, as people see them (WCAG 2.5.3), with its state read after them.
       <Press key={r.id} {...roving(order.get(r.id)!)} role="button" {...domProps({ 'aria-describedby': `${describedBy}-${r.id}` })} onPress={() => onMilestonePress(r.id)} ring="inner">
@@ -346,6 +364,7 @@ export function MilestoneTrack({
   contractClause,
   lastSeenOn,
   title,
+  dates = 'planned',
   onMilestonePress,
 }: {
   milestones: readonly TrackMilestone[];
@@ -354,6 +373,8 @@ export function MilestoneTrack({
   contractDate?: string | null;
   /** The contract clause that sets the date, as the page shows it ("4.4"). */
   contractClause?: string | null;
+  /** What each milestone's date is: planned (the Schedule) or done and expected (the sponsor's home). */
+  dates?: TrackDates;
   /** The day the person last looked; today's line slides from there. */
   lastSeenOn?: string | null;
   /** The visual's title, which states the answer; read before the summary. */
@@ -370,12 +391,12 @@ export function MilestoneTrack({
     );
   }
   const open = [...milestones].filter((m) => !m.done).sort((a, b) => dayNumber(a.date) - dayNumber(b.date))[0];
-  const summary = milestoneSummary(w, milestones.filter((m) => m.done).length, milestones.length, open ? { name: open.name, date: formatDate(t.locale, open.date, 'medium') } : null);
+  const summary = milestoneSummary(w, milestones.filter((m) => m.done).length, milestones.length, open ? { name: open.name, date: formatDate(t.locale, open.date, 'medium') } : null, dates);
   return (
     <Frame name={`${title} ${summary}`} group={!!onMilestonePress}>
       {(f) =>
         f.drawing === 'phone' ? (
-          <Down milestones={milestones} today={today} contractDate={contractDate} contractClause={contractClause} onMilestonePress={onMilestonePress} />
+          <Down milestones={milestones} today={today} contractDate={contractDate} contractClause={contractClause} dates={dates} onMilestonePress={onMilestonePress} />
         ) : (
           <Across
             milestones={milestones}
@@ -385,6 +406,7 @@ export function MilestoneTrack({
             lastSeenOn={lastSeenOn}
             width={f.width}
             dir={f.dir}
+            dates={dates}
             onMilestonePress={onMilestonePress}
           />
         )

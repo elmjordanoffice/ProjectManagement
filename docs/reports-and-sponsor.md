@@ -463,7 +463,7 @@ The word always shows with its stone (`docs/design-system.md` section 3.2). The 
 | `likely_after_contract` | The likely finish, {likely}, has been after the contract date, {contract}, since {date}. | يقع موعد الانتهاء المتوقَّع، {likely}، بعد موعد العقد، {contract}، منذ {date}. |
 | `contract_date_missed`, a milestone owed to a party | {task} was due on {date} ({source}) and is not done or accepted. | كان موعد {task} في {date} ({source})، ولم يُنجَز ولم يُقبَل بعد. |
 | `contract_date_missed`, any other task | {task} was due on {date} ({source}) and is not done. | كان موعد {task} في {date} ({source})، ولم يُنجَز بعد. |
-| `duty_missed` | {duty} was due on {date} (clause {clause}) and is not marked done. | كان موعد {duty} في {date} (البند {clause})، ولم يُسجَّل منجزًا. |
+| `duty_missed` | {duty} was due on {date} (Clause {clause}) and is not marked done. | كان موعد {duty} في {date} (البند {clause})، ولم يُسجَّل منجزًا. |
 | `payment_overdue` | {payment request}, SAR {amount}, was due on {date} and is not marked paid. | كان سداد {payment request}، وقدره {amount} ريال، مستحقًا في {date}، ولم يُسجَّل مدفوعًا. |
 | `cost_forecast_over` | At the rate so far the work would cost SAR {forecast}, above the budget of SAR {budget}, since {date}. | منذ {date}، وبمعدل الإنفاق الحالي، تبلغ تكلفة العمل {forecast} ريال، فتتجاوز الميزانية البالغة {budget} ريال. |
 | `owed_work_at_risk` | {n} commitments owed to another party or carrying a contract date have their owner's latest answer at risk or will miss: {names, each with its owner}. | آخرُ تقدير للمسؤول «في خطر» أو «سيتأخر»: {n التزام} من الالتزامات المستحقة لطرف آخر أو التي يحدد العقد موعدها ({names}). |
