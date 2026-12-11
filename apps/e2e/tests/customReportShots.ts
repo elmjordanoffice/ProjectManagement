@@ -40,7 +40,9 @@ async function savedReport(request: APIRequestContext): Promise<string> {
 /** The view has drawn what it asks and what is saved, past its loading state. */
 async function ready(page: Page, ar: boolean) {
   await expect(page.getByRole('heading', { level: 1, name: ar ? 'تقارير المشروع' : 'Reports' })).toBeVisible();
-  await expect(page.getByRole('radio', { name: ar ? 'المخصّصة' : 'Custom' })).toBeChecked();
+  // The chosen view: its segment on wider screens, the views menu's button in a phone's navigation bar.
+  const custom = ar ? 'المخصّصة' : 'Custom';
+  await expect(page.getByRole('radio', { name: custom, checked: true }).or(page.getByRole('button', { name: custom, exact: true }))).toBeVisible();
   await expect(page.getByRole('textbox', { name: ar ? 'طلب تقرير بالكلمات' : 'Ask in words' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: ar ? 'التقارير المحفوظة' : 'Saved reports' })).toBeVisible();
 }
@@ -80,7 +82,7 @@ export function customReportShots(): CustomReportShot[] {
     {
       name: 'custom-report-saved',
       signedIn: true,
-      path: async (request) => `${CUSTOM}/${await savedReport(request)}`,
+      path: async (request) => `/report/reports/custom/${await savedReport(request)}`,
       ready: async (p) => {
         await expect(p.getByRole('heading', { level: 1, name: SAVED })).toBeVisible();
         await expect(p.getByTestId('custom-answer')).toBeVisible();
