@@ -36,3 +36,4 @@ export * from './reportCatalogue';
 export * from './reports';
 export * from './reportRun';
 export * from './since';
+export * from './reportDelivery';

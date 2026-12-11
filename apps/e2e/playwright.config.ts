@@ -54,7 +54,7 @@ export default defineConfig({
     },
   },
   projects: [
-    { name: 'journeys', testMatch: /(journeys|reading|plan|startup|commitments|session)\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    { name: 'journeys', testMatch: /(journeys|reading|plan|startup|commitments|session|report-files)\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     // The contract's journeys build on the reading and the approved plans that the journeys above walk
     // through from the demo as seeded. Files in a project run in name order, which would put living
     // before plan, reading and startup, so it is a second project of the same name: projects run in

@@ -36,6 +36,9 @@ const NAMED_REFUSALS = new Set([
   'changeIncomplete',
   'alreadyDecided',
   'sponsorOnSlip',
+  'shareRefused',
+  'recipientsRequired',
+  'templateRetired',
 ]);
 
 /** Maps database refusals to API errors, so a row-level security refusal reads as "not allowed", not "server error". */

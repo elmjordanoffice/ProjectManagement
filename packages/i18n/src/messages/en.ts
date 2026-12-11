@@ -4,6 +4,7 @@ import { reportingEn } from './reportingEn';
 import { reportFilesEn } from './reportFiles';
 import { customReportsEn } from './customReportsEn';
 import { sinceEn } from './sinceEn';
+import { reportDeliveryEn } from './reportDelivery';
 
 const plural = (p: Plural): Plural => p;
 
@@ -3698,6 +3699,7 @@ export const en = {
   reportFiles: reportFilesEn,
   customReports: customReportsEn,
   since: sinceEn,
+  reportDelivery: reportDeliveryEn,
 };
 
 export type Messages = typeof en;
