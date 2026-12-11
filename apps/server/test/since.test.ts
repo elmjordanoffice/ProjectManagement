@@ -1,0 +1,458 @@
+/**
+ * "Since you last looked" (docs/reports-and-sponsor.md section 13; decision E29), through the API as
+ * each role: every kind of line reaches the roles section 13 gives it and no other; the sponsor never
+ * gets another person's check-in, a people prompt, workload by person or anything private; a line
+ * clears once opened or with "Mark all as seen", and never because the person visited; the list
+ * reaches back 30 days and holds 200 lines; items newly overdue count from the day of the last look;
+ * Plan's and Run's homes list what moved on their visual; and a report shared with the person is
+ * listed. The changes are made as each person, through the database functions the app uses, with
+ * the table owner standing in for the screens that other tracks build (the reports, the note and the
+ * questions to the sponsor).
+ */
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createPool, DEMO } from '@almodeer/db';
+import { SINCE_KINDS_FOR, sinceReader, type SinceKind, type SinceSpace } from '@almodeer/domain';
+import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
+import { addObserver, FIXTURE, insertRegisterFixture, OBSERVER, TITLES } from '../../../packages/db/test/registers-fixture';
+import { draftReport, MILESTONE_FIGURES, SNAPSHOT } from '../../../packages/db/test/reports-fixture';
+import { roleUrl } from '../../../packages/db/scripts/env';
+import { planId } from '../../../packages/db/seed/plan';
+import { sponsorId } from '../../../packages/db/seed/sponsor';
+import { createApp } from '../src/app';
+import { loadEnv } from '../src/env';
+import { lineId, type SinceLine } from '../src/since/compose';
+import { baseEnv, client as clientFor, signIn } from './helpers';
+
+const TODAY = '2027-03-10';
+const P = DEMO.project;
+const WHO = ['layla', 'hana', 'yousef', 'omar', 'salma', 'rami', 'faris', 'maha', 'observer'] as const;
+type Who = (typeof WHO)[number];
+const USER: Record<Who, string> = {
+  layla: DEMO.users.layla.id,
+  hana: DEMO.users.hana.id,
+  yousef: DEMO.users.yousef.id,
+  omar: DEMO.users.omar.id,
+  salma: DEMO.users.salma.id,
+  rami: DEMO.users.rami.id,
+  faris: DEMO.users.faris.id,
+  maha: DEMO.users.maha.id,
+  observer: OBSERVER.id,
+};
+const ROLE: Record<Who, Parameters<typeof sinceReader>[0]> = {
+  layla: 'manager',
+  hana: 'co_manager',
+  yousef: 'team',
+  omar: 'sponsor',
+  salma: 'client_rep',
+  rami: 'vendor_rep',
+  faris: null,
+  maha: null,
+  observer: 'observer',
+};
+
+let pools: { app: pg.Pool; auth: pg.Pool };
+let built: ReturnType<typeof createApp>;
+let owner: pg.Client;
+const cookies = {} as Record<Who, string>;
+const api = (who: Who) => clientFor(built.app, cookies[who]);
+const look = (who: Who, space: SinceSpace = 'today') => api(who).since.list.query({ projectId: P, space });
+const kindsOf = (lines: readonly SinceLine[]) => new Set(lines.map((l) => l.kind));
+
+/** Runs statements as the table owner acting as one person, in one transaction, as the fixtures do. */
+async function as<T>(who: Who, fn: (q: (text: string, params?: readonly unknown[]) => Promise<pg.QueryResult>) => Promise<T>): Promise<T> {
+  await owner.query('begin');
+  try {
+    await owner.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [USER[who], DEMO.org]);
+    const out = await fn((text, params) => owner.query(text, params as unknown[]));
+    await owner.query('commit');
+    return out;
+  } catch (e) {
+    await owner.query('rollback');
+    throw e;
+  }
+}
+
+/** Starts each person's list afresh: their first visit, which holds nothing. */
+async function freshStart(...who: Who[]): Promise<void> {
+  await owner.query('delete from last_seen where project_id = $1 and user_id = any($2::uuid[])', [P, who.map((w) => USER[w])]);
+  for (const w of who) expect((await look(w)).firstVisit, w).toBe(true);
+}
+
+/** Moves a person's last clearing back, as if they last looked that long ago, with nothing opened since. */
+async function lookedAgo(who: Who, space: SinceSpace, interval: string): Promise<void> {
+  await owner.query(
+    `insert into last_seen (org_id, project_id, user_id, space, seen_at) values ($1, $2, $3, $4, now() - $5::interval)
+     on conflict (user_id, project_id, space) do update set seen_at = now() - $5::interval, opened = '{}'`,
+    [DEMO.org, P, USER[who], space, interval],
+  );
+}
+
+/** Records the status as the rule would on a read, with the given status and likely finish. */
+async function recordStatus(status: string, likely: string): Promise<void> {
+  await as('layla', async (q) => {
+    const [{ fingerprint }] = (await q('select fingerprint from app.status_evidence($1, $2)', [P, TODAY])).rows as [{ fingerprint: string }];
+    await q('select * from app.record_status($1, $2, $3, $4, $5, $6, $7, $8, $9, 1)', [
+      P, TODAY, fingerprint, status, SNAPSHOT.since, likely, SNAPSHOT.earliest, likely, JSON.stringify(SNAPSHOT.reasons),
+    ]);
+  });
+}
+
+/** Drafts a report as Layla, approves it and marks it sent with the roles ticked, as the reports screens will. */
+async function shareReport(id: string, title: string, audience: 'team' | 'sponsor', roles: string[]): Promise<void> {
+  await as('layla', async (q) => {
+    await draftReport(q, { id, kind: 'weekly_status', audience, title, blocks: ['heading', 'summary', 'milestones'], figures: MILESTONE_FIGURES, by: USER.layla });
+    await q('select app.approve_outgoing($1, 1)', [id]);
+    await q('select app.mark_outgoing_sent($1, 2, $2, $3::project_role[], null, null, $4)', [id, TODAY, roles, JSON.stringify([{ name: 'Omar Saleh', party: 'Sarab Systems' }])]);
+  });
+}
+
+const REPORT = {
+  team: '01a2309f-5c00-7000-8000-000000000001',
+  sponsor: '01a2309f-5c00-7000-8000-000000000002',
+  draft: '01a2309f-5c00-7000-8000-000000000003',
+};
+const QUESTION = '01a2309f-5c00-7000-8000-000000000004';
+const PROMPT = '01a2309f-5c00-7000-8000-000000000005';
+const CHECKIN_NOTE = 'Waiting on the clinicians for the second design round.';
+
+beforeAll(async () => {
+  await prepareTestDatabase();
+  owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
+  await owner.connect();
+  await addObserver(owner);
+  await insertRegisterFixture(owner);
+  pools = { app: createPool(baseEnv.DATABASE_URL), auth: createPool(baseEnv.AUTH_DATABASE_URL) };
+  built = createApp(loadEnv({ ...baseEnv, ALMODEER_TODAY: TODAY }), pools, { ai: () => ({ available: false, reason: 'off', effort: 'high' }) });
+  for (const who of WHO) cookies[who] = await signIn(built.app, who === 'observer' ? OBSERVER.email : DEMO.users[who].email);
+  // The status the rule records on the seed's first read, before anyone looks (docs/reports-and-sponsor.md section 18.1).
+  await recordStatus(SNAPSHOT.status, SNAPSHOT.likely);
+}, 120_000);
+
+afterAll(async () => {
+  await built?.pdf.stop();
+  await owner?.end();
+  await pools?.app.end();
+  await pools?.auth.end();
+});
+
+describe('the first visit', () => {
+  it('starts the list for each role with nothing in it; the next visit, with nothing new, is not a first visit', async () => {
+    await freshStart(...WHO);
+    for (const who of WHO) {
+      const again = await look(who);
+      expect([who, again.firstVisit, again.lines]).toEqual([who, false, []]);
+    }
+  });
+
+  it('refuses a project the person cannot see', async () => {
+    await expect(clientFor(built.app, cookies.salma).since.list.query({ projectId: '01a2309f-0000-7000-8000-000000000002', space: 'today' })).rejects.toThrow();
+  });
+});
+
+describe('each kind of line, for each role who gets it and for those who must not', () => {
+  const lists = {} as Record<Who, SinceLine[]>;
+  let checkinId = '';
+
+  beforeAll(async () => {
+    await freshStart(...WHO);
+    // Changes to tasks: a length, a contract deadline, a milestone done, a client's and a vendor's commitment.
+    await as('layla', (q) => q('update plan_task set duration = duration + 1, version = version + 1 where id = $1', [planId('handbook')]));
+    await as('hana', (q) => q("update plan_task set deadline = '2027-05-06', version = version + 1 where id = $1", [planId('m3')]));
+    await as('hana', (q) => q("update plan_task set status = 'done', percent_complete = 100, version = version + 1 where id = $1", [planId('m4')]));
+    await as('layla', (q) => q('update plan_task set duration = duration + 2, version = version + 1 where id = $1', [planId('review')]));
+    await as('layla', (q) => q('update plan_task set duration = duration + 2, version = version + 1 where id = $1', [planId('hosting')]));
+    // A comment on Yousef's task, and a check-in Hana records on a commitment Yousef waits on, owned by someone without an account.
+    await as('hana', (q) => q("insert into task_comment (id, org_id, project_id, task_id, author_id, body) values (app.uuidv7(), $1, $2, $3, $4, 'Section 5 is next.')", [DEMO.org, P, planId('sdd'), USER.hana]));
+    const commitments = (await api('yousef').commitments.list.query({ projectId: P })).commitments;
+    const withoutAccount: string[] = [DEMO.people.dana, DEMO.people.tariq, DEMO.people.sami, DEMO.people.lina];
+    const waitedOn = commitments.find((c) => !c.kept && c.waiting.includes(DEMO.people.yousef) && c.owners.every((o) => withoutAccount.includes(o.personId)))!;
+    expect(waitedOn, 'a commitment Yousef waits on').toBeDefined();
+    checkinId = await as('hana', async (q) => (await q("select checkin_id from app.check_in($1, $2, 'at_risk', null, $3, null, $4)", [waitedOn.taskId, waitedOn.owners[0]!.personId, CHECKIN_NOTE, TODAY])).rows[0].checkin_id);
+    // The baseline saved again.
+    await api('hana').plan.saveBaseline.mutate({ projectId: P });
+    // The status moves: off track, with the likely finish later than in the first snapshot. Then Layla's note beside it.
+    await recordStatus('off_track', '2027-12-20');
+    await as('layla', (q) =>
+      q('insert into status_note (id, org_id, project_id, snapshot_id, body, written_by) values (app.uuidv7(), $1, $2, (select snapshot_id from app.project_status($2)), $3, $4)', [
+        DEMO.org, P, 'Qamar has the solution design for review.', USER.layla,
+      ]),
+    );
+    // Risks: Yousef's hosting risk changed, the Annex A risk closed.
+    await as('layla', (q) => q(`update register_entry set fields = fields || '{"likelihood": 4}'::jsonb, version = version + 1 where id = $1`, [FIXTURE.risk('hosting')]));
+    await as('layla', async (q) => {
+      const [{ version }] = (await q('select version from register_entry where id = $1', [FIXTURE.risk('annex')])).rows as [{ version: number }];
+      await q("select app.set_entry_status($1, $2, 'closed', null, null, null, $3)", [FIXTURE.risk('annex'), version, TODAY]);
+    });
+    // A question to Omar, and Omar's answer to one asked before.
+    await as('layla', (q) =>
+      q(
+        `insert into decision (id, org_id, project_id, kind, question, options, raised_on, created_by, addressed_to_person_id, asks, asked_by, asked_at)
+         values ($1, $2, $3, 'general', 'How do we start the integration before the specification arrives?', $4, $5, $6, $7, 'decide', $6, now())`,
+        [
+          QUESTION, DEMO.org, P,
+          JSON.stringify([{ id: 'manager-1', label: 'Build against stubs', origin: 'manager', consequence: null }, { id: 'manager-2', label: 'Wait for the specification', origin: 'manager', consequence: null }]),
+          TODAY, USER.layla, DEMO.people.omar,
+        ],
+      ),
+    );
+    await as('omar', async (q) => {
+      const [{ version }] = (await q('select version from decision where id = $1', [sponsorId('decision:second-developer')])).rows as [{ version: number }];
+      await q("select app.decide_decision($1, $2, 'approve', 'Yes, for the eight weeks asked.', '{}', null, null, '{}'::jsonb, $3)", [sponsorId('decision:second-developer'), version, TODAY]);
+    });
+    // A report Hana prepared, and two Layla shared: one with the team and observers, one with the sponsor.
+    await as('hana', (q) => draftReport(q, { id: REPORT.draft, kind: 'weekly_status', audience: 'team', title: 'Weekly status, 17 March 2027', blocks: ['heading', 'summary'], by: USER.hana }));
+    await shareReport(REPORT.team, 'Weekly status for the team, 10 March 2027', 'team', ['team', 'observer']);
+    await shareReport(REPORT.sponsor, 'Weekly status for the sponsor, 10 March 2027', 'sponsor', ['sponsor']);
+    // A cost entered.
+    await as('hana', (q) =>
+      q(
+        `insert into cost_entry (id, org_id, project_id, line_id, amount_minor, incurred_on, description, created_by)
+         values (app.uuidv7(), $1, $2, (select id from budget_line where project_id = $2 order by created_at, id limit 1), 150000, '2027-03-09', 'Hosting invoice', $3)`,
+        [DEMO.org, P, USER.hana],
+      ),
+    );
+    // A delivery the client is asked to answer.
+    await as('layla', async (q) => {
+      const [{ id }] = (await q("insert into acceptance (id, org_id, project_id, task_id, party_id, delivered_on, recorded_by) values (app.uuidv7(), $1, $2, $3, $4, '2027-03-08', $5) returning id", [
+        DEMO.org, P, planId('m2'), DEMO.partyClient, USER.layla,
+      ])).rows as [{ id: string }];
+      await q('select app.share_acceptance($1, 1)', [id]);
+    });
+    // Omar comments on the status; Layla replies.
+    const comment = await as('omar', async (q) =>
+      (await q("insert into comment (id, org_id, project_id, subject_type, subject_id, author_id, body) values (app.uuidv7(), $1, $2, 'status_snapshot', (select snapshot_id from app.project_status($2)), $3, 'When will Qamar answer?') returning id", [
+        DEMO.org, P, USER.omar,
+      ])).rows[0].id as string,
+    );
+    await as('layla', (q) =>
+      q("insert into comment (id, org_id, project_id, subject_type, subject_id, reply_to_id, author_id, body) values (app.uuidv7(), $1, $2, 'status_snapshot', (select subject_id from comment where id = $3), $3, $4, 'Next week.')", [
+        DEMO.org, P, comment, USER.layla,
+      ]),
+    );
+    // A people prompt of Layla's about Dana, which no one else may ever read of.
+    await as('layla', (q) =>
+      q("insert into people_prompt (id, org_id, project_id, owner_user_id, person_id, kind, signal_key, facts) values ($1, $2, $3, $4, $5, 'overloaded', 'overloaded:week', '{}')", [
+        PROMPT, DEMO.org, P, USER.layla, DEMO.people.dana,
+      ]),
+    );
+    for (const who of WHO) lists[who] = (await look(who)).lines;
+  }, 120_000);
+
+  const EXPECTED: Record<Who, SinceKind[]> = {
+    layla: ['task_comment', 'checkin', 'task_changed', 'milestone_done', 'baseline', 'status', 'risk', 'answer', 'report_prepared', 'budget', 'comment'],
+    hana: ['task_changed', 'status', 'note', 'risk', 'answer', 'report_prepared', 'budget', 'comment'],
+    yousef: ['task_comment', 'checkin', 'task_changed', 'milestone_done', 'status', 'note', 'risk', 'shared'],
+    omar: ['task_changed', 'milestone_done', 'baseline', 'status', 'note', 'risk', 'question', 'shared', 'budget', 'comment'],
+    salma: ['task_changed', 'delivery'],
+    rami: ['task_changed'],
+    observer: ['status', 'note', 'shared'],
+    faris: ['status'],
+    maha: ['status'],
+  };
+
+  it.each(WHO)('%s gets the kinds of line section 13 gives their role, and no other', (who) => {
+    expect([...kindsOf(lists[who])].sort()).toEqual([...EXPECTED[who]].sort());
+    for (const kind of kindsOf(lists[who])) expect(SINCE_KINDS_FOR[sinceReader(ROLE[who])]).toContain(kind);
+  });
+
+  it('never lists back what the reader did themselves, where the record says who did it', () => {
+    for (const who of WHO) for (const l of lists[who]) expect([who, l.kind, l.who]).not.toEqual([who, l.kind, DEMO.users[who as Exclude<Who, 'observer'>]?.name ?? OBSERVER.name]);
+    expect(kindsOf(lists.hana).has('task_comment')).toBe(false);
+    expect(kindsOf(lists.layla).has('note')).toBe(false);
+  });
+
+  it('names who made a change where the record does, and not for a guest, whose history shows no one', () => {
+    const comment = lists.yousef.find((l) => l.kind === 'task_comment')!;
+    expect([comment.who, comment.opens]).toEqual(['Hana Aziz', { task: planId('sdd') }]);
+    expect(lists.yousef.find((l) => l.kind === 'checkin')!.who).not.toBeNull();
+    const salmas = lists.salma.filter((l) => l.kind === 'task_changed');
+    expect(salmas.map((l) => [l.kind === 'task_changed' && l.task, l.who])).toEqual([['Client review of the design', null]]);
+    expect(lists.rami.filter((l) => l.kind === 'task_changed').map((l) => l.kind === 'task_changed' && l.task)).toEqual(['Production environment ready']);
+  });
+
+  it('tells a team member of their own tasks and those they wait on only', async () => {
+    const commitments = (await api('yousef').commitments.list.query({ projectId: P })).commitments;
+    const theirs = new Set(commitments.filter((c) => c.owners.some((o) => o.personId === DEMO.people.yousef) || c.waiting.includes(DEMO.people.yousef)).map((c) => c.name));
+    const changed = ['Write the operations handbook', 'Integration complete', 'Release for user acceptance testing', 'Client review of the design', 'Production environment ready'];
+    const tasks = lists.yousef.flatMap((l) => (l.kind === 'task_changed' || l.kind === 'milestone_done' ? [l.task] : [])).sort();
+    expect(tasks).toEqual(changed.filter((name) => theirs.has(name)).sort());
+    expect(tasks).toEqual(expect.arrayContaining(['Integration complete', 'Release for user acceptance testing', 'Write the operations handbook']));
+    expect(lists.yousef.filter((l) => l.kind === 'risk').map((l) => l.kind === 'risk' && l.risk)).toEqual([TITLES.hosting]);
+  });
+
+  it('tells the sponsor of milestones done and contract deadlines changed, and of nothing else in the plan', () => {
+    const plan = lists.omar.filter((l) => l.kind === 'task_changed' || l.kind === 'milestone_done');
+    expect(plan.map((l) => (l.kind === 'task_changed' ? [l.task, l.fields] : l.kind === 'milestone_done' ? [l.task, 'done'] : null))).toEqual([
+      ['Release for user acceptance testing', 'done'],
+      ['Integration complete', ['deadline']],
+    ]);
+  });
+
+  it('gives the managers and the sponsor the budget as totals, and the risks as the register names them', () => {
+    const budget = lists.omar.find((l) => l.kind === 'budget')!;
+    expect(budget.kind === 'budget' && [budget.part, budget.count, budget.amount.currency]).toEqual(['costs', 1, 'SAR']);
+    expect(budget.who).toBeNull();
+    const risks = lists.omar.flatMap((l) => (l.kind === 'risk' ? [[l.risk, l.change]] : [])).sort();
+    expect(risks).toEqual([
+      [TITLES.annexA, 'closed'],
+      [TITLES.hosting, 'changed'],
+    ]);
+  });
+
+  it('says what the status became and where the likely finish moved from, to everyone who reads the status; the leaders read the status word alone', () => {
+    const omars = lists.omar.find((l) => l.kind === 'status')!;
+    expect(omars.kind === 'status' && [omars.status, omars.likely, omars.before]).toEqual(['off_track', '2027-12-20', { status: 'at_risk', likely: SNAPSHOT.likely }]);
+    const faris = lists.faris.find((l) => l.kind === 'status')!;
+    expect(faris.kind === 'status' && [faris.status, faris.likely, faris.before]).toEqual(['off_track', null, { status: 'at_risk', likely: null }]);
+  });
+
+  it('gives the sponsor the question asked them, and the managers the sponsor’s answer', () => {
+    const question = lists.omar.find((l) => l.kind === 'question')!;
+    expect(question.kind === 'question' && [question.asks, question.who, question.opens]).toEqual(['decide', 'Layla Haddad', { decision: QUESTION }]);
+    const answer = lists.layla.find((l) => l.kind === 'answer')!;
+    expect(answer.kind === 'answer' && [answer.choice, answer.who]).toEqual(['approve', 'Omar Saleh']);
+    const reply = lists.omar.find((l) => l.kind === 'comment')!;
+    expect(reply.kind === 'comment' && [reply.on, reply.reply]).toEqual(['status', true]);
+  });
+
+  it('lists a report shared with the person, opening the report, and only for the roles it was shared with', () => {
+    const omars = lists.omar.filter((l) => l.kind === 'shared');
+    expect(omars.map((l) => [l.kind === 'shared' && l.title, l.who, l.opens])).toEqual([['Weekly status for the sponsor, 10 March 2027', 'Layla Haddad', { report: REPORT.sponsor }]]);
+    expect(lists.yousef.filter((l) => l.kind === 'shared').map((l) => l.opens)).toEqual([{ report: REPORT.team }]);
+    expect(lists.observer.filter((l) => l.kind === 'shared').map((l) => l.opens)).toEqual([{ report: REPORT.team }]);
+    const prepared = lists.layla.find((l) => l.kind === 'report_prepared')!;
+    expect(prepared.kind === 'report_prepared' && [prepared.title, prepared.scheduled, prepared.who]).toEqual(['Weekly status, 17 March 2027', false, 'Hana Aziz']);
+  });
+
+  it('never gives the sponsor another person’s check-in, a people prompt, workload by person or anything private', () => {
+    const text = JSON.stringify(lists.omar);
+    expect(kindsOf(lists.omar).has('checkin')).toBe(false);
+    for (const forbidden of [checkinId, lineId(`checkin:${checkinId}`), CHECKIN_NOTE, PROMPT, 'Dana Yassin', 'overloaded', 'workload']) expect(text).not.toContain(forbidden);
+    // The managers do read the check-in, so the sponsor's list is not empty for want of one.
+    expect(JSON.stringify(lists.layla)).toContain(lineId(`checkin:${checkinId}`));
+    // Nor does anyone else's list hold the prompt, not even the project manager's: it is theirs, and not a change.
+    for (const who of WHO) expect(JSON.stringify(lists[who])).not.toContain(PROMPT);
+  });
+});
+
+describe('clearing', () => {
+  it('a visit alone clears nothing; opening a line clears it; "Mark all as seen" clears the rest up to the newest line shown', async () => {
+    const first = await look('yousef');
+    expect(first.lines.length).toBeGreaterThan(2);
+    const again = await look('yousef');
+    expect(again.lines.map((l) => l.id)).toEqual(first.lines.map((l) => l.id));
+
+    const opened = first.lines[1]!;
+    expect(await api('yousef').since.open.mutate({ projectId: P, space: 'today', lineId: opened.id, newest: first.newest! })).toEqual({ cleared: false });
+    const after = await look('yousef');
+    expect(after.lines.map((l) => l.id)).toEqual(first.lines.filter((l) => l.id !== opened.id).map((l) => l.id));
+
+    // A change made while Yousef looked is newer than anything shown: marking all as seen leaves it.
+    await as('hana', (q) => q("insert into task_comment (id, org_id, project_id, task_id, author_id, body) values (app.uuidv7(), $1, $2, $3, $4, 'One more thing.')", [DEMO.org, P, planId('sdd'), USER.hana]));
+    await api('yousef').since.markAll.mutate({ projectId: P, space: 'today', newest: after.newest! });
+    const left = await look('yousef');
+    expect(left.lines.map((l) => l.kind)).toEqual(['task_comment']);
+
+    // Opening the last line left clears the list.
+    expect(await api('yousef').since.open.mutate({ projectId: P, space: 'today', lineId: left.lines[0]!.id, newest: left.newest! })).toEqual({ cleared: true });
+    const none = await look('yousef');
+    expect([none.firstVisit, none.lines]).toEqual([false, []]);
+  });
+
+  it('opening a line no longer listed changes nothing', async () => {
+    expect(await api('omar').since.open.mutate({ projectId: P, space: 'today', lineId: lineId('nothing'), newest: new Date().toISOString() })).toEqual({ cleared: false });
+  });
+
+  it('each person clears only their own list', async () => {
+    const omar = await look('omar');
+    const hana = await look('hana');
+    await api('hana').since.markAll.mutate({ projectId: P, space: 'today', newest: hana.newest! });
+    expect((await look('omar')).lines.map((l) => l.id)).toEqual(omar.lines.map((l) => l.id));
+    expect((await look('hana')).lines).toEqual([]);
+  });
+});
+
+describe('the bounds (E29)', () => {
+  it('reaches back 30 days at most, and says older changes are not listed', async () => {
+    await lookedAgo('yousef', 'today', '40 days');
+    const [{ id: recent }, { id: old }] = await as('hana', async (q) => [
+      (await q("insert into task_comment (id, org_id, project_id, task_id, author_id, body, created_at) values (app.uuidv7(), $1, $2, $3, $4, 'Twenty days ago.', now() - interval '20 days') returning id", [DEMO.org, P, planId('sdd'), USER.hana])).rows[0] as { id: string },
+      (await q("insert into task_comment (id, org_id, project_id, task_id, author_id, body, created_at) values (app.uuidv7(), $1, $2, $3, $4, 'Thirty-five days ago.', now() - interval '35 days') returning id", [DEMO.org, P, planId('sdd'), USER.hana])).rows[0] as { id: string },
+    ]);
+    const list = await look('yousef');
+    const ids = list.lines.map((l) => l.id);
+    expect(ids).toContain(lineId(`task_comment:${recent}`));
+    expect(ids).not.toContain(lineId(`task_comment:${old}`));
+    expect(list.olderCut).toBe(true);
+  });
+
+  it('holds 200 lines, the newest, counts the earlier ones, and clears them with the rest', async () => {
+    await freshStart('yousef');
+    await as('hana', (q) =>
+      q(
+        `insert into task_comment (id, org_id, project_id, task_id, author_id, body, created_at)
+         select app.uuidv7(), $1, $2, $3, $4, 'Comment ' || n, now() + n * interval '1 millisecond' from generate_series(1, 210) n`,
+        [DEMO.org, P, planId('sdd'), USER.hana],
+      ),
+    );
+    const list = await look('yousef');
+    expect([list.lines.length, list.earlier, list.olderCut]).toEqual([200, 10, false]);
+    await api('yousef').since.markAll.mutate({ projectId: P, space: 'today', newest: list.newest! });
+    expect((await look('yousef')).lines).toEqual([]);
+    await owner.query("delete from task_comment where project_id = $1 and body like 'Comment %'", [P]);
+  });
+});
+
+describe('items newly overdue, and what each space lists', () => {
+  it('lists the commitments due after the day of the last look and before today, by role: every one, their own, milestones', async () => {
+    for (const who of ['layla', 'yousef', 'omar'] as const) await lookedAgo(who, 'today', '5 days');
+    const all = (await api('layla').commitments.list.query({ projectId: P })).commitments;
+    const due = all.filter((c) => !c.kept && c.due > '2027-03-05' && c.due < TODAY);
+    expect(due.length).toBeGreaterThan(0);
+    const overdue = async (who: Who) =>
+      (await look(who)).lines.flatMap((l) => (l.kind === 'overdue' ? [l.task] : [])).sort();
+    expect(await overdue('layla')).toEqual(due.map((c) => c.name).sort());
+    expect(await overdue('yousef')).toEqual(due.filter((c) => c.owners.some((o) => o.personId === DEMO.people.yousef)).map((c) => c.name).sort());
+    expect(await overdue('omar')).toEqual(due.filter((c) => c.milestone).map((c) => c.name).sort());
+    expect(await overdue('omar')).toContain('Solution design accepted');
+    const line = (await look('omar')).lines.find((l) => l.kind === 'overdue' && l.task === 'Solution design accepted')!;
+    expect([line.kind === 'overdue' && line.due, line.overdueOn, line.who]).toEqual(['2027-03-07', '2027-03-08', null]);
+  });
+
+  it('lists nothing as newly overdue when the last look was today', async () => {
+    await freshStart('layla');
+    expect((await look('layla')).lines.filter((l) => l.kind === 'overdue')).toEqual([]);
+  });
+
+  it('on Run’s home lists only what became overdue, from Run’s own last look', async () => {
+    expect((await look('layla', 'run')).firstVisit).toBe(true);
+    await lookedAgo('layla', 'run', '5 days');
+    const run = await look('layla', 'run');
+    expect(run.lines.length).toBeGreaterThan(0);
+    expect([...kindsOf(run.lines)]).toEqual(['overdue']);
+    expect(run.lastLookDay).toBe('2027-03-05');
+  });
+
+  it('on Plan’s home lists only the milestones that moved or were marked done', async () => {
+    expect((await look('layla', 'plan')).firstVisit).toBe(true);
+    await as('hana', (q) => q("update plan_task set deadline = '2027-08-02', version = version + 1 where id = $1", [planId('m5')]));
+    await as('hana', (q) => q('update plan_task set duration = duration + 1, version = version + 1 where id = $1', [planId('booking')]));
+    const plan = await look('layla', 'plan');
+    expect(plan.lines.map((l) => (l.kind === 'task_changed' ? [l.task, l.fields, l.milestone] : l.kind))).toEqual([['User acceptance testing complete', ['deadline'], true]]);
+    // Today's list holds both changes.
+    const today = await look('layla');
+    expect(today.lines.filter((l) => l.kind === 'task_changed').map((l) => l.kind === 'task_changed' && l.task).sort()).toEqual(['Build appointment booking', 'User acceptance testing complete']);
+  });
+});
+
+describe('the time a shared document was sent', () => {
+  it('is given for the documents shared with the caller, and no other', async () => {
+    const sentAt = (who: Who) => as(who, async (q) => (await q('select id from app.shared_outgoing_sent_at($1) order by id', [P])).rows.map((r) => r.id as string));
+    expect(await sentAt('omar')).toEqual([REPORT.sponsor]);
+    expect(await sentAt('yousef')).toEqual([REPORT.team]);
+    expect(await sentAt('observer')).toEqual([REPORT.team]);
+    expect(await sentAt('salma')).toEqual([]);
+    expect(await sentAt('faris')).toEqual([]);
+  });
+});
