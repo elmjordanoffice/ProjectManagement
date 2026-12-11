@@ -23,6 +23,7 @@ import { loadDue, todayOf } from '../living/load';
 import { blocksOffered, composeReport, flaggedItems, flagOf } from '../reports/compose';
 import { CONTENT_BLOCKS, parseContent, type ContentBlockKey, type FigureValue, type ReportContent, type Word, type Words } from '../reports/content';
 import { draftingNow, holdsSummary, queueDraftWords } from '../reports/jobs';
+import { titleIn } from '../reports/frozen';
 import { deputyLines, layoutReport, type LaidReport } from '../reports/layout';
 import { loadSources } from '../reports/sources';
 import { composeAgain, composedFigures, createReport, editFigure, mustReadReport, readyForApproval, recompose, requestOf, writeWords, type ReportRow } from '../reports/store';
@@ -327,7 +328,7 @@ export const reportsRouter = router({
         if (!shared) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
         const content = parseContent(shared.content);
         const languages = content.language === 'both' ? (['en', 'ar'] as const) : ([content.language] as const);
-        const laid = languages.map((locale) => layoutReport(content, { locale, title: shared.title, today }));
+        const laid = languages.map((locale) => layoutReport(content, { locale, title: titleIn(content, shared.title, locale), today }));
         const who = (await tx.execute<{ role: string | null; org: string | null }>(sql`select app.project_role(${input.projectId})::text as role, app.org_role()::text as org`)).rows[0];
         return {
           view: 'shared' as const,
@@ -347,7 +348,7 @@ export const reportsRouter = router({
       if (report.project_id !== input.projectId) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       const c = report.content;
       const languages = c.language === 'both' ? (['en', 'ar'] as const) : ([c.language] as const);
-      const laid = languages.map((locale) => layoutReport(c, { locale, title: report.title, today }));
+      const laid = languages.map((locale) => layoutReport(c, { locale, title: titleIn(c, report.title, locale), today }));
       const linesKeys: Partial<Record<'en' | 'ar', string>> = Object.fromEntries(laid.map((l) => [l.language, deputyLines(c, l).key]));
       const pm = await isProjectManager(tx, report.project_id);
       const draft = report.status === 'draft';
@@ -588,7 +589,7 @@ export const reportsRouter = router({
       // Under the reader's access: what they may not read is not composed. The period runs to today.
       const composition = composeReport(sources, { ...requestOf({ to_party_id: toParty, content }, content.blocks.map((b) => b.key), []), period: { from: content.period.from, to: today } });
       const live: ReportContent = { ...content, period: { from: content.period.from, to: today }, blocks: composition.blocks, figures: composedFigures(composition.figures), entries: composition.entries, words: {} };
-      return { sentOn, laid: layoutReport(live, { locale: input.locale, title, today }) };
+      return { sentOn, laid: layoutReport(live, { locale: input.locale, title: titleIn(live, title, input.locale), today }) };
     }),
   ),
 

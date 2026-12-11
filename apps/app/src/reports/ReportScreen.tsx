@@ -544,7 +544,7 @@ function ManagerReport({ page, language, onLanguage }: { page: ManagedReport; la
     <>
       <PageHeader
         fact={`${kindFor} · ${period}`}
-        title={page.title}
+        title={laid.title}
         action={
           <View style={{ flexDirection: 'row', gap: space[2] }}>
             {page.late ? <Status tone="red" label={t.m.reports.page.late} /> : null}
@@ -615,7 +615,7 @@ export function ReportScreen() {
   return (
     <View>
       {back}
-      <PageHeader fact={interpolate(t.m.reports.report.sentOn, { date: day(t.locale, p.sentOn) })} title={p.title} action={<Status tone="ink" label={t.m.reports.page.statuses.sent} />} />
+      <PageHeader fact={interpolate(t.m.reports.report.sentOn, { date: day(t.locale, p.sentOn) })} title={laid.title} action={<Status tone="ink" label={t.m.reports.page.statuses.sent} />} />
       <View style={{ gap: space[4] }}>
         <View style={{ flexDirection: 'row', gap: space[3], flexWrap: 'wrap', alignItems: 'center' }}>
           {p.laid.length > 1 ? <LanguageChoice value={laid.language} onChange={setLanguage} /> : null}

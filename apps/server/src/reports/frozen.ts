@@ -101,15 +101,16 @@ function sourceWords(layouts: readonly LaidReport[], figure: (i: number) => Laid
   return wordsOf(layouts, (laid, i) => messages(laid.language).reports.sources[figure(i).source.measure]);
 }
 
-/**
- * The stored content of a report: what code composed, with its words in each of its languages. The
- * title is the document's own in its language, and composed in the other for a report in both.
- */
+/** A report's title in a language: the document's own in its language, and composed in the other for a report in both. */
+export function titleIn(content: ReportContent, title: string, locale: Locale): string {
+  const own: Locale = content.language === 'ar' ? 'ar' : 'en';
+  return locale === own ? title : reportTitle(locale, content.reportKind, content.date, milestoneName(content));
+}
+
+/** The stored content of a report: what code composed, with its words in each of its languages. */
 export function freezeContent(content: ReportContent, ctx: { title: string; today: string }): StoredContent {
   const languages = languagesOf(content.language);
-  const titleLocale: Locale = content.language === 'ar' ? 'ar' : 'en';
-  const titleIn = (locale: Locale) => (locale === titleLocale ? ctx.title : reportTitle(locale, content.reportKind, content.date, milestoneName(content)));
-  const layouts = languages.map((locale) => layoutReport(content, { locale, title: titleIn(locale), today: ctx.today }));
+  const layouts = languages.map((locale) => layoutReport(content, { locale, title: titleIn(content, ctx.title, locale), today: ctx.today }));
 
   const blocks = content.blocks.map((block, b) => {
     const laid = layouts.map((l) => l.blocks[b]!);

@@ -47,7 +47,8 @@ function ReportRow({ r }: { r: ReportListRow }) {
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap', justifyContent: 'flex-end' }}>
       {r.late ? <Status tone="red" label={w.late} /> : null}
       <Status tone={STATUS_TONE[r.status]} label={statusWord} />
-      <Icon icon={ArrowRightIcon} size={16} color={t.c.inkMuted} directional />
+      {/* A phone's row carries its own chevron. */}
+      {t.layout === 'phone' ? null : <Icon icon={ArrowRightIcon} size={16} color={t.c.inkMuted} directional />}
     </View>
   );
   if (t.layout === 'phone') {
