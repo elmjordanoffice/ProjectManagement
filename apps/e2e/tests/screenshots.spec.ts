@@ -329,7 +329,7 @@ function reportFileShots(): Shot[] {
       ready: async (p, ar) => {
         const sheet = await settings(p, ar);
         const chooser = p.waitForEvent('filechooser');
-        await sheet.getByRole('button', { name: ar ? 'ارفع قالبًا' : 'Upload a template' }).click();
+        await sheet.getByRole('button', { name: ar ? 'رفع قالب' : 'Upload a template' }).click();
         await (await chooser).setFiles(TEMPLATE('sarab-report.pdf'));
         await scrollToTop(p, sheet.getByRole('alert'));
       },

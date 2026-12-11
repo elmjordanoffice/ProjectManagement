@@ -95,7 +95,7 @@ test('C4: Organisation settings read in both languages and appearances, the reas
       await expect(sheet.getByRole('img', { name: WORDS[look.locale].logo })).toBeVisible();
       if (look.locale === 'ar') {
         await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-        await choose(page, sheet.getByRole('button', { name: 'ارفع قالبًا' }), 'sarab-report.pdf');
+        await choose(page, sheet.getByRole('button', { name: 'رفع قالب' }), 'sarab-report.pdf');
         await expect(sheet.getByRole('alert')).toContainText('لا يمكن تعبئة قوالب PDF بصورة موثوقة.');
       }
       await expectAccessible(page);
