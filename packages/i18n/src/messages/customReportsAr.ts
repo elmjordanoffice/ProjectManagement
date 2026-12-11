@@ -152,7 +152,6 @@ export const customReportsAr: typeof customReportsEn = {
     answerOne: '{group}: {values}.',
     answerMost: 'في الصدارة: {group}، {values}.',
     answerAttention: { other: 'تحتاج إلى انتباه: {count} من {total}.' },
-    answerAttentionNone: 'لا يحتاج أيٌّ من {total} إلى انتباه.',
     answerAll: '{values}.',
     answerTable: 'المجموع: {values}.',
     nothingShown: 'لا شيء هنا مما يحقّ لك الاطلاع عليه.',

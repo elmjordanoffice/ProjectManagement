@@ -263,7 +263,8 @@ test('C8: the sponsor’s home, on a phone: the status as Layla sees it, the not
   for (const at of ['/report/sponsor', '/report', '/today']) {
     await layla.goto(at);
     await expect(layla.getByTestId(at === '/today' ? 'sponsor-sees-line' : 'report-sentence').or(layla.getByTestId('sponsor-home')).first()).toBeVisible();
-    const controls = (await layla.getByRole('button').allInnerTexts()).map((b) => b.trim());
+    // A line of "Since you last looked" ("New comment on the status.") reports a change and opens it; it is not a control over the status.
+    const controls = await layla.locator('[role="button"]').evaluateAll((els) => els.filter((el) => !el.closest('[data-testid^="since-"]')).map((el) => (el as HTMLElement).innerText.trim()));
     expect(controls.filter((b) => /status/i.test(b) && b !== 'How this status is set')).toEqual([]);
     expect(controls.filter((b) => /^(Hide|Delay|Hold|Publish|Override|Set the status)/i.test(b))).toEqual([]);
   }
