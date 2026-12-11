@@ -173,6 +173,10 @@ describe('reasons from a dated record count at once, from the day after the date
     // The key date has its own reason; the missed clinic list is the other one.
     expect(keys(r)).toEqual(['key_date_missed', 'contract_date_missed']);
     expect(r.since).toBe('2027-07-01');
+    // The key date counts whether or not the milestone names its clause.
+    const unsourced = jabalSahr().schedule.tasks.map((t) => (t.id === 'live' ? { ...t, deadlineSource: null } : t));
+    const plain = projectStatus({ day: '2027-07-01', evidence: { ...jabalSahr(), schedule: { ...jabalSahr().schedule, tasks: unsourced } }, previous: null });
+    expect(plain.reasons[0]).toMatchObject({ key: 'key_date_missed', items: [{ taskId: 'live', source: null }] });
   });
 
   it('a duty of ours, until it is marked done', () => {

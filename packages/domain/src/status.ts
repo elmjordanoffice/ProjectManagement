@@ -365,8 +365,8 @@ export interface ContractDate {
 }
 
 /**
- * Every Schedule deadline with a source: the dates the contract sets. While two dates are open as an
- * issue, the earlier one counts, as step 3a's reminder does.
+ * Every Schedule deadline with a source, and the key date: the dates the contract sets. While two
+ * dates are open as an issue, the earlier one counts, as step 3a's reminder does.
  */
 export function contractDates(evidence: Pick<StatusEvidence, 'schedule' | 'accepted'>, forecast: Pick<FinishForecast, 'key'>, moved: { before: { tasks: readonly { id: string; percentComplete: number }[] }; after: { tasks: readonly { id: string; finish: string }[] } }): ContractDate[] {
   const accepted = new Set(evidence.accepted);
@@ -374,10 +374,12 @@ export function contractDates(evidence: Pick<StatusEvidence, 'schedule' | 'accep
   const expected = new Map(moved.after.tasks.map((t) => [t.id, t.finish]));
   const out: ContractDate[] = [];
   for (const t of evidence.schedule.tasks) {
+    const key = forecast.key?.taskId === t.id;
+    // The key date is the contract's finish date, whether or not the milestone names its clause.
     const dates = [
-      t.deadline && t.deadlineSource ? { due: t.deadline, source: t.deadlineSource } : null,
+      t.deadline && (t.deadlineSource || key) ? { due: t.deadline, source: t.deadlineSource } : null,
       t.altDeadline && t.altDeadlineSource ? { due: t.altDeadline, source: t.altDeadlineSource } : null,
-    ].filter((d): d is { due: string; source: string } => d !== null);
+    ].filter((d): d is { due: string; source: string | null } => d !== null);
     if (dates.length === 0 || !expected.has(t.id)) continue;
     const first = dates.sort((a, b) => a.due.localeCompare(b.due))[0]!;
     const done = (percent.get(t.id) ?? t.percentComplete) >= 100;
@@ -388,7 +390,7 @@ export function contractDates(evidence: Pick<StatusEvidence, 'schedule' | 'accep
       due: first.due,
       source: first.source,
       owedToParty: t.owedToParty,
-      key: forecast.key?.taskId === t.id,
+      key,
       done,
       accepted: isAccepted,
       met: done || isAccepted,
