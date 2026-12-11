@@ -3374,6 +3374,7 @@ export const ar: Messages = {
       check_request: 'تحقّق من طلب للعميل',
       decision_options: 'اقترح خيارات لقرار',
       draft_registers: 'صاغ مسودات السجلات',
+      custom_report_query: 'حوّل سؤالًا إلى تقرير مخصّص',
     },
     keptDropped: 'أبقى {kept}، وأسقط {dropped}',
     askedBy: 'بطلب من {name}',

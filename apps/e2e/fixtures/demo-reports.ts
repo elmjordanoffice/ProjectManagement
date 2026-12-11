@@ -1,0 +1,74 @@
+/**
+ * HAND-WRITTEN TEST ANSWERS for Deputy's report tasks on the demo project (docs/reports-and-
+ * sponsor.md section 18.2). They stand in for the model in the end-to-end tests and the screenshot
+ * matrix. A person wrote them for these tests; they are not model output and must never be presented
+ * as Deputy's work. Runs they answer record the model as "hand-written-e2e-fixture", and the app labels
+ * them as hand-written.
+ */
+import type { AiRequest } from '@almodeer/ai';
+
+// ---------------------------------------------------------------------------------------------
+// custom_report_query: questions in words for custom reports (section 12.11)
+// ---------------------------------------------------------------------------------------------
+
+/** The question as Deputy is given it, between its markers. */
+const questionOf = (request: AiRequest<unknown>) => /<<<QUESTION\n([\s\S]*?)\nQUESTION>>>/.exec(request.documents)?.[1] ?? '';
+
+/** The reference ("P2") the task was given for a party, phase or budget line, by its name. */
+function refFor(request: AiRequest<unknown>, name: string): string {
+  const line = request.documents.split('\n').find((l) => /^[PHB]\d+: /.test(l) && l.includes(name));
+  if (!line) throw new Error(`No reference names "${name}"`);
+  return line.split(':')[0]!;
+}
+
+const thisPeriod = (unit: 'quarter' | 'year') => ({ kind: 'relative' as const, which: 'this' as const, unit });
+const query = (q: { measures: string[]; dimensions: string[]; filters?: { name: string; values: string[] }[]; period: unknown }) => ({
+  query: { filters: [], sort: null, ...q },
+  refusals: [],
+});
+
+/**
+ * The questions of section 12.11 and the history question of section 12.10, in English or Arabic:
+ * - "show delays by vendor this quarter", and the same for this year: late tasks and the working days
+ *   they are late, by party, for vendors only;
+ * - "Open risks by attention", and "Open risks by party", which code refuses: open risks cannot be
+ *   grouped by party. With no period named, each is for this year;
+ * - "Show each person's overtime": refused, by person and as something Almodeer does not hold;
+ * - "What did we tell Qamar in March 2027?": documents sent to Qamar Health Cluster in March 2027.
+ * Any other question gets no description and no refusal, which the checks count as an empty answer.
+ */
+export const DEMO_CUSTOM_REPORTS = {
+  custom_report_query: (request: AiRequest<unknown>) => {
+    const asked = questionOf(request).toLowerCase();
+    const has = (...words: string[]) => words.some((w) => asked.includes(w));
+    if (has('overtime', 'إضافي')) {
+      return {
+        query: null,
+        refusals: [
+          { kind: 'person', thing: null, words: has('each person') ? 'each person' : 'كل شخص' },
+          { kind: 'not_held', thing: 'overtime', words: has('overtime') ? 'overtime' : 'الإضافي' },
+        ],
+      };
+    }
+    if (has('delay', 'تأخير', 'تأخر')) {
+      return query({
+        measures: ['tasks_late', 'working_days_late'],
+        dimensions: ['party'],
+        filters: [{ name: 'party_kind', values: ['vendor'] }],
+        period: thisPeriod(has('quarter', 'الربع') ? 'quarter' : 'year'),
+      });
+    }
+    if (has('open risks', 'المخاطر المفتوحة')) {
+      return query({ measures: ['risks_open'], dimensions: [has('party', 'الطرف') ? 'party' : 'attention'], period: thisPeriod('year') });
+    }
+    if (has('qamar', 'قمر')) {
+      return query({
+        measures: ['documents_sent'],
+        dimensions: [],
+        filters: [{ name: 'party', values: [refFor(request, 'Qamar Health Cluster')] }],
+        period: { kind: 'month', year: 2027, month: 3 },
+      });
+    }
+    return { query: null, refusals: [] };
+  },
+};

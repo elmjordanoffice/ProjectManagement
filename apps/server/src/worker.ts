@@ -11,6 +11,7 @@ import { failPlanRun, runPlanJob } from './plans/jobs';
 import { failDailyJob, runDailyJob } from './commitments/jobs';
 import { failRegistersJob, runRegistersJob } from './registers/drafting';
 import { failDecisionJob, runDecisionJob } from './decisions/jobs';
+import { failCustomReportJob, runCustomReportJob } from './customReports/jobs';
 
 /**
  * How long a job stays with a worker that has stopped renewing its lease. A running job renews its
@@ -66,6 +67,8 @@ export class Worker {
       case 'check_request':
       case 'decision_options':
         return runDecisionJob(this.db, this.ai(), job, this.today);
+      case 'custom_report_query':
+        return runCustomReportJob(this.db, this.ai(), job, this.today);
       default:
         log('warn', 'job.unknown_kind', { kind: job.kind, job: job.id });
         return { outcome: 'failed', error: UNKNOWN_KIND };
@@ -91,6 +94,8 @@ export class Worker {
       case 'check_request':
       case 'decision_options':
         return failDecisionJob(this.db, job, 'internal');
+      case 'custom_report_query':
+        return failCustomReportJob(this.db, job, 'internal');
     }
   }
 

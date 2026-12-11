@@ -72,7 +72,7 @@ const fieldsOf = (row: TaskRow): MoveFields => ({
 });
 
 /** The plan's tasks and links in the engine's terms, as computePlan schedules them. */
-function moveInput(data: PlanData, today: string): MoveInput {
+export function moveInput(data: PlanData, today: string): MoveInput {
   return {
     projectStart: data.project.starts_on ?? today,
     calendar: calendarOf(data.project),

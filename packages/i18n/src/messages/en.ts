@@ -2744,6 +2744,7 @@ export const en = {
       check_request: 'Checked a client request',
       decision_options: 'Listed options for a decision',
       draft_registers: 'Drafted the registers',
+      custom_report_query: 'Turned a question into a custom report',
     },
     keptDropped: 'Kept {kept}, dropped {dropped}',
     askedBy: 'Asked by {name}',
