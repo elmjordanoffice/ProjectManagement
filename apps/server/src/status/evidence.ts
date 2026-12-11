@@ -1,8 +1,8 @@
 /**
  * The status rule's evidence, as the rule reads it (docs/reports-and-sponsor.md section 9.5;
  * docs/architecture.md section 3.9). `app.status_evidence(project, day)` returns the records the rule
- * rests on, the same for whoever asks, with no person, name or amount beyond the budget's totals, and
- * the database's own fingerprint of them. The rule (packages/domain `StatusEvidence`) also needs what
+ * rests on, to the managers of the project only, with no person, name or amount beyond the budget's
+ * totals, and the database's own fingerprint of them. The rule (packages/domain `StatusEvidence`) also needs what
  * its reasons name: each task's name, each payment request's title and amount, the dates our duties
  * fall on with their labels and clauses, and the costs by the day they were incurred. Those are read
  * here, beside the evidence, by a manager of the project, who reads them all; none of them changes
@@ -96,17 +96,17 @@ export interface ReadEvidence {
 
 /**
  * The records `app.status_evidence` gives for a project's day, with the database's fingerprint: the
- * one place the server reads them. Null when the reader is not admitted (`app.sees_readiness`).
+ * one place the server reads them. Null for anyone but a manager of the project (migration 0038).
  */
-export async function readEvidenceRecords(tx: Tx, projectId: string, day: string): Promise<{ evidence: RawEvidence; fingerprint: string } | null> {
+async function readEvidenceRecords(tx: Tx, projectId: string, day: string): Promise<{ evidence: RawEvidence; fingerprint: string } | null> {
   const row = (await tx.execute<{ evidence: RawEvidence | null; fingerprint: string }>(sql`select evidence, fingerprint from app.status_evidence(${projectId}, ${day}::date)`)).rows[0];
   return row?.evidence ? { evidence: row.evidence, fingerprint: row.fingerprint } : null;
 }
 
 /**
  * Reads the evidence for a project's day and maps it to what the rule reads. Run by a manager of the
- * project (the status pipeline acts as one), so the names, titles, amounts and rules it adds are
- * all readable. Null when the reader is not admitted (`app.sees_readiness`) or the project is gone.
+ * project (the status pipeline acts as one for every reader), so the names, titles, amounts and rules
+ * it adds are all readable. Null for anyone but a manager, or when the project is gone.
  */
 export async function readStatusEvidence(tx: Tx, projectId: string, day: string, userId: string, pinned: string | undefined): Promise<ReadEvidence | null> {
   const row = await readEvidenceRecords(tx, projectId, day);

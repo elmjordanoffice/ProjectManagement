@@ -181,12 +181,20 @@ describe('one status for everyone', () => {
     }
   });
 
-  it('app.record_status appends only when the status, its day, the finish or the reasons change, whoever reads, and records no one', async () => {
-    await app.as(U.omar.id, DEMO.org, async (q) => {
+  it('app.record_status appends only when the status, its day, the finish or the reasons change, only for a manager, and records no one', async () => {
+    await app.as(U.hana.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      // The server records the status as a manager of the project, whoever's request runs the rule: nobody else records it.
+      const fp = await fingerprint(q);
+      for (const id of [U.omar.id, U.yousef.id, OBSERVER.id, U.maha.id, U.salma.id]) {
+        await actAs(q, id);
+        await expect(record(q, fp), id).rejects.toThrow(/project not found/);
+      }
+      await actAs(q, U.hana.id);
       // The same snapshot, its reasons in another order, adds nothing.
       const [same] = await record(q, await fingerprint(q), { reasons: JSON.stringify([...SNAPSHOT.reasons].reverse()) });
       expect(same).toEqual({ snapshot_id: WRITTEN.snapshot, appended: false });
-      // The sponsor's own request records a change the rule found, and nothing names them.
+      // A change the rule found is recorded, and nothing names who recorded it.
       const [changed] = await record(q, await fingerprint(q), {
         reasons: JSON.stringify([...SNAPSHOT.reasons, { key: 'owed_work_at_risk', count: 1, counting: false, from: TODAY }]),
       });
@@ -224,11 +232,12 @@ describe('one status for everyone', () => {
     });
   });
 
-  it('app.status_evidence is the same for every reader it admits, names no person and counts confidence only, and gives Salma Rahman and Rami Aoun nothing', async () => {
+  it('app.status_evidence is the managers’ alone, the same for both, names no person and counts confidence only', async () => {
     const read = (id: string) => app.as(id, DEMO.org, async (q) => (await q('select evidence, fingerprint from app.status_evidence($1, $2)', [DEMO.project, TODAY]))[0]);
     const layla = await read(U.layla.id);
-    for (const id of [U.hana.id, U.yousef.id, U.omar.id, OBSERVER.id, U.maha.id]) expect(await read(id)).toEqual(layla);
-    for (const id of [U.salma.id, U.rami.id, AUDITOR.id]) expect(await read(id)).toBeUndefined();
+    expect(await read(U.hana.id)).toEqual(layla);
+    // Its budget totals and Schedule reach nobody else at the database: not the team, the sponsor, observers, the leaders or a guest.
+    for (const id of [U.yousef.id, U.omar.id, OBSERVER.id, U.faris.id, U.maha.id, U.noura.id, U.salma.id, U.rami.id, AUDITOR.id]) expect([id, await read(id)]).toEqual([id, undefined]);
     const text = JSON.stringify(layla!.evidence);
     for (const person of Object.values(P)) expect(text).not.toContain(person);
     for (const user of Object.values(U)) expect(text).not.toContain(user.id);
@@ -241,6 +250,15 @@ describe('one status for everyone', () => {
     for (const c of (layla!.evidence as { confidence: Record<string, unknown>[] }).confidence) expect(Object.keys(c).sort()).toEqual(['count', 'on']);
   });
 
+  it('readiness reads the report rules’ dates through app.report_rule_dates: the same for every reader of readiness, with no amount, task, person or fact’s fields', async () => {
+    const read = (id: string) => app.as(id, DEMO.org, async (q) => (await q('select app.report_rule_dates($1) as d', [DEMO.project]))[0]!.d);
+    const layla = await read(U.layla.id);
+    expect(Object.keys(layla as object).sort()).toEqual(['facts', 'project', 'rules']);
+    for (const id of [U.hana.id, U.yousef.id, U.omar.id, OBSERVER.id, U.faris.id, U.maha.id, U.noura.id]) expect([id, await read(id)]).toEqual([id, layla]);
+    for (const id of [U.salma.id, U.rami.id, AUDITOR.id]) expect([id, await read(id)]).toEqual([id, null]);
+    expect(JSON.stringify(layla)).not.toMatch(/Minor|budget|percent|"fields"/);
+  });
+
   it('counts a commitment owed to a party whose owner says at risk, and none on internal work', async () => {
     await app.as(U.layla.id, DEMO.org, async (q) => {
       const confidence = async () => (await q('select evidence->$2 as c from app.status_evidence($1, $3)', [DEMO.project, 'confidence', '2027-03-12']))[0]!.c;
@@ -249,9 +267,12 @@ describe('one status for everyone', () => {
       // Integration complete is owed to Qamar; Yousef owns it and says at risk on 11 March.
       await actAs(q, U.yousef.id);
       await q("select app.check_in($1, $2, 'at_risk', null, null, null, '2027-03-11')", [planId('m3'), P.yousef]);
+      await actAs(q, U.layla.id);
       expect(await confidence()).toEqual([{ on: '2027-03-03', count: 0 }, { on: '2027-03-11', count: 1 }]);
       // Back to likely the next day.
+      await actAs(q, U.yousef.id);
       await q("select app.check_in($1, $2, 'likely', null, null, null, '2027-03-12')", [planId('m3'), P.yousef]);
+      await actAs(q, U.layla.id);
       expect(await confidence()).toEqual([{ on: '2027-03-03', count: 0 }, { on: '2027-03-11', count: 1 }, { on: '2027-03-12', count: 0 }]);
     });
   });

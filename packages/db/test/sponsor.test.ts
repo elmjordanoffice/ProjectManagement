@@ -213,6 +213,7 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     status_reader: one('select app.status_reader($1) as r', [project]),
     status_changes: one('select * from app.status_changes($1, null)', [project]),
     status_evidence: one('select * from app.status_evidence($1, $2)', [project, TODAY]),
+    report_rule_dates: one('select app.report_rule_dates($1) as r', [project]),
     budget_summary: one('select * from app.budget_summary($1)', [project]),
     changes_since: one('select * from app.changes_since($1, null)', [project]),
     visit_seen: one("select * from app.visit_seen($1, 'sponsor_home')", [project]),
@@ -323,8 +324,9 @@ describe('the sponsor reads no one else’s confidence', () => {
     // Layla reads the confidence reason building up: its key, its count and its first day, and nothing behind it.
     const confidence = (layla.reasons as Record<string, unknown>[]).find((r) => r.key === 'owed_work_at_risk');
     expect(confidence).toEqual({ key: 'owed_work_at_risk', count: 1, counting: false, from: TODAY });
-    // The evidence it was computed from counts confidence per day, with no task and no person.
-    const evidence = await app.as(U.omar.id, DEMO.org, async (q) => (await q('select evidence from app.status_evidence($1, $2)', [DEMO.project, TODAY]))[0]!.evidence);
+    // The evidence it was computed from is the managers' alone, and counts confidence per day, with no task and no person.
+    expect(await app.as(U.omar.id, DEMO.org, async (q) => q('select evidence from app.status_evidence($1, $2)', [DEMO.project, TODAY]))).toEqual([]);
+    const evidence = await app.as(U.layla.id, DEMO.org, async (q) => (await q('select evidence from app.status_evidence($1, $2)', [DEMO.project, TODAY]))[0]!.evidence);
     expect((evidence as { confidence: unknown[] }).confidence).toEqual([{ on: '2027-03-03', count: 0 }, { on: TODAY, count: 1 }]);
     const text = JSON.stringify(evidence);
     for (const person of Object.values(P)) expect(text).not.toContain(person);
