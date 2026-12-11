@@ -105,7 +105,7 @@ export const reportDeliveryEn = {
       failed: 'The file wasn’t uploaded. Try again.',
     },
     logo: {
-      title: 'Logo',
+      title: 'Organisation logo',
       body: 'A PNG or JPEG image, at most 1 MB and 64 to 2,000 pixels on its longer side. It heads reports in Almodeer’s layout and the live link page.',
       none: 'No logo yet.',
       upload: 'Upload a logo',
