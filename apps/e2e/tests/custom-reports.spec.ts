@@ -171,8 +171,9 @@ test('C6, as far as this step’s screens go: "What did we tell Qamar in March 2
   const documents = page.getByTestId('custom-documents');
   const other = documents.getByRole('list', { name: 'Other documents' });
   await expect(other.getByRole('button', { name: /Payment request 1/ })).toBeVisible();
-  await expect(other.getByText(/Solution design accepted · sent on 10 March 2027/)).toBeVisible();
-  await expect(other.getByText('To Qamar Health Cluster')).toBeVisible();
+  // The row's lines are shown once and read once more after its name, so the first is the one in view.
+  await expect(other.getByText(/Solution design accepted · sent on 10 March 2027/).first()).toBeVisible();
+  await expect(other.getByText(/To Qamar Health Cluster/).first()).toBeVisible();
   // No report has been marked sent yet: the reports group appears once Report → Reports marks one sent.
   await expect(documents.getByRole('list', { name: 'Reports' })).toHaveCount(0);
 });
