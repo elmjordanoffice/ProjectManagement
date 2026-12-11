@@ -13,13 +13,14 @@
  * Export, live links and "Mark as sent" are the outgoing documents' own routes.
  */
 import { TRPCError } from '@trpc/server';
-import { ALL_DATES, currencyDigits, isIsoDate, occurrences, REPORT_KIND_INFO, REPORT_KINDS, reportAudience, type ReportAudience, type ReportKind } from '@almodeer/domain';
+import { ALL_DATES, currencyDigits, dayOnCalendar, isIsoDate, occurrences, REPORT_KIND_INFO, REPORT_KINDS, reportAudience, type ReportAudience, type ReportKind } from '@almodeer/domain';
 import { sql, type Db, type Tx } from '@almodeer/db';
 import { z } from 'zod';
 import { requireManager, requireProjectManager } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { recordEvent } from '../living/actions';
 import { loadDue, todayOf } from '../living/load';
+import { todayIn } from '../plan/snapshot';
 import { blocksOffered, composeReport, flaggedItems, flagOf } from '../reports/compose';
 import { CONTENT_BLOCKS, parseContent, type ContentBlockKey, type FigureValue, type ReportContent, type Word, type Words } from '../reports/content';
 import { draftingNow, holdsSummary, queueDraftWords } from '../reports/jobs';
@@ -403,7 +404,8 @@ export const reportsRouter = router({
         period: c.period,
         late: report.status !== 'sent' && report.occurs_on !== null && report.occurs_on < today,
         approvedBy: report.approved_by_name,
-        approvedOn: report.approved_on,
+        // On the project's calendar, as its other days are, so a pinned day dates the approval too.
+        approvedOn: report.approved_on ? dayOnCalendar(report.approved_on, todayIn(report.time_zone), today) : null,
         approvalMatches: matches,
         sentOn: report.sent_on,
         // Who reads its comments besides the managers, for the comment box's words (section 11.2).

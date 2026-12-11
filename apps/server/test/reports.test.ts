@@ -199,6 +199,8 @@ describe('the audience’s flags and approval (section 12.5)', { timeout: 60_000
     const content = (await l.owner.query('select content, status from outgoing where id = $1', [id])).rows[0];
     expect(content.status).toBe('approved');
     expect(content.content.includedOnPurpose).toEqual([FIXTURE.risk('penalty')]);
+    // Approved on the project's own day, as its page says it.
+    expect(await get(id)).toMatchObject({ approvedBy: 'Layla Haddad', approvedOn: '2027-03-10' });
   });
 
   it('flags a block the client gets only on purpose, and refuses a block the audience never gets', async () => {

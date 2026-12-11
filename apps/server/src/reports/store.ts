@@ -28,7 +28,9 @@ export interface ReportRow {
   content_hash: string;
   approved_hash: string | null;
   approved_by_name: string | null;
+  /** The day of its latest approval on the real calendar, in the project's time zone. */
   approved_on: string | null;
+  time_zone: string;
   sent_on: string | null;
   sent_by_name: string | null;
   recipients: { name: string; party: string }[] | null;
@@ -52,7 +54,7 @@ export async function readReport(tx: Tx, id: string): Promise<ReportRow | undefi
                  (select ap.content_hash from outgoing_approval ap where ap.outgoing_id = o.id order by ap.approved_at desc, ap.id desc limit 1) as approved_hash,
                  ua.name as approved_by_name, (o.approved_at at time zone pr.time_zone)::date::text as approved_on, o.sent_on::text,
                  us.name as sent_by_name, o.recipients, o.shared_with_roles::text[], o.rule_id, o.occurs_on::text, o.period_from::text, o.period_to::text,
-                 r.kind::text as kind, r.audience::text as audience, r.template_id, o.version, o.created_at
+                 r.kind::text as kind, r.audience::text as audience, r.template_id, o.version, o.created_at, pr.time_zone
           from outgoing o join report r on r.outgoing_id = o.id join project pr on pr.id = o.project_id
           left join app_user ua on ua.id = o.approved_by left join app_user us on us.id = o.sent_by
           where o.id = ${id} and o.kind = 'report'`,
