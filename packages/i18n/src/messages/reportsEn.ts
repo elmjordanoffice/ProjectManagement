@@ -66,7 +66,7 @@ export const reportsEn = {
     figuresLabel: 'The figures of {block}',
     openSource: 'Open where it comes from: {label}',
     editedByHand: 'Edited by hand',
-    editedBy: 'Edited by hand by {name}. Almodeer computed {value}.',
+    editedBy: 'By {name}. Almodeer computed {value}.',
     nowComputed: 'Now computed: {value}',
     edit: 'Change',
     editTitle: 'Change {label}',

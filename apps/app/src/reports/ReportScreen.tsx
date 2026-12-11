@@ -18,7 +18,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { audienceName, formatDate, formatNumber, interpolate, pluralise, reportKindName } from '@almodeer/i18n';
+import { audienceName, formatDate, formatNumber, interpolate, pluralise, reportKindName, type Locale } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
 import { HandWrittenNote, Notice } from '../plans/Bits';
@@ -53,24 +53,27 @@ function useOpener(block: LaidBlock | undefined, onReasons: () => void, reach: R
   };
 }
 
-function FigureRow({ f, open, onEdit }: { f: LaidFigure; open: Opener | null; onEdit: (() => void) | null }) {
+/** Words of the report itself, in its language and direction, whatever the interface's. */
+const inReport = (language: Locale) => domProps({ lang: language, dir: language === 'ar' ? 'rtl' : 'ltr' });
+
+function FigureRow({ f, language, open, onEdit }: { f: LaidFigure; language: Locale; open: Opener | null; onEdit: (() => void) | null }) {
   const t = useTheme();
   const w = t.m.reports.report;
   const opens = open !== null && sourceTarget(f.source as never) !== null;
   const body = (
     <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
       <View style={{ flexDirection: t.layout === 'phone' ? 'column' : 'row', gap: t.layout === 'phone' ? 0 : space[3], alignItems: t.layout === 'phone' ? 'flex-start' : 'baseline' }}>
-        <Text variant="footnote" tone="muted" autoDirection style={t.layout === 'phone' ? undefined : { flex: 2 }}>
+        <Text variant="footnote" tone="muted" lang={language} style={t.layout === 'phone' ? undefined : { flex: 2 }}>
           {f.label}
         </Text>
-        <Text variant="body" weight="500" tabular autoDirection style={t.layout === 'phone' ? undefined : { flex: 1 }}>
+        <Text variant="body" weight="500" tabular lang={language} style={t.layout === 'phone' ? undefined : { flex: 1 }}>
           {f.value}
         </Text>
       </View>
       {f.edited ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
           <Status tone="grey" label={w.editedByHand} />
-          <Text variant="caption" tone="muted" autoDirection>
+          <Text variant="caption" tone="muted">
             {interpolate(w.editedBy, { name: f.edited.by ?? '', value: f.computedText })}
           </Text>
         </View>
@@ -99,6 +102,7 @@ function FigureRow({ f, open, onEdit }: { f: LaidFigure; open: Opener | null; on
 
 function BlockCard({
   block,
+  language,
   open,
   flagReason,
   onEditFigure,
@@ -106,6 +110,7 @@ function BlockCard({
   children,
 }: {
   block: LaidBlock;
+  language: Locale;
   open: Opener | null;
   flagReason: string | null;
   onEditFigure: ((f: LaidFigure) => void) | null;
@@ -136,7 +141,7 @@ function BlockCard({
             {block.lines.map((line, i) => {
               const target = open && line.source ? sourceTarget(line.source as never) : null;
               const text = (
-                <Text variant="body" autoDirection selectable>
+                <Text variant="body" lang={language} selectable>
                   {line.text}
                 </Text>
               );
@@ -176,7 +181,7 @@ function BlockCard({
             </Text>
             <View role="list" aria-label={interpolate(w.figuresLabel, { block: block.heading })}>
               {block.figures.map((f) => (
-                <FigureRow key={f.key} f={f} open={open} onEdit={onEditFigure ? () => onEditFigure(f) : null} />
+                <FigureRow key={f.key} f={f} language={language} open={open} onEdit={onEditFigure ? () => onEditFigure(f) : null} />
               ))}
             </View>
           </View>
@@ -200,7 +205,21 @@ function WordMark({ origin, by }: { origin: 'deputy' | 'edited' | 'added'; by: s
   );
 }
 
-function SummaryCard({ words, page, onEdit, onDraft, drafting }: { words: (ReportWords & { stale: boolean }) | null; page: ManagedReport | null; onEdit: (() => void) | null; onDraft: (() => void) | null; drafting: boolean }) {
+function SummaryCard({
+  words,
+  language,
+  page,
+  onEdit,
+  onDraft,
+  drafting,
+}: {
+  words: (ReportWords & { stale: boolean }) | null;
+  language: Locale;
+  page: ManagedReport | null;
+  onEdit: (() => void) | null;
+  onDraft: (() => void) | null;
+  drafting: boolean;
+}) {
   const t = useTheme();
   const w = t.m.reports.report;
   const empty = !words || (!words.summary && words.points.length === 0);
@@ -220,7 +239,7 @@ function SummaryCard({ words, page, onEdit, onDraft, drafting }: { words: (Repor
           <>
             {words!.summary ? (
               <View style={{ gap: space[1] }}>
-                <Text variant="body" autoDirection selectable>
+                <Text variant="body" lang={language} selectable>
                   {words!.summary.text}
                 </Text>
                 <WordMark origin={words!.summary.origin} by={words!.summary.by} />
@@ -230,7 +249,7 @@ function SummaryCard({ words, page, onEdit, onDraft, drafting }: { words: (Repor
               <View role="list" aria-label={w.points} style={{ gap: space[2] }}>
                 {words!.points.map((p, i) => (
                   <View key={i} role="listitem" style={{ gap: space[1] }}>
-                    <Text variant="body" autoDirection selectable>
+                    <Text variant="body" lang={language} selectable>
                       {`• ${p.text}`}
                     </Text>
                     <WordMark origin={p.origin} by={p.by} />
@@ -258,16 +277,16 @@ function SummaryCard({ words, page, onEdit, onDraft, drafting }: { words: (Repor
 }
 
 /** The status's reasons, which its figures open (section 12.3: "the status opens its reasons"). */
-function ReasonsSheet({ block, onClose }: { block: LaidBlock; onClose: () => void }) {
+function ReasonsSheet({ block, language, onClose }: { block: LaidBlock; language: Locale; onClose: () => void }) {
   const t = useTheme();
   const w = t.m.reports.report;
   const word = block.figures.find((f) => f.key === 'status.word');
   const computedHere = (block.figures.find((f) => f.key === 'status.word')?.source as { snapshotId?: string | null } | undefined)?.snapshotId === null;
   return (
     <Sheet open onClose={onClose} title={word ? interpolate(w.statusReasonsTitle, { status: word.value }) : w.statusReasons} width={560}>
-      <View role="list" style={{ gap: space[2] }}>
+      <View role="list" style={{ gap: space[2] }} {...inReport(language)}>
         {block.lines.map((line, i) => (
-          <Text key={i} role="listitem" variant="body" autoDirection>
+          <Text key={i} role="listitem" variant="body" lang={language}>
             {line.text}
           </Text>
         ))}
@@ -328,9 +347,11 @@ function ApprovalSheet({ page, laid, onClose }: { page: ManagedReport; laid: Lai
             {flagged.map((f) => (
               <View key={f.id} role="listitem" style={{ flexDirection: 'row', gap: space[2], alignItems: 'flex-start' }}>
                 <Status tone="amber" label={t.m.reports.report.flagged} />
-                <Text variant="body" autoDirection style={{ flex: 1 }}>
-                  {f.text}
-                </Text>
+                <View style={{ flex: 1 }} {...inReport(laid.language)}>
+                  <Text variant="body" lang={laid.language}>
+                    {f.text}
+                  </Text>
+                </View>
               </View>
             ))}
           </View>
@@ -423,15 +444,15 @@ function Blocks({
   const open = useOpener(status, () => setReasons(true), readerOpens);
   const flagReason = page?.flagged.reason ? t.m.reporting.flags[page.flagged.reason] : null;
   return (
-    <View style={{ gap: space[4] }} {...domProps({ lang: laid.language, dir: laid.language === 'ar' ? 'rtl' : 'ltr' })}>
+    <View style={{ gap: space[4] }} {...inReport(laid.language)}>
       {laid.blocks.map((b) =>
         b.key === 'summary' ? (
-          words === 'none' ? null : <SummaryCard key={b.key} words={words} page={page} onEdit={onEditWords} onDraft={onDraft} drafting={page?.drafting ?? false} />
+          words === 'none' ? null : <SummaryCard key={b.key} words={words} language={laid.language} page={page} onEdit={onEditWords} onDraft={onDraft} drafting={page?.drafting ?? false} />
         ) : (
-          <BlockCard key={b.key} block={b} open={readerOpens === 'none' ? null : open} flagReason={flagReason} onEditFigure={onEditFigure} onRemove={onRemove && b.key !== 'heading' ? () => onRemove(b.key) : null} />
+          <BlockCard key={b.key} block={b} language={laid.language} open={readerOpens === 'none' ? null : open} flagReason={flagReason} onEditFigure={onEditFigure} onRemove={onRemove && b.key !== 'heading' ? () => onRemove(b.key) : null} />
         ),
       )}
-      {reasons && status ? <ReasonsSheet block={status} onClose={() => setReasons(false)} /> : null}
+      {reasons && status ? <ReasonsSheet block={status} language={laid.language} onClose={() => setReasons(false)} /> : null}
     </View>
   );
 }
