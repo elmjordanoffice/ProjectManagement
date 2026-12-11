@@ -217,6 +217,85 @@ async function pageReady(page: Page, ar: boolean, title: (m: Messages) => string
   await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
 }
 
+let reportWork: Promise<string> | null = null;
+
+/**
+ * Step 3c's report screens (docs/reports-and-sponsor.md section 12) need one draft that shows each
+ * thing at once, set up once for the run: a client progress report in English and Arabic, which each
+ * picture shows in its own language, worded with the HAND-WRITTEN answers of fixtures/demo-reports.ts,
+ * holding the internal risk "A late go-live triggers the delay penalty." added by a manager (so
+ * flagged), and a figure edited by hand.
+ */
+const reportDraft = (request: APIRequestContext) =>
+  (reportWork ??= (async () => {
+    await registers(request);
+    const created = await trpc<{ id: string }>(request, 'reports.create', { projectId: DEMO.project, kind: 'client_progress', language: 'both' }, 'mutation');
+    await expect.poll(async () => (await trpc<{ drafting: boolean }>(request, 'reports.get', { projectId: DEMO.project, id: created.id, locale: 'en' }, 'query')).drafting, { timeout: 30_000 }).toBe(false);
+    type Draft = { version: number; entryChoices: { id: string; title: string }[]; laid: { blocks: { key: string; figures: { key: string; label: string }[] }[] }[] };
+    const page = await trpc<Draft>(request, 'reports.get', { projectId: DEMO.project, id: created.id, locale: 'en' }, 'query');
+    const penalty = page.entryChoices.find((e) => e.title === 'A late go-live triggers the delay penalty.')!;
+    const added = await trpc<{ version: number }>(request, 'reports.setEntries', { id: created.id, version: page.version, add: [penalty.id], remove: [] }, 'mutation');
+    const planned = page.laid[0]!.blocks.find((b) => b.key === 'milestones')!.figures.find((f) => f.label === 'Integration complete: planned')!;
+    await trpc(request, 'reports.editFigure', { id: created.id, version: added.version, key: planned.key, value: '2027-05-20' }, 'mutation');
+    return created.id;
+  })());
+
+/** Reports, a draft (its top, its figure edited by hand and its flagged risk), and its approval dialog. */
+function reportShots(): Shot[] {
+  const title = { en: 'Reports', ar: 'تقارير المشروع' };
+  return [
+    {
+      name: 'reports',
+      signedIn: true,
+      path: '/report/reports',
+      prepare: async (r) => void (await reportDraft(r)),
+      ready: async (p, ar) => {
+        await h1(p, title.en, title.ar, ar);
+        await expect(p.getByTestId('reports-sentence')).toBeVisible();
+      },
+    },
+    {
+      name: 'report',
+      signedIn: true,
+      path: async (r) => `/report/reports/${await reportDraft(r)}`,
+      ready: async (p, ar) => {
+        await expect(p.getByText(ar ? 'معلَّم' : 'Flagged', { exact: true }).first()).toBeVisible();
+        await expect(p.getByText(ar ? 'عُدِّل يدويًا' : 'Edited by hand').first()).toBeVisible();
+      },
+    },
+    {
+      name: 'report-edited',
+      signedIn: true,
+      path: async (r) => `/report/reports/${await reportDraft(r)}`,
+      ready: async (p, ar) => {
+        const edited = p.getByText(ar ? 'عُدِّل يدويًا' : 'Edited by hand', { exact: true }).first();
+        await expect(edited).toBeVisible();
+        await edited.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      },
+    },
+    {
+      name: 'report-flagged',
+      signedIn: true,
+      path: async (r) => `/report/reports/${await reportDraft(r)}`,
+      ready: async (p, ar) => {
+        // The register entry is named as the project holds it, in English, in either language's report.
+        const flagged = p.getByRole('listitem').filter({ hasText: 'A late go-live triggers the delay penalty.' }).first();
+        await expect(flagged.getByText(ar ? 'معلَّم' : 'Flagged', { exact: true })).toBeVisible();
+        await flagged.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      },
+    },
+    {
+      name: 'report-approval',
+      signedIn: true,
+      path: async (r) => `/report/reports/${await reportDraft(r)}`,
+      ready: async (p, ar) => {
+        await p.getByRole('button', { name: ar ? 'اعتماد' : 'Approve', exact: true }).first().click();
+        await expect(p.getByRole('dialog', { name: ar ? 'اعتماد هذا التقرير' : 'Approve this report' })).toBeVisible();
+      },
+    },
+  ];
+}
+
 /** The step 3b screens (docs/spaces-and-registers.md sections 3 and 6 to 10), as the project manager. */
 function registerShots(): Shot[] {
   const page = (name: string, path: string, title: (m: Messages) => string): Shot => ({ name, signedIn: true, path, prepare: registers, ready: (p, ar) => pageReady(p, ar, title) });
@@ -749,6 +828,7 @@ const SHOTS: Shot[] = [
   },
   ...contractShots(),
   ...registerShots(),
+  ...reportShots(),
 ];
 
 // Deputy's reading has to exist before the review screens can be shot.
