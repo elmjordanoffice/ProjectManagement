@@ -38,6 +38,8 @@ export interface TemplateField {
   place: FieldPlace;
   /** Alone in its paragraph (Word) or its text box (PowerPoint), as a list, table or picture must be. */
   alone: boolean;
+  /** How wide its place is, in pixels at 96 to the inch: the page's text width in Word, its text box in PowerPoint. */
+  room: number;
 }
 
 export interface TemplateInfo {
@@ -236,8 +238,20 @@ export function readTemplate(bytes: Uint8Array): TemplateInfo | { refused: Templ
   }
 }
 
+/** The width text runs in on a Word file's last section, in twips; A4 with 1-inch margins when the file does not say. */
+function wordTextWidth(docXml: string): number {
+  const sect = descendants(firstChild(parseXml(docXml), 'w:body')!, 'w:sectPr').pop();
+  const pgSz = firstChild(sect, 'w:pgSz');
+  const pgMar = firstChild(sect, 'w:pgMar');
+  const width = pgSz && pgMar ? Number(pgSz.attrs['w:w']) - Number(pgMar.attrs['w:left'] ?? pgMar.attrs['w:start'] ?? 0) - Number(pgMar.attrs['w:right'] ?? pgMar.attrs['w:end'] ?? 0) : NaN;
+  return Number.isFinite(width) && width > 0 ? width : 9026;
+}
+
+const twipsToPixels = (twips: number) => Math.round((twips / 1440) * 96);
+
 function readWord(files: Files, main: string): TemplateInfo {
   const fields: TemplateField[] = [];
+  const room = twipsToPixels(wordTextWidth(read(files, main)));
   for (const { part, place } of wordParts(files, main)) {
     const root = parseXml(read(files, part));
     const pages = place === 'page' ? pagesOf(root) : null;
@@ -245,7 +259,7 @@ function readWord(files: Files, main: string): TemplateInfo {
       const text = piecesOf(p, 'w:t')
         .map((x) => x.text)
         .join('');
-      for (const m of matchesIn(text)) fields.push({ name: m.name, written: m.written, place: { part: place, number: pages?.get(p) ?? 0 }, alone: text.trim() === m.written });
+      for (const m of matchesIn(text)) fields.push({ name: m.name, written: m.written, place: { part: place, number: pages?.get(p) ?? 0 }, alone: text.trim() === m.written, room });
     }
   }
   const rels = relsOf(files, main);
@@ -281,6 +295,7 @@ function shapeText(sp: XmlElement): string {
 function readSlides(files: Files, main: string, format: TemplateFormat): TemplateInfo {
   const fields: TemplateField[] = [];
   const { slides, others } = slideParts(files, main);
+  const slideSize = slideSizeOf(files, main);
   const scan = (part: string, place: FieldPlace) => {
     const root = parseXml(read(files, part));
     for (const p of descendants(root, 'a:p')) {
@@ -288,7 +303,9 @@ function readSlides(files: Files, main: string, format: TemplateFormat): Templat
         .map((x) => x.text)
         .join('');
       const sp = shapeOf(p);
-      for (const m of matchesIn(text)) fields.push({ name: m.name, written: m.written, place, alone: !!sp && shapeText(sp).trim() === m.written });
+      const cell = ancestor(p, 'a:tc');
+      const room = sp ? boxOf(sp, files, part, slideSize).width : cell ? Number(cell.attrs.w ?? 0) / EMU || slideSize.width / 4 : slideSize.width;
+      for (const m of matchesIn(text)) fields.push({ name: m.name, written: m.written, place, alone: !!sp && shapeText(sp).trim() === m.written, room: Math.round(room) });
     }
   };
   slides.forEach((s, i) => scan(s.part, { part: 'slide', number: i + 1 }));
@@ -592,11 +609,7 @@ function addDefaults(files: Files, used: { png: boolean; svg: boolean }): void {
 }
 
 function fillWord(files: Files, main: string, values: Record<string, FillValue>): void {
-  const docXml = read(files, main);
-  const sect = descendants(firstChild(parseXml(docXml), 'w:body')!, 'w:sectPr').pop();
-  const pgSz = firstChild(sect, 'w:pgSz');
-  const pgMar = firstChild(sect, 'w:pgMar');
-  const textWidth = pgSz && pgMar ? Number(pgSz.attrs['w:w']) - Number(pgMar.attrs['w:left'] ?? pgMar.attrs['w:start'] ?? 0) - Number(pgMar.attrs['w:right'] ?? pgMar.attrs['w:end'] ?? 0) : 9026;
+  const textWidth = wordTextWidth(read(files, main));
   let media = Object.keys(files).filter((f) => f.startsWith('word/media/')).length;
   let docPr = 0;
   for (const f of Object.keys(files)) if (/^word\/.*\.xml$/.test(f)) for (const m of strFromU8(files[f]!).matchAll(/<wp:docPr\b[^>]*\bid="(\d+)"/g)) docPr = Math.max(docPr, Number(m[1]));
@@ -612,7 +625,7 @@ function fillWord(files: Files, main: string, values: Record<string, FillValue>)
         return ++media;
       },
       docPr: () => ++docPr,
-      textWidth: Number.isFinite(textWidth) && textWidth > 0 ? textWidth : 9026,
+      textWidth,
     };
     const filled = fillWordPart(read(files, part), values, ctx);
     if (ctx.rels.some((r) => r.includes('.svg"'))) used.svg = true;
@@ -638,6 +651,12 @@ const xfrmBox = (xfrm: XmlElement | undefined): Box | null => {
   if (!off || !ext) return null;
   return { x: Number(off.attrs.x) / EMU, y: Number(off.attrs.y) / EMU, width: Number(ext.attrs.cx) / EMU, height: Number(ext.attrs.cy) / EMU };
 };
+
+/** The slide's size, from the presentation. */
+function slideSizeOf(files: Files, main: string): Box {
+  const sldSz = firstChild(parseXml(read(files, main)), 'p:sldSz');
+  return { x: 0, y: 0, width: Number(sldSz?.attrs.cx ?? 12192000) / EMU, height: Number(sldSz?.attrs.cy ?? 6858000) / EMU };
+}
 
 /** Where a shape sits: its own position, or its placeholder's on the layout, then on the master. */
 function boxOf(sp: XmlElement, files: Files, part: string, slideSize: Box): Box {
@@ -862,9 +881,7 @@ function retitle(xml: string, continued: (title: string) => string): string {
 }
 
 function fillSlides(files: Files, main: string, format: TemplateFormat, values: Record<string, FillValue>, continued: (title: string) => string): void {
-  const presentation = parseXml(read(files, main));
-  const sldSz = firstChild(presentation, 'p:sldSz');
-  const slideSize: Box = { x: 0, y: 0, width: Number(sldSz?.attrs.cx ?? 12192000) / EMU, height: Number(sldSz?.attrs.cy ?? 6858000) / EMU };
+  const slideSize = slideSizeOf(files, main);
   let media = Object.keys(files).filter((f) => f.startsWith('ppt/media/')).length;
   const used = { png: false, svg: false };
   const ctxFor = (part: string, root: string): SlideCtx => {
