@@ -289,10 +289,6 @@ export const en = {
     answerReviewOfWhy: plural({ one: 'Your plans have {total} review points in all. Answer this one before {plan} can be approved.', other: 'Your plans have {total} review points in all. Answer these before {plan} can be approved.' }),
     myNextWhy: 'Your next commitment is {name}, due {date}.',
     myNextLateWhy: plural({ one: 'Your next commitment, {name}, is 1 day past its due date.', other: 'Your next commitment, {name}, is {count} days past its due date.' }),
-    keyLateWhy: '{name} is planned for {planned}, after its contract date of {due}.',
-    seePlan: 'See the plan',
-    riskTopWhy: '{name} is the commitment most at risk. It is due {date}.',
-    seeAtRisk: 'See what’s at risk',
     nothingWhy: 'Nothing needs you today.',
   },
   /**

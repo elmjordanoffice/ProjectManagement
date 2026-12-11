@@ -15,7 +15,6 @@ import { byRisk, isAtRisk, MEETING_WITH, type MeetingWith } from '@almodeer/doma
 import { interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
-import { datedReasons } from '../overview/answers';
 import { RisksCard } from '../overview/RisksCard';
 import { usePlanList } from '../plans/data';
 import { useReadingState } from '../screens/hooks';
@@ -274,20 +273,15 @@ function YourCommitments({ data }: { data: CommitmentsData }) {
 }
 
 /**
- * The commitments at risk that matter most. Without data, the load failed: it says so. On Today it
- * leaves trying again to the decisions card above, which always offers it then, so the page has one
- * primary button rather than two for the same failure; where no such card is above it, `onRetry`
- * offers it here. The sponsor sees the same list on their Today (UX-12), with `dated`: each
- * commitment at risk by its dated reasons alone, overdue, lands late or behind, and never a mark from
- * an owner's check-in (docs/spaces-and-registers.md section 16). It opens the commitments they can
- * already read, and changes nothing.
+ * The commitments at risk that matter most. Without data, the load failed: it says so, and leaves
+ * trying again to the decisions card above, which always offers it then, so the page has one primary
+ * button rather than two for the same failure.
  */
-export function AtRisk({ data, onRetry, dated = false }: { data: CommitmentsData | undefined; onRetry?: () => void; dated?: boolean }) {
+export function AtRisk({ data }: { data: CommitmentsData | undefined }) {
   const t = useTheme();
   const router = useRouter();
   const people = new Map((data?.people ?? []).map((p) => [p.id, p]));
-  const read = (data?.commitments ?? []).map((c) => (dated ? { ...c, reasons: datedReasons(c.reasons) } : c));
-  const risky = read.filter(isAtRisk).sort(byRisk);
+  const risky = (data?.commitments ?? []).filter(isAtRisk).sort(byRisk);
   return (
     <View style={{ gap: space[3] }}>
       <SectionTitle
@@ -296,7 +290,7 @@ export function AtRisk({ data, onRetry, dated = false }: { data: CommitmentsData
       />
       <Card padding={space[2]}>
         {!data ? (
-          <ErrorState onRetry={onRetry} />
+          <ErrorState />
         ) : risky.length === 0 ? (
           <Text variant="body" tone="muted" style={{ padding: space[3] }}>
             {t.m.today.atRiskNone}
@@ -305,7 +299,7 @@ export function AtRisk({ data, onRetry, dated = false }: { data: CommitmentsData
           <View role="list" aria-label={t.m.today.atRiskTitle}>
             {risky.slice(0, AT_RISK_SHOWN).map((c) => (
               <View key={c.taskId} role="listitem">
-                <CommitmentRow c={c} people={people} dated={dated} />
+                <CommitmentRow c={c} people={people} />
               </View>
             ))}
           </View>

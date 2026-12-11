@@ -34,7 +34,7 @@ import {
 } from '../../../src/ui';
 import { ArrowUpRightIcon, BuildingsIcon, CaretDownIcon, CaretUpIcon, FileTextIcon, LockSimpleIcon } from '../../../src/ui/icons';
 import { ActionStack, TodayRing, type ActionCard } from '../../../src/visuals';
-import { AtRisk, DecisionCards, ManagerMore, PEOPLE_ID, PeoplePromptsSheet, useDecisionRows, usePeoplePrompts } from '../../../src/commitments/Today';
+import { DecisionCards, ManagerMore, PEOPLE_ID, PeoplePromptsSheet, useDecisionRows, usePeoplePrompts } from '../../../src/commitments/Today';
 import { GuestSections, useGuestHome } from '../../../src/commitments/GuestHome';
 import { useCommitments } from '../../../src/commitments/data';
 import { reasonText } from '../../../src/commitments/estimate';
@@ -202,7 +202,6 @@ export default function Today() {
   const role = session.projectRole;
   const managing = role === 'manager' || role === 'co_manager';
   const briefs = useQuery(trpc.briefs.list.queryOptions({ projectId: session.project?.id ?? '' }, { enabled: !!session.project && managing }));
-  const keyDate = useQuery(trpc.plan.keyDate.queryOptions({ projectId: session.project?.id ?? '' }, { enabled: !!session.project && role === 'sponsor' }));
   const guestHome = useGuestHome(role === 'client_rep' || role === 'vendor_rep');
   const dates = useDatesView();
   // Opening Today as a manager prepares the contract's work (a payment request for an accepted delivery), whether or not "Show more" is open.
@@ -287,7 +286,6 @@ export default function Today() {
     // Only the project manager moves the project on, so only they are sent to do it.
     stageReady: ready && readiness.data?.visible && readiness.data.canMove ? { stage: p.phase, next: ready } : null,
     setup: setupStep(t.m, t.locale, { reading: reading.data, docs: documents.data ?? [], plans: plans.data }),
-    keyDate: keyDate.data ?? null,
     guestWhy: guestHome.why,
     contract: contract ? { id: contract.id, opened: contractOpened(session.me.user.id, contract.id) } : null,
   });
@@ -299,7 +297,6 @@ export default function Today() {
   const stepLoading =
     (strip && p.myRole !== null && commitments.isLoading) ||
     (manages && (reading.isLoading || plans.isLoading || briefs.isLoading || readiness.isLoading || contractWork.loading)) ||
-    (p.myRole === 'sponsor' && keyDate.isLoading) ||
     (guest && guestHome.query.isLoading);
   const action = step.action;
   const go = action ? () => ('task' in action.target ? sheet.open(action.target.task) : router.push(action.target.href)) : null;
@@ -602,8 +599,7 @@ export default function Today() {
       )}
     </View>
   ) : null;
-  // What follows the Next step, by role: what waits for the managers' decision, a team member's own
-  // commitments at risk, or the commitments most at risk for the sponsor, who can already open them in full.
+  // What follows the Next step, by role: what waits for the managers' decision, or a team member's own commitments at risk.
   const second = manages ? (
     <DecisionCards decisions={decisions} onPeople={openPeople} primary={!stepHasButton} />
   ) : ownCards.length > 0 ? (
@@ -615,8 +611,6 @@ export default function Today() {
       </View>
       <ActionStack cards={ownCards} label={t.m.todayScreen.yourAtRisk} primary={!stepHasButton} />
     </View>
-  ) : p.myRole === 'sponsor' && (commitments.data || commitments.isError) ? (
-    <AtRisk data={commitments.data} onRetry={() => void commitments.refetch()} dated />
   ) : null;
   // A wide screen shows the Next step and what follows it side by side (docs/design-system.md 8.1).
   const beside = !phone && !!next && !!second;
@@ -649,8 +643,8 @@ export default function Today() {
   ) : null;
 
   // What changed since the person last looked, beside "Coming up" for the managers, so the two read as one list
-  // (docs/reports-and-sponsor.md section 13). The sponsor's list is on their own home.
-  const since = p.myRole === 'sponsor' ? null : <SinceList projectId={p.id} />;
+  // (docs/reports-and-sponsor.md section 13). The sponsor's list is on their own home, which takes the place of Today.
+  const since = <SinceList projectId={p.id} />;
   // The rest of each role's Overview, under "Show more"; observers and people with no project role have the project at a glance alone, so it shows at once.
   const rest = manages ? (
     <ManagerMore glance={glance} prompts={prompts} since={since} />

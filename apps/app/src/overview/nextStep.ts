@@ -14,7 +14,7 @@
  * the card says so and offers nothing.
  */
 import type { Href } from 'expo-router';
-import { byRisk, isAtRisk, type ProjectRole, type Stage } from '@almodeer/domain';
+import type { ProjectRole, Stage } from '@almodeer/domain';
 import { interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { briefWho } from '../commitments/briefWords';
@@ -32,8 +32,6 @@ export type StepRule =
   | 'stage'
   | 'setup'
   | 'myNext'
-  | 'keyDate'
-  | 'atRisk'
   | 'guest'
   | 'contract'
   | 'nothing';
@@ -113,7 +111,6 @@ export interface NextStepSources {
   /** The stage the project can move on to, given only to the project manager, who moves it. */
   stageReady?: { stage: Stage; next: Stage } | null;
   setup?: SetupStep | null;
-  keyDate?: { name: string; deadline: string; planned: string; late: boolean } | null;
   /** For a client or vendor: what their side owes most urgently, in words. */
   guestWhy?: string | null;
   /** The contract the person can read, and whether they have opened it on this device. */
@@ -178,22 +175,12 @@ export function nextStep(m: Messages, locale: Locale, s: NextStepSources): NextS
     return contract ?? nothing;
   }
 
-  if (s.role === 'sponsor') {
-    const key = s.keyDate;
-    if (key?.late) return step('keyDate', interpolate(o.keyLateWhy, { name: key.name, planned: day(locale, key.planned), due: day(locale, key.deadline) }), o.seePlan, { href: '/plan/schedule' });
-    const top = (data?.commitments ?? []).filter(isAtRisk).sort(byRisk)[0];
-    if (top) {
-      const why = top.overdue ? lateSentence(m, locale, top) : interpolate(o.riskTopWhy, { name: top.name, date: day(locale, top.due) });
-      return step('atRisk', why, o.seeAtRisk, { href: '/run/commitments?view=list&filter=risk' });
-    }
-    return contract ?? nothing;
-  }
-
   if (s.role === 'client_rep' || s.role === 'vendor_rep') {
     if (s.guestWhy) return step('guest', s.guestWhy, o.guestOpen, { href: '/run/commitments' });
     return contract ?? nothing;
   }
 
-  // Observers and organisation owners or administrators with no role on the project.
+  // Observers and organisation owners or administrators with no role on the project. The sponsor's Today is their own
+  // home (docs/reports-and-sponsor.md section 3), which has no next step.
   return contract ?? nothing;
 }

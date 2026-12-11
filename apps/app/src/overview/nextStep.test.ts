@@ -78,16 +78,6 @@ describe('the next step for the other roles', () => {
     expect(step.action?.target).toEqual({ task: 't1' });
   });
 
-  it('shows the sponsor the key date against its deadline, or the commitment most at risk', () => {
-    const late = nextStep(en, 'en', { role: 'sponsor', today, keyDate: { name: 'Go-live', deadline: '2027-06-30', planned: '2027-07-14', late: true } });
-    expect(late.rule).toBe('keyDate');
-    expect(late.action?.target).toEqual({ href: '/plan/schedule' });
-    const risky = commitment('r', { name: 'Data migration', reasons: ['at_risk'], due: '2027-04-01' } as Partial<Commitment>);
-    const atRisk = nextStep(en, 'en', { role: 'sponsor', today, keyDate: { name: 'Go-live', deadline: '2027-06-30', planned: '2027-06-20', late: false }, commitments: data([risky]) });
-    expect(atRisk.rule).toBe('atRisk');
-    expect(atRisk.action?.target).toEqual({ href: '/run/commitments?view=list&filter=risk' });
-  });
-
   it('sends a client or vendor to what their side owes, and an observer to the contract once', () => {
     expect(nextStep(en, 'en', { role: 'client_rep', today, guestWhy: 'Approve the design.' }).rule).toBe('guest');
     expect(nextStep(en, 'en', { role: 'observer', today, contract: { id: 'c', opened: false } }).rule).toBe('contract');

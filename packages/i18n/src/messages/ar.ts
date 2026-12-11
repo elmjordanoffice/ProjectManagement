@@ -399,10 +399,6 @@ export const ar: Messages = {
       many: 'فات موعد التزامك التالي «{name}» منذ {count} يومًا.',
       other: 'فات موعد التزامك التالي «{name}» منذ {count} يوم.',
     },
-    keyLateWhy: '«{name}» مخطط له في {planned}، بعد موعده في العقد {due}.',
-    seePlan: 'عرض الخطة',
-    riskTopWhy: '«{name}» أكثر الالتزامات تعرضًا للخطر، وموعده {date}.',
-    seeAtRisk: 'عرض ما في خطر',
     nothingWhy: 'لا شيء ينتظرك اليوم.',
   },
   todayScreen: {

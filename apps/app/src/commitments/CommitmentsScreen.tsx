@@ -119,12 +119,13 @@ function OwnerNotes({ c, people }: { c: Commitment; people: ReadonlyMap<string, 
 /**
  * One commitment in a stacked list: what, who, when and how sure, and why it is at risk. How sure
  * sits right after the date, not at the far edge, so the two are read together (UX-48). Opens the task.
- * `dated`, for the sponsor: why it is at risk by its dated reasons alone, and nothing an owner said in
- * a check-in, neither how sure they are nor what would help (docs/spaces-and-registers.md section 16).
+ * For the sponsor: why it is at risk by its dated reasons alone, and nothing an owner said in a
+ * check-in, neither how sure they are nor what would help (docs/spaces-and-registers.md section 16).
  */
-export function CommitmentRow({ c, people, dated = false }: { c: Commitment; people: ReadonlyMap<string, CommitmentPerson>; dated?: boolean }) {
+export function CommitmentRow({ c, people }: { c: Commitment; people: ReadonlyMap<string, CommitmentPerson> }) {
   const t = useTheme();
   const sheet = useTaskSheet();
+  const dated = useSession().projectRole === 'sponsor';
   const first = dated && !c.kept ? datedReasons(c.reasons)[0] : undefined;
   const why = dated ? (first ? t.m.riskReasons[first] : null) : whyText(t, c, people);
   return (
@@ -160,10 +161,19 @@ export function CommitmentRow({ c, people, dated = false }: { c: Commitment; peo
 
 const CONFIDENCE_RANK: Record<string, number> = { will_miss: 0, at_risk: 1, likely: 2, sure: 3 };
 
-/** The commitments as a table on a wide screen (UX-48): Commitment, Owner, Owed to, Due, Why at risk and Confidence. */
+/**
+ * The commitments as a table on a wide screen (UX-48): Commitment, Owner, Owed to, Due, Why at risk and
+ * Confidence. The sponsor's has no Confidence and no owner's words, and gives why by the dated reasons alone.
+ */
 function CommitmentTable({ rows, data, people }: { rows: Commitment[]; data: CommitmentsData; people: ReadonlyMap<string, CommitmentPerson> }) {
   const t = useTheme();
   const sheet = useTaskSheet();
+  const dated = useSession().projectRole === 'sponsor';
+  const why = (c: Commitment) => {
+    if (!dated) return whyText(t, c, people) ?? '';
+    const first = c.kept ? undefined : datedReasons(c.reasons)[0];
+    return first ? t.m.riskReasons[first] : '';
+  };
   const w = t.m.commitments.columns;
   const text = byText(t.locale);
   const owners = (c: Commitment) => names(t.locale, c.owners.map((o) => people.get(o.personId)?.name ?? ''));
@@ -183,15 +193,15 @@ function CommitmentTable({ rows, data, people }: { rows: Commitment[]; data: Com
               {c.name}
             </Text>
           </Press>
-          <OwnerNotes c={c} people={people} />
+          {dated ? null : <OwnerNotes c={c} people={people} />}
         </View>
       ),
     },
     { key: 'owner', label: w.owner, width: 150, compare: (a, b) => text(owners(a), owners(b)), cell: (c) => <Cell text={owners(c)} /> },
     { key: 'owedTo', label: w.owedTo, width: 150, compare: (a, b) => text(owedTo(a), owedTo(b)), cell: (c) => <Cell text={owedTo(c)} /> },
     { key: 'due', label: w.due, width: 160, compare: (a, b) => a.due.localeCompare(b.due), cell: (c) => <DetailLine numberOfLines={2} parts={commitmentDates(t.locale, t.m, c)} /> },
-    { key: 'why', label: w.why, flex: 2, compare: byRisk, cell: (c) => <Cell text={whyText(t, c, people) ?? ''} muted /> },
-    { key: 'confidence', label: w.confidence, width: 180, compare: (a, b) => rank(a) - rank(b), cell: (c) => <ConfidenceStatus c={c} /> },
+    { key: 'why', label: w.why, flex: 2, compare: byRisk, cell: (c) => <Cell text={why(c)} muted /> },
+    ...(dated ? [] : [{ key: 'confidence', label: w.confidence, width: 180, compare: (a: Commitment, b: Commitment) => rank(a) - rank(b), cell: (c: Commitment) => <ConfidenceStatus c={c} /> }]),
   ];
   return <Table label={t.m.commitments.tabs.list} columns={columns} groups={[{ key: 'all', rows }]} rowKey={(c) => c.taskId} onOpen={(c) => sheet.open(c.taskId)} />;
 }
