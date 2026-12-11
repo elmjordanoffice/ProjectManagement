@@ -121,7 +121,9 @@ test.describe('accessibility of the new screens', () => {
         await section.getByRole('button', { name: interpolate(m.money.ask.action, { name: omar }), exact: true }).click();
         const sheet = page.getByRole('dialog', { name: interpolate(m.money.ask.action, { name: omar }) });
         await expect(sheet).toBeVisible();
-        // A question to decide needs options of its own, and says so.
+        // With no options of its own it is asked as an approval; a question to decide needs options, and says so.
+        await expect(sheet.getByRole('radio', { name: new RegExp(`^${m.money.ask.asks.approve}`) })).toBeChecked();
+        await sheet.getByRole('radio', { name: new RegExp(`^${m.money.ask.asks.decide}`) }).click();
         await expect(sheet.getByRole('alert')).toHaveText(m.money.errors.askOptions);
         await expectAccessible(page);
         await sheet.getByRole('radio', { name: new RegExp(`^${m.money.ask.asks.approve}`) }).click();
