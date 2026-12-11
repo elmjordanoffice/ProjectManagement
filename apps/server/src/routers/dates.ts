@@ -38,6 +38,7 @@ import { prepare, refreshReviewEnds } from '../living/prepare';
 import { composeSlips } from '../decisions/slips';
 import { exactQuote, passageOf, storeQuote } from '../living/quotes';
 import { prepareDueReports } from '../reports/jobs';
+import { refreshStatus } from '../status/pipeline';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
@@ -419,13 +420,15 @@ export const datesRouter = router({
    * opens a slip decision for each commitment its owner says will miss (step 3b), and prepares each
    * report due now that the worker's sweep has not (step 3c). Safe to repeat.
    */
-  prepare: orgProcedure.input(projectInput).mutation(({ ctx, input }) =>
-    ctx.run(async (tx) => {
+  prepare: orgProcedure.input(projectInput).mutation(async ({ ctx, input }) => {
+    // The status pipeline records the project's status first, so a report prepared here carries exactly the status everyone sees.
+    await refreshStatus(ctx.db, ctx.orgId, ctx.userId, input.projectId, ctx.config.ALMODEER_TODAY);
+    return ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
       const prepared = await prepare(tx, input.projectId);
       // Reports due now that the worker's sweep has not prepared: the catch-up (step 3c).
       const reports = await prepareDueReports(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY, ctx.ai());
       return { ...prepared, reports, slips: await composeSlips(tx, ctx.orgId, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY) };
-    }),
-  ),
+    });
+  }),
 });

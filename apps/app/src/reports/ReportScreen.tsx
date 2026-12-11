@@ -281,7 +281,6 @@ function ReasonsSheet({ block, language, onClose }: { block: LaidBlock; language
   const t = useTheme();
   const w = t.m.reports.report;
   const word = block.figures.find((f) => f.key === 'status.word');
-  const computedHere = (block.figures.find((f) => f.key === 'status.word')?.source as { snapshotId?: string | null } | undefined)?.snapshotId === null;
   return (
     <Sheet open onClose={onClose} title={word ? interpolate(w.statusReasonsTitle, { status: word.value }) : w.statusReasons} width={560}>
       <View role="list" style={{ gap: space[2] }} {...inReport(language)}>
@@ -291,11 +290,6 @@ function ReasonsSheet({ block, language, onClose }: { block: LaidBlock; language
           </Text>
         ))}
       </View>
-      {computedHere ? (
-        <Text variant="footnote" tone="muted">
-          {w.computedHere}
-        </Text>
-      ) : null}
     </Sheet>
   );
 }

@@ -118,7 +118,6 @@ export const reportsAr: typeof reportsEn = {
     noSafeRisk: 'لا خطر معلَّمًا آمنًا للمشاركة خارجيًا.',
     statusReasons: 'لماذا',
     statusReasonsTitle: 'لماذا الحالة «{status}»',
-    computedHere: 'لم تُسجَّل أي حالة بعد، فحُسبت هذه من سجلات المشروع عند تجميع التقرير.',
     note: 'ملاحظة {name}، {date}',
     actionsLabel: 'ما يمكنك فعله بهذا التقرير',
     approve: 'اعتماد',

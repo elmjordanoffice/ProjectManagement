@@ -108,7 +108,6 @@ export const reportsEn = {
     noSafeRisk: 'No risk is marked safe to share outside.',
     statusReasons: 'Why',
     statusReasonsTitle: 'Why the status is {status}',
-    computedHere: 'No status has been recorded yet, so this one was worked out from the project’s records when the report was composed.',
     note: 'Note from {name}, {date}',
     actionsLabel: 'What you can do with this report',
     approve: 'Approve',

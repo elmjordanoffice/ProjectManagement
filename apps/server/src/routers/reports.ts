@@ -14,7 +14,7 @@
  */
 import { TRPCError } from '@trpc/server';
 import { ALL_DATES, currencyDigits, isIsoDate, occurrences, REPORT_KIND_INFO, REPORT_KINDS, reportAudience, type ReportAudience, type ReportKind } from '@almodeer/domain';
-import { sql, type Tx } from '@almodeer/db';
+import { sql, type Db, type Tx } from '@almodeer/db';
 import { z } from 'zod';
 import { requireManager, requireProjectManager } from '../access';
 import { orgProcedure, router } from '../trpc';
@@ -28,6 +28,19 @@ import { deputyLines, layoutReport, type LaidReport } from '../reports/layout';
 import { loadSources } from '../reports/sources';
 import { composeAgain, composedFigures, createReport, editFigure, mustReadReport, readyForApproval, recompose, requestOf, writeWords, type ReportRow } from '../reports/store';
 import { queueRuleDates } from '../reports/sweep';
+import { refreshStatus } from '../status/pipeline';
+
+/**
+ * Has the status pipeline run the rule and record any change before a report is composed, so the
+ * report carries exactly the status everyone sees (docs/architecture.md section 3.9.2). Returns the
+ * run, made as a manager of the project, for a reader who is not one.
+ */
+const statusNow = (ctx: { db: Db; orgId: string; userId: string; config: { ALMODEER_TODAY?: string } }, projectId: string) =>
+  refreshStatus(ctx.db, ctx.orgId, ctx.userId, projectId, ctx.config.ALMODEER_TODAY);
+
+/** The project a report belongs to, as the caller reads it, for running the status before composing it. */
+const projectOfReport = (ctx: { run: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T> }, id: string) =>
+  ctx.run(async (tx) => (await tx.execute<{ project_id: string }>(sql`select project_id from outgoing where id = ${id}`)).rows[0]?.project_id ?? null);
 
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
 const projectInput = z.object({ projectId: z.uuid() });
@@ -284,8 +297,9 @@ export const reportsRouter = router({
         milestoneTaskId: z.uuid().nullable().optional(),
       }),
     )
-    .mutation(({ ctx, input }) =>
-      ctx.run(async (tx) => {
+    .mutation(async ({ ctx, input }) => {
+      await statusNow(ctx, input.projectId);
+      return ctx.run(async (tx) => {
         await requireManager(tx, input.projectId);
         const milestone = input.kind === 'milestone_closure' && input.milestoneTaskId ? input.milestoneTaskId : null;
         const owedTo = milestone
@@ -312,8 +326,8 @@ export const reportsRouter = router({
         // Deputy words it when it is set up; every report works without.
         const drafting = ctx.ai().available ? await queueDraftWords(tx, created.id) : false;
         return { id: created.id, drafting };
-      }),
-    ),
+      });
+    }),
 
   /**
    * One report. The managers get it as composed, with its figures and their sources, what is
@@ -413,12 +427,14 @@ export const reportsRouter = router({
   ),
 
   /** "Compose again": every computed value brought up to date, each hand edit kept. */
-  composeAgain: orgProcedure.input(rowInput).mutation(({ ctx, input }) =>
-    ctx.run(async (tx) => {
+  composeAgain: orgProcedure.input(rowInput).mutation(async ({ ctx, input }) => {
+    const projectId = await projectOfReport(ctx, input.id);
+    if (projectId) await statusNow(ctx, projectId);
+    return ctx.run(async (tx) => {
       const report = await draftOf(tx, input.id);
       return { version: await composeAgain(tx, ctx.userId, ctx.config.ALMODEER_TODAY, report, input.version) };
-    }),
-  ),
+    });
+  }),
 
   /** A manager changes a figure by hand, or takes the computed value back with null. The figure keeps both values (section 12.4). */
   editFigure: orgProcedure.input(rowInput.extend({ key: z.string().min(1).max(120), value: figureValue })).mutation(({ ctx, input }) =>
@@ -456,8 +472,10 @@ export const reportsRouter = router({
    * a block removed stays in the history copy as "Removed by {name}". A block the audience never
    * gets is not offered.
    */
-  setBlocks: orgProcedure.input(rowInput.extend({ add: z.array(z.enum(CONTENT_BLOCKS)).max(30), remove: z.array(z.enum(CONTENT_BLOCKS)).max(30) })).mutation(({ ctx, input }) =>
-    ctx.run(async (tx) => {
+  setBlocks: orgProcedure.input(rowInput.extend({ add: z.array(z.enum(CONTENT_BLOCKS)).max(30), remove: z.array(z.enum(CONTENT_BLOCKS)).max(30) })).mutation(async ({ ctx, input }) => {
+    const projectId = await projectOfReport(ctx, input.id);
+    if (projectId) await statusNow(ctx, projectId);
+    return ctx.run(async (tx) => {
       const report = await draftOf(tx, input.id);
       const c = report.content;
       const offered = blocksOffered(c.reportKind, c.audience, c.milestoneTaskId !== null).map((b) => b.key);
@@ -478,12 +496,14 @@ export const reportsRouter = router({
           includedOnPurpose: c.includedOnPurpose.filter((k) => blocks.includes(k as ContentBlockKey) || c.entries.includes(k)),
         }),
       };
-    }),
-  ),
+    });
+  }),
 
   /** Adds or removes a register entry a manager chose: one not marked safe to share outside is flagged for a client or the team (section 12.5). */
-  setEntries: orgProcedure.input(rowInput.extend({ add: z.array(z.uuid()).max(20), remove: z.array(z.uuid()).max(20) })).mutation(({ ctx, input }) =>
-    ctx.run(async (tx) => {
+  setEntries: orgProcedure.input(rowInput.extend({ add: z.array(z.uuid()).max(20), remove: z.array(z.uuid()).max(20) })).mutation(async ({ ctx, input }) => {
+    const projectId = await projectOfReport(ctx, input.id);
+    if (projectId) await statusNow(ctx, projectId);
+    return ctx.run(async (tx) => {
       const report = await draftOf(tx, input.id);
       const c = report.content;
       const sources = await loadSources(tx, report.project_id, ctx.userId, ctx.config.ALMODEER_TODAY);
@@ -504,8 +524,8 @@ export const reportsRouter = router({
           includedOnPurpose: c.includedOnPurpose.filter((k) => !input.remove.includes(k)),
         }),
       };
-    }),
-  ),
+    });
+  }),
 
   /** Asks Deputy for the words, or for them again once the lines they cited changed. Only while Deputy is set up. */
   draftWords: orgProcedure.input(z.object({ id: z.uuid() })).mutation(({ ctx, input }) =>
@@ -560,8 +580,10 @@ export const reportsRouter = router({
    * version. For our organisation's members who may read the report; observers and guests read the
    * frozen copy.
    */
-  live: orgProcedure.input(projectInput.extend({ id: z.uuid(), locale: localeInput })).query(({ ctx, input }) =>
-    ctx.run(async (tx) => {
+  live: orgProcedure.input(projectInput.extend({ id: z.uuid(), locale: localeInput })).query(async ({ ctx, input }) => {
+    // The status as everyone reads it today; the run is made as a manager, so a team member's or the sponsor's view words it too.
+    const status = await statusNow(ctx, input.projectId);
+    return ctx.run(async (tx) => {
       const managing = await manages(tx, input.projectId);
       let content: ReportContent;
       let toParty: string | null;
@@ -584,14 +606,14 @@ export const reportsRouter = router({
         sentOn = shared.sent_on;
       }
       const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
-      const sources = await loadSources(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
+      const sources = await loadSources(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY, status);
       if (!sources) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
       // Under the reader's access: what they may not read is not composed. The period runs to today.
       const composition = composeReport(sources, { ...requestOf({ to_party_id: toParty, content }, content.blocks.map((b) => b.key), []), period: { from: content.period.from, to: today } });
       const live: ReportContent = { ...content, period: { from: content.period.from, to: today }, blocks: composition.blocks, figures: composedFigures(composition.figures), entries: composition.entries, words: {} };
       return { sentOn, laid: layoutReport(live, { locale: input.locale, title: titleIn(live, title, input.locale), today }) };
-    }),
-  ),
+    });
+  }),
 
   /** The report rules of the communication plan's rows, for "Schedule this row" (section 12.9). */
   rules: orgProcedure.input(projectInput).query(({ ctx, input }) =>

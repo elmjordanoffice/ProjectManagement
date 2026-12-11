@@ -4,33 +4,32 @@
  * who confirmed the report rule when the worker prepares it. Every figure a report carries comes from
  * here, and each keeps where it came from.
  *
- * The status. The status pipeline records the project's status before every read and the composer
- * takes the status word, its "since" day and its time from `app.project_status`. Where no snapshot is
- * recorded yet, the composer computes it read-only with packages/domain's `projectStatus` over the
- * project's evidence and records nothing: the status is the server's to record, through its own
- * pipeline. The reasons are worded from the rule's own result either way, in the sponsor's words.
+ * The status. Whoever composes a report first has the status pipeline run the rule and record any
+ * change (refreshStatus, as every read of the status does), so the composer takes the status word,
+ * its "since" day and its time from `app.project_status`: exactly the status everyone sees. The
+ * reasons are worded from the pipeline's own run of the rule, read-only here, in the sponsor's words.
+ * Only when no snapshot could be recorded does the report carry that run's status itself.
  */
 import {
   ALL_DATES,
   budgetForecast,
   contractDates,
-  countsForConfidence,
   currencyDigits,
   moveInputOf,
   occurrences,
-  projectStatus,
   type BudgetForecast,
   type ContractDate,
   type FinishForecast,
   type ProjectStatus,
   type RiskRating,
   type ScheduleEvidence,
-  type StatusEvidence,
   type StatusReason,
 } from '@almodeer/domain';
 import { moveUnfinishedWork } from '@almodeer/schedule';
 import { sql, type Tx } from '@almodeer/db';
+import { TRPCError } from '@trpc/server';
 import { loadDue } from '../living/load';
+import { runStatus, type StatusRun } from '../status/pipeline';
 import { calendarOf, readPlan, type PlanData, type PlanSnapshot } from '../plan/snapshot';
 
 export interface StatusSource {
@@ -178,67 +177,38 @@ export function scheduleEvidenceOf(data: PlanData): ScheduleEvidence {
   };
 }
 
-/** The rule's evidence, read as the composing manager: the same parts `app.status_evidence` holds, with the names its words need. */
-async function statusEvidence(tx: Tx, sources: Omit<ReportSources, 'status'>, dutyDates: CalendarDate[]): Promise<StatusEvidence> {
-  const projectId = sources.project.id;
-  const costs = (
-    await tx.execute<{ on: string; amount: string }>(
-      sql`select incurred_on::text as on, sum(amount_minor)::text as amount from cost_entry where project_id = ${projectId} group by incurred_on order by incurred_on`,
-    )
-  ).rows;
-  const confidence = (
-    await tx.execute<{ evidence: { confidence: { on: string; count: number }[] } | null }>(
-      sql`select evidence from app.status_evidence(${projectId}, ${sources.today}::date)`,
-    )
-  ).rows[0]?.evidence?.confidence;
-  const counted = new Set(sources.schedule.tasks.filter(countsForConfidence).map((t) => t.id));
-  return {
-    schedule: sources.schedule,
-    accepted: sources.acceptances.filter((a) => a.status === 'accepted' || a.status === 'deemed').map((a) => a.taskId),
-    duties: dutyDates.map((d) => ({ id: d.ruleId, on: d.on, label: d.label, clause: d.clause })),
-    payments: sources.payments
-      .filter((p) => p.status === 'sent' && p.dueOn !== null)
-      .map((p) => ({ id: p.id, label: p.title, amountMinor: p.amountMinor, dueOn: p.dueOn!, paid: p.outcome === 'paid' })),
-    budget: sources.budget && sources.budget.case !== 'no_lines'
-      ? {
-          currency: sources.budget.currency,
-          lines: sources.budget.lines,
-          plannedMinor: String(sources.budget.plannedMinor),
-          earnedMinor: String(sources.budget.earnedMinor),
-          costs: costs.map((c) => ({ on: c.on, amountMinor: c.amount })),
-        }
-      : null,
-    // Counts only, as the database gives them: never a task or a person behind them.
-    confidence: counted.size > 0 ? (confidence ?? []).map((c) => ({ from: c.on, count: c.count })) : [],
-  };
-}
-
-/** The status block's source: the latest recorded snapshot where there is one, the rule's reasons in its words either way. */
-async function statusOf(tx: Tx, sources: Omit<ReportSources, 'status'>, dutyDates: CalendarDate[]): Promise<StatusSource> {
-  const computed = projectStatus({ day: sources.today, evidence: await statusEvidence(tx, sources, dutyDates), previous: null });
+/**
+ * The status block's source: the snapshot the pipeline recorded, with the reasons that count worded
+ * from the pipeline's own run of the rule; that run's status where no snapshot is recorded.
+ */
+async function statusOf(tx: Tx, projectId: string, userId: string, pinnedToday: string | undefined, given: StatusRun | null): Promise<StatusSource> {
+  // A manager composing runs the rule here; a reader who is not one is given the pipeline's run, made as a manager.
+  const run = given ?? (await runStatus(tx, projectId, userId, pinnedToday, { record: false }));
+  if (!run) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
+  const computed = run.result;
   const recorded = (
     await tx.execute<{
       snapshot_id: string | null;
       status: ProjectStatus;
       since_on: string;
-      updated_at: Date;
+      updated_at: string | Date;
       reasons: { key: string; counting: boolean }[] | null;
       note: string | null;
       note_by_name: string | null;
-      note_at: Date | null;
-    }>(sql`select snapshot_id, status, since_on::text, updated_at, reasons, note, note_by_name, note_at from app.project_status(${sources.project.id})`)
+      note_at: string | Date | null;
+    }>(sql`select snapshot_id, status, since_on::text, updated_at, reasons, note, note_by_name, note_at from app.project_status(${projectId})`)
   ).rows[0];
-  const note = recorded?.note && recorded.note_by_name && recorded.note_at ? { body: recorded.note, by: recorded.note_by_name, on: recorded.note_at.toISOString().slice(0, 10) } : null;
+  const note = recorded?.note && recorded.note_by_name && recorded.note_at ? { body: recorded.note, by: recorded.note_by_name, on: new Date(recorded.note_at).toISOString().slice(0, 10) } : null;
   if (!recorded?.snapshot_id) {
     return { status: computed.status, since: computed.since, snapshotId: null, updatedAt: null, reasons: computed.reasons, forecast: computed.forecast, note };
   }
-  // The recorded snapshot says which reasons count; the rule's result gives their words.
+  // The recorded snapshot says which reasons count; the rule's run gives their words.
   const counting = new Set((recorded.reasons ?? []).filter((r) => r.counting).map((r) => r.key));
   return {
     status: recorded.status,
     since: recorded.since_on,
     snapshotId: recorded.snapshot_id,
-    updatedAt: recorded.updated_at.toISOString(),
+    updatedAt: new Date(recorded.updated_at).toISOString(),
     reasons: [...computed.reasons, ...computed.building].filter((r) => counting.has(r.key)),
     forecast: computed.forecast,
     note,
@@ -252,8 +222,12 @@ function ratingOf(value: unknown): RiskRating | null {
   return null;
 }
 
-/** Everything a report of the project may draw on, read as the caller. Null when the caller cannot read the plan. */
-export async function loadSources(tx: Tx, projectId: string, userId: string, pinnedToday: string | undefined): Promise<ReportSources | null> {
+/**
+ * Everything a report of the project may draw on, read as the caller. Null when the caller cannot read
+ * the plan. `status` is the status pipeline's run where the caller has it, as for a reader who is not
+ * a manager; otherwise the rule is run here, read-only.
+ */
+export async function loadSources(tx: Tx, projectId: string, userId: string, pinnedToday: string | undefined, status: StatusRun | null = null): Promise<ReportSources | null> {
   const data = await readPlan(tx, projectId, userId);
   if (!data) return null;
   const due = await loadDue(tx, projectId, userId, pinnedToday);
@@ -410,7 +384,5 @@ export async function loadSources(tx: Tx, projectId: string, userId: string, pin
     ownerParties,
     handover: { done: handover?.status === 'ready', note: handover?.note ?? null },
   };
-  // Our duties for the rule: dates owed by us or both, not marked done, whatever their date.
-  const dutyDates = calendar.filter((d) => (d.owedBy === 'supplier' || d.owedBy === 'both') && d.state !== 'marked');
-  return { ...base, status: await statusOf(tx, base, dutyDates) };
+  return { ...base, status: await statusOf(tx, projectId, userId, pinnedToday, status) };
 }

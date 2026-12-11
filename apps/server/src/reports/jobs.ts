@@ -19,6 +19,7 @@ import { loadDue } from '../living/load';
 import { backoff, MAX_ATTEMPTS, type ClaimedJob, type JobOutcome } from '../pipeline';
 import { languagesOf, type ReportContent, type Word, type Words } from './content';
 import { deputyLines, layoutReport, periodText } from './layout';
+import { refreshStatus } from '../status/pipeline';
 import { createReport, readReport, writeWords } from './store';
 
 const DONE: JobOutcome = { outcome: 'done' };
@@ -107,6 +108,9 @@ async function prepareRuleDate(tx: Tx, rule: RuleRow, on: string, userId: string
 }
 
 export async function runPrepareReport(db: Db, ai: AiSetup, job: ClaimedJob, today: string | undefined): Promise<JobOutcome> {
+  // The status pipeline records the project's status first, so the report carries exactly the status everyone sees.
+  const project = await withContext(db, asJob(job), async (tx) => (await tx.execute<{ project_id: string }>(sql`select project_id from due_rule where id = ${job.subject_id}`)).rows[0]?.project_id);
+  if (project) await refreshStatus(db, job.org_id, job.requested_by, project, today);
   await withContext(db, asJob(job), async (tx) => {
     // The job is read as the manager it runs as, as its row-level security allows.
     const payload = (await tx.execute<{ on: string; version: number }>(sql`select payload->>'on' as on, (payload->>'version')::int as version from job where id = ${job.id}`)).rows[0];
