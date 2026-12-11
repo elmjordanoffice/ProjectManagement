@@ -23,7 +23,7 @@ export type SinceChoiceWord = 'approve' | 'decline' | 'take_on' | 'back_to_proje
 export type SinceLineForWords =
   | { kind: 'task_comment'; task: string }
   | { kind: 'comment'; on: 'status'; reply: boolean }
-  | { kind: 'comment'; on: 'risk' | 'decision' | 'report'; name: string; reply: boolean }
+  | { kind: 'comment'; on: 'risk' | 'decision' | 'other'; name: string; reply: boolean }
   | { kind: 'checkin'; task: string }
   | { kind: 'task_changed'; task: string; fields: readonly SinceTaskFieldWord[] }
   | { kind: 'milestone_done'; task: string }

@@ -15,7 +15,7 @@ const LINES: SinceLineForWords[] = [
   { kind: 'comment', on: 'status', reply: false },
   { kind: 'comment', on: 'risk', name: 'Scope disputes because Annex A is missing.', reply: true },
   { kind: 'comment', on: 'decision', name: 'Add a second developer', reply: false },
-  { kind: 'comment', on: 'report', name: 'Weekly status, 10 March 2027', reply: false },
+  { kind: 'comment', on: 'other', name: 'Weekly status, 10 March 2027', reply: false },
   { kind: 'checkin', task: 'UX design and clickable prototype' },
   { kind: 'task_changed', task: 'Build appointment booking', fields: ['dates', 'duration', 'links'] },
   { kind: 'milestone_done', task: 'Project kick-off' },
