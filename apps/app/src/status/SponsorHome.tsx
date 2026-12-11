@@ -19,6 +19,7 @@ import { IMPACT_WORDS, LIKELIHOOD_WORDS } from '@almodeer/domain';
 import { askCaption, formatDate, interpolate, milestonesTitle, needsHeading, needsLine, pluralise, riskLines, sponsorStatusSentence } from '@almodeer/i18n';
 import type { RiskRating } from '@almodeer/domain';
 import { space } from '@almodeer/tokens';
+import { clauseOf } from '../overview/answers';
 import { mapRisks } from '../registers/compute';
 import { useQuery } from '@tanstack/react-query';
 import { useTRPC } from '../lib/trpc';
@@ -67,7 +68,7 @@ function Milestones({ home }: { home: SponsorHome }) {
             milestones={home.milestones.map((x) => ({ id: x.id, name: x.name, date: x.done ? x.doneOn! : x.expected!, due: x.due, done: x.done, late: x.late, key: x.key }))}
             today={home.today}
             contractDate={contract?.date ?? null}
-            contractClause={contract?.source ?? null}
+            contractClause={clauseOf(contract?.source)}
             title={title}
           />
           <View style={{ gap: space[2] }}>
