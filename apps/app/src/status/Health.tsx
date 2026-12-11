@@ -149,7 +149,7 @@ export function HealthScreen() {
   const h = health.data;
   return (
     <View>
-      <PageHeader title={t.m.reporting.rings.page} subtitle={t.m.sponsor.report.pageLines.health} />
+      <PageHeader title={t.m.sponsor.report.pages.health} subtitle={t.m.sponsor.report.pageLines.health} />
       <View style={{ gap: space[5] }}>
         <RingsCard rings={h.rings} money={h.money} initial={initial} />
         <ForecastCard forecast={h.forecast} reader="manager" testID="health-forecast" onContract={() => router.push('/plan/schedule' as Href)} />
