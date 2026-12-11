@@ -18,7 +18,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { Button, ErrorState, RadioGroup, Segmented, Sheet, Skeleton, Text, useToast } from '../../ui';
 import { DownloadSimpleIcon } from '../../ui/icons';
 import { deliveryErrorText } from './data';
-import { templateLabel, templatesFor } from './words';
+import { templateLabel, templatesFor, titleIn } from './words';
 
 const OWN = 'own';
 
@@ -52,7 +52,7 @@ export function ReportExportSheet({ reportId, onClose }: { reportId: string; onC
     <Sheet
       open
       onClose={onClose}
-      title={interpolate(w.title, { title: data?.title ?? '' })}
+      title={interpolate(w.title, { title: data ? titleIn(t.locale, data) : '' })}
       width={520}
       footer={
         <>

@@ -67,3 +67,8 @@ export function shareTicks(locale: Locale, refusals: readonly RoleRefusal[]): { 
 export function allowedShare(selected: readonly ShareRole[], refusals: readonly RoleRefusal[]): ShareRole[] {
   return selected.filter((role) => !refusals.some((r) => r.role === role));
 }
+
+/** A report's title in the reader's language when it is written in it, otherwise its document's own title. */
+export function titleIn(locale: Locale, report: { title: string; titles: { en?: string; ar?: string } | null }): string {
+  return report.titles?.[locale] ?? report.title;
+}

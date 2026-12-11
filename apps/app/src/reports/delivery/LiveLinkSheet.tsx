@@ -108,6 +108,9 @@ export function LiveLinkSheet({ reportId, onClose }: { reportId: string; onClose
             </View>
           ) : canMake ? (
             <View style={{ gap: space[1], alignItems: 'flex-start' }}>
+              <Text variant="footnote" weight="600" aria-hidden>
+                {w.days}
+              </Text>
               <NumberInput label={w.days} value={days} min={LIVE_LINK_DAYS.min} max={LIVE_LINK_DAYS.max} onCommit={setDays} />
               <Text variant="footnote" tone="muted">
                 {w.daysHelp}

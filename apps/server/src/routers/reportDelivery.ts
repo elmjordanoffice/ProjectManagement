@@ -23,7 +23,7 @@ import { todayOf } from '../living/load';
 import { approvalDay } from '../living/outgoing';
 import { todayIn } from '../plan/snapshot';
 import { orgProcedure, router } from '../trpc';
-import { mustReadReport, readTemplates, reportApproved, requireReportApproved, templateServesAudience } from '../delivery/load';
+import { mustReadReport, readTemplates, reportApproved, reportTitles, requireReportApproved, templateServesAudience } from '../delivery/load';
 
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
 const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
@@ -46,6 +46,7 @@ export const reportDeliveryRouter = router({
       const templates = (await readTemplates(tx, { active: true })).filter((t) => templateServesAudience(t.fields, row.audience));
       return {
         title: row.title,
+        titles: reportTitles(row),
         audience: row.audience,
         approved: reportApproved(row),
         languages: exportLanguages(row.language),
@@ -182,6 +183,7 @@ export const reportDeliveryRouter = router({
       ).rows;
       return {
         title: row.title,
+        titles: reportTitles(row),
         audience: row.audience,
         party: row.to_party_name,
         status: row.status,

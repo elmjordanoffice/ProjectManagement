@@ -4,7 +4,7 @@
  * still matches it exactly; the names it is shown with; the organisation template chosen; and the logo
  * file its content names.
  */
-import { FrozenReportContent, type ReportContentLogo, type ReportKind, type ReportLanguage, type TemplateType } from '@almodeer/domain';
+import { FrozenReportContent, type ReportContentLogo, type ReportKind, type ReportLanguage, type ReportWords, type TemplateType } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { sha256, type FileStore } from '../files';
@@ -76,6 +76,11 @@ export const reportApproved = (row: ReportRow) => approvalMatches(row);
 export function requireReportApproved(row: ReportRow): void {
   if (reportApproved(row)) return;
   throw new TRPCError({ code: 'BAD_REQUEST', message: row.status === 'approved' || row.status === 'sent' ? 'approvalStale' : 'notApproved' });
+}
+
+/** The report's title in each of its languages, as its content holds it; null when the content names none. */
+export function reportTitles(row: ReportRow): ReportWords | null {
+  return FrozenReportContent.safeParse(row.content).data?.title ?? null;
 }
 
 /** The approved content, as the database fingerprinted it. */

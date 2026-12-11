@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { milestoneTrackSvg, isoOfDay } from '@almodeer/charts';
 import { ar, en, formatDate } from '@almodeer/i18n';
 import { reportChartSvg } from './chartSvg';
-import { allowedShare, linkLine, recipientLabel, shareTicks, templateLabel, templatesFor, type LinkHistory } from './words';
+import { allowedShare, linkLine, recipientLabel, shareTicks, templateLabel, templatesFor, titleIn, type LinkHistory } from './words';
 
 const FSI = '⁨';
 const PDI = '⁩';
@@ -77,6 +77,15 @@ describe('marking a report sent', () => {
 
   it('never sends a refused tick', () => {
     expect(allowedShare(['team', 'sponsor', 'observer'], [{ role: 'team', reason: 'budget' }])).toEqual(['sponsor', 'observer']);
+  });
+});
+
+describe('a report’s title on the sheets', () => {
+  it('is in the reader’s language when the report is written in it, else the document’s own', () => {
+    const report = { title: 'Progress report 1', titles: { en: 'Progress report 1', ar: 'تقرير التقدّم 1' } };
+    expect(titleIn('ar', report)).toBe('تقرير التقدّم 1');
+    expect(titleIn('ar', { title: 'Steering pack', titles: { en: 'Steering pack' } })).toBe('Steering pack');
+    expect(titleIn('en', { title: 'Weekly status', titles: null })).toBe('Weekly status');
   });
 });
 

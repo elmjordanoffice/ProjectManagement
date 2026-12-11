@@ -9,6 +9,7 @@ import { useTRPC } from '../../lib/trpc';
 import { useTheme } from '../../theme/ThemeProvider';
 import { ErrorState, Sheet, Skeleton } from '../../ui';
 import { deliveryErrorText } from './data';
+import { titleIn } from './words';
 
 export function ReportMarkSentSheet({ reportId, onClose }: { reportId: string; onClose: () => void }) {
   const t = useTheme();
@@ -26,7 +27,7 @@ export function ReportMarkSentSheet({ reportId, onClose }: { reportId: string; o
     <MarkSentSheet
       id={reportId}
       version={data.version}
-      title={data.title}
+      title={titleIn(t.locale, data)}
       today={data.today}
       approvedOn={data.approvedOn}
       report={{ audience: data.audience, refusals: data.refusals, recipients: data.recipients }}

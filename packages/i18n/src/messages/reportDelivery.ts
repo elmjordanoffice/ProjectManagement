@@ -13,7 +13,7 @@ export const reportDeliveryEn = {
   /** A report's period: "1 to 10 March 2027", "25 February to 10 March 2027". */
   period: '{from} to {to}',
   export: {
-    title: 'Export “{title}”',
+    title: 'Download “{title}”',
     format: 'Format',
     formats: { pdf: 'PDF', docx: 'Word', pptx: 'PowerPoint' },
     language: 'Language',
@@ -132,7 +132,7 @@ export const reportDeliveryEn = {
 export const reportDeliveryAr: typeof reportDeliveryEn = {
   period: 'من {from} إلى {to}',
   export: {
-    title: 'تصدير «{title}»',
+    title: 'تنزيل «{title}»',
     format: 'الصيغة',
     formats: { pdf: 'PDF', docx: 'Word', pptx: 'PowerPoint' },
     language: 'اللغة',
