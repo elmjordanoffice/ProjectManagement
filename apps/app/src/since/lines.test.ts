@@ -16,11 +16,13 @@ describe('where a line opens', () => {
 
   it('opens each other item where it lives', () => {
     expect(sinceOpen({ status: true }, 'observer')).toEqual({ href: '/report' });
+    expect(sinceOpen({ status: true }, 'sponsor')).toEqual({ href: '/sponsor' });
     expect(sinceOpen({ entry: 'e1' }, 'manager')).toEqual({ href: '/plan/risks?entry=e1' });
     expect(sinceOpen({ decision: 'd1' }, 'sponsor')).toEqual({ href: '/run/decisions/d1' });
     expect(sinceOpen({ report: 'r1' }, 'team')).toEqual({ href: '/report/reports/r1' });
     expect(sinceOpen({ document: 'o1' }, 'client_rep')).toEqual({ href: '/plan/documents/outgoing/o1' });
     expect(sinceOpen({ budget: true }, 'manager')).toEqual({ href: '/plan/budget' });
+    expect(sinceOpen({ budget: true }, 'sponsor')).toEqual({ href: '/sponsor' });
     expect(sinceOpen({ schedule: true }, 'sponsor')).toEqual({ href: '/plan/schedule' });
     expect(sinceOpen({ deliveries: true }, 'client_rep')).toEqual({ seek: WAITING_ID });
   });

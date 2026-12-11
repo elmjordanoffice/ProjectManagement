@@ -2,16 +2,18 @@
  * The sponsor's home (docs/reports-and-sponsor.md section 11; docs/design-system.md section 14.4):
  * the sponsor never needs to ask "where are we?". Its blocks, in this order, on every width and for
  * screen readers alike: the status with its note; the milestones done and next; budget spent against
- * work done; the top three risks; and what the project manager needs from the sponsor, each answered
- * with a one-line reason. "Since you last looked" joins as the sixth block. It edits nothing, draws
- * no health ring and holds no one's check-in or confidence.
+ * work done; the top three risks; what the project manager needs from the sponsor, each answered
+ * with a one-line reason; and "Since you last looked", whose questions open block 5. It edits
+ * nothing, draws no health ring and holds no one's check-in or confidence.
  *
  * Phone first: one column, the status, its note and the milestone track above the fold. Tablet: the
  * status and note across the top, then two columns. Desktop: the status and note across the top, the
  * milestone track at full width, budget and risks side by side, then what the project manager needs.
+ * "Since you last looked" follows at full width on every one.
  *
  * The project manager and the co-manager see exactly this on Report → What the sponsor sees, from
- * the same functions, with the sponsor's buttons inert and labelled as the sponsor's view.
+ * the same functions, with the sponsor's buttons inert and labelled as the sponsor's view. Its sixth
+ * block is the manager's own list, kept by their own visits, and says so.
  */
 import { useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { View } from 'react-native';
@@ -26,6 +28,8 @@ import { useTRPC } from '../lib/trpc';
 import { ratingWord } from '../registers/words';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
+import { SinceList } from '../since/SinceList';
+import type { SinceTargetView } from '../since/lines';
 import { Button, Card, ErrorState, PageSkeleton, Skeleton, Status, Text } from '../ui';
 import { MilestoneTrack, RiskMap } from '../visuals';
 import { AnswerSheet } from './AnswerSheet';
@@ -35,11 +39,11 @@ import { useSponsorHome, type SponsorAsk, type SponsorHome } from './data';
 import { StatusBlock } from './StatusBlock';
 import { milestoneRows, topRisks } from './words';
 
-function Block({ heading, children, testID }: { heading: string; children: ReactNode; testID?: string }) {
+function Block({ heading, children, testID, id }: { heading: string; children: ReactNode; testID?: string; id?: string }) {
   const t = useTheme();
   return (
     <Card padding={t.layout === 'phone' ? space[5] : space[6]} style={{ flex: 1 }}>
-      <View style={{ gap: space[3] }} testID={testID}>
+      <View style={{ gap: space[3] }} testID={testID} nativeID={id}>
         <Text variant="headline" level={2}>
           {heading}
         </Text>
@@ -173,13 +177,18 @@ function riskLinesFor(t: ReturnType<typeof useTheme>, e: { fields: Record<string
   return riskLines(t.locale, { likelihood, impact, owner: e.owner?.onProject ? e.owner.name : null, reviewOn: e.reviewOn, hasResponse });
 }
 
+/** Where blocks 1, 3 and 5 start, for a line of "Since you last looked" to bring its block into view. */
+const STATUS_ID = 'sponsor-status';
+const BUDGET_ID = 'sponsor-budget';
+const NEEDS_ID = 'what-the-project-manager-needs';
+
 /** Block 5: what the project manager needs from the sponsor, earliest "decide by" date first. */
 function Needs({ home, preview, anchor }: { home: SponsorHome; preview: boolean; anchor: RefObject<ComponentRef<typeof View> | null> }) {
   const t = useTheme();
   const a = t.m.sponsor.home.asks;
   const [open, setOpen] = useState<SponsorAsk | null>(null);
   return (
-    <View ref={anchor}>
+    <View ref={anchor} nativeID={NEEDS_ID}>
       <Block heading={needsHeading(t.locale, home.managerName)} testID="sponsor-needs">
         {home.asks.length === 0 ? (
           <Text variant="body">{a.nothing}</Text>
@@ -239,28 +248,30 @@ export function SponsorHomeView({ projectId, preview }: { projectId: string; pre
   const waiting = h.asks.length;
   const jump = () => (needs.current as unknown as { scrollIntoView?: (o: object) => void } | null)?.scrollIntoView?.({ block: 'start', behavior: t.prefs.reduceMotion ? 'auto' : 'smooth' });
   const status = (
-    <StatusBlock
-      view={h.status}
-      heading={t.m.sponsor.home.blocks.status}
-      sentence={sponsorStatusSentence(t.locale, h.status.status, h.status.forecast)}
-      canWrite={preview && projectRole === 'manager'}
-      beneath={
-        waiting > 0 ? (
-          <View style={{ alignItems: 'flex-start' }}>
-            <Button label={needsLine(t.locale, h.managerName, waiting)} variant="quiet" size="small" onPress={jump} />
-          </View>
-        ) : null
-      }
-      comments={
-        h.status.snapshotId ? (
-          <CommentThread target={{ projectId, subjectType: 'status_snapshot', subjectId: h.status.snapshotId, readers: { kind: 'status' } }} timeZone={h.status.timeZone} />
-        ) : null
-      }
-    />
+    <View nativeID={STATUS_ID}>
+      <StatusBlock
+        view={h.status}
+        heading={t.m.sponsor.home.blocks.status}
+        sentence={sponsorStatusSentence(t.locale, h.status.status, h.status.forecast)}
+        canWrite={preview && projectRole === 'manager'}
+        beneath={
+          waiting > 0 ? (
+            <View style={{ alignItems: 'flex-start' }}>
+              <Button label={needsLine(t.locale, h.managerName, waiting)} variant="quiet" size="small" onPress={jump} />
+            </View>
+          ) : null
+        }
+        comments={
+          h.status.snapshotId ? (
+            <CommentThread target={{ projectId, subjectType: 'status_snapshot', subjectId: h.status.snapshotId, readers: { kind: 'status' } }} timeZone={h.status.timeZone} />
+          ) : null
+        }
+      />
+    </View>
   );
   const milestones = <Milestones home={h} />;
   const budget = (
-    <Block heading={t.m.sponsor.home.blocks.budget} testID="sponsor-budget">
+    <Block heading={t.m.sponsor.home.blocks.budget} testID="sponsor-budget" id={BUDGET_ID}>
       <BudgetCard budget={h.budget} reader="sponsor" bare />
     </Block>
   );
@@ -270,6 +281,14 @@ export function SponsorHomeView({ projectId, preview }: { projectId: string; pre
     </Block>
   );
   const asks = <Needs home={h} preview={preview} anchor={needs} />;
+  // The status and the budget open their blocks here, and a question still waiting opens where it is answered, in block 5; anything else opens in its usual place.
+  const openHere = (target: SinceTargetView) => {
+    if ('status' in target) return { seek: STATUS_ID };
+    if ('budget' in target) return { seek: BUDGET_ID };
+    if ('decision' in target && h.asks.some((a) => a.id === target.decision)) return { seek: NEEDS_ID };
+    return null;
+  };
+  const since = <SinceList projectId={projectId} space="sponsor_home" previewOf={preview ? (h.sponsorName ?? undefined) : undefined} open={openHere} />;
   const gap = phone ? space[4] : space[5];
   return (
     <View style={{ gap }} testID="sponsor-home">
@@ -280,6 +299,7 @@ export function SponsorHomeView({ projectId, preview }: { projectId: string; pre
           {budget}
           {risks}
           {asks}
+          {since}
         </>
       ) : desktop ? (
         <>
@@ -289,18 +309,22 @@ export function SponsorHomeView({ projectId, preview }: { projectId: string; pre
             {risks}
           </View>
           {asks}
+          {since}
         </>
       ) : (
-        <View style={{ flexDirection: 'row', gap, alignItems: 'flex-start' }}>
-          <View style={{ flex: 1, gap }}>
-            {milestones}
-            {budget}
+        <>
+          <View style={{ flexDirection: 'row', gap, alignItems: 'flex-start' }}>
+            <View style={{ flex: 1, gap }}>
+              {milestones}
+              {budget}
+            </View>
+            <View style={{ flex: 1, gap }}>
+              {risks}
+              {asks}
+            </View>
           </View>
-          <View style={{ flex: 1, gap }}>
-            {risks}
-            {asks}
-          </View>
-        </View>
+          {since}
+        </>
       )}
     </View>
   );
