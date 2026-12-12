@@ -153,6 +153,14 @@ describe('the plan as a PDF', () => {
     expect(timelineSpan('2027-02-10', '2027-02-10', 'weeks', 0).days).toBe(7);
   });
 
+  it('writes each short month with three letters, as the app does: "Sep" beside "Aug"', () => {
+    for (const zoom of ['weeks', 'months', 'quarters'] as const) {
+      const html = renderPlanPdfHtml(source(), { ...options, zoom, from: '2027-08-01', to: '2027-10-31' });
+      expect(html, zoom).toMatch(/\bSep\b/);
+      expect(html, zoom).not.toMatch(/\bSept\b/);
+    }
+  });
+
   it('carries the warning while late work sits before today', () => {
     const html = renderPlanPdfHtml({ ...source(), lateWork: 2 }, options);
     expect(html).toContain(messages('en').plans.lateWarning);

@@ -8,7 +8,7 @@
  */
 import { writeXlsx, type WriteCell } from '@almodeer/documents';
 import { createCalendar } from '@almodeer/schedule';
-import { formatDate, interpolate, messages, pluralise, textDirection, type Locale } from '@almodeer/i18n';
+import { formatDate, interpolate, messages, pluralise, shortMonths, textDirection, type Locale } from '@almodeer/i18n';
 import type { PlanSnapshot, PlanTaskView } from '../plan/snapshot';
 import { fonts } from '../exports/render';
 
@@ -89,7 +89,9 @@ interface Tick {
 }
 
 function fmt(language: Locale, day: number, options: Intl.DateTimeFormatOptions): string {
-  return new Intl.DateTimeFormat(language === 'ar' ? 'ar-u-nu-latn-ca-gregory' : 'en-GB', { ...options, timeZone: 'UTC' }).format(utc(day));
+  const text = new Intl.DateTimeFormat(language === 'ar' ? 'ar-u-nu-latn-ca-gregory' : 'en-GB', { ...options, timeZone: 'UTC' }).format(utc(day));
+  // Short months as the app writes them: "Sep" beside "Aug".
+  return options.month === 'short' ? shortMonths(language, text) : text;
 }
 
 /**
