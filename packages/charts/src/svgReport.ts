@@ -6,6 +6,7 @@
  * layoutMilestoneList), with the drawing its width calls for (docs/design-system.md section 14.3),
  * in the light appearance. Every builder takes plain data and words in the export's language and
  * gives the same markup for the same input, so a file's visual can be compared with a fresh drawing.
+ * The budget's own export draws budget against work done with the same builder.
  */
 import { light, type ColorRoles } from '@almodeer/tokens';
 import { layoutBudgetChart } from './budget';

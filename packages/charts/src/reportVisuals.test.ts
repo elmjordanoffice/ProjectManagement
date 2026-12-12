@@ -4,8 +4,9 @@
  * (docs/reports-and-sponsor.md sections 6.4, 7.5 and 11.1).
  */
 import { describe, expect, it } from 'vitest';
-import { layoutBudgetBars } from './budget';
+import { layoutBudgetChart } from './budget';
 import { layoutFinishForecast } from './forecast';
+import { drawingFor, type Dir } from './sizes';
 import { budgetForecastSvg, finishForecastSvg, milestoneTrackSvg, wrapWords } from './svgReport';
 
 const month = (day: number) => new Date(day * 86_400_000).toISOString().slice(5, 7);
@@ -78,8 +79,12 @@ describe('the finish forecast', () => {
 });
 
 describe('budget against work done with the forecast to completion', () => {
+  /** The bars as the app and the exports lay them out, in the drawing their width gives, with no words to place. */
+  const bars = (o: { plannedMinor: bigint; spentMinor: bigint; earnedMinor: bigint; forecastMinor?: bigint; width: number; dir?: Dir }) =>
+    layoutBudgetChart({ ...o, drawing: drawingFor(o.width), line: 16, widths: { spent: 0, earned: 0, budget: 0, forecast: null, over: null } }).bars;
+
   it('continues spending to the forecast, the demo SAR 3,908,653.85 against SAR 3,600,000.00, red past the budget', () => {
-    const l = layoutBudgetBars({ plannedMinor: 360_000_000n, spentMinor: 40_650_000n, earnedMinor: 37_440_000n, forecastMinor: 390_865_385n, width: 400, thickness: 16 });
+    const l = bars({ plannedMinor: 360_000_000n, spentMinor: 40_650_000n, earnedMinor: 37_440_000n, forecastMinor: 390_865_385n, width: 400 });
     // The scale reaches the forecast, so the budget falls short of the full width.
     expect(l.track.width).toBeCloseTo((400 * 360_000_000) / 390_865_385, 1);
     const spentEnd = l.bars[0]!.width;
@@ -90,14 +95,14 @@ describe('budget against work done with the forecast to completion', () => {
   });
 
   it('has no forecast part when none is given, so the step 3b bars are unchanged', () => {
-    const l = layoutBudgetBars({ plannedMinor: 360_000_000n, spentMinor: 40_650_000n, earnedMinor: 37_440_000n, width: 360, thickness: 12 });
+    const l = bars({ plannedMinor: 360_000_000n, spentMinor: 40_650_000n, earnedMinor: 37_440_000n, width: 360 });
     expect(l.forecast).toBeNull();
     expect(l.track).toEqual({ x: 0, width: 360 });
   });
 
   it('mirrors the forecast right to left', () => {
-    const ltr = layoutBudgetBars({ plannedMinor: 100n, spentMinor: 20n, earnedMinor: 10n, forecastMinor: 150n, width: 300, thickness: 16 });
-    const rtl = layoutBudgetBars({ plannedMinor: 100n, spentMinor: 20n, earnedMinor: 10n, forecastMinor: 150n, width: 300, thickness: 16, dir: 'rtl' });
+    const ltr = bars({ plannedMinor: 100n, spentMinor: 20n, earnedMinor: 10n, forecastMinor: 150n, width: 300 });
+    const rtl = bars({ plannedMinor: 100n, spentMinor: 20n, earnedMinor: 10n, forecastMinor: 150n, width: 300, dir: 'rtl' });
     expect(rtl.forecast!.x).toBe(300 - ltr.forecast!.x - ltr.forecast!.width);
     expect(rtl.forecast!.overX).toBe(0);
   });

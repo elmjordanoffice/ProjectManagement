@@ -12,8 +12,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { budgetForecastSvg } from '@almodeer/charts';
 import { DEMO } from '@almodeer/db';
-import { readXlsx } from '@almodeer/documents';
+import { readDocxLayout, readXlsx } from '@almodeer/documents';
+import { budgetAmount, interpolate, messages } from '@almodeer/i18n';
 import { budgetSentence, changeSentence, decisionSentence } from '../src/money/exports';
 import { decisionCounts } from '@almodeer/domain';
 import { ORG_HEADER } from '../src/app';
@@ -135,6 +137,39 @@ describe('the budget', () => {
         const bytes = new Uint8Array(await file.arrayBuffer());
         expect(String.fromCharCode(...bytes.slice(0, 4))).toBe(format === 'docx' ? 'PK\u0003\u0004' : '%PDF');
       }
+    }
+  }, 120_000);
+
+  it('puts in Word, in both languages, the very SVG of budget against work done that packages/charts draws for the page’s figures in the page’s words', async () => {
+    const page = await l.api('layla').budget.page.query({ projectId: P });
+    // Within the budget, so no "Over budget by"; the page has no forecast to completion to draw.
+    expect([page.plannedMinor, page.spentMinor, page.earnedMinor]).toEqual(['360000000', '40650000', '37440000']);
+    for (const language of ['en', 'ar'] as const) {
+      const b = messages(language).money.budget;
+      const money = (minor: string) => budgetAmount(language, minor, page.digits, page.currency);
+      const sentence = budgetSentence(language, page);
+      // Drawn straight by packages/charts, as Plan → Budget draws it, at an A4 page's width.
+      const drawn = budgetForecastSvg({
+        plannedMinor: page.plannedMinor,
+        spentMinor: page.spentMinor,
+        earnedMinor: page.earnedMinor,
+        forecastMinor: null,
+        width: 640,
+        words: {
+          spent: interpolate(b.spentLabel, { amount: money(page.spentMinor) }),
+          earned: interpolate(b.earnedLabel, { amount: money(page.earnedMinor) }),
+          budget: interpolate(b.budgetLabel, { amount: money(page.plannedMinor) }),
+          forecast: null,
+          over: null,
+        },
+        title: sentence,
+        dir: language === 'ar' ? 'rtl' : 'ltr',
+      });
+      const file = await download((await l.api('layla').budget.exportLink.mutate({ projectId: P, format: 'docx', language })).url);
+      expect(file.status).toBe(200);
+      const chart = readDocxLayout(new Uint8Array(await file.arrayBuffer())).pictures[0]!;
+      expect(chart.svg).toBe(drawn.svg);
+      expect(chart.alt).toBe(sentence);
     }
   }, 120_000);
 });

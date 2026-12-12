@@ -8,10 +8,9 @@
  * exports what they may read; drafts are never exported.
  */
 import {
-  budgetBarsSvg,
+  budgetForecastSvg,
   CHANGE_PART_ROLE,
   dateLineSvg,
-  layoutBudgetBars,
   layoutDateLine,
   layoutLineBars,
   layoutPartsBar,
@@ -81,18 +80,24 @@ export function budgetFile(page: BudgetPage, h: ExportHeader, language: Locale):
   const sentence = budgetSentence(language, page);
   const dir = dirOf(language);
 
-  const bars = layoutBudgetBars({ plannedMinor: BigInt(page.plannedMinor), spentMinor: BigInt(page.spentMinor), earnedMinor: BigInt(page.earnedMinor), width: PAGE_WIDTH, thickness: 16, dir });
-  const barsSvg = budgetBarsSvg(
-    bars,
-    {
+  // Budget against work done from the layout Plan → Budget draws (layoutBudgetChart), in the page's
+  // words. BudgetPage carries no forecast to completion (the page reads it apart), so none is drawn.
+  const chart = budgetForecastSvg({
+    plannedMinor: page.plannedMinor,
+    spentMinor: page.spentMinor,
+    earnedMinor: page.earnedMinor,
+    forecastMinor: null,
+    width: PAGE_WIDTH,
+    words: {
       spent: interpolate(b.spentLabel, { amount: money(page.spentMinor) }),
       earned: interpolate(b.earnedLabel, { amount: money(page.earnedMinor) }),
       budget: interpolate(b.budgetLabel, { amount: money(page.plannedMinor) }),
+      forecast: null,
       over: BigInt(page.spentMinor) > BigInt(page.plannedMinor) ? interpolate(b.overBy, { amount: money((BigInt(page.spentMinor) - BigInt(page.plannedMinor)).toString()) }) : null,
-      title: sentence,
     },
+    title: sentence,
     dir,
-  );
+  });
   const lineBars = layoutLineBars({
     lines: page.lines.map((l) => ({ id: l.id, plannedMinor: BigInt(l.plannedMinor), spentMinor: BigInt(l.spentMinor), earnedMinor: BigInt(l.earnedMinor) })),
     width: PAGE_WIDTH,
@@ -105,7 +110,6 @@ export function budgetFile(page: BudgetPage, h: ExportHeader, language: Locale):
     b.linesTitle,
     dir,
   );
-  const barsHeight = Number(/height="([\d.]+)"/.exec(barsSvg)?.[1] ?? 120);
   const linesHeight = Number(/height="([\d.]+)"/.exec(lineSvg)?.[1] ?? 120);
 
   const lineRows = page.lines.map((l) => [
@@ -131,7 +135,7 @@ export function budgetFile(page: BudgetPage, h: ExportHeader, language: Locale):
         heading: e.summary,
         blocks: [
           { type: 'paragraph', text: sentence, sources: null },
-          { type: 'visual', svg: barsSvg, alt: sentence, width: PAGE_WIDTH, height: barsHeight },
+          { type: 'visual', svg: chart.svg, alt: sentence, width: chart.width, height: chart.height },
           { type: 'note', text: b.workDoneRule },
         ],
       },

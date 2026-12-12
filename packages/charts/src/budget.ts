@@ -59,10 +59,10 @@ function scaled(amount: bigint, max: bigint, width: number): number {
 const physical = (from: number, span: number, width: number, dir: Dir) => round(dir === 'rtl' ? width - from - span : from);
 
 /**
- * The two bars of budget against work done. The scale reaches the budget, or the spending or the
- * forecast when either is over it.
+ * The two bars of budget against work done, for layoutBudgetChart. The scale reaches the budget, or
+ * the spending or the forecast when either is over it.
  */
-export function layoutBudgetBars({
+function layoutBudgetBars({
   plannedMinor,
   spentMinor,
   earnedMinor,

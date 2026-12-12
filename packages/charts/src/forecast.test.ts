@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutBudgetBars, layoutBudgetChart } from './budget';
+import { layoutBudgetChart } from './budget';
 import { layoutFinishForecast, layoutTrend } from './forecast';
 import { CHECK_MARK, layoutHealthRings } from './health';
 
@@ -84,17 +84,18 @@ describe('the health rings', () => {
 });
 
 describe('budget against work done, with the forecast to completion', () => {
+  const demo = { plannedMinor: 360_000_000n, spentMinor: 40_650_000n, earnedMinor: 37_440_000n, forecastMinor: 390_865_385n, line: 16, widths: { spent: 150, earned: 190, budget: 150, forecast: 160, over: 190 } };
+
   it('continues spending, dashed, to the forecast, the part past the budget red', () => {
-    const l = layoutBudgetBars({ plannedMinor: 360_000_000n, spentMinor: 40_650_000n, earnedMinor: 37_440_000n, forecastMinor: 390_865_385n, width: 400, thickness: 16 });
+    const l = layoutBudgetChart({ ...demo, width: 628, drawing: 'tablet' }).bars;
     expect(l.forecast).not.toBeNull();
     const spent = l.bars[0]!;
     expect(l.forecast!.x).toBeCloseTo(spent.x + spent.width, 0);
     expect(l.forecast!.overWidth).toBeGreaterThan(0);
-    expect(l.forecast!.endX).toBe(400);
-    expect(layoutBudgetBars({ plannedMinor: 100n, spentMinor: 40n, earnedMinor: 30n, width: 300, thickness: 16 }).forecast).toBeNull();
+    expect(l.forecast!.endX).toBe(628);
+    expect(layoutBudgetChart({ ...demo, forecastMinor: null, widths: { ...demo.widths, forecast: null, over: null }, width: 628, drawing: 'tablet' }).bars.forecast).toBeNull();
   });
 
-  const demo = { plannedMinor: 360_000_000n, spentMinor: 40_650_000n, earnedMinor: 37_440_000n, forecastMinor: 390_865_385n, line: 16, widths: { spent: 150, earned: 190, budget: 150, forecast: 160, over: 190 } };
   const label = (l: ReturnType<typeof layoutBudgetChart>, key: string) => l.labels.find((x) => x.key === key)!;
   const centre = (box: { x: number; width: number }) => box.x + box.width / 2;
 

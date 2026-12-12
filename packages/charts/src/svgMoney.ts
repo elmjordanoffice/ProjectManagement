@@ -1,12 +1,14 @@
 /**
- * The budget, the decision log's date line and the change log's bar written as SVG for their exports
- * (docs/design-system.md section 14.6): the app draws the same layouts with react-native-svg, and
- * Word and PDF files embed this markup, so each looks the same in both. Exports use the light appearance. Labels are text in the page's fonts, laid out in
- * the reading direction; dates and amounts inside them stay left to right.
+ * The budget lines, the decision log's date line and the change log's bar written as SVG for their
+ * exports (docs/design-system.md section 14.6): the app draws the same layouts with react-native-svg,
+ * and Word and PDF files embed this markup, so each looks the same in both. Exports use the light
+ * appearance. Labels are text in the page's fonts, laid out in the reading direction; dates and
+ * amounts inside them stay left to right. Budget against work done is drawn by budgetForecastSvg
+ * (svgReport.ts), as reports draw it.
  */
 import { light, type ColorRoles } from '@almodeer/tokens';
 import { round } from './geometry';
-import type { BudgetBarsLayout, LineBarsLayout } from './budget';
+import type { LineBarsLayout } from './budget';
 import { DATE_DOT, type DateLineLayout } from './dateLine';
 import type { PartsBarLayout } from './partsBar';
 import { MARK, STROKE, type Dir, type Role } from './sizes';
@@ -33,25 +35,6 @@ const rect = (x: number, y: number, w: number, h: number, fill: string, rx = 0) 
 
 const wrap = (width: number, height: number, title: string, body: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${round(width)}" height="${round(height)}" viewBox="0 0 ${round(width)} ${round(height)}" role="img" aria-label="${esc(title)}"><title>${esc(title)}</title>${body}</svg>`;
-
-/** Budget against work done: two labelled bars on the budget's track. */
-export function budgetBarsSvg(layout: BudgetBarsLayout, words: { spent: string; earned: string; budget: string; over: string | null; title: string }, dir: Dir): string {
-  const row = layout.thickness + 30;
-  const parts: string[] = [];
-  layout.bars.forEach((bar, i) => {
-    const top = 18 + i * row;
-    parts.push(label(i === 0 ? words.spent : words.earned, dir === 'rtl' ? layout.width : 0, top - 5, dir, { weight: 500 }));
-    parts.push(rect(layout.track.x, top, layout.track.width, layout.thickness, light.fill, layout.radius));
-    parts.push(rect(bar.x, top, bar.width, layout.thickness, roleHex(bar.role), layout.radius));
-    if (bar.overWidth > 0) parts.push(rect(bar.overX, top, bar.overWidth, layout.thickness, light.red));
-  });
-  const end = layout.track.x + (dir === 'rtl' ? 0 : layout.track.width);
-  const bottom = 18 + 2 * row - 8;
-  parts.push(`<line x1="${round(end)}" y1="14" x2="${round(end)}" y2="${round(bottom)}" stroke="${light.inkMuted}" stroke-width="${STROKE.reference}"/>`);
-  parts.push(label(words.budget, end, bottom + 14, dir, { anchor: 'end', size: 10, fill: light.inkMuted }));
-  if (words.over) parts.push(label(words.over, dir === 'rtl' ? layout.width : 0, bottom + 14, dir, { size: 10, fill: light.red }));
-  return wrap(layout.width, bottom + 20, words.title, parts.join(''));
-}
 
 /** The budget lines: one row per line with its name and "{spent} of {budget}" above its bar. */
 export function lineBarsSvg(layout: LineBarsLayout, rows: { name: string; value: string; over: string | null }[], title: string, dir: Dir): string {
