@@ -63,6 +63,8 @@ export const sponsorEn = {
       buttons: { approve: 'Approve', decide: 'Decide' },
       choices: { approve: 'Approve', decline: 'Decline', take_on: 'I will take this on', back_to_project: 'Back to the project, with my guidance' },
       chooseOption: 'Choose this option',
+      /** The choices to approve or decline, or to take an escalation on: the sponsor's answer. */
+      yourAnswer: 'Your answer',
       reason: 'Your reason, in one line',
       guidance: 'Your guidance, in one line',
       send: 'Send your answer',

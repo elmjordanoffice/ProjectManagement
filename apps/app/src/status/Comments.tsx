@@ -6,7 +6,7 @@
  * in the same thread. Nothing is sent by email or notification. The thread opens from one button,
  * named by how many comments it holds, so it never pushes what follows it below the fold.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { commentMeta, commentReaders, interpolate, pluralise, type CommentSubject } from '@almodeer/i18n';
@@ -28,22 +28,23 @@ export interface CommentTarget {
 }
 
 /**
- * The thread and its box; nothing at all for someone who reads no comment on the subject. Times are
- * shown in the project's time zone: `timeZone` where the page has it, else the thread's own.
+ * The thread's two parts: the button that opens it, named by how many comments it holds, and what it
+ * shows while open, the comments and the box. Each is null where the reader may not comment, and
+ * the second while the thread is shut. A page may put the button in a row of its own controls.
  */
-export function CommentThread({ target, timeZone: given }: { target: CommentTarget; timeZone?: string }) {
+export function useCommentThread(target: CommentTarget | null, given?: string): { toggle: ReactNode; panel: ReactNode } {
   const t = useTheme();
   const client = useTRPCClient();
   const toast = useToast();
   const refresh = useRefreshStatus();
   const c = t.m.sponsor.comments;
-  const subject = { projectId: target.projectId, subjectType: target.subjectType, subjectId: target.subjectId };
+  const subject = target ? { projectId: target.projectId, subjectType: target.subjectType, subjectId: target.subjectId } : null;
   const thread = useComments(subject);
   const [body, setBody] = useState('');
   const [replyTo, setReplyTo] = useState<{ id: string; name: string } | null>(null);
   const [open, setOpen] = useState(false);
   const add = useMutation({
-    mutationFn: () => client.comments.add.mutate({ ...subject, replyTo: replyTo?.id ?? null, body: body.trim() }),
+    mutationFn: () => client.comments.add.mutate({ ...subject!, replyTo: replyTo?.id ?? null, body: body.trim() }),
     onSuccess: async () => {
       setBody('');
       setReplyTo(null);
@@ -51,24 +52,24 @@ export function CommentThread({ target, timeZone: given }: { target: CommentTarg
     },
     onError: (e) => toast.error(errorCode(e) === 'notAllowed' ? t.m.common.notAllowed : t.m.common.errorBody),
   });
-  if (!thread.data || !thread.data.canWrite) return null;
+  if (!target || !thread.data || !thread.data.canWrite) return { toggle: null, panel: null };
   const timeZone = given ?? thread.data.timeZone ?? 'UTC';
   const comments = thread.data.comments;
   const byId = new Map(comments.map((x) => [x.id, x]));
-  return (
-    <View style={{ gap: space[3] }} testID="comment-thread">
-      <View style={{ alignItems: 'flex-start' }}>
-        <Button
-          label={comments.length === 0 ? c.heading : pluralise(t.locale, c.count, comments.length)}
-          variant="quiet"
-          size="small"
-          icon={open ? CaretUpIcon : CaretDownIcon}
-          iconEnd
-          aria-expanded={open}
-          onPress={() => setOpen(!open)}
-        />
-      </View>
-      {!open ? null : comments.length === 0 ? (
+  const toggle = (
+    <Button
+      label={comments.length === 0 ? c.heading : pluralise(t.locale, c.count, comments.length)}
+      variant="quiet"
+      size="small"
+      icon={open ? CaretUpIcon : CaretDownIcon}
+      iconEnd
+      aria-expanded={open}
+      onPress={() => setOpen(!open)}
+    />
+  );
+  const panel = !open ? null : (
+    <View style={{ gap: space[3] }}>
+      {comments.length === 0 ? (
         <Text variant="footnote" tone="muted">
           {c.none}
         </Text>
@@ -105,30 +106,41 @@ export function CommentThread({ target, timeZone: given }: { target: CommentTarg
           })}
         </View>
       )}
-      {open ? (
-        <View style={{ gap: space[2] }}>
-          {replyTo ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
-              <Text variant="footnote" tone="muted">
-                {interpolate(c.replyingTo, { name: replyTo.name })}
-              </Text>
-              <Button label={c.cancelReply} variant="quiet" size="small" onPress={() => setReplyTo(null)} />
-            </View>
-          ) : null}
-          <TextField
-            label={replyTo ? interpolate(c.replyLabel, { name: replyTo.name }) : c.label}
-            help={commentReaders(t.locale, target.readers)}
-            value={body}
-            onChangeText={setBody}
-            multiline
-            maxLength={MAX}
-            testID="comment-box"
-          />
-          <View style={{ alignItems: 'flex-start' }}>
-            <Button label={replyTo ? c.reply : c.add} variant="secondary" disabled={body.trim().length === 0 || add.isPending} onPress={() => add.mutate()} />
+      <View style={{ gap: space[2] }}>
+        {replyTo ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
+            <Text variant="footnote" tone="muted">
+              {interpolate(c.replyingTo, { name: replyTo.name })}
+            </Text>
+            <Button label={c.cancelReply} variant="quiet" size="small" onPress={() => setReplyTo(null)} />
           </View>
+        ) : null}
+        <TextField
+          label={replyTo ? interpolate(c.replyLabel, { name: replyTo.name }) : c.label}
+          help={commentReaders(t.locale, target.readers)}
+          value={body}
+          onChangeText={setBody}
+          multiline
+          maxLength={MAX}
+          testID="comment-box"
+        />
+        <View style={{ alignItems: 'flex-start' }}>
+          <Button label={replyTo ? c.reply : c.add} variant="secondary" disabled={body.trim().length === 0 || add.isPending} onPress={() => add.mutate()} />
         </View>
-      ) : null}
+      </View>
+    </View>
+  );
+  return { toggle, panel };
+}
+
+/** The thread on its own: its button, and beneath it what it shows while open. */
+export function CommentThread({ target, timeZone }: { target: CommentTarget; timeZone?: string }) {
+  const { toggle, panel } = useCommentThread(target, timeZone);
+  if (!toggle) return null;
+  return (
+    <View style={{ gap: space[3] }} testID="comment-thread">
+      <View style={{ alignItems: 'flex-start' }}>{toggle}</View>
+      {panel}
     </View>
   );
 }

@@ -8,6 +8,13 @@ describe('formatting', () => {
     expect(direction('en')).toBe('ltr');
   });
 
+  it('gives every short month three letters in English, September as "Sep" beside "Aug"', () => {
+    expect(formatDate('en', '2027-09-26', 'short')).toBe('26 Sep');
+    expect(formatDate('en', '2027-09-26', 'medium')).toBe('26 Sep 2027');
+    expect(formatDate('en', '2027-09-01', 'month')).toBe('Sep');
+    expect(formatDate('en', '2027-09-26', 'long')).toBe('26 September 2027');
+  });
+
   it('uses Western digits and the Gregorian calendar in Arabic', () => {
     const ar = formatDate('ar', '2027-08-31', 'long');
     expect(ar).toMatch(/31/);

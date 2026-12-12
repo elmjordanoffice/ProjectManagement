@@ -147,6 +147,8 @@ export const reportingAr: typeof reportingEn = {
     sentence: 'أُنفق {spent} مقابل عمل قيمته {earned}. وبمعدل الإنفاق الحالي ستبلغ التكلفة {forecast}، والميزانية {budget}.',
     sentenceAsBudgeted: 'أُنفق {spent} مقابل عمل قيمته {earned}، والميزانية {budget}.',
     overBy: 'تتجاوز الميزانية بمبلغ {amount}',
+    forecastOver: 'بمعدل الإنفاق الحالي ستبلغ التكلفة {forecast}، فتتجاوز الميزانية بمبلغ {over}.',
+    forecastWithin: 'بمعدل الإنفاق الحالي ستبلغ التكلفة {forecast}، في حدود الميزانية البالغة {budget}.',
     asBudgeted: '{amount} إذا جرى الباقي وفق الميزانية',
     rate: 'كلّف كل {one} من العمل {rate}',
     costsTo: 'التكاليف مسجّلة حتى {date}',

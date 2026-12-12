@@ -14,8 +14,7 @@ import { Card, EmptyState, ErrorState, Group, GroupRow, Icon, ICON_INSET, ListRo
 import { ArrowRightIcon, FileTextIcon } from '../ui/icons';
 import { livingErrorText, useOutgoing, type OutgoingRow } from './data';
 import { fullDay } from './words';
-
-const STATUS_TONE = { draft: 'grey', approved: 'amber', sent: 'ink', cancelled: 'grey' } as const;
+import { OUTGOING_STATUS_TONE } from '../ui/statusColours';
 
 function rowLine(t: ReturnType<typeof useTheme>, r: OutgoingRow): string {
   const o = t.m.outgoing;
@@ -44,7 +43,7 @@ function hrefOf(r: OutgoingRow): string {
 function rowStatus(t: ReturnType<typeof useTheme>, r: OutgoingRow): { tone: 'green' | 'amber' | 'red' | 'grey' | 'ink'; label: string } {
   const o = t.m.outgoing;
   const stale = (r.status === 'approved' || r.status === 'sent') && !r.approvalMatches;
-  return stale ? { tone: 'amber', label: o.staleApproval } : { tone: STATUS_TONE[r.status], label: r.outcome === 'paid' ? o.paidStatus : r.outcome ? t.m.money.changes.documentStatuses[r.outcome] : o.statuses[r.status] };
+  return stale ? { tone: 'amber', label: o.staleApproval } : { tone: OUTGOING_STATUS_TONE[r.status], label: r.outcome === 'paid' ? o.paidStatus : r.outcome ? t.m.money.changes.documentStatuses[r.outcome] : o.statuses[r.status] };
 }
 
 /** A row of a phone's grouped list: the document, its number, amount and date, and its status. */

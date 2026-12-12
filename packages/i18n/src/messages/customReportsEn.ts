@@ -112,7 +112,9 @@ export const customReportsEn = {
     filter: '{name}: {values}',
     joiner: ' · ',
     answerOne: '{group}: {values}.',
-    answerMost: 'The most: {group}, {values}.',
+    answerMost: '{group} has the most: {values}.',
+    /** Grouped by whether each needs attention: how many of them all do. */
+    answerAttention: plural({ one: '1 of the {total} needs attention.', other: '{count} of the {total} need attention.' }),
     answerAll: '{values}.',
     answerTable: 'In all: {values}.',
     nothingShown: 'Nothing here is among what you may read.',
@@ -154,6 +156,7 @@ export const customReportsEn = {
     renameTitle: 'Rename this report',
     renamed: 'Renamed',
     remove: 'Remove',
+    more: 'More for this saved report',
     removeTitle: 'Remove this saved report?',
     removeBody: 'It leaves the list for everyone on the project. Nothing already sent changes.',
     removed: 'Removed',

@@ -68,9 +68,12 @@ export function GroupRow({
   titleLang,
   subtitleAuto,
   subtitleLines = 2,
+  titleLines = 2,
 }: {
   title: string;
   subtitle?: string | null;
+  /** How many lines the title may wrap onto before it is cut; a title that says what changed, with its new value, takes more. */
+  titleLines?: number;
   /** How many lines the secondary line may wrap onto before it is cut; a line of details that must be read whole takes more. */
   subtitleLines?: number;
   /** The secondary line is people's own words (a quote, a title, names): it runs in its own direction (Text's autoDirection). */
@@ -94,7 +97,7 @@ export function GroupRow({
     <>
       {leading}
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text variant="body" lang={titleLang} autoDirection={!titleLang} numberOfLines={2}>
+        <Text variant="body" lang={titleLang} autoDirection={!titleLang} numberOfLines={titleLines}>
           {title}
         </Text>
         {subtitle ? (

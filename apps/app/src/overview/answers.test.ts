@@ -352,8 +352,8 @@ describe('Plan’s sentence for those who read no Schedule', () => {
 
   it('gives an observer the contract’s date and the team', () => {
     expect(teamPlanSentence(en, 'en', '2027-08-31', 12, 3)).toBe('The project’s contract date is 31 August 2027, and 12 people from 3 parties are on its team.');
-    expect(teamPlanSentence(ar, 'ar', '2027-08-31', 12, 2)).toBe('تاريخ العقد للمشروع 31 أغسطس 2027، ويضم فريقه 12 شخصًا من طرفين.');
-    expect(teamPlanSentence(ar, 'ar', '2027-08-31', 3, 3)).toBe('تاريخ العقد للمشروع 31 أغسطس 2027، ويضم فريقه 3 أشخاص من 3 أطراف.');
+    expect(teamPlanSentence(ar, 'ar', '2027-08-31', 12, 2)).toBe('موعد العقد للمشروع 31 أغسطس 2027، ويضم فريقه 12 شخصًا من طرفين.');
+    expect(teamPlanSentence(ar, 'ar', '2027-08-31', 3, 3)).toBe('موعد العقد للمشروع 31 أغسطس 2027، ويضم فريقه 3 أشخاص من 3 أطراف.');
     expect(teamPlanSentence(en, 'en', null, 1, 1)).toBe('1 person from 1 party is on the team.');
   });
 });

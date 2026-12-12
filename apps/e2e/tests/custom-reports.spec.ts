@@ -68,7 +68,7 @@ test('C7: Layla asks in words, reads the late vendor task as a table and bars, a
   await behind.getByRole('button', { name: 'Close' }).click();
 
   await ask(page, 'Open risks by attention');
-  await expect(answer(page)).toHaveText('The most: Needs attention, 3 open risks.');
+  await expect(answer(page)).toHaveText('3 of the 5 open risks need attention.');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   const save = page.getByRole('dialog', { name: 'Save this report' });
   await expect(save.getByRole('textbox', { name: 'Name' })).toHaveValue('Open risks by attention');
@@ -117,7 +117,7 @@ test('C7: Yousef Karim opens the saved report and sees only the risks they own o
 test('C7: the saved report is renamed, and a refused rename or removal is not offered to the team', async ({ page }) => {
   await signInAs(page, USERS.layla.email, CUSTOM);
   await page.getByRole('list', { name: 'Saved reports' }).getByRole('button', { name: /Open risks by attention/ }).click();
-  await expect(answer(page)).toHaveText('The most: Needs attention, 3 open risks.');
+  await expect(answer(page)).toHaveText('3 of the 5 open risks need attention.');
   await expect(page.getByText('Asked as “Open risks by attention”')).toBeVisible();
   await page.getByRole('button', { name: 'Rename' }).click();
   const rename = page.getByRole('dialog', { name: 'Rename this report' });

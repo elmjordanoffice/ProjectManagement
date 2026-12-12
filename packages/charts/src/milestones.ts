@@ -3,7 +3,7 @@
  * milestones, the one now, those upcoming and the contract date on one time axis, with today
  * marked. Labels take up to four rows so none overlaps another; time runs right to left in Arabic.
  */
-import { clamp, round } from './geometry';
+import { clamp, labelRoom, round } from './geometry';
 import { MARK, type Dir } from './sizes';
 import { dayNumber, isoOfDay, monthStarts } from './time';
 
@@ -22,11 +22,18 @@ export interface MilestoneInput {
   labelWidth: number;
 }
 
+/**
+ * How a label's words sit in its box, physically: centred on their mark, or held to the edge of the
+ * visual they were pushed against, so they stay as close to their mark as the width allows.
+ */
+export type LabelAlign = 'left' | 'center' | 'right';
+
 export interface PlacedLabel {
   /** Physical start of the label's box. */
   x: number;
   width: number;
   row: number;
+  align: LabelAlign;
 }
 
 export interface MilestoneMark {
@@ -53,8 +60,8 @@ export interface MilestoneTrackLayout {
   /** Rows of milestone labels beneath the marks, and of "Today" and contract labels above them. */
   rows: number;
   topRows: number;
-  /** Month starts, thinned so their labels never crowd. */
-  ticks: { day: number; x: number }[];
+  /** Month starts, thinned so their labels never crowd, each with its name's box where it fits. */
+  ticks: MonthTick[];
 }
 
 /** The milestones' states: done ones, the earliest still open (now), and the rest. */
@@ -68,7 +75,9 @@ export function milestoneStates<T extends { date: string; done: boolean }>(miles
 
 /**
  * Places labels, in the order given (most important first), each centred on its mark and kept
- * inside the width, in the first row where it overlaps nothing. A label with no room gets null.
+ * inside the width, in the first row where it overlaps nothing. A label with no room gets null. A
+ * label pushed against either edge of the width is held to that edge, so its words sit as near
+ * their mark as they can.
  */
 export function packLabels(
   items: readonly { id: string; center: number; width: number }[],
@@ -80,13 +89,15 @@ export function packLabels(
   const out = new Map<string, PlacedLabel | null>();
   for (const item of items) {
     const w = Math.min(item.width, width);
-    const x = clamp(item.center - w / 2, 0, Math.max(0, width - w));
+    const centred = item.center - w / 2;
+    const x = clamp(centred, 0, Math.max(0, width - w));
+    const align: LabelAlign = x > centred + 0.5 ? 'left' : x < centred - 0.5 ? 'right' : 'center';
     let placed: PlacedLabel | null = null;
     for (let row = 0; row < maxRows; row++) {
       const taken = (rows[row] ??= []);
       if (taken.every((s) => x + w + gap <= s.start || x >= s.end + gap)) {
         taken.push({ start: x, end: x + w });
-        placed = { x: round(x), width: w, row };
+        placed = { x: round(x), width: w, row, align };
         break;
       }
     }
@@ -97,8 +108,6 @@ export function packLabels(
 
 /** A milestone's name up to this wide stays on one line across the track; a longer one wraps onto two. */
 export const LABEL_WRAP = 120;
-/** How far a width estimate may fall short of the drawn text: a name this close to its room may take a second line. */
-const ESTIMATE_SLACK = 1.15;
 
 /**
  * The room a milestone's label takes across the track, and how many lines its name takes there: a
@@ -107,8 +116,8 @@ const ESTIMATE_SLACK = 1.15;
  * falling short of the drawn text, for the name and for the date under it, which never wraps.
  */
 export function milestoneLabelRoom(nameWidth: number, dateWidth: number): { width: number; lines: 1 | 2 } {
-  const needed = Math.ceil(nameWidth * ESTIMATE_SLACK);
-  const date = Math.ceil(dateWidth * ESTIMATE_SLACK);
+  const needed = labelRoom(nameWidth);
+  const date = labelRoom(dateWidth);
   if (needed <= Math.max(LABEL_WRAP, date)) return { width: Math.max(date, needed), lines: 1 };
   return { width: Math.max(date, LABEL_WRAP, Math.ceil(needed / 2) + MARK.labelGap), lines: 2 };
 }
@@ -130,6 +139,31 @@ export function monthTicks(from: number, to: number, scale: (day: number) => num
   return starts.filter((_, i) => i % step === 0);
 }
 
+/** A month's gridline, and its name's box beside it; null where the name would not fit inside the width. */
+export interface MonthTick {
+  day: number;
+  x: number;
+  label: { x: number; width: number } | null;
+}
+
+/**
+ * Month gridlines with their names, each name on the side time runs toward. Gridlines are thinned so
+ * the widest name shown fits between two of them, so a name is never cut short: where the months
+ * would crowd, every second, third, sixth or twelfth is named instead. `monthWidth` is how wide a
+ * month's name is.
+ */
+export function monthGridlines({ from, to, scale, width, dir, minGap = 56, monthWidth }: { from: number; to: number; scale: (day: number) => number; width: number; dir: Dir; minGap?: number; monthWidth?: (day: number) => number }): MonthTick[] {
+  const room = (day: number) => (monthWidth ? labelRoom(monthWidth(day)) : 0);
+  const widest = Math.max(0, ...monthStarts(from, to).map(room));
+  return monthTicks(from, to, scale, Math.max(minGap, widest + MARK.labelLine * 2)).map((day) => {
+    const x = scale(day);
+    if (!monthWidth) return { day, x, label: null };
+    const w = room(day);
+    const start = dir === 'rtl' ? x - MARK.labelGap - w : x + MARK.labelGap;
+    return { day, x, label: start >= 0 && start + w <= width ? { x: round(start), width: w } : null };
+  });
+}
+
 export function layoutMilestoneTrack({
   milestones,
   today,
@@ -140,6 +174,7 @@ export function layoutMilestoneTrack({
   todayLabelWidth = 0,
   contractLabelWidth = 0,
   minTickGap = 56,
+  monthWidth,
 }: {
   milestones: readonly MilestoneInput[];
   today?: string | null;
@@ -150,6 +185,8 @@ export function layoutMilestoneTrack({
   todayLabelWidth?: number;
   contractLabelWidth?: number;
   minTickGap?: number;
+  /** How wide a month's name is, to place it beside its gridline. */
+  monthWidth?: (day: number) => number;
 }): MilestoneTrackLayout {
   const days = [...milestones.map((m) => dayNumber(m.date)), ...(today ? [dayNumber(today)] : []), ...(contractDate ? [dayNumber(contractDate)] : [])];
   const inset = MARK.diamond;
@@ -193,7 +230,7 @@ export function layoutMilestoneTrack({
     contract: contractDate ? { x: scale(dayNumber(contractDate)), label: top.get('contract') ?? null } : null,
     rows: usedRows,
     topRows: usedTop,
-    ticks: monthTicks(from, to, scale, minTickGap).map((day) => ({ day, x: scale(day) })),
+    ticks: monthGridlines({ from, to, scale, width, dir, minGap: minTickGap, monthWidth }),
   };
 }
 

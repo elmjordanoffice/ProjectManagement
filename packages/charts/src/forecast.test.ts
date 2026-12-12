@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutBudgetBars } from './budget';
+import { layoutBudgetBars, layoutBudgetChart } from './budget';
 import { layoutFinishForecast, layoutTrend } from './forecast';
 import { CHECK_MARK, layoutHealthRings } from './health';
 
@@ -57,19 +57,29 @@ describe('the health rings', () => {
   const sevenChecks = [2, 3, 6, 4, 4, 3, 4];
 
   it('fit four to a row on a 390 phone, three at 320, and one row of seven wider, never below 44', () => {
-    expect(layoutHealthRings({ checks: sevenChecks, width: 318, drawing: 'phone', labelHeight: 40 })).toMatchObject({ columns: 4, rows: 2, size: 64 });
-    expect(layoutHealthRings({ checks: sevenChecks, width: 248, drawing: 'phone', labelHeight: 40 })).toMatchObject({ columns: 3, rows: 3 });
-    expect(layoutHealthRings({ checks: sevenChecks, width: 628, drawing: 'tablet', labelHeight: 40 })).toMatchObject({ columns: 7, rows: 1, size: 72 });
-    expect(layoutHealthRings({ checks: sevenChecks, width: 1016, drawing: 'desktop', labelHeight: 40 })).toMatchObject({ columns: 7, rows: 1, size: 96 });
-    expect(layoutHealthRings({ checks: sevenChecks, width: 200, drawing: 'tablet', labelHeight: 40 }).size).toBe(44);
+    expect(layoutHealthRings({ checks: sevenChecks, width: 318, drawing: 'phone', labelHeights: sevenChecks.map(() => 40) })).toMatchObject({ columns: 4, rows: 2, size: 64 });
+    expect(layoutHealthRings({ checks: sevenChecks, width: 248, drawing: 'phone', labelHeights: sevenChecks.map(() => 40) })).toMatchObject({ columns: 3, rows: 3 });
+    expect(layoutHealthRings({ checks: sevenChecks, width: 628, drawing: 'tablet', labelHeights: sevenChecks.map(() => 40) })).toMatchObject({ columns: 7, rows: 1, size: 72 });
+    expect(layoutHealthRings({ checks: sevenChecks, width: 1016, drawing: 'desktop', labelHeights: sevenChecks.map(() => 40) })).toMatchObject({ columns: 7, rows: 1, size: 96 });
+    expect(layoutHealthRings({ checks: sevenChecks, width: 200, drawing: 'tablet', labelHeights: sevenChecks.map(() => 40) }).size).toBe(44);
   });
 
   it('draw one segment per check, in the reading direction, the check with no data dashed', () => {
-    const l = layoutHealthRings({ checks: sevenChecks, width: 1016, drawing: 'desktop', labelHeight: 40, dir: 'rtl' });
+    const l = layoutHealthRings({ checks: sevenChecks, width: 1016, drawing: 'desktop', labelHeights: sevenChecks.map(() => 40), dir: 'rtl' });
     expect(l.rings.map((r) => r.ring.segments.length)).toEqual(sevenChecks);
     expect(l.rings[0]!.x).toBeGreaterThan(l.rings[1]!.x);
     expect(CHECK_MARK.no_data).toEqual({ role: 'inkMuted', dashed: true });
     expect(CHECK_MARK.late.role).toBe('red');
+  });
+
+  it('keep a gap between neighbouring rings’ words, widen a name no column holds, and size each row by its own tallest words', () => {
+    const l = layoutHealthRings({ checks: sevenChecks, width: 318, drawing: 'phone', labelHeights: [36, 36, 52, 36, 84, 52, 36], labelWidths: [0, 0, 0, 0, 90, 0, 0] });
+    const [first, second] = [l.rings[0]!, l.rings[1]!];
+    expect(second.label.x - (first.label.x + first.label.width)).toBeGreaterThanOrEqual(12);
+    expect(l.rings[4]!.label.width).toBe(90);
+    expect(l.rings[4]!.label.x + l.rings[4]!.label.width / 2).toBeCloseTo(l.rings[4]!.x + l.rings[4]!.width / 2, 0);
+    expect(l.rowHeights).toEqual([64 + 8 + 52, 64 + 8 + 84]);
+    expect(l.rings[4]!.y).toBe(64 + 8 + 52 + 12);
   });
 });
 
@@ -82,5 +92,40 @@ describe('budget against work done, with the forecast to completion', () => {
     expect(l.forecast!.overWidth).toBeGreaterThan(0);
     expect(l.forecast!.endX).toBe(400);
     expect(layoutBudgetBars({ plannedMinor: 100n, spentMinor: 40n, earnedMinor: 30n, width: 300, thickness: 16 }).forecast).toBeNull();
+  });
+
+  const demo = { plannedMinor: 360_000_000n, spentMinor: 40_650_000n, earnedMinor: 37_440_000n, forecastMinor: 390_865_385n, line: 16, widths: { spent: 150, earned: 190, budget: 150, forecast: 160, over: 190 } };
+  const label = (l: ReturnType<typeof layoutBudgetChart>, key: string) => l.labels.find((x) => x.key === key)!;
+  const centre = (box: { x: number; width: number }) => box.x + box.width / 2;
+
+  it('labels each value at its own mark from the tablet up: spending at its bar’s end, the budget at its line, the forecast at its end with "Over budget by" under it', () => {
+    for (const dir of ['ltr', 'rtl'] as const) {
+      const l = layoutBudgetChart({ ...demo, width: 628, drawing: 'tablet', dir });
+      const spent = l.bars.bars[0]!;
+      const spentEnd = dir === 'rtl' ? spent.x : spent.x + spent.width;
+      expect(Math.abs(centre(label(l, 'spent')) - spentEnd)).toBeLessThanOrEqual(label(l, 'spent').width / 2);
+      expect(label(l, 'budget').x).toBeLessThanOrEqual(l.budgetLine.x);
+      expect(label(l, 'budget').x + label(l, 'budget').width).toBeGreaterThanOrEqual(l.budgetLine.x);
+      const forecast = label(l, 'forecast');
+      expect(forecast.lines).toEqual(['forecast', 'over']);
+      expect(forecast.x <= l.bars.forecast!.endX && l.bars.forecast!.endX <= forecast.x + forecast.width).toBe(true);
+      // The forecast ends at the visual's far edge, so its words are held to that edge, beside its end.
+      expect(forecast.align).toBe(dir === 'rtl' ? 'left' : 'right');
+      // Labels above the bars overlap nothing, and the work done's amount sits on its bar's row, past its end.
+      const above = l.labels.filter((x) => x.key !== 'earned');
+      for (const a of above) for (const b of above) if (a !== b && a.y === b.y) expect(a.x + a.width <= b.x || b.x + b.width <= a.x).toBe(true);
+      const earned = label(l, 'earned');
+      const bar = l.bars.bars[1]!;
+      expect(earned.y).toBeGreaterThan(l.rows[0]!.top);
+      if (dir === 'ltr') expect(earned.x).toBeGreaterThanOrEqual(bar.x + bar.width);
+      else expect(earned.x + earned.width).toBeLessThanOrEqual(bar.x);
+    }
+  });
+
+  it('lists the labels beneath the bars on a phone', () => {
+    const l = layoutBudgetChart({ ...demo, width: 318, drawing: 'phone' });
+    expect(label(l, 'spent').y).toBeGreaterThan(l.rows[0]!.top);
+    expect(label(l, 'budget').lines).toEqual(['budget', 'forecast', 'over']);
+    expect(label(l, 'budget').y).toBeGreaterThan(l.rows[1]!.top);
   });
 });

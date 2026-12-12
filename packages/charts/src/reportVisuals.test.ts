@@ -66,13 +66,13 @@ describe('the finish forecast', () => {
         dir: 'ltr',
         month,
         title: 'Likely to finish on 8 December 2027, after the contract date.',
-        words: { today: 'Today', contract: '31 August 2027, clause 4.4', likely: 'Likely 8 December 2027', earliest: '26 September 2027 if the rest goes to plan', miss: 'Likely to miss the contract date' },
+        words: { today: 'Today', contract: '31 August 2027, Clause 4.4', likely: 'Likely 8 December 2027', earliest: '26 September 2027 if the rest goes to plan', miss: 'Likely to miss the contract date' },
       });
     const a = draw();
     expect(draw()).toEqual(a);
     expect(a.svg).toContain('<title>Likely to finish on 8 December 2027, after the contract date.</title>');
     expect(a.svg).toContain('>Likely to miss the contract date<');
-    expect(a.svg).toContain('>31 August 2027, clause 4.4<');
+    expect(a.svg).toContain('>31 August 2027, Clause 4.4<');
     expect(a.height).toBeGreaterThanOrEqual(120);
   });
 });
@@ -121,11 +121,13 @@ describe('the milestone track', () => {
     { id: 'design', name: 'Solution design accepted', date: '2027-03-07', done: false, late: true, dateText: '7 Mar 2027 · Late' },
     { id: 'go', name: 'Go-live', date: '2027-08-31', done: false, key: true, dateText: '31 Aug 2027' },
   ];
-  const input = { milestones, today: '2027-03-10', contractDate: '2027-08-31', month, title: 'Solution design accepted is late.', words: { today: 'Today', contract: 'Contract date · 31 Aug 2027 · clause 4.4' } };
+  const input = { milestones, today: '2027-03-10', contractDate: '2027-08-31', month, title: 'Solution design accepted is late.', words: { today: 'Today', contract: 'Contract date · 31 Aug 2027 · Clause 4.4' } };
 
-  it('draws across from the tablet width, with a red diamond for the late milestone and every name', () => {
+  it('draws across from the tablet width, one diamond per milestone with none outlined, a red one for the late milestone, and every name', () => {
     const v = milestoneTrackSvg({ ...input, width: 640, dir: 'ltr' });
-    expect(v.svg.match(/<polygon /g)!.length).toBe(4);
+    // The link's outline marks a selected mark, and a file selects none, so the milestone now is a plain diamond.
+    expect(v.svg.match(/<polygon /g)!.length).toBe(milestones.length);
+    expect(v.svg).not.toContain('stroke-width="2"');
     expect(v.svg).toContain('fill="#D92D3A"');
     for (const m of milestones) expect(v.svg).toContain(`>${m.dateText}<`);
     expect(v.svg).toContain('>Go-live<');
@@ -133,7 +135,7 @@ describe('the milestone track', () => {
 
   it('draws down on a phone width, one row per milestone and a contract-date row', () => {
     const v = milestoneTrackSvg({ ...input, width: 400, dir: 'rtl' });
-    expect(v.svg).toContain('>Contract date · 31 Aug 2027 · clause 4.4<');
+    expect(v.svg).toContain('>Contract date · 31 Aug 2027 · Clause 4.4<');
     expect(v.svg).toContain('text-anchor="end"');
     expect(v.height).toBeGreaterThan(4 * 44);
   });

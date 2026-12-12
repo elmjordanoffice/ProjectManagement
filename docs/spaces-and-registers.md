@@ -185,7 +185,7 @@ Each role reads a sentence built only from what it may read.
 | The same, nothing owed to the client yet | Nothing is owed to {client} yet. {key} is due {due}. | لا التزام تجاه {client} حتى الآن. موعد {key} في العقد {due}. |
 | Client or vendor representative | {open} of {total} commitments between {party} and {us} are still open. The next, {name}, is due {date}. | {open} من أصل {total التزام} بين {party} و{us} لم تُنجَز بعد. أقربها موعدًا «{name}»، في {date}. |
 | Client or vendor representative, nothing open | Every commitment between {party} and {us} is done. | أُنجزت كل الالتزامات بين {party} و{us}. |
-| Observer; owner, admin or portfolio lead without a project role | The project's contract date is {finish}, and {people} people from {parties} parties are on its team. | تاريخ العقد للمشروع {finish}، ويضم فريقه {people شخص} من {parties طرف}. |
+| Observer; owner, admin or portfolio lead without a project role | The project's contract date is {finish}, and {people} people from {parties} parties are on its team. | موعد العقد للمشروع {finish}، ويضم فريقه {people شخص} من {parties طرف}. |
 
 How it is computed:
 - `{client}` is the party whose role is client. `{open}` and `{total}` count commitments (assigned tasks that are not summaries, `docs/commitments.md` section 1) whose `owed_to_party_id` is that party; open means not done.

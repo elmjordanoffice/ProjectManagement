@@ -4,15 +4,15 @@
  * exports will draw the same layouts as SVG.
  */
 export * from './sizes';
-export { arcPath, clamp, curve, estimateTextWidth, mirrorSpan, mirrorX, polar, polyline, round, wrappedLines } from './geometry';
+export { arcPath, clamp, curve, estimateTextWidth, LABEL_SLACK, labelRoom, mirrorSpan, mirrorX, polar, polyline, round, wrappedLines } from './geometry';
 export type { Point } from './geometry';
 export { dayNumber, isoOfDay, minutesOf, monthStarts } from './time';
 export { layoutArcRing, layoutRing, RING_SEGMENT_LIMIT, workloadRing } from './ring';
 export type { RingLayout, RingSegment, WorkloadRing } from './ring';
 export { layoutWorkBar, proportionalWidths, WORK_PART_ROLE, WORK_PARTS, workPartVector } from './workBar';
 export type { WorkBarLayout, WorkCounts, WorkLabel, WorkLabelGroup, WorkPart, WorkPartKind } from './workBar';
-export { LABEL_WRAP, layoutMilestoneList, layoutMilestoneTrack, milestoneLabelRoom, milestoneStates, monthTicks, packLabels, trackX } from './milestones';
-export type { MilestoneInput, MilestoneMark, MilestoneRow, MilestoneState, MilestoneTrackLayout, PlacedLabel } from './milestones';
+export { LABEL_WRAP, layoutMilestoneList, layoutMilestoneTrack, milestoneLabelRoom, milestoneStates, monthGridlines, monthTicks, packLabels, trackX } from './milestones';
+export type { LabelAlign, MilestoneInput, MilestoneMark, MilestoneRow, MilestoneState, MilestoneTrackLayout, MonthTick, PlacedLabel } from './milestones';
 export { assignLanes, dayWindow, groupByDay, layoutTimeBlocks } from './timeBlocks';
 export type { DayWindow, PlacedBlock, TimeBlocksLayout, TimeEvent } from './timeBlocks';
 export { chainLevels, layoutChain, longestChain } from './chain';
@@ -37,8 +37,8 @@ export { layoutBenefitLinks } from './benefitLinks';
 export type { BenefitInput, BenefitLinksLayout, PlacedBox } from './benefitLinks';
 export { benefitLinksSvg, dateDotsSvg, lanesSvg, partsBarsSvg, riskMapSvg, stakeholderMapSvg, stepTracksSvg } from './svg';
 export type { SvgVisual } from './svg';
-export { layoutBudgetBars, layoutLineBars } from './budget';
-export type { BudgetBarsLayout, ForecastBar, LineBar, LineBarInput, LineBarsLayout, MoneyBar } from './budget';
+export { layoutBudgetBars, layoutBudgetChart, layoutLineBars } from './budget';
+export type { BudgetBarsLayout, BudgetChartLayout, BudgetLabel, ForecastBar, LineBar, LineBarInput, LineBarsLayout, MoneyBar } from './budget';
 export { layoutFinishForecast, layoutTrend } from './forecast';
 export type { FinishForecastInput, FinishForecastLayout, ForecastState, TrendLayout } from './forecast';
 export { budgetForecastSvg, finishForecastSvg, milestoneTrackSvg, wrapWords } from './svgReport';
@@ -48,5 +48,5 @@ export type { DateLineLayout, DateMarkInput, PlacedDateMark } from './dateLine';
 export { CHANGE_PART_ROLE, layoutPartsBar } from './partsBar';
 export type { PartInput as BarPartInput, PartsBarLayout, PlacedPart as PlacedBarPart } from './partsBar';
 export { budgetBarsSvg, dateLineSvg, lineBarsSvg, partsBarSvg, roleHex } from './svgMoney';
-export { CHECK_MARK, layoutHealthRings } from './health';
+export { CHECK_MARK, healthRingColumns, layoutHealthRings, RING_LABEL_GAP } from './health';
 export type { CheckMark, HealthRingsLayout, PlacedHealthRing } from './health';

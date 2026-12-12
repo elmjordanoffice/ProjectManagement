@@ -53,9 +53,11 @@ export function workBarWords(w: Words, counts: WorkCounts): WorkBarWords {
   };
 }
 
-export function milestoneName(w: Words, mark: { name: string; date: string; state: MilestoneState; late: boolean }): string {
+/** A milestone read out: done on its date, or, still open, planned for its date or, on the sponsor's home, expected on it. */
+export function milestoneName(w: Words, mark: { name: string; date: string; state: MilestoneState; late: boolean }, dates: 'planned' | 'expected' = 'planned'): string {
   const v = w.m.visuals.milestones;
-  const template = mark.state === 'done' ? v.done : mark.late ? v.lateMark : mark.state === 'now' ? v.now : v.upcoming;
+  const expected = dates === 'expected';
+  const template = mark.state === 'done' ? v.done : mark.late ? (expected ? v.lateExpected : v.lateMark) : mark.state === 'now' ? (expected ? v.nowExpected : v.now) : expected ? v.upcomingExpected : v.upcoming;
   return interpolate(template, { name: mark.name, date: mark.date });
 }
 
@@ -67,10 +69,10 @@ export function milestoneTrackEmpty(w: Words, canAdd: boolean): string {
   return canAdd ? w.m.todayScreen.trackEmpty : w.m.todayScreen.trackNone;
 }
 
-export function milestoneSummary(w: Words, done: number, total: number, next?: { name: string; date: string } | null): string {
+export function milestoneSummary(w: Words, done: number, total: number, next?: { name: string; date: string } | null, dates: 'planned' | 'expected' = 'planned'): string {
   const v = w.m.visuals.milestones;
   const count = pluralise(w.locale, v.summary, total, { done: n(w, done) });
-  return next ? `${count} ${interpolate(v.next, next)}` : count;
+  return next ? `${count} ${interpolate(dates === 'expected' ? v.nextExpected : v.next, next)}` : count;
 }
 
 /**

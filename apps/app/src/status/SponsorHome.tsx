@@ -18,7 +18,7 @@
 import { useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { View } from 'react-native';
 import { IMPACT_WORDS, LIKELIHOOD_WORDS } from '@almodeer/domain';
-import { askCaption, formatDate, interpolate, milestonesTitle, needsHeading, needsLine, pluralise, riskLines, sponsorStatusSentence } from '@almodeer/i18n';
+import { askCaption, contractSource, formatDate, interpolate, milestonesTitle, needsHeading, needsLine, pluralise, riskLines, sponsorStatusSentence } from '@almodeer/i18n';
 import type { RiskRating } from '@almodeer/domain';
 import { space } from '@almodeer/tokens';
 import { clauseOf } from '../overview/answers';
@@ -34,15 +34,20 @@ import { Button, Card, ErrorState, PageSkeleton, Skeleton, Status, Text } from '
 import { MilestoneTrack, RiskMap } from '../visuals';
 import { AnswerSheet } from './AnswerSheet';
 import { BudgetCard } from './Cards';
-import { CommentThread } from './Comments';
+import { useCommentThread } from './Comments';
 import { useSponsorHome, type SponsorAsk, type SponsorHome } from './data';
 import { StatusBlock } from './StatusBlock';
 import { milestoneRows, topRisks } from './words';
 
-function Block({ heading, children, testID, id }: { heading: string; children: ReactNode; testID?: string; id?: string }) {
+/**
+ * One block in its card, as tall as what it holds. `grow` stretches it to its neighbour's height where
+ * two blocks sit side by side (budget and risks on a desktop); in a column a block never stretches or
+ * shrinks, so a short block is not padded out and a long one is never cut.
+ */
+function Block({ heading, children, testID, id, grow = false }: { heading: string; children: ReactNode; testID?: string; id?: string; grow?: boolean }) {
   const t = useTheme();
   return (
-    <Card padding={t.layout === 'phone' ? space[5] : space[6]} style={{ flex: 1 }}>
+    <Card padding={t.layout === 'phone' ? space[5] : space[6]} style={grow ? { flex: 1 } : undefined}>
       <View style={{ gap: space[3] }} testID={testID} nativeID={id}>
         <Text variant="headline" level={2}>
           {heading}
@@ -69,11 +74,12 @@ function Milestones({ home }: { home: SponsorHome }) {
       {home.milestones.length > 0 ? (
         <>
           <MilestoneTrack
-            milestones={home.milestones.map((x) => ({ id: x.id, name: x.name, date: x.done ? x.doneOn! : x.expected!, due: x.due, done: x.done, late: x.late, key: x.key }))}
+            milestones={home.milestones.map((x) => ({ id: x.id, name: x.name, date: x.done ? x.doneOn! : x.expected!, due: x.due, done: x.done, late: x.late, expectedAfter: x.expectedAfter, key: x.key }))}
             today={home.today}
             contractDate={contract?.date ?? null}
             contractClause={clauseOf(contract?.source)}
             title={title}
+            dates="expected"
           />
           <View style={{ gap: space[2] }}>
             {done.length === 0 ? (
@@ -94,7 +100,7 @@ function Milestones({ home }: { home: SponsorHome }) {
                   ) : null}
                   {!x.done && x.due ? (
                     <Text variant="footnote" tone="muted" tabular>
-                      {interpolate(m.due, { date: x.source ? `${date(x.due)} (${x.source})` : date(x.due) })}
+                      {interpolate(m.due, { date: x.source ? `${date(x.due)} (${contractSource(t.locale, x.source)})` : date(x.due) })}
                     </Text>
                   ) : null}
                   {!x.done && x.expected ? (
@@ -240,6 +246,8 @@ export function SponsorHomeView({ projectId, preview }: { projectId: string; pre
   const { projectRole } = useSession();
   const home = useSponsorHome(projectId);
   const needs = useRef<ComponentRef<typeof View> | null>(null);
+  const snapshot = home.data?.status.snapshotId ?? null;
+  const thread = useCommentThread(snapshot ? { projectId, subjectType: 'status_snapshot', subjectId: snapshot, readers: { kind: 'status' } } : null, home.data?.status.timeZone);
   if (home.isPending) return <PageSkeleton rows={4} />;
   if (!home.data) return <ErrorState onRetry={() => void home.refetch()} detail={home.error?.message} />;
   const h = home.data;
@@ -261,22 +269,18 @@ export function SponsorHomeView({ projectId, preview }: { projectId: string; pre
             </View>
           ) : null
         }
-        comments={
-          h.status.snapshotId ? (
-            <CommentThread target={{ projectId, subjectType: 'status_snapshot', subjectId: h.status.snapshotId, readers: { kind: 'status' } }} timeZone={h.status.timeZone} />
-          ) : null
-        }
+        comments={thread}
       />
     </View>
   );
   const milestones = <Milestones home={h} />;
-  const budget = (
-    <Block heading={t.m.sponsor.home.blocks.budget} testID="sponsor-budget" id={BUDGET_ID}>
+  const budget = (grow = false) => (
+    <Block heading={t.m.sponsor.home.blocks.budget} testID="sponsor-budget" id={BUDGET_ID} grow={grow}>
       <BudgetCard budget={h.budget} reader="sponsor" bare />
     </Block>
   );
-  const risks = (
-    <Block heading={t.m.sponsor.home.blocks.risks} testID="sponsor-risks">
+  const risks = (grow = false) => (
+    <Block heading={t.m.sponsor.home.blocks.risks} testID="sponsor-risks" grow={grow}>
       <Risks projectId={projectId} />
     </Block>
   );
@@ -296,8 +300,8 @@ export function SponsorHomeView({ projectId, preview }: { projectId: string; pre
       {phone ? (
         <>
           {milestones}
-          {budget}
-          {risks}
+          {budget()}
+          {risks()}
           {asks}
           {since}
         </>
@@ -305,8 +309,8 @@ export function SponsorHomeView({ projectId, preview }: { projectId: string; pre
         <>
           {milestones}
           <View style={{ flexDirection: 'row', gap, alignItems: 'stretch' }}>
-            {budget}
-            {risks}
+            {budget(true)}
+            {risks(true)}
           </View>
           {asks}
           {since}
@@ -316,10 +320,10 @@ export function SponsorHomeView({ projectId, preview }: { projectId: string; pre
           <View style={{ flexDirection: 'row', gap, alignItems: 'flex-start' }}>
             <View style={{ flex: 1, gap }}>
               {milestones}
-              {budget}
+              {budget()}
             </View>
             <View style={{ flex: 1, gap }}>
-              {risks}
+              {risks()}
               {asks}
             </View>
           </View>

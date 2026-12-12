@@ -4,14 +4,16 @@
  * from its earliest to its latest date, and the likely date as a dot. The part of the band past the
  * contract date is amber, or red with the dot when the likely date itself is past it. Labels for
  * today and the contract date sit above the axis, those for the likely and earliest dates below it,
- * each in the first row where it overlaps nothing. Time runs right to left in Arabic.
+ * each in the first row where it overlaps nothing, given room enough to be drawn whole; a label is
+ * never cut short. Each month's name sits beside its gridline, and gridlines are thinned so every
+ * name shown fits. Time runs right to left in Arabic.
  *
  * The app and the exports draw from this one layout: the app's FinishForecast with react-native-svg
  * and measured label widths, the exports through `finishForecastSvg` with estimated ones. Below it,
  * the project's confidence trend.
  */
-import { packLabels, trackX, monthTicks, type PlacedLabel } from './milestones';
-import { round, type Point } from './geometry';
+import { monthGridlines, packLabels, trackX, type MonthTick, type PlacedLabel } from './milestones';
+import { labelRoom, round, type Point } from './geometry';
 import { type Dir } from './sizes';
 import { dayNumber, isoOfDay } from './time';
 
@@ -49,8 +51,8 @@ export interface FinishForecastLayout {
   /** Rows of labels above the axis (today, contract) and below it (likely, earliest). */
   topRows: number;
   bottomRows: number;
-  /** Month starts, thinned so their labels never crowd. */
-  ticks: { day: number; x: number }[];
+  /** Month starts, thinned so their names never crowd, each with its name's box where it fits. */
+  ticks: MonthTick[];
 }
 
 /** Room at either end of the axis, so a dot or line there is whole. */
@@ -71,12 +73,18 @@ export function layoutFinishForecast({
   dir = 'ltr',
   labelWidths = {},
   minTickGap = 56,
+  monthWidth,
 }: FinishForecastInput & {
   width: number;
   dir?: Dir;
-  /** How wide each label is, to place them; a label with no width is not placed. */
+  /**
+   * How wide each label is, by its estimate, to place them; a label with no width is not placed. Each
+   * is given a little more room than its estimate, so it is drawn whole.
+   */
   labelWidths?: { today?: number; contract?: number; likely?: number; earliest?: number };
   minTickGap?: number;
+  /** How wide a month's name is, to place it beside its gridline. */
+  monthWidth?: (day: number) => number;
 }): FinishForecastLayout {
   const far = latest ?? likely;
   const days = [today, earliest, likely, far, contract].filter((d): d is string => !!d).map(dayNumber);
@@ -102,7 +110,8 @@ export function layoutFinishForecast({
     past = { ...span(at(isoOfDay(startDay)), xFar!), red: state === 'after' };
   }
 
-  const w = labelWidths;
+  const room = (n: number | undefined) => (n === undefined ? undefined : labelRoom(n));
+  const w = { today: room(labelWidths.today), contract: room(labelWidths.contract), likely: room(labelWidths.likely), earliest: room(labelWidths.earliest) };
   const top = packLabels(
     [
       ...(contract && w.contract ? [{ id: 'contract', center: xContract!, width: w.contract }] : []),
@@ -136,7 +145,7 @@ export function layoutFinishForecast({
     state,
     topRows: rows(top),
     bottomRows: rows(bottom),
-    ticks: monthTicks(from, to, (day) => trackX(axis, isoOfDay(day)), minTickGap).map((day) => ({ day, x: trackX(axis, isoOfDay(day)) })),
+    ticks: monthGridlines({ from, to, scale: (day) => trackX(axis, isoOfDay(day)), width, dir, minGap: minTickGap, monthWidth }),
   };
 }
 

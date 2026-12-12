@@ -11,14 +11,17 @@ import {
   betterLine,
   budgetWords,
   checkReason,
+  contractSource,
   countsFromLine,
   forecastMethod,
   forecastSentence,
   forecastTitle,
+  noBreak,
   projectStatusWord,
   reasonLines,
   refusalLines,
   ringState,
+  ringStateLines,
   ringsShowMore,
   ruleWording,
   sinceLine,
@@ -113,7 +116,7 @@ describe('the seeded patient portal on 10 March 2027', () => {
     expect(forecastSentence('en', f, 'other')).toBe('Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).');
     expect(forecastTitle('en', f, 'manager')).toBe('Likely to finish on 8 December 2027, after the contract date.');
     expect(forecastTitle('ar', f, 'manager')).toBe('يُتوقَّع الانتهاء في 8 ديسمبر 2027، بعد موعد العقد.');
-    expect(plain(forecastSentence('ar', f, 'other'))).toBe('موعد الانتهاء المتوقَّع 8 ديسمبر 2027، أو 26 سبتمبر 2027 إذا سار باقي العمل وفق الخطة. وموعد العقد 31 أغسطس 2027 (Clause 4.4).');
+    expect(plain(forecastSentence('ar', f, 'other'))).toBe('موعد الانتهاء المتوقَّع 8 ديسمبر 2027، أو 26 سبتمبر 2027 إذا سار باقي العمل وفق الخطة. وموعد العقد 31 أغسطس 2027 (البند 4.4).');
     const method = forecastMethod('en', f, seed.schedule.calendar)!;
     expect(method.likelyBody).toBe(
       'Since the baseline was saved on 1 December 2026, the work free to go ahead got 36.5 days of work done, of the 50 days of work the baseline planned by today: a pace of 0.73. At that pace, the 142 working days left take 195 working days.',
@@ -130,6 +133,7 @@ describe('the seeded patient portal on 10 March 2027', () => {
     const w = budgetWords('en', budgetForecast({ ...seed.budget, digits: 2 }), SAR, 'sponsor');
     expect(w).toEqual({
       sentence: 'SAR 406,500.00 spent for work worth SAR 374,400.00. At the rate so far the work will cost SAR 3,908,653.85, against a budget of SAR 3,600,000.00.',
+      forecastLine: 'At the rate so far the work will cost SAR 3,908,653.85, SAR 308,653.85 over the budget.',
       overBy: 'Over budget by SAR 308,653.85',
       asBudgeted: 'SAR 3,632,100.00 if the rest goes as budgeted',
       rate: 'SAR 1.00 of work has cost SAR 1.09',
@@ -249,12 +253,26 @@ describe('the rings’ words (section 5)', () => {
     expect(checkReason('en', { key: 'dates_missed', state: 'fine', count: 0, items: [] }, SAR)).toBeNull();
   });
 
+  it('names where the contract sets a date in the reader’s words: a clause as their language says it, any other source as the contract has it', () => {
+    expect(contractSource('en', 'Clause 4.4')).toBe('Clause 4.4');
+    expect(contractSource('ar', 'Clause 4.4')).toBe('البند 4.4');
+    expect(contractSource('en', 'البند 2.1')).toBe('Clause 2.1');
+    expect(contractSource('en', 'Annex B, M2')).toBe('Annex B, M2');
+    expect(contractSource('ar', 'Annex B, M2')).toBe(`${ISOLATE_START}Annex B, M2${ISOLATE_END}`);
+    // On a visual a date or a clause is one unit, never split across lines.
+    expect(noBreak('31 Aug 2027')).toBe('31\u00a0Aug\u00a02027');
+  });
+
   it('read under the ring as the demo’s schedule and finance rings do', () => {
     expect(ringState('en', { attention: 4, noData: 2, tooLittleData: false })).toBe('4 need attention · 2 without data');
     expect(ringState('en', { attention: 1, noData: 0, tooLittleData: false })).toBe('1 needs attention');
     expect(ringState('en', { attention: 0, noData: 2, tooLittleData: false })).toBe('All fine · 2 without data');
     expect(ringState('en', { attention: 0, noData: 4, tooLittleData: true })).toBe('Too little data');
     expect(ringState('ar', { attention: 4, noData: 2, tooLittleData: false })).toBe('بحاجة إلى انتباه: 4 فحوص · بلا بيانات: فحصان');
+    // Under the ring, what has no data takes a line of its own, and no count is parted from its word.
+    expect(ringStateLines('en', { attention: 4, noData: 2, tooLittleData: false })).toEqual(['4\u00a0need attention', '2\u00a0without data']);
+    expect(ringStateLines('ar', { attention: 1, noData: 3, tooLittleData: false })).toEqual(['بحاجة إلى انتباه: فحص واحد', 'بلا بيانات: 3\u00a0فحوص']);
+    expect(ringStateLines('en', { attention: 0, noData: 4, tooLittleData: true })).toEqual(['Too little data']);
     expect(ringsShowMore('en', 2)).toBe('2 of 7 rings need attention.');
     expect(ringsShowMore('ar', 2)).toBe('تحتاج إلى انتباه: حلقتان من 7.');
     expect(ringsShowMore('en', 0)).toBe('No ring needs attention.');

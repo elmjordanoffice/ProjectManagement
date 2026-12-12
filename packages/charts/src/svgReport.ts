@@ -2,16 +2,16 @@
  * The visuals reports carry (docs/reports-and-sponsor.md sections 6.2, 7.3 and 11.1), as SVG
  * documents for PDF, Word and PowerPoint: the finish forecast, budget against work done with the
  * forecast to completion, and the milestone track. Each is drawn from the same layout the app's
- * component uses (layoutFinishForecast, layoutBudgetBars, layoutMilestoneTrack and
+ * component uses (layoutFinishForecast, layoutBudgetChart, layoutMilestoneTrack and
  * layoutMilestoneList), with the drawing its width calls for (docs/design-system.md section 14.3),
  * in the light appearance. Every builder takes plain data and words in the export's language and
  * gives the same markup for the same input, so a file's visual can be compared with a fresh drawing.
  */
 import { light, type ColorRoles } from '@almodeer/tokens';
-import { layoutBudgetBars } from './budget';
+import { layoutBudgetChart } from './budget';
 import { layoutFinishForecast, type FinishForecastInput } from './forecast';
 import { estimateTextWidth, round } from './geometry';
-import { layoutMilestoneList, layoutMilestoneTrack, milestoneLabelRoom } from './milestones';
+import { layoutMilestoneList, layoutMilestoneTrack, milestoneLabelRoom, type LabelAlign, type MonthTick } from './milestones';
 import { drawingFor, FORECAST_DASH, MARK, SIZES, STROKE, type Dir } from './sizes';
 import { CAPTION, colour, doc, FOOTNOTE, LINE, text, type SvgVisual } from './svg';
 
@@ -34,14 +34,13 @@ export function wrapWords(words: string, width: number, size: number, lines: num
 const labelX = (box: { x: number; width: number }, dir: Dir) => (dir === 'rtl' ? box.x + box.width : box.x);
 const labelAnchor = (dir: Dir) => (dir === 'rtl' ? 'end' : 'start');
 
-/** Each month's name beside its gridline, on the side time runs toward; a name that would not fit inside the width is left out. */
-function monthLabels(ticks: readonly { day: number; x: number }[], y: number, width: number, dir: Dir, month: (day: number) => string): string[] {
-  return ticks.flatMap((t) => {
-    const words = month(t.day);
-    const room = estimateTextWidth(words, CAPTION) + MARK.labelGap;
-    const fits = dir === 'rtl' ? t.x - room >= 0 : t.x + room <= width;
-    return fits ? [text(dir === 'rtl' ? t.x - MARK.labelGap : t.x + MARK.labelGap, y, words, { anchor: dir === 'rtl' ? 'end' : 'start' })] : [];
-  });
+/** Where a label's words sit in the box the layout gave it, and the anchor that puts them there. */
+const alignedX = (box: { x: number; width: number; align: LabelAlign }) => (box.align === 'left' ? box.x : box.align === 'right' ? box.x + box.width : box.x + box.width / 2);
+const alignedAnchor = (box: { align: LabelAlign }) => (box.align === 'left' ? 'start' : box.align === 'right' ? 'end' : 'middle');
+
+/** Each month's name in the box the layout gave it beside its gridline; a name with no box is left out. */
+function monthLabels(ticks: readonly MonthTick[], y: number, dir: Dir, month: (day: number) => string): string[] {
+  return ticks.flatMap((t) => (t.label ? [text(labelX(t.label, dir), y, month(t.day), { anchor: labelAnchor(dir) })] : []));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -49,7 +48,7 @@ function monthLabels(ticks: readonly { day: number; x: number }[], y: number, wi
 
 export interface FinishForecastWords {
   today: string;
-  /** "31 August 2027, clause 4.4"; null when there is no contract date. */
+  /** "31 August 2027, Clause 4.4"; null when there is no contract date. */
   contract: string | null;
   /** "Likely 8 December 2027"; null without a likely date. */
   likely: string | null;
@@ -79,6 +78,7 @@ export function finishForecastSvg(o: FinishForecastInput & { width: number; word
     width: o.width,
     dir: o.dir,
     labelWidths: { today: w(o.words.today), contract: w(o.words.contract), likely: o.words.likely ? Math.max(w(o.words.likely)!, missWidth + MARK.labelGap) : undefined, earliest: w(o.words.earliest) },
+    monthWidth: (day) => estimateTextWidth(o.month(day), CAPTION),
   });
   const missing = layout.state === 'after';
   const topBand = layout.topRows * (LINE + MARK.labelGap);
@@ -108,16 +108,16 @@ export function finishForecastSvg(o: FinishForecastInput & { width: number; word
   } else {
     parts.push(`<circle cx="${layout.earliest.x}" cy="${round(axisY)}" r="${MARK.labelGap}" fill="${c.card}" stroke="${c.inkMuted}" stroke-width="1.5"/>`);
   }
-  if (layout.today.label) parts.push(text(labelX(layout.today.label, o.dir), topY(layout.today.label.row), o.words.today, { anchor: labelAnchor(o.dir), fill: c.link }));
-  if (layout.contract?.label && o.words.contract) parts.push(text(labelX(layout.contract.label, o.dir), topY(layout.contract.label.row), o.words.contract, { anchor: labelAnchor(o.dir) }));
+  if (layout.today.label) parts.push(text(alignedX(layout.today.label), topY(layout.today.label.row), o.words.today, { anchor: alignedAnchor(layout.today.label), fill: c.link }));
+  if (layout.contract?.label && o.words.contract) parts.push(text(alignedX(layout.contract.label), topY(layout.contract.label.row), o.words.contract, { anchor: alignedAnchor(layout.contract.label) }));
   const belowY = (row: number) => below + row * rowHeight;
   if (layout.likely?.label && o.words.likely) {
     const l = layout.likely.label;
-    parts.push(text(labelX(l, o.dir), belowY(l.row), o.words.likely, { anchor: labelAnchor(o.dir), fill: missing ? c.red : c.ink, weight: 600 }));
-    if (missing) parts.push(text(labelX(l, o.dir), belowY(l.row) + LINE, o.words.miss, { anchor: labelAnchor(o.dir), fill: c.red }));
+    parts.push(text(alignedX(l), belowY(l.row), o.words.likely, { anchor: alignedAnchor(l), fill: missing ? c.red : c.ink, weight: 600 }));
+    if (missing) parts.push(text(alignedX(l), belowY(l.row) + LINE, o.words.miss, { anchor: alignedAnchor(l), fill: c.red }));
   }
-  if (layout.earliest.label) parts.push(text(labelX(layout.earliest.label, o.dir), belowY(layout.earliest.label.row), o.words.earliest, { anchor: labelAnchor(o.dir) }));
-  parts.push(...monthLabels(layout.ticks, ticksY, o.width, o.dir, o.month));
+  if (layout.earliest.label) parts.push(text(alignedX(layout.earliest.label), belowY(layout.earliest.label.row), o.words.earliest, { anchor: alignedAnchor(layout.earliest.label) }));
+  parts.push(...monthLabels(layout.ticks, ticksY, o.dir, o.month));
   return doc(o.width, height, parts.join(''), o.title);
 }
 
@@ -140,8 +140,9 @@ export interface BudgetForecastWords {
 /**
  * Two bars on one money scale up to the budget, spent in ink and work done in muted ink, each with its
  * amount; the forecast to completion continues the spending bar, dashed, in muted ink up to the budget
- * and red past it. On a phone the bars are 12 thick with their labels beneath; wider, 16 thick with the labels at
- * their ends, as the app's BudgetBars draws them. Amounts are whole minor units as strings.
+ * and red past it. On a phone the bars are 12 thick with their labels beneath; wider, 16 thick with
+ * each value at its own mark, as the app's BudgetBars draws them, from the same layout
+ * (layoutBudgetChart). Amounts are whole minor units as strings.
  */
 export function budgetForecastSvg(o: {
   plannedMinor: string;
@@ -156,50 +157,46 @@ export function budgetForecastSvg(o: {
 }): SvgVisual {
   const c = o.c ?? light;
   const drawing = drawingFor(o.width);
-  const phone = drawing === 'phone';
-  const thickness = SIZES.mainBar[drawing];
-  const labels = [o.words.spent, o.words.earned];
-  const labelRoom = phone ? 0 : Math.max(...labels.map((l) => estimateTextWidth(l, FOOTNOTE))) + MARK.labelLine * 2;
-  const barWidth = Math.max(MARK.minTarget, o.width - labelRoom);
-  const layout = layoutBudgetBars({
+  const est = (s: string) => estimateTextWidth(s, FOOTNOTE);
+  const chart = layoutBudgetChart({
     plannedMinor: BigInt(o.plannedMinor),
     spentMinor: BigInt(o.spentMinor),
     earnedMinor: BigInt(o.earnedMinor),
     forecastMinor: o.forecastMinor === null ? null : BigInt(o.forecastMinor),
-    width: barWidth,
-    thickness,
+    width: o.width,
+    drawing,
     dir: o.dir,
+    line: LINE,
+    widths: { spent: est(o.words.spent), earned: est(o.words.earned), budget: est(o.words.budget), forecast: o.words.forecast ? est(o.words.forecast) : null, over: o.words.over ? est(o.words.over) : null },
   });
-  const rowGap = phone ? LINE + MARK.labelGap + MARK.labelLine : MARK.labelLine * 2;
-  const rows = layout.bars.map((bar, i) => ({ bar, top: i * (thickness + rowGap) }));
-  const barsHeight = rows.length * thickness + (rows.length - 1) * rowGap + (phone ? LINE + MARK.labelGap : 0);
-  const offsetX = o.dir === 'rtl' ? labelRoom : 0;
-  const budgetEnd = offsetX + (o.dir === 'rtl' ? layout.track.x : layout.track.x + layout.track.width);
+  const layout = chart.bars;
+  const thickness = layout.thickness;
   const parts: string[] = [];
-  for (const { top } of rows) parts.push(`<rect x="${round(offsetX + layout.track.x)}" y="${top}" width="${layout.track.width}" height="${thickness}" rx="${layout.radius}" fill="${c.fill}"/>`);
-  for (const { bar, top } of rows) {
-    if (bar.width > 0) parts.push(`<rect x="${round(offsetX + bar.x)}" y="${top}" width="${bar.width}" height="${thickness}" rx="${layout.radius}" fill="${colour(c, bar.role)}"/>`);
-    if (bar.overWidth > 0) parts.push(`<rect x="${round(offsetX + bar.overX)}" y="${top}" width="${bar.overWidth}" height="${thickness}" fill="${c.red}"/>`);
-  }
+  for (const { top } of chart.rows) parts.push(`<rect x="${round(layout.track.x)}" y="${round(top)}" width="${layout.track.width}" height="${thickness}" rx="${layout.radius}" fill="${c.fill}"/>`);
+  chart.rows.forEach(({ top }, i) => {
+    const bar = layout.bars[i]!;
+    if (bar.width > 0) parts.push(`<rect x="${round(bar.x)}" y="${round(top)}" width="${bar.width}" height="${thickness}" rx="${layout.radius}" fill="${colour(c, bar.role)}"/>`);
+    if (bar.overWidth > 0) parts.push(`<rect x="${round(bar.overX)}" y="${round(top)}" width="${bar.overWidth}" height="${thickness}" fill="${c.red}"/>`);
+  });
   const f = layout.forecast;
   if (f) {
+    const top = chart.rows[0]!.top;
     // Dashed, as planned and forecast values are drawn: muted within the budget, red past it.
     const dashed = (x: number, width: number, stroke: string) =>
-      `<rect x="${round(offsetX + x + 1)}" y="1" width="${round(Math.max(0, width - 2))}" height="${thickness - 2}" fill="none" stroke="${stroke}" stroke-width="${STROKE.forecast}" stroke-dasharray="${FORECAST_DASH}"/>`;
+      `<rect x="${round(x + 1)}" y="${round(top + 1)}" width="${round(Math.max(0, width - 2))}" height="${thickness - 2}" fill="none" stroke="${stroke}" stroke-width="${STROKE.forecast}" stroke-dasharray="${FORECAST_DASH}"/>`;
     if (f.width > 0) parts.push(dashed(f.x, f.width, c.inkMuted));
     if (f.overWidth > 0) parts.push(dashed(f.overX, f.overWidth, c.red));
   }
-  parts.push(`<line x1="${round(budgetEnd)}" x2="${round(budgetEnd)}" y1="0" y2="${round(barsHeight - (phone ? LINE + MARK.labelGap : 0))}" stroke="${c.inkMuted}" stroke-width="${STROKE.reference}"/>`);
-  rows.forEach(({ top }, i) => {
-    const words = labels[i]!;
-    if (phone) parts.push(text(o.dir === 'rtl' ? o.width : 0, top + thickness + MARK.labelGap, words, { size: FOOTNOTE, fill: c.ink, anchor: o.dir === 'rtl' ? 'end' : 'start' }));
-    else parts.push(text(o.dir === 'rtl' ? MARK.labelLine : o.width - MARK.labelLine, top + thickness / 2 - LINE / 2, words, { size: FOOTNOTE, fill: c.ink, anchor: o.dir === 'rtl' ? 'start' : 'end' }));
-  });
-  const captions: { words: string; fill: string }[] = [{ words: o.words.budget, fill: c.inkMuted }];
-  if (o.words.forecast) captions.push({ words: o.words.forecast, fill: c.inkMuted });
-  if (o.words.over) captions.push({ words: o.words.over, fill: c.red });
-  captions.forEach((cap, i) => parts.push(text(o.dir === 'rtl' ? o.width : 0, barsHeight + MARK.labelLine + i * LINE, cap.words, { anchor: o.dir === 'rtl' ? 'end' : 'start', fill: cap.fill })));
-  return doc(o.width, barsHeight + MARK.labelLine + captions.length * LINE + MARK.labelGap, parts.join(''), o.title);
+  const b = chart.budgetLine;
+  parts.push(`<line x1="${round(b.x)}" x2="${round(b.x)}" y1="${round(b.y1)}" y2="${round(b.y2)}" stroke="${c.inkMuted}" stroke-width="${STROKE.reference}"/>`);
+  const words = { spent: o.words.spent, earned: o.words.earned, budget: o.words.budget, forecast: o.words.forecast ?? '', over: o.words.over ?? '' };
+  for (const l of chart.labels) {
+    l.lines.forEach((key, i) => {
+      const fill = key === 'over' ? c.red : key === 'spent' || key === 'earned' ? c.ink : c.inkMuted;
+      parts.push(text(alignedX(l), l.y + i * LINE, words[key], { size: key === 'spent' || key === 'earned' ? FOOTNOTE : CAPTION, fill, anchor: alignedAnchor(l) }));
+    });
+  }
+  return doc(o.width, chart.height, parts.join(''), o.title);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -232,14 +229,15 @@ function diamondLook(c: ColorRoles, state: 'done' | 'now' | 'upcoming', late: bo
 
 /**
  * The milestones on one time axis with today and the contract date: across, with labels in up to four
- * rows, from the tablet drawing up; down, one row per milestone, on a phone's width.
+ * rows, from the tablet drawing up; down, one row per milestone, on a phone's width. No milestone is
+ * outlined, as the app draws them: the link's outline marks a selected mark, and a file selects none.
  */
 export function milestoneTrackSvg(o: {
   milestones: readonly TrackMilestoneInput[];
   today: string;
   contractDate: string | null;
   width: number;
-  /** `contract`: "Contract date · 31 Aug 2027 · clause 4.4", or null with no contract date. */
+  /** `contract`: "Contract date · 31 Aug 2027 · Clause 4.4", or null with no contract date. */
   words: { today: string; contract: string | null };
   month: (day: number) => string;
   title: string;
@@ -260,6 +258,7 @@ function milestonesAcross(o: Parameters<typeof milestoneTrackSvg>[0]): SvgVisual
     dir: o.dir,
     todayLabelWidth: estimateTextWidth(o.words.today, CAPTION),
     contractLabelWidth: o.words.contract ? estimateTextWidth(o.words.contract, CAPTION) : 0,
+    monthWidth: (day) => estimateTextWidth(o.month(day), CAPTION),
   });
   const cap = LINE;
   const topBand = layout.topRows * (cap + MARK.labelGap);
@@ -276,8 +275,6 @@ function milestonesAcross(o: Parameters<typeof milestoneTrackSvg>[0]): SvgVisual
   if (layout.contract) parts.push(`<line x1="${layout.contract.x}" x2="${layout.contract.x}" y1="${round(layout.contract.label ? topLabelY(layout.contract.label.row) + cap : 0)}" y2="${round(markY)}" stroke="${c.inkMuted}" stroke-width="${STROKE.reference}"/>`);
   if (layout.today) parts.push(`<line x1="${layout.today.x}" x2="${layout.today.x}" y1="${round(layout.today.label ? topLabelY(layout.today.label.row) + cap : 0)}" y2="${round(markY + HALF)}" stroke="${c.link}" stroke-width="${STROKE.today}"/>`);
   for (const m of layout.marks) parts.push(`<polygon points="${diamond(m.x, markY, HALF)}" ${diamondLook(c, m.state, m.late)}/>`);
-  const now = layout.marks.find((m) => m.state === 'now');
-  if (now) parts.push(`<polygon points="${diamond(now.x, markY, HALF + 4)}" fill="none" stroke="${c.link}" stroke-width="${STROKE.selected}"/>`);
   if (layout.today?.label) parts.push(text(labelX(layout.today.label, o.dir), topLabelY(layout.today.label.row), o.words.today, { anchor: labelAnchor(o.dir), fill: c.link }));
   if (layout.contract?.label && o.words.contract) {
     const l = layout.contract.label;
@@ -296,7 +293,7 @@ function milestonesAcross(o: Parameters<typeof milestoneTrackSvg>[0]): SvgVisual
     names.forEach((line, i) => parts.push(text(labelX(m.label!, o.dir), top + i * cap, line, { anchor: labelAnchor(o.dir), fill: c.ink, weight: m.key ? 600 : 500 })));
     parts.push(text(labelX(m.label, o.dir), top + names.length * cap, source.dateText, { anchor: labelAnchor(o.dir), fill: late ? c.red : c.inkMuted }));
   }
-  parts.push(...monthLabels(layout.ticks, height - cap, o.width, o.dir, o.month));
+  parts.push(...monthLabels(layout.ticks, height - cap, o.dir, o.month));
   return doc(o.width, height, parts.join(''), o.title);
 }
 
@@ -324,7 +321,6 @@ function milestonesDown(o: Parameters<typeof milestoneTrackSvg>[0]): SvgVisual {
     const source = byId.get(r.id)!;
     const late = r.late && r.state !== 'done';
     parts.push(`<polygon points="${diamond(mid, cy, HALF)}" ${diamondLook(c, r.state, r.late)}/>`);
-    if (r.state === 'now') parts.push(`<polygon points="${diamond(mid, cy, HALF + 4)}" fill="none" stroke="${c.link}" stroke-width="${STROKE.selected}"/>`);
     const name = wrapWords(source.name, o.width - spine - MARK.labelLine, FOOTNOTE, 1)[0] ?? '';
     parts.push(text(textX, cy - LINE, name, { size: FOOTNOTE, anchor, fill: c.ink, weight: r.key ? 600 : 500 }));
     parts.push(text(textX, cy, source.dateText, { anchor, fill: late ? c.red : c.inkMuted }));

@@ -79,6 +79,7 @@ export const sponsorAr: typeof sponsorEn = {
       buttons: { approve: 'موافقة', decide: 'اتّخذ القرار' },
       choices: { approve: 'موافقة', decline: 'رفض', take_on: 'سأتولّى ذلك', back_to_project: 'يعود إلى المشروع مع توجيهي' },
       chooseOption: 'اختيار هذا الخيار',
+      yourAnswer: 'جوابك',
       reason: 'سببك، في سطر واحد',
       guidance: 'توجيهك، في سطر واحد',
       send: 'إرسال الإجابة',
@@ -91,7 +92,7 @@ export const sponsorAr: typeof sponsorEn = {
     preview: {
       banner: 'هذا ما يراه {name}.',
       bannerNoName: 'هذا ما يراه الراعي.',
-      inert: 'الأزرار هنا للراعي، فلا تفعل شيئًا عندك.',
+      inert: 'الأزرار هنا للراعي، ولا تعمل في هذه المعاينة.',
       noSponsor: 'لا راعي للمشروع بعد. ادعُ راعيًا من صفحة «الفريق والأدوار» في «الخطة» لترى ما سيراه.',
     },
     projects: {
@@ -179,7 +180,7 @@ export const sponsorAr: typeof sponsorEn = {
     heading: 'ما سيراه الراعي',
   },
   health: {
-    reasonsHeading: 'لماذا تبدو كل حلقة كما تبدو',
+    reasonsHeading: 'أسباب ما تُظهره كل حلقة',
     noReasons: 'كل فحص له بيانات سليم.',
     budgetHeading: 'الميزانية مقابل العمل المنجز',
     forecastHeading: 'توقّع موعد الانتهاء',

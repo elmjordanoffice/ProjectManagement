@@ -172,10 +172,10 @@ function Lines({ page, onExport }: { page: BudgetPage; onExport: () => void }) {
           }}
           onSpent={() => router.setParams({ view: 'costs' })}
         />
-        {/* The forecast to completion, both ways, with the newest cost date (docs/reports-and-sponsor.md section 7). */}
+        {/* The forecast to completion, both ways, with the newest cost date (docs/reports-and-sponsor.md section 7). The title gives what is spent and what the work done is worth, so the line under the bars gives the forecast's answer alone. */}
         {forecastWords ? (
           <View style={{ gap: space[1] }} testID="budget-forecast">
-            {forecastWords.case === 'forecast' ? <Text variant="body">{forecastWords.sentence}</Text> : null}
+            {forecastWords.case === 'forecast' && forecastWords.forecastLine ? <Text variant="body">{forecastWords.forecastLine}</Text> : null}
             {[forecastWords.asBudgeted, forecastWords.rate, forecastWords.costsTo, forecastWords.case === 'too_early' ? t.m.reporting.budget.tooEarly : null]
               .filter((x): x is string => !!x)
               .map((line) => (

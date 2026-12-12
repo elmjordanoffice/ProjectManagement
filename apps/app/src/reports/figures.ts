@@ -51,6 +51,13 @@ export function figureInputOf(unit: FigureUnit, value: FigureValue, digits: numb
   return String(value);
 }
 
+/** What a mark names: the report's kind and who it is for, the party where one is addressed. */
+export interface MarkSubject {
+  kind: string;
+  audience: string | null;
+  party: string | null;
+}
+
 /** A report or a rule's date as the reports timeline draws it (docs/design-system.md section 14.4). */
 export interface TimelineMark {
   id: string;
@@ -61,6 +68,7 @@ export interface TimelineMark {
   late: boolean;
   kind: 'sent' | 'waiting' | 'scheduled';
   label: string;
+  subject: MarkSubject;
 }
 
 interface ListedReport {
@@ -71,6 +79,9 @@ interface ListedReport {
   period: { to: string };
   late: boolean;
   title: string;
+  kind?: string;
+  audience?: string;
+  party?: string | null;
 }
 
 interface ListedRule {
@@ -79,7 +90,11 @@ interface ListedRule {
   next: string | null;
   nextReportId: string | null;
   late: readonly string[];
+  kind?: string;
+  party?: string | null;
 }
+
+const subjectOf = (x: { kind?: string; audience?: string; party?: string | null }): MarkSubject => ({ kind: x.kind ?? '', audience: x.audience ?? null, party: x.party ?? null });
 
 /**
  * The reports timeline: sent reports as dots on the day they were sent, those waiting for approval as
@@ -89,17 +104,44 @@ interface ListedRule {
 export function timelineMarks(reports: readonly ListedReport[], rules: readonly ListedRule[]): TimelineMark[] {
   const marks: TimelineMark[] = reports.map((r) =>
     r.status === 'sent'
-      ? { id: r.id, on: r.sentOn ?? r.period.to, filled: true, late: false, kind: 'sent', label: r.title }
-      : { id: r.id, on: r.occursOn ?? r.period.to, filled: false, late: r.late, kind: 'waiting', label: r.title },
+      ? { id: r.id, on: r.sentOn ?? r.period.to, filled: true, late: false, kind: 'sent', label: r.title, subject: subjectOf(r) }
+      : { id: r.id, on: r.occursOn ?? r.period.to, filled: false, late: r.late, kind: 'waiting', label: r.title, subject: subjectOf(r) },
   );
   for (const rule of rules) {
-    if (rule.next && !rule.nextReportId) marks.push({ id: `${rule.id}:${rule.next}`, on: rule.next, filled: false, late: false, kind: 'scheduled', label: rule.label });
+    const subject = subjectOf({ kind: rule.kind, party: rule.party });
+    if (rule.next && !rule.nextReportId) marks.push({ id: `${rule.id}:${rule.next}`, on: rule.next, filled: false, late: false, kind: 'scheduled', label: rule.label, subject });
     for (const on of rule.late) {
       if (reports.some((r) => r.occursOn === on && r.status !== 'sent')) continue;
-      marks.push({ id: `${rule.id}:${on}`, on, filled: false, late: true, kind: 'scheduled', label: rule.label });
+      marks.push({ id: `${rule.id}:${on}`, on, filled: false, late: true, kind: 'scheduled', label: rule.label, subject });
     }
   }
   return marks.sort((a, b) => (a.on < b.on ? -1 : a.on > b.on ? 1 : 0));
+}
+
+/** One mark on the timeline: a report or a date of its own, or several of one kind on one day, drawn as one. */
+export interface TimelineGroup {
+  id: string;
+  on: string;
+  filled: boolean;
+  late: boolean;
+  kind: TimelineMark['kind'];
+  marks: TimelineMark[];
+}
+
+/**
+ * The marks as the timeline draws them: reports of one kind on the same day, sent, waiting or
+ * scheduled, late or not, share one mark, which says how many they are and opens their list, so two
+ * marks never carry the same words.
+ */
+export function groupTimelineMarks(marks: readonly TimelineMark[]): TimelineGroup[] {
+  const groups = new Map<string, TimelineGroup>();
+  for (const m of marks) {
+    const key = `${m.on}|${m.kind}|${m.late}`;
+    const group = groups.get(key);
+    if (group) group.marks.push(m);
+    else groups.set(key, { id: m.id, on: m.on, filled: m.filled, late: m.late, kind: m.kind, marks: [m] });
+  }
+  return [...groups.values()].map((g) => (g.marks.length > 1 ? { ...g, id: `${g.kind}:${g.on}:${g.late ? 'late' : 'due'}` } : g));
 }
 
 /** The flagged items the approval dialog lists: each flagged block by its heading, and each flagged entry by its line. */

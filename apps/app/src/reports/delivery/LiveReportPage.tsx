@@ -99,9 +99,12 @@ function Report({ shown }: { shown: Shown }) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space[3] }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], flexShrink: 1 }}>
             {shown.logo ? <LogoImage logo={shown.logo} organisation={shown.organisation} /> : null}
-            <Text variant="headline" autoDirection>
-              {shown.organisation}
-            </Text>
+            {/* A logo at least twice as wide as it is tall is a wordmark that carries the name already; a mark alone, or no logo, takes the name beside it. */}
+            {shown.logo && shown.logo.width >= shown.logo.height * 2 ? null : (
+              <Text variant="headline" autoDirection>
+                {shown.organisation}
+              </Text>
+            )}
           </View>
           <LanguageSwitch />
         </View>

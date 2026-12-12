@@ -857,7 +857,7 @@ test('the plan names Go-live’s date beside the plan’s, counts the missed dea
   await expect(heading(page, 'Schedule')).toBeVisible();
   // Go-live is planned nine days early, so the plan's date is not red; the plan's own end is the warranty handover.
   await expect(page.getByTestId('plan-key-date')).toHaveText('Go-live due 31 Aug 2027 (Clause 4.4) · planned 22 Aug');
-  await expect(page.getByText('Plan ends 26 Sept 2027, Warranty and handover')).toBeVisible();
+  await expect(page.getByText('Plan ends 26 Sep 2027, Warranty and handover')).toBeVisible();
   // "Solution design accepted" was due on 7 March and has not started.
   await expect(page.getByText('1 deadline missed')).toBeVisible();
   await expect(page.getByText('Every deadline met')).toHaveCount(0);
@@ -942,7 +942,7 @@ test('the project manager moves unfinished work to after today from a preview, a
   await expect(sheet.getByText('Late work keeps the dates it was planned for until you move it.', { exact: false })).toBeVisible();
   // The new forecast, the deadlines then missed, and every task with new dates.
   await expect(sheet).toContainText('Go-live due 31 Aug 2027 · planned 22 Aug 2027, now ');
-  await expect(sheet).toContainText('Plan ends 26 Sept 2027, now ');
+  await expect(sheet).toContainText('Plan ends 26 Sep 2027, now ');
   const missed = sheet.getByTestId('move-missed').filter({ hasText: 'Solution design accepted' });
   await expect(missed.getByText('Already missed')).toBeVisible();
   await expect(missed).toContainText('Due 7 Mar 2027');
@@ -1034,7 +1034,7 @@ test('a team member exports the plan as a PDF for chosen dates in Arabic, and as
   await page.getByRole('menuitem', { name: 'Export', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Export the Schedule' });
   await expect(sheet.getByRole('radio', { name: 'PDF', checked: true })).toBeVisible();
-  await expect(sheet.getByText('Dates shown: 10 Jan 2027 to 26 Sept 2027')).toBeVisible();
+  await expect(sheet.getByText('Dates shown: 10 Jan 2027 to 26 Sep 2027')).toBeVisible();
 
   // Chosen dates are checked before anything is asked of the server.
   await sheet.getByRole('radio', { name: 'Choose dates' }).click();

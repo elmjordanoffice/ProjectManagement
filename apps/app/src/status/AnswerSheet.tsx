@@ -66,7 +66,8 @@ export function AnswerSheet({ ask, managerName, onClose }: { ask: SponsorAsk | n
           </Text>
         ) : null}
         <RadioGroup
-          label={ask.asks === 'decide' ? a.chooseOption : a.sheetTitle[ask.asks]}
+          // The sheet's title already names what is asked; the choices are the sponsor's answer.
+          label={ask.asks === 'decide' ? a.chooseOption : a.yourAnswer}
           value={choice}
           onChange={setChoice}
           options={options.map((o) => ({ value: o.id, label: o.label, hint: o.consequence ?? undefined }))}

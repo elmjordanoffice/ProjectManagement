@@ -18,6 +18,30 @@ const words = (locale: Locale) => all(locale).reporting;
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
 const longDate = (locale: Locale, date: string) => formatDate(locale, date, 'long');
 
+/** A deadline's source that names a clause, in either language: "Clause 4.4", «البند 4.4». */
+const CLAUSE_SOURCE = [/^clause\s+(\S+)$/i, /^البند\s+(\S+)$/];
+
+/**
+ * Where the contract sets a date, in the reader's own words: a clause as the reader's language names
+ * it ("Clause 4.4", «البند 4.4»), and any other source as the contract has it ("Annex B, M2"), set
+ * apart from an Arabic sentence.
+ */
+export function contractSource(locale: Locale, source: string): string {
+  for (const pattern of CLAUSE_SOURCE) {
+    const clause = pattern.exec(source.trim())?.[1];
+    if (clause) return interpolate(all(locale).plans.labels.clause, { ref: clause });
+  }
+  return own(locale, source);
+}
+
+/**
+ * Words on a visual kept on one line: a date, or a clause, never broken between its parts, so "31 Aug"
+ * or "Clause 4.4" never ends one line and starts the next.
+ */
+export function noBreak(text: string): string {
+  return text.replace(/ /g, '\u00a0');
+}
+
 /** "Monday 15 March 2027", «الاثنين 15 مارس 2027»: the day the warning names. */
 export function weekdayDate(locale: Locale, date: string): string {
   const weekday = new Intl.DateTimeFormat(intlTag(locale), { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
@@ -33,7 +57,7 @@ export function moneyText(locale: Locale, minor: bigint, money: { currency: stri
 /** A date with where the contract sets it: "7 March 2027 (Annex B, M2)", or the date alone. */
 function dueText(locale: Locale, date: string, source: string | null, form: 'withSource' | 'comma' = 'withSource'): string {
   const d = words(locale).due;
-  return source ? interpolate(d[form], { date: longDate(locale, date), source: own(locale, source) }) : interpolate(d.plain, { date: longDate(locale, date) });
+  return source ? interpolate(d[form], { date: longDate(locale, date), source: contractSource(locale, source) }) : interpolate(d.plain, { date: longDate(locale, date) });
 }
 
 const lowerFirst = (locale: Locale, text: string) => (locale === 'en' ? text.charAt(0).toLowerCase() + text.slice(1) : text);
@@ -309,7 +333,7 @@ export function forecastSentence(locale: Locale, f: ForecastForWords, reader: Fo
   if (!f.contract || !f.against) return `${interpolate(w.sentence.rangeNoContract, { likely, earliest: longDate(locale, f.earliest!) })} ${w.noContract}`;
   const contract = dueText(locale, f.contract.date, f.contract.source);
   if (!f.oneDate) return interpolate(w.sentence.range, { likely, earliest: longDate(locale, f.earliest!), contract });
-  if (f.against.side === 'on') return f.contract.source ? interpolate(w.sentence.on, { likely, source: own(locale, f.contract.source) }) : interpolate(w.sentence.onPlain, { likely });
+  if (f.against.side === 'on') return f.contract.source ? interpolate(w.sentence.on, { likely, source: contractSource(locale, f.contract.source) }) : interpolate(w.sentence.onPlain, { likely });
   return interpolate(w.sentence[f.against.side], { likely, contract, days: days(locale, f.against.workingDays ?? 0, 'workingDays') });
 }
 
@@ -382,11 +406,11 @@ export function budgetWords(
   b: BudgetForWords,
   money: { currency: string; digits: number },
   reader: 'manager' | 'sponsor',
-): { sentence: string; overBy: string | null; asBudgeted: string | null; rate: string | null; costsTo: string | null } {
+): { sentence: string; forecastLine: string | null; overBy: string | null; asBudgeted: string | null; rate: string | null; costsTo: string | null } {
   const w = words(locale).budget;
   const amount = (minor: bigint) => moneyText(locale, minor, money);
   const costsTo = b.costsTo ? interpolate(w.costsTo, { date: longDate(locale, b.costsTo) }) : null;
-  const none = { overBy: null, asBudgeted: null, rate: null, costsTo };
+  const none = { forecastLine: null, overBy: null, asBudgeted: null, rate: null, costsTo };
   if (b.case === 'no_lines') return { sentence: reader === 'manager' ? w.noLinesManagers : w.noLinesSponsor, ...none, costsTo: null };
   if (b.case === 'no_costs') return { sentence: w.noCosts, ...none };
   const asBudgeted = interpolate(w.asBudgeted, { amount: amount(b.asBudgetedMinor) });
@@ -395,9 +419,13 @@ export function budgetWords(
   const one = locale === 'ar' ? currencyWord : amount(10n ** BigInt(money.digits));
   const rate = b.rateMinor !== null ? interpolate(w.rate, { one, rate: amount(b.rateMinor) }) : null;
   const plain = interpolate(w.sentenceAsBudgeted, { spent: amount(b.spentMinor), earned: amount(b.earnedMinor), budget: amount(b.plannedMinor) });
-  if (b.case === 'too_early') return { sentence: `${plain} ${w.tooEarly}`, overBy: null, asBudgeted, rate, costsTo };
+  if (b.case === 'too_early') return { sentence: `${plain} ${w.tooEarly}`, forecastLine: null, overBy: null, asBudgeted, rate, costsTo };
+  const over = b.overMinor && b.overMinor > 0n ? b.overMinor : null;
   return {
     sentence: interpolate(w.sentence, { spent: amount(b.spentMinor), earned: amount(b.earnedMinor), forecast: amount(b.atRateMinor!), budget: amount(b.plannedMinor) }),
+    forecastLine: over
+      ? interpolate(w.forecastOver, { forecast: amount(b.atRateMinor!), over: amount(over) })
+      : interpolate(w.forecastWithin, { forecast: amount(b.atRateMinor!), budget: amount(b.plannedMinor) }),
     overBy: b.overMinor && b.overMinor > 0n ? interpolate(w.overBy, { amount: amount(b.overMinor) }) : null,
     asBudgeted,
     rate,
@@ -417,10 +445,23 @@ export function ringTitle(locale: Locale, domain: RingDomainWord): string {
 
 /** The words under a ring: "All fine", "4 need attention · 2 without data", or "Too little data". */
 export function ringState(locale: Locale, ring: { attention: number; noData: number; tooLittleData: boolean }): string {
+  return ringStateParts(locale, ring).join(' · ');
+}
+
+function ringStateParts(locale: Locale, ring: { attention: number; noData: number; tooLittleData: boolean }): string[] {
   const w = words(locale).rings;
-  if (ring.tooLittleData) return w.tooLittleData;
+  if (ring.tooLittleData) return [w.tooLittleData];
   const first = ring.attention === 0 ? w.allFine : pluralise(locale, w.needAttention, ring.attention);
-  return ring.noData === 0 ? first : `${first} · ${pluralise(locale, w.withoutData, ring.noData)}`;
+  return ring.noData === 0 ? [first] : [first, pluralise(locale, w.withoutData, ring.noData)];
+}
+
+/**
+ * The same words as lines for under the ring: what needs attention, then what has no data on a line
+ * of its own, each count kept on one line with the word after it, so "2 without data" never breaks
+ * between the two: ["4 need attention", "2 without data"].
+ */
+export function ringStateLines(locale: Locale, ring: { attention: number; noData: number; tooLittleData: boolean }): string[] {
+  return ringStateParts(locale, ring).map((part) => part.replace(/(\d)\s+/g, '$1\u00a0'));
 }
 
 /** What would feed a ring with no data, for the managers: "Confirm the risk register to see this." */
