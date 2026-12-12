@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { runsProject } from '@almodeer/domain';
 import { interpolate } from '@almodeer/i18n';
@@ -88,6 +88,24 @@ function BarButton({ action }: { action: BarAction }) {
         </Popover>
       ) : null}
     </>
+  );
+}
+
+/**
+ * The title with each of its numbers held whole. Where the title is cut short, the browser cuts it at
+ * the line's end edge, letter by letter, so a cut that falls in a number would leave part of it to be
+ * read as another: "10 March" cut to "1…", and in Arabic, where that edge meets the number's first
+ * digit, «10 مارس» cut to «0…». A number held whole is shown entire or left out.
+ */
+function wholeNumbers(title: string): ReactNode[] {
+  return title.split(/(\d+(?:[.,:/]\d+)*)/).map((part, i) =>
+    i % 2 === 1 ? (
+      <Text key={i} variant="headline" tone="inherit" maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE} style={web({ display: 'inline-block' })}>
+        {part}
+      </Text>
+    ) : (
+      part
+    ),
   );
 }
 
@@ -184,7 +202,7 @@ export function NavBar({ collapsed, title, actions }: { collapsed: boolean; titl
       {/* The page's title, small in the middle once its large title has scrolled away. The large title is the heading; this repeats it for the eye only. */}
       <View aria-hidden pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, ...insets, alignItems: 'center', justifyContent: 'center', opacity: collapsed ? 1 : 0 }, web(fade)]}>
         <Text variant="headline" numberOfLines={1} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>
-          {title ?? ''}
+          {wholeNumbers(title ?? '')}
         </Text>
       </View>
     </View>
