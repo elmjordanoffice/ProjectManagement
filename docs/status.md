@@ -1,6 +1,6 @@
 # Almodeer: status
 
-Updated 8 December 2026 (step 3b, spaces and registers, is finished and its gate passed; building pauses here at the owner's request, before step 3c; Phases 1a, 1b and 2 wait on the Anthropic key).
+Updated 12 December 2026 (step 3c, reports and the sponsor, is finished and its gate passed; step 3d is next; Phases 1a, 1b and 2 wait on the Anthropic key).
 
 Added to on 7 December 2026: the owner's six additions to the brief are designed, and the decisions engineering made under the owner's delegation are recorded below, with what they need from the owner and the customer.
 
@@ -19,9 +19,63 @@ Added to on 7 December 2026: the owner's six additions to the brief are designed
 - **The owner's second additions and the interface redesign (7 December 2026)** are mapped against what is built and placed in the build order in `second-additions.md`. The owner answered the fourteen decisions the same day and gave the go-ahead (`prd.md` section 2.4); the accent, left to engineering, is Almodeer orange. The redesign (`redesign.md`) is finished and its gate passed (report below): the shared visuals, the four spaces, phone-native navigation after the owner's first look at the phone, and every screen answering first with one visual.
 - **Step 3b (spaces and registers) has passed its gate** (report below). Two independent reviews, one of the code and one of the screens, raised 44 points; all are fixed, the code's with tests. Deputy's drafting behind its screens is still hand-written test text until the Anthropic key arrives, as for the earlier steps.
 - **A demo copy can run on Render** from one Docker image (`deploy-render.md`), for fictional data only: anyone with its link can sign in as any demo person.
-- **Paused again at the owner's request (8 December 2026)** after step 3b. **Next, when the owner says go:** steps 3c to 3h, then Phases 4 and 5. With the key, run Phases 1a, 1b, 2 and 3 on the live model and agree the thresholds. The store gate follows when the accounts are ready.
+- **Step 3c (reports and the sponsor) has passed its gate** (report below). Two independent reviews, of the code and of the screens, raised 43 points; 41 are fixed, the code's with tests, and 2 are settled within the design. Deputy's words behind its screens are still hand-written test text until the Anthropic key arrives.
+- **Next:** steps 3d to 3h, then Phases 4 and 5. With the key, run Phases 1a, 1b, 2 and 3 on the live model and agree the thresholds. The store gate follows when the accounts are ready.
 
 The owner can still redirect anything below, and the open decisions can be answered at any point.
+
+## Step 3c report: reports and the sponsor (12 December 2026)
+
+**What you can do now.**
+
+- **One status for everyone.** The project's status (On track, At risk or Off track) is set by one written rule, worked out again before anyone reads it, and recorded. Layla, the project manager, and Omar, the sponsor, always read the same status with the same "Updated" time, and "How this status is set" gives the rule in the same plain words on both screens. Nobody can change, hide or hold it back, not even in a report: the status's figures cannot be edited by hand, and the database refuses it too. On the demo it reads At risk since 8 March 2027, updated 10 March 2027 at 09:00. A softer signal, such as the likely finish moving past the contract date, waits 10 working days before it counts, and the managers see it meanwhile under "Not counting yet".
+- **The Today warning.** Layla's Today warns five working days ahead of a change the sponsor will see, for example "From Monday 15 March 2027, Omar Saleh will see At risk unless Clinic list loaded is done."
+- **The sponsor's home.** Omar lands on a phone-first home with six blocks in order: the status with Layla's note, milestones done and next, budget against work done, the top three risks, what Layla needs from Omar, and what changed since their last visit. Omar approves, decides or takes on what is addressed to them, each with a one-line reason, comments on the status, and can edit nothing. A sponsor of several projects sees a short list, worst first. Layla and Hana see the same home under Report → What the sponsor sees.
+- **Asking the sponsor.** From a decision's page, Hana prepares a question for the sponsor and Layla asks it: decide, approve or escalate, with a date. Once asked it is frozen.
+- **Report → Health**, for the managers only: the seven health rings with their reasons, the finish forecast as a range against the contract date with its method in words (on the demo, 26 September to 8 December 2027 against 31 August 2027), and budget against work done with the forecast to completion (SAR 3,908,653.85 at the rate so far, against SAR 3,600,000.00). No ring reaches anyone else, or any report.
+- **The project's confidence trend** on Run → Commitments, for the managers only.
+- **Reports.** Six ready-made reports (weekly status, monthly, steering committee pack, sponsor summary, client progress and milestone closure) are composed from the project's data by code, with Deputy's words around the figures. Every figure opens its source. A figure edited by hand shows "Edited by hand" with the computed value beside it. Anything the report's audience does not see in the app is flagged, and Layla can approve only by ticking "Include these on purpose".
+- **Files and links.** An approved report exports as PDF, Word or PowerPoint, each in English, Arabic or both side by side. The organisation's own Word and PowerPoint templates fill in place; a PDF carries the organisation's logo, colours and header. A live link shows the approved, frozen report to someone outside for 1 to 90 days, counts its opens and can be revoked. Signed-in readers see a live view of today's figures. When Layla marks a report sent, the app refuses to share budget figures or change requests with the team or observers.
+- **Prepared on schedule.** A report row of the communication plan is prepared by the worker on its date, exactly once, without anyone opening the project. Readiness marks a report never sent as late from the next day.
+- **History and custom reports.** Report → Reports keeps the drafts, the schedule and every report sent, with its recipients. A question in words, such as "What did we tell Qamar in March 2027?" or "Show delays by vendor this year", becomes a report from a fixed catalogue, run under the reader's own access; a question outside the catalogue is refused with the reason, and nothing groups by person.
+- **Organisation settings** in the account menu, for owners and admins: report templates (checked, with their fields listed; PDF templates and unknown fields refused with the reason) and the organisation's logo.
+- **Since you last looked**, on Today and as the sixth block of the sponsor's home: what changed since the person last cleared it, only what they may read, each line opening its item. A line clears once opened or with "Mark all as seen"; a visit alone clears nothing.
+
+**What proves it works.**
+
+- 2,836 unit, database and server tests pass on a fresh database, 581 more than at step 3b. Every type check and lint rule passes.
+- In the browser, all 656 journeys and accessibility checks pass, among them the step's journeys C1 to C12 on the real screens. The 21 visual baselines match, two of them made again for this step after looking at each difference.
+- Server tests read the status as Layla and as Omar on every working day from 10 to 24 March 2027 and always find the same; prepare each scheduled report exactly once as the date moves through March; and find no ring in any report or export, and nothing of another person's check-in, confidence or people prompts in anything the sponsor's home fetches.
+- 336 screenshots (28 screens, three sizes, two languages, two appearances) were looked at: `design-review/phase-3c/review.md`.
+- Two independent reviews, one of the code and one of the screens, raised 43 points. All are settled: 41 fixed, the code's with tests, and 2 settled within the design (`design-review/phase-3c/review.md`).
+- The review of the code found four things that mattered, each fixed with a test that failed before the fix:
+  - budget amounts could reach the team and observers through a report's status block;
+  - the status could be edited by hand in a report, so a client's link could read "On track" while the rule said At risk;
+  - Deputy's check let through a day and month that its cited lines did not hold;
+  - "Since you last looked" stopped clearing beyond 200 lines.
+- The review of the screens found eleven things that mattered, all fixed, among them ring names broken mid-word on the phone, cut chart labels, the sponsor's milestones below the fold on a phone, an approved report shown in amber, and Arabic verbs in the masculine for a woman.
+
+**Honest limits.**
+
+- Deputy's words behind these screens are hand-written test text until the Anthropic key arrives, as for the earlier steps.
+- The forecast's two dates rest on stated assumptions, not on chances. Things can go worse than the pace so far, and the pace counts all work free to go ahead, critical or not.
+- Work done is as honest as the progress the team records. Costs are entered up to the newest cost date, while work done runs to today.
+- The forecast and cost reasons count from the first snapshot that recorded them; nothing before this step is known. On the demo that is the seeded snapshot of 09:00 on 10 March 2027.
+- The status follows the records: a milestone marked done early, or a baseline saved again, moves it. Both reach the sponsor in "Since you last looked".
+- The status is guaranteed by the server, not the database: the database proves a snapshot matches its evidence, but not which rule turned the evidence into a status.
+- A PDF uses Almodeer's layout with the organisation's branding, never the organisation's own Word layout.
+- The demo calendar holds no holidays, so the expected Eid al-Fitr period around 10 March 2027 counts as working days.
+- Almodeer sends nothing: the project manager exports, copies or makes a live link, sends it, and marks it sent. Email comes in Phase 5.
+- On the demo, comment threads show the real clock's time while the demo's day is pinned to 10 March 2027. In real use both are today.
+- The template field `{{forecast.method}}` is left out of prepared reports, because a report stores no working calendar to word the method from.
+
+**Decisions made while building**, under the owner's delegation and recorded in `architecture.md` section 3.9.1 and the design note:
+- A question for the sponsor is asked from a decision's page: the co-manager prepares it, the project manager asks it, and from then it is frozen.
+- The status is worked out by the server as a manager for every reader, so its evidence, budget totals included, stays with the managers even in the database.
+- Any amount a report holds counts as budget figures when it is shared in the app, and change requests are kept from the team and observers like budget figures.
+- The status, its "since" and the forecast's dates can never be edited by hand in a report.
+- A custom-report question waits in a table only its asker reads until Deputy answers it, and a question naming no period is read as this year.
+- "Since you last looked" shows the newest 200 lines and keeps them until all are opened.
 
 ## Step 3b report: spaces and registers (8 December 2026)
 
@@ -503,10 +557,11 @@ Page names here are as they were then; they were renamed on 6 December (Project 
 - Phase 3, step 3a, contract dates and money: built, tested and its gate passed (Step 3a report, `living-plans.md`, `design-review/phase-3a/`).
 - The interface redesign: built, tested and its gate passed (redesign report, `redesign.md`, `design-review/redesign/`).
 - Phase 3, step 3b, spaces and registers: built, tested and its gate passed (Step 3b report, `spaces-and-registers.md`, `design-review/phase-3b/`).
+- Phase 3, step 3c, reports and the sponsor: built, tested and its gate passed (Step 3c report, `reports-and-sponsor.md`, `design-review/phase-3c/`).
 
 ## In progress
 
-Phase 3, living plans: step 3a (contract dates and money), the interface redesign and step 3b (spaces and registers) have passed their gates. Building is paused at the owner's request; step 3c starts when the owner says go. The gates of Phases 1a, 1b and 2 wait on the Anthropic key; the store gate waits on the owner's accounts.
+Phase 3, living plans: step 3a (contract dates and money), the interface redesign, step 3b (spaces and registers) and step 3c (reports and the sponsor) have passed their gates. Step 3d (meetings anyone can propose) is next. The gates of Phases 1a, 1b and 2 wait on the Anthropic key; the store gate waits on the owner's accounts.
 
 The owner's additions are designed in `prd.md` version 2 and in the design notes for the steps after 3a: `spaces-and-registers.md` (3b), `reports-and-sponsor.md` (3c), `meetings-and-minutes.md` (3d and 3e) and `speech-evaluation.md` (3e). The second half of Phase 3 that `living-plans.md` first planned is folded into steps 3b to 3e, so nothing is built twice; each of its sections that moved now opens with a line naming the step and the section that replaces it. Each note also lists the honest limits that its step's report here will state once the step is built (`living-plans.md` section 16, `spaces-and-registers.md` section 19, `reports-and-sponsor.md` section 19.1 and `meetings-and-minutes.md` section 17).
 
