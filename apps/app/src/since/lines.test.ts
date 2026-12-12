@@ -5,7 +5,7 @@ import { lineWords, movedLine, shownLines, sinceOpen, withoutOpened, type SinceL
 
 const plain = (text: string) => text.replaceAll(ISOLATE_START, '').replaceAll(ISOLATE_END, '');
 const line = (id: string, extra: Partial<SinceLineView> = {}): SinceLineView =>
-  ({ id, at: '2026-12-11T10:05:00.000Z', who: 'Hana Aziz', opens: { task: 't1' }, kind: 'task_comment', task: 'Write the solution design document', ...extra }) as SinceLineView;
+  ({ id, at: '2026-12-11T10:05:00.000Z', day: '2027-03-10', who: 'Hana Aziz', opens: { task: 't1' }, kind: 'task_comment', task: 'Write the solution design document', ...extra }) as SinceLineView;
 
 describe('where a line opens', () => {
   it('opens a task’s sheet for those who read the Schedule, and a guest’s commitments for a client or vendor representative', () => {
@@ -43,14 +43,15 @@ describe('how many lines show', () => {
 });
 
 describe('a line’s words', () => {
-  it('says what changed, then who and when beneath it', () => {
+  it('says what changed, then who and when beneath it, on the project’s own day', () => {
     const words = lineWords('en', line('a'));
     expect(words.text).toBe('New comment on Write the solution design document.');
-    expect(words.detail).toMatch(/^Hana Aziz · 11 Dec, \d\d:\d\d$/);
+    expect(words.detail).toMatch(/^Hana Aziz · 10 Mar, \d\d:\d\d$/);
+    expect(lineWords('en', line('s', { day: '2027-09-14' })).detail).toMatch(/^Hana Aziz · 14 Sep, \d\d:\d\d$/);
   });
 
   it('gives when alone where no one is named, and the day an item became overdue', () => {
-    expect(lineWords('en', line('b', { who: null })).detail).toMatch(/^11 Dec, \d\d:\d\d$/);
+    expect(lineWords('en', line('b', { who: null })).detail).toMatch(/^10 Mar, \d\d:\d\d$/);
     const overdue = line('c', { kind: 'overdue', task: 'Solution design accepted', due: '2027-03-07', overdueOn: '2027-03-08', who: null } as Partial<SinceLineView>);
     expect(lineWords('en', overdue)).toEqual({ text: 'Solution design accepted was due on 7 March 2027 and is not done.', detail: 'Overdue since 8 March 2027' });
     expect(plain(lineWords('ar', overdue).text)).toBe('كان موعد «Solution design accepted» في 7 مارس 2027، ولم يُنجَز بعد.');

@@ -64,12 +64,15 @@ export type SinceLine = SinceLineForWords & {
   overdueOn?: string;
 };
 
+/** A line as the list gives it, with `day`, the project's day it changed, on the project's own calendar, which dates it. */
+export type SinceViewLine = SinceLine & { day: string };
+
 export interface SinceView {
   /** The person's first visit to this list: it starts now, and holds nothing yet. */
   firstVisit: boolean;
   /** The project's day of the last clearing, for "since you last looked, on {date}". */
   lastLookDay: string;
-  lines: SinceLine[];
+  lines: SinceViewLine[];
   /** Lines newer than the last clearing that the list, full at 200, does not hold; they clear with the rest. */
   earlier: number;
   /** The last clearing is more than 30 days ago, so older changes are not listed. */
@@ -521,5 +524,7 @@ export async function composeSince(
     { seenAt, opened: visit.opened, now },
     input.upTo,
   );
-  return { firstVisit: false, lastLookDay, ...list, earlier: list.earlier + r.unreturned };
+  // Each line is dated on the project's calendar, as its other days are, so a pinned day dates the list too.
+  const dated = list.lines.map((l): SinceViewLine => Object.assign({}, l, { day: projectDayOf(clock, new Date(l.at)) }));
+  return { firstVisit: false, lastLookDay, ...list, lines: dated, earlier: list.earlier + r.unreturned };
 }

@@ -21,7 +21,7 @@ import { planId } from '../../../packages/db/seed/plan';
 import { sponsorId } from '../../../packages/db/seed/sponsor';
 import { createApp } from '../src/app';
 import { loadEnv } from '../src/env';
-import { lineId, type SinceLine } from '../src/since/compose';
+import { lineId, type SinceViewLine } from '../src/since/compose';
 import { baseEnv, client as clientFor, signIn } from './helpers';
 
 const TODAY = '2027-03-10';
@@ -57,7 +57,7 @@ let owner: pg.Client;
 const cookies = {} as Record<Who, string>;
 const api = (who: Who) => clientFor(built.app, cookies[who]);
 const look = (who: Who, space: SinceSpace = 'today') => api(who).since.list.query({ projectId: P, space });
-const kindsOf = (lines: readonly SinceLine[]) => new Set(lines.map((l) => l.kind));
+const kindsOf = (lines: readonly SinceViewLine[]) => new Set(lines.map((l) => l.kind));
 
 /** Runs statements as the table owner acting as one person, in one transaction, as the fixtures do. */
 async function as<T>(who: Who, fn: (q: (text: string, params?: readonly unknown[]) => Promise<pg.QueryResult>) => Promise<T>): Promise<T> {
@@ -151,7 +151,7 @@ describe('the first visit', () => {
 });
 
 describe('each kind of line, for each role who gets it and for those who must not', () => {
-  const lists = {} as Record<Who, SinceLine[]>;
+  const lists = {} as Record<Who, SinceViewLine[]>;
   let checkinId = '';
   /** The status that stood before it moved: saving the baseline again ran the rule, which recorded the later likely finish. */
   let before = { status: '', likely: '' };
@@ -270,6 +270,8 @@ describe('each kind of line, for each role who gets it and for those who must no
   it('names who made a change where the record does, and not for a guest, whose history shows no one', () => {
     const comment = lists.yousef.find((l) => l.kind === 'task_comment')!;
     expect([comment.who, comment.opens]).toEqual(['Hana Aziz', { task: planId('sdd') }]);
+    // Written just now, it is dated on the project's own day, which the demo pins.
+    expect(comment.day).toBe(TODAY);
     expect(lists.yousef.find((l) => l.kind === 'checkin')!.who).not.toBeNull();
     const salmas = lists.salma.filter((l) => l.kind === 'task_changed');
     expect(salmas.map((l) => [l.kind === 'task_changed' && l.task, l.who])).toEqual([['Client review of the design', null]]);

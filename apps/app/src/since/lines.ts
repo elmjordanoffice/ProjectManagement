@@ -8,7 +8,7 @@ import { SINCE_FIRST_SHOWN, type ProjectRole } from '@almodeer/domain';
 import { movedText, overdueSinceText, sinceDetail, sinceLineText, type Locale } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { WAITING_ID } from '../overview/answers';
-import { dateTime } from '../plan/format';
+import { dayAndTime } from '../plan/format';
 import { PAGE_HREF } from '../shell/navOrder';
 
 export type SinceView = AppRouterOutputs['since']['list'];
@@ -45,7 +45,7 @@ export function shownLines<L>(lines: readonly L[], all: boolean): { shown: L[]; 
 export function lineWords(locale: Locale, line: SinceLineView): { text: string; detail: string } {
   return {
     text: sinceLineText(locale, line),
-    detail: line.kind === 'overdue' && line.overdueOn ? overdueSinceText(locale, line.overdueOn) : sinceDetail(locale, line.who, dateTime(locale, line.at)),
+    detail: line.kind === 'overdue' && line.overdueOn ? overdueSinceText(locale, line.overdueOn) : sinceDetail(locale, line.who, dayAndTime(locale, line.day, line.at)),
   };
 }
 

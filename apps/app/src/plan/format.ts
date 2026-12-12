@@ -95,6 +95,16 @@ export function dateTime(locale: Locale, at: Date | string): string {
   return shortMonths(locale, new Intl.DateTimeFormat(intlTag(locale), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(at)));
 }
 
+/**
+ * "10 Mar, 14:05": a change dated on the project's own day, with its time on the person's own clock,
+ * so a project whose day is set apart from the calendar dates its changes as its other days.
+ */
+export function dayAndTime(locale: Locale, on: string, at: Date | string): string {
+  const day = shortMonths(locale, new Intl.DateTimeFormat(intlTag(locale), { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${on}T00:00:00Z`)));
+  const time = new Intl.DateTimeFormat(intlTag(locale), { hour: '2-digit', minute: '2-digit' }).format(new Date(at));
+  return `${day}${locale === 'ar' ? '، ' : ', '}${time}`;
+}
+
 /** The weekday's name; 0 is Sunday. */
 export function weekdayName(locale: Locale, weekday: number): string {
   // 2023-01-01 was a Sunday.
