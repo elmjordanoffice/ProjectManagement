@@ -365,7 +365,9 @@ async function find(page: Page, words: string): Promise<string> {
   // The shortcut works once the app's shell is up.
   await expect(page.getByRole('button', { name: 'Search' })).toBeVisible();
   await page.keyboard.press('Control+k');
-  const answered = page.waitForResponse((r) => r.url().includes('/trpc/search.find') && decodeURIComponent(r.url()).includes(`"query":"${words}"`));
+  // The app batches the queries it asks at once into one request, "/trpc/a,b,…", so search may come anywhere in the list.
+  const asks = (url: string) => new URL(url).pathname.replace(/^\/trpc\//, '').split(',').includes('search.find');
+  const answered = page.waitForResponse((r) => r.url().includes('/trpc/') && asks(r.url()) && decodeURIComponent(r.url()).includes(`"query":"${words}"`));
   await page.getByRole('combobox', { name: 'Command palette' }).fill(words);
   const response = await answered;
   expect(response.ok()).toBe(true);
