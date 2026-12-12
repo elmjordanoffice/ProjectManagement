@@ -117,12 +117,12 @@ describe('the money sentences', () => {
 
   it('keeps each part of an Arabic line of details whole and in its place when one part is English', () => {
     const date = formatDate('ar', '2027-02-28');
-    const line = detailLine('ar', ['Design', date, 'أدخله Hana Aziz']);
+    const line = detailLine('ar', ['Design', date, 'من إدخال Hana Aziz']);
     // Every part is isolated, so the 28 of the date never joins "Design" and the date is read in one piece.
-    expect(line).toBe(`\u2068Design\u2069 · \u2068${date}\u2069 · \u2068أدخله Hana Aziz\u2069`);
+    expect(line).toBe(`\u2068Design\u2069 · \u2068${date}\u2069 · \u2068من إدخال Hana Aziz\u2069`);
     // The line itself runs in the interface's direction, whatever its first word.
     expect(textDirection(line, 'rtl')).toBe('rtl');
-    expect(textDirection(['Design', date, 'أدخله Hana Aziz'].join(' · '), 'rtl')).toBe('ltr');
+    expect(textDirection(['Design', date, 'من إدخال Hana Aziz'].join(' · '), 'rtl')).toBe('ltr');
     // A part already isolated is not marked twice, and empty parts are left out.
     expect(detailLine('ar', [isolate('Bayan Hosting'), null, 'Account manager', ''])).toBe('\u2068Bayan Hosting\u2069 · \u2068Account manager\u2069');
     // A line in one direction only is joined as it is.

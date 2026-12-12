@@ -112,7 +112,7 @@ It replaces step 3b's Report sentence (`docs/spaces-and-registers.md` section 3.
 
 | Reader | English | Arabic |
 |---|---|---|
-| Managers, the project has a sponsor | {sponsor} sees {status}, since {date}. | يرى {sponsor} حالة المشروع «{status}» منذ {date}. |
+| Managers, the project has a sponsor | {sponsor} sees {status}, since {date}. | حالة المشروع كما تظهر لـ{sponsor}: «{status}»، منذ {date}. |
 | Managers, no sponsor on the project | The project is {status}, since {date}. | حالة المشروع «{status}» منذ {date}. |
 | Managers, second sentence: drafts waiting | {n} reports wait for your approval. | بانتظار اعتمادك: {n تقرير}. |
 | Managers, second sentence: nothing waiting | The next report is due on {date}. | موعد استحقاق التقرير التالي {date}. |
@@ -723,7 +723,7 @@ Each row shows the project's colour dot and name, its status word and stone with
 
 ### 11.6 The managers' preview
 
-Report → What the sponsor sees shows the project manager and co-manager the sponsor's home exactly as the sponsor sees it, from the same functions, with the buttons inert and labelled "This is Omar Saleh's view." «هذا ما يراه عمر صالح.» It also holds the note box (project manager only) and "How this status is set". Like the sponsor's home, it draws no health rings (E30).
+Report → What the sponsor sees shows the project manager and co-manager the sponsor's home exactly as the sponsor sees it, from the same functions, with the buttons inert and labelled "This is Omar Saleh's view." «هذا ما يظهر لعمر صالح.» It also holds the note box (project manager only) and "How this status is set". Like the sponsor's home, it draws no health rings (E30).
 
 Its sixth block uses the manager's own `last_seen`, never the sponsor's, and says so: "Since you last looked, by your own visits. {name}'s list is not shown here." «منذ آخر زيارة لك، بحسب زياراتك أنت. لا تظهر هنا قائمة {name}.»
 

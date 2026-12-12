@@ -44,7 +44,7 @@ const DEMO_MILESTONES = [
 describe('the sponsor’s home and Report’s words', () => {
   it('Report’s sentence names what the sponsor sees, or the project’s status, with the observer’s forecast', () => {
     expect(reportStatusSentence('en', { status: 'at_risk', since: '2027-03-08', sponsor: 'Omar Saleh' })).toBe('Omar Saleh sees At risk, since 8 March 2027.');
-    expect(plain(reportStatusSentence('ar', { status: 'at_risk', since: '2027-03-08', sponsor: 'عمر صالح' }))).toBe('يرى عمر صالح حالة المشروع «معرّض للخطر» منذ 8 مارس 2027.');
+    expect(plain(reportStatusSentence('ar', { status: 'at_risk', since: '2027-03-08', sponsor: 'عمر صالح' }))).toBe('حالة المشروع كما تظهر لـعمر صالح: «معرّض للخطر»، منذ 8 مارس 2027.');
     expect(reportStatusSentence('en', { status: 'at_risk', since: '2027-03-08', sponsor: null, forecast: DEMO_FORECAST })).toBe(
       'The project is At risk, since 8 March 2027. Likely to finish on 8 December 2027, after the contract date.',
     );

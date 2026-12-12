@@ -515,7 +515,7 @@ test('On an Arabic page a row of details keeps an English name and an Arabic dat
   await setLanguage(page.request, 'ar');
   await page.goto('/plan/budget?view=costs');
   // Each part is isolated, so the 28 of «28 فبراير 2027» never joins the English line name before it.
-  const line = [isolate('Design'), isolate(formatDate('ar', '2027-02-28')), isolate('أدخله Hana Aziz')].join(' · ');
+  const line = [isolate('Design'), isolate(formatDate('ar', '2027-02-28')), isolate('من إدخال Hana Aziz')].join(' · ');
   await expect(page.getByText(line, { exact: true })).toBeVisible();
   await setLanguage(page.request, 'en');
 });

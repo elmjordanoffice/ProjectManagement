@@ -90,7 +90,7 @@ export const sponsorAr: typeof sponsorEn = {
       sheetTitle: { decide: 'قرار', approve: 'موافقة', escalate: 'مُصعَّد إليك' },
     },
     preview: {
-      banner: 'هذا ما يراه {name}.',
+      banner: 'هذا ما يظهر لـ{name}.',
       bannerNoName: 'هذا ما يراه الراعي.',
       inert: 'الأزرار هنا للراعي، ولا تعمل في هذه المعاينة.',
       noSponsor: 'لا راعي للمشروع بعد. ادعُ راعيًا من صفحة «الفريق والأدوار» في «الخطة» لترى ما سيراه.',
@@ -147,7 +147,7 @@ export const sponsorAr: typeof sponsorEn = {
   },
   report: {
     eyebrow: 'التقارير · المرحلة {k} من 4 · {stage}',
-    sponsorSees: 'يرى {sponsor} حالة المشروع «{status}» منذ {date}.',
+    sponsorSees: 'حالة المشروع كما تظهر لـ{sponsor}: «{status}»، منذ {date}.',
     projectIs: 'حالة المشروع «{status}» منذ {date}.',
     waiting: plural({
       one: 'بانتظار اعتمادك: تقرير واحد.',
