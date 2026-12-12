@@ -55,6 +55,8 @@ export type SinceLine = SinceLineForWords & {
   id: string;
   /** When it changed, as an ISO timestamp. */
   at: string;
+  /** The project's day it is dated on, where the record keeps one, as a status snapshot does. */
+  day?: string;
   /** Who changed it, where the record names its author and the reader may read the name. */
   who: string | null;
   opens: SinceTarget;
@@ -317,8 +319,8 @@ async function baselines(r: Reading): Promise<SinceLine[]> {
  */
 async function statusLines(r: Reading): Promise<SinceLine[]> {
   const rows = (
-    await r.tx.execute<{ snapshot_id: string | null; status: ProjectStatusWord; since_on: string; updated_at: Date; likely_on: string | null }>(
-      sql`select snapshot_id, status::text as status, since_on::text, updated_at, likely_on::text from app.status_changes(${r.projectId}, null)`,
+    await r.tx.execute<{ snapshot_id: string | null; status: ProjectStatusWord; since_on: string; updated_at: Date; likely_on: string | null; computed_on: string }>(
+      sql`select snapshot_id, status::text as status, since_on::text, updated_at, likely_on::text, computed_on::text from app.status_changes(${r.projectId}, null)`,
     )
   ).rows;
   return rows.flatMap((s, i): SinceLine[] => {
@@ -335,6 +337,8 @@ async function statusLines(r: Reading): Promise<SinceLine[]> {
         before,
         id: lineId(`status:${s.snapshot_id ?? `${iso(s.updated_at)}:${s.status}`}`),
         at: iso(s.updated_at),
+        // Dated on the day the rule ran for, as the status block dates its "Updated" line.
+        day: s.computed_on,
         who: null,
         opens: { status: true },
       },
@@ -525,6 +529,6 @@ export async function composeSince(
     input.upTo,
   );
   // Each line is dated on the project's calendar, as its other days are, so a pinned day dates the list too.
-  const dated = list.lines.map((l): SinceViewLine => Object.assign({}, l, { day: projectDayOf(clock, new Date(l.at)) }));
+  const dated = list.lines.map((l): SinceViewLine => Object.assign({}, l, { day: l.day ?? projectDayOf(clock, new Date(l.at)) }));
   return { firstVisit: false, lastLookDay, ...list, lines: dated, earlier: list.earlier + r.unreturned };
 }

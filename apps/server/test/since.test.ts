@@ -320,6 +320,8 @@ describe('each kind of line, for each role who gets it and for those who must no
     for (const who of ['omar', 'faris'] as const) {
       const newest = lists[who].find((l) => l.kind === 'status')!;
       expect(newest.kind === 'status' && [newest.status, newest.before?.status], who).toEqual(['at_risk', 'off_track']);
+      // Dated on the day the rule ran for, as the status block's "Updated" line is.
+      expect(newest.day, who).toBe(TODAY);
     }
   });
 
