@@ -103,4 +103,5 @@ In Arabic every screen reads right to left: rings, tracks, bars and timelines ar
 - The forecast's two dates rest on stated assumptions, not on chances; things can go worse than the pace so far.
 - A PDF uses Almodeer's layout with the organisation's branding, never the organisation's own Word layout.
 - The template field `{{forecast.method}}` is left out of prepared reports: a report stores no working calendar to word the method from.
+- Plan → Budget's Word and PDF files draw budget against work done from the same layout as the page, but without the forecast to completion the page adds, because the register export does not carry it.
 - Comment threads show the real clock's time, so on the demo a comment can carry a December date beside the March figures; in real use both are today.
