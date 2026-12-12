@@ -13,6 +13,7 @@ import { MEASURE_INFO, NO_VALUE, REPORT_KINDS, type Dimension, type Measure } fr
 import {
   audienceName,
   budgetWords,
+  contractSource,
   forecastSentence,
   forecastTitle,
   formatDate,
@@ -234,8 +235,8 @@ function labelOf(locale: Locale, role: string, name: string | null): string {
   return name ? interpolate(roles.named!, { name: own(locale, name.replace(/[.。؟?]$/, '')), role: word }) : word;
 }
 
-/** Joins a row's sentences, each with its record's source, as "{text} ({source})". */
-const withSource = (locale: Locale, text: string, source: string | null | undefined) => (source ? interpolate(words(locale).lines.source, { text, source: own(locale, source) }) : text);
+/** Joins a row's sentences, each with its record's source, as "{text} ({source})": a clause named in the report's own language, «البند 4.4». */
+const withSource = (locale: Locale, text: string, source: string | null | undefined) => (source ? interpolate(words(locale).lines.source, { text, source: contractSource(locale, source) }) : text);
 const sentences = (...parts: (string | null | false | undefined)[]) => parts.filter((p): p is string => !!p).join(' ');
 
 function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: ReportContent, today: string): LaidLine[] {
@@ -518,7 +519,7 @@ function statusLines(
           contract: forecast.contract?.date ?? null,
           words: {
             today: messages(locale).visuals.today,
-            contract: forecast.contract ? (forecast.contract.source ? interpolate(c.contract, { date: day(locale, forecast.contract.date), source: own(locale, forecast.contract.source) }) : day(locale, forecast.contract.date)) : null,
+            contract: forecast.contract ? (forecast.contract.source ? interpolate(c.contract, { date: day(locale, forecast.contract.date), source: contractSource(locale, forecast.contract.source) }) : day(locale, forecast.contract.date)) : null,
             likely: forecast.likely ? interpolate(c.likely, { date: day(locale, forecast.likely) }) : null,
             earliest: interpolate(c.earliest, { date: day(locale, forecast.earliest) }),
             miss: likelyToMissLabel(locale),

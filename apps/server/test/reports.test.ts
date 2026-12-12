@@ -90,6 +90,16 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
     expect(page.party).toBe('Qamar Health Cluster');
   });
 
+  it('names a date’s clause in the report’s own language, and any other source as the contract has it', async () => {
+    const { id } = await create({ kind: 'monthly', language: 'both' });
+    const [en, ar] = (await get(id)).laid;
+    const text = (laid: typeof en) => laid!.blocks.flatMap((b) => b.lines.map((x) => x.text)).join('\n');
+    expect(text(en)).toContain('(Clause 4.4)');
+    expect(text(ar)).toContain('(البند 4.4)');
+    expect(text(ar)).not.toContain('Clause');
+    expect(text(ar)).toContain('Annex B, M2');
+  });
+
   it('opens each figure’s source: a milestone its task, the status its reasons, the budget the budget summary', async () => {
     const { id } = await create({ kind: 'monthly' });
     const figures = (await get(id)).laid[0]!.blocks.flatMap((b) => b.figures);
