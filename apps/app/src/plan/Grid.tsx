@@ -13,7 +13,7 @@
  */
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { TextInput, View, type GestureResponderEvent } from 'react-native';
-import { formatPercent, interpolate, pluralise } from '@almodeer/i18n';
+import { doneOfText, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import type { Calendar } from '@almodeer/schedule';
 import { radius, space } from '@almodeer/tokens';
 import { familyFor, useTheme } from '../theme/ThemeProvider';
@@ -27,6 +27,7 @@ import { columnsFor, type ColumnKey } from './columns';
 import { usePlan, type PlanSnapshot, type PlanTask } from './data';
 import { day, dayCompact, durationToFinish, parseDay, parseDuration, parsePercent } from './format';
 import { HEADER_HEIGHT, ROW_HEIGHT } from './scale';
+import { releaseLabel, sprintLabel } from '../sprints/words';
 import { alpha } from './Timeline';
 
 interface GridProps {
@@ -120,6 +121,8 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, picked, 
   const canEditCell = (task: PlanTask, column: ColumnKey) => {
     if (column === 'done') return !task.summary && (snapshot.canEdit || task.assignees.some((a) => a.personId === snapshot.myPersonId));
     if (!snapshot.canEdit) return false;
+    // A row in a sprint takes its sprint's dates, and a phase that runs in sprints its planned sprints' (section 17.1).
+    if ((task.sprintDated || task.inSprints) && (column === 'duration' || column === 'start' || column === 'finish')) return false;
     if (task.summary) return column === 'name';
     if (task.milestone && column === 'finish') return false;
     return EDITABLE.includes(column);
@@ -234,7 +237,8 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, picked, 
           const chosen = picked.size > 1 && picked.has(task.id);
           const accent = task.progress === 'late' ? t.c.red : behindOwnWork(task) ? t.c.amber : null;
           const diamond = { done: t.c.ink, late: t.c.redInk, critical: t.c.ink, plain: t.c.ink }[milestoneTone(task, showCritical)];
-          const rowLabel = interpolate(t.m.plan.rowLabel, { row: task.row, name: task.name });
+          const detail = sprintDetail(t, snapshot, task);
+          const rowLabel = detail ? interpolate(t.m.agilePlan.schedule.row, { label: interpolate(t.m.plan.rowLabel, { row: task.row, name: task.name }), detail }) : interpolate(t.m.plan.rowLabel, { row: task.row, name: task.name });
           // A list item cannot carry aria-selected, so a chosen row says so in its name.
           const named = chosen ? interpolate(t.m.plan.bulk.chosenRow, { label: rowLabel }) : rowLabel;
           // What the row is doing today is said in its name as well as washed across it.
@@ -293,6 +297,7 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, picked, 
                               selected={selected}
                               today={snapshot.today}
                               hint={hovered || focusVisible}
+                              detail={detail}
                             />
                           </>
                         )}
@@ -308,6 +313,27 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, picked, 
       {snapshot.canEdit ? <QuickAdd width={width} afterTaskId={null} /> : null}
     </View>
   );
+}
+
+/**
+ * A row's place in work in sprints, in words (docs/delivery-and-agile.md section 17.1): an item's kind,
+ * its sprint and the team's estimate; a phase that runs in sprints, the block of its planned sprints.
+ * Null on every other row, and on every row of a project that runs no sprint.
+ */
+export function sprintDetail(t: ReturnType<typeof useTheme>, snapshot: PlanSnapshot, task: PlanTask): string | null {
+  if (!snapshot.agile) return null;
+  // A release shows as a mark on the milestone it delivers (section 17.1).
+  const release = task.milestone ? snapshot.agile.releases.find((r) => r.milestoneId === task.id) : undefined;
+  if (release) return `${releaseLabel(t.locale, release)} · ${doneOfText(t.locale, release.unit, release.done, release.scope)}`;
+  if (task.inSprints) return pluralise(t.locale, t.m.agilePlan.schedule.block, task.plannedSprints ?? 0);
+  if (!task.sprintDated && task.kind === 'task') return null;
+  const sprint = snapshot.agile.sprints.find((x) => x.id === task.sprintId);
+  const parts = [
+    t.m.agile.kinds[task.kind],
+    sprint ? sprintLabel(t.locale, sprint) : null,
+    task.estimate !== null && task.kind !== 'epic' ? pluralise(t.locale, t.m.agile.phrases.points, task.estimate) : null,
+  ].filter((x): x is string => !!x);
+  return parts.join(' · ');
 }
 
 /** Rows someone has just changed, here or elsewhere, light up for a moment so the change is seen. */
@@ -348,6 +374,7 @@ function Cell({
   selected,
   today,
   hint,
+  detail,
 }: {
   column: ColumnKey;
   task: PlanTask;
@@ -360,6 +387,8 @@ function Cell({
   onOpen: () => void;
   selected: boolean;
   today: string;
+  /** On a project with sprints, the row's kind, sprint and estimate in words ("Story · Sprint 4 · 5 points"). */
+  detail: string | null;
   /** The pointer rests on the cell or the keyboard is on it. */
   hint: boolean;
 }) {
@@ -399,6 +428,11 @@ function Cell({
           )}
           {task.milestone ? <Icon icon={DiamondIcon} size={12} weight="fill" color={diamond} /> : null}
           <TaskName name={task.name} summary={task.summary} hint={hint} />
+          {detail ? (
+            <Text variant="caption" tone="muted" numberOfLines={1} style={{ flexShrink: 0, maxWidth: '45%' }}>
+              {detail}
+            </Text>
+          ) : null}
           {task.commentCount > 0 ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
               <Icon icon={ChatCircleIcon} size={12} color={t.c.inkMuted} />

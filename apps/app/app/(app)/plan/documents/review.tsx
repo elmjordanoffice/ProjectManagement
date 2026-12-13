@@ -81,7 +81,7 @@ function AllFacts({ facts, onOpen, currentId }: { facts: Fact[]; onOpen: (id: st
                       })}
                     >
                       <Text variant="body" autoDirection numberOfLines={2} style={{ flex: 1 }}>
-                        {itemTitle(asItem(f))}
+                        {itemTitle(asItem(f)) || t.m.itemKinds[f.kind]}
                       </Text>
                       <FactStatus fact={f} />
                     </Press>

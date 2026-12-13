@@ -55,7 +55,7 @@ export function fieldScore(expected: Record<string, unknown>, got: Record<string
       if (have !== want) return 0;
     } else if (typeof want === 'string') {
       if (typeof have !== 'string') return 0;
-      if (/^\d{4}-\d{2}-\d{2}$/.test(want) || key === 'currency' || ['owedBy', 'kind', 'boundary', 'ratePer'].includes(key)) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(want) || key === 'currency' || ['owedBy', 'kind', 'boundary', 'ratePer', 'side'].includes(key)) {
         if (have.trim().toUpperCase() !== want.toUpperCase()) return 0;
       } else {
         const s = textScore(want, have);

@@ -8,6 +8,7 @@ import { reportDeliveryEn } from './reportDelivery';
 import { sponsorEn } from './sponsorEn';
 import { reportsEn } from './reportsEn';
 import { agileEn } from './agileEn';
+import { agilePlanEn } from './agilePlanEn';
 import { ritualsEn } from './ritualsEn';
 import { projectsEn } from './projectsEn';
 import { sprintsEn } from './sprintsEn';
@@ -942,6 +943,8 @@ export const en = {
     payment_term: 'Payment',
     penalty: 'Penalty',
     obligation: 'Obligation',
+    party: 'Party',
+    agreement: 'The agreement',
   },
   itemFields: {
     scope: { statement: 'What it covers', boundary: 'Included or excluded' },
@@ -960,6 +963,8 @@ export const en = {
       currency: 'Currency',
     },
     obligation: { owedBy: 'Owed by', kind: 'Kind', description: 'What must be done', dueRule: 'When', recurrence: 'How often', noticeDays: 'Notice or response period (days)' },
+    party: { name: 'Name', side: 'Side' },
+    agreement: { subject: 'What it is for', startDate: 'Starts on', startRule: 'Starts when', finishDate: 'Work complete by', finishRule: 'Work complete when' },
   },
   itemValues: {
     boundary: { included: 'Included', excluded: 'Excluded' },
@@ -967,6 +972,7 @@ export const en = {
     obligationKind: { report: 'Report', notice: 'Notice', approval: 'Approval', provide: 'Provide something', confidentiality: 'Confidentiality', other: 'Other' },
     penaltyKind: { delay: 'Delay', performance: 'Performance', other: 'Other' },
     ratePer: { day: 'Per day', week: 'Per week', month: 'Per month', occurrence: 'Per occurrence' },
+    side: { client: 'The client', supplier: 'The supplier', other: 'Another party' },
     days: plural({ one: '1 day', other: '{count} days' }),
   },
   findings: {
@@ -1682,6 +1688,11 @@ export const en = {
         why: 'Each milestone’s planned date against the date in the contract.',
         columns: { milestone: 'Milestone', contract: 'Contract date', planned: 'Planned' },
       },
+      releases: {
+        title: 'Releases and sprints',
+        why: 'Each release, the contract milestone it delivers, and the sprints it is planned across.',
+        columns: { release: 'Release', milestone: 'Milestone', due: 'Due', planned: 'Planned', sprints: 'Sprints', scope: 'Scope' },
+      },
       buffer: { title: 'Time held back', why: 'Time kept before acceptance dates, so one late task does not cost a deadline.' },
       dependencies: { title: 'What the schedule waits on', why: 'Inputs from the client or others that the dates depend on.' },
     },
@@ -1718,6 +1729,7 @@ export const en = {
     risk_without_owner: 'No owner.',
     risk_without_response: 'No response planned.',
     milestone_late: 'Planned after the contract’s date.',
+    release_late: 'A release is planned after its milestone’s due date.',
     stakeholder_without_engagement: 'No way set out to engage them.',
     communication_without_owner: 'No one prepares it.',
     number_not_in_sources: 'A number or date here isn’t in the sources it cites.',
@@ -1730,6 +1742,7 @@ export const en = {
     risk_without_owner: 'Give the risk to the person best placed to see it coming.',
     risk_without_response: 'Say what will be done to make it less likely or less serious.',
     milestone_late: 'Bring the plan forward, or agree a new date with the client before it is missed.',
+    release_late: 'Plan fewer items for the release, or agree a later date with the client before the milestone is missed.',
     stakeholder_without_engagement: 'Say how and how often to keep them informed or involved.',
     communication_without_owner: 'Name who prepares and sends it.',
     number_not_in_sources: 'Check it against the contract and correct it if needed.',
@@ -2091,6 +2104,7 @@ export const en = {
       risk_without_owner: plural({ one: '1 risk has no owner', other: '{count} risks have no owner' }),
       risk_without_response: plural({ one: '1 risk has no response planned', other: '{count} risks have no response planned' }),
       milestone_late: plural({ one: '1 milestone is planned after the contract’s date', other: '{count} milestones are planned after the contract’s date' }),
+      release_late: plural({ one: '1 release is planned after its milestone’s due date', other: '{count} releases are planned after their milestones’ due dates' }),
       stakeholder_without_engagement: plural({ one: '1 person has no way set out to engage them', other: '{count} people have no way set out to engage them' }),
       communication_without_owner: plural({ one: '1 message has no one preparing it', other: '{count} messages have no one preparing them' }),
       number_not_in_sources: plural({ one: '1 entry has a number or date not in its sources', other: '{count} entries have a number or date not in their sources' }),
@@ -3715,6 +3729,7 @@ export const en = {
   sponsor: sponsorEn,
   reports: reportsEn,
   agile: agileEn,
+  agilePlan: agilePlanEn,
   rituals: ritualsEn,
   projects: projectsEn,
   sprints: sprintsEn,

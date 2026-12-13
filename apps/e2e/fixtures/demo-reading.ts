@@ -102,6 +102,10 @@ export const DEMO_READING: Record<'extract_contract' | 'find_issues' | 'ask_ques
       { fields: obligation('supplier', 'notice', 'Notify the Client of any personal data breach', { dueRule: 'Within 24 hours of becoming aware of it' }), citations: [cite(d, 'notify the Client of any personal data breach within twenty-four (24) hours')] },
       { fields: obligation('both', 'confidentiality', "Keep the other party's confidential information secret", { dueRule: 'During the agreement and for five years after' }), citations: [cite(d, "keep the other's confidential information secret")] },
     ],
+    // Written before the reading held the parties and the agreement's dates: the Qamar patient portal's
+    // journeys of steps 3a to 3c count its facts as they were, so these answers give none.
+    parties: [],
+    agreement: [],
   }),
 
   find_issues: (d) => ({

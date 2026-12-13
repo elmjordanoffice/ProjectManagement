@@ -124,7 +124,7 @@ export function FactCard({ fact, actions }: { fact: Fact; actions: FactActions }
             <Origin fact={fact} />
           </View>
           <Text variant="title2" level={2} autoDirection>
-            {itemTitle(item)}
+            {itemTitle(item) || t.m.itemKinds[item.kind]}
           </Text>
           {rows.length > 0 ? (
             <View style={{ gap: space[3] }}>
@@ -217,7 +217,7 @@ export function RejectSheet({
     >
       {fact ? (
         <Text variant="headline" autoDirection>
-          {itemTitle(asItem(fact))}
+          {itemTitle(asItem(fact)) || t.m.itemKinds[fact.kind]}
         </Text>
       ) : null}
       <RadioGroup

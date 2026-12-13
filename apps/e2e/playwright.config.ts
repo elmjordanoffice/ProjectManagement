@@ -34,7 +34,8 @@ export default defineConfig({
     env: SERVER_ENV,
   },
   projects: [
-    { name: 'journeys', testMatch: /(journeys|reading|plan|startup|commitments|session)\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    // The plan's journeys of work in sprints run in the third `sprints` project (below), on a database of their own.
+    { name: 'journeys', testMatch: /(journeys|reading|plan|startup|commitments|session)\.spec\.ts/, testIgnore: /agile-plan\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     // The contract's journeys build on the reading and the approved plans that the journeys above walk
     // through from the demo as seeded. Files in a project run in name order, which would put living
     // before plan, reading and startup, so it is a second project of the same name: projects run in
@@ -68,9 +69,14 @@ export default defineConfig({
     // before it starts, and its journeys run in order, each building on what the one before leaves. The status, the charts and the
     // ceremonies (rituals.spec.ts: F12, F10 and the review and retrospective of F11) read the fixture as played; the backlog, the
     // board and the close of Sprint 4 (sprints.spec.ts: F7 to F9 and F11's close) come second, since closing Sprint 4 changes done
-    // per sprint. Projects run in the order listed, so they are two projects of the same name; --project=sprints runs both.
+    // per sprint. Projects run in the order listed, so they are three projects of the same name; --project=sprints runs all three.
     { name: 'sprints', testMatch: /\/rituals\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'sprints', testMatch: /\/sprints\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    // Step 3f-a's work in sprints in the plan (docs/delivery-and-agile.md sections 4.2, 5.3, 6.2, 7.1, 17.1, 17.5 and 17.8): the New
+    // project sheet's details from the contract, the Schedule's lane of sprints, a phase that runs in sprints, laying out sprints,
+    // the backlog's export, a client report's flagged parts and the plan set's releases. The file makes the database afresh and
+    // plays the fixture before it starts, so it runs third under the same name, after the close of Sprint 4.
+    { name: 'sprints', testMatch: /\/agile-plan\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
     // Visual regression (`pnpm --filter @almodeer/e2e visual`). It seeds the database afresh before its first picture.
     // Chromium sees only the fonts the app bundles (fonts/fonts.conf) and smooths text without hinting

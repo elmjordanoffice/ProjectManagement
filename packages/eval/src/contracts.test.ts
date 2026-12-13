@@ -73,4 +73,4 @@ describe.each(await loadContracts())('$id', (contract) => {
 });
 
 /** Fields an expectation leaves out are not checked; valuesToCheck reads them as absent. */
-const emptyFields = { dueDate: null, date: null, amount: null, percentage: null, daysToPay: null, ratePercent: null, capPercent: null, capAmount: null, noticeDays: null };
+const emptyFields = { dueDate: null, date: null, amount: null, percentage: null, daysToPay: null, ratePercent: null, capPercent: null, capAmount: null, noticeDays: null, startDate: null, finishDate: null };

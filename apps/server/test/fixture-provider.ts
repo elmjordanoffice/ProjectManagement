@@ -68,6 +68,9 @@ export const DEMO_ANSWERS: FixtureAnswers = {
         citations: [{ passage: passageWith(d, 'every two weeks'), quote: 'send the Client a written progress report every two weeks' }],
       },
     ],
+    // These answers were written before the reading held the parties and the agreement's dates; the tests count the facts above.
+    parties: [],
+    agreement: [],
   }),
   find_issues: (d) => ({
     findings: [

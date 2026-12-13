@@ -30,6 +30,7 @@ import { customReportShots } from './customReportShots';
 import { onProject } from './new-projects';
 import { projectShots } from './projectShots';
 import { ritualShots } from './ritualShots';
+import { agilePlanShots } from './agilePlanShots';
 import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
 import { TEMPLATE, createReport, organisationUploads, worded } from './report-delivery';
 import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
@@ -1152,6 +1153,7 @@ const SHOTS: Shot[] = [
   // Work in sprints comes last: its fixture adds Wadi Ghaim refill app to the demo, which the shots before it do not show.
   ...sprintShots(),
   ...ritualShots(),
+  ...agilePlanShots(),
 ];
 
 // Deputy's reading has to exist before the review screens can be shot.

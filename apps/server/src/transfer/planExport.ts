@@ -8,7 +8,7 @@
  */
 import { writeXlsx, type WriteCell } from '@almodeer/documents';
 import { createCalendar } from '@almodeer/schedule';
-import { formatDate, interpolate, messages, pluralise, shortMonths, textDirection, type Locale } from '@almodeer/i18n';
+import { formatDate, formatNumber, interpolate, messages, pluralise, shortMonths, textDirection, type Locale } from '@almodeer/i18n';
 import type { PlanSnapshot, PlanTaskView } from '../plan/snapshot';
 import { fonts } from '../exports/render';
 
@@ -132,8 +132,14 @@ function ticks(zoom: Zoom, first: number, days: number, mmPerDay: number, langua
 /** Millimetres. The page's printable area is 263 by 172 (A4 across, less the margins the printer leaves). */
 const PAGE = { height: 171, rowHeight: 5.5, headerHeight: 9, firstRows: 22, laterRows: 26 } as const;
 const GRID = { row: 8, name: 60, duration: 15, start: 19, finish: 19 } as const;
-const GRID_WIDTH = GRID.row + GRID.name + GRID.duration + GRID.start + GRID.finish;
-const CHART_WIDTH = 263 - GRID_WIDTH;
+/**
+ * On a plan with sprints the task list also gives each row's kind, sprint and the team's estimate, in
+ * columns of their own, and the name gives up the room (docs/delivery-and-agile.md section 17.1).
+ */
+const SPRINT_GRID = { row: 8, name: 40, kind: 13, sprint: 14, estimate: 14, duration: 15, start: 19, finish: 19 } as const;
+const gridWidthOf = (sprints: boolean) => (sprints ? Object.values(SPRINT_GRID) : Object.values(GRID)).reduce((n, w) => n + w, 0);
+/** The height of the lane of sprints under the timeline's labels. */
+const LANE_HEIGHT = 6;
 /** The width of a character of the small labels, for deciding which label fits. */
 const CHAR_MM = 1.35;
 /** A little more than the average width of a character of a task's name, so a name that might not fit on one line is set on two. */
@@ -172,24 +178,27 @@ interface Geometry {
   days: number;
   mmPerDay: number;
   rtl: boolean;
+  /** The timeline's width in millimetres. */
+  width: number;
   /** Screen x of a logical (time-ordered) position. */
   x: (logical: number) => number;
   /** Logical span of the days from start to finish, both included, clipped to the timeline. */
   span: (start: string, finish: string) => { a: number; b: number } | null;
 }
 
-function geometry(first: number, days: number, rtl: boolean): Geometry {
-  const mmPerDay = CHART_WIDTH / days;
+function geometry(first: number, days: number, rtl: boolean, width: number): Geometry {
+  const mmPerDay = width / days;
   return {
     first,
     days,
     mmPerDay,
     rtl,
-    x: (l) => (rtl ? CHART_WIDTH - l : l),
+    width,
+    x: (l) => (rtl ? width - l : l),
     span: (start, finish) => {
       const a = Math.max(0, (dayNumber(start) - first) * mmPerDay);
-      const b = Math.min(CHART_WIDTH, (dayNumber(finish) + 1 - first) * mmPerDay);
-      return b < a || b <= 0 || a >= CHART_WIDTH ? null : { a, b };
+      const b = Math.min(width, (dayNumber(finish) + 1 - first) * mmPerDay);
+      return b < a || b <= 0 || a >= width ? null : { a, b };
     },
   };
 }
@@ -231,8 +240,8 @@ function scaleSvg(g: Geometry, zoom: Zoom, language: Locale, weekStart: number):
   };
   draw(top, 0, rowY, 2.4, 600);
   draw(bottom, rowY, rowY, 2.1, 400);
-  parts.push(`<line x1="0" x2="${CHART_WIDTH}" y1="${num(rowY)}" y2="${num(rowY)}" stroke="${COLOUR.line}" stroke-width="0.2"/>`);
-  return `<svg class="scale" width="${CHART_WIDTH}mm" height="${PAGE.headerHeight}mm" viewBox="0 0 ${CHART_WIDTH} ${PAGE.headerHeight}">${parts.join('')}</svg>`;
+  parts.push(`<line x1="0" x2="${g.width}" y1="${num(rowY)}" y2="${num(rowY)}" stroke="${COLOUR.line}" stroke-width="0.2"/>`);
+  return `<svg class="scale" width="${g.width}mm" height="${PAGE.headerHeight}mm" viewBox="0 0 ${g.width} ${PAGE.headerHeight}">${parts.join('')}</svg>`;
 }
 
 /** One page of the timeline: the rows given, with their bars, baseline, links between them and today. */
@@ -250,7 +259,7 @@ function chartSvg(g: Geometry, rows: PlanTaskView[], source: PlanExportSource, o
   // A label after its bar in time, or before it when the timeline's edge is too close; left out when neither fits.
   const beside = (text: string, before: number, after: number, y: number): string => {
     const w = labelWidth(text);
-    const fitsRight = after + w <= CHART_WIDTH;
+    const fitsRight = after + w <= g.width;
     const fitsLeft = before - w >= 0;
     const right = g.rtl ? !fitsLeft && fitsRight : fitsRight;
     if (!right && !fitsLeft) return '';
@@ -263,10 +272,10 @@ function chartSvg(g: Geometry, rows: PlanTaskView[], source: PlanExportSource, o
     for (let d = g.first; d < g.first + g.days; d++) {
       if (calendar.isWorkday(isoOf(d))) continue;
       const a = (d - g.first) * g.mmPerDay;
-      parts.push(`<rect x="${num(g.rtl ? CHART_WIDTH - a - g.mmPerDay : a)}" y="0" width="${num(g.mmPerDay)}" height="${num(h)}" fill="${COLOUR.faint}"/>`);
+      parts.push(`<rect x="${num(g.rtl ? g.width - a - g.mmPerDay : a)}" y="0" width="${num(g.mmPerDay)}" height="${num(h)}" fill="${COLOUR.faint}"/>`);
     }
   }
-  rows.forEach((_, i) => parts.push(`<line x1="0" x2="${CHART_WIDTH}" y1="${num((i + 1) * PAGE.rowHeight)}" y2="${num((i + 1) * PAGE.rowHeight)}" stroke="${COLOUR.line}" stroke-width="0.15"/>`));
+  rows.forEach((_, i) => parts.push(`<line x1="0" x2="${g.width}" y1="${num((i + 1) * PAGE.rowHeight)}" y2="${num((i + 1) * PAGE.rowHeight)}" stroke="${COLOUR.line}" stroke-width="0.15"/>`));
 
   if (options.baseline) {
     rows.forEach((r, i) => {
@@ -334,6 +343,19 @@ function chartSvg(g: Geometry, rows: PlanTaskView[], source: PlanExportSource, o
     if (!s) return;
     const left = Math.min(g.x(s.a), g.x(s.b));
     const width = Math.max(Math.abs(g.x(s.b) - g.x(s.a)), 0.6);
+    if (t.inSprints) {
+      // A phase that runs in sprints is the block of its planned sprints, each drawn in its place, as the screen draws it.
+      parts.push(`<rect x="${num(left)}" y="${num(mid - 1.6)}" width="${num(width)}" height="3.2" rx="0.6" fill="none" stroke="${COLOUR.muted}" stroke-width="0.2" stroke-dasharray="0.8 0.5"/>`);
+      for (const sp of (snapshot.agile?.sprints ?? []).filter((x) => x.phaseId === t.id && x.state !== 'cancelled')) {
+        const at = g.span(sp.startsOn, sp.endsOn);
+        if (!at) continue;
+        const a = Math.min(g.x(at.a), g.x(at.b)) + 0.25;
+        const w = Math.max(Math.abs(g.x(at.b) - g.x(at.a)) - 0.5, 0.4);
+        const fill = sp.state === 'closed' ? COLOUR.ink : sp.state === 'active' ? '#FFFFFF' : COLOUR.muted;
+        parts.push(`<rect x="${num(a)}" y="${num(mid - 1.1)}" width="${num(w)}" height="2.2" rx="0.4" fill="${fill}"${sp.state === 'active' ? ` stroke="${COLOUR.today}" stroke-width="0.35"` : ''}/>`);
+      }
+      return;
+    }
     if (t.summary) {
       parts.push(`<rect x="${num(left)}" y="${num(mid - 1.2)}" width="${num(width)}" height="1.1" fill="${COLOUR.ink}"/>`);
       parts.push(`<path d="M${num(left)} ${num(mid - 1.2)} h1 v2.2 Z M${num(left + width)} ${num(mid - 1.2)} h-1 v2.2 Z" fill="${COLOUR.ink}"/>`);
@@ -357,7 +379,39 @@ function chartSvg(g: Geometry, rows: PlanTaskView[], source: PlanExportSource, o
     if (names) parts.push(beside(names, left - 1.2, left + width + 1.2, mid + 0.8));
   });
 
-  return `<svg class="chart" width="${CHART_WIDTH}mm" height="${num(h)}mm" viewBox="0 0 ${CHART_WIDTH} ${num(h)}">${parts.join('')}</svg>`;
+  return `<svg class="chart" width="${g.width}mm" height="${num(h)}mm" viewBox="0 0 ${g.width} ${num(h)}">${parts.join('')}</svg>`;
+}
+
+/**
+ * The lane of sprints under the timeline's labels (section 17.1): each sprint a box over its days,
+ * closed ones filled in ink, the running one outlined in the link colour, planned ones outlined in
+ * ink-muted, each named with its number, and "Sprint {n}" where the box has room.
+ */
+function laneSvg(g: Geometry, source: PlanExportSource, language: Locale): string {
+  const sprints = (source.snapshot.agile?.sprints ?? []).filter((s) => s.state !== 'cancelled');
+  const m = messages(language);
+  const base = g.rtl ? 'rtl' : 'ltr';
+  const parts: string[] = [];
+  for (const s of sprints) {
+    const span = g.span(s.startsOn, s.endsOn);
+    if (!span) continue;
+    const left = Math.min(g.x(span.a), g.x(span.b)) + 0.3;
+    const width = Math.max(Math.abs(g.x(span.b) - g.x(span.a)) - 0.6, 0.6);
+    const fill = s.state === 'closed' ? COLOUR.ink : '#FFFFFF';
+    const stroke = s.state === 'active' ? COLOUR.today : s.state === 'closed' ? COLOUR.ink : COLOUR.muted;
+    parts.push(
+      `<rect x="${num(left)}" y="0.8" width="${num(width)}" height="${num(LANE_HEIGHT - 1.6)}" rx="0.6" fill="${fill}" stroke="${stroke}" stroke-width="${s.state === 'active' ? 0.4 : 0.2}"${s.state === 'planned' ? ' stroke-dasharray="0.8 0.5"' : ''}/>`,
+    );
+    const name = s.name ?? interpolate(m.agile.sprint.name, { number: String(s.number) });
+    const label = [name, String(s.number)].find((l) => labelWidth(l, 2.1) + 1 <= width);
+    if (label) {
+      const dir = textDirection(label, base);
+      parts.push(
+        `<text x="${num(left + width / 2)}" y="${num(LANE_HEIGHT / 2 + 0.75)}" font-size="2.1" font-weight="600" fill="${s.state === 'closed' ? '#FFFFFF' : COLOUR.ink}" text-anchor="middle" direction="${dir}" style="direction:${dir};unicode-bidi:embed">${escape(label)}</text>`,
+      );
+    }
+  }
+  return `<svg class="lane" width="${g.width}mm" height="${LANE_HEIGHT}mm" viewBox="0 0 ${g.width} ${LANE_HEIGHT}">${parts.join('')}</svg>`;
 }
 
 /** The plan as a printable HTML page, which headless Chromium prints to PDF. */
@@ -372,7 +426,9 @@ export function renderPlanPdfHtml(source: PlanExportSource, options: PlanPdfOpti
   const to = options.to ?? whole.to;
   const weekStart = snapshot.calendar.workingWeekdays.includes(0) ? 0 : 1;
   const span = timelineSpan(from, to, options.zoom, weekStart);
-  const g = geometry(span.first, span.days, base === 'rtl');
+  const sprints = snapshot.agile !== null;
+  const gridWidth = gridWidthOf(sprints);
+  const g = geometry(span.first, span.days, base === 'rtl', 263 - gridWidth);
   const rows = rowsInRange(snapshot.tasks, from, to);
   const d = (iso: string) => formatDate(language, iso, 'medium');
   const dir = (text: string) => textDirection(text, base);
@@ -398,28 +454,48 @@ export function renderPlanPdfHtml(source: PlanExportSource, options: PlanPdfOpti
     .filter(Boolean)
     .join('');
 
-  const header = `<tr class="head">${[
+  const sw = m.agilePlan.schedule;
+  const sprintName = (id: string | null) => {
+    const found = snapshot.agile?.sprints.find((x) => x.id === id);
+    return found ? (found.name ?? interpolate(m.agile.sprint.name, { number: String(found.number) })) : '';
+  };
+  const columns: [string, string][] = [
     [m.plan.colRow, 'num'],
     [m.plan.colName, ''],
+    ...(sprints
+      ? ([
+          [sw.exportKind, ''],
+          [sw.exportSprint, ''],
+          [sw.exportEstimate, 'num'],
+        ] as [string, string][])
+      : []),
     [m.plan.colDuration, 'num'],
     [m.plan.colStart, ''],
     [m.plan.colFinish, ''],
-  ]
-    .map(([label, cls]) => `<th class="${cls}" dir="${dir(label!)}">${escape(label!)}</th>`)
-    .join('')}</tr>`;
+  ];
+  const header = `<tr class="head">${columns.map(([label, cls]) => `<th class="${cls}" dir="${dir(label)}">${escape(label)}</th>`).join('')}</tr>`;
+  // On a plan with sprints, a row under the labels names the lane of sprints beside it.
+  const laneRow = sprints ? `<tr class="lane-row"><td></td><td colspan="${columns.length - 1}" dir="${dir(sw.lane)}">${escape(sw.lane)}</td></tr>` : '';
+  const nameWidth = sprints ? SPRINT_GRID.name : GRID.name;
   // A name too long for one line is set smaller on two, so a printed plan never loses the end of a name.
   const row = (t: PlanTaskView) => {
     const indent = 1 + (t.level - 1) * INDENT_MM;
-    const long = t.name.length * NAME_CHAR_MM > GRID.name - indent - CELL_PAD_MM;
-    return `<tr class="${t.summary ? 'summary' : ''}"><td class="num">${t.row}</td><td class="name${long ? ' long' : ''}" dir="${dir(t.name)}" style="padding-inline-start:${indent.toFixed(1)}mm"><span>${escape(t.name)}</span></td><td class="num">${escape(
+    const long = t.name.length * NAME_CHAR_MM > nameWidth - indent - CELL_PAD_MM;
+    const kind = t.kind === 'task' && !t.sprintDated ? '' : m.agile.kinds[t.kind];
+    const sprintCells = sprints
+      ? `<td dir="${dir(kind || base)}">${escape(kind)}</td><td dir="${dir(sprintName(t.sprintId) || base)}">${escape(t.inSprints ? pluralise(language, m.agile.phrases.sprints, t.plannedSprints ?? 0) : sprintName(t.sprintId))}</td><td class="num">${t.estimate === null || t.kind === 'epic' ? '' : escape(formatNumber(language, t.estimate))}</td>`
+      : '';
+    return `<tr class="${t.summary ? 'summary' : ''}"><td class="num">${t.row}</td><td class="name${long ? ' long' : ''}" dir="${dir(t.name)}" style="padding-inline-start:${indent.toFixed(1)}mm"><span>${escape(t.name)}</span></td>${sprintCells}<td class="num">${escape(
       pluralise(language, m.plan.daysShort, t.duration),
     )}</td><td>${escape(d(t.start))}</td><td>${escape(d(t.finish))}</td></tr>`;
   };
-  const cols = `<colgroup><col style="width:${GRID.row}mm"><col style="width:${GRID.name}mm"><col style="width:${GRID.duration}mm"><col style="width:${GRID.start}mm"><col style="width:${GRID.finish}mm"></colgroup>`;
+  const widths = sprints ? Object.values(SPRINT_GRID) : Object.values(GRID);
+  const cols = `<colgroup>${widths.map((w) => `<col style="width:${w}mm">`).join('')}</colgroup>`;
 
   const chunks: PlanTaskView[][] = [];
   for (let i = 0; i < rows.length; ) {
-    const size = chunks.length === 0 ? PAGE.firstRows : PAGE.laterRows;
+    // The lane of sprints takes about a row's height of each page.
+    const size = (chunks.length === 0 ? PAGE.firstRows : PAGE.laterRows) - (sprints ? 1 : 0);
     chunks.push(rows.slice(i, i + size));
     i += size;
   }
@@ -437,7 +513,7 @@ export function renderPlanPdfHtml(source: PlanExportSource, options: PlanPdfOpti
       const body =
         chunk.length === 0
           ? `<p class="empty">${escape(words.nothingInDates)}</p>`
-          : `<div class="sheet"><table class="grid">${cols}<thead>${header}</thead><tbody>${chunk.map(row).join('')}</tbody></table><div class="timeline">${scale}${chartSvg(g, chunk, source, options, options.zoom)}</div></div>`;
+          : `<div class="sheet"><table class="grid">${cols}<thead>${header}${laneRow}</thead><tbody>${chunk.map(row).join('')}</tbody></table><div class="timeline">${scale}${sprints ? laneSvg(g, source, language) : ''}${chartSvg(g, chunk, source, options, options.zoom)}</div></div>`;
       return `<section class="page${i === chunks.length - 1 ? ' last' : ''}">${top}${body}</section>`;
     })
     .join('');
@@ -460,14 +536,16 @@ h1{font-size:15pt;font-weight:600;margin:0 0 1.5mm}
 .running{color:${COLOUR.muted};font-size:7.5pt;margin:0 0 2mm;height:3mm}
 .empty{color:${COLOUR.muted};font-size:9pt;margin-top:6mm}
 .sheet{display:flex;align-items:flex-start;border:0.2mm solid ${COLOUR.line};border-radius:1.5mm;overflow:hidden;width:263mm}
-.grid{border-collapse:collapse;table-layout:fixed;width:${GRID_WIDTH}mm;border-inline-end:0.2mm solid ${COLOUR.line}}
+.grid{border-collapse:collapse;table-layout:fixed;width:${gridWidth}mm;border-inline-end:0.2mm solid ${COLOUR.line}}
 .grid th,.grid td{height:${PAGE.rowHeight}mm;padding:0 1.2mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:start;border-bottom:0.15mm solid ${COLOUR.line};vertical-align:middle}
 .grid td.long{white-space:normal;font-size:6.5pt;line-height:1.1}
 .grid td.long span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .grid th{height:${PAGE.headerHeight}mm;font-weight:600;color:${COLOUR.muted};border-bottom:0.2mm solid ${COLOUR.line}}
 .grid .num{text-align:end;font-variant-numeric:tabular-nums}
 .grid tr.summary td{font-weight:600}
-.timeline{width:${CHART_WIDTH}mm}
+.grid tr.lane-row td{height:${LANE_HEIGHT}mm;font-weight:600;color:${COLOUR.muted};border-bottom:0.2mm solid ${COLOUR.line}}
+.lane{border-bottom:0.2mm solid ${COLOUR.line}}
+.timeline{width:${g.width}mm}
 .timeline svg{display:block}
 .scale{border-bottom:0.2mm solid ${COLOUR.line}}
 </style></head><body>${pages}</body></html>`;
@@ -492,14 +570,29 @@ export function writePlanXlsx(source: PlanExportSource, language: Locale): Uint8
   const { snapshot, project } = source;
   const m = messages(language);
   const c = m.transfer.columns;
+  const sw = m.agilePlan.schedule;
   const names = new Map(snapshot.people.map((p) => [p.id, p.name]));
   const date = (iso: string | null | undefined) => (iso ? { date: iso } : null);
-  const header = [c.row, c.wbs, c.level, c.name, c.duration, c.start, c.finish, c.predecessors, c.assigned, c.percent, c.status, c.deadline, c.critical, c.slack, c.baselineStart, c.baselineFinish, c.notes];
+  // On a plan with sprints, each row also gives its kind, its sprint and the team's estimate, and a second sheet lists the lane of sprints (section 17.1).
+  const agile = snapshot.agile;
+  const sprintName = (s: { number: number; name: string | null }) => s.name ?? interpolate(m.agile.sprint.name, { number: String(s.number) });
+  const sprintOf = (id: string | null) => {
+    const found = agile?.sprints.find((x) => x.id === id);
+    return found ? sprintName(found) : '';
+  };
+  const header = [c.row, c.wbs, c.level, c.name, ...(agile ? [sw.exportKind, sw.exportSprint, sw.exportEstimate] : []), c.duration, c.start, c.finish, c.predecessors, c.assigned, c.percent, c.status, c.deadline, c.critical, c.slack, c.baselineStart, c.baselineFinish, c.notes];
   const rows = snapshot.tasks.map((t): (WriteCell | ReturnType<typeof date> | string | number)[] => [
     t.row,
     t.wbs,
     t.level,
     { value: t.name, bold: t.summary, indent: t.level - 1 },
+    ...(agile
+      ? [
+          t.kind === 'task' && !t.sprintDated ? '' : m.agile.kinds[t.kind],
+          t.inSprints ? pluralise(language, sw.block, t.plannedSprints ?? 0) : sprintOf(t.sprintId),
+          t.estimate === null || t.kind === 'epic' ? '' : t.estimate,
+        ]
+      : []),
     t.duration,
     date(t.start),
     date(t.finish),
@@ -514,14 +607,31 @@ export function writePlanXlsx(source: PlanExportSource, language: Locale): Uint8
     date(t.baseline?.finish),
     t.notes ?? '',
   ]);
+  const phaseName = (id: string | null) => (id ? (snapshot.tasks.find((t) => t.id === id)?.name ?? '') : '');
+  const lane = agile
+    ? [
+        {
+          name: sw.lane,
+          rows: [
+            [sw.exportSprint, sw.exportStarts, sw.exportEnds, sw.exportState, ...(agile.approach === 'hybrid' ? [sw.exportPhase] : [])],
+            ...agile.sprints
+              .filter((s) => s.state !== 'cancelled')
+              .map((s) => [sprintName(s), { date: s.startsOn }, { date: s.endsOn }, sw.states[s.state], ...(agile.approach === 'hybrid' ? [phaseName(s.phaseId)] : [])]),
+          ],
+          widths: [18, 13, 13, 12, 30],
+          rtl: language === 'ar',
+        },
+      ]
+    : [];
   return writeXlsx(
     [
       {
         name: m.transfer.docTitle,
         rows: [header, ...rows],
-        widths: [6, 8, 8, 48, 12, 13, 13, 16, 30, 10, 13, 13, 9, 12, 13, 13, 40],
+        widths: [6, 8, 8, 48, ...(agile ? [10, 14, 10] : []), 12, 13, 13, 16, 30, 10, 13, 13, 9, 12, 13, 13, 40],
         rtl: language === 'ar',
       },
+      ...lane,
     ],
     { title: `${project.code} ${m.transfer.docTitle}`, creator: 'Almodeer' },
   );

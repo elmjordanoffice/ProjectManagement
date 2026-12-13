@@ -8,7 +8,7 @@
  * or in the command palette, comes back to it; Add task beside it opens a short sheet for a task's
  * name, phase, person and date.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { interpolate, pluralise } from '@almodeer/i18n';
@@ -40,7 +40,8 @@ import { TrackCard } from '../overview/TodayVisuals';
 import { PlanFacts } from './PlanFacts';
 import { QuickAddSheet } from './QuickAdd';
 import { donePhases, todayRow, workUnder } from './outline';
-import { HIDDEN } from './Grid';
+import { HIDDEN, sprintDetail } from './Grid';
+import { AddSprintsButton, laneSprints, NotInSprintLine, SprintRow, sprintRowsAt } from './SprintLane';
 import { outlineWord, todayState, todayWash } from './todayState';
 import type { PlanViewChoice } from './planView';
 import { usePlanFilter } from './usePlanFilter';
@@ -72,6 +73,8 @@ export function Outline({ snapshot, viewers, switcher }: { snapshot: PlanSnapsho
   const span = Math.max(1, dayNumber(snapshot.projectFinish) - first + 1);
   const todayAt = Math.min(1, Math.max(0, (dayNumber(snapshot.today) - first) / span));
   const target = useMemo(() => todayRow(snapshot.tasks, snapshot.today), [snapshot.tasks, snapshot.today]);
+  // On a project with sprints, the sprints are rows of their own between the phases (section 17.1).
+  const sprintsAt = useMemo(() => sprintRowsAt(rows, laneSprints(snapshot)), [rows, snapshot]);
 
   // On a phone the page scrolls; on a tablet the plan fills the window, so the outline scrolls itself.
   const ownScroll = t.layout !== 'phone';
@@ -212,10 +215,14 @@ export function Outline({ snapshot, viewers, switcher }: { snapshot: PlanSnapsho
             style={{ borderRadius: radius.l, borderCurve: 'continuous', borderWidth: 1, borderColor: t.c.cardEdge, backgroundColor: t.c.card, overflow: 'hidden' }}
           >
             {rows.map((task, i) => (
+              <Fragment key={task.id}>
+              {(sprintsAt.get(`before:${task.id}`) ?? []).map((sp) => (
+                <SprintRow key={sp.id} sprint={sp} level={1} />
+              ))}
               <OutlineRow
-                key={task.id}
                 task={task}
-                first={i === 0}
+                first={i === 0 && !sprintsAt.has(`before:${task.id}`)}
+                detail={sprintDetail(t, snapshot, task)}
                 assignees={task.assignees.map((a) => people.get(a.personId)?.name).filter((n): n is string => !!n)}
                 expandable={hasChildren.has(task.id)}
                 collapsed={collapsed.has(task.id)}
@@ -240,7 +247,16 @@ export function Outline({ snapshot, viewers, switcher }: { snapshot: PlanSnapsho
                 }}
                 today={snapshot.today}
               />
+              {collapsed.has(task.id) ? null : (sprintsAt.get(`after:${task.id}`) ?? []).map((sp) => <SprintRow key={sp.id} sprint={sp} level={2} />)}
+              </Fragment>
             ))}
+            {(sprintsAt.get('end') ?? []).map((sp) => (
+              <SprintRow key={sp.id} sprint={sp} level={1} />
+            ))}
+          </View>
+          <NotInSprintLine snapshot={snapshot} />
+          <View style={{ alignItems: 'flex-start' }}>
+            <AddSprintsButton snapshot={snapshot} />
           </View>
           {snapshot.canEdit ? (
             // The outline has no toolbar, so what the plan's More menu offers beside the timeline is here.
@@ -309,6 +325,7 @@ export function ViewSwitch({ choice }: { choice: PlanViewChoice }) {
 function OutlineRow({
   task,
   first,
+  detail,
   assignees,
   expandable,
   collapsed,
@@ -321,6 +338,8 @@ function OutlineRow({
 }: {
   task: PlanTask;
   first: boolean;
+  /** On a project with sprints, the row's kind, sprint and estimate in words. */
+  detail: string | null;
   assignees: string[];
   expandable: boolean;
   collapsed: boolean;
@@ -427,6 +446,11 @@ function OutlineRow({
             <Text variant="footnote" weight="600" tabular style={{ marginStart: 'auto' }}>
               {word.kind === 'today' ? t.m.plan.todayState[word.state] : word.kind === 'waiting' ? t.m.tasks.waiting : t.m.plan.progress[word.progress]}
             </Text>
+            {detail ? (
+              <Text variant="footnote" tone="muted" style={{ flexBasis: '100%' }}>
+                {detail}
+              </Text>
+            ) : null}
             {/* Work under way today is washed across its row, and said here for screen readers when its word is its progress. */}
             {now === 'underway' && word.kind !== 'today' ? <Text style={HIDDEN}>{t.m.plan.todayState.underway}</Text> : null}
           </View>

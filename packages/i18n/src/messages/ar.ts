@@ -8,6 +8,7 @@ import { reportDeliveryAr } from './reportDelivery';
 import { sponsorAr } from './sponsorAr';
 import { reportsAr } from './reportsAr';
 import { agileAr } from './agileAr';
+import { agilePlanAr } from './agilePlanAr';
 import { sprintsAr } from './sprintsAr';
 import { ritualsAr } from './ritualsAr';
 import { projectsAr } from './projectsAr';
@@ -1338,6 +1339,8 @@ export const ar: Messages = {
     payment_term: 'دفعة',
     penalty: 'غرامة',
     obligation: 'التزام',
+    party: 'طرف',
+    agreement: 'الاتفاقية',
   },
   itemFields: {
     scope: { statement: 'ما يشمله', boundary: 'داخل النطاق أم خارجه' },
@@ -1356,6 +1359,8 @@ export const ar: Messages = {
       currency: 'العملة',
     },
     obligation: { owedBy: 'الملتزم به', kind: 'النوع', description: 'ما يجب عمله', dueRule: 'الموعد', recurrence: 'التكرار', noticeDays: 'مهلة الإشعار أو الرد بالأيام' },
+    party: { name: 'الاسم', side: 'الصفة' },
+    agreement: { subject: 'موضوعها', startDate: 'تبدأ في', startRule: 'تبدأ عند', finishDate: 'يكتمل العمل بحلول', finishRule: 'يكتمل العمل عند' },
   },
   itemValues: {
     boundary: { included: 'داخل النطاق', excluded: 'خارج النطاق' },
@@ -1363,6 +1368,7 @@ export const ar: Messages = {
     obligationKind: { report: 'تقرير', notice: 'إشعار', approval: 'موافقة', provide: 'توفير شيء', confidentiality: 'سرية', other: 'أخرى' },
     penaltyKind: { delay: 'تأخير', performance: 'أداء', other: 'أخرى' },
     ratePer: { day: 'عن كل يوم', week: 'عن كل أسبوع', month: 'عن كل شهر', occurrence: 'عن كل مرة' },
+    side: { client: 'العميل', supplier: 'مزوّد الخدمة', other: 'طرف آخر' },
     days: { zero: 'لا أيام', one: 'يوم واحد', two: 'يومان', few: '{count} أيام', many: '{count} يومًا', other: '{count} يوم' },
   },
   findings: {
@@ -2107,6 +2113,11 @@ export const ar: Messages = {
         why: 'الموعد المخطط لكل معلَم مقارنةً بموعده في العقد.',
         columns: { milestone: 'المعلَم', contract: 'موعد العقد', planned: 'الموعد المخطط' },
       },
+      releases: {
+        title: 'الإصدارات والدورات',
+        why: 'كل إصدار، ومعلَم العقد الذي يسلّمه، والدورات المخطَّط له أن يُنجز فيها.',
+        columns: { release: 'الإصدار', milestone: 'المعلَم', due: 'موعده', planned: 'المخطَّط', sprints: 'الدورات', scope: 'النطاق' },
+      },
       buffer: { title: 'الهامش المحتفَظ به', why: 'وقت يُترك قبل مواعيد القبول، حتى لا تكلّف مهمة متأخرة واحدة موعدًا نهائيًا.' },
       dependencies: { title: 'ما ينتظره الجدول', why: 'مدخلات من العميل أو غيره تتوقف عليها المواعيد.' },
     },
@@ -2143,6 +2154,7 @@ export const ar: Messages = {
     risk_without_owner: 'لا مسؤول.',
     risk_without_response: 'لا استجابة مخططة.',
     milestone_late: 'مخطط بعد موعد العقد.',
+    release_late: 'موعد الإصدار المخطَّط بعد موعد معلَمه.',
     stakeholder_without_engagement: 'لم تُحدَّد طريقة التعامل معه.',
     communication_without_owner: 'لا أحد يُعدّها.',
     number_not_in_sources: 'في هذا البند رقم أو تاريخ لا يرد في المصادر التي يستند إليها.',
@@ -2155,6 +2167,7 @@ export const ar: Messages = {
     risk_without_owner: 'أسند الخطر إلى أقدر شخص على رؤيته قبل وقوعه.',
     risk_without_response: 'بيّن ما سيُفعل لتقليل احتماله أو خطورته.',
     milestone_late: 'قدّم موعد الخطة، أو اتفق مع العميل على موعد جديد قبل أن يفوت.',
+    release_late: 'تُخفَّف بنود الإصدار، أو يُتّفق مع العميل على موعد لاحق قبل أن يفوت موعد المعلَم.',
     stakeholder_without_engagement: 'بيّن كيف نُطلعه أو نشركه، وكم مرة.',
     communication_without_owner: 'سمِّ من يُعدّها ويرسلها.',
     number_not_in_sources: 'طابقه مع العقد وصحّحه إن لزم.',
@@ -2592,6 +2605,14 @@ export const ar: Messages = {
         few: '{count} معالم مخطط لها بعد موعد العقد',
         many: '{count} معلَمًا مخطط لها بعد موعد العقد',
         other: '{count} معلَم مخطط لها بعد موعد العقد',
+      },
+      release_late: {
+        zero: 'لا إصدارات مخطط لها بعد موعد معلَمها',
+        one: 'إصدار واحد مخطط له بعد موعد معلَمه',
+        two: 'إصداران مخطط لهما بعد موعد معلَميهما',
+        few: '{count} إصدارات مخطط لها بعد مواعيد معالمها',
+        many: '{count} إصدارًا مخطط لها بعد مواعيد معالمها',
+        other: '{count} إصدار مخطط لها بعد مواعيد معالمها',
       },
       stakeholder_without_engagement: {
         zero: 'لكل شخص طريقة محددة للتواصل معه',
@@ -4506,6 +4527,7 @@ export const ar: Messages = {
   sponsor: sponsorAr,
   reports: reportsAr,
   agile: agileAr,
+  agilePlan: agilePlanAr,
   rituals: ritualsAr,
   projects: projectsAr,
   sprints: sprintsAr,

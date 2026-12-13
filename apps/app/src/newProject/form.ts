@@ -35,6 +35,20 @@ export interface FileRow<F> {
   kind: 'contract' | 'annex';
 }
 
+/** The details the reading of the contract can fill in step 2 (section 4.2). */
+export const DETAIL_KEYS = ['name', 'client', 'startsOn', 'finishesOn'] as const;
+export type DetailKey = (typeof DETAIL_KEYS)[number];
+
+/** One detail as the reading holds it: its value, and the clause and words of the contract it is quoted from. */
+export interface ContractDetail {
+  value: string;
+  clause: string | null;
+  quote: string;
+  document: string;
+}
+
+export type ContractDetails = Record<DetailKey, ContractDetail | null>;
+
 export interface NewProjectForm<F = unknown> {
   /** A built-in template's key, or one of the organisation's templates by id. */
   template: string;
@@ -54,6 +68,8 @@ export interface NewProjectForm<F = unknown> {
   managerId: string | null;
   people: PersonRow[];
   clientPart: 'our_side' | 'with_client';
+  /** The details the reading filled, with their clause and quote, until the person changes them: marked "From the contract". */
+  fromContract: Partial<Record<DetailKey, ContractDetail>>;
 }
 
 export const isBuiltIn = (template: string): template is BuiltInTemplate => (BUILT_IN_TEMPLATES as readonly string[]).includes(template);
@@ -76,6 +92,7 @@ export function emptyForm<F>(ourParty: string): NewProjectForm<F> {
     managerId: null,
     people: [],
     clientPart: 'our_side',
+    fromContract: {},
   };
 }
 
@@ -116,6 +133,30 @@ export function update<F>(form: NewProjectForm<F>, patch: Partial<NewProjectForm
     next.approachPicked = false;
   }
   return next;
+}
+
+/**
+ * The reading's details put into step 2 (section 4.2): a field the person has not typed in takes the
+ * reading's value, marked "From the contract" with its clause; a field the person typed in keeps what
+ * they typed, as the sheet promises. Nothing the reading does not hold is filled.
+ */
+export function fillFromContract<F>(form: NewProjectForm<F>, details: ContractDetails, ctx: Parameters<typeof update>[2]): NewProjectForm<F> {
+  const patch: Partial<NewProjectForm<F>> = {};
+  const marks: Partial<Record<DetailKey, ContractDetail>> = { ...form.fromContract };
+  for (const key of DETAIL_KEYS) {
+    const found = details[key];
+    const empty = key === 'startsOn' || key === 'finishesOn' ? form[key] === null : form[key].trim() === '';
+    if (!found || !empty) continue;
+    patch[key] = found.value;
+    marks[key] = found;
+  }
+  return Object.keys(patch).length === 0 ? form : update(form, { ...patch, fromContract: marks }, ctx);
+}
+
+/** A change the person makes to a detail: it becomes theirs, and no longer reads "From the contract". */
+export function typedDetail<F>(form: NewProjectForm<F>, key: DetailKey): Pick<NewProjectForm<F>, 'fromContract'> {
+  const { [key]: _gone, ...rest } = form.fromContract;
+  return { fromContract: rest };
 }
 
 /** Whether the work will run in sprints, so step 3 asks whether the client takes part. */

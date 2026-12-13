@@ -43,6 +43,7 @@ import { usePlanActions, type Saved } from './actions';
 import { calendarOf, previewSchedule, usePlan, type PlanLink, type PlanSnapshot, type PlanTask, type Preview } from './data';
 import { day, durationToFinish, linkCode, linkLabel, names, parseDay, parseDuration, parseLag, taskNames } from './format';
 import { DeadlineTerms } from './DeadlineTerms';
+import { offersSprints, PhaseInSprints } from './PhaseInSprints';
 import { ActivitySection, Composer } from './Activity';
 import { CalendarButton, DateButton, DatePickerSheet, weekStartOf, type PickerDays } from './DatePicker';
 import { dateEffect } from './effect';
@@ -309,6 +310,14 @@ function TaskSheet({ taskId, onClose }: { taskId: string; onClose: () => void })
           <Divider />
         </>
       ) : null}
+      {offersSprints(snapshot, task) ? (
+        <>
+          <Section title={t.m.agilePlan.phase.title}>
+            <PhaseInSprints snapshot={snapshot} task={task} />
+          </Section>
+          <Divider />
+        </>
+      ) : null}
       <WhenSection snapshot={snapshot} task={task} />
       <Divider />
       <PeopleSection snapshot={snapshot} task={task} />
@@ -538,7 +547,9 @@ const CONSTRAINTS = ['ASAP', 'ALAP', 'SNET', 'SNLT', 'FNET', 'FNLT', 'MSO', 'MFO
 function WhenSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTask }) {
   const t = useTheme();
   const actions = usePlanActions();
-  const editable = snapshot.canEdit && !task.summary;
+  // A row in a sprint takes its sprint's dates, and a phase that runs in sprints its planned sprints', so neither's dates are typed (section 17.1).
+  const editable = snapshot.canEdit && !task.summary && !task.sprintDated && !task.inSprints;
+  const rules = snapshot.canEdit && !task.summary && !task.sprintDated;
   const calendar = useMemo(() => calendarOf(snapshot), [snapshot]);
   const needsDate = task.constraint.type !== 'ASAP' && task.constraint.type !== 'ALAP';
   const variance = task.variance;
@@ -603,7 +614,12 @@ function WhenSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTas
           onSave={(duration, version) => actions.updateTask({ ...task, version }, { duration })}
         />
       )}
-      {editable ? (
+      {task.sprintDated ? (
+        <Text variant="footnote" tone="muted">
+          {t.m.agilePlan.schedule.fixed}
+        </Text>
+      ) : null}
+      {rules ? (
         <View style={{ gap: space[3] }}>
           <View style={{ gap: space[2] }}>
             <Text variant="footnote" weight="600">

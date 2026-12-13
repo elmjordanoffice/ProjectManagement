@@ -49,6 +49,7 @@ import { sprintReviewRouter } from './routers/sprintReview';
 import { retrospectiveRouter } from './routers/retrospective';
 import { agileChartsRouter } from './routers/agileCharts';
 import { sprintMomentsRouter } from './routers/sprintMoments';
+import { backlogExportRouter } from './agile/backlogExport';
 
 export const appRouter = router({
   me: meRouter,
@@ -101,6 +102,7 @@ export const appRouter = router({
   retrospective: retrospectiveRouter,
   agileCharts: agileChartsRouter,
   sprintMoments: sprintMomentsRouter,
+  backlogExport: backlogExportRouter,
 });
 
 export type AppRouter = typeof appRouter;

@@ -256,7 +256,8 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
             list.push({ id: `plan-${p.kind}`, group: 'plans', label: m.planKinds[p.kind], detail: m.planKindSummaries[p.kind], icon: ScrollIcon, target: go(`${PAGE_HREF.plans}/${p.kind}`) });
           }
           if (!SECTIONED.includes(p.kind)) continue;
-          for (const section of PLAN_SECTIONS[p.kind]) {
+          // A section of work in sprints is found only on a project whose plan holds it.
+          for (const section of PLAN_SECTIONS[p.kind].filter((s) => !('sprints' in s) || p.sprints)) {
             const title = sectionWords(m, p.kind, section.key).title;
             if (matches(title)) {
               list.push({ id: `plan-${p.kind}-${section.key}`, group: 'plans', label: `${m.planKinds[p.kind]}: ${title}`, icon: ScrollIcon, target: go(`${PAGE_HREF.plans}/${p.kind}?focus=section-${section.key}`) });

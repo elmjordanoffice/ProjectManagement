@@ -72,6 +72,9 @@ export const contract: EvalContract = {
   ],
   expected: {
     items: [
+      // Who the contract is between (step 3f-a): the New project sheet fills its client from these.
+      { kind: 'party', fields: { name: 'Rawdah Medical City, Sohar', side: 'client' }, cites: ['~This Contract is made'] },
+      { kind: 'party', fields: { name: 'Basira Medical Technologies LLC', side: 'supplier' }, cites: ['~This Contract is made'] },
       { kind: 'scope', fields: { statement: 'Supply of MRI system and digital radiography systems', boundary: 'included' }, cites: ['1.1'] },
       { kind: 'scope', fields: { statement: 'Supply of one 1.5 Tesla MRI system', boundary: 'included' }, cites: ['1.1'], optional: true },
       { kind: 'scope', fields: { statement: 'Supply of two digital radiography systems', boundary: 'included' }, cites: ['1.1'], optional: true },

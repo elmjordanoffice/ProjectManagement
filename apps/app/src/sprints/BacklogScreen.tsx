@@ -23,6 +23,7 @@ import { Button, Card, EmptyState, ErrorState, PageHeader, PageSkeleton, Press, 
 import { ListNumbersIcon, PlusIcon } from '../ui/icons';
 import { useAgileNav } from '../shell/nav';
 import { AddEpicSheet, AddItemSheet } from './AddItemSheet';
+import { ExportBacklog } from './ExportBacklog';
 import { sprintsErrorText, useBacklog, useReadsShared, useRefreshSprints, type BacklogItem, type BacklogPage } from './data';
 import { ItemRow, OrderedRows } from './ItemRow';
 import { ItemSheet } from './ItemSheet';
@@ -56,6 +57,7 @@ export default function BacklogScreen() {
 function TeamBacklog() {
   const t = useTheme();
   const router = useRouter();
+  const { projectRole } = useSession();
   const params = useLocalSearchParams<{ view?: string; item?: string }>();
   const offer = useAgileNav();
   const page = useBacklog();
@@ -75,6 +77,8 @@ function TeamBacklog() {
         title={w.pages.backlog}
         count={pluralise(t.locale, t.m.sprints.backlog.count, notDone)}
         main={p.can.add.length > 0 ? { label: p.can.add.length === 1 ? t.m.sprints.backlog.add.openBug : t.m.sprints.backlog.add.open, icon: PlusIcon, onPress: () => setAdding(true) } : undefined}
+        // The managers, the team lead and the sponsor export the backlog (section 6.2).
+        action={p.can.estimate || projectRole === 'sponsor' ? <ExportBacklog /> : undefined}
       />
       <View style={{ marginTop: -space[4] }}>
         <Segmented
