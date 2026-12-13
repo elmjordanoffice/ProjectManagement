@@ -88,7 +88,7 @@ async function deliveryRule(tx: Tx, projectId: string, ruleId: string, facts: re
 }
 
 /** The review window's last day, counted from the delivery on the project's calendar. */
-async function reviewEnds(tx: Tx, projectId: string, deliveredOn: string, ruleId: string | null, facts: readonly LiveFact[]): Promise<string | null> {
+export async function reviewEnds(tx: Tx, projectId: string, deliveredOn: string, ruleId: string | null, facts: readonly LiveFact[]): Promise<string | null> {
   if (!ruleId) return null;
   return reviewDue(deliveredOn, await deliveryRule(tx, projectId, ruleId, facts), await projectCalendar(tx, projectId));
 }
