@@ -156,7 +156,7 @@ export function moveInputOf(evidence: ScheduleEvidence, today: string, calendar:
 }
 
 /** The key date: the last-planned milestone due on the project's finish date, as the plan picks it (UX-01). */
-export function keyTaskOf(evidence: Pick<ScheduleEvidence, 'tasks' | 'finishesOn'>, moved: MoveResult): ScheduleTaskEvidence | null {
+export function keyTaskOf(evidence: Pick<ScheduleEvidence, 'tasks' | 'finishesOn'>, moved: Pick<MoveResult, 'after'>): ScheduleTaskEvidence | null {
   if (!evidence.finishesOn) return null;
   const byId = new Map(evidence.tasks.map((t) => [t.id, t]));
   const key = moved.after.tasks
@@ -168,14 +168,16 @@ export function keyTaskOf(evidence: Pick<ScheduleEvidence, 'tasks' | 'finishesOn
 /**
  * The pace so far over the work free to go ahead, in hundredths of a day of work done and whole days
  * of work planned (each task's percent complete times its duration, against the baseline's plan at
- * the start of today). Tasks added after the baseline have no planned work and are left out.
+ * the start of today). Tasks added after the baseline have no planned work and are left out. `counts`,
+ * when given, keeps the tasks the pace is measured over: on a Mixed project, the step-by-step tasks
+ * only (docs/delivery-and-agile.md section 17.3).
  */
-export function paceSoFar(evidence: ScheduleEvidence, moved: MoveResult, today: string, calendar: Calendar): { doneHundredths: number; plannedDays: number } {
+export function paceSoFar(evidence: ScheduleEvidence, moved: MoveResult, today: string, calendar: Calendar, counts: (taskId: string) => boolean = () => true): { doneHundredths: number; plannedDays: number } {
   const baseline = evidence.baseline;
   if (!baseline) return { doneHundredths: 0, plannedDays: 0 };
   const order = new Map(moved.before.tasks.map((t, i) => [t.id, i]));
   const waits = waitingOn(moved.tasks, moveInputOf(evidence, today, calendar).links, order);
-  const leaves = moved.before.tasks.filter((t) => !t.summary);
+  const leaves = moved.before.tasks.filter((t) => !t.summary && counts(t.id));
   const byId = new Map(evidence.tasks.map((t) => [t.id, t]));
   let doneHundredths = 0;
   let plannedDays = 0;
@@ -191,11 +193,11 @@ export function paceSoFar(evidence: ScheduleEvidence, moved: MoveResult, today: 
   return { doneHundredths, plannedDays };
 }
 
-/** Whether a pace can be measured yet: 20 working days since the baseline's first task started, and 5% of its work planned by today. */
-export function paceMeasurable(evidence: ScheduleEvidence, moved: MoveResult, today: string, calendar: Calendar): boolean {
+/** Whether a pace can be measured yet: 20 working days since the baseline's first task started, and 5% of its work planned by today. `counts` as for paceSoFar. */
+export function paceMeasurable(evidence: ScheduleEvidence, moved: MoveResult, today: string, calendar: Calendar, counts: (taskId: string) => boolean = () => true): boolean {
   const baseline = evidence.baseline;
   if (!baseline) return false;
-  const leaves = moved.before.tasks.filter((t) => !t.summary && baseline.tasks[t.id]);
+  const leaves = moved.before.tasks.filter((t) => !t.summary && baseline.tasks[t.id] && counts(t.id));
   if (leaves.length === 0) return false;
   const spans = leaves.map((t) => baseline.tasks[t.id]!);
   const firstStart = spans.map((s) => s.start).sort()[0]!;

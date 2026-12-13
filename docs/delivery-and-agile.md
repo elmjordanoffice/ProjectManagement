@@ -704,11 +704,11 @@ Each chart is drawn by `packages/charts`, the same code in the app and in export
 | Closed | Sprint {n} closed with {done} of {scope} points done. | أُغلقت الدورة {n} وقد أُنجز {done} من {scope نقطة}. |
 
   "Points" «نقاط» reads "items" «بنود» when counting items, with `{n بند}`.
-- **The line under the title,** in `footnote`, `ink-muted`: "A straight line from the start would leave {ideal} by now. {added} points were added after the start." «ولو سار العمل بخط مستقيم منذ بدايتها لبقي {ideal} حتى الآن. وأُضيفت بعد بدايتها {added نقطة}.» Its second sentence is left out when nothing was added.
+- **The line under the title,** in `footnote`, `ink-muted`: "A straight line from the start would leave {ideal} by now. {added} points were added after the start." «ولو سار العمل بخط مستقيم منذ بدايتها لبقي {ideal} حتى الآن. وما أُضيف بعد بدايتها: {added نقطة}.» Its second sentence is left out when nothing was added. The Arabic puts the count after a colon, so the same words serve points and items without a verb agreeing with either.
 - **Too little data.** Not started: not drawn, "The burndown starts when the sprint starts." «يبدأ الرسم حين تبدأ الدورة.» No item: "No item in this sprint yet." «لا بند في هذه الدورة بعد.»
 - **Text equivalent:** "Sprint {n}: started with {start} points; {added} added on {date}; {left} left on {today}; {days} working days to go."
 - **Drawings:** phone, full width by 160, the first day, today and the last day labelled; tablet by 200, every day labelled with its weekday's initial; desktop by 240, every day labelled.
-- **On the demo,** Sprint 4 (Sunday 28 February to Thursday 11 March 2027) started with 19 points; a bug of 2 points was added on Wednesday 3 March; at the end of each working day the points left were 19, 19, 14, 16, 13, 13, 9 and 9, and 9 now. The title reads "9 points left with 2 working days to go." «المتبقي 9 نقاط، وأمام الدورة يوما عمل.», and the line under it "A straight line from the start would leave 3.8 by now. 2 points were added after the start." «ولو سار العمل بخط مستقيم منذ بدايتها لبقي 3.8 حتى الآن. وأُضيفت بعد بدايتها نقطتان.»
+- **On the demo,** Sprint 4 (Sunday 28 February to Thursday 11 March 2027) started with 19 points; a bug of 2 points was added on Wednesday 3 March; at the end of each working day the points left were 19, 19, 14, 16, 13, 13, 9 and 9, and 9 now. The title reads "9 points left with 2 working days to go." «المتبقي 9 نقاط، وأمام الدورة يوما عمل.», and the line under it "A straight line from the start would leave 3.8 by now. 2 points were added after the start." «ولو سار العمل بخط مستقيم منذ بدايتها لبقي 3.8 حتى الآن. وما أُضيف بعد بدايتها: نقطتان.»
 
 ### 12.2 Done per sprint «المنجز في كل دورة»
 
@@ -742,7 +742,7 @@ Velocity in Jira's and Scrum's words; the interface says "done per sprint", and 
 
 > **المنجز في كل دورة: {avg نقطة}.** متوسط النقاط التي أُنجزت في آخر ثلاث دورات: {list}.
 > **المتبقي: {left نقطة}.** النقاط التي لم تُنجَز في «{release}» وفي الإصدارات التي قبله.
-> **وبهذه الوتيرة** تحتاج النقاط المتبقية إلى {k دورة} بعد الدورة الحالية، فيُتوقَّع إنجاز الإصدار بحلول {likely}. وكان موعده المخطَّط {planned}.
+> **وبهذه الوتيرة** تحتاج النقاط المتبقية، {left نقطة}، إلى {k دورة} بعد الدورة الحالية، فيُتوقَّع إنجاز الإصدار بحلول {likely}. وكان موعده المخطَّط {planned}.
 > ولا يبيّن أيٌّ من الموعدين مدى احتماله. والنقاط تقديرات الفريق نفسه، وإذا أُضيف عمل إلى الإصدار تغيّر الموعد.
 
 **The chart:**
@@ -1225,7 +1225,7 @@ End-to-end journeys are numbered F1 to F18, apart from step 3c's C journeys. The
 |---|---|
 | **3f-a** | |
 | F1, a new project | Layla presses "+" on PROJECTS, picks Mixed, adds the contract fixture, sees the details "From the contract" once the reading fixture is done, adds Hana, Reem and Bilal, and creates the project: code WGR, Layla project manager, landing on Plan → Documents with the reading under way. On Today, "Choose how the work will run" shows Deputy's Mixed with its two sentences; each clause chip opens its passage with the quote highlighted. Layla chooses Mixed; Plan → Backlog and Run → Sprint appear. The same on a 390-wide phone, where the sheet is a full page with its main action at the foot |
-| F2, Deputy off | The same project made with Deputy off: no suggestion; the card lists the passages of clauses 3.1 and 5.1, found by their words; nothing is chosen; the project reads as Step by step until Layla chooses |
+| F2, Deputy off | The same project made with Deputy off: no suggestion; the card lists the passages of clauses 3.1, 3.2, 3.3, 5.1 and 7.1, found by their words ("release" is on the list, so the clauses on accepting releases are found with 3.1 and 5.1); nothing is chosen; the project reads as Step by step until Layla chooses |
 | F3, who may create | Maha sets "Only the members listed" and lists Layla. Yousef is offered no "New project" in the sidebar, the rail, the palette or "No projects yet", and a direct call is refused. Salma, a guest, is refused. Maha creates a project naming Layla its project manager, and has no role on it |
 | F4, the Organisation area | Faris opens Organisation from the account menu: Members, Projects (Qamar patient portal At risk first, then Wadi Ghaim refill app once created), Templates (step 3c's report templates under Reports) and Settings (the logo). Step 3c's old sheet address opens Templates → Reports. Noura sees Projects only; Layla is offered no Organisation |
 | F5, the contract's milestones | Layla confirms the reading's milestone facts; "Add the contract's milestones" previews and adds the three, each with its deadline, clause and party; one undo removes them; adding again brings them back |
@@ -1265,7 +1265,9 @@ The figures in this note are worked out by hand from the fixture as designed. Be
 - the likely Schedule: Build to 3 June, training 6 to 17 June, the rollout 20 June to 15 July, Rollout complete on 15 July 2027, 10 working days before 29 July 2027;
 - the slow fixture: 8 on average, 128 points left on 10 March (132 on 25 February), 16 sprints to 21 October 2027, Rollout complete likely on 2 December 2027, the reason first recorded on 25 February and counting from 11 March 2027;
 - the stand-up's 3 of 4 and 4 of 4;
-- the scope ring's one item without criteria.
+- the scope ring's one item without criteria;
+- with Deputy off, the passages the word list finds in the contract fixture: clauses 3.1, 3.2, 3.3, 5.1 and 7.1;
+- the suggestion's checks on the fixtures: both sentences kept, and "Kept 1, dropped 1" on the dropped case.
 
 The tests of section 22.3 hold these figures, so one that no longer holds fails a test.
 

@@ -3,7 +3,7 @@
  * own evidence (Phase 1b). Items Almodeer can see for itself are checked automatically; the rest
  * are confirmed by the project manager with a note, until later phases give them evidence.
  */
-import { READINESS, type Stage } from './path';
+import { READINESS, READINESS_AGILE, type Stage } from './path';
 import type { PlanKind, PlanSummary } from './plans';
 import type { ReportScheduleEvidence } from './reportSchedule';
 
@@ -273,8 +273,8 @@ export function isAutoReadiness(key: string): boolean {
   return key in CHECKS;
 }
 
-/** Every readiness key, for validating what a manager marks. */
-export const READINESS_KEYS: readonly string[] = [...new Set(Object.values(READINESS).flat())];
+/** Every readiness key, those of work in sprints included, for validating what a manager marks. */
+export const READINESS_KEYS: readonly string[] = [...new Set([...Object.values(READINESS).flat(), ...Object.values(READINESS_AGILE).flat()])];
 
 export function assessReadiness(stage: Stage | 'monitoring', evidence: ReadinessEvidence, marks: readonly ReadinessMark[]): ReadinessItem[] {
   const byKey = new Map(marks.map((m) => [m.key, m]));

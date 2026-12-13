@@ -9,6 +9,8 @@ export type { OutlineEntry, OutlineTask } from './wbs';
 export { plannedPercentAt, progressState, variance } from './progress';
 export { firstDayFrom, moveUnfinishedWork, waitingOn } from './catchUp';
 export type { MoveFields, MoveHow, MoveInput, MoveResult, MoveTaskInput, TaskStatus } from './catchUp';
+export { laySprints, sprintEngineInput, sprintSchedule, sprintsOverlap, sprintWorkingDays, SPRINT_STATES, weekStartDay, weekStartOnOrAfter } from './sprints';
+export type { SprintDatedRow, SprintDates, SprintEngineInput, SprintParts, SprintScheduleResult, SprintSpan, SprintState } from './sprints';
 export { parsePredecessors, formatPredecessors } from './notation';
 export type { PredecessorLink, PredecessorParse } from './notation';
 export type {

@@ -13,6 +13,9 @@ function leaves(obj: unknown, prefix = ''): [string, string][] {
   });
 }
 
+/** Estimate strings of work in sprints: the counted points, the estimates setting and the forecast's method in points. */
+const isEstimate = (key: string) => key.startsWith('agile.') && /points/i.test(key);
+
 interface Rule {
   /** The idea, in English, and the Arabic word kept for it. */
   idea: string;
@@ -29,8 +32,17 @@ const RULES: Rule[] = [
   { idea: 'meeting brief', use: 'إحاطة', rejects: /ملخص/, allowed: (key) => key.startsWith('planSections.') },
   // Deputy's drafts are progress updates; an owner's own answer is a check-in.
   { idea: 'check-in', use: 'تقدير', rejects: /تحديث/, allowed: (_, value) => !/تحديث/.test(value.replace(/تحديث(?:ات|ًا)? (?:ال|لل)تقدم/g, '')) },
-  // The kickoff deck has talking points of its own.
-  { idea: 'second-opinion point', use: 'ملاحظة', rejects: /(?<![\u0621-\u064A])(?:ال|لل|و|ب)?(?:نقطة|نقطت|نقاط)/, allowed: (key) => key === 'kickoff.points' || key === 'kickoff.pointsHelp' },
+  // The kickoff deck has talking points of its own, and estimates are the one other place the word is used (step 3f).
+  {
+    idea: 'second-opinion point',
+    use: 'ملاحظة',
+    rejects: /(?<![\u0621-\u064A])(?:ال|لل|و|ب)?(?:نقطة|نقطت|نقاط)/,
+    allowed: (key) => key === 'kickoff.points' || key === 'kickoff.pointsHelp' || isEstimate(key),
+  },
+  // A sprint is plain Arabic, «دورة», never the transliteration (docs/delivery-and-agile.md section 5.1).
+  { idea: 'sprint', use: 'دورة، دورات', rejects: /سبرنت/ },
+  // An epic is a piece of work, «محور»: «ملحمة» names a story told in verse.
+  { idea: 'epic', use: 'محور، محاور', rejects: /ملحم/ },
   { idea: 'milestone', use: 'معلَم، معالم', rejects: /معلم(?!َ)|مرحلة رئيسية|مراحل رئيسية/ },
   { idea: 'draft', use: 'مسودة، مسودات', rejects: /مسوّد/ },
   { idea: 'slack', use: 'الفائض الزمني', rejects: /فسحة/ },
@@ -102,11 +114,17 @@ describe('the Arabic glossary', () => {
       ['stages.executing', 'التنفيذ'],
       ['stagesPage.band', 'تمتد على طول التخطيط والتنفيذ'],
       ['todayScreen.waitsOnYou', 'ينتظرك'],
+      ['agile.sprint.name', 'سبرنت {number}'],
+      ['agile.kinds.epic', 'ملحمة'],
+      ['agile.burndown.title.running', 'المتبقي 9 نقاط، وأمام الدورة يوما عمل.'],
     ];
     for (const [key, value] of before) {
       expect(RULES.some((rule) => rule.rejects.test(value) && !(rule.allowed?.(key, value) ?? false)), value).toBe(true);
     }
     expect(opensWithCommand.test('أضف مهمة')).toBe(true);
+    // The counted points of an estimate may say «نقاط»; a sentence that writes the word itself may not.
+    expect(isEstimate('agile.phrases.points.few')).toBe(true);
+    expect(isEstimate('agile.burndown.title.running')).toBe(false);
     expect(opensWithCommand.test('إضافة مهمة')).toBe(false);
   });
 });

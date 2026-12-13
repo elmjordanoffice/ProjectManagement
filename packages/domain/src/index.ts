@@ -38,3 +38,6 @@ export * from './reportRun';
 export * from './since';
 export * from './reportDelivery';
 export * from './reportSchedule';
+export * from './agile';
+export * from './sprintMoments';
+export * from './projectTemplates';

@@ -50,3 +50,7 @@ export type { PartInput as BarPartInput, PartsBarLayout, PlacedPart as PlacedBar
 export { dateLineSvg, lineBarsSvg, partsBarSvg, roleHex } from './svgMoney';
 export { CHECK_MARK, healthRingColumns, layoutHealthRings, RING_LABEL_GAP } from './health';
 export type { CheckMark, HealthRingsLayout, PlacedHealthRing } from './health';
+export { AGILE_HEIGHTS, layoutBurndown, layoutBurnup, layoutVelocity } from './agile';
+export type { BurndownInput, BurndownLayout, BurnupInput, BurnupLayout, PlotBox, VelocityInput, VelocityLayout } from './agile';
+export { burndownSvg, burnupSvg, velocitySvg } from './svgAgile';
+export type { BurndownWords, BurnupWords, VelocityWords } from './svgAgile';

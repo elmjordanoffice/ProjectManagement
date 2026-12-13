@@ -13,3 +13,4 @@ export { budgetAmount, budgetSentence, codeOptionText, decisionQuestion, changeS
 export * from './reportingWords';
 export * from './sinceWords';
 export * from './sponsorWords';
+export * from './agileWords';
