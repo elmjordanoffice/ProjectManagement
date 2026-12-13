@@ -348,3 +348,30 @@ describe('the custom reports\u2019 catalogue, version 2 (section 17.5)', () => {
     expect(run.ok).toBe(true);
   });
 });
+
+describe('the budget joins work in sprints (section 17.9)', () => {
+  it('earns a line counting the Build phase at its points done of its scope, the same on the budget page and in the status evidence', async () => {
+    const releases = await api('layla').agileCharts.releases.query({ projectId: wg.project });
+    const done = releases.releases.reduce((a, r) => a + r.forecast.done, 0);
+    const scope = releases.releases.reduce((a, r) => a + r.forecast.scope, 0);
+    // Release 1's 60 of 96 points and Release 2's none of 60, all in the Build phase.
+    expect([done, scope]).toEqual([60, 156]);
+    await api('layla').budget.addLine.mutate({ projectId: wg.project, line: { name: 'Build team', category: null, role: null, plannedMinor: '1000000', taskId: wg.tasks.build } });
+    const page = await api('layla').budget.page.query({ projectId: wg.project });
+    const line = page.lines.find((l) => l.name === 'Build team')!;
+    // "Set up the build pipeline" has no estimate, so the phase counts items, as its progress on the likely Schedule does: 17 of 37, 46%.
+    expect(line).toMatchObject({ percent: 46, earnedMinor: '460000' });
+    const totals = await owner.query('select earned_minor::text as earned from app.budget_totals($1)', [wg.project]);
+    expect(totals.rows[0].earned).toBe('460000');
+    // Once it is estimated, the phase counts points: 60 of 159, 38%.
+    const pipeline = (await owner.query("select id from plan_task where project_id = $1 and name = 'Set up the build pipeline'", [wg.project])).rows[0] as { id: string };
+    await owner.query('update plan_task set estimate = 3 where id = $1', [pipeline.id]);
+    expect((await api('layla').budget.page.query({ projectId: wg.project })).lines.find((l) => l.name === 'Build team')).toMatchObject({ percent: 38, earnedMinor: '380000' });
+    expect((await owner.query('select earned_minor::text as earned from app.budget_totals($1)', [wg.project])).rows[0].earned).toBe('380000');
+    await owner.query('update plan_task set estimate = null where id = $1', [pipeline.id]);
+    // Qamar's budget, step by step, reads as before on both.
+    const qamar = await api('layla').budget.page.query({ projectId: DEMO.project });
+    const qamarTotals = await owner.query('select earned_minor::text as earned from app.budget_totals($1)', [DEMO.project]);
+    expect(qamar.earnedMinor).toBe(qamarTotals.rows[0].earned);
+  });
+});

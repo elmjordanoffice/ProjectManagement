@@ -6,6 +6,7 @@ import { ITEMS, RELEASES, wadiGhaim, wgCalendar, WG_TODAY } from '../test/wadiGh
 import { agileNav, approachOf, approachPassages, projectShape, type AgileWho } from './approach';
 import { assessAgileReadiness, type AgileReadinessEvidence } from './readiness';
 import { releaseForecasts } from './releaseForecast';
+import { budgetTasksWithSprints, type BudgetTaskInSprints } from './budget';
 import { AGILE_REPORT_BLOCKS, entryInclusion, offeredBlocks, type ReportAudience, type ReportKind } from '../reports';
 import { agileApprovalRefusals, agileFlaggedParts, AGILE_TEMPLATE_FIELDS } from './reports';
 import { agileRingChecks, healthRingsWithSprints, type AgileRingRecords } from './rings';
@@ -242,5 +243,36 @@ describe('the approach', () => {
       ['3.1', ['اصدار', 'دورات', 'مالك المنتج']],
       ['4.2', ['اصدار']],
     ]);
+  });
+});
+
+describe('the budget counts a phase that runs in sprints at its points done of its scope (section 17.9)', () => {
+  const task = (id: string, parentId: string | null, over: Partial<BudgetTaskInSprints> = {}): BudgetTaskInSprints => ({ id, parentId, duration: 1, percentComplete: 0, inSprints: false, epic: false, estimateTenths: null, done: false, ...over });
+  const outline = [
+    task('discovery', null, { duration: 10, percentComplete: 100 }),
+    task('build', null, { duration: 100, inSprints: true }),
+    task('epic', 'build', { epic: true }),
+    task('a', 'epic', { estimateTenths: 50, done: true }),
+    task('b', 'epic', { estimateTenths: 30 }),
+    task('c', 'build', { estimateTenths: 20, done: true }),
+  ];
+
+  it('makes the phase one task of its own duration at 70%, and leaves out the items under it', () => {
+    expect(budgetTasksWithSprints(outline, 'points')).toEqual([
+      { id: 'discovery', parentId: null, duration: 10, percentComplete: 100 },
+      { id: 'build', parentId: null, duration: 100, percentComplete: 70 },
+    ]);
+  });
+
+  it('counts items when one has no estimate or the project counts items, and nothing in an empty phase', () => {
+    const unestimated = [...outline, task('d', 'build')];
+    expect(budgetTasksWithSprints(unestimated, 'points').find((t) => t.id === 'build')!.percentComplete).toBe(50);
+    expect(budgetTasksWithSprints(outline, 'items').find((t) => t.id === 'build')!.percentComplete).toBe(67);
+    expect(budgetTasksWithSprints([task('build', null, { inSprints: true })], 'points')[0]!.percentComplete).toBe(0);
+  });
+
+  it('leaves a step-by-step outline as it is', () => {
+    const steps = [task('p', null, { duration: 0 }), task('q', 'p', { duration: 5, percentComplete: 40 })];
+    expect(budgetTasksWithSprints(steps, 'points')).toEqual(steps.map(({ id, parentId, duration, percentComplete }) => ({ id, parentId, duration, percentComplete })));
   });
 });

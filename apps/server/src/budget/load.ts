@@ -5,7 +5,7 @@
  * packages/domain/src/budget.ts; no figure is stored. Read under the caller's row-level security,
  * which gives the lines, costs and imports to the managers only.
  */
-import { budgetFigures, currencyDigits, type BudgetLineView, type CostSource, type CostView } from '@almodeer/domain';
+import { budgetFigures, budgetTasksWithSprints, currencyDigits, type BudgetLineView, type CostSource, type CostView, type EstimateMode } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 
 export interface BudgetLinePage extends BudgetLineView {
@@ -89,14 +89,20 @@ export async function loadBudget(tx: Tx, projectId: string, today: string): Prom
     )
   ).rows;
   const tasks = (
-    await tx.execute<{ id: string; parent_id: string | null; name: string; duration: number; percent_complete: number; position: number }>(
-      sql`select id, parent_id, name, duration, percent_complete, position from plan_task where project_id = ${projectId} order by position, created_at`,
+    await tx.execute<{ id: string; parent_id: string | null; name: string; duration: number; percent_complete: number; position: number; in_sprints: boolean; epic: boolean; estimate: string | null; done: boolean }>(
+      sql`select id, parent_id, name, duration, percent_complete, position, in_sprints, kind = 'epic' as epic, estimate::text, status = 'done' as done
+          from plan_task where project_id = ${projectId} order by position, created_at`,
     )
   ).rows;
+  // A phase that runs in sprints earns at its points done of its scope (docs/delivery-and-agile.md section 17.9).
+  const estimates = (await tx.execute<{ estimates: EstimateMode }>(sql`select estimates from agile_setup where project_id = ${projectId}`)).rows[0]?.estimates ?? 'points';
 
   const figures = budgetFigures(
     lines.map((l) => ({ id: l.id, plannedMinor: BigInt(l.planned_minor), taskId: l.task_id, spentMinor: BigInt(l.spent_minor) })),
-    tasks.map((t) => ({ id: t.id, parentId: t.parent_id, duration: t.duration, percentComplete: t.percent_complete })),
+    budgetTasksWithSprints(
+      tasks.map((t) => ({ id: t.id, parentId: t.parent_id, duration: t.duration, percentComplete: t.percent_complete, inSprints: t.in_sprints, epic: t.epic, estimateTenths: t.estimate === null ? null : Math.round(Number(t.estimate) * 10), done: t.done })),
+      estimates,
+    ),
   );
   const byLine = new Map(figures.lines.map((f) => [f.lineId, f]));
   const known = new Set(tasks.map((t) => t.id));
