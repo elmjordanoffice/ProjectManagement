@@ -29,7 +29,7 @@ import { ItemRow, OrderedRows } from './ItemRow';
 import { ItemSheet } from './ItemSheet';
 import { ReleaseSheet } from './ReleaseSheet';
 import { SharedBacklogScreen } from './SharedBacklogScreen';
-import { releaseLabel, sprintLabel } from './words';
+import { clauseLabel, releaseLabel, sprintLabel } from './words';
 
 type View_ = 'backlog' | 'epics' | 'releases';
 const VIEWS: View_[] = ['backlog', 'epics', 'releases'];
@@ -307,7 +307,7 @@ function ReleasesView({ page }: { page: BacklogPage }) {
                   <Text variant="body">{releaseTitle(t.locale, forecast, r.milestone?.due ?? null)}</Text>
                   <Text variant="footnote" tone="muted" tabular>
                     {[
-                      r.milestone ? `${t.locale === 'ar' ? isolate(r.milestone.name) : r.milestone.name} · ${r.milestone.due ? (r.milestone.source ? interpolate(w.due, { date: date(r.milestone.due), clause: t.locale === 'ar' ? isolate(r.milestone.source) : r.milestone.source }) : interpolate(w.dueNoClause, { date: date(r.milestone.due) })) : ''}` : w.noMilestone,
+                      r.milestone ? `${t.locale === 'ar' ? isolate(r.milestone.name) : r.milestone.name} · ${r.milestone.due ? (r.milestone.source ? interpolate(w.due, { date: date(r.milestone.due), clause: clauseLabel(t.locale, r.milestone.source) }) : interpolate(w.dueNoClause, { date: date(r.milestone.due) })) : ''}` : w.noMilestone,
                       r.plannedOn ? interpolate(t.m.agile.release.plannedOn, { date: date(r.plannedOn) }) : w.notPlanned,
                     ].join(' · ')}
                   </Text>
