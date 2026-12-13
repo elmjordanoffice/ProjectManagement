@@ -55,7 +55,7 @@ export const reportFilesAr: typeof reportFilesEn = {
     macros: 'يتضمن هذا الملف وحدات ماكرو، ولا يقبلها التطبيق. احفظه دونها ثم ارفعه مجددًا.',
     encrypted: 'هذا الملف محميّ بكلمة مرور. أزِل كلمة المرور ثم ارفعه مجددًا.',
     tooLarge: 'يزيد حجم هذا الملف على 10 ميغابايت. ارفع ملفًا أصغر.',
-    unsupported: 'ارفع ملف Word بامتداد .docx، أو ملف PowerPoint بامتداد .pptx أو .potx.',
+    unsupported: 'ارفع ملف Word بامتداد \u2066.docx\u2069، أو ملف PowerPoint بامتداد \u2066.pptx\u2069 أو \u2066.potx\u2069.',
     unreadable: 'تعذّرت قراءة هذا الملف. احفظه مجددًا في Word أو PowerPoint ثم ارفعه.',
     noFields: 'لا يتضمن هذا الملف حقولًا مسمّاة. اكتب كل حقل يملؤه التطبيق بين قوسين معقوفين مزدوجين، مثل {{project.name}}.',
     unknownField: '{field} ليس حقلًا يملؤه التطبيق.',

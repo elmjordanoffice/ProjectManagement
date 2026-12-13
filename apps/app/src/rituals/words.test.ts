@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ar, en, FSI, PDI } from '@almodeer/i18n';
 import { sprintCardItems } from './todayItems';
-import { sprintCardAction } from './words';
+import { sprintCardAction, tookPartText } from './words';
 
 const plain = (s: string) => s.replace(new RegExp(`[${FSI}${PDI}]`, 'g'), '');
 
@@ -26,5 +26,19 @@ describe('Today’s sprint cards (docs/delivery-and-agile.md section 11.2)', () 
     const arabic = sprintCardItems('ar', [{ kind: 'review_and_retrospective', number: 4, on: '2027-03-11' }], 4);
     expect(arabic[0]!.key).toBe('sprint:review_and_retrospective:4');
     expect(plain(arabic[0]!.label)).toContain('الدورة');
+  });
+});
+
+describe('who took part in a review', () => {
+  const people = ['Dana Yassin', 'Layla Haddad', 'Lina Farouk', 'Sami Odeh', 'Tariq Habib', 'Yousef Karim', 'Reem Khatib'];
+  const whole = (name: string) => name.replace(/ /g, '\u00a0');
+
+  it('joins the names the Arabic way, «… و …», each set apart and never split across two lines', () => {
+    expect(plain(tookPartText('ar', people))).toBe(`${people.slice(0, -1).map(whole).join('، ')} و ${whole('Reem Khatib')}`);
+    expect(tookPartText('ar', ['Lina Farouk'])).toBe(`${FSI}Lina\u00a0Farouk${PDI}`);
+  });
+
+  it('joins them the English way, each name whole', () => {
+    expect(tookPartText('en', ['Lina Farouk', 'Reem Khatib'])).toBe(`${whole('Lina Farouk')} and ${whole('Reem Khatib')}`);
   });
 });

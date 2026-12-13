@@ -18,6 +18,7 @@ import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Divider, IconButton, RadioGroup, Segmented, Sheet, Tag, Text, TextField, useToast } from '../ui';
 import { PlusIcon, TrashIcon } from '../ui/icons';
+import { personName } from '../plan/format';
 import { ChooseCard } from './ChooseCard';
 import { useApproach, useRefreshApproach, type ApproachView } from './data';
 
@@ -86,7 +87,8 @@ function Approach({ data }: { data: ApproachView }) {
   const t = useTheme();
   const w = t.m.projects.settings;
   const [changing, setChanging] = useState(false);
-  const chosen = data.chosen && data.chosenOn ? interpolate(w.chosenBy, { name: data.chosenBy ?? '', date: formatDate(t.locale, data.chosenOn, 'long') }) : w.notChosen;
+  // The name set apart and kept on one line, and the date before it in Arabic, so neither tears the other (design system section 11).
+  const chosen = data.chosen && data.chosenOn ? interpolate(w.chosenBy, { name: personName(t.locale, data.chosenBy ?? ''), date: formatDate(t.locale, data.chosenOn, 'long') }) : w.notChosen;
   return (
     <View style={{ gap: space[3] }}>
       <Fact label={w.approach} value={approachName(t.locale, data.choice)} help={`${approachLine(t.locale, data.choice)} ${chosen}`} />

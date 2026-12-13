@@ -130,7 +130,7 @@ export const projectsAr: typeof projectsEn = {
     body: 'كيف يخطط الفريق للعمل وينجزه.',
     approach: 'الطريقة',
     notChosen: 'لم تُختر بعد، فيُعامل المشروع بطريقة «خطوة بخطوة».',
-    chosenBy: 'الاختيار: {name}، {date}',
+    chosenBy: 'اختيرت في {date} · {name}',
     change: 'تغيير',
     changeTitle: 'طريقة العمل',
     conversion: 'العمل قائم بهذه الطريقة، فتغييرها يحتاج إلى تحويل.',

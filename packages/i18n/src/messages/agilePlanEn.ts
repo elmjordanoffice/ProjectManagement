@@ -15,8 +15,11 @@ export const agilePlanEn = {
     reading: 'The reading fills these in when it is done. You can type them now and the reading will not change what you typed.',
     busy: 'Reading the contract for these details…',
     fromContract: 'From the contract',
-    markClause: 'From the contract, clause {clause}: “{quote}”',
-    mark: 'From the contract: “{quote}”',
+    /** Over the contract's own words, which go on a line of their own, in their own direction, between `quoteOpen` and `quoteClose`. */
+    markClause: 'From the contract, clause {clause}:',
+    mark: 'From the contract:',
+    quoteOpen: '“',
+    quoteClose: '”',
     nothingFound: 'The contract does not give these, so they are yours to type.',
     failed: 'The contract could not be read for these details, so they are yours to type.',
   },

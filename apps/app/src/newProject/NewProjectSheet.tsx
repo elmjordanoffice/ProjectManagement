@@ -5,7 +5,7 @@
  * project". On tablet and desktop it is a sheet 640 wide over the current page; on a phone it rises
  * to the screen's full height with the main action at its foot, within thumb reach.
  */
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { approachLine, approachName, interpolate, templateWords } from '@almodeer/i18n';
@@ -119,12 +119,23 @@ function StartStep({ form, set, setup }: { form: Form; set: (patch: Partial<Form
 /** Where the reading of the contract stands, for the details of step 2 (section 4.2). */
 type Reading = 'busy' | 'done' | 'failed' | null;
 
-/** "From the contract, clause 2.1: “The Agreement starts on 3 January 2027”": a detail the reading filled, with its words. */
-function markOf(t: Theme, form: Form, key: DetailKey): string | null {
+/**
+ * "From the contract, clause 2.1:" over “The Agreement starts on 3 January 2027”: a detail the reading
+ * filled, with its words. The contract's words go on a line of their own, set apart in their own
+ * direction with the quotation marks around them, so an English quote on an Arabic page keeps its
+ * brackets and its marks at the right ends, and is not torn across the Arabic line (design system section 11).
+ */
+function markOf(t: Theme, form: Form, key: DetailKey): ReactNode {
   const d = form.fromContract[key];
   if (!d) return null;
   const w = t.m.agilePlan.details;
-  return d.clause ? interpolate(w.markClause, { clause: d.clause, quote: d.quote }) : interpolate(w.mark, { quote: d.quote });
+  return (
+    <>
+      {d.clause ? interpolate(w.markClause, { clause: d.clause }) : w.mark}
+      {'\n'}
+      <Text variant="footnote" tone="muted" autoDirection>{`${w.quoteOpen}${d.quote}${w.quoteClose}`}</Text>
+    </>
+  );
 }
 
 /** Step 2: what the project is, its short code, and how its work will run. */
