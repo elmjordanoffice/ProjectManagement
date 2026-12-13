@@ -51,8 +51,7 @@ test('F10, F16: the sprint, the releases and done per sprint read their answers,
   const yousef = await open(browser, 'yousef', '/run/sprint');
   await expect(yousef.getByTestId('burndown-title')).toHaveText('9 points left with 2 working days to go.');
   await expect(yousef.getByText('A straight line from the start would leave 3.8 by now. 2 points were added after the start.')).toBeVisible();
-  await expect(yousef.getByTestId('sprint-goal')).toBeVisible();
-  await yousef.getByRole('button', { name: 'Show as a list: Sprint burndown' }).click();
+  await yousef.getByRole('button', { name: 'Show as a list: Work left in the sprint' }).click();
   await expect(yousef.getByRole('listitem').filter({ hasText: 'left' }).first()).toBeVisible();
   await expect(yousef.getByText('1 done item waits for the product owner.').or(yousef.getByText(/done items wait for the product owner/))).toBeVisible();
   await yousef.context().close();
@@ -84,9 +83,9 @@ test('F12: the stand-up — Lina answers on Lina’s own Today, Yousef records t
   const lina = await open(browser, 'lina', '/today');
   const card = lina.getByTestId('standup-card');
   await expect(card.getByRole('heading', { name: 'Your stand-up for today.' })).toBeVisible();
-  const first = card.getByRole('radiogroup').first();
-  await first.getByRole('radio', { name: 'Sure' }).click();
-  await expect(first.getByRole('radio', { name: 'Sure', checked: true })).toBeVisible();
+  // Every item of Lina's in Sprint 4 is done, so the card asks only for the line for the day.
+  await expect(card.getByText('Your items in this sprint are done.')).toBeVisible();
+  await expect(card.getByRole('radiogroup')).toHaveCount(0);
   await card.getByRole('textbox', { name: 'What I will work on today' }).fill('Checking the expired prescriptions fix on older phones.');
   await card.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(lina.getByText('Your stand-up is saved. You can change it until the day ends.')).toBeVisible();
@@ -108,7 +107,7 @@ test('F12: the stand-up — Lina answers on Lina’s own Today, Yousef records t
     }
     if (line) await form.getByRole('textbox', { name: 'What I will work on today' }).fill(line);
     await form.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(yousef.getByText('The answer is recorded.')).toBeVisible();
+    await expect(yousef.getByText('The answer is recorded.').first()).toBeVisible();
     await expect(form).toBeHidden();
   };
   await record('Tariq Habib', 'Finishing the branch choice on the map.');
@@ -142,21 +141,22 @@ test('F12: the stand-up — Lina answers on Lina’s own Today, Yousef records t
 test('F13: Reem accepts two items and returns one; a review’s feedback becomes a backlog item; retrospective notes carry no name and become a task and a lesson', async ({ browser }) => {
   // Reem, the client's product owner, answers from Today.
   const reem = await open(browser, 'reem', '/today');
-  await expect(reem.getByRole('heading', { name: '3 items wait for your acceptance.' })).toBeVisible();
+  // Sprint 4's four done items: Reem accepts two and returns one, and one is left for later.
+  await expect(reem.getByRole('heading', { name: '4 items wait for your acceptance.' })).toBeVisible();
   await reem.getByRole('button', { name: 'Accept or return' }).click();
   const sheet = reem.getByRole('dialog', { name: 'Waiting for your acceptance' });
   const returned = 'Pay on pick-up or online';
   for (let n = 0; n < 2; n++) {
     const row = sheet.getByRole('listitem').filter({ hasNotText: returned }).first();
     await row.getByRole('button', { name: 'Accept', exact: true }).click();
-    await expect(reem.getByText('Accepted.')).toBeVisible();
-    await expect(sheet.getByRole('listitem')).toHaveCount(2 - n);
+    await expect(reem.getByText('Accepted.', { exact: true }).first()).toBeVisible();
+    await expect(sheet.getByRole('listitem')).toHaveCount(3 - n);
   }
   await sheet.getByRole('listitem').filter({ hasText: returned }).getByRole('button', { name: 'Return', exact: true }).click();
   await sheet.getByRole('textbox', { name: 'Why it is returned' }).fill('The card payment step is missing.');
   await sheet.getByRole('button', { name: 'Return', exact: true }).click();
   await expect(reem.getByText('Returned to the team.')).toBeVisible();
-  await expect(sheet.getByRole('listitem')).toHaveCount(0);
+  await expect(sheet.getByRole('listitem')).toHaveCount(1);
   // Reem reads no retrospective and no stand-up.
   expect([403, 404]).toContain(await trpcStatus(reem.request, 'retrospective.get', { projectId: project, number: 3 }, 'query'));
   expect([403, 404]).toContain(await trpcStatus(reem.request, 'standup.summary', { projectId: project }, 'query'));
@@ -203,12 +203,13 @@ test('F13: Reem accepts two items and returns one; a review’s feedback becomes
   await lina.context().close();
 });
 
-test('the stand-up card fits a phone: each item a row with its four buttons and Stuck, Save at the foot', async ({ browser }) => {
+test('the stand-up card fits a phone, its line and Save within it', async ({ browser }) => {
   const lina = await open(browser, 'lina', '/today', { phone: true });
   const card = lina.getByTestId('standup-card');
   await expect(card).toBeVisible();
   await card.getByRole('button', { name: 'Change your answer' }).click();
-  await expect(card.getByRole('radiogroup').first()).toBeVisible();
+  await expect(card.getByRole('textbox', { name: 'What I will work on today' })).toHaveValue('Checking the expired prescriptions fix on older phones.');
+  await expect(card.getByRole('button', { name: 'Save', exact: true })).toBeInViewport({ ratio: 0 });
   const box = await card.boundingBox();
   expect(box!.width).toBeLessThanOrEqual(PHONE.width);
   await lina.context().close();

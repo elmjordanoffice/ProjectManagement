@@ -85,29 +85,28 @@ export function SprintToday() {
   const moments = useQuery(trpc.sprintMoments.today.queryOptions({ projectId }, { enabled: !!projectId, retry: false }));
   const [accepting, setAccepting] = useState(false);
   if (!moments.data) return null;
-  const { cards, comingUp } = moments.data;
-  if (cards.length === 0 && comingUp.length === 0) return null;
+  const { comingUp } = moments.data;
+  // The person's own stand-up stays on Today all day, so an answer can be changed until the day ends; it counts in the ring only until answered.
+  const cards = moments.data.cards.filter((card) => card.kind !== 'standup');
+  if (cards.length === 0 && comingUp.length === 0) return <StandupCard />;
   return (
     <View style={{ gap: space[4] }} testID="sprint-today">
-      {cards.map((card) =>
-        card.kind === 'standup' ? (
-          <StandupCard key="standup" />
-        ) : (
-          <Card key={`${card.kind}-${'number' in card ? card.number : ''}`}>
-            <View style={{ gap: space[3] }}>
-              <Text variant="headline" level={2}>
-                {sprintCardText(t.locale, card)}
-              </Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-                {card.kind === 'items_to_accept' ? <Button label={t.m.rituals.today.accept} variant="secondary" onPress={() => setAccepting(true)} /> : null}
-                {sprintCardAction(t.m, card).map((a) => (
-                  <Button key={a.href} label={a.label} variant="secondary" onPress={() => router.push(a.href as Href)} />
-                ))}
-              </View>
+      <StandupCard />
+      {cards.map((card) => (
+        <Card key={`${card.kind}-${'number' in card ? card.number : ''}`}>
+          <View style={{ gap: space[3] }}>
+            <Text variant="headline" level={2}>
+              {sprintCardText(t.locale, card)}
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+              {card.kind === 'items_to_accept' ? <Button label={t.m.rituals.today.accept} variant="secondary" onPress={() => setAccepting(true)} /> : null}
+              {sprintCardAction(t.m, card).map((a) => (
+                <Button key={a.href} label={a.label} variant="secondary" onPress={() => router.push(a.href as Href)} />
+              ))}
             </View>
-          </Card>
-        ),
-      )}
+          </View>
+        </Card>
+      ))}
       {comingUp.length > 0 ? (
         <Group title={t.m.rituals.today.comingUp}>
           {comingUp.map((m) => (
