@@ -76,10 +76,16 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
   expect(forManager.status).toBe('on_track');
   await layla.context().close();
 
-  // One status for everyone: the sponsor reads the same as the project manager, and block 2 of their home shows each release's milestone with its progress and likely date.
+  // One status for everyone: the sponsor reads the same as the project manager. Omar's home lists the Qamar patient portal, At risk,
+  // first and Wadi Ghaim second; Wadi Ghaim's block 2 shows each release's milestone with its progress and likely date.
   const omar = await open(browser, 'omar', '/sponsor');
   const forSponsor = await trpc<{ status: string }>(omar.request, 'status.read', { projectId: project }, 'query');
   expect(forSponsor.status).toBe(forManager.status);
+  const rows = omar.getByTestId('sponsor-projects').getByRole('listitem');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText('Qamar patient portal');
+  await expect(rows.nth(1)).toContainText('Wadi Ghaim refill app');
+  await rows.nth(1).getByRole('button').click();
   await expect(omar.getByTestId('sponsor-milestones').getByText('First release accepted · Release 1, 60 of 96 points · likely 22 Apr · due 29 Apr', { exact: true })).toBeVisible();
   await omar.context().close();
 });

@@ -22,8 +22,8 @@ import { ListNumbersIcon, PaperPlaneTiltIcon } from '../ui/icons';
 import { GroupTitle } from './BacklogScreen';
 import { useAgileNav } from '../shell/nav';
 import { sprintsErrorText, useRefreshSprints, useSharedBacklog, type SharedBacklog, type SharedItem } from './data';
-import { ItemRow } from './ItemRow';
-import { movesAt, releaseLabel, sprintLabel } from './words';
+import { ItemRow, OrderedRows } from './ItemRow';
+import { releaseLabel, sprintLabel } from './words';
 
 export function SharedBacklogScreen() {
   const t = useTheme();
@@ -38,7 +38,7 @@ export function SharedBacklogScreen() {
   const [asking, setAsking] = useState(false);
   const [showDone, setShowDone] = useState(false);
   const move = useMutation({
-    mutationFn: (m: { id: string; move: BacklogMove }) => client.backlog.moveShared.mutate({ projectId: project!.id, taskId: m.id, move: m.move }),
+    mutationFn: (m: { id: string; move: BacklogMove } | { id: string; to: number }) => client.backlog.moveShared.mutate({ projectId: project!.id, taskId: m.id, ...('move' in m ? { move: m.move } : { to: m.to }) }),
     onSuccess: async () => {
       await refresh();
       toast.success(t.m.sprints.backlog.row.moved);
@@ -76,18 +76,15 @@ export function SharedBacklogScreen() {
       ) : (
         <>
           <Card padding={space[2]}>
-            <View role="list" aria-label={t.m.agile.pages.backlog}>
-              {open.map((item, i) => (
-                <ItemRow
-                  key={item.id}
-                  item={row(item)}
-                  showEstimate={p.productOwner}
-                  moves={p.can.order ? movesAt(i, open.length) : []}
-                  onMove={(m) => move.mutate({ id: item.id, move: m })}
-                  onOpen={() => router.setParams({ item: item.id })}
-                />
-              ))}
-            </View>
+            <OrderedRows
+              items={open.map(row)}
+              label={t.m.agile.pages.backlog}
+              order={p.can.order}
+              showEstimate={p.productOwner}
+              onMove={(item, m) => move.mutate({ id: item.id, move: m })}
+              onPlace={(item, to) => move.mutate({ id: item.id, to })}
+              onOpen={(item) => router.setParams({ item: item.id })}
+            />
           </Card>
           {done.length > 0 ? (
             <View style={{ gap: space[2] }}>

@@ -38,6 +38,16 @@ async function open(browser: Browser, who: keyof typeof USERS, at: string, opts:
   return page;
 }
 
+/** Drags a grip with the mouse onto a place: the top of a row, or the middle of a column. */
+async function dragTo(page: Page, grip: Locator, onto: Locator, where: 'top' | 'middle'): Promise<void> {
+  const from = (await grip.boundingBox())!;
+  const to = (await onto.boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, where === 'top' ? to.y + 4 : to.y + to.height / 2, { steps: 12 });
+  await page.mouse.up();
+}
+
 /** A row's or a card's button, named by what it shows: its kind, its name and its details. */
 const named = (name: string) => new RegExp(`(^|\\s)${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`);
 
@@ -123,8 +133,11 @@ test('F13: on Wadi Ghaim, the sidebar, each space’s home and the command palet
   for (const row of F13) {
     const page = await open(browser, row.who, '/plan');
     await expect(heading(page, 'Plan'), row.who).toBeVisible();
-    // Plan's home lists Backlog beside the Schedule, and the sidebar lists the same under Plan.
-    const planHome = await namesIn(page.getByRole('main').getByRole('list', { name: 'Pages in Plan' }), 'link');
+    // Plan's home lists Backlog beside the Schedule, and the sidebar lists the same under Plan, once the project's details have come.
+    const planList = page.getByRole('main').getByRole('list', { name: 'Pages in Plan' });
+    await expect(planList.getByRole('link', { name: 'Team and roles', exact: true }), row.who).toBeVisible();
+    await expect(planList.getByRole('link', { name: 'Backlog', exact: true }), row.who).toHaveCount(row.plan.length);
+    const planHome = await namesIn(planList, 'link');
     expect(agileIn(planHome), `${row.who}: Plan's home`).toEqual(row.plan);
     if (row.plan.length && planHome.includes('Schedule')) expect(planHome.indexOf('Backlog'), row.who).toBe(planHome.indexOf('Schedule') + 1);
     expect(agileIn(await namesIn(mainNav(page), 'link')), `${row.who}: sidebar under Plan`).toEqual(row.plan);
@@ -132,6 +145,7 @@ test('F13: on Wadi Ghaim, the sidebar, each space’s home and the command palet
     if ((await mainNav(page).getByRole('link', { name: 'Run', exact: true }).count()) > 0) {
       await openSpace(page, 'Run');
       const runList = page.getByRole('main').getByRole('list', { name: 'Pages in Run' });
+      await expect(mainNav(page).getByRole('link', { name: 'Sprint', exact: true }), row.who).toHaveCount(row.run.length);
       if ((await runList.count()) > 0) {
         const runHome = await namesIn(runList, 'link');
         expect(agileIn(runHome), `${row.who}: Run's home`).toEqual(row.run);
@@ -215,6 +229,17 @@ test('F7: Yousef Karim adds, estimates and orders the backlog; Lina Farouk adds 
   await notInSprint.nth(1).getByRole('button', { name: `Moves for ${NEW_STORY}` }).click();
   await page.getByRole('menuitem', { name: 'Move to the top', exact: true }).click();
   await expect(notInSprint.first()).toContainText(NEW_STORY);
+  // With the keyboard, Alt with the down or up arrow moves the focused row.
+  await notInSprint.first().getByRole('button', { name: named(NEW_STORY) }).first().focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect(notInSprint.nth(1)).toContainText(NEW_STORY);
+  await notInSprint.nth(1).getByRole('button', { name: named(NEW_STORY) }).first().focus();
+  await page.keyboard.press('Alt+ArrowUp');
+  await expect(notInSprint.first()).toContainText(NEW_STORY);
+  // On a pointer, a row's grip drags it to another place: the second row dragged above the first.
+  await dragTo(page, notInSprint.nth(1).getByTestId('drag-grip'), notInSprint.first(), 'top');
+  await expect(notInSprint.first()).toContainText('Pay with a saved card');
+  await expect(notInSprint.nth(1)).toContainText(NEW_STORY);
   await page.context().close();
 
   // Lina Farouk, a team member, adds a bug at the foot, and orders nothing.
@@ -347,8 +372,41 @@ test('F9: the board’s limits warn and never refuse', async ({ browser }) => {
   const ask = page.getByRole('dialog', { name: 'In review already holds 3, its limit. Move it anyway?' });
   await ask.getByRole('button', { name: 'Move it', exact: true }).click();
   await expect(review.getByText('Over its limit: 4 of 3', { exact: true })).toBeVisible();
+  // On a pointer a card's grip drags it to another column, which asks the same question past a limit: the reorder goes back to Done.
+  await dragTo(page, review.getByRole('listitem').filter({ hasText: REORDER }).getByTestId('drag-grip'), page.getByRole('region', { name: 'Done', exact: true }), 'middle');
+  await expect(review.getByText('At its limit: 3 of 3', { exact: true })).toBeVisible();
+  await moveTo(REORDER, 'In review');
+  await page.getByRole('dialog', { name: 'In review already holds 3, its limit. Move it anyway?' }).getByRole('button', { name: 'Move it', exact: true }).click();
+  await expect(review.getByText('Over its limit: 4 of 3', { exact: true })).toBeVisible();
   await page.getByRole('radio', { name: 'Sprint', exact: true }).click();
   await expect(page.getByTestId('sprint-sentence')).toContainText('14 points left with 2 working days to go.');
+
+  // Board settings: a column added after In progress, then removed, and a column holding items removed only with a column of their kind for them.
+  await page.getByRole('radio', { name: 'Board', exact: true }).click();
+  await page.getByRole('button', { name: 'Board settings', exact: true }).click();
+  const settings = page.getByRole('dialog', { name: 'Board settings' });
+  await settings.getByRole('button', { name: 'Add a column', exact: true }).click();
+  const add = settings.getByRole('group', { name: 'Add a column' });
+  await add.getByRole('textbox', { name: 'Name' }).fill('Testing');
+  await add.getByRole('radiogroup', { name: 'Place it after' }).getByRole('radio', { name: 'In progress' }).click();
+  await add.getByRole('button', { name: 'Add a column', exact: true }).click();
+  await expect(page.getByText('Testing is added.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Testing', exact: true })).toBeVisible();
+  // To do holds the items not started and is the board's first column, so it offers no Remove; Testing holds none.
+  await expect(settings.getByRole('button', { name: 'Remove To do', exact: true })).toHaveCount(0);
+  await settings.getByRole('button', { name: 'Remove Testing', exact: true }).click();
+  const remove = settings.getByRole('group', { name: 'Remove Testing' });
+  await expect(remove.getByText('Testing holds no item, so nothing moves.')).toBeVisible();
+  await remove.getByRole('button', { name: 'Remove the column', exact: true }).click();
+  await expect(page.getByText('Testing is removed.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Testing', exact: true })).toHaveCount(0);
+  // In review holds the four items moved into it; they would go to In progress, the other column of their kind.
+  await settings.getByRole('button', { name: 'Remove In review', exact: true }).click();
+  const busy = settings.getByRole('group', { name: 'Remove In review' });
+  await expect(busy.getByText('In review holds 4 items. They move to the column chosen here before the column goes.')).toBeVisible();
+  await expect(busy.getByRole('radiogroup', { name: 'Move its items to' }).getByRole('radio', { name: 'In progress' })).toHaveAttribute('aria-checked', 'true');
+  await busy.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await settings.getByRole('button', { name: 'Close', exact: true }).first().click();
   await page.context().close();
 
   // On a phone, one column at a time from a switch that carries each count and limit.

@@ -144,17 +144,7 @@ export const ritualsEn = {
 
   /** Run → Sprint, as this part of the step builds it: the sprint with its burndown, and the stand-up. */
   sprintPage: {
-    back: 'Sprint',
     records: 'Records of this sprint',
-    pastSprints: 'Earlier sprints',
-    sprintLine: '{sprint} · {from} to {to}',
-    states: { planned: 'Planned', active: 'Running', closed: 'Closed', cancelled: 'Cancelled' },
-    things: 'Needs a look',
-    stuck: plural({ one: '1 item is stuck in today’s stand-up.', other: '{count} items are stuck in today’s stand-up.' }),
-    waiting: plural({ one: '1 done item waits for the product owner.', other: '{count} done items wait for the product owner.' }),
-    added: plural({ one: '1 item was added after the start.', other: '{count} items were added after the start.' }),
-    nothing: 'Nothing is stuck, waiting or added.',
-    recordsOf: 'Review: {review}. Retrospective: {retrospective}.',
     recordedShort: 'recorded',
     notRecordedShort: 'not recorded yet',
   },

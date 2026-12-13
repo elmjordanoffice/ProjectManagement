@@ -97,4 +97,30 @@ describe('columns', () => {
       t.api('yousef').sprints.setColumn.mutate({ projectId: t.wg.project, columnId: review.id, version: renamed.version + 1, name: null, limit: 100 }),
     ).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
   });
+
+  it('adds a column after another, removes an empty one, and moves a column’s items to one of its category before removing it', async () => {
+    const p = { projectId: t.wg.project };
+    const progress = (await board()).columns.find((c) => c.preset === 'in_progress')!;
+    await expect(t.api('lina').sprints.addColumn.mutate({ ...p, after: progress.id, name: 'Testing', category: 'in_progress', limit: null })).rejects.toSatisfy(refused);
+    const testing = await t.api('yousef').sprints.addColumn.mutate({ ...p, after: progress.id, name: 'Testing', category: 'in_progress', limit: 2 });
+    const added = await board();
+    expect(added.columns.map((c) => c.name ?? c.preset)).toEqual(['to_do', 'in_progress', 'Testing', 'in_review', 'done']);
+    expect(added.columns.find((c) => c.id === testing.id)).toMatchObject({ category: 'in_progress', limit: 2, count: 0 });
+    // A column of a category placed where the board would lose its shape is refused: the last stays done.
+    const done = added.columns.find((c) => c.preset === 'done')!;
+    await expect(t.api('yousef').sprints.addColumn.mutate({ ...p, after: done.id, name: 'Shipped', category: 'in_progress', limit: null })).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+    // An item moves into it; then a column holding items is refused without a column of its category for them.
+    await moveTo('yousef', 'Pharmacist approves or queries a refill', 'in_review');
+    const card = await cardOf('Pharmacist approves or queries a refill');
+    await t.api('yousef').sprints.moveItem.mutate({ ...p, taskId: card.id, version: card.version, columnId: testing.id });
+    await expect(t.api('yousef').sprints.removeColumn.mutate({ ...p, columnId: testing.id, moveTo: null })).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+    await expect(t.api('yousef').sprints.removeColumn.mutate({ ...p, columnId: testing.id, moveTo: done.id })).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+    const removed = await t.api('yousef').sprints.removeColumn.mutate({ ...p, columnId: testing.id, moveTo: t.wg.columns.in_review });
+    expect(removed).toEqual({ moved: 1 });
+    const after = await board();
+    expect(after.columns.map((c) => c.preset)).toEqual(['to_do', 'in_progress', 'in_review', 'done']);
+    expect(after.columns.find((c) => c.preset === 'in_review')!.items.map((i) => i.name)).toContain('Pharmacist approves or queries a refill');
+    // The last column of a category, or the first or the last, is not removed: the board keeps its shape.
+    await expect(t.api('yousef').sprints.removeColumn.mutate({ ...p, columnId: done.id, moveTo: null })).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+  });
 });

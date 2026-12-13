@@ -45,7 +45,7 @@ import {
   velocityOf,
   type AgileData,
 } from '../agile/load';
-import { orderFor } from '../agile/order';
+import { orderFor, placeFor } from '../agile/order';
 import { presenter, sprintRef, stuckToday } from '../agile/present';
 import { requestOptions } from '../decisions/changes';
 import { todayIn } from '../plan/snapshot';
@@ -54,6 +54,10 @@ import { orgProcedure, router } from '../trpc';
 const projectInput = z.object({ projectId: z.uuid() });
 const itemInput = projectInput.extend({ taskId: z.uuid(), version: z.number().int() });
 const criteriaInput = z.array(z.string().trim().min(1).max(300)).max(12);
+/** A move in the backlog: one of the menu's moves, or a place in the item's group for a drag. */
+const moveInput = projectInput
+  .extend({ taskId: z.uuid(), move: z.enum(BACKLOG_MOVES).optional(), to: z.number().int().min(0).max(9999).optional() })
+  .refine((v) => (v.move === undefined) !== (v.to === undefined), { message: 'oneMove' });
 const ADDED_KINDS = ['story', 'bug', 'task', 'epic'] as const;
 
 /** What the reader may do on Plan → Backlog (sections 3.4 and 5.5; decision E49). */
@@ -273,12 +277,17 @@ export const backlogRouter = router({
     }),
   ),
 
-  /** Move up, down, to the top or to the bottom of the item's group: one call, and nothing outside the items that change places moves. */
-  move: orgProcedure.input(projectInput.extend({ taskId: z.uuid(), move: z.enum(BACKLOG_MOVES) })).mutation(({ ctx, input }) =>
+  /**
+   * Move up, down, to the top or to the bottom of the item's group, from its menu or the keyboard
+   * (`move`), or to a place in its group by a drag on a pointer (`to`): one call, and nothing outside
+   * the items that change places moves.
+   */
+  move: orgProcedure.input(moveInput).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const data = await loadAgile(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       forbidUnless(data.facts.runsSprints || (data.facts.productOwner && !data.facts.guest));
-      const ids = orderFor(groupOf(data, input.taskId), input.taskId, input.move);
+      const group = groupOf(data, input.taskId);
+      const ids = input.move ? orderFor(group, input.taskId, input.move) : placeFor(group, input.taskId, input.to!);
       if (ids) await tx.execute(sql`select app.order_backlog(${input.projectId}, ${sql.param(ids)}::uuid[])`);
       return { moved: ids !== null };
     }),
@@ -455,8 +464,11 @@ export const backlogRouter = router({
     }),
   ),
 
-  /** The client's product owner moves a shared item among the places the shared items hold; nothing not shared moves. */
-  moveShared: orgProcedure.input(projectInput.extend({ taskId: z.uuid(), move: z.enum(BACKLOG_MOVES) })).mutation(({ ctx, input }) =>
+  /**
+   * The client's product owner moves a shared item among the places the shared items hold, from the
+   * row's menu (`move`) or by a drag to a place in its group (`to`); nothing not shared moves.
+   */
+  moveShared: orgProcedure.input(moveInput).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const f = await agileFacts(tx, input.projectId);
       requireSprints(f.works);
@@ -467,7 +479,7 @@ export const backlogRouter = router({
       const target = shared.find((s) => s.id === input.taskId);
       if (!target) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       const group = shared.filter((s) => (s.category === 'done') === (target.category === 'done')).map((s) => s.id);
-      const ids = orderFor(group, input.taskId, input.move);
+      const ids = input.move ? orderFor(group, input.taskId, input.move) : placeFor(group, input.taskId, input.to!);
       if (ids) await tx.execute(sql`select app.order_shared(${input.projectId}, ${sql.param(ids)}::uuid[])`);
       return { moved: ids !== null };
     }),

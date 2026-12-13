@@ -1220,7 +1220,7 @@ End-to-end journeys are numbered F1 to F18, apart from step 3c's C journeys. The
 | `flow.spec.ts` | F16, F17 | `flow`, on a fresh database with step 3c's Jabal Sahr fixture |
 | `convert.spec.ts` | F18 | `flow` |
 
-The unit test of gate item 7 is in `apps/app/src/shell/navOrder.test.ts`: each person of the demo on each project, with the facts `projects.get` gives them, against section 3.4, for every place the navigation shows.
+The unit test of gate item 7 is in `apps/app/src/shell/navOrder.test.ts`: each person of the demo on each project, with the facts `projects.get` gives them, against section 3.4, for every place the navigation shows. F12's report blocks, the monthly report's Word template with `{{chart.burnup}}` and "Since you last looked" are proved on the same fixture by `apps/server/test/agile-status.test.ts`; the journey in the browser reads the status, the forecast, the charts and the sponsor's home.
 
 | Journey | What it proves |
 |---|---|

@@ -2,8 +2,9 @@
  * Plan → Backlog (docs/delivery-and-agile.md section 6.2): "What is next, and how much is left?" The
  * sentence over the release bars, then every item in the backlog's order, grouped: the current
  * sprint's, the next sprint's, those not in a sprint, and the done ones folded. Epics and Releases are
- * views of their own. A row opens the item (`?item=`); its "⋯" menu moves it, for those who order the
- * backlog. A client's or vendor's representative reads the items shared with their party instead.
+ * views of their own. A row opens the item (`?item=`); for those who order the backlog, its "⋯" menu
+ * and Alt with an arrow move it, and on a pointer its grip drags it. A client's or vendor's
+ * representative reads the items shared with their party instead.
  */
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -23,11 +24,11 @@ import { ListNumbersIcon, PlusIcon } from '../ui/icons';
 import { useAgileNav } from '../shell/nav';
 import { AddEpicSheet, AddItemSheet } from './AddItemSheet';
 import { sprintsErrorText, useBacklog, useReadsShared, useRefreshSprints, type BacklogItem, type BacklogPage } from './data';
-import { ItemRow } from './ItemRow';
+import { ItemRow, OrderedRows } from './ItemRow';
 import { ItemSheet } from './ItemSheet';
 import { ReleaseSheet } from './ReleaseSheet';
 import { SharedBacklogScreen } from './SharedBacklogScreen';
-import { movesAt, releaseLabel, sprintLabel } from './words';
+import { releaseLabel, sprintLabel } from './words';
 
 type View_ = 'backlog' | 'epics' | 'releases';
 const VIEWS: View_[] = ['backlog', 'epics', 'releases'];
@@ -151,7 +152,7 @@ function BacklogView({ page, onOpen }: { page: BacklogPage; onOpen: (id: string)
   // A forecast counts items when an item it counts has no estimate, and says how many have none (decision E48).
   const unestimated = useMemo(() => page.releases.find((r) => r.forecast.case !== 'delivered')?.forecast.unestimated ?? 0, [page]);
   const move = useMutation({
-    mutationFn: (m: { id: string; move: BacklogMove }) => client.backlog.move.mutate({ projectId: project!.id, taskId: m.id, move: m.move }),
+    mutationFn: (m: { id: string; move: BacklogMove } | { id: string; to: number }) => client.backlog.move.mutate({ projectId: project!.id, taskId: m.id, ...('move' in m ? { move: m.move } : { to: m.to }) }),
     onSuccess: async () => {
       await refresh();
       toast.success(t.m.sprints.backlog.row.moved);
@@ -164,11 +165,14 @@ function BacklogView({ page, onOpen }: { page: BacklogPage; onOpen: (id: string)
         {t.m.sprints.backlog.nothingInGroup}
       </Text>
     ) : (
-      <View role="list" aria-label={label}>
-        {items.map((item, i) => (
-          <ItemRow key={item.id} item={item} moves={page.can.order ? movesAt(i, items.length) : []} onMove={(m) => move.mutate({ id: item.id, move: m })} onOpen={() => onOpen(item.id)} />
-        ))}
-      </View>
+      <OrderedRows
+        items={items}
+        label={label}
+        order={page.can.order}
+        onMove={(item, m) => move.mutate({ id: item.id, move: m })}
+        onPlace={(item, to) => move.mutate({ id: item.id, to })}
+        onOpen={(item) => onOpen(item.id)}
+      />
     );
   const groups = [
     page.groups.current ? { key: 'current', title: sprintLabel(t.locale, page.groups.current.sprint), items: page.groups.current.items } : null,

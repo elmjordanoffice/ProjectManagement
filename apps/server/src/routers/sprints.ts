@@ -8,13 +8,13 @@
  * - current, board, planning, closeSheet, one: those who read the plan (the managers, team members,
  *   the sponsor), read-only for the sponsor;
  * - moveItem: the managers and the team lead, any item; a team member, their own items;
- * - setColumn, setGoal, start, close, addUntil: the managers and the team lead;
+ * - setColumn, addColumn, removeColumn, setGoal, start, close, addUntil: the managers and the team lead;
  * - cancel: the project manager, with a reason;
  * - phase: the managers.
  * A limit never refuses a move (decision E51): the answer says how many the column now holds.
  */
-import { sql } from '@almodeer/db';
-import { closeSheet, limitState, planningGuide, closedSprints, type CloseChoice } from '@almodeer/domain';
+import { sql, type Tx } from '@almodeer/db';
+import { closeSheet, columnsProblems, columnsToMoveTo, limitState, planningGuide, closedSprints, type CloseChoice, type ColumnCategory } from '@almodeer/domain';
 import { laySprints, sprintWorkingDays, weekStartOnOrAfter } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -54,13 +54,32 @@ function movesItem(data: AgileData, item: ItemOut): boolean {
   return data.facts.role === 'team' && !!data.facts.myPerson && item.ownerIds.includes(data.facts.myPerson);
 }
 
-/** Each column with the active sprint's items in it, their count and where the count stands against the limit. */
+/**
+ * Each column with the active sprint's items in it, their count and where the count stands against the
+ * limit, and how many items of the whole backlog it holds, which must move before it is removed.
+ */
 function boardOf(data: AgileData, present: (i: AgileData['items'][number]) => ItemOut, sprint: SprintView | null) {
-  const inSprint = sprint ? backlogItems(data).filter((i) => i.sprintId === sprint.id) : [];
+  const all = backlogItems(data);
+  const inSprint = sprint ? all.filter((i) => i.sprintId === sprint.id) : [];
   return data.columns.map((c) => {
     const items = inSprint.filter((i) => i.columnId === c.id).map(present);
-    return { ...c, count: items.length, state: limitState(items.length, c.limit), items: items.map((i) => ({ ...i, movable: movesItem(data, i) })) };
+    return {
+      ...c,
+      count: items.length,
+      state: limitState(items.length, c.limit),
+      holds: all.filter((i) => i.columnId === c.id).length,
+      items: items.map((i) => ({ ...i, movable: movesItem(data, i) })),
+    };
   });
+}
+
+/** The board's columns in their order, as the domain checks a board's shape: a preset column by its preset's key. */
+async function columnsOf(tx: Tx, projectId: string) {
+  return (
+    await tx.execute<{ id: string; position: number; name: string | null; preset: string | null; category: ColumnCategory; item_limit: number | null }>(
+      sql`select id, position, name, preset, category, item_limit from board_column where project_id = ${projectId} order by position`,
+    )
+  ).rows.map((c) => ({ id: c.id, position: c.position, name: c.name ?? c.preset ?? '', category: c.category, limit: c.item_limit }));
 }
 
 const sprintOut = (s: SprintView) => ({ ...sprintRef(s), goal: s.goal, version: s.version, startedOn: s.startedOn, closedOn: s.closedOn, cancelReason: s.cancelReason });
@@ -182,6 +201,66 @@ export const sprintsRouter = router({
         return { version: rows[0].version };
       }),
     ),
+
+  /**
+   * Adds a column after another (section 9.1): its name, its category and its limit. The board keeps its
+   * shape, 2 to 8 columns, the first not started, the last done and one in progress; a set of columns
+   * that would break it is refused with `boardShape`, as the database refuses it.
+   */
+  addColumn: orgProcedure
+    .input(
+      projectInput.extend({
+        after: z.uuid(),
+        name: z.string().trim().min(1).max(40),
+        category: z.enum(['not_started', 'in_progress', 'done']),
+        limit: z.number().int().min(1).max(99).nullable(),
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        const f = await agileFacts(tx, input.projectId);
+        requireSprints(f.works);
+        forbidUnless(f.runsSprints);
+        const columns = await columnsOf(tx, input.projectId);
+        const at = columns.findIndex((c) => c.id === input.after);
+        if (at < 0) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+        const added = { id: '', name: input.name, category: input.category, limit: input.limit };
+        if (columnsProblems([...columns.slice(0, at + 1), added, ...columns.slice(at + 1)]).length > 0) throw new TRPCError({ code: 'BAD_REQUEST', message: 'boardShape' });
+        const place = columns[at]!.position + 1;
+        // Positions are unique once the change ends, so the columns after it each move one place on.
+        await tx.execute(sql`update board_column set position = position + 1, updated_at = now() where project_id = ${input.projectId} and position >= ${place}`);
+        const id = (
+          await tx.execute<{ id: string }>(
+            sql`insert into board_column (id, org_id, project_id, position, name, preset, category, item_limit)
+                values (app.uuidv7(), app.org_id(), ${input.projectId}, ${place}, ${input.name}, null, ${input.category}::task_status, ${input.limit}::smallint) returning id`,
+          )
+        ).rows[0]!.id;
+        return { id };
+      }),
+    ),
+
+  /**
+   * Removes a column (section 9.1). A column holding items is removed only with a column of the same
+   * category for them to move to, each move written as any move is; otherwise it is refused with
+   * `columnHoldsItems`. A board that would lose its shape is refused with `boardShape`.
+   */
+  removeColumn: orgProcedure.input(projectInput.extend({ columnId: z.uuid(), moveTo: z.uuid().nullable() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const f = await agileFacts(tx, input.projectId);
+      requireSprints(f.works);
+      forbidUnless(f.runsSprints);
+      const columns = await columnsOf(tx, input.projectId);
+      if (!columns.some((c) => c.id === input.columnId)) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      if (columnsProblems(columns.filter((c) => c.id !== input.columnId)).length > 0) throw new TRPCError({ code: 'BAD_REQUEST', message: 'boardShape' });
+      const held = (await tx.execute<{ id: string; version: number }>(sql`select id, version from plan_task where board_column_id = ${input.columnId}`)).rows;
+      if (held.length > 0) {
+        if (!input.moveTo || !columnsToMoveTo(columns, input.columnId).some((c) => c.id === input.moveTo)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'columnHoldsItems' });
+        for (const item of held) await tx.execute(sql`select * from app.move_item(${item.id}, ${input.moveTo}, ${item.version})`);
+      }
+      await tx.execute(sql`delete from board_column where id = ${input.columnId} and project_id = ${input.projectId}`);
+      return { moved: held.length };
+    }),
+  ),
 
   /**
    * Planning the next sprint (section 7.2): its goal; the backlog in order beside what is chosen; the
