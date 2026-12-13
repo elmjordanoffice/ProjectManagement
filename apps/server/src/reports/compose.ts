@@ -12,7 +12,15 @@
  */
 import {
   addCalendarDays,
+  AGILE_REPORT_BLOCKS,
+  amountOf,
   BLOCK_RULES,
+  inSprint,
+  latestAnswers,
+  likelyAfterDue,
+  statesBefore,
+  wholeOf,
+  countUnit,
   customBlockRule,
   foldRating,
   MEASURE_INFO,
@@ -25,8 +33,10 @@ import {
   type RiskRating,
   type StatusReason,
 } from '@almodeer/domain';
-import { isListBlock, keyPart, type ContentBlock, type ContentBlockKey, type ContentRow, type CustomTable, type FigureSource, type FigureSpec, type FigureUnit, type FigureValue, type StoredReasonWords } from './content';
+import { isListBlock, keyPart, type ContentBlock, type ContentBlockKey, type ContentRow, type CustomTable, type FigureSource, type FigureSpec, type FigureUnit, type FigureValue, type ReleasesBlock, type SprintsBlock, type StoredReasonWords, type VelocityBlock } from './content';
 import type { ReportSources } from './sources';
+import { burndownOf, releaseCharts, velocityOf } from '../sprintRecords/charts';
+import { burndownInput, burnupInput, velocityInput } from '../sprintRecords/chartInputs';
 
 /** The content blocks a report kind offers; a saved custom report is added as a block of its own (`custom`). */
 type OfferedKey = Exclude<ContentBlockKey, 'custom'>;
@@ -53,6 +63,9 @@ const CONTENT_OF: Record<ReportBlock, OfferedKey[]> = {
   still_open: ['still_open'],
   lessons: ['lessons'],
   benefits: ['benefits'],
+  sprints: ['sprints'],
+  releases: ['releases'],
+  velocity: ['velocity'],
 };
 
 /** The domain's block a content block belongs to, for its audience rule. */
@@ -82,6 +95,9 @@ const DOMAIN_OF: Record<OfferedKey, ReportBlock> = {
   still_open: 'still_open',
   lessons: 'lessons',
   benefits: 'benefits',
+  sprints: 'sprints',
+  releases: 'releases',
+  velocity: 'velocity',
 };
 
 /**
@@ -106,15 +122,18 @@ export function contentRule(block: ContentBlock, audience: ReportAudience): 'in'
   return rules.includes('never') ? 'never' : rules.includes('flagged') ? 'flagged' : 'in';
 }
 
-/** The blocks a report of a kind offers its audience, in order: those in by default, and those a manager may add, which are flagged. */
-export function blocksOffered(kind: ReportKind, audience: ReportAudience, milestone: boolean): { key: OfferedKey; rule: 'in' | 'flagged' }[] {
+/**
+ * The blocks a report of a kind offers its audience, in order: those in by default, and those a
+ * manager may add, which are flagged. The blocks of work in sprints only on a project with sprints.
+ */
+export function blocksOffered(kind: ReportKind, audience: ReportAudience, milestone: boolean, sprints = false): { key: OfferedKey; rule: 'in' | 'flagged' }[] {
   let keys: OfferedKey[];
   if (kind === 'milestone_closure') {
     keys = milestone
       ? ['heading', 'summary', 'milestone', 'deliveries', 'payments', 'follow_ups']
       : ['heading', 'summary', 'milestones', 'final_payments', 'handover', 'still_open', 'lessons', 'benefits', 'budget'];
   } else {
-    keys = REPORT_KIND_INFO[kind].blocks.flatMap((b) => CONTENT_OF[b]);
+    keys = REPORT_KIND_INFO[kind].blocks.filter((b) => sprints || !(AGILE_REPORT_BLOCKS as readonly string[]).includes(b)).flatMap((b) => CONTENT_OF[b]);
   }
   if (!REPORT_KIND_INFO[kind].audiences.includes(audience)) return [];
   return keys.flatMap((key) => {
@@ -143,6 +162,8 @@ export interface ComposeRequest {
   addedEntries: string[];
   /** The saved custom reports a manager added, in order, held in the `custom` block. */
   custom: string[];
+  /** The flagged parts of work in sprints a manager added to a client's report. */
+  parts: ('burndown' | 'forecast')[];
 }
 
 export interface Composition {
@@ -150,19 +171,31 @@ export interface Composition {
   figures: FigureSpec[];
   /** The register entries the report holds. */
   entries: string[];
+  /** The backlog items and the releases it holds, which the database checks on approval. */
+  items: string[];
+  releases: string[];
+}
+
+/**
+ * Whether a block of work in sprints holds a part flagged for a client (docs/delivery-and-agile.md
+ * section 17.5): a sprint's burndown, or the releases' likely dates and the chart's forecast.
+ */
+export function holdsFlaggedPart(block: ContentBlock, audience: ReportAudience): boolean {
+  if (audience !== 'client') return false;
+  return (block.key === 'sprints' && block.burndown !== undefined) || (block.key === 'releases' && block.forecast !== undefined);
 }
 
 /** The items a report holds that its audience gets only when the project manager includes them on purpose. */
 export function flaggedItems(audience: ReportAudience, blocks: readonly ContentBlock[]): { blocks: ContentBlockKey[]; entries: string[] } {
   if (flagOf(audience) === null) return { blocks: [], entries: [] };
-  const flaggedBlocks = blocks.filter((b) => contentRule(b, audience) === 'flagged').map((b) => b.key);
+  const flaggedBlocks = blocks.filter((b) => contentRule(b, audience) === 'flagged' || holdsFlaggedPart(b, audience)).map((b) => b.key);
   const entries = blocks.flatMap((b) => (isListBlock(b) && (b.key === 'risks' || b.key === 'issues') ? b.rows.filter((r) => r.internal).map((r) => r.id) : []));
   return { blocks: flaggedBlocks, entries };
 }
 
 /** The blocks a new report holds by default. */
-export function defaultBlocks(kind: ReportKind, audience: ReportAudience, milestone: boolean): OfferedKey[] {
-  return blocksOffered(kind, audience, milestone)
+export function defaultBlocks(kind: ReportKind, audience: ReportAudience, milestone: boolean, sprints = false): OfferedKey[] {
+  return blocksOffered(kind, audience, milestone, sprints)
     .filter((b) => b.rule === 'in')
     .map((b) => b.key);
 }
@@ -629,10 +662,124 @@ function customTable(s: ReportSources, req: ComposeRequest, savedReportId: strin
   ];
 }
 
+/** A figure of work in sprints: points with one decimal, or a count of items. */
+const amountUnit = (unit: 'points' | 'items'): FigureUnit => (unit === 'points' ? 'points' : 'count');
+
+/**
+ * The sprints block (docs/delivery-and-agile.md section 17.5): the sprint closed in the period, or the
+ * current one, with what was done of its scope, the items carried over, accepted and returned, and its
+ * items for this audience; for a client, only those shared with their party, and the burndown only
+ * once a manager adds it. Null when no sprint has started.
+ */
+function sprintsBlock(s: ReportSources, req: ComposeRequest, f: Figures): SprintsBlock | null {
+  const a = s.agile;
+  if (!a) return null;
+  const closedInPeriod = a.sprints.filter((x) => x.state === 'closed' && inPeriod(x.closedOn, req.period)).sort(byDate((x) => x.closedOn!)).at(-1);
+  const sprint = closedInPeriod ?? a.sprints.find((x) => x.state === 'active');
+  if (!sprint || !sprint.startedAt) return null;
+  const closed = sprint.state === 'closed' && sprint.closedAt !== null;
+  const states = closed ? inSprint(statesBefore(a.rows, sprint.closedAt!), sprint.id) : a.items.filter((i) => i.sprintId === sprint.id).map((i) => ({ itemId: i.id, category: i.category, estimateTenths: i.estimateTenths }));
+  const forAudience = (id: string) => req.audience !== 'client' || (req.partyId !== null && (a.sharedWith.get(id) ?? []).includes(req.partyId));
+  const held = states.filter((x) => forAudience(x.itemId));
+  const unit = countUnit(held, a.setup.estimates);
+  const done = held.filter((x) => x.category === 'done');
+  const answers = latestAnswers(a.acceptances.filter((x) => done.some((d) => d.itemId === x.itemId)));
+  // Carried over: for a closed sprint, what it moved on unfinished; for the current one, what came into it unfinished from an earlier sprint.
+  const before = a.rows.filter((r) => Date.parse(r.at) < Date.parse(sprint.startedAt!));
+  const carried = closed
+    ? held.filter((x) => x.category !== 'done')
+    : held.filter((x) => before.some((r) => r.itemId === x.itemId && r.sprintId !== null && r.sprintId !== sprint.id));
+  const source: FigureSource = { measure: 'sprint', sprintId: sprint.id };
+  const k = keyPart(sprint.id);
+  const figures = {
+    done: f.add(`sprints.${k}.done`, `Sprint ${sprint.number}: done`, amountUnit(unit), source, amountOf(wholeOf(done, unit), unit)),
+    scope: f.add(`sprints.${k}.scope`, `Sprint ${sprint.number}: scope`, amountUnit(unit), source, amountOf(wholeOf(held, unit), unit)),
+    carried: f.add(`sprints.${k}.carried`, `Sprint ${sprint.number}: carried over`, 'count', source, carried.length),
+    accepted: f.add(`sprints.${k}.accepted`, `Sprint ${sprint.number}: accepted`, 'count', source, [...answers.values()].filter((x) => x.outcome === 'accepted').length),
+    returned: f.add(`sprints.${k}.returned`, `Sprint ${sprint.number}: returned`, 'count', source, [...answers.values()].filter((x) => x.outcome === 'returned').length),
+  };
+  const itemOf = new Map(a.items.map((i) => [i.id, i]));
+  const addedAfter = new Set(a.rows.filter((r) => r.sprintId === sprint.id && Date.parse(r.at) > Date.parse(sprint.startedAt!)).map((r) => r.itemId));
+  const rows: ContentRow[] = held.map((x) => {
+    const answer = answers.get(x.itemId);
+    const tags = [
+      x.category === 'done' ? 'done' : null,
+      carried.some((c) => c.itemId === x.itemId) ? 'carried' : null,
+      answer?.outcome ?? null,
+      addedAfter.has(x.itemId) && !before.some((r) => r.itemId === x.itemId && r.sprintId === sprint.id) ? 'added' : null,
+    ].filter((t): t is string => t !== null);
+    return { id: x.itemId, name: itemOf.get(x.itemId)?.name ?? '', figures: {}, tags, source: x.estimateTenths === null ? null : String(x.estimateTenths / 10) };
+  });
+  const withBurndown = req.audience !== 'client' || req.parts.includes('burndown');
+  const figuresOfBurndown = burndownOf(a, sprint);
+  return {
+    key: 'sprints',
+    sprint: { id: sprint.id, number: sprint.number, name: sprint.name, goal: sprint.goal, startsOn: sprint.startsOn, endsOn: sprint.endsOn, state: closed ? 'closed' : 'active' },
+    unit,
+    figures,
+    rows,
+    ...(withBurndown ? { burndown: { figures: figuresOfBurndown, chart: burndownInput(figuresOfBurndown, a.today, a.calendar), today: a.today } } : {}),
+  };
+}
+
+/**
+ * The releases block: each release not yet delivered, with its milestone and due date, done of scope,
+ * its planned date, and its likely date with the progress chart; for a client, only the releases tied
+ * to their party's milestones, and the likely dates and the forecast only once a manager adds them.
+ */
+function releasesBlock(s: ReportSources, req: ComposeRequest, f: Figures): ReleasesBlock | null {
+  const a = s.agile;
+  if (!a) return null;
+  const charts = releaseCharts(a).filter((c) => c.release.deliveredOn === null && (req.audience !== 'client' || (req.partyId !== null && c.release.milestone?.owedToPartyId === req.partyId)));
+  const withForecast = req.audience !== 'client' || req.parts.includes('forecast');
+  const rows = charts.map((c) => {
+    const k = keyPart(c.release.id);
+    const source: FigureSource = { measure: 'release', releaseId: c.release.id };
+    const due = c.release.milestone?.due ?? null;
+    const figures: Record<string, string> = {
+      done: f.add(`releases.${k}.done`, `Release ${c.release.number}: done`, amountUnit(c.forecast.unit), source, c.forecast.done),
+      scope: f.add(`releases.${k}.scope`, `Release ${c.release.number}: scope`, amountUnit(c.forecast.unit), source, c.forecast.scope),
+    };
+    if (c.release.plannedOn) figures.planned = f.add(`releases.${k}.planned`, `Release ${c.release.number}: planned date`, 'date', source, c.release.plannedOn);
+    if (due) figures.due = f.add(`releases.${k}.due`, `Release ${c.release.number}: due date`, 'date', source, due);
+    if (withForecast && c.forecast.likely) figures.likely = f.add(`releases.${k}.likely`, `Release ${c.release.number}: likely date`, 'date', { measure: 'release_forecast', releaseId: c.release.id }, c.forecast.likely);
+    const tags = withForecast && likelyAfterDue(c.forecast, due) ? ['after_due'] : [];
+    return { id: c.release.id, name: c.release.name, number: c.release.number, unit: c.forecast.unit, figures, tags, source: c.release.milestone?.source ?? null };
+  });
+  if (rows.length === 0) return null;
+  return {
+    key: 'releases',
+    rows,
+    ...(withForecast
+      ? {
+          forecast: charts.map((c) => ({
+            releaseId: c.release.id,
+            case: c.forecast.case,
+            perSprint: c.forecast.perSprint,
+            lastThree: c.forecast.lastThree,
+            leftWithBefore: c.forecast.leftWithBefore,
+            sprintsNeeded: c.forecast.sprintsNeeded,
+            chart: burnupInput(c.forecast, c.progress, c.release.milestone?.due ?? null),
+          })),
+        }
+      : {}),
+  };
+}
+
+/** Done per sprint, the last six closed sprints: the team's, never a person's. */
+function velocityBlock(s: ReportSources, f: Figures): VelocityBlock | null {
+  const a = s.agile;
+  if (!a) return null;
+  const v = velocityOf(a);
+  const figures: Record<string, string> = {};
+  if (v.average !== null) figures.average = f.add('velocity.average', 'Done per sprint: average of the last three', amountUnit(v.unit), { measure: 'velocity' }, v.average);
+  return { key: 'velocity', unit: v.unit, closed: v.closed, sprints: v.sprints.map(({ number, startsOn, endsOn, planned, done }) => ({ number, startsOn, endsOn, planned, done })), average: v.average, chart: velocityInput(v), figures };
+}
+
 /** Composes a report's blocks and figures from the project's data. */
 export function composeReport(s: ReportSources, req: ComposeRequest): Composition {
   const f = new Figures();
-  const offered = new Set(blocksOffered(req.kind, req.audience, req.milestoneTaskId !== null).map((b) => b.key));
+  const offered = new Set(blocksOffered(req.kind, req.audience, req.milestoneTaskId !== null, s.agile !== null).map((b) => b.key));
   const party = req.partyId ? (s.parties.find((p) => p.id === req.partyId)?.name ?? null) : null;
   const blocks: ContentBlock[] = [];
   for (const key of req.blocks) {
@@ -720,8 +867,25 @@ export function composeReport(s: ReportSources, req: ComposeRequest): Compositio
         if (tables.length > 0) blocks.push({ key, tables });
         break;
       }
+      case 'sprints': {
+        const b = sprintsBlock(s, req, f);
+        if (b) blocks.push(b);
+        break;
+      }
+      case 'releases': {
+        const b = releasesBlock(s, req, f);
+        if (b) blocks.push(b);
+        break;
+      }
+      case 'velocity': {
+        const b = velocityBlock(s, f);
+        if (b) blocks.push(b);
+        break;
+      }
     }
   }
   const entries = [...new Set(blocks.flatMap((b) => (isListBlock(b) && (b.key === 'risks' || b.key === 'issues' || b.key === 'lessons' || b.key === 'benefits') ? b.rows.map((r) => r.id) : [])))];
-  return { blocks, figures: f.specs, entries };
+  const items = [...new Set(blocks.flatMap((b) => (b.key === 'sprints' ? b.rows.map((r) => r.id) : [])))];
+  const releases = [...new Set(blocks.flatMap((b) => (b.key === 'releases' ? b.rows.map((r) => r.id) : [])))];
+  return { blocks, figures: f.specs, entries, items, releases };
 }

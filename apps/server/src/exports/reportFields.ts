@@ -73,10 +73,13 @@ export const BLOCK_FIELDS = [
   'lessons',
   'benefits',
   'custom',
+  'sprints',
+  'releases',
+  'velocity',
 ] as const;
 
 /** Fields filled with a picture; each must stand alone. */
-export const PICTURE_FIELDS = ['org.logo', 'chart.forecast', 'chart.budget', 'chart.milestones', 'chart.risk_map', 'chart.lifecycle', 'chart.work'] as const;
+export const PICTURE_FIELDS = ['org.logo', 'chart.forecast', 'chart.budget', 'chart.milestones', 'chart.risk_map', 'chart.lifecycle', 'chart.work', 'chart.burndown', 'chart.burnup', 'chart.velocity'] as const;
 
 export type TextField = (typeof TEXT_FIELDS)[number];
 export type BlockField = (typeof BLOCK_FIELDS)[number];

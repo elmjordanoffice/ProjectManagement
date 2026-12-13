@@ -11,7 +11,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FIXTURE_MODEL, FixtureProvider, type AiProvider, type AiRequest, type AiSetup } from '@almodeer/ai';
 import { createPool, DEMO } from '@almodeer/db';
-import { accepts, DIMENSIONS, FILTERS, MEASURE_INFO, MEASURES, stateValues, type Dimension, type FilterName, type Measure, type ReportQueryDraft } from '@almodeer/domain';
+import { accepts, CATALOGUE_VERSION, DIMENSIONS, FILTERS, MEASURE_INFO, MEASURES, SPRINT_DIMENSIONS, SPRINT_MEASURES, stateValues, type Dimension, type FilterName, type Measure, type ReportQueryDraft } from '@almodeer/domain';
 import { refusalLines } from '@almodeer/i18n';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { OBSERVER, TITLES, addObserver, insertRegisterFixture } from '../../../packages/db/test/registers-fixture';
@@ -126,8 +126,10 @@ describe('every pair of the catalogue, through the route', () => {
     };
     const period = (m: Measure) => (MEASURE_INFO[m].date ? draft({}).period : null);
     const seen = { accepted: 0, refused: 0 };
-    for (const m of MEASURES) {
-      for (const by of [...DIMENSIONS, 'party_kind'] as (Dimension | FilterName)[]) {
+    // The Qamar patient portal's work does not run in sprints: version 2's measures and groupings of work in sprints are refused on it whole (agile-status.test.ts runs them on Wadi Ghaim).
+    const ofSprints = (name: string) => (SPRINT_MEASURES as readonly string[]).includes(name) || (SPRINT_DIMENSIONS as readonly string[]).includes(name);
+    for (const m of MEASURES.filter((x) => !ofSprints(x))) {
+      for (const by of [...DIMENSIONS.filter((d) => !ofSprints(d)), 'party_kind'] as (Dimension | FilterName)[]) {
         const asFilter = by === 'party_kind';
         const q = asFilter ? draft({ measures: [m], filters: [{ name: by as FilterName, values: [value(m, by as FilterName)] }], period: period(m) }) : draft({ measures: [m], dimensions: [by as Dimension], period: period(m) });
         const outcome = await run('layla', q);
@@ -140,12 +142,15 @@ describe('every pair of the catalogue, through the route', () => {
         }
       }
       // Every filter that is also a dimension, as a filter.
-      for (const by of FILTERS.filter((f) => (DIMENSIONS as readonly string[]).includes(f))) {
+      for (const by of FILTERS.filter((f) => (DIMENSIONS as readonly string[]).includes(f) && !ofSprints(f))) {
         const outcome = await run('layla', draft({ measures: [m], filters: [{ name: by, values: [value(m, by)] }], period: period(m) }));
         expect([m, by, 'filter', outcome.ok]).toEqual([m, by, 'filter', accepts(m, by)]);
       }
     }
-    expect(seen.accepted + seen.refused).toBe(MEASURES.length * (DIMENSIONS.length + 1));
+    expect(seen.accepted + seen.refused).toBe((MEASURES.length - SPRINT_MEASURES.length) * (DIMENSIONS.length - SPRINT_DIMENSIONS.length + 1));
+    for (const q of [draft({ measures: ['items_done'] }), draft({ measures: ['tasks'], dimensions: ['sprint'] })]) {
+      expect(await run('layla', q)).toMatchObject({ ok: false, refusals: expect.arrayContaining([{ kind: 'no_sprints' }]) });
+    }
   }, 180_000);
 
   it('runs tasks_late by party, and refuses risks_open by party with "Open risks cannot be grouped by party."', async () => {
@@ -311,7 +316,7 @@ describe('saved custom reports', () => {
     if (answer.state !== 'answered' || !answer.draft) throw new Error('no answer');
     saved = (await api('layla').customReports.save.mutate({ projectId: P, name: 'Open risks by attention', request: 'Open risks by attention', query: answer.draft, actionId: answer.actionId })).id;
     const row = (await owner.query('select name, request, query, catalogue_version, action_id, owner_id from saved_report where id = $1', [saved])).rows[0];
-    expect(row).toMatchObject({ name: 'Open risks by attention', request: 'Open risks by attention', catalogue_version: 1, action_id: answer.actionId, owner_id: DEMO.users.layla.id });
+    expect(row).toMatchObject({ name: 'Open risks by attention', request: 'Open risks by attention', catalogue_version: CATALOGUE_VERSION, action_id: answer.actionId, owner_id: DEMO.users.layla.id });
     const events = (await owner.query('select event from assistant_action_event where action_id = $1', [answer.actionId])).rows;
     expect(events).toEqual([{ event: 'approved' }]);
     // A description the catalogue refuses is not saved.

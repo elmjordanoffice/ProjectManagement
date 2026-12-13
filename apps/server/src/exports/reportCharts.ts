@@ -7,9 +7,25 @@
  * months are named here in that language. No ring is offered: the health rings stay with the
  * managers and appear in no report (E30).
  */
-import { budgetForecastSvg, finishForecastSvg, milestoneTrackSvg, riskMapSvg, isoOfDay, type BudgetForecastWords, type FinishForecastWords, type RiskInput, type SvgVisual, type TrackMilestoneInput } from '@almodeer/charts';
+import {
+  budgetForecastSvg,
+  burndownSvg,
+  burnupSvg,
+  drawingFor,
+  finishForecastSvg,
+  milestoneTrackSvg,
+  riskMapSvg,
+  isoOfDay,
+  velocitySvg,
+  type BudgetForecastWords,
+  type FinishForecastWords,
+  type RiskInput,
+  type SvgVisual,
+  type TrackMilestoneInput,
+} from '@almodeer/charts';
+import type { ReportChartData } from '@almodeer/domain';
 import { columnWidth } from '@almodeer/documents';
-import { formatDate, type Locale } from '@almodeer/i18n';
+import { burndownWordsOf, formatDate, velocityWordsOf, type Locale } from '@almodeer/i18n';
 import { PAIR_COLUMN_WIDTH } from './render';
 
 interface ChartBase {
@@ -31,7 +47,9 @@ export type ReportChart =
       likelihoodSteps: string[];
       impactSteps: string[];
       words: { likelihood: string; impact: string; incomplete: string; overdue: string };
-    });
+    })
+  /** The charts of work in sprints (docs/delivery-and-agile.md section 12), with their words as plain data, as a report's content holds them. */
+  | Extract<ReportChartData, { kind: 'burndown' | 'velocity' | 'burnup' }>;
 
 export type ReportChartKind = ReportChart['kind'];
 
@@ -41,6 +59,9 @@ export const CHART_FIELD: Record<ReportChartKind, `chart.${string}`> = {
   budget: 'chart.budget',
   milestones: 'chart.milestones',
   risk_map: 'chart.risk_map',
+  burndown: 'chart.burndown',
+  velocity: 'chart.velocity',
+  burnup: 'chart.burnup',
 };
 
 /**
@@ -63,5 +84,11 @@ export function drawReportChart(chart: ReportChart, width: number, language: Loc
       return milestoneTrackSvg({ milestones: chart.milestones, today: chart.today, contractDate: chart.contractDate, width, words: chart.words, month, title: chart.title, dir });
     case 'risk_map':
       return riskMapSvg({ risks: chart.risks, scale: chart.scale, width, likelihoodSteps: chart.likelihoodSteps, impactSteps: chart.impactSteps, words: chart.words, title: chart.title, dir });
+    case 'burndown':
+      return burndownSvg({ days: chart.days, after: chart.after, start: chart.start, left: chart.left, now: chart.now, today: chart.today, added: chart.added, late: chart.late, width, words: burndownWordsOf(chart.words, drawingFor(width)), title: chart.title, dir });
+    case 'velocity':
+      return velocitySvg({ sprints: chart.sprints, average: chart.average, width, words: velocityWordsOf(chart.words), title: chart.title, dir });
+    case 'burnup':
+      return burnupSvg({ points: chart.points, likely: chart.likely, planned: chart.planned, due: chart.due, width, words: chart.words, title: chart.title, dir });
   }
 }

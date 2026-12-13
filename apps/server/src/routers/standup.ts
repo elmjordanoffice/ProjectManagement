@@ -1,0 +1,193 @@
+/**
+ * The stand-up (docs/delivery-and-agile.md section 10.1; decisions E54 and E55): each person with an
+ * item in the running sprint answers on their own Today, in under a minute; the team lead and the
+ * managers record an answer for someone "as told"; the summary counts the answers in and those still
+ * to come and never names who has not answered (D6). Each item's confidence is a check-in, saved with
+ * one tap through `commitments.checkIn`, as everywhere.
+ *
+ * Who may call each route:
+ * - `mine`: anyone with an item in the running sprint, for their own card; nothing for anyone else.
+ * - `answer`: the person, for their own answer; the managers and the team lead for someone else's.
+ * - `summary`: the managers, the team lead and the team members of our side (`app.standup_summary`);
+ *   the sponsor, client and vendor representatives, observers and the organisation's leaders are refused.
+ * - `team`: the managers and the team lead, for "Record an answer for {name}".
+ * - `stuckToIssue`: the managers and the team lead (`app.stuck_to_issue`).
+ */
+import { TRPCError } from '@trpc/server';
+import { z } from 'zod';
+import { sql } from '@almodeer/db';
+import { STANDUP_LIMITS, answersInOrder, standupSummary, workingDaysToGo, type Confidence } from '@almodeer/domain';
+import { orgProcedure, router } from '../trpc';
+import { activeSprint, caller, notAllowed, projectDay, teamLeadName } from '../ceremonies/shared';
+
+const projectInput = z.object({ projectId: z.uuid() });
+
+/** An answer as `app.standup_summary` returns it: the names of those who answered, never of those who did not. */
+type SummaryAnswer = { id: string; personId: string; name: string; at: string; todayLine: string | null; stuck: { taskId: string; line: string }[]; asTold: boolean; recordedBy: string };
+
+export const standupRouter = router({
+  /**
+   * The caller's own stand-up card for today: their items in the running sprint with the confidence
+   * they last gave each, and their answer if it is in. Null when no sprint runs today, or the caller
+   * holds no item in it.
+   */
+  mine: orgProcedure.input(projectInput).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const { today, calendar } = await projectDay(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      const me = await caller(tx, input.projectId);
+      const sprint = await activeSprint(tx, input.projectId);
+      if (!me.person || !sprint || today < sprint.startsOn || today > sprint.endsOn || !calendar.isWorkday(today)) return null;
+      const items = (
+        await tx.execute<{ id: string; name: string; done: boolean; confidence: Confidence | null }>(
+          sql`select t.id, t.name, t.status = 'done' as done,
+                     (select k.confidence from commitment_checkin k where k.task_id = t.id and k.person_id = ${me.person}
+                      order by k.checked_on desc, k.created_at desc, k.id desc limit 1) as confidence
+              from plan_task t join task_assignment a on a.task_id = t.id and a.person_id = ${me.person}
+              where t.sprint_id = ${sprint.id} and t.backlog_rank is not null order by t.backlog_rank`,
+        )
+      ).rows;
+      if (items.length === 0) return null;
+      const answer = (
+        await tx.execute<{ id: string; today_line: string | null; stuck: { taskId: string; line: string }[]; version: number }>(
+          sql`select id, today_line, stuck, version from standup_answer where sprint_id = ${sprint.id} and person_id = ${me.person} and on_day = ${today}::date`,
+        )
+      ).rows[0];
+      return {
+        today,
+        sprint: { id: sprint.id, number: sprint.number, name: sprint.name, endsOn: sprint.endsOn, daysToGo: workingDaysToGo(today, sprint.endsOn, calendar) },
+        personId: me.person,
+        items,
+        answer: answer ? { id: answer.id, todayLine: answer.today_line, stuck: answer.stuck, version: answer.version } : null,
+        teamLead: await teamLeadName(tx, input.projectId),
+      };
+    }),
+  ),
+
+  /**
+   * Saves a stand-up answer for today: the line for the day and the items said to be stuck, each with
+   * what holds it up. The caller's own, or, from the managers and the team lead, one recorded for a
+   * person "as told", which never replaces the person's own answer (`answeredByThem`). It changes
+   * until the day ends.
+   */
+  answer: orgProcedure
+    .input(
+      projectInput.extend({
+        sprintId: z.uuid(),
+        personId: z.uuid().nullable(),
+        todayLine: z.string().trim().max(STANDUP_LIMITS.today).nullable(),
+        stuck: z.array(z.object({ taskId: z.uuid(), line: z.string().trim().min(1).max(STANDUP_LIMITS.stuck) })).max(50),
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        const { today } = await projectDay(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+        const me = await caller(tx, input.projectId);
+        const person = input.personId ?? me.person;
+        if (!person) throw notAllowed();
+        const row = (
+          await tx.execute<{ answer_id: string; version: number }>(
+            sql`select answer_id, version from app.answer_standup(${input.sprintId}, ${person}, ${input.todayLine || null}, ${JSON.stringify(input.stuck)}::jsonb, ${today}::date)`,
+          )
+        ).rows[0]!;
+        return { answerId: row.answer_id, version: row.version, stuck: input.stuck.length, teamLead: await teamLeadName(tx, input.projectId) };
+      }),
+    ),
+
+  /**
+   * Today's stand-up for those who read it: how many answers are in and how many are still to come,
+   * how many items are stuck, and the answers given, stuck ones first, each with its items' latest
+   * confidence. Never who has not answered: the count still to come is a number, and no name or id
+   * of someone who has not answered is in the response.
+   */
+  summary: orgProcedure.input(projectInput).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const { today, calendar } = await projectDay(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      const me = await caller(tx, input.projectId);
+      if (!me.readsTeamRecords) throw notAllowed();
+      const sprint = await activeSprint(tx, input.projectId);
+      const running = sprint !== null && today >= sprint.startsOn && today <= sprint.endsOn && calendar.isWorkday(today);
+      if (!sprint || !running) return { today, sprint: sprint ? { id: sprint.id, number: sprint.number, name: sprint.name } : null, summary: standupSummary(0, [], false), answers: [], canRecord: false };
+      const row = (
+        await tx.execute<{ answers: SummaryAnswer[]; answered: number; expected: number; still_to_come: number; stuck_items: number }>(
+          sql`select answers, answered, expected, still_to_come, stuck_items from app.standup_summary(${sprint.id}, ${today}::date)`,
+        )
+      ).rows[0];
+      if (!row) throw notAllowed();
+      const given = new Map(row.answers.map((a) => [a.id, a]));
+      const answers = answersInOrder(row.answers.map((a) => ({ id: a.id, personId: a.personId, at: a.at, today: a.todayLine, recordedBy: a.asTold ? a.recordedBy : null, stuck: a.stuck.map((x) => ({ itemId: x.taskId, line: x.line })) })));
+      // Each answer's items: the person's items in the sprint, with the confidence they last gave each.
+      const items = (
+        await tx.execute<{ person_id: string; id: string; name: string; done: boolean; confidence: Confidence | null }>(
+          sql`select a.person_id, t.id, t.name, t.status = 'done' as done,
+                     (select k.confidence from commitment_checkin k where k.task_id = t.id and k.person_id = a.person_id
+                      order by k.checked_on desc, k.created_at desc, k.id desc limit 1) as confidence
+              from plan_task t join task_assignment a on a.task_id = t.id
+              where t.sprint_id = ${sprint.id} and t.backlog_rank is not null and a.person_id = any(${sql.param(answers.map((a) => a.personId))}::uuid[])
+              order by t.backlog_rank`,
+        )
+      ).rows;
+      return {
+        today,
+        sprint: { id: sprint.id, number: sprint.number, name: sprint.name },
+        summary: standupSummary(row.expected, answers, true),
+        answers: answers.map((a) => ({
+          id: a.id,
+          personId: a.personId,
+          name: given.get(a.id)!.name,
+          at: a.at,
+          todayLine: a.today,
+          asTold: a.recordedBy,
+          stuck: a.stuck.map((s) => ({ taskId: s.itemId, line: s.line, item: items.find((i) => i.id === s.itemId)?.name ?? '' })),
+          items: items.filter((i) => i.person_id === a.personId).map((i) => ({ id: i.id, name: i.name, done: i.done, confidence: i.confidence })),
+        })),
+        canRecord: me.runsSprints,
+      };
+    }),
+  ),
+
+  /**
+   * The team the managers and the team lead may record an answer for: everyone who holds an item in the
+   * running sprint, in name order, each with their items and the confidence last given, and no mark of
+   * who has answered. A route of its own, so the summary's response names only those who answered.
+   */
+  team: orgProcedure.input(projectInput).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await projectDay(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      const me = await caller(tx, input.projectId);
+      if (!me.runsSprints) throw notAllowed();
+      const sprint = await activeSprint(tx, input.projectId);
+      if (!sprint) return { sprint: null, people: [] };
+      const rows = (
+        await tx.execute<{ person_id: string; name: string; has_account: boolean; id: string; item: string; done: boolean; confidence: Confidence | null }>(
+          sql`select pe.id as person_id, pe.name, pe.user_id is not null as has_account, t.id, t.name as item, t.status = 'done' as done,
+                     (select k.confidence from commitment_checkin k where k.task_id = t.id and k.person_id = pe.id
+                      order by k.checked_on desc, k.created_at desc, k.id desc limit 1) as confidence
+              from plan_task t join task_assignment a on a.task_id = t.id join person pe on pe.id = a.person_id
+              where t.sprint_id = ${sprint.id} and t.backlog_rank is not null order by pe.name, t.backlog_rank`,
+        )
+      ).rows;
+      const people: { id: string; name: string; hasAccount: boolean; items: { id: string; name: string; done: boolean; confidence: Confidence | null }[] }[] = [];
+      for (const r of rows) {
+        let person = people.find((p) => p.id === r.person_id);
+        if (!person) people.push((person = { id: r.person_id, name: r.name, hasAccount: r.has_account, items: [] }));
+        person.items.push({ id: r.id, name: r.item, done: r.done, confidence: r.confidence });
+      }
+      return { sprint: { id: sprint.id, number: sprint.number }, people };
+    }),
+  ),
+
+  /**
+   * A stuck item becomes an issue owned by the team lead, linked to the item: confirmed when a manager
+   * makes it, a draft a manager confirms when the team lead does. The title is the caller's own; the
+   * stuck line is not copied, so the person's own words stay in the stand-up.
+   */
+  stuckToIssue: orgProcedure.input(projectInput.extend({ answerId: z.uuid(), taskId: z.uuid(), title: z.string().trim().min(1).max(300) })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const { today } = await projectDay(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      const me = await caller(tx, input.projectId);
+      if (!me.runsSprints) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
+      const entry = (await tx.execute<{ id: string }>(sql`select app.stuck_to_issue(${input.answerId}, ${input.taskId}, ${input.title}, ${today}::date) as id`)).rows[0]!.id;
+      return { entryId: entry, confirmed: me.manages };
+    }),
+  ),
+});

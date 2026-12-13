@@ -37,6 +37,7 @@ import type { ProjectStatusWord, SinceAsksWord, SinceChoiceWord, SinceLineForWor
 import { TRPCError } from '@trpc/server';
 import { loadCommitments } from '../commitments/load';
 import { todayIn, type PlanTaskView } from '../plan/snapshot';
+import { agileLines } from './agile';
 
 /** What a line opens: its task, the status, a risk, a decision, a report, another document, the budget, the Schedule or the deliveries waiting for an answer. */
 export type SinceTarget =
@@ -48,7 +49,12 @@ export type SinceTarget =
   | { document: string }
   | { budget: true }
   | { schedule: true }
-  | { deliveries: true };
+  | { deliveries: true }
+  /** Work in sprints: a sprint by its number, the backlog or its releases, a client request, the stand-up. */
+  | { sprint: number }
+  | { backlog: 'backlog' | 'releases' }
+  | { change: string }
+  | { standup: true };
 
 /** A line as the app shows it: what changed (the words read it), who and when, and what it opens. */
 export type SinceLine = SinceLineForWords & {
@@ -521,6 +527,8 @@ export async function composeSince(
   if (kinds.has('report_prepared')) lines.push(...(await reportsPrepared(r)));
   if (kinds.has('shared')) lines.push(...shared(r));
   if (kinds.has('delivery')) lines.push(...(await deliveries(r)));
+  // Work in sprints: its own kinds, each by its own readers (docs/delivery-and-agile.md section 17.6).
+  lines.push(...(await agileLines({ tx, projectId, reader, floor: r.floor, seenAt, lastLookDay, pinned: input.pinned })));
 
   // Each source returns its newest 200 lines, so the window, the newest 200 of all, is always among them.
   const list = sinceList(

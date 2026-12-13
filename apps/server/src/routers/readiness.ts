@@ -4,14 +4,16 @@
  * database function, so everyone on our side of the project sees the same readiness without seeing
  * the contract; client and vendor representatives do not see it.
  */
-import { sql } from '@almodeer/db';
+import { sql, type Tx } from '@almodeer/db';
 import {
+  assessAgileReadiness,
   assessReadiness,
   isAutoReadiness,
   monitoringActive,
   READINESS_KEYS,
   READINESS_MARKS,
   STAGES,
+  type AgileReadinessEvidence,
   type ReadinessEvidence,
   type ReadinessMarkStatus,
   type Stage,
@@ -24,6 +26,37 @@ import { projectToday } from '../commitments/load';
 import { reportReadiness } from '../reports/readiness';
 
 const projectInput = z.object({ projectId: z.uuid() });
+
+/** The counts `app.readiness_evidence` adds on a project whose work runs in sprints (migration 0045). */
+interface RawAgileReadiness {
+  productOwnerNamed: boolean;
+  definitionOfDoneLines: number;
+  countsItems: boolean;
+  releases: number;
+  firstReleaseItems: number;
+  firstReleaseUnestimated: number;
+  closedSprints: number;
+  closedSprintsUnrecorded: number;
+}
+
+/**
+ * The four keys' evidence, from the counts, with the first release's name for its reason: its own
+ * name, or its number for "Release {n}" in the reader's language, which the app words. A reader who
+ * does not read the plan reads the counts without the name.
+ */
+async function agileReadiness(tx: Tx, projectId: string, raw: RawAgileReadiness | undefined): Promise<AgileReadinessEvidence | null> {
+  if (!raw) return null;
+  const first = (await tx.execute<{ name: string }>(sql`select coalesce(name, number::text) as name from release where project_id = ${projectId} order by number limit 1`)).rows[0];
+  return {
+    productOwnerNamed: raw.productOwnerNamed,
+    doneLines: raw.definitionOfDoneLines,
+    estimates: raw.countsItems ? 'items' : 'points',
+    firstRelease: raw.releases > 0 ? { name: first?.name ?? '', unestimated: raw.firstReleaseUnestimated } : null,
+    closedSprints: raw.closedSprints,
+    closedWithoutRecords: raw.closedSprintsUnrecorded,
+  };
+}
+
 const keyInput = z.string().refine((k) => READINESS_KEYS.includes(k), 'unknown');
 
 export const readinessRouter = router({
@@ -48,7 +81,9 @@ export const readinessRouter = router({
         )
       ).rows;
       const plain = marks.map((m) => ({ key: m.key, status: m.status, note: m.note }));
-      const lists = [...STAGES, 'monitoring' as const].map((stage) => ({ stage, items: assessReadiness(stage, evidence, plain) }));
+      // On a project whose work runs in sprints, each stage's keys of work in sprints follow its own (docs/delivery-and-agile.md section 17.7).
+      const agile = await agileReadiness(tx, input.projectId, (row.evidence as { agile?: RawAgileReadiness }).agile);
+      const lists = [...STAGES, 'monitoring' as const].map((stage) => ({ stage, items: [...assessReadiness(stage, evidence, plain), ...(agile ? assessAgileReadiness(stage, agile, plain) : [])] }));
       return {
         visible: true as const,
         stage: row.phase,

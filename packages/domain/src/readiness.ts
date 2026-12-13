@@ -141,7 +141,19 @@ export type ReadinessReason =
   | 'reports_on_time'
   | 'marked_ready'
   | 'marked_not_applicable'
-  | 'needs_your_mark';
+  | 'needs_your_mark'
+  // The keys of work in sprints (agile/readiness.ts).
+  | 'product_owner_named'
+  | 'product_owner_missing'
+  | 'done_defined'
+  | 'done_empty'
+  | 'no_release'
+  | 'release_unestimated'
+  | 'release_estimated'
+  | 'items_counted'
+  | 'no_sprint_closed'
+  | 'sprints_unreviewed'
+  | 'sprints_reviewed';
 
 export interface ReadinessItem {
   key: string;
@@ -153,6 +165,8 @@ export interface ReadinessItem {
   count: number | null;
   /** The plan the item depends on, when it depends on one. */
   plan: PlanKind | null;
+  /** The release a key of work in sprints names, for "{n} items in {release} have no estimate." */
+  release?: string | null;
   /** The manager's note, when the item was marked. */
   note: string | null;
 }
@@ -269,8 +283,9 @@ const CHECKS: Record<string, (e: ReadinessEvidence) => Outcome> = {
   },
 };
 
+/** Whether Almodeer checks a key itself: step 3c's checked keys, and every key of work in sprints (agile/readiness.ts). */
 export function isAutoReadiness(key: string): boolean {
-  return key in CHECKS;
+  return key in CHECKS || Object.values(READINESS_AGILE).some((keys) => keys?.includes(key));
 }
 
 /** Every readiness key, those of work in sprints included, for validating what a manager marks. */

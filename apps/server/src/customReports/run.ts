@@ -10,6 +10,7 @@ import { currencyDigits, fixedValues, ReportQueryDraftSchema, runReport, validat
 import { todayOf } from '../living/load';
 import { registerRole } from '../registers/load';
 import { loadFacts, type Reader, type ReaderContext } from './facts';
+import { worksInSprints } from '../sprintRecords/load';
 
 /** The result of running a description: refused, in code's terms, or the figures with the names of the records they group by. */
 export type RunOutcome =
@@ -40,7 +41,7 @@ export async function runDraft(tx: Tx, ctx: ReaderContext & { currency: string }
   if (!parsed.success) return { ok: false, refusals: [], outdated: true };
   const draft = parsed.data;
   const baselineSaved = (await tx.execute<{ saved: boolean }>(sql`select exists (select 1 from plan_baseline where project_id = ${ctx.projectId}) as saved`)).rows[0]!.saved;
-  const valid = validateQuery(draft, { baselineSaved });
+  const valid = validateQuery(draft, { baselineSaved, sprints: await worksInSprints(tx, ctx.projectId) });
   if (!valid.ok) return { ok: false, refusals: valid.refusals, outdated: false };
   const unknown: Refusal[] = valid.query.filters.flatMap((f) => {
     const fixed = fixedValues(f.name, valid.query.measures);

@@ -304,6 +304,7 @@ export const reportingEn = {
       no_baseline: 'No baseline is saved, so lateness cannot be measured.',
       unknown: 'Almodeer cannot report on “{name}”.',
       too_many: 'A report holds up to three measures, two groupings and five filters.',
+      no_sprints: 'This project’s work does not run in sprints, so it has no items, sprints or releases to count.',
     },
     notHeld: { hours: 'hours worked', overtime: 'overtime', salaries: 'salaries', margins: 'margins' },
     /** Measures as a sentence names them, at its start. */
@@ -333,6 +334,8 @@ export const reportingEn = {
       spent: 'Costs entered',
       work_done_value: 'Work done',
       documents_sent: 'Documents sent',
+      items_done: 'Items done',
+      points_done: 'Points done',
     },
     /** Dimensions and filters as a sentence names them. */
     dimensions: {
@@ -346,6 +349,10 @@ export const reportingEn = {
       state: 'state',
       attention: 'attention',
       document_kind: 'kind of document',
+      sprint: 'sprint',
+      release: 'release',
+      epic: 'epic',
+      item_kind: 'kind of item',
     },
   },
 };

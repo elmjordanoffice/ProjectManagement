@@ -209,6 +209,7 @@ const REASON_WORDS: Record<RiskReason, string> = {
   will_miss: 'its owner says it will miss',
   lands_late: 'the plan finishes it after it is due',
   at_risk: 'its owner says it is at risk',
+  stuck_today: 'its owner said on today’s stand-up that something holds it up',
   held_up: 'an earlier commitment it waits for is late',
   behind: 'less is done than planned by today',
 };

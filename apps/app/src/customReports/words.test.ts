@@ -156,7 +156,7 @@ describe('the form offers only what the catalogue accepts', () => {
     expect(dimensionsFor(['risks_open'])).toEqual(['week', 'month', 'quarter', 'attention']);
     expect(dimensionsFor(['tasks_late', 'risks_open'])).toEqual(['week', 'month', 'quarter']);
     expect(dimensionsFor(['budget'])).toEqual(['budget_line']);
-    const catalogue = { parties: [{ id: 'ours', name: 'Sarab Systems', kind: 'ours' as const }], phases: [{ id: 'p', name: 'Design' }], budgetLines: [] };
+    const catalogue = { parties: [{ id: 'ours', name: 'Sarab Systems', kind: 'ours' as const }], phases: [{ id: 'p', name: 'Design' }], budgetLines: [], sprints: [], releases: [], epics: [] };
     expect(filtersFor(['tasks_late'], catalogue).map((f) => [f.name, f.values])).toEqual([
       ['party', ['ours']],
       ['party_kind', ['ours', 'client', 'vendor']],

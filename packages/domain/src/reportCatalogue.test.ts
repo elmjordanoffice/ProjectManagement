@@ -37,43 +37,46 @@ const draft = (over: Partial<ReportQueryDraft>): ReportQueryDraft => ({ measures
 
 /**
  * The table "Which measure accepts which dimension and filter" (section 12.11), row by row: time,
- * party and party kind, phase, budget line, state, attention, document kind.
+ * party and party kind, phase, budget line, state, attention, document kind; and from version 2
+ * (docs/delivery-and-agile.md section 17.5) sprint, release, epic and kind of item.
  */
 const TABLE: Record<Measure, string> = {
-  tasks: 'YYY-Y--',
-  tasks_late: 'YYY-Y--',
-  working_days_late: 'YYY-Y--',
-  milestones_due: 'YYY-Y--',
-  milestones_missed: 'YYY-Y--',
-  work_done_days: '-YY----',
-  commitments: 'YYY-Y--',
-  commitments_overdue: 'YYY----',
-  commitments_at_risk: 'YYY----',
-  risks_open: 'Y----Y-',
-  issues_open: 'Y----Y-',
-  risks_attention: 'Y------',
-  risks_past_review: 'Y------',
-  decisions: 'Y------',
-  decisions_overdue: 'Y------',
-  change_requests: 'Y---Y--',
-  client_requests: 'Y---Y--',
-  deliveries: 'YY--Y--',
-  amount_requested: 'Y------',
-  amount_paid: 'Y------',
-  amount_overdue: 'Y------',
-  budget: '---Y---',
-  work_done_value: '---Y---',
-  spent: 'Y--Y---',
-  documents_sent: 'YY----Y',
+  tasks: 'YYY-Y---',
+  tasks_late: 'YYY-Y---',
+  working_days_late: 'YYY-Y---',
+  milestones_due: 'YYY-Y---',
+  milestones_missed: 'YYY-Y---',
+  work_done_days: '-YY-----',
+  commitments: 'YYY-Y---',
+  commitments_overdue: 'YYY-----',
+  commitments_at_risk: 'YYY-----',
+  risks_open: 'Y----Y--',
+  issues_open: 'Y----Y--',
+  risks_attention: 'Y-------',
+  risks_past_review: 'Y-------',
+  decisions: 'Y-------',
+  decisions_overdue: 'Y-------',
+  change_requests: 'Y---Y---',
+  client_requests: 'Y---Y---',
+  deliveries: 'YY--Y---',
+  amount_requested: 'Y-------',
+  amount_paid: 'Y-------',
+  amount_overdue: 'Y-------',
+  budget: '---Y----',
+  work_done_value: '---Y----',
+  spent: 'Y--Y----',
+  documents_sent: 'YY----Y-',
+  items_done: 'Y------Y',
+  points_done: 'Y------Y',
 };
-const COLUMNS = [['week', 'month', 'quarter'], ['party', 'party_kind'], ['phase'], ['budget_line'], ['state'], ['attention'], ['document_kind']] as const;
+const COLUMNS = [['week', 'month', 'quarter'], ['party', 'party_kind'], ['phase'], ['budget_line'], ['state'], ['attention'], ['document_kind'], ['sprint', 'release', 'epic', 'item_kind']] as const;
 
-describe('the catalogue, version 1', () => {
-  it('has 25 measures, nine dimensions and seven filters, and no person among them', () => {
-    expect(CATALOGUE_VERSION).toBe(1);
-    expect(MEASURES).toHaveLength(25);
-    expect(DIMENSIONS).toEqual(['week', 'month', 'quarter', 'party', 'phase', 'budget_line', 'state', 'attention', 'document_kind']);
-    expect(FILTERS).toEqual(['party', 'party_kind', 'phase', 'budget_line', 'state', 'attention', 'document_kind']);
+describe('the catalogue, version 2', () => {
+  it('has 27 measures, 13 dimensions and 11 filters, and no person among them', () => {
+    expect(CATALOGUE_VERSION).toBe(2);
+    expect(MEASURES).toHaveLength(27);
+    expect(DIMENSIONS).toEqual(['week', 'month', 'quarter', 'party', 'phase', 'budget_line', 'state', 'attention', 'document_kind', 'sprint', 'release', 'epic', 'item_kind']);
+    expect(FILTERS).toEqual(['party', 'party_kind', 'phase', 'budget_line', 'state', 'attention', 'document_kind', 'sprint', 'release', 'epic', 'item_kind']);
     expect(JSON.stringify([MEASURES, DIMENSIONS, FILTERS])).not.toMatch(/person|owner|people|user/);
   });
 
@@ -92,6 +95,18 @@ describe('the catalogue, version 1', () => {
     expect(MEASURE_INFO.working_days_late.unit).toBe('working_days');
     expect(MEASURE_INFO.commitments_at_risk.readers).toBe('commitments_not_sponsor');
     expect(MEASURE_INFO.budget.readers).toBe('managers_sponsor_total');
+    expect(MEASURE_INFO.points_done).toMatchObject({ date: 'item_done', unit: 'points', readers: 'schedule' });
+  });
+
+  it('refuses the measures and dimensions of work in sprints on a project without sprints', () => {
+    expect(validateQuery(draft({ measures: ['points_done'], dimensions: ['sprint'] }), { baselineSaved: true, sprints: true })).toMatchObject({ ok: true });
+    expect(validateQuery(draft({ measures: ['points_done'], dimensions: ['sprint'] }), { baselineSaved: true })).toEqual({ ok: false, refusals: [{ kind: 'no_sprints' }] });
+    expect(validateQuery(draft({ measures: ['tasks'], filters: [{ name: 'release', values: ['r1'] }] }), { baselineSaved: true, sprints: false })).toMatchObject({ ok: false });
+  });
+
+  it('runs a report saved under version 1 as it did: every name of version 1 keeps its meaning', () => {
+    expect(validateQuery(draft({ measures: ['tasks_late'], dimensions: ['party'] }), { baselineSaved: true })).toMatchObject({ ok: true });
+    expect(MEASURE_INFO.tasks_late.accepts).toEqual(['party', 'party_kind', 'phase', 'state']);
   });
 });
 

@@ -45,6 +45,7 @@ export const customReportsEn = {
       decisions: 'Decisions and requests',
       money: 'Money',
       documents: 'Documents',
+      sprints: 'Work in sprints',
     },
   },
   periods: {
@@ -82,6 +83,8 @@ export const customReportsEn = {
     budget: plural({ other: '{amount} budgeted' }),
     spent: plural({ other: '{amount} spent' }),
     work_done_value: plural({ other: '{amount} of work done' }),
+    items_done: plural({ one: '1 item done', other: '{count} items done' }),
+    points_done: plural({ one: '1 point done', other: '{count} points done' }),
   },
   states: {
     not_started: 'Not started',

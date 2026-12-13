@@ -32,6 +32,11 @@ export function sinceOpen(target: SinceTargetView, role: ProjectRole | null): Si
   if ('document' in target) return { href: `/plan/documents/outgoing/${target.document}` };
   if ('budget' in target) return { href: role === 'sponsor' ? PAGE_HREF.sponsorHome : PAGE_HREF.budget };
   if ('schedule' in target) return { href: PAGE_HREF.schedule };
+  // Work in sprints: a sprint's page, the backlog or its releases, a client request, the stand-up.
+  if ('sprint' in target) return { href: `/run/sprint/${target.sprint}` };
+  if ('backlog' in target) return { href: target.backlog === 'releases' ? '/plan/backlog?view=releases' : '/plan/backlog' };
+  if ('change' in target) return { href: `/plan/scope/changes/${target.change}` };
+  if ('standup' in target) return { href: '/run/sprint?view=standup' };
   return { seek: WAITING_ID };
 }
 

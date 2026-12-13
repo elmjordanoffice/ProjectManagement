@@ -12,7 +12,8 @@
  * the shape its files and live link page read (`FrozenReportContent`, packages/domain).
  */
 import { z } from 'zod';
-import { ReportContentLogo, type Dimension, type Measure, type ReportAudience, type ReportContentPart, type ReportKind, type ReportWords } from '@almodeer/domain';
+import { ReportContentLogo, type Burndown, type CountUnit, type Dimension, type Measure, type ReportAudience, type ReportContentPart, type ReportKind, type ReportWords } from '@almodeer/domain';
+import type { BurndownInput, BurnupInput, VelocityInput } from '@almodeer/charts';
 
 /** The block keys of `app.report_block_keys()` this code composes. */
 export const CONTENT_BLOCKS = [
@@ -42,10 +43,14 @@ export const CONTENT_BLOCKS = [
   'lessons',
   'benefits',
   'custom',
+  'sprints',
+  'releases',
+  'velocity',
 ] as const;
 export type ContentBlockKey = (typeof CONTENT_BLOCKS)[number];
 
-export const FIGURE_UNITS = ['date', 'minor', 'count', 'status', 'text'] as const;
+/** A count of points, with one decimal at most (docs/delivery-and-agile.md section 6.1). */
+export const FIGURE_UNITS = ['date', 'minor', 'count', 'status', 'text', 'points'] as const;
 export type FigureUnit = (typeof FIGURE_UNITS)[number];
 export type FigureValue = string | number | null;
 
@@ -69,7 +74,12 @@ export type FigureSource =
   | { measure: 'tasks'; taskIds: string[] }
   | { measure: 'register_count'; kind: string; entryIds: string[] }
   /** A value of a saved custom report: its catalogue measure, the report, and the group it counts (its keys; none for its total). */
-  | { measure: Measure; savedReportId: string; keys: string[] };
+  | { measure: Measure; savedReportId: string; keys: string[] }
+  /** Work in sprints: a sprint's counts, a release's, a release's forecast, and done per sprint. */
+  | { measure: 'sprint'; sprintId: string }
+  | { measure: 'release'; releaseId: string }
+  | { measure: 'release_forecast'; releaseId: string }
+  | { measure: 'velocity' };
 
 /** Whether a figure is a value of a saved custom report added as a block. */
 export const fromCustomReport = (source: FigureSource): source is Extract<FigureSource, { savedReportId: string }> => 'savedReportId' in source;
@@ -80,7 +90,7 @@ export const fromCustomReport = (source: FigureSource): source is Extract<Figure
  * these by hand; "Compose again" is the only way they change. `report_figure_computed_only` in the
  * database refuses a hand edit of them too.
  */
-export const computedOnly = (source: Pick<FigureSource, 'measure'>) => source.measure === 'status' || source.measure === 'forecast';
+export const computedOnly = (source: Pick<FigureSource, 'measure'>) => source.measure === 'status' || source.measure === 'forecast' || source.measure === 'release_forecast';
 
 /** A figure as code composed it: the row `report_figure` keeps. */
 export interface FigureSpec {
@@ -202,7 +212,52 @@ export type ContentBlock =
   | { key: 'handover'; done: boolean; note: string | null }
   | { key: 'changed_since'; since: string | null; rows: ContentRow[] }
   | { key: 'custom'; tables: CustomTable[] }
+  | SprintsBlock
+  | ReleasesBlock
+  | VelocityBlock
   | ListBlock;
+
+/**
+ * The sprint ended in the period, or the current one (docs/delivery-and-agile.md section 17.5): its
+ * goal, what was done of its scope, the items carried over, accepted and returned, and the items for
+ * this audience (for a client, those shared with their party only). The burndown is the team's own:
+ * a client's report holds it only once a manager adds it, and the project manager includes it on
+ * purpose (`burndown`, which the database checks on approval).
+ */
+export interface SprintsBlock {
+  key: 'sprints';
+  sprint: { id: string; number: number; name: string | null; goal: string | null; startsOn: string; endsOn: string; state: 'active' | 'closed' };
+  unit: CountUnit;
+  /** Figure keys: done, scope, carried, accepted, returned. */
+  figures: Record<string, string>;
+  /** The sprint's items for this audience, with their tags: done, carried, accepted, returned, added. */
+  rows: ContentRow[];
+  burndown?: { figures: Burndown; chart: BurndownInput; today: string };
+}
+
+/**
+ * Each release not yet delivered: its milestone and due date, done of scope, its planned date, and
+ * its likely date with the progress chart. For a client, only the releases tied to their party's
+ * milestones, and the likely date and the chart's forecast only once added and included on purpose
+ * (`forecast`, which the database checks on approval).
+ */
+export interface ReleasesBlock {
+  key: 'releases';
+  rows: (ContentRow & { number: number; unit: CountUnit })[];
+  forecast?: { releaseId: string; case: 'forecast' | 'too_early' | 'nothing_done' | 'delivered'; perSprint: number | null; lastThree: number[]; leftWithBefore: number; sprintsNeeded: number | null; chart: BurnupInput }[];
+}
+
+/** Done per sprint, the last six closed sprints, the team's and never a person's. */
+export interface VelocityBlock {
+  key: 'velocity';
+  unit: CountUnit;
+  closed: number;
+  sprints: { number: number; startsOn: string; endsOn: string; planned: number | null; done: number }[];
+  average: number | null;
+  chart: VelocityInput;
+  /** Figure key of the average, when three sprints have closed. */
+  figures: Record<string, string>;
+}
 
 /**
  * A figure as the report holds it: the value shown and whether it was edited by hand (the two the
@@ -269,6 +324,11 @@ export interface ReportContent {
   words: { en?: Words; ar?: Words };
   /** The organisation's logo file, written when the project manager approves the report. */
   logo?: ReportContentLogo | null;
+  /** The backlog items and the releases the report holds (docs/delivery-and-agile.md section 17.5), which the database checks on approval. */
+  items?: string[];
+  releases?: string[];
+  /** The flagged parts of work in sprints a manager added to a client's report: the burndown, the releases' likely dates and forecast. */
+  parts?: ('burndown' | 'forecast')[];
 }
 
 /**
@@ -314,6 +374,9 @@ export const ReportContentSchema = z.object({
   removed: z.array(z.object({ key: z.enum(CONTENT_BLOCKS), by: z.string() })),
   words: z.object({ en: words.optional(), ar: words.optional() }),
   logo: ReportContentLogo.nullable().optional(),
+  items: z.array(z.string()).optional(),
+  releases: z.array(z.string()).optional(),
+  parts: z.array(z.enum(['burndown', 'forecast'])).optional(),
 });
 
 /** The content as code composed it, without the words stored beside it, which are written afresh from it. */

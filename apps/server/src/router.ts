@@ -44,6 +44,11 @@ import { approachRouter } from './routers/approach';
 import { backlogRouter } from './routers/backlog';
 import { sprintsRouter } from './routers/sprints';
 import { releasesRouter } from './routers/releases';
+import { standupRouter } from './routers/standup';
+import { sprintReviewRouter } from './routers/sprintReview';
+import { retrospectiveRouter } from './routers/retrospective';
+import { agileChartsRouter } from './routers/agileCharts';
+import { sprintMomentsRouter } from './routers/sprintMoments';
 
 export const appRouter = router({
   me: meRouter,
@@ -91,6 +96,11 @@ export const appRouter = router({
   backlog: backlogRouter,
   sprints: sprintsRouter,
   releases: releasesRouter,
+  standup: standupRouter,
+  sprintReview: sprintReviewRouter,
+  retrospective: retrospectiveRouter,
+  agileCharts: agileChartsRouter,
+  sprintMoments: sprintMomentsRouter,
 });
 
 export type AppRouter = typeof appRouter;

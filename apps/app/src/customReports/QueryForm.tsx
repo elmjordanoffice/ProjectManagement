@@ -12,7 +12,7 @@ import { parseDay } from '../lib/dates';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, DateField, Sheet, Text } from '../ui';
 import { Chips } from './Chips';
-import { dimensionName, dimensionsFor, filtersFor, MEASURE_AREAS, measureName, needsPeriod, periodText, valueLabel, type Catalogue } from './words';
+import { dimensionName, dimensionsFor, filtersFor, measureAreas, measureName, needsPeriod, periodText, valueLabel, type Catalogue } from './words';
 
 const upperFirst = (locale: string, text: string) => (locale === 'en' ? text.charAt(0).toUpperCase() + text.slice(1) : text);
 
@@ -115,7 +115,7 @@ export function QueryForm({
           <Text variant="headline" level={3}>
             {f.measures}
           </Text>
-          {MEASURE_AREAS.map((a) => (
+          {measureAreas(catalogue).map((a) => (
             <Chips
               key={a.area}
               label={f.areas[a.area]}

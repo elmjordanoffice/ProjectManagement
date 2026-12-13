@@ -5,13 +5,17 @@
  * all named from this catalogue. Code validates it here and explains every refusal; the server runs
  * it from fixed, parameterised query parts under the reader's own row-level security, never as a
  * free-form query. There is no person dimension: no custom report counts by person (principle 5, E8).
+ *
+ * Version 2 (docs/delivery-and-agile.md section 17.5) adds the items and points done of a project
+ * with sprints, by sprint, release, epic and kind of item. A report saved under version 1 names only
+ * what version 1 holds, all of which version 2 keeps as it was, so it runs as it did.
  */
 import { z } from 'zod';
 import { isIsoDate } from './contract';
 import { addCalendarDays, addMonthsClamped, weekdayOf, type Weekday } from './workCalendar';
 
 /** The catalogue's version, saved with every saved report. */
-export const CATALOGUE_VERSION = 1;
+export const CATALOGUE_VERSION = 2;
 
 export const MEASURES = [
   'tasks',
@@ -39,15 +43,21 @@ export const MEASURES = [
   'spent',
   'work_done_value',
   'documents_sent',
+  'items_done',
+  'points_done',
 ] as const;
 export type Measure = (typeof MEASURES)[number];
 
+/** The measures, dimensions and filters of work in sprints (version 2), held only by a project with sprints. */
+export const SPRINT_MEASURES = ['items_done', 'points_done'] as const satisfies readonly Measure[];
+export const SPRINT_DIMENSIONS = ['sprint', 'release', 'epic', 'item_kind'] as const;
+
 export const TIME_DIMENSIONS = ['week', 'month', 'quarter'] as const;
-export const DIMENSIONS = [...TIME_DIMENSIONS, 'party', 'phase', 'budget_line', 'state', 'attention', 'document_kind'] as const;
+export const DIMENSIONS = [...TIME_DIMENSIONS, 'party', 'phase', 'budget_line', 'state', 'attention', 'document_kind', ...SPRINT_DIMENSIONS] as const;
 export type Dimension = (typeof DIMENSIONS)[number];
 
 /** Every dimension but the time ones is also a filter, and `party_kind` filters every measure that accepts `party`. */
-export const FILTERS = ['party', 'party_kind', 'phase', 'budget_line', 'state', 'attention', 'document_kind'] as const;
+export const FILTERS = ['party', 'party_kind', 'phase', 'budget_line', 'state', 'attention', 'document_kind', ...SPRINT_DIMENSIONS] as const;
 export type FilterName = (typeof FILTERS)[number];
 
 /** The values of the `party_kind` filter: our organisation, the client, a vendor. */
@@ -69,14 +79,15 @@ export type MeasureDate =
   | 'sent'
   | 'paid'
   | 'cost_date'
-  | 'sent_or_opened';
+  | 'sent_or_opened'
+  | 'item_done';
 
 /** Who may read a measure; the server applies it under the reader's own access. */
 export type MeasureReaders = 'schedule' | 'commitments' | 'commitments_not_sponsor' | 'risk_register' | 'issue_log' | 'decision_log' | 'managers' | 'managers_sponsor_total' | 'as_shared';
 
 export interface MeasureInfo {
   date: MeasureDate | null;
-  unit: 'count' | 'working_days' | 'days_of_work' | 'amount';
+  unit: 'count' | 'working_days' | 'days_of_work' | 'amount' | 'points';
   readers: MeasureReaders;
   /** Lateness is measured against the baseline: refused when none is saved. */
   needsBaseline: boolean;
@@ -86,7 +97,7 @@ export interface MeasureInfo {
 
 const PARTY = ['party', 'party_kind'] as const;
 
-/** The catalogue, version 1: what each measure counts by, and what it may be grouped and filtered by. */
+/** The catalogue, version 2: what each measure counts by, and what it may be grouped and filtered by. */
 export const MEASURE_INFO: Readonly<Record<Measure, MeasureInfo>> = {
   tasks: { date: 'schedule_finish', unit: 'count', readers: 'schedule', needsBaseline: false, accepts: [...PARTY, 'phase', 'state'] },
   tasks_late: { date: 'baseline_finish', unit: 'count', readers: 'schedule', needsBaseline: true, accepts: [...PARTY, 'phase', 'state'] },
@@ -113,6 +124,8 @@ export const MEASURE_INFO: Readonly<Record<Measure, MeasureInfo>> = {
   spent: { date: 'cost_date', unit: 'amount', readers: 'managers_sponsor_total', needsBaseline: false, accepts: ['budget_line'] },
   work_done_value: { date: null, unit: 'amount', readers: 'managers_sponsor_total', needsBaseline: false, accepts: ['budget_line'] },
   documents_sent: { date: 'sent_or_opened', unit: 'count', readers: 'as_shared', needsBaseline: false, accepts: [...PARTY, 'document_kind'] },
+  items_done: { date: 'item_done', unit: 'count', readers: 'schedule', needsBaseline: false, accepts: SPRINT_DIMENSIONS },
+  points_done: { date: 'item_done', unit: 'points', readers: 'schedule', needsBaseline: false, accepts: SPRINT_DIMENSIONS },
 };
 
 /** Whether a measure may be grouped or filtered by a dimension or filter. */
@@ -225,7 +238,8 @@ export const DEPUTY_REFUSALS = ['person', 'not_held', 'free_text', 'no_period'] 
  * - pair: a measure and a dimension or filter that do not go together, or a dateless measure by time;
  * - no_baseline: lateness with no baseline saved;
  * - unknown: a name outside the catalogue;
- * - too_many: more measures, dimensions or filters than a report holds.
+ * - too_many: more measures, dimensions or filters than a report holds;
+ * - no_sprints: items, points, sprints, releases or epics on a project whose work does not run in sprints.
  */
 export type Refusal =
   | { kind: 'person' }
@@ -235,16 +249,18 @@ export type Refusal =
   | { kind: 'pair'; measure: Measure; by: Dimension | FilterName }
   | { kind: 'no_baseline' }
   | { kind: 'unknown'; name: string }
-  | { kind: 'too_many'; what: 'measures' | 'dimensions' | 'filters' };
+  | { kind: 'too_many'; what: 'measures' | 'dimensions' | 'filters' }
+  | { kind: 'no_sprints' };
 
 const isOne = <T extends string>(list: readonly T[], name: string): name is T => (list as readonly string[]).includes(name);
 
 /**
  * Checks a description against the catalogue: every name exists; every measure accepts every
  * dimension and filter; a time dimension needs every measure to have a date; a dated measure needs a
- * period; a measure that needs a baseline is refused when none is saved. Every refusal is listed.
+ * period; a measure that needs a baseline is refused when none is saved; the measures and dimensions of
+ * work in sprints are refused on a project without sprints. Every refusal is listed.
  */
-export function validateQuery(draft: ReportQueryDraft, context: { baselineSaved: boolean }): { ok: true; query: ReportQuery } | { ok: false; refusals: Refusal[] } {
+export function validateQuery(draft: ReportQueryDraft, context: { baselineSaved: boolean; sprints?: boolean }): { ok: true; query: ReportQuery } | { ok: false; refusals: Refusal[] } {
   const refusals: Refusal[] = [];
   if (draft.measures.length > QUERY_LIMITS.measures) refusals.push({ kind: 'too_many', what: 'measures' });
   if (draft.dimensions.length > QUERY_LIMITS.dimensions) refusals.push({ kind: 'too_many', what: 'dimensions' });
@@ -262,6 +278,8 @@ export function validateQuery(draft: ReportQueryDraft, context: { baselineSaved:
     for (const by of [...dimensions, ...filters.map((f) => f.name)]) if (!accepts(m, by)) refusals.push({ kind: 'pair', measure: m, by });
   }
   if (measures.some((m) => MEASURE_INFO[m].needsBaseline) && !context.baselineSaved) refusals.push({ kind: 'no_baseline' });
+  const ofSprints = [...measures.filter((m) => isOne(SPRINT_MEASURES, m)), ...[...dimensions, ...filters.map((f) => f.name)].filter((d) => isOne(SPRINT_DIMENSIONS, d))];
+  if (ofSprints.length > 0 && !context.sprints) refusals.push({ kind: 'no_sprints' });
   if (draft.period === null && measures.some((m) => MEASURE_INFO[m].date !== null)) refusals.push({ kind: 'no_period' });
   if (refusals.length > 0) return { ok: false, refusals };
   return { ok: true, query: { measures, dimensions, filters, period: draft.period, sort: draft.sort } };

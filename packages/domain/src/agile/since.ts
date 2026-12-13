@@ -6,23 +6,7 @@
  * line for a client's representatives covers only what is shared with their party. No line takes a
  * person as its subject, and none counts anything by person.
  */
-import { SINCE_KINDS_FOR, type SinceReader } from '../since';
-
-export const AGILE_SINCE_KINDS = [
-  'sprint_started',
-  'sprint_closed',
-  'item_answered',
-  'added_after_start',
-  'release_delivered',
-  'release_accepted',
-  'release_likely_late',
-  'client_reordered',
-  'client_asked',
-  'newly_shared',
-  'item_stuck',
-  'rule_changed',
-] as const;
-export type AgileSinceKind = (typeof AGILE_SINCE_KINDS)[number];
+import { AGILE_SINCE_KINDS, SINCE_KINDS_FOR, type AgileSinceKind, type SinceReader } from '../since';
 
 /** Who reads the list, with the responsibilities held on top of a role. */
 export interface AgileSinceWho {

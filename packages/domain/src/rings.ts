@@ -30,7 +30,20 @@ export const RING_CHECKS = {
   resources: ['over_capacity', 'unassigned', 'accountability'],
   risk: ['risks_incomplete', 'risks_past_review', 'assumptions_unverified', 'issues'],
 } as const satisfies Record<RingDomain, readonly string[]>;
-export type RingCheckKey = (typeof RING_CHECKS)[RingDomain][number];
+
+/**
+ * The five checks a project with sprints adds, each after its domain's own (docs/delivery-and-agile.md
+ * section 17.4); a Step by step project's rings hold `RING_CHECKS` only.
+ */
+export const AGILE_RING_CHECKS = {
+  schedule: ['releases_after_due'],
+  scope: ['items_unanswered', 'items_without_criteria'],
+  resources: ['columns_over_limit'],
+  governance: ['sprints_unrecorded'],
+} as const satisfies Partial<Record<RingDomain, readonly string[]>>;
+
+/** Every check a ring can hold: step 3c's and those of work in sprints. */
+export type RingCheckKey = (typeof RING_CHECKS)[RingDomain][number] | (typeof AGILE_RING_CHECKS)[keyof typeof AGILE_RING_CHECKS][number];
 
 /**
  * - fine: drawn in ink;
@@ -43,7 +56,26 @@ export type CheckState = 'fine' | 'attention' | 'late' | 'no_data';
 /** Something a check counts, which its reason names and opens. */
 export interface RingItem {
   /** What it opens. */
-  kind: 'task' | 'decision' | 'request' | 'deliverable' | 'quality_check' | 'entry' | 'line' | 'acceptance' | 'payment' | 'report' | 'party' | 'duty' | 'row' | 'forecast' | 'budget';
+  kind:
+    | 'task'
+    | 'decision'
+    | 'request'
+    | 'deliverable'
+    | 'quality_check'
+    | 'entry'
+    | 'line'
+    | 'acceptance'
+    | 'payment'
+    | 'report'
+    | 'party'
+    | 'duty'
+    | 'row'
+    | 'forecast'
+    | 'budget'
+    | 'release'
+    | 'item'
+    | 'column'
+    | 'sprint';
   id: string;
   name: string;
   /** The date that matters: due, decide by, assess by, needed by, review by, verify by. */
@@ -62,9 +94,17 @@ export interface RingItem {
   gap?: 'none' | 'two';
   /** For an issue: what is missing. */
   issue?: 'no_owner' | 'past_review';
-  /** For a risk: what it lacks. */
-  lacks?: ('owner' | 'response' | 'review_date')[];
+  /** For a risk: what it lacks; for a closed sprint, which record it lacks. */
+  lacks?: ('owner' | 'response' | 'review_date' | 'review' | 'retrospective')[];
   amountMinor?: bigint;
+  /** For a release: its likely date (null when the last three sprints finished nothing) and its milestone's due date. */
+  likely?: string | null;
+  due?: string | null;
+  /** For a board column: how many items it holds, and its limit. */
+  count?: number;
+  limit?: number;
+  /** For a sprint: its number. */
+  number?: number;
 }
 
 export interface RingCheck {

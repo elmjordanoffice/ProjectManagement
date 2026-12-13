@@ -18,7 +18,8 @@ export type ReportAudience = (typeof REPORT_AUDIENCES)[number];
 
 /**
  * The blocks a report is composed from. The first fifteen are those of section 12.3; the closure
- * report adds its own, which only a sponsor audience reads.
+ * report adds its own, which only a sponsor audience reads; a project with sprints adds the last
+ * three (docs/delivery-and-agile.md section 17.5), which a Step by step project's reports never hold.
  */
 export const REPORT_BLOCKS = [
   'heading',
@@ -41,8 +42,16 @@ export const REPORT_BLOCKS = [
   'still_open',
   'lessons',
   'benefits',
+  'sprints',
+  'releases',
+  'velocity',
 ] as const;
 export type ReportBlock = (typeof REPORT_BLOCKS)[number];
+
+/** The blocks of work in sprints, held only by the reports of a project with sprints. */
+export const AGILE_REPORT_BLOCKS = ['sprints', 'releases', 'velocity'] as const satisfies readonly ReportBlock[];
+export type AgileReportBlock = (typeof AGILE_REPORT_BLOCKS)[number];
+const isAgileBlock = (block: ReportBlock): block is AgileReportBlock => (AGILE_REPORT_BLOCKS as readonly ReportBlock[]).includes(block);
 
 /**
  * How an audience gets a block by default:
@@ -52,9 +61,11 @@ export type ReportBlock = (typeof REPORT_BLOCKS)[number];
  * - own_party: only what concerns the audience's own party, in by default; nothing else is offered;
  * - minutes_party: decisions from minutes of meetings with that party are in; others are flagged;
  * - sent_to_party: change requests sent to that party are in; others are never offered;
+ * - shared_items: backlog items shared with that party are in; others are never offered;
+ * - party_releases: releases tied to that party's milestones are in; others are never offered;
  * - never: not offered for that audience, not even on purpose.
  */
-export type BlockRule = 'yes' | 'flagged' | 'safe_only' | 'own_party' | 'minutes_party' | 'sent_to_party' | 'never';
+export type BlockRule = 'yes' | 'flagged' | 'safe_only' | 'own_party' | 'minutes_party' | 'sent_to_party' | 'shared_items' | 'party_releases' | 'never';
 
 /** What each audience gets by default (section 12.3). */
 export const BLOCK_RULES: Readonly<Record<ReportBlock, Readonly<Record<ReportAudience, BlockRule>>>> = {
@@ -78,6 +89,9 @@ export const BLOCK_RULES: Readonly<Record<ReportBlock, Readonly<Record<ReportAud
   still_open: { client: 'never', sponsor: 'yes', team: 'never' },
   lessons: { client: 'never', sponsor: 'yes', team: 'never' },
   benefits: { client: 'never', sponsor: 'yes', team: 'never' },
+  sprints: { client: 'shared_items', sponsor: 'yes', team: 'yes' },
+  releases: { client: 'party_releases', sponsor: 'yes', team: 'yes' },
+  velocity: { client: 'flagged', sponsor: 'yes', team: 'yes' },
 };
 
 export interface ReportKindInfo {
@@ -95,19 +109,19 @@ export const REPORT_KIND_INFO: Readonly<Record<ReportKind, ReportKindInfo>> = {
     defaultAudience: 'team',
     audiences: ['team', 'sponsor'],
     period: 'week',
-    blocks: ['heading', 'summary', 'status_forecast', 'milestones', 'milestones_expected', 'work', 'risks_issues', 'decisions', 'change_requests', 'pm_needs', 'coming_up'],
+    blocks: ['heading', 'summary', 'status_forecast', 'milestones', 'milestones_expected', 'sprints', 'work', 'risks_issues', 'decisions', 'change_requests', 'pm_needs', 'coming_up'],
   },
   monthly: {
     defaultAudience: 'sponsor',
     audiences: ['sponsor', 'team'],
     period: 'month',
-    blocks: ['heading', 'summary', 'status_forecast', 'milestones', 'milestones_expected', 'budget', 'risks_issues', 'decisions', 'change_requests', 'payments', 'coming_up', 'what_changed'],
+    blocks: ['heading', 'summary', 'status_forecast', 'milestones', 'milestones_expected', 'releases', 'velocity', 'budget', 'risks_issues', 'decisions', 'change_requests', 'payments', 'coming_up', 'what_changed'],
   },
   steering_pack: {
     defaultAudience: 'sponsor',
     audiences: ['sponsor', 'client'],
     period: 'since_previous',
-    blocks: ['heading', 'summary', 'status_forecast', 'milestones', 'milestones_expected', 'budget', 'risks_issues', 'decisions', 'change_requests', 'payments', 'coming_up'],
+    blocks: ['heading', 'summary', 'status_forecast', 'milestones', 'milestones_expected', 'releases', 'budget', 'risks_issues', 'decisions', 'change_requests', 'payments', 'coming_up'],
   },
   sponsor_summary: {
     defaultAudience: 'sponsor',
@@ -119,7 +133,7 @@ export const REPORT_KIND_INFO: Readonly<Record<ReportKind, ReportKindInfo>> = {
     defaultAudience: 'client',
     audiences: ['client'],
     period: 'since_previous',
-    blocks: ['heading', 'summary', 'milestones', 'owe_need', 'decisions', 'change_requests', 'risks_issues', 'deliveries', 'payments', 'coming_up'],
+    blocks: ['heading', 'summary', 'milestones', 'sprints', 'releases', 'owe_need', 'decisions', 'change_requests', 'risks_issues', 'deliveries', 'payments', 'coming_up'],
   },
   milestone_closure: {
     defaultAudience: 'sponsor',
@@ -140,21 +154,27 @@ export function reportAudience(kind: ReportKind, context: { ruleAudiencePartyIsC
   return REPORT_KIND_INFO[kind].defaultAudience;
 }
 
-/** The blocks a report of a kind offers its audience, each with how the audience gets it; blocks never offered are left out. */
-export function offeredBlocks(kind: ReportKind, audience: ReportAudience): { block: ReportBlock; rule: Exclude<BlockRule, 'never'> }[] {
+/**
+ * The blocks a report of a kind offers its audience, each with how the audience gets it; blocks never
+ * offered are left out, and so are the blocks of work in sprints unless the project works in sprints.
+ */
+export function offeredBlocks(kind: ReportKind, audience: ReportAudience, sprints = false): { block: ReportBlock; rule: Exclude<BlockRule, 'never'> }[] {
   if (!REPORT_KIND_INFO[kind].audiences.includes(audience)) return [];
   // So the weekly status holds what the project manager needs only for a sponsor audience, and no report holds the budget for the team.
   return REPORT_KIND_INFO[kind].blocks
+    .filter((block) => sprints || !isAgileBlock(block))
     .map((block) => ({ block, rule: BLOCK_RULES[block][audience] }))
     .filter((b): b is { block: ReportBlock; rule: Exclude<BlockRule, 'never'> } => b.rule !== 'never');
 }
 
-/** An entry a block may hold: a register entry, a decision, a change request, a payment, a date. */
+/** An entry a block may hold: a register entry, a decision, a change request, a payment, a date, a backlog item, a release. */
 export interface BlockEntry {
   /** A register entry marked safe to share outside. */
   safe?: boolean;
-  /** The party it concerns: owed to, sent to, delivered to, or due from. */
+  /** The party it concerns: owed to, sent to, delivered to, or due from; for a release, the party its milestone is owed to. */
   partyId?: string | null;
+  /** For a backlog item: the parties it is shared with. */
+  sharedWith?: readonly string[];
   /** For a decision: the parties of the meetings whose minutes it came from. */
   fromMinutesWith?: readonly string[];
 }
@@ -176,7 +196,10 @@ export function entryInclusion(block: ReportBlock, audience: ReportAudience, ent
     case 'minutes_party':
       return party !== null && (entry.fromMinutesWith ?? []).includes(party) ? 'in' : 'flagged';
     case 'sent_to_party':
+    case 'party_releases':
       return party !== null && entry.partyId === party ? 'in' : 'never';
+    case 'shared_items':
+      return party !== null && (entry.sharedWith ?? []).includes(party) ? 'in' : 'never';
   }
 }
 
@@ -211,6 +234,8 @@ export const MEASURE_BLOCK: Readonly<Record<Measure, ReportBlock | null>> = {
   budget: 'budget',
   spent: 'budget',
   work_done_value: 'budget',
+  items_done: 'sprints',
+  points_done: 'sprints',
 };
 
 /**

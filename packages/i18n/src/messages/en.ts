@@ -8,6 +8,7 @@ import { reportDeliveryEn } from './reportDelivery';
 import { sponsorEn } from './sponsorEn';
 import { reportsEn } from './reportsEn';
 import { agileEn } from './agileEn';
+import { ritualsEn } from './ritualsEn';
 import { projectsEn } from './projectsEn';
 import { sprintsEn } from './sprintsEn';
 
@@ -573,6 +574,7 @@ export const en = {
     will_miss: 'Its owner says it will miss its date',
     lands_late: 'On the plan it finishes after it is due',
     at_risk: 'Its owner says it is at risk',
+    stuck_today: 'Its owner said on today’s stand-up that something holds it up',
     held_up: 'An earlier commitment it waits for is late',
     behind: 'Less is done than the plan expects by now',
   },
@@ -3713,6 +3715,7 @@ export const en = {
   sponsor: sponsorEn,
   reports: reportsEn,
   agile: agileEn,
+  rituals: ritualsEn,
   projects: projectsEn,
   sprints: sprintsEn,
 };

@@ -35,6 +35,9 @@ const LIST_FIELDS: Partial<Record<ContentBlock['key'], string>> = {
   still_open: 'still_open',
   lessons: 'lessons',
   benefits: 'benefits',
+  sprints: 'sprints',
+  releases: 'releases',
+  velocity: 'velocity',
 };
 
 /** The blocks whose figures stand on their own, beside their sentences; every other block's figures are in its lines. */
@@ -121,6 +124,7 @@ function sourceWords(content: ReportContent, layouts: readonly LaidReport[], fig
     const source = figure(i).source;
     if (!source) return null;
     const sources = messages(laid.language).reports.sources;
+    if (source.measure === 'sprint' || source.measure === 'release' || source.measure === 'release_forecast' || source.measure === 'velocity') return messages(laid.language).rituals.reports.sources[source.measure];
     if (!fromCustomReport(source)) return sources[source.measure];
     // A saved custom report's value: the report it came from, by its name.
     const table = content.blocks.flatMap((b) => (b.key === 'custom' ? b.tables : [])).find((t) => t.savedReportId === source.savedReportId);
@@ -156,6 +160,10 @@ export function freezeContent(content: ReportContent, ctx: { title: string; toda
     const empty = wordsOf(layouts, (_l, i) => laid[i]!.empty);
     if (empty) parts.push({ type: 'paragraph', text: empty });
     if (laid.every((l) => l.chart)) parts.push({ type: 'chart', chart: Object.fromEntries(layouts.map((l, i) => [l.language, laid[i]!.chart!])) });
+    // A block of releases draws one chart for each release, in each language.
+    (laid[0]!.moreCharts ?? []).forEach((_c, n) => {
+      if (laid.every((l) => l.moreCharts?.[n])) parts.push({ type: 'chart', chart: Object.fromEntries(layouts.map((l, i) => [l.language, laid[i]!.moreCharts![n]!])) });
+    });
     return { ...block, heading: wordsOf(layouts, (_l, i) => laid[i]!.heading)!, parts };
   });
 

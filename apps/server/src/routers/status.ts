@@ -5,7 +5,7 @@
  * here, or anywhere, takes a status, a reason or a finish: the only status ever recorded is the
  * rule's. The evidence it rests on stays on the server.
  */
-import { ALL_DATES, budgetForecast, confidenceTrend, currencyDigits, foreseeStatus, healthRings, occurrences, weekStartOf, type ProjectStatus } from '@almodeer/domain';
+import { ALL_DATES, budgetForecast, confidenceTrend, currencyDigits, foreseeStatus, healthRingsWithSprints, occurrences, weekStartOf, type ProjectStatus } from '@almodeer/domain';
 import { sql, withContext, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -14,7 +14,9 @@ import { orgProcedure, router } from '../trpc';
 import { loadCommitments } from '../commitments/load';
 import { loadDue } from '../living/load';
 import { actingManager, refreshStatus } from '../status/pipeline';
-import { ringRecords } from '../status/rings';
+import { agileRingRecords, ringRecords } from '../status/rings';
+import { readAgile } from '../sprintRecords/load';
+import { releaseCards } from '../sprintRecords/views';
 import { forecastView, owedNamesOf, readStatus, reasonView, sponsorName, type ReasonView } from '../status/view';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -158,9 +160,13 @@ export const statusRouter = router({
     if (!run) throw notAllowed();
     return ctx.run(async (tx) => {
       const records = await ringRecords(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY, run);
+      // On a project whose work runs in sprints, five checks join the rings, and each release tied to a milestone has a card (docs/delivery-and-agile.md sections 3.1 and 17.4).
+      const agile = await readAgile(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       return {
         today: run.day,
-        rings: healthRings(records),
+        rings: healthRingsWithSprints(records, agile ? agileRingRecords(agile) : null),
+        sprints: agile !== null,
+        releases: agile ? releaseCards(agile).filter((r) => r.milestone !== null) : [],
         forecast: forecastView(run),
         budget: await readBudgetSummary(tx, input.projectId),
         money: { currency: run.read.raw.project.currency.trim(), digits: currencyDigits(run.read.raw.project.currency.trim()) },

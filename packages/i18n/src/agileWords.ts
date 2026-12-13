@@ -478,12 +478,21 @@ export function releaseMilestoneLine(locale: Locale, m: { milestone: string; rel
 // The rings, reports, "Since you last looked" and readiness
 // ---------------------------------------------------------------------------------------------
 
-/** The parts of an agile ring check its reason reads (packages/domain `AgileRingCheck`). */
+/** The parts of a ring check of work in sprints its reason reads (packages/domain `RingCheck`, `AGILE_RING_CHECKS`). */
 export interface AgileCheckForWords {
   key: keyof typeof en.agile.rings.checks;
   state: 'fine' | 'attention' | 'late' | 'no_data';
   count: number;
-  items: readonly { name: string; likely?: string | null; due?: string | null; source?: string | null; count?: number; limit?: number; number?: number; lacks?: readonly ('review' | 'retrospective')[] }[];
+  items: readonly {
+    name: string;
+    likely?: string | null;
+    due?: string | null;
+    source?: string | null;
+    count?: number;
+    limit?: number;
+    number?: number;
+    lacks?: readonly ('owner' | 'response' | 'review_date' | 'review' | 'retrospective')[];
+  }[];
 }
 
 /** A check's reason: what it counts, then the items it names. Null for a check that is fine or has no data. */
@@ -496,10 +505,13 @@ export function agileCheckReason(locale: Locale, check: AgileCheckForWords): { h
     switch (check.key) {
       case 'releases_after_due':
         return i.likely ? interpolate(c.releases_after_due.item, { name: own(locale, i.name), likely: longDate(locale, i.likely), due: due(i) }) : interpolate(c.releases_after_due.nothingDone, { name: own(locale, i.name), due: due(i) });
-      case 'columns_over_limit':
-        return interpolate(c.columns_over_limit.item, { name: own(locale, i.name), count: number(locale, i.count ?? 0), limit: number(locale, i.limit ?? 0) });
+      case 'columns_over_limit': {
+        // A column the template made carries its preset, named in the reader's language until the team renames it.
+        const preset = (['to_do', 'in_progress', 'in_review', 'done'] as const).find((p) => p === i.name);
+        return interpolate(c.columns_over_limit.item, { name: preset ? defaultColumnName(locale, preset) : own(locale, i.name), count: number(locale, i.count ?? 0), limit: number(locale, i.limit ?? 0) });
+      }
       case 'sprints_unrecorded': {
-        const lacks = i.lacks ?? [];
+        const lacks = (i.lacks ?? []).filter((l) => l === 'review' || l === 'retrospective');
         const form = lacks.length === 2 ? 'both' : lacks[0] === 'review' ? 'review' : 'retrospective';
         return interpolate(c.sprints_unrecorded[form], { number: number(locale, i.number ?? 0) });
       }
@@ -517,7 +529,7 @@ export function agileBlockWords(locale: Locale): { blocks: typeof en.agile.repor
   return words(locale).reports;
 }
 
-/** The parts of an agile "Since you last looked" line its words read (packages/domain `AGILE_SINCE_KINDS`). */
+/** The parts of a "Since you last looked" line of work in sprints its words read (packages/domain `AGILE_SINCE_KINDS`), one of `SinceLineForWords`. */
 export type AgileSinceLineForWords =
   | { kind: 'sprint_started'; number: number; goal: string | null }
   | { kind: 'sprint_closed'; number: number; unit: CountUnitWord; done: number; scope: number }
@@ -530,6 +542,9 @@ export type AgileSinceLineForWords =
   | { kind: 'newly_shared'; what: 'item' | 'epic' | 'release'; name: string }
   | { kind: 'item_stuck'; item: string }
   | { kind: 'rule_changed'; on: string; version: number };
+
+/** A release as a line names it: its own name, or by its number alone "Release {n}" in the reader's language. */
+const releaseLabel = (locale: Locale, release: string) => (/^\d+$/.test(release) ? releaseName(locale, Number(release)) : own(locale, release));
 
 /** What a line says changed; who changed it sits in the muted line beneath (sinceWords `sinceDetail`). */
 export function agileSinceLineText(locale: Locale, line: AgileSinceLineForWords): string {
@@ -544,17 +559,17 @@ export function agileSinceLineText(locale: Locale, line: AgileSinceLineForWords)
     case 'added_after_start':
       return pluralise(locale, s.addedAfterStart, line.count, { number: number(locale, line.number) });
     case 'release_delivered':
-      return interpolate(s.releaseDelivered, { release: line.release });
+      return interpolate(s.releaseDelivered, { release: releaseLabel(locale, line.release) });
     case 'release_accepted':
-      return interpolate(s.releaseAccepted, { release: line.release });
+      return interpolate(s.releaseAccepted, { release: releaseLabel(locale, line.release) });
     case 'release_likely_late':
-      return interpolate(s.releaseLikelyLate, { release: line.release, likely: longDate(locale, line.likely), due: longDate(locale, line.due) });
+      return interpolate(s.releaseLikelyLate, { release: releaseLabel(locale, line.release), likely: longDate(locale, line.likely), due: longDate(locale, line.due) });
     case 'client_reordered':
       return pluralise(locale, s.clientReordered, line.count);
     case 'client_asked':
       return interpolate(s.clientAsked, { text: own(locale, line.text) });
     case 'newly_shared':
-      return interpolate(s.newlyShared[line.what], { name: line.name });
+      return interpolate(s.newlyShared[line.what], { name: line.what === 'release' ? releaseLabel(locale, line.name) : own(locale, line.name) });
     case 'item_stuck':
       return interpolate(s.itemStuck, { item: line.item });
     case 'rule_changed':
@@ -572,4 +587,116 @@ export function agileReadinessReasonText(locale: Locale, item: { reason: keyof t
   const message = words(locale).readiness.reasons[item.reason] as string | Plural;
   const params = { release: item.release ?? '' };
   return typeof message === 'string' ? interpolate(message, params) : pluralise(locale, message, item.count ?? 0, params);
+}
+
+// ---------------------------------------------------------------------------------------------
+// The charts' marks and their lists (section 12), for the app's drawing and a report's files
+// ---------------------------------------------------------------------------------------------
+
+const rituals = (locale: Locale) => all(locale).rituals;
+
+/** The burndown's words as plain data a report can hold: each addition's label, the values shown, and each day's name both ways. */
+export interface BurndownMarkWords {
+  added: { day: string; amount: number; text: string }[];
+  values: { value: number; text: string }[];
+  today: string;
+  late: string;
+  /** Each day of the axis: its date ("28 Feb") and its weekday's initial. */
+  days: { day: string; date: string; initial: string }[];
+}
+
+export function burndownMarkWords(locale: Locale, b: { days: readonly string[]; after?: readonly string[]; start: number; now: number | null; added: readonly { day: string; amount: number }[] }): BurndownMarkWords {
+  const initial = new Intl.DateTimeFormat(intlTag(locale), { weekday: 'narrow', timeZone: 'UTC' });
+  return {
+    added: b.added.map((a) => ({ day: a.day, amount: a.amount, text: burndownAddedLabel(locale, a.amount, a.day) })),
+    values: [...new Set([b.start, ...(b.now === null ? [] : [b.now])])].map((value) => ({ value, text: number(locale, value) })),
+    today: all(locale).visuals.today,
+    late: words(locale).burndown.late,
+    days: [...b.days, ...(b.after ?? [])].map((day) => ({ day, date: shortDate(locale, day), initial: initial.format(new Date(`${day}T00:00:00Z`)) })),
+  };
+}
+
+/** The burndown's words as packages/charts draws them: a day named by its date, or by its weekday's initial on a tablet. */
+export function burndownWordsOf(w: BurndownMarkWords, drawing: 'phone' | 'tablet' | 'desktop') {
+  return {
+    added: (amount: number, day: string) => w.added.find((a) => a.day === day && a.amount === amount)?.text ?? '',
+    value: (value: number) => w.values.find((v) => v.value === value)?.text ?? String(value),
+    today: w.today,
+    late: w.late,
+    day: (day: string) => {
+      const d = w.days.find((x) => x.day === day);
+      return d ? (drawing === 'tablet' ? d.initial : d.date) : '';
+    },
+  };
+}
+
+/** Each working day's work left, in reading order: the burndown as a list. */
+export function burndownListRows(locale: Locale, b: { unit: CountUnitWord; left: readonly { day: string; left: number }[]; now: number | null }, today: string): string[] {
+  const c = rituals(locale).charts;
+  const row = (day: string, left: number) => interpolate(c.dayLeft, { date: longDate(locale, day), left: amountPhrase(locale, b.unit, left) });
+  return [...b.left.map((l) => row(l.day, l.left)), ...(b.now === null ? [] : [row(today, b.now)])];
+}
+
+/** Done per sprint's words as plain data: the average's label, the values shown, and each sprint's name and dates. */
+export interface VelocityMarkWords {
+  average: string | null;
+  values: { value: number; text: string }[];
+  sprints: { number: number; name: string; dates: string }[];
+}
+
+export function velocityMarkWords(locale: Locale, v: { average: number | null; sprints: readonly { number: number; startsOn: string; endsOn: string; planned: number | null; done: number }[] }): VelocityMarkWords {
+  const c = rituals(locale).charts;
+  const values = [...new Set(v.sprints.flatMap((s) => [s.done, ...(s.planned === null ? [] : [s.planned])]))];
+  return {
+    average: v.average === null ? null : velocityAverageLabel(locale, v.average),
+    values: values.map((value) => ({ value, text: number(locale, value) })),
+    sprints: v.sprints.map((s) => ({ number: s.number, name: sprintName(locale, s.number), dates: interpolate(c.sprintDates, { from: shortDate(locale, s.startsOn), to: shortDate(locale, s.endsOn) }) })),
+  };
+}
+
+/** Done per sprint's words as packages/charts draws them. */
+export function velocityWordsOf(w: VelocityMarkWords) {
+  return {
+    average: w.average,
+    value: (value: number) => w.values.find((x) => x.value === value)?.text ?? String(value),
+    sprint: (n: number) => w.sprints.find((s) => s.number === n)?.name ?? String(n),
+    dates: (n: number) => w.sprints.find((s) => s.number === n)?.dates ?? '',
+  };
+}
+
+/** Each closed sprint's planned and done, in reading order: done per sprint as a list. */
+export function velocityListRows(locale: Locale, v: { unit: CountUnitWord; sprints: readonly { number: number; planned: number | null; done: number }[] }): string[] {
+  const c = rituals(locale).charts;
+  return v.sprints.map((s) =>
+    s.planned === null
+      ? interpolate(c.sprintDoneOnly, { sprint: sprintName(locale, s.number), done: amountPhrase(locale, v.unit, s.done) })
+      : interpolate(c.sprintDone, { sprint: sprintName(locale, s.number), planned: number(locale, s.planned), done: amountPhrase(locale, v.unit, s.done) }),
+  );
+}
+
+/** A release's name as a reader reads it: its own, or "Release {n}" in their language. */
+export function releaseNameOf(locale: Locale, r: { name: string; number: number }): string {
+  return r.name || releaseName(locale, r.number);
+}
+
+/** The release progress chart's words: its likely and planned dates, its milestone's due date with its clause, and "Likely after its due date". */
+export function burnupMarkWords(locale: Locale, r: Pick<ReleaseForWords, 'case' | 'likely' | 'plannedOn'>, due: { date: string; source: string | null } | null) {
+  const c = rituals(locale).charts;
+  return {
+    likely: r.case === 'forecast' && r.likely ? interpolate(c.likelyOn, { date: shortDate(locale, r.likely) }) : null,
+    planned: r.plannedOn ? interpolate(c.plannedOn, { date: shortDate(locale, r.plannedOn) }) : null,
+    due: due ? (due.source ? interpolate(c.due, { date: formatDate(locale, due.date, 'medium'), source: contractSource(locale, due.source) }) : interpolate(c.dueOnly, { date: formatDate(locale, due.date, 'medium') })) : null,
+    late: words(locale).backlog.afterDue,
+    today: all(locale).visuals.today,
+  };
+}
+
+/** A release's figures in reading order: done of scope, then its planned and likely dates. */
+export function releaseListRows(locale: Locale, r: ReleaseForWords & { number: number }): string[] {
+  const c = rituals(locale).charts;
+  return [
+    interpolate(c.releaseDone, { release: own(locale, releaseNameOf(locale, r)), done: number(locale, r.done), scope: amountPhrase(locale, r.unit, r.scope, 'of') }),
+    ...(r.plannedOn ? [interpolate(c.plannedOn, { date: longDate(locale, r.plannedOn) })] : []),
+    ...(r.case === 'forecast' && r.likely ? [interpolate(c.likelyOn, { date: longDate(locale, r.likely) })] : []),
+  ];
 }

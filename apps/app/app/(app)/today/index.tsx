@@ -60,6 +60,7 @@ import { ChooseCard } from '../../../src/approach/ChooseCard';
 import { useCreateAccess } from '../../../src/newProject/data';
 import { ORG_PAGE_HREF } from '../../../src/organisation/pages';
 import { useShell } from '../../../src/shell/ShellContext';
+import { SprintToday } from '../../../src/rituals/SprintToday';
 
 /** The Today ring's size where it leads the screen. */
 const HERO_RING = 136;
@@ -754,6 +755,8 @@ export default function Today() {
 
       {/* Until the project manager chooses how the work runs, Today asks for it (docs/delivery-and-agile.md section 4.4). */}
       {manages ? <ChooseCard /> : null}
+      {/* The Scrum moments: each person's own stand-up, the summary, the records due and the items to accept (docs/delivery-and-agile.md section 11.2). */}
+      <SprintToday />
 
       {beside ? (
         <View style={{ flexDirection: 'row', gap: space[4], alignItems: 'flex-start' }}>

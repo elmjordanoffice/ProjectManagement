@@ -8,6 +8,7 @@ import {
   ATTENTION_VALUES,
   DOCUMENT_KIND_VALUES,
   FILTERS,
+  ITEM_KIND_VALUES,
   MEASURE_INFO,
   PARTY_KIND_VALUES,
   REPORT_KINDS,
@@ -20,7 +21,7 @@ import {
   type Period,
   type ReportQueryDraft,
 } from '@almodeer/domain';
-import { formatDate, formatNumber, interpolate, intlTag, isolate, moneyText, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { formatDate, formatNumber, interpolate, intlTag, isolate, moneyText, pluralise, releaseName, sprintName, type Locale, type Messages } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 
 export type RunOutcome = AppRouterOutputs['customReports']['run'];
@@ -91,6 +92,16 @@ export function valueLabel(w: Words, by: Dimension | FilterName, key: string, na
       return monthName(w, Number(key.slice(0, 4)), Number(key.slice(5, 7)));
     case 'quarter':
       return periodText(w, { kind: 'quarter', year: Number(key.slice(0, 4)), quarter: Number(key.slice(6)) }, null);
+    case 'sprint':
+    case 'release': {
+      // A sprint or a release with no name of its own is named by its number (catalogue version 2).
+      const name = names[key] ?? key;
+      return /^\d+$/.test(name) ? (by === 'sprint' ? sprintName(w.locale, Number(name)) : releaseName(w.locale, Number(name))) : own(w, name);
+    }
+    case 'epic':
+      return own(w, names[key] ?? key);
+    case 'item_kind':
+      return w.m.agile.kinds[key as keyof Messages['agile']['kinds']] ?? key;
   }
 }
 
@@ -239,16 +250,22 @@ export const MEASURE_AREAS: { area: keyof Messages['customReports']['form']['are
   { area: 'decisions', measures: ['decisions', 'decisions_overdue', 'change_requests', 'client_requests'] },
   { area: 'money', measures: ['deliveries', 'amount_requested', 'amount_paid', 'amount_overdue', 'budget', 'spent', 'work_done_value'] },
   { area: 'documents', measures: ['documents_sent'] },
+  { area: 'sprints', measures: ['items_done', 'points_done'] },
 ];
+
+/** The areas a project offers: work in sprints only where the project's work runs in sprints (catalogue version 2). */
+export function measureAreas(catalogue: Pick<Catalogue, 'worksInSprints'>): typeof MEASURE_AREAS {
+  return MEASURE_AREAS.filter((a) => a.area !== 'sprints' || catalogue.worksInSprints);
+}
 
 /** The groupings every chosen measure accepts: only those are offered. */
 export function dimensionsFor(measures: readonly Measure[]): Dimension[] {
-  const all: Dimension[] = [...TIME_DIMENSIONS, 'party', 'phase', 'budget_line', 'state', 'attention', 'document_kind'];
+  const all: Dimension[] = [...TIME_DIMENSIONS, 'party', 'phase', 'budget_line', 'state', 'attention', 'document_kind', 'sprint', 'release', 'epic', 'item_kind'];
   return measures.length === 0 ? [] : all.filter((d) => measures.every((m) => accepts(m, d)));
 }
 
 /** The filters every chosen measure accepts, each with the values it may keep. */
-export function filtersFor(measures: readonly Measure[], catalogue: Pick<Catalogue, 'parties' | 'phases' | 'budgetLines'>): { name: FilterName; values: string[] }[] {
+export function filtersFor(measures: readonly Measure[], catalogue: Pick<Catalogue, 'parties' | 'phases' | 'budgetLines' | 'sprints' | 'releases' | 'epics'>): { name: FilterName; values: string[] }[] {
   if (measures.length === 0) return [];
   const values = (name: FilterName): string[] => {
     switch (name) {
@@ -266,6 +283,14 @@ export function filtersFor(measures: readonly Measure[], catalogue: Pick<Catalog
         return [...ATTENTION_VALUES];
       case 'document_kind':
         return [...DOCUMENT_KIND_VALUES];
+      case 'sprint':
+        return catalogue.sprints.map((x) => x.id);
+      case 'release':
+        return catalogue.releases.map((x) => x.id);
+      case 'epic':
+        return catalogue.epics.map((x) => x.id);
+      case 'item_kind':
+        return [...ITEM_KIND_VALUES];
     }
   };
   return FILTERS.filter((f) => measures.every((m) => accepts(m, f)))

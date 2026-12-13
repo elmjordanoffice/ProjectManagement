@@ -4,41 +4,8 @@
  * rings stay the managers' (E30), explain and never decide: no ring feeds the status. A column over
  * its limit counts in the resources ring as the board's, never against a person.
  */
-import { healthRings, type CheckState, type Ring, type RingCheck, type RingDomain, type RingRecords } from '../rings';
+import { AGILE_RING_CHECKS, healthRings, type Ring, type RingCheck, type RingCheckKey, type RingDomain, type RingItem, type RingRecords } from '../rings';
 import { likelyAfterDue, type ReleaseForecast } from './releaseForecast';
-
-/** The five checks, by domain, in the order of section 17.4. */
-export const AGILE_RING_CHECKS = {
-  schedule: ['releases_after_due'],
-  scope: ['items_unanswered', 'items_without_criteria'],
-  resources: ['columns_over_limit'],
-  governance: ['sprints_unrecorded'],
-} as const satisfies Partial<Record<RingDomain, readonly string[]>>;
-export type AgileRingCheckKey = (typeof AGILE_RING_CHECKS)[keyof typeof AGILE_RING_CHECKS][number];
-
-/** Something an agile check counts, which its reason names and opens. */
-export interface AgileRingItem {
-  kind: 'release' | 'item' | 'column' | 'sprint';
-  id: string;
-  name: string;
-  /** A release: its likely date (null when the last three sprints finished nothing), its milestone's due date and clause. */
-  likely?: string | null;
-  due?: string | null;
-  source?: string | null;
-  /** A column: its count and limit. */
-  count?: number;
-  limit?: number;
-  /** A sprint: its number, and which record it lacks. */
-  number?: number;
-  lacks?: ('review' | 'retrospective')[];
-}
-
-export interface AgileRingCheck {
-  key: AgileRingCheckKey;
-  state: CheckState;
-  count: number;
-  items: AgileRingItem[];
-}
 
 /** The records the five checks read, for the managers. */
 export interface AgileRingRecords {
@@ -57,15 +24,15 @@ export interface AgileRingRecords {
   unrecorded: readonly { id: string; number: number; review: boolean; retrospective: boolean }[];
 }
 
-const check = (key: AgileRingCheckKey, items: AgileRingItem[] | null, when: 'attention' | 'late'): AgileRingCheck =>
+const check = (key: RingCheckKey, items: RingItem[] | null, when: 'attention' | 'late'): RingCheck =>
   items === null ? { key, state: 'no_data', count: 0, items: [] } : { key, state: items.length > 0 ? when : 'fine', count: items.length, items };
 
 /** The five checks, by domain. */
-export function agileRingChecks(r: AgileRingRecords): Record<keyof typeof AGILE_RING_CHECKS, AgileRingCheck[]> {
+export function agileRingChecks(r: AgileRingRecords): Record<keyof typeof AGILE_RING_CHECKS, RingCheck[]> {
   const tied = r.releases.filter((x) => x.forecast.milestoneId !== null);
   const late = tied
     .filter((x) => likelyAfterDue(x.forecast, x.due))
-    .map((x): AgileRingItem => ({ kind: 'release', id: x.forecast.releaseId, name: x.forecast.name, likely: x.forecast.likely, due: x.due, source: x.source }));
+    .map((x): RingItem => ({ kind: 'release', id: x.forecast.releaseId, name: x.forecast.name, likely: x.forecast.likely, due: x.due, source: x.source }));
   return {
     schedule: [check('releases_after_due', tied.length === 0 || r.closedSprints < 3 ? null : late, 'late')],
     scope: [
@@ -83,16 +50,11 @@ export function agileRingChecks(r: AgileRingRecords): Record<keyof typeof AGILE_
   };
 }
 
-/** A ring with the checks of work in sprints among step 3c's. */
-export interface RingWithSprints extends Omit<Ring, 'checks'> {
-  checks: (RingCheck | AgileRingCheck)[];
-}
-
 /** The seven rings with the five checks joined, each after its domain's own; with no agile records, step 3c's rings as they are. */
-export function healthRingsWithSprints(records: RingRecords, agile: AgileRingRecords | null): RingWithSprints[] {
+export function healthRingsWithSprints(records: RingRecords, agile: AgileRingRecords | null): Ring[] {
   const rings = healthRings(records);
   if (!agile) return rings;
-  const extra = agileRingChecks(agile) as Partial<Record<RingDomain, AgileRingCheck[]>>;
+  const extra = agileRingChecks(agile) as Partial<Record<RingDomain, RingCheck[]>>;
   return rings.map((ring) => {
     const checks = [...ring.checks, ...(extra[ring.domain] ?? [])];
     const noData = checks.filter((c) => c.state === 'no_data').length;

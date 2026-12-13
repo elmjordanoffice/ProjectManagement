@@ -13,8 +13,8 @@ function leaves(obj: unknown, prefix = ''): [string, string][] {
   });
 }
 
-/** Estimate strings of work in sprints: the counted points, the estimates setting and the forecast's method in points. */
-const isEstimate = (key: string) => key.startsWith('agile.') && /points/i.test(key);
+/** Estimate strings of work in sprints: the counted points, the estimates setting, the forecast's method in points, and the points done a custom report counts. */
+const isEstimate = (key: string) => (key.startsWith('agile.') && /points/i.test(key)) || /\.points_done(\.|$)/.test(key);
 
 interface Rule {
   /** The idea, in English, and the Arabic word kept for it. */

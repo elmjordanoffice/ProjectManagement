@@ -6,7 +6,9 @@ import { ITEMS, RELEASES, wadiGhaim, wgCalendar, WG_TODAY } from '../test/wadiGh
 import { agileNav, approachOf, approachPassages, projectShape, type AgileWho } from './approach';
 import { assessAgileReadiness, type AgileReadinessEvidence } from './readiness';
 import { releaseForecasts } from './releaseForecast';
-import { agileApprovalRefusals, agileEntryInclusion, agileFlaggedParts, offeredAgileBlocks, AGILE_TEMPLATE_FIELDS } from './reports';
+import { budgetTasksWithSprints, type BudgetTaskInSprints } from './budget';
+import { AGILE_REPORT_BLOCKS, entryInclusion, offeredBlocks, type ReportAudience, type ReportKind } from '../reports';
+import { agileApprovalRefusals, agileFlaggedParts, AGILE_TEMPLATE_FIELDS } from './reports';
 import { agileRingChecks, healthRingsWithSprints, type AgileRingRecords } from './rings';
 import { agileSinceKindsFor, readsAgileLine } from './since';
 
@@ -107,7 +109,10 @@ describe('the rings on a project with sprints', () => {
 });
 
 describe('the report blocks', () => {
-  it('are held where section 17.5 says, for each audience', () => {
+  const offeredAgileBlocks = (kind: ReportKind, audience: ReportAudience) => offeredBlocks(kind, audience, true).filter((b) => (AGILE_REPORT_BLOCKS as readonly string[]).includes(b.block));
+
+  it('are held where section 17.5 says, for each audience, and never on a Step by step project', () => {
+    expect(offeredBlocks('monthly', 'sponsor').map((b) => b.block)).not.toContain('releases');
     expect(offeredAgileBlocks('weekly_status', 'team')).toEqual([{ block: 'sprints', rule: 'yes' }]);
     expect(offeredAgileBlocks('monthly', 'sponsor')).toEqual([{ block: 'releases', rule: 'yes' }, { block: 'velocity', rule: 'yes' }]);
     expect(offeredAgileBlocks('client_progress', 'client')).toEqual([{ block: 'sprints', rule: 'shared_items' }, { block: 'releases', rule: 'party_releases' }]);
@@ -117,16 +122,17 @@ describe('the report blocks', () => {
   });
 
   it('give a client only their party’s items and releases, flag the forecast, and refuse approval otherwise', () => {
-    expect(agileEntryInclusion('sprints', 'client', { kind: 'item', sharedWith: ['wg'] }, 'wg')).toBe('in');
-    expect(agileEntryInclusion('sprints', 'client', { kind: 'item', sharedWith: [] }, 'wg')).toBe('never');
-    expect(agileEntryInclusion('releases', 'client', { kind: 'release', owedTo: 'wg' }, 'wg')).toBe('in');
-    expect(agileEntryInclusion('velocity', 'client', { kind: 'release', owedTo: 'wg' }, 'wg')).toBe('flagged');
+    expect(entryInclusion('sprints', 'client', { sharedWith: ['wg'] }, 'wg')).toBe('in');
+    expect(entryInclusion('sprints', 'client', { sharedWith: [] }, 'wg')).toBe('never');
+    expect(entryInclusion('releases', 'client', { partyId: 'wg' }, 'wg')).toBe('in');
+    expect(entryInclusion('releases', 'client', { partyId: 'other' }, 'wg')).toBe('never');
+    expect(entryInclusion('velocity', 'client', { partyId: 'wg' }, 'wg')).toBe('flagged');
     expect(agileFlaggedParts('releases', 'client')).toEqual(['likely_date', 'forecast']);
     expect(agileFlaggedParts('releases', 'sponsor')).toEqual([]);
-    const report = [{ block: 'releases' as const, entries: [{ kind: 'release' as const, owedTo: 'wg' }], parts: ['likely_date' as const] }];
+    const report = [{ block: 'releases' as const, entries: [{ partyId: 'wg' }], parts: ['likely_date' as const] }];
     expect(agileApprovalRefusals(report, 'client', 'wg', [])).toEqual(['flaggedNotIncluded']);
     expect(agileApprovalRefusals(report, 'client', 'wg', ['likely_date'])).toEqual([]);
-    expect(agileApprovalRefusals([{ block: 'sprints', entries: [{ kind: 'item', sharedWith: [] }], parts: [] }], 'client', 'wg', [])).toEqual(['notForAudience']);
+    expect(agileApprovalRefusals([{ block: 'sprints', entries: [{ sharedWith: [] }], parts: [] }], 'client', 'wg', [])).toEqual(['notForAudience']);
     expect(agileApprovalRefusals(report, 'sponsor', null, [])).toEqual([]);
   });
 });
@@ -237,5 +243,36 @@ describe('the approach', () => {
       ['3.1', ['اصدار', 'دورات', 'مالك المنتج']],
       ['4.2', ['اصدار']],
     ]);
+  });
+});
+
+describe('the budget counts a phase that runs in sprints at its points done of its scope (section 17.9)', () => {
+  const task = (id: string, parentId: string | null, over: Partial<BudgetTaskInSprints> = {}): BudgetTaskInSprints => ({ id, parentId, duration: 1, percentComplete: 0, inSprints: false, epic: false, estimateTenths: null, done: false, ...over });
+  const outline = [
+    task('discovery', null, { duration: 10, percentComplete: 100 }),
+    task('build', null, { duration: 100, inSprints: true }),
+    task('epic', 'build', { epic: true }),
+    task('a', 'epic', { estimateTenths: 50, done: true }),
+    task('b', 'epic', { estimateTenths: 30 }),
+    task('c', 'build', { estimateTenths: 20, done: true }),
+  ];
+
+  it('makes the phase one task of its own duration at 70%, and leaves out the items under it', () => {
+    expect(budgetTasksWithSprints(outline, 'points')).toEqual([
+      { id: 'discovery', parentId: null, duration: 10, percentComplete: 100 },
+      { id: 'build', parentId: null, duration: 100, percentComplete: 70 },
+    ]);
+  });
+
+  it('counts items when one has no estimate or the project counts items, and nothing in an empty phase', () => {
+    const unestimated = [...outline, task('d', 'build')];
+    expect(budgetTasksWithSprints(unestimated, 'points').find((t) => t.id === 'build')!.percentComplete).toBe(50);
+    expect(budgetTasksWithSprints(outline, 'items').find((t) => t.id === 'build')!.percentComplete).toBe(67);
+    expect(budgetTasksWithSprints([task('build', null, { inSprints: true })], 'points')[0]!.percentComplete).toBe(0);
+  });
+
+  it('leaves a step-by-step outline as it is', () => {
+    const steps = [task('p', null, { duration: 0 }), task('q', 'p', { duration: 5, percentComplete: 40 })];
+    expect(budgetTasksWithSprints(steps, 'points')).toEqual(steps.map(({ id, parentId, duration, percentComplete }) => ({ id, parentId, duration, percentComplete })));
   });
 });

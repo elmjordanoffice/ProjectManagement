@@ -9,6 +9,7 @@ import { sponsorAr } from './sponsorAr';
 import { reportsAr } from './reportsAr';
 import { agileAr } from './agileAr';
 import { sprintsAr } from './sprintsAr';
+import { ritualsAr } from './ritualsAr';
 import { projectsAr } from './projectsAr';
 
 /**
@@ -838,6 +839,7 @@ export const ar: Messages = {
     will_miss: 'المسؤول عنه يتوقع أن يفوته الموعد',
     lands_late: 'ينتهي في الخطة بعد موعد استحقاقه',
     at_risk: 'المسؤول عنه يراه في خطر',
+    stuck_today: 'المسؤول عنه ذكر في الوقفة اليومية أن شيئًا يعيقه',
     held_up: 'التزام سابق ينتظره متأخر',
     behind: 'المنجز أقل مما تتوقعه الخطة حتى الآن',
   },
@@ -4504,6 +4506,7 @@ export const ar: Messages = {
   sponsor: sponsorAr,
   reports: reportsAr,
   agile: agileAr,
+  rituals: ritualsAr,
   projects: projectsAr,
   sprints: sprintsAr,
 };

@@ -7,6 +7,7 @@ import {
   approachName,
   backlogSentenceText,
   burndownAddedLabel,
+  burndownListRows,
   burndownTextEquivalent,
   burndownTitle,
   burndownUnderLine,
@@ -19,6 +20,7 @@ import {
   momentWarningText,
   moveQuestion,
   releaseForecastLines,
+  releaseNameOf,
   releaseMethod,
   releaseMilestoneLine,
   releaseTitle,
@@ -30,6 +32,7 @@ import {
   standupSummaryText,
   suggestionWords,
   templateWords,
+  velocityListRows,
   velocityTitle,
   waitingForAcceptanceText,
   type BurndownForWords,
@@ -243,5 +246,41 @@ describe('rings, "Since you last looked" and readiness', () => {
     expect(both((l) => agileReadinessReasonText(l, { reason: 'release_unestimated', count: 2, release: 'Release 1' }))).toEqual(['2 items in Release 1 have no estimate.', 'بلا تقدير في «Release 1»: بندان.']);
     expect(both((l) => agileReadinessReasonText(l, { reason: 'product_owner_missing', count: null, release: null }))).toEqual(['No product owner is named yet.', 'لم يُسمَّ مالك المنتج بعد.']);
     expect(both((l) => agileReadinessReasonText(l, { reason: 'sprints_unreviewed', count: 1, release: null }))).toEqual(['1 closed sprint has no review or retrospective.', 'دورات مغلقة بلا مراجعة أو وقفة تحسين: دورة واحدة.']);
+  });
+});
+
+describe('the agile charts as lists, their text equivalents in reading order (section 12)', () => {
+  const unbidi = (s: string) => s.replace(/[⁦-⁩]/g, '');
+
+  it('lists Sprint 4’s burndown day by day, then today', () => {
+    const left = [
+      { day: '2027-02-28', left: 19 },
+      { day: '2027-03-01', left: 19 },
+      { day: '2027-03-09', left: 9 },
+    ];
+    expect(burndownListRows('en', { unit: 'points', left, now: 9 }, '2027-03-10')).toEqual([
+      '28 February 2027: 19 points left',
+      '1 March 2027: 19 points left',
+      '9 March 2027: 9 points left',
+      '10 March 2027: 9 points left',
+    ]);
+    expect(burndownListRows('en', { unit: 'items', left: left.slice(0, 1), now: null }, '2027-03-10')).toEqual(['28 February 2027: 19 items left']);
+    expect(burndownListRows('ar', { unit: 'points', left: left.slice(0, 1), now: null }, '2027-03-10').map(unbidi)[0]).toContain('19');
+  });
+
+  it('lists each closed sprint’s planned and done', () => {
+    const sprints = [
+      { number: 1, planned: 16, done: 13 },
+      { number: 2, planned: 18, done: 18 },
+      { number: 3, planned: null, done: 17 },
+    ];
+    expect(velocityListRows('en', { unit: 'points', sprints })).toEqual(['Sprint 1: 16 planned, 13 points done', 'Sprint 2: 18 planned, 18 points done', 'Sprint 3: 17 points done']);
+    expect(velocityListRows('ar', { unit: 'points', sprints }).map(unbidi)[0]).toContain('الدورة 1');
+  });
+
+  it('names a release by its own name, or "Release {n}" in the reader’s language', () => {
+    expect(releaseNameOf('en', { name: '', number: 1 })).toBe('Release 1');
+    expect(releaseNameOf('en', { name: 'Pick-up', number: 1 })).toBe('Pick-up');
+    expect(unbidi(releaseNameOf('ar', { name: '', number: 2 }))).toBe('الإصدار 2');
   });
 });

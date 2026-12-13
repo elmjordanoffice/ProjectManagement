@@ -37,6 +37,7 @@ import { recordEvent } from '../living/actions';
 import { loadDue, todayOf } from '../living/load';
 import { todayIn } from '../plan/snapshot';
 import { blocksOffered, composeReport, flaggedItems, flagOf } from '../reports/compose';
+import { worksInSprints } from '../sprintRecords/load';
 import { CONTENT_BLOCKS, parseContent, type ContentBlockKey, type FigureValue, type ReportContent, type Word, type Words } from '../reports/content';
 import { draftingNow, holdsSummary, queueDraftWords } from '../reports/jobs';
 import { titleIn } from '../reports/frozen';
@@ -420,7 +421,8 @@ export const reportsRouter = router({
       const draft = report.status === 'draft';
       const flagged = flaggedItems(c.audience, c.blocks);
       const present = new Set(c.blocks.map((b) => b.key));
-      const addable = draft ? blocksOffered(c.reportKind, c.audience, c.milestoneTaskId !== null).filter((b) => !present.has(b.key)) : [];
+      const sprints = await worksInSprints(tx, report.project_id);
+      const addable = draft ? blocksOffered(c.reportKind, c.audience, c.milestoneTaskId !== null, sprints).filter((b) => !present.has(b.key)) : [];
       // Register entries a manager may add to a client's or the team's report, each flagged when added.
       const entryChoices =
         draft && flagOf(c.audience) !== null && (present.has('risks') || present.has('issues'))
@@ -466,6 +468,11 @@ export const reportsRouter = router({
         includedOnPurpose: c.includedOnPurpose,
         removed: c.removed,
         addable: addable.map((b) => ({ key: b.key, flagged: b.rule === 'flagged' })),
+        // The flagged parts of work in sprints a manager may add to a client's report, and those added.
+        parts: {
+          offered: draft && c.audience === 'client' && sprints ? (['burndown', 'forecast'] as const).filter((p) => present.has(p === 'burndown' ? 'sprints' : 'releases')) : [],
+          added: c.parts ?? [],
+        },
         entryChoices,
         customChoices: draft ? await customChoices(tx, report) : [],
         actions: {
@@ -534,7 +541,7 @@ export const reportsRouter = router({
     return ctx.run(async (tx) => {
       const report = await draftOf(tx, input.id);
       const c = report.content;
-      const offered: ContentBlockKey[] = blocksOffered(c.reportKind, c.audience, c.milestoneTaskId !== null).map((b) => b.key);
+      const offered: ContentBlockKey[] = blocksOffered(c.reportKind, c.audience, c.milestoneTaskId !== null, await worksInSprints(tx, report.project_id)).map((b) => b.key);
       // A saved custom report is added with setCustom, which names it; here its block can only be removed.
       if (input.add.some((k) => !offered.includes(k)) || input.remove.includes('heading')) throw bad('notOffered');
       const me = (await tx.execute<{ name: string }>(sql`select name from app_user where id = app.user_id()`)).rows[0]!.name;
@@ -612,6 +619,34 @@ export const reportsRouter = router({
           addedEntries: [...added],
           removed: c.removed,
           includedOnPurpose: c.includedOnPurpose.filter((k) => !input.remove.includes(k)),
+        }),
+      };
+    });
+  }),
+
+  /**
+   * Adds or removes a flagged part of work in sprints in a client's report (docs/delivery-and-agile.md
+   * section 17.5): the sprint's burndown, or the releases' likely dates and forecast. Each is flagged
+   * at once, and goes to the client only once the project manager includes it on purpose.
+   */
+  setParts: orgProcedure.input(rowInput.extend({ add: z.array(z.enum(['burndown', 'forecast'])).max(2), remove: z.array(z.enum(['burndown', 'forecast'])).max(2) })).mutation(async ({ ctx, input }) => {
+    const projectId = await projectOfReport(ctx, input.id);
+    if (projectId) await statusNow(ctx, projectId);
+    return ctx.run(async (tx) => {
+      const report = await draftOf(tx, input.id);
+      const c = report.content;
+      if (c.audience !== 'client' || !(await worksInSprints(tx, report.project_id))) throw bad('notOffered');
+      const parts = [...new Set([...(c.parts ?? []).filter((p) => !input.remove.includes(p)), ...input.add])];
+      const blocks = c.blocks.map((b) => b.key);
+      const composed = new Set(composeReport((await loadSources(tx, report.project_id, ctx.userId, ctx.config.ALMODEER_TODAY))!, requestOf(report, blocks, [])).entries);
+      const removedBlocks: string[] = input.remove.map((p) => (p === 'burndown' ? 'sprints' : 'releases'));
+      return {
+        version: await recompose(tx, ctx.userId, ctx.config.ALMODEER_TODAY, report, input.version, {
+          blocks,
+          addedEntries: c.entries.filter((e) => !composed.has(e)),
+          removed: c.removed,
+          includedOnPurpose: c.includedOnPurpose.filter((k) => !removedBlocks.includes(k)),
+          parts,
         }),
       };
     });

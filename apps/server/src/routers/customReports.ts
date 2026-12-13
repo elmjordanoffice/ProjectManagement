@@ -15,7 +15,7 @@ import { sql } from '@almodeer/db';
 import { CATALOGUE_VERSION, ReportQueryDraftSchema, validateQuery, type Refusal, type ReportQueryDraft } from '@almodeer/domain';
 import { expectUpdated, requireManager } from '../access';
 import { askQuestion, QUESTION_LIMIT } from '../customReports/jobs';
-import { phasesOf, readParties, type PartyView } from '../customReports/facts';
+import { phasesOf, readParties, sprintCatalogue, type PartyView } from '../customReports/facts';
 import { readerContext, readerOf, runDraft } from '../customReports/run';
 import { readPlan } from '../plan/snapshot';
 import { orgProcedure, router } from '../trpc';
@@ -60,6 +60,8 @@ export const customReportsRouter = router({
       const parents = new Set(tasks.map((t) => t.parent_id));
       const { phases } = phasesOf(tasks.map((t) => ({ id: t.id, parentId: t.parent_id, name: t.name, summary: parents.has(t.id) })));
       const budgetLines = manages ? (await tx.execute<{ id: string; name: string }>(sql`select id, name from budget_line where project_id = ${input.projectId} order by created_at, name`)).rows : [];
+      // Version 2: the sprints, releases and epics of a project whose work runs in sprints, each by its own name or its number.
+      const agile = await sprintCatalogue(tx, input.projectId);
       return {
         canManage: manages,
         deputy: manages && ctx.ai().available,
@@ -67,6 +69,7 @@ export const customReportsRouter = router({
         parties: parties satisfies PartyView[],
         phases,
         budgetLines,
+        ...agile,
         questionLimit: QUESTION_LIMIT,
       };
     }),
