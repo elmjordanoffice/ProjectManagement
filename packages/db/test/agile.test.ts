@@ -954,9 +954,11 @@ describe('the stand-up (section 10.1, decision D6)', () => {
       await actAs(q, U.yousef.id);
       await expect(answer(q, P.lina, 'Told.')).rejects.toThrow(/answeredByThem/);
       await expect(answer(q, P.hana, 'Told.')).rejects.toThrow(/notInSprint/);
-      // The confidence of each item is a check-in, recorded for someone without an account, never for someone with one.
+      // The confidence of each item is a check-in, recorded for someone without an account, never for someone with one, and only
+      // on a backlog item: the step-by-step work stays the managers' to record for others.
       await q("select app.check_in($1, $2, 'likely', null, null, null, $3)", [I.ready, P.dana, TODAY]);
       await expect(q("select app.check_in($1, $2, 'likely', null, null, null, $3)", [I.bug, P.lina, TODAY])).rejects.toThrow(/only the owner checks in/);
+      await expect(q("select app.check_in($1, $2, 'likely', null, null, null, $3)", [WG.tasks.agree, P.dana, TODAY])).rejects.toThrow(/only the owner checks in/);
       await actAs(q, U.omar.id);
       await expect(answer(q, P.dana, 'Told.')).rejects.toThrow(/answers their own stand-up/);
     });

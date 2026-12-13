@@ -548,7 +548,8 @@ begin
 end $$;
 
 -- Checking in (migration 0006), widened: the team lead also records a check-in for an owner without an
--- account, as the stand-up recorded "as told" saves the confidence of each item. Otherwise unchanged.
+-- account on a backlog item, as the stand-up recorded "as told" saves the confidence of each item.
+-- Otherwise unchanged.
 create or replace function app.check_in(p_task uuid, p_person uuid, p_confidence confidence, p_percent smallint, p_note text,
   p_draft uuid, p_today date)
 returns table (checkin_id uuid, task_version integer)
@@ -561,7 +562,7 @@ declare
   v_note text := nullif(btrim(coalesce(p_note, '')), '');
   v_source text;
 begin
-  select pt.id, pt.org_id, pt.project_id, pt.version, pt.percent_complete into t
+  select pt.id, pt.org_id, pt.project_id, pt.version, pt.percent_complete, pt.backlog_rank into t
   from public.plan_task pt where pt.id = p_task and pt.org_id = app.org_id();
   if t.id is null or not app.can_see_project(t.project_id) then
     raise exception 'task not found' using errcode = 'P0002';
@@ -576,7 +577,8 @@ begin
     raise exception 'not an owner of this commitment' using errcode = '22023';
   end if;
   if owner.user_id is distinct from app.user_id()
-     and not (owner.user_id is null and app.runs_sprints(t.project_id)) then
+     and not (owner.user_id is null
+              and (app.manages_project(t.project_id) or (t.backlog_rank is not null and app.runs_sprints(t.project_id)))) then
     raise exception 'only the owner checks in' using errcode = '42501';
   end if;
   if p_today is null then
