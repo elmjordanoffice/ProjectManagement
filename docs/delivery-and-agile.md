@@ -599,6 +599,8 @@ The Scrum Guide 2020 makes the review a working session in which the team shows 
 - **What comes next** «ما التالي», one line.
 - **The sentence:** "Sprint {n}: {done} of {scope} points done; {accepted} items accepted, {returned} returned." «الدورة {n}: أُنجز {done} من {scope نقطة}، وقُبل {accepted بند}، وأُعيد {returned بند}.» When no item is returned, the last part is left out; when none is answered yet, "the product owner has not answered yet" «ولم يُجب مالك المنتج بعد».
 
+**Phone.** One column: the sentence, what was done as rows, each with the product owner's answer, then the feedback with its add field at the foot, within thumb reach.
+
 **Who reads it:** the managers, team members and the sponsor; it holds what was shown and accepted, and no one's confidence. Client and vendor representatives do not read the record in the app; what reaches the client goes through a report the project manager approves (section 17.5), so principle 2 holds. **Who writes it:** the team lead and the managers.
 
 ### 10.3 The retrospective «وقفة التحسين»
@@ -612,6 +614,8 @@ The Scrum Guide 2020 has the team look at how the sprint went and choose improve
 - **Last time's tries.** The next retrospective opens with the previous one's "What we will try" notes and the state of what each became: "Done", "Not done yet" «لم يُنجز بعد».
 - **Held on** and the record's author, as the review.
 - **The sentence:** "{h} helped, {b} held us back, {t} to try." «ما ساعدنا: {h}، وما أعاقنا: {b}، وما سنجرّبه: {t}.» The counts read as counts, never as a score.
+
+**Phone.** The three lists as one column of grouped rows, each list with its own add field; a note's "⋯" holds what it can become.
 
 **Who reads it:** the managers, the team lead and the team members on our side. Not the sponsor, client or vendor representatives, observers or the organisation's leaders. The client's product owner, when the client takes part, does not read it either: what the team says among itself about how it works stays with the team (decision E55).
 
@@ -675,7 +679,13 @@ When the engine is built (it is not placed in the build order of `docs/prd.md` s
 
 ## 12. Agile charts (3f-a)
 
-Each chart is drawn by `packages/charts`, the same code in the app and in exports (E12), and follows every rule of `docs/design-system.md` section 14.5. Each is computed on read from `item_state` and the sprint and release rows, by `packages/domain/src/agile/` (`burndown.ts`, `velocity.ts`, `releaseForecast.ts`).
+Each chart is drawn by `packages/charts`, the same code in the app and in exports (E12), and follows every rule of `docs/design-system.md` section 14.5. Each is computed on read from `item_state` and the sprint and release rows, by `packages/domain/src/agile/` (`burndown.ts`, `velocity.ts`, `releaseForecast.ts`). For every chart here and in section 14, as for the release bars of section 6.2:
+- **Loading** is a skeleton shaped like the chart, still under reduced motion.
+- **The text equivalent** is its title and a one-sentence summary, and "Show as a list" «عرض كقائمة» opens its values in reading order: each day's points left, each sprint's planned and done, each release's done, scope, planned and likely dates.
+- **Right to left.** Time runs right to left in Arabic; bars grow from the start side; upward stays upward.
+- **Changes move** from what the reader last saw (`last_seen`), and under reduced motion appear in place with the short cross-fade, the words under the title saying what changed: "{n} more points done since you last looked, on {date}." «أُنجز {n نقطة} إضافية منذ آخر زيارة لك، في {date}.»
+- **Every mark opens what is behind it:** a day of the burndown the items done or added that day; a sprint's bar its sprint; a release's dot or bar the release's items.
+- **Numerals** follow the person's setting.
 
 ### 12.1 Sprint burndown «العمل المتبقي في الدورة»
 
@@ -860,6 +870,7 @@ A project can change how its work runs. Converting is a change of view and kind,
 - **What never changes:** names, people, comments, files, check-ins, history, links, register entries and their links, decisions, acceptances, documents and contract dates.
 - **The status rule** reads the project in its new shape from the next read; the snapshot that records the change records the rule's new version (section 17.3), and "Since you last looked" shows "How the status is set changed on {date}." «تغيّرت طريقة تحديد الحالة في {date}.»
 - **Each conversion** is recorded (`approach_change`, append-only), with who, when and how many rows changed, and is shown in Project settings. It cannot be undone as one change; converting back is another conversion, which restores the step-by-step shape as above.
+- **Phone.** The preview is a full page, a list of what changes grouped by phase, with "Convert" «تحويل» at the foot.
 - **A round trip loses nothing that a person entered.** A server test converts Jabal Sahr clinics booking to Mixed and back and finds every name, person, comment, check-in, link and duration as it was.
 
 **Rejected:**
@@ -907,6 +918,8 @@ For the managers only (`app.manages_project`), from Plan → Backlog's "⋯": "I
 4. **Again.** A second import of a file holding issues already imported skips them by their key: "24 issues are already here." «موجود هنا بالفعل: 24 بندًا.» In Arabic an issue from Jira is an item «بند», because «مشكلة» names an entry of the issue log (`docs/prd.md` section 5). Changes made in Jira since are not brought in (section 23.1).
 
 The import is recorded in `jira_import` (section 21), as finance's spreadsheet is in `cost_import`: the file, its fingerprint, the choices made and the counts.
+
+**Phone.** The sheet is a full page; the file comes from the phone's files; the matching of statuses and fix versions is a list of rows, each opening its choices as an action sheet; "Import {n} items" sits at the foot.
 
 **Rejected:**
 - Reading Jira through its API. It needs the customer's Jira credentials stored in Almodeer, a new outside connection and network host, and a sync that would have to decide whose change wins; owner decision 15 kept integrations out except Microsoft 365.
