@@ -86,7 +86,7 @@ The order respects two rules: step 3a's gate comes first (28 review points, `doc
 
 Each step keeps the gate every phase has had: all tests passing, the screenshot matrix, an independent review, the demo end to end, and a plain report in `docs/status.md`.
 
-**The order since 13 December 2026.** The owner moved meetings, minutes and Teams to the end (`prd.md` section 2.5). Steps 3a, R, 3b and 3c are built; the order from here is 3f (3f-a, then 3f-b), 3h, Phase 4, Phase 5's project-management parts, 3g, and last 3d and 3e with the rest of the Microsoft 365 work. The table above keeps its first numbering so earlier documents' references still hold. Step 3b was built without the extras this table gave it (the task page, the rhythm engine's core and the inbox, "now and next", lessons with cost and tags, one Today across projects); none of them is in step 3f, which computes the sprint moments it needs on its own (`delivery-and-agile.md` section 11).
+**The order since 13 December 2026.** The owner moved meetings, minutes and Teams to the end (`prd.md` section 2.5). Steps 3a, R, 3b and 3c are built; the order from here is 3f (3f-a, then 3f-b), 3h, Phase 4, Phase 5's project-management parts, 3g, and last 3d and 3e with the rest of the Microsoft 365 work. The table above keeps its first numbering so earlier documents' references still hold. Step 3b was built without most of the extras this table gave it (the task page's new fields, the rhythm engine's core and the inbox, "now and next", lessons with cost and tags, one Today across projects; the redesign made the task a full page on the phone); none of them is in step 3f, which computes the sprint moments it needs on its own (`delivery-and-agile.md` section 11).
 
 ## 5. The redesign
 
