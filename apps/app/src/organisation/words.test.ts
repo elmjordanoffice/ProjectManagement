@@ -10,17 +10,24 @@ describe('the Organisation area’s sentences (docs/delivery-and-agile.md sectio
     expect(membersSentence('ar', ar, 2, 1)).toBe('الأعضاء: عضوان، والضيوف: ضيف واحد.');
   });
 
-  it('count the projects off track and at risk, or say that all are on track', () => {
-    expect(projectsSentence('en', en, ['at_risk', 'on_track'])).toBe('2 projects: 0 off track, 1 at risk.');
+  it('count the projects off track and at risk, those there are first, or say that all are on track', () => {
+    expect(projectsSentence('en', en, ['at_risk', 'on_track', 'on_track'])).toBe('3 projects: 1 at risk, none off track.');
+    expect(projectsSentence('en', en, ['off_track', 'at_risk', 'at_risk'])).toBe('3 projects: 1 off track, 2 at risk.');
     expect(projectsSentence('en', en, ['on_track', 'on_track'])).toBe('2 projects, all on track.');
     // A project with no status yet is not counted as on track.
-    expect(projectsSentence('en', en, ['on_track', null])).toBe('2 projects: 0 off track, 0 at risk.');
-    expect(projectsSentence('ar', ar, ['at_risk', 'on_track'])).toBe('المشاريع: مشروعان، منها خارج المسار 0، ومعرّض للخطر 1.');
+    expect(projectsSentence('en', en, ['on_track', null])).toBe('2 projects: none off track or at risk.');
+    expect(projectsSentence('ar', ar, ['at_risk', 'on_track', 'on_track'])).toBe('المشاريع: 3 مشاريع، منها مشروع واحد معرّض للخطر، ولا مشروع خارج المسار.');
+    expect(projectsSentence('ar', ar, ['off_track', 'off_track', 'at_risk', 'at_risk', 'at_risk'])).toBe('المشاريع: 5 مشاريع، منها مشروعان خارج المسار، و 3 مشاريع معرّضة للخطر.');
     expect(projectsSentence('ar', ar, ['on_track', 'on_track', 'on_track'])).toBe('المشاريع: 3 مشاريع، كلها في المسار الصحيح.');
   });
 
-  it('count the project templates and the report templates', () => {
+  it('count the project templates and the report templates, or say there are none yet', () => {
     expect(templatesSentence('en', en, 1, 2)).toBe('1 project template and 2 report templates.');
     expect(templatesSentence('ar', ar, 1, 2)).toBe('قوالب المشاريع: قالب واحد، وقوالب التقارير: قالبان.');
+    expect(templatesSentence('en', en, 0, 0)).toBe('No project templates or report templates yet.');
+    expect(templatesSentence('ar', ar, 0, 0)).toBe('لا قوالب مشاريع ولا قوالب تقارير بعد.');
+    expect(templatesSentence('ar', ar, 0, 2)).toBe('لا قوالب مشاريع بعد، وقوالب التقارير: قالبان.');
+    expect(templatesSentence('en', en, 0, 2)).toBe('No project templates yet, and 2 report templates.');
+    expect(templatesSentence('ar', ar, 1, 0)).toBe('قوالب المشاريع: قالب واحد، ولا قوالب تقارير بعد.');
   });
 });
