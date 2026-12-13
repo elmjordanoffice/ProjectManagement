@@ -5,6 +5,7 @@ import { expect, type APIRequestContext, type Locator, type Page } from '@playwr
 
 export const USERS = {
   faris: { email: 'faris@sarab.example', name: 'Faris Nasser' },
+  noura: { email: 'noura@sarab.example', name: 'Noura Al-Faisal' },
   layla: { email: 'layla@sarab.example', name: 'Layla Haddad' },
   hana: { email: 'hana@sarab.example', name: 'Hana Aziz' },
   yousef: { email: 'yousef@sarab.example', name: 'Yousef Karim' },

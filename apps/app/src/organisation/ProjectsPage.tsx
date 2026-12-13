@@ -76,7 +76,7 @@ function ProjectCard({ row }: { row: Row }) {
   if (!open) return <Card padding={padding}>{body}</Card>;
   // A project the person can open is opened from its card, on its Today.
   return (
-    <Press role="link" aria-label={row.name} onPress={() => session.setProject(row.id)} ring="outer" style={{ borderRadius: 16 }}>
+    <Press role="link" onPress={() => session.setProject(row.id)} ring="outer" style={{ borderRadius: 16 }}>
       <Card padding={padding}>{body}</Card>
     </Press>
   );

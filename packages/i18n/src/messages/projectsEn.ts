@@ -61,7 +61,7 @@ export const projectsEn = {
     passageUnnumbered: 'A passage of {document}',
     quoteLabel: 'The words cited',
     chooseNamed: 'Choose {approach}',
-    chosen: 'The work runs {approach}.',
+    chosen: 'How the work runs: {approach}.',
     later: 'You can choose later in Project settings.',
   },
 

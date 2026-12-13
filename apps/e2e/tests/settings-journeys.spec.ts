@@ -59,7 +59,10 @@ test('the project manager opens Project settings from the project’s name, chan
     const name = details.getByRole('textbox', { name: 'Project name' });
     await expect(name).toHaveValue('Qamar patient portal');
     await expect(details.getByRole('textbox', { name: 'Client' })).toHaveValue('Qamar Health Cluster');
-    await expect(details.getByRole('radio', { name: 'Hybrid' })).toHaveAttribute('aria-checked', 'true');
+    // How the work runs has its own card in place of the approach field: the project reads as Step by step (docs/delivery-and-agile.md section 3.3).
+    const approach = page.getByTestId('settings-how-the-work-runs');
+    await expect(approach.getByText('Step by step', { exact: true })).toBeVisible();
+    await expect(approach.getByText(/Not chosen yet, so the project reads as Step by step\./)).toBeVisible();
     const save = details.getByRole('button', { name: 'Save details' });
     // Nothing changed yet, so there is nothing to save.
     await expect(save).toBeDisabled();

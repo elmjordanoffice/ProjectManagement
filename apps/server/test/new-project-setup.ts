@@ -62,7 +62,7 @@ export async function startHarness(): Promise<Harness> {
     setAi: (next) => {
       ai = next;
     },
-    upload: (who, projectId, file, name, opts = {}) => {
+    upload: async (who, projectId, file, name, opts = {}) => {
       const form = new FormData();
       form.set('file', new Blob([new Uint8Array(file)]), name);
       form.set('kind', opts.kind ?? 'contract');

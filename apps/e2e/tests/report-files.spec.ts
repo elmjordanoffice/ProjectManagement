@@ -7,7 +7,7 @@ import { ANNEX, TEMPLATE, approveOnPage, markSentOnPage, prepareOnPage, readBack
 /**
  * Delivering reports (docs/reports-and-sponsor.md section 18.3), on reports prepared from the project
  * and worded with the HAND-WRITTEN answers of fixtures/demo-reports.ts:
- * - C4's uploads: Maha Qasim, the admin who holds no project role, opens Organisation settings from the
+ * - C4's uploads: Maha Qasim, the admin who holds no project role, opens the Organisation area from the
  *   account menu, uploads the logo and the Word and PowerPoint template fixtures, reads the fields each
  *   fills, and sees the PDF and the unknown-field fixtures refused with their reasons.
  * - C2: Layla approves the client progress report and downloads its nine files, which the server's
@@ -16,7 +16,7 @@ import { ANNEX, TEMPLATE, approveOnPage, markSentOnPage, prepareOnPage, readBack
  *   committee pack for the client with the PowerPoint template.
  * - C5: the client progress report marked sent, a 7-day live link opened with no session, the frozen
  *   figure after a task is marked done, Hana's live view, and the link refused once the clock moves 8 days.
- * - The accessibility of Organisation settings, the live link page and the three delivery sheets, in
+ * - The accessibility of the report templates and the logo, the live link page and the three delivery sheets, in
  *   English and Arabic, light and dark.
  *
  * It runs after reports.spec.ts on the reports' own database (playwright.config.ts), whose accessibility
@@ -32,8 +32,30 @@ const LOOKS = [
 ] as const;
 
 const WORDS = {
-  en: { account: /^Maha Qasim/, menu: 'Organisation settings', templates: 'Report templates', logo: 'The logo of Sarab Systems', download: 'Download', link: 'Live link', markSent: 'Mark as sent' },
-  ar: { account: /Maha Qasim/, menu: 'إعدادات المؤسسة', templates: 'قوالب التقارير', logo: `شعار ${isolate('Sarab Systems')}`, download: 'تنزيل', link: 'الرابط الحي', markSent: 'تعليمه مُرسَلًا' },
+  en: {
+    account: /^Maha Qasim/,
+    menu: 'Organisation',
+    templatesPage: 'Templates',
+    reportsView: 'Reports',
+    settingsPage: 'Settings',
+    templates: 'Report templates',
+    logo: 'The logo of Sarab Systems',
+    download: 'Download',
+    link: 'Live link',
+    markSent: 'Mark as sent',
+  },
+  ar: {
+    account: /Maha Qasim/,
+    menu: 'المؤسسة',
+    templatesPage: 'القوالب',
+    reportsView: 'التقارير',
+    settingsPage: 'الإعدادات',
+    templates: 'قوالب التقارير',
+    logo: `شعار ${isolate('Sarab Systems')}`,
+    download: 'تنزيل',
+    link: 'الرابط الحي',
+    markSent: 'تعليمه مُرسَلًا',
+  },
 } as const;
 
 const FORMATS: Record<ReportFormat, string> = { pdf: 'PDF', docx: 'Word', pptx: 'PowerPoint' };
@@ -54,15 +76,29 @@ test.beforeAll(async ({ browser }) => {
   await ctx.close();
 });
 
-async function openOrganisationSettings(page: Page, locale: 'en' | 'ar') {
+/**
+ * Opens the Organisation area from the account menu, where step 3f moved step 3c's Organisation
+ * settings (docs/delivery-and-agile.md section 4.7): report templates under Templates → Reports, the
+ * logo under Settings. Returns the page's main region.
+ */
+async function openOrganisation(page: Page, locale: 'en' | 'ar', where: 'templates' | 'logo') {
   const w = WORDS[locale];
-  // Today has drawn what it shows before the sheet opens over it, so nothing arrives under the sheet afterwards.
+  // Today has drawn what it shows before the account menu opens over it.
   await expect(page.getByTestId('next-step')).toBeVisible();
   await page.getByRole('button', { name: w.account }).click();
   await page.getByRole('menuitem', { name: w.menu }).click();
-  const sheet = page.getByRole('dialog', { name: w.menu });
-  await expect(sheet).toBeVisible();
-  return sheet;
+  const area = page.getByRole('main');
+  await expect(area.getByRole('heading', { level: 1, name: w.menu })).toBeVisible();
+  const pages = area.getByRole('navigation', { name: w.menu });
+  if (where === 'templates') {
+    await pages.getByRole('link', { name: w.templatesPage, exact: true }).click();
+    await area.getByRole('radio', { name: w.reportsView, exact: true }).click();
+    await expect(area.getByTestId('report-templates')).toBeVisible();
+  } else {
+    await pages.getByRole('link', { name: w.settingsPage, exact: true }).click();
+    await expect(area.getByTestId('organisation-logo')).toBeVisible();
+  }
+  return area;
 }
 
 /** Chooses a fixture in the file chooser a button opens. */
@@ -103,17 +139,19 @@ async function outside(browser: Browser, fn: (page: Page) => Promise<void>) {
   }
 }
 
-test('C4: Maha Qasim, who holds no project role, uploads the logo and both templates in Organisation settings; a PDF and an unknown field are refused with their reasons', async ({ page }) => {
+test('C4: Maha Qasim, who holds no project role, uploads the logo and both templates in the Organisation area; a PDF and an unknown field are refused with their reasons', async ({ page }) => {
   await presetLook(page, 'en', 'light');
   await signInAs(page, USERS.maha.email);
-  const sheet = await openOrganisationSettings(page, 'en');
+  const logo = await openOrganisation(page, 'en', 'logo');
+  await expectAccessible(page);
+  await choose(page, logo.getByRole('button', { name: 'Upload a logo' }), 'sarab-logo.png');
+  await expect(page.getByText('Logo saved.')).toBeVisible();
+  await expect(logo.getByRole('img', { name: 'The logo of Sarab Systems' })).toBeVisible();
+
+  await page.goto('/');
+  const sheet = await openOrganisation(page, 'en', 'templates');
   await expect(sheet.getByText('No template yet. Reports use Almodeer’s own layout, with your logo once you upload one.')).toBeVisible();
   await expectAccessible(page);
-
-  await choose(page, sheet.getByRole('button', { name: 'Upload a logo' }), 'sarab-logo.png');
-  await expect(page.getByText('Logo saved.')).toBeVisible();
-  await expect(sheet.getByRole('img', { name: 'The logo of Sarab Systems' })).toBeVisible();
-
   await choose(page, sheet.getByRole('button', { name: 'Upload a template' }), 'sarab-report.docx');
   await expect(page.getByText('“sarab-report” is ready to use.')).toBeVisible();
   await choose(page, sheet.getByRole('button', { name: 'Upload a template' }), 'sarab-steering.pptx');
@@ -136,16 +174,19 @@ test('C4: Maha Qasim, who holds no project role, uploads the logo and both templ
   await expect(templates.getByRole('heading', { level: 3 })).toHaveText(['sarab-steering', 'sarab-report']);
 });
 
-test('C4: Organisation settings read in both languages and appearances, the reasons in Arabic too', async ({ browser }) => {
+test('C4: the report templates and the logo read in both languages and appearances, the reasons in Arabic too', async ({ browser }) => {
   for (const look of LOOKS) {
     const ctx = await browser.newContext({ colorScheme: look.appearance, reducedMotion: 'reduce' });
     const page = await ctx.newPage();
     try {
       await presetLook(page, look.locale, look.appearance);
       await signInAs(page, USERS.maha.email);
-      const sheet = await openOrganisationSettings(page, look.locale);
+      const logo = await openOrganisation(page, look.locale, 'logo');
+      await expect(logo.getByRole('img', { name: WORDS[look.locale].logo })).toBeVisible();
+      await expectAccessible(page);
+      await page.goto('/');
+      const sheet = await openOrganisation(page, look.locale, 'templates');
       await expect(sheet.getByRole('heading', { name: WORDS[look.locale].templates })).toBeVisible();
-      await expect(sheet.getByRole('img', { name: WORDS[look.locale].logo })).toBeVisible();
       if (look.locale === 'ar') {
         await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
         await choose(page, sheet.getByRole('button', { name: 'رفع قالب' }), 'sarab-report.pdf');
@@ -158,12 +199,12 @@ test('C4: Organisation settings read in both languages and appearances, the reas
   }
 });
 
-test('Organisation settings are offered to the organisation’s owners and admins alone', async ({ page }) => {
+test('the report templates and the logo are offered to the organisation’s owners and admins alone', async ({ page }) => {
   await presetLook(page, 'en', 'light');
   await signInAs(page, USERS.layla.email);
   await page.getByRole('button', { name: /^Layla Haddad/ }).click();
   await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Organisation settings' })).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: 'Organisation' })).toHaveCount(0);
   const res = await page.request.get(`/trpc/organisation.settings?input=${encodeURIComponent(JSON.stringify({}))}`, { headers: { 'x-almodeer-org': DEMO.org } });
   expect(res.status()).toBe(403);
 });

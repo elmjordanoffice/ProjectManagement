@@ -27,6 +27,8 @@ import {
   trpc,
 } from './helpers';
 import { customReportShots } from './customReportShots';
+import { onProject } from './new-projects';
+import { projectShots } from './projectShots';
 import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
 import { TEMPLATE, createReport, organisationUploads, worded } from './report-delivery';
 
@@ -76,6 +78,8 @@ type Shot = {
   path: string | ((request: APIRequestContext, ar: boolean) => Promise<string>);
   as?: keyof typeof USERS;
   prepare?: (request: APIRequestContext) => Promise<void>;
+  /** A project to open as the current one, made as the project manager before the app opens. */
+  project?: (request: APIRequestContext) => Promise<string>;
   ready: (page: Page, ar: boolean) => Promise<void>;
 };
 
@@ -521,10 +525,10 @@ const approvedReport = (request: APIRequestContext) =>
   })());
 
 /**
- * Step 3c's delivery of reports: Organisation settings as Maha Qasim, the admin, with the templates
- * listed and with a refused upload; the export and live link sheets of the approved client progress
- * report, opened from its page; and the live link page for a link that serves it and one that has
- * expired.
+ * Step 3c's delivery of reports: the report templates as Maha Qasim, the admin, sees them under
+ * Organisation → Templates → Reports, where step 3f moved them, listed and with a refused upload; the
+ * export and live link sheets of the approved client progress report, opened from its page; and the
+ * live link page for a link that serves it and one that has expired.
  */
 function reportFileShots(): Shot[] {
   // The project manager's request context signs in again as Maha, who uploads as C4 has it.
@@ -532,13 +536,10 @@ function reportFileShots(): Shot[] {
     expect((await request.post('/api/auth/dev/sign-in', { data: { email: USERS.maha.email } })).ok()).toBe(true);
     await organisationUploads(request);
   };
-  const settings = async (p: Page, ar: boolean) => {
-    // A phone names the account button by its purpose; wider screens by the person.
-    await p.getByRole('button', { name: ar ? /Maha Qasim|الحساب والإعدادات/ : /Maha Qasim|Account and settings/ }).filter({ visible: true }).first().click();
-    await p.getByRole('menuitem', { name: ar ? 'إعدادات المؤسسة' : 'Organisation settings' }).click();
-    const sheet = p.getByRole('dialog', { name: ar ? 'إعدادات المؤسسة' : 'Organisation settings' });
-    await expect(sheet.getByRole('heading', { name: 'sarab-steering' })).toBeVisible();
-    return sheet;
+  const settings = async (p: Page) => {
+    const templates = p.getByTestId('report-templates');
+    await expect(templates.getByRole('heading', { name: 'sarab-steering' })).toBeVisible();
+    return templates;
   };
   const report = (name: string, button: [string, string]): Shot => ({
     name,
@@ -557,15 +558,15 @@ function reportFileShots(): Shot[] {
     ready: (p) => expect(p.getByRole('heading', { level: 1 })).toBeVisible(),
   });
   return [
-    { name: 'organisation-settings', signedIn: true, as: 'maha', path: '/', prepare: uploads, ready: async (p, ar) => void (await settings(p, ar)) },
+    { name: 'organisation-report-templates', signedIn: true, as: 'maha', path: '/organisation/templates?view=reports', prepare: uploads, ready: async (p) => void (await settings(p)) },
     {
-      name: 'organisation-settings-refused',
+      name: 'organisation-report-templates-refused',
       signedIn: true,
       as: 'maha',
-      path: '/',
+      path: '/organisation/templates?view=reports',
       prepare: uploads,
       ready: async (p, ar) => {
-        const sheet = await settings(p, ar);
+        const sheet = await settings(p);
         const chooser = p.waitForEvent('filechooser');
         await sheet.getByRole('button', { name: ar ? 'رفع قالب' : 'Upload a template' }).click();
         await (await chooser).setFiles(TEMPLATE('sarab-report.pdf'));
@@ -1077,6 +1078,7 @@ const SHOTS: Shot[] = [
   ...contractShots(),
   ...registerShots(),
   ...customReportShots(),
+  ...projectShots(),
   ...reportFileShots(),
   ...reportShots(),
 ];
@@ -1101,6 +1103,10 @@ for (const shot of SHOTS.filter((s) => !ONLY || ONLY.has(s.name))) {
           if (shot.prepare) {
             await signInAs(page, USERS.layla.email, null);
             await shot.prepare(page.request);
+          }
+          if (shot.project) {
+            await signInAs(page, USERS.layla.email, null);
+            await onProject(page, await shot.project(page.request));
           }
           let target = typeof shot.path === 'string' ? shot.path : null;
           if (typeof shot.path === 'function') {
