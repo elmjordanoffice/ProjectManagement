@@ -32,8 +32,11 @@ import { ItemRow } from './ItemRow';
 import { ItemSheet } from './ItemSheet';
 import { SprintBoard } from './SprintBoard';
 import { columnLabel, goalLine, sprintLabel } from './words';
+import { usePlanLive } from '../plan/data';
 
 export default function SprintScreen() {
+  // The sprint, its board and its stand-up show someone else's change as it is made (the plan's channel).
+  usePlanLive();
   const t = useTheme();
   const router = useRouter();
   const params = useLocalSearchParams<{ view?: string; item?: string }>();

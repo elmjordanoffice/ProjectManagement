@@ -4,7 +4,7 @@
  * the same engine only to preview a drag before it is saved.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createCalendar, schedule, type Calendar, type PlanTaskInput, type ScheduleResult } from '@almodeer/schedule';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { API_URL } from '../lib/config';
@@ -13,6 +13,7 @@ import { PLAN_ROLES } from '../shell/navOrder';
 import { useSession } from '../state/session';
 import { lateOrBehind } from '../tasks/groups';
 import { isWeb } from '../ui';
+import { refreshFromPlan } from './refresh';
 
 export type PlanSnapshot = AppRouterOutputs['plan']['get'];
 export type PlanTask = PlanSnapshot['tasks'][number];
@@ -39,38 +40,7 @@ export function usePlan() {
   return useQuery(trpc.plan.get.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && sees }));
 }
 
-/**
- * Fetches again everything read from the plan: the plan and the workload; the commitments, people
- * prompts and meeting briefs composed from it on every read; and the contract dates, deliveries,
- * payment requests and Deputy's log, because dates follow plan tasks, deliveries are recorded on
- * milestones, and the Overview's next step asks for an accepted milestone to be marked done.
- */
-export function refreshFromPlan(qc: QueryClient, trpc: ReturnType<typeof useTRPC>): Promise<unknown> {
-  return Promise.all([
-    qc.invalidateQueries(trpc.plan.pathFilter()),
-    qc.invalidateQueries(trpc.tasks.pathFilter()),
-    qc.invalidateQueries(trpc.commitments.pathFilter()),
-    qc.invalidateQueries(trpc.people.pathFilter()),
-    qc.invalidateQueries(trpc.briefs.pathFilter()),
-    // Someone else's edit, approval or answer in the plan set, or a change it is checked against.
-    qc.invalidateQueries(trpc.plans.pathFilter()),
-    qc.invalidateQueries(trpc.kickoff.pathFilter()),
-    qc.invalidateQueries(trpc.readiness.pathFilter()),
-    qc.invalidateQueries(trpc.dates.pathFilter()),
-    qc.invalidateQueries(trpc.acceptance.pathFilter()),
-    qc.invalidateQueries(trpc.outgoing.pathFilter()),
-    qc.invalidateQueries(trpc.contract.pathFilter()),
-    qc.invalidateQueries(trpc.deputy.actions.pathFilter()),
-    // The registers announce their changes on the same channel: their checks and the drafts waiting move with them.
-    qc.invalidateQueries(trpc.registers.pathFilter()),
-    qc.invalidateQueries(trpc.gaps.pathFilter()),
-    qc.invalidateQueries(trpc.drafting.pathFilter()),
-    // The status, its note and comments, and the sponsor's home: the rule runs again on every change (docs/reports-and-sponsor.md section 9.5).
-    qc.invalidateQueries(trpc.status.pathFilter()),
-    qc.invalidateQueries(trpc.sponsor.pathFilter()),
-    qc.invalidateQueries(trpc.comments.pathFilter()),
-  ]);
-}
+export { refreshFromPlan };
 
 /** When the plan cannot stream changes (a native app without EventSource), it checks this often. */
 const POLL_MS = 15_000;

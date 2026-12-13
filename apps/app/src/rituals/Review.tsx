@@ -16,6 +16,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, DateField, ErrorState, Group, GroupRow, MoreActions, PageBack, PageHeader, PageSkeleton, RadioGroup, Sheet, Switch, Text, TextField, useToast, type MoreAction } from '../ui';
 import { ritualsErrorText, useProjectId, useRefreshRituals, type ReviewView } from './data';
 import { sprintLabel } from '../sprints/words';
+import { usePlanLive } from '../plan/data';
 
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
 
@@ -312,6 +313,7 @@ function AddFeedback({ view }: { view: ReviewView }) {
 }
 
 export function ReviewScreen() {
+  usePlanLive();
   const t = useTheme();
   const trpc = useTRPC();
   const router = useRouter();

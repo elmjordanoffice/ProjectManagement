@@ -18,6 +18,7 @@ import { Button, Card, DateField, ErrorState, MoreActions, PageBack, PageHeader,
 import { ritualsErrorText, useProjectId, useRefreshRituals, type RetroView } from './data';
 import { sprintLabel } from '../sprints/words';
 import { useSprintNumber } from './Review';
+import { usePlanLive } from '../plan/data';
 
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
 
@@ -214,6 +215,7 @@ function NoteList({ list, view }: { list: RetroList; view: RetroView }) {
 }
 
 export function RetroScreen() {
+  usePlanLive();
   const t = useTheme();
   const trpc = useTRPC();
   const router = useRouter();

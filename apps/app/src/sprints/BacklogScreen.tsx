@@ -30,6 +30,7 @@ import { ItemSheet } from './ItemSheet';
 import { ReleaseSheet } from './ReleaseSheet';
 import { SharedBacklogScreen } from './SharedBacklogScreen';
 import { releaseLabel, sprintLabel } from './words';
+import { usePlanLive } from '../plan/data';
 
 type View_ = 'backlog' | 'epics' | 'releases';
 const VIEWS: View_[] = ['backlog', 'epics', 'releases'];
@@ -50,6 +51,8 @@ export function GroupTitle({ title, count }: { title: string; count?: number }) 
 }
 
 export default function BacklogScreen() {
+  // Someone else's change to the backlog shows here as it is made (the plan's channel).
+  usePlanLive();
   const shared = useReadsShared();
   return shared ? <SharedBacklogScreen /> : <TeamBacklog />;
 }

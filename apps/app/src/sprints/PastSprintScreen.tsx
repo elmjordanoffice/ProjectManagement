@@ -19,8 +19,10 @@ import { ItemRow } from './ItemRow';
 import { ItemSheet } from './ItemSheet';
 import { SprintRecords } from './SprintScreen';
 import { goalLine, sprintLabel } from './words';
+import { usePlanLive } from '../plan/data';
 
 export default function PastSprintScreen() {
+  usePlanLive();
   const t = useTheme();
   const router = useRouter();
   const params = useLocalSearchParams<{ number?: string; item?: string }>();

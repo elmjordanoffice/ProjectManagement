@@ -100,15 +100,28 @@ export function useRelease(number: number) {
   return useQuery(trpc.releases.get.queryOptions({ projectId: project?.id ?? '', number }, { enabled: !!project && number > 0 && reads }));
 }
 
-/** Fetches every page of work in sprints again after a change, with the plan and the change log that the same rows show. */
+/**
+ * Fetches every page of work in sprints again after a change, with the plan and the change log that the
+ * same rows show, and the ceremonies' records, the charts and Today's sprint cards drawn from them.
+ */
 export function useRefreshSprints() {
   const trpc = useTRPC();
   const client = useQueryClient();
   return () =>
     Promise.all(
-      [trpc.backlog.pathFilter(), trpc.sprints.pathFilter(), trpc.releases.pathFilter(), trpc.plan.pathFilter(), trpc.changes.pathFilter(), trpc.acceptance.pathFilter()].map((f) =>
-        client.invalidateQueries(f),
-      ),
+      [
+        trpc.backlog.pathFilter(),
+        trpc.sprints.pathFilter(),
+        trpc.releases.pathFilter(),
+        trpc.plan.pathFilter(),
+        trpc.changes.pathFilter(),
+        trpc.acceptance.pathFilter(),
+        trpc.standup.pathFilter(),
+        trpc.sprintReview.pathFilter(),
+        trpc.retrospective.pathFilter(),
+        trpc.agileCharts.pathFilter(),
+        trpc.sprintMoments.pathFilter(),
+      ].map((f) => client.invalidateQueries(f)),
     );
 }
 
