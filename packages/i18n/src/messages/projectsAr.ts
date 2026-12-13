@@ -224,10 +224,7 @@ export const projectsAr: typeof projectsEn = {
     },
     templateList: {
       views: { projects: 'المشاريع', reports: 'التقارير' },
-      save: 'حفظ مشروع قالبًا',
-      saveTitle: 'حفظ مشروع قالبًا',
       saveBody: 'يحفظ القالب هيكل المشروع ومدد مهامه وروابطها وطريقة عمله، ولا يحفظ أشخاصه ولا تواريخه ولا مواعيده النهائية ولا تقدّمه ولا ملاحظاته ولا قيوده.',
-      project: 'المشروع',
       name: 'الاسم',
       line: 'متى يُستخدم',
       saved: 'حُفظ {name} قالبًا.',
@@ -241,7 +238,7 @@ export const projectsAr: typeof projectsEn = {
       retired: 'أُوقف {name}.',
       retiredTag: 'موقوف',
       noneTitle: 'لا قوالب مشاريع بعد',
-      none: 'يُحفظ هيكل مشروع قالبًا، فيُعرض عند إنشاء مشروع جديد.',
+      none: 'يحفظ مديرا المشروع هيكله قالبًا من «إعدادات المشروع»، فيُعرض عند إنشاء مشروع جديد.',
     },
     settingsForm: {
       title: 'الاسم ومن يُنشئ المشاريع',

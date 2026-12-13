@@ -228,10 +228,7 @@ export const projectsEn = {
     },
     templateList: {
       views: { projects: 'Projects', reports: 'Reports' },
-      save: 'Save a project as a template',
-      saveTitle: 'Save a project as a template',
       saveBody: 'A template keeps the project’s outline, its durations and links, and how its work runs. Never its people, dates, deadlines, progress, notes or entries.',
-      project: 'Project',
       name: 'Name',
       line: 'When to use it',
       saved: '{name} is saved as a template.',
@@ -245,7 +242,7 @@ export const projectsEn = {
       retired: '{name} is retired.',
       retiredTag: 'Retired',
       noneTitle: 'No project templates yet',
-      none: 'Save a project’s outline as a template, and it is offered when a project is created.',
+      none: 'A project’s managers save its outline as a template from its Project settings, and it is offered when a project is created.',
     },
     settingsForm: {
       title: 'Name and who creates projects',

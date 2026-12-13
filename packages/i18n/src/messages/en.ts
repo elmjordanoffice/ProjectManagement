@@ -1146,6 +1146,11 @@ export const en = {
       act_on_routine: 'Act on routine work',
     },
     suggestBody: 'Deputy reads, drafts and suggests. People on the team approve, send and change things themselves.',
+    template: 'Save as a template',
+    templateBody: 'Offer this project’s outline across the organisation, so a new project can start from it. The project’s managers decide.',
+    templateSave: 'Save as a template',
+    templateFound: 'Owners and admins find it under Organisation → Templates.',
+    templateManagersOnly: 'Only the project’s managers save its outline as a template.',
   },
   shell: {
     collapseSidebar: 'Collapse sidebar',

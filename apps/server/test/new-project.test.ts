@@ -140,9 +140,16 @@ describe('creating a project', () => {
 describe('templates', () => {
   let templateId: string;
 
-  it('an admin saves the Qamar patient portal as a template; it holds its outline, durations and links, and no person, date, deadline, progress, note or entry', async () => {
-    expect((await refusal(h.api('layla').organisation.saveTemplate.mutate({ projectId: DEMO.project, name: 'Mine', line: null }))).code).toBe('FORBIDDEN');
-    templateId = (await h.api('maha').organisation.saveTemplate.mutate({ projectId: DEMO.project, name: 'Contract delivery, phases', line: 'For a contract delivered phase by phase.' })).id;
+  it('the project manager saves the Qamar patient portal as a template; it holds its outline, durations and links, and no person, date, deadline, progress, note or entry', async () => {
+    // Maha Qasim, an admin with no role on it, and Yousef Karim, on its team, may not; Layla Haddad, its project manager, may.
+    for (const who of ['maha', 'faris', 'yousef'] as const) {
+      expect((await refusal(h.api(who).projects.saveAsTemplate.mutate({ projectId: DEMO.project, name: 'Mine', line: null }))).code, who).toBe('FORBIDDEN');
+    }
+    templateId = (await h.api('layla').projects.saveAsTemplate.mutate({ projectId: DEMO.project, name: 'Contract delivery, phases', line: 'For a contract delivered phase by phase.' })).id;
+    // Maha finds it under Organisation → Templates.
+    expect((await h.api('maha').organisation.projectTemplates.query()).templates).toEqual([
+      expect.objectContaining({ id: templateId, name: 'Contract delivery, phases', madeBy: 'Layla Haddad', madeFrom: 'Qamar patient portal', active: true }),
+    ]);
     const row = (await h.owner.query('select outline, links, setup, approach from project_template where id = $1', [templateId])).rows[0];
     expect(row.approach).toBe('predictive');
     expect(row.setup).toBeNull();

@@ -198,10 +198,36 @@ describe('the organisation’s members and settings (section 4.7)', () => {
 });
 
 describe('project templates hold structure, never facts (section 4.3, decision E44)', () => {
-  it('an owner or admin saves the Qamar patient portal as a template: names, levels, kinds, durations and links, and no person, date, progress, note, entry or contract text', async () => {
+  it('a project’s managers save its outline as a template; an owner or admin with no role on it, and a team member, may not', async () => {
+    const save = (q: Query, project: string) => q("select app.save_project_template($1, 'Outline', null) as id", [project]);
     await app.as(U.maha.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
+      // Maha Qasim, an admin, and Faris Nasser, the owner, hold no role on either project.
+      await expect(save(q, DEMO.project)).rejects.toThrow(/only the project’s managers save its outline/);
+      await actAs(q, U.faris.id);
+      await expect(save(q, WG.project)).rejects.toThrow(/only the project’s managers save its outline/);
+      // Lina Farouk is on Wadi Ghaim's team; Omar Saleh is its sponsor.
+      await actAs(q, U.lina.id);
+      await expect(save(q, WG.project)).rejects.toThrow(/only the project’s managers save its outline/);
+      await actAs(q, U.omar.id);
+      await expect(save(q, WG.project)).rejects.toThrow(/only the project’s managers save its outline/);
+      // Layla Haddad manages both; Hana Aziz is Wadi Ghaim's co-manager.
+      await actAs(q, U.layla.id);
+      expect((await save(q, DEMO.project))[0]!.id).toBeTruthy();
+      await actAs(q, U.hana.id);
+      expect((await save(q, WG.project))[0]!.id).toBeTruthy();
+      // Maha then reads both under Organisation → Templates.
+      await actAs(q, U.maha.id);
+      expect(await count(q, 'select count(*) as n from project_template')).toBe(2);
+    });
+  });
+
+  it('the project manager saves the Qamar patient portal as a template: names, levels, kinds, durations and links, and no person, date, progress, note, entry or contract text', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
       const id = (await q("select app.save_project_template($1, 'Contract delivery, phases', 'For a plan-driven contract.') as id", [DEMO.project]))[0]!.id as string;
+      // Maha Qasim, an admin, reads what was saved under Organisation → Templates.
+      await actAs(q, U.maha.id);
       const [t] = await q('select approach, setup, outline, links from project_template where id = $1', [id]);
       expect(t!.approach).toBe('predictive');
       expect(t!.setup).toBeNull();
@@ -228,8 +254,9 @@ describe('project templates hold structure, never facts (section 4.3, decision E
   });
 
   it('a template of Wadi Ghaim refill app keeps how its work runs, its phases in sprints and its epics, and no story, bug or other item', async () => {
-    await app.as(U.faris.id, DEMO.org, async (q) => {
+    await app.as(U.layla.id, DEMO.org, async (q) => {
       const id = (await q("select app.save_project_template($1, 'Releases in sprints', null) as id", [WG.project]))[0]!.id as string;
+      await actAs(q, U.faris.id);
       const [t] = await q('select approach, setup, outline from project_template where id = $1', [id]);
       expect(t!.approach).toBe('hybrid');
       expect(t!.setup).toEqual({
@@ -248,14 +275,15 @@ describe('project templates hold structure, never facts (section 4.3, decision E
     });
   });
 
-  it('those who may create list the active templates by name and line; only owners and admins read them whole, save and retire them; a template never changes', async () => {
-    await app.as(U.maha.id, DEMO.org, async (raw) => {
+  it('those who may create list the active templates by name and line; only owners and admins read them whole and retire them; a template never changes', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
       const id = (await q("select app.save_project_template($1, 'Releases in sprints', 'Mixed.') as id", [WG.project]))[0]!.id as string;
-      await actAs(q, U.layla.id);
+      await actAs(q, U.hana.id);
       expect(await q('select id, name, line, approach from app.project_templates()')).toEqual([{ id, name: 'Releases in sprints', line: 'Mixed.', approach: 'hybrid' }]);
       expect(await count(q, 'select count(*) as n from project_template')).toBe(0);
-      await expect(q("select app.save_project_template($1, 'Mine', null)", [WG.project])).rejects.toThrow(/owners and admins save/);
+      await actAs(q, U.layla.id);
+      expect(await count(q, 'select count(*) as n from project_template')).toBe(0);
       await expect(q('select app.retire_project_template($1)', [id])).rejects.toThrow(/owners and admins retire/);
       await actAs(q, U.reem.id);
       expect(await q('select id from app.project_templates()')).toEqual([]);
@@ -268,7 +296,7 @@ describe('project templates hold structure, never facts (section 4.3, decision E
     });
     await owner.query('begin');
     try {
-      await owner.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [U.maha.id, DEMO.org]);
+      await owner.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [U.layla.id, DEMO.org]);
       const id = (await owner.query("select app.save_project_template($1, 'Kept', null) as id", [DEMO.project])).rows[0].id;
       await expect(owner.query("update project_template set outline = '[]' where id = $1", [id])).rejects.toThrow(/stays as it was saved/);
     } finally {
@@ -277,7 +305,7 @@ describe('project templates hold structure, never facts (section 4.3, decision E
   });
 
   it('a project made from a template opens with its outline under its own start, its links and how its work runs, with no deadline, and each row’s history names the template', async () => {
-    await app.as(U.maha.id, DEMO.org, async (raw) => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
       const template = (await q("select app.save_project_template($1, 'Releases in sprints', null) as id", [WG.project]))[0]!.id as string;
       await actAs(q, U.hana.id);

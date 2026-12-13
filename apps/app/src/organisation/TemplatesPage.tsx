@@ -1,8 +1,8 @@
 /**
  * Organisation → Templates «القوالب» (docs/delivery-and-agile.md sections 4.3 and 4.7), for owners and
  * admins, in two views: Projects, the organisation's project templates, each a frozen copy of a
- * project's outline, durations and links and how its work runs, saved from a project and retired when
- * no longer wanted; and Reports, the report templates step 3c built. Step 3c's sheet address opens
+ * project's outline, durations and links and how its work runs, saved by that project's managers from
+ * its Project settings and retired here when no longer wanted; and Reports, the report templates step 3c built. Step 3c's sheet address opens
  * the Reports view.
  */
 import { useState } from 'react';
@@ -12,11 +12,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { approachName, formatDate, interpolate, pluralise } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import type { AppRouterOutputs } from '@almodeer/server/router';
-import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
+import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { ReportTemplates, useOrganisationFiles } from '../settings/OrganisationSettings';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, ConfirmDialog, EmptyState, ErrorState, MoreActions, PageSkeleton, RadioGroup, Segmented, Sheet, Skeleton, Tag, Text, TextField, useToast } from '../ui';
-import { FloppyDiskIcon, NotepadIcon, TrashIcon } from '../ui/icons';
+import { Card, ConfirmDialog, EmptyState, ErrorState, MoreActions, PageSkeleton, Segmented, Skeleton, Tag, Text, useToast } from '../ui';
+import { NotepadIcon, TrashIcon } from '../ui/icons';
 import { OrganisationPage } from './OrganisationArea';
 import { ORG_PAGE_HREF } from './pages';
 import { templatesSentence } from './words';
@@ -29,49 +29,6 @@ function useRefreshTemplates() {
   const trpc = useTRPC();
   const qc = useQueryClient();
   return () => Promise.all([qc.invalidateQueries(trpc.organisation.pathFilter()), qc.invalidateQueries(trpc.newProject.pathFilter())]);
-}
-
-/** Saves a project's structure as a template: which project, a name and a line on when to use it. */
-function SaveSheet({ projects, onClose }: { projects: Templates['projects']; onClose: () => void }) {
-  const t = useTheme();
-  const w = t.m.projects.organisation.templateList;
-  const client = useTRPCClient();
-  const toast = useToast();
-  const refresh = useRefreshTemplates();
-  const [projectId, setProjectId] = useState<string | null>(projects[0]?.id ?? null);
-  const [name, setName] = useState('');
-  const [line, setLine] = useState('');
-  const phone = t.layout === 'phone';
-  const save = useMutation({
-    mutationFn: () => client.organisation.saveTemplate.mutate({ projectId: projectId!, name: name.trim(), line: line.trim() || null }),
-    onSuccess: async () => {
-      await refresh();
-      toast.success(interpolate(w.saved, { name: name.trim() }));
-      onClose();
-    },
-    onError: (e) => toast.error(errorCode(e) === 'notAllowed' ? t.m.projects.organisation.adminsOnly : t.m.common.errorBody),
-  });
-  return (
-    <Sheet
-      open
-      onClose={onClose}
-      title={w.saveTitle}
-      description={w.saveBody}
-      width={560}
-      footer={
-        <>
-          <Button label={t.m.common.cancel} onPress={onClose} block={phone} />
-          <Button label={w.save} variant="primary" disabled={!projectId || !name.trim()} loading={save.isPending} block={phone} onPress={() => save.mutate()} />
-        </>
-      }
-    >
-      <View style={{ gap: space[4] }}>
-        <RadioGroup<string> label={w.project} value={projectId} onChange={setProjectId} options={projects.map((p) => ({ value: p.id, label: p.name, hint: p.code }))} />
-        <TextField label={w.name} value={name} onChangeText={setName} maxLength={80} />
-        <TextField label={w.line} value={line} onChangeText={setLine} maxLength={300} multiline />
-      </View>
-    </Sheet>
-  );
 }
 
 function TemplateCard({ template }: { template: Template }) {
@@ -141,11 +98,10 @@ export function TemplatesPage() {
   const view: TemplateView = params.view === 'reports' ? 'reports' : 'projects';
   const templates = useQuery(trpc.organisation.projectTemplates.queryOptions());
   const files = useOrganisationFiles();
-  const [saving, setSaving] = useState(false);
   const data = templates.data;
   const sentence = data && files.data ? templatesSentence(t.locale, t.m, data.templates.filter((x) => x.active).length, files.data.templates.length) : null;
   return (
-    <OrganisationPage page="templates" sentence={sentence} main={view === 'projects' && data && data.projects.length > 0 ? { label: w.templateList.save, icon: FloppyDiskIcon, onPress: () => setSaving(true) } : undefined}>
+    <OrganisationPage page="templates" sentence={sentence}>
       <Segmented<TemplateView>
         label={w.pages.templates}
         value={view}
@@ -178,7 +134,6 @@ export function TemplatesPage() {
           ))}
         </View>
       )}
-      {saving && data ? <SaveSheet projects={data.projects} onClose={() => setSaving(false)} /> : null}
     </OrganisationPage>
   );
 }

@@ -1,11 +1,12 @@
 /**
  * The Organisation area (docs/delivery-and-agile.md section 4.7; UX-42): the organisation's own pages,
  * outside any project. Owners and admins read and change all of it: its members and their roles, who
- * may create projects, its project templates, and, from step 3c (docs/reports-and-sponsor.md sections
+ * may create projects, its project templates (read whole and retired here; a project's managers save
+ * them from the project, projects.saveAsTemplate), and, from step 3c (docs/reports-and-sponsor.md sections
  * 3 and 12.6), its report templates and logo. Portfolio leads read its projects alone, each with its
  * status word. Members and guests have none of it. The database enforces each change
  * (app.set_organisation_settings, app.set_member_role, app.remove_member, app.set_may_create,
- * app.save_project_template, app.retire_project_template); these routes refuse first, in words.
+ * app.retire_project_template); these routes refuse first, in words.
  *
  * Report templates and the logo are uploaded through plain HTTP routes (delivery/routes.ts), checked
  * by their content; here they are listed, a template is removed (retired, so files made with it are
@@ -233,7 +234,7 @@ export const organisationRouter = router({
 
   /**
    * Organisation → Templates → Projects, for owners and admins: the organisation's project templates,
-   * active and retired, with who made each and from which project, and the projects one can be saved from.
+   * active and retired, with who made each and from which project. They are saved from the project.
    */
   projectTemplates: orgProcedure.query(({ ctx }) =>
     ctx.run(async (tx) => {
@@ -246,7 +247,6 @@ export const organisationRouter = router({
                from project_template t left join app_user u on u.id = t.made_by left join project p on p.id = t.made_from
                where t.org_id = app.org_id() order by t.status, t.name, t.id`)
       ).rows;
-      const projects = (await tx.execute<{ id: string; name: string; code: string }>(sql`select id, name, code from project where org_id = app.org_id() order by name, id`)).rows;
       const realToday = todayIn('UTC');
       const today = todayIn('UTC', ctx.config.ALMODEER_TODAY);
       return {
@@ -261,21 +261,9 @@ export const organisationRouter = router({
           madeOn: dayOnCalendar(new Date(t.made_at).toISOString().slice(0, 10), realToday, today),
           rows: t.rows,
         })),
-        projects,
       };
     }),
   ),
-
-  /** Saves a project's structure as one of the organisation's templates: a frozen copy holding no person, date, deadline, progress, note or entry. */
-  saveTemplate: orgProcedure
-    .input(z.object({ projectId: z.uuid(), name: z.string().trim().min(1).max(80), line: z.string().trim().max(300).nullable() }))
-    .mutation(({ ctx, input }) =>
-      ctx.run(async (tx) => {
-        await requireOwnerOrAdmin(tx);
-        const id = (await tx.execute<{ id: string }>(sql`select app.save_project_template(${input.projectId}, ${input.name}, ${input.line}) as id`)).rows[0]!.id;
-        return { id };
-      }),
-    ),
 
   /** Retires a project template: it is not offered again, and the projects made from it keep what it gave them. */
   retireTemplate: orgProcedure.input(z.object({ id: z.uuid() })).mutation(({ ctx, input }) =>
