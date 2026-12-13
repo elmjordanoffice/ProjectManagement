@@ -30,6 +30,7 @@ import { ChartBarHorizontalIcon, WarningCircleIcon } from '../ui/icons';
 import { usePlanActions } from './actions';
 import { CalendarSheet } from './CalendarSheet';
 import { MoveUnfinishedSheet } from './MoveUnfinished';
+import { ContractMilestonesOffer } from './ContractMilestones';
 import { PlanExportSheet, PlanImportSheet } from './Transfer';
 import { useCalendar, usePlan, usePlanLive, useSeesPlan, visibleRows, type PlanSnapshot, type PlanTask } from './data';
 import { usePlanFilter } from './usePlanFilter';
@@ -432,6 +433,7 @@ function PlanDesk({ snapshot, viewers, switcher }: { snapshot: PlanSnapshot; vie
       />
       {/* The Schedule's sentence as its timeline's title, the timeline and its note, above the grid (section 6.9). */}
       {snapshot.tasks.length > 0 ? <TrackCard schedule /> : null}
+      {snapshot.canEdit ? <ContractMilestonesOffer /> : null}
       <Toolbar
         snapshot={snapshot}
         selectedId={selectedId}

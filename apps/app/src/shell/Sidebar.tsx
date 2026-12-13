@@ -11,6 +11,7 @@ import {
   Description,
   Dot,
   GlowFrame,
+  IconButton,
   Icon,
   Kbd,
   Material,
@@ -28,7 +29,8 @@ import {
   type PressRef,
   type PressState,
 } from '../ui';
-import { CaretDownIcon, CaretLeftIcon, CaretRightIcon, CaretUpDownIcon, MagnifyingGlassIcon, MoonIcon } from '../ui/icons';
+import { CaretDownIcon, CaretLeftIcon, CaretRightIcon, CaretUpDownIcon, MagnifyingGlassIcon, MoonIcon, PlusIcon } from '../ui/icons';
+import { useCreateAccess } from '../newProject/data';
 import { useScrollFade } from '../ui/scrollFade';
 import { AccountMenu } from './AccountMenu';
 import { useNavBadges, type NavBadge } from './badges';
@@ -589,10 +591,39 @@ function SearchRow({ rail }: { rail: boolean }) {
 /** How many project dots the rail shows before a "+n" button that opens the full sidebar. */
 const RAIL_PROJECTS = 6;
 
+/**
+ * "New project" «مشروع جديد» beside the PROJECTS heading, as a "+" (docs/delivery-and-agile.md section
+ * 4.1): offered only to those the organisation lets create one.
+ */
+function NewProjectButton({ rail, onNavigate }: { rail: boolean; onNavigate?: () => void }) {
+  const t = useTheme();
+  const shell = useShell();
+  const label = t.m.projects.newProject.title;
+  const open = () => {
+    onNavigate?.();
+    shell.openNewProject();
+  };
+  if (!rail) return <IconButton icon={PlusIcon} label={label} size={t.touch ? 44 : 28} onPress={open} />;
+  return (
+    <Press role="button" aria-label={label} onPress={open} ring="inner" style={(state) => [rowLook(t, false, rail)(state), { height: 44 }]}>
+      {({ hovered, focusVisible }) => (
+        <>
+          <View style={{ width: 20, alignItems: 'center' }}>
+            <Icon icon={PlusIcon} size={16} color={t.c.inkMuted} />
+          </View>
+          <Tip label={label} show={hovered || focusVisible} />
+        </>
+      )}
+    </Press>
+  );
+}
+
 function ProjectRows({ rail, onNavigate, onExpand }: { rail: boolean; onNavigate?: () => void; onExpand?: () => void }) {
   const t = useTheme();
   const s = useSession();
-  if (s.projects.length === 0) return null;
+  const access = useCreateAccess();
+  const creates = access.data?.canCreate === true;
+  if (s.projects.length === 0 && !creates) return null;
   // The rail keeps its tooltips inside the sidebar, so it cannot scroll: it shows the first few
   // projects, always including the current one, and a button that opens the full list.
   let shown = s.projects;
@@ -604,7 +635,16 @@ function ProjectRows({ rail, onNavigate, onExpand }: { rail: boolean; onNavigate
   const hidden = s.projects.length - shown.length;
   return (
     <View style={{ gap: 2 }}>
-      <SectionLabel rail={rail}>{t.m.shell.projects}</SectionLabel>
+      {rail ? (
+        <SectionLabel rail={rail}>{t.m.shell.projects}</SectionLabel>
+      ) : (
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{ flex: 1 }}>
+            <SectionLabel rail={rail}>{t.m.shell.projects}</SectionLabel>
+          </View>
+          {creates ? <NewProjectButton rail={false} onNavigate={onNavigate} /> : null}
+        </View>
+      )}
       {shown.map((p) => {
         const selected = p.id === s.project?.id;
         return (
@@ -648,6 +688,7 @@ function ProjectRows({ rail, onNavigate, onExpand }: { rail: boolean; onNavigate
           </Press>
         );
       })}
+      {creates && rail ? <NewProjectButton rail onNavigate={onNavigate} /> : null}
       {hidden > 0 && onExpand ? (
         <Press
           role="button"

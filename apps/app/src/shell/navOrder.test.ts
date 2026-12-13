@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ProjectRole } from '@almodeer/domain';
+import { agileNav, type ApproachChoice, type ProjectRole } from '@almodeer/domain';
 import { isLanding, LANDING, landingFor, PAGE_HREF, currentness, pagesFor, phoneParent, sectionFor, spaceHomeOf, spaceOf, spacesFor, type NavFacts, type NavRole, type Section, type Space } from './navOrder';
 
 const reads = { readsDocuments: true };
@@ -265,5 +265,72 @@ describe('on a phone', () => {
         }
       }
     }
+  });
+});
+
+/**
+ * Navigation follows the approach (docs/delivery-and-agile.md sections 3.3 and 3.4): agileNav decides
+ * what each person is offered, and every place the navigation shows agrees with it. A Step by step
+ * project, or one whose approach is not chosen, offers no Backlog and no Sprint to anyone.
+ */
+describe('Backlog and Sprint, by approach and by role', () => {
+  const who = (role: ProjectRole | null, more: Partial<{ teamLead: boolean; productOwner: boolean; sharedWithParty: boolean }> = {}) => ({
+    role,
+    teamLead: false,
+    productOwner: false,
+    sharedWithParty: false,
+    ...more,
+  });
+  const facts = (choice: ApproachChoice, role: ProjectRole | null, more: Parameters<typeof who>[1] = {}, phaseInSprints = true): NavFacts => ({
+    readsDocuments: true,
+    agile: agileNav(choice, who(role, more), { phaseInSprints }),
+  });
+  const agilePages = (choice: ApproachChoice, role: NavRole, more: Parameters<typeof who>[1] = {}, phaseInSprints = true) =>
+    pagesFor(asRole(role), facts(choice, asRole(role), more, phaseInSprints)).filter((p) => p === 'backlog' || p === 'sprint');
+
+  it('a step-by-step project offers neither to any role, whatever its facts say', () => {
+    for (const role of ROLES) expect(agilePages('step_by_step', role, { teamLead: true, productOwner: true, sharedWithParty: true }), role).toEqual([]);
+    // While the approach is loading, nothing of either is shown.
+    for (const role of ROLES) expect(pagesFor(asRole(role), { readsDocuments: true, agile: null }).filter((p) => p === 'backlog' || p === 'sprint'), role).toEqual([]);
+  });
+
+  it('on a project in sprints, the managers, the team and the sponsor are offered both; observers and leaders without a role neither', () => {
+    for (const role of ['manager', 'co_manager', 'team', 'sponsor'] as const) expect(agilePages('sprints', role), role).toEqual(['backlog', 'sprint']);
+    for (const role of ['observer', 'none'] as const) expect(agilePages('sprints', role), role).toEqual([]);
+  });
+
+  it('a client or vendor representative is offered Backlog once an item is shared with their party, and never Sprint', () => {
+    for (const role of ['client_rep', 'vendor_rep'] as const) {
+      expect(agilePages('sprints', role), role).toEqual([]);
+      expect(agilePages('sprints', role, { sharedWithParty: true }), role).toEqual(['backlog']);
+    }
+  });
+
+  it('a Mixed project offers Backlog at once and Sprint once a phase runs in sprints', () => {
+    expect(agilePages('mixed', 'manager', {}, false)).toEqual(['backlog']);
+    expect(agilePages('mixed', 'manager', {}, true)).toEqual(['backlog', 'sprint']);
+  });
+
+  it('places Backlog beside the Schedule and Sprint first in Run', () => {
+    expect(outline('manager', facts('sprints', 'manager'))).toEqual([
+      'today',
+      'plan: schedule, backlog, contract, scope, risks, team, stakeholders, budget, decisions, plans, documents',
+      'run: sprint, tasks, commitments, runDecisions',
+      'report: stages, reports, health, sponsorView',
+    ]);
+    expect(PAGE_HREF.backlog).toBe('/plan/backlog');
+    expect(PAGE_HREF.sprint).toBe('/run/sprint');
+    expect(spaceOf('backlog')).toBe('plan');
+    expect(spaceOf('sprint')).toBe('run');
+    expect(sectionFor('/run/sprint/4/review')).toBe('sprint');
+  });
+});
+
+describe('the Organisation area on a phone', () => {
+  it('goes back from its pages to its list of pages, and from the list to Today', () => {
+    const manager = spacesFor('manager', reads);
+    expect(phoneParent('/organisation', manager)).toEqual({ kind: 'space', space: 'today', href: LANDING });
+    expect(phoneParent('/organisation/members', manager)).toEqual({ kind: 'organisation', href: '/organisation' });
+    expect(phoneParent('/organisation/templates', manager)).toEqual({ kind: 'organisation', href: '/organisation' });
   });
 });

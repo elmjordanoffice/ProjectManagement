@@ -6,14 +6,17 @@ import { offersProjectSettings } from '../settings/projectDetails';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Divider, Dot, Icon, MenuItem, MenuSection, Popover, Press, Text, type PressRef } from '../ui';
-import { CaretDownIcon, GearSixIcon } from '../ui/icons';
+import { CaretDownIcon, GearSixIcon, PlusIcon } from '../ui/icons';
+import { useCreateAccess } from '../newProject/data';
+import { useShell } from './ShellContext';
 
 /**
  * The current project's name: the line above the page on wider screens (`crumb`), and on a phone the
  * line over Today's large title (`line`), which names the organisation instead while it has no
  * project yet. It opens a menu when there is something to choose there, an action sheet on a phone:
- * another project or organisation to switch to, and Project settings for the project manager and
- * co-manager (UX-59). Otherwise it is the name alone.
+ * another project or organisation to switch to, Project settings for the project manager and
+ * co-manager (UX-59), and on a phone "New project" for those who may create one (docs/delivery-and-agile.md
+ * section 4.1). Otherwise it is the name alone.
  */
 export function ContextSwitcher({ variant }: { variant: 'crumb' | 'line' }) {
   const t = useTheme();
@@ -27,6 +30,10 @@ export function ContextSwitcher({ variant }: { variant: 'crumb' | 'line' }) {
   const manyOrgs = orgs.length > 1;
   const manyProjects = s.projects.length > 1;
   const settings = !!s.project && offersProjectSettings(s.projectRole);
+  const shell = useShell();
+  const access = useCreateAccess();
+  // A phone has no sidebar, so its "New project" is in the project switcher.
+  const creates = !crumb && access.data?.canCreate === true;
   // Above the page, only a project is named: with none, the page's own title says where you are.
   if (crumb && !s.project) return <View style={{ flex: 1 }} />;
   const title = s.project?.name ?? orgName(s.org);
@@ -48,7 +55,7 @@ export function ContextSwitcher({ variant }: { variant: 'crumb' | 'line' }) {
   const row = { flexDirection: 'row', alignItems: 'center', gap: space[2], minWidth: 0 } as const;
   // On a phone the line keeps a fingertip's height, as the button it is everywhere else.
   const lineHeight = crumb ? undefined : 44;
-  if (!manyOrgs && !manyProjects && !settings) return <View style={{ ...row, flex: 1, minHeight: lineHeight }}>{face}</View>;
+  if (!manyOrgs && !manyProjects && !settings && !creates) return <View style={{ ...row, flex: 1, minHeight: lineHeight }}>{face}</View>;
 
   const menuLabel =
     manyOrgs && manyProjects ? t.m.shell.switcher : manyOrgs ? t.m.account.organisation : manyProjects ? t.m.shell.projects : t.m.projectSettings.title;
@@ -109,9 +116,21 @@ export function ContextSwitcher({ variant }: { variant: 'crumb' | 'line' }) {
               ))}
             </MenuSection>
           ) : null}
+          {creates ? (
+            <MenuSection>
+              <MenuItem
+                icon={PlusIcon}
+                label={t.m.projects.newProject.title}
+                onPress={() => {
+                  setOpen(false);
+                  shell.openNewProject();
+                }}
+              />
+            </MenuSection>
+          ) : null}
           {settings ? (
             <>
-              {manyOrgs || manyProjects ? <Divider /> : null}
+              {manyOrgs || manyProjects || creates ? <Divider /> : null}
               <MenuSection>
                 <MenuItem
                   icon={GearSixIcon}

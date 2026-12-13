@@ -44,6 +44,8 @@ import {
 import { PAGE_HREF, useNav } from './nav';
 import { fiveToAGroup, GROUP_ICONS, groupLabel, hitRow, inGroupOrder, keptFrom, remembered, type Group, type Kept, type Row, type Target } from './paletteGroups';
 import { useShell } from './ShellContext';
+import { useCreateAccess } from '../newProject/data';
+import { ORGANISATION_HOME, organisationPages } from '../organisation/pages';
 
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value);
@@ -104,6 +106,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const searchTerm = useDebounced(q, 200);
   const nav = useNav();
   const sees = useSeesPlan();
+  const createAccess = useCreateAccess();
   const plan = usePlan().data;
   const commitments = useCommitments().data;
   const projectFacts = useProject().data;
@@ -183,6 +186,14 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         list.push({ id: 'project-settings', group: 'goTo', label: ps.title, detail: project.name, icon: GearSixIcon, target: go('/settings/project') });
       }
     }
+    // The Organisation area, for its owners and admins, and its projects for a portfolio lead (docs/delivery-and-agile.md section 4.7).
+    const orgPages = organisationPages(session.orgRole);
+    if (orgPages.length > 0) {
+      const o = m.projects.organisation;
+      if (matches(o.title, ...orgPages.map((key) => o.pages[key]))) {
+        list.push({ id: 'organisation', group: 'goTo', label: o.title, detail: session.org.name, icon: BuildingsIcon, target: go(ORGANISATION_HOME) });
+      }
+    }
     const keys = isWeb && t.layout !== 'phone';
     const settingsDetail = keys ? m.settings.paletteDetail : m.settings.paletteDetailPhone;
     if (matches(m.settings.title, settingsDetail, m.account.language, m.account.appearance, m.account.dark, m.account.light, 'English', 'العربية')) {
@@ -201,6 +212,8 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
             void planActions.addTask({ name: milestone ? m.plan.newMilestone : m.plan.newTask, milestone }).then((id) => id && tasks.open(id));
           });
     const actions: Row[] = [
+      // "New project" only for those the organisation lets create one; the server refuses everyone else.
+      ...(createAccess.data?.canCreate ? [{ id: 'action-new-project', group: 'actions' as const, label: m.projects.newProject.title, icon: PlusIcon, target: doing(shell.openNewProject) }] : []),
       ...(edits && has('schedule')
         ? [
             { id: 'action-add-task', group: 'actions' as const, label: m.plan.addTask, icon: PlusIcon, target: addTask(false) },
@@ -290,7 +303,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       icon: CaretDownIcon,
       target: { kind: 'more', group },
     }));
-  }, [expanded, q, t, nav.pages, nav.spaces, project, session, recent, sees, plan, commitments, projectFacts, plans.data, documents.data, people.data, found.data, searchable, router, planActions, planView.view, tasks, shell]);
+  }, [expanded, q, t, nav.pages, nav.spaces, project, session, recent, sees, plan, commitments, projectFacts, plans.data, documents.data, people.data, found.data, searchable, router, planActions, planView.view, tasks, shell, createAccess.data]);
 
   useEffect(() => setActive(0), [q]);
   const current = items[Math.min(active, items.length - 1)];

@@ -76,9 +76,6 @@ export const reportDeliveryEn = {
     readersOurs: 'Tick who reads it in Almodeer.',
   },
   organisation: {
-    menu: 'Organisation settings',
-    title: 'Organisation settings',
-    body: 'For {organisation}. Its owners and admins change these.',
     adminsOnly: 'Only the organisation’s owners and admins change its settings.',
     templates: {
       title: 'Report templates',
@@ -195,9 +192,6 @@ export const reportDeliveryAr: typeof reportDeliveryEn = {
     readersOurs: 'حدّد من يقرؤه في التطبيق.',
   },
   organisation: {
-    menu: 'إعدادات المؤسسة',
-    title: 'إعدادات المؤسسة',
-    body: 'تخصّ {organisation}، ولا يغيّرها إلا مالكوها ومشرفوها.',
     adminsOnly: 'لا يغيّر إعدادات المؤسسة إلا مالكوها ومشرفوها.',
     templates: {
       title: 'قوالب التقارير',

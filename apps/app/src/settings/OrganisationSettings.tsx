@@ -1,9 +1,11 @@
 /**
- * Organisation settings «إعدادات المؤسسة» (docs/reports-and-sponsor.md sections 3 and 12.6): a sheet
- * from the account menu for the organisation's owners and admins, who need no project role. It holds
- * the report templates (Word and PowerPoint files with named fields, checked when uploaded, each
- * listed with the fields it fills, replaced or removed) and the organisation's logo. A refused file is
- * named with every reason, in words. Project managers pick a template when they export a report.
+ * The organisation's report templates and its logo (docs/reports-and-sponsor.md sections 3 and 12.6),
+ * which step 3c put in an Organisation settings sheet and step 3f moved into the Organisation area:
+ * the templates under Templates → Reports, the logo under Settings (docs/delivery-and-agile.md
+ * section 4.7). For the organisation's owners and admins, who need no project role. A template is a
+ * Word or PowerPoint file with named fields, checked when uploaded, each listed with the fields it
+ * fills, replaced or removed; a refused file is named with every reason, in words. Project managers
+ * pick a template when they export a report.
  */
 import { useState, type ReactNode } from 'react';
 import { Image, View } from 'react-native';
@@ -22,46 +24,32 @@ import { ArrowsClockwiseIcon, FileArrowUpIcon, TrashIcon } from '../ui/icons';
 
 type Refusal = { file: string; reasons: string[] } | null;
 
-export function OrganisationSettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const t = useTheme();
-  const o = t.m.reportDelivery.organisation;
+/** The organisation's report templates and logo, read for its owners and admins. */
+export function useOrganisationFiles() {
   const trpc = useTRPC();
-  const settings = useQuery(trpc.organisation.settings.queryOptions(undefined, { enabled: open }));
-  return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      title={o.title}
-      description={settings.data ? interpolate(o.body, { organisation: isolate(t.locale, settings.data.organisation) }) : undefined}
-      width={720}
-      detent="full"
-    >
-      {settings.isPending ? (
-        <View style={{ gap: space[3] }}>
-          <Skeleton height={120} />
-          <Skeleton height={80} />
-        </View>
-      ) : !settings.data ? (
-        <ErrorState message={deliveryErrorText(t, settings.error)} onRetry={() => void settings.refetch()} />
-      ) : (
-        <View style={{ gap: space[5] }}>
-          <Templates templates={settings.data.templates} />
-          {t.layout === 'phone' ? <Divider /> : null}
-          <Logo logo={settings.data.logo} organisation={settings.data.organisation} />
-        </View>
-      )}
-    </Sheet>
-  );
+  return useQuery(trpc.organisation.settings.queryOptions());
 }
 
-/**
- * One section of the sheet: a card of its own on wider screens; on a phone, where the sheet is itself
- * the card, the section sits on it with no card of its own (docs/redesign.md section 4.4).
- */
+/** Waits for the organisation's files, then shows what `children` makes of them. */
+export function WithOrganisationFiles({ children }: { children: (settings: Settings) => ReactNode }) {
+  const t = useTheme();
+  const settings = useOrganisationFiles();
+  if (settings.isPending) {
+    return (
+      <View aria-busy style={{ gap: space[3] }}>
+        <Skeleton height={120} />
+        <Skeleton height={80} />
+      </View>
+    );
+  }
+  if (!settings.data) return <ErrorState message={deliveryErrorText(t, settings.error)} onRetry={() => void settings.refetch()} />;
+  return <>{children(settings.data)}</>;
+}
+
+/** One section: a card of its own, with the phone's narrower padding. */
 function Section({ children }: { children: ReactNode }) {
   const t = useTheme();
-  if (t.layout === 'phone') return <View>{children}</View>;
-  return <Card padding={space[5]}>{children}</Card>;
+  return <Card padding={t.layout === 'phone' ? space[4] : space[5]}>{children}</Card>;
 }
 
 type Settings = AppRouterOutputs['organisation']['settings'];
@@ -90,7 +78,7 @@ function RefusedFile({ title, reasons }: { title: string; reasons: string[] }) {
   );
 }
 
-function Templates({ templates }: { templates: Template[] }) {
+export function ReportTemplates({ templates }: { templates: Template[] }) {
   const t = useTheme();
   const w = t.m.reportDelivery.organisation.templates;
   const toast = useToast();
@@ -235,7 +223,7 @@ function RemoveTemplate({ template, onClose }: { template: Template; onClose: ()
   );
 }
 
-function Logo({ logo, organisation }: { logo: Settings['logo']; organisation: string }) {
+export function OrganisationLogo({ logo, organisation }: { logo: Settings['logo']; organisation: string }) {
   const t = useTheme();
   const w = t.m.reportDelivery.organisation.logo;
   const client = useTRPCClient();

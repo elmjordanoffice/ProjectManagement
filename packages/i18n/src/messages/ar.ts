@@ -161,11 +161,6 @@ export const ar: Messages = {
     handover: 'إتمام التسليم',
     lessons: 'تدوين الدروس وهي حاضرة في الذهن',
   },
-  approaches: {
-    predictive: 'تخطيط مسبق',
-    agile: 'مرن',
-    hybrid: 'هجين',
-  },
   documentKinds: {
     contract: 'عقد',
     rfp: 'طلب عروض',
@@ -1525,7 +1520,6 @@ export const ar: Messages = {
     contractDate: 'موعد العقد',
     contractDateHelp: 'تاريخ الانتهاء المتفق عليه في العقد. يظهر المعلَم الذي يحلّ موعده النهائي في هذا التاريخ بوصفه التاريخ الرئيسي للمشروع.',
     notSet: 'غير محدد',
-    approach: 'نهج التنفيذ',
     code: 'الرمز المختصر',
     save: 'حفظ التفاصيل',
     saved: 'حُفظت تفاصيل المشروع.',
@@ -3383,6 +3377,7 @@ export const ar: Messages = {
       draft_registers: 'صاغ مسودات السجلات',
       draft_report: 'صاغ نص تقرير',
       custom_report_query: 'حوّل سؤالًا إلى تقرير مخصّص',
+      suggest_approach: 'اقترح طريقة العمل',
     },
     keptDropped: 'أبقى {kept}، وأسقط {dropped}',
     askedBy: 'بطلب من {name}',

@@ -39,14 +39,19 @@ export type UploadResult =
   | { ok: true; id: string }
   | { ok: false; error: 'no_file' | 'too_large' | 'unsupported' | 'duplicate' | 'not_allowed' | 'failed'; documentId?: string };
 
-/** Sends a file to the project. The server checks the role, the size and the format again. */
-export async function uploadDocument(projectId: string, picked: PickedFile, kind: string, title: string): Promise<UploadResult> {
+/**
+ * Sends a file to the project. The server checks the role, the size and the format again. `read`
+ * asks Deputy to read the project's documents once every one of them is parsed, as the New project
+ * sheet does.
+ */
+export async function uploadDocument(projectId: string, picked: PickedFile, kind: string, title: string, opts: { read?: boolean } = {}): Promise<UploadResult> {
   const form = new FormData();
   if (Platform.OS === 'web' && picked.file) form.append('file', picked.file, picked.name);
   // React Native's FormData reads a file part from a URI.
   else form.append('file', { uri: picked.uri, name: picked.name, type: picked.mimeType ?? 'application/octet-stream' } as unknown as Blob);
   form.append('kind', kind);
   if (title.trim()) form.append('title', title.trim());
+  if (opts.read) form.append('read', '1');
   try {
     const response = await fetch(`${API_URL}/api/projects/${projectId}/documents`, {
       method: 'POST',

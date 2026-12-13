@@ -148,11 +148,6 @@ export const en = {
     handover: 'Handover done',
     lessons: 'Lessons written while they are fresh',
   },
-  approaches: {
-    predictive: 'Plan-driven',
-    agile: 'Agile',
-    hybrid: 'Hybrid',
-  },
   documentKinds: {
     contract: 'Contract',
     rfp: 'Request for proposal',
@@ -1121,7 +1116,6 @@ export const en = {
     contractDate: 'Contract date',
     contractDateHelp: 'The finish the contract agrees. The milestone with this deadline is shown as the project’s key date.',
     notSet: 'Not set',
-    approach: 'Delivery approach',
     code: 'Short code',
     save: 'Save details',
     saved: 'Project details saved.',
@@ -2753,6 +2747,7 @@ export const en = {
       draft_registers: 'Drafted the registers',
       draft_report: 'Drafted the words of a report',
       custom_report_query: 'Turned a question into a custom report',
+      suggest_approach: 'Suggested how the work will run',
     },
     keptDropped: 'Kept {kept}, dropped {dropped}',
     askedBy: 'Asked by {name}',

@@ -19,6 +19,7 @@ import { spaceHomeOf } from './navOrder';
 import { NAV_BAR_HEIGHT, NavBar } from './NavBar';
 import { ShellContext, type ShellControls } from './ShellContext';
 import { ShortcutsSheet } from './Shortcuts';
+import { NewProjectSheet } from '../newProject/NewProjectSheet';
 import { Sidebar } from './Sidebar';
 import { SpacePages } from './SpacePages';
 import { ContextSwitcher } from './Switchers';
@@ -94,6 +95,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [pageName, setPageName] = useState<string | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [newProjectOpen, setNewProjectOpen] = useState(false);
   // The buttons pages put in the phone's navigation bar, by the page part that put them there.
   const [barActions, setBarActions] = useState<Record<string, BarAction[]>>({});
   const [collapsed, setCollapsed] = useState(false);
@@ -134,6 +136,7 @@ export function Shell({ children }: { children: ReactNode }) {
       openAbout: () => setAboutOpen(true),
       openShortcuts: () => setShortcutsOpen(true),
       scrollPage: (y, animated = true) => scroll.current?.scrollTo({ y, animated }),
+      openNewProject: () => setNewProjectOpen(true),
     }),
     [deputyOpen, toggleDeputy],
   );
@@ -181,11 +184,17 @@ export function Shell({ children }: { children: ReactNode }) {
         ? t.m.settings.title
         : pathname === '/settings/project'
           ? t.m.projectSettings.title
-          : undefined;
+          : pathname === '/organisation' || pathname.startsWith('/organisation/')
+            ? t.m.projects.organisation.title
+            : pathname === '/projects/new'
+              ? t.m.projects.newProject.title
+              : undefined;
   // A section's own page is titled by the section, as the navigation names it. A page inside a
   // section (a document, a brief, a plan) by its heading, once it has one.
   const inside = current !== null && pathname !== PAGES[current].href;
-  useDocumentTitle(inside ? (pageName ?? sectionName) : sectionName, accountSettings ? undefined : session.project?.name, t.m.common.appName);
+  // The person's own settings, the organisation's pages and a new project belong to no open project.
+  const outsideProject = accountSettings || pathname === '/organisation' || pathname.startsWith('/organisation/') || pathname === '/projects/new';
+  useDocumentTitle(inside ? (pageName ?? sectionName) : sectionName, outsideProject ? undefined : session.project?.name, t.m.common.appName);
 
   // A new page starts at its top, with its large title showing, and the tablet sidebar closes once you have chosen.
   useEffect(() => {
@@ -357,6 +366,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
             <AboutSheet open={aboutOpen} onClose={() => setAboutOpen(false)} />
             {shortcutsOpen ? <ShortcutsSheet open onClose={() => setShortcutsOpen(false)} /> : null}
+            <NewProjectSheet open={newProjectOpen} onClose={() => setNewProjectOpen(false)} />
             <PersonSheetHost />
           </View>
           </TaskSheetProvider>

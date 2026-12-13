@@ -28,6 +28,8 @@ const LOG_ROLES: readonly ProjectRole[] = ['manager', 'co_manager', 'team', 'spo
 function hrefFor(subject: DeputyAction['subject'], task: DeputyAction['task']): Href | null {
   // A question for a custom report keeps no words once answered: its answer is used, or saved, among the custom reports.
   if (task === 'custom_report_query') return CUSTOM_HREF;
+  // A suggested approach waits in Project settings, under How the work runs, where it is chosen.
+  if (task === 'suggest_approach') return '/settings/project';
   switch (subject.type) {
     case 'extraction_run':
       return '/plan/documents/review';

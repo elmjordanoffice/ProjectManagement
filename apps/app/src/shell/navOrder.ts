@@ -5,12 +5,13 @@
  * space's home, the command palette's "Go to" and where the person lands, so they never disagree.
  * Kept free of icons and components so it can be checked on its own.
  */
-import type { ProjectRole } from '@almodeer/domain';
+import type { AgileNav, ProjectRole } from '@almodeer/domain';
 import { pageOffered, REGISTER_PAGES, type Reach, type RegisterPage } from '../registers/views';
 
 export type Section =
   | 'today'
   | 'schedule'
+  | 'backlog'
   | 'contract'
   | 'scope'
   | 'risks'
@@ -20,6 +21,7 @@ export type Section =
   | 'decisions'
   | 'plans'
   | 'documents'
+  | 'sprint'
   | 'tasks'
   | 'commitments'
   | 'runDecisions'
@@ -44,6 +46,7 @@ export const SPACES: readonly Space[] = ['today', 'plan', 'run', 'report'];
 export const PAGE_HREF: Record<Section, string> = {
   today: '/today',
   schedule: '/plan/schedule',
+  backlog: '/plan/backlog',
   contract: '/plan/contract',
   scope: '/plan/scope',
   risks: '/plan/risks',
@@ -53,6 +56,7 @@ export const PAGE_HREF: Record<Section, string> = {
   decisions: '/plan/decisions',
   plans: '/plan/plans',
   documents: '/plan/documents',
+  sprint: '/run/sprint',
   tasks: '/run/tasks',
   commitments: '/run/commitments',
   runDecisions: '/run/decisions',
@@ -67,12 +71,14 @@ export const PAGE_HREF: Record<Section, string> = {
  * The pages built so far in each space, in the order of its sub-pages (docs/design-system.md
  * section 8.1). Today is one page with no sub-pages. The register pages sit at their places: Scope
  * and quality and Risks and issues after Contract, Stakeholders, Budget and Decisions and lessons after
- * Team and roles, and Decisions in Run after Commitments.
+ * Team and roles, and Decisions in Run after Commitments. Work in sprints adds Backlog beside the
+ * Schedule, since both answer "how will we deliver it?", and Sprint first in Run, since the sprint is
+ * the first thing the team asks about (docs/delivery-and-agile.md section 3.2).
  */
 const IN_SPACE: Record<Space, readonly Section[]> = {
   today: ['today', 'sponsorHome'],
-  plan: ['schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents'],
-  run: ['tasks', 'commitments', 'runDecisions'],
+  plan: ['schedule', 'backlog', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents'],
+  run: ['sprint', 'tasks', 'commitments', 'runDecisions'],
   report: ['stages', 'reports', 'health', 'sponsorView'],
 };
 
@@ -88,19 +94,20 @@ const ROLE_PAGES: Record<NavRole, readonly Section[]> = {
   // Contract holds the contract's dates and About the contract, which are the managers' to keep (step 3a).
   // Scope and quality's change log and the Budget are the managers' (docs/spaces-and-registers.md section 16).
   // Report → Health and What the sponsor sees are the managers' (decision E30; docs/reports-and-sponsor.md section 3).
-  manager: ['today', 'schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'runDecisions', 'stages', 'reports', 'health', 'sponsorView'],
-  co_manager: ['today', 'schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'runDecisions', 'stages', 'reports', 'health', 'sponsorView'],
+  // Backlog and Sprint are offered only as the project's approach gives them to the person (below).
+  manager: ['today', 'schedule', 'backlog', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'sprint', 'tasks', 'commitments', 'runDecisions', 'stages', 'reports', 'health', 'sponsorView'],
+  co_manager: ['today', 'schedule', 'backlog', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'sprint', 'tasks', 'commitments', 'runDecisions', 'stages', 'reports', 'health', 'sponsorView'],
   // The register pages are offered to a team member and the sponsor only while they hold an entry the person may read, and
   // Decisions in Run while a decision involves them (below).
   // Everyone but the managers is offered Reports once a report has been sent or shared to them (below).
-  team: ['today', 'schedule', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'runDecisions', 'stages', 'reports'],
+  team: ['today', 'schedule', 'backlog', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'sprint', 'tasks', 'commitments', 'runDecisions', 'stages', 'reports'],
   // The sponsor is assigned no work and cannot edit, so Tasks is not offered, and reads the budget's totals on
   // their own home, which takes the place of their Today (docs/reports-and-sponsor.md section 3).
-  sponsor: ['sponsorHome', 'schedule', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'commitments', 'runDecisions', 'stages', 'reports'],
+  sponsor: ['sponsorHome', 'schedule', 'backlog', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'sprint', 'commitments', 'runDecisions', 'stages', 'reports'],
   // Clients and vendors see neither the Schedule nor the plan set; Stages shows them the track only, and Reports
-  // holds the reports sent to their party, once one has been.
-  client_rep: ['today', 'team', 'documents', 'commitments', 'stages', 'reports'],
-  vendor_rep: ['today', 'team', 'documents', 'commitments', 'stages', 'reports'],
+  // holds the reports sent to their party, once one has been. The backlog's items shared with their party are theirs to read.
+  client_rep: ['today', 'backlog', 'team', 'documents', 'commitments', 'stages', 'reports'],
+  vendor_rep: ['today', 'backlog', 'team', 'documents', 'commitments', 'stages', 'reports'],
   // An observer has no plan and no commitments, so no Run: they follow the project from Today, Stages and the reports shared with them.
   observer: ['today', 'team', 'documents', 'stages', 'reports'],
   // Owners, admins and portfolio leads already see readiness (app.sees_readiness), so they have Stages too.
@@ -137,12 +144,20 @@ export interface NavFacts {
    * (docs/reports-and-sponsor.md section 3); the managers always are.
    */
   readsReports?: boolean | null;
+  /**
+   * What the project's approach offers the person (agileNav, docs/delivery-and-agile.md sections 3.3
+   * and 3.4); null or absent while it loads, when no Backlog or Sprint is offered, so a step-by-step
+   * project never shows a sprint page or word.
+   */
+  agile?: Pick<AgileNav, 'backlog' | 'sprint'> | null;
 }
 
 const isRegisterPage = (section: Section): section is RegisterPage => (REGISTER_PAGES as readonly string[]).includes(section);
 
 function offered(section: Section, role: ProjectRole | null, facts: NavFacts): boolean {
   if (!ROLE_PAGES[role ?? 'none'].includes(section)) return false;
+  if (section === 'backlog') return !!facts.agile?.backlog;
+  if (section === 'sprint') return !!facts.agile?.sprint;
   if (isRegisterPage(section)) return pageOffered(section, role, facts.registers ?? null);
   if (section === 'runDecisions' && !(role && DOCUMENT_ROLES.includes(role))) return facts.readsDecisions === true;
   if (section === 'reports' && !(role && DOCUMENT_ROLES.includes(role))) return facts.readsReports === true;
@@ -231,8 +246,8 @@ export function spaceHomeOf(pathname: string): Space | null {
   return SPACES.find((s) => SPACE_HOME[s] === pathname) ?? null;
 }
 
-/** What a phone screen's back button returns to: a space, by its name, or a page, by its own. */
-export type Parent = { kind: 'space'; space: Space; href: string } | { kind: 'page'; section: Section; href: string };
+/** What a phone screen's back button returns to: a space, by its name, a page, by its own, or the Organisation area's list of pages. */
+export type Parent = { kind: 'space'; space: Space; href: string } | { kind: 'page'; section: Section; href: string } | { kind: 'organisation'; href: string };
 
 /** Where an outgoing document sits among the Documents views: Outgoing for the managers, Sent for everyone else. */
 const OUTGOING_PREFIX = `${PAGE_HREF.documents}/outgoing/`;
@@ -244,12 +259,15 @@ const CHANGE_PREFIX = `${PAGE_HREF.scope}/changes/`;
  * The screen a phone screen was pushed from, as its back button names it, or null for a tab's own
  * screen. A space's page goes back to the space's home where the space has one; a page inside a page
  * (a document, a plan, a party) to that page, and an outgoing document to the view it is listed in,
- * Outgoing for the managers (`manages`) and Sent for everyone else; a meeting brief and the settings
- * to Today.
+ * Outgoing for the managers (`manages`) and Sent for everyone else; a meeting brief, the settings and
+ * the Organisation area to Today, and the area's pages to its list.
  */
 export function phoneParent(pathname: string, spaces: SpaceNav[], manages = false): Parent | null {
   if (spaceHomeOf(pathname)) return null;
   if (pathname === '/settings' || pathname.startsWith('/settings/')) return { kind: 'space', space: 'today', href: LANDING };
+  // The Organisation area is pushed from the account menu on Today; each of its pages from its list of pages.
+  if (pathname === '/organisation') return { kind: 'space', space: 'today', href: LANDING };
+  if (pathname.startsWith('/organisation/')) return { kind: 'organisation', href: '/organisation' };
   const section = sectionFor(pathname);
   if (!section) return null;
   const space = spaceOf(section);

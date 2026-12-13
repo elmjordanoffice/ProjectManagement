@@ -56,6 +56,10 @@ import { useTaskSheet } from '../../../src/plan/TaskSheet';
 import { usePrepareRegisters } from '../../../src/registers/data';
 import { SinceList } from '../../../src/since/SinceList';
 import { SponsorSeesLine, WarningCard } from '../../../src/status/Warning';
+import { ChooseCard } from '../../../src/approach/ChooseCard';
+import { useCreateAccess } from '../../../src/newProject/data';
+import { ORG_PAGE_HREF } from '../../../src/organisation/pages';
+import { useShell } from '../../../src/shell/ShellContext';
 
 /** The Today ring's size where it leads the screen. */
 const HERO_RING = 136;
@@ -209,6 +213,8 @@ export default function Today() {
   const prompts = usePeoplePrompts();
   const decisions = useDecisionRows(prompts);
   const nav = useNav();
+  const shell = useShell();
+  const createAccess = useCreateAccess();
   const [more, setMore] = useShowMore();
   const [peopleSheet, setPeopleSheet] = useState(false);
   const [listOpen, setListOpen] = useState(false);
@@ -256,10 +262,18 @@ export default function Today() {
   // The sponsor's Today is their own home (docs/reports-and-sponsor.md section 3).
   if (role === 'sponsor') return <Redirect href={PAGE_HREF.sponsorHome as Href} />;
   if (!session.projectsLoading && !session.project) {
+    // An owner or admin with no project lands on Organisation → Projects, with "New project" as its main action (UX-42).
+    if (session.orgRole === 'owner' || session.orgRole === 'admin') return <Redirect href={ORG_PAGE_HREF.projects as Href} />;
+    const creates = createAccess.data?.canCreate === true;
     return (
       <>
         <PageHeader eyebrow={formatDate(t.locale, now, 'full', 'local')} title={phone ? t.m.nav.spaces.today : t.m.overview.title} />
-        <EmptyState icon={BuildingsIcon} title={t.m.overview.noProjectsTitle} body={t.m.overview.noProjectsBody} />
+        <EmptyState
+          icon={BuildingsIcon}
+          title={t.m.overview.noProjectsTitle}
+          body={creates ? t.m.projects.newProject.noProjectsBody : t.m.overview.noProjectsBody}
+          action={creates ? { label: t.m.projects.newProject.title, onPress: shell.openNewProject } : undefined}
+        />
       </>
     );
   }
@@ -339,7 +353,7 @@ export default function Today() {
             >
               <Dot color={identityFor(p.id)} size={10} />
               <Tag label={p.code} lang="en" />
-              <Tag label={t.m.approaches[p.approach]} outline />
+              <Tag label={t.m.projects.approaches[p.approachChoice.choice]} outline />
             </View>
             <Text variant="title1" level={2} display autoDirection>
               {p.name}
@@ -737,6 +751,9 @@ export default function Today() {
 
       {/* The slot step 3b reserved above the three things: Today's warning of a change the sponsor will see (docs/reports-and-sponsor.md section 10). */}
       {manages ? <WarningCard /> : null}
+
+      {/* Until the project manager chooses how the work runs, Today asks for it (docs/delivery-and-agile.md section 4.4). */}
+      {manages ? <ChooseCard /> : null}
 
       {beside ? (
         <View style={{ flexDirection: 'row', gap: space[4], alignItems: 'flex-start' }}>

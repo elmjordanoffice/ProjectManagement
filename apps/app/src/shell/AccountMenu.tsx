@@ -8,7 +8,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { useOnline } from '../lib/query';
 import { Avatar, Description, Divider, Icon, Kbd, MenuItem, MenuSection, Popover, Press, Text, domProps, isWeb, type PressRef } from '../ui';
 import { BuildingsIcon, CaretUpDownIcon, EnvelopeSimpleIcon, GearSixIcon, InfoIcon, KeyboardIcon, SignOutIcon, UserCircleIcon } from '../ui/icons';
-import { OrganisationSettingsSheet } from '../settings/OrganisationSettings';
+import { ORGANISATION_HOME, organisationPages } from '../organisation/pages';
 import { useShell } from './ShellContext';
 
 /** The person's avatar, with a small dot that is green while the app is online. */
@@ -59,7 +59,8 @@ function WaitingDot() {
 
 /**
  * Invitations waiting on the person's account, their Settings (profile, language and appearance,
- * keyboard shortcuts: UX-59), About and sign-out, from the person's name. `card` shows the name and
+ * keyboard shortcuts: UX-59), the Organisation area for its owners, admins and portfolio leads,
+ * About and sign-out, from the person's name. `card` shows the name and
  * address (sidebar), `rail` the avatar alone, `compact` an icon (phone top bar). Account invitations
  * live here rather than as a badge on a project page, because they are about the person, not about
  * the project they have open.
@@ -70,9 +71,9 @@ export function AccountMenu({ variant = 'card' }: { variant?: 'card' | 'rail' | 
   const shell = useShell();
   const anchor = useRef<PressRef>(null);
   const [open, setOpen] = useState(false);
-  // Organisation settings are for the organisation's owners and admins, with or without a project role.
-  const [orgOpen, setOrgOpen] = useState(false);
-  const runsOrg = session.orgRole === 'owner' || session.orgRole === 'admin';
+  // The Organisation area is for the organisation's owners and admins, and its projects for a portfolio lead,
+  // with or without a project role (docs/delivery-and-agile.md section 4.7).
+  const inOrg = organisationPages(session.orgRole).length > 0;
   const describedBy = useId();
   const router = useRouter();
   const user = session.me.user;
@@ -167,13 +168,13 @@ export function AccountMenu({ variant = 'card' }: { variant?: 'card' | 'rail' | 
                 router.push('/settings');
               }}
             />
-            {runsOrg ? (
+            {inOrg ? (
               <MenuItem
                 icon={BuildingsIcon}
-                label={t.m.reportDelivery.organisation.menu}
+                label={t.m.projects.organisation.menu}
                 onPress={() => {
                   setOpen(false);
-                  setOrgOpen(true);
+                  router.push(ORGANISATION_HOME);
                 }}
               />
             ) : null}
@@ -211,7 +212,6 @@ export function AccountMenu({ variant = 'card' }: { variant?: 'card' | 'rail' | 
           </MenuSection>
         </View>
       </Popover>
-      {runsOrg ? <OrganisationSettingsSheet open={orgOpen} onClose={() => setOrgOpen(false)} /> : null}
     </>
   );
 }

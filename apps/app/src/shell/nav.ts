@@ -1,15 +1,17 @@
 import { useMemo } from 'react';
 import { usePathname } from 'expo-router';
-import { PLAN_KINDS, runsProject } from '@almodeer/domain';
+import { agileNav, PLAN_KINDS, runsProject } from '@almodeer/domain';
 import { pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import { useRegisterReach } from '../registers/data';
 import { useDocuments } from '../screens/hooks';
 import { useDecisionLog } from '../money/data';
 import { useReportsReach } from '../reports/data';
+import { useProject } from '../screens/hooks';
 import { useSession } from '../state/session';
 import type { IconComponent } from '../ui/Icon';
 import {
   AddressBookIcon,
+  ArrowsClockwiseIcon,
   ChartBarHorizontalIcon,
   CheckSquareOffsetIcon,
   ClipboardTextIcon,
@@ -18,6 +20,7 @@ import {
   HandshakeIcon,
   KanbanIcon,
   LightbulbIcon,
+  ListBulletsIcon,
   MapTrifoldIcon,
   NotepadIcon,
   PathIcon,
@@ -53,6 +56,9 @@ export interface PageItem {
 export const PAGES: Record<Section, PageItem> = {
   today: { key: 'today', href: PAGE_HREF.today, label: (m) => m.nav.overview, icon: SunHorizonIcon },
   schedule: { key: 'schedule', href: PAGE_HREF.schedule, label: (m) => m.nav.plan, icon: ChartBarHorizontalIcon, line: (m) => m.plan.tagline },
+  // Work in sprints (docs/delivery-and-agile.md section 3): offered only where the project's approach gives them to the person.
+  backlog: { key: 'backlog', href: PAGE_HREF.backlog, label: (m) => m.agile.pages.backlog, icon: ListBulletsIcon, line: (m) => m.agile.backlog.question },
+  sprint: { key: 'sprint', href: PAGE_HREF.sprint, label: (m) => m.agile.pages.sprint, icon: ArrowsClockwiseIcon, line: (m) => m.agile.sprint.question },
   contract: { key: 'contract', href: PAGE_HREF.contract, label: (m) => m.nav.contract, icon: SignatureIcon, line: (m) => m.nav.pageLines.contract },
   scope: { key: 'scope', href: PAGE_HREF.scope, label: (m) => m.registerPages.pages.scope, icon: SealCheckIcon, line: (m) => m.registerPages.pageLines.scope },
   risks: { key: 'risks', href: PAGE_HREF.risks, label: (m) => m.registerPages.pages.risks, icon: RisksIcon, line: (m) => m.registerPages.pageLines.risks },
@@ -106,9 +112,25 @@ export interface SpaceItem {
   pages: PageItem[];
 }
 
+/**
+ * What the project's approach offers the person (agileNav): read with the project's details, so a
+ * project whose approach is not chosen, or is Step by step, offers no Backlog or Sprint.
+ */
+function useAgileNav(): NavFacts['agile'] {
+  const { projectRole } = useSession();
+  const project = useProject();
+  const p = project.data;
+  return useMemo(() => {
+    if (!p) return null;
+    const { backlog, sprint } = agileNav(p.approachChoice.choice, { role: projectRole, ...p.agile }, { phaseInSprints: p.agile.phaseInSprints });
+    return { backlog, sprint };
+  }, [p, projectRole]);
+}
+
 /** What decides, from the project's contents, whether a page is offered right now. */
 function useNavFacts(): NavFacts {
   const { projectRole } = useSession();
+  const agile = useAgileNav();
   const documents = useDocuments();
   const reach = useRegisterReach();
   const decisions = useDecisionLog(projectRole === 'team' || projectRole === 'sponsor');
@@ -117,16 +139,16 @@ function useNavFacts(): NavFacts {
   const readsReports = reports.data ? reports.data.offered : null;
   // The decision log is a view of Decisions and lessons, held while a decision involves the person.
   const registers = reach.data ? { ...reach.data.views, log: readsDecisions === true } : null;
-  if (runsProject(projectRole)) return { readsDocuments: true, registers, readsDecisions, readsReports };
-  return { readsDocuments: documents.data ? documents.data.some((d) => d.access === 'content') : null, registers, readsDecisions, readsReports };
+  if (runsProject(projectRole)) return { readsDocuments: true, registers, readsDecisions, readsReports, agile };
+  return { readsDocuments: documents.data ? documents.data.some((d) => d.access === 'content') : null, registers, readsDecisions, readsReports, agile };
 }
 
 /** The person's navigation for the current project: their spaces with their sub-pages, and every page they are offered. */
 export function useNav(): { spaces: SpaceItem[]; pages: PageItem[] } {
   const { projectRole } = useSession();
-  const { readsDocuments, registers, readsDecisions, readsReports } = useNavFacts();
+  const { readsDocuments, registers, readsDecisions, readsReports, agile } = useNavFacts();
   return useMemo(() => {
-    const spaces = spacesFor(projectRole, { readsDocuments, registers, readsDecisions, readsReports }).map((s) => ({
+    const spaces = spacesFor(projectRole, { readsDocuments, registers, readsDecisions, readsReports, agile }).map((s) => ({
       key: s.key,
       ...SPACE_LOOK[s.key],
       href: s.href,
@@ -134,7 +156,7 @@ export function useNav(): { spaces: SpaceItem[]; pages: PageItem[] } {
       pages: s.pages.map((p) => PAGES[p]),
     }));
     return { spaces, pages: spaces.flatMap((s) => (s.pages.length ? s.pages : [s.href === PAGE_HREF.sponsorHome ? PAGES.sponsorHome : PAGES.today])) };
-  }, [projectRole, readsDocuments, registers, readsDecisions, readsReports]);
+  }, [projectRole, readsDocuments, registers, readsDecisions, readsReports, agile]);
 }
 
 /** Where the person is: the open path, the page it belongs to and that page's space, or the space whose home is open. */

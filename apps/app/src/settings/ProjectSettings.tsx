@@ -1,14 +1,17 @@
 /**
- * Project settings (UX-59), from the project's name and the palette: the project's details, its
- * working days and what Deputy may do. The project manager changes the details (the database
- * refuses anyone else); the co-manager reads them and changes the working days, as in the plan.
+ * Project settings (UX-59), from the project's name and the palette: the project's details, how its
+ * work runs, its working days and what Deputy may do. The project manager changes the details (the
+ * database refuses anyone else); the co-manager reads them and changes the working days, as in the
+ * plan. How the work runs has its own card in place of the approach field the details once held
+ * (docs/delivery-and-agile.md section 3.1): the details keep the approach as it is when they are saved.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { space } from '@almodeer/tokens';
 import { formatDate, interpolate, pluralise } from '@almodeer/i18n';
-import { DELIVERY_APPROACHES, type DeliveryApproach, type DeputyAuthority } from '@almodeer/domain';
+import type { DeliveryApproach, DeputyAuthority } from '@almodeer/domain';
+import { HowTheWorkRuns } from '../approach/HowTheWorkRuns';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { CalendarSheet } from '../plan/CalendarSheet';
 import { DateField, weekStartOf } from '../plan/DatePicker';
@@ -16,7 +19,7 @@ import { useCalendar, usePlan, useSeesPlan, type PlanSnapshot } from '../plan/da
 import { useProject } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, DeputyStone, EmptyState, ErrorState, PageHeader, PageSkeleton, Segmented, Text, TextField, useToast } from '../ui';
+import { Button, DeputyStone, EmptyState, ErrorState, PageHeader, PageSkeleton, Text, TextField, useToast } from '../ui';
 import { BuildingsIcon, CalendarBlankIcon } from '../ui/icons';
 import { Fact, SETTINGS_WIDTH, SettingsCard } from './parts';
 import { detailsChanged, detailsProblem, nextHoliday, weekdaysLine, type DetailsForm, type DetailsProblem } from './projectDetails';
@@ -124,17 +127,6 @@ function DetailsEditor({ project, snapshot }: { project: Project; snapshot: Plan
         help={ps.contractDateHelp}
         error={problem === 'finishBeforeStart' ? ps.finishBeforeStart : null}
       />
-      <View style={{ gap: space[2] }}>
-        <Text variant="footnote" weight="600">
-          {ps.approach}
-        </Text>
-        <Segmented<DeliveryApproach>
-          label={ps.approach}
-          value={form.approach}
-          onChange={(approach) => set({ approach })}
-          segments={DELIVERY_APPROACHES.map((a) => ({ value: a, label: t.m.approaches[a] }))}
-        />
-      </View>
       <Fact label={ps.code} value={project.code} lang="en" />
       <View style={{ alignItems: 'flex-start' }}>
         <Button label={ps.save} variant="primary" disabled={!detailsChanged(form, saved)} loading={save.isPending} onPress={submit} />
@@ -154,7 +146,6 @@ function DetailsRead({ project }: { project: Project }) {
       <Fact label={ps.client} value={project.clientName ?? ps.noClient} />
       <Fact label={ps.start} value={date(project.startsOn)} />
       <Fact label={ps.contractDate} value={date(project.finishesOn)} />
-      <Fact label={ps.approach} value={t.m.approaches[project.approach]} />
       <Fact label={ps.code} value={project.code} lang="en" />
       <Text variant="footnote" tone="muted">
         {ps.pmOnly}
@@ -235,6 +226,7 @@ export function ProjectSettings() {
               alone, which also moves the project's version, leaves what is being typed in place. */}
           {p.can.editDetails ? <DetailsEditor key={JSON.stringify(savedForm(p))} project={p} snapshot={snapshot} /> : <DetailsRead project={p} />}
         </SettingsCard>
+        {sees ? <HowTheWorkRuns /> : null}
         {sees && snapshot ? <WorkingDays snapshot={snapshot} /> : null}
         <DeputyAuthorityCard authority={p.deputyAuthority} />
       </View>
