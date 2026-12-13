@@ -12,6 +12,8 @@ export const USERS = {
   maha: { email: 'maha@sarab.example', name: 'Maha Qasim' },
   salma: { email: 'salma@qamar-health.example', name: 'Salma Rahman' },
   rami: { email: 'rami@bayan-hosting.example', name: 'Rami Aoun' },
+  lina: { email: 'lina@sarab.example', name: 'Lina Farouk' },
+  reem: { email: 'reem@wadi-ghaim.example', name: 'Reem Khatib' },
 } as const;
 
 /** Signs in through the development endpoint on a request context; a page's request context shares its cookies with the page. */

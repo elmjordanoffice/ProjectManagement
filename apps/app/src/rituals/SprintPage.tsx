@@ -11,7 +11,8 @@ import { space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Card, ErrorState, Group, GroupRow, PageHeader, PageSkeleton, Segmented, Text } from '../ui';
 import { BurndownCard, ChartSkeleton } from './Charts';
-import { sprintLabel, useBurndown, useSprints, type SprintsView } from './data';
+import { useBurndown, useSprints, type SprintsView } from './data';
+import { sprintLabel } from './words';
 import { StandupView } from './Standup';
 
 type SprintViewKey = 'sprint' | 'standup';

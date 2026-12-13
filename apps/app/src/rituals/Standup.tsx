@@ -86,7 +86,7 @@ function AnswerForm({
         </Text>
       ) : (
         open.map((i) => (
-          <View key={i.id} style={{ gap: space[2] }}>
+          <View key={i.id} role="group" aria-label={i.name} style={{ gap: space[2] }}>
             <Text variant="body" weight="500" autoDirection>
               {i.name}
             </Text>

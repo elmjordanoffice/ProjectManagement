@@ -59,6 +59,10 @@ export default defineConfig({
     // Step 3c's journeys of the status and the sponsor (C8 to C11), with the accessibility of their screens. They make the
     // database afresh before they start, so they read the status exactly as seeded, whatever ran before them.
     { name: 'sponsor', testMatch: /sponsor\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    // Step 3f-a's ceremonies, Scrum moments and agile charts on Wadi Ghaim refill app (docs/delivery-and-agile.md sections 10 to
+    // 12), with the accessibility of their screens. They make the database afresh and play the project's history and its ceremonies
+    // through the server's fixture scripts, so they read the figures as the history gives them, whatever ran before.
+    { name: 'rituals', testMatch: /rituals\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
     // Visual regression (`pnpm --filter @almodeer/e2e visual`). It seeds the database afresh before its first picture.
     // Chromium sees only the fonts the app bundles (fonts/fonts.conf) and smooths text without hinting

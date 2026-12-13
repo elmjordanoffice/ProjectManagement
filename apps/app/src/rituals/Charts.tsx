@@ -139,7 +139,7 @@ export function ReleaseCard({ card }: { card: ReleaseCardView }) {
   const words = burnupMarkWords(t.locale, named, due ? { date: due, source: card.milestone?.source ?? null } : null);
   return (
     <Card>
-      <View style={{ gap: space[3] }}>
+      <View testID={`release-${card.number}`} style={{ gap: space[3] }}>
         <Head title={title} under={releaseUnderLine(t.locale, named)} testID={`release-${card.number}-title`} />
         {f.case !== 'delivered' ? (
           <ChartOrList label={t.m.agile.release.progress} rows={releaseListRows(t.locale, { ...named, number: card.number })} chart={<BurnupChart input={card.chart} words={words} name={`${title} ${releaseUnderLine(t.locale, named)}`} />} />

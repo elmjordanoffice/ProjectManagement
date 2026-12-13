@@ -9,35 +9,17 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { comingUpText, interpolate, isolate, releaseNameOf, sprintCardText, type Locale, type Messages } from '@almodeer/i18n';
-import type { SprintCard } from '@almodeer/domain';
+import { comingUpText, interpolate, isolate, releaseNameOf, sprintCardText, type Locale } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, Group, GroupRow, Sheet, Text, TextField, useToast } from '../ui';
 import { ritualsErrorText, useProjectId, useRefreshRituals } from './data';
 import { StandupCard } from './Standup';
+import { sprintCardAction } from './words';
 
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
 
-/** Where a card's action goes, and its words; the stand-up card is the person's own form, and items to accept open a sheet. */
-export function sprintCardAction(m: Messages, card: SprintCard): { label: string; href: string }[] {
-  switch (card.kind) {
-    case 'standup':
-    case 'items_to_accept':
-      return [];
-    case 'standup_summary':
-      return [{ label: m.rituals.today.openStandup, href: '/run/sprint?view=standup' }];
-    case 'plan_sprint':
-    case 'close_sprint':
-      return [{ label: m.rituals.today.openSprint, href: '/run/sprint' }];
-    case 'review_and_retrospective':
-      return [
-        { label: m.rituals.today.openReview, href: `/run/sprint/${card.number}/review` },
-        { label: m.rituals.today.openRetrospective, href: `/run/sprint/${card.number}/retrospective` },
-      ];
-  }
-}
 
 /** The items done that wait for the product owner: Accept with one tap, Return with a reason. */
 function AcceptSheet({ open, onClose }: { open: boolean; onClose: () => void }) {

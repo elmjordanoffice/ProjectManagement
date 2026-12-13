@@ -3,7 +3,7 @@
  * queries each screen reads, refreshed together after any change, and a refusal in the person's words.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { isolate, sprintName, type Locale, type Messages } from '@almodeer/i18n';
+import type { Messages } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -18,12 +18,6 @@ export type ReviewView = AppRouterOutputs['sprintReview']['get'];
 export type RetroView = AppRouterOutputs['retrospective']['get'];
 export type MomentsView = AppRouterOutputs['sprintMoments']['today'];
 export type SprintsView = AppRouterOutputs['agileCharts']['sprints'];
-
-/** A sprint by its own name, isolated in Arabic, or "Sprint {n}" in the reader's language. */
-export function sprintLabel(locale: Locale, sprint: { number: number; name: string | null }): string {
-  if (!sprint.name) return sprintName(locale, sprint.number);
-  return locale === 'ar' ? isolate(sprint.name) : sprint.name;
-}
 
 export function useProjectId(): string {
   return useSession().project?.id ?? '';

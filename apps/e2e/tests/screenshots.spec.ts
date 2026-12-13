@@ -27,6 +27,8 @@ import {
   trpc,
 } from './helpers';
 import { customReportShots } from './customReportShots';
+import { ritualShots } from './ritualShots';
+import { openOnProject } from './wadiGhaim';
 import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
 import { TEMPLATE, createReport, organisationUploads, worded } from './report-delivery';
 
@@ -76,6 +78,8 @@ type Shot = {
   path: string | ((request: APIRequestContext, ar: boolean) => Promise<string>);
   as?: keyof typeof USERS;
   prepare?: (request: APIRequestContext) => Promise<void>;
+  /** The project the app opens on, worked out as the project manager before the app opens; the demo's when not given. */
+  project?: (request: APIRequestContext) => Promise<string>;
   ready: (page: Page, ar: boolean) => Promise<void>;
 };
 
@@ -1079,6 +1083,7 @@ const SHOTS: Shot[] = [
   ...customReportShots(),
   ...reportFileShots(),
   ...reportShots(),
+  ...ritualShots(),
 ];
 
 // Deputy's reading has to exist before the review screens can be shot.
@@ -1101,6 +1106,10 @@ for (const shot of SHOTS.filter((s) => !ONLY || ONLY.has(s.name))) {
           if (shot.prepare) {
             await signInAs(page, USERS.layla.email, null);
             await shot.prepare(page.request);
+          }
+          if (shot.project) {
+            await signInAs(page, USERS.layla.email, null);
+            await openOnProject(page, await shot.project(page.request));
           }
           let target = typeof shot.path === 'string' ? shot.path : null;
           if (typeof shot.path === 'function') {

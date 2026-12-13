@@ -14,7 +14,8 @@ import { space } from '@almodeer/tokens';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, DateField, ErrorState, Group, GroupRow, MoreActions, PageBack, PageHeader, PageSkeleton, RadioGroup, Sheet, Switch, Text, TextField, useToast, type MoreAction } from '../ui';
-import { ritualsErrorText, sprintLabel, useProjectId, useRefreshRituals, type ReviewView } from './data';
+import { ritualsErrorText, useProjectId, useRefreshRituals, type ReviewView } from './data';
+import { sprintLabel } from './words';
 
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
 
