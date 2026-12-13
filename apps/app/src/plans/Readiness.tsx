@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { radius, space } from '@almodeer/tokens';
-import { agileReadinessReasonText, formatDate, formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { agileReadinessReasonText, releaseName, formatDate, formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import { STAGES, type ReadinessItem, type Stage } from '@almodeer/domain';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -45,7 +45,9 @@ export function readinessLabel(m: Messages, key: string): string {
 /** Why an item stands where it does, in words: a count, a plan's name, the first release's name, or the manager's mark. */
 export function reasonText(m: Messages, locale: Locale, item: ReadinessItem): string {
   if (item.reason in m.agile.readiness.reasons && !(item.reason in m.readinessReasons)) {
-    return agileReadinessReasonText(locale, { reason: item.reason as AgileReason, count: item.count, release: item.release ?? null });
+    // The first release by its own name, or by its number as "Release {n}" in the reader's language.
+    const release = item.release && /^\d+$/.test(item.release) ? releaseName(locale, Number(item.release)) : (item.release ?? null);
+    return agileReadinessReasonText(locale, { reason: item.reason as AgileReason, count: item.count, release });
   }
   const message = m.readinessReasons[item.reason as keyof Messages['readinessReasons']];
   const params = { plan: item.plan ? m.planKindsInSentence[item.plan] : '' };

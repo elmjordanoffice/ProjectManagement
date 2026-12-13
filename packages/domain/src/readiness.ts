@@ -283,8 +283,9 @@ const CHECKS: Record<string, (e: ReadinessEvidence) => Outcome> = {
   },
 };
 
+/** Whether Almodeer checks a key itself: step 3c's checked keys, and every key of work in sprints (agile/readiness.ts). */
 export function isAutoReadiness(key: string): boolean {
-  return key in CHECKS;
+  return key in CHECKS || Object.values(READINESS_AGILE).some((keys) => keys?.includes(key));
 }
 
 /** Every readiness key, those of work in sprints included, for validating what a manager marks. */

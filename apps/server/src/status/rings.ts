@@ -16,6 +16,10 @@ import {
   ALL_DATES,
   riskNeedsAttention,
   stakeholderQuarter,
+  inSprint,
+  latestAnswers,
+  statesBefore,
+  type AgileRingRecords,
   type RingRecords,
   type RiskRating,
 } from '@almodeer/domain';
@@ -30,6 +34,8 @@ import { workload } from '../plan/workload';
 import { gapInput } from '../registers/gaps';
 import { peopleOf } from '../registers/load';
 import type { StatusRun } from './pipeline';
+import type { AgileRecords } from '../sprintRecords/load';
+import { forecastsOf } from '../sprintRecords/charts';
 
 const LEVEL = { low: 0, medium: 1, high: 2 } as const;
 type Level = keyof typeof LEVEL;
@@ -184,5 +190,52 @@ export async function ringRecords(tx: Tx, projectId: string, userId: string, pin
     ),
     assumptions: nullWhenNone(kindOf('assumption').map((e) => ({ id: e.id, title: e.title, open: isOpenEntry({ kind: 'assumption', status: e.status }), verifyBy: field(e, 'confirmBy') }))),
     issues: nullWhenNone(kindOf('issue').map((e) => ({ id: e.id, title: e.title, open: isOpenEntry({ kind: 'issue', status: e.status }), ownerOnProject: ownerOnProject(e.ownerPersonId), reviewOn: e.reviewOn }))),
+  };
+}
+
+/**
+ * The records the five checks of work in sprints read (docs/delivery-and-agile.md section 17.4), for a
+ * manager of the project, from the same records the charts are drawn from: each release's forecast
+ * against its milestone's due date; done items of closed sprints the product owner has neither
+ * accepted nor returned since they were done; the active sprint's items with no acceptance criteria;
+ * the board's columns over their limit, counting the active sprint's items as the board shows them;
+ * and closed sprints with no review or no retrospective recorded.
+ */
+export function agileRingRecords(records: AgileRecords): AgileRingRecords {
+  const forecasts = forecastsOf(records);
+  const closed = records.sprints.filter((s) => s.state === 'closed' && s.closedAt);
+  const active = records.sprints.find((s) => s.state === 'active') ?? null;
+  const answers = latestAnswers(records.acceptances);
+  // The moment each item last became done, from its history: an answer given before it was done again does not count.
+  const doneAt = new Map<string, string>();
+  const was = new Map<string, string>();
+  for (const r of records.rows) {
+    if (r.category === 'done' && was.get(r.itemId) !== 'done') doneAt.set(r.itemId, r.at);
+    was.set(r.itemId, r.category);
+  }
+  const doneInClosed = new Set(closed.flatMap((s) => inSprint(statesBefore(records.rows, s.closedAt!), s.id).filter((x) => x.category === 'done').map((x) => x.itemId)));
+  const unanswered = records.items.filter((i) => {
+    if (!doneInClosed.has(i.id) || i.category !== 'done') return false;
+    const answer = answers.get(i.id);
+    return !answer || (doneAt.has(i.id) && Date.parse(answer.at) < Date.parse(doneAt.get(i.id)!));
+  });
+  const limited = records.columns.filter((c) => c.limit !== null);
+  const onBoard = active ? records.items.filter((i) => i.sprintId === active.id) : [];
+  return {
+    releases: records.releases
+      .filter((r) => r.deliveredOn === null)
+      .map((r) => ({ forecast: forecasts.find((f) => f.releaseId === r.id)!, due: r.milestone?.due ?? null, source: r.milestone?.source ?? null })),
+    closedSprints: closed.length,
+    unanswered: unanswered.map((i) => ({ id: i.id, name: i.name })),
+    activeSprint: active !== null,
+    withoutCriteria: onBoard.filter((i) => i.criteria === 0).map((i) => ({ id: i.id, name: i.name })),
+    overLimit:
+      limited.length === 0
+        ? null
+        : limited
+            // A column the template made is named by its preset, which the app words in the reader's language.
+            .map((c) => ({ id: c.id, name: c.name ?? c.preset ?? '', count: onBoard.filter((i) => i.columnId === c.id).length, limit: c.limit! }))
+            .filter((c) => c.count > c.limit),
+    unrecorded: closed.filter((s) => !records.reviews.has(s.id) || !records.retrospectives.has(s.id)).map((s) => ({ id: s.id, number: s.number, review: records.reviews.has(s.id), retrospective: records.retrospectives.has(s.id) })),
   };
 }

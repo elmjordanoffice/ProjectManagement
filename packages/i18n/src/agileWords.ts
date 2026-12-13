@@ -505,8 +505,11 @@ export function agileCheckReason(locale: Locale, check: AgileCheckForWords): { h
     switch (check.key) {
       case 'releases_after_due':
         return i.likely ? interpolate(c.releases_after_due.item, { name: own(locale, i.name), likely: longDate(locale, i.likely), due: due(i) }) : interpolate(c.releases_after_due.nothingDone, { name: own(locale, i.name), due: due(i) });
-      case 'columns_over_limit':
-        return interpolate(c.columns_over_limit.item, { name: own(locale, i.name), count: number(locale, i.count ?? 0), limit: number(locale, i.limit ?? 0) });
+      case 'columns_over_limit': {
+        // A column the template made carries its preset, named in the reader's language until the team renames it.
+        const preset = (['to_do', 'in_progress', 'in_review', 'done'] as const).find((p) => p === i.name);
+        return interpolate(c.columns_over_limit.item, { name: preset ? defaultColumnName(locale, preset) : own(locale, i.name), count: number(locale, i.count ?? 0), limit: number(locale, i.limit ?? 0) });
+      }
       case 'sprints_unrecorded': {
         const lacks = (i.lacks ?? []).filter((l) => l === 'review' || l === 'retrospective');
         const form = lacks.length === 2 ? 'both' : lacks[0] === 'review' ? 'review' : 'retrospective';
@@ -526,7 +529,7 @@ export function agileBlockWords(locale: Locale): { blocks: typeof en.agile.repor
   return words(locale).reports;
 }
 
-/** The parts of an agile "Since you last looked" line its words read (packages/domain `AGILE_SINCE_KINDS`). */
+/** The parts of a "Since you last looked" line of work in sprints its words read (packages/domain `AGILE_SINCE_KINDS`), one of `SinceLineForWords`. */
 export type AgileSinceLineForWords =
   | { kind: 'sprint_started'; number: number; goal: string | null }
   | { kind: 'sprint_closed'; number: number; unit: CountUnitWord; done: number; scope: number }
@@ -539,6 +542,9 @@ export type AgileSinceLineForWords =
   | { kind: 'newly_shared'; what: 'item' | 'epic' | 'release'; name: string }
   | { kind: 'item_stuck'; item: string }
   | { kind: 'rule_changed'; on: string; version: number };
+
+/** A release as a line names it: its own name, or by its number alone "Release {n}" in the reader's language. */
+const releaseLabel = (locale: Locale, release: string) => (/^\d+$/.test(release) ? releaseName(locale, Number(release)) : own(locale, release));
 
 /** What a line says changed; who changed it sits in the muted line beneath (sinceWords `sinceDetail`). */
 export function agileSinceLineText(locale: Locale, line: AgileSinceLineForWords): string {
@@ -553,17 +559,17 @@ export function agileSinceLineText(locale: Locale, line: AgileSinceLineForWords)
     case 'added_after_start':
       return pluralise(locale, s.addedAfterStart, line.count, { number: number(locale, line.number) });
     case 'release_delivered':
-      return interpolate(s.releaseDelivered, { release: line.release });
+      return interpolate(s.releaseDelivered, { release: releaseLabel(locale, line.release) });
     case 'release_accepted':
-      return interpolate(s.releaseAccepted, { release: line.release });
+      return interpolate(s.releaseAccepted, { release: releaseLabel(locale, line.release) });
     case 'release_likely_late':
-      return interpolate(s.releaseLikelyLate, { release: line.release, likely: longDate(locale, line.likely), due: longDate(locale, line.due) });
+      return interpolate(s.releaseLikelyLate, { release: releaseLabel(locale, line.release), likely: longDate(locale, line.likely), due: longDate(locale, line.due) });
     case 'client_reordered':
       return pluralise(locale, s.clientReordered, line.count);
     case 'client_asked':
       return interpolate(s.clientAsked, { text: own(locale, line.text) });
     case 'newly_shared':
-      return interpolate(s.newlyShared[line.what], { name: line.name });
+      return interpolate(s.newlyShared[line.what], { name: line.what === 'release' ? releaseLabel(locale, line.name) : own(locale, line.name) });
     case 'item_stuck':
       return interpolate(s.itemStuck, { item: line.item });
     case 'rule_changed':

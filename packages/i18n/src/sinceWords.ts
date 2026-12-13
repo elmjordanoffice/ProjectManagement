@@ -9,6 +9,7 @@ import { detailLine, formatDate, interpolate, isolate, pluralise, type Locale } 
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { moneyText, projectStatusWord, type ProjectStatusWord } from './reportingWords';
+import { agileSinceLineText, type AgileSinceLineForWords } from './agileWords';
 
 const words = (locale: Locale) => (locale === 'ar' ? ar : en).since;
 /** Text of the project's own, or of a person's, set apart from an Arabic sentence. */
@@ -19,8 +20,9 @@ export type SinceTaskFieldWord = 'dates' | 'duration' | 'constraint' | 'deadline
 export type SinceAsksWord = 'decide' | 'approve' | 'escalate';
 export type SinceChoiceWord = 'approve' | 'decline' | 'take_on' | 'back_to_project';
 
-/** The parts of a line its words read, by kind (packages/domain `SINCE_KINDS`). */
+/** The parts of a line its words read, by kind (packages/domain `SINCE_KINDS`), those of work in sprints included. */
 export type SinceLineForWords =
+  | AgileSinceLineForWords
   | { kind: 'task_comment'; task: string }
   | { kind: 'comment'; on: 'status'; reply: boolean }
   | { kind: 'comment'; on: 'risk' | 'decision' | 'other'; name: string; reply: boolean }
@@ -105,6 +107,8 @@ export function sinceLineText(locale: Locale, line: SinceLineForWords): string {
       const params = { task: line.task, date: longDate(locale, line.deliveredOn) };
       return line.reviewDue ? interpolate(l.deliveryDue, { ...params, due: longDate(locale, line.reviewDue) }) : interpolate(l.delivery, params);
     }
+    default:
+      return agileSinceLineText(locale, line);
   }
 }
 
