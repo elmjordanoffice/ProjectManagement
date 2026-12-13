@@ -147,15 +147,17 @@ function Column({
           </View>
         ) : null}
       </View>
-      <View role="list" aria-label={name} style={{ gap: space[2] }}>
-        {column.items.length === 0 ? (
-          <Text variant="footnote" tone="muted" style={{ padding: space[3], textAlign: 'center' }}>
-            {t.m.sprints.board.empty}
-          </Text>
-        ) : (
-          column.items.map((card) => <BoardCard key={card.id} page={page} card={card} from={column} onMove={onMove} onOpen={onOpen} />)
-        )}
-      </View>
+      {column.items.length === 0 ? (
+        <Text variant="footnote" tone="muted" style={{ padding: space[3], textAlign: 'center' }}>
+          {t.m.sprints.board.empty}
+        </Text>
+      ) : (
+        <View role="list" aria-label={name} style={{ gap: space[2] }}>
+          {column.items.map((card) => (
+            <BoardCard key={card.id} page={page} card={card} from={column} onMove={onMove} onOpen={onOpen} />
+          ))}
+        </View>
+      )}
     </View>
   );
 }
@@ -172,7 +174,6 @@ function BoardCard({ page, card, from, onMove, onOpen }: { page: BoardPage; card
     <View role="listitem" style={{ borderRadius: radius.m, borderWidth: 1, borderColor: t.c.cardEdge, backgroundColor: t.c.card }}>
       <Press
         role="button"
-        aria-label={card.name}
         onPress={() => onOpen(card.id)}
         ring="inner"
         style={({ hovered }) => ({

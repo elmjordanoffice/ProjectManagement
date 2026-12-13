@@ -119,10 +119,13 @@ function Planning({ page }: { page: PlanningPage }) {
           <Card padding={space[2]}>
             <View role="list" aria-label={w.backlog}>
               {page.backlog.map((item) => (
-                <View key={item.id} style={{ gap: 0 }}>
-                  <ItemRow item={item} moves={[]} onMove={() => undefined} />
-                  {editable ? (
-                    <View style={{ alignItems: 'flex-end', paddingHorizontal: space[3], paddingBottom: space[2] }}>
+                <ItemRow
+                  key={item.id}
+                  item={item}
+                  moves={[]}
+                  onMove={() => undefined}
+                  action={
+                    editable ? (
                       <Button
                         label={interpolate(w.addTo, { number: String(s.number) })}
                         aria-label={`${interpolate(w.addTo, { number: String(s.number) })}: ${item.name}`}
@@ -130,9 +133,9 @@ function Planning({ page }: { page: PlanningPage }) {
                         disabled={plan.isPending}
                         onPress={() => plan.mutate({ id: item.id, version: item.version, into: true })}
                       />
-                    </View>
-                  ) : null}
-                </View>
+                    ) : undefined
+                  }
+                />
               ))}
             </View>
           </Card>
@@ -147,10 +150,13 @@ function Planning({ page }: { page: PlanningPage }) {
             ) : (
               <View role="list" aria-label={name}>
                 {page.chosen.map((item) => (
-                  <View key={item.id}>
-                    <ItemRow item={item} moves={[]} onMove={() => undefined} />
-                    {editable ? (
-                      <View style={{ alignItems: 'flex-end', paddingHorizontal: space[3], paddingBottom: space[2] }}>
+                  <ItemRow
+                    key={item.id}
+                    item={item}
+                    moves={[]}
+                    onMove={() => undefined}
+                    action={
+                      editable ? (
                         <Button
                           label={interpolate(w.takeOut, { number: String(s.number) })}
                           aria-label={`${interpolate(w.takeOut, { number: String(s.number) })}: ${item.name}`}
@@ -159,9 +165,9 @@ function Planning({ page }: { page: PlanningPage }) {
                           disabled={plan.isPending}
                           onPress={() => plan.mutate({ id: item.id, version: item.version, into: false })}
                         />
-                      </View>
-                    ) : null}
-                  </View>
+                      ) : undefined
+                    }
+                  />
                 ))}
               </View>
             )}
@@ -182,12 +188,12 @@ function Planning({ page }: { page: PlanningPage }) {
               {pluralise(t.locale, w.noOwner, page.unowned)}
             </Text>
           ) : null}
-          {page.people.length === 0 && page.unowned === 0 ? (
-            <Text variant="body" tone="muted">
-              {w.nothingChosen}
-            </Text>
-          ) : null}
         </View>
+        {page.people.length === 0 && page.unowned === 0 ? (
+          <Text variant="body" tone="muted">
+            {w.nothingChosen}
+          </Text>
+        ) : null}
       </Card>
     </View>
   );

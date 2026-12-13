@@ -155,7 +155,7 @@ function ItemBody({ page, backlog, onSaved }: { page: NonNullable<ReturnType<typ
       <Section title={w.estimate}>
         {can.estimate ? (
           <View style={{ gap: space[3] }}>
-            <View role="radiogroup" aria-label={w.estimate} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+            <View role="group" aria-label={w.estimate} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
               {ESTIMATE_BUTTONS.map((n) => (
                 <Button key={n} label={String(n)} size="small" variant={item.estimate === n ? 'inverse' : 'secondary'} aria-label={countPhrase(t.locale, 'points', n)} onPress={() => estimate(n)} />
               ))}

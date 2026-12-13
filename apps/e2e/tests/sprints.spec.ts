@@ -34,6 +34,9 @@ async function open(browser: Browser, who: keyof typeof USERS, at: string, opts:
   return page;
 }
 
+/** A row's or a card's button, named by what it shows: its kind, its name and its details. */
+const named = (name: string) => new RegExp(`(^|\\s)${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`);
+
 const rowsOf = (page: Page, list: string) => page.getByRole('list', { name: list, exact: true }).getByRole('listitem');
 
 test.beforeAll(async ({ browser }) => {
@@ -65,7 +68,7 @@ test('the screens of work in sprints pass the accessibility checks in both langu
       at: '/plan/backlog',
       ready: async (p) => {
         await expect(p.getByTestId('backlog-sentence')).toBeVisible();
-        await p.getByRole('button', { name: BRANCH, exact: true }).first().click();
+        await p.getByRole('button', { name: named(BRANCH) }).first().click();
         await expect(p.getByRole('dialog', { name: BRANCH })).toBeVisible();
         await expect(p.getByRole('dialog', { name: BRANCH }).getByRole('textbox').first()).toBeVisible();
       },
@@ -106,7 +109,7 @@ test('F7: Yousef Karim adds, estimates and orders the backlog; Lina Farouk adds 
   await expect(notInSprint.first()).toContainText(NEW_STORY);
 
   // Estimated at 3 by the team.
-  await notInSprint.first().getByRole('button', { name: NEW_STORY, exact: true }).click();
+  await notInSprint.first().getByRole('button', { name: named(NEW_STORY) }).first().click();
   const sheet = page.getByRole('dialog', { name: NEW_STORY });
   await sheet.getByRole('button', { name: '3 points', exact: true }).click();
   await expect(sheet.getByText('Estimated 3 points by the team')).toBeVisible();
@@ -164,9 +167,9 @@ test('F8: Reem Khatib reads and orders what is shared with Wadi Ghaim Pharmacies
   await expect(shared.filter({ hasText: 'Pay with a saved card' })).toContainText('5 points');
 
   // Two shared items change places among their own; the unshared build pipeline keeps its place.
-  const last = shared.last();
-  const lastName = (await last.getByRole('button').first().getAttribute('aria-label'))!;
-  await last.getByRole('button', { name: `Moves for ${lastName}` }).click();
+  const view = await trpc<{ items: { name: string; status: string }[] }>(reem.request, 'backlog.shared', { projectId: project }, 'query');
+  const lastName = view.items.filter((i) => i.status !== 'done').at(-1)!.name;
+  await shared.last().getByRole('button', { name: `Moves for ${lastName}` }).click();
   await reem.getByRole('menuitem', { name: 'Move up', exact: true }).click();
   await expect(shared.nth((await shared.count()) - 2)).toContainText(lastName);
   const after = await ranks();
@@ -219,7 +222,7 @@ test('the releases: done per sprint, and Release 1 likely done by 22 April 2027,
   await expect(page.getByTestId('velocity-sentence')).toContainText('The last three sprints finished 13, 18 and 17 points: 16 on average.');
   await expect(page.getByText('Release 1 is likely done by 22 April 2027, before its due date, 29 April 2027.')).toBeVisible();
   await expect(page.getByText('Release 2 is likely done by 3 June 2027, before its due date, 1 July 2027.')).toBeVisible();
-  await page.getByRole('link', { name: 'Release 1', exact: true }).click();
+  await page.getByRole('link', { name: /^Release 1 Release 1 is likely/ }).click();
   await expect(heading(page, 'Release 1')).toBeVisible();
   await expect(page.getByTestId('release-title')).toContainText('60 of 96 points are done. It was planned for 8 April 2027.');
   await expect(page.getByText('How this forecast is worked out')).toBeVisible();

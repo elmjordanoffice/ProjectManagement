@@ -5,7 +5,7 @@
  * opens the item. Its "⋯" menu holds Move up, Move down, Move to the top and Move to the bottom, so
  * nothing needs dragging (WCAG 2.5.7).
  */
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import type { BacklogMove } from '@almodeer/domain';
 import { interpolate } from '@almodeer/i18n';
@@ -37,6 +37,7 @@ export function ItemRow({
   moves,
   onMove,
   onOpen,
+  action,
 }: {
   item: RowItem;
   /** Estimates are the team's; a client representative who is not the product owner reads none. */
@@ -45,6 +46,8 @@ export function ItemRow({
   moves: readonly BacklogMove[];
   onMove: (move: BacklogMove) => void;
   onOpen?: () => void;
+  /** A button under the row, inside it, such as planning's "Add to Sprint 5". */
+  action?: ReactNode;
 }) {
   const t = useTheme();
   const w = t.m.agile;
@@ -82,11 +85,11 @@ export function ItemRow({
     </View>
   );
   return (
-    <View role="listitem" style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
+    <View role="listitem">
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
       {onOpen ? (
         <Press
           role="button"
-          aria-label={item.name}
           onPress={onOpen}
           ring="inner"
           style={({ hovered }) => ({
@@ -130,6 +133,8 @@ export function ItemRow({
           </Popover>
         </>
       ) : null}
+      </View>
+      {action ? <View style={{ alignItems: 'flex-end', paddingHorizontal: space[3], paddingBottom: space[2] }}>{action}</View> : null}
     </View>
   );
 }

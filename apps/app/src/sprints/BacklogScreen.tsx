@@ -286,7 +286,6 @@ function ReleasesView({ page }: { page: BacklogPage }) {
               <View key={r.id} role="listitem">
                 <Press
                   role="link"
-                  aria-label={name}
                   onPress={() => router.push(`/plan/backlog/releases/${r.number}` as Href)}
                   ring="outer"
                   style={({ hovered }) => ({

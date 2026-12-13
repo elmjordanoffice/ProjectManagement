@@ -390,7 +390,7 @@ function sprintShots(): Shot[] {
     } },
     { name: 'backlog-item', signedIn: true, as: 'yousef', project: wg, path: '/plan/backlog', ready: async (p, ar) => {
       await sentence(p);
-      await p.getByRole('button', { name: 'Choose a branch for pick-up', exact: true }).first().click();
+      await p.getByRole('button', { name: /^Story Choose a branch for pick-up / }).first().click();
       await expect(p.getByRole('dialog', { name: 'Choose a branch for pick-up' }).getByText(ar ? 'معايير القبول' : 'Acceptance criteria', { exact: true })).toBeVisible();
     } },
     { name: 'backlog-epics', signedIn: true, project: wg, path: '/plan/backlog?view=epics', ready: async (p, ar) => {
