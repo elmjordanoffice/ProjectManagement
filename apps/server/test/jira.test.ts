@@ -13,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEMO } from '@almodeer/db';
+import { jiraAlreadyHereText } from '@almodeer/i18n';
 import { ORG_HEADER } from '../src/app';
 import { baseEnv, code, message, signIn } from './helpers';
 import { playedWadiGhaim, type Played, type Who } from './wadi-ghaim-setup';
@@ -357,6 +358,29 @@ describe('the XML fixture gives the same items as the CSV (gate item 24)', () =>
     // Once the XML's issues are here, the CSV's are too: they are the same keys.
     expect(await preview(await stored('wadi-ghaim-jira.csv', CSV), F14())).toMatchObject({ issues: 0, alreadyHere: 24 });
     await undo(fromXml.importId);
+  });
+});
+
+describe('a later file holding issues already here', () => {
+  it('brings in only the new issues, under the epics and stories an earlier import brought, found by key or by Jira’s number', async () => {
+    const records = text(CSV).split('\r\n');
+    const first = [records[0], ...records.slice(1).filter((r) => /^[^,]*,WGA-[1-8],/.test(r) || /^"[^"]*",WGA-[1-8],/.test(r)), ''].join('\r\n');
+    const part = await apply(await stored('first-part.csv', bytesOf(first)), { ...F14(), statuses: {} });
+    expect(part.imported).toBe(8);
+    const whole = await stored('wadi-ghaim-jira.csv', CSV);
+    const p = await preview(whole, F14());
+    expect(p).toMatchObject({ issues: 16, alreadyHere: 8 });
+    expect(jiraAlreadyHereText('en', p.alreadyHere)).toBe('8 issues are already here.');
+    expect(p.warnings.parentsMissing).toBe(0);
+    const rest = await apply(whole);
+    expect(rest).toMatchObject({ imported: 16, alreadyHere: 8 });
+    const rows = await imported();
+    // WGA-23 names its story by Jira's number, WGA-9 its epic by key: both were brought in by the first file.
+    expect([rows.get('WGA-23')!.parent, rows.get('WGA-9')!.parent, rows.get('WGA-24')!.parent]).toEqual(['WGA-6', 'WGA-2', 'WGA-8']);
+    await undo(rest.importId);
+    expect((await imported()).size).toBe(8);
+    await undo(part.importId);
+    expect((await imported()).size).toBe(0);
   });
 });
 

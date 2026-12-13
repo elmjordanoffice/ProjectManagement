@@ -186,7 +186,8 @@ export function planJiraImport(file: JiraFile, project: JiraProject, choices: Ji
   const here = file.issues.filter((i) => project.keys.has(i.key));
   const incoming = file.issues.filter((i) => !project.keys.has(i.key));
   const byKey = new Map(incoming.map((i) => [i.key, i]));
-  const byId = new Map(incoming.filter((i) => i.id).map((i) => [i.id!, i]));
+  // Jira's numbers of every issue in the file, those already here included, so a parent named by its number is found either way.
+  const keyOfId = new Map(file.issues.filter((i) => i.id).map((i) => [i.id!, i.key]));
   const warnings: JiraWarnings = { estimates: [], otherLinks: [], linksMissing: 0, linksEpics: 0, linksLooping: 0, parentsMissing: 0, moreVersions: 0, unreadableDates: 0, unreadableExample: null };
   const unreadable = (text: string) => {
     warnings.unreadableDates++;
@@ -202,8 +203,9 @@ export function planJiraImport(file: JiraFile, project: JiraProject, choices: Ji
     const ref = type === 'epic' ? null : (issue.parent ?? issue.epicLink);
     let parent: Placed['parent'] = null;
     if (ref) {
-      const inFile = byKey.get(ref) ?? byId.get(ref);
-      const before = project.keys.get(ref);
+      const key = keyOfId.get(ref) ?? ref;
+      const inFile = byKey.get(key);
+      const before = project.keys.get(key);
       if (inFile && inFile !== issue) parent = { issue: inFile };
       else if (before) parent = { task: before.id, kind: before.kind };
       else warnings.parentsMissing++;
