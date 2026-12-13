@@ -592,7 +592,7 @@ Saving with an item stuck says "Thank you for saying so early. It reaches Yousef
 The Scrum Guide 2020 makes the review a working session in which the team shows the sprint's results to the people with a stake in them and the backlog is adjusted (section 25). In Almodeer it is a record the team lead or a manager keeps, whether the review was held in a room or on a call, with no calendar.
 
 `/run/sprint/[number]/review`, offered from the sprint's last day:
-- **Held on** «عُقدت في» (default the sprint's last day) and **who took part** «المشاركون»: people on the project, chosen from a list.
+- **Held on** «عُقدت في» (default the sprint's last day; a day from the sprint's last day to today, "Choose a day from the sprint's last day to today." «اختر يومًا من آخر أيام الدورة إلى اليوم.») and **who took part** «المشاركون»: people on the project, chosen from a list.
 - **What was done** «ما أُنجز», composed by code: the sprint's done items with their estimates, and "{done} of {scope} points done" «أُنجز {done} من {scope نقطة}».
 - **The product owner's answers** «إجابات مالك المنتج»: each done item with Accept and Return (section 8.2), for the product owner in the app; for a client's product owner who said so in the room, a manager records it with the evidence "Said in the review" «في مراجعة الدورة» (section 13.4).
 - **Feedback** «الملاحظات»: lines of up to 500 characters, each from a person or from no one named, and each with one tap: "Add to the backlog" «إضافة إلى قائمة العمل» (a story at the foot of the backlog, linked to the review); "A request from {party}" «طلب من {party}» (a client request through the scope guard, `docs/spaces-and-registers.md` section 9); or left as noted.

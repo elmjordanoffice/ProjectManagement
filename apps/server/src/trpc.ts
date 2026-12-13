@@ -95,10 +95,26 @@ const NAMED_REFUSALS = new Set([
   'notClientProductOwner',
   // The ceremonies (migration 0044): an answer the person gave themselves stays theirs.
   'answeredByThem',
+  'notInSprint',
+  'notASprintDay',
+  'sprintNotActive',
+  'stuckNotTheirs',
+  'sprintNotHeld',
+  'alreadyBecame',
+  'notATry',
+  'notALesson',
+  'notStuck',
+  'unknownOutcome',
+  'unknownEvidence',
+  // Sharing, a client's request and the report items of step 3f (migrations 0042, 0045 and 0047).
+  'unknownSubject',
+  'unknownItem',
+  'decisionOpen',
+  'noSprints',
 ]);
 
 /** Maps database refusals to API errors, so a row-level security refusal reads as "not allowed", not "server error". */
-function fromDatabase(error: unknown): TRPCError | null {
+export function fromDatabase(error: unknown): TRPCError | null {
   const found = error as { code?: string; message?: string; cause?: { code?: string; message?: string } } | undefined;
   const pg = found?.code ? found : found?.cause;
   switch (pg?.code) {
@@ -114,7 +130,10 @@ function fromDatabase(error: unknown): TRPCError | null {
       return new TRPCError({ code: 'BAD_REQUEST', message: 'invalid' });
     case '23505':
       return new TRPCError({ code: 'CONFLICT', message: 'duplicate' });
+    // A version checked against the row (40001), or two changes that met and one was stopped so the
+    // other could finish (40P01, a deadlock): either way, changed elsewhere, so read again and try again.
     case '40001':
+    case '40P01':
       return new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
     default:
       return null;

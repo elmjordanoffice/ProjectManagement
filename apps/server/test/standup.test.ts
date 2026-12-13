@@ -140,7 +140,15 @@ describe('Sprint 4’s review, on 11 March 2027', () => {
     t.day('2027-03-11');
     const page = await api('yousef').sprintReview.get.query({ ...P(), number: 4 });
     const person = (name: string) => page.people.find((p) => p.name === name)!.id;
+    // Held on is a day from the sprint's last day (its default) to today.
+    for (const heldOn of ['2027-02-28', '2027-03-10', '2027-03-12']) {
+      await expect(api('yousef').sprintReview.save.mutate({ ...P(), sprintId: page.sprint.id, heldOn, people: [], nextLine: null, version: null })).rejects.toSatisfy((e) => message(e) === 'heldOnOutside');
+    }
     const saved = await api('yousef').sprintReview.save.mutate({ ...P(), sprintId: page.sprint.id, heldOn: '2027-03-11', people: ['Layla Haddad', 'Yousef Karim', 'Reem Khatib'].map(person), nextLine: 'Payment by card comes next.', version: null });
+    // A team member does not keep the record: refused as not allowed, never as changed elsewhere.
+    await expect(api('lina').sprintReview.save.mutate({ ...P(), sprintId: page.sprint.id, heldOn: '2027-03-11', people: [], nextLine: null, version: saved.version })).rejects.toSatisfy(
+      (e) => code(e) === 'FORBIDDEN' && message(e) === 'notAllowed',
+    );
     const item = (name: string) => page.done.find((d) => d.name === name)!.id;
     expect(page.done.map((d) => d.name)).toEqual(['Reorder a refill from the prescription history', 'See when a refill is ready', 'Pay on pick-up or online', 'The refill list shows expired prescriptions']);
     await api('reem').sprintReview.answer.mutate({ ...P(), taskId: item('See when a refill is ready'), outcome: 'accepted', reason: null });
