@@ -81,7 +81,7 @@ const ORIGIN_ICONS: Record<Exclude<EntryOrigin, 'deputy'>, IconComponent> = {
 export function Origin({ origin }: { origin: EntryOrigin }) {
   const t = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
       {origin === 'deputy' ? <DeputyStone size={10} /> : <Icon icon={ORIGIN_ICONS[origin]} size={14} color={t.c.inkMuted} />}
       <Text variant="footnote" tone={origin === 'deputy' ? 'deputy' : 'muted'} weight="500" style={{ flexShrink: 1 }}>
         {t.m.plans.origins[origin]}

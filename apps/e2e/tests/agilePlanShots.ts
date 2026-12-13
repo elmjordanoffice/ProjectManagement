@@ -139,6 +139,8 @@ export function agilePlanShots(): AgilePlanShot[] {
       ready: async (p, ar) => {
         await p.getByRole('button', { name: ar ? 'إضافة دورات' : 'Add sprints' }).click();
         const sheet = p.getByRole('dialog', { name: ar ? 'إضافة دورات' : 'Add sprints' });
+        // On a phone the day is a button that opens the calendar; elsewhere it is typed.
+        if (phoneSized(p)) return expect(sheet.getByTestId('add-sprints')).toBeVisible();
         const until = sheet.getByRole('textbox', { name: ar ? 'حتى' : 'Until' });
         await until.fill('2027-06-30');
         await until.press('Tab');
