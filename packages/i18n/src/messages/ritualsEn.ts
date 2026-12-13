@@ -34,11 +34,6 @@ export const ritualsEn = {
     issueMade: 'The issue is in the issue log.',
     issueDraft: 'The issue is a draft until a manager confirms it.',
     noStandupForSponsor: 'The stand-up holds the team’s own words about their work, so it is not shown here.',
-    errors: {
-      answeredByThem: 'Their own answer for today is in, so it stays as they gave it.',
-      notASprintDay: 'The stand-up is answered on a working day of the running sprint.',
-      notInSprint: 'Only people with an item in the sprint answer its stand-up.',
-    },
   },
 
   review: {
@@ -70,7 +65,7 @@ export const ritualsEn = {
     from: 'From',
     noOne: 'No one named',
     feedbackAdded: 'The line is added.',
-    became: { noted: 'Noted', item: 'Added to the backlog', request: 'A request from {party}' },
+    became: { noted: 'Noted', item: 'Added to the backlog', request: 'Became a change request' },
     madeItem: 'It is at the foot of the backlog.',
     madeRequest: 'It is a client request in Scope and quality → Changes.',
     nextPlaceholder: 'One line on what comes next',
@@ -130,6 +125,45 @@ export const ritualsEn = {
     noRelease: 'No release is tied to a milestone yet.',
     method: 'How this forecast is worked out',
     loading: 'Drawing the chart',
+    showList: 'Show as a list',
+    showChart: 'Show the chart',
+  },
+
+  /** Today's cards of the sprint and Coming up (section 11.2). */
+  today: {
+    openStandup: 'Open the stand-up',
+    openReview: 'Record the review',
+    openRetrospective: 'Record the retrospective',
+    openSprint: 'Open the sprint',
+    accept: 'Accept or return',
+    comingUp: 'Coming up in the sprints',
+    waitingTitle: 'Waiting for your acceptance',
+    accepted: 'Accepted.',
+    returned: 'Returned to the team.',
+  },
+
+  /** Run → Sprint, as this part of the step builds it: the sprint with its burndown, and the stand-up. */
+  sprintPage: {
+    back: 'Sprint',
+    records: 'Records of this sprint',
+    pastSprints: 'Earlier sprints',
+    sprintLine: '{sprint} · {from} to {to}',
+    states: { planned: 'Planned', active: 'Running', closed: 'Closed', cancelled: 'Cancelled' },
+    things: 'Needs a look',
+    stuck: plural({ one: '1 item is stuck in today’s stand-up.', other: '{count} items are stuck in today’s stand-up.' }),
+    waiting: plural({ one: '1 done item waits for the product owner.', other: '{count} done items wait for the product owner.' }),
+    added: plural({ one: '1 item was added after the start.', other: '{count} items were added after the start.' }),
+    nothing: 'Nothing is stuck, waiting or added.',
+    recordsOf: 'Review: {review}. Retrospective: {retrospective}.',
+    recordedShort: 'recorded',
+    notRecordedShort: 'not recorded yet',
+  },
+
+  errors: {
+    answeredByThem: 'Their own answer for today is in, so it stays as they gave it.',
+    notYet: 'This is recorded from the sprint’s last day.',
+    reasonRequired: 'Say why it is returned.',
+    failed: 'This didn’t save. Try again.',
   },
 
   /** The agile blocks of a report (section 17.5). */

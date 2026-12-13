@@ -56,6 +56,7 @@ import { useTaskSheet } from '../../../src/plan/TaskSheet';
 import { usePrepareRegisters } from '../../../src/registers/data';
 import { SinceList } from '../../../src/since/SinceList';
 import { SponsorSeesLine, WarningCard } from '../../../src/status/Warning';
+import { SprintToday } from '../../../src/rituals/SprintToday';
 
 /** The Today ring's size where it leads the screen. */
 const HERO_RING = 136;
@@ -737,6 +738,9 @@ export default function Today() {
 
       {/* The slot step 3b reserved above the three things: Today's warning of a change the sponsor will see (docs/reports-and-sponsor.md section 10). */}
       {manages ? <WarningCard /> : null}
+
+      {/* The Scrum moments: each person's own stand-up, the summary, the records due and the items to accept (docs/delivery-and-agile.md section 11.2). */}
+      <SprintToday />
 
       {beside ? (
         <View style={{ flexDirection: 'row', gap: space[4], alignItems: 'flex-start' }}>

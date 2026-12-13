@@ -32,11 +32,6 @@ export const ritualsAr: typeof ritualsEn = {
     issueMade: 'أُضيفت المشكلة إلى سجل المشكلات.',
     issueDraft: 'المشكلة مسودة إلى أن يؤكدها أحد المديرين.',
     noStandupForSponsor: 'تضم الوقفة اليومية كلمات الفريق عن عمله، فلا تُعرض هنا.',
-    errors: {
-      answeredByThem: 'الإجابة التي قدّمها الشخص نفسه لهذا اليوم وصلت، فتبقى كما هي.',
-      notASprintDay: 'يُجاب عن الوقفة اليومية في أيام عمل الدورة الجارية.',
-      notInSprint: 'لا يجيب عن الوقفة اليومية إلا من له بند في الدورة.',
-    },
   },
 
   review: {
@@ -74,7 +69,7 @@ export const ritualsAr: typeof ritualsEn = {
     from: 'من',
     noOne: 'دون تسمية أحد',
     feedbackAdded: 'أُضيفت الملاحظة.',
-    became: { noted: 'مدوَّنة', item: 'أُضيفت إلى قائمة العمل', request: 'طلب من {party}' },
+    became: { noted: 'مدوَّنة', item: 'أُضيفت إلى قائمة العمل', request: 'صارت طلب تغيير' },
     madeItem: 'أُضيفت في آخر قائمة العمل.',
     madeRequest: 'أصبحت طلبًا من العميل في «النطاق والجودة»، ضمن التغييرات.',
     nextPlaceholder: 'سطر واحد عمّا يلي',
@@ -138,6 +133,61 @@ export const ritualsAr: typeof ritualsEn = {
     noRelease: 'لا إصدار مرتبطًا بمعلَم بعد.',
     method: 'كيف يُحسب هذا التوقّع',
     loading: 'جارٍ رسم المخطط',
+    showList: 'عرض كقائمة',
+    showChart: 'عرض المخطط',
+  },
+
+  today: {
+    openStandup: 'فتح الوقفة اليومية',
+    openReview: 'تسجيل المراجعة',
+    openRetrospective: 'تسجيل وقفة التحسين',
+    openSprint: 'فتح الدورة',
+    accept: 'القبول أو الإعادة',
+    comingUp: 'القادم في الدورات',
+    waitingTitle: 'بانتظار قبولك',
+    accepted: 'قُبل.',
+    returned: 'أُعيد إلى الفريق.',
+  },
+
+  sprintPage: {
+    back: 'الدورة',
+    records: 'سجلات هذه الدورة',
+    pastSprints: 'الدورات السابقة',
+    sprintLine: '{sprint} · من {from} إلى {to}',
+    states: { planned: 'مخطَّطة', active: 'جارية', closed: 'مغلقة', cancelled: 'أُلغيت' },
+    things: 'ما يستحق النظر',
+    stuck: plural({
+      one: 'متعثّر في وقفة اليوم: بند واحد.',
+      two: 'متعثّر في وقفة اليوم: بندان.',
+      few: 'متعثّر في وقفة اليوم: {count} بنود.',
+      many: 'متعثّر في وقفة اليوم: {count} بندًا.',
+      other: 'متعثّر في وقفة اليوم: {count} بند.',
+    }),
+    waiting: plural({
+      one: 'منجز بانتظار مالك المنتج: بند واحد.',
+      two: 'منجز بانتظار مالك المنتج: بندان.',
+      few: 'منجز بانتظار مالك المنتج: {count} بنود.',
+      many: 'منجز بانتظار مالك المنتج: {count} بندًا.',
+      other: 'منجز بانتظار مالك المنتج: {count} بند.',
+    }),
+    added: plural({
+      one: 'أُضيف بعد البدء: بند واحد.',
+      two: 'أُضيف بعد البدء: بندان.',
+      few: 'أُضيف بعد البدء: {count} بنود.',
+      many: 'أُضيف بعد البدء: {count} بندًا.',
+      other: 'أُضيف بعد البدء: {count} بند.',
+    }),
+    nothing: 'لا شيء متعثّر أو منتظر أو مُضاف.',
+    recordsOf: 'المراجعة: {review}. وقفة التحسين: {retrospective}.',
+    recordedShort: 'مسجّلة',
+    notRecordedShort: 'لم تُسجَّل بعد',
+  },
+
+  errors: {
+    answeredByThem: 'الإجابة التي قدّمها الشخص نفسه لهذا اليوم وصلت، فتبقى كما هي.',
+    notYet: 'يُسجَّل هذا ابتداءً من آخر أيام الدورة.',
+    reasonRequired: 'اذكر سبب الإعادة.',
+    failed: 'لم يُحفظ هذا. حاول مرة أخرى.',
   },
 
   reports: {

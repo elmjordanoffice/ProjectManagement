@@ -14,6 +14,8 @@ import { radius, space } from '@almodeer/tokens';
 import { VisualCard } from '../overview/TodayVisuals';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useTheme } from '../theme/ThemeProvider';
+import { ChartSkeleton, ReleaseCards } from '../rituals/Charts';
+import { useReleases } from '../rituals/data';
 import { Button, Card, ErrorState, PageHeader, PageSkeleton, Press, Text } from '../ui';
 import { HealthRings } from '../visuals';
 import { BudgetCard, ForecastCard } from './Cards';
@@ -163,6 +165,14 @@ export function RingsCard({ rings, money, reasons = true, initial = null }: { ri
   );
 }
 
+/** On a project that runs in sprints, each release against its milestone and done per sprint, which the forecast rests on (docs/delivery-and-agile.md section 12). */
+function HealthReleases() {
+  const releases = useReleases();
+  if (releases.isPending) return <ChartSkeleton height={160} />;
+  if (!releases.data) return null;
+  return <ReleaseCards releases={releases.data} />;
+}
+
 export function HealthScreen() {
   const t = useTheme();
   const router = useRouter();
@@ -180,6 +190,7 @@ export function HealthScreen() {
       <View style={{ gap: space[5] }}>
         <RingsCard rings={h.rings} money={h.money} initial={initial} />
         <ForecastCard forecast={h.forecast} reader="manager" testID="health-forecast" onContract={() => router.push('/plan/schedule' as Href)} />
+        {h.sprints ? <HealthReleases /> : null}
         {h.budget ? (
           <BudgetCard budget={h.budget} reader="manager" testID="health-budget" onSpent={() => router.push('/plan/budget?view=costs' as Href)} />
         ) : (

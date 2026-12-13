@@ -96,7 +96,7 @@ describe('the stand-up of 10 March 2027', () => {
   it('never replaces a person’s own answer with one recorded for them', async () => {
     const team = await api('yousef').standup.team.query(P());
     const lina = team.people.find((p) => p.name === 'Lina Farouk')!;
-    await expect(api('yousef').standup.answer.mutate({ ...P(), sprintId: team.sprint!.id, personId: lina.id, todayLine: 'Other words', stuck: [] })).rejects.toSatisfy((e) => message(e) === 'noLongerValid');
+    await expect(api('yousef').standup.answer.mutate({ ...P(), sprintId: team.sprint!.id, personId: lina.id, todayLine: 'Other words', stuck: [] })).rejects.toSatisfy((e) => message(e) === 'answeredByThem');
   });
 
   it('reads All 4 answers once Dana’s is recorded', async () => {

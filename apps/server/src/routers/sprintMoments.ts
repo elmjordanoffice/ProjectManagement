@@ -70,7 +70,7 @@ export const sprintMomentsRouter = router({
         { asked: standup?.expected ?? 0, answered: standup?.answered ?? 0, stuck: standup?.stuck_items ?? 0, waitingForAcceptance: waiting },
       );
       // "Coming up" is the managers' and the team's.
-      const comingUp = me.manages || me.readsTeamRecords ? comingUpMoments(moments).map((m) => ({ kind: m.kind as 'review' | 'planning' | 'release', number: m.number, on: m.on, release: m.kind === 'release' ? records.releases.find((r) => r.id === m.releaseId)!.name || String(m.number) : '' })) : [];
+      const comingUp = me.manages || me.readsTeamRecords ? comingUpMoments(moments).map((m) => ({ kind: m.kind as 'review' | 'planning' | 'release', number: m.number, on: m.on, release: m.kind === 'release' ? records.releases.find((r) => r.id === m.releaseId)!.name : '' })) : [];
       return { cards, comingUp, sprint: active ? { number: active.number } : null };
     }),
   ),

@@ -51,6 +51,8 @@ const NAMED_REFUSALS = new Set([
   'figuresChanged',
   'unknownBlock',
   'unknownEntry',
+  // The ceremonies (migration 0044): an answer the person gave themselves stays theirs.
+  'answeredByThem',
 ]);
 
 /** Maps database refusals to API errors, so a row-level security refusal reads as "not allowed", not "server error". */

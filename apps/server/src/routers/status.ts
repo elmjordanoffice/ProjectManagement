@@ -165,6 +165,7 @@ export const statusRouter = router({
       return {
         today: run.day,
         rings: healthRingsWithSprints(records, agile ? agileRingRecords(agile) : null),
+        sprints: agile !== null,
         releases: agile ? releaseCards(agile).filter((r) => r.milestone !== null) : [],
         forecast: forecastView(run),
         budget: await readBudgetSummary(tx, input.projectId),
