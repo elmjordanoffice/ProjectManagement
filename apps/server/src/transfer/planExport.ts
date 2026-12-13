@@ -136,7 +136,7 @@ const GRID = { row: 8, name: 60, duration: 15, start: 19, finish: 19 } as const;
  * On a plan with sprints the task list also gives each row's kind, sprint and the team's estimate, in
  * columns of their own, and the name gives up the room (docs/delivery-and-agile.md section 17.1).
  */
-const SPRINT_GRID = { row: 8, name: 42, kind: 13, sprint: 15, estimate: 11, duration: 15, start: 19, finish: 19 } as const;
+const SPRINT_GRID = { row: 8, name: 40, kind: 13, sprint: 14, estimate: 14, duration: 15, start: 19, finish: 19 } as const;
 const gridWidthOf = (sprints: boolean) => (sprints ? Object.values(SPRINT_GRID) : Object.values(GRID)).reduce((n, w) => n + w, 0);
 /** The height of the lane of sprints under the timeline's labels. */
 const LANE_HEIGHT = 6;
@@ -343,6 +343,19 @@ function chartSvg(g: Geometry, rows: PlanTaskView[], source: PlanExportSource, o
     if (!s) return;
     const left = Math.min(g.x(s.a), g.x(s.b));
     const width = Math.max(Math.abs(g.x(s.b) - g.x(s.a)), 0.6);
+    if (t.inSprints) {
+      // A phase that runs in sprints is the block of its planned sprints, each drawn in its place, as the screen draws it.
+      parts.push(`<rect x="${num(left)}" y="${num(mid - 1.6)}" width="${num(width)}" height="3.2" rx="0.6" fill="none" stroke="${COLOUR.muted}" stroke-width="0.2" stroke-dasharray="0.8 0.5"/>`);
+      for (const sp of (snapshot.agile?.sprints ?? []).filter((x) => x.phaseId === t.id && x.state !== 'cancelled')) {
+        const at = g.span(sp.startsOn, sp.endsOn);
+        if (!at) continue;
+        const a = Math.min(g.x(at.a), g.x(at.b)) + 0.25;
+        const w = Math.max(Math.abs(g.x(at.b) - g.x(at.a)) - 0.5, 0.4);
+        const fill = sp.state === 'closed' ? COLOUR.ink : sp.state === 'active' ? '#FFFFFF' : COLOUR.muted;
+        parts.push(`<rect x="${num(a)}" y="${num(mid - 1.1)}" width="${num(w)}" height="2.2" rx="0.4" fill="${fill}"${sp.state === 'active' ? ` stroke="${COLOUR.today}" stroke-width="0.35"` : ''}/>`);
+      }
+      return;
+    }
     if (t.summary) {
       parts.push(`<rect x="${num(left)}" y="${num(mid - 1.2)}" width="${num(width)}" height="1.1" fill="${COLOUR.ink}"/>`);
       parts.push(`<path d="M${num(left)} ${num(mid - 1.2)} h1 v2.2 Z M${num(left + width)} ${num(mid - 1.2)} h-1 v2.2 Z" fill="${COLOUR.ink}"/>`);
@@ -470,7 +483,7 @@ export function renderPlanPdfHtml(source: PlanExportSource, options: PlanPdfOpti
     const long = t.name.length * NAME_CHAR_MM > nameWidth - indent - CELL_PAD_MM;
     const kind = t.kind === 'task' && !t.sprintDated ? '' : m.agile.kinds[t.kind];
     const sprintCells = sprints
-      ? `<td dir="${dir(kind || base)}">${escape(kind)}</td><td dir="${dir(sprintName(t.sprintId) || base)}">${escape(t.inSprints ? pluralise(language, sw.block, t.plannedSprints ?? 0) : sprintName(t.sprintId))}</td><td class="num">${t.estimate === null || t.kind === 'epic' ? '' : escape(formatNumber(language, t.estimate))}</td>`
+      ? `<td dir="${dir(kind || base)}">${escape(kind)}</td><td dir="${dir(sprintName(t.sprintId) || base)}">${escape(t.inSprints ? pluralise(language, m.agile.phrases.sprints, t.plannedSprints ?? 0) : sprintName(t.sprintId))}</td><td class="num">${t.estimate === null || t.kind === 'epic' ? '' : escape(formatNumber(language, t.estimate))}</td>`
       : '';
     return `<tr class="${t.summary ? 'summary' : ''}"><td class="num">${t.row}</td><td class="name${long ? ' long' : ''}" dir="${dir(t.name)}" style="padding-inline-start:${indent.toFixed(1)}mm"><span>${escape(t.name)}</span></td>${sprintCells}<td class="num">${escape(
       pluralise(language, m.plan.daysShort, t.duration),
