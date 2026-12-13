@@ -21,7 +21,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { audienceName, formatDate, formatNumber, interpolate, pluralise, reportKindName, type Locale } from '@almodeer/i18n';
+import { audienceName, formatDate, formatNumber, interpolate, pluralise, reportKindName, type Locale, type Messages } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
 import { HandWrittenNote, Notice } from '../plans/Bits';
@@ -45,6 +45,11 @@ type Opener = (source: LaidFigure['source'] | null) => void;
 type Reach = 'all' | 'tasks' | 'none';
 
 /** Opens a figure's or a line's source where the reader may see it. */
+/** A block's name: step 3c's, or one of work in sprints (docs/delivery-and-agile.md section 17.5). */
+function blockName(m: Messages, key: string): string {
+  return key in m.agile.reports.blocks ? m.agile.reports.blocks[key as keyof Messages['agile']['reports']['blocks']] : m.reports.blocks[key as keyof Messages['reports']['blocks']];
+}
+
 function useOpener(block: LaidBlock | undefined, onReasons: () => void, reach: Reach): Opener {
   const router = useRouter();
   const tasks = useTaskSheet();
@@ -420,7 +425,7 @@ function AddSheet({ page, onClose }: { page: ManagedReport; onClose: () => void 
       <View style={{ gap: space[2] }}>
         {page.addable.map((b) => (
           <View key={b.key} style={{ gap: 2 }}>
-            <Button label={interpolate(w.addBlock, { block: t.m.reports.blocks[b.key] })} icon={PlusIcon} onPress={() => addBlock.mutate(b.key)} loading={addBlock.isPending && addBlock.variables === b.key} />
+            <Button label={interpolate(w.addBlock, { block: blockName(t.m, b.key) })} icon={PlusIcon} onPress={() => addBlock.mutate(b.key)} loading={addBlock.isPending && addBlock.variables === b.key} />
             {b.flagged && reason ? (
               <Text variant="caption" tone="muted">
                 {reason}
@@ -641,7 +646,7 @@ function ManagerReport({ page, language, onLanguage }: { page: ManagedReport; la
         {page.removed.length > 0
           ? page.removed.map((r) => (
               <Text key={r.key} variant="footnote" tone="muted">
-                {`${t.m.reports.blocks[r.key]}: ${interpolate(w.removedBy, { name: r.by })}`}
+                {`${blockName(t.m, r.key)}: ${interpolate(w.removedBy, { name: r.by })}`}
               </Text>
             ))
           : null}

@@ -139,7 +139,7 @@ export async function loadFacts(tx: Tx, ctx: ReaderContext, query: Pick<ReportQu
       facts[measure] = 'withheld';
       continue;
     }
-    if (readers === 'schedule' || readers === 'commitments' || readers === 'commitments_not_sponsor') {
+    if ((readers === 'schedule' && measure !== 'items_done' && measure !== 'points_done') || readers === 'commitments' || readers === 'commitments_not_sponsor') {
       const p = await loadPlan();
       if (!p) facts[measure] = 'withheld';
       else facts[measure] = readers === 'schedule' ? scheduleFacts(measure, p, partyBy, keyOf) : await commitmentFacts(tx, measure, p, ctx, partyBy, keyOf);
@@ -153,6 +153,7 @@ export async function loadFacts(tx: Tx, ctx: ReaderContext, query: Pick<ReportQu
     else if (measure === 'budget' || measure === 'spent' || measure === 'work_done_value') {
       facts[measure] = manages ? await budgetFacts(tx, measure, ctx, names) : await sponsorTotal(tx, measure, ctx, query);
     } else if (measure === 'documents_sent') facts[measure] = await documentFacts(tx, ctx, partyBy, keyOf);
+    else if (measure === 'items_done' || measure === 'points_done') facts[measure] = await itemFacts(tx, measure, ctx, names);
   }
   const p = plan ?? (query.measures.some((m) => MEASURE_INFO[m].needsBaseline) ? await loadPlan() : null);
   return { facts, names, baselineSaved: p ? p.data.baseline !== null : null };
@@ -419,4 +420,49 @@ async function documentFacts(tx: Tx, ctx: ReaderContext, partyBy: PartyBy, keyOf
         },
       };
     });
+}
+
+/**
+ * The sprints, releases and epics a custom report may group by (catalogue version 2), each by its own
+ * name or, for a sprint or a release with none, its number. Empty lists on a project whose work does
+ * not run in sprints, which the catalogue then refuses them on.
+ */
+export async function sprintCatalogue(tx: Tx, projectId: string): Promise<{ worksInSprints: boolean; sprints: { id: string; name: string }[]; releases: { id: string; name: string }[]; epics: { id: string; name: string }[] }> {
+  const works = (await tx.execute<{ yes: boolean }>(sql`select exists (select 1 from agile_setup where project_id = ${projectId}) as yes`)).rows[0]!.yes;
+  if (!works) return { worksInSprints: false, sprints: [], releases: [], epics: [] };
+  const sprints = (await tx.execute<{ id: string; name: string }>(sql`select id, coalesce(name, number::text) as name from sprint where project_id = ${projectId} and state <> 'cancelled' order by number`)).rows;
+  const releases = (await tx.execute<{ id: string; name: string }>(sql`select id, coalesce(name, number::text) as name from release where project_id = ${projectId} order by number`)).rows;
+  const epics = (await tx.execute<{ id: string; name: string }>(sql`select id, name from plan_task where project_id = ${projectId} and kind = 'epic' order by position, name`)).rows;
+  return { worksInSprints: true, sprints, releases, epics };
+}
+
+/**
+ * Items done and points done (catalogue version 2): each backlog item done now, dated by the project's
+ * day it last moved into done, with its sprint then, its release, its epic and its kind. Read from the
+ * items' history under the reader's own access: those who read the plan. An item with no estimate adds
+ * no points. Nothing here counts by person.
+ */
+async function itemFacts(tx: Tx, measure: 'items_done' | 'points_done', ctx: ReaderContext, names: Map<string, string>): Promise<ReportFact[]> {
+  const catalogue = await sprintCatalogue(tx, ctx.projectId);
+  for (const x of [...catalogue.sprints, ...catalogue.releases, ...catalogue.epics]) names.set(x.id, x.name);
+  const rows = (
+    await tx.execute<{ id: string; name: string; kind: string; epic: string | null; release_id: string | null; estimate: string | null; done_on: string; sprint_id: string | null }>(
+      sql`select t.id, t.name, t.kind::text as kind, (select e.id from plan_task e where e.id = t.parent_id and e.kind = 'epic') as epic, t.release_id, t.estimate::text,
+                 d.on_day::text as done_on, d.sprint_id
+          from plan_task t
+          join lateral (
+            select s.on_day, s.sprint_id from item_state s
+            where s.task_id = t.id and s.status = 'done'
+              and not exists (select 1 from item_state n where n.task_id = t.id and n.at > s.at and n.status <> 'done')
+            order by s.at limit 1) d on true
+          where t.project_id = ${ctx.projectId} and t.backlog_rank is not null and t.status = 'done'
+          order by d.on_day, t.name`,
+    )
+  ).rows;
+  return rows.map((r) => ({
+    value: measure === 'items_done' ? 1 : r.estimate === null ? 0 : Number(r.estimate),
+    date: r.done_on,
+    by: { sprint: r.sprint_id ? [r.sprint_id] : [], release: r.release_id ? [r.release_id] : [], epic: r.epic ? [r.epic] : [], item_kind: [r.kind] },
+    item: { type: 'task', id: r.id, label: r.name },
+  }));
 }

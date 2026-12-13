@@ -27,8 +27,10 @@ import {
   pluralise,
   projectStatusWord,
   reasonLines,
+  releaseName,
   reportKindName,
   sponsorStatusSentence,
+  sprintName,
   updatedLine,
   type ForecastForWords,
   type Locale,
@@ -37,7 +39,8 @@ import {
   type StatusReader,
 } from '@almodeer/i18n';
 import type { ReportChart } from '../exports/reportCharts';
-import { contentRule, flagOf } from './compose';
+import { agileFigureLabel, agileName, releasesLines, sprintsLines, velocityLines } from './agileLayout';
+import { contentRule, flagOf, holdsFlaggedPart } from './compose';
 import { computedOnly, isListBlock, type ContentBlock, type CustomTable, type ListBlock, type ContentBlockKey, type ContentRow, type FigureSource, type FigureUnit, type FigureValue, type ReportContent, type StoredReasonWords } from './content';
 
 /** A figure row as stored, with who edited it by hand. */
@@ -88,6 +91,8 @@ export interface LaidBlock {
   empty: string | null;
   figures: LaidFigure[];
   chart: ReportChart | null;
+  /** More charts after the first: one for each release of a block of releases. */
+  moreCharts?: ReportChart[];
   /** The status block's sentences an organisation template fills (section 12.6), in this language. */
   fields?: Partial<Record<StatusTextField, string>>;
   /** A saved custom report's table, as its files show it: a line naming it, its header and its rows. */
@@ -135,6 +140,7 @@ export function figureText(locale: Locale, unit: FigureUnit, value: FigureValue,
     case 'minor':
       return moneyText(locale, BigInt(value), money);
     case 'count':
+    case 'points':
       return formatNumber(locale, Number(value));
     case 'status':
       return projectStatusWord(locale, value as ProjectStatusWord);
@@ -373,7 +379,23 @@ function groupName(locale: Locale, dimension: Dimension, key: string, names: Rea
       return new Intl.DateTimeFormat(intlTag(locale), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${key}-01T00:00:00Z`));
     case 'quarter':
       return interpolate(c.periods.quarter, { quarter: c.periods.quarterNames[Number(key.slice(6)) - 1] ?? key.slice(6), year: key.slice(0, 4) });
+    case 'sprint':
+    case 'release':
+    case 'epic':
+      return customRecordName(locale, dimension, names[key] ?? key);
+    case 'item_kind':
+      return messages(locale).agile.kinds[key as keyof ReturnType<typeof messages>['agile']['kinds']] ?? key;
   }
+}
+
+/**
+ * A sprint, a release or an epic as a custom report groups by it: an epic by its name, and a sprint or
+ * a release by its own name, or by its number as "Sprint {n}" or "Release {n}" in the language when it
+ * has none (customReports/facts.ts names such a one by its number alone).
+ */
+export function customRecordName(locale: Locale, dimension: 'sprint' | 'release' | 'epic', name: string): string {
+  if (dimension !== 'epic' && /^\d+$/.test(name)) return dimension === 'sprint' ? sprintName(locale, Number(name)) : releaseName(locale, Number(name));
+  return own(locale, name);
 }
 
 /** A row of a saved custom report named by its groups, joined. */
@@ -457,6 +479,22 @@ function blockFigures(locale: Locale, block: ContentBlock, shown: Shown): LaidFi
         if (f) out.push(f);
       });
     }
+  } else if (block.key === 'sprints') {
+    const name = agileName.sprint(locale, block.sprint);
+    for (const [role, key] of Object.entries(block.figures)) {
+      const f = shown.figure(key, agileFigureLabel(locale, role as 'done', name));
+      if (f) out.push(f);
+    }
+  } else if (block.key === 'releases') {
+    for (const r of block.rows) {
+      for (const [role, key] of Object.entries(r.figures)) {
+        const f = shown.figure(key, agileFigureLabel(locale, role as 'done', agileName.release(locale, r)));
+        if (f) out.push(f);
+      }
+    }
+  } else if (block.key === 'velocity') {
+    const f = block.figures.average ? shown.figure(block.figures.average, agileFigureLabel(locale, 'average', '')) : null;
+    if (f) out.push(f);
   } else if (isListBlock(block)) {
     for (const r of block.rows) for (const [role, key] of Object.entries(r.figures)) push(key, role, r.name);
   }
@@ -608,8 +646,12 @@ export function layoutReport(content: ReportContent, ctx: LayoutContext): LaidRe
   const blocks: LaidBlock[] = content.blocks.map((block) => {
     const headingKey = block.key;
     const heading =
-      (headingKey === 'we_owe' || headingKey === 'you_owe') && content.audience !== 'client' ? w.ownSide[headingKey] : w.blocks[headingKey];
-    const blockFlag = flag !== null && contentRule(block, content.audience) === 'flagged' ? flag : null;
+      headingKey === 'sprints' || headingKey === 'releases' || headingKey === 'velocity'
+        ? messages(locale).agile.reports.blocks[headingKey]
+        : (headingKey === 'we_owe' || headingKey === 'you_owe') && content.audience !== 'client'
+          ? w.ownSide[headingKey]
+          : w.blocks[headingKey];
+    const blockFlag = flag !== null && (contentRule(block, content.audience) === 'flagged' || holdsFlaggedPart(block, content.audience)) ? flag : null;
     const base = { key: block.key, heading, flag: blockFlag, figures: blockFigures(locale, block, shown), chart: null as ReportChart | null, empty: null as string | null };
     switch (block.key) {
       case 'heading': {
@@ -631,6 +673,18 @@ export function layoutReport(content: ReportContent, ctx: LayoutContext): LaidRe
       case 'custom': {
         const { lines, tables } = customLines(locale, block, shown);
         return { ...base, lines, tables };
+      }
+      case 'sprints': {
+        const { lines, chart } = sprintsLines(locale, block, shown);
+        return { ...base, lines, chart };
+      }
+      case 'releases': {
+        const { lines, charts } = releasesLines(locale, block, shown);
+        return { ...base, lines, chart: charts[0] ?? null, moreCharts: charts.slice(1) };
+      }
+      case 'velocity': {
+        const { lines, chart } = velocityLines(locale, block);
+        return { ...base, lines, chart };
       }
       case 'work': {
         const l = w.lines;

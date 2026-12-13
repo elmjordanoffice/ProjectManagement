@@ -185,9 +185,10 @@ export async function createReport(tx: Tx, userId: string, pinnedToday: string |
     period,
     partyId: r.partyId,
     milestoneTaskId: r.milestoneTaskId,
-    blocks: defaultBlocks(r.kind, r.audience, r.milestoneTaskId !== null),
+    blocks: defaultBlocks(r.kind, r.audience, r.milestoneTaskId !== null, sources.agile !== null),
     addedEntries: [],
     custom: [],
+    parts: [],
   };
   const composition = composeReport(sources, request);
   const content: ReportContent = {
@@ -204,6 +205,7 @@ export async function createReport(tx: Tx, userId: string, pinnedToday: string |
     includedOnPurpose: [],
     removed: [],
     words: {},
+    ...(sources.agile ? { items: composition.items, releases: composition.releases } : {}),
   };
   const titleLocale = r.language === 'ar' ? 'ar' : 'en';
   const title = reportTitle(titleLocale, r.kind, date, milestone);
@@ -242,7 +244,7 @@ export function customIdsOf(content: Pick<ReportContent, 'blocks'>): string[] {
 /** What a report is composed from, as its content says, with the saved custom reports it holds unless others are given. */
 export function requestOf(report: Pick<ReportRow, 'to_party_id'> & { content: ReportContent }, blocks: ContentBlockKey[], addedEntries: string[], custom = customIdsOf(report.content)): ComposeRequest {
   const c = report.content;
-  return { kind: c.reportKind, audience: c.audience, period: c.period, partyId: report.to_party_id, milestoneTaskId: c.milestoneTaskId, blocks, addedEntries, custom };
+  return { kind: c.reportKind, audience: c.audience, period: c.period, partyId: report.to_party_id, milestoneTaskId: c.milestoneTaskId, blocks, addedEntries, custom, parts: c.parts ?? [] };
 }
 
 /** Changes the blocks, the entries or the saved custom reports a draft holds, and composes it again with them. */
@@ -252,18 +254,21 @@ export async function recompose(
   pinnedToday: string | undefined,
   report: ReportRow,
   version: number,
-  change: { blocks: ContentBlockKey[]; addedEntries: string[]; removed: ReportContent['removed']; includedOnPurpose: string[]; custom?: string[] },
+  change: { blocks: ContentBlockKey[]; addedEntries: string[]; removed: ReportContent['removed']; includedOnPurpose: string[]; custom?: string[]; parts?: ('burndown' | 'forecast')[] },
 ): Promise<number> {
   const custom = change.custom ?? customIdsOf(report.content);
   const sources = await loadSources(tx, report.project_id, userId, pinnedToday, null, custom);
   if (!sources) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
-  const composition = composeReport(sources, requestOf(report, change.blocks, change.addedEntries, custom));
+  const parts = change.parts ?? report.content.parts ?? [];
+  const composition = composeReport(sources, { ...requestOf(report, change.blocks, change.addedEntries, custom), parts });
   const rows = await writeFigures(tx, { id: report.id, projectId: report.project_id }, composition.figures);
+  const agile = sources.agile ? { items: composition.items, releases: composition.releases, ...(parts.length > 0 ? { parts } : {}) } : {};
+  const { items: _items, releases: _releases, parts: _parts, ...kept } = report.content;
   return writeContent(
     tx,
     report.id,
     version,
-    { ...report.content, blocks: composition.blocks, entries: composition.entries, removed: change.removed, includedOnPurpose: change.includedOnPurpose },
+    { ...kept, ...agile, blocks: composition.blocks, entries: composition.entries, removed: change.removed, includedOnPurpose: change.includedOnPurpose },
     rows,
     pinnedToday,
   );
@@ -292,6 +297,8 @@ export function fitsUnit(unit: FigureUnit, value: FigureValue): boolean {
       return typeof value === 'string' && /^\d{1,15}$/.test(value);
     case 'count':
       return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < 1_000_000;
+    case 'points':
+      return typeof value === 'number' && value >= 0 && value < 100_000 && Number.isInteger(value * 10);
     case 'status':
       return false;
     case 'text':

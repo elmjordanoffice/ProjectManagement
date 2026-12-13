@@ -101,7 +101,7 @@ export const RELEASES: readonly ReleaseRow[] = [
 ];
 
 /** How a sprint was played: what it held at its start, what was added and done on which day, and where each unfinished item went at its close. */
-interface SprintPlay {
+export interface SprintPlay {
   planned: string[];
   added?: { item: string; on: string }[];
   progress?: { item: string; on: string; to: ColumnCategory }[];
@@ -144,6 +144,9 @@ const SLOW: SprintPlay[] = [
   { planned: ['s1a', 's2a', 's2d', 's3e', 's4b', 's3a'], done: [{ item: 's2d', on: '2027-02-18' }, { item: 's3e', on: '2027-02-22' }, { item: 's4b', on: '2027-02-25' }], carried: { s1a: 'next', s2a: 'next', s3a: 'next' } },
   { planned: ['s1a', 's2a', 's3a', 's4e', 's3f', 's3c'], done: [{ item: 's3a', on: '2027-03-02' }, { item: 's4e', on: '2027-03-08' }] },
 ];
+
+/** How each fixture's sprints were played, for the server's fixture, which plays them through the database's own functions. */
+export const WG_PLAYS: Readonly<Record<'demo' | 'slow', readonly SprintPlay[]>> = { demo: DEMO, slow: SLOW };
 
 /** The project's ten planned sprints of the Build phase, two weeks each from Sunday 17 January 2027. */
 export const SPRINT_DATES = laySprints('2027-01-17', 10, 2, wgCalendar);
@@ -277,7 +280,7 @@ function task(id: string, name: string, parentId: string | null, position: numbe
  * Build; and the contract's three milestones, owed to Wadi Ghaim Pharmacies, Rollout complete after
  * the rollout.
  */
-function outlineTasks(done: boolean): ScheduleTaskEvidence[] {
+export function outlineTasks(done: boolean): ScheduleTaskEvidence[] {
   const finished = done ? { percentComplete: 100, status: 'done' as const } : {};
   return [
     task('discovery', 'Discovery', null, 1, 0),
@@ -293,7 +296,7 @@ function outlineTasks(done: boolean): ScheduleTaskEvidence[] {
   ];
 }
 
-const LINKS = [
+export const LINKS = [
   ['agree', 'write'],
   ['write', 'build'],
   ['build', 'train'],

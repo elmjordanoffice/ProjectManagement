@@ -25,8 +25,8 @@ export function itemDue(item: { deadline: string | null }, sprint: { endsOn: str
 }
 
 /** The reasons an item in a sprint is at risk: step 3c's, never "behind", and "Stuck today" when its owner said so in today's stand-up. */
-export function sprintItemReasons(reasons: readonly RiskReason[], stuck: boolean): (RiskReason | 'stuck_today')[] {
-  const kept: (RiskReason | 'stuck_today')[] = reasons.filter((r) => r !== 'behind');
+export function sprintItemReasons(reasons: readonly RiskReason[], stuck: boolean): RiskReason[] {
+  const kept: RiskReason[] = reasons.filter((r) => r !== 'behind' && r !== 'stuck_today');
   if (stuck) kept.push('stuck_today');
   return kept;
 }

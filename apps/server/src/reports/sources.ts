@@ -33,6 +33,7 @@ import { TRPCError } from '@trpc/server';
 import { runSaved, type RunOutcome } from '../customReports/run';
 import { loadDue } from '../living/load';
 import { runStatus, type StatusRun } from '../status/pipeline';
+import { readAgile, type AgileRecords } from '../sprintRecords/load';
 import { calendarOf, readPlan, todayIn, type PlanData, type PlanSnapshot } from '../plan/snapshot';
 
 export interface StatusSource {
@@ -148,6 +149,29 @@ export interface ReportSources {
   handover: { done: boolean; note: string | null };
   /** The saved custom reports the report holds as a block, each run for the reader, under their access. */
   custom: ReadonlyMap<string, { name: string; run: Extract<RunOutcome, { ok: true }> }>;
+  /**
+   * The records of work in sprints, with the parties each item is shared with through a live share of
+   * the item, its epic or its release; null for a project whose work does not run in sprints, whose
+   * reports hold none of their blocks (docs/delivery-and-agile.md section 17.5).
+   */
+  agile: (AgileRecords & { sharedWith: ReadonlyMap<string, readonly string[]> }) | null;
+}
+
+/** The parties each backlog item is shared with, by a live share of the item, its epic or its release (section 13.2). */
+async function sharesOf(tx: Tx, records: AgileRecords): Promise<Map<string, string[]>> {
+  const shares = (
+    await tx.execute<{ party_id: string; subject: 'item' | 'epic' | 'release'; task_id: string | null; release_id: string | null }>(
+      sql`select party_id, subject, task_id, release_id from backlog_share where project_id = ${records.projectId} and stopped_at is null`,
+    )
+  ).rows;
+  const out = new Map<string, string[]>();
+  for (const item of records.items) {
+    const parties = shares
+      .filter((sh) => (sh.subject === 'item' && sh.task_id === item.id) || (sh.subject === 'epic' && sh.task_id === item.parentId) || (sh.subject === 'release' && sh.release_id !== null && sh.release_id === item.releaseId))
+      .map((sh) => sh.party_id);
+    if (parties.length > 0) out.set(item.id, [...new Set(parties)]);
+  }
+  return out;
 }
 
 /** The Schedule and its baseline as the forecast and the status rule read them, from the plan as stored. */
@@ -380,6 +404,8 @@ export async function loadSources(
     await tx.execute<{ status: string; note: string }>(sql`select status, note from readiness_mark where project_id = ${projectId} and key = 'handover'`)
   ).rows[0];
 
+  const agileRecords = await readAgile(tx, projectId, pinnedToday);
+
   // Each saved custom report the report holds, run as the caller, one after the other in this transaction.
   const custom = new Map<string, { name: string; run: Extract<RunOutcome, { ok: true }> }>();
   for (const id of customIds) {
@@ -409,6 +435,7 @@ export async function loadSources(
     ownerParties,
     handover: { done: handover?.status === 'ready', note: handover?.note ?? null },
     custom,
+    agile: agileRecords ? { ...agileRecords, sharedWith: await sharesOf(tx, agileRecords) } : null,
   };
   return { ...base, status: await statusOf(tx, projectId, userId, pinnedToday, status, { today, timeZone: project.time_zone }) };
 }

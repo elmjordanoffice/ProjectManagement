@@ -29,8 +29,8 @@ export const SINCE_FIRST_SHOWN = 10;
 export const SINCE_SPACES = ['today', 'plan', 'run', 'sponsor_home'] as const;
 export type SinceSpace = (typeof SINCE_SPACES)[number];
 
-/** Every kind of line, one per row of section 13's table, with a task's changes split from a milestone marked done. */
-export const SINCE_KINDS = [
+/** The kinds of line of step 3c, one per row of section 13's table, with a task's changes split from a milestone marked done. */
+const STEP_SINCE_KINDS = [
   'task_comment',
   'comment',
   'checkin',
@@ -48,7 +48,27 @@ export const SINCE_KINDS = [
   'budget',
   'delivery',
 ] as const;
+
+/** The kinds a project with sprints adds (docs/delivery-and-agile.md section 17.6), given by `agileSinceKindsFor`. */
+export const AGILE_SINCE_KINDS = [
+  'sprint_started',
+  'sprint_closed',
+  'item_answered',
+  'added_after_start',
+  'release_delivered',
+  'release_accepted',
+  'release_likely_late',
+  'client_reordered',
+  'client_asked',
+  'newly_shared',
+  'item_stuck',
+  'rule_changed',
+] as const;
+
+/** Every kind of line. */
+export const SINCE_KINDS = [...STEP_SINCE_KINDS, ...AGILE_SINCE_KINDS] as const;
 export type SinceKind = (typeof SINCE_KINDS)[number];
+export type AgileSinceKind = (typeof AGILE_SINCE_KINDS)[number];
 
 /**
  * Who reads the list, by what they may read: the project manager and co-manager; a team member; the
@@ -75,7 +95,7 @@ export function sinceReader(projectRole: ProjectRole | null): SinceReader {
  * - Items newly overdue: the managers every commitment; a team member their own; the sponsor
  *   milestones only.
  */
-export const SINCE_KINDS_FOR: Record<SinceReader, readonly SinceKind[]> = {
+export const SINCE_KINDS_FOR: Record<SinceReader, readonly (typeof STEP_SINCE_KINDS)[number][]> = {
   manager: ['task_comment', 'comment', 'checkin', 'task_changed', 'milestone_done', 'overdue', 'baseline', 'status', 'note', 'risk', 'answer', 'report_prepared', 'budget'],
   team: ['task_comment', 'comment', 'checkin', 'task_changed', 'milestone_done', 'overdue', 'status', 'note', 'risk', 'shared'],
   sponsor: ['comment', 'task_changed', 'milestone_done', 'overdue', 'baseline', 'status', 'note', 'risk', 'question', 'shared', 'budget'],

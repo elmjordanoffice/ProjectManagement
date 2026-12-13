@@ -5,7 +5,7 @@
  * only for a project with sprints, after the stage's own.
  */
 import { READINESS_AGILE, type Stage } from '../path';
-import type { ReadinessMark, ReadinessStatus } from '../readiness';
+import type { ReadinessItem, ReadinessMark, ReadinessReason } from '../readiness';
 import type { EstimateMode } from './model';
 
 /** What the four keys read: counts and a release's name, never an entry or a person. */
@@ -22,33 +22,10 @@ export interface AgileReadinessEvidence {
   closedWithoutRecords: number;
 }
 
-export type AgileReadinessReason =
-  | 'product_owner_named'
-  | 'product_owner_missing'
-  | 'done_defined'
-  | 'done_empty'
-  | 'no_release'
-  | 'release_unestimated'
-  | 'release_estimated'
-  | 'items_counted'
-  | 'no_sprint_closed'
-  | 'sprints_unreviewed'
-  | 'sprints_reviewed'
-  | 'marked_not_applicable';
+/** A key of work in sprints as readiness lists it: checked from the records, with the release its reason names. */
+export type AgileReadinessItem = ReadinessItem & { auto: true; release: string | null };
 
-export interface AgileReadinessItem {
-  key: string;
-  status: ReadinessStatus;
-  auto: true;
-  reason: AgileReadinessReason;
-  /** The number the reason speaks of, when it has one. */
-  count: number | null;
-  /** The release the reason names, for "{n} items in {release} have no estimate." */
-  release: string | null;
-  note: string | null;
-}
-
-type Outcome = Pick<AgileReadinessItem, 'status' | 'reason'> & { count?: number; release?: string };
+type Outcome = Pick<ReadinessItem, 'status'> & { reason: ReadinessReason; count?: number; release?: string };
 
 const CHECKS: Readonly<Record<string, (e: AgileReadinessEvidence) => Outcome>> = {
   productOwnerNamed: (e) => (e.productOwnerNamed ? { status: 'ready', reason: 'product_owner_named' } : { status: 'missing', reason: 'product_owner_missing' }),
@@ -72,8 +49,8 @@ export function assessAgileReadiness(stage: Stage | 'monitoring', evidence: Agil
   const keys = stage === 'monitoring' ? [] : (READINESS_AGILE[stage] ?? []);
   return keys.map((key): AgileReadinessItem => {
     const mark = byKey.get(key);
-    if (mark?.status === 'not_applicable') return { key, status: 'not_applicable', auto: true, reason: 'marked_not_applicable', count: null, release: null, note: mark.note };
+    if (mark?.status === 'not_applicable') return { key, status: 'not_applicable', auto: true, reason: 'marked_not_applicable', count: null, plan: null, release: null, note: mark.note };
     const o = CHECKS[key]!(evidence);
-    return { key, status: o.status, auto: true, reason: o.reason, count: o.count ?? null, release: o.release ?? null, note: null };
+    return { key, status: o.status, auto: true, reason: o.reason, count: o.count ?? null, plan: null, release: o.release ?? null, note: null };
   });
 }

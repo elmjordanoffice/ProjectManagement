@@ -74,7 +74,7 @@ export const reportingAr: typeof reportingEn = {
     onTrack: '{status} إذا لم ينطبق شيء مما سبق.',
     closing:
       'تُعرض أسوأ حالة منطبقة. والسبب الذي يستند إلى تاريخ يُحتسب من اليوم التالي له. والسبب الذي يجب أن يستمر عددًا من الأيام يتوقف احتسابه متى زال 5 أيام عمل متتالية. والأيام هي أيام العمل في تقويم المشروع، بتوقيت {zone}.',
-    version: 'الإصدار {version} من القاعدة، المعمول به منذ {date}.',
+    version: 'النسخة {version} من القاعدة، المعمول بها منذ {date}.',
     zone: '{city}',
     cities: { 'Asia/Riyadh': 'الرياض', 'Asia/Dubai': 'دبي', 'Asia/Kuwait': 'الكويت', 'Asia/Qatar': 'قطر', 'Asia/Bahrain': 'البحرين', 'Asia/Muscat': 'مسقط', 'Africa/Cairo': 'القاهرة', 'Asia/Amman': 'عمّان' },
   },
@@ -527,6 +527,7 @@ export const reportingAr: typeof reportingEn = {
       no_baseline: 'لم يُحفظ خط الأساس، فلا يمكن قياس التأخّر.',
       unknown: 'لا يستطيع التطبيق إعداد تقرير عن «{name}».',
       too_many: 'يتسع التقرير لثلاثة مقاييس وتجميعَين وخمسة مرشّحات على الأكثر.',
+      no_sprints: 'لا يُنفَّذ هذا المشروع في دورات، فليس فيه بنود أو دورات أو إصدارات تُحصى.',
     },
     notHeld: { hours: 'بساعات العمل', overtime: 'بالعمل الإضافي', salaries: 'بالرواتب', margins: 'بهوامش الربح' },
     measures: {
@@ -555,6 +556,8 @@ export const reportingAr: typeof reportingEn = {
       spent: 'التكاليف المسجّلة',
       work_done_value: 'قيمة العمل المنجز',
       documents_sent: 'المستندات المُرسَلة',
+      items_done: 'البنود المنجزة',
+      points_done: 'النقاط المنجزة',
     },
     dimensions: {
       week: 'الأسبوع',
@@ -567,6 +570,10 @@ export const reportingAr: typeof reportingEn = {
       state: 'الحالة',
       attention: 'الحاجة إلى انتباه',
       document_kind: 'نوع المستند',
+      sprint: 'الدورة',
+      release: 'الإصدار',
+      epic: 'المحور',
+      item_kind: 'نوع البند',
     },
   },
 };

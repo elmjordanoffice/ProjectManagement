@@ -42,8 +42,11 @@ export function stateValues(measure: Measure): readonly string[] {
   return TASK_STATE_VALUES;
 }
 
-/** The dimensions and filters whose values are the project's own records, given by id: parties, phases and budget lines. */
-export const RECORD_VALUED = ['party', 'phase', 'budget_line'] as const;
+/** The dimensions and filters whose values are the project's own records, given by id: parties, phases, budget lines, and from version 2 sprints, releases and epics. */
+export const RECORD_VALUED = ['party', 'phase', 'budget_line', 'sprint', 'release', 'epic'] as const;
+
+/** The kinds of item a custom report may group or filter by (version 2): epics are not counted. */
+export const ITEM_KIND_VALUES = ['story', 'bug', 'task'] as const;
 export type RecordValued = (typeof RECORD_VALUED)[number];
 
 /** The fixed values a filter may hold, or null for one whose values are the project's own records. */
@@ -57,6 +60,8 @@ export function fixedValues(name: FilterName, measures: readonly Measure[]): rea
       return DOCUMENT_KIND_VALUES;
     case 'state':
       return [...new Set(measures.flatMap((m) => (accepts(m, 'state') ? stateValues(m) : [])))];
+    case 'item_kind':
+      return ITEM_KIND_VALUES;
     default:
       return null;
   }

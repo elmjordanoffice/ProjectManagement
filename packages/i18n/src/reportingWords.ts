@@ -10,6 +10,7 @@ import { formatAmountMinor, formatDate, formatNumber, interpolate, intlTag, isol
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { nameList } from './registerWords';
+import { agileCheckReason, type AgileCheckForWords } from './agileWords';
 
 const all = (locale: Locale) => (locale === 'ar' ? ar : en);
 const words = (locale: Locale) => all(locale).reporting;
@@ -475,9 +476,9 @@ export function ringsShowMore(locale: Locale, needingAttention: number): string 
   return needingAttention === 0 ? w.noneNeedAttention : pluralise(locale, w.showMore, needingAttention);
 }
 
-/** The parts of a ring's check its reason reads (packages/domain `RingCheck`). */
+/** The parts of a ring's check its reason reads (packages/domain `RingCheck`): step 3c's checks and those of work in sprints. */
 export interface RingCheckForWords {
-  key: keyof typeof en.reporting.rings.checks;
+  key: keyof typeof en.reporting.rings.checks | AgileCheckForWords['key'];
   state: 'fine' | 'attention' | 'late' | 'no_data';
   count: number;
   items: readonly {
@@ -490,14 +491,21 @@ export interface RingCheckForWords {
     reasons?: readonly string[];
     gap?: 'none' | 'two';
     issue?: 'no_owner' | 'past_review';
-    lacks?: readonly ('owner' | 'response' | 'review_date')[];
+    lacks?: readonly ('owner' | 'response' | 'review_date' | 'review' | 'retrospective')[];
     amountMinor?: bigint;
+    likely?: string | null;
+    due?: string | null;
+    count?: number;
+    limit?: number;
+    number?: number;
   }[];
 }
 
 type CheckItem = RingCheckForWords['items'][number];
+type StepCheckKey = keyof typeof en.reporting.rings.checks;
 /** The checks whose reason lists the items it counts; the others say it in one sentence. */
-type ListedCheck = Exclude<RingCheckForWords['key'], 'finish_after_contract' | 'forecast_over' | 'engagement_gaps' | 'over_capacity'>;
+type ListedCheck = Exclude<StepCheckKey, 'finish_after_contract' | 'forecast_over' | 'engagement_gaps' | 'over_capacity'>;
+const isAgileCheck = (check: RingCheckForWords): check is RingCheckForWords & { key: AgileCheckForWords['key'] } => check.key in en.agile.rings.checks;
 
 /** One item of a check, in the words of its reason. */
 function checkItem(locale: Locale, key: ListedCheck, i: CheckItem, money: { currency: string; digits: number }): string {
@@ -544,7 +552,13 @@ function checkItem(locale: Locale, key: ListedCheck, i: CheckItem, money: { curr
     case 'accountability':
       return interpolate(i.gap === 'two' ? c.accountability.two : c.accountability.none, { name });
     case 'risks_incomplete':
-      return interpolate(c.risks_incomplete.item, { name, lacks: (i.lacks ?? []).map((l) => c.risks_incomplete.lacks[l]).join(c.risks_incomplete.lacksJoin) });
+      return interpolate(c.risks_incomplete.item, {
+        name,
+        lacks: (i.lacks ?? [])
+          .filter((l): l is keyof typeof c.risks_incomplete.lacks => l in c.risks_incomplete.lacks)
+          .map((l) => c.risks_incomplete.lacks[l])
+          .join(c.risks_incomplete.lacksJoin),
+      });
     case 'risks_past_review':
       return interpolate(c.risks_past_review.item, { name, date });
     case 'assumptions_unverified':
@@ -567,6 +581,7 @@ function checkItem(locale: Locale, key: ListedCheck, i: CheckItem, money: { curr
  */
 export function checkReason(locale: Locale, check: RingCheckForWords, money: { currency: string; digits: number }): { heading: string; items: string[]; line: string } | null {
   if (check.state === 'fine' || check.state === 'no_data') return null;
+  if (isAgileCheck(check)) return agileCheckReason(locale, check);
   const w = words(locale).rings;
   const c = w.checks;
   // Sentences that count without listing: the forecast, the budget, and the counts of people.
@@ -583,7 +598,7 @@ export function checkReason(locale: Locale, check: RingCheckForWords, money: { c
     const line = pluralise(locale, c[check.key].sentence, check.count);
     return { heading: line, items: [], line };
   }
-  const key: ListedCheck = check.key;
+  const key = check.key as ListedCheck;
   const heading = pluralise(locale, (c[key] as { heading: Plural }).heading, check.count);
   const items = check.items.map((i) => checkItem(locale, key, i, money));
   return { heading, items, line: interpolate(w.line, { heading, items: items.join(w.itemJoin) }) };
@@ -627,7 +642,7 @@ export function shareRefusalLine(locale: Locale, role: 'team' | 'observer', refu
 
 /** The parts of a custom report's refusal its words read (packages/domain `Refusal`). */
 export type RefusalForWords =
-  | { kind: 'person' | 'free_text' | 'no_period' | 'no_baseline' }
+  | { kind: 'person' | 'free_text' | 'no_period' | 'no_baseline' | 'no_sprints' }
   | { kind: 'not_held'; thing: keyof typeof en.reporting.custom.notHeld }
   | { kind: 'pair'; measure: keyof typeof en.reporting.custom.measures; by: keyof typeof en.reporting.custom.dimensions }
   | { kind: 'unknown'; name: string }
@@ -649,7 +664,7 @@ export function refusalLines(locale: Locale, refusals: readonly RefusalForWords[
   else if (things.length > 0) out.push(interpolate(r.not_held, { thing }));
   for (const x of refusals) {
     let line: string | null = null;
-    if (x.kind === 'free_text' || x.kind === 'no_period' || x.kind === 'no_baseline') line = r[x.kind];
+    if (x.kind === 'free_text' || x.kind === 'no_period' || x.kind === 'no_baseline' || x.kind === 'no_sprints') line = r[x.kind];
     else if (x.kind === 'pair') line = interpolate(r.pair, { measure: c.measures[x.measure], dimension: c.dimensions[x.by] });
     else if (x.kind === 'unknown') line = interpolate(r.unknown, { name: x.name });
     else if (x.kind === 'too_many') line = r.too_many;

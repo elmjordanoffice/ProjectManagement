@@ -222,7 +222,7 @@ describe('"How this status is set" (section 9.3)', () => {
     expect(w.version).toBe('Rule version 1, in use since 7 December 2026.');
     const a = ruleWording('ar', { key: { name: 'Go-live', due: '2027-08-31', source: 'Clause 4.4' }, timeZone: 'Asia/Riyadh', rule: STATUS_RULE });
     expect(a.closing).toContain('بتوقيت الرياض.');
-    expect(a.version).toBe('الإصدار 1 من القاعدة، المعمول به منذ 7 ديسمبر 2026.');
+    expect(a.version).toBe('النسخة 1 من القاعدة، المعمول بها منذ 7 ديسمبر 2026.');
     // A zone with no name in the reader's language is named by its city, and with no key date the rule says so.
     expect(ruleWording('en', { key: null, timeZone: 'America/New_York', rule: STATUS_RULE }).closing).toContain('in New York time.');
     expect(ruleWording('en', { key: null, timeZone: 'Asia/Riyadh', rule: STATUS_RULE }).offTrack.lines[0]).toBe(en.reporting.rule.offTrack.noKeyDate);

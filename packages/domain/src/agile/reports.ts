@@ -14,26 +14,9 @@
  * unless the project manager includes them on purpose. `app.approve_outgoing` refuses a client report
  * holding an item not shared with that party (`notForAudience`) or a flagged part not included on
  * purpose (`flaggedNotIncluded`); this module says the same, so the server and the database agree.
+ * The blocks themselves, and how each audience gets them, are `REPORT_BLOCKS` and `BLOCK_RULES`.
  */
-import type { ReportAudience, ReportKind } from '../reports';
-
-export const AGILE_REPORT_BLOCKS = ['sprints', 'releases', 'velocity'] as const;
-export type AgileReportBlock = (typeof AGILE_REPORT_BLOCKS)[number];
-
-/**
- * How an audience gets an agile block:
- * - yes: in by default;
- * - flagged: left out by default, and flagged if a manager adds it;
- * - shared_items: for a client, the items shared with their party only;
- * - party_releases: for a client, the releases tied to their party's milestones only.
- */
-export type AgileBlockRule = 'yes' | 'flagged' | 'shared_items' | 'party_releases';
-
-export const AGILE_BLOCK_RULES: Readonly<Record<AgileReportBlock, Readonly<Record<ReportAudience, AgileBlockRule>>>> = {
-  sprints: { client: 'shared_items', sponsor: 'yes', team: 'yes' },
-  releases: { client: 'party_releases', sponsor: 'yes', team: 'yes' },
-  velocity: { client: 'flagged', sponsor: 'yes', team: 'yes' },
-};
+import { BLOCK_RULES, entryInclusion, type AgileReportBlock, type BlockEntry, type ReportAudience, type ReportKind } from '../reports';
 
 /** The parts of a block flagged for a client: the burndown in `sprints`; the likely date and the chart's forecast in `releases`; the whole of `velocity`. */
 export const AGILE_FLAGGED_PARTS = ['burndown', 'likely_date', 'forecast', 'velocity'] as const;
@@ -50,17 +33,12 @@ export function agileFlaggedParts(block: AgileReportBlock, audience: ReportAudie
   return audience === 'client' ? FLAGGED_FOR_CLIENT[block] : [];
 }
 
-/** The reports that hold each block by default. */
+/** The reports that hold each block by default (`REPORT_KIND_INFO`), on a project with sprints. */
 export const AGILE_BLOCKS_HELD_IN: Readonly<Record<AgileReportBlock, readonly ReportKind[]>> = {
   sprints: ['weekly_status', 'client_progress'],
   releases: ['monthly', 'steering_pack', 'client_progress'],
   velocity: ['monthly'],
 };
-
-/** The agile blocks a report of a kind holds for its audience on a project with sprints, each with how the audience gets it. */
-export function offeredAgileBlocks(kind: ReportKind, audience: ReportAudience): { block: AgileReportBlock; rule: AgileBlockRule }[] {
-  return AGILE_REPORT_BLOCKS.filter((b) => AGILE_BLOCKS_HELD_IN[b].includes(kind)).map((block) => ({ block, rule: AGILE_BLOCK_RULES[block][audience] }));
-}
 
 /** The template fields of the agile blocks, each with its block (`docs/reports-and-sponsor.md` section 12.6). */
 export const AGILE_TEMPLATE_FIELDS: Readonly<Record<string, AgileReportBlock>> = {
@@ -71,23 +49,10 @@ export const AGILE_TEMPLATE_FIELDS: Readonly<Record<string, AgileReportBlock>> =
   'chart.velocity': 'velocity',
 };
 
-/** An entry of an agile block: an item with the parties it is shared with, or a release with the party its milestone is owed to. */
-export type AgileBlockEntry = { kind: 'item'; sharedWith: readonly string[] } | { kind: 'release'; owedTo: string | null };
-
-/** Whether an entry is in a block for an audience, or never offered for it. */
-export function agileEntryInclusion(block: AgileReportBlock, audience: ReportAudience, entry: AgileBlockEntry, party: string | null): 'in' | 'flagged' | 'never' {
-  const rule = AGILE_BLOCK_RULES[block][audience];
-  if (rule === 'yes') return 'in';
-  if (rule === 'flagged') return 'flagged';
-  if (party === null) return 'never';
-  if (rule === 'shared_items') return entry.kind === 'item' && entry.sharedWith.includes(party) ? 'in' : 'never';
-  return entry.kind === 'release' && entry.owedTo === party ? 'in' : 'never';
-}
-
-/** What a report holds of an agile block, for approval. */
+/** What a report holds of an agile block, for approval: its entries (items with the parties they are shared with, releases with the party their milestone is owed to) and its flagged parts. */
 export interface AgileBlockContent {
   block: AgileReportBlock;
-  entries: readonly AgileBlockEntry[];
+  entries: readonly BlockEntry[];
   /** The flagged parts it holds. */
   parts: readonly AgileFlaggedPart[];
 }
@@ -101,7 +66,7 @@ export type AgileApprovalRefusal = 'notForAudience' | 'flaggedNotIncluded';
 export function agileApprovalRefusals(content: readonly AgileBlockContent[], audience: ReportAudience, party: string | null, includedOnPurpose: readonly AgileFlaggedPart[]): AgileApprovalRefusal[] {
   const out = new Set<AgileApprovalRefusal>();
   for (const c of content) {
-    if (c.entries.some((e) => agileEntryInclusion(c.block, audience, e, party) === 'never')) out.add('notForAudience');
+    if (BLOCK_RULES[c.block][audience] !== 'flagged' && c.entries.some((e) => entryInclusion(c.block, audience, e, party) === 'never')) out.add('notForAudience');
     const flagged = agileFlaggedParts(c.block, audience);
     if (c.parts.some((p) => flagged.includes(p) && !includedOnPurpose.includes(p))) out.add('flaggedNotIncluded');
   }

@@ -7,6 +7,7 @@ import {
   overdueFrom,
   projectDayOf,
   projectDayStart,
+  AGILE_SINCE_KINDS,
   SINCE_KINDS,
   SINCE_KINDS_FOR,
   SINCE_MAX_LINES,
@@ -32,11 +33,12 @@ describe('who gets which line (section 13)', () => {
   });
 
   it('gives each kind to someone, and the budget and the reports prepared only to those who read them', () => {
-    const given = new Set(Object.values(SINCE_KINDS_FOR).flat());
-    expect([...SINCE_KINDS].filter((k) => !given.has(k))).toEqual([]);
+    const given = new Set<string>(Object.values(SINCE_KINDS_FOR).flat());
+    // The kinds of work in sprints are given by agileSinceKindsFor (agile/joins.test.ts).
+    expect([...SINCE_KINDS].filter((k) => !given.has(k) && !(AGILE_SINCE_KINDS as readonly string[]).includes(k))).toEqual([]);
     const readersOf = (kind: (typeof SINCE_KINDS)[number]) =>
       Object.entries(SINCE_KINDS_FOR)
-        .filter(([, kinds]) => kinds.includes(kind))
+        .filter(([, kinds]) => (kinds as readonly string[]).includes(kind))
         .map(([reader]) => reader);
     expect(readersOf('budget')).toEqual(['manager', 'sponsor']);
     expect(readersOf('report_prepared')).toEqual(['manager']);

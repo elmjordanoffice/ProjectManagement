@@ -8,7 +8,7 @@
  * it was updated. Guests read no status. The reasons' words are composed in the app from these parts
  * by packages/i18n, the same for every reader of the same kind.
  */
-import { countsForConfidence, currencyDigits, STATUS_RULE, type FinishForecast, type ProjectStatus, type StatusResult, type StatusReason } from '@almodeer/domain';
+import { countsForConfidence, currencyDigits, STATUS_RULE, statusRuleFor, type AgileFinishForecast, type FinishForecast, type ProjectStatus, type StatusResult, type StatusReason } from '@almodeer/domain';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { dayIn } from './evidence';
 import { refreshStatus, type StatusRun } from './pipeline';
@@ -31,9 +31,14 @@ export type ReasonView = { since: string; counting: boolean; countsFrom: string 
   | { key: 'owed_work_at_risk'; firstOn: string; back: Back }
 );
 
-/** The finish forecast as its words and its drawing read it, with the calendar its method names. */
+/**
+ * The finish forecast as its words and its drawing read it, with the calendar its method names; on a
+ * project with sprints, each release's forecast and why it may be too early (docs/delivery-and-agile.md
+ * section 17.3), which its method text names before step 3c's.
+ */
 export type ForecastView = Pick<FinishForecast, 'case' | 'today' | 'key' | 'contract' | 'earliest' | 'likely' | 'latest' | 'pace' | 'remaining' | 'needed' | 'baselineSavedOn' | 'against' | 'oneDate'> & {
   calendar: { workingWeekdays: number[]; holidays: string[] };
+  agile: Pick<AgileFinishForecast['agile'], 'method' | 'releases' | 'tooEarly' | 'stepPace'> | null;
 };
 
 export interface NoteView {
@@ -112,6 +117,7 @@ export function forecastView(run: StatusRun): ForecastView {
     against: f.against,
     oneDate: f.oneDate,
     calendar: { workingWeekdays: [...cal.workingWeekdays], holidays: [...cal.holidays] },
+    agile: 'agile' in f ? { method: (f as AgileFinishForecast).agile.method, releases: (f as AgileFinishForecast).agile.releases, tooEarly: (f as AgileFinishForecast).agile.tooEarly, stepPace: (f as AgileFinishForecast).agile.stepPace } : null,
   };
 }
 
@@ -191,7 +197,9 @@ export async function composeStatus(tx: Tx, projectId: string, run: StatusRun | 
   // The project's day the snapshot was computed for, which the pipeline's run knows; screens name "Updated" on it.
   const on = run?.snapshot && run.snapshot.computedAt === at ? run.snapshot.computedOn : dayIn(at, timeZone);
   const base = { projectId, reader, status: row.status, since: row.since_on, updated: { on, at }, timeZone, money: { currency, digits: currencyDigits(currency) } };
-  const rule = { key: null, version: STATUS_RULE.version, since: STATUS_RULE.since };
+  // "How this status is set": version 2 on a project whose work runs in sprints, version 1 otherwise (docs/delivery-and-agile.md section 17.3).
+  const used = run ? statusRuleFor(run.read.evidence) : STATUS_RULE;
+  const rule = { key: null, version: used.version, since: used.since };
   if (reader === 'leader' || !run) {
     return { ...base, snapshotId: null, reasons: [], building: [], owedNames: [], forecast: null, rule, note: null, sponsorName: null };
   }

@@ -22,9 +22,11 @@ export type PeoplePromptStatus = (typeof PEOPLE_PROMPT_STATUSES)[number];
 /**
  * Why a commitment is at risk, the most serious first. `waiting` is only ever a step in a chain.
  * `held_up`: an earlier commitment at risk explains the delay, so the reason names that one rather
- * than calling this one behind.
+ * than calling this one behind. `stuck_today`: an item in a sprint whose owner said on today's
+ * stand-up that something holds it up (docs/delivery-and-agile.md section 17.2); like `at_risk` it
+ * comes from the owner and never reaches the sponsor.
  */
-export const RISK_REASONS = ['overdue', 'will_miss', 'lands_late', 'at_risk', 'held_up', 'behind'] as const;
+export const RISK_REASONS = ['overdue', 'will_miss', 'lands_late', 'at_risk', 'stuck_today', 'held_up', 'behind'] as const;
 export type RiskReason = (typeof RISK_REASONS)[number];
 
 /** The lower of two confidence levels: a shared commitment is only as sure as its least sure owner. */

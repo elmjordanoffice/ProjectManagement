@@ -3,9 +3,9 @@
  * uses (docs/reports-and-sponsor.md section 2), from the data the approved report holds and at the
  * width the page gives it. It is the very drawing the report's files carry at that width.
  */
-import { budgetForecastSvg, finishForecastSvg, isoOfDay, milestoneTrackSvg, riskMapSvg, type SvgVisual } from '@almodeer/charts';
+import { budgetForecastSvg, burndownSvg, burnupSvg, drawingFor, finishForecastSvg, isoOfDay, milestoneTrackSvg, riskMapSvg, velocitySvg, type SvgVisual } from '@almodeer/charts';
 import type { ReportChartData } from '@almodeer/domain';
-import { formatDate, type Locale } from '@almodeer/i18n';
+import { burndownWordsOf, formatDate, velocityWordsOf, type Locale } from '@almodeer/i18n';
 
 export function reportChartSvg(chart: ReportChartData, width: number, language: Locale): SvgVisual {
   const dir = language === 'ar' ? 'rtl' : 'ltr';
@@ -19,5 +19,14 @@ export function reportChartSvg(chart: ReportChartData, width: number, language: 
       return milestoneTrackSvg({ milestones: chart.milestones, today: chart.today, contractDate: chart.contractDate, width, words: chart.words, month, title: chart.title, dir });
     case 'risk_map':
       return riskMapSvg({ risks: chart.risks, scale: chart.scale, width, likelihoodSteps: chart.likelihoodSteps, impactSteps: chart.impactSteps, words: chart.words, title: chart.title, dir });
+    case 'burndown': {
+      // The chart's own figures as packages/charts reads them, with its words for the drawing this width gives.
+      const { kind: _kind, alt: _alt, title, words, ...figures } = chart;
+      return burndownSvg({ ...figures, width, words: burndownWordsOf(words, drawingFor(width)), title, dir });
+    }
+    case 'velocity':
+      return velocitySvg({ sprints: chart.sprints, average: chart.average, width, words: velocityWordsOf(chart.words), title: chart.title, dir });
+    case 'burnup':
+      return burnupSvg({ points: chart.points, likely: chart.likely, planned: chart.planned, due: chart.due, width, words: chart.words, title: chart.title, dir });
   }
 }

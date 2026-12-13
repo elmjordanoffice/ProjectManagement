@@ -10,8 +10,8 @@
  *
  * The evidence stays on the server: nothing here is returned by a route.
  */
-import { ALL_DATES, occurrences, type DueRule, type ScheduleEvidence, type StatusEvidence } from '@almodeer/domain';
-import type { ConstraintType, LinkType } from '@almodeer/schedule';
+import { ALL_DATES, occurrences, type AgileEvidence, type DueRule, type ItemKind, type ScheduleEvidence, type SprintTotals, type StatusEvidence } from '@almodeer/domain';
+import type { ConstraintType, LinkType, SprintState } from '@almodeer/schedule';
 import { sql, type Tx } from '@almodeer/db';
 import { loadDue } from '../living/load';
 
@@ -69,6 +69,66 @@ export interface RawEvidence {
   facts: { id: string; kind: string; key: string; hash: string; fields: unknown }[];
   budget: { budgetMinor: string; spentMinor: string; workDoneMinor: string; costsTo: string | null; lines: number; costs: number };
   confidence: { on: string; count: number }[];
+  /** For a project whose work runs in sprints only (migration 0045): no name and no person. */
+  agile?: RawAgileEvidence;
+}
+
+/** The agile part of the evidence as `app.agile_evidence` writes it. */
+export interface RawAgileEvidence {
+  cadence: 'sprints';
+  sprintWeeks: number;
+  estimates: 'points' | 'items';
+  sprints: {
+    id: string;
+    number: number;
+    phaseId: string | null;
+    startsOn: string;
+    endsOn: string;
+    state: SprintState;
+    startedOn: string | null;
+    closedOn: string | null;
+    plannedItems: number | null;
+    plannedPoints: number | null;
+    plannedUnestimated: number | null;
+    doneItems: number | null;
+    donePoints: number | null;
+    doneUnestimated: number | null;
+  }[];
+  releases: { id: string; number: number; milestoneId: string | null; plannedOn: string | null; deliveredOn: string | null }[];
+  phases: { id: string; plannedSprints: number }[];
+  items: { id: string; kind: ItemKind; inBacklog: boolean; sprintId: string | null; releaseId: string | null; estimate: number | null; status: 'not_started' | 'in_progress' | 'done' }[];
+  baselineReleases: Record<string, string> | null;
+}
+
+/** Points as whole tenths, as the agile modules count them: 2.5 points is 25. */
+export const tenthsOf = (points: number | string | null): number | null => (points === null ? null : Math.round(Number(points) * 10));
+
+/** What a sprint recorded at its start or its close: points only when no item lacked an estimate. */
+export function sprintTotals(items: number | null, points: number | string | null, unestimated: number | null): SprintTotals | null {
+  if (items === null) return null;
+  return { items, pointsTenths: (unestimated ?? 0) > 0 ? null : tenthsOf(points ?? 0) };
+}
+
+/** The agile evidence as the rule reads it, with each release's name as the project holds it (empty for "Release {n}" in the reader's language). */
+export function agileEvidenceOf(raw: RawAgileEvidence, approach: 'agile' | 'hybrid', releaseNames: ReadonlyMap<string, string>): AgileEvidence {
+  return {
+    approach,
+    sprintWeeks: raw.sprintWeeks,
+    estimates: raw.estimates,
+    phases: raw.phases.map((p) => ({ id: p.id, plannedSprints: p.plannedSprints })),
+    sprints: raw.sprints.map((x) => ({
+      id: x.id,
+      number: x.number,
+      startsOn: x.startsOn,
+      endsOn: x.endsOn,
+      state: x.state,
+      phaseId: x.phaseId,
+      planned: sprintTotals(x.plannedItems, x.plannedPoints, x.plannedUnestimated),
+      done: sprintTotals(x.doneItems, x.donePoints, x.doneUnestimated),
+    })),
+    releases: raw.releases.map((r) => ({ id: r.id, number: r.number, name: releaseNames.get(r.id) ?? '', milestoneId: r.milestoneId, plannedOn: r.plannedOn, deliveredOn: r.deliveredOn })),
+    items: raw.items.map((i) => ({ id: i.id, kind: i.kind, sprintId: i.sprintId, releaseId: i.releaseId, estimateTenths: tenthsOf(i.estimate), done: i.status === 'done' })),
+  };
 }
 
 /** The parties outside the team: a task owed to one of them is owed to another party. */
@@ -201,5 +261,13 @@ export async function readStatusEvidence(tx: Tx, projectId: string, day: string,
         : { currency: raw.project.currency.trim(), lines: raw.budget.lines, plannedMinor: raw.budget.budgetMinor, earnedMinor: raw.budget.workDoneMinor, costs },
     confidence: raw.confidence.map((c) => ({ from: c.on, count: c.count })),
   };
+  // A project whose work runs in sprints is read by the rule's version 2 (docs/delivery-and-agile.md section 17.3).
+  if (raw.agile) {
+    const project = (await tx.execute<{ approach: string }>(sql`select approach::text from project where id = ${projectId}`)).rows[0]!;
+    const releaseNames = new Map(
+      (await tx.execute<{ id: string; name: string | null }>(sql`select id, name from release where project_id = ${projectId}`)).rows.map((r) => [r.id, r.name ?? '']),
+    );
+    evidence.agile = agileEvidenceOf(raw.agile, project.approach === 'agile' ? 'agile' : 'hybrid', releaseNames);
+  }
   return { raw, fingerprint: row.fingerprint, evidence };
 }

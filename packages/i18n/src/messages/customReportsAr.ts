@@ -44,6 +44,7 @@ export const customReportsAr: typeof customReportsEn = {
       decisions: 'القرارات والطلبات',
       money: 'المال',
       documents: 'المستندات',
+      sprints: 'العمل في دورات',
     },
   },
   periods: {
@@ -122,6 +123,8 @@ export const customReportsAr: typeof customReportsEn = {
     budget: plural({ other: 'الميزانية: {amount}' }),
     spent: plural({ other: 'المصروف: {amount}' }),
     work_done_value: plural({ other: 'قيمة العمل المنجز: {amount}' }),
+    items_done: plural({ zero: 'لا بنود منجزة', one: 'بند واحد منجز', two: 'بندان منجزان', few: '{count} بنود منجزة', many: '{count} بندًا منجزًا', other: '{count} بند منجز' }),
+    points_done: plural({ zero: 'لا نقاط منجزة', one: 'نقطة واحدة منجزة', two: 'نقطتان منجزتان', few: '{count} نقاط منجزة', many: '{count} نقطة منجزة', other: '{count} نقطة منجزة' }),
   },
   states: {
     not_started: 'لم يبدأ',

@@ -22,10 +22,18 @@ import { useHealth, useManages, type HealthRing } from './data';
 type Item = HealthRing['checks'][number]['items'][number];
 
 /** Where an item behind a ring's reason opens: its own page, or the list it sits in. */
-export function itemTarget(item: Pick<Item, 'kind' | 'id'>): { task: string } | { href: string } | null {
+export function itemTarget(item: Pick<Item, 'kind' | 'id' | 'number' | 'lacks'>): { task: string } | { href: string } | null {
   switch (item.kind) {
     case 'task':
+    case 'item':
       return { task: item.id };
+    case 'release':
+      return { href: '/plan/backlog?view=releases' };
+    case 'column':
+      return { href: '/run/sprint?view=board' };
+    case 'sprint':
+      // A closed sprint with no review opens its review; with a review but no retrospective, its retrospective.
+      return { href: `/run/sprint/${item.number}/${(item.lacks ?? []).includes('review') ? 'review' : 'retrospective'}` };
     case 'decision':
       return { href: `/run/decisions/${item.id}` };
     case 'request':

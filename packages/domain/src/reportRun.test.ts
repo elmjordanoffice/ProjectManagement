@@ -18,7 +18,7 @@ describe('the values a filter may hold', () => {
     expect(fixedValues('state', ['tasks', 'deliveries'])).toEqual(['not_started', 'in_progress', 'done', 'delivered', 'defects', 'accepted', 'deemed']);
     expect(stateValues('change_requests')).toContain('signed');
     expect(fixedValues('party', ['tasks'])).toBeNull();
-    const records = { party: new Set(['ours']), phase: new Set<string>(), budget_line: new Set<string>() };
+    const records = { party: new Set(['ours']), phase: new Set<string>(), budget_line: new Set<string>(), sprint: new Set<string>(), release: new Set<string>(), epic: new Set<string>() };
     expect(unknownValues({ name: 'party_kind', values: ['vendor', 'partner'] }, ['tasks'], records)).toEqual(['partner']);
     expect(unknownValues({ name: 'party', values: ['ours', 'other'] }, ['tasks'], records)).toEqual(['other']);
   });
