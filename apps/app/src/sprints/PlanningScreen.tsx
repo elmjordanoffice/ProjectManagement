@@ -77,7 +77,8 @@ function Planning({ page }: { page: PlanningPage }) {
   });
   const g = page.guide;
   const guideLines = [
-    interpolate(t.m.agile.sprint.chosen, { points: amountPhrase(t.locale, g.unit, g.chosen) }),
+    // Nothing chosen says so beside the sprint's column; a count of nought would read as a figure.
+    g.chosen > 0 ? interpolate(t.m.agile.sprint.chosen, { points: amountPhrase(t.locale, g.unit, g.chosen) }) : null,
     g.unit === 'items' && g.unestimated > 0 && page.estimates === 'points' ? countedInItemsText(t.locale, g.unestimated) : null,
     g.moreThanBest ? t.m.agile.sprint.moreThanBest : null,
   ].filter((x): x is string => !!x);
@@ -112,7 +113,7 @@ function Planning({ page }: { page: PlanningPage }) {
       </Card>
 
       <GroupTitle title={w.what} />
-      <VisualCard title={velocityTitle(t.locale, page.velocity)} note={guideLines.join(' ')} testID="planning-guide" />
+      <VisualCard title={velocityTitle(t.locale, page.velocity)} note={guideLines.length > 0 ? guideLines.join(' ') : undefined} testID="planning-guide" />
       <View style={{ flexDirection: t.layout === 'desktop' ? 'row' : 'column', gap: space[4], alignItems: 'flex-start' }}>
         <View style={{ flex: 1, alignSelf: 'stretch', gap: space[2] }}>
           <GroupTitle title={w.backlog} count={page.backlog.length} />
