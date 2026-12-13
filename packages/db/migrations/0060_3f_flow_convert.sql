@@ -299,7 +299,8 @@ alter table retrospective add column number smallint check (number between 1 and
 alter table retrospective add constraint retrospective_flow check ((sprint_id is null) = (number is not null));
 create unique index retrospective_flow_number_idx on retrospective(project_id, number) where sprint_id is null;
 
--- A phase is marked or unmarked as running in sprints while it holds nothing, but by a conversion
+-- A phase is marked or unmarked as running in sprints while it holds nothing, but by a conversion; and a
+-- row whose duration a conversion keeps as its original duration takes its shape as a backlog item then
 -- (migration 0042, with app.convert_approach's own marks).
 create or replace function app.shape_plan_item() returns trigger
 language plpgsql set search_path = pg_catalog, public, pg_temp as $$
@@ -315,9 +316,9 @@ declare
 begin
   if tg_op = 'UPDATE'
      and (new.kind, new.parent_id, new.in_sprints, new.planned_sprints, new.duration, new.sprint_id, new.release_id, new.estimate,
-          new.backlog_rank, new.board_column_id, new.status)
+          new.backlog_rank, new.board_column_id, new.status, new.original_duration)
      is not distinct from (old.kind, old.parent_id, old.in_sprints, old.planned_sprints, old.duration, old.sprint_id, old.release_id, old.estimate,
-          old.backlog_rank, old.board_column_id, old.status) then
+          old.backlog_rank, old.board_column_id, old.status, old.original_duration) then
     return new;
   end if;
   if tg_op = 'UPDATE' and old.duration = 0 and new.duration <> 0 and exists (select 1 from public.release r where r.milestone_id = new.id) then

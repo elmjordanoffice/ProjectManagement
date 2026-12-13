@@ -244,16 +244,20 @@ export function likelySchedule(evidence: ScheduleEvidence, agile: AgileEvidence,
   });
   const likelyResult = withHolds(stretched, prepared.links, at, likelyDates.milestoneHolds, likelyDates.phaseUntil);
   const likely = finishOf(likelyResult);
+  // A team finishing faster than planned brings the likely finish before the planned one: the earliest is then the likely finish itself.
+  const soonest = likely < earliest ? likely : earliest;
   return {
     forecast: {
       ...base,
       case: 'range',
+      earliest: soonest,
+      remaining: Math.max(0, calendar.workdaysBetween(today, soonest)),
       likely,
       latest: likely,
       needed: Math.max(0, calendar.workdaysBetween(today, likely)),
       finish: likely,
       against: sideOf(likely),
-      oneDate: likely === earliest,
+      oneDate: likely === soonest,
       agile: agileOf(likelyResult),
     },
     expected,
