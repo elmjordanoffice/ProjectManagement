@@ -7,6 +7,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, DEMO, sql, withContext } from '@almodeer/db';
+import { requestOptions } from '../src/decisions/changes';
 import { code } from './helpers';
 import { playedWadiGhaim, type Played, type Who } from './wadi-ghaim-setup';
 
@@ -185,6 +186,32 @@ describe('the client’s product owner (journey F8)', () => {
     const shared = await t.api('reem').backlog.shared.query({ projectId: t.wg.project });
     expect(shared.requests.find((r) => r.id === asked.id)!.state).toBe('added');
     expect(shared.items.map((i) => i.name)).toContain('Show the pharmacist’s name on the refill');
+  });
+
+  it('opens a client request’s decision once, for the product owner who sent it, with the three options code words', async () => {
+    const db = createDb(t.pools.app);
+    // The database's own words for a refusal, which the query's wrapper carries as its cause.
+    const as = (user: string, statement: ReturnType<typeof sql>) =>
+      withContext(db, { userId: user, orgId: DEMO.org }, (tx) => tx.execute(statement)).then(
+        () => null,
+        (e: { cause?: { message?: string } }) => e.cause?.message ?? null,
+      );
+    const options = JSON.stringify(requestOptions('en'));
+    const sent = await t.api('reem').backlog.ask.mutate({ projectId: t.wg.project, text: 'Let a patient pick the language of the reminders', language: 'ar' });
+    const decision = (await t.owner.query('select options from decision where change_request_id = $1', [sent.id])).rows;
+    expect(decision).toHaveLength(1);
+    expect((decision[0].options as { id: string }[]).map((o) => o.id)).toEqual(['in_scope', 'change', 'ask_client']);
+    expect(await as(DEMO.users.reem.id, sql`select app.open_client_decision(${sent.id}, ${options}::jsonb)`)).toMatch(/decisionOpen/);
+    expect(await as(DEMO.users.layla.id, sql`select app.open_client_decision(${sent.id}, ${options}::jsonb)`)).toMatch(/request not found/);
+    const other = (
+      await withContext(db, { userId: DEMO.users.reem.id, orgId: DEMO.org }, (tx) =>
+        tx.execute<{ id: string }>(sql`select app.client_request(${t.wg.project}, 'Show the branch on the receipt', '2027-03-10') as id`),
+      )
+    ).rows[0]!.id;
+    const two = JSON.stringify(requestOptions('en').slice(0, 2));
+    expect(await as(DEMO.users.reem.id, sql`select app.open_client_decision(${other}, ${two}::jsonb)`)).toMatch(/request options/);
+    const worded = JSON.stringify(requestOptions('en').map((o) => ({ ...o, origin: 'manager' })));
+    expect(await as(DEMO.users.reem.id, sql`select app.open_client_decision(${other}, ${worded}::jsonb)`)).toMatch(/request options/);
   });
 
   it('returns nothing to Reem of a stand-up, a retrospective, a comment or an unshared item, and nothing at all to Salma Rahman', async () => {

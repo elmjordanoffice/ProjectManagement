@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { ESTIMATE_BUTTONS } from '@almodeer/domain';
-import { countPhrase, interpolate } from '@almodeer/i18n';
+import { countPhrase, interpolate, isolate } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -118,7 +118,9 @@ function ItemBody({ page, backlog, onSaved }: { page: NonNullable<ReturnType<typ
     <View style={{ gap: space[5] }}>
       <View style={{ gap: space[2] }}>
         <Text variant="footnote" tone="muted">
-          {[t.m.agile.kinds[item.kind], item.epic?.name, page.column ? `${w.column}: ${columnLabel(t.locale, page.column)}` : null].filter(Boolean).join(' · ')}
+          {[t.m.agile.kinds[item.kind], item.epic ? (t.locale === 'ar' ? isolate(item.epic.name) : item.epic.name) : null, page.column ? `${w.column}: ${columnLabel(t.locale, page.column)}` : null]
+            .filter(Boolean)
+            .join(' · ')}
         </Text>
         {flags.length > 0 ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
@@ -223,17 +225,17 @@ function ItemBody({ page, backlog, onSaved }: { page: NonNullable<ReturnType<typ
               return live ? (
                 <View key={p.id} style={{ alignItems: 'flex-start' }}>
                   <Button
-                    label={interpolate(w.stopSharing, { party: p.name })}
+                    label={interpolate(w.stopSharing, { party: t.locale === 'ar' ? isolate(p.name) : p.name })}
                     size="small"
-                    onPress={() => run(() => client.backlog.unshare.mutate({ projectId, shareId: live.id }), interpolate(w.stoppedToast, { party: p.name }))}
+                    onPress={() => run(() => client.backlog.unshare.mutate({ projectId, shareId: live.id }), interpolate(w.stoppedToast, { party: t.locale === 'ar' ? isolate(p.name) : p.name }))}
                   />
                 </View>
               ) : item.sharedWith.includes(p.name) ? null : (
                 <View key={p.id} style={{ alignItems: 'flex-start' }}>
                   <Button
-                    label={interpolate(w.share, { party: p.name })}
+                    label={interpolate(w.share, { party: t.locale === 'ar' ? isolate(p.name) : p.name })}
                     size="small"
-                    onPress={() => run(() => client.backlog.share.mutate({ projectId, partyId: p.id, subject: 'item', id: item.id }), interpolate(w.sharedToast, { party: p.name }))}
+                    onPress={() => run(() => client.backlog.share.mutate({ projectId, partyId: p.id, subject: 'item', id: item.id }), interpolate(w.sharedToast, { party: t.locale === 'ar' ? isolate(p.name) : p.name }))}
                   />
                 </View>
               );

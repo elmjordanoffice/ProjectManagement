@@ -8,7 +8,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import type { BacklogMove } from '@almodeer/domain';
-import { interpolate } from '@almodeer/i18n';
+import { interpolate, isolate } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { AvatarStack, IconButton, MenuItem, Popover, Press, Status, Text, type PressRef } from '../ui';
@@ -53,14 +53,16 @@ export function ItemRow({
   const w = t.m.agile;
   const [menu, setMenu] = useState(false);
   const anchor = useRef<PressRef>(null);
+  // Names typed in another language keep their own direction inside an Arabic line.
+  const own = (text: string) => (t.locale === 'ar' ? isolate(text) : text);
   const details = [
-    item.epic?.name ?? null,
+    item.epic ? own(item.epic.name) : null,
     showEstimate ? estimateLabel(t.locale, t.m, item.estimate) : null,
-    item.release ? releaseLabel(t.locale, item.release) : null,
-    ...item.sharedWith.map((p) => interpolate(w.backlog.shared, { party: p })),
+    item.release ? own(releaseLabel(t.locale, item.release)) : null,
+    ...item.sharedWith.map((p) => interpolate(w.backlog.shared, { party: own(p) })),
   ].filter((x): x is string => !!x);
   const flags = cardFlags(t.locale, t.m, item);
-  const menuLabel = interpolate(t.m.sprints.backlog.row.menu, { name: item.name });
+  const menuLabel = interpolate(t.m.sprints.backlog.row.menu, { name: own(item.name) });
   const done = item.status === 'done';
   const body = (
     <View style={{ flex: 1, minWidth: 0, gap: 2 }}>

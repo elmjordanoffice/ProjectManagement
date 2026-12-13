@@ -11,7 +11,7 @@ import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { moveAsks, openingColumn } from '@almodeer/domain';
-import { columnLimitText, interpolate, moveQuestion } from '@almodeer/i18n';
+import { columnLimitText, interpolate, isolate, moveQuestion } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -166,7 +166,7 @@ function BoardCard({ page, card, from, onMove, onOpen }: { page: BoardPage; card
   const t = useTheme();
   const [menu, setMenu] = useState(false);
   const anchor = useRef<PressRef>(null);
-  const menuLabel = interpolate(t.m.sprints.board.menu, { name: card.name });
+  const menuLabel = interpolate(t.m.sprints.board.menu, { name: t.locale === 'ar' ? isolate(card.name) : card.name });
   const flags = cardFlags(t.locale, t.m, card);
   const targets = page.columns.filter((c) => c.id !== from.id);
   const corner = t.touch ? 44 : 32;

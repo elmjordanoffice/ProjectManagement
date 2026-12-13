@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { amountPhrase, burndownTitle, burndownUnderLine, formatDate, interpolate, velocityTitle } from '@almodeer/i18n';
+import { amountPhrase, burndownTitle, burndownUnderLine, formatDate, interpolate, isolate, velocityTitle } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -275,7 +275,7 @@ function CloseSprintSheet({ open, onClose }: { open: boolean; onClose: () => voi
                 {data.unfinished.map((u) => (
                   <RadioGroup<'next' | 'backlog'>
                     key={u.item.id}
-                    label={interpolate(w.choiceLabel, { name: u.item.name })}
+                    label={interpolate(w.choiceLabel, { name: t.locale === 'ar' ? isolate(u.item.name) : u.item.name })}
                     value={choiceOf(u.item.id, u.choice)}
                     onChange={(v) => setChoices({ ...choices, [u.item.id]: v })}
                     options={[

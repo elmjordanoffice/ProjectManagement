@@ -48,7 +48,7 @@ export default function ReleaseScreen() {
       <PageHeader
         compact
         title={name}
-        fact={m ? `${m.name}${m.due ? ` · ${interpolate(t.m.sprints.backlog.bars.due, { date: date(m.due) })}${m.source ? ` · ${t.locale === 'ar' ? isolate(m.source) : m.source}` : ''}` : ''}` : t.m.sprints.backlog.releases.noMilestone}
+        fact={m ? `${t.locale === 'ar' ? isolate(m.name) : m.name}${m.due ? ` · ${interpolate(t.m.sprints.backlog.bars.due, { date: date(m.due) })}${m.source ? ` · ${t.locale === 'ar' ? isolate(m.source) : m.source}` : ''}` : ''}` : t.m.sprints.backlog.releases.noMilestone}
         main={p.can.deliver && !p.release.deliveredOn ? { label: delivery.action, icon: PackageIcon, onPress: () => setDelivering(true) } : undefined}
         action={p.can.edit ? <Button label={t.m.sprints.release.edit} variant="quiet" onPress={() => setEditing(true)} /> : undefined}
       />

@@ -303,7 +303,7 @@ function ReleasesView({ page }: { page: BacklogPage }) {
                   <Text variant="body">{releaseTitle(t.locale, forecast, r.milestone?.due ?? null)}</Text>
                   <Text variant="footnote" tone="muted" tabular>
                     {[
-                      r.milestone ? `${r.milestone.name} · ${r.milestone.due ? (r.milestone.source ? interpolate(w.due, { date: date(r.milestone.due), clause: t.locale === 'ar' ? isolate(r.milestone.source) : r.milestone.source }) : interpolate(w.dueNoClause, { date: date(r.milestone.due) })) : ''}` : w.noMilestone,
+                      r.milestone ? `${t.locale === 'ar' ? isolate(r.milestone.name) : r.milestone.name} · ${r.milestone.due ? (r.milestone.source ? interpolate(w.due, { date: date(r.milestone.due), clause: t.locale === 'ar' ? isolate(r.milestone.source) : r.milestone.source }) : interpolate(w.dueNoClause, { date: date(r.milestone.due) })) : ''}` : w.noMilestone,
                       r.plannedOn ? interpolate(t.m.agile.release.plannedOn, { date: date(r.plannedOn) }) : w.notPlanned,
                     ].join(' · ')}
                   </Text>

@@ -390,7 +390,8 @@ function sprintShots(): Shot[] {
     } },
     { name: 'backlog-item', signedIn: true, as: 'yousef', project: wg, path: '/plan/backlog', ready: async (p, ar) => {
       await sentence(p);
-      await p.getByRole('button', { name: /^Story Choose a branch for pick-up / }).first().click();
+      // The current sprint's first row: Choose a branch for pick-up.
+      await p.getByRole('list', { name: ar ? 'الدورة 4' : 'Sprint 4', exact: true }).getByRole('listitem').first().getByRole('button').first().click();
       await expect(p.getByRole('dialog', { name: 'Choose a branch for pick-up' }).getByText(ar ? 'معايير القبول' : 'Acceptance criteria', { exact: true })).toBeVisible();
     } },
     { name: 'backlog-epics', signedIn: true, project: wg, path: '/plan/backlog?view=epics', ready: async (p, ar) => {
@@ -411,7 +412,8 @@ function sprintShots(): Shot[] {
     } },
     { name: 'board', signedIn: true, as: 'yousef', project: wg, path: '/run/sprint?view=board', ready: async (p, ar) => {
       await h1(p, 'Sprint', 'الدورة', ar);
-      await expect(p.getByText('Pharmacist approves or queries a refill', { exact: true }).first()).toBeVisible();
+      // A phone opens on the first column in progress holding anything, which holds this story.
+      await expect(p.getByText('Choose a branch for pick-up', { exact: true }).first()).toBeVisible();
     } },
     { name: 'sprint-planning', signedIn: true, as: 'yousef', project: wg, path: '/run/sprint/next', ready: async (p, ar) => {
       await h1(p, 'Plan Sprint 5', 'تخطيط الدورة 5', ar);
