@@ -58,7 +58,7 @@ import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
  * freshly seeded database.
  */
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const OUT = process.env.SHOTS_DIR ?? path.join(root, 'docs/design-review/phase-3a/after');
+const OUT = process.env.SHOTS_DIR ?? path.join(root, 'docs/design-review/phase-3f-a/after');
 const ONLY = process.env.SHOTS ? new Set(process.env.SHOTS.split(',').map((x) => x.trim())) : null;
 
 const SIZES = {
