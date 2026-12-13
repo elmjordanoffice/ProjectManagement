@@ -7,6 +7,8 @@ import { sinceAr } from './sinceAr';
 import { reportDeliveryAr } from './reportDelivery';
 import { sponsorAr } from './sponsorAr';
 import { reportsAr } from './reportsAr';
+import { agileAr } from './agileAr';
+import { projectsAr } from './projectsAr';
 
 /**
  * Every user-facing string in Arabic (Modern Standard Arabic). Written to read naturally, not
@@ -4505,4 +4507,6 @@ export const ar: Messages = {
   reportDelivery: reportDeliveryAr,
   sponsor: sponsorAr,
   reports: reportsAr,
+  agile: agileAr,
+  projects: projectsAr,
 };
