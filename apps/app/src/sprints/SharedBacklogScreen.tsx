@@ -16,6 +16,7 @@ import { space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
+import { ExportBacklog } from './ExportBacklog';
 import { VisualCard } from '../overview/TodayVisuals';
 import { Button, Card, EmptyState, ErrorState, PageHeader, PageSkeleton, Sheet, Text, TextField, useToast } from '../ui';
 import { ListNumbersIcon, PaperPlaneTiltIcon } from '../ui/icons';
@@ -65,7 +66,14 @@ export function SharedBacklogScreen() {
   const selected = p.items.find((i) => i.id === params.item) ?? null;
   return (
     <View style={{ gap: space[4] }}>
-      <PageHeader compact title={t.m.agile.pages.backlog} fact={interpolate(w.line, { party })} main={p.can.ask ? { label: w.ask.open, icon: PaperPlaneTiltIcon, onPress: () => setAsking(true) } : undefined} />
+      <PageHeader
+        compact
+        title={t.m.agile.pages.backlog}
+        fact={interpolate(w.line, { party })}
+        main={p.can.ask ? { label: w.ask.open, icon: PaperPlaneTiltIcon, onPress: () => setAsking(true) } : undefined}
+        // The items shared with their party, without what they may not read (section 6.2).
+        action={p.items.length > 0 ? <ExportBacklog /> : undefined}
+      />
       <VisualCard title={backlogSentenceText(t.locale, p.sentence, false)} note={p.can.order ? w.orderHint : undefined} testID="backlog-sentence">
         <SharedReleases page={p} />
       </VisualCard>

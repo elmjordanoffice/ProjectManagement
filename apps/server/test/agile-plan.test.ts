@@ -139,6 +139,52 @@ describe('the Schedule’s files (section 17.1)', () => {
   });
 });
 
+describe('the backlog’s "Export to Excel" (section 6.2)', () => {
+  const download = (url: string) => t.built.app.fetch(new Request(`http://localhost:8787${url}`));
+  const sheet = async (who: Parameters<Played['api']>[0], language: 'en' | 'ar' = 'en') => {
+    const { url } = await t.api(who).backlogExport.link.mutate({ projectId: t.wg.project, language });
+    const res = await download(url);
+    expect(res.status).toBe(200);
+    const read = readXlsx(new Uint8Array(await res.arrayBuffer()));
+    if (!read.ok) throw new Error(read.reason);
+    return read.sheets[0]!.rows.map((r) => r.map((c) => c.value));
+  };
+
+  it('gives the managers, the team lead and the sponsor every item in the backlog’s order, with the columns the design lists', async () => {
+    const page = await t.api('layla').backlog.page.query({ projectId: t.wg.project });
+    for (const who of ['layla', 'hana', 'yousef', 'omar'] as const) {
+      const rows = await sheet(who);
+      expect(rows[0]).toEqual(['Kind', 'Name', 'Epic', 'Estimate (points)', 'Sprint', 'Release', 'Column', 'Owner', 'Acceptance criteria', 'State']);
+      const all = [...(page.groups.current?.items ?? []), ...(page.groups.next?.items ?? []), ...page.groups.notInSprint, ...page.groups.done];
+      expect(rows.length - 1).toBe(all.length);
+      const reorder = rows.find((r) => r[1] === 'Reorder a refill from the prescription history')!;
+      expect(reorder).toEqual(['Story', 'Reorder a refill from the prescription history', 'Refill ordering', 5, 'Sprint 4', 'Release 1', 'Done', 'Tariq Habib', expect.any(String), 'Done']);
+      expect(rows.find((r) => r[1] === 'Set up the build pipeline')!.slice(4, 6)).toEqual([null, null]);
+    }
+    const ar = await sheet('layla', 'ar');
+    expect(ar[0]).toEqual(['النوع', 'الاسم', 'المحور', 'التقدير (نقاط)', 'الدورة', 'الإصدار', 'العمود', 'المسؤول', 'معايير القبول', 'الحالة']);
+    expect(ar.find((r) => r[1] === 'Reorder a refill from the prescription history')!.slice(4, 6)).toEqual(['الدورة 4', 'الإصدار 1']);
+  });
+
+  it('gives the client’s product owner only the items shared with their party, with estimates and no epic or column', async () => {
+    const shared = await t.api('reem').backlog.shared.query({ projectId: t.wg.project });
+    const rows = await sheet('reem');
+    expect(rows[0]).toEqual(['Kind', 'Name', 'Estimate (points)', 'Sprint', 'Release', 'Owner', 'Acceptance criteria', 'State']);
+    expect(rows.slice(1).map((r) => r[1])).toEqual(shared.items.map((i) => i.name));
+    expect(rows.some((r) => r[1] === 'Set up the build pipeline')).toBe(false);
+    expect(rows.slice(1).every((r) => r[4] === 'Release 1')).toBe(true);
+  });
+
+  it('is refused to a team member who does not lead the team, an observer and anyone off the project, and a link used by someone else finds nothing', async () => {
+    for (const who of ['lina', 'observer', 'maha', 'salma'] as const) {
+      await expect(t.api(who).backlogExport.link.mutate({ projectId: t.wg.project, language: 'en' })).rejects.toSatisfy(refused);
+    }
+    const { url } = await t.api('layla').backlogExport.link.mutate({ projectId: t.wg.project, language: 'en' });
+    expect((await download(url.replace(/s=[^&]+/, 's=altered'))).status).toBe(403);
+    expect((await download(`/api/projects/${DEMO.project}/backlog/export?l=en`)).status).toBe(403);
+  });
+});
+
 describe('a phase that runs in sprints, marked on its task sheet (section 5.3)', () => {
   it('marks an empty top-level row of a Mixed project with its planned sprints, laid across it from its start, and takes them away again', async () => {
     // After Build, whose sprints run to 3 June 2027: a project's sprints never share a day (decision E50).

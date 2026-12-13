@@ -20,6 +20,7 @@ import { PdfRenderer } from './exports/render';
 import { exportRoutes } from './plans/routes';
 import { outgoingRoutes } from './living/routes';
 import { transferRoutes } from './transfer/routes';
+import { backlogExportRoutes } from './agile/backlogExport';
 import { registerExportRoutes } from './registers/exportRoutes';
 import { moneyRoutes } from './money/routes';
 import { deliveryRoutes } from './delivery/routes';
@@ -105,6 +106,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   app.route('/', exportRoutes({ env, db, pdf }));
   app.route('/', outgoingRoutes({ env, db, pdf }));
   app.route('/', transferRoutes({ env, db, pdf, session, orgHeader: ORG_HEADER }));
+  app.route('/', backlogExportRoutes({ env, db }));
   app.route('/', registerExportRoutes({ env, db, pdf, caller: (grant) => appRouter.createCaller({ db, config: env, userId: grant.userId, orgId: grant.orgId, ai, files }) }));
   app.route('/', moneyRoutes({ env, db, pdf, files, session, orgHeader: ORG_HEADER }));
   app.route('/', deliveryRoutes({ env, db, pdf, files, session, orgHeader: ORG_HEADER }));
