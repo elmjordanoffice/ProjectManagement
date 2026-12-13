@@ -423,8 +423,7 @@ export type JobKind =
   | 'decision_options'
   | 'prepare_report'
   | 'draft_report'
-  | 'custom_report_query'
-  | 'suggest_approach';
+  | 'custom_report_query';
 
 export const job = pgTable('job', {
   id: uuid('id').primaryKey(),
@@ -885,8 +884,7 @@ export type AssistantTask =
   | 'decision_options'
   | 'draft_registers'
   | 'draft_report'
-  | 'custom_report_query'
-  | 'suggest_approach';
+  | 'custom_report_query';
 export type AssistantSubject = 'extraction_run' | 'plan_run' | 'kickoff_draft' | 'progress_draft' | 'meeting_brief' | 'decision' | 'project' | 'outgoing';
 
 export const assistantAction = pgTable('assistant_action', {
