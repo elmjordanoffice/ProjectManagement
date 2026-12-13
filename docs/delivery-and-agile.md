@@ -408,7 +408,7 @@ Stories, bugs and epics are rows of the same plan as tasks, with a kind, so the 
 
 "Import from Jira" appears from 3f-b. {release} is the first release, in order, that is not yet released (section 8).
 
-**The visual: release bars** (Is each release on its way?). One bar per release not yet released, in order, on one points scale: done in `ink`, the rest in `ink-muted`, labelled "{done} of {scope} points" «أُنجز {done} من {scope نقطة}», with the release's milestone due date and its likely date in words beside it. It is the "bars in parts" type of `docs/design-system.md` section 14.4. A release likely after its milestone's due date has "Likely after its due date" «يُرجَّح بعد موعده» in red beside its bar, with the dates, because a forecast past a contract date is late (section 14.2). Tapping a bar opens the release. Phone: 12 thick, one per row, labels beneath. Tablet and desktop: 16 thick, labels at the end. With no release: not drawn, and the line says "No release yet. A release groups items for a contract milestone." «لا إصدار بعد. يجمع الإصدار البنود التي يسلّمها معلَم في العقد.»
+**The visual: release bars** (Is each release on its way?). One bar per release not yet released, in order, on one points scale: done in `ink`, the rest in `ink-muted`, labelled "{done} of {scope} points" «أُنجز {done} من {scope نقطة}», with the release's milestone due date and its likely date in words on its own row, under its bar. It is the "bars in parts" type of `docs/design-system.md` section 14.4. A release likely after its milestone's due date has "Likely after its due date" «يُرجَّح بعد موعده» in red under its dates, on its bar's row, because a forecast past a contract date is late (section 14.2). Tapping a bar opens the release. Phone: 12 thick, one per row, labels beneath. Tablet and desktop: 16 thick, labels at the end. With no release: not drawn, and the line says "No release yet. A release groups items for a contract milestone." «لا إصدار بعد. يجمع الإصدار البنود التي يسلّمها معلَم في العقد.»
 
 **The list.** Every item not done, in the backlog's order: the items in the current sprint first, under "Sprint {n}" «الدورة {n}», then those planned for the next sprint, then the rest under "Not in a sprint" «خارج الدورات». Each row: its kind's mark (a word in `caption`, "Story", "Bug", "Task"), its name, its epic, its estimate, its release, its owner's avatar, and, when shared with a party, "Shared with {party}" «مُشارَك مع {party}». Done items are under "Done" «المنجز», folded. A row opens the task sheet, which gains the item's kind, estimate, criteria, sprint, release and acceptance.
 
@@ -416,7 +416,7 @@ Stories, bugs and epics are rows of the same plan as tasks, with a kind, so the 
 
 **Ordering.** Drag on a pointer; on every input, the row's "⋯" menu holds Move up «نقل لأعلى», Move down «نقل لأسفل», Move to the top «نقل إلى الأعلى» and Move to the bottom «نقل إلى الأسفل», so nothing needs dragging (WCAG 2.5.7). With the keyboard: Alt with the up or down arrow moves the focused row.
 
-**Epics view.** Each epic with its stories' points done of total and the release it mostly belongs to; an epic opens its stories in order. "Add an epic" «إضافة محور».
+**Epics view.** First its answer, "{done} of {total} epics are done." «أُنجز {done} من أصل {total محور}.», over one bar per epic of its own done of total, labelled "{epic}: {done} of {scope} points", each its own whole so an epic counted in items is never measured against one counted in points; then each epic with its stories' points done of total and the release it mostly belongs to; an epic opens its stories in order. "Add an epic" «إضافة محور».
 
 **Releases view.** Section 8.
 
@@ -514,7 +514,7 @@ The delivery's evidence lists the release's items and which the product owner ac
 
 ### 8.4 The Releases view
 
-Plan → Backlog → Releases. Each release, in order, as a card: its name, its milestone with the due date and clause, its planned date, its likely date (section 12.3), "{done} of {scope} points" and its delivery and acceptance state in words. A card opens the release's page (`/plan/backlog/releases/[number]`): the release progress chart (section 12.3) as its visual, titled by the forecast, then its items by epic. "Add a release" «إضافة إصدار» and "Tie to a milestone" «ربطه بمعلَم» for the managers. Phone: the cards as rows, each with its sentence.
+Plan → Backlog → Releases. First its answer, every release not yet delivered in one sentence, "Release 1 is likely done by 22 Apr, before its due date; Release 2 by 3 Jun." «يُتوقَّع إنجاز «الإصدار 1» بحلول 22 أبريل، قبل موعده؛ و«الإصدار 2» بحلول 3 يونيو.»; then each release, in order, as a card: its name, its milestone with the due date and clause, its planned date, its likely date (section 12.3), "{done} of {scope} points" and its delivery and acceptance state in words. A card opens the release's page (`/plan/backlog/releases/[number]`): the release progress chart (section 12.3) as its visual, titled by the forecast, then its items by epic. "Add a release" «إضافة إصدار» and "Tie to a milestone" «ربطه بمعلَم» for the managers. Done per sprint (section 12.2), which each forecast rests on, comes after the releases. Phone: the cards as rows, each with its sentence.
 
 ## 9. The board, its columns and limits (3f-a)
 
@@ -535,12 +535,12 @@ A limit is the most items a column should hold at once, a Kanban practice that s
 
 ### 9.3 The board
 
-Run → Sprint → Board, the current sprint's items by column.
+Run → Sprint → Board, the current sprint's items by column, under its answer: "{done} of {total} items are done." «أُنجز {done} من أصل {total بند}.», then a column over its limit, "{column} is over its limit: {count} of {limit}." «{column} فوق الحد: {count} من {limit}.», and what is stuck, as the stand-up's summary says it.
 - **A card**, as the Tasks board's card (`docs/design-system.md` section 9): the item's name on up to two lines, then its kind, its estimate, its owner's avatar, and, when it applies, "Stuck" «متعثّر» in amber with its stand-up line one tap away, "Returned" «مُعاد», "Added after the start", "Accepted". Pressing the card opens the item.
 - **Moving.** Drag on a pointer; and on every input, the card's "⋯" holds "Move to {column}" «نقل إلى {column}» for each column, so nothing needs dragging. A team member moves their own items; the team lead and the managers move any.
 - **The filter bar** of `docs/plan-and-tasks.md` section 4, with Person, Epic, Kind and the switches; Group by: Person «الشخص» or Epic «المحور», as now. A person's row carries no count, so the board never puts a number beside someone's name.
 - **The header** of each column: its name, its count and its limit as above.
-- **Phone:** one column at a time, chosen from a switch that carries each column's count and its limit, "In review 3/3"; it opens on the first `in_progress` column holding anything.
+- **Phone:** one column at a time, chosen from a switch that carries each column's count and its limit, "In review 3/3" «قيد المراجعة · 1 من 3», at the limit «قيد المراجعة · عند الحد: 3 من 3», never «1/3», which reads as a third; it opens on the first `in_progress` column holding anything.
 - **Tablet and desktop:** every column side by side, 200 wide or more; beyond the width, the phone's switch.
 
 **Rejected:**
@@ -572,11 +572,12 @@ Saving with an item stuck says "Thank you for saying so early. It reaches Yousef
 
 | Case | English | Arabic |
 |---|---|---|
+| No answer in yet | No answer is in yet. {n} answers are still to come. | لم تصل بعد أي إجابة من أصل {n إجابة}. |
 | Some answers in | {a} of {n} answers are in. | وصلت {a} من أصل {n إجابة}. |
 | Some still to come | {m} answers are still to come. | لم تصل بعد: {m إجابة}. |
 | All in | All {n} answers are in. | وصلت الإجابات كلها: {n إجابة}. |
 | Items stuck | {s} items are stuck. | متعثّر: {s بند}. |
-| Nothing stuck | Nothing is stuck. | لا شيء متعثّر. |
+| Nothing stuck, once an answer is in | Nothing is stuck. | لا شيء متعثّر. |
 | No sprint running | The stand-up runs while a sprint is running. | تُعقد الوقفة اليومية أثناء الدورة. |
 
 - Then the answers, stuck items first, each "{name} · {time}" with the person's items, their latest level and the stuck line, then "Today: {line}".
@@ -707,14 +708,14 @@ Each chart is drawn by `packages/charts`, the same code in the app and in export
 - **The line under the title,** in `footnote`, `ink-muted`: "A straight line from the start would leave {ideal} by now. {added} points were added after the start." «ولو سار العمل بخط مستقيم منذ بدايتها لبقي {ideal} حتى الآن. وما أُضيف بعد بدايتها: {added نقطة}.» Its second sentence is left out when nothing was added. The Arabic puts the count after a colon, so the same words serve points and items without a verb agreeing with either.
 - **Too little data.** Not started: not drawn, "The burndown starts when the sprint starts." «يبدأ الرسم حين تبدأ الدورة.» No item: "No item in this sprint yet." «لا بند في هذه الدورة بعد.»
 - **Text equivalent:** "Sprint {n}: started with {start} points; {added} added on {date}; {left} left on {today}; {days} working days to go."
-- **Drawings:** phone, full width by 160, the first day, today and the last day labelled; tablet by 200, every day labelled with its weekday's initial; desktop by 240, every day labelled.
+- **Drawings:** phone, full width by 160, the first day, today and the last day labelled by their dates ("28 Feb", "10 Mar", "11 Mar"), on two rows 8 apart where two would touch; tablet by 200, every day labelled by its date's number, with the month on the first day and on today ("28 Feb", "1", "2" … "10 Mar", "11"), never a weekday's initial, which cannot be read; desktop by 240, every day labelled by its date. On every drawing today's line is labelled "Today" «اليوم» in the link blue, and a closed sprint's line is valued at its close as at its start.
 - **On the demo,** Sprint 4 (Sunday 28 February to Thursday 11 March 2027) started with 19 points; a bug of 2 points was added on Wednesday 3 March; at the end of each working day the points left were 19, 19, 14, 16, 13, 13, 9 and 9, and 9 now. The title reads "9 points left with 2 working days to go." «المتبقي 9 نقاط، وأمام الدورة يوما عمل.», and the line under it "A straight line from the start would leave 3.8 by now. 2 points were added after the start." «ولو سار العمل بخط مستقيم منذ بدايتها لبقي 3.8 حتى الآن. وما أُضيف بعد بدايتها: نقطتان.»
 
 ### 12.2 Done per sprint «المنجز في كل دورة»
 
 Velocity in Jira's and Scrum's words; the interface says "done per sprint", and explains "velocity" in the chart's help line only, as step 3c names earned value in plain words.
 - **What it counts:** for each closed sprint, the points planned at its start and the points done at its close.
-- **Drawn as:** two bars per sprint, the last six: planned at the start in `ink-muted`, done in `ink`, each labelled with its value; a reference line (`ink-muted`, 1.5) at the average of the last three closed sprints, labelled "Average of the last three: {avg}" «متوسط آخر ثلاث: {avg}». Neutral: done below planned is not a fault.
+- **Drawn as:** two bars per sprint, the last six: planned at the start as an outline in `ink-muted` (1.5), done filled in `ink`, so the two differ by shape and not by shade alone; each labelled with its value, the first sprint's naming its bar, "Planned 16" «المخطَّط 16» and "Done 13" «المنجز 13», a row apart, and on a phone, whose bars are too narrow to name, "Planned · Done" «المخطَّط · المنجز» under the first pair; a reference line (`ink-muted`, 1.5) at the average of the last three closed sprints, labelled "Average of the last three: {avg}" «متوسط آخر ثلاث: {avg}». Neutral: done below planned is not a fault.
 - **The title:** "The last three sprints finished {a}, {b} and {c} points: {avg} on average." «أنجزت آخر ثلاث دورات {a} و{b} و{c نقطة}، بمتوسط {avg}.» With one or two closed: "{n} sprints have closed. The average needs three." «أُغلقت {n دورة}. ويحتاج المتوسط إلى ثلاث.» With none: not drawn, "No sprint has closed yet." «لم تُغلَق أي دورة بعد.»
 - **Where:** Plan → Backlog → Releases, and beside the sprint planning page (section 7.2).
 - **Drawings:** phone, the last three sprints, bars 12 thick; tablet, the last six, 16 thick; desktop, the last six, 16 thick, with each sprint's dates under it.
@@ -761,7 +762,7 @@ Velocity in Jira's and Scrum's words; the interface says "done per sprint", and 
 | Delivered | {release} was delivered on {date}. | سُلِّم «{release}» في {date}. |
 
 - **The line under the title:** "{done} of {scope} points are done. It was planned for {planned}." «أُنجز {done} من {scope نقطة}. وكان موعده المخطَّط {planned}.»
-- **Drawings:** phone, full width by 140, sprint ends as the axis labels, with only the first, today's and the likely sprint named; tablet by 160; desktop by 200, every sprint named.
+- **Drawings:** phone, full width by 140, sprint ends as the axis labels, with only the first, today's and the likely sprint named; tablet by 160, every sprint named that has room, those three first; desktop by 200, every sprint named. On every drawing: "Today" «اليوم» over today's line in the link blue; the scope written at the scope line's end ("96 points") and what is done at today ("60"); "Planned {date}" a row under the sprints' names; the due date's words over the plot; and 8 between rows of words, so the likely date's words never crowd the due date's (with no room under the dot, they go over the scope line beside it).
 - **On the demo,** on 10 March 2027: done per sprint 16; Release 1 holds 96 points, 60 done (48 in Sprints 1 to 3, 12 so far in Sprint 4), so 36 are left; they take 3 sprints after Sprint 4: Sprints 5, 6 and 7, which ends on Thursday 22 April 2027. Release 1 was planned for Thursday 8 April 2027 and its milestone, First release accepted, is due on Thursday 29 April 2027 (Clause 3.2). Title: "Release 1 is likely done by 22 April 2027, before its due date, 29 April 2027." Release 2 holds 60 points, none done; with Release 1's 36 before it, 96 are left, which take 6 sprints, Sprints 5 to 10, ending on Thursday 3 June 2027, its planned date; its milestone, Full release accepted, is due on Thursday 1 July 2027 (Clause 3.3).
 
 **Rejected:**
