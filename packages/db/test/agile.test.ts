@@ -320,8 +320,14 @@ describe('how the work runs (sections 4.4 and 5)', () => {
           WG.project, await version(q, 'project', WG.project),
         ]),
       ).rejects.toThrow(/conversionNeeded/);
-      // Continuous flow waits for 3f-b.
-      await expect(q("select app.choose_approach($1, 'agile', 'flow', $2)", [DEMO.project, await version(q, 'project', DEMO.project)])).rejects.toThrow(/agile_setup_cadence_3fa/);
+      // Continuous flow (3f-b) is chosen as any approach is while no work exists, and its board starts with a limit of 3 on In progress.
+      await q("select app.choose_approach($1, 'agile', 'flow', $2)", [DEMO.project, await version(q, 'project', DEMO.project)]);
+      expect((await q('select cadence from agile_setup where project_id = $1', [DEMO.project]))[0]!.cadence).toBe('flow');
+      expect((await q("select item_limit from board_column where project_id = $1 and preset = 'in_progress'", [DEMO.project]))[0]!.item_limit).toBe(3);
+      await expect(q("select app.choose_approach($1, 'hybrid', 'flow', $2)", [DEMO.project, await version(q, 'project', DEMO.project)])).rejects.toThrow(/badCadence/);
+      await q("select app.choose_approach($1, 'predictive', null, $2)", [DEMO.project, await version(q, 'project', DEMO.project)]);
+      // Once work runs in sprints, moving it to continuous flow is a conversion too.
+      await expect(q("select app.choose_approach($1, 'agile', 'flow', $2)", [WG.project, await version(q, 'project', WG.project)])).rejects.toThrow(/conversionNeeded/);
     });
   });
 

@@ -478,6 +478,8 @@ export const planTask = pgTable('plan_task', {
   boardColumnId: uuid('board_column_id'),
   /** Acceptance criteria: up to 12 lines. */
   criteria: jsonb('criteria').notNull().default(sql`'[]'`).$type<string[]>(),
+  /** Its duration before a conversion made it a backlog item or a phase that runs in sprints (0060). */
+  originalDuration: integer('original_duration'),
   ...versioned,
 });
 
@@ -1485,6 +1487,29 @@ export const backlogShare = pgTable('backlog_share', {
   stoppedAt: ts('stopped_at'),
 });
 
+/**
+ * A conversion of the project from one way of working to another (0060): who, when, how many rows and
+ * sprints it changed, each changed row as it stood before, and how the work ran when it stopped running
+ * in sprints or in continuous flow. Append-only; read by the managers.
+ */
+export const approachChange = pgTable('approach_change', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  fromApproach: deliveryApproach('from_approach').notNull(),
+  fromCadence: text('from_cadence').$type<'sprints' | 'flow'>(),
+  toApproach: deliveryApproach('to_approach').notNull(),
+  toCadence: text('to_cadence').$type<'sprints' | 'flow'>(),
+  rowsChanged: integer('rows_changed').notNull(),
+  sprintsAdded: integer('sprints_added').notNull().default(0),
+  sprintsEnded: integer('sprints_ended').notNull().default(0),
+  changes: jsonb('changes').notNull().default(sql`'[]'`),
+  kept: jsonb('kept'),
+  convertedBy: uuid('converted_by').notNull(),
+  convertedAt: ts('converted_at').notNull().defaultNow(),
+  onDay: date('on_day', { mode: 'string' }).notNull(),
+});
+
 /** The product owner's answer on a done item, with its evidence. Append-only (0042). */
 export const itemAcceptance = pgTable('item_acceptance', {
   id: uuid('id').primaryKey(),
@@ -1502,12 +1527,12 @@ export const itemAcceptance = pgTable('item_acceptance', {
   at: ts('at').notNull().defaultNow(),
 });
 
-/** One stand-up answer per person, sprint and day; read by the team only (0044). */
+/** One stand-up answer per person, sprint and day, or per person and day in continuous flow (no sprint); read by the team only (0044, 0060). */
 export const standupAnswer = pgTable('standup_answer', {
   id: uuid('id').primaryKey(),
   orgId: uuid('org_id').notNull(),
   projectId: uuid('project_id').notNull(),
-  sprintId: uuid('sprint_id').notNull(),
+  sprintId: uuid('sprint_id'),
   personId: uuid('person_id').notNull(),
   onDay: date('on_day', { mode: 'string' }).notNull(),
   todayLine: text('today_line'),
@@ -1548,12 +1573,13 @@ export const reviewFeedback = pgTable('review_feedback', {
   createdAt: ts('created_at').notNull().defaultNow(),
 });
 
-/** A sprint's retrospective (0044). */
+/** A sprint's retrospective (0044), or one of continuous flow, with no sprint and numbered in the project (0060). */
 export const retrospective = pgTable('retrospective', {
   id: uuid('id').primaryKey(),
   orgId: uuid('org_id').notNull(),
   projectId: uuid('project_id').notNull(),
-  sprintId: uuid('sprint_id').notNull(),
+  sprintId: uuid('sprint_id'),
+  number: smallint('number'),
   heldOn: date('held_on', { mode: 'string' }).notNull(),
   recordedBy: uuid('recorded_by').notNull(),
   recordedAt: ts('recorded_at').notNull().defaultNow(),

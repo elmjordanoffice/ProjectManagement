@@ -1140,7 +1140,7 @@ The tables, columns and functions in full are `docs/architecture.md` section 3.1
 
 Functions: `app.can_create_project`, `app.create_project`, `app.save_project_template`, `app.project_templates`, `app.set_member_role`, `app.remove_member`, `app.set_may_create`, `app.choose_approach`, `app.set_agile_setup`, `app.runs_sprints`, `app.is_product_owner`, `app.save_backlog_item`, `app.order_backlog`, `app.order_shared`, `app.start_sprint`, `app.close_sprint`, `app.move_item`, `app.accept_item`, `app.record_item_acceptance`, `app.share_backlog`, `app.unshare_backlog`, `app.shared_backlog`, `app.client_request`, `app.my_requests`, `app.answer_standup`, `app.standup_summary`, `app.my_retro_notes`, `app.mark_release_delivered`; and `app.status_evidence`, `app.readiness_evidence`, `app.changes_since`, `app.report_block_keys` and `app.approve_outgoing` widened. The job queue gains `suggest_approach`, and `assistant_action_3c` is replaced by `assistant_action_3f`.
 
-**3f-b**, in one migration (`…_3f_flow_and_jira.sql`): `agile_setup_cadence_3fb` admits `flow`; `plan_task` gains `external_key` and `original_duration`; `approach_change` (append-only) and `jira_import`; `app.convert_approach` and `app.apply_jira_import`.
+**3f-b**, in two migrations, `0055_3f_jira.sql` and `0060_3f_flow_convert.sql`: `agile_setup_cadence_3fb` admits `flow`; `plan_task` gains `external_key` and `original_duration`; `approach_change` (append-only) and `jira_import`; `app.convert_approach` and `app.apply_jira_import`.
 
 **Why these shapes:**
 - **Items are plan rows,** so check-ins, comments, links, files, history and commitments need nothing new (`docs/second-additions.md` section 2).
