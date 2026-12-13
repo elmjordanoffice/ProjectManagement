@@ -361,17 +361,23 @@ export interface StandupForWords {
   stuck: number;
 }
 
-/** "3 of 4 answers are in. 1 answer is still to come. 1 item is stuck." It never names who has not answered (D6). */
+/**
+ * "3 of 4 answers are in. 1 answer is still to come. 1 item is stuck." It never names who has not
+ * answered (D6). Until an answer is in it says nothing of what is stuck, since only answers can say:
+ * "No answer is in yet. 4 answers are still to come." «لم تصل بعد أي إجابة من أصل 4 إجابات.»
+ */
 export function standupSummaryText(locale: Locale, s: StandupForWords): string {
   const w = words(locale).standup.summary;
   if (s.case === 'not_running') return w.notRunning;
   const parts: string[] = [];
   if (s.case === 'all_in') parts.push(pluralise(locale, w.allIn, s.asked));
+  else if (s.case === 'none_in') parts.push(pluralise(locale, w.noneIn, s.asked));
   else {
-    parts.push(s.case === 'none_in' ? w.noneIn : interpolate(w.someIn, { answered: number(locale, s.answered), asked: countPhrase(locale, 'answers', s.asked, 'of') }));
+    parts.push(interpolate(w.someIn, { answered: number(locale, s.answered), asked: countPhrase(locale, 'answers', s.asked, 'of') }));
     parts.push(pluralise(locale, w.toCome, s.toCome));
   }
-  parts.push(s.stuck === 0 ? w.nothingStuck : pluralise(locale, w.stuck, s.stuck));
+  if (s.stuck > 0) parts.push(pluralise(locale, w.stuck, s.stuck));
+  else if (s.case !== 'none_in') parts.push(w.nothingStuck);
   return parts.join(' ');
 }
 

@@ -238,7 +238,13 @@ export const agileAr: typeof agileEn = {
     makeIssue: 'تحويله إلى مشكلة',
     issueTitle: '«{item}» متعثّر',
     summary: {
-      noneIn: 'لم تصل أي إجابة بعد.',
+      noneIn: plural({
+        one: 'لم تصل الإجابة بعد.',
+        two: 'لم تصل بعد أي إجابة من أصل إجابتين.',
+        few: 'لم تصل بعد أي إجابة من أصل {count} إجابات.',
+        many: 'لم تصل بعد أي إجابة من أصل {count} إجابة.',
+        other: 'لم تصل بعد أي إجابة من أصل {count} إجابة.',
+      }),
       someIn: 'وصلت {answered} من أصل {asked}.',
       toCome: plural({
         one: 'لم تصل بعد: إجابة واحدة.',

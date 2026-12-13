@@ -185,7 +185,10 @@ describe('the board and the ceremonies', () => {
       'وصلت 3 من أصل 4 إجابات. لم تصل بعد: إجابة واحدة. متعثّر: بند واحد.',
     ]);
     expect(both((l) => standupSummaryText(l, { case: 'all_in', asked: 4, answered: 4, toCome: 0, stuck: 1 }))).toEqual(['All 4 answers are in. 1 item is stuck.', 'وصلت الإجابات كلها: 4 إجابات. متعثّر: بند واحد.']);
-    expect(both((l) => standupSummaryText(l, { case: 'none_in', asked: 2, answered: 0, toCome: 2, stuck: 0 }))).toEqual(['No answer is in yet. 2 answers are still to come. Nothing is stuck.', 'لم تصل أي إجابة بعد. لم تصل بعد: إجابتان. لا شيء متعثّر.']);
+    // Until an answer is in, nothing is said of what is stuck.
+    expect(both((l) => standupSummaryText(l, { case: 'none_in', asked: 2, answered: 0, toCome: 2, stuck: 0 }))).toEqual(['No answer is in yet. 2 answers are still to come.', 'لم تصل بعد أي إجابة من أصل إجابتين.']);
+    expect(both((l) => standupSummaryText(l, { case: 'none_in', asked: 4, answered: 0, toCome: 4, stuck: 0 }))).toEqual(['No answer is in yet. 4 answers are still to come.', 'لم تصل بعد أي إجابة من أصل 4 إجابات.']);
+    expect(both((l) => standupSummaryText(l, { case: 'some_in', asked: 4, answered: 1, toCome: 3, stuck: 0 }))[0]).toBe('1 of 4 answers are in. 3 answers are still to come. Nothing is stuck.');
   });
 
   it('words the review with accepted and returned items, and the retrospective as counts', () => {

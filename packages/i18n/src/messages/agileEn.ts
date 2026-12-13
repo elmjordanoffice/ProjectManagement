@@ -226,7 +226,8 @@ export const agileEn = {
     makeIssue: 'Make it an issue',
     issueTitle: '{item} is held up',
     summary: {
-      noneIn: 'No answer is in yet.',
+      /** Before any answer is in, with no word on what is stuck, which only answers can say. */
+      noneIn: plural({ one: 'No answer is in yet. 1 answer is still to come.', other: 'No answer is in yet. {count} answers are still to come.' }),
       someIn: '{answered} of {asked} are in.',
       toCome: plural({ one: '1 answer is still to come.', other: '{count} answers are still to come.' }),
       allIn: plural({ one: 'The answer is in.', other: 'All {count} answers are in.' }),
