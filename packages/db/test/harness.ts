@@ -71,6 +71,7 @@ export const OTHER = {
   retrospective: '01a2309f-0000-7000-8000-00000000003e',
   retroNote: '01a2309f-0000-7000-8000-00000000003f',
   projectTemplate: '01a2309f-0000-7000-8000-000000000040',
+  jiraImport: '01a2309f-0000-7000-8000-0000000000d1',
 } as const;
 
 /** A reading of the demo contract written by the test harness (not by Deputy), so access rules have rows to act on. */
@@ -495,6 +496,12 @@ async function insertAgile(c: pg.Client): Promise<void> {
   await c.query("insert into project_template (id, org_id, name, approach, outline, links, made_from, made_by) values ($1, $2, 'Other template', 'predictive', $3, '[]', $4, $5)", [
     OTHER.projectTemplate, OTHER.org, JSON.stringify([{ name: 'Other phase', level: 0, kind: 'task', duration: 5 }]), OTHER.project, by,
   ]);
+  // Step 3f-b: a Jira import that brought the story in.
+  await c.query(
+    `insert into jira_import (id, org_id, project_id, file_key, sha256, file_name, format, choices, issues_read, issues_imported, issues_here, left_out, tasks, imported_by)
+     values ($1, $2, $3, $4, repeat('b', 64), 'other-jira.csv', 'csv', '{}', 1, 1, 0, '{}', $5, $6)`,
+    [OTHER.jiraImport, ...base, `${OTHER.org}/${'b'.repeat(64)}`, JSON.stringify({ [OTHER.story]: { key: 'OTH-1', version: 1, sprints: ['Other sprint'] } }), by],
+  );
   await c.query("select set_config('app.user_id', '', true), set_config('app.org_id', '', true)");
 }
 
@@ -628,6 +635,7 @@ export const TENANT_TABLES = [
   'review_feedback',
   'retrospective',
   'retro_note',
+  'jira_import',
 ] as const;
 
 export function orgColumn(table: (typeof TENANT_TABLES)[number]): string {
