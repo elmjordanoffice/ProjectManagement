@@ -108,7 +108,7 @@ export function readJiraCsv(text: string): JiraRead {
     const all = (field: Field) => (columns.get(field) ?? []).map((c) => (row[c] ?? '').trim()).filter((v) => v !== '');
     const one = (field: Field) => all(field)[0] ?? null;
     const key = one('key');
-    if (!key || !ISSUE_KEY.test(key) || seen.has(key)) {
+    if (!key || !ISSUE_KEY.test(key) || seen.has(key) || !one('summary')) {
       skipped++;
       continue;
     }

@@ -63,10 +63,10 @@ describe('a Jira CSV export', () => {
     expect(read('Summary,Issue key,Assignee\nA,ABC-1,nadia@supplier.example\n').issues[0]).toMatchObject({ assignee: null, assigneeEmail: 'nadia@supplier.example' });
   });
 
-  it('skips rows with no key or a key read already, and counts them', () => {
-    const file = read('Summary,Issue key\nFirst,ABC-1\nNo key,\nAgain,ABC-1\nNot a key,abc\nSecond,ABC-2\n');
+  it('skips rows with no key or summary, or a key read already, and counts them', () => {
+    const file = read('Summary,Issue key\nFirst,ABC-1\nNo key,\nAgain,ABC-1\nNot a key,abc\n,ABC-3\nSecond,ABC-2\n');
     expect(file.issues.map((i) => i.key)).toEqual(['ABC-1', 'ABC-2']);
-    expect(file.skipped).toBe(3);
+    expect(file.skipped).toBe(4);
   });
 
   it('removes the wiki markup from a description', () => {

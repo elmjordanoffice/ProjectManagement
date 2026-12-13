@@ -63,7 +63,7 @@ export interface JiraIssue {
 export interface JiraFile {
   format: 'csv' | 'xml';
   issues: JiraIssue[];
-  /** Rows or items with no issue key, or a key already read earlier in the file. */
+  /** Rows or items with no issue key or summary, or a key already read earlier in the file. */
   skipped: number;
 }
 

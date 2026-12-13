@@ -92,7 +92,7 @@ export function readJiraXml(source: string): JiraRead {
   let skipped = 0;
   for (const item of items) {
     const key = text(item.key);
-    if (!key || !ISSUE_KEY.test(key) || seen.has(key)) {
+    if (!key || !ISSUE_KEY.test(key) || seen.has(key) || !text(item.summary)) {
       skipped++;
       continue;
     }
