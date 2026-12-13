@@ -85,6 +85,18 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
 
   app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
 
+  // Development and tests only: moves the pinned day, as a journey moves the clock to close a sprint on
+  // its last day. Offered only while the day is already pinned with development sign-in on, both of
+  // which a production server refuses to start with (env.ts).
+  if (env.ALMODEER_TODAY && env.devSignIn) {
+    app.post('/api/dev/today', async (c) => {
+      const body = (await c.req.json().catch(() => ({}))) as { day?: unknown };
+      if (typeof body.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.day) || Number.isNaN(Date.parse(`${body.day}T00:00:00Z`))) return c.json({ error: 'invalid' }, 400);
+      env.ALMODEER_TODAY = body.day;
+      return c.json({ today: env.ALMODEER_TODAY });
+    });
+  }
+
   const session = async (headers: Headers) => {
     const s = await auth.api.getSession({ headers });
     return s ? { userId: s.user.id } : null;

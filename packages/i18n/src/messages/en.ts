@@ -9,6 +9,7 @@ import { sponsorEn } from './sponsorEn';
 import { reportsEn } from './reportsEn';
 import { agileEn } from './agileEn';
 import { projectsEn } from './projectsEn';
+import { sprintsEn } from './sprintsEn';
 
 const plural = (p: Plural): Plural => p;
 
@@ -3713,6 +3714,7 @@ export const en = {
   reports: reportsEn,
   agile: agileEn,
   projects: projectsEn,
+  sprints: sprintsEn,
 };
 
 export type Messages = typeof en;

@@ -31,6 +31,7 @@ import { onProject } from './new-projects';
 import { projectShots } from './projectShots';
 import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
 import { TEMPLATE, createReport, organisationUploads, worded } from './report-delivery';
+import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
 
 /**
  * The screenshot matrix for the screen review (docs/design-system.md section 12): every screen at
@@ -78,7 +79,7 @@ type Shot = {
   path: string | ((request: APIRequestContext, ar: boolean) => Promise<string>);
   as?: keyof typeof USERS;
   prepare?: (request: APIRequestContext) => Promise<void>;
-  /** A project to open as the current one, made as the project manager before the app opens. */
+  /** The project the app opens on, found or made as the project manager before it opens; the demo's own by default. */
   project?: (request: APIRequestContext) => Promise<string>;
   ready: (page: Page, ar: boolean) => Promise<void>;
 };
@@ -372,6 +373,67 @@ function registerShots(): Shot[] {
  * answer sheet and the rule's words, as Omar Saleh. They show the status as seeded, so take them on a
  * freshly seeded database, before shots that change the Schedule or the contract's dates.
  */
+/**
+ * Work in sprints (docs/delivery-and-agile.md sections 6 to 9 and 13), on Wadi Ghaim refill app as its
+ * fixture plays it to Wednesday 10 March 2027: Plan → Backlog and its views and an item's sheet, Run →
+ * Sprint and its board, planning Sprint 5, the close sheet on Thursday 11 March, a release, and the
+ * client's product owner's backlog. The close sheet's shot moves the server's day to 11 March; the
+ * shot after it moves it back.
+ */
+function sprintShots(): Shot[] {
+  const wg = (request: APIRequestContext) => ensureWadiGhaim(request);
+  const day = (on: string) => (request: APIRequestContext) => moveDay(request, on);
+  const sentence = (p: Page) => expect(p.getByTestId('backlog-sentence')).toBeVisible();
+  return [
+    { name: 'backlog', signedIn: true, project: wg, prepare: day('2027-03-10'), path: '/plan/backlog', ready: async (p, ar) => {
+      await h1(p, 'Backlog', 'قائمة العمل', ar);
+      await sentence(p);
+      await expect(p.getByText(ar ? 'خارج الدورات' : 'Not in a sprint', { exact: true })).toBeVisible();
+    } },
+    { name: 'backlog-item', signedIn: true, as: 'yousef', project: wg, path: '/plan/backlog', ready: async (p, ar) => {
+      await sentence(p);
+      // The current sprint's first row: Choose a branch for pick-up.
+      await p.getByRole('list', { name: ar ? 'الدورة 4' : 'Sprint 4', exact: true }).getByRole('listitem').first().getByRole('button').first().click();
+      await expect(p.getByRole('dialog', { name: 'Choose a branch for pick-up' }).getByText(ar ? 'معايير القبول' : 'Acceptance criteria', { exact: true })).toBeVisible();
+    } },
+    { name: 'backlog-epics', signedIn: true, project: wg, path: '/plan/backlog?view=epics', ready: async (p, ar) => {
+      await h1(p, 'Backlog', 'قائمة العمل', ar);
+      await expect(p.getByText('Refill ordering', { exact: true })).toBeVisible();
+    } },
+    { name: 'backlog-releases', signedIn: true, project: wg, path: '/plan/backlog?view=releases', ready: async (p, ar) => {
+      await h1(p, 'Backlog', 'قائمة العمل', ar);
+      await expect(p.getByTestId('velocity-sentence')).toBeVisible();
+    } },
+    { name: 'release', signedIn: true, project: wg, path: '/plan/backlog/releases/1', ready: async (p, ar) => {
+      await h1(p, 'Release 1', 'الإصدار 1', ar);
+      await expect(p.getByTestId('release-title')).toBeVisible();
+    } },
+    { name: 'sprint', signedIn: true, as: 'yousef', project: wg, path: '/run/sprint', ready: async (p, ar) => {
+      await h1(p, 'Sprint', 'الدورة', ar);
+      await expect(p.getByTestId('sprint-sentence')).toBeVisible();
+    } },
+    { name: 'board', signedIn: true, as: 'yousef', project: wg, path: '/run/sprint?view=board', ready: async (p, ar) => {
+      await h1(p, 'Sprint', 'الدورة', ar);
+      // A phone opens on the first column in progress holding anything, which holds this story.
+      await expect(p.getByText('Choose a branch for pick-up', { exact: true }).first()).toBeVisible();
+    } },
+    { name: 'sprint-planning', signedIn: true, as: 'yousef', project: wg, path: '/run/sprint/next', ready: async (p, ar) => {
+      await h1(p, 'Plan Sprint 5', 'تخطيط الدورة 5', ar);
+      await expect(p.getByTestId('planning-guide')).toBeVisible();
+    } },
+    { name: 'sprint-close', signedIn: true, as: 'yousef', project: wg, prepare: day('2027-03-11'), path: '/run/sprint', ready: async (p, ar) => {
+      await h1(p, 'Sprint', 'الدورة', ar);
+      await p.getByRole('button', { name: ar ? 'إغلاق الدورة 4' : 'Close Sprint 4', exact: true }).first().click();
+      await expect(p.getByRole('dialog', { name: ar ? 'إغلاق الدورة 4' : 'Close Sprint 4' }).getByText(ar ? 'لم يكتمل' : 'Not finished', { exact: true })).toBeVisible();
+    } },
+    { name: 'client-backlog', signedIn: true, as: 'reem', project: wg, prepare: day('2027-03-10'), path: '/plan/backlog', ready: async (p, ar) => {
+      await h1(p, 'Backlog', 'قائمة العمل', ar);
+      await sentence(p);
+      await expect(p.getByText('Choose a branch for pick-up', { exact: true })).toBeVisible();
+    } },
+  ];
+}
+
 function statusShots(): Shot[] {
   const at = (page: Page, testID: string) => expect(page.getByTestId(testID).first()).toBeVisible();
   const title = (p: Page, ar: boolean, pick: (m: Messages) => string) => h1(p, pick(enMessages), pick(arMessages), ar);
@@ -1081,6 +1143,8 @@ const SHOTS: Shot[] = [
   ...projectShots(),
   ...reportFileShots(),
   ...reportShots(),
+  // Work in sprints comes last: its fixture adds Wadi Ghaim refill app to the demo, which the shots before it do not show.
+  ...sprintShots(),
 ];
 
 // Deputy's reading has to exist before the review screens can be shot.

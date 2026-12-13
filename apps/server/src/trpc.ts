@@ -62,6 +62,37 @@ const NAMED_REFUSALS = new Set([
   'lastOwner',
   'guestRole',
   'notListable',
+  // Work in sprints (migrations 0042 and 0044).
+  'notAnItem',
+  'badEstimate',
+  'badCriteria',
+  'sprintNotOpen',
+  'sprintsOverlap',
+  'sprintDatesFixed',
+  'notASprintPhase',
+  'phaseNotEmpty',
+  'noSprintPhase',
+  'notPlanned',
+  'sprintEnded',
+  'anotherActive',
+  'notActive',
+  'notEnded',
+  'notOpen',
+  'choicesDontMatch',
+  'noNextSprint',
+  'columnHoldsItems',
+  'clientNotInSprints',
+  'alreadyStopped',
+  'notInScope',
+  'alreadyAdded',
+  'notAMilestone',
+  'releaseMilestone',
+  'alreadyDelivered',
+  'milestoneDelivered',
+  'beforeDefects',
+  'notDone',
+  'alreadyAccepted',
+  'notClientProductOwner',
 ]);
 
 /** Maps database refusals to API errors, so a row-level security refusal reads as "not allowed", not "server error". */
@@ -124,7 +155,14 @@ export const authedProcedure = publicProcedure.use(({ ctx, next }) => {
 export const orgProcedure = authedProcedure.use(async ({ ctx, next }) => {
   if (!ctx.orgId) throw new TRPCError({ code: 'BAD_REQUEST', message: 'organisationRequired' });
   const orgId = ctx.orgId;
-  const run = <T>(fn: (tx: Tx) => Promise<T>) => withContext(ctx.db, { userId: ctx.userId, orgId }, fn);
+  // Where the day is pinned (ALMODEER_TODAY, in development and tests), each transaction carries it, so the
+  // items' history the database writes takes the project's day from it (docs/architecture.md section 3.14).
+  const run = <T>(fn: (tx: Tx) => Promise<T>) =>
+    withContext(ctx.db, { userId: ctx.userId, orgId }, async (tx) => {
+      const pinned = ctx.config.ALMODEER_TODAY;
+      if (pinned) await tx.execute(sql`select set_config('app.today', ${pinned}, true)`);
+      return fn(tx);
+    });
   const orgRole = await run(async (tx) => {
     const rows = await tx.execute<{ role: OrgRole | null }>(sql`select app.org_role() as role`);
     return rows.rows[0]?.role ?? null;

@@ -159,7 +159,7 @@ const WRITES = new Set([
   // backlog, sprints, releases, sharing, the client's asks and answers, the stand-up, reviews and retrospectives.
   'create_project', 'add_person', 'set_organisation_settings', 'set_member_role', 'remove_member', 'set_may_create', 'save_project_template', 'retire_project_template',
   'choose_approach', 'set_agile_setup', 'set_definition_of_done', 'save_backlog_item', 'estimate_item', 'plan_item', 'order_backlog', 'order_shared',
-  'move_item', 'start_sprint', 'close_sprint', 'cancel_sprint', 'share_backlog', 'unshare_backlog', 'client_request', 'request_to_backlog',
+  'move_item', 'start_sprint', 'close_sprint', 'cancel_sprint', 'share_backlog', 'unshare_backlog', 'client_request', 'open_client_decision', 'request_to_backlog',
   'mark_release_delivered', 'accept_item', 'record_item_acceptance', 'answer_standup', 'note_to_task', 'note_to_lesson', 'feedback_to_backlog',
   'feedback_to_request', 'stuck_to_issue',
 ]);
