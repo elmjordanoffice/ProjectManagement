@@ -82,7 +82,7 @@ test('the project manager lengthens a task, the tasks after it move, and Undo pu
 
   await page.getByRole('button', { name: `Open: ${SDD}` }).click();
   const panel = page.getByRole('dialog', { name: SDD });
-  await expect(panel.getByText('Task 2.2')).toBeVisible();
+  await expect(panel.getByText('Row 7', { exact: true })).toBeVisible();
   const duration = panel.getByRole('textbox', { name: 'Duration' });
   await duration.fill('30');
   await duration.press('Enter');

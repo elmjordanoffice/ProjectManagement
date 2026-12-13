@@ -1974,6 +1974,7 @@ export const ar: Messages = {
     saved: 'حُفظ.',
     save: 'حفظ',
     wbs: 'المهمة {wbs}',
+    row: 'الصف {row}',
     addBefore: 'إضافة مهمة تنتظرها',
     addAfter: 'إضافة مهمة تليها',
     findTask: 'البحث عن مهمة',
