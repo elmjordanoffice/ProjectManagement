@@ -190,6 +190,8 @@ export const projectsEn = {
       copied: 'Link copied.',
       waiting: 'Invited, waiting to accept',
       mayCreate: 'May create projects',
+      /** The table's headings on a desktop. */
+      columns: { name: 'Name', projects: 'Projects', noProject: 'None yet', more: 'Actions' },
       onProjects: 'On {projects}',
       noProjects: 'On no project yet',
       you: 'You',
