@@ -180,6 +180,10 @@ export const sprintsEn = {
     holds: plural({ one: '{name}: 1 item', other: '{name}: {count} items' }),
     noOwner: plural({ one: 'No owner yet: 1 item', other: 'No owner yet: {count} items' }),
     startsOnce: 'Starting waits until Sprint {number} is closed.',
+    /** The summary kept in view at the top of planning: "21 points chosen · average 16". */
+    summary: '{chosen} chosen · average {average}',
+    summaryNoAverage: '{chosen} chosen',
+    summaryLabel: 'What is chosen so far',
     started: 'Sprint {number} has started.',
     none: 'No sprint is planned yet.',
   },
