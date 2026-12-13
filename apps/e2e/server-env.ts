@@ -30,4 +30,6 @@ export const SERVER_ENV: Record<string, string> = {
   AI_FIXTURES: path.resolve(here, 'fixtures/index.ts'),
   // The demo plan is dated around this day, so late tasks, this week's work and the workload stay the same in every run.
   ALMODEER_TODAY: '2027-03-10',
+  // The journeys move the pinned day (POST /api/dev/today), as closing Sprint 4 on its last day needs. Set here alone, never on the demo.
+  ALMODEER_DEV_CLOCK: '1',
 };

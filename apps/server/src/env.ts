@@ -39,6 +39,12 @@ const schema = z.object({
   AI_FIXTURES: z.string().min(1).optional(),
   /** Development and tests only: the date the plan treats as today, so screenshots and tests do not change by the day. */
   ALMODEER_TODAY: z.iso.date().optional(),
+  /**
+   * End-to-end tests only: '1' offers POST /api/dev/today, which moves the pinned day for everyone on
+   * the server, as a journey moves the clock to close a sprint. The public demo (render.yaml) pins the
+   * day without it, so no one there can move the shared demo's clock.
+   */
+  ALMODEER_DEV_CLOCK: z.enum(['0', '1']).optional(),
 });
 
 export type Env = z.infer<typeof schema> & { devSignIn: boolean };
@@ -51,6 +57,9 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   }
   if (parsed.ALMODEER_TODAY && parsed.NODE_ENV === 'production') {
     throw new Error('ALMODEER_TODAY is set in production. Remove it: the plan must judge progress against the real date.');
+  }
+  if (parsed.ALMODEER_DEV_CLOCK === '1' && parsed.NODE_ENV === 'production') {
+    throw new Error('ALMODEER_DEV_CLOCK is set in production. Remove it: nobody may move the date the plan judges progress against.');
   }
   if (parsed.AI_FIXTURES && parsed.NODE_ENV === 'production') {
     throw new Error('AI_FIXTURES is set in production. Remove it: hand-written test answers must never stand in for Deputy in production.');

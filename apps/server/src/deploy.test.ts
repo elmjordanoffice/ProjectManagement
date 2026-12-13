@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { describe, expect, it } from 'vitest';
 import { connectionAs, DeployError, ensureLoginRole, scramVerifier, startPlan, type Queryable } from './deploy';
@@ -41,6 +44,12 @@ describe('the start step', () => {
       });
     }
     expect(connectionAs(OWNER, 'almodeer_app', 'p'.repeat(24))).toContain('?application_name=x');
+  });
+
+  it('never lets anyone move the public demo’s pinned day: render.yaml does not set ALMODEER_DEV_CLOCK', () => {
+    const blueprint = readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../render.yaml'), 'utf8');
+    expect(blueprint).toMatch(/- key: ALMODEER_TODAY/);
+    expect(blueprint).not.toMatch(/- key: ALMODEER_DEV_CLOCK/);
   });
 
   it('gives the server settings it accepts, for the demo copy as render.yaml describes it', () => {

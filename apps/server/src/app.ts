@@ -87,22 +87,28 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
 
   app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
 
-  // Development and tests only: moves the pinned day, as a journey moves the clock to close a sprint on
-  // its last day. Offered only while the day is already pinned with development sign-in on, both of
-  // which a production server refuses to start with (env.ts).
-  if (env.ALMODEER_TODAY && env.devSignIn) {
+  const session = async (headers: Headers) => {
+    const s = await auth.api.getSession({ headers });
+    return s ? { userId: s.user.id } : null;
+  };
+
+  // End-to-end tests only: moves the pinned day, as a journey moves the clock to close a sprint on its
+  // last day. Offered only with its own setting (ALMODEER_DEV_CLOCK, which only the end-to-end
+  // configuration sets and a production server refuses to start with, env.ts) while the day is pinned
+  // and development sign-in is on; then to someone signed in, from the app's own origin, as uploads are.
+  if (env.ALMODEER_DEV_CLOCK === '1' && env.ALMODEER_TODAY && env.devSignIn) {
+    const allowedOrigins = new Set([env.APP_ORIGIN, env.BETTER_AUTH_URL]);
     app.post('/api/dev/today', async (c) => {
+      // A browser always sends Origin on a cross-site POST; a request from another site is refused.
+      const origin = c.req.header('origin');
+      if (origin && !allowedOrigins.has(origin)) return c.json({ error: 'not_allowed' }, 403);
+      if (!(await session(c.req.raw.headers))) return c.json({ error: 'sign_in_required' }, 401);
       const body = (await c.req.json().catch(() => ({}))) as { day?: unknown };
       if (typeof body.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.day) || Number.isNaN(Date.parse(`${body.day}T00:00:00Z`))) return c.json({ error: 'invalid' }, 400);
       env.ALMODEER_TODAY = body.day;
       return c.json({ today: env.ALMODEER_TODAY });
     });
   }
-
-  const session = async (headers: Headers) => {
-    const s = await auth.api.getSession({ headers });
-    return s ? { userId: s.user.id } : null;
-  };
   app.route('/', fileRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));
   app.route('/', exportRoutes({ env, db, pdf }));
   app.route('/', outgoingRoutes({ env, db, pdf }));
