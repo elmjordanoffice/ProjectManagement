@@ -984,7 +984,7 @@ In continuous flow (3f-b), "points finished in the last three sprints" reads "it
 
 **The sponsor's home** keeps its six blocks. In block 2, a milestone a release delivers shows its release's progress and likely date: "First release accepted · Release 1, 60 of 96 points · likely 22 Apr · due 29 Apr" «قبول الإصدار الأول · الإصدار 1، أُنجز 60 من 96 نقطة · المتوقَّع 22 أبريل · موعده 29 أبريل». Its expected date in the block's title is the likely date, because a release's planned date alone says nothing about where its work stands. The sponsor reads no stand-up, no retrospective and no one's confidence (E32).
 
-**The Today warning** of step 3c runs the rule for the next five working days with the records as they are, as now; release forecasts change only when a sprint closes, so a warning can name the day after a sprint's close.
+**The Today warning** of step 3c runs the rule for the next five working days with the records as they are, as now. A release's forecast moves when items are done or added and when a sprint closes, not with the day alone, so what the warning foresees for work in sprints is, as in step 3c, a reason that has been building up reaching its day, as on the slow fixture.
 
 ### 17.4 The health rings
 
