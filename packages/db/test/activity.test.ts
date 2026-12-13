@@ -284,10 +284,13 @@ describe('deleting tasks in one change', () => {
         'plan_task', 'task_link', 'task_assignment', 'task_comment', 'task_comment_mention', 'task_attachment', 'progress_draft', 'commitment_checkin', 'acceptance',
         // Step 3b: the matrix's letters and the quality checks on a task go with it, as do the links to it and the changes proposed to those rows.
         'raci_assignment', 'quality_check', 'record_link', 'register_proposal',
+        // Step 3f: a backlog item's history, the product owner's answers on it and the shares of it.
+        'item_state', 'item_acceptance', 'backlog_share',
       ]);
       // A rule stays when the task it counts from goes, so only which task it counted from is saved and put back. So do a budget line, a
-      // decision and an issue: which task, check-in or delivery they pointed at is saved and put back.
-      const repointed = new Set(['due_rule', 'budget_line', 'decision', 'register_entry']);
+      // decision and an issue: which task, check-in or delivery they pointed at is saved and put back. From step 3f so do a release, a
+      // sprint, a feedback line and a retrospective note, for the milestone, phase or item they pointed at.
+      const repointed = new Set(['due_rule', 'budget_line', 'decision', 'register_entry', 'release', 'sprint', 'review_feedback', 'retro_note']);
       // A payment request keeps the delivery it was made for: the deletion is refused instead.
       const refusing = new Set(['outgoing']);
       const refs = await q(
@@ -296,8 +299,10 @@ describe('deleting tasks in one change', () => {
       );
       const missing = refs.filter((r) => !saved.has(r.t as string) && !repointed.has(r.t as string) && !refusing.has(r.t as string)).map((r) => `${r.t} -> ${r.ref}`);
       expect(missing).toEqual([]);
+      // From step 3f, app.delete_tasks and app.restore_tasks keep the agile records and call the step 3b functions for the rest.
       const [fns] = await q(
-        "select (select prosrc from pg_proc where proname = 'delete_tasks') as del, (select prosrc from pg_proc where proname = 'restore_tasks') as res",
+        `select (select string_agg(prosrc, ' ') from pg_proc where proname in ('delete_tasks', 'delete_plan_rows')) as del,
+                (select string_agg(prosrc, ' ') from pg_proc where proname in ('restore_tasks', 'restore_plan_rows')) as res`,
       );
       for (const table of [...saved, ...repointed]) expect([table, (fns!.del as string).includes(`'${table}', (select`)]).toEqual([table, true]);
       for (const table of saved) expect([table, (fns!.res as string).includes(`insert into public.${table}`)]).toEqual([table, true]);

@@ -10,6 +10,7 @@ import {
   date,
   integer,
   jsonb,
+  numeric,
   pgEnum,
   pgTable,
   smallint,
@@ -132,6 +133,9 @@ export const reportKind = pgEnum('report_kind', ['weekly_status', 'monthly', 'st
 export const reportAudience = pgEnum('report_audience', ['client', 'sponsor', 'team']);
 /** A document's language: English, Arabic, or both side by side (0027). */
 export const documentLanguage = pgEnum('document_language', ['en', 'ar', 'both']);
+/** A row of the plan: a task (every row before step 3f), or an epic, story or bug of the backlog (0042). */
+export const taskKind = pgEnum('task_kind', ['task', 'epic', 'story', 'bug']);
+export const sprintState = pgEnum('sprint_state', ['planned', 'active', 'closed', 'cancelled']);
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const timestamps = {
@@ -160,6 +164,8 @@ export const organisation = pgTable('organisation', {
   logoKey: text('logo_key'),
   logoSha256: char('logo_sha256', { length: 64 }),
   logoType: text('logo_type').$type<'image/png' | 'image/jpeg'>(),
+  /** Who may create projects (0041): every member, or only the members listed. Owners and admins always may; guests never. */
+  projectCreation: text('project_creation').notNull().default('members').$type<'members' | 'listed'>(),
   ...versioned,
 });
 
@@ -168,6 +174,8 @@ export const membership = pgTable('membership', {
   orgId: uuid('org_id').notNull(),
   userId: uuid('user_id').notNull(),
   role: orgRole('role').notNull(),
+  /** Whether a member may create projects while the organisation lists them (0041). */
+  mayCreateProjects: boolean('may_create_projects').notNull().default(false),
   ...versioned,
 });
 
@@ -185,6 +193,12 @@ export const project = pgTable('project', {
   workingWeekdays: smallint('working_weekdays').array().notNull().default(sql`'{0,1,2,3,4}'`),
   holidays: date('holidays', { mode: 'string' }).array().notNull().default(sql`'{}'`),
   timeZone: text('time_zone').notNull().default('Asia/Riyadh'),
+  /** Who created the project and from which template: a built-in template's key or a project_template id (0041). */
+  createdBy: uuid('created_by'),
+  createdFrom: text('created_from'),
+  /** When the project manager chose how the work runs; until then the project reads as Step by step (0041). */
+  approachChosenAt: ts('approach_chosen_at'),
+  approachChosenBy: uuid('approach_chosen_by'),
   ...versioned,
 });
 
@@ -409,7 +423,8 @@ export type JobKind =
   | 'decision_options'
   | 'prepare_report'
   | 'draft_report'
-  | 'custom_report_query';
+  | 'custom_report_query'
+  | 'suggest_approach';
 
 export const job = pgTable('job', {
   id: uuid('id').primaryKey(),
@@ -450,6 +465,18 @@ export const planTask = pgTable('plan_task', {
   notes: text('notes'),
   owedToPartyId: uuid('owed_to_party_id'),
   createdBy: uuid('created_by').notNull(),
+  /** Step 3f (0042): the row's kind; a phase of a Mixed project that runs in sprints, with its planned sprints. */
+  kind: taskKind('kind').notNull().default('task'),
+  inSprints: boolean('in_sprints').notNull().default(false),
+  plannedSprints: smallint('planned_sprints'),
+  /** A backlog item's sprint, release, the team's estimate in points, its place in the backlog and its column. */
+  sprintId: uuid('sprint_id'),
+  releaseId: uuid('release_id'),
+  estimate: numeric('estimate', { precision: 4, scale: 1 }),
+  backlogRank: text('backlog_rank'),
+  boardColumnId: uuid('board_column_id'),
+  /** Acceptance criteria: up to 12 lines. */
+  criteria: jsonb('criteria').notNull().default(sql`'[]'`).$type<string[]>(),
   ...versioned,
 });
 
@@ -493,6 +520,8 @@ export const planBaseline = pgTable('plan_baseline', {
   savedBy: uuid('saved_by').notNull(),
   savedAt: ts('saved_at').notNull().defaultNow(),
   tasks: jsonb('tasks').notNull().$type<Record<string, { start: string; finish: string; duration: number }>>(),
+  /** Each release's planned date when the baseline was saved, by release id (0045). */
+  releases: jsonb('releases').notNull().default(sql`'{}'`).$type<Record<string, string>>(),
 });
 
 export const planDocument = pgTable('plan_document', {
@@ -856,7 +885,8 @@ export type AssistantTask =
   | 'decision_options'
   | 'draft_registers'
   | 'draft_report'
-  | 'custom_report_query';
+  | 'custom_report_query'
+  | 'suggest_approach';
 export type AssistantSubject = 'extraction_run' | 'plan_run' | 'kickoff_draft' | 'progress_draft' | 'meeting_brief' | 'decision' | 'project' | 'outgoing';
 
 export const assistantAction = pgTable('assistant_action', {
@@ -1313,4 +1343,235 @@ export const comment = pgTable('comment', {
   authorId: uuid('author_id').notNull(),
   body: text('body').notNull(),
   createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+// ---------------------------------------------------------------------------------------------
+// Step 3f-a: new projects and work in sprints (0041 to 0045)
+// ---------------------------------------------------------------------------------------------
+
+/** An organisation's project template: a frozen copy of a project's structure, never a fact (0041). */
+export const projectTemplate = pgTable('project_template', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  name: text('name').notNull(),
+  line: text('line'),
+  approach: deliveryApproach('approach').notNull(),
+  setup: jsonb('setup').$type<{
+    cadence: 'sprints';
+    sprintWeeks: 1 | 2 | 3 | 4;
+    estimates: 'points' | 'items';
+    columns: { name?: string; preset?: BoardPreset; category: 'not_started' | 'in_progress' | 'done'; limit?: number }[];
+    definitionOfDone: string[];
+  }>(),
+  outline: jsonb('outline').notNull().$type<{ name: string; level: number; kind: 'task' | 'epic'; duration: number; sprints?: number }[]>(),
+  links: jsonb('links').notNull().$type<{ from: number; to: number; type: 'FS' | 'SS' | 'FF' | 'SF'; lag: number; unit: 'd' | '%' }[]>(),
+  madeFrom: uuid('made_from'),
+  madeBy: uuid('made_by').notNull(),
+  madeAt: ts('made_at').notNull().defaultNow(),
+  status: text('status').notNull().default('active').$type<'active' | 'retired'>(),
+  retiredBy: uuid('retired_by'),
+  retiredAt: ts('retired_at'),
+});
+
+/** The board's preset column names, shown in the reader's language until the team renames a column. */
+export type BoardPreset = 'to_do' | 'in_progress' | 'in_review' | 'done';
+
+/** How a project's work runs, for a project in Sprints or Mixed (0042). */
+export const agileSetup = pgTable('agile_setup', {
+  projectId: uuid('project_id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  cadence: text('cadence').notNull().default('sprints').$type<'sprints' | 'flow'>(),
+  sprintWeeks: smallint('sprint_weeks').notNull().default(2),
+  estimates: text('estimates').notNull().default('points').$type<'points' | 'items'>(),
+  clientPart: text('client_part').notNull().default('our_side').$type<'our_side' | 'with_client'>(),
+  productOwnerId: uuid('product_owner_id'),
+  teamLeadId: uuid('team_lead_id'),
+  definitionOfDone: jsonb('definition_of_done').notNull().default(sql`'[]'`).$type<string[]>(),
+  ...versioned,
+});
+
+/** A column of the board, with its category and soft limit (0042). */
+export const boardColumn = pgTable('board_column', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  position: smallint('position').notNull(),
+  name: text('name'),
+  preset: text('preset').$type<BoardPreset>(),
+  category: taskStatus('category').notNull(),
+  itemLimit: smallint('item_limit'),
+  ...versioned,
+});
+
+/** A sprint: its days, goal, state, and what it planned and finished as items and points (0042). */
+export const sprint = pgTable('sprint', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  number: smallint('number').notNull(),
+  name: text('name'),
+  goal: text('goal'),
+  startsOn: date('starts_on', { mode: 'string' }).notNull(),
+  endsOn: date('ends_on', { mode: 'string' }).notNull(),
+  phaseId: uuid('phase_id'),
+  state: sprintState('state').notNull().default('planned'),
+  startedBy: uuid('started_by'),
+  startedAt: ts('started_at'),
+  startedOn: date('started_on', { mode: 'string' }),
+  plannedItems: integer('planned_items'),
+  plannedPoints: numeric('planned_points', { precision: 7, scale: 1 }),
+  plannedUnestimated: integer('planned_unestimated'),
+  closedBy: uuid('closed_by'),
+  closedAt: ts('closed_at'),
+  closedOn: date('closed_on', { mode: 'string' }),
+  doneItems: integer('done_items'),
+  donePoints: numeric('done_points', { precision: 7, scale: 1 }),
+  doneUnestimated: integer('done_unestimated'),
+  cancelledBy: uuid('cancelled_by'),
+  cancelledAt: ts('cancelled_at'),
+  cancelReason: text('cancel_reason'),
+  createdBy: uuid('created_by').notNull(),
+  ...versioned,
+});
+
+/** A release: the milestone it delivers, its planned date and its delivery (0042). */
+export const release = pgTable('release', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  number: smallint('number').notNull(),
+  name: text('name'),
+  milestoneId: uuid('milestone_id'),
+  plannedOn: date('planned_on', { mode: 'string' }),
+  deliveredOn: date('delivered_on', { mode: 'string' }),
+  deliveredBy: uuid('delivered_by'),
+  deliveredAt: ts('delivered_at'),
+  createdBy: uuid('created_by').notNull(),
+  ...versioned,
+});
+
+/** A backlog item's state after each change, with the project's day. Append-only; written by a trigger (0042). */
+export const itemState = pgTable('item_state', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  taskId: uuid('task_id').notNull(),
+  onDay: date('on_day', { mode: 'string' }).notNull(),
+  at: ts('at').notNull().defaultNow(),
+  cause: text('cause').notNull().default('change').$type<'change' | 'close' | 'cancel' | 'restore'>(),
+  inBacklog: boolean('in_backlog').notNull(),
+  kind: taskKind('kind').notNull(),
+  sprintId: uuid('sprint_id'),
+  releaseId: uuid('release_id'),
+  boardColumnId: uuid('board_column_id'),
+  status: taskStatus('status').notNull(),
+  estimate: numeric('estimate', { precision: 4, scale: 1 }),
+});
+
+/** What the project manager shared with a party: an item, an epic or a release (0042). */
+export const backlogShare = pgTable('backlog_share', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  partyId: uuid('party_id').notNull(),
+  subject: text('subject').notNull().$type<'item' | 'epic' | 'release'>(),
+  taskId: uuid('task_id'),
+  releaseId: uuid('release_id'),
+  sharedBy: uuid('shared_by').notNull(),
+  sharedAt: ts('shared_at').notNull().defaultNow(),
+  stoppedBy: uuid('stopped_by'),
+  stoppedAt: ts('stopped_at'),
+});
+
+/** The product owner's answer on a done item, with its evidence. Append-only (0042). */
+export const itemAcceptance = pgTable('item_acceptance', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  taskId: uuid('task_id').notNull(),
+  outcome: text('outcome').notNull().$type<'accepted' | 'returned'>(),
+  reason: text('reason'),
+  productOwnerId: uuid('product_owner_id').notNull(),
+  recordedBy: uuid('recorded_by').notNull(),
+  evidence: text('evidence').notNull().$type<'in_app' | 'said_in_review' | 'email' | 'letter'>(),
+  note: text('note'),
+  reviewId: uuid('review_id'),
+  onDay: date('on_day', { mode: 'string' }).notNull(),
+  at: ts('at').notNull().defaultNow(),
+});
+
+/** One stand-up answer per person, sprint and day; read by the team only (0044). */
+export const standupAnswer = pgTable('standup_answer', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  sprintId: uuid('sprint_id').notNull(),
+  personId: uuid('person_id').notNull(),
+  onDay: date('on_day', { mode: 'string' }).notNull(),
+  todayLine: text('today_line'),
+  stuck: jsonb('stuck').notNull().default(sql`'[]'`).$type<{ taskId: string; line: string }[]>(),
+  recordedBy: uuid('recorded_by').notNull(),
+  asTold: boolean('as_told').notNull(),
+  at: ts('at').notNull().defaultNow(),
+  ...versioned,
+});
+
+/** A sprint's review: when it was held, who took part, what comes next (0044). */
+export const sprintReview = pgTable('sprint_review', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  sprintId: uuid('sprint_id').notNull(),
+  heldOn: date('held_on', { mode: 'string' }).notNull(),
+  people: uuid('people').array().notNull().default(sql`'{}'`),
+  nextLine: text('next_line'),
+  recordedBy: uuid('recorded_by').notNull(),
+  recordedAt: ts('recorded_at').notNull().defaultNow(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+  version: integer('version').notNull().default(1),
+});
+
+/** A line of a review's feedback and what it became (0044). */
+export const reviewFeedback = pgTable('review_feedback', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  reviewId: uuid('review_id').notNull(),
+  line: text('line').notNull(),
+  fromPersonId: uuid('from_person_id'),
+  became: text('became').notNull().default('noted').$type<'noted' | 'item' | 'request'>(),
+  becameTaskId: uuid('became_task_id'),
+  becameChangeId: uuid('became_change_id'),
+  createdBy: uuid('created_by').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+/** A sprint's retrospective (0044). */
+export const retrospective = pgTable('retrospective', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  sprintId: uuid('sprint_id').notNull(),
+  heldOn: date('held_on', { mode: 'string' }).notNull(),
+  recordedBy: uuid('recorded_by').notNull(),
+  recordedAt: ts('recorded_at').notNull().defaultNow(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+  version: integer('version').notNull().default(1),
+});
+
+/**
+ * A retrospective note (0044). `author_id` has no select grant for the app role: select the other
+ * columns by name, and the caller's own notes through app.my_retro_notes.
+ */
+export const retroNote = pgTable('retro_note', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  retrospectiveId: uuid('retrospective_id').notNull(),
+  list: text('list').notNull().$type<'helped' | 'held_back' | 'try'>(),
+  body: text('body').notNull(),
+  authorId: uuid('author_id').notNull(),
+  becameTaskId: uuid('became_task_id'),
+  becameEntryId: uuid('became_entry_id'),
+  ...versioned,
 });

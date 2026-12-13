@@ -60,6 +60,17 @@ export const OTHER = {
   savedReport: '01a2309f-0000-7000-8000-000000000033',
   comment: '01a2309f-0000-7000-8000-000000000034',
   reportQuestion: '01a2309f-0000-7000-8000-000000000035',
+  sprint: '01a2309f-0000-7000-8000-000000000036',
+  release: '01a2309f-0000-7000-8000-000000000037',
+  story: '01a2309f-0000-7000-8000-000000000038',
+  share: '01a2309f-0000-7000-8000-000000000039',
+  itemAcceptance: '01a2309f-0000-7000-8000-00000000003a',
+  standup: '01a2309f-0000-7000-8000-00000000003b',
+  review: '01a2309f-0000-7000-8000-00000000003c',
+  feedback: '01a2309f-0000-7000-8000-00000000003d',
+  retrospective: '01a2309f-0000-7000-8000-00000000003e',
+  retroNote: '01a2309f-0000-7000-8000-00000000003f',
+  projectTemplate: '01a2309f-0000-7000-8000-000000000040',
 } as const;
 
 /** A reading of the demo contract written by the test harness (not by Deputy), so access rules have rows to act on. */
@@ -162,6 +173,7 @@ export async function prepareTestDatabase(): Promise<void> {
     await insertLiving(c);
     await insertRegisters(c);
     await insertReports(c);
+    await insertAgile(c);
     const p = await c.query('select id, text from passage where document_id = $1 and length(text) > 40 order by ordinal limit 1', [DEMO.docContract]);
     READING.passage = p.rows[0].id;
     READING.quote = (p.rows[0].text as string).slice(0, 30);
@@ -425,6 +437,64 @@ async function insertReports(c: pg.Client): Promise<void> {
   await c.query("insert into report_question (id, org_id, project_id, asked_by, request) values ($1, $2, $3, $4, 'Other question')", [OTHER.reportQuestion, ...base, by]);
 }
 
+/**
+ * One row of each table of step 3f for the other organisation: its project's work runs in sprints, with
+ * a board, a sprint that has started, a release, a story in both with its history, an answer, a share,
+ * a stand-up answer, a review with a feedback line, a retrospective with a note, and a project template.
+ */
+async function insertAgile(c: pg.Client): Promise<void> {
+  const base = [OTHER.org, OTHER.project];
+  const by = OTHER.pm.id;
+  await c.query("update project set approach = 'agile', approach_chosen_at = now(), approach_chosen_by = $2 where id = $1", [OTHER.project, by]);
+  await c.query('insert into agile_setup (project_id, org_id) values ($1, $2)', [OTHER.project, OTHER.org]);
+  await c.query(
+    `insert into board_column (id, org_id, project_id, position, preset, category)
+     values (app.uuidv7(), $1, $2, 0, 'to_do', 'not_started'), (app.uuidv7(), $1, $2, 1, 'in_progress', 'in_progress'), (app.uuidv7(), $1, $2, 2, 'done', 'done')`,
+    base,
+  );
+  await c.query("insert into sprint (id, org_id, project_id, number, starts_on, ends_on, created_by) values ($1, $2, $3, 1, '2027-03-07', '2027-03-18', $4)", [
+    OTHER.sprint, ...base, by,
+  ]);
+  await c.query("insert into release (id, org_id, project_id, number, planned_on, created_by) values ($1, $2, $3, 1, '2027-04-01', $4)", [OTHER.release, ...base, by]);
+  await c.query(
+    "insert into plan_task (id, org_id, project_id, position, name, duration, kind, estimate, sprint_id, release_id, created_by) values ($1, $2, $3, 4096, 'Other story', 1, 'story', 3, $4, $5, $6)",
+    [OTHER.story, ...base, OTHER.sprint, OTHER.release, by],
+  );
+  await c.query(
+    `update sprint set state = 'active', started_by = $2, started_at = now(), started_on = '2027-03-07', planned_items = 1, planned_points = 3,
+       planned_unestimated = 0 where id = $1`,
+    [OTHER.sprint, by],
+  );
+  await c.query(
+    `insert into item_acceptance (id, org_id, project_id, task_id, outcome, reason, product_owner_id, recorded_by, evidence, on_day)
+     values ($1, $2, $3, $4, 'returned', 'Other reason', $5, $6, 'in_app', '2027-03-10')`,
+    [OTHER.itemAcceptance, ...base, OTHER.story, OTHER.person, by],
+  );
+  await c.query("insert into backlog_share (id, org_id, project_id, party_id, subject, task_id, shared_by) values ($1, $2, $3, $4, 'item', $5, $6)", [
+    OTHER.share, ...base, OTHER.clientParty, OTHER.story, by,
+  ]);
+  await c.query(
+    `insert into standup_answer (id, org_id, project_id, sprint_id, person_id, on_day, today_line, stuck, recorded_by, as_told)
+     values ($1, $2, $3, $4, $5, '2027-03-10', 'Other line', $6, $7, true)`,
+    [OTHER.standup, ...base, OTHER.sprint, OTHER.person, JSON.stringify([{ taskId: OTHER.story, line: 'Other stuck line' }]), by],
+  );
+  await c.query("insert into sprint_review (id, org_id, project_id, sprint_id, held_on, people, recorded_by) values ($1, $2, $3, $4, '2027-03-18', $5, $6)", [
+    OTHER.review, ...base, OTHER.sprint, [OTHER.person], by,
+  ]);
+  await c.query("insert into review_feedback (id, org_id, project_id, review_id, line, from_person_id, created_by) values ($1, $2, $3, $4, 'Other feedback', $5, $6)", [
+    OTHER.feedback, ...base, OTHER.review, OTHER.person, by,
+  ]);
+  await c.query("insert into retrospective (id, org_id, project_id, sprint_id, held_on, recorded_by) values ($1, $2, $3, $4, '2027-03-18', $5)", [
+    OTHER.retrospective, ...base, OTHER.sprint, by,
+  ]);
+  await c.query("insert into retro_note (id, org_id, project_id, retrospective_id, list, body, author_id) values ($1, $2, $3, $4, 'helped', 'Other note', $5)", [
+    OTHER.retroNote, ...base, OTHER.retrospective, by,
+  ]);
+  await c.query("insert into project_template (id, org_id, name, approach, outline, links, made_from, made_by) values ($1, $2, 'Other template', 'predictive', $3, '[]', $4, $5)", [
+    OTHER.projectTemplate, OTHER.org, JSON.stringify([{ name: 'Other phase', level: 0, kind: 'task', duration: 5 }]), OTHER.project, by,
+  ]);
+}
+
 export type Role = 'app' | 'auth' | 'owner';
 
 /** A connection as one of the database roles, with helpers to run statements in a request context. */
@@ -542,6 +612,19 @@ export const TENANT_TABLES = [
   'saved_report',
   'comment',
   'report_question',
+  'project_template',
+  'agile_setup',
+  'board_column',
+  'sprint',
+  'release',
+  'item_state',
+  'item_acceptance',
+  'backlog_share',
+  'standup_answer',
+  'sprint_review',
+  'review_feedback',
+  'retrospective',
+  'retro_note',
 ] as const;
 
 export function orgColumn(table: (typeof TENANT_TABLES)[number]): string {

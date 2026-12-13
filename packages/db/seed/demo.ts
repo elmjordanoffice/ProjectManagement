@@ -29,6 +29,12 @@ export const DEMO = {
     maha: { id: '01a2309e-56c8-7d17-82e3-98b52f1dd58c', email: 'maha@sarab.example', name: 'Maha Qasim', orgRole: 'admin', projectRole: null as ProjectRole | null },
     salma: { id: '01a2309e-4ef8-7171-856f-fd8c2b2ef3e2', email: 'salma@qamar-health.example', name: 'Salma Rahman', orgRole: 'guest', projectRole: 'client_rep' as ProjectRole | null },
     rami: { id: '01a2309e-52e0-7ff4-9e05-ad0078c609cd', email: 'rami@bayan-hosting.example', name: 'Rami Aoun', orgRole: 'guest', projectRole: 'vendor_rep' as ProjectRole | null },
+    // Demo data for step 3f (docs/delivery-and-agile.md section 22.1): accounts with no role on the Qamar patient portal, for the second
+    // demo project, Wadi Ghaim refill app, which a script creates through the server's routes after this seed. Reem Khatib is a guest who
+    // represents Wadi Ghaim Pharmacies (fictional); Lina Farouk, a person on the Qamar patient portal with no account there, is a member of
+    // Sarab Systems, whose account links to a project's person only when an invitation to that project is accepted.
+    reem: { id: '01a2309e-8a01-7001-8001-0000000000e1', email: 'reem@wadi-ghaim.example', name: 'Reem Khatib', orgRole: 'guest', projectRole: null as ProjectRole | null },
+    lina: { id: '01a2309e-8a01-7001-8001-0000000000e2', email: 'lina@sarab.example', name: 'Lina Farouk', orgRole: 'member', projectRole: null as ProjectRole | null },
   },
   people: {
     layla: '01a2309e-5ab0-7a99-8926-695991c7e895',
@@ -163,6 +169,17 @@ export const AUDITED = [
   ['report_link', 'report_link_audit'],
   ['saved_report', 'saved_report_audit'],
   ['comment', 'comment_audit'],
+  ['project_template', 'project_template_audit'],
+  ['agile_setup', 'agile_setup_audit'],
+  ['board_column', 'board_column_audit'],
+  ['sprint', 'sprint_audit'],
+  ['release', 'release_audit'],
+  ['item_acceptance', 'item_acceptance_audit'],
+  ['backlog_share', 'backlog_share_audit'],
+  ['standup_answer', 'standup_answer_audit'],
+  ['sprint_review', 'sprint_review_audit'],
+  ['review_feedback', 'review_feedback_audit'],
+  ['retrospective', 'retrospective_audit'],
 ] as const;
 
 /** Replaces the demo organisation and its users. Safe to run repeatedly. */

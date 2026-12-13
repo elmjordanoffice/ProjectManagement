@@ -58,7 +58,7 @@ describe('tenant isolation', () => {
       expect(await count(q, 'select count(*) as n from party')).toBe(3);
       expect(await count(q, 'select count(*) as n from person')).toBe(11);
       expect(await count(q, 'select count(*) as n from project_member')).toBe(6);
-      expect(await count(q, 'select count(*) as n from membership')).toBe(9);
+      expect(await count(q, 'select count(*) as n from membership')).toBe(11);
     });
     for (const [user, org] of [
       [OTHER.pm.id, OTHER.org],
@@ -76,6 +76,17 @@ describe('tenant isolation', () => {
   it('the other organisation sees its own plan set (so the plan-set checks above are not vacuous)', async () => {
     await app.as(OTHER.pm.id, OTHER.org, async (q) => {
       for (const [table, n] of [['plan_document', 1], ['plan_version', 1], ['plan_run', 2], ['plan_challenge', 1], ['kickoff_draft', 1], ['readiness_mark', 1]] as const) {
+        expect([table, await count(q, `select count(*) as n from ${table}`)]).toEqual([table, n]);
+      }
+    });
+  });
+
+  it('the other organisation sees its own rows of step 3f (so the checks above are not vacuous)', async () => {
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => {
+      for (const [table, n] of [
+        ['project_template', 1], ['agile_setup', 1], ['board_column', 3], ['sprint', 1], ['release', 1], ['item_state', 1], ['item_acceptance', 1],
+        ['backlog_share', 1], ['standup_answer', 1], ['sprint_review', 1], ['review_feedback', 1], ['retrospective', 1], ['retro_note', 1],
+      ] as const) {
         expect([table, await count(q, `select count(*) as n from ${table}`)]).toEqual([table, n]);
       }
     });

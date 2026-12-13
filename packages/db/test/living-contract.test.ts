@@ -1781,7 +1781,7 @@ describe('what Deputy did', () => {
     });
   });
 
-  it('Deputy’s log holds only the jobs that exist (steps 3b and 3c widened gate 3a’s check), and keeps answers only for their jobs', async () => {
+  it('Deputy’s log holds only the jobs that exist (steps 3b, 3c and 3f widened gate 3a’s check), and keeps answers only for their jobs', async () => {
     await app.as(U.layla.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
       const insert = (task: string, subjectType: string, proposal: Record<string, unknown> | null = null, subject: string = READING.run) =>
@@ -1798,12 +1798,13 @@ describe('what Deputy did', () => {
         ['draft_registers', 'decision'],
         ['draft_plan', 'project'],
       ] as const) {
-        await expect(insert(task, subjectType)).rejects.toThrow(/assistant_action_3c/);
+        await expect(insert(task, subjectType)).rejects.toThrow(/assistant_action_3f/);
       }
-      await expect(insert('read_documents', 'extraction_run', { items: [] })).rejects.toThrow(/assistant_action_3c/);
+      await expect(insert('read_documents', 'extraction_run', { items: [] })).rejects.toThrow(/assistant_action_3f/);
       // draft_registers and custom_report_query are about the project itself, its own id.
-      await expect(insert('draft_registers', 'project')).rejects.toThrow(/assistant_action_3c/);
-      await expect(insert('custom_report_query', 'project')).rejects.toThrow(/assistant_action_3c/);
+      await expect(insert('draft_registers', 'project')).rejects.toThrow(/assistant_action_3f/);
+      await expect(insert('custom_report_query', 'project')).rejects.toThrow(/assistant_action_3f/);
+      await expect(insert('suggest_approach', 'project')).rejects.toThrow(/assistant_action_3f/);
       for (const [task, subjectType] of [
         ['read_documents', 'extraction_run'],
         ['draft_plan', 'plan_run'],
