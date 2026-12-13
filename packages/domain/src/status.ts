@@ -18,6 +18,7 @@
  * - A reason that had to hold stops counting once it has not held for 5 working days in a row.
  */
 import { moveUnfinishedWork, type Calendar } from '@almodeer/schedule';
+import { likelySchedule, type AgileEvidence } from './agile/likelySchedule';
 import { currencyDigits } from './budget';
 import { budgetForecast, type BudgetForecast } from './budgetForecast';
 import { calendarFor, finishForecast, moveInputOf, type FinishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
@@ -25,6 +26,18 @@ import { addCalendarDays } from './workCalendar';
 
 /** The rule's version and the day it came into use. A change to the rule is a new version, shown with its date. */
 export const STATUS_RULE = { version: 1, since: '2026-12-07' } as const;
+
+/**
+ * Version 2, for projects with sprints (docs/delivery-and-agile.md section 17.3; decision E52): the
+ * same reasons and words, with the likely finish found on the likely Schedule of work in sprints.
+ * Step by step projects keep version 1, word for word.
+ */
+export const STATUS_RULE_V2 = { version: 2, since: '2026-12-13' } as const;
+
+/** The rule a project's status is set by: version 2 when it has work in sprints (`agile_setup`), version 1 otherwise. */
+export function statusRuleFor(evidence: Pick<StatusEvidence, 'agile'>): { version: number; since: string } {
+  return evidence.agile ? STATUS_RULE_V2 : STATUS_RULE;
+}
 
 export const PROJECT_STATUSES = ['on_track', 'at_risk', 'off_track'] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
@@ -105,6 +118,8 @@ export interface StatusEvidence {
    * latest answer at risk or will miss: each entry holds from its day until the next, oldest first.
    */
   confidence: readonly { from: string; count: number }[];
+  /** A project with sprints: its sprints, releases and backlog rows (section 17.3). Absent or null on a Step by step project. */
+  agile?: AgileEvidence | null;
 }
 
 /** Whether a commitment's answers count for the status: it is owed to a party, or carries a date the contract sets. */
@@ -434,10 +449,20 @@ function budgetOf(evidence: StatusEvidence): { forecast: BudgetForecast; currenc
 export function projectStatus(input: StatusInput): StatusResult {
   const { day, evidence, previous } = input;
   const cal = calendarFor(evidence.schedule);
-  const moved = moveUnfinishedWork(moveInputOf(evidence.schedule, day, cal));
-  const forecast = finishForecast(evidence.schedule, day, { moved, calendar: cal });
+  const rule = statusRuleFor(evidence);
+  let forecast: FinishForecast;
+  let expected: Parameters<typeof contractDates>[2];
+  if (evidence.agile) {
+    const likely = likelySchedule(evidence.schedule, evidence.agile, day);
+    forecast = likely.forecast;
+    expected = likely.expected;
+  } else {
+    const moved = moveUnfinishedWork(moveInputOf(evidence.schedule, day, cal));
+    forecast = finishForecast(evidence.schedule, day, { moved, calendar: cal });
+    expected = moved;
+  }
   const budget = budgetOf(evidence);
-  const dates = contractDates(evidence, forecast, moved);
+  const dates = contractDates(evidence, forecast, expected);
   const dayAfter = (d: string) => addCalendarDays(d, 1);
   const all: StatusReason[] = [];
   const timing = (key: StatusReasonKey, since: string, count: number): ReasonTiming => ({ status: STATUS_REASON_RULES[key].status, since, counting: true, countsFrom: null, count });
@@ -507,13 +532,13 @@ export function projectStatus(input: StatusInput): StatusResult {
   } else since = atLevel.length > 0 ? minDate(atLevel) : day;
 
   const stored: StoredStatus = {
-    ruleVersion: STATUS_RULE.version,
+    ruleVersion: rule.version,
     status,
     since,
     finish: { earliest: forecast.earliest, likely: forecast.likely, latest: forecast.latest },
     reasons: all.map(storedOf),
   };
-  return { ruleVersion: STATUS_RULE.version, day, status, since, reasons, building, forecast, budget: budget?.forecast ?? null, stored };
+  return { ruleVersion: rule.version, day, status, since, reasons, building, forecast, budget: budget?.forecast ?? null, stored };
 }
 
 /** A reason as the snapshot records it: the confidence reason with its count and day only. */

@@ -32,6 +32,12 @@ export interface MoveInput {
   links: readonly LinkInput[];
   /** The project's today; progress is judged at its start. */
   today: string;
+  /**
+   * Tasks the move leaves where they are, whatever their progress: a phase that runs in sprints, once
+   * its first sprint has started, is a time box the team fills, not unfinished work to move
+   * (docs/delivery-and-agile.md section 17.3). They still drive what follows them through their links.
+   */
+  keep?: readonly string[];
 }
 
 /** The fields a move changes, in the engine's terms. */
@@ -116,9 +122,10 @@ export function moveUnfinishedWork(input: MoveInput): MoveResult {
   const rows = new Map(input.tasks.map((t) => [t.id, { ...t, constraint: { ...t.constraint } }]));
   const edited = new Map<string, 'starts' | 'resumes'>();
   const kept = new Map<string, ConstraintType>();
+  const keep = new Set(input.keep ?? []);
   // Unfinished work the plan still has before `from`: not started but due to start, or under way but due to finish.
   const late = (t: ScheduledTask) =>
-    !kept.has(t.id) && !t.summary && status.get(t.id) !== 'done' && t.percentComplete < 100 && (t.percentComplete === 0 ? t.start < from : t.finish < from);
+    !kept.has(t.id) && !keep.has(t.id) && !t.summary && status.get(t.id) !== 'done' && t.percentComplete < 100 && (t.percentComplete === 0 ? t.start < from : t.finish < from);
 
   const plannedBeforeToday = before.tasks.filter(late).length;
   let after = before;
