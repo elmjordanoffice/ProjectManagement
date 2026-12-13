@@ -127,7 +127,7 @@ describe('the Schedule’s files (section 17.1)', () => {
     const html = renderPlanPdfHtml({ snapshot: p, project: { name: 'Wadi Ghaim refill app', code: 'WGR', client: 'Wadi Ghaim Pharmacies' }, lateWork: 0 }, options);
     expect(html).toContain('class="lane"');
     expect(html).toContain('>Sprints</td>');
-    expect(html).toContain('>Estimate (points)</th>');
+    expect(html).toContain('>Estimate</th>');
     // At this zoom a sprint's box has room for its number, and a closed sprint is filled in ink.
     const lane = html.slice(html.indexOf('<svg class="lane"'), html.indexOf('</svg>', html.indexOf('<svg class="lane"')));
     expect(lane.match(/<rect /g)).toHaveLength(10);
@@ -135,7 +135,7 @@ describe('the Schedule’s files (section 17.1)', () => {
     const q = await plan('layla', DEMO.project);
     const qamar = renderPlanPdfHtml({ snapshot: q, project: { name: 'Qamar patient portal', code: 'QPP', client: 'Qamar Hospital' }, lateWork: 0 }, options);
     expect(qamar).not.toContain('class="lane"');
-    expect(qamar).not.toContain('Estimate (points)');
+    expect(qamar).not.toContain('>Estimate<');
   });
 });
 
@@ -154,7 +154,7 @@ describe('the backlog’s "Export to Excel" (section 6.2)', () => {
     const page = await t.api('layla').backlog.page.query({ projectId: t.wg.project });
     for (const who of ['layla', 'hana', 'yousef', 'omar'] as const) {
       const rows = await sheet(who);
-      expect(rows[0]).toEqual(['Kind', 'Name', 'Epic', 'Estimate (points)', 'Sprint', 'Release', 'Column', 'Owner', 'Acceptance criteria', 'State']);
+      expect(rows[0]).toEqual(['Kind', 'Name', 'Epic', 'Estimate', 'Sprint', 'Release', 'Column', 'Owner', 'Acceptance criteria', 'State']);
       const all = [...(page.groups.current?.items ?? []), ...(page.groups.next?.items ?? []), ...page.groups.notInSprint, ...page.groups.done];
       expect(rows.length - 1).toBe(all.length);
       const reorder = rows.find((r) => r[1] === 'Reorder a refill from the prescription history')!;
@@ -162,14 +162,14 @@ describe('the backlog’s "Export to Excel" (section 6.2)', () => {
       expect(rows.find((r) => r[1] === 'Set up the build pipeline')!.slice(4, 6)).toEqual([null, null]);
     }
     const ar = await sheet('layla', 'ar');
-    expect(ar[0]).toEqual(['النوع', 'الاسم', 'المحور', 'التقدير (نقاط)', 'الدورة', 'الإصدار', 'العمود', 'المسؤول', 'معايير القبول', 'الحالة']);
+    expect(ar[0]).toEqual(['النوع', 'الاسم', 'المحور', 'التقدير', 'الدورة', 'الإصدار', 'العمود', 'المسؤول', 'معايير القبول', 'الحالة']);
     expect(ar.find((r) => r[1] === 'Reorder a refill from the prescription history')!.slice(4, 6)).toEqual(['الدورة 4', 'الإصدار 1']);
   });
 
   it('gives the client’s product owner only the items shared with their party, with estimates and no epic or column', async () => {
     const shared = await t.api('reem').backlog.shared.query({ projectId: t.wg.project });
     const rows = await sheet('reem');
-    expect(rows[0]).toEqual(['Kind', 'Name', 'Estimate (points)', 'Sprint', 'Release', 'Owner', 'Acceptance criteria', 'State']);
+    expect(rows[0]).toEqual(['Kind', 'Name', 'Estimate', 'Sprint', 'Release', 'Owner', 'Acceptance criteria', 'State']);
     expect(rows.slice(1).map((r) => r[1])).toEqual(shared.items.map((i) => i.name));
     expect(rows.some((r) => r[1] === 'Set up the build pipeline')).toBe(false);
     expect(rows.slice(1).every((r) => r[4] === 'Release 1')).toBe(true);

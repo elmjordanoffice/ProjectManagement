@@ -71,6 +71,11 @@ export default defineConfig({
     // 12), with the accessibility of their screens. They make the database afresh and play the project's history and its ceremonies
     // through the server's fixture scripts, so they read the figures as the history gives them, whatever ran before.
     { name: 'rituals', testMatch: /rituals\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    // Step 3f-a's work in sprints in the plan (docs/delivery-and-agile.md sections 4.2, 5.3, 6.2, 7.1, 17.1, 17.5 and 17.8): the New
+    // project sheet's details from the contract, the Schedule's lane of sprints, a phase that runs in sprints, laying out sprints,
+    // the backlog's export, a client report's flagged parts and the plan set's releases, on a database made afresh with Wadi Ghaim
+    // refill app played through the server's routes, as the `sprints` project plays it.
+    { name: 'agile-plan', testMatch: /\/agile-plan\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
     // Visual regression (`pnpm --filter @almodeer/e2e visual`). It seeds the database afresh before its first picture.
     // Chromium sees only the fonts the app bundles (fonts/fonts.conf) and smooths text without hinting

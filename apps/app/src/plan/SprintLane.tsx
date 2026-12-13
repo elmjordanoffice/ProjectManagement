@@ -107,8 +107,8 @@ export function SprintLaneBody({ snapshot, scale, scrollX }: { snapshot: PlanSna
   const t = useTheme();
   const translateX = Animated.multiply(scrollX, -1);
   return (
-    <View {...LTR} role="list" aria-label={t.m.agilePlan.schedule.lane} style={{ height: LANE_HEIGHT, overflow: 'hidden', direction: 'ltr', borderTopWidth: 1, borderColor: t.c.line }}>
-      <Animated.View style={{ width: scale.width, height: LANE_HEIGHT, transform: [{ translateX }] }}>
+    <View {...LTR} style={{ height: LANE_HEIGHT, overflow: 'hidden', direction: 'ltr', borderTopWidth: 1, borderColor: t.c.line }}>
+      <Animated.View role="list" aria-label={t.m.agilePlan.schedule.lane} style={{ width: scale.width, height: LANE_HEIGHT, transform: [{ translateX }] }}>
         {laneSprints(snapshot).map((s) => {
           const span = scale.span(s.startsOn, s.endsOn);
           return (
