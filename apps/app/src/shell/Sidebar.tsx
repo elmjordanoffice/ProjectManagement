@@ -29,13 +29,14 @@ import {
   type PressRef,
   type PressState,
 } from '../ui';
-import { CaretDownIcon, CaretLeftIcon, CaretRightIcon, CaretUpDownIcon, MagnifyingGlassIcon, MoonIcon, PlusIcon } from '../ui/icons';
+import { BuildingsIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, CaretUpDownIcon, MagnifyingGlassIcon, MoonIcon, PlusIcon } from '../ui/icons';
+import { ORGANISATION_HOME } from '../organisation/pages';
 import { useCreateAccess } from '../newProject/data';
 import { useScrollFade } from '../ui/scrollFade';
 import { AccountMenu } from './AccountMenu';
 import { useNavBadges, type NavBadge } from './badges';
 import { currentness, SPACES, type Section, type Space } from './navOrder';
-import { spaceSignal, useCurrentPlace, useNav, type PageItem, type SpaceItem } from './nav';
+import { spaceSignal, useCurrentPlace, useInOrganisation, useNav, type PageItem, type SpaceItem } from './nav';
 import { NavMarkerFill, useNavMarker, type NavMarker } from './NavMarker';
 import { useShell } from './ShellContext';
 import { useDeputyWork } from './useDeputyWork';
@@ -334,6 +335,44 @@ function RailSpace({ item, marker, badges, onNavigate }: { item: SpaceItem; mark
 }
 
 /**
+ * The Organisation area as the current place (docs/delivery-and-agile.md section 4.7), in the spaces'
+ * stead while it is open: one row marked with the accent, leading to the area's own address. Its pages
+ * are the row of links under its title.
+ */
+function OrganisationPlace({ rail, onNavigate }: { rail: boolean; onNavigate?: () => void }) {
+  const t = useTheme();
+  const place = useCurrentPlace();
+  const label = t.m.projects.organisation.title;
+  return (
+    <PressLink
+      href={ORGANISATION_HOME}
+      onPress={onNavigate}
+      aria-current={currentness(place.pathname, ORGANISATION_HOME, true)}
+      ring="outer"
+      style={(state) => [
+        rowLook(t, true, false)(state),
+        rail
+          ? { flexDirection: 'column', justifyContent: 'center', gap: 2, height: undefined, minHeight: 48, paddingHorizontal: 2, paddingVertical: space[1] + 2, borderRadius: radius.m - 2 }
+          : { height: t.touch ? 44 : 38 },
+      ]}
+    >
+      <Icon icon={BuildingsIcon} size={20} weight="fill" color={t.c.onAccent} />
+      <Text
+        variant={rail ? 'caption' : 'body'}
+        weight="600"
+        tone="onAccent"
+        align={rail ? 'center' : undefined}
+        numberOfLines={rail ? 2 : 1}
+        maxFontSizeMultiplier={rail ? CHROME_MAX_FONT_SCALE : undefined}
+        style={rail ? { alignSelf: 'stretch' } : { flex: 1 }}
+      >
+        {label}
+      </Text>
+    </PressLink>
+  );
+}
+
+/**
  * Deputy, below the spaces, with its orange stone and glow edge (docs/design-system.md sections 6.3
  * and 8.2): it opens and closes the Deputy panel, and counts what Deputy has ready for the person.
  */
@@ -621,6 +660,7 @@ function NewProjectButton({ rail, onNavigate }: { rail: boolean; onNavigate?: ()
 function ProjectRows({ rail, onNavigate, onExpand }: { rail: boolean; onNavigate?: () => void; onExpand?: () => void }) {
   const t = useTheme();
   const s = useSession();
+  const inOrganisation = useInOrganisation();
   const access = useCreateAccess();
   const creates = access.data?.canCreate === true;
   if (s.projects.length === 0 && !creates) return null;
@@ -633,6 +673,8 @@ function ProjectRows({ rail, onNavigate, onExpand }: { rail: boolean; onNavigate
     if (current && !shown.includes(current)) shown = [...shown.slice(0, RAIL_PROJECTS - 1), current];
   }
   const hidden = s.projects.length - shown.length;
+  // In the Organisation area no project is the current place, so none is marked as one.
+  const currentId = inOrganisation ? null : s.project?.id;
   return (
     <View style={{ gap: 2 }}>
       {rail ? (
@@ -646,7 +688,7 @@ function ProjectRows({ rail, onNavigate, onExpand }: { rail: boolean; onNavigate
         </View>
       )}
       {shown.map((p) => {
-        const selected = p.id === s.project?.id;
+        const selected = p.id === currentId;
         return (
           <Press
             key={p.id}
@@ -732,7 +774,8 @@ export function Sidebar({
   const { spaces } = useNav();
   const badges = useNavBadges();
   const open = useOpenSpaces(place.space);
-  const marker = useNavMarker(rail && place.space && spaces.some((s) => s.key === place.space) ? place.space : null, 'y');
+  const inOrganisation = useInOrganisation();
+  const marker = useNavMarker(rail && !inOrganisation && place.space && spaces.some((s) => s.key === place.space) ? place.space : null, 'y');
   const width = rail ? RAIL_WIDTH : SIDEBAR_WIDTH;
   const edgeHit = t.touch ? 44 : 28;
   // The middle fades out at an end that still hides rows, so a heading the foot cuts reads as more below.
@@ -740,17 +783,24 @@ export function Sidebar({
   // Deputy sits in the navigation below the spaces, as it sits among the tabs on a phone.
   const links = (
     <View role="navigation" aria-label={t.m.nav.mainNavigation} style={{ gap: 2 }} onLayout={rail ? marker.onTrackLayout : undefined}>
-      {rail ? <NavMarkerFill marker={marker} radius={radius.m - 2} /> : null}
-      {spaces.map((item) =>
-        rail ? (
-          <RailSpace key={item.key} item={item} marker={marker} badges={badges} onNavigate={onNavigate} />
-        ) : (
-          <SpaceGroup key={item.key} item={item} open={open.isOpen(item.key)} onToggle={() => open.toggle(item.key)} badges={badges} onNavigate={onNavigate} />
-        ),
+      {inOrganisation ? (
+        // Outside any project: the area is the current place, and no project's space or Deputy is offered from it.
+        <OrganisationPlace rail={rail} onNavigate={onNavigate} />
+      ) : (
+        <>
+          {rail ? <NavMarkerFill marker={marker} radius={radius.m - 2} /> : null}
+          {spaces.map((item) =>
+            rail ? (
+              <RailSpace key={item.key} item={item} marker={marker} badges={badges} onNavigate={onNavigate} />
+            ) : (
+              <SpaceGroup key={item.key} item={item} open={open.isOpen(item.key)} onToggle={() => open.toggle(item.key)} badges={badges} onNavigate={onNavigate} />
+            ),
+          )}
+          <View style={{ marginTop: rail ? space[2] : space[3] }}>
+            <DeputyRow rail={rail} />
+          </View>
+        </>
       )}
-      <View style={{ marginTop: rail ? space[2] : space[3] }}>
-        <DeputyRow rail={rail} />
-      </View>
     </View>
   );
   return (
