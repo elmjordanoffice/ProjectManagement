@@ -46,6 +46,7 @@ function ChoiceRow({
   options,
   onChoose,
   testID,
+  divided,
 }: {
   name: string;
   count: string;
@@ -55,6 +56,8 @@ function ChoiceRow({
   options: { key: string; label: string; checked: boolean }[];
   onChoose: (key: string) => void;
   testID?: string;
+  /** A line above it, parting it from the row before. */
+  divided: boolean;
 }) {
   const t = useTheme();
   const phone = t.layout === 'phone';
@@ -62,43 +65,46 @@ function ChoiceRow({
   const [open, setOpen] = useState(false);
   const chosen = value !== null;
   return (
-    <View role="listitem" testID={testID} style={{ flexDirection: phone ? 'column' : 'row', alignItems: phone ? 'stretch' : 'center', gap: space[2], paddingVertical: space[2] }}>
-      <View style={{ flex: phone ? undefined : 1, gap: 2 }}>
-        <Text variant="body" weight="500" autoDirection>
-          {name}
-        </Text>
-        <Text variant="footnote" tone="muted" tabular>
-          {count}
-        </Text>
+    <View role="listitem" testID={testID}>
+      {divided ? <Divider /> : null}
+      <View style={{ flexDirection: phone ? 'column' : 'row', alignItems: phone ? 'stretch' : 'center', gap: space[2], paddingVertical: space[2] }}>
+        <View style={{ flex: phone ? undefined : 1, gap: 2 }}>
+          <Text variant="body" weight="500" autoDirection>
+            {name}
+          </Text>
+          <Text variant="footnote" tone="muted" tabular>
+            {count}
+          </Text>
+        </View>
+        <Press
+          ref={anchor}
+          role="button"
+          // Its name holds the words it shows: the choice made, or the words asking for one with what they are for.
+          aria-label={interpolate(t.m.common.rowAction, { action: label, label: value ?? name })}
+          aria-haspopup="menu"
+          onPress={() => setOpen(true)}
+          ring="outer"
+          style={({ hovered, pressed }) => ({
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: space[2],
+            minHeight: t.touch ? 44 : 36,
+            minWidth: phone ? undefined : 220,
+            paddingHorizontal: space[3],
+            borderRadius: radius.m,
+            borderWidth: 1,
+            // Waiting for a choice: the edge is stronger and the words say so; nothing rests on colour.
+            borderColor: chosen ? t.c.cardEdge : t.c.ink,
+            backgroundColor: pressed || hovered ? t.c.fill : t.c.card,
+          })}
+        >
+          <Text variant="body" weight={chosen ? undefined : '600'} autoDirection style={{ flexShrink: 1 }} numberOfLines={1}>
+            {value ?? label}
+          </Text>
+          <Icon icon={CaretUpDownIcon} size={16} color={t.c.inkMuted} />
+        </Press>
       </View>
-      <Press
-        ref={anchor}
-        role="button"
-        // Its name holds the words it shows: the choice made, or the words asking for one with what they are for.
-        aria-label={interpolate(t.m.common.rowAction, { action: label, label: value ?? name })}
-        aria-haspopup="menu"
-        onPress={() => setOpen(true)}
-        ring="outer"
-        style={({ hovered, pressed }) => ({
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: space[2],
-          minHeight: t.touch ? 44 : 36,
-          minWidth: phone ? undefined : 220,
-          paddingHorizontal: space[3],
-          borderRadius: radius.m,
-          borderWidth: 1,
-          // Waiting for a choice: the edge is stronger and the words say so; nothing rests on colour.
-          borderColor: chosen ? t.c.cardEdge : t.c.ink,
-          backgroundColor: pressed || hovered ? t.c.fill : t.c.card,
-        })}
-      >
-        <Text variant="body" weight={chosen ? undefined : '600'} autoDirection style={{ flexShrink: 1 }} numberOfLines={1}>
-          {value ?? label}
-        </Text>
-        <Icon icon={CaretUpDownIcon} size={16} color={t.c.inkMuted} />
-      </Press>
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} label={label} width={280}>
         <MenuSection title={name}>
           {options.map((o) => (
@@ -179,18 +185,17 @@ function PreviewBody({ step, choices, onChoices }: { step: Extract<Step, { at: '
             const chosen = choices.statuses[s.name] ?? s.columnId;
             const c = chosen ? column(chosen) : undefined;
             return (
-              <View key={s.name}>
-                {i > 0 ? <Divider /> : null}
-                <ChoiceRow
-                  name={s.name}
-                  count={pluralise(t.locale, w.issues, s.issues)}
-                  value={c ? columnLabel(t.locale, c) : null}
-                  label={c ? interpolate(w.columnFor, { status: s.name }) : w.chooseColumn}
-                  options={p.columns.map((col) => ({ key: col.id, label: columnLabel(t.locale, col), checked: col.id === chosen }))}
-                  onChoose={(id) => onChoices({ ...choices, statuses: { ...choices.statuses, [s.name]: id } })}
-                  testID="jira-status"
-                />
-              </View>
+              <ChoiceRow
+                key={s.name}
+                divided={i > 0}
+                name={s.name}
+                count={pluralise(t.locale, w.issues, s.issues)}
+                value={c ? columnLabel(t.locale, c) : null}
+                label={c ? interpolate(w.columnFor, { status: s.name }) : w.chooseColumn}
+                options={p.columns.map((col) => ({ key: col.id, label: columnLabel(t.locale, col), checked: col.id === chosen }))}
+                onChoose={(id) => onChoices({ ...choices, statuses: { ...choices.statuses, [s.name]: id } })}
+                testID="jira-status"
+              />
             );
           })}
         </View>
@@ -206,17 +211,16 @@ function PreviewBody({ step, choices, onChoices }: { step: Extract<Step, { at: '
             {p.types.map((ty, i) => {
               const chosen = choices.types[ty.name] ?? null;
               return (
-                <View key={ty.name}>
-                  {i > 0 ? <Divider /> : null}
-                  <ChoiceRow
-                    name={ty.name}
-                    count={pluralise(t.locale, w.issues, ty.issues)}
-                    value={chosen ? t.m.agile.kinds[chosen] : null}
-                    label={chosen ? interpolate(w.kindFor, { type: ty.name }) : w.chooseKind}
-                    options={(['story', 'task'] as const).map((k) => ({ key: k, label: t.m.agile.kinds[k], checked: chosen === k }))}
-                    onChoose={(k) => onChoices({ ...choices, types: { ...choices.types, [ty.name]: k as 'story' | 'task' } })}
-                  />
-                </View>
+                <ChoiceRow
+                  key={ty.name}
+                  divided={i > 0}
+                  name={ty.name}
+                  count={pluralise(t.locale, w.issues, ty.issues)}
+                  value={chosen ? t.m.agile.kinds[chosen] : null}
+                  label={chosen ? interpolate(w.kindFor, { type: ty.name }) : w.chooseKind}
+                  options={(['story', 'task'] as const).map((k) => ({ key: k, label: t.m.agile.kinds[k], checked: chosen === k }))}
+                  onChoose={(k) => onChoices({ ...choices, types: { ...choices.types, [ty.name]: k as 'story' | 'task' } })}
+                />
               );
             })}
           </View>
@@ -240,22 +244,21 @@ function PreviewBody({ step, choices, onChoices }: { step: Extract<Step, { at: '
                 const r = chosen && chosen !== 'create' && chosen !== 'none' ? release(chosen) : undefined;
                 const value = chosen === 'create' ? w.createRelease : chosen === 'none' ? w.leaveWithout : r ? releaseLabel(t.locale, r) : null;
                 return (
-                  <View key={v.name}>
-                    {i > 0 ? <Divider /> : null}
-                    <ChoiceRow
-                      name={v.name}
-                      count={pluralise(t.locale, w.issues, v.issues)}
-                      value={value}
-                      label={value ? interpolate(w.releaseFor, { version: v.name }) : w.chooseRelease}
-                      options={[
-                        ...p.releases.map((rel) => ({ key: rel.id, label: releaseLabel(t.locale, rel), checked: rel.id === chosen })),
-                        { key: 'create', label: w.createRelease, checked: chosen === 'create' },
-                        { key: 'none', label: w.leaveWithout, checked: chosen === 'none' },
-                      ]}
-                      onChoose={(key) => onChoices({ ...choices, versions: { ...choices.versions, [v.name]: key } })}
-                      testID="jira-version"
-                    />
-                  </View>
+                  <ChoiceRow
+                    key={v.name}
+                    divided={i > 0}
+                    name={v.name}
+                    count={pluralise(t.locale, w.issues, v.issues)}
+                    value={value}
+                    label={value ? interpolate(w.releaseFor, { version: v.name }) : w.chooseRelease}
+                    options={[
+                      ...p.releases.map((rel) => ({ key: rel.id, label: releaseLabel(t.locale, rel), checked: rel.id === chosen })),
+                      { key: 'create', label: w.createRelease, checked: chosen === 'create' },
+                      { key: 'none', label: w.leaveWithout, checked: chosen === 'none' },
+                    ]}
+                    onChoose={(key) => onChoices({ ...choices, versions: { ...choices.versions, [v.name]: key } })}
+                    testID="jira-version"
+                  />
                 );
               })}
             </View>
