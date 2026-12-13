@@ -57,6 +57,14 @@ export const agilePlanAr: typeof agilePlanEn = {
       many: 'أُضيفت {count} دورة.',
       other: 'أُضيفت {count} دورة.',
     }),
+    preview: plural({
+      one: 'تُضاف دورة واحدة: {first}، {firstDates}.',
+      two: 'تُضاف دورتان: {first}، {firstDates}، و{last}، {lastDates}.',
+      few: 'تُضاف {count} دورات: من {first}، {firstDates}، إلى {last}، {lastDates}.',
+      many: 'تُضاف {count} دورة: من {first}، {firstDates}، إلى {last}، {lastDates}.',
+      other: 'تُضاف {count} دورة: من {first}، {firstDates}، إلى {last}، {lastDates}.',
+    }),
+    dates: '{start} – {end}',
     noneFits: 'لا تبدأ أي دورة في {date} أو قبله، فيلزم يوم لاحق.',
   },
 

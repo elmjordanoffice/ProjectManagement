@@ -50,6 +50,12 @@ export const agilePlanEn = {
     noneYet: 'No sprint is laid out yet; the first starts with the first week that begins on or after today.',
     added: plural({ one: '1 sprint added.', other: '{count} sprints added.' }),
     noneFits: 'No sprint starts on or before {date}. Choose a later day.',
+    /** Above the button, once a day is chosen: how many sprints it adds and where the first and last fall. */
+    preview: plural({
+      one: 'Adds 1 sprint: {first}, {firstDates}.',
+      other: 'Adds {count} sprints: {first}, {firstDates}, to {last}, {lastDates}.',
+    }),
+    dates: '{start} – {end}',
   },
 
   /** Plan → Backlog's "Export to Excel" (section 6.2). */

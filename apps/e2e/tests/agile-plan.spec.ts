@@ -212,6 +212,10 @@ test('“Add sprints until {date}” lays planned sprints back to back on a proj
     await expect(sheet.getByText(ar ? 'لم تُرتَّب أي دورة بعد، وتبدأ الأولى مع أول أسبوع يبدأ اليوم أو بعده.' : 'No sprint is laid out yet; the first starts with the first week that begins on or after today.')).toBeVisible();
     await sheet.getByRole('textbox', { name: ar ? 'حتى' : 'Until' }).fill('2027-04-30');
     await sheet.getByRole('textbox', { name: ar ? 'حتى' : 'Until' }).press('Tab');
+    // Above the button, how many sprints it adds and where the first and last fall.
+    await expect(sheet.getByTestId('add-sprints-preview')).toHaveText(
+      ar ? /^تُضاف 4 دورات: من الدورة\s1، 14\sمارس\s– 25\sمارس، إلى الدورة\s4، 25\s\S+\s– 6\s\S+\s2027\.$/ : 'Adds 4 sprints: Sprint 1, 14 Mar – 25 Mar, to Sprint 4, 25 Apr – 6 May 2027.',
+    );
     await expectAccessible(page);
     if (!ar) {
       await sheet.getByRole('button', { name: 'Add sprints until 30 Apr 2027' }).click();

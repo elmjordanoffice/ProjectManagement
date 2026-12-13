@@ -8,14 +8,14 @@
  */
 import { useState } from 'react';
 import { View } from 'react-native';
-import { useMutation } from '@tanstack/react-query';
-import { formatDate, interpolate, pluralise, type Locale } from '@almodeer/i18n';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { formatDate, interpolate, pluralise, sprintName, type Locale } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
-import { useTRPCClient } from '../lib/trpc';
+import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, PressLink, Sheet, Text, Tooltip, useToast, web } from '../ui';
-import { ArrowsClockwiseIcon, PlusIcon } from '../ui/icons';
+import { CalendarPlusIcon } from '../ui/icons';
 import { sprintLabel } from '../sprints/words';
 import { sprintsErrorText, useRefreshSprints } from '../sprints/data';
 import { DateField } from './DatePicker';
@@ -185,7 +185,7 @@ export function AddSprintsButton({ snapshot, size }: { snapshot: PlanSnapshot; s
   const last = laneSprints(snapshot).map((s) => s.endsOn).sort().at(-1) ?? null;
   return (
     <>
-      <Button label={t.m.agilePlan.addSprints.open} icon={PlusIcon} size={size} onPress={() => setOpen(true)} />
+      <Button label={t.m.agilePlan.addSprints.open} icon={CalendarPlusIcon} size={size} onPress={() => setOpen(true)} />
       {open ? <AddSprintsSheet weeks={a.sprintWeeks} lastEndsOn={last} today={snapshot.today} weekStart={snapshot.calendar.workingWeekdays.includes(0) ? 0 : 1} onClose={() => setOpen(false)} /> : null}
     </>
   );
@@ -201,6 +201,9 @@ export function AddSprintsSheet({ weeks, lastEndsOn, today, weekStart, onClose }
   const { project } = useSession();
   const [until, setUntil] = useState<string | null>(null);
   const phone = t.layout === 'phone';
+  // What the button would add, before it is pressed: how many sprints, and where the first and last fall.
+  const trpc = useTRPC();
+  const preview = useQuery(trpc.sprints.addPreview.queryOptions({ projectId: project?.id ?? '', until: until ?? '' }, { enabled: !!project && !!until }));
   const add = useMutation({
     mutationFn: (date: string) => client.sprints.addUntil.mutate({ projectId: project!.id, until: date }),
     onSuccess: async (r, date) => {
@@ -224,9 +227,9 @@ export function AddSprintsSheet({ weeks, lastEndsOn, today, weekStart, onClose }
           <Button label={t.m.common.cancel} onPress={onClose} block={phone} />
           <Button
             label={until ? interpolate(t.m.agile.sprint.addSprintsUntil, { date: day(t.locale, until) }) : w.title}
-            icon={ArrowsClockwiseIcon}
+            icon={CalendarPlusIcon}
             variant="primary"
-            disabled={!until}
+            disabled={!until || preview.data?.sprints.length === 0}
             loading={add.isPending}
             block={phone}
             onPress={() => until && add.mutate(until)}
@@ -240,9 +243,43 @@ export function AddSprintsSheet({ weeks, lastEndsOn, today, weekStart, onClose }
         </Text>
         <Text variant="footnote">{nextSprintLine(w, lastEndsOn, today, (d) => day(t.locale, d))}</Text>
         <DateField label={w.until} value={until} onChange={setUntil} days={{ today, weekStart }} />
+        {until && preview.data ? (
+          <Text variant="body" weight="600" role="status" testID="add-sprints-preview">
+            {previewLine(t.locale, w, preview.data.sprints, until)}
+          </Text>
+        ) : null}
       </View>
     </Sheet>
   );
+}
+
+/**
+ * "Adds 8 sprints: Sprint 1, 14 Mar – 25 Mar, to Sprint 8, 13 Jun – 24 Jun 2027": how many sprints the
+ * button adds and where the first and last fall, the year written once at the end unless they cross one.
+ */
+export function previewLine(
+  locale: Locale,
+  w: { preview: Parameters<typeof pluralise>[1]; dates: string; noneFits: string },
+  sprints: readonly { number: number; startsOn: string; endsOn: string }[],
+  until: string,
+): string {
+  const first = sprints[0];
+  const last = sprints.at(-1);
+  if (!first || !last) return interpolate(w.noneFits, { date: day(locale, until) });
+  const sameYear = first.startsOn.slice(0, 4) === last.endsOn.slice(0, 4);
+  // Each date and sprint name is kept whole on its line, so a day is never torn from its month.
+  const whole = (text: string) => text.replace(/ /g, '\u00a0');
+  const span = (s: { startsOn: string; endsOn: string }, withYear: boolean) =>
+    interpolate(w.dates, {
+      start: whole(day(locale, s.startsOn, s.startsOn.slice(0, 4) === s.endsOn.slice(0, 4) ? 'short' : 'medium')),
+      end: whole(day(locale, s.endsOn, withYear ? 'medium' : 'short')),
+    });
+  return pluralise(locale, w.preview, sprints.length, {
+    first: whole(sprintName(locale, first.number)),
+    firstDates: span(first, sprints.length === 1 || !sameYear),
+    last: whole(sprintName(locale, last.number)),
+    lastDates: span(last, true),
+  });
 }
 
 /** Where the sprints to add start: after the last one laid out, or from today (sprints.addUntil). */

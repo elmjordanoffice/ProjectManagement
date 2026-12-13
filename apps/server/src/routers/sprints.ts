@@ -8,7 +8,7 @@
  * - current, board, planning, closeSheet, one: those who read the plan (the managers, team members,
  *   the sponsor), read-only for the sponsor;
  * - moveItem: the managers and the team lead, any item; a team member, their own items;
- * - setColumn, addColumn, removeColumn, setGoal, start, close, addUntil: the managers and the team lead;
+ * - setColumn, addColumn, removeColumn, setGoal, start, close, addUntil, addPreview: the managers and the team lead;
  * - cancel: the project manager, with a reason;
  * - phase, phaseOff: the managers.
  * A limit never refuses a move (decision E51): the answer says how many the column now holds.
@@ -41,6 +41,19 @@ import { orgProcedure, router } from '../trpc';
 const projectInput = z.object({ projectId: z.uuid() });
 const sprintInput = projectInput.extend({ sprintId: z.uuid(), version: z.number().int() });
 const isoDate = z.iso.date();
+
+/**
+ * The sprints "Add sprints until {date}" lays out on a project in Sprints (section 7.1), for those who
+ * run its sprints: back to back from the week after the last one laid out, or from the first week that
+ * begins on or after today, each starting on or before the day chosen.
+ */
+function sprintsUntil(data: AgileData, until: string): { startsOn: string; endsOn: string }[] {
+  forbidUnless(data.facts.runsSprints);
+  if (data.approach !== 'agile') throw new TRPCError({ code: 'BAD_REQUEST', message: 'invalid' });
+  const last = data.sprints.filter((s) => s.state !== 'cancelled').map((s) => s.endsOn).sort().at(-1) ?? null;
+  const from = last && last >= data.today ? data.calendar.nextWorkday(last) : data.today;
+  return laySprints(weekStartOnOrAfter(from, data.calendar), 52, data.setup.sprintWeeks, data.calendar).filter((s) => s.startsOn <= until);
+}
 
 /** What the reader may do on Run → Sprint (sections 3.4, 7 and 9). */
 function sprintCan(data: AgileData) {
@@ -401,13 +414,21 @@ export const sprintsRouter = router({
   addUntil: orgProcedure.input(projectInput.extend({ until: isoDate })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const data = await loadAgile(tx, input.projectId, ctx.config.ALMODEER_TODAY);
-      forbidUnless(data.facts.runsSprints);
-      if (data.approach !== 'agile') throw new TRPCError({ code: 'BAD_REQUEST', message: 'invalid' });
-      const last = data.sprints.filter((s) => s.state !== 'cancelled').map((s) => s.endsOn).sort().at(-1) ?? null;
-      const from = last && last >= data.today ? data.calendar.nextWorkday(last) : data.today;
-      const laid = laySprints(weekStartOnOrAfter(from, data.calendar), 52, data.setup.sprintWeeks, data.calendar).filter((s) => s.startsOn <= input.until);
+      const laid = sprintsUntil(data, input.until);
       for (const s of laid) await tx.execute(sql`insert into sprint (id, org_id, project_id, starts_on, ends_on, created_by) values (app.uuidv7(), app.org_id(), ${input.projectId}, ${s.startsOn}::date, ${s.endsOn}::date, app.user_id())`);
       return { added: laid.length };
+    }),
+  ),
+
+  /**
+   * What "Add sprints until {date}" would add, before it is pressed (section 7.1): each sprint's number
+   * and days, so the sheet can say how many it adds and where the first and last fall. Nothing is written.
+   */
+  addPreview: orgProcedure.input(projectInput.extend({ until: isoDate })).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const data = await loadAgile(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      const first = Math.max(0, ...data.sprints.map((s) => s.number)) + 1;
+      return { sprints: sprintsUntil(data, input.until).map((s, i) => ({ number: first + i, startsOn: s.startsOn, endsOn: s.endsOn })) };
     }),
   ),
 

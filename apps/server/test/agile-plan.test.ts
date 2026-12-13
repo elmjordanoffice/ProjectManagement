@@ -353,6 +353,16 @@ describe('"Add sprints until {date}" on a project in Sprints (section 7.1)', () 
     });
     const planning = await t.api('layla').sprints.planning.query({ projectId: made.projectId });
     expect(planning.addSprints).toEqual({ weeks: 2, lastEndsOn: null, weekStart: 0 });
+    // The sheet says what the button would add before it is pressed, and nothing is written meanwhile.
+    expect((await t.api('layla').sprints.addPreview.query({ projectId: made.projectId, until: '2027-04-30' })).sprints).toEqual([
+      { number: 1, startsOn: '2027-03-14', endsOn: '2027-03-25' },
+      { number: 2, startsOn: '2027-03-28', endsOn: '2027-04-08' },
+      { number: 3, startsOn: '2027-04-11', endsOn: '2027-04-22' },
+      { number: 4, startsOn: '2027-04-25', endsOn: '2027-05-06' },
+    ]);
+    expect((await t.api('layla').sprints.addPreview.query({ projectId: made.projectId, until: '2027-03-10' })).sprints).toEqual([]);
+    await expect(t.api('omar').sprints.addPreview.query({ projectId: made.projectId, until: '2027-04-30' })).rejects.toSatisfy(refused);
+    expect((await t.api('layla').sprints.planning.query({ projectId: made.projectId })).addSprints?.lastEndsOn).toBeNull();
     const first = await t.api('layla').sprints.addUntil.mutate({ projectId: made.projectId, until: '2027-04-30' });
     expect(first.added).toBe(4);
     const p = await plan('layla', made.projectId);
@@ -363,6 +373,7 @@ describe('"Add sprints until {date}" on a project in Sprints (section 7.1)', () 
       [4, '2027-04-25', '2027-05-06'],
     ]);
     // A second call goes on from the week after the last.
+    expect((await t.api('layla').sprints.addPreview.query({ projectId: made.projectId, until: '2027-05-09' })).sprints).toEqual([{ number: 5, startsOn: '2027-05-09', endsOn: '2027-05-20' }]);
     expect((await t.api('layla').sprints.addUntil.mutate({ projectId: made.projectId, until: '2027-05-09' })).added).toBe(1);
     expect((await t.api('layla').sprints.planning.query({ projectId: made.projectId })).addSprints?.lastEndsOn).toBe('2027-05-20');
     // A Mixed project lays its sprints by its phases, not by a date.
