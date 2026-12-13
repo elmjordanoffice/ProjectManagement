@@ -19,11 +19,11 @@ export interface RitualShot {
   ready: (page: Page, ar: boolean) => Promise<void>;
 }
 
-/** Brings a part of the page to the top of the screen, so the shot shows it whole where it fits. */
+/** Brings a part of the page to the middle of the screen, clear of a phone's navigation bar, so the shot shows it whole where it fits. */
 async function toTop(page: Page, id: string) {
   const target = page.getByTestId(id);
   await expect(target).toBeVisible();
-  await target.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  await target.evaluate((el) => el.scrollIntoView({ block: 'center' }));
 }
 
 const project = (request: APIRequestContext) => ensureWadiGhaim(request);

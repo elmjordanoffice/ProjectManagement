@@ -40,6 +40,24 @@ function Words({ children, tone = 'muted', weight, style = 'caption' }: { childr
 // The sprint burndown
 // ---------------------------------------------------------------------------------------------
 
+/**
+ * The day labels that fit side by side: when two would overlap, as today's and the last day's do on a
+ * phone near a sprint's end, today's is kept first, then the first and the last day's, then the rest
+ * in order, so no label covers another. The days left out keep their place on the axis.
+ */
+function apart<T extends { day: string; x: number }>(ticks: readonly T[], widthOf: (tick: T) => number, today: string | null): T[] {
+  const rank = (tick: T, i: number) => (tick.day === today ? 0 : i === 0 || i === ticks.length - 1 ? 1 : 2);
+  const order = ticks.map((tick, i) => ({ tick, rank: rank(tick, i), i })).sort((a, b) => a.rank - b.rank || a.i - b.i);
+  const kept: { tick: T; from: number; to: number }[] = [];
+  for (const { tick } of order) {
+    const half = widthOf(tick) / 2 + MARK.labelGap;
+    const from = tick.x - half;
+    const to = tick.x + half;
+    if (kept.every((k) => to <= k.from || from >= k.to)) kept.push({ tick, from, to });
+  }
+  return ticks.filter((tick) => kept.some((k) => k.tick === tick));
+}
+
 function BurndownDrawn({ input, width, drawing, dir }: { input: BurndownInput; width: number; drawing: Drawing; dir: Dir }) {
   const t = useTheme();
   const labelWidth = useLabelWidth();
@@ -83,7 +101,7 @@ function BurndownDrawn({ input, width, drawing, dir }: { input: BurndownInput; w
           <Words tone="danger">{words.late}</Words>
         </Label>
       ) : null}
-      {layout.ticks.map((tick) => (
+      {apart(layout.ticks, (tick) => labelWidth(words.day(tick.day), 'caption'), input.today).map((tick) => (
         <Label key={tick.day} x={tick.x} y={floor + value + MARK.labelGap} anchor="middle" width={width}>
           <Words>{words.day(tick.day)}</Words>
         </Label>
@@ -103,38 +121,54 @@ export function BurndownChart({ input, name }: { input: BurndownInput; name: str
 
 function VelocityDrawn({ input, sprints, width, drawing, dir }: { input: VelocityInput; sprints: readonly { number: number; startsOn: string; endsOn: string; planned: number | null; done: number }[]; width: number; drawing: Drawing; dir: Dir }) {
   const t = useTheme();
+  const labelWidth = useLabelWidth();
   const words = velocityWordsOf(velocityMarkWords(t.locale, { average: input.average, sprints }));
   const layout = layoutVelocity({ ...input, width, drawing, dir });
   const { plot } = layout;
   const floor = plot.y + plot.height;
   const cap = t.text('caption').lineHeight;
+  const gap = MARK.labelGap;
+  // Each bar's value above it. Where a sprint's two values would touch, as two bars of a phone do, the
+  // taller bar's value goes one line higher, so both read whole.
+  const values = layout.groups.flatMap((g) => {
+    const pair = [g.planned, g.done].flatMap((b, i) => (b ? [{ key: `${g.number}${i}`, x: b.x + layout.thickness / 2, y: b.y - cap - gap, w: labelWidth(words.value(b.value), 'caption'), value: b.value }] : []));
+    if (pair.length === 2) {
+      const [a, b] = pair as [(typeof pair)[number], (typeof pair)[number]];
+      if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 + gap && Math.abs(a.y - b.y) < cap) (a.y <= b.y ? a : b).y = Math.min(a.y, b.y) - cap;
+    }
+    return pair;
+  });
+  // The average's label sits at the end of its line, or above the chart where a value is in its way.
+  const averageWidth = layout.average && words.average ? labelWidth(words.average, 'caption') : 0;
+  const averageAt = dir === 'rtl' ? plot.x : plot.x + plot.width;
+  const averageFrom = dir === 'rtl' ? averageAt : averageAt - averageWidth;
+  const averageY = layout.average ? layout.average.y - cap - gap : 0;
+  const averageBlocked = values.some((v) => v.x + v.w / 2 > averageFrom && v.x - v.w / 2 < averageFrom + averageWidth && v.y < averageY + cap && v.y + cap > averageY);
+  const highest = Math.min(0, ...values.map((v) => v.y));
+  const top = Math.max(-highest, 0) + (layout.average && averageBlocked ? cap : 0);
   const bar = (b: { x: number; y: number; height: number; value: number }, fill: string, key: string) => (
     <Rect key={key} x={b.x} y={b.y} width={layout.thickness} height={Math.max(0, b.height)} fill={fill} />
   );
   return (
-    <View {...LTR} style={[ltrStyle, { width, height: layout.height + cap }]}>
-      <Svg width={width} height={layout.height} style={{ position: 'absolute', top: 0, start: 0 }}>
+    <View {...LTR} style={[ltrStyle, { width, height: top + layout.height + cap }]}>
+      <Svg width={width} height={layout.height} style={{ position: 'absolute', top, start: 0 }}>
         <Line x1={plot.x} x2={plot.x + plot.width} y1={floor} y2={floor} stroke={t.c.line} strokeWidth={STROKE.baseline} />
         {layout.groups.flatMap((g) => [...(g.planned ? [bar(g.planned, t.c.inkMuted, `p${g.number}`)] : []), bar(g.done, t.c.ink, `d${g.number}`)])}
         {layout.average ? <Line x1={plot.x} x2={plot.x + plot.width} y1={layout.average.y} y2={layout.average.y} stroke={t.c.inkMuted} strokeWidth={STROKE.reference} /> : null}
       </Svg>
-      {layout.groups.flatMap((g) =>
-        [g.planned, g.done].flatMap((b, i) =>
-          b ? [
-            <Label key={`${g.number}${i}`} x={b.x + layout.thickness / 2} y={b.y - cap - MARK.labelGap} anchor="middle" width={width}>
-              <Words tone="primary">{words.value(b.value)}</Words>
-            </Label>,
-          ] : [],
-        ),
-      )}
+      {values.map((v) => (
+        <Label key={v.key} x={v.x} y={top + v.y} anchor="middle" width={width}>
+          <Words tone="primary">{words.value(v.value)}</Words>
+        </Label>
+      ))}
       {layout.groups.map((g) => (
-        <Label key={`n${g.number}`} x={g.x} y={floor + MARK.labelGap} anchor="middle" width={width}>
+        <Label key={`n${g.number}`} x={g.x} y={top + floor + gap} anchor="middle" width={width}>
           <Words>{words.sprint(g.number)}</Words>
           {drawing === 'desktop' ? <Words>{words.dates(g.number)}</Words> : null}
         </Label>
       ))}
       {layout.average && words.average ? (
-        <Label x={dir === 'rtl' ? plot.x : plot.x + plot.width} y={layout.average.y - cap - MARK.labelGap} anchor={dir === 'rtl' ? 'start' : 'end'} width={width}>
+        <Label x={averageAt} y={averageBlocked ? 0 : top + averageY} anchor={dir === 'rtl' ? 'start' : 'end'} width={width}>
           <Words>{words.average}</Words>
         </Label>
       ) : null}
