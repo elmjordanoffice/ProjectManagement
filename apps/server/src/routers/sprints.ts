@@ -131,9 +131,12 @@ export const sprintsRouter = router({
       const sprint = data.sprints.find((s) => s.number === input.number);
       if (!sprint) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       const present = presenter(data, new Set());
-      // A closed sprint lists what it held at its close, from the items' history: its done items stay in it, and those it moved on are named.
-      // An item taken out before the close is not among them, as the review reads it.
-      const held = new Set(sprint.closedAt ? inSprint(statesBefore(data.rows, sprint.closedAt), sprint.id).map((s) => s.itemId) : []);
+      // A closed sprint lists what it held at its close, from the items' history, as the review reads it: what was done then, and
+      // what it moved on unfinished. An item taken out before the close is not among them, and one done at the close and returned
+      // since, which has left the sprint for the backlog, is still among what was done, with its answer.
+      const atClose = sprint.state === 'closed' && sprint.closedAt ? inSprint(statesBefore(data.rows, sprint.closedAt), sprint.id) : [];
+      const held = new Set(atClose.map((s) => s.itemId));
+      const doneAtClose = new Set(atClose.filter((s) => s.category === 'done').map((s) => s.itemId));
       const items = backlogItems(data).filter((i) => (sprint.state === 'closed' ? held.has(i.id) : i.sprintId === sprint.id)).map(present);
       const burndown = sprint.state === 'planned' || sprint.state === 'cancelled' ? null : burndownOf(data, sprint);
       const records = await recordsOf(tx, input.projectId);
@@ -143,9 +146,9 @@ export const sprintsRouter = router({
         sprint: { ...sprintOut(sprint), recorded: records.get(sprint.id) ?? { review: false, retrospective: false } },
         burndown,
         burndownChart: burndown ? burndownChartOf(data, burndown) : null,
-        done: items.filter((i) => i.sprint?.id === sprint.id && i.status === 'done'),
-        movedOn: items.filter((i) => i.sprint?.id !== sprint.id),
-        items: items.filter((i) => i.sprint?.id === sprint.id && i.status !== 'done'),
+        done: items.filter((i) => doneAtClose.has(i.id) || (i.sprint?.id === sprint.id && i.status === 'done')),
+        movedOn: items.filter((i) => !doneAtClose.has(i.id) && i.sprint?.id !== sprint.id),
+        items: items.filter((i) => !doneAtClose.has(i.id) && i.sprint?.id === sprint.id && i.status !== 'done'),
       };
     }),
   ),

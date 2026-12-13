@@ -162,6 +162,21 @@ describe('closing Sprint 4 (journey F11, section 7.3)', () => {
     expect(JSON.stringify(closed)).not.toContain(passingThrough);
   });
 
+  it('takes an item Reem returns after the close out of Sprint 4 into the backlog, and Sprint 4 keeps what its close recorded', async () => {
+    const before = await t.api('lina').sprints.one.query({ projectId: t.wg.project, number: 4 });
+    const ready = before.done.find((i) => i.name === 'See when a refill is ready')!;
+    await t.api('reem').backlog.accept.mutate({ projectId: t.wg.project, taskId: ready.id, outcome: 'returned', reason: 'The ready message does not name the branch.' });
+    const page = await t.api('layla').backlog.page.query({ projectId: t.wg.project });
+    expect(page.groups.notInSprint.find((i) => i.id === ready.id)).toMatchObject({ sprint: null, status: 'in_progress', answer: { outcome: 'returned' } });
+    const after = await t.api('lina').sprints.one.query({ projectId: t.wg.project, number: 4 });
+    expect(burndownTitle('en', after.burndown!, after.sprint.endsOn)).toBe('Sprint 4 closed with 12 of 21 points done.');
+    expect(after.done.map((i) => i.name).sort()).toEqual(before.done.map((i) => i.name).sort());
+    expect(after.done.find((i) => i.id === ready.id)).toMatchObject({ answer: { outcome: 'returned' } });
+    expect((await t.api('layla').backlog.page.query({ projectId: t.wg.project })).velocity.sprints.at(-1)).toMatchObject({ number: 4, done: 12 });
+    // The planning page offers it with the backlog, to plan again.
+    expect((await t.api('yousef').sprints.planning.query({ projectId: t.wg.project })).backlog.map((i) => i.id)).toContain(ready.id);
+  });
+
   it('starts Sprint 5 once Sprint 4 is closed, recording what was chosen', async () => {
     const plan = await t.api('yousef').sprints.planning.query({ projectId: t.wg.project });
     expect(plan.startOffered).toBe(true);
