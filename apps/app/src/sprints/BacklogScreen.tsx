@@ -19,7 +19,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { VisualCard } from '../overview/TodayVisuals';
 import { VelocityCard } from '../rituals/Charts';
 import { PartsBars } from '../visuals/PartsBars';
-import { Button, Card, EmptyState, ErrorState, PageHeader, PageSkeleton, Press, Segmented, Status, Text, useToast } from '../ui';
+import { Button, Card, EmptyState, ErrorState, PageHeader, PageSkeleton, Press, Segmented, Text, useToast } from '../ui';
 import { ListNumbersIcon, PlusIcon } from '../ui/icons';
 import { useAgileNav } from '../shell/nav';
 import { AddEpicSheet, AddItemSheet } from './AddItemSheet';
@@ -98,12 +98,12 @@ function TeamBacklog() {
   );
 }
 
-/** The release bars (section 6.2): one per release not yet delivered, done of all on one scale, with its due and likely dates in words. */
+/** The release bars (section 6.2): one per release not yet delivered, done of all on one scale, with its due and likely dates in words on its own row. */
 function ReleaseBars({ page }: { page: BacklogPage }) {
   const t = useTheme();
   const router = useRouter();
   const w = t.m.sprints.backlog.bars;
-  const date = (d: string) => formatDate(t.locale, d, 'long');
+  const date = (d: string) => formatDate(t.locale, d, 'medium');
   if (page.bars.length === 0)
     return (
       <Text variant="footnote" tone="muted">
@@ -112,9 +112,12 @@ function ReleaseBars({ page }: { page: BacklogPage }) {
     );
   const bars = page.bars.map((b) => {
     const name = releaseLabel(t.locale, b.release);
+    const dates = [b.due ? interpolate(w.due, { date: date(b.due) }) : null, b.likely ? interpolate(w.likely, { date: date(b.likely) }) : w.tooEarly].filter((x): x is string => !!x).join(' · ');
     return {
       key: b.releaseId,
       label: `${name}: ${doneOfText(t.locale, b.unit, b.done, b.scope)}`,
+      // Its due and likely dates on its own row, under its bar; "Likely after its due date" in red under them when it is.
+      note: [{ text: dates }, ...(b.afterDue ? [{ text: t.m.agile.backlog.afterDue, tone: 'danger' as const }] : [])],
       parts: [
         { key: 'done', count: b.done, role: 'ink' as const, name: `${name}: ${doneOfText(t.locale, b.unit, b.done, b.scope)}` },
         { key: 'left', count: Math.max(0, b.scope - b.done), role: 'inkMuted' as const, name },
@@ -122,21 +125,12 @@ function ReleaseBars({ page }: { page: BacklogPage }) {
     };
   });
   return (
-    <View style={{ gap: space[3] }}>
-      <PartsBars bars={bars} title={w.label} summary={bars.map((b) => b.label).join('. ')} onPartPress={(key) => router.push(`/plan/backlog/releases/${page.bars.find((b) => b.releaseId === key)!.release.number}` as Href)} />
-      <View role="list" aria-label={w.label} style={{ gap: space[2] }}>
-        {page.bars.map((b) => (
-          <View key={b.releaseId} role="listitem" style={{ gap: 4 }}>
-            <Text variant="footnote" tabular>
-              {[releaseLabel(t.locale, b.release), b.due ? interpolate(w.due, { date: date(b.due) }) : null, b.likely ? interpolate(w.likely, { date: date(b.likely) }) : w.tooEarly]
-                .filter(Boolean)
-                .join(' · ')}
-            </Text>
-            {b.afterDue ? <Status tone="red" label={t.m.agile.backlog.afterDue} /> : null}
-          </View>
-        ))}
-      </View>
-    </View>
+    <PartsBars
+      bars={bars}
+      title={w.label}
+      summary={bars.map((b) => [b.label, ...b.note.map((n) => n.text)].join(' · ')).join('. ')}
+      onPartPress={(key) => router.push(`/plan/backlog/releases/${page.bars.find((b) => b.releaseId === key)!.release.number}` as Href)}
+    />
   );
 }
 

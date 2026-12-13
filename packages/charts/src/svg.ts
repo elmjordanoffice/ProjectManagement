@@ -102,12 +102,13 @@ export function riskMapSvg(o: {
 }
 
 /** One bar in parts per subject, each with its line of words above it. */
-export function partsBarsSvg(o: { bars: readonly (BarInput & { label: string })[]; width: number; title: string; dir: Dir; c?: ColorRoles }): SvgVisual {
+export function partsBarsSvg(o: { bars: readonly (Omit<BarInput, 'notes'> & { label: string; note?: readonly string[] })[]; width: number; title: string; dir: Dir; c?: ColorRoles }): SvgVisual {
   const c = o.c ?? light;
-  const layout = layoutPartsBars({ bars: o.bars, width: o.width, thickness: 16, label: LINE, dir: o.dir });
+  const layout = layoutPartsBars({ bars: o.bars.map((b) => ({ ...b, notes: b.note?.length ?? 0 })), width: o.width, thickness: 16, label: LINE, dir: o.dir });
   const parts: string[] = [];
   layout.bars.forEach((bar, i) => {
     parts.push(text(o.dir === 'rtl' ? o.width : 0, bar.y, o.bars[i]!.label, { size: FOOTNOTE, fill: c.ink, anchor: o.dir === 'rtl' ? 'end' : 'start' }));
+    if (bar.noteY !== null) o.bars[i]!.note!.forEach((words, k) => parts.push(text(o.dir === 'rtl' ? o.width : 0, bar.noteY! + k * LINE, words, { anchor: o.dir === 'rtl' ? 'end' : 'start' })));
     const y = bar.y + layout.barOffset;
     // A subject with nothing in it draws no bar, as in the app: its words say "0".
     if (bar.total === 0) return;
