@@ -65,9 +65,14 @@ async function canCreate(tx: Tx): Promise<boolean> {
   return (await tx.execute<{ ok: boolean }>(sql`select app.can_create_project() as ok`)).rows[0]?.ok === true;
 }
 
-/** A milestone of the contract as the Schedule would hold it: its name, date and clause, from a confirmed fact. */
+/**
+ * A milestone of the contract as the Schedule would hold it: its name, date and clause, from a
+ * confirmed fact. Offered on a project made through the New project sheet, whose Schedule starts from
+ * the contract; a project made before step 3f keeps its Schedule exactly as it is (decision E42).
+ */
 async function contractMilestones(tx: Tx, projectId: string) {
-  const facts = (await currentFacts(tx, projectId)).filter((f) => f.item.kind === 'milestone');
+  const made = (await tx.execute<{ made: boolean }>(sql`select created_by is not null as made from project where id = ${projectId}`)).rows[0]?.made === true;
+  const facts = made ? (await currentFacts(tx, projectId)).filter((f) => f.item.kind === 'milestone') : [];
   const tasks = (
     await tx.execute<{ name: string; deadline: string | null }>(sql`select name, deadline::text from plan_task where project_id = ${projectId} and duration = 0`)
   ).rows;

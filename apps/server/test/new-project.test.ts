@@ -200,7 +200,9 @@ describe('the contract’s milestones', () => {
       ['Full release accepted', '2027-07-01', '3.3', false],
       ['Rollout complete', '2027-07-29', '3.4', false],
     ]);
-    // Not for the team or the sponsor of another project, nor anyone who does not manage this one.
+    // The Qamar patient portal, made before step 3f, keeps its Schedule as it is: nothing is offered there.
+    expect((await h.api('layla').newProject.contractMilestones.query({ projectId: DEMO.project })).offered).toEqual([]);
+    // Not for anyone who does not manage this one.
     expect((await refusal(h.api('yousef').newProject.contractMilestones.query({ projectId: p }))).code).toBe('FORBIDDEN');
     const added = await h.api('layla').newProject.addContractMilestones.mutate({ projectId: p, factIds: offer.offered.map((m) => m.factId) });
     const rows = await h.owner.query('select name, duration, deadline::text, deadline_source, owed_to_party_id from plan_task where project_id = $1 order by position', [p]);
