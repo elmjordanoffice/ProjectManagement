@@ -33,18 +33,18 @@ Checked on the seeded demo, with today pinned to Wednesday 10 March 2027 and Dep
 ### 1.1 Gate 3f-a: new projects and work in sprints
 
 1. **A project from nothing.** Layla Haddad, a member of Sarab Systems, presses "New project" beside the projects list. In three steps they add the Wadi Ghaim contract fixture, confirm the details the reading fills in (name, client, start 3 January 2027, contract date 29 July 2027), and add Hana Aziz as co-manager and Reem Khatib of Wadi Ghaim Pharmacies as the client's representative. The project is created with the code WGR, Layla as its project manager, and lands on Plan → Documents with the reading under way. It works the same on a 390-wide phone, a tablet and a desktop (section 4.2).
-2. **The suggested approach.** With Deputy on, once the reading is done, Layla's Today shows "Choose how the work will run" with Deputy's suggestion, Mixed, in two sentences, each citing a clause of the contract whose quote is found word for word (clauses 3.1 and 3.4). A fixture answer whose quote is not in its passage is dropped, and the card says "Kept 1, dropped 1" on that fixture. Layla chooses Mixed. Until then the project shows no sprint page. With Deputy off, no approach is suggested: the card lists the passages that bear on how the work runs, found by code, and nothing is chosen for Layla (section 4.4).
+2. **The suggested approach.** With Deputy on, once the reading is done, Layla's Today shows "Choose how the work will run" with Deputy's suggestion, Mixed, in two sentences, each citing clauses of the contract whose quotes are found word for word (clauses 3.1, 3.2 and 3.4). A fixture answer whose quote is not in its passage is dropped, and the card says "Kept 1, dropped 1" on that fixture. Layla chooses Mixed. Until then the project shows no sprint page. With Deputy off, no approach is suggested: the card lists the passages that bear on how the work runs, found by code, and nothing is chosen for Layla (section 4.4).
 3. **Who may create a project.** By default every member may. Maha Qasim, the admin, switches Organisation → Settings to "Only the members listed". Yousef Karim, who is not listed, is offered no "New project" anywhere, and a direct call to create one is refused. A guest is always refused. Maha creates a project as an admin, names Layla its project manager, and holds no role on it (section 4.1).
 4. **The Organisation area.** Faris Nasser, the owner, and Maha reach Organisation from the account menu and the command palette, with Members, Projects, Templates and Settings. Report templates and the logo, which step 3c put in the Organisation settings sheet, are under Templates and Settings, and the sheet's old address opens them. Noura Al-Faisal, the portfolio lead, is offered Projects only. Layla, a member, is offered no Organisation area (section 4.7).
 5. **Templates.** The New project sheet offers the built-in templates Step by step, Sprints and Mixed (section 4.3). Maha saves the Qamar patient portal's outline as an organisation template. A database test reads the saved template and finds phases, tasks, milestones, durations and links, and no person, date, deadline, progress, note, comment, register entry or contract text. A project made from it opens with that outline, starting on its own start date.
 6. **The contract's milestones.** Once Layla has confirmed the reading's milestone facts, Plan → Schedule offers "Add the contract's milestones", which adds First release accepted (due 29 April 2027, Clause 3.2), Full release accepted (due 1 July 2027, Clause 3.3) and Rollout complete (due 29 July 2027, Clause 3.4), each owed to Wadi Ghaim Pharmacies. A milestone fact not yet confirmed is not offered (section 4.6).
 7. **Navigation follows the approach.** On the Qamar patient portal no role is offered Backlog, Sprint or any sprint word. On Wadi Ghaim refill app the managers, Yousef and Omar Saleh, the sponsor, are offered Plan → Backlog and Run → Sprint, as section 3 sets for each role. A test signs in as each role on each project and compares the sidebar, the rail, the tab bar, the sub-page rows, each space's home and the command palette with the table in section 3.4.
 8. **The backlog.** Plan → Backlog lists Wadi Ghaim's items in their order, with their epic, estimate, sprint and release. Yousef, the team lead, adds a story, estimates it and moves it up. Lina Farouk, a team member who is not the team lead (the fixture gives Lina an account on this project only), is offered no control to reorder, and a direct call is refused. On a phone each item's "⋯" menu holds Move up, Move down and Move to the top, so nothing needs dragging (section 6).
-9. **The sprint and its board.** Run → Sprint opens on Sprint 4, titled "9 points left with 2 working days to go.", with the burndown beneath. The board's columns are To do, In progress, In review (limit 3) and Done. Moving a fourth item into In review asks once, "In review already holds 3, its limit. Move it anyway?", and the column then reads "Over its limit: 4 of 3" with an amber edge. Nothing is refused (sections 7 and 9).
+9. **The sprint and its board.** Run → Sprint opens on Sprint 4, titled "9 points left with 2 working days to go.", with the burndown beneath. The board's columns are To do, In progress, In review (limit 3) and Done. With In review holding 3 items, moving a fourth into it asks once, "In review already holds 3, its limit. Move it anyway?", and the column then reads "Over its limit: 4 of 3" with an amber edge. Nothing is refused (sections 7 and 9).
 10. **The charts.** On the fixture, the velocity chart reads "The last three sprints finished 13, 18 and 17 points: 16 on average." Release 1 reads 60 of 96 points done, likely done by Thursday 22 April 2027, planned for Thursday 8 April 2027, against its milestone's contract date of 29 April 2027 (Clause 3.2). Release 2 is likely done by Thursday 3 June 2027, as planned. A server test compares the SVG `packages/charts` gives the app with the one in an exported report, for the burndown, the velocity chart and the release chart (section 12).
 11. **Closing the sprint.** With the date moved to Thursday 11 March 2027, Yousef closes Sprint 4. Each unfinished item is prepared for Sprint 5, and Yousef can send any of them back to the backlog instead; one tap closes the sprint. The burndown is kept as it stood at the close, and the velocity chart gains a fourth bar (section 7.3).
 12. **The stand-up.** On 10 March, during Sprint 4, Lina answers on Lina's own Today, and Yousef records Tariq Habib's and Sami Odeh's answers, each "as told to Yousef Karim". Yousef's summary then reads "3 of 4 answers are in. 1 answer is still to come. 1 item is stuck." and never names who has not answered. Once Yousef records Dana Yassin's answer, it reads "All 4 answers are in. 1 item is stuck." Each person's reminder is the card on their own Today. `sponsor.test.ts` finds no stand-up answer in any response made as Omar (section 10.1).
-13. **Review and retrospective without a meeting.** On 11 March Yousef records Sprint 4's review: who was there, what was shown, and the feedback. Reem accepts three stories in the app and returns one with a reason. A line of feedback becomes a backlog item with one tap. In the retrospective, notes carry no name for anyone but their author; a "We will try" note becomes a task in Sprint 5 with one tap, and a "Held us back" note becomes a draft lesson (sections 10.2 and 10.3).
+13. **Review and retrospective without a meeting.** On 11 March Yousef records Sprint 4's review: who was there, what was shown, and the feedback. Reem accepts two items in the app and returns one with a reason. A line of feedback becomes a backlog item with one tap. In the retrospective, notes carry no name for anyone but their author; a "We will try" note becomes a task in Sprint 5 with one tap, and a "Held us back" note becomes a draft lesson (sections 10.2 and 10.3).
 14. **The client in agile work (D11).** Layla shares Release 1 with Wadi Ghaim Pharmacies. Reem, the client's product owner, then sees only the items in Release 1, with their estimates, reorders them, and asks for something new, which arrives in Plan → Scope and quality → Changes as a client request. Reem reads no check-in, comment, note, stand-up answer, retrospective or unshared item, on screen or by a direct call. Salma Rahman, Qamar's representative, sees nothing of Wadi Ghaim refill app. On a fixture project with the client left out of the agile work, the product owner is on our side and the client accepts at release level through step 3a's acceptance (section 13).
 15. **Accepting a release.** On a server test, Layla marks Release 1 delivered, which records step 3a's delivery on First release accepted; Reem accepts it in the app; the milestone counts as met for the status rule at once (section 8.3).
 16. **Status and forecast.** Wadi Ghaim refill app reads On track for Layla and for Omar, the same. Its finish forecast reads "Likely to finish on 15 July 2027, 10 working days before the contract date, 29 July 2027 (Clause 3.4)." "How this status is set" shows the rule's version 2, with its paragraph on work in sprints, on Wadi Ghaim, and version 1, unchanged, on the Qamar patient portal. On the slow fixture of section 22.2, the likely finish moves to Thursday 2 December 2027: both screens read At risk until Tuesday 23 March 2027, with the reason under "Not counting yet" for the managers, and Off track from Wednesday 24 March 2027 (section 17.3).
@@ -57,7 +57,7 @@ Checked on the seeded demo, with today pinned to Wednesday 10 March 2027 and Dep
 
 ### 1.2 Gate 3f-b: continuous flow, converting and Jira
 
-23. **Jira CSV.** Layla imports the hand-made Jira CSV fixture into Wadi Ghaim's backlog. The preview finds 24 issues: 3 epics, 15 stories, 4 bugs and 2 sub-tasks. The status "Waiting for client" must be matched to a column before the import is offered. The assignee not on the team is listed, and their items come in unassigned. A story estimated at 0.5 keeps 0.5. The repeated Sprint columns are read, and every item lands in the backlog, outside any sprint. The fix version 2.1 is created as a release on Layla's choice. The import is one change, undone with one tap; a second import of the same file adds nothing and says "24 issues are already here." (section 16).
+23. **Jira CSV.** Layla imports the hand-made Jira CSV fixture into Wadi Ghaim's backlog. The preview finds 24 issues: 3 epics, 15 stories, 4 bugs and 2 sub-tasks. The status "Waiting for client" must be matched to a column before the import is offered. The assignee not on the team is listed, and their items come in unassigned. A story estimated at 0.5 keeps 0.5. The repeated Sprint columns are read, and every item lands in the backlog, outside any sprint. Layla leaves the fix version 2.1 without a release, so no forecast moves; a server test makes it a release instead and finds its likely date after Release 2's. The import is one change, undone with one tap; a second import of the same file adds nothing and says "24 issues are already here." (section 16).
 24. **Jira XML.** The XML fixture of the same issues gives the same items, parents, links and estimates as the CSV.
 25. **Continuous flow.** Layla converts Jabal Sahr clinics booking, the fixture project of step 3c, to Continuous flow. Its tasks become items on a flow board with limits. A server test moves the date working day by working day while items move, and the flow over time draws once five working days hold moves; item age shows each item in progress; the forecast says it is too early until four weeks hold a finished item (section 14).
 26. **Converting and back.** Jabal Sahr is converted from Step by step to Mixed and back. A server test finds every task, name, assignee, comment, check-in, link and duration as it was, the status as it was, and the sprint records kept and read-only, labelled "From when the project worked in sprints" (section 15).
@@ -449,7 +449,7 @@ A sprint «دورة» is a fixed time box over backlog items, one to four weeks 
 Run → Sprint → "Plan Sprint {n}" «تخطيط الدورة {n}» (`/run/sprint/next`), for the team lead and the managers, from the day before the sprint ends until the next starts. The Scrum Guide's three topics of sprint planning give its three parts:
 1. **Why: the goal** «الهدف». One line, "What this sprint is for." «الغاية من هذه الدورة.»
 2. **What: the items.** The backlog, in order, on the left; the sprint on the right. Moving an item in adds it; its estimate adds to "{points} points chosen" «المختار: {points نقطة}». Beside it, the velocity chart (section 12.2) as a guide: "The last three sprints finished {a}, {b} and {c} points: {avg} on average." Planning more than the best of the last three shows, in words and no colour, "More than any of the last three sprints finished." «أكثر مما أنجزته أي دورة من آخر ثلاث.»
-3. **How: who.** Each item's owner, and the workload bars for the sprint's weeks (`docs/design-system.md` section 14.4), so a person given more days than they have is seen before the sprint starts.
+3. **How: who.** Each item's owner, and, for each person, the workload bars of their step-by-step work in the sprint's weeks (`docs/design-system.md` section 14.4) with the number of sprint items they hold, so someone already full with other work is seen before the sprint starts (section 17.9).
 
 **Start the sprint** «بدء الدورة» records what was chosen. From then the items are commitments due on the sprint's last day (section 17.2), the burndown starts, and a later addition is counted as added after the start.
 
@@ -556,10 +556,10 @@ Meetings and minutes come after this step (`docs/prd.md` section 2.5). So the st
 
 The Scrum Guide 2020 gives the developers a short daily event to inspect progress towards the sprint goal and plan the day, and leaves its format to them (section 25). Almodeer's stand-up is asynchronous: each person answers on their own Today, in under a minute, at a time that suits them (owner's decisions 6 and 9).
 
-**Who is asked.** On each working day of an active sprint, everyone with an unfinished item in it. On the demo on 10 March: Tariq Habib, Dana Yassin, Sami Odeh and Lina Farouk.
+**Who is asked.** On each working day of an active sprint, everyone who owns an item in it, done or not, because the whole team plans the day. On the demo on 10 March: Tariq Habib, Dana Yassin, Sami Odeh and Lina Farouk.
 
 **The card, on the person's own Today:** "Your stand-up for today" «وقفتك اليومية لهذا اليوم», counted as one item in their Today ring until answered. It holds:
-- each of their unfinished items in the sprint, with the one-tap confidence of `docs/commitments.md` section 2, unchanged: a tap saves a check-in, as everywhere;
+- each of their unfinished items in the sprint, with the one-tap confidence of `docs/commitments.md` section 2, unchanged: a tap saves a check-in, as everywhere. With every item of theirs done, the card says "Your items in this sprint are done." «أُنجزت بنودك في هذه الدورة.» and asks only for the line below;
 - "Stuck" «متعثّر» on each item, a switch that asks "What holds it up?" «ما الذي يعيقه؟» (1 to 500 characters);
 - "What I will work on today" «ما سأعمل عليه اليوم», optional, one line of up to 280 characters;
 - "Save" «حفظ».
@@ -912,3 +912,490 @@ The import is recorded in `jira_import` (section 21), as finance's spreadsheet i
 - Reading Jira through its API. It needs the customer's Jira credentials stored in Almodeer, a new outside connection and network host, and a sync that would have to decide whose change wins; owner decision 15 kept integrations out except Microsoft 365.
 - Making sprints from the export's sprint names with guessed dates. A sprint's dates drive commitments and charts; a guessed date would be invented.
 - Bringing Jira's history in as velocity. A CSV or XML export holds no sprint dates or estimate history, so the chart would show numbers no record supports. Velocity starts with the first sprint closed in Almodeer.
+
+## 17. How agile work joins the rest (3f-a)
+
+Agile work lives with the Schedule, the commitments, the status rule and the reports, not beside them. Where a method changes for work in sprints, this section says so.
+
+### 17.1 The Schedule
+
+- **The sprint lane.** On a project with sprints, the timeline gains a lane above the phases: each sprint a box with its name and dates, the active one outlined in `link`, closed ones in `ink`, planned ones in `ink-muted`. On a phone, where the timeline is vertical, sprints are rows of their own between the phases. A sprint opens Run → Sprint for it.
+- **A phase that runs in sprints** is a block of its planned sprints, scheduled by the engine as one task with links like any other (section 5.3). Its items are listed under it in the grid, each dated by its sprint, and are not scheduled by links. Items not in a sprint are not on the Schedule; a line says how many and links to the backlog.
+- **Epics** are summary rows whose dates are their items' first and last sprint days.
+- **Releases** show as a mark on the milestone they deliver: "Release 1 · 60 of 96 points" «الإصدار 1 · أُنجز 60 من 96 نقطة».
+- **The engine** (`packages/schedule`) gains one input: for each item in a sprint, a fixed start and finish, the sprint's, which links do not move, as a manually scheduled task keeps its start now. A sprint phase is a task whose duration is its planned sprints' working days. Nothing else in the engine changes.
+- **The baseline,** when saved, records each item in a sprint with its sprint's dates, and each release's planned date (`plan_baseline.releases`). Items not in a sprint are not in it.
+- **"Move unfinished work to after today"** (UX-40) moves step-by-step work as now and leaves items in sprints where their sprint is: a sprint is a time box, and an item it does not finish moves at the sprint's close. A sprint past its last day and not closed is named in the prompt: "Close Sprint {n} first, so its unfinished items move with it." «أغلق الدورة {n} أولًا، لتنتقل بنودها غير المنجزة معها.»
+- **Exports** of the Schedule (PDF and Excel) carry each row's kind, sprint and estimate, and the sprint lane.
+
+### 17.2 Commitments and check-ins
+
+- **An item is a commitment** when it has an owner, is not an epic or a summary, and is in a sprint, or, in continuous flow, is in progress or has a deadline. An item in the backlog, in no sprint, is not yet a commitment: nobody has agreed a date for it.
+- **Due:** its deadline when it has one; otherwise its sprint's last day, because planning the sprint is the agreement. When an item is carried over to the next sprint, it is due on that sprint's last day, and the row says "Carried over from Sprint {n}" «مُرحَّل من الدورة {n}», so the move is never silent.
+- **Waiting on it:** the owners of the unfinished items linked after it, as now; with none, the product owner, who accepts it; with no product owner, the project manager.
+- **At risk** for the reasons of `docs/commitments.md` section 4, with two changes for items in sprints:
+  - an item in a sprint is never "behind": a sprint's work does not move evenly from 0% to 100%, so a share expected by today would call most items behind halfway through a sprint. The burndown answers that question for the sprint as a whole;
+  - **Stuck today** «متعثّر اليوم», a new reason: its owner said in today's stand-up that something holds it up. It is amber, as "at risk: an owner said so" is, and like that reason it comes from the owner and never reaches the sponsor (E32).
+- **Check-ins** are unchanged: the stand-up's confidence buttons save the same check-ins, which every page that reads check-ins reads.
+- **Today, Run's work bar and the chains** count items as they count tasks. On a Mixed project, both kinds are in them.
+- **The status rule's confidence reason** (`owed_work_at_risk`) counts only commitments owed to a party or carrying a contract date, as now. An item is owed to a party only when a manager marks it so; a release's milestone is owed to the client. So one person's honest answer on a story never moves the sponsor's status (principle 5).
+
+### 17.3 The status rule, the finish forecast and the health rings
+
+The sponsor's view stays the same under agile work, reading the release's progress against time (`docs/prd.md` section 2.4, item 12). The status rule keeps its reasons and its words (`docs/reports-and-sponsor.md` section 9). What changes is how the likely finish is found when work runs in sprints.
+
+**The likely Schedule.** For a project in Sprints or Mixed, the server works out the key date's likely finish on a Schedule built in memory, as step 3c's moved Schedule is, never changing the plan:
+1. Start from the moved Schedule of step 3c (unfinished step-by-step work after today).
+2. **Each release's likely date** (section 12.3): a milestone a release delivers is expected no earlier than that date, as a "start no earlier than" in memory.
+3. **On a Mixed project,** a phase that runs in sprints lasts at least until the latest likely date of the releases whose items it holds, so the work after it moves with it.
+4. **The step-by-step pace.** On a Mixed project, step 3c's pace is measured over the step-by-step tasks only, as it is now over work free to go ahead; items in sprints are left out of it, because their pace is the team's points per sprint. Each unfinished step-by-step task's remaining days are divided by that pace and rounded up, and the engine runs again. This is a change from step 3c's method for Step by step, which divides the working days left to the key date by the pace: on a Mixed project part of that span is sprints, which have their own pace, so stretching the whole span would count their delay twice (decision E57).
+5. **The likely finish** is the key date's finish on that Schedule. **The earliest** is its finish on the moved Schedule with every release at its planned date.
+
+**When there is too little data.** Before three sprints have closed, releases sit at their planned dates; before step 3c's pace can be measured (E25), step-by-step tasks keep their durations. When neither can be measured, the likely finish is the earliest, and the forecast says "Too early to forecast" with both reasons. A release whose last three sprints finished nothing counts as likely after its milestone's due date, as a pace below 0.2 does in step 3c.
+
+**The rule's version 2.** A rule's change is a new version, shown with its date (`docs/reports-and-sponsor.md` section 9.4). Version 2 applies to projects with sprints or continuous flow; Step by step projects keep version 1, word for word, so the Qamar patient portal's status and its snapshots do not change. Version 2 adds one paragraph to "How this status is set", after the list of statuses:
+
+> **Work in sprints.** A milestone that a release delivers is expected no earlier than the day the release's points left, with those of the releases before it, would be done at the average of the points finished in the last three sprints, counted from the next sprint. A phase that runs in sprints lasts at least until then, and the work after it moves with it.
+
+> **العمل في دورات.** لا يُتوقَّع المعلَم الذي يسلّمه إصدارٌ قبل اليوم الذي تُنجز فيه النقاط المتبقية من الإصدار، مع نقاط الإصدارات التي قبله، بمتوسط ما أُنجز في آخر ثلاث دورات، بدءًا من الدورة التالية. وتمتد المرحلة التي تُنفَّذ في دورات حتى ذلك اليوم على الأقل، وينتقل معها العمل الذي يليها.
+
+In continuous flow (3f-b), "points finished in the last three sprints" reads "items finished per week over the last six weeks", in the paragraph's flow form.
+
+**The evidence.** `app.status_evidence` gains, for projects with sprints, `sprints` (dates and states), `releases` (planned date, the milestone, the points or items left and done per closed sprint) and each item's sprint and estimate, with no names and no people, in a fixed order so the fingerprint stays stable (section 21).
+
+**The finish forecast's card** (Report → Health and Report's home) keeps step 3c's title and band. Its method text, under "How this forecast is worked out", adds before step 3c's text: "**Releases:** {release} is likely done by {likely} at the average of the last three sprints, {avg} points." «**الإصدارات:** يُتوقَّع إنجاز «{release}» بحلول {likely} بمتوسط آخر ثلاث دورات، {avg نقطة}.», one line per release, and, on a Mixed project, replaces step 3c's "At the pace so far" sentence with: "At the pace so far, {pace}, each step-by-step task left takes its days divided by the pace." «بالوتيرة الحالية، {pace}، يستغرق كل عمل متبقٍّ من العمل خطوة بخطوة أيامه مقسومة على الوتيرة.»
+
+**On the demo,** Wadi Ghaim refill app on 10 March 2027: Discovery's two tasks, ten working days, were done as the baseline (saved on Thursday 31 December 2026) planned, so the pace is 1; Release 2, which the Build phase's last sprints hold, is likely done on 3 June 2027, its planned date; so the Build phase ends on 3 June, Rollout's training runs from 6 to 17 June and the rollout from 20 June to 15 July, and Rollout complete is likely on Thursday 15 July 2027, ten working days before its contract date, 29 July 2027 (Clause 3.4). The status is On track, with no reason. Release 1's likely date, 22 April, is after its planned date and before its milestone's due date, so it adds no reason.
+
+**On the slow fixture** (section 22.2), the last three sprints finished 6, 9 and 9 points, 8 on average; 128 points are left across both releases, which take 16 sprints after Sprint 4, ending on Thursday 21 October 2027; the Build phase lasts until then, training runs from 24 October to 4 November and the rollout from 7 November to 2 December, so the likely finish is Thursday 2 December 2027, after the contract date. The reason is first recorded on 10 March and counts from Wednesday 24 March 2027, after 10 working days, as step 3c's rule sets (E24).
+
+**The sponsor's home** keeps its six blocks. In block 2, a milestone a release delivers shows its release's progress and likely date: "First release accepted · Release 1, 60 of 96 points · likely 22 Apr · due 29 Apr" «قبول الإصدار الأول · الإصدار 1، أُنجز 60 من 96 نقطة · المتوقَّع 22 أبريل · موعده 29 أبريل». Its expected date in the block's title is the likely date, because a release's planned date alone says nothing about where its work stands. The sponsor reads no stand-up, no retrospective and no one's confidence (E32).
+
+**The Today warning** of step 3c runs the rule for the next five working days with the records as they are, as now; release forecasts change only when a sprint closes, so a warning can name the day after a sprint's close.
+
+### 17.4 The health rings
+
+The rings stay the managers' (E30). On a project with sprints, five checks join them; on a Step by step project they hold step 3c's checks only.
+
+| Domain | Check | Amber when | Red when | No data when | Source |
+|---|---|---|---|---|---|
+| Schedule | Releases likely after their milestone's due date | – | Any | No release tied to a milestone, or fewer than three sprints closed | Section 12.3 |
+| Scope | Done items of closed sprints that the product owner has neither accepted nor returned | Any | – | No sprint closed | `item_acceptance` |
+| Scope | Items in the active sprint with no acceptance criteria | Any | – | No active sprint | Backlog |
+| Resources | Board columns over their limit | Any | – | No column has a limit | Board |
+| Governance | Closed sprints with no review or no retrospective recorded | Any | – | No sprint closed | Reviews and retrospectives |
+
+On the demo every new check reads fine, except the scope check of items without criteria, which the fixture leaves with one ("Pay on pick-up or online" has none), so the scope ring reads "1 needs attention".
+
+### 17.5 Reports
+
+The six reports of step 3c gain three blocks on a project with sprints; a Step by step project's reports do not change.
+
+| Block | Figures from | Client | Sponsor | Team | Held by default in |
+|---|---|---|---|---|---|
+| `sprints`: the sprint ended in the period, or the current one: its goal, points or items done of its scope, items carried over, items accepted and returned, the burndown | Sprints, `item_state`, `item_acceptance` | Yes, for items shared with their party only; the burndown flagged | Yes | Yes | Weekly status; client progress report |
+| `releases`: each release not yet delivered: its milestone and due date, points done of scope, planned date, likely date, the release progress chart | Section 12.3 | Yes, for releases tied to that party's milestones; the likely date and the chart's forecast flagged | Yes | Yes | Monthly report; steering committee pack; client progress report |
+| `velocity`: done per sprint, the last six | Section 12.2 | Flagged | Yes | Yes | Monthly report |
+
+- **A release's likely date for a client** is flagged, as step 3c flags a milestone's expected date: given beside a contract date, a forecast reads as an admission or a promise. The release block for a client shows its points done of its scope, its planned date and its milestone's due date.
+- **The milestone report** for a milestone a release delivers lists the release's items and which the product owner accepted.
+- **Template fields:** `{{sprints}}`, `{{releases}}`, `{{chart.burndown}}`, `{{chart.burnup}}`, `{{chart.velocity}}`. A field whose block the audience leaves out is removed with its paragraph or text box, as now (`docs/reports-and-sponsor.md` section 12.6).
+- **The database's checks** on approval learn the three blocks: `app.report_block_keys()` gains them, and `app.approve_outgoing` refuses a client report holding an item not shared with that party (`notForAudience`) or a flagged part not included on purpose (`flaggedNotIncluded`). Sharing in the app (`app.mark_outgoing_sent`) gains no refusal: the blocks hold no budget figure, register entry or change request.
+- **Deputy's words** for a report (`draft_report`) may cite the blocks' lines, under step 3c's checks.
+- **Custom reports** (E19): the catalogue gains the measures `items_done` and `points_done`, and the dimensions `sprint`, `release`, `epic` and `item_kind`. There is still no person dimension.
+
+### 17.6 Since you last looked
+
+New lines, each composed under the reader's access through `app.changes_since` and the new tables' own rules (`docs/reports-and-sponsor.md` section 13):
+
+| Line | Who gets it |
+|---|---|
+| Sprint {n} started, with its goal; Sprint {n} closed, with points done of scope | Managers, team members, the sponsor, the product owner |
+| An item accepted or returned, with its reason | Managers, the item's owner, the team lead, the product owner; the client's representatives, for items shared with them |
+| Items added to the active sprint after its start | Managers, the team lead |
+| A release delivered, accepted or its likely date moved past its milestone's due date | Managers, the sponsor; the likely date only for those who read it |
+| {name} reordered {n} shared items; {name} asked for something new | Managers |
+| An item, epic or release newly shared with their party | The party's representatives |
+| A stuck item on the stand-up | The team lead, the managers |
+| How the status is set changed, with the rule's version | Everyone who reads the status |
+
+### 17.7 Readiness and the lifecycle
+
+The stages and the lifecycle track do not change: Starting up, Planning, Delivering, Closing, with Keeping on course beneath. A project's stage is moved by the project manager, as now, whatever its approach. Readiness gains four keys on projects with sprints or flow, each worked out from the records, with no threshold Almodeer chose; a Step by step project's readiness is unchanged.
+
+| Key | Stage | Ready when | Otherwise |
+|---|---|---|---|
+| A product owner named (`productOwnerNamed`) | Starting up | How the work runs names a product owner | "No product owner is named yet." «لم يُسمَّ مالك المنتج بعد.» |
+| How done is judged (`doneDefined`) | Planning | The definition of done has at least one line | "The definition of done is empty." «تعريف الإنجاز فارغ.» |
+| The first release estimated (`firstReleaseEstimated`) | Planning | A release exists, and every item in the first is estimated, or the project counts items | "{n} items in {release} have no estimate." «بلا تقدير في «{release}»: {n بند}.» |
+| Sprints reviewed and improved (`sprintsReviewed`) | Executing | Every closed sprint has a review and a retrospective recorded | "{n} closed sprints have no review or retrospective." «دورات مغلقة بلا مراجعة أو وقفة تحسين: {n دورة}.» |
+
+`app.readiness_evidence` gains these as counts only (section 21).
+
+### 17.8 The plan set
+
+The Phase 1b plan once called "Schedule", the Schedule baseline (E22), changes on a project with sprints:
+- **On a project in Sprints** it is named "Release plan" «خطة الإصدارات». Its sections, composed by code from the records, are the releases with their milestones, planned dates and scope; the sprint length; the definition of done; and the contract's milestones. Approving it saves the baseline, as now, with each release's planned date.
+- **On a Mixed project** it keeps its name and gains a "Releases and sprints" «الإصدارات والدورات» section composed the same way.
+- The second opinion keeps its checks, and gains one: "A release is planned after its milestone's due date." «موعد الإصدار المخطَّط بعد موعد معلَمه.», certain from the records.
+
+### 17.9 Budget, search and the rest
+
+- **Budget.** A budget line counting a phase that runs in sprints earns its budget at the phase's percent complete: its points done of its scope (section 5.3). When work is added to the phase, work done goes down; that is honest, and an honest limit (section 23.1).
+- **Search and the command palette.** Items are found as tasks are, with their kind; sprints and releases are results of their own; actions add "Add a story", "Plan the next sprint", "Record the stand-up" and "New project", each offered only to those the server lets do it. Review feedback joins project memory for those who read reviews; retrospective notes do not, because they carry no name and stay with the team.
+- **Workload** counts step-by-step tasks in working days, as now. An item in a sprint has a size in points, not in days, and spans its whole sprint, so counting it in days would show everyone over capacity; workload lists it instead beside its owner's bar as "{n} items in Sprint {k}" «في الدورة {k}: {n بند}», with no points and no days, so no person's share of the sprint is weighed against another's.
+
+## 18. What Deputy does
+
+This step adds one Deputy task. Everything else in it, the charts, the forecast, the moments, the summary of the stand-up, the import and the conversion, is code.
+
+| Task | Input | Output | Checked by code | Without Deputy |
+|---|---|---|---|---|
+| `suggest_approach` (3f-a; subject `project`) | The contract's passages P…, each with its clause; the reading's proposed facts F… of kinds milestone, deliverable, acceptance criterion and payment term, by reference; the four approaches with their lines (section 5.1) | `ApproachOutput`: one approach (`predictive`, `agile`, `hybrid`), and one or two sentences, each citing one or more passages with a quote | Each quote is found word for word in its passage, after the normalisation of `docs/architecture.md` section 5.2. Every number and date in a sentence is in a quote it cites. At most two sentences, each at most 40 words. No judging words, no first person, nothing addressed to anyone. A sentence that fails is dropped; with none left, nothing is suggested, and the card says so | The card with the passages code finds by its word list, and no suggestion (section 4.4) |
+
+- It runs as a job, as the project manager, once the reading is done, and again only when a new contract or annex is read. It records usage and outcome only, never the text sent or received, and writes its `assistant_action` row with the checked answer and the citations as ids, as every task does.
+- **The answer has no approach the project manager must take.** The choice is the project manager's, and the row records whether it matched (section 4.4), which is the measure `docs/prd.md` section 10 asks for: how often a suggestion is accepted.
+- In end-to-end tests the answer comes from a hand-written fixture, labelled as such (section 22.2).
+- **Not Deputy's work in this step:** writing stories, estimating, ordering the backlog, choosing a sprint's items, summarising a stand-up, a review or a retrospective, and anything about a person. Drafting stories from the contract's deliverables is left out (section 23).
+
+## 19. Who sees what
+
+This follows `docs/prd.md` section 3.2, which gains the rows of section 24.1, and `docs/architecture.md` section 4.1.
+
+| | Project manager | Co-manager | Team lead (a team member) | Team member | Sponsor | Client's product owner (D11) | Client or vendor representative | Observer | Owner, admin, portfolio lead without a project role |
+|---|---|---|---|---|---|---|---|---|---|
+| New project | Creates, if the organisation allows | Creates, if allowed | Creates, if allowed | Creates, if allowed | Creates, if allowed | Never (a guest) | Never (a guest) | As their organisation role allows | Owners and admins always; portfolio leads if allowed |
+| Organisation area | – | – | – | – | – | – | – | – | Owners and admins: all of it; portfolio leads: Projects |
+| How the work runs (settings) | Changes | Reads | Reads; edits the definition of done | Reads the product owner, the team lead and the definition of done | Reads, as for team members | Reads the product owner and the definition of done | Never | Never | Never |
+| Backlog items | All | All | All; adds, orders, estimates | All, read; adds bugs | All, read | Shared with their party, with estimates; orders them | Shared with their party, without estimates | Never | Never |
+| Sharing items with a party | Shares and stops | Reads the shares | Reads the shares | Sees "Shared with {party}" | Sees the same | – | – | – | – |
+| Sprints and the board | All; plans, starts, closes | All; plans, starts, closes | All; plans, starts, closes, moves any item | All; moves their own items | All, read | Each shared item's sprint, its dates and goal | The same | Never | Never |
+| Board columns and limits | Sets | Sets | Sets | Reads | Reads | The column's category in words | The same | Never | Never |
+| Releases | Creates, ties, delivers | Creates and ties | Reads | Reads | Reads | Those holding shared items, with points | Those holding shared items, without points | Never | Never |
+| Burndown, done per sprint, release progress | All | All | All | All | All | Release progress for shared releases | The same, in items, without points | Never | Never |
+| Stand-up answers | All | All | All; records for others | All on our side; writes their own | **Never** | Never | A vendor's person: their own party's | Never | Never |
+| Sprint reviews | All; records | All; records | All; records | Reads | Reads | Never in the app; through an approved report | The same | Never | Never |
+| Retrospectives | All; adds notes | All; adds notes | All; adds notes | All; adds notes | **Never** | Never | Never | Never | Never |
+| Authors of retrospective notes | Their own | Their own | Their own | Their own | – | – | – | – | – |
+| Accepting and returning items | When there is no product owner | Records a client's acceptance with evidence | – | – | – | Accepts and returns | – | – | – |
+| Client requests from the backlog | Decides | Records and decides as for any request | – | – | – | Asks, and sees their own requests' state | – | – | – |
+| Project templates | Picks when creating | Picks when creating | Picks when creating | Picks when creating | Picks when creating | – | – | – | Owners and admins save and retire them |
+| Jira import, converting (3f-b) | Both | Jira import | – | – | – | – | – | – | – |
+
+All of this is enforced by row-level security and definer functions and tested for every role (section 20). A product owner on our side reads as their project role reads, plus ordering and accepting. A team lead who is the co-manager or the project manager has what their role already gives.
+
+## 20. Privacy
+
+- **The sponsor reads no stand-up answer and no retrospective,** as from step 3b they read no one else's check-in (E32). A stand-up answer holds a person's own words about their work and their stuck line; a retrospective holds the team's words about how it works. `sponsor.test.ts` is extended to every new table and function the sponsor can reach, and fails if any result holds a stand-up answer, a retrospective note, another person's check-in or a confidence level tied to a person. The sponsor reads the board, the burndown, releases, reviews and the backlog, which hold no one's confidence.
+- **The summary of the stand-up names nobody who has not answered** (D6), on screen, in any response the server sends and in any export. It is computed by `app.standup_summary`, which returns the answers given and a count of answers still to come, never the people expected. Each person's reminder is on their own Today, built from their own items.
+- **Retrospective notes carry no name.** `retro_note.author_id` has no select grant for the app role; `app.my_retro_notes(retrospective)` returns the caller's own notes' ids, so they can edit or remove them; no other function returns an author. In a small team, wording can still tell who wrote a note (section 23.1).
+- **A client or vendor representative reads only what is shared with their party,** through `app.shared_backlog`, which returns the fields of section 13.2 and nothing else: never notes, comments, files, other parties' check-ins, stand-up answers, reviews, retrospectives, history or items not shared. They have no policy on `plan_task`, `sprint`, `release`, `board_column`, `item_state`, `standup_answer`, `sprint_review`, `retrospective` or `retro_note`. Estimates reach only the party's product owner.
+- **Sharing is the project manager's alone,** through `app.share_backlog`, recorded with who and when; stopping is the same. The co-manager cannot share.
+- **A client's product owner changes only what the functions let them:** the order of shared items among their own places (`app.order_shared`), their own acceptances (`app.accept_item`), and their own requests (`app.client_request`). A direct update of any row is refused.
+- **Acceptance is append-only,** and a recorded acceptance names who recorded it; it never counts as the client's own tap.
+- **Templates hold no person and no fact.** `project_template` is checked on save: its outline's rows hold only names, kinds, levels, durations and links (`project_template_outline_shape`), and a database test reads every saved template's JSON and finds no person id, email, date, deadline, progress, note, comment, entry or contract text.
+- **Creating a project gives nobody else a view of it.** An owner or admin who creates one for a member is not added to it.
+- **Nothing ranks or scores a person.** No chart, report, custom report or export counts points, items or answers by person; the board's person rows carry no count; velocity is the team's.
+- **The Organisation area shows no project's content** to the organisation's leaders beyond what they read today: the project's row, its team list and its status word.
+- **Jira imports (3f-b)** keep the file under its fingerprint, like finance's spreadsheet, readable by the managers only; comments and attachments are not brought in; people not on the team are not created.
+- **Deputy** sees the contract's passages and proposed facts only, as the reading does; its job logs no text. Audit rows hold ids, states and versions only.
+
+## 21. The data model
+
+The tables, columns and functions in full are `docs/architecture.md` section 3.14, with the privacy rules in its section 4.1. In short:
+
+**3f-a**, in two migrations (`…_3f_new_projects.sql`, `…_3f_sprints.sql`):
+
+| Table or change | What it holds |
+|---|---|
+| `organisation.project_creation` | `members` or `listed` (section 4.1) |
+| `membership.may_create_projects` | With `listed`, whether the member may create |
+| `project` gains `created_by`, `created_from` (a built-in template's key or a template's id), `approach_chosen_at`, `approach_chosen_by` | Who made it and from what; when the approach was chosen |
+| `project_template` | An organisation's frozen project structure (section 4.3) |
+| `agile_setup` | One row per project in Sprints, Mixed or Continuous flow: cadence, sprint length, estimates, the client's part, the product owner, the team lead, the definition of done |
+| `plan_task` gains `kind`, `in_sprints`, `planned_sprints`, `sprint_id`, `release_id`, `estimate`, `backlog_rank`, `board_column_id`, `criteria` | Backlog items as rows of the plan (section 6.1); a phase that runs in sprints (section 5.3) |
+| `sprint` | Section 7.1 |
+| `release` | Section 8.1 |
+| `board_column` | Section 9.1 |
+| `item_state` | Append-only: each change of an item's sprint, release, column, status or estimate, with the project's day |
+| `item_acceptance` | Append-only: a product owner's accept or return, with evidence |
+| `backlog_share` | What the project manager shared with which party |
+| `standup_answer` | One per person, sprint and day |
+| `sprint_review`, `review_feedback` | Section 10.2 |
+| `retrospective`, `retro_note` | Section 10.3 |
+| `plan_baseline.releases` | Each release's planned date when a baseline is saved |
+
+Functions: `app.can_create_project`, `app.create_project`, `app.save_project_template`, `app.choose_approach`, `app.set_agile_setup`, `app.runs_sprints`, `app.is_product_owner`, `app.save_backlog_item`, `app.order_backlog`, `app.order_shared`, `app.start_sprint`, `app.close_sprint`, `app.move_item`, `app.accept_item`, `app.record_item_acceptance`, `app.share_backlog`, `app.unshare_backlog`, `app.shared_backlog`, `app.client_request`, `app.my_requests`, `app.answer_standup`, `app.standup_summary`, `app.my_retro_notes`, `app.mark_release_delivered`; and `app.status_evidence`, `app.readiness_evidence`, `app.changes_since`, `app.report_block_keys` and `app.approve_outgoing` widened. The job queue gains `suggest_approach`, and `assistant_action_3c` is replaced by `assistant_action_3f`.
+
+**3f-b**, in one migration (`…_3f_flow_and_jira.sql`): `agile_setup_cadence_3fb` admits `flow`; `plan_task` gains `external_key` and `original_duration`; `approach_change` (append-only) and `jira_import`; `app.convert_approach` and `app.apply_jira_import`.
+
+**Why these shapes:**
+- **Items are plan rows,** so check-ins, comments, links, files, history and commitments need nothing new (`docs/second-additions.md` section 2).
+- **History is a table of its own,** written by a trigger, not read from the audit trail: the charts need each item's state on each day, and `audit_event` holds ids and states for the audit, readable directly only by organisation owners and admins (`docs/architecture.md` section 4.1).
+- **Sprints and releases are rows,** not rules, because each holds its own dates, goal and records. The rhythm engine, when built, reads them (section 11.3).
+- **Product owner and team lead are columns of `agile_setup`,** not project roles, because what a person may read does not change with them.
+
+## 22. Demo data and journeys
+
+### 22.1 The seed
+
+- **The Qamar patient portal stays Step by step** (decision E42). Its seed, its figures and its journeys from steps 3a to 3c do not change, and no sprint word appears on it. Converting it would change every figure step 3c pinned and tested, for no gain: a plan-driven contract shows the step-by-step side well.
+- **Wadi Ghaim refill app** is the second project, Mixed, created through the New project route and played through the server's routes by `scripts/fixture-wadi-ghaim.ts`, which `pnpm db:seed` runs after the seed and the end-to-end setup runs for the `sprints` Playwright project. The script calls the server's routes in process, as `apps/server/test` does, with the project's day pinned to each day it plays, so every `item_state` row carries the day it would have had, and every chart is drawn from rows the routes wrote. It is written by us, fictional, and labelled as demo data in its comments.
+- **Two accounts are added:** Reem Khatib (`reem@wadi-ghaim.example`), a guest representing Wadi Ghaim Pharmacies, and Lina Farouk (`lina@sarab.example`), a member of Sarab Systems. Lina is a person on the Qamar patient portal with no account, and stays so there: an account links to a project's person only when an invitation to that project is accepted, and the fixture invites Lina to Wadi Ghaim refill app only.
+
+### 22.2 Fixtures
+
+All hand-written, and labelled as such.
+
+**The contract** (`apps/e2e/fixtures/contracts/wadi-ghaim-contract.docx`), a short Word agreement in English between Sarab Systems and Wadi Ghaim Pharmacies, written by us:
+- 2.1 "The Agreement starts on 3 January 2027."
+- 3.1 "The Supplier shall build each release in two-week iterations, working with the Customer's product owner, who sets the order of the work."
+- 3.2 "The first release shall be accepted by 29 April 2027."
+- 3.3 "The full release shall be accepted by 1 July 2027."
+- 3.4 "The Supplier shall complete the rollout to every branch by 29 July 2027."
+- 5.1 "The Customer shall name its product owner within five working days of the start."
+- 7.1 "The Customer shall accept a release, or list its defects, within ten working days of its delivery."
+
+**The reading** (`apps/e2e/fixtures/wadi-ghaim-reading.ts`): the facts each clause gives, with their quotes, for Phase 1a's hand-written reading.
+
+**`suggest_approach`** (same file): Mixed, with the two sentences of section 4.4, citing "build each release in two-week iterations, working with the Customer's product owner" (3.1), "The first release shall be accepted by 29 April 2027" (3.2) and "complete the rollout to every branch by 29 July 2027" (3.4). A second answer, for the dropped case, cites clause 3.3 with the quote "accepted by 1 June 2027", which is not in it, and is dropped: "Kept 1, dropped 1".
+
+**The project as played,** day by day:
+- **Thursday 31 December 2026.** Layla creates the project from the Mixed template with the contract; the reading runs on its fixture; Layla confirms the facts, chooses Mixed, and adds the contract's milestones. How the work runs: sprints of 2 weeks, points, the client takes part, Reem Khatib product owner, Yousef Karim team lead, and the definition of done "Meets its acceptance criteria." and "Reviewed by someone who did not build it." The board's four default columns, In review with a limit of 3. People: Layla Haddad (project manager), Hana Aziz (co-manager), Yousef Karim (team, team lead), Omar Saleh (sponsor), Dana Yassin, Tariq Habib, Sami Odeh (people with no account), Lina Farouk (team), Reem Khatib (client representative) and Bilal Saad, Wadi Ghaim's pharmacy operations lead, with no account.
+- **The outline:** Discovery, step by step: "Agree the refill journeys with the pharmacists" (5 days, Dana Yassin), then "Write the first backlog" (5 days, Yousef Karim); Build, a phase that runs in sprints, 10 planned sprints, after Discovery; Rollout, step by step: "Train pharmacy staff" (10 days, Hana Aziz), then "Roll out to the branches" (20 days, Tariq Habib), after Build; and the three milestones, Rollout complete after "Roll out to the branches". Layla approves the Schedule baseline, which saves the baseline on 31 December 2026.
+- **Releases:** Release 1, delivering First release accepted (due 29 April 2027, Clause 3.2), planned for Thursday 8 April 2027 (the end of Sprint 6), 96 points; Release 2, delivering Full release accepted (due 1 July 2027, Clause 3.3), planned for Thursday 3 June 2027 (the end of Sprint 10), 60 points. Four epics: Refill ordering, Pharmacist review, Pick-up and payment (Release 1), Branch tools (Release 2). One task not in any release and not shared: "Set up the build pipeline". Layla shares Release 1 with Wadi Ghaim Pharmacies.
+- **Discovery:** both tasks done on time, on Thursday 7 and Thursday 14 January 2027.
+- **Sprints,** each from a Sunday to the second Thursday after it, on the project's calendar:
+
+| Sprint | Dates | Planned at the start | Done at the close | Carried over | Review and retrospective |
+|---|---|---|---|---|---|
+| 1 | 17 to 28 January 2027 | 16 | 13 | One story of 3 points, back to the backlog, then planned into Sprint 2 | Recorded on 28 January; Reem accepts every done story in the app |
+| 2 | 31 January to 11 February 2027 | 18 | 18 | None | Recorded on 11 February; all accepted |
+| 3 | 14 to 25 February 2027 | 20 | 17 | "Choose a branch for pick-up", 3 points, to Sprint 4 | Recorded on 25 February; all accepted |
+| 4 | 28 February to 11 March 2027 | 19 | Running | – | – |
+
+- **Sprint 4's items:**
+
+| Item | Kind | Points | Owner | State on 10 March 2027 |
+|---|---|---|---|---|
+| Reorder a refill from the prescription history | Story | 5 | Tariq Habib | Done on Tuesday 2 March |
+| See when a refill is ready | Story | 3 | Dana Yassin | Done on Thursday 4 March |
+| Pharmacist approves or queries a refill | Story | 5 | Sami Odeh | In review |
+| Choose a branch for pick-up | Story | 3 | Tariq Habib | In progress, carried over from Sprint 3 |
+| Pay on pick-up or online | Story, with no acceptance criteria | 2 | Dana Yassin | Done on Monday 8 March |
+| Show each branch's opening hours | Story | 1 | Sami Odeh | In progress |
+| The refill list shows expired prescriptions | Bug, added on Wednesday 3 March | 2 | Lina Farouk | Done on Monday 8 March |
+
+  So Sprint 4 started with 19 points, holds 21, and has 12 done and 9 left. The four done items wait for Reem's acceptance. In review holds 1 item, so journey F9 fills it to its limit and past it.
+- **The slow fixture** (`apps/server/test/fixtures/wadi-ghaim-slow.ts`), for the server's status test only: the same project, made the same way, but its first three sprints finished 6, 9 and 9 points, and Sprint 4 has 4 done. Figures in section 17.3.
+- **Our side only** (same file): the same project with the client left out of the sprints and Hana Aziz as product owner, for the D11 case without the client: Reem reads no backlog item, and accepts Release 1 through step 3a's acceptance only.
+- **Jira (3f-b)** (`apps/e2e/fixtures/jira/wadi-ghaim-jira.csv` and `wadi-ghaim-jira.xml`), the same 24 issues of a previous supplier's Jira project, keys WGA-1 to WGA-24: 3 epics (Loyalty points, Reminders, Branch finder), 15 stories, 4 bugs and 2 sub-tasks; statuses To Do, In Progress, In Review, Done and, on one issue, Waiting for client; Sprint written twice on 6 issues ("WGA Sprint 7", "WGA Sprint 8"); fix version 2.1 on 10 issues; one story estimated at 0.5; 2 issues assigned to Nadia Haroun, who is not on the team; one "Blocks" link; Rank on every issue; resolved dates on the done issues; 12 comments, 3 attachments and 40 labels, which are counted and left out. One field is written as a CSV heading in two forms, "Custom field (Story Points)" on the CSV and the field's name under `customfields` in the XML.
+- **Continuous flow and converting (3f-b)** use Jabal Sahr clinics booking, step 3c's fixture project (`docs/reports-and-sponsor.md` section 18.2), on a database of their own, so step 3c's journeys never see it converted.
+
+### 22.3 Journeys and tests
+
+End-to-end journeys are numbered F1 to F18, apart from step 3c's C journeys. They are in these files of `apps/e2e/tests/`, each run by the Playwright project named:
+
+| File | Journeys | Project |
+|---|---|---|
+| `new-project.spec.ts` | F1 to F5, with the accessibility of the New project sheet, the suggestion card and the Organisation area | `new-project`, on a fresh database with the demo seed, before the Wadi Ghaim fixture |
+| `templates.spec.ts` | F6 | `new-project` |
+| `backlog.spec.ts` | F7, F8, with the accessibility of Plan → Backlog and its views | `sprints`, after F12 and F13 |
+| `sprint.spec.ts` | F9 to F11, with the accessibility of Run → Sprint, the board, the stand-up card and summary, the review and the retrospective | `sprints`, last; F11 closes Sprint 4, which changes the average done per sprint |
+| `agile-status.spec.ts` | F12 | `sprints`, first, on the fixture as played, before any journey changes it |
+| `approach-nav.spec.ts` | F13 | `sprints`, second |
+| `jira-import.spec.ts` | F14, F15, with the accessibility of the import sheet | `sprints-b`, after `sprints` |
+| `flow.spec.ts` | F16, F17 | `flow`, on a fresh database with step 3c's Jabal Sahr fixture |
+| `convert.spec.ts` | F18 | `flow` |
+
+| Journey | What it proves |
+|---|---|
+| **3f-a** | |
+| F1, a new project | Layla presses "+" on PROJECTS, picks Mixed, adds the contract fixture, sees the details "From the contract" once the reading fixture is done, adds Hana, Reem and Bilal, and creates the project: code WGR, Layla project manager, landing on Plan → Documents with the reading under way. On Today, "Choose how the work will run" shows Deputy's Mixed with its two sentences; each clause chip opens its passage with the quote highlighted. Layla chooses Mixed; Plan → Backlog and Run → Sprint appear. The same on a 390-wide phone, where the sheet is a full page with its main action at the foot |
+| F2, Deputy off | The same project made with Deputy off: no suggestion; the card lists the passages of clauses 3.1 and 5.1, found by their words; nothing is chosen; the project reads as Step by step until Layla chooses |
+| F3, who may create | Maha sets "Only the members listed" and lists Layla. Yousef is offered no "New project" in the sidebar, the rail, the palette or "No projects yet", and a direct call is refused. Salma, a guest, is refused. Maha creates a project naming Layla its project manager, and has no role on it |
+| F4, the Organisation area | Faris opens Organisation from the account menu: Members, Projects (Qamar patient portal At risk first, then Wadi Ghaim refill app once created), Templates (step 3c's report templates under Reports) and Settings (the logo). Step 3c's old sheet address opens Templates → Reports. Noura sees Projects only; Layla is offered no Organisation |
+| F5, the contract's milestones | Layla confirms the reading's milestone facts; "Add the contract's milestones" previews and adds the three, each with its deadline, clause and party; one undo removes them; adding again brings them back |
+| F6, templates | Maha saves the Qamar patient portal as "Contract delivery, phases"; Hana creates a project from it and finds the outline with durations and links, no deadlines, people or progress, and each row's history saying it came from the template |
+| F7, the backlog | Yousef adds a story at the top of "Not in a sprint", estimates it at 3 and moves it to the top with the "⋯" menu; Lina adds a bug and is offered no ordering; a direct call by Lina to reorder is refused. The release bars read 60 of 96 and 0 of 60 |
+| F8, the client's product owner | Reem sees Release 1's items and not "Set up the build pipeline" or Release 2, with estimates; reorders two shared items and finds the unshared task unmoved in Layla's backlog; asks for "Show the pharmacist's name on the refill"; Layla finds it as a client request in Changes and adds it to the backlog, shared, with one tap; Reem's request reads "Added to the backlog". Direct calls as Reem for a stand-up answer, a retrospective, a comment and an unshared item return nothing |
+| F9, the board and its limits | Run → Sprint reads "9 points left with 2 working days to go." over the burndown. On the board Yousef moves "Choose a branch for pick-up" and "Show each branch's opening hours" into In review (3 of 3, "At its limit"), then moves "Reorder a refill from the prescription history" back from Done into it, because the reorder button is missing on a phone: the question, "Move it", and "Over its limit: 4 of 3" with its amber edge; the burndown now reads 14 points left. On a phone the switch reads "In review 4/3" |
+| F10, the stand-up | Lina's Today shows "Your stand-up for today"; Lina saves it. Yousef records Tariq's and Sami's answers, Sami's with "Show each branch's opening hours" stuck, "Waiting for the branch hours from Wadi Ghaim."; the summary reads "3 of 4 answers are in. 1 answer is still to come. 1 item is stuck." with no name of who is missing anywhere on the page or in its responses; Yousef makes the stuck item an issue, a draft Layla confirms. Omar's Run → Sprint offers no Stand-up |
+| F11, the close, the review and the retrospective | With the database clock moved to Thursday 11 March 2027, Yousef records the review: Reem, signed in, accepts "See when a refill is ready" and the bug, and returns "Pay on pick-up or online" with "The card payment step is missing."; a feedback line becomes a backlog item. The retrospective holds three notes; Lina sees "Yours" on Lina's own and no name on the others; a "What we will try" note becomes a task in Sprint 5. Yousef closes Sprint 4, the unfinished items prepared for Sprint 5; the velocity chart gains its fourth bar |
+| F12, status, forecast, reports | Layla and Omar both read On track on Wadi Ghaim; Report → Health's forecast reads "Likely to finish on 15 July 2027, 10 working days before the contract date, 29 July 2027 (Clause 3.4)." with the releases' lines in its method; "How this status is set" holds version 2's paragraph on Wadi Ghaim and not on the Qamar patient portal. Omar's home lists the Qamar patient portal first and Wadi Ghaim second, and block 2 shows "Release 1, 60 of 96 points · likely 22 Apr · due 29 Apr". Layla drafts a weekly status (the sprint block) and a client progress report for Wadi Ghaim (the releases block, the likely date flagged until included on purpose), and exports the monthly report with a Word template holding `{{chart.burnup}}`. Since you last looked lists Reem's reordering and request for Layla, and the items newly shared for Reem |
+| F13, navigation by approach | Signed in as every role on both projects, on phone, tablet and desktop, the sidebar, rail, tab bar, sub-page rows, homes and palette match section 3.4; on the Qamar patient portal no page holds the words "Sprint", "Backlog" or their Arabic |
+| **3f-b** | |
+| F14, Jira CSV | Layla imports the CSV fixture: the preview of section 16.3, with Waiting for client matched to In progress before "Import 24 items" is offered; Nadia Haroun listed; the 0.5 kept; "12 comments, 3 attachments and 40 labels are not brought in."; 2.1 left without a release. The items land at the foot of the backlog, outside any sprint. Undo removes them; importing again, then again, says "24 issues are already here." |
+| F15, Jira XML | On a copy of the database before F14, the XML fixture gives the same items, parents, estimates, links and order |
+| F16, continuous flow | Layla converts Jabal Sahr clinics booking to Continuous flow: the preview lists its two tasks becoming items and its milestones staying; Run → Flow shows the board; Flow over time says it shows once five working days hold a move |
+| F17, flow charts | With the database clock moved over six working days while Layla moves items, Flow over time draws, its title naming the column that grew; Item age lists each item in progress; the forecast reads "Too early to forecast" |
+| F18, converting and back | Jabal Sahr from Step by step to Mixed (its task "Open booking to patients" into a phase that runs in sprints) and back: every name, owner, comment, check-in, link and duration as before; the sprint records kept under "From when the project worked in sprints" |
+
+**Server and database tests:**
+- `apps/server/test/new-project.test.ts`: `app.create_project` for each organisation role and both settings; the code made unique; the transaction leaving nothing when any part is refused; an admin naming a project manager holding no role; templates applied; the contract's milestones added from confirmed facts only.
+- `apps/server/test/suggest-approach.test.ts`: the task's checks on the fixtures, the dropped case, the word-list passages with Deputy off, and the choice recorded with its match.
+- `apps/server/test/backlog.test.ts`, `sprints.test.ts`, `board.test.ts`: ordering, the shared ordering moving only shared items, sprints that would overlap refused, one active sprint, the close with its choices, carry-over marks, limits never refusing, a returned item moving back, `item_state` written by every change and never by a direct insert.
+- `apps/server/test/agile-charts.test.ts`: the burndown's day values, the straight line's 3.8, the velocity of 13, 18 and 17, the releases' 22 April and 3 June 2027, the items-count fallback, and the too-little-data cases; the SVG of each chart identical in the app's and an export's drawing.
+- `apps/server/test/status.test.ts`, extended: Wadi Ghaim On track with the likely finish of 15 July 2027; the slow fixture At risk through 23 March and Off track from 24 March 2027, read as Layla and as Omar each working day, always the same; the Qamar patient portal's snapshots and figures unchanged, at rule version 1; a release's acceptance through step 3a meeting its milestone at once.
+- `apps/server/test/standup.test.ts`: answers, records "as told", the summary's count with no names in any response, the stuck item's issue; and `apps/server/test/retrospective.test.ts`: no author returned to anyone but the author.
+- `apps/server/test/jira.test.ts` (3f-b): both fixtures, every mapping of section 16.2, the refusals, undo and the second import; `apps/server/test/convert.test.ts` (3f-b): every conversion of section 15, the round trip, and the status after it.
+- `packages/domain/src/agile/*.test.ts`, `sprintMoments.test.ts`, `projectTemplates.test.ts`, `packages/documents/src/jira/*.test.ts` (3f-b), `packages/schedule/src/sprints.test.ts` (items fixed to their sprint, a sprint phase as one block, the likely Schedule), and `packages/i18n/src/agileWords.test.ts` for every string of this note in both languages and the plural forms of section 2.
+- `packages/db/test/agile.test.ts`, `sponsor.test.ts` and `isolation.test.ts`, extended: section 20 for every new table and function, every role, both organisations.
+
+### 22.4 Checked at build time
+
+The figures in this note are worked out by hand from the fixture as designed. Before the 3f-a gate each is computed again with the code that ships, and this note, its journeys and fixtures are corrected wherever one differs (section 1.1, item 21):
+- the sprints' dates on the project's calendar, from Sunday 17 January 2027;
+- Sprint 4's burndown: 19, 19, 14, 16, 13, 13, 9 and 9 at the end of each working day, 9 now, and 3.8 on the straight line;
+- the velocity of 13, 18 and 17, 16 on average;
+- Release 1's 60 of 96 points, 36 left, 3 sprints, 22 April 2027; Release 2's 96 left with Release 1's, 6 sprints, 3 June 2027;
+- the likely Schedule: Build to 3 June, training 6 to 17 June, the rollout 20 June to 15 July, Rollout complete on 15 July 2027, 10 working days before 29 July 2027;
+- the slow fixture: 8 on average, 128 points left, 16 sprints to 21 October 2027, Rollout complete likely on 2 December 2027, the reason first recorded on 10 March and counting from 24 March 2027;
+- the stand-up's 3 of 4 and 4 of 4;
+- the scope ring's one item without criteria.
+
+The tests of section 22.3 hold these figures, so one that no longer holds fails a test.
+
+**Names.** "Wadi Ghaim refill app", "Wadi Ghaim Pharmacies", "wadi-ghaim.example" and the Jira project's "WGA" are written by us. A web search in English and Arabic on 13 December 2026 found no company, pharmacy or app of those names (section 25); search results are not a register, so before the fixtures are committed each is checked again against public listings of companies, pharmacies and app stores, and renamed if it matches a real one (section 1.1, item 22). The people's names (Reem Khatib, Bilal Saad, Nadia Haroun) are common given and family names, used for fictional people, as the seed's are.
+
+## 23. What is left out, and why
+
+| Left out | Why |
+|---|---|
+| Several teams on one project, and boards per team | It needs teams as records, capacity split between them and a forecast per team. One team, one board and one active sprint cover a contracted delivery of the size the first customer runs (decision E50) |
+| Story points by person, and velocity by person | Principle 5: nothing ranks or scores a person. Velocity is the team's |
+| Time logging, hours as estimates, time-tracking fields from Jira | Owner's decision D1 and E8: Almodeer logs no time |
+| Deputy drafting stories from the contract's deliverables | Worth doing, and a Deputy task of its own with checks of its own; until it is designed and evaluated, code offers "an epic for each confirmed deliverable" only as a typed action, not as drafts. Noted for a later step |
+| Deputy summarising stand-ups, reviews or retrospectives | Each is a short record people write; a summary of people's own words would put Deputy between them and the reader. The stand-up summary is code, and names nobody missing |
+| Meetings for ceremonies, minutes of reviews and retrospectives | Steps 3d and 3e, built last by the owner's order. Section 10.4 says what they connect |
+| Spoken stand-ups | After step 3e's speech evaluation (D9) |
+| Reminders by push or email | Push needs the store apps; email is Phase 5 (D8). Each reminder is a card on the person's own Today |
+| The rhythm engine | Not in the build order; this step's moments are shaped for it (section 11.3) |
+| A sync with Jira, or reading Jira through its API | A new outside connection with stored credentials, against owner decision 15; the import is a one-way copy (decision E58) |
+| Sprints made from a Jira export, and Jira's velocity history | The exports give sprint names, not dates or estimate history; making them would invent dates (section 16) |
+| Azure DevOps, Linear and Microsoft Project agile imports | Microsoft Project's XML import exists for the Schedule. The others were researched for how they model work (section 25), not imported; each is a later importer of the same shape as Jira's, on demand |
+| Swimlanes by urgency and classes of service in continuous flow | They need policies each team writes; grouping by epic is offered |
+| Probabilistic release forecasts (a date with its chance) | Phase 4's simulation, as for step 3c's finish forecast |
+| A client's product owner adding items straight to the backlog | Every new ask from the client goes through the scope guard (section 13.3) |
+| Sharing the review record or the retrospective with the client in the app | What reaches the client goes through a report the project manager approves (principle 2); the retrospective stays with the team |
+| Billing, sign-in policy and data region in the Organisation area | Billing is in the backlog; the other two need work outside this step (section 4.7) |
+| Organisation templates holding register entries, budget lines or people | Templates carry structure, never facts (decision E44) |
+| Changing the approach of the Qamar patient portal | Its figures are pinned by step 3c's tests (decision E42) |
+
+### 23.1 Honest limits, for `docs/status.md`
+
+- The release forecast rests on the average of the last three sprints and on the team's own estimates. Things can go worse; work added to a release moves its date.
+- It counts from the next sprint, so it can be up to one sprint later than the team will manage.
+- Before three sprints have closed there is no release forecast, and a Mixed project's likely finish uses the releases' planned dates until then.
+- A Mixed project's likely finish stretches each step-by-step task by the step-by-step pace, where a Step by step project stretches the whole span (step 3c). The two methods differ on purpose and the method text says which applies.
+- Points done per sprint follow the items the team marks done. An item left in progress while it is finished makes the sprint look behind.
+- A phase that runs in sprints shows a lower percent complete when work is added to it, and so does the budget's work done for it.
+- Retrospective notes carry no name, but in a small team wording can still tell who wrote one.
+- The stand-up shows how many answers are still to come; in a team of two, that count can tell who.
+- A client's product owner orders only the shared items; work we did not share keeps its place, so the client's order is a part of the backlog's order, not all of it.
+- The Jira importer is written against hand-made fixtures and Atlassian's public pages, which do not settle every detail of the two formats (section 25); the first real export from a customer's Jira is its real test.
+- A Jira import is a copy: changes made in Jira afterwards are not brought in.
+- Templates copy structure from the moment they are saved; a project improved afterwards does not change its template.
+- The demo calendar holds no holidays, so sprint days around the expected Eid al-Fitr period in March 2027 count as working days, as `docs/living-plans.md` section 16 notes for the Qamar patient portal.
+
+## 24. Other documents, words and decisions
+
+### 24.1 What other documents need to match
+
+- `docs/prd.md` section 2.2: decisions E41 to E61 (section 24.3); section 3.1: the client representative's row gains the backlog items shared with their party; section 3.2: rows for backlog items, sprints and releases, stand-up answers, sprint reviews, retrospectives, sharing items with a party, and project creation, with D11's exception written in; section 5: the words of section 24.2; section 7: step 3f's scope and "Done when", in two parts.
+- `docs/architecture.md` sections 3.14 (new), 3.13 (the migrations, 3f before 3d and 3e) and 4.1 (the rules of section 20); section 3.2: the project's new columns; section 5.5: `suggest_approach`.
+- `docs/second-additions.md`: the "Delivery approach" and "Agile workflow" rows of section 1 and the step 3f row of section 4 read as this note designs them, with the split into 3f-a and 3f-b; D11's answer points here.
+- `docs/design-system.md` section 14.4, when 3f-a is built: the burndown, done per sprint, release progress and release bars; and from 3f-b, flow over time and item age. Section 8.1: Plan → Backlog and Run → Sprint (and Run → Flow) in the sub-page lists. Section 9: the board's column header with its limit.
+- `docs/spaces-and-registers.md` section 3.3 and `docs/design-system.md` section 8.1: the sub-pages of section 3.2.
+- `docs/reports-and-sponsor.md`: the status rule's version 2 (section 17.3), the three report blocks and their template fields (section 17.5), the five ring checks (section 17.4), and block 2 of the sponsor's home for release milestones.
+- `docs/pmi-alignment.md` section 2.3: the approach is chosen at setup from Deputy's suggestion, and what each approach changes is this note's section 5.2.
+- `docs/status.md`: the decisions of section 24.3 and the honest limits of section 23.1, in each part's report.
+- `docs/deploy-render.md`: the New project screen exists from 3f-a, so a real copy no longer starts unable to create a project.
+
+### 24.2 New words, for `docs/prd.md` section 5
+
+| English | Arabic | Meaning |
+|---|---|---|
+| How the work runs | طريقة العمل | The project's delivery approach. Replaces "Delivery approach" «نهج التنفيذ» |
+| Step by step | خطوة بخطوة | Waterfall: phases and milestones in order (D10) |
+| Sprints | دورات قصيرة | Agile, in sprints (D10) |
+| Mixed | مختلط | Hybrid: phases outside, sprints inside chosen phases (D10) |
+| Continuous flow | تدفّق مستمر | Agile with no sprints, pulled through a board with limits (Kanban) |
+| Sprint | دورة (دورات) | A fixed time box of one to four weeks with a goal. Not «سبرنت» |
+| Backlog | قائمة العمل | The ordered list of what is still to build |
+| Item | بند (بنود) | A story, bug or task in the backlog |
+| Epic | محور (محاور) | A large piece of work split into stories |
+| Story | قصة (قصص) | A piece of work someone on the client's side would notice |
+| Bug | عطل (أعطال) | Something built that does not work as it should |
+| Points | نقطة (نقاط) | The team's estimate of an item's size. The glossary keeps «نقطة، نقاط» out of the second opinion; estimates are the one other place the word is used |
+| Release | إصدار (إصدارات) | Items handed over together, for a contract milestone |
+| Product owner | مالك المنتج | Orders the backlog and accepts finished work (D10) |
+| Team lead | قائد الفريق | Keeps the sprints, the board and the team's records (D10) |
+| Stand-up | الوقفة اليومية | Each person's short daily answer |
+| Stuck | متعثّر | Something holds an item up (D10, for impediment) |
+| Sprint review | مراجعة الدورة | The record of what a sprint delivered and the feedback |
+| Retrospective | وقفة التحسين | What helped, what held us back, what we will try |
+| Definition of done | تعريف الإنجاز | The conditions every item meets to be done |
+| Done per sprint | المنجز في كل دورة | Velocity, in plain words |
+| Board limit | الحد الأقصى | The most items a column should hold |
+| Carried over | مُرحَّل | Moved to the next sprint unfinished |
+| Organisation | المؤسسة | The organisation's own pages, outside any project |
+
+`packages/i18n/src/glossary.test.ts` gains «سبرنت» and «ملحمة» among the words it turns down, and lets «نقطة، نقاط» stand in estimate strings only.
+
+### 24.3 Engineering decisions, recorded in `docs/prd.md` section 2.2 and `docs/status.md`
+
+Made under the owner's delegation of 6 December 2026, as E1 to E40 were, on 13 December 2026. The owner can redirect any of them.
+
+| # | Decision | Why |
+|---|---|---|
+| E41 | Step 3f is built in two parts: 3f-a, new projects and work in sprints; 3f-b, continuous flow, converting and the Jira import, each with its own gate | 3f-a alone lets a project manager create and run a real project; converting and importing write many rows and are safer on a model 3f-a's gate has proved, and flow needs the item history 3f-a starts |
+| E42 | The Qamar patient portal stays Step by step; work in sprints is shown on a second project, Wadi Ghaim refill app, created through the New project route and played through the server's routes | Step 3c's figures stay pinned and tested; the second project proves the New project flow and the sprints together |
+| E43 | Every member may create a project by default; owners and admins may restrict it to listed members; guests never may; an owner or admin may create a project for a member without joining it | A PMO's project managers start projects without asking; restricting is one switch; creating never gives an admin a view |
+| E44 | Templates carry structure, never facts. Built-in templates set the approach and its settings and no task; an organisation's template is a frozen copy of a project's outline, durations and links, made by an owner or admin, holding no person, date, deadline, progress, note or entry | Principle 1; a creator never reads the project a template came from |
+| E45 | The approach can be chosen after the contract is read; until then the project reads as Step by step. Deputy suggests with at most two sentences citing passages; with Deputy off, code lists passages by a word list and suggests nothing | The suggestion needs the reading; principle 2 leaves the choice to the project manager; nothing is lost by waiting |
+| E46 | Words: "How the work runs" «طريقة العمل» replaces «نهج التنفيذ»; Sprints «دورات قصيرة», a sprint «دورة»; Mixed «مختلط»; Step by step «خطوة بخطوة»; Continuous flow «تدفّق مستمر» for agile work with no sprints; backlog «قائمة العمل», epic «محور», story «قصة», bug «عطل», item «بند», retrospective «وقفة التحسين», stand-up «الوقفة اليومية» | D10 gave three English words; «التنفيذ» is the Run space (E11); a project with no sprints cannot be called "Sprints"; plain Arabic over transliteration, as D10 chose "Stuck" |
+| E47 | Backlog items are rows of the plan with a kind. An item in a sprint takes its sprint's dates and is not moved by links. A phase that runs in sprints is one block of its planned sprints in the Schedule, lengthened by adding sprints | One record for check-ins, comments, links and commitments; a sprint is a time box, not a chain; the work after a sprint phase schedules before any story exists |
+| E48 | Estimates are points or a count of items, per project. A chart, sentence or forecast uses points only when every item it counts has an estimate, otherwise items, and says so | Leaving the unestimated out, or counting them as nought, would make the work look smaller |
+| E49 | Product owner and team lead are responsibilities on top of a project role, held in `agile_setup`. The team lead plans, starts and closes sprints, sets columns and limits, moves any item, estimates and records the team's ceremonies; the product owner orders the backlog, writes items' criteria and accepts or returns done items | What a person may read stays set by their role; a team member can lead the team's work without editing the contract's plan |
+| E50 | One team, one board and one active sprint per project; sprints of one to four weeks that never overlap; a sprint is cancelled only by the project manager, with a reason | The Scrum Guide's limit of one month or less; several teams are left out; principle 2 for a cancellation |
+| E51 | Board limits are soft: moving past a limit asks once and the column says so in amber with words; nothing is refused | As Jira and Azure Boards do; a hard limit pushes urgent work outside the tool |
+| E52 | The release forecast: the average of the points done in the last three closed sprints; the points left in the release and those before it; counted from the next sprint; none before three sprints have closed; an average of nought counts as after the milestone's due date. The status rule's version 2, for projects with sprints or flow, adds one paragraph; Step by step projects keep version 1 | The average assumes nothing will change, as step 3c's pace does; three sprints as Linear sizes a cycle from three; counting the current sprint's days again would make the date earlier on paper than the work allows; version 1 kept so step 3c's projects do not change |
+| E53 | The client in agile work (D11), narrowed: the project manager alone shares items with a party, by item, epic or release, once for what is added later; a client's product owner sees shared items with estimates, orders them among their own places, accepts and returns them, and asks for new work only as a client request through the scope guard; they never read notes, comments, files, our people's check-ins, stand-ups, reviews or retrospectives | Principle 2: what reaches a client is the project manager's call, given once as D3 gives it for a channel; the scope guard keeps every new ask checked against the contract |
+| E54 | The stand-up is an answer each person gives on their own Today, once per working day of a sprint, with the one-tap confidence, a "Stuck" line and a line for the day; the team lead can record answers "as told"; the summary counts answers still to come and names nobody | D6, D9; meetings come after this step |
+| E55 | The sponsor reads no stand-up answer and no retrospective; retrospective notes carry no name for anyone but their author; neither is shared with any other party | E32 keeps people's own words about their work from the sponsor; the retrospective is the team's (principle 5) |
+| E56 | A client's acceptance of a release goes through step 3a's acceptance of the release's milestone; a product owner's answer on an item is its own append-only record; a manager may record a client's answer said aloud, with its evidence, never as the client's own tap | One acceptance path for anything a contract names; an item's answer is lighter and the product owner's own |
+| E57 | On a Mixed project the likely finish stretches each unfinished step-by-step task by the step-by-step pace, measured over step-by-step tasks only, and holds each release's milestone no earlier than its release's likely date; step 3c's method for Step by step projects is unchanged | Stretching the whole span would count the sprints' delay twice, as step 3c avoids counting the design's delay twice |
+| E58 | The Jira import is a one-way copy of an uploaded CSV or XML export, with preview, one change and undo; items land in the backlog outside any sprint; Jira's due dates become deadlines only on the manager's choice; comments, attachments, labels and time tracking are left out; nothing is read from Jira's API | No outside connection or stored credentials (owner decision 15); a sprint's dates cannot be made honestly from an export; a Jira due date is not a contract's date |
+| E59 | Converting between approaches keeps every row; durations are kept through a round trip; sprint records stay, read-only; a conversion is undone only by converting back; only the project manager converts | Nothing is deleted (`docs/second-additions.md` section 2); people's work between the two would be lost by a one-tap reverse |
+| E60 | Flow over time is drawn as one stacked bar per working day, not as filled areas; item age draws a reference line at the age by which 85 of every 100 finished items were done, once ten have finished | The visual language draws no areas; the 85 of 100 line is the one Kanban practice commonly uses, stated on screen in what it means |
+| E61 | The forecast in continuous flow: items finished per week, averaged over the last six weeks; none before four of them hold a finished item | Six weeks smooths a single slow week; four with a finish keep a forecast from resting on one or two weeks of work |
+
+## 25. Research, and what could not be confirmed
+
+Written in our own words; nothing is quoted from the sources. The web was searched on 13 December 2026. The pages of scrumguides.org and scrum.org could not be opened from this session (their hosts are outside the session's network), so their content comes from search results and from the guide's well-known text, and is marked so.
+
+**Scrum (the Scrum Guide 2020, scrumguides.org; changes summarised at scrum.org's "Scrum Guide 2020 Updates").** The guide names three accountabilities rather than roles: the product owner, the Scrum Master and the developers, one team with no sub-teams. A sprint is a fixed length of one month or less, and the next starts when one ends. Its events are sprint planning (why, what and how: the 2020 version added the "why", the sprint goal), a daily event of fifteen minutes for the developers whose format the team chooses, the sprint review, a working session with stakeholders rather than a presentation, and the retrospective. Each artifact has a commitment: the product goal for the product backlog, the sprint goal for the sprint backlog, and the definition of done for the increment. An item that does not meet the definition of done returns to the product backlog. Only the product owner can cancel a sprint, when its goal is obsolete. The guide mentions burn-downs, burn-ups and cumulative flow as practices for forecasting, without requiring them, and does not mention story points or velocity. *Confirmed from search results:* the accountabilities, the product goal and the three commitments, the "why" topic of planning, self-managing teams, the fifteen-minute daily event and the four-hour and three-hour caps on the review and retrospective of a one-month sprint. *Not confirmed by opening the guide in this session:* the wording on cancelling, on returning unfinished items and on forecasting practices; they follow the guide as published and are rechecked against scrumguides.org when it can be opened.
+
+**Kanban (kanbanguides.org; Scrum.org's Kanban Guide for Scrum Teams; ProKanban's pocket guide).** Kanban visualises the workflow, limits work in progress, and measures flow by work in progress, throughput, work item age and cycle time; Little's Law ties the first three. *Not confirmed:* the guides' exact definition of when work starts and finishes, which varies between sources; Almodeer counts from an item's first entry into an in-progress column to its entry into the done column.
+
+**PMBOK Guide, Eighth Edition (pmi.org; its second printing's errata; `docs/pmi-alignment.md`).** The guide treats the development approach as a choice tailored to the project: predictive, where scope, time and cost are set early and changes are controlled; adaptive, where the work is refined in short cycles with feedback; and hybrid, a mix. Its table of contents places phases, development approaches, the considerations for choosing one and the delivery cadence in one section. The errata show it handling scope differently for adaptive work, through a backlog rather than a change log. *Not confirmed:* its full text on hybrid configurations and the factors for choosing an approach (secondary sources only), so Almodeer's suggestion cites the contract, never the guide.
+
+**Jira (Atlassian's documentation: "Configure columns", "Analyze team reports", "Export search results", "Export over 10,000 work items in Jira Cloud"; community pages).** Epics, stories, bugs, tasks and sub-tasks are issue types; an epic parents its stories ("Parent", formerly "Epic Link"); sprints hold issues; a release is a version, set on an issue as its fix version; story points are a custom field (company-managed projects use "Story Points", team-managed "Story point estimate"). A board's columns map statuses, and a column constraint sets a minimum and maximum count, which changes the column's colour when broken and does not stop a move. Reports include the burndown, the burnup, velocity, the sprint report, cumulative flow, the version report and the release and epic burndowns. CSV export comes as current fields or all fields, up to 10,000 issues in Cloud, with custom fields headed "Custom field ({name})". *Not confirmed from Atlassian's own pages:* that a field with several values is written as repeated columns with the same heading (seen in community pages, and the importer reads it either way); the date format of exported dates, which follows the exporting person's settings; the exact element names of the XML export's custom fields; and whether a CSV export always includes Rank. The XML export is documented as an RSS feed of the search results, whose fields can be limited by the URL; Atlassian notes its format changes between versions. The importer is written against hand-made fixtures and checked on a customer's real export before it is called finished.
+
+**Azure DevOps Boards (Microsoft Learn: "Set work in progress limits", "Kanban overview", "Choose a process").** The processes name the requirement level differently: user story (Agile), product backlog item (Scrum), issue (Basic), with epics and features above. Sprints are iteration paths. Column limits are soft and shown beside the count; a column can be split into doing and done, and carry its own definition of done. *Not confirmed in this research:* the estimate fields by process (story points, effort, size) and how releases are modelled; Almodeer imports nothing from Azure DevOps in this step.
+
+**Linear (linear.app docs: "Use cycles", "Cycle graph"; its changelog).** Linear's sprints are cycles, scheduled automatically; open issues roll over to the next cycle; capacity is the velocity of the last three completed cycles; estimates use a linear, exponential, Fibonacci or T-shirt scale; the cycle graph can count unestimated issues in scope. Almodeer's three-sprint average follows the same reasoning. *Not confirmed by opening the pages:* the details beyond the search results.
+
+**Microsoft Project (Microsoft Support: "Use task boards in Microsoft Project Online Desktop Client", "Plan a project in sprints in Project for the web").** Task boards and sprints sit over the same tasks as the Gantt view, so one project can be run step by step and in sprints at once, which is Almodeer's Mixed approach; a task shows on the boards when its "Show on board" is on. *Not confirmed:* which plans include these features today (sources differ on the subscription and desktop versions).
+
+**Names.** Web searches for "Wadi Ghaim" with pharmacy and company, in English and in Arabic («وادي غيم»), found no match on 13 December 2026. Search results are not a company register, so the check is repeated before the fixtures are committed (section 22.4).
+
+**Sources:**
+- Scrum Guide 2020: https://scrumguides.org/scrum-guide.html and https://scrumguides.org/docs/scrumguide/v2020/2020-Scrum-Guide-US.pdf; Scrum Guide 2020 updates: https://www.scrum.org/scrum-guide-2020; revisions: https://scrumguides.org/revisions.html
+- Kanban Guide: https://kanbanguides.org/english/; Kanban Guide for Scrum Teams: https://www.scrum.org/resources/online-kanban-guide-scrum-teams; flow metrics: https://prokanban.org/blog/https-prokanban-org-blog-the-kanban-pocket-guide-chapter-6-the-basic-metrics-of-flow
+- PMBOK Guide: https://www.pmi.org/pmbok-guide-standards/foundational/PMBOK; errata, second printing: https://www.pmi.org/-/media/pmi/documents/public/pdf/pmbok-standards/pg8-errata---second-printing.pdf
+- Jira: https://support.atlassian.com/jira-software-cloud/docs/configure-columns/; https://confluence.atlassian.com/jirasoftwareserver/analyze-team-reports-938845207.html; https://support.atlassian.com/jira-software-cloud/docs/export-search-results/; https://support.atlassian.com/jira/kb/export-over-10-000-work-items-in-jira-cloud/; https://confluence.atlassian.com/display/JIRA062/Displaying+Search+Results+in+XML
+- Azure DevOps: https://learn.microsoft.com/en-us/azure/devops/boards/boards/kanban-overview; https://learn.microsoft.com/en-us/azure/devops/boards/work-items/guidance/choose-process; https://learn.microsoft.com/en-us/previous-versions/azure/devops/boards/boards/wip-limits
+- Linear: https://linear.app/docs/use-cycles; https://linear.app/docs/cycle-graph; https://linear.app/changelog/2019-07-04-cycles
+- Microsoft Project: https://support.microsoft.com/en-US/project/use-task-boards-in-microsoft-project-online-desktop-client; https://support.microsoft.com/en-us/project/plan-a-project-in-sprints-in-project-for-the-web
