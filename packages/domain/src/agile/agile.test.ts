@@ -33,14 +33,28 @@ describe('the backlog’s order', () => {
     expect(ranks.every(isRank)).toBe(true);
     const between = rankBetween(ranks[3]!, ranks[4]!);
     expect(between > ranks[3]! && between < ranks[4]!).toBe(true);
-    let low = 'V';
-    const high = 'W';
+    let low = 'v';
+    const high = 'w';
     for (let i = 0; i < 30; i++) {
       low = rankBetween(low, high);
       expect(low < high && isRank(low)).toBe(true);
     }
     expect(rankBetween(null, '1') < '1').toBe(true);
     expect(() => rankBetween('b', 'a')).toThrow();
+  });
+
+  it('makes the ranks the database makes and admits: the digits 0 to 9 and a to z, never ending in 0', () => {
+    // app.rank_between's answers for the same pairs (migration 0042), taken next to the open side.
+    const database: [string | null, string | null, string][] = [
+      [null, null, '1'], ['1', null, '2'], [null, '1', '0z'], ['v', 'w', 'vz'], ['az', 'b', 'azz'],
+      ['h', 'h1', 'h0z'], [null, 'z', 'y'], ['z', null, 'z1'], ['a5', 'a7', 'a6'], ['a', 'b', 'az'],
+    ];
+    for (const [a, b, rank] of database) expect([a, b, rankBetween(a, b)]).toEqual([a, b, rank]);
+    // The database's check on backlog_rank.
+    const admitted = /^[0-9a-z]*[1-9a-z]$/;
+    for (const rank of [...ranksFor(200), ...database.map(([, , r]) => r)]) expect(admitted.test(rank), rank).toBe(true);
+    expect(isRank('V')).toBe(false);
+    expect(isRank('a0')).toBe(false);
   });
 
   it('moves one item up, down, to the top or the bottom by writing its rank alone', () => {
