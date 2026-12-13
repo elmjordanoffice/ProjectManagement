@@ -17,11 +17,13 @@ const RENDERED: RenderedDocuments = {
 };
 
 const FIRST = {
-  text: 'The contract asks for each release to be built in two-week iterations with the customer’s product owner (Clause 3.1).',
+  en: 'The contract asks for each release to be built in two-week iterations with the customer’s product owner (Clause 3.1).',
+  ar: 'يطلب العقد بناء كل إصدار في دورات مدتها أسبوعان بالتعاون مع مالك المنتج لدى العميل (البند 3.1).',
   citations: [{ passage: 'P2', quote: 'build each release in two-week iterations, working with the Customer’s product owner' }],
 };
 const SECOND = {
-  text: 'It also fixes acceptance dates for each release and a rollout to every branch by 29 July 2027 (Clauses 3.2 and 3.4).',
+  en: 'It also fixes acceptance dates for each release and a rollout to every branch by 29 July 2027 (Clauses 3.2 and 3.4).',
+  ar: 'ويحدد أيضًا مواعيد لقبول كل إصدار، ولإتمام التشغيل في جميع الفروع بحلول 29 يوليو 2027 (البندان 3.2 و3.4).',
   citations: [
     { passage: 'P3', quote: 'The first release shall be accepted by 29 April 2027' },
     { passage: 'P5', quote: 'complete the rollout to every branch by 29 July 2027' },
@@ -33,7 +35,7 @@ const MIXED: ApproachOutput = { approach: 'hybrid', sentences: [FIRST, SECOND] }
 /** The dropped case: its second sentence cites clause 3.3 with a quote that is not in it. */
 const DROPPED: ApproachOutput = {
   approach: 'hybrid',
-  sentences: [FIRST, { text: 'The full release is due by 1 June 2027 (Clause 3.3).', citations: [{ passage: 'P4', quote: 'accepted by 1 June 2027' }] }],
+  sentences: [FIRST, { en: 'The full release is due by 1 June 2027 (Clause 3.3).', ar: 'ويُقبل الإصدار الكامل بحلول 1 يونيو 2027 (البند 3.3).', citations: [{ passage: 'P4', quote: 'accepted by 1 June 2027' }] }],
 };
 
 describe('suggesting how the work will run', () => {
@@ -43,6 +45,20 @@ describe('suggesting how the work will run', () => {
     if (!r.ok) return;
     expect(r.value).toMatchObject({ approach: 'hybrid', kept: 2, dropped: 0 });
     expect(r.value.sentences.map((s) => s.quotes.map((q) => q.clause))).toEqual([['3.1'], ['3.2', '3.4']]);
+    // Each sentence in both languages; the record leads with the language the job ran in.
+    expect(r.value.sentences.map((s) => s.text)).toEqual([FIRST.en, SECOND.en]);
+    const inArabic = checkApproachAnswer(MIXED, RENDERED, 'ar');
+    expect(inArabic.ok && inArabic.value.sentences.map((s) => [s.text, s.texts.en])).toEqual([
+      [FIRST.ar, FIRST.en],
+      [SECOND.ar, SECOND.en],
+    ]);
+  });
+
+  it('drops a sentence whose Arabic fails a check its English passes', () => {
+    const arabic = (ar: string) => checkApproachAnswer({ approach: 'agile', sentences: [{ ...FIRST, ar }] }, RENDERED);
+    expect(arabic('يطلب العقد دورات مدتها 3 أسابيع (البند 3.1).')).toMatchObject({ ok: false, drops: ['unsupported_value'] });
+    expect(arabic('يطلب العقد دورات قصيرة. ويحدد مالك المنتج الترتيب (البند 3.1).')).toMatchObject({ ok: false, drops: ['too_long'] });
+    expect(arabic('')).toMatchObject({ ok: false, drops: ['too_long'] });
   });
 
   it('drops a sentence whose quote is not in the contract: "Kept 1, dropped 1"', () => {
@@ -51,7 +67,7 @@ describe('suggesting how the work will run', () => {
   });
 
   it('drops a sentence with a figure none of its quotes holds, one that judges, speaks as "we", addresses anyone or runs long, and keeps two at most', () => {
-    const drop = (text: string, citations = FIRST.citations) => checkApproachAnswer({ approach: 'agile', sentences: [{ text, citations }] }, RENDERED);
+    const drop = (text: string, citations = FIRST.citations) => checkApproachAnswer({ approach: 'agile', sentences: [{ en: text, ar: FIRST.ar, citations }] }, RENDERED);
     expect(drop('The contract asks for iterations of 3 weeks (Clause 3.1).')).toMatchObject({ ok: false, code: 'nothing_left', drops: ['unsupported_value'] });
     expect(drop('Sprints are the best option for this contract (Clause 3.1).')).toMatchObject({ drops: ['judging'] });
     expect(drop('We see two-week iterations in clause 3.1.')).toMatchObject({ drops: ['judging'] });
@@ -63,7 +79,7 @@ describe('suggesting how the work will run', () => {
   });
 
   it('asks for one approach and at most two cited sentences, and runs on a hand-written fixture', async () => {
-    const instruction = approachInstruction({ facts: [{ ref: 'F1', kind: 'milestone', text: 'First release accepted by 29 April 2027' }], approaches: [{ approach: 'hybrid', name: 'Mixed', line: 'Phases and contract milestones outside; sprints inside the phases you choose.' }] }, 'en');
+    const instruction = approachInstruction({ facts: [{ ref: 'F1', kind: 'milestone', text: 'First release accepted by 29 April 2027' }], approaches: [{ approach: 'hybrid', name: 'Mixed', line: 'Phases and contract milestones outside; sprints inside the phases you choose.' }] });
     expect(instruction).toContain('- hybrid: Mixed.');
     expect(instruction).toContain('F1 (milestone)');
     const provider = new FixtureProvider({ suggest_approach: () => DROPPED });

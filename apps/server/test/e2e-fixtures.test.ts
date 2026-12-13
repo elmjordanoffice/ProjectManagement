@@ -130,11 +130,12 @@ describe('the end-to-end answers about the Wadi Ghaim contract', () => {
         passages: parsed.passages.map((p) => ({ id: `p${p.ordinal}`, clauseRef: p.clauseRef, heading: p.heading, pageStart: p.pageStart, text: p.text })),
       },
     ]);
+    expect(approachInstruction({ facts: [], approaches: [] })).toContain('"en" in English and "ar" in Arabic');
     for (const language of ['en', 'ar'] as const) {
-      const instruction = approachInstruction({ facts: [], approaches: [] }, language);
-      const kept = checkApproachAnswer(ApproachOutput.parse(wadiGhaimApproach(rendered.text, instruction)), rendered);
+      const kept = checkApproachAnswer(ApproachOutput.parse(wadiGhaimApproach(rendered.text)), rendered, language);
       expect(kept, language).toMatchObject({ ok: true, value: { approach: 'hybrid', kept: 2, dropped: 0 } });
-      const dropped = checkApproachAnswer(ApproachOutput.parse(wadiGhaimApproachDropped(rendered.text, instruction)), rendered);
+      if (kept.ok) expect(kept.value.sentences.map((s) => s.text)).toEqual(kept.value.sentences.map((s) => s.texts[language]));
+      const dropped = checkApproachAnswer(ApproachOutput.parse(wadiGhaimApproachDropped(rendered.text)), rendered, language);
       expect(dropped, language).toMatchObject({ ok: true, value: { kept: 1, dropped: 1, drops: ['quote_not_found'] } });
     }
   });

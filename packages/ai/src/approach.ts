@@ -13,7 +13,9 @@
  * - it is one sentence of at most 40 words, with no judging words, no first person, and nothing
  *   addressed to anyone;
  * - at most two are kept.
- * With none left, nothing is suggested, and the card says so. The answer has no date or number field.
+ * Each sentence comes in English and in Arabic, and both must pass, so each manager reads it in their
+ * own language whoever's language the job ran in. With none left, nothing is suggested, and the card
+ * says so. The answer has no date or number field.
  */
 import { z } from 'zod';
 import { findQuote } from '@almodeer/documents';
@@ -22,7 +24,7 @@ import { judges, sentenceCount, type CheckedQuote, type DecisionSettings } from 
 import type { AiProvider, Usage } from './provider';
 import type { RenderedDocuments } from './prompts';
 
-export const APPROACH_PROMPT_VERSION = 'suggest-approach-2026-12-13';
+export const APPROACH_PROMPT_VERSION = 'suggest-approach-2026-12-13-both-languages';
 
 /** The most sentences kept, and the most words in each (section 18). */
 export const APPROACH_LIMITS = { sentences: 2, words: 40 } as const;
@@ -58,7 +60,8 @@ export const ApproachOutput = z.object({
   sentences: z
     .array(
       z.object({
-        text: z.string().describe('One sentence of at most 40 words, impersonal.'),
+        en: z.string().describe('One sentence of at most 40 words, impersonal, in English.'),
+        ar: z.string().describe('The same sentence in Arabic, with the same clauses, dates and numbers.'),
         citations: z.array(z.object({ passage: z.string(), quote: z.string() })).describe('The passages it relies on, each quoted word for word.'),
       }),
     )
@@ -71,7 +74,8 @@ export type ApproachDrop = 'no_citation' | 'quote_not_found' | 'unsupported_valu
 
 export interface CheckedApproach {
   approach: 'predictive' | 'agile' | 'hybrid';
-  sentences: { text: string; quotes: CheckedQuote[] }[];
+  /** Each sentence in the language the job ran in, and in both, so each reader reads it in their own. */
+  sentences: { text: string; texts: { en: string; ar: string }; quotes: CheckedQuote[] }[];
   /** "Kept 1, dropped 1". */
   kept: number;
   dropped: number;
@@ -84,7 +88,7 @@ const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
 const ADDRESSED = [/\byou\b/i, /\byour\b/i, /أنت/, /عليك/, /لديك/];
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
 
-export function approachInstruction(input: ApproachInput, language: 'en' | 'ar'): string {
+export function approachInstruction(input: ApproachInput): string {
   const approaches = input.approaches.map((a) => `- ${a.approach}: ${a.name}. ${a.line}`).join('\n');
   const facts = input.facts.map((f) => `${f.ref} (${f.kind}): ${oneLine(f.text)}`).join('\n');
   return `The ways the work can run:
@@ -95,16 +99,20 @@ ${facts || '(nothing)'}
 
 Choose the one approach the contract's passages above best support, by how they say the work is to be done, and say why in one or two sentences.
 - "approach": "predictive", "agile" or "hybrid".
-- "sentences": one or two, each a single sentence of at most 40 words, each with "citations": the passages it relies on, each with a quote copied word for word from that passage.
-Write the sentences in ${language === 'ar' ? 'Arabic' : 'English'}.`;
+- "sentences": one or two, each a single sentence of at most 40 words, written twice, "en" in English and "ar" in Arabic, the same sentence with the same clauses, dates and numbers in each, and each with "citations": the passages it relies on, each with a quote copied word for word from that passage.`;
 }
 
-/** The checks on an answer (section 18): each sentence is kept only if it passes them all; at most two are kept. */
-export function checkApproachAnswer(output: ApproachOutput, rendered: RenderedDocuments): ApproachResult {
+/**
+ * The checks on an answer (section 18): each sentence is kept only if it passes them all, in English
+ * and in Arabic alike; at most two are kept. `language` is the one the job ran in, whose words the
+ * record shows first.
+ */
+export function checkApproachAnswer(output: ApproachOutput, rendered: RenderedDocuments, language: 'en' | 'ar' = 'en'): ApproachResult {
   const kept: CheckedApproach['sentences'] = [];
   const drops: ApproachDrop[] = [];
   for (const sentence of output.sentences) {
-    const text = oneLine(sentence.text);
+    const texts = { en: oneLine(sentence.en), ar: oneLine(sentence.ar) };
+    const both = [texts.en, texts.ar];
     const drop = (code: ApproachDrop) => drops.push(code);
     if (sentence.citations.length === 0) {
       drop('no_citation');
@@ -121,20 +129,20 @@ export function checkApproachAnswer(output: ApproachOutput, rendered: RenderedDo
       drop('quote_not_found');
       continue;
     }
-    if (text === '' || sentenceCount(text) > 1 || words(text) > APPROACH_LIMITS.words) {
+    if (both.some((text) => text === '' || sentenceCount(text) > 1 || words(text) > APPROACH_LIMITS.words)) {
       drop('too_long');
       continue;
     }
-    if (judges(text)) {
+    if (both.some(judges)) {
       drop('judging');
       continue;
     }
-    if (ADDRESSED.some((r) => r.test(text))) {
+    if (both.some((text) => ADDRESSED.some((r) => r.test(text)))) {
       drop('addressed');
       continue;
     }
     const pool = [...quotes.map((q) => q.quote), ...quotes.map((q) => q.clause ?? '')].join('\n');
-    if (unsupportedValues(text, pool).length > 0) {
+    if (both.some((text) => unsupportedValues(text, pool).length > 0)) {
       drop('unsupported_value');
       continue;
     }
@@ -142,7 +150,7 @@ export function checkApproachAnswer(output: ApproachOutput, rendered: RenderedDo
       drop('beyond_two');
       continue;
     }
-    kept.push({ text, quotes });
+    kept.push({ text: texts[language], texts, quotes });
   }
   if (kept.length === 0) return { ok: false, code: 'nothing_left', dropped: drops.length, drops };
   return { ok: true, value: { approach: output.approach, sentences: kept, kept: kept.length, dropped: drops.length, drops } };
@@ -162,11 +170,11 @@ export async function suggestApproach(provider: AiProvider, rendered: RenderedDo
     promptVersion: APPROACH_PROMPT_VERSION,
     system: APPROACH_SYSTEM,
     documents: rendered.text,
-    instruction: approachInstruction(input, language),
+    instruction: approachInstruction(input),
     schema: ApproachOutput,
     effort: settings.effort,
     maxTokens: MAX_TOKENS,
   });
-  const result = checkApproachAnswer(response.output, rendered);
+  const result = checkApproachAnswer(response.output, rendered, language);
   return { result, usage: response.usage, model: response.model, replayed: response.replayed };
 }

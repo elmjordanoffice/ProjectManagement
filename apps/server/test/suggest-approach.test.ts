@@ -49,6 +49,11 @@ describe('with Deputy on', () => {
       'The contract asks for each release to be built in two-week iterations with the customer’s product owner (Clause 3.1).',
       'It also fixes acceptance dates for each release and a rollout to every branch by 29 July 2027 (Clauses 3.2 and 3.4).',
     ]);
+    // Each sentence also in Arabic, so a manager who reads Arabic reads it in Arabic (section 4.4).
+    expect(latest.sentences.map((s) => s.texts?.ar)).toEqual([
+      'يطلب العقد بناء كل إصدار في دورات مدتها أسبوعان بالتعاون مع مالك المنتج لدى العميل (البند 3.1).',
+      'ويحدد أيضًا مواعيد لقبول كل إصدار، ولإتمام التشغيل في جميع الفروع بحلول 29 يوليو 2027 (البندان 3.2 و3.4).',
+    ]);
     expect(latest.sentences.map((s) => s.quotes.map((q) => [q.clauseRef, q.quote]))).toEqual([
       [['3.1', "build each release in two-week iterations, working with the Customer's product owner"]],
       [
@@ -102,7 +107,7 @@ describe('with Deputy on', () => {
   });
 
   it('drops a sentence whose quote is not in the contract: "Kept 1, dropped 1"', async () => {
-    h.setAi(deputyOn({ suggest_approach: (r) => wadiGhaimApproachDropped(r.documents, r.instruction) }));
+    h.setAi(deputyOn({ suggest_approach: (r) => wadiGhaimApproachDropped(r.documents) }));
     const q = await wadiGhaim('WGD');
     const latest = (await h.api('layla').approach.get.query({ projectId: q })).suggestion?.latest;
     expect(latest).toMatchObject({ state: 'suggested', choice: 'mixed', kept: 1, dropped: 1 });

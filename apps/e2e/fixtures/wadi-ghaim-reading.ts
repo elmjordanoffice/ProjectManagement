@@ -91,45 +91,40 @@ export const WADI_GHAIM_READING: Record<'extract_contract' | 'find_issues' | 'as
   ask_questions: () => ({ questions: [] }),
 };
 
-/** The sentence on clause 3.1, in the language the instruction asks for. */
-const iterations = (d: string, ar: boolean) => ({
-  text: ar
-    ? 'يطلب العقد بناء كل إصدار في دورات مدتها أسبوعان بالتعاون مع مالك المنتج لدى العميل (البند 3.1).'
-    : 'The contract asks for each release to be built in two-week iterations with the customer’s product owner (Clause 3.1).',
+/** The sentence on clause 3.1, in English and in Arabic. */
+const iterations = (d: string) => ({
+  en: 'The contract asks for each release to be built in two-week iterations with the customer’s product owner (Clause 3.1).',
+  ar: 'يطلب العقد بناء كل إصدار في دورات مدتها أسبوعان بالتعاون مع مالك المنتج لدى العميل (البند 3.1).',
   citations: [cite(d, "build each release in two-week iterations, working with the Customer's product owner")],
 });
 
 /** The sentence on clauses 3.2 and 3.4. */
-const dates = (d: string, ar: boolean) => ({
-  text: ar
-    ? 'ويحدد أيضًا مواعيد لقبول كل إصدار، ولإتمام التشغيل في جميع الفروع بحلول 29 يوليو 2027 (البندان 3.2 و3.4).'
-    : 'It also fixes acceptance dates for each release and a rollout to every branch by 29 July 2027 (Clauses 3.2 and 3.4).',
+const dates = (d: string) => ({
+  en: 'It also fixes acceptance dates for each release and a rollout to every branch by 29 July 2027 (Clauses 3.2 and 3.4).',
+  ar: 'ويحدد أيضًا مواعيد لقبول كل إصدار، ولإتمام التشغيل في جميع الفروع بحلول 29 يوليو 2027 (البندان 3.2 و3.4).',
   citations: [cite(d, 'The first release shall be accepted by 29 April 2027'), cite(d, 'complete the rollout to every branch by 29 July 2027')],
 });
 
-const arabic = (instruction: string) => instruction.includes('Write the sentences in Arabic');
-
 /**
- * `suggest_approach` (section 4.4): Mixed, in two sentences, each citing clauses whose quotes are in
- * the contract word for word. Both are kept.
+ * `suggest_approach` (section 4.4): Mixed, in two sentences, each in English and in Arabic, each citing
+ * clauses whose quotes are in the contract word for word. Both are kept.
  */
-export function wadiGhaimApproach(documents: string, instruction: string) {
-  const ar = arabic(instruction);
-  return { approach: 'hybrid', sentences: [iterations(documents, ar), dates(documents, ar)] };
+export function wadiGhaimApproach(documents: string) {
+  return { approach: 'hybrid', sentences: [iterations(documents), dates(documents)] };
 }
 
 /**
  * The dropped case (section 22.2): the same first sentence, and a second that cites clause 3.3 with
  * the quote "accepted by 1 June 2027", which is not in it, so code drops it: "Kept 1, dropped 1".
  */
-export function wadiGhaimApproachDropped(documents: string, instruction: string) {
-  const ar = arabic(instruction);
+export function wadiGhaimApproachDropped(documents: string) {
   return {
     approach: 'hybrid',
     sentences: [
-      iterations(documents, ar),
+      iterations(documents),
       {
-        text: ar ? 'ويُقبل الإصدار الكامل بحلول 1 يونيو 2027 (البند 3.3).' : 'The full release is accepted by 1 June 2027 (Clause 3.3).',
+        en: 'The full release is accepted by 1 June 2027 (Clause 3.3).',
+        ar: 'ويُقبل الإصدار الكامل بحلول 1 يونيو 2027 (البند 3.3).',
         citations: [{ passage: passageWith(documents, 'The full release shall be accepted'), quote: 'accepted by 1 June 2027' }],
       },
     ],

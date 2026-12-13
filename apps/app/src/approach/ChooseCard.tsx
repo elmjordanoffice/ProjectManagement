@@ -1,8 +1,9 @@
 /**
  * "Choose how the work will run" (docs/delivery-and-agile.md section 4.4): the card that waits for the
  * project manager on Today and in Project settings while a project made with the choice left for
- * later has none. With Deputy's suggestion it says what Deputy suggests in its two sentences, each
- * with its clauses as chips that open the passage with the quote marked; with Deputy off, or before
+ * later has none. With Deputy's suggestion it says what Deputy suggests in its two sentences, in the
+ * reader's language, each with its clauses as chips that open the passage with the quote marked;
+ * with Deputy off, or before
  * the reading is done, it lists the passages code finds by its word list, and suggests nothing. The
  * approaches follow as rows, the suggested one marked, none chosen: the project manager chooses.
  */
@@ -79,7 +80,7 @@ function Suggestion({ data, onOpen }: { data: ApproachView; onOpen: (p: Shown) =
           {latest.sentences.map((sentence, i) => (
             <View key={i} style={{ gap: space[2] }}>
               <Text variant="body" autoDirection>
-                {sentence.text}
+                {sentence.texts?.[t.locale] ?? sentence.text}
               </Text>
               <Chips passages={sentence.quotes} onOpen={onOpen} />
             </View>
