@@ -25,7 +25,7 @@ import {
   velocityListRows,
   velocityTitle,
 } from '@almodeer/i18n';
-import { space } from '@almodeer/tokens';
+import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { VisualCard } from '../overview/TodayVisuals';
 import { Button, Card, Sheet, Skeleton, Text } from '../ui';
@@ -64,14 +64,50 @@ function ChartOrList({ chart, rows, label }: { chart: ReactNode; rows: string[];
   );
 }
 
-/** A chart still loading: a still skeleton of its height. */
-export function ChartSkeleton({ height }: { height: number }) {
+/** How tall each agile chart is drawn at each screen size (docs/delivery-and-agile.md sections 12.1 to 12.3), so its skeleton takes the same room. */
+export const CHART_HEIGHT = {
+  burndown: { phone: 160, tablet: 200, desktop: 240 },
+  velocity: { phone: 160, tablet: 200, desktop: 240 },
+  release: { phone: 140, tablet: 160, desktop: 200 },
+} as const;
+
+/**
+ * A chart still loading, shaped like the card it stands in for (docs/delivery-and-agile.md section 12):
+ * the title's line and the line under it, then the drawing's room with its axis and labels, a line's
+ * gentle fall or a few bars standing on it. It never moves under reduced motion, and the card keeps its
+ * height, so nothing shifts when the chart arrives.
+ */
+export function ChartSkeleton({ height, kind = 'line' }: { height: number; kind?: 'line' | 'bars' }) {
   const t = useTheme();
+  const labels = t.layout === 'phone' ? 3 : 6;
+  const bars = [0.55, 0.7, 0.62, 0.8, 0.66, 0.74].slice(0, labels);
   return (
     <Card>
-      <View aria-busy aria-label={t.m.rituals.charts.loading} style={{ gap: space[3] }}>
+      <View aria-busy role="progressbar" aria-label={t.m.rituals.charts.loading} style={{ gap: space[3] }}>
         <Skeleton width="60%" height={20} />
-        <Skeleton height={height} />
+        <Skeleton width="40%" height={14} />
+        <View style={{ height, justifyContent: 'flex-end', gap: space[2], marginTop: space[2] }}>
+          {kind === 'bars' ? (
+            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around' }}>
+              {bars.map((f, i) => (
+                <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: '100%' }}>
+                  <Skeleton width={14} height={Math.round((height - 40) * f)} round={2} />
+                  <Skeleton width={14} height={Math.round((height - 40) * f * 0.85)} round={2} />
+                </View>
+              ))}
+            </View>
+          ) : (
+            <View style={{ flex: 1, justifyContent: 'center' }}>
+              <Skeleton height={Math.round(height * 0.55)} round={radius.s} />
+            </View>
+          )}
+          <View aria-hidden style={{ height: 1, backgroundColor: t.c.line }} />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            {Array.from({ length: labels }, (_, i) => (
+              <Skeleton key={i} width={36} height={10} />
+            ))}
+          </View>
+        </View>
       </View>
     </Card>
   );
