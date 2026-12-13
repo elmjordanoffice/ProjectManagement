@@ -12,7 +12,7 @@ export const sprintsAr: typeof sprintsEn = {
   viewsLabel: 'طرق العرض',
 
   backlog: {
-    count: plural({ one: 'بند واحد لم يُنجَز', two: 'بندان لم يُنجَزا', few: '{count} بنود لم تُنجَز', many: '{count} بندًا لم يُنجَز', other: '{count} بند لم يُنجَز' }),
+    count: plural({ one: 'بند واحد لم يُنجَز بعد', two: 'بندان لم يُنجَزا بعد', few: '{count} بنود لم تُنجَز بعد', many: '{count} بندًا لم تُنجَز بعد', other: '{count} بند لم تُنجَز بعد' }),
     sentenceLabel: 'قائمة العمل في جملة',
     add: {
       open: 'إضافة بند',
@@ -182,7 +182,7 @@ export const sprintsAr: typeof sprintsEn = {
     who: 'كيف: من يعمل على ماذا',
     holds: plural({ one: '{name}: بند واحد', two: '{name}: بندان', few: '{name}: {count} بنود', many: '{name}: {count} بندًا', other: '{name}: {count} بند' }),
     noOwner: plural({ one: 'بلا مسؤول بعد: بند واحد', two: 'بلا مسؤول بعد: بندان', few: 'بلا مسؤول بعد: {count} بنود', many: 'بلا مسؤول بعد: {count} بندًا', other: 'بلا مسؤول بعد: {count} بند' }),
-    startsOnce: 'يبدأ العمل حين تُغلَق الدورة {number}.',
+    startsOnce: 'يمكن بدء الدورة {next} بعد إغلاق الدورة {number}.',
     started: 'بدأت الدورة {number}.',
     none: 'لا دورة مخطَّط لها بعد.',
   },

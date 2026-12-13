@@ -192,8 +192,8 @@ export const agileEn = {
   board: {
     columns: { to_do: 'To do', in_progress: 'In progress', in_review: 'In review', done: 'Done' },
     limit: { over: 'Over its limit: {count} of {limit}', at: 'At its limit: {count} of {limit}', under: '{count} of {limit}' },
-    /** The phone's column switch: "In review 3/3". */
-    switch: '{column} {count}/{limit}',
+    /** The phone's column switch: "In review 3/3", under, at and over its limit. */
+    switch: { under: '{column} {count}/{limit}', at: '{column} {count}/{limit}', over: '{column} {count}/{limit}' },
     ask: '{column} already holds {limit}, its limit. Move it anyway?',
     moveIt: 'Move it',
     notNow: 'Not now',

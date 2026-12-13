@@ -42,14 +42,16 @@ export function columnLabel(locale: Locale, c: { name: string | null; preset: 't
   return c.preset ? defaultColumnName(locale, c.preset) : '';
 }
 
-/** The words on a column's switch on a phone: "In review 3/3", or "To do 0" with no limit. */
+/** The words on a column's switch on a phone: "In review 3/3", «قيد المراجعة · 1 من 3», or "To do 0" with no limit. */
 export function switchLabel(
   locale: Locale,
   m: Messages,
   c: { name: string | null; preset: 'to_do' | 'in_progress' | 'in_review' | 'done' | null; count: number; limit: number | null },
 ): string {
   const name = columnLabel(locale, c);
-  return c.limit === null ? `${name} ${c.count}` : interpolate(m.agile.board.switch, { column: name, count: String(c.count), limit: String(c.limit) });
+  if (c.limit === null) return `${name} ${c.count}`;
+  const against = c.count > c.limit ? 'over' : c.count === c.limit ? 'at' : 'under';
+  return interpolate(m.agile.board.switch[against], { column: name, count: String(c.count), limit: String(c.limit) });
 }
 
 /** An item's estimate as the team's: "5 points", or "No estimate". */

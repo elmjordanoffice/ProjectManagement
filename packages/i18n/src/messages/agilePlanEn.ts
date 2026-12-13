@@ -35,7 +35,7 @@ export const agilePlanEn = {
     turnOff: 'Run it step by step',
     on: plural({ one: '{name} runs in 1 sprint.', other: '{name} runs in {count} sprints.' }),
     off: '{name} runs step by step again.',
-    lengthens: 'Each sprint more lengthens it by {days}, and the work after it moves with it.',
+    lengthens: 'Each sprint added makes it {days} longer, and the work after it moves with it.',
     sprintsLaid: 'Its sprints: {from} to {to}.',
     holdsWork: 'A sprint of it has started or holds items, so it keeps running in sprints.',
     notEmpty: 'It holds tasks now, so it cannot run in sprints.',

@@ -206,7 +206,8 @@ export const agileAr: typeof agileEn = {
   board: {
     columns: { to_do: 'المطلوب', in_progress: 'قيد التنفيذ', in_review: 'قيد المراجعة', done: 'المنجز' },
     limit: { over: 'فوق الحد: {count} من {limit}', at: 'عند الحد: {count} من {limit}', under: '{count} من {limit}' },
-    switch: '{column} {count}/{limit}',
+    // A count against a limit reads as a count, never «1/3», which reads as a third (design system section 11.1).
+    switch: { under: '{column} · {count} من {limit}', at: '{column} · عند الحد: {count} من {limit}', over: '{column} · فوق الحد: {count} من {limit}' },
     ask: 'يضم «{column}» {limit}، وهو حدّه الأقصى. هل تنقله رغم ذلك؟',
     moveIt: 'نقل',
     notNow: 'ليس الآن',
@@ -292,7 +293,7 @@ export const agileAr: typeof agileEn = {
     makeTask: 'تحويلها إلى مهمة في الدورة {number}',
     makeLesson: 'تحويلها إلى درس',
     lastTries: 'تجارب المرة الماضية',
-    tryStates: { done: 'منجز', not_done: 'لم يُنجز بعد', not_made: 'لم تصبح مهمة' },
+    tryStates: { done: 'منجز', not_done: 'لم يُنجز بعد', not_made: 'لم تُحوَّل إلى مهمة بعد' },
     sentence: 'ما ساعدنا: {helped}، وما أعاقنا: {heldBack}، وما سنجرّبه: {try}.',
   },
 

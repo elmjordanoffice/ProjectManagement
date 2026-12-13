@@ -99,7 +99,7 @@ export const projectsEn = {
     chooseManager: 'Who manages it',
     managerAdds: 'The project manager adds the contract and the rest of the team once the project is created. You hold no role on it.',
     people: 'People',
-    peopleHelp: 'Someone with an email gets an invitation to send them; someone without one is on the project with no account.',
+    peopleHelp: 'Each person with an email gets an invitation link for you to send. Someone without an email joins with no account.',
     addPerson: 'Add someone',
     personName: 'Name',
     personEmail: 'Email (optional)',

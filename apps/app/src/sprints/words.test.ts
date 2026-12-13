@@ -35,6 +35,10 @@ describe('names the team left to the reader’s language', () => {
     expect(switchLabel('en', en, { name: null, preset: 'in_review', count: 3, limit: 3 })).toBe('In review 3/3');
     expect(switchLabel('en', en, { name: null, preset: 'in_review', count: 4, limit: 3 })).toBe('In review 4/3');
     expect(switchLabel('en', en, { name: null, preset: 'to_do', count: 0, limit: null })).toBe('To do 0');
+    // In Arabic a count against its limit reads as a count, never «1/3», which reads as a third.
+    expect(switchLabel('ar', ar, { name: null, preset: 'in_review', count: 1, limit: 3 })).toBe('قيد المراجعة · 1 من 3');
+    expect(switchLabel('ar', ar, { name: null, preset: 'in_review', count: 3, limit: 3 })).toBe('قيد المراجعة · عند الحد: 3 من 3');
+    expect(switchLabel('ar', ar, { name: null, preset: 'in_review', count: 4, limit: 3 })).toBe('قيد المراجعة · فوق الحد: 4 من 3');
   });
 });
 
