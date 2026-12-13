@@ -63,7 +63,7 @@ export const CEREMONY_WORDS = {
 } as const;
 
 type ReviewPage = { sprint: { id: string }; done: { id: string; answer: unknown }[]; people: { id: string; name: string }[]; review: { id: string } | null };
-type Summary = { sprint: { id: string } | null; recordFor: { id: string; name: string; hasAccount: boolean; items: { id: string; done: boolean }[] }[] };
+type Team = { sprint: { id: string } | null; people: { id: string; name: string; hasAccount: boolean; items: { id: string; done: boolean }[] }[] };
 type Mine = { sprint: { id: string }; personId: string; items: { id: string; done: boolean }[] } | null;
 
 /** Plays the ceremonies' history. `as` calls a route as a person; `day` pins the project's day for the calls that follow. */
@@ -95,10 +95,10 @@ export async function playCeremonies(o: { projectId: string; as: (who: CeremonyP
     for (const item of mine.items.filter((i) => !i.done)) await lina('commitments.checkIn', { projectId, taskId: item.id, personId: mine.personId, confidence: 'sure' }, 'mutation');
     await lina('standup.answer', { projectId, sprintId: mine.sprint.id, personId: null, todayLine: CEREMONY_WORDS.standup.lina, stuck: [] }, 'mutation');
   }
-  const summary = await yousef<Summary>('standup.summary', { projectId }, 'query');
+  const team = await yousef<Team>('standup.team', { projectId }, 'query');
   for (const [name, line] of Object.entries(CEREMONY_WORDS.standup.told)) {
-    const p = summary.recordFor.find((x) => x.name === name)!;
+    const p = team.people.find((x) => x.name === name)!;
     for (const item of p.items.filter((i) => !i.done)) await yousef('commitments.checkIn', { projectId, taskId: item.id, personId: p.id, confidence: 'likely' }, 'mutation');
-    await yousef('standup.answer', { projectId, sprintId: summary.sprint!.id, personId: p.id, todayLine: line, stuck: [] }, 'mutation');
+    await yousef('standup.answer', { projectId, sprintId: team.sprint!.id, personId: p.id, todayLine: line, stuck: [] }, 'mutation');
   }
 }

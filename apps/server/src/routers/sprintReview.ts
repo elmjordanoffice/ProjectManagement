@@ -61,7 +61,9 @@ export const sprintReviewRouter = router({
       const held = record.closedAt
         ? inSprint(statesBefore(records.rows, record.closedAt), sprint.id)
         : records.items.filter((i) => i.sprintId === sprint.id).map((i) => ({ itemId: i.id, category: i.category, estimateTenths: i.estimateTenths }));
-      const doneIds = held.filter((x) => x.category === 'done').map((x) => x.itemId);
+      // What was done: the items done, and those done that the product owner returned during the sprint, with their reason.
+      const returnedHere = new Set(records.acceptances.filter((a) => a.outcome === 'returned' && record.startedAt !== null && Date.parse(a.at) >= Date.parse(record.startedAt)).map((a) => a.itemId));
+      const doneIds = held.filter((x) => x.category === 'done' || (returnedHere.has(x.itemId) && latestAnswers(records.acceptances).get(x.itemId)?.outcome === 'returned')).map((x) => x.itemId);
       const answers = latestAnswers(records.acceptances.filter((a) => doneIds.includes(a.itemId)));
       const figures = reviewFigures(sprint.number, b.done ?? (b.start + b.addedTotal - (b.now ?? 0)), b.scope ?? b.start + b.addedTotal, doneIds, records.acceptances);
       const review = await reviewOf(tx, sprint.id);

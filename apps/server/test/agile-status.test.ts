@@ -280,11 +280,11 @@ describe('"Since you last looked" on a project with sprints (section 17.6)', () 
     // Each reader's first visit starts their list; what happens after it is listed.
     for (const who of ['layla', 'omar', 'reem', 'yousef'] as const) await api(who).since.list.query({ projectId: wg.project, space: who === 'omar' ? 'sponsor_home' : 'today' });
     env.ALMODEER_TODAY = '2027-03-10';
-    const answer = await caller('yousef')<{ recordFor: { id: string; name: string; items: { id: string; name: string }[] }[]; sprint: { id: string } }>('standup.summary', { projectId: wg.project }, 'query');
-    const sami = answer.recordFor.find((p) => p.name === 'Sami Odeh')!;
+    const answer = await api('yousef').standup.team.query({ projectId: wg.project });
+    const sami = answer.people.find((p) => p.name === 'Sami Odeh')!;
     expect(sami.items.map((i) => i.name)).toEqual(['Pharmacist approves or queries a refill', 'Show each branch\u2019s opening hours']);
     const hours = sami.items.find((i) => i.name === 'Show each branch\u2019s opening hours')!;
-    await api('yousef').standup.answer.mutate({ projectId: wg.project, sprintId: answer.sprint.id, personId: sami.id, todayLine: null, stuck: [{ taskId: hours.id, line: 'Waiting for the branch hours from Wadi Ghaim.' }] });
+    await api('yousef').standup.answer.mutate({ projectId: wg.project, sprintId: answer.sprint!.id, personId: sami.id, todayLine: null, stuck: [{ taskId: hours.id, line: 'Waiting for the branch hours from Wadi Ghaim.' }] });
     const accepted = (await api('reem').sprintReview.waiting.query({ projectId: wg.project }))[0]!;
     await api('reem').sprintReview.answer.mutate({ projectId: wg.project, taskId: accepted.id, outcome: 'accepted', reason: null });
     const layla = await api('layla').since.list.query({ projectId: wg.project, space: 'today' });

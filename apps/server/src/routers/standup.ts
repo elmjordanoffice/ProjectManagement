@@ -10,6 +10,7 @@
  * - `answer`: the person, for their own answer; the managers and the team lead for someone else's.
  * - `summary`: the managers, the team lead and the team members of our side (`app.standup_summary`);
  *   the sponsor, client and vendor representatives, observers and the organisation's leaders are refused.
+ * - `team`: the managers and the team lead, for "Record an answer for {name}".
  * - `stuckToIssue`: the managers and the team lead (`app.stuck_to_issue`).
  */
 import { TRPCError } from '@trpc/server';
@@ -96,9 +97,7 @@ export const standupRouter = router({
    * Today's stand-up for those who read it: how many answers are in and how many are still to come,
    * how many items are stuck, and the answers given, stuck ones first, each with its items' latest
    * confidence. Never who has not answered: the count still to come is a number, and no name or id
-   * of someone who has not answered is in the response. The managers and the team lead also get the
-   * team they may record an answer for: everyone who holds an item in the sprint, in name order, with
-   * no mark of who has answered.
+   * of someone who has not answered is in the response.
    */
   summary: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
@@ -107,7 +106,7 @@ export const standupRouter = router({
       if (!me.readsTeamRecords) throw notAllowed();
       const sprint = await activeSprint(tx, input.projectId);
       const running = sprint !== null && today >= sprint.startsOn && today <= sprint.endsOn && calendar.isWorkday(today);
-      if (!sprint || !running) return { today, sprint: sprint ? { id: sprint.id, number: sprint.number, name: sprint.name } : null, summary: standupSummary(0, [], false), answers: [], recordFor: [], canRecord: false };
+      if (!sprint || !running) return { today, sprint: sprint ? { id: sprint.id, number: sprint.number, name: sprint.name } : null, summary: standupSummary(0, [], false), answers: [], canRecord: false };
       const row = (
         await tx.execute<{ answers: SummaryAnswer[]; answered: number; expected: number; still_to_come: number; stuck_items: number }>(
           sql`select answers, answered, expected, still_to_come, stuck_items from app.standup_summary(${sprint.id}, ${today}::date)`,
@@ -127,22 +126,6 @@ export const standupRouter = router({
               order by t.backlog_rank`,
         )
       ).rows;
-      // The team the managers and the team lead may record for: everyone with an item in the sprint, with their unfinished items.
-      const recordFor = me.runsSprints
-        ? (
-            await tx.execute<{ person_id: string; name: string; has_account: boolean; id: string; item: string; done: boolean; confidence: Confidence | null }>(
-              sql`select pe.id as person_id, pe.name, pe.user_id is not null as has_account, t.id, t.name as item, t.status = 'done' as done,
-                         (select k.confidence from commitment_checkin k where k.task_id = t.id and k.person_id = pe.id
-                          order by k.checked_on desc, k.created_at desc, k.id desc limit 1) as confidence
-                  from plan_task t join task_assignment a on a.task_id = t.id join person pe on pe.id = a.person_id
-                  where t.sprint_id = ${sprint.id} and t.backlog_rank is not null order by pe.name, t.backlog_rank`,
-            )
-          ).rows.reduce<{ id: string; name: string; hasAccount: boolean; items: { id: string; name: string; done: boolean; confidence: Confidence | null }[] }[]>((out, r) => {
-            const person = out.find((p) => p.id === r.person_id) ?? (out.push({ id: r.person_id, name: r.name, hasAccount: r.has_account, items: [] }), out.at(-1)!);
-            person.items.push({ id: r.id, name: r.item, done: r.done, confidence: r.confidence });
-            return out;
-          }, [])
-        : [];
       return {
         today,
         sprint: { id: sprint.id, number: sprint.number, name: sprint.name },
@@ -157,9 +140,39 @@ export const standupRouter = router({
           stuck: a.stuck.map((s) => ({ taskId: s.itemId, line: s.line, item: items.find((i) => i.id === s.itemId)?.name ?? '' })),
           items: items.filter((i) => i.person_id === a.personId).map((i) => ({ id: i.id, name: i.name, done: i.done, confidence: i.confidence })),
         })),
-        recordFor,
         canRecord: me.runsSprints,
       };
+    }),
+  ),
+
+  /**
+   * The team the managers and the team lead may record an answer for: everyone who holds an item in the
+   * running sprint, in name order, each with their items and the confidence last given, and no mark of
+   * who has answered. A route of its own, so the summary's response names only those who answered.
+   */
+  team: orgProcedure.input(projectInput).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await projectDay(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      const me = await caller(tx, input.projectId);
+      if (!me.runsSprints) throw notAllowed();
+      const sprint = await activeSprint(tx, input.projectId);
+      if (!sprint) return { sprint: null, people: [] };
+      const rows = (
+        await tx.execute<{ person_id: string; name: string; has_account: boolean; id: string; item: string; done: boolean; confidence: Confidence | null }>(
+          sql`select pe.id as person_id, pe.name, pe.user_id is not null as has_account, t.id, t.name as item, t.status = 'done' as done,
+                     (select k.confidence from commitment_checkin k where k.task_id = t.id and k.person_id = pe.id
+                      order by k.checked_on desc, k.created_at desc, k.id desc limit 1) as confidence
+              from plan_task t join task_assignment a on a.task_id = t.id join person pe on pe.id = a.person_id
+              where t.sprint_id = ${sprint.id} and t.backlog_rank is not null order by pe.name, t.backlog_rank`,
+        )
+      ).rows;
+      const people: { id: string; name: string; hasAccount: boolean; items: { id: string; name: string; done: boolean; confidence: Confidence | null }[] }[] = [];
+      for (const r of rows) {
+        let person = people.find((p) => p.id === r.person_id);
+        if (!person) people.push((person = { id: r.person_id, name: r.name, hasAccount: r.has_account, items: [] }));
+        person.items.push({ id: r.id, name: r.item, done: r.done, confidence: r.confidence });
+      }
+      return { sprint: { id: sprint.id, number: sprint.number }, people };
     }),
   ),
 
