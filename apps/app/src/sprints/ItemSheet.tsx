@@ -3,14 +3,15 @@
  * epic and acceptance criteria, which the managers, the team lead and the product owner on our side
  * change; the definition of done every item meets; the team's estimate, its sprint and its release,
  * each changed by those section 5.5 lets; who does it and where it is on the board; who it is shared
- * with, which the project manager alone changes; and the product owner's answer, with Accept and Return
- * for the product owner, or a manager's record of the client's product owner's answer.
+ * with, which the project manager alone changes; the product owner's answer, with Accept and Return
+ * for the product owner, or a manager's record of the client's product owner's answer; and, for an item
+ * imported from Jira, what Jira knew of it: its key, its sprints there and the day it was done there.
  */
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { ESTIMATE_BUTTONS } from '@almodeer/domain';
-import { countPhrase, interpolate, isolate } from '@almodeer/i18n';
+import { countPhrase, interpolate, isolate, jiraHistoryLines } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -243,6 +244,21 @@ function ItemBody({ page, backlog, onSaved }: { page: NonNullable<ReturnType<typ
           : null}
       </Section>
       <Divider />
+
+      {page.jira ? (
+        <>
+          <Section title={t.m.jira.history.title}>
+            <View testID="jira-history" style={{ gap: space[1] }}>
+              {jiraHistoryLines(t.locale, page.jira).map((line) => (
+                <Text key={line} variant="body" autoDirection>
+                  {line}
+                </Text>
+              ))}
+            </View>
+          </Section>
+          <Divider />
+        </>
+      ) : null}
 
       <Section title={w.answer.heading}>
         <Text variant="body" tone={item.answer ? undefined : 'muted'}>
