@@ -108,8 +108,11 @@ export function agilePlanShots(): AgilePlanShot[] {
       project: wadi,
       ready: async (p, ar) => {
         await expect(p.getByRole('heading', { level: 1, name: ar ? 'الجدول الزمني' : 'Schedule' })).toBeVisible();
-        if (phoneSized(p)) await toMiddle(p, p.getByRole('link', { name: ar ? /^الدورة 4 / : /^Sprint 4 / }).first());
-        else await expect(p.getByRole('list', { name: ar ? 'الدورات' : 'Sprints', exact: true })).toBeVisible();
+        if (phoneSized(p)) return toMiddle(p, p.getByRole('link', { name: ar ? /^الدورة 4 / : /^Sprint 4 / }).first());
+        // A tablet held upright opens on the outline; its switch shows the timeline with the lane.
+        const timeline = p.getByRole('radio', { name: ar ? 'المخطط الزمني' : 'Timeline', exact: true });
+        if ((await timeline.count()) > 0) await timeline.click();
+        await expect(p.getByRole('list', { name: ar ? 'الدورات' : 'Sprints', exact: true })).toBeVisible();
       },
     },
     {
@@ -136,7 +139,10 @@ export function agilePlanShots(): AgilePlanShot[] {
       ready: async (p, ar) => {
         await p.getByRole('button', { name: ar ? 'إضافة دورات' : 'Add sprints' }).click();
         const sheet = p.getByRole('dialog', { name: ar ? 'إضافة دورات' : 'Add sprints' });
-        await expect(sheet.getByTestId('add-sprints')).toBeVisible();
+        const until = sheet.getByRole('textbox', { name: ar ? 'حتى' : 'Until' });
+        await until.fill('2027-06-30');
+        await until.press('Tab');
+        await expect(sheet.getByRole('button', { name: ar ? /^إضافة دورات حتى / : /^Add sprints until / })).toBeEnabled();
       },
     },
     {
@@ -147,7 +153,7 @@ export function agilePlanShots(): AgilePlanShot[] {
       project: wadi,
       ready: async (p, ar) => {
         if (phoneSized(p)) {
-          await p.getByRole('button', { name: ar ? /، المؤسسات والمشاريع$|، المشاريع$/ : /, Organisations and projects$|, Projects$/ }).first().click();
+          await p.getByRole('button', { name: ar ? /, (المؤسسات والمشاريع|المشاريع)$/ : /, (Organisations and projects|Projects)$/ }).first().click();
           await p.getByRole('menuitem', { name: ar ? 'مشروع جديد' : 'New project' }).click();
         } else await p.getByRole('button', { name: ar ? 'مشروع جديد' : 'New project', exact: true }).click();
         const sheet = p.getByRole('dialog', { name: ar ? 'مشروع جديد' : 'New project' });
