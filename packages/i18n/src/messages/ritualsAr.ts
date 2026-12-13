@@ -122,6 +122,9 @@ export const ritualsAr: typeof ritualsEn = {
     due: '{date} · {source}',
     dueOnly: '{date}',
     sprintDates: 'من {from} إلى {to}',
+    plannedValue: 'المخطَّط {value}',
+    doneValue: 'المنجز {value}',
+    plannedDone: 'المخطَّط · المنجز',
     releases: 'الإصدارات',
     releasesLine: plural({
       one: 'إصدار واحد مرتبط بمعلَم في العقد.',

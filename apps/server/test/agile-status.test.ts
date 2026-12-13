@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, DEMO, sql, withContext, type Db } from '@almodeer/db';
 import { STATUS_RULE, STATUS_RULE_V2 } from '@almodeer/domain';
 import { agileSinceLineText, sinceLineText, warningLine, type ReasonForWords } from '@almodeer/i18n';
-import { burndownSvg, burnupSvg, drawingFor, velocitySvg } from '@almodeer/charts';
+import { burndownSvg, burnupSvg, velocitySvg } from '@almodeer/charts';
 import { readDocxLayout } from '@almodeer/documents';
 import { FrozenReportContent } from '@almodeer/domain';
 import { burndownWordsOf, velocityWordsOf } from '@almodeer/i18n';
@@ -225,11 +225,11 @@ describe('the report blocks of work in sprints (section 17.5)', () => {
       const byHand = agile.map((c) => {
         switch (c.kind) {
           case 'burndown':
-            return burndownSvg({ days: c.days, after: c.after, start: c.start, left: c.left, now: c.now, today: c.today, added: c.added, late: c.late, width: CHART_WIDTH.page, words: burndownWordsOf(c.words, drawingFor(CHART_WIDTH.page)), title: c.title, dir: 'ltr' }).svg;
+            return burndownSvg({ days: c.days, after: c.after, start: c.start, left: c.left, now: c.now, today: c.today, added: c.added, late: c.late, width: CHART_WIDTH.page, words: burndownWordsOf(c.words), title: c.title, dir: 'ltr' }).svg;
           case 'velocity':
             return velocitySvg({ sprints: c.sprints, average: c.average, width: CHART_WIDTH.page, words: velocityWordsOf(c.words), title: c.title, dir: 'ltr' }).svg;
           default:
-            return burnupSvg({ points: (c as Extract<typeof c, { kind: 'burnup' }>).points, likely: (c as Extract<typeof c, { kind: 'burnup' }>).likely, planned: (c as Extract<typeof c, { kind: 'burnup' }>).planned, due: (c as Extract<typeof c, { kind: 'burnup' }>).due, width: CHART_WIDTH.page, words: (c as Extract<typeof c, { kind: 'burnup' }>).words, title: c.title, dir: 'ltr' }).svg;
+            return burnupSvg({ points: (c as Extract<typeof c, { kind: 'burnup' }>).points, likely: (c as Extract<typeof c, { kind: 'burnup' }>).likely, planned: (c as Extract<typeof c, { kind: 'burnup' }>).planned, due: (c as Extract<typeof c, { kind: 'burnup' }>).due, sprints: (c as Extract<typeof c, { kind: 'burnup' }>).sprints, width: CHART_WIDTH.page, words: (c as Extract<typeof c, { kind: 'burnup' }>).words, title: c.title, dir: 'ltr' }).svg;
         }
       });
       const file = await renderReport(doc, 'docx', t.built.pdf);

@@ -11,7 +11,6 @@ import {
   budgetForecastSvg,
   burndownSvg,
   burnupSvg,
-  drawingFor,
   finishForecastSvg,
   milestoneTrackSvg,
   riskMapSvg,
@@ -85,10 +84,10 @@ export function drawReportChart(chart: ReportChart, width: number, language: Loc
     case 'risk_map':
       return riskMapSvg({ risks: chart.risks, scale: chart.scale, width, likelihoodSteps: chart.likelihoodSteps, impactSteps: chart.impactSteps, words: chart.words, title: chart.title, dir });
     case 'burndown':
-      return burndownSvg({ days: chart.days, after: chart.after, start: chart.start, left: chart.left, now: chart.now, today: chart.today, added: chart.added, late: chart.late, width, words: burndownWordsOf(chart.words, drawingFor(width)), title: chart.title, dir });
+      return burndownSvg({ days: chart.days, after: chart.after, start: chart.start, left: chart.left, now: chart.now, today: chart.today, added: chart.added, late: chart.late, width, words: burndownWordsOf(chart.words), title: chart.title, dir });
     case 'velocity':
       return velocitySvg({ sprints: chart.sprints, average: chart.average, width, words: velocityWordsOf(chart.words), title: chart.title, dir });
     case 'burnup':
-      return burnupSvg({ points: chart.points, likely: chart.likely, planned: chart.planned, due: chart.due, width, words: chart.words, title: chart.title, dir });
+      return burnupSvg({ points: chart.points, likely: chart.likely, planned: chart.planned, due: chart.due, sprints: chart.sprints, width, words: chart.words, title: chart.title, dir });
   }
 }

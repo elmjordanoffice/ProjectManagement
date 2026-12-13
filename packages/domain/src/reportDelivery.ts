@@ -91,7 +91,8 @@ export const ReportChartData = z.discriminatedUnion('kind', [
       values: z.array(z.strictObject({ value: z.number(), text: line })).max(4),
       today: line,
       late: line,
-      days: z.array(z.strictObject({ day: isoDate, date: line, initial: line })).max(100),
+      // The number of each date ("1"), drawn on a tablet; a report made before holds the weekday's initial instead.
+      days: z.array(z.strictObject({ day: isoDate, date: line, number: line.optional(), initial: line.optional() })).max(100),
     }),
   }),
   z.strictObject({
@@ -104,6 +105,14 @@ export const ReportChartData = z.discriminatedUnion('kind', [
       average: line.nullable(),
       values: z.array(z.strictObject({ value: z.number(), text: line })).max(12),
       sprints: z.array(z.strictObject({ number: z.number().int().min(1), name: line, dates: line })).max(6),
+      // "Planned 16" and "Done 13" over the first sprint's bars, and "Planned · Done" under them on a phone.
+      named: z
+        .strictObject({
+          planned: z.array(z.strictObject({ value: z.number(), text: line })).max(6),
+          done: z.array(z.strictObject({ value: z.number(), text: line })).max(6),
+          key: line,
+        })
+        .optional(),
     }),
   }),
   z.strictObject({
@@ -114,7 +123,18 @@ export const ReportChartData = z.discriminatedUnion('kind', [
     likely: isoDate.nullable(),
     planned: isoDate.nullable(),
     due: isoDate.nullable(),
-    words: z.strictObject({ likely: line.nullable(), planned: line.nullable(), due: line.nullable(), late: line, today: line }),
+    // The sprints' last days on the axis, and their names, the scope at the scope line's end and what was done by today.
+    sprints: z.array(z.strictObject({ number: z.number().int().min(1), endsOn: isoDate })).max(60).optional(),
+    words: z.strictObject({
+      likely: line.nullable(),
+      planned: line.nullable(),
+      due: line.nullable(),
+      late: line,
+      today: line,
+      scope: line.nullable().optional(),
+      done: line.nullable().optional(),
+      sprints: z.array(z.strictObject({ number: z.number().int().min(1), name: line })).max(60).optional(),
+    }),
   }),
 ]);
 export type ReportChartData = z.infer<typeof ReportChartData>;

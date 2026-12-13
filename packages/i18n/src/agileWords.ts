@@ -601,31 +601,37 @@ export interface BurndownMarkWords {
   values: { value: number; text: string }[];
   today: string;
   late: string;
-  /** Each day of the axis: its date ("28 Feb") and its weekday's initial. */
-  days: { day: string; date: string; initial: string }[];
+  /**
+   * Each day of the axis: its date ("28 Feb") and the number of its date alone ("1"). A report made
+   * before the numbers were drawn holds the weekday's initial in their place, which is no longer drawn.
+   */
+  days: { day: string; date: string; number?: string; initial?: string }[];
 }
 
-export function burndownMarkWords(locale: Locale, b: { days: readonly string[]; after?: readonly string[]; start: number; now: number | null; added: readonly { day: string; amount: number }[] }): BurndownMarkWords {
-  const initial = new Intl.DateTimeFormat(intlTag(locale), { weekday: 'narrow', timeZone: 'UTC' });
+export function burndownMarkWords(locale: Locale, b: { days: readonly string[]; after?: readonly string[]; start: number; now: number | null; left?: readonly { day: string; left: number }[]; added: readonly { day: string; amount: number }[] }): BurndownMarkWords {
+  const shown = [b.start, ...(b.now === null ? [] : [b.now]), ...(b.left && b.left.length > 0 ? [b.left.at(-1)!.left] : [])];
   return {
     added: b.added.map((a) => ({ day: a.day, amount: a.amount, text: burndownAddedLabel(locale, a.amount, a.day) })),
-    values: [...new Set([b.start, ...(b.now === null ? [] : [b.now])])].map((value) => ({ value, text: number(locale, value) })),
+    values: [...new Set(shown)].map((value) => ({ value, text: number(locale, value) })),
     today: all(locale).visuals.today,
     late: words(locale).burndown.late,
-    days: [...b.days, ...(b.after ?? [])].map((day) => ({ day, date: shortDate(locale, day), initial: initial.format(new Date(`${day}T00:00:00Z`)) })),
+    days: [...b.days, ...(b.after ?? [])].map((day) => ({ day, date: shortDate(locale, day), number: number(locale, Number(day.slice(8, 10))) })),
   };
 }
 
-/** The burndown's words as packages/charts draws them: a day named by its date, or by its weekday's initial on a tablet. */
-export function burndownWordsOf(w: BurndownMarkWords, drawing: 'phone' | 'tablet' | 'desktop') {
+/**
+ * The burndown's words as packages/charts draws them: a day named by its date in full ("28 Feb"), or by
+ * its date's number alone ("1") where the layout leaves the month to the first day and today.
+ */
+export function burndownWordsOf(w: BurndownMarkWords) {
   return {
     added: (amount: number, day: string) => w.added.find((a) => a.day === day && a.amount === amount)?.text ?? '',
     value: (value: number) => w.values.find((v) => v.value === value)?.text ?? String(value),
     today: w.today,
     late: w.late,
-    day: (day: string) => {
+    day: (day: string, full: boolean) => {
       const d = w.days.find((x) => x.day === day);
-      return d ? (drawing === 'tablet' ? d.initial : d.date) : '';
+      return d ? (full ? d.date : (d.number ?? d.date)) : '';
     },
   };
 }
@@ -637,30 +643,44 @@ export function burndownListRows(locale: Locale, b: { unit: CountUnitWord; left:
   return [...b.left.map((l) => row(l.day, l.left)), ...(b.now === null ? [] : [row(today, b.now)])];
 }
 
-/** Done per sprint's words as plain data: the average's label, the values shown, and each sprint's name and dates. */
+/** Done per sprint's words as plain data: the average's label, the values shown, each sprint's name and dates, and the words that name the bars. */
 export interface VelocityMarkWords {
   average: string | null;
   values: { value: number; text: string }[];
   sprints: { number: number; name: string; dates: string }[];
+  /**
+   * "Planned 16" and "Done 13" over the first sprint's bars, and "Planned · Done" under them on a
+   * phone; absent from a report made before they were drawn.
+   */
+  named?: { planned: { value: number; text: string }[]; done: { value: number; text: string }[]; key: string };
 }
 
 export function velocityMarkWords(locale: Locale, v: { average: number | null; sprints: readonly { number: number; startsOn: string; endsOn: string; planned: number | null; done: number }[] }): VelocityMarkWords {
   const c = rituals(locale).charts;
   const values = [...new Set(v.sprints.flatMap((s) => [s.done, ...(s.planned === null ? [] : [s.planned])]))];
+  const planned = [...new Set(v.sprints.flatMap((s) => (s.planned === null ? [] : [s.planned])))];
+  const done = [...new Set(v.sprints.map((s) => s.done))];
   return {
     average: v.average === null ? null : velocityAverageLabel(locale, v.average),
     values: values.map((value) => ({ value, text: number(locale, value) })),
     sprints: v.sprints.map((s) => ({ number: s.number, name: sprintName(locale, s.number), dates: interpolate(c.sprintDates, { from: shortDate(locale, s.startsOn), to: shortDate(locale, s.endsOn) }) })),
+    named: {
+      planned: planned.map((value) => ({ value, text: interpolate(c.plannedValue, { value: number(locale, value) }) })),
+      done: done.map((value) => ({ value, text: interpolate(c.doneValue, { value: number(locale, value) }) })),
+      key: c.plannedDone,
+    },
   };
 }
 
-/** Done per sprint's words as packages/charts draws them. */
+/** Done per sprint's words as packages/charts draws them: a bar's value, naming its bar where the layout asks. */
 export function velocityWordsOf(w: VelocityMarkWords) {
+  const plain = (value: number) => w.values.find((x) => x.value === value)?.text ?? String(value);
   return {
     average: w.average,
-    value: (value: number) => w.values.find((x) => x.value === value)?.text ?? String(value),
+    value: (value: number, bar?: 'planned' | 'done', named?: boolean) => (named && bar ? (w.named?.[bar].find((x) => x.value === value)?.text ?? plain(value)) : plain(value)),
     sprint: (n: number) => w.sprints.find((s) => s.number === n)?.name ?? String(n),
     dates: (n: number) => w.sprints.find((s) => s.number === n)?.dates ?? '',
+    key: w.named?.key ?? null,
   };
 }
 
@@ -679,8 +699,17 @@ export function releaseNameOf(locale: Locale, r: { name: string; number: number 
   return r.name || releaseName(locale, r.number);
 }
 
-/** The release progress chart's words: its likely and planned dates, its milestone's due date with its clause, and "Likely after its due date". */
-export function burnupMarkWords(locale: Locale, r: Pick<ReleaseForWords, 'case' | 'likely' | 'plannedOn'>, due: { date: string; source: string | null } | null) {
+/**
+ * The release progress chart's words: its likely and planned dates, its milestone's due date with its
+ * clause, "Likely after its due date", "Today", its scope at the scope line's end ("96 points"), what
+ * was done by today ("60"), and the name of each sprint on its axis.
+ */
+export function burnupMarkWords(
+  locale: Locale,
+  r: Pick<ReleaseForWords, 'case' | 'likely' | 'plannedOn'> & Partial<Pick<ReleaseForWords, 'unit' | 'scope' | 'done'>>,
+  due: { date: string; source: string | null } | null,
+  sprints: readonly number[] = [],
+) {
   const c = rituals(locale).charts;
   return {
     likely: r.case === 'forecast' && r.likely ? interpolate(c.likelyOn, { date: shortDate(locale, r.likely) }) : null,
@@ -688,6 +717,9 @@ export function burnupMarkWords(locale: Locale, r: Pick<ReleaseForWords, 'case' 
     due: due ? (due.source ? interpolate(c.due, { date: formatDate(locale, due.date, 'medium'), source: contractSource(locale, due.source) }) : interpolate(c.dueOnly, { date: formatDate(locale, due.date, 'medium') })) : null,
     late: words(locale).backlog.afterDue,
     today: all(locale).visuals.today,
+    scope: r.unit !== undefined && r.scope !== undefined ? amountPhrase(locale, r.unit, r.scope) : null,
+    done: r.done !== undefined ? number(locale, r.done) : null,
+    sprints: sprints.map((n) => ({ number: n, name: sprintName(locale, n) })),
   };
 }
 

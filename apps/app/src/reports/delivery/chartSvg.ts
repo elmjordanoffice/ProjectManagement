@@ -3,7 +3,7 @@
  * uses (docs/reports-and-sponsor.md section 2), from the data the approved report holds and at the
  * width the page gives it. It is the very drawing the report's files carry at that width.
  */
-import { budgetForecastSvg, burndownSvg, burnupSvg, drawingFor, finishForecastSvg, isoOfDay, milestoneTrackSvg, riskMapSvg, velocitySvg, type SvgVisual } from '@almodeer/charts';
+import { budgetForecastSvg, burndownSvg, burnupSvg, finishForecastSvg, isoOfDay, milestoneTrackSvg, riskMapSvg, velocitySvg, type SvgVisual } from '@almodeer/charts';
 import type { ReportChartData } from '@almodeer/domain';
 import { burndownWordsOf, formatDate, velocityWordsOf, type Locale } from '@almodeer/i18n';
 
@@ -20,13 +20,13 @@ export function reportChartSvg(chart: ReportChartData, width: number, language: 
     case 'risk_map':
       return riskMapSvg({ risks: chart.risks, scale: chart.scale, width, likelihoodSteps: chart.likelihoodSteps, impactSteps: chart.impactSteps, words: chart.words, title: chart.title, dir });
     case 'burndown': {
-      // The chart's own figures as packages/charts reads them, with its words for the drawing this width gives.
+      // The chart's own figures as packages/charts reads them, with its words.
       const { kind: _kind, alt: _alt, title, words, ...figures } = chart;
-      return burndownSvg({ ...figures, width, words: burndownWordsOf(words, drawingFor(width)), title, dir });
+      return burndownSvg({ ...figures, width, words: burndownWordsOf(words), title, dir });
     }
     case 'velocity':
       return velocitySvg({ sprints: chart.sprints, average: chart.average, width, words: velocityWordsOf(chart.words), title: chart.title, dir });
     case 'burnup':
-      return burnupSvg({ points: chart.points, likely: chart.likely, planned: chart.planned, due: chart.due, width, words: chart.words, title: chart.title, dir });
+      return burnupSvg({ points: chart.points, likely: chart.likely, planned: chart.planned, due: chart.due, sprints: chart.sprints, width, words: chart.words, title: chart.title, dir });
   }
 }
