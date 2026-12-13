@@ -12,3 +12,21 @@ export { readPptx, readDocxLayout, type ReadSlide, type ReadParagraph, type Read
 export { readTemplate, fillTemplate, fillPlainText, MAX_TEMPLATE_BYTES, type TemplateInfo, type TemplateField, type TemplateFormat, type TemplateRefusal, type FieldPlace, type FillValue, type FillText } from './templates';
 export { readPdf, countPdfImages } from './pdf';
 export { readDocx } from './docx';
+export {
+  readJira,
+  readJiraCsv,
+  readJiraXml,
+  csvRows,
+  jiraDay,
+  plainFromHtml,
+  plainFromWiki,
+  ISSUE_KEY,
+  MAX_JIRA_BYTES,
+  MAX_JIRA_ISSUES,
+  type JiraFile,
+  type JiraIssue,
+  type JiraLeftOut,
+  type JiraLink,
+  type JiraRead,
+  type JiraRefusal,
+} from './jira';
