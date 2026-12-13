@@ -88,6 +88,10 @@ export function Sheet({
   const [tall, setTall] = useState(false);
   // Once the body has scrolled, a hairline parts it from the title above, so no half-cut line shows under the title.
   const [scrolled, setScrolled] = useState(false);
+  // While more of the body waits below, a hairline parts it from the pinned footer, so what is cut off reads as
+  // scrolling on under the footer's solid ground rather than as covered by its buttons.
+  const [body, setBody] = useState({ shown: 0, content: 0, offset: 0 });
+  const moreBelow = body.content - (body.offset + body.shown) > 1;
   useEffect(() => {
     if (open) setTall(false);
   }, [open]);
@@ -152,7 +156,16 @@ export function Sheet({
           </View>
           <View aria-hidden style={{ height: StyleSheet.hairlineWidth, marginTop: space[2], backgroundColor: scrolled ? t.c.line : 'transparent' }} />
           <ScrollView
-            onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 0)}
+            onScroll={(e) => {
+              const y = e.nativeEvent.contentOffset.y;
+              setScrolled(y > 0);
+              setBody((b) => (b.offset === y ? b : { ...b, offset: y }));
+            }}
+            onLayout={(e) => {
+              const shown = e.nativeEvent.layout.height;
+              setBody((b) => (b.shown === shown ? b : { ...b, shown }));
+            }}
+            onContentSizeChange={(_, content) => setBody((b) => (b.content === content ? b : { ...b, content }))}
             scrollEventThrottle={32}
             contentContainerStyle={{ padding: space[6], paddingTop: space[6] - space[2], gap: space[4] }}
             keyboardShouldPersistTaps="handled"
@@ -172,7 +185,12 @@ export function Sheet({
                 justifyContent: 'flex-end',
                 gap: space[3],
                 paddingHorizontal: space[6],
+                paddingTop: space[3],
                 paddingBottom: space[6],
+                // Solid, so nothing of the body shows through it; the hairline above marks where the body goes on beneath it.
+                backgroundColor: t.c.raised,
+                borderTopWidth: StyleSheet.hairlineWidth,
+                borderTopColor: moreBelow && !pinned ? t.c.line : 'transparent',
               }}
             >
               {footer}
