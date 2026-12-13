@@ -8,8 +8,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { orgRoleForProjectInvite } from '@almodeer/domain';
 import { interpolate, pluralise } from '@almodeer/i18n';
 import type { AppRouterInputs, AppRouterOutputs } from '@almodeer/server/router';
+import { Platform } from 'react-native';
+import { API_URL } from '../lib/config';
 import { uploadDocument, type PickedFile } from '../lib/files';
-import { useTRPC, useTRPCClient } from '../lib/trpc';
+import { orgHeaders, useTRPC, useTRPCClient } from '../lib/trpc';
+import type { ContractDetails } from './form';
 import type { useTheme } from '../theme/ThemeProvider';
 
 export type NewProjectSetup = AppRouterOutputs['newProject']['setup'];
@@ -25,6 +28,29 @@ export function useCreateAccess() {
 export function useNewProjectSetup(enabled: boolean) {
   const trpc = useTRPC();
   return useQuery(trpc.newProject.setup.queryOptions(undefined, { enabled }));
+}
+
+/**
+ * Reads the contract the sheet's first step holds for the details of its second (section 4.2), when
+ * Deputy is on: the server reads the files as they are and keeps nothing; once the project is created
+ * they are uploaded and read again there. Resolves with the details the reading holds, each with its
+ * clause and quote, or with nothing when it could not read them.
+ */
+export async function readContractDetails(files: readonly { file: PickedFile; kind: 'contract' | 'annex' }[]): Promise<ContractDetails | null> {
+  const form = new FormData();
+  for (const f of files) {
+    if (Platform.OS === 'web' && f.file.file) form.append('file', f.file.file, f.file.name);
+    else form.append('file', { uri: f.file.uri, name: f.file.name, type: f.file.mimeType ?? 'application/octet-stream' } as unknown as Blob);
+    form.append('kind', f.kind);
+  }
+  try {
+    const response = await fetch(`${API_URL}/api/new-project/details`, { method: 'POST', body: form, credentials: 'include', headers: orgHeaders() });
+    if (!response.ok) return null;
+    const body = (await response.json()) as { details?: ContractDetails };
+    return body.details ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export interface AfterCreate {

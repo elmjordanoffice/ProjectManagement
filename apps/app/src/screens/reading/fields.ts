@@ -3,7 +3,7 @@
  * schema; this file only says how a person reads and types them.
  */
 import { formatDate, formatMoney, formatNumber, intlTag, pluralise, type Locale, type Messages } from '@almodeer/i18n';
-import { ITEM_FIELDS, OBLIGATION_KINDS, PENALTY_KINDS, RATE_PERIODS, SIDES, isIsoDate, type AnyItem, type ContractItemKind } from '@almodeer/domain';
+import { ITEM_FIELDS, OBLIGATION_KINDS, PARTY_SIDES, PENALTY_KINDS, RATE_PERIODS, SIDES, isIsoDate, type AnyItem, type ContractItemKind } from '@almodeer/domain';
 
 export type FieldType = 'text' | 'longText' | 'date' | 'number' | 'percent' | 'currency' | 'boolean' | 'enum';
 
@@ -33,6 +33,13 @@ const TYPES: Record<string, FieldType> = {
   owedBy: 'enum',
   recurrence: 'text',
   noticeDays: 'number',
+  name: 'text',
+  side: 'enum',
+  subject: 'text',
+  startDate: 'date',
+  startRule: 'text',
+  finishDate: 'date',
+  finishRule: 'text',
 };
 
 /** The field that names the fact, shown as its title rather than as a row. */
@@ -44,6 +51,8 @@ export const TITLE_FIELD: Record<ContractItemKind, string> = {
   payment_term: 'trigger',
   penalty: 'trigger',
   obligation: 'description',
+  party: 'name',
+  agreement: 'subject',
 };
 
 export interface FieldSpec {
@@ -58,6 +67,7 @@ export interface FieldSpec {
 function optionsFor(kind: ContractItemKind, key: string): readonly string[] | undefined {
   if (key === 'boundary') return ['included', 'excluded'];
   if (key === 'owedBy') return SIDES;
+  if (key === 'side') return PARTY_SIDES;
   if (key === 'ratePer') return RATE_PERIODS;
   if (key === 'kind') return kind === 'penalty' ? PENALTY_KINDS : OBLIGATION_KINDS;
   return undefined;
@@ -82,7 +92,7 @@ export function fieldLabel(m: Messages, kind: ContractItemKind, key: string): st
 export function enumLabel(m: Messages, kind: ContractItemKind, key: string, value: string): string {
   const v = m.itemValues;
   const table: Record<string, string> =
-    key === 'boundary' ? v.boundary : key === 'owedBy' ? v.owedBy : key === 'ratePer' ? v.ratePer : kind === 'penalty' ? v.penaltyKind : v.obligationKind;
+    key === 'boundary' ? v.boundary : key === 'owedBy' ? v.owedBy : key === 'side' ? v.side : key === 'ratePer' ? v.ratePer : kind === 'penalty' ? v.penaltyKind : v.obligationKind;
   return table[value] ?? value;
 }
 

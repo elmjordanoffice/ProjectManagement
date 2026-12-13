@@ -13,11 +13,10 @@ export const agilePlanAr: typeof agilePlanEn = {
     reading: 'تملأ القراءة هذه الحقول حين تنتهي. ويمكنك كتابتها الآن، ولن تغيّر القراءة ما كتبته.',
     busy: 'تُقرأ هذه التفاصيل من العقد…',
     fromContract: 'من العقد',
-    fromClause: 'من العقد، البند {clause}',
-    quote: '«{quote}»',
+    markClause: 'من العقد، البند {clause}: «{quote}»',
+    mark: 'من العقد: «{quote}»',
     nothingFound: 'لا يذكر العقد هذه التفاصيل، فتُكتب يدويًا.',
     failed: 'تعذّرت قراءة العقد لهذه التفاصيل، فتُكتب يدويًا.',
-    refused: 'تعذّرت قراءة العقد هنا: {reason}',
   },
 
   phase: {

@@ -1339,6 +1339,8 @@ export const ar: Messages = {
     payment_term: 'دفعة',
     penalty: 'غرامة',
     obligation: 'التزام',
+    party: 'طرف',
+    agreement: 'الاتفاقية',
   },
   itemFields: {
     scope: { statement: 'ما يشمله', boundary: 'داخل النطاق أم خارجه' },
@@ -1357,6 +1359,8 @@ export const ar: Messages = {
       currency: 'العملة',
     },
     obligation: { owedBy: 'الملتزم به', kind: 'النوع', description: 'ما يجب عمله', dueRule: 'الموعد', recurrence: 'التكرار', noticeDays: 'مهلة الإشعار أو الرد بالأيام' },
+    party: { name: 'الاسم', side: 'الصفة' },
+    agreement: { subject: 'موضوعها', startDate: 'تبدأ في', startRule: 'تبدأ عند', finishDate: 'يكتمل العمل بحلول', finishRule: 'يكتمل العمل عند' },
   },
   itemValues: {
     boundary: { included: 'داخل النطاق', excluded: 'خارج النطاق' },
@@ -1364,6 +1368,7 @@ export const ar: Messages = {
     obligationKind: { report: 'تقرير', notice: 'إشعار', approval: 'موافقة', provide: 'توفير شيء', confidentiality: 'سرية', other: 'أخرى' },
     penaltyKind: { delay: 'تأخير', performance: 'أداء', other: 'أخرى' },
     ratePer: { day: 'عن كل يوم', week: 'عن كل أسبوع', month: 'عن كل شهر', occurrence: 'عن كل مرة' },
+    side: { client: 'العميل', supplier: 'مزوّد الخدمة', other: 'طرف آخر' },
     days: { zero: 'لا أيام', one: 'يوم واحد', two: 'يومان', few: '{count} أيام', many: '{count} يومًا', other: '{count} يوم' },
   },
   findings: {

@@ -1,7 +1,7 @@
 /**
  * HAND-WRITTEN TEST ANSWERS about the Wadi Ghaim contract fixture (contracts/wadi-ghaim-contract.docx,
- * docs/delivery-and-agile.md section 22.2): Deputy's reading of it and its suggestion of how the work
- * will run. They stand in for the model in the end-to-end tests and the screenshot matrix, so the
+ * docs/delivery-and-agile.md section 22.2): Deputy's reading of it, with the parties and the agreement's
+ * dates the New project sheet fills its details from, and its suggestion of how the work will run. They stand in for the model in the end-to-end tests and the screenshot matrix, so the
  * real reading and the real checks of the suggestion run without an API key. They were written by a
  * person for these tests; they are not model output and must never be presented as Deputy's work.
  * Every run they answer records its model as "hand-written-e2e-fixture".
@@ -68,6 +68,22 @@ export const WADI_GHAIM_READING: Record<'extract_contract' | 'find_issues' | 'as
       {
         fields: obligation('supplier', 'report', 'Send the Customer a written progress report', { recurrence: 'Every two weeks' }),
         citations: [cite(d, 'send the Customer a written progress report every two weeks')],
+      },
+    ],
+    // Who the agreement is between (clause 1.1), and what it is for with its start (clause 2.1) and the day
+    // its work must be complete (clause 3.4): the New project sheet fills its details from these.
+    parties: [
+      { fields: { name: 'Sarab Systems', side: 'supplier' }, citations: [cite(d, 'This Agreement is made between Sarab Systems ("the Supplier")')] },
+      { fields: { name: 'Wadi Ghaim Pharmacies', side: 'client' }, citations: [cite(d, 'Wadi Ghaim Pharmacies ("the Customer")')] },
+    ],
+    agreement: [
+      {
+        fields: { subject: 'Wadi Ghaim refill app', startDate: '2027-01-03', startRule: null, finishDate: '2027-07-29', finishRule: null },
+        citations: [
+          cite(d, 'for the Wadi Ghaim refill app'),
+          cite(d, 'The Agreement starts on 3 January 2027'),
+          cite(d, 'complete the rollout to every branch by 29 July 2027'),
+        ],
       },
     ],
   }),

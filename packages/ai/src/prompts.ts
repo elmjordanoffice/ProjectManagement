@@ -6,7 +6,7 @@
 import type { DocumentKind } from '@almodeer/domain';
 
 export const PROMPT_VERSIONS = {
-  extract_contract: 'extract-2026-12-06',
+  extract_contract: 'extract-2026-12-13',
   find_issues: 'issues-2026-12-06',
   ask_questions: 'questions-2026-12-06',
 } as const;
@@ -84,8 +84,10 @@ export const EXTRACT_INSTRUCTION = `Read every document above and list what it c
 - payment_terms: each instalment or payment rule (amount or share, what triggers it) and the time allowed to pay.
 - penalties: penalties for delay or poor performance, with the rate, what it applies to, and any cap.
 - obligations: duties of either side to report, give notice, approve, provide something (access, data, staff, premises, equipment), keep information confidential, or act in some other way; with who owes it, when, how often, and any notice or response period.
+- parties: each party the agreement is between, with its name as written and whether it is the client the work is done for, the supplier that does it, or another party.
+- agreement: at most one item: what the agreement is for, as the contract names the project, product or service; the day it or its work starts; and the day by which the work must be complete. Cite the passage of each value you give, and leave out any value the documents do not state.
 
-Make one item per distinct commitment: a clause that lists five deliverables gives five items. When two passages state the same commitment in the same terms, make one item that cites both; when they state it differently, make one item for each, each citing its own passage. Leave out definitions, recitals, governing law, signature blocks and boilerplate unless they create a duty or a date.`;
+Make one item per distinct commitment: a clause that lists five deliverables gives five items. When two passages state the same commitment in the same terms, make one item that cites both; when they state it differently, make one item for each, each citing its own passage. Leave out definitions, recitals, governing law, signature blocks and boilerplate unless they create a duty or a date, or name the parties or what the agreement is for.`;
 
 export function issuesInstruction(items: string, language: 'en' | 'ar'): string {
   return `These items were read from the documents above:

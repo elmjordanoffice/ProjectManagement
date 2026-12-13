@@ -15,11 +15,10 @@ export const agilePlanEn = {
     reading: 'The reading fills these in when it is done. You can type them now and the reading will not change what you typed.',
     busy: 'Reading the contract for these details…',
     fromContract: 'From the contract',
-    fromClause: 'From the contract, clause {clause}',
-    quote: '“{quote}”',
+    markClause: 'From the contract, clause {clause}: “{quote}”',
+    mark: 'From the contract: “{quote}”',
     nothingFound: 'The contract does not give these, so they are yours to type.',
     failed: 'The contract could not be read for these details, so they are yours to type.',
-    refused: 'The contract could not be read here: {reason}',
   },
 
   /** A phase that runs in sprints, on its task sheet (section 5.3). */

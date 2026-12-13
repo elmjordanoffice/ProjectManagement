@@ -943,6 +943,8 @@ export const en = {
     payment_term: 'Payment',
     penalty: 'Penalty',
     obligation: 'Obligation',
+    party: 'Party',
+    agreement: 'The agreement',
   },
   itemFields: {
     scope: { statement: 'What it covers', boundary: 'Included or excluded' },
@@ -961,6 +963,8 @@ export const en = {
       currency: 'Currency',
     },
     obligation: { owedBy: 'Owed by', kind: 'Kind', description: 'What must be done', dueRule: 'When', recurrence: 'How often', noticeDays: 'Notice or response period (days)' },
+    party: { name: 'Name', side: 'Side' },
+    agreement: { subject: 'What it is for', startDate: 'Starts on', startRule: 'Starts when', finishDate: 'Work complete by', finishRule: 'Work complete when' },
   },
   itemValues: {
     boundary: { included: 'Included', excluded: 'Excluded' },
@@ -968,6 +972,7 @@ export const en = {
     obligationKind: { report: 'Report', notice: 'Notice', approval: 'Approval', provide: 'Provide something', confidentiality: 'Confidentiality', other: 'Other' },
     penaltyKind: { delay: 'Delay', performance: 'Performance', other: 'Other' },
     ratePer: { day: 'Per day', week: 'Per week', month: 'Per month', occurrence: 'Per occurrence' },
+    side: { client: 'The client', supplier: 'The supplier', other: 'Another party' },
     days: plural({ one: '1 day', other: '{count} days' }),
   },
   findings: {

@@ -26,6 +26,8 @@ export const EXTRACT_KEYS = {
   payment_terms: 'payment_term',
   penalties: 'penalty',
   obligations: 'obligation',
+  parties: 'party',
+  agreement: 'agreement',
 } as const satisfies Record<string, ContractItemKind>;
 
 export const ExtractOutput = z.object({
@@ -36,6 +38,8 @@ export const ExtractOutput = z.object({
   payment_terms: z.array(cited(ITEM_FIELDS.payment_term)),
   penalties: z.array(cited(ITEM_FIELDS.penalty)),
   obligations: z.array(cited(ITEM_FIELDS.obligation)),
+  parties: z.array(cited(ITEM_FIELDS.party)),
+  agreement: z.array(cited(ITEM_FIELDS.agreement)).describe('At most one.'),
 });
 export type ExtractOutput = z.infer<typeof ExtractOutput>;
 

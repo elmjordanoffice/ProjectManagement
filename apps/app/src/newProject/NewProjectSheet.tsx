@@ -5,7 +5,7 @@
  * project". On tablet and desktop it is a sheet 640 wide over the current page; on a phone it rises
  * to the screen's full height with the main action at its foot, within thumb reach.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { approachLine, approachName, interpolate, templateWords } from '@almodeer/i18n';
@@ -16,21 +16,24 @@ import { DateField } from '../plan/DatePicker';
 import { Fact } from '../settings/parts';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, ErrorState, IconButton, RadioGroup, Segmented, Sheet, Skeleton, Text, TextField, useToast } from '../ui';
+import { Button, ErrorState, IconButton, RadioGroup, Segmented, Sheet, Skeleton, Spinner, Text, TextField, useToast } from '../ui';
 import { FileArrowUpIcon, PencilSimpleIcon, TrashIcon, UserPlusIcon } from '../ui/icons';
-import { useCreateProject, useNewProjectSetup, type NewProjectSetup } from './data';
+import { readContractDetails, useCreateProject, useNewProjectSetup, type NewProjectSetup } from './data';
 import {
   aboutProblems,
   createInput,
   emptyForm,
+  fillFromContract,
   isBuiltIn,
   offeredApproaches,
   orgTemplateOf,
   peopleProblems,
   PERSON_ROLES,
   runsInSprints,
+  typedDetail,
   update,
   type ApproachPick,
+  type DetailKey,
   type NewProjectForm,
   type PersonRole,
   type PersonRow,
@@ -113,10 +116,23 @@ function StartStep({ form, set, setup }: { form: Form; set: (patch: Partial<Form
   );
 }
 
+/** Where the reading of the contract stands, for the details of step 2 (section 4.2). */
+type Reading = 'busy' | 'done' | 'failed' | null;
+
+/** "From the contract, clause 2.1: “The Agreement starts on 3 January 2027”": a detail the reading filled, with its words. */
+function markOf(t: Theme, form: Form, key: DetailKey): string | null {
+  const d = form.fromContract[key];
+  if (!d) return null;
+  const w = t.m.agilePlan.details;
+  return d.clause ? interpolate(w.markClause, { clause: d.clause, quote: d.quote }) : interpolate(w.mark, { quote: d.quote });
+}
+
 /** Step 2: what the project is, its short code, and how its work will run. */
-function AboutStep({ form, set, setup, shown }: { form: Form; set: (patch: Partial<Form>) => void; setup: NewProjectSetup; shown: ReturnType<typeof aboutProblems> | null }) {
+function AboutStep({ form, set, setup, shown, reading }: { form: Form; set: (patch: Partial<Form>) => void; setup: NewProjectSetup; shown: ReturnType<typeof aboutProblems> | null; reading: Reading }) {
   const t = useTheme();
   const w = t.m.projects.newProject;
+  const d = t.m.agilePlan.details;
+  const filled = Object.keys(form.fromContract).length > 0;
   const own = orgTemplateOf(form, setup.templates);
   const offered = offeredApproaches(form, setup.deputy, setup.templates);
   const days = { today: setup.today, weekStart: 0 };
@@ -126,11 +142,42 @@ function AboutStep({ form, set, setup, shown }: { form: Form; set: (patch: Parti
   };
   return (
     <View style={{ gap: space[4] }}>
-      <TextField label={w.name} value={form.name} onChangeText={(name) => set({ name })} maxLength={160} error={words('name')} />
-      <TextField label={w.client} value={form.client} onChangeText={(client) => set({ client })} maxLength={200} help={w.clientHelp} />
+      {/* With a contract added and Deputy on, the reading fills these in once it is done, never over what was typed (section 4.2). */}
+      {reading ? (
+        <View style={{ gap: space[1] }} role="status" testID="details-reading">
+          <Text variant="footnote" tone="muted">
+            {d.reading}
+          </Text>
+          {reading === 'busy' ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+              <Spinner size="small" />
+              <Text variant="footnote" weight="500">
+                {d.busy}
+              </Text>
+            </View>
+          ) : reading === 'failed' ? (
+            <Text variant="footnote" weight="500">
+              {d.failed}
+            </Text>
+          ) : !filled ? (
+            <Text variant="footnote" weight="500">
+              {d.nothingFound}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+      <TextField label={w.name} value={form.name} onChangeText={(name) => set({ name, ...typedDetail(form, 'name') })} maxLength={160} error={words('name')} help={markOf(t, form, 'name') ?? undefined} />
+      <TextField label={w.client} value={form.client} onChangeText={(client) => set({ client, ...typedDetail(form, 'client') })} maxLength={200} help={markOf(t, form, 'client') ?? w.clientHelp} />
       <TextField label={w.ourParty} value={form.ourParty} onChangeText={(ourParty) => set({ ourParty })} maxLength={200} />
-      <DateField label={w.start} value={form.startsOn} onChange={(startsOn) => set({ startsOn })} days={days} />
-      <DateField label={w.contractDate} value={form.finishesOn} onChange={(finishesOn) => set({ finishesOn })} days={days} help={w.contractDateHelp} error={words('finishesOn')} />
+      <DateField label={w.start} value={form.startsOn} onChange={(startsOn) => set({ startsOn, ...typedDetail(form, 'startsOn') })} days={days} help={markOf(t, form, 'startsOn') ?? undefined} />
+      <DateField
+        label={w.contractDate}
+        value={form.finishesOn}
+        onChange={(finishesOn) => set({ finishesOn, ...typedDetail(form, 'finishesOn') })}
+        days={days}
+        help={markOf(t, form, 'finishesOn') ?? w.contractDateHelp}
+        error={words('finishesOn')}
+      />
       <TextField
         label={t.m.projects.code.label}
         value={form.code}
@@ -354,9 +401,32 @@ function Steps({ setup, onClose }: { setup: NewProjectSetup; onClose: () => void
   const [shown, setShown] = useState<ReturnType<typeof aboutProblems> | null>(null);
   const [triedPeople, setTriedPeople] = useState(false);
   const [busy, setBusy] = useState(false);
+  // The contract added in step 1 is read for step 2's details while the person goes on (section 4.2).
+  // The sheet learns the reading is done when its request answers; a reading of files since changed is
+  // dropped, so only the files the sheet holds now fill anything.
+  const [reading, setReading] = useState<Reading>(null);
+  const asked = useRef(0);
+  const readFor = (files: Form['files']) => {
+    const ticket = ++asked.current;
+    if (!setup.deputy || !files.some((f) => f.kind === 'contract')) {
+      setReading(null);
+      return;
+    }
+    setReading('busy');
+    void readContractDetails(files.map((f) => ({ file: f.file, kind: f.kind }))).then((details) => {
+      if (asked.current !== ticket) return;
+      if (!details) {
+        setReading('failed');
+        return;
+      }
+      setForm((f) => fillFromContract(f, details, ctx));
+      setReading('done');
+    });
+  };
   const set = (patch: Partial<Form>) => {
     setForm((f) => update(f, patch, ctx));
     if (shown) setShown(null);
+    if (patch.files) readFor(patch.files);
   };
   const phone = t.layout === 'phone';
   const index = STEPS.indexOf(step);
@@ -432,7 +502,7 @@ function Steps({ setup, onClose }: { setup: NewProjectSetup; onClose: () => void
             <Text variant="footnote" tone="muted">
               {interpolate(w.template, { name: template })}
             </Text>
-            <AboutStep form={form} set={set} setup={setup} shown={shown} />
+            <AboutStep form={form} set={set} setup={setup} shown={shown} reading={reading} />
           </>
         ) : null}
         {step === 'people' ? <PeopleStep form={form} set={set} setup={setup} problems={triedPeople ? people : {}} /> : null}

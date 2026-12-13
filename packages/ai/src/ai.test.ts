@@ -218,6 +218,8 @@ const EXTRACTED: Extracted = {
   ],
   penalties: [],
   obligations: [],
+  parties: [],
+  agreement: [],
 };
 
 const ANSWERS = {
