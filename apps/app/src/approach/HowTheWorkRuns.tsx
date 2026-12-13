@@ -26,12 +26,16 @@ type Theme = ReturnType<typeof useTheme>;
 
 const WEEKS = [1, 2, 3, 4] as const;
 
-/** Why a change was refused, in words. */
-function refusal(t: Theme, e: unknown): string {
+/**
+ * Why a change was refused, in words. Choosing Sprints over a Schedule that holds tasks is refused
+ * because they would move into the backlog, which is a conversion (docs/delivery-and-agile.md section 15).
+ */
+function refusal(t: Theme, e: unknown, change?: { from: ApproachChoice; to: ApproachChoice }): string {
   const w = t.m.projects.settings;
   const code = errorCode(e);
   if (code === 'changedElsewhere') return w.changedElsewhere;
   if (code === 'notAllowed') return w.pmOnly;
+  if (code === 'conversionNeeded' && change && change.to === 'sprints' && change.from !== 'sprints') return w.refused.scheduleNeedsConversion;
   if (code === 'productOwner' || code === 'teamLead' || code === 'conversionNeeded' || code === 'badLines') return w.refused[code];
   return t.m.common.errorBody;
 }
@@ -55,7 +59,7 @@ function ChangeApproach({ data, onClose }: { data: ApproachView; onClose: () => 
     },
     onError: async (e) => {
       await refresh();
-      toast.error(refusal(t, e));
+      toast.error(refusal(t, e, { from: data.choice, to: choice }));
     },
   });
   return (

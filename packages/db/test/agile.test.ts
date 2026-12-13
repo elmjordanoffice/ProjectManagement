@@ -320,9 +320,68 @@ describe('how the work runs (sections 4.4 and 5)', () => {
           WG.project, await version(q, 'project', WG.project),
         ]),
       ).rejects.toThrow(/conversionNeeded/);
-      // Continuous flow waits for 3f-b.
-      await expect(q("select app.choose_approach($1, 'agile', 'flow', $2)", [DEMO.project, await version(q, 'project', DEMO.project)])).rejects.toThrow(/agile_setup_cadence_3fa/);
+      // Continuous flow waits for 3f-b, and over the Qamar patient portal's Schedule it would be a conversion too.
+      await expect(q("select app.choose_approach($1, 'agile', 'flow', $2)", [DEMO.project, await version(q, 'project', DEMO.project)])).rejects.toThrow(/conversionNeeded/);
+      const empty = (await q("select app.create_project('Flow later', 'FLW', 'Some client', null, '2027-01-03', null, null, 'blank', null) as id"))[0]!.id as string;
+      await expect(q("select app.choose_approach($1, 'agile', 'flow', $2)", [empty, await version(q, 'project', empty)])).rejects.toThrow(/agile_setup_cadence_3fa/);
     });
+  });
+
+  it('Sprints is refused while the Schedule holds step-by-step work at its top, which converting moves (section 15); Mixed keeps it as it is', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const p = (await q("select app.create_project('Choose later', 'CLT', 'Some client', null, '2027-01-03', null, null, 'blank', null) as id"))[0]!.id as string;
+      // Work added to the Schedule while the approach waits (section 4.4): a phase with a task in it, and a task at the top.
+      const [phase, inPhase, top] = [agileId('choose-later:phase'), agileId('choose-later:in-phase'), agileId('choose-later:top')];
+      await q('insert into plan_task (id, org_id, project_id, parent_id, position, name, duration, created_by) values ($1, $2, $3, null, 0, $4, 1, $5)', [phase, DEMO.org, p, 'Phase A', U.layla.id]);
+      await q('insert into plan_task (id, org_id, project_id, parent_id, position, name, duration, created_by) values ($1, $2, $3, $4, 0, $5, 5, $6)', [inPhase, DEMO.org, p, phase, 'Task in phase', U.layla.id]);
+      await q('insert into plan_task (id, org_id, project_id, parent_id, position, name, duration, created_by) values ($1, $2, $3, null, 1024, $4, 5, $5)', [top, DEMO.org, p, 'Top task', U.layla.id]);
+      await expect(q("select app.choose_approach($1, 'agile', 'sprints', $2)", [p, await version(q, 'project', p)])).rejects.toThrow(/conversionNeeded/);
+      await expect(
+        q("select app.update_project_details($1, 'Choose later', 'Some client', '2027-01-03', null, 'agile', $2)", [p, await version(q, 'project', p)]),
+      ).rejects.toThrow(/conversionNeeded/);
+      expect((await q('select approach from project where id = $1', [p]))[0]!.approach).toBe('predictive');
+      // Mixed keeps the Schedule's rows as they are: no row becomes an item, before or after an edit.
+      await q("select app.choose_approach($1, 'hybrid', null, $2)", [p, await version(q, 'project', p)]);
+      await q('update plan_task set duration = duration + 1 where project_id = $1 and parent_id is null', [p]);
+      expect(await q('select name, kind, backlog_rank from plan_task where project_id = $1 order by position, name', [p])).toEqual([
+        { name: 'Phase A', kind: 'task', backlog_rank: null },
+        { name: 'Task in phase', kind: 'task', backlog_rank: null },
+        { name: 'Top task', kind: 'task', backlog_rank: null },
+      ]);
+      // With only milestones at the top, Sprints may be chosen.
+      const q2 = (await q("select app.create_project('Milestones only', 'MLO', 'Some client', null, '2027-01-03', null, null, 'blank', null) as id"))[0]!.id as string;
+      await q("insert into plan_task (id, org_id, project_id, position, name, duration, created_by) values (app.uuidv7(), $1, $2, 0, 'Handover', 0, $3)", [DEMO.org, q2, U.layla.id]);
+      await q("select app.choose_approach($1, 'agile', 'sprints', $2)", [q2, await version(q, 'project', q2)]);
+      expect((await q('select approach from project where id = $1', [q2]))[0]!.approach).toBe('agile');
+    });
+  });
+
+  it('a row with rows under it is never made a backlog item by an edit, even on a project switched to Sprints before this rule', async () => {
+    await owner.query('begin');
+    try {
+      await owner.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [U.layla.id, DEMO.org]);
+      const p = (await owner.query("select app.create_project('Switched early', 'SWE', 'Some client', null, '2027-01-03', null, null, 'blank', null) as id")).rows[0].id as string;
+      const [phase, top] = [agileId('switched:phase'), agileId('switched:top')];
+      await owner.query("insert into plan_task (id, org_id, project_id, position, name, duration, created_by) values ($1, $2, $3, 0, 'Phase A', 1, $4)", [phase, DEMO.org, p, U.layla.id]);
+      await owner.query("insert into plan_task (id, org_id, project_id, parent_id, position, name, duration, created_by) values (app.uuidv7(), $1, $2, $3, 0, 'Task in phase', 5, $4)", [DEMO.org, p, phase, U.layla.id]);
+      await owner.query("insert into plan_task (id, org_id, project_id, position, name, duration, created_by) values ($1, $2, $3, 1024, 'Top task', 5, $4)", [top, DEMO.org, p, U.layla.id]);
+      // As an earlier version let Sprints be chosen over them.
+      await owner.query("insert into agile_setup (project_id, org_id, cadence) values ($1, $2, 'sprints')", [p, DEMO.org]);
+      await owner.query(
+        `insert into board_column (id, org_id, project_id, position, preset, category) values
+           (app.uuidv7(), $1, $2, 0, 'to_do', 'not_started'), (app.uuidv7(), $1, $2, 1, 'in_progress', 'in_progress'), (app.uuidv7(), $1, $2, 2, 'done', 'done')`,
+        [DEMO.org, p],
+      );
+      await owner.query("update project set approach = 'agile' where id = $1", [p]);
+      await owner.query('update plan_task set duration = duration + 1 where project_id = $1 and parent_id is null', [p]);
+      expect((await owner.query('select id, backlog_rank is not null as item from plan_task where project_id = $1 and parent_id is null order by position', [p])).rows).toEqual([
+        { id: phase, item: false },
+        { id: top, item: true },
+      ]);
+    } finally {
+      await owner.query('rollback');
+    }
   });
 
   it('a Mixed project whose every phase runs in sprints switches to Sprints, changing nothing else', async () => {

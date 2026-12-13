@@ -154,6 +154,8 @@ export const projectsEn = {
       productOwner: 'That person cannot be the product owner: they need an account and a role on the team, or to represent the client while the client takes part.',
       teamLead: 'That person cannot lead the team: they need an account on our side and a role of team member, co-manager or project manager.',
       conversionNeeded: 'Work already runs this way, so another approach needs a conversion.',
+      scheduleNeedsConversion:
+        'The Schedule already holds tasks. In Sprints they would move into the backlog, which is a conversion that is not available yet. Choose Mixed to keep them in the Schedule and run new phases in sprints.',
       badLines: 'Each line holds 1 to 200 characters, and there are at most 12.',
     },
   },
