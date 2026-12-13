@@ -387,9 +387,20 @@ export function layoutVelocity(o: VelocityInput & { width: number; drawing: Draw
         return [{ key: `${g.number}${bar}`, bar, value: b.value, named, width, label: { x: round(b.x + thickness / 2), y: round(b.y - MARK.labelGap - line), anchor: 'middle' } as ChartLabel }];
       });
       const [a, b] = pair;
-      if (a && b && clash(a, b, line + MARK.labelLine)) {
-        const [higher, lower] = a.label.y <= b.label.y ? [a, b] : [b, a];
-        higher.label = { ...higher.label, y: round(lower.label.y - line - MARK.labelLine) };
+      if (a && b) {
+        // Words wider than their bar that reach over the other bar go over that bar's top as well, so no bar runs into them.
+        for (const [mine, other] of [
+          [a, g.done],
+          [b, g.planned!],
+        ] as const) {
+          const span = spanOf(mine.label, mine.width);
+          const over = Math.min(span.to, other.x + thickness) - Math.max(span.from, other.x);
+          if (over > 2) mine.label = { ...mine.label, y: round(Math.min(mine.label.y, other.y - MARK.labelGap - line)) };
+        }
+        if (clash(a, b, line + MARK.labelLine)) {
+          const [higher, lower] = a.label.y <= b.label.y ? [a, b] : [b, a];
+          higher.label = { ...higher.label, y: round(lower.label.y - line - MARK.labelLine) };
+        }
       }
       return pair;
     });

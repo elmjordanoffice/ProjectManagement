@@ -113,6 +113,8 @@ describe('done per sprint', () => {
     ]);
     const [planned, done] = tablet.values;
     expect(done!.label.y - planned!.label.y).toBeGreaterThanOrEqual(16 + 8);
+    // "Done 13" is wider than its bar and reaches over the taller planned bar, so it sits over that bar's top too.
+    expect(done!.label.y + 16).toBeLessThanOrEqual(tablet.groups[0]!.planned!.y - 4);
     expect(tablet.key).toBeNull();
     for (const dir of ['ltr', 'rtl'] as const) {
       const phone = layoutVelocity({ ...v, width: 318, drawing: 'phone', dir, labelWidths: widths });
