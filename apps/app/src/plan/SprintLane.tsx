@@ -8,7 +8,6 @@
  */
 import { useState } from 'react';
 import { Animated, View } from 'react-native';
-import type { Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { formatDate, interpolate, pluralise, type Locale } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
@@ -23,18 +22,16 @@ import { DateField } from './DatePicker';
 import { day } from './format';
 import { LTR } from './Timeline';
 import type { PlanSnapshot } from './data';
-import { dayNumber, type Scale } from './scale';
+import { type Scale } from './scale';
+import { laneSprints, sprintHref, type LaneSprint } from './sprintRows';
+
+export { laneSprints, sprintRowsAt } from './sprintRows';
 
 type Theme = ReturnType<typeof useTheme>;
-export type LaneSprint = NonNullable<PlanSnapshot['agile']>['sprints'][number];
 
 /** The height of the lane under the timeline's labels. */
 export const LANE_HEIGHT = 44;
 
-/** Where a sprint opens: the running one on Run → Sprint, any other on its own page there. */
-export function sprintHref(s: Pick<LaneSprint, 'number' | 'state'>): Href {
-  return (s.state === 'active' ? '/run/sprint' : `/run/sprint/${s.number}`) as Href;
-}
 
 /** "Sprint 4, 28 Feb 2027 to 11 Mar 2027, running": what a sprint's box says to a screen reader, and its tooltip. */
 export function sprintWords(locale: Locale, m: Theme['m'], s: LaneSprint): string {
@@ -53,8 +50,6 @@ export function laneTone(t: Theme, state: LaneSprint['state']): { fill: string; 
   return { fill: t.c.card, edge: t.c.inkMuted, text: 'primary', width: 1 };
 }
 
-/** The sprints the lane draws: every sprint but a cancelled one, which takes no days. */
-export const laneSprints = (snapshot: PlanSnapshot) => (snapshot.agile?.sprints ?? []).filter((s) => s.state !== 'cancelled');
 
 /** One sprint's box: its name, and its state where the box has room; the whole box opens it. */
 function SprintBox({ sprint, x, width }: { sprint: LaneSprint; x: number; width: number }) {
@@ -65,7 +60,7 @@ function SprintBox({ sprint, x, width }: { sprint: LaneSprint; x: number; width:
   const label = width >= 150 ? `${name} · ${t.m.agilePlan.schedule.states[sprint.state]}` : width >= 64 ? name : String(sprint.number);
   return (
     <PressLink
-      href={sprintHref(sprint) as string}
+      href={sprintHref(sprint)}
       aria-label={words}
       ring="inner"
       style={({ hovered }) => [
@@ -162,7 +157,7 @@ export function SprintRow({ sprint, level }: { sprint: LaneSprint; level: number
     <View role="listitem" style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: t.c.line }}>
       <View style={{ width: space[2] + (level - 1) * 14 + 12 }} />
       <PressLink
-        href={sprintHref(sprint) as string}
+        href={sprintHref(sprint)}
         aria-label={sprintWords(t.locale, t.m, sprint)}
         style={({ pressed }) => ({ flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: space[2], paddingVertical: space[2], paddingEnd: space[4], backgroundColor: pressed ? t.c.fill : 'transparent' })}
       >
@@ -181,25 +176,6 @@ export function SprintRow({ sprint, level }: { sprint: LaneSprint; level: number
       </PressLink>
     </View>
   );
-}
-
-/**
- * Where each sprint sits among the outline's rows on a phone: a phase's own sprints just under the
- * phase, and the sprints of a project in Sprints, which sit in no phase, before the first top-level
- * row that starts after them.
- */
-export function sprintRowsAt<T extends { id: string; parentId: string | null; start: string; inSprints: boolean }>(rows: readonly T[], sprints: readonly LaneSprint[]): Map<string, LaneSprint[]> {
-  const at = new Map<string, LaneSprint[]>();
-  const push = (key: string, s: LaneSprint) => at.set(key, [...(at.get(key) ?? []), s]);
-  for (const s of sprints) {
-    if (s.phaseId) {
-      if (rows.some((r) => r.id === s.phaseId && r.inSprints)) push(`after:${s.phaseId}`, s);
-      continue;
-    }
-    const next = rows.find((r) => r.parentId === null && dayNumber(r.start) > dayNumber(s.startsOn));
-    push(next ? `before:${next.id}` : 'end', s);
-  }
-  return at;
 }
 
 /** "Add sprints until {date}": a project in Sprints, for the managers and the team lead (section 7.1). */

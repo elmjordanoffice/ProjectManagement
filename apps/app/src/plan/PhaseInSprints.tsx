@@ -19,11 +19,7 @@ import { sprintsErrorText, useRefreshSprints } from '../sprints/data';
 import type { PlanSnapshot, PlanTask } from './data';
 import { day } from './format';
 
-/** The phase may run in sprints: a top-level row that is not a milestone, of a Mixed project, while it holds nothing or already runs in sprints. */
-export function offersSprints(snapshot: PlanSnapshot, task: PlanTask): boolean {
-  if (!snapshot.canEdit || snapshot.agile?.approach !== 'hybrid' || task.parentId !== null || task.milestone) return false;
-  return task.inSprints || !snapshot.tasks.some((x) => x.parentId === task.id);
-}
+export { offersSprints } from './sprintRows';
 
 /** The working days one sprint adds to the block: whole weeks of the project's working days. */
 const daysPerSprint = (snapshot: PlanSnapshot) => (snapshot.agile?.sprintWeeks ?? 2) * snapshot.calendar.workingWeekdays.length;
