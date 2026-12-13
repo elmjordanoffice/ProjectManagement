@@ -51,13 +51,23 @@ export interface StandupSummary {
   stuck: number;
 }
 
-/** The summary of a day's stand-up (section 10.1), from how many are asked and the answers given. */
+/** The summary of a day's stand-up (section 10.1), from how many are asked and the answers given, all of them from people asked. */
 export function standupSummary(asked: number, answers: readonly StandupAnswer[], running: boolean): StandupSummary {
   const answered = new Set(answers.map((a) => a.personId)).size;
   const stuck = new Set(answers.flatMap((a) => a.stuck.map((s) => s.itemId))).size;
-  const toCome = Math.max(0, asked - answered);
+  return standupFromCounts({ asked, answered, stuck }, running);
+}
+
+/**
+ * The summary from the counts `app.standup_summary` gives: how many hold an item in the sprint, how
+ * many of them have answered, and how many items are stuck. An answer from someone no longer asked,
+ * whose item went to someone else that day, is not counted, as Today's card does not count it.
+ */
+export function standupFromCounts(counts: { asked: number; answered: number; stuck: number }, running: boolean): StandupSummary {
+  const answered = Math.min(counts.answered, counts.asked);
+  const toCome = counts.asked - answered;
   const kase: StandupCase = !running ? 'not_running' : answered === 0 ? 'none_in' : toCome === 0 ? 'all_in' : 'some_in';
-  return { case: kase, asked, answered, toCome, stuck };
+  return { case: kase, asked: counts.asked, answered, toCome, stuck: counts.stuck };
 }
 
 /** The answers as the summary lists them: stuck ones first, then in the order given. */

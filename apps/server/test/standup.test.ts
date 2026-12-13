@@ -10,6 +10,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { reviewSentenceText, standupSummaryText } from '@almodeer/i18n';
+import { DEMO } from '@almodeer/db';
 import { code, message } from './helpers';
 import type { WadiGhaimIds } from '../scripts/wadi-ghaim';
 import { playedWadiGhaim, type Played, type Who } from './wadi-ghaim-setup';
@@ -62,6 +63,25 @@ describe('the stand-up of 10 March 2027', () => {
       expect(summary.answers.find((a) => a.name === 'Lina Farouk')!.asTold).toBeNull();
     }
     expect(standupSummaryText('ar', (await api('yousef').standup.summary.query(P())).summary)).toBe('وصلت 3 من أصل 4 إجابات. لم تصل بعد: إجابة واحدة. متعثّر: بند واحد.');
+  });
+
+  it('counts only the people asked: once Lina’s item is Tariq’s, her answer no longer counts, and the summary and Today agree', async () => {
+    const bug = (await t.owner.query('select id from plan_task where project_id = $1 and name = $2', [wg.project, 'The refill list shows expired prescriptions'])).rows[0].id as string;
+    const reassign = async (from: string, to: string) => {
+      await t.owner.query('begin');
+      await t.owner.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [DEMO.users.layla.id, DEMO.org]);
+      await t.owner.query('update task_assignment set person_id = $1 where task_id = $2 and person_id = $3', [to, bug, from]);
+      await t.owner.query('commit');
+    };
+    // Layla gives Lina's item to Tariq later on the day: Lina, who answered, is no longer asked; Dana still is.
+    await reassign(wg.people['Lina Farouk']!, wg.people['Tariq Habib']!);
+    try {
+      const summary = await api('yousef').standup.summary.query(P());
+      expect(standupSummaryText('en', summary.summary)).toBe('2 of 3 answers are in. 1 answer is still to come. 1 item is stuck.');
+      expect((await api('yousef').sprintMoments.today.query(P())).cards).toEqual(expect.arrayContaining([{ kind: 'standup_summary', asked: 3, answered: 2, stuck: 1 }]));
+    } finally {
+      await reassign(wg.people['Tariq Habib']!, wg.people['Lina Farouk']!);
+    }
   });
 
   it('never replaces a person’s own answer with one recorded for them', async () => {

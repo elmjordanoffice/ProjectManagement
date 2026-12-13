@@ -16,7 +16,7 @@
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { sql } from '@almodeer/db';
-import { STANDUP_LIMITS, answersInOrder, standupSummary, workingDaysToGo, type Confidence } from '@almodeer/domain';
+import { STANDUP_LIMITS, answersInOrder, standupFromCounts, standupSummary, workingDaysToGo, type Confidence } from '@almodeer/domain';
 import { orgProcedure, router } from '../trpc';
 import { activeSprint, caller, notAllowed, projectDay, teamLeadName } from '../ceremonies/shared';
 
@@ -129,7 +129,8 @@ export const standupRouter = router({
       return {
         today,
         sprint: { id: sprint.id, number: sprint.number, name: sprint.name },
-        summary: standupSummary(row.expected, answers, true),
+        // The counts are the database's, as Today's card reads them: an answer from someone no longer asked is listed and not counted.
+        summary: standupFromCounts({ asked: row.expected, answered: row.answered, stuck: row.stuck_items }, true),
         answers: answers.map((a) => ({
           id: a.id,
           personId: a.personId,
