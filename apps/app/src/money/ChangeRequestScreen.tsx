@@ -70,7 +70,7 @@ export default function ChangeRequestScreen() {
         <Scope page={p} />
         <Reading page={p} />
         <Decision page={p} />
-        <RequestToBacklog requestId={r.id} />
+        <RequestToBacklog requestId={r.id} status={r.status} />
         {p.document ? <Document page={p} language={language ?? p.document.language} onLanguage={setLanguage} /> : null}
       </View>
     </View>

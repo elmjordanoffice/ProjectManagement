@@ -4,6 +4,7 @@
  * with the party it came from. The project manager's, as deciding the request is. Once added, it names
  * the item.
  */
+import { useEffect } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -15,7 +16,8 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, Text, useToast } from '../ui';
 import { sprintsErrorText, useRefreshSprints } from './data';
 
-export function RequestToBacklog({ requestId }: { requestId: string }) {
+/** `status` is the request's status as its page shows it: once it changes, such as when the request is decided, whether it can be added is asked again. */
+export function RequestToBacklog({ requestId, status }: { requestId: string; status: string }) {
   const t = useTheme();
   const w = t.m.sprints.request;
   const trpc = useTRPC();
@@ -25,6 +27,10 @@ export function RequestToBacklog({ requestId }: { requestId: string }) {
   const router = useRouter();
   const { project } = useSession();
   const state = useQuery(trpc.backlog.requestState.queryOptions({ projectId: project?.id ?? '', requestId }, { enabled: !!project }));
+  const { refetch } = state;
+  useEffect(() => {
+    void refetch();
+  }, [status, refetch]);
   const add = useMutation({
     mutationFn: () => client.backlog.requestToBacklog.mutate({ projectId: project!.id, requestId }),
     onSuccess: async () => {

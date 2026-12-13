@@ -76,13 +76,13 @@ export function cardFlags(
   return out;
 }
 
-/** The moves an item's "⋯" menu offers at a place in its group: never one that would leave it where it is. */
+/** The moves an item's "⋯" menu offers at a place in its group: each that would move it, never one that would leave it where it is. */
 export function movesAt(index: number, length: number): BacklogMove[] {
   const out: BacklogMove[] = [];
   if (index > 0) out.push('up');
   if (index < length - 1) out.push('down');
-  if (index > 1) out.push('top');
-  if (index < length - 2) out.push('bottom');
+  if (index > 0) out.push('top');
+  if (index < length - 1) out.push('bottom');
   return out;
 }
 

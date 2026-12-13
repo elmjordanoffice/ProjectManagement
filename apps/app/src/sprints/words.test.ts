@@ -59,10 +59,9 @@ describe('ordering without dragging', () => {
   it('offers only the moves that change something', () => {
     expect(movesAt(0, 1)).toEqual([]);
     expect(movesAt(0, 4)).toEqual(['down', 'bottom']);
-    expect(movesAt(1, 4)).toEqual(['up', 'down', 'bottom']);
-    expect(movesAt(2, 4)).toEqual(['up', 'down', 'top']);
+    expect(movesAt(1, 4)).toEqual(['up', 'down', 'top', 'bottom']);
     expect(movesAt(3, 4)).toEqual(['up', 'top']);
-    expect(movesAt(1, 2)).toEqual(['up']);
+    expect(movesAt(1, 2)).toEqual(['up', 'top']);
   });
 });
 
