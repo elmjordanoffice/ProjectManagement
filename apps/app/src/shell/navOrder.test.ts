@@ -267,3 +267,42 @@ describe('on a phone', () => {
     }
   });
 });
+
+describe('work in sprints (docs/delivery-and-agile.md section 3.4)', () => {
+  const sprints = { ...reads, sprints: { sprints: true, shared: false } };
+  const shared = { ...reads, sprints: { sprints: false, shared: true } };
+
+  it('offers Backlog beside the Schedule and Sprint first in Run to those who read the plan, once the work runs in sprints', () => {
+    expect(outline('manager', sprints)).toEqual([
+      'today',
+      'plan: schedule, backlog, contract, scope, risks, team, stakeholders, budget, decisions, plans, documents',
+      'run: sprint, tasks, commitments, runDecisions',
+      'report: stages, reports, health, sponsorView',
+    ]);
+    expect(outline('team', sprints)).toEqual(['today', 'plan: schedule, backlog, team, plans, documents', 'run: sprint, tasks, commitments', 'report: stages']);
+    expect(outline('sponsor', sprints)).toEqual(['today', 'plan: schedule, backlog, team, plans, documents', 'run: sprint, commitments', 'report: stages']);
+  });
+
+  it('offers a client’s or vendor’s representative the Backlog alone, once an item is shared with their party, and never Sprint', () => {
+    expect(outline('client_rep', shared)).toEqual(['today', 'plan: backlog, team, documents', 'run: commitments', 'report: stages']);
+    expect(outline('vendor_rep', shared)).toEqual(['today', 'plan: backlog, team, documents', 'run: commitments', 'report: stages']);
+    expect(outline('client_rep', sprints)).toEqual(BY_ROLE.client_rep);
+    expect(outline('observer', sprints)).toEqual(BY_ROLE.observer);
+    expect(outline('none', sprints)).toEqual(BY_ROLE.none);
+  });
+
+  it('offers neither on a project that works step by step, or while it loads', () => {
+    for (const role of ROLES) {
+      expect(outline(role, { ...reads, sprints: { sprints: false, shared: false } }), role).toEqual(BY_ROLE[role]);
+      expect(outline(role, { ...reads, sprints: null }), role).toEqual(BY_ROLE[role]);
+    }
+  });
+
+  it('places a release’s page, the next sprint’s plan and a past sprint under their pages', () => {
+    expect(sectionFor('/plan/backlog/releases/1')).toBe('backlog');
+    expect(sectionFor('/run/sprint/next')).toBe('sprint');
+    expect(sectionFor('/run/sprint/3')).toBe('sprint');
+    expect(spaceOf('backlog')).toBe('plan');
+    expect(spaceOf('sprint')).toBe('run');
+  });
+});

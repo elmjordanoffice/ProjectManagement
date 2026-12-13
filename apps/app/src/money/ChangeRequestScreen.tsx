@@ -27,6 +27,7 @@ import { Button, Card, DateField, ErrorState, Group, GroupRow, PageBack, PageHea
 import { CopyIcon, DownloadSimpleIcon, PencilSimpleIcon, SealCheckIcon } from '../ui/icons';
 import { DeputyStone } from '../ui/DeputyStone';
 import { moneyErrorText, useManagesProject, useRefreshMoney, type ChangePage } from './data';
+import { RequestToBacklog } from '../sprints/RequestToBacklog';
 import { optionConsequence, optionLabel } from './decisionWords';
 
 type Quote = NonNullable<ChangePage['reading']>['relied'][number];
@@ -69,6 +70,7 @@ export default function ChangeRequestScreen() {
         <Scope page={p} />
         <Reading page={p} />
         <Decision page={p} />
+        <RequestToBacklog requestId={r.id} />
         {p.document ? <Document page={p} language={language ?? p.document.language} onLanguage={setLanguage} /> : null}
       </View>
     </View>

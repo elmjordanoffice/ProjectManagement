@@ -11,6 +11,7 @@ import { pageOffered, REGISTER_PAGES, type Reach, type RegisterPage } from '../r
 export type Section =
   | 'today'
   | 'schedule'
+  | 'backlog'
   | 'contract'
   | 'scope'
   | 'risks'
@@ -20,6 +21,7 @@ export type Section =
   | 'decisions'
   | 'plans'
   | 'documents'
+  | 'sprint'
   | 'tasks'
   | 'commitments'
   | 'runDecisions'
@@ -44,6 +46,7 @@ export const SPACES: readonly Space[] = ['today', 'plan', 'run', 'report'];
 export const PAGE_HREF: Record<Section, string> = {
   today: '/today',
   schedule: '/plan/schedule',
+  backlog: '/plan/backlog',
   contract: '/plan/contract',
   scope: '/plan/scope',
   risks: '/plan/risks',
@@ -53,6 +56,7 @@ export const PAGE_HREF: Record<Section, string> = {
   decisions: '/plan/decisions',
   plans: '/plan/plans',
   documents: '/plan/documents',
+  sprint: '/run/sprint',
   tasks: '/run/tasks',
   commitments: '/run/commitments',
   runDecisions: '/run/decisions',
@@ -71,8 +75,8 @@ export const PAGE_HREF: Record<Section, string> = {
  */
 const IN_SPACE: Record<Space, readonly Section[]> = {
   today: ['today', 'sponsorHome'],
-  plan: ['schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents'],
-  run: ['tasks', 'commitments', 'runDecisions'],
+  plan: ['schedule', 'backlog', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents'],
+  run: ['sprint', 'tasks', 'commitments', 'runDecisions'],
   report: ['stages', 'reports', 'health', 'sponsorView'],
 };
 
@@ -88,19 +92,19 @@ const ROLE_PAGES: Record<NavRole, readonly Section[]> = {
   // Contract holds the contract's dates and About the contract, which are the managers' to keep (step 3a).
   // Scope and quality's change log and the Budget are the managers' (docs/spaces-and-registers.md section 16).
   // Report → Health and What the sponsor sees are the managers' (decision E30; docs/reports-and-sponsor.md section 3).
-  manager: ['today', 'schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'runDecisions', 'stages', 'reports', 'health', 'sponsorView'],
-  co_manager: ['today', 'schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'runDecisions', 'stages', 'reports', 'health', 'sponsorView'],
+  manager: ['today', 'schedule', 'backlog', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'sprint', 'tasks', 'commitments', 'runDecisions', 'stages', 'reports', 'health', 'sponsorView'],
+  co_manager: ['today', 'schedule', 'backlog', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'sprint', 'tasks', 'commitments', 'runDecisions', 'stages', 'reports', 'health', 'sponsorView'],
   // The register pages are offered to a team member and the sponsor only while they hold an entry the person may read, and
   // Decisions in Run while a decision involves them (below).
   // Everyone but the managers is offered Reports once a report has been sent or shared to them (below).
-  team: ['today', 'schedule', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'tasks', 'commitments', 'runDecisions', 'stages', 'reports'],
+  team: ['today', 'schedule', 'backlog', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'sprint', 'tasks', 'commitments', 'runDecisions', 'stages', 'reports'],
   // The sponsor is assigned no work and cannot edit, so Tasks is not offered, and reads the budget's totals on
   // their own home, which takes the place of their Today (docs/reports-and-sponsor.md section 3).
-  sponsor: ['sponsorHome', 'schedule', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'commitments', 'runDecisions', 'stages', 'reports'],
+  sponsor: ['sponsorHome', 'schedule', 'backlog', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'sprint', 'commitments', 'runDecisions', 'stages', 'reports'],
   // Clients and vendors see neither the Schedule nor the plan set; Stages shows them the track only, and Reports
   // holds the reports sent to their party, once one has been.
-  client_rep: ['today', 'team', 'documents', 'commitments', 'stages', 'reports'],
-  vendor_rep: ['today', 'team', 'documents', 'commitments', 'stages', 'reports'],
+  client_rep: ['today', 'backlog', 'team', 'documents', 'commitments', 'stages', 'reports'],
+  vendor_rep: ['today', 'backlog', 'team', 'documents', 'commitments', 'stages', 'reports'],
   // An observer has no plan and no commitments, so no Run: they follow the project from Today, Stages and the reports shared with them.
   observer: ['today', 'team', 'documents', 'stages', 'reports'],
   // Owners, admins and portfolio leads already see readiness (app.sees_readiness), so they have Stages too.
@@ -137,6 +141,13 @@ export interface NavFacts {
    * (docs/reports-and-sponsor.md section 3); the managers always are.
    */
   readsReports?: boolean | null;
+  /**
+   * Work in sprints (docs/delivery-and-agile.md section 3.4): `sprints` while the project's work runs in
+   * sprints and the person reads its plan, which offers Plan → Backlog and Run → Sprint; `shared` while
+   * an item is shared with a client's or vendor's party, which offers their representative the Backlog.
+   * Absent or null while it loads, or on a project that works step by step: neither is offered.
+   */
+  sprints?: { sprints: boolean; shared: boolean } | null;
 }
 
 const isRegisterPage = (section: Section): section is RegisterPage => (REGISTER_PAGES as readonly string[]).includes(section);
@@ -144,6 +155,8 @@ const isRegisterPage = (section: Section): section is RegisterPage => (REGISTER_
 function offered(section: Section, role: ProjectRole | null, facts: NavFacts): boolean {
   if (!ROLE_PAGES[role ?? 'none'].includes(section)) return false;
   if (isRegisterPage(section)) return pageOffered(section, role, facts.registers ?? null);
+  if (section === 'backlog') return role === 'client_rep' || role === 'vendor_rep' ? facts.sprints?.shared === true : facts.sprints?.sprints === true;
+  if (section === 'sprint') return facts.sprints?.sprints === true;
   if (section === 'runDecisions' && !(role && DOCUMENT_ROLES.includes(role))) return facts.readsDecisions === true;
   if (section === 'reports' && !(role && DOCUMENT_ROLES.includes(role))) return facts.readsReports === true;
   if (section !== 'documents' || (role && DOCUMENT_ROLES.includes(role))) return true;

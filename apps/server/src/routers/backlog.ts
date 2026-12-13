@@ -97,6 +97,20 @@ function groupOf(data: AgileData, itemId: string): string[] {
 const releaseRefOf = (r: AgileData['releases'][number]) => ({ id: r.id, number: r.number, name: r.name });
 
 export const backlogRouter = router({
+  /**
+   * Whether the reader is offered Plan → Backlog and Run → Sprint on a project (section 3.4): those who
+   * read the plan, once its work runs in sprints; a client or vendor representative, Backlog alone, once
+   * an item is shared with their party. Anyone who can see the project may ask.
+   */
+  reach: orgProcedure.input(projectInput).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const f = await agileFacts(tx, input.projectId);
+      if (!f.works) return { sprints: false, shared: false };
+      const shared = f.readingParty ? (await tx.execute(sql`select 1 from app.shared_backlog(${input.projectId}) limit 1`)).rows.length > 0 : false;
+      return { sprints: f.seesPlan, shared };
+    }),
+  ),
+
   /** Plan → Backlog for those who read the plan: the sentence, the release bars, the groups, the epics and the releases. */
   page: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {

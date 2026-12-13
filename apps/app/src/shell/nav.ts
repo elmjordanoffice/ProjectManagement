@@ -6,6 +6,7 @@ import { useRegisterReach } from '../registers/data';
 import { useDocuments } from '../screens/hooks';
 import { useDecisionLog } from '../money/data';
 import { useReportsReach } from '../reports/data';
+import { useSprintsReach } from '../sprints/data';
 import { useSession } from '../state/session';
 import type { IconComponent } from '../ui/Icon';
 import {
@@ -18,6 +19,8 @@ import {
   HandshakeIcon,
   KanbanIcon,
   LightbulbIcon,
+  ListNumbersIcon,
+  ArrowsClockwiseIcon,
   MapTrifoldIcon,
   NotepadIcon,
   PathIcon,
@@ -53,6 +56,7 @@ export interface PageItem {
 export const PAGES: Record<Section, PageItem> = {
   today: { key: 'today', href: PAGE_HREF.today, label: (m) => m.nav.overview, icon: SunHorizonIcon },
   schedule: { key: 'schedule', href: PAGE_HREF.schedule, label: (m) => m.nav.plan, icon: ChartBarHorizontalIcon, line: (m) => m.plan.tagline },
+  backlog: { key: 'backlog', href: PAGE_HREF.backlog, label: (m) => m.agile.pages.backlog, icon: ListNumbersIcon, line: (m) => m.sprints.pageLines.backlog },
   contract: { key: 'contract', href: PAGE_HREF.contract, label: (m) => m.nav.contract, icon: SignatureIcon, line: (m) => m.nav.pageLines.contract },
   scope: { key: 'scope', href: PAGE_HREF.scope, label: (m) => m.registerPages.pages.scope, icon: SealCheckIcon, line: (m) => m.registerPages.pageLines.scope },
   risks: { key: 'risks', href: PAGE_HREF.risks, label: (m) => m.registerPages.pages.risks, icon: RisksIcon, line: (m) => m.registerPages.pageLines.risks },
@@ -75,6 +79,7 @@ export const PAGES: Record<Section, PageItem> = {
     line: (m, locale, f) => pluralise(locale, f.approves ? m.plans.subtitle : m.plans.subtitleOther, PLAN_KINDS.length - 1),
   },
   documents: { key: 'documents', href: PAGE_HREF.documents, label: (m) => m.nav.documents, icon: FilesIcon, line: (m) => m.documents.intro },
+  sprint: { key: 'sprint', href: PAGE_HREF.sprint, label: (m) => m.agile.pages.sprint, icon: ArrowsClockwiseIcon, line: (m) => m.sprints.pageLines.sprint },
   tasks: { key: 'tasks', href: PAGE_HREF.tasks, label: (m) => m.nav.tasks, icon: CheckSquareOffsetIcon, line: (m) => m.nav.pageLines.tasks },
   commitments: { key: 'commitments', href: PAGE_HREF.commitments, label: (m) => m.nav.commitments, icon: HandshakeIcon, line: (m) => m.nav.pageLines.commitments },
   runDecisions: { key: 'runDecisions', href: PAGE_HREF.runDecisions, label: (m) => m.money.nav.decisions, icon: SignpostIcon, line: (m) => m.money.nav.lines.decisions },
@@ -113,20 +118,21 @@ function useNavFacts(): NavFacts {
   const reach = useRegisterReach();
   const decisions = useDecisionLog(projectRole === 'team' || projectRole === 'sponsor');
   const reports = useReportsReach();
+  const sprints = useSprintsReach().data ?? null;
   const readsDecisions = runsProject(projectRole) ? true : decisions.data ? decisions.data.decisions.length > 0 : null;
   const readsReports = reports.data ? reports.data.offered : null;
   // The decision log is a view of Decisions and lessons, held while a decision involves the person.
   const registers = reach.data ? { ...reach.data.views, log: readsDecisions === true } : null;
-  if (runsProject(projectRole)) return { readsDocuments: true, registers, readsDecisions, readsReports };
-  return { readsDocuments: documents.data ? documents.data.some((d) => d.access === 'content') : null, registers, readsDecisions, readsReports };
+  if (runsProject(projectRole)) return { readsDocuments: true, registers, readsDecisions, readsReports, sprints };
+  return { readsDocuments: documents.data ? documents.data.some((d) => d.access === 'content') : null, registers, readsDecisions, readsReports, sprints };
 }
 
 /** The person's navigation for the current project: their spaces with their sub-pages, and every page they are offered. */
 export function useNav(): { spaces: SpaceItem[]; pages: PageItem[] } {
   const { projectRole } = useSession();
-  const { readsDocuments, registers, readsDecisions, readsReports } = useNavFacts();
+  const { readsDocuments, registers, readsDecisions, readsReports, sprints } = useNavFacts();
   return useMemo(() => {
-    const spaces = spacesFor(projectRole, { readsDocuments, registers, readsDecisions, readsReports }).map((s) => ({
+    const spaces = spacesFor(projectRole, { readsDocuments, registers, readsDecisions, readsReports, sprints }).map((s) => ({
       key: s.key,
       ...SPACE_LOOK[s.key],
       href: s.href,
@@ -134,7 +140,7 @@ export function useNav(): { spaces: SpaceItem[]; pages: PageItem[] } {
       pages: s.pages.map((p) => PAGES[p]),
     }));
     return { spaces, pages: spaces.flatMap((s) => (s.pages.length ? s.pages : [s.href === PAGE_HREF.sponsorHome ? PAGES.sponsorHome : PAGES.today])) };
-  }, [projectRole, readsDocuments, registers, readsDecisions, readsReports]);
+  }, [projectRole, readsDocuments, registers, readsDecisions, readsReports, sprints]);
 }
 
 /** Where the person is: the open path, the page it belongs to and that page's space, or the space whose home is open. */
