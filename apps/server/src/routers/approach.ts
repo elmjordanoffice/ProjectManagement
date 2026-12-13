@@ -10,6 +10,7 @@ import { FIXTURE_MODEL } from '@almodeer/ai';
 import {
   APPROACH_CHOICES,
   APPROACH_STORED,
+  CONVERSIONS,
   approachOf,
   approachPassages,
   BUILT_IN_TEMPLATES,
@@ -27,6 +28,7 @@ import { z } from 'zod';
 import { requireProjectManager } from '../access';
 import { todayIn } from '../plan/snapshot';
 import type { ApproachProposal } from '../approach/suggest';
+import { convert, conversionsOf, workOut } from '../approach/convert';
 import { orgProcedure, router } from '../trpc';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -166,16 +168,16 @@ export const approachRouter = router({
       if (!p) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       if (!p.sees) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
       const chosenAt = p.chosen_at ? new Date(p.chosen_at) : null;
-      const { choice, chosen } = approachOf({ approach: p.approach, chosenAt: chosenAt ? chosenAt.toISOString() : null });
       const setupRow = (
         await tx.execute<{
-          cadence: 'sprints'; sprint_weeks: 1 | 2 | 3 | 4; estimates: 'points' | 'items'; client_part: 'our_side' | 'with_client'; product_owner_id: string | null;
+          cadence: 'sprints' | 'flow'; sprint_weeks: 1 | 2 | 3 | 4; estimates: 'points' | 'items'; client_part: 'our_side' | 'with_client'; product_owner_id: string | null;
           team_lead_id: string | null; definition_of_done: string[]; version: number; product_owner: string | null; team_lead: string | null;
         }>(sql`select s.cadence, s.sprint_weeks, s.estimates, s.client_part, s.product_owner_id, s.team_lead_id, s.definition_of_done, s.version,
                       (select pe.name from person pe where pe.id = s.product_owner_id) as product_owner,
                       (select pe.name from person pe where pe.id = s.team_lead_id) as team_lead
                from agile_setup s where s.project_id = ${input.projectId}`)
       ).rows[0];
+      const { choice, chosen } = approachOf({ approach: p.approach, chosenAt: chosenAt ? chosenAt.toISOString() : null, cadence: setupRow?.cadence ?? null });
       // A template's settings read "From the template" until someone changes them: the project chose its approach when it was made, and the settings are as made.
       const fromTemplate = !!setupRow && setupRow.version === 1 && !!p.created_from && p.created_from !== 'blank' && chosenAt?.getTime() === new Date(p.created_at).getTime();
       const setup = setupRow
@@ -213,10 +215,15 @@ export const approachRouter = router({
         // With no suggestion kept, code lists the passages that bear on how the work runs, and suggests nothing.
         passages: choosing && !kept ? await wordPassages(tx, input.projectId) : [],
         candidates: p.is_pm && setup ? await candidates(tx, input.projectId) : null,
+        /** The ways the project converts to from how it runs now, for the project manager (section 15). */
+        conversions: p.is_pm && chosen ? CONVERSIONS[choice] : [],
+        /** The conversions made, newest first, for the managers. */
+        history: p.manages ? await conversionsOf(tx, input.projectId) : [],
         can: {
           choose: p.is_pm,
-          // Once work runs in one approach, moving it to another is a conversion (3f-b).
+          // Once work runs in one approach, moving it to another is a conversion (section 15).
           change: p.is_pm && !(chosen && (await workExists(tx, input.projectId))),
+          convert: p.is_pm && chosen,
           setup: p.is_pm && !!setup,
           definitionOfDone: p.runs && !!setup,
         },
@@ -270,6 +277,62 @@ export const approachRouter = router({
           )
         ).rows[0]!.version;
         return { version };
+      }),
+    ),
+
+  /**
+   * The preview of a conversion (section 15), for the project manager: every row that changes, grouped by
+   * the phase it sits in, the sprints laid out and ended, the milestones that stay and how many rows
+   * change; converting to Mixed, the rows that may run in sprints. A mark of what it shows, which the
+   * conversion is made against.
+   */
+  conversion: orgProcedure
+    .input(projectInput.extend({ to: z.enum(APPROACH_CHOICES), phases: z.array(z.uuid()).max(200).optional(), sprintWeeks: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).optional() }))
+    .query(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        await requireProjectManager(tx, input.projectId);
+        const w = await workOut(tx, input, ctx.userId, ctx.config.ALMODEER_TODAY);
+        const number = (key: string | null) => (key === null ? null : (w.numbers[key] ?? null));
+        return {
+          from: w.from,
+          to: input.to,
+          today: w.today,
+          projectVersion: w.projectVersion,
+          mark: w.mark,
+          candidates: w.candidates,
+          groups: w.plan.groups.map((g) => ({
+            phaseId: g.phaseId,
+            name: g.name,
+            changes: g.changes.map((c) =>
+              c.change === 'item' ? { ...c, sprint: number(c.sprint) } : c.change === 'to_sprint' ? { ...c, sprint: number(c.sprint)! } : c,
+            ),
+          })),
+          sprintsAdded: w.plan.sprintsAdded.map((s) => ({ number: w.numbers[s.key]!, startsOn: s.startsOn, endsOn: s.endsOn, phaseId: s.phaseId })).sort((a, b) => a.number - b.number),
+          sprintsEnded: w.sprintsEnded,
+          milestonesStay: w.plan.milestonesStay,
+          unscheduled: w.plan.unscheduled,
+          rowsChanged: w.plan.rowsChanged,
+          sprintWeeks: w.plan.decisions.sprintWeeks ?? null,
+        };
+      }),
+    ),
+
+  /** Converts the project as its preview showed it, in one change, with one confirmation: the project manager only. */
+  convert: orgProcedure
+    .input(
+      projectInput.extend({
+        to: z.enum(APPROACH_CHOICES),
+        phases: z.array(z.uuid()).max(200).optional(),
+        sprintWeeks: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).optional(),
+        version: z.number().int(),
+        mark: z.string().regex(/^[0-9a-f]{64}$/),
+        language: z.enum(['en', 'ar']),
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        await requireProjectManager(tx, input.projectId);
+        return convert(tx, input, ctx.userId, ctx.config.ALMODEER_TODAY);
       }),
     ),
 

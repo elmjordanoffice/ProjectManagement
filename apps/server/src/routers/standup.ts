@@ -15,12 +15,31 @@
  */
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import { sql } from '@almodeer/db';
+import { sql, type Tx } from '@almodeer/db';
 import { STANDUP_LIMITS, answersInOrder, standupSummary, workingDaysToGo, type Confidence } from '@almodeer/domain';
 import { orgProcedure, router } from '../trpc';
-import { activeSprint, caller, notAllowed, projectDay, teamLeadName } from '../ceremonies/shared';
+import type { Calendar } from '@almodeer/schedule';
+import { activeSprint, caller, notAllowed, projectDay, teamLeadName, type SprintRow } from '../ceremonies/shared';
 
 const projectInput = z.object({ projectId: z.uuid() });
+
+/**
+ * Today's stand-up: the active sprint's, on a working day of it, or, in continuous flow, the project's
+ * on any working day, asking everyone who owns an item in progress (section 14.1). Null when there is
+ * no stand-up today.
+ */
+type Scope = { kind: 'sprint'; sprint: SprintRow } | { kind: 'flow'; projectId: string };
+
+async function scopeOf(tx: Tx, projectId: string, today: string, calendar: Calendar): Promise<Scope | null> {
+  if (!calendar.isWorkday(today)) return null;
+  const cadence = (await tx.execute<{ cadence: string | null }>(sql`select app.work_cadence(${projectId}) as cadence`)).rows[0]?.cadence;
+  if (cadence === 'flow') return { kind: 'flow', projectId };
+  const sprint = await activeSprint(tx, projectId);
+  return sprint && today >= sprint.startsOn && today <= sprint.endsOn ? { kind: 'sprint', sprint } : null;
+}
+
+/** The items a stand-up asks about: the sprint's, or in continuous flow those in progress. */
+const asked = (scope: Scope) => (scope.kind === 'sprint' ? sql`t.sprint_id = ${scope.sprint.id}` : sql`t.project_id = ${scope.projectId} and t.status = 'in_progress'`);
 
 /** An answer as `app.standup_summary` returns it: the names of those who answered, never of those who did not. */
 type SummaryAnswer = { id: string; personId: string; name: string; at: string; todayLine: string | null; stuck: { taskId: string; line: string }[]; asTold: boolean; recordedBy: string };
@@ -35,26 +54,29 @@ export const standupRouter = router({
     ctx.run(async (tx) => {
       const { today, calendar } = await projectDay(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const me = await caller(tx, input.projectId);
-      const sprint = await activeSprint(tx, input.projectId);
-      if (!me.person || !sprint || today < sprint.startsOn || today > sprint.endsOn || !calendar.isWorkday(today)) return null;
+      const scope = await scopeOf(tx, input.projectId, today, calendar);
+      if (!me.person || !scope) return null;
       const items = (
         await tx.execute<{ id: string; name: string; done: boolean; confidence: Confidence | null }>(
           sql`select t.id, t.name, t.status = 'done' as done,
                      (select k.confidence from commitment_checkin k where k.task_id = t.id and k.person_id = ${me.person}
                       order by k.checked_on desc, k.created_at desc, k.id desc limit 1) as confidence
               from plan_task t join task_assignment a on a.task_id = t.id and a.person_id = ${me.person}
-              where t.sprint_id = ${sprint.id} and t.backlog_rank is not null order by t.backlog_rank`,
+              where ${asked(scope)} and t.backlog_rank is not null order by t.backlog_rank`,
         )
       ).rows;
       if (items.length === 0) return null;
+      const sprint = scope.kind === 'sprint' ? scope.sprint : null;
       const answer = (
         await tx.execute<{ id: string; today_line: string | null; stuck: { taskId: string; line: string }[]; version: number }>(
-          sql`select id, today_line, stuck, version from standup_answer where sprint_id = ${sprint.id} and person_id = ${me.person} and on_day = ${today}::date`,
+          sql`select id, today_line, stuck, version from standup_answer
+              where project_id = ${input.projectId} and sprint_id is not distinct from ${sprint?.id ?? null}::uuid and person_id = ${me.person} and on_day = ${today}::date`,
         )
       ).rows[0];
       return {
         today,
-        sprint: { id: sprint.id, number: sprint.number, name: sprint.name, endsOn: sprint.endsOn, daysToGo: workingDaysToGo(today, sprint.endsOn, calendar) },
+        /** The sprint the stand-up belongs to; null in continuous flow, whose stand-up belongs to no sprint. */
+        sprint: sprint ? { id: sprint.id, number: sprint.number, name: sprint.name, endsOn: sprint.endsOn, daysToGo: workingDaysToGo(today, sprint.endsOn, calendar) } : null,
         personId: me.person,
         items,
         answer: answer ? { id: answer.id, todayLine: answer.today_line, stuck: answer.stuck, version: answer.version } : null,
@@ -72,7 +94,8 @@ export const standupRouter = router({
   answer: orgProcedure
     .input(
       projectInput.extend({
-        sprintId: z.uuid(),
+        /** The sprint the stand-up belongs to; null in continuous flow. */
+        sprintId: z.uuid().nullable(),
         personId: z.uuid().nullable(),
         todayLine: z.string().trim().max(STANDUP_LIMITS.today).nullable(),
         stuck: z.array(z.object({ taskId: z.uuid(), line: z.string().trim().min(1).max(STANDUP_LIMITS.stuck) })).max(50),
@@ -86,7 +109,9 @@ export const standupRouter = router({
         if (!person) throw notAllowed();
         const row = (
           await tx.execute<{ answer_id: string; version: number }>(
-            sql`select answer_id, version from app.answer_standup(${input.sprintId}, ${person}, ${input.todayLine || null}, ${JSON.stringify(input.stuck)}::jsonb, ${today}::date)`,
+            input.sprintId
+              ? sql`select answer_id, version from app.answer_standup(${input.sprintId}, ${person}, ${input.todayLine || null}, ${JSON.stringify(input.stuck)}::jsonb, ${today}::date)`
+              : sql`select answer_id, version from app.answer_flow_standup(${input.projectId}, ${person}, ${input.todayLine || null}, ${JSON.stringify(input.stuck)}::jsonb, ${today}::date)`,
           )
         ).rows[0]!;
         return { answerId: row.answer_id, version: row.version, stuck: input.stuck.length, teamLead: await teamLeadName(tx, input.projectId) };
@@ -104,12 +129,15 @@ export const standupRouter = router({
       const { today, calendar } = await projectDay(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const me = await caller(tx, input.projectId);
       if (!me.readsTeamRecords) throw notAllowed();
-      const sprint = await activeSprint(tx, input.projectId);
-      const running = sprint !== null && today >= sprint.startsOn && today <= sprint.endsOn && calendar.isWorkday(today);
-      if (!sprint || !running) return { today, sprint: sprint ? { id: sprint.id, number: sprint.number, name: sprint.name } : null, summary: standupSummary(0, [], false), answers: [], canRecord: false };
+      const scope = await scopeOf(tx, input.projectId, today, calendar);
+      const sprint = scope?.kind === 'sprint' ? scope.sprint : scope ? null : await activeSprint(tx, input.projectId);
+      const flow = scope?.kind === 'flow';
+      if (!scope) return { today, sprint: sprint ? { id: sprint.id, number: sprint.number, name: sprint.name } : null, flow, summary: standupSummary(0, [], false), answers: [], canRecord: false };
       const row = (
         await tx.execute<{ answers: SummaryAnswer[]; answered: number; expected: number; still_to_come: number; stuck_items: number }>(
-          sql`select answers, answered, expected, still_to_come, stuck_items from app.standup_summary(${sprint.id}, ${today}::date)`,
+          scope.kind === 'sprint'
+            ? sql`select answers, answered, expected, still_to_come, stuck_items from app.standup_summary(${scope.sprint.id}, ${today}::date)`
+            : sql`select answers, answered, expected, still_to_come, stuck_items from app.flow_standup_summary(${input.projectId}, ${today}::date)`,
         )
       ).rows[0];
       if (!row) throw notAllowed();
@@ -122,13 +150,14 @@ export const standupRouter = router({
                      (select k.confidence from commitment_checkin k where k.task_id = t.id and k.person_id = a.person_id
                       order by k.checked_on desc, k.created_at desc, k.id desc limit 1) as confidence
               from plan_task t join task_assignment a on a.task_id = t.id
-              where t.sprint_id = ${sprint.id} and t.backlog_rank is not null and a.person_id = any(${sql.param(answers.map((a) => a.personId))}::uuid[])
+              where ${asked(scope)} and t.backlog_rank is not null and a.person_id = any(${sql.param(answers.map((a) => a.personId))}::uuid[])
               order by t.backlog_rank`,
         )
       ).rows;
       return {
         today,
-        sprint: { id: sprint.id, number: sprint.number, name: sprint.name },
+        sprint: sprint ? { id: sprint.id, number: sprint.number, name: sprint.name } : null,
+        flow,
         summary: standupSummary(row.expected, answers, true),
         answers: answers.map((a) => ({
           id: a.id,
@@ -152,18 +181,19 @@ export const standupRouter = router({
    */
   team: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
-      await projectDay(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      const { today, calendar } = await projectDay(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const me = await caller(tx, input.projectId);
       if (!me.runsSprints) throw notAllowed();
-      const sprint = await activeSprint(tx, input.projectId);
-      if (!sprint) return { sprint: null, people: [] };
+      const scope = await scopeOf(tx, input.projectId, today, calendar);
+      const sprint = scope?.kind === 'sprint' ? scope.sprint : null;
+      if (!scope) return { sprint: null, flow: false, people: [] };
       const rows = (
         await tx.execute<{ person_id: string; name: string; has_account: boolean; id: string; item: string; done: boolean; confidence: Confidence | null }>(
           sql`select pe.id as person_id, pe.name, pe.user_id is not null as has_account, t.id, t.name as item, t.status = 'done' as done,
                      (select k.confidence from commitment_checkin k where k.task_id = t.id and k.person_id = pe.id
                       order by k.checked_on desc, k.created_at desc, k.id desc limit 1) as confidence
               from plan_task t join task_assignment a on a.task_id = t.id join person pe on pe.id = a.person_id
-              where t.sprint_id = ${sprint.id} and t.backlog_rank is not null order by pe.name, t.backlog_rank`,
+              where ${asked(scope)} and t.backlog_rank is not null order by pe.name, t.backlog_rank`,
         )
       ).rows;
       const people: { id: string; name: string; hasAccount: boolean; items: { id: string; name: string; done: boolean; confidence: Confidence | null }[] }[] = [];
@@ -172,7 +202,7 @@ export const standupRouter = router({
         if (!person) people.push((person = { id: r.person_id, name: r.name, hasAccount: r.has_account, items: [] }));
         person.items.push({ id: r.id, name: r.item, done: r.done, confidence: r.confidence });
       }
-      return { sprint: { id: sprint.id, number: sprint.number }, people };
+      return { sprint: sprint ? { id: sprint.id, number: sprint.number } : null, flow: scope.kind === 'flow', people };
     }),
   ),
 

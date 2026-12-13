@@ -112,6 +112,66 @@ export const retrospectiveRouter = router({
     }),
   ),
 
+  /**
+   * A retrospective of continuous flow, by its number (section 14.1): as a sprint's, with last time's
+   * tries from the one before it. Its "What we will try" notes become draft lessons; with no sprint to
+   * hold a task, they become no task.
+   */
+  flowGet: orgProcedure.input(projectInput.extend({ number: z.number().int().min(1).max(999) })).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const { today } = await projectDay(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      const me = await caller(tx, input.projectId);
+      if (!me.readsTeamRecords) throw notAllowed();
+      const retro = (
+        await tx.execute<{ id: string; number: number; held_on: string; recorded_by: string; version: number }>(
+          sql`select o.id, o.number, o.held_on::text, u.name as recorded_by, o.version from retrospective o join app_user u on u.id = o.recorded_by
+              where o.project_id = ${input.projectId} and o.sprint_id is null and o.number = ${input.number}`,
+        )
+      ).rows[0];
+      if (!retro) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      const notes = await notesOf(tx, retro.id);
+      const mine = (await tx.execute<{ id: string }>(sql`select id from app.my_retro_notes(${retro.id}) as id`)).rows.map((r) => r.id);
+      const view = retroView(notes, mine);
+      const previous = (
+        await tx.execute<{ id: string }>(sql`select id from retrospective where project_id = ${input.projectId} and sprint_id is null and number < ${input.number} order by number desc limit 1`)
+      ).rows[0];
+      const previousNotes = previous ? await notesOf(tx, previous.id) : [];
+      const tasks = previousNotes.flatMap((n) => (n.became?.kind === 'task' ? [n.became.id] : []));
+      const states = new Map(
+        tasks.length > 0 ? (await tx.execute<{ id: string; status: ColumnCategory }>(sql`select id, status from plan_task where id = any(${sql.param(tasks)}::uuid[])`)).rows.map((t) => [t.id, t.status]) : [],
+      );
+      const open = (await tx.execute<{ open: boolean }>(sql`select app.records_open(${input.projectId}, null) as open`)).rows[0]!.open;
+      const withLesson = (n: (typeof view.lists)[RetroList][number]) => ({
+        id: n.id,
+        text: n.text,
+        yours: n.yours,
+        version: notes.find((x) => x.id === n.id)!.version,
+        became: n.became ? { kind: n.became.kind, id: n.became.id, sprint: null } : null,
+        becomes: noteBecomes(n.list).filter((b) => b !== 'task'),
+      });
+      return {
+        today,
+        number: retro.number,
+        retrospective: { id: retro.id, heldOn: retro.held_on, recordedBy: retro.recorded_by, version: retro.version },
+        lists: Object.fromEntries(RETRO_LISTS.map((l) => [l, view.lists[l].map(withLesson)])) as Record<RetroList, ReturnType<typeof withLesson>[]>,
+        counts: view.counts,
+        lastTries: lastTries(previousNotes, states),
+        can: { record: me.runsSprints && open, add: open, convert: me.runsSprints && open },
+      };
+    }),
+  ),
+
+  /** Changes the day a retrospective of continuous flow was held: the managers and the team lead. */
+  flowSave: orgProcedure.input(projectInput.extend({ retrospectiveId: z.uuid(), heldOn: z.iso.date(), version: z.number().int() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const updated = await tx.execute<{ version: number }>(
+        sql`update retrospective set held_on = ${input.heldOn}::date, updated_at = now() where id = ${input.retrospectiveId} and project_id = ${input.projectId} and sprint_id is null and version = ${input.version} returning version`,
+      );
+      if (updated.rows.length === 0) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
+      return { version: updated.rows[0]!.version };
+    }),
+  ),
+
   /** Records or changes a sprint's retrospective: held on, by default its last day. */
   save: orgProcedure.input(projectInput.extend({ sprintId: z.uuid(), heldOn: z.iso.date(), version: z.number().int().nullable() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {

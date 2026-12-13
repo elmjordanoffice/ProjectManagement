@@ -50,9 +50,11 @@ export const projectsRouter = router({
           id: string; name: string; code: string; phase: Stage; approach: DeliveryApproach; starts_on: string | null;
           finishes_on: string | null; currency: string; time_zone: string; my_role: ProjectRole | null; runs: boolean; manages: boolean; client_name: string | null;
           documents: number; people: number; deputy_authority: DeputyAuthority; version: number; is_pm: boolean;
-          chosen_at: Date | null; phase_in_sprints: boolean; team_lead: boolean; product_owner: boolean; shared: boolean;
+          chosen_at: Date | null; phase_in_sprints: boolean; team_lead: boolean; product_owner: boolean; shared: boolean; cadence: 'sprints' | 'flow' | null;
+          kept_sprints: boolean;
         }>(sql`select p.id, p.name, p.code, p.phase, p.approach, p.starts_on::text, p.finishes_on::text, p.currency, p.time_zone,
-                      p.deputy_authority, p.version, p.approach_chosen_at as chosen_at,
+                      p.deputy_authority, p.version, p.approach_chosen_at as chosen_at, app.work_cadence(p.id) as cadence,
+                      app.sees_plan(p.id) and exists (select 1 from sprint x where x.project_id = p.id) and app.work_cadence(p.id) is distinct from 'sprints' as kept_sprints,
                       exists (select 1 from plan_task t where t.project_id = p.id and t.parent_id is null and t.in_sprints) as phase_in_sprints,
                       exists (select 1 from agile_setup s join person pe on pe.id = s.team_lead_id where s.project_id = p.id and pe.user_id = app.user_id()) as team_lead,
                       app.is_product_owner(p.id) as product_owner,
@@ -79,7 +81,9 @@ export const projectsRouter = router({
         can: { invite: r.runs, readContent: r.my_role !== null, manage: r.manages, editDetails: r.is_pm },
         // How the work runs as it reads now, and what decides the sub-pages it adds for this person
         // (docs/delivery-and-agile.md sections 3.3 and 3.4): until it is chosen the project reads as Step by step.
-        approachChoice: approachOf({ approach: r.approach, chosenAt: r.chosen_at ? new Date(r.chosen_at).toISOString() : null }),
+        approachChoice: approachOf({ approach: r.approach, chosenAt: r.chosen_at ? new Date(r.chosen_at).toISOString() : null, cadence: r.cadence }),
+        // Sprints this project kept from when its work ran in sprints, read-only on Run → Tasks once it no longer does (section 15).
+        keptSprints: r.kept_sprints,
         agile: { phaseInSprints: r.phase_in_sprints, teamLead: r.team_lead, productOwner: r.product_owner, sharedWithParty: r.shared === true },
       };
     }),

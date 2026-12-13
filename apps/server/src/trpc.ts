@@ -95,6 +95,16 @@ const NAMED_REFUSALS = new Set([
   'notClientProductOwner',
   // The ceremonies (migration 0044): an answer the person gave themselves stays theirs.
   'answeredByThem',
+  // Continuous flow and converting (migration 0060).
+  'conversionNotOffered',
+  'notAPhase',
+  'badPlan',
+  'badPlacement',
+  'badCadence',
+  'recordsReadOnly',
+  'notInFlow',
+  'nothingInProgress',
+  'stuckNotTheirs',
 ]);
 
 /** Maps database refusals to API errors, so a row-level security refusal reads as "not allowed", not "server error". */

@@ -630,7 +630,7 @@ create policy approach_change_select on approach_change for select using (org_id
 --     ended with the reason given; each item becomes a task of its original duration or its sprint's
 --     working days, starting no earlier than its sprint; an item never in a sprint and with no original
 --     duration goes, with a duration of one day, under a new phase "Not yet scheduled"; epics become
---     phases; milestones the conversion in moved out go back under their phase. How the work ran is kept
+--     phases; milestones moved out of their phases since the work left Step by step go back. How the work ran is kept
 --     with the conversion, and the board's columns and settings are taken off the project.
 --   Sprints to continuous flow: the active sprint is closed, its unfinished items left on the board;
 --     planned sprints are ended. Continuous flow to Sprints: one new sprint, holding the items in
@@ -649,7 +649,6 @@ declare
   v_weeks smallint;
   v_per_sprint integer;
   v_last public.approach_change;
-  v_into public.approach_change;
   v_kept jsonb;
   v_before jsonb;
   v_restore jsonb := '{}';
@@ -692,9 +691,6 @@ begin
   perform 1 from public.plan_task t where t.project_id = pr.id for update;
   select coalesce(jsonb_object_agg(t.id, app.row_shape(t)), '{}') into v_before from public.plan_task t where t.project_id = pr.id;
   select * into v_last from public.approach_change a where a.project_id = pr.id order by a.converted_at desc, a.id desc limit 1;
-  -- The conversion that brought the work into its current way, whose moves of milestones are given back.
-  select * into v_into from public.approach_change a where a.project_id = pr.id and a.to_approach = pr.approach
-    and a.to_cadence is not distinct from s.cadence order by a.converted_at desc, a.id desc limit 1;
   -- The estimates and releases items had when the work last stopped running in sprints.
   if v_last.id is not null and v_last.to_approach = 'predictive' then
     select coalesce(jsonb_object_agg(e->>'id', e->'before'), '{}') into v_restore
@@ -732,7 +728,7 @@ begin
   -- The sprints laid out, in date order, each by its key.
   if jsonb_typeof(coalesce(v_plan->'sprints', '[]')) <> 'array'
      or (p_to not in ('sprints', 'mixed') and jsonb_array_length(coalesce(v_plan->'sprints', '[]')) > 0)
-     or (v_from = 'flow' and jsonb_array_length(coalesce(v_plan->'sprints', '[]')) <> 1)
+     or (v_from = 'flow' and p_to = 'sprints' and jsonb_array_length(coalesce(v_plan->'sprints', '[]')) <> 1)
      or (v_from = 'mixed' and jsonb_array_length(coalesce(v_plan->'sprints', '[]')) > 0 and p_to <> 'sprints') then
     raise exception 'badPlan' using errcode = '22023', detail = 'Sprints are laid out only when the work comes to run in sprints.';
   end if;
@@ -769,7 +765,7 @@ begin
       update public.plan_task set in_sprints = true, planned_sprints = v_n, original_duration = coalesce(original_duration, duration),
         duration = least(3650, v_n * v_per_sprint), updated_at = now(), version = version + 1
       where id = r.id;
-      update public.sprint x set phase_id = r.id where x.id in (select (k.value->>'id')::uuid from jsonb_each(v_keys) k where k.value->>'phaseId' = r.id::text);
+      update public.sprint y set phase_id = r.id where y.id in (select (k.value->>'id')::uuid from jsonb_each(v_keys) k where k.value->>'phaseId' = r.id::text);
     end loop;
     if (select count(*) from public.plan_task t where t.project_id = pr.id and t.id::text in (select jsonb_array_elements_text(v_plan->'phases'))) <> jsonb_array_length(v_plan->'phases') then
       raise exception 'notAPhase' using errcode = '22023';
@@ -897,16 +893,17 @@ begin
           original_duration = null, updated_at = now(), version = t.version + 1
       where t.id = r.id;
     end loop;
-    -- Milestones the conversion in moved out of their phases go back under them.
-    if v_into.id is not null then
-      for ch in select (e->>'id')::uuid as id, (e->'before'->>'parentId')::uuid as parent_id, (e->'before'->>'position')::integer as position
-                from jsonb_array_elements(v_into.changes) e
-                where (e->'before'->>'parentId') is not null and (e->'before'->>'duration')::integer = 0 loop
-        update public.plan_task t set parent_id = ch.parent_id, position = ch.position, updated_at = now(), version = t.version + 1
-        where t.id = ch.id and t.project_id = pr.id and t.parent_id is null and t.duration = 0
-          and exists (select 1 from public.plan_task p where p.id = ch.parent_id and p.project_id = pr.id and p.duration > 0);
-      end loop;
-    end if;
+    -- Milestones the conversions since the work left Step by step moved out of their phases go back under them, where they first were.
+    for ch in select distinct on (e->>'id') (e->>'id')::uuid as id, (e->'before'->>'parentId')::uuid as parent_id, (e->'before'->>'position')::integer as position
+              from public.approach_change ac, jsonb_array_elements(ac.changes) e
+              where ac.project_id = pr.id
+                and ac.converted_at > coalesce((select max(y.converted_at) from public.approach_change y where y.project_id = pr.id and y.to_approach = 'predictive'), '-infinity')
+                and (e->'before'->>'parentId') is not null and (e->'before'->>'duration')::integer = 0
+              order by e->>'id', ac.converted_at, ac.id loop
+      update public.plan_task t set parent_id = ch.parent_id, position = ch.position, updated_at = now(), version = t.version + 1
+      where t.id = ch.id and t.project_id = pr.id and t.parent_id is null and t.duration = 0
+        and exists (select 1 from public.plan_task p where p.id = ch.parent_id and p.project_id = pr.id and p.duration > 0);
+    end loop;
     -- How the work ran, kept with the conversion, and taken off the project.
     v_kept := jsonb_build_object(
       'setup', jsonb_build_object('cadence', s.cadence, 'sprintWeeks', s.sprint_weeks, 'estimates', s.estimates, 'clientPart', s.client_part,

@@ -11,7 +11,9 @@ import {
   activeSprint,
   burndown,
   finishedOn,
+  FLOW,
   flowReleaseForecasts,
+  weekStartOnOrBefore,
   nextSprint,
   releaseForecasts,
   releaseProgress,
@@ -446,8 +448,20 @@ export function velocityChartOf(figures: Velocity): VelocityInput {
 /** A release's progress sprint by sprint, as its chart draws it, against its milestone's due date. */
 export function releaseChartOf(data: AgileData, forecast: ReleaseForecast): BurnupInput {
   const release = data.releases.find((r) => r.id === forecast.releaseId)!;
-  const progress = releaseProgress(release.id, data.rows, data.sprints, data.today, forecast.unit, data.calendar);
+  // In continuous flow there are no sprints to sample by: the chart takes each of the last six weeks' end instead (section 14.4).
+  const periods = data.cadence === 'flow' ? lastWeeks(data.today, data.calendar) : data.sprints;
+  const progress = releaseProgress(release.id, data.rows, periods, data.today, forecast.unit, data.calendar);
   return burnupInput(forecast, progress, release.milestone?.due ?? null);
+}
+
+/** The last six whole weeks of the project's calendar, as periods a release's progress is sampled at in continuous flow. */
+function lastWeeks(today: string, calendar: AgileData['calendar']) {
+  const thisWeek = weekStartOnOrBefore(today, calendar);
+  const day = (from: string, n: number) => new Date(Date.parse(`${from}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  return Array.from({ length: FLOW.forecastWeeks }, (_, i) => {
+    const startsOn = day(thisWeek, -7 * (FLOW.forecastWeeks - i));
+    return { number: i + 1, startsOn, endsOn: calendar.previousWorkday(day(startsOn, 7)), state: 'closed' as const };
+  });
 }
 
 /** Whether each sprint's review and retrospective are recorded, as the reader may read them: a sponsor reads no retrospective, so finds none. */

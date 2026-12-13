@@ -200,8 +200,8 @@ export const organisationRouter = router({
         (
           await tx.execute<{
             id: string; name: string; code: string; phase: Stage; approach: DeliveryApproach; chosen_at: Date | null; finishes_on: string | null;
-            client: string | null; managed: boolean;
-          }>(sql`select p.id, p.name, p.code, p.phase, p.approach, p.approach_chosen_at as chosen_at, p.finishes_on::text,
+            client: string | null; managed: boolean; cadence: 'sprints' | 'flow' | null;
+          }>(sql`select p.id, p.name, p.code, p.phase, p.approach, p.approach_chosen_at as chosen_at, p.finishes_on::text, app.work_cadence(p.id) as cadence,
                         (select pa.name from party pa where pa.project_id = p.id and pa.kind = 'client' order by pa.created_at limit 1) as client,
                         exists (select 1 from project_member pm where pm.project_id = p.id and pm.role = 'manager') as managed
                  from project p where p.org_id = app.org_id() order by p.name, p.id`)
@@ -216,7 +216,7 @@ export const organisationRouter = router({
         name: p.name,
         code: p.code,
         client: p.client,
-        approach: approachOf({ approach: p.approach, chosenAt: p.chosen_at ? new Date(p.chosen_at).toISOString() : null }),
+        approach: approachOf({ approach: p.approach, chosenAt: p.chosen_at ? new Date(p.chosen_at).toISOString() : null, cadence: p.cadence }),
         stage: p.phase,
         contractDate: p.finishes_on,
         status: status?.status ?? null,
@@ -241,8 +241,8 @@ export const organisationRouter = router({
       const templates = (
         await tx.execute<{
           id: string; name: string; line: string | null; approach: DeliveryApproach; status: 'active' | 'retired'; made_at: Date; made_by: string | null;
-          made_from: string | null; rows: number;
-        }>(sql`select t.id, t.name, t.line, t.approach, t.status, t.made_at, u.name as made_by, p.name as made_from, jsonb_array_length(t.outline) as rows
+          made_from: string | null; rows: number; cadence: 'sprints' | 'flow' | null;
+        }>(sql`select t.id, t.name, t.line, t.approach, t.setup->>'cadence' as cadence, t.status, t.made_at, u.name as made_by, p.name as made_from, jsonb_array_length(t.outline) as rows
                from project_template t left join app_user u on u.id = t.made_by left join project p on p.id = t.made_from
                where t.org_id = app.org_id() order by t.status, t.name, t.id`)
       ).rows;
@@ -254,7 +254,7 @@ export const organisationRouter = router({
           id: t.id,
           name: t.name,
           line: t.line,
-          approach: approachOf({ approach: t.approach, chosenAt: new Date(t.made_at).toISOString() }).choice,
+          approach: approachOf({ approach: t.approach, chosenAt: new Date(t.made_at).toISOString(), cadence: t.cadence }).choice,
           active: t.status === 'active',
           madeBy: t.made_by ?? '',
           madeFrom: t.made_from,

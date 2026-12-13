@@ -42,7 +42,7 @@ describe('the stand-up of 10 March 2027', () => {
 
   it('reads 3 of 4 once Lina answers and Yousef records Tariq’s and Sami’s, Sami’s stuck, naming nobody who has not answered', async () => {
     const mine = (await api('lina').standup.mine.query(P()))!;
-    await api('lina').standup.answer.mutate({ ...P(), sprintId: mine.sprint.id, personId: null, todayLine: 'Checking the expired prescriptions fix on older phones.', stuck: [] });
+    await api('lina').standup.answer.mutate({ ...P(), sprintId: mine.sprint!.id, personId: null, todayLine: 'Checking the expired prescriptions fix on older phones.', stuck: [] });
     const team = await api('yousef').standup.team.query(P());
     const person = (name: string) => team.people.find((p) => p.name === name)!;
     const tariq = person('Tariq Habib');

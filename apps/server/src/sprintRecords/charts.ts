@@ -4,7 +4,7 @@
  * forecast with its progress sprint by sprint. The app draws them and a report's files draw them from
  * the same figures, through the same layouts of packages/charts.
  */
-import { burndown, releaseForecasts, releaseProgress, velocity, type Burndown, type ReleaseForecast, type ReleaseProgressPoint, type Velocity } from '@almodeer/domain';
+import { burndown, finishedOn, flowReleaseForecasts, releaseForecasts, releaseProgress, velocity, type Burndown, type ReleaseForecast, type ReleaseProgressPoint, type Velocity } from '@almodeer/domain';
 import type { AgileRecords, ReleaseRecord, SprintRecord } from './load';
 
 /** A sprint's burndown on the project's day, from the items' history. */
@@ -23,12 +23,15 @@ export function velocityOf(records: AgileRecords): Velocity {
   return velocity(records.sprints, records.setup.estimates);
 }
 
-/** Each release's forecast, in release order. */
+/** Each release's forecast, in release order: from the points done per sprint, or in continuous flow from the items finished per week (section 14.4). */
 export function forecastsOf(records: AgileRecords): ReleaseForecast[] {
+  const releases = records.releases.map((r) => ({ id: r.id, number: r.number, name: r.name, milestoneId: r.milestoneId, plannedOn: r.plannedOn, deliveredOn: r.deliveredOn }));
+  const items = records.items.map((i) => ({ id: i.id, releaseId: i.releaseId, estimateTenths: i.estimateTenths, done: i.category === 'done' }));
+  if (records.cadence === 'flow') return flowReleaseForecasts({ today: records.today, releases, items, finished: finishedOn(records.rows), calendar: records.calendar });
   return releaseForecasts({
     today: records.today,
-    releases: records.releases.map((r) => ({ id: r.id, number: r.number, name: r.name, milestoneId: r.milestoneId, plannedOn: r.plannedOn, deliveredOn: r.deliveredOn })),
-    items: records.items.map((i) => ({ id: i.id, releaseId: i.releaseId, estimateTenths: i.estimateTenths, done: i.category === 'done' })),
+    releases,
+    items,
     sprints: records.sprints,
     estimates: records.setup.estimates,
     sprintWeeks: records.setup.sprintWeeks,
