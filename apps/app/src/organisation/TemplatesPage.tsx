@@ -17,6 +17,7 @@ import { ReportTemplates, useOrganisationFiles } from '../settings/OrganisationS
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, ConfirmDialog, EmptyState, ErrorState, MoreActions, PageSkeleton, RadioGroup, Segmented, Sheet, Skeleton, Tag, Text, TextField, useToast } from '../ui';
 import { FloppyDiskIcon, NotepadIcon, TrashIcon } from '../ui/icons';
+import { FootAction } from '../shell/FootAction';
 import { OrganisationPage } from './OrganisationArea';
 import { ORG_PAGE_HREF } from './pages';
 import { templatesSentence } from './words';
@@ -144,8 +145,12 @@ export function TemplatesPage() {
   const [saving, setSaving] = useState(false);
   const data = templates.data;
   const sentence = data && files.data ? templatesSentence(t.locale, t.m, data.templates.filter((x) => x.active).length, files.data.templates.length) : null;
+  // Saving a project as a template is the view's main action: in the header on a wider screen, a labelled button at the
+  // foot of a phone's screen, and the empty state's own button while there is no template yet.
+  const save = view === 'projects' && data && data.projects.length > 0 ? { label: w.templateList.save, icon: FloppyDiskIcon, onPress: () => setSaving(true) } : null;
+  const empty = !!data && data.templates.length === 0;
   return (
-    <OrganisationPage page="templates" sentence={sentence} main={view === 'projects' && data && data.projects.length > 0 ? { label: w.templateList.save, icon: FloppyDiskIcon, onPress: () => setSaving(true) } : undefined}>
+    <OrganisationPage page="templates" sentence={sentence} main={save && !empty && t.layout !== 'phone' ? save : undefined}>
       <Segmented<TemplateView>
         label={w.pages.templates}
         value={view}
@@ -168,7 +173,7 @@ export function TemplatesPage() {
       ) : !data ? (
         <ErrorState onRetry={() => void templates.refetch()} />
       ) : data.templates.length === 0 ? (
-        <EmptyState icon={NotepadIcon} title={w.templateList.noneTitle} body={w.templateList.none} />
+        <EmptyState icon={NotepadIcon} title={w.templateList.noneTitle} body={w.templateList.none} action={save ?? undefined} />
       ) : (
         <View role="list" aria-label={w.templateList.views.projects} style={{ gap: space[3] }}>
           {data.templates.map((tpl) => (
@@ -178,6 +183,7 @@ export function TemplatesPage() {
           ))}
         </View>
       )}
+      {view === 'projects' && !empty ? <FootAction main={save} /> : null}
       {saving && data ? <SaveSheet projects={data.projects} onClose={() => setSaving(false)} /> : null}
     </OrganisationPage>
   );

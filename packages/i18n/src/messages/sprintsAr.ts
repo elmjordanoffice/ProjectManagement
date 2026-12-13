@@ -41,6 +41,7 @@ export const sprintsAr: typeof sprintsEn = {
       hide: 'إخفاء البنود المنجزة',
     },
     nothingInGroup: 'لا شيء هنا بعد.',
+    emptyBody: 'تنتظر هنا كل قصة وعطل ومهمة سينجزها الفريق، بالترتيب الذي ستُنجَز به.',
     bars: { label: 'الإصدارات', due: 'الاستحقاق {date}', likely: 'المتوقَّع {date}', tooEarly: 'من السابق لأوانه التوقّع' },
     epics: { mostlyIn: 'معظمه في {release}', noItems: 'لا بند بعد.', none: 'لا محور بعد. المحور عمل كبير يُقسَّم إلى قصص.' },
     releases: {

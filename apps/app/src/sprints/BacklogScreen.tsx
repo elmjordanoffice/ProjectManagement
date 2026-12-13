@@ -22,6 +22,7 @@ import { PartsBars } from '../visuals/PartsBars';
 import { Button, Card, EmptyState, ErrorState, PageHeader, PageSkeleton, Press, Segmented, Status, Text, useToast } from '../ui';
 import { ListNumbersIcon, PlusIcon } from '../ui/icons';
 import { useAgileNav } from '../shell/nav';
+import { FootAction } from '../shell/FootAction';
 import { AddEpicSheet, AddItemSheet } from './AddItemSheet';
 import { ExportBacklog } from './ExportBacklog';
 import { sprintsErrorText, useBacklog, useReadsShared, useRefreshSprints, type BacklogItem, type BacklogPage } from './data';
@@ -70,13 +71,18 @@ function TeamBacklog() {
   const p = page.data;
   const notDone = p.groups.notInSprint.length + (p.groups.next?.items.length ?? 0) + (p.groups.current?.items.length ?? 0);
   const w = t.m.agile;
+  // Adding is the page's main action: in the header on a wider screen, a labelled button at the foot of a phone's
+  // screen (section 6.2), and in the empty state's place when the backlog holds nothing yet.
+  const add = p.can.add.length > 0 ? { label: p.can.add.length === 1 ? t.m.sprints.backlog.add.openBug : t.m.sprints.backlog.add.open, icon: PlusIcon, onPress: () => setAdding(true) } : null;
+  const empty = view === 'backlog' && p.sentence.case === 'empty';
+  const phone = t.layout === 'phone';
   return (
     <View style={{ gap: space[4] }}>
       <PageHeader
         compact
         title={w.pages.backlog}
         count={pluralise(t.locale, t.m.sprints.backlog.count, notDone)}
-        main={p.can.add.length > 0 ? { label: p.can.add.length === 1 ? t.m.sprints.backlog.add.openBug : t.m.sprints.backlog.add.open, icon: PlusIcon, onPress: () => setAdding(true) } : undefined}
+        main={add && !phone && !empty ? add : undefined}
         // The managers, the team lead and the sponsor export the backlog (section 6.2).
         action={p.can.estimate || projectRole === 'sponsor' ? <ExportBacklog /> : undefined}
       />
@@ -89,9 +95,10 @@ function TeamBacklog() {
           views
         />
       </View>
-      {view === 'backlog' ? <BacklogView page={p} onOpen={open} /> : null}
+      {view === 'backlog' ? <BacklogView page={p} onOpen={open} onAdd={add?.onPress} /> : null}
       {view === 'epics' ? <EpicsView page={p} onOpen={open} /> : null}
       {view === 'releases' ? <ReleasesView page={p} /> : null}
+      <FootAction main={empty ? null : add} />
       <AddItemSheet open={adding} onClose={() => setAdding(false)} page={p} />
       <ItemSheet itemId={params.item ?? null} onClose={() => open(null)} />
     </View>
@@ -140,7 +147,7 @@ function ReleaseBars({ page }: { page: BacklogPage }) {
   );
 }
 
-function BacklogView({ page, onOpen }: { page: BacklogPage; onOpen: (id: string) => void }) {
+function BacklogView({ page, onOpen, onAdd }: { page: BacklogPage; onOpen: (id: string) => void; onAdd?: () => void }) {
   const t = useTheme();
   const client = useTRPCClient();
   const toast = useToast();
@@ -183,6 +190,18 @@ function BacklogView({ page, onOpen }: { page: BacklogPage; onOpen: (id: string)
     page.groups.next ? { key: 'next', title: sprintLabel(t.locale, page.groups.next.sprint), items: page.groups.next.items } : null,
     { key: 'not', title: t.m.agile.backlog.groups.notInSprint, items: page.groups.notInSprint },
   ].filter((g): g is { key: string; title: string; items: BacklogItem[] } => !!g);
+  // An empty backlog teaches what belongs in it, with the one next step, adding, as its button (docs/design-system.md section 9).
+  if (page.sentence.case === 'empty')
+    return (
+      <View testID="backlog-sentence">
+        <EmptyState
+          icon={ListNumbersIcon}
+          title={t.m.agile.backlog.empty}
+          body={t.m.sprints.backlog.emptyBody}
+          action={onAdd ? { label: page.can.add.length === 1 ? t.m.sprints.backlog.add.openBug : t.m.sprints.backlog.add.open, onPress: onAdd } : undefined}
+        />
+      </View>
+    );
   return (
     <View style={{ gap: space[4] }}>
       <VisualCard title={sentence} note={unestimated > 0 ? countedInItemsText(t.locale, unestimated) : undefined} testID="backlog-sentence">

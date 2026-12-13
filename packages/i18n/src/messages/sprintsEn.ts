@@ -39,6 +39,8 @@ export const sprintsEn = {
     },
     doneToggle: { show: plural({ one: 'Show the done item', other: 'Show the {count} done items' }), hide: 'Hide the done items' },
     nothingInGroup: 'Nothing here yet.',
+    /** Under "The backlog is empty." in its empty state: what belongs here. */
+    emptyBody: 'Every story, bug and task the team will do waits here, in the order it will be done.',
     bars: { label: 'Releases', due: 'Due {date}', likely: 'Likely {date}', tooEarly: 'Too early to forecast' },
     epics: { mostlyIn: 'Mostly in {release}', noItems: 'No item yet.', none: 'No epic yet. An epic is a large piece of work split into stories.' },
     releases: {
