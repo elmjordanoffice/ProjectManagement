@@ -1356,4 +1356,31 @@ describe('writes that meet (sections 6.2 and 7.3)', () => {
       await owner.query('delete from sprint where id = $1', [s6]);
     }
   });
+
+  it('adding the same person twice at the same moment, as a double submit does, adds them once', async () => {
+    const other = await Conn.open('app');
+    const email = 'nadia.karam@wadi-ghaim.example';
+    try {
+      let release!: () => void;
+      const held = new Promise<void>((r) => (release = r));
+      let added!: () => void;
+      const didAdd = new Promise<void>((r) => (added = r));
+      const add = (q: Query) => q("select app.add_person($1, $2, 'Nadia Karam', null, $3) as id", [WG.project, WG.partyClient, email]);
+      const first = other.commitAs(U.layla.id, DEMO.org, async (q) => {
+        await add(q);
+        added();
+        await held;
+      });
+      await didAdd;
+      const second = app.commitAs(U.layla.id, DEMO.org, add);
+      await new Promise((r) => setTimeout(r, 300));
+      release();
+      await first;
+      await expect(second).rejects.toThrow(/duplicate person/);
+      expect((await owner.query('select count(*)::int as n from person where project_id = $1 and email = $2', [WG.project, email])).rows[0].n).toBe(1);
+    } finally {
+      await other.close();
+      await owner.query('delete from person where project_id = $1 and email = $2', [WG.project, email]);
+    }
+  });
 });

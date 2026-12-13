@@ -35,6 +35,16 @@ async function requireOwnerOrAdmin(tx: Tx): Promise<void> {
 /** The roles a member is given from Members: every role but a guest's, who is invited to a project for a party. Only an owner gives the owner's. */
 const MEMBER_ROLES = ORG_ROLES.filter((r): r is Exclude<OrgRole, 'guest'> => r !== 'guest');
 
+/** How many projects' statuses Organisation → Projects works out at once. */
+const STATUS_BATCH = 4;
+
+/** Runs `fn` over the list a batch at a time, keeping the list's order in the answer. */
+async function inBatches<T, R>(list: readonly T[], size: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  for (let i = 0; i < list.length; i += size) out.push(...(await Promise.all(list.slice(i, i + size).map(fn))));
+  return out;
+}
+
 /** Worst first, as the sponsor's list is (docs/reports-and-sponsor.md section 11.4); a project with no status yet last. */
 const WORST: Record<ProjectStatus, number> = { off_track: 0, at_risk: 1, on_track: 2 };
 
@@ -208,11 +218,12 @@ export const organisationRouter = router({
                  from project p where p.org_id = app.org_id() order by p.name, p.id`)
         ).rows,
     );
-    const rows = [];
-    for (const p of projects) {
+    // Each project's status, a few at a time rather than one after another: the rule runs for each, as
+    // on every status read, so the word is the day's, and the page waits for the slowest batch only.
+    const rows = await inBatches(projects, STATUS_BATCH, async (p) => {
       const run = p.managed ? await refreshStatus(ctx.db, ctx.orgId, ctx.userId, p.id, ctx.config.ALMODEER_TODAY) : null;
       const status = run ? await withContext(ctx.db, { userId: ctx.userId, orgId: ctx.orgId }, (tx) => composeStatus(tx, p.id, run)) : null;
-      rows.push({
+      return {
         id: p.id,
         name: p.name,
         code: p.code,
@@ -222,8 +233,8 @@ export const organisationRouter = router({
         contractDate: p.finishes_on,
         status: status?.status ?? null,
         needsManager: !p.managed,
-      });
-    }
+      };
+    });
     return rows.sort(
       (a, b) =>
         (a.status ? WORST[a.status] : 3) - (b.status ? WORST[b.status] : 3) ||
