@@ -264,6 +264,19 @@ describe('the burndown’s other cases', () => {
   it('counts items when an item it counts has no estimate', () => {
     expect(burndown(s, [...rows, row('c', '2027-02-02', 10, { estimateTenths: null })], '2027-02-04', 'points', cal)).toMatchObject({ unit: 'items', unestimated: 1, start: 2, now: 2, addedTotal: 1 });
   });
+
+  it('decides points or items from what it counts alone: an item unestimated only while the sprint was planned still counts in points, as the start records it', () => {
+    // Planning, 28 January: c goes into the sprint with no estimate, then is estimated at 5.
+    const planned = [row('c', '2027-01-28', 9, { estimateTenths: null }), row('c', '2027-01-28', 10, { estimateTenths: 50 }), ...rows];
+    expect(burndown(s, planned, '2027-02-04', 'points', cal)).toMatchObject({ unit: 'points', unestimated: 0, start: 10, now: 7 });
+    // An item unestimated at the end of a day drawn, or now, still turns it to items.
+    const unestimatedOnADay = [...planned, row('c', '2027-02-01', 9, { estimateTenths: null }), row('c', '2027-02-03', 9, { estimateTenths: 50 })];
+    expect(burndown(s, unestimatedOnADay, '2027-02-04', 'points', cal)).toMatchObject({ unit: 'items', unestimated: 1 });
+    // So does one unestimated at the close, for a closed sprint; and one unestimated only after its close does not.
+    const closed = { ...s, state: 'closed' as const, closedAt: '2027-02-11T15:00:00Z', closedOn: '2027-02-11' };
+    expect(burndown(closed, [...planned, row('c', '2027-02-11', 14, { estimateTenths: null })], '2027-03-10', 'points', cal)).toMatchObject({ unit: 'items' });
+    expect(burndown(closed, [...planned, row('c', '2027-02-11', 16, { sprintId: null, estimateTenths: null })], '2027-03-10', 'points', cal)).toMatchObject({ unit: 'points', start: 10 });
+  });
 });
 
 describe('the board', () => {
