@@ -71,6 +71,24 @@ describe('adding, estimating and ordering (journey F7)', () => {
     expect(await t.api('yousef').backlog.move.mutate({ projectId: t.wg.project, taskId: added.id, move: 'top' })).toEqual({ moved: false });
   });
 
+  it('moves an item past the rows shown next to it under “Not in a sprint”, an item of a later planned sprint among them', async () => {
+    const before = await page();
+    const item = await t.api('layla').backlog.item.query({ projectId: t.wg.project, taskId: before.groups.notInSprint[1]!.id });
+    const later = before.sprints.filter((s) => s.number > 5).sort((a, b) => a.number - b.number)[0];
+    expect(later).toBeDefined();
+    // The second row goes into a planned sprint after the next one, so it is still shown under “Not in a sprint”.
+    await t.api('yousef').backlog.plan.mutate({ projectId: t.wg.project, taskId: item.item.id, version: item.item.version, sprintId: later!.id });
+    const shown = (await page()).groups.notInSprint.map((i) => i.id);
+    expect(shown[1]).toBe(item.item.id);
+    // Moving the first row down swaps it with the second, as shown; nothing else moves.
+    await t.api('yousef').backlog.move.mutate({ projectId: t.wg.project, taskId: shown[0]!, move: 'down' });
+    expect((await page()).groups.notInSprint.map((i) => i.id)).toEqual([shown[1], shown[0], ...shown.slice(2)]);
+    await t.api('yousef').backlog.move.mutate({ projectId: t.wg.project, taskId: shown[0]!, move: 'up' });
+    expect((await page()).groups.notInSprint.map((i) => i.id)).toEqual(shown);
+    const back = await itemOf(item.item.id);
+    await t.api('yousef').backlog.plan.mutate({ projectId: t.wg.project, taskId: back.id, version: back.version, sprintId: null });
+  });
+
   it('lets Lina Farouk add a bug, at the foot of the backlog, and offers Lina no ordering; a direct call to reorder is refused', async () => {
     const bug = await t.api('lina').backlog.add.mutate({ projectId: t.wg.project, kind: 'bug', name: 'The reminder shows the wrong medicine', parentId: t.wg.epics.refill, criteria: [] });
     expect((await page()).groups.notInSprint.at(-1)!.id).toBe(bug.id);
