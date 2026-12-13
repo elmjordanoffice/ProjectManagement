@@ -58,6 +58,8 @@ export type TaskRow = {
   estimate: string | null;
   /** Its place in the backlog: a backlog item has one, any other row none. */
   backlog_rank: string | null;
+  /** The release a backlog item is planned for. */
+  release_id: string | null;
 };
 
 /** The kind of a row of the plan: a task, or an epic, story or bug of work in sprints. */
@@ -74,6 +76,14 @@ export interface SprintLaneRow {
   state: SprintState;
   phaseId: string | null;
 }
+
+/** A release and the milestone task it delivers, which the Schedule marks with it (section 17.1). */
+export type ReleaseRow = {
+  id: string;
+  number: number;
+  name: string | null;
+  milestone_id: string | null;
+};
 
 /** How the work runs, for a project whose work runs in sprints; null for every other project. */
 type AgileRow = {
@@ -142,7 +152,7 @@ export interface PlanData {
   managerPersonId: string | null;
   myUserId: string;
   /** How the work runs and its sprints, on a project whose work runs in sprints; null on every other project. */
-  agile: (AgileRow & { sprints: SprintLaneRow[] }) | null;
+  agile: (AgileRow & { sprints: SprintLaneRow[]; releases: ReleaseRow[] }) | null;
 }
 
 export async function readPlan(tx: Tx, projectId: string, myUserId: string): Promise<PlanData | null> {
@@ -156,7 +166,7 @@ export async function readPlan(tx: Tx, projectId: string, myUserId: string): Pro
   const tasks = await tx.execute<TaskRow>(sql`select t.id, t.parent_id, t.position, t.name, t.duration, t.mode, t.manual_start::text, t.constraint_type,
                                  t.constraint_date::text, t.deadline::text, t.deadline_source, t.alt_deadline::text, t.alt_deadline_source, t.percent_complete, t.status, t.notes, t.owed_to_party_id, t.version,
                                  (select count(*)::int from task_comment c where c.task_id = t.id) as comments,
-                                 t.kind::text as kind, t.in_sprints, t.planned_sprints, t.sprint_id, t.estimate::text as estimate, t.backlog_rank
+                                 t.kind::text as kind, t.in_sprints, t.planned_sprints, t.sprint_id, t.estimate::text as estimate, t.backlog_rank, t.release_id
                           from plan_task t where t.project_id = ${projectId} order by t.parent_id nulls first, t.position, t.created_at`);
   const links = await tx.execute<LinkRow>(sql`select id, predecessor_id, successor_id, type, lag, lag_unit, version from task_link
                           where project_id = ${projectId} order by created_at, id`);
@@ -184,6 +194,7 @@ export async function readPlan(tx: Tx, projectId: string, myUserId: string): Pro
         )
       ).rows.map((r): SprintLaneRow => ({ id: r.id, number: r.number, name: r.name, startsOn: r.starts_on, endsOn: r.ends_on, state: r.state, phaseId: r.phase_id }))
     : [];
+  const releases = agileRow ? (await tx.execute<ReleaseRow>(sql`select id, number, name, milestone_id from release where project_id = ${projectId} order by number`)).rows : [];
   return {
     projectId,
     project,
@@ -195,7 +206,7 @@ export async function readPlan(tx: Tx, projectId: string, myUserId: string): Pro
     baseline: baseline.rows[0] ?? null,
     managerPersonId: manager.rows[0]?.person_id ?? null,
     myUserId,
-    agile: agileRow ? { ...agileRow, sprints } : null,
+    agile: agileRow ? { ...agileRow, sprints, releases } : null,
   };
 }
 
@@ -339,6 +350,8 @@ export interface PlanSnapshot {
     runsSprints: boolean;
     sprints: SprintLaneRow[];
     notInSprint: number;
+    /** Each release with a milestone, marked on it: its items done of their scope, in points or, when one has no estimate, in items. */
+    releases: { number: number; name: string | null; milestoneId: string; unit: 'points' | 'items'; done: number; scope: number }[];
   } | null;
 }
 
@@ -384,6 +397,24 @@ export function sprintPartsOf(data: PlanData, agile: NonNullable<PlanData['agile
     percentOf,
     doneShare,
   };
+}
+
+/**
+ * The mark each release puts on the milestone it delivers (section 17.1), "Release 1 · 60 of 96
+ * points": its items' points done of their scope, or items when one has no estimate or the project
+ * counts items (decision E48).
+ */
+function releaseMarks(data: PlanData, agile: NonNullable<PlanData['agile']>): NonNullable<PlanSnapshot['agile']>['releases'] {
+  const rows = new Set(data.tasks.map((t) => t.id));
+  return agile.releases.flatMap((r) => {
+    if (!r.milestone_id || !rows.has(r.milestone_id)) return [];
+    const own = data.tasks.filter((t) => t.release_id === r.id && t.backlog_rank !== null && t.kind !== 'epic');
+    const unit = agile.estimates === 'points' && own.every((i) => i.estimate !== null) ? 'points' : 'items';
+    // Tenths of a point, so sums of one-decimal estimates stay exact.
+    const size = (i: TaskRow) => (unit === 'points' ? Math.round(Number(i.estimate) * 10) : 10);
+    const sum = (list: TaskRow[]) => list.reduce((n, i) => n + size(i), 0) / 10;
+    return [{ number: r.number, name: r.name, milestoneId: r.milestone_id, unit, done: sum(own.filter((i) => i.status === 'done')), scope: sum(own) }];
+  });
 }
 
 /**
@@ -655,6 +686,7 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
           runsSprints: data.agile.runs_sprints,
           sprints: data.agile.sprints,
           notInSprint: data.tasks.filter((t) => t.backlog_rank !== null && t.kind !== 'epic' && t.sprint_id === null && t.status !== 'done').length,
+          releases: releaseMarks(data, data.agile),
         }
       : null,
   };

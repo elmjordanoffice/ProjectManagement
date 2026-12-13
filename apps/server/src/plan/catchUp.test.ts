@@ -35,6 +35,7 @@ function planData(seed: SeedPlan): PlanData {
       sprint_id: null,
       estimate: null,
       backlog_rank: null,
+      release_id: null,
     })),
     links: seed.links.map((l) => ({ id: l.id, predecessor_id: l.predecessorId, successor_id: l.successorId, type: l.type, lag: l.lag, lag_unit: 'd', version: 1 })),
     assignments: [],

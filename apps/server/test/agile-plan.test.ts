@@ -57,6 +57,17 @@ describe('the Schedule of a Mixed project (section 17.1)', () => {
     expect(p.agile).toMatchObject({ approach: 'hybrid', sprintWeeks: 2, estimates: 'points', runsSprints: true });
   });
 
+  it('marks the milestone each release delivers with the release and its points done of its scope, as the backlog’s release bars count them', async () => {
+    const p = await plan();
+    const page = await t.api('layla').backlog.page.query({ projectId: t.wg.project });
+    const first = p.agile!.releases.find((r) => r.milestoneId === t.wg.tasks.firstRelease)!;
+    expect(first).toMatchObject({ number: 1, name: null, unit: 'points' });
+    const bar = page.bars.find((b) => b.release.number === 1)!;
+    expect([first.done, first.scope]).toEqual([bar.done, bar.scope]);
+    expect(first.scope).toBeGreaterThan(first.done);
+    expect(p.tasks.find((x) => x.id === t.wg.tasks.firstRelease)!.milestone).toBe(true);
+  });
+
   it('keeps an item where its sprint is whatever its links say, and the sprint lane holds the ten sprints in order', async () => {
     const p = await plan('omar');
     expect(p.agile!.runsSprints).toBe(false);

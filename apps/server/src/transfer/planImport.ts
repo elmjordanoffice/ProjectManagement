@@ -753,6 +753,7 @@ export function previewImport(plan: ImportPlan, data: PlanData, today: string, a
     sprint_id: null,
     estimate: null,
     backlog_rank: null,
+    release_id: null,
   }));
   const after = computePlan(
     {

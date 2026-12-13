@@ -13,7 +13,7 @@
  */
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { TextInput, View, type GestureResponderEvent } from 'react-native';
-import { formatPercent, interpolate, pluralise } from '@almodeer/i18n';
+import { doneOfText, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import type { Calendar } from '@almodeer/schedule';
 import { radius, space } from '@almodeer/tokens';
 import { familyFor, useTheme } from '../theme/ThemeProvider';
@@ -27,7 +27,7 @@ import { columnsFor, type ColumnKey } from './columns';
 import { usePlan, type PlanSnapshot, type PlanTask } from './data';
 import { day, dayCompact, durationToFinish, parseDay, parseDuration, parsePercent } from './format';
 import { HEADER_HEIGHT, ROW_HEIGHT } from './scale';
-import { sprintLabel } from '../sprints/words';
+import { releaseLabel, sprintLabel } from '../sprints/words';
 import { alpha } from './Timeline';
 
 interface GridProps {
@@ -322,6 +322,9 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, picked, 
  */
 export function sprintDetail(t: ReturnType<typeof useTheme>, snapshot: PlanSnapshot, task: PlanTask): string | null {
   if (!snapshot.agile) return null;
+  // A release shows as a mark on the milestone it delivers (section 17.1).
+  const release = task.milestone ? snapshot.agile.releases.find((r) => r.milestoneId === task.id) : undefined;
+  if (release) return `${releaseLabel(t.locale, release)} · ${doneOfText(t.locale, release.unit, release.done, release.scope)}`;
   if (task.inSprints) return pluralise(t.locale, t.m.agilePlan.schedule.block, task.plannedSprints ?? 0);
   if (!task.sprintDated && task.kind === 'task') return null;
   const sprint = snapshot.agile.sprints.find((x) => x.id === task.sprintId);
