@@ -77,12 +77,14 @@ export interface SprintLaneRow {
   phaseId: string | null;
 }
 
-/** A release and the milestone task it delivers, which the Schedule marks with it (section 17.1). */
+/** A release and the milestone task it delivers, which the Schedule marks with it and places on its planned date (section 17.1). */
 export type ReleaseRow = {
   id: string;
   number: number;
   name: string | null;
   milestone_id: string | null;
+  /** The end of the last sprint planned for it, which the managers set (section 8.1). */
+  planned_on: string | null;
 };
 
 /** How the work runs, for a project whose work runs in sprints; null for every other project. */
@@ -194,7 +196,7 @@ export async function readPlan(tx: Tx, projectId: string, myUserId: string): Pro
         )
       ).rows.map((r): SprintLaneRow => ({ id: r.id, number: r.number, name: r.name, startsOn: r.starts_on, endsOn: r.ends_on, state: r.state, phaseId: r.phase_id }))
     : [];
-  const releases = agileRow ? (await tx.execute<ReleaseRow>(sql`select id, number, name, milestone_id from release where project_id = ${projectId} order by number`)).rows : [];
+  const releases = agileRow ? (await tx.execute<ReleaseRow>(sql`select id, number, name, milestone_id, planned_on::text from release where project_id = ${projectId} order by number`)).rows : [];
   return {
     projectId,
     project,
@@ -400,6 +402,31 @@ export function sprintPartsOf(data: PlanData, agile: NonNullable<PlanData['agile
 }
 
 /**
+ * Where each milestone a release delivers is held (docs/delivery-and-agile.md sections 8.1 and 17.1):
+ * no earlier than the release's planned date, the end of the last sprint planned for it, so the
+ * Schedule, the plan set and the reports plan the handover where the release is planned. Its links can
+ * still put it later. Empty on a project whose work does not run in sprints.
+ */
+export function releaseHolds(data: Pick<PlanData, 'agile'>): Map<string, string> {
+  const holds = new Map<string, string>();
+  for (const r of data.agile?.releases ?? []) if (r.milestone_id && r.planned_on) holds.set(r.milestone_id, r.planned_on);
+  return holds;
+}
+
+/**
+ * A task's constraint as the Schedule uses it: a milestone a release delivers starts no earlier than
+ * the release's planned date (releaseHolds), unless the person fixed its date themselves (a manual
+ * milestone, or a constraint other than "as soon as possible" or a sooner "start no earlier than").
+ */
+export function heldConstraint(t: Pick<TaskRow, 'id' | 'mode' | 'constraint_type' | 'constraint_date'>, holds: ReadonlyMap<string, string>): { type: ConstraintType; date: string | null } {
+  const own = { type: t.constraint_type, date: t.constraint_date };
+  const hold = holds.get(t.id);
+  if (!hold || t.mode === 'manual') return own;
+  if (own.type === 'ASAP' || (own.type === 'SNET' && own.date !== null && own.date < hold)) return { type: 'SNET', date: hold };
+  return own;
+}
+
+/**
  * The mark each release puts on the milestone it delivers (section 17.1), "Release 1 · 60 of 96
  * points": its items' points done of their scope, or items when one has no estimate or the project
  * counts items (decision E48).
@@ -427,6 +454,7 @@ function releaseMarks(data: PlanData, agile: NonNullable<PlanData['agile']>): No
  */
 function sprintPlan(data: PlanData, agile: NonNullable<PlanData['agile']>, calendar: Calendar, projectStart: string, today: string): { result: ScheduleResult; dated: Set<string>; sprintOf: Map<string, string | null> } {
   const { parts, percentOf, doneShare } = sprintPartsOf(data, agile);
+  const holds = releaseHolds(data);
   const result = sprintSchedule({
     projectStart,
     calendar,
@@ -438,7 +466,7 @@ function sprintPlan(data: PlanData, agile: NonNullable<PlanData['agile']>, calen
       duration: t.duration,
       mode: t.mode,
       start: t.manual_start,
-      constraint: { type: t.constraint_type, date: t.constraint_date },
+      constraint: heldConstraint(t, holds),
       deadline: t.deadline,
       percentComplete: percentOf.get(t.id) ?? t.percent_complete,
     })),

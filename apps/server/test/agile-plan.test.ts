@@ -68,6 +68,47 @@ describe('the Schedule of a Mixed project (section 17.1)', () => {
     expect(p.tasks.find((x) => x.id === t.wg.tasks.firstRelease)!.milestone).toBe(true);
   });
 
+  it('plans the milestone each release delivers on the release’s planned date, before its due date, so none reads as late', async () => {
+    const p = await plan();
+    const at = (id: string) => p.tasks.find((x) => x.id === id)!;
+    // First release accepted where Release 1 is planned, the end of Sprint 6; Full release accepted where Release 2 is, the end of Sprint 10.
+    expect(at(t.wg.tasks.firstRelease)).toMatchObject({ milestone: true, finish: '2027-04-08', deadlineMissed: false });
+    expect(at(t.wg.tasks.fullRelease)).toMatchObject({ milestone: true, finish: '2027-06-03', deadlineMissed: false });
+    expect(at(t.wg.tasks.rolloutComplete)).toMatchObject({ milestone: true, finish: '2027-07-15', deadlineMissed: false });
+    for (const id of [t.wg.tasks.firstRelease, t.wg.tasks.fullRelease, t.wg.tasks.rolloutComplete]) expect(at(id).progress).not.toBe('late');
+    // The milestone keeps "as soon as possible" as its own: the release holds it, not a date written on the task.
+    expect(at(t.wg.tasks.firstRelease).constraint).toEqual({ type: 'ASAP', date: null });
+    expect(p.counts.late).toBe(0);
+  });
+
+  it('gives a team member the same figures as the project manager: nothing late, no commitment stuck, a day before Sprint 4 ends', async () => {
+    for (const who of ['layla', 'lina'] as const) {
+      const p = await plan(who);
+      expect(p.agile).not.toBeNull();
+      expect(p.counts.late).toBe(0);
+      expect(p.keyDate).toMatchObject({ name: 'Rollout complete', planned: '2027-07-15', late: false });
+      const c = await t.api(who).commitments.list.query({ projectId: t.wg.project });
+      expect(c.commitments.filter((x) => !x.kept && (x.overdue || x.reasons.length > 0))).toEqual([]);
+    }
+  });
+
+  it('moves a release’s milestone with the release’s planned date, and leaves it where its links put it once the release has none', async () => {
+    const r1 = (await t.api('layla').releases.get.query({ projectId: t.wg.project, number: 1 })).release;
+    const set = async (plannedOn: string | null, version: number) =>
+      (await t.api('layla').releases.update.mutate({ projectId: t.wg.project, releaseId: r1.id, version, name: r1.name, milestoneId: t.wg.tasks.firstRelease, plannedOn })).version;
+    const finish = async () => (await plan()).tasks.find((x) => x.id === t.wg.tasks.firstRelease)!.finish;
+    let version = await set('2027-04-22', r1.version);
+    try {
+      expect(await finish()).toBe('2027-04-22');
+      version = await set(null, version);
+      // With no planned date and no link, a milestone sits on the project's start, as any milestone does.
+      expect(await finish()).toBe('2027-01-03');
+    } finally {
+      await set('2027-04-08', version);
+    }
+    expect(await finish()).toBe('2027-04-08');
+  });
+
   it('keeps an item where its sprint is whatever its links say, and the sprint lane holds the ten sprints in order', async () => {
     const p = await plan('omar');
     expect(p.agile!.runsSprints).toBe(false);

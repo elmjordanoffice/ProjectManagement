@@ -34,7 +34,7 @@ import { runSaved, type RunOutcome } from '../customReports/run';
 import { loadDue } from '../living/load';
 import { runStatus, type StatusRun } from '../status/pipeline';
 import { readAgile, type AgileRecords } from '../sprintRecords/load';
-import { calendarOf, readPlan, todayIn, type PlanData, type PlanSnapshot } from '../plan/snapshot';
+import { calendarOf, heldConstraint, readPlan, releaseHolds, todayIn, type PlanData, type PlanSnapshot } from '../plan/snapshot';
 
 export interface StatusSource {
   status: ProjectStatus;
@@ -177,6 +177,8 @@ async function sharesOf(tx: Tx, records: AgileRecords): Promise<Map<string, stri
 /** The Schedule and its baseline as the forecast and the status rule read them, from the plan as stored. */
 export function scheduleEvidenceOf(data: PlanData): ScheduleEvidence {
   const outside = new Set(data.parties.filter((p) => p.kind !== 'internal' && p.kind !== 'sponsor').map((p) => p.id));
+  // A release's milestone is expected no earlier than the release's planned date, as the Schedule plans it.
+  const holds = releaseHolds(data);
   return {
     startsOn: data.project.starts_on,
     finishesOn: data.project.finishes_on,
@@ -189,8 +191,8 @@ export function scheduleEvidenceOf(data: PlanData): ScheduleEvidence {
       duration: t.duration,
       mode: t.mode,
       manualStart: t.manual_start,
-      constraintType: t.constraint_type,
-      constraintDate: t.constraint_date,
+      constraintType: heldConstraint(t, holds).type,
+      constraintDate: heldConstraint(t, holds).date,
       deadline: t.deadline,
       deadlineSource: t.deadline_source,
       altDeadline: t.alt_deadline,

@@ -9,7 +9,7 @@
  * It plays from Thursday 31 December 2026 to Wednesday 10 March 2027: Layla Haddad creates the project
  * through the New project route with its people, those with an account join by accepting their
  * invitations, and Layla sets how the work runs; then the outline with Build running in ten sprints and
- * the contract's three milestones, the Schedule's baseline, two releases, four epics and the backlog
+ * the contract's three milestones, two releases, the Schedule's baseline, four epics and the backlog
  * with its estimates, owners and releases, Release 1 shared with Wadi Ghaim Pharmacies, Discovery done,
  * Sprints 1 to 3 played and closed, and Sprint 4 as it stands on 10 March.
  *
@@ -414,12 +414,12 @@ export async function playWadiGhaim(o: PlayOptions): Promise<WadiGhaimIds> {
   }
   const buildVersion = (await layla.plan.get.query({ projectId: project })).tasks.find((t) => t.id === build)!.version;
   await layla.sprints.phase.mutate({ projectId: project, taskId: build, version: buildVersion, plannedSprints: 10 });
-  // Layla approves the Schedule as it stands: its baseline, with Build one block of its ten sprints.
-  await layla.plan.saveBaseline.mutate({ projectId: project });
-
-  // The releases, each delivering a contract milestone.
+  // The releases, each delivering a contract milestone, which the Schedule then plans on the release's planned date.
   const r1 = (await layla.releases.create.mutate({ projectId: project, name: null, milestoneId: firstRelease, plannedOn: '2027-04-08' })).id;
   const r2 = (await layla.releases.create.mutate({ projectId: project, name: null, milestoneId: fullRelease, plannedOn: '2027-06-03' })).id;
+
+  // Layla approves the Schedule as it stands: its baseline, with Build one block of its ten sprints and each release's milestone on its planned date.
+  await layla.plan.saveBaseline.mutate({ projectId: project });
 
   // Yousef Karim, the team lead, writes the epics and the backlog. Each item goes to the top of what is not in a sprint, so the last written is first.
   const epics = {} as Record<EpicKey, string>;

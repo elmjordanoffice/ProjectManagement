@@ -9,7 +9,7 @@
  */
 import type { Tx } from '@almodeer/db';
 import { firstDayFrom, moveUnfinishedWork, sprintEngineInput, type ConstraintType, type MoveFields as EngineFields, type MoveInput, type MoveTaskInput } from '@almodeer/schedule';
-import { calendarOf, computePlan, readPlan, sprintPartsOf, todayIn, type PlanData, type PlanTaskView, type TaskRow } from './snapshot';
+import { calendarOf, computePlan, heldConstraint, readPlan, releaseHolds, sprintPartsOf, todayIn, type PlanData, type PlanTaskView, type TaskRow } from './snapshot';
 
 /** The fields a move changes, as stored. */
 export interface MoveFields {
@@ -85,6 +85,7 @@ const fieldsOf = (row: TaskRow): MoveFields => ({
 export function moveInput(data: PlanData, today: string): MoveInput {
   const calendar = calendarOf(data.project);
   const sprinted = data.agile ? sprintPartsOf(data, data.agile) : null;
+  const holds = releaseHolds(data);
   const tasks = data.tasks.map(
     (t): MoveTaskInput => ({
       id: t.id,
@@ -93,7 +94,8 @@ export function moveInput(data: PlanData, today: string): MoveInput {
       duration: t.duration,
       mode: t.mode,
       start: t.manual_start,
-      constraint: { type: t.constraint_type, date: t.constraint_date },
+      // A release's milestone is held to the release's planned date, as computePlan holds it; what the move writes back is measured from the stored row.
+      constraint: heldConstraint(t, holds),
       deadline: t.deadline,
       percentComplete: sprinted?.percentOf.get(t.id) ?? t.percent_complete,
       status: t.status,
