@@ -118,8 +118,12 @@ export interface StatusEvidence {
    * latest answer at risk or will miss: each entry holds from its day until the next, oldest first.
    */
   confidence: readonly { from: string; count: number }[];
-  /** A project with sprints: its sprints, releases and backlog rows (section 17.3). Absent or null on a Step by step project. */
-  agile?: AgileEvidence | null;
+  /**
+   * A project with sprints: its sprints, releases and backlog rows (docs/delivery-and-agile.md
+   * section 17.3). Absent on a Step by step project, so its evidence, and the fingerprint of it, stay
+   * exactly as step 3c wrote them.
+   */
+  agile?: AgileEvidence;
 }
 
 /** Whether a commitment's answers count for the status: it is owed to a party, or carries a date the contract sets. */
