@@ -78,6 +78,8 @@ export function fileRoutes({ env, db, files, session, orgHeader }: Deps) {
 
       const fileName = (file.name || 'document').split(/[\\/]/).pop()!.slice(0, 255);
       const title = typeof body.title === 'string' && body.title.trim() ? body.title.trim().slice(0, 200) : titleFromFileName(fileName);
+      // From the New project sheet: Deputy reads the documents once every one of them is parsed (docs/delivery-and-agile.md section 4.2).
+      const parse = body.read === '1' ? JSON.stringify({ read: true }) : null;
       const stored = await files.put(orgId, bytes);
 
       const result = await withContext(db, ctx, async (tx) => {
@@ -94,7 +96,7 @@ export function fileRoutes({ env, db, files, session, orgHeader }: Deps) {
             sql`update source_document set status = 'uploaded', updated_at = now(), version = version + 1 where id = ${same.id} and status = 'failed' returning id`,
           );
           if (reset.rows.length > 0) {
-            await tx.execute(sql`insert into job (id, org_id, kind, subject_id, requested_by) values (app.uuidv7(), ${orgId}, 'parse_document', ${same.id}, app.user_id())`);
+            await tx.execute(sql`insert into job (id, org_id, kind, subject_id, requested_by, payload) values (app.uuidv7(), ${orgId}, 'parse_document', ${same.id}, app.user_id(), ${parse}::jsonb)`);
             return { id: same.id };
           }
         }
@@ -103,7 +105,7 @@ export function fileRoutes({ env, db, files, session, orgHeader }: Deps) {
         await tx.execute(sql`insert into source_document (id, org_id, project_id, kind, title, language, file_key, sha256, file_name, file_size, uploaded_by)
                              values (${id}, ${orgId}, ${projectId}, ${kind}, ${title},
                                      (select locale from app_user where id = app.user_id()), ${stored.key}, ${stored.sha256}, ${fileName}, ${bytes.byteLength}, app.user_id())`);
-        await tx.execute(sql`insert into job (id, org_id, kind, subject_id, requested_by) values (app.uuidv7(), ${orgId}, 'parse_document', ${id}, app.user_id())`);
+        await tx.execute(sql`insert into job (id, org_id, kind, subject_id, requested_by, payload) values (app.uuidv7(), ${orgId}, 'parse_document', ${id}, app.user_id(), ${parse}::jsonb)`);
         return { id };
       });
       if ('duplicate' in result) return refuse(c, 409, 'duplicate', { documentId: result.duplicate });

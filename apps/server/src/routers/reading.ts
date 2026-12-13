@@ -4,7 +4,7 @@
  * any of it; row-level security enforces that, and these procedures say so clearly first.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { canonicalJson, PROMPT_VERSIONS } from '@almodeer/ai';
+import { canonicalJson } from '@almodeer/ai';
 import { detectLanguage } from '@almodeer/documents';
 import {
   CONTRACT_ITEM_KINDS,
@@ -25,7 +25,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
 import { expectUpdated, requireManager } from '../access';
-import { citationsFor, latestRun } from '../reading/shared';
+import { citationsFor, latestRun, queueReading } from '../reading/shared';
 
 const projectInput = z.object({ projectId: z.uuid() });
 
@@ -106,21 +106,11 @@ export const readingRouter = router({
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
       if (!ctx.ai().available) throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'aiNotConfigured' });
-      const busy = (await tx.execute(sql`select 1 from extraction_run where project_id = ${input.projectId} and status in ('queued', 'running')`)).rows.length > 0;
-      if (busy) throw new TRPCError({ code: 'CONFLICT', message: 'readingInProgress' });
-      const docs = (
-        await tx.execute<{ id: string }>(
-          sql`select id from source_document where project_id = ${input.projectId} and status = 'parsed'
-              order by array_position(array['contract','annex','rfp','proposal','minutes','message','other','answer']::document_kind[], kind), created_at`,
-        )
-      ).rows.map((r) => r.id);
-      if (docs.length === 0) throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'noDocuments' });
-      const id = (await tx.execute<{ id: string }>(sql`select app.uuidv7() as id`)).rows[0]!.id;
-      await tx.execute(sql`insert into extraction_run (id, org_id, project_id, document_ids, language, prompt_versions, requested_by)
-                           values (${id}, ${ctx.orgId}, ${input.projectId}, ${sql.param(docs)}::uuid[], (select locale from app_user where id = app.user_id()),
-                                   ${JSON.stringify(PROMPT_VERSIONS)}::jsonb, app.user_id())`);
-      await tx.execute(sql`insert into job (id, org_id, kind, subject_id, requested_by) values (app.uuidv7(), ${ctx.orgId}, 'read_documents', ${id}, app.user_id())`);
-      return { runId: id };
+      const queued = await queueReading(tx, ctx.orgId, input.projectId);
+      if ('refused' in queued) {
+        throw new TRPCError(queued.refused === 'readingInProgress' ? { code: 'CONFLICT', message: 'readingInProgress' } : { code: 'PRECONDITION_FAILED', message: 'noDocuments' });
+      }
+      return queued;
     }),
   ),
 

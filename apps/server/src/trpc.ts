@@ -51,6 +51,17 @@ const NAMED_REFUSALS = new Set([
   'figuresChanged',
   'unknownBlock',
   'unknownEntry',
+  // New projects, how the work runs and the organisation's members (migrations 0041 to 0043).
+  'codeTaken',
+  'managerNotMember',
+  'templateApproach',
+  'conversionNeeded',
+  'badLines',
+  'productOwner',
+  'teamLead',
+  'lastOwner',
+  'guestRole',
+  'notListable',
 ]);
 
 /** Maps database refusals to API errors, so a row-level security refusal reads as "not allowed", not "server error". */

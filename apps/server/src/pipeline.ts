@@ -26,6 +26,7 @@ import type { AnyItem, ConfirmationReason, ContractItemKind, DocumentKind, Revie
 import type { schema } from '@almodeer/db';
 import type { FileStore } from './files';
 import { recordAction, supersedeEarlier } from './living/actions';
+import { queueReading } from './reading/shared';
 
 export type ClaimedJob = {
   id: string;
@@ -52,7 +53,7 @@ export const backoff = (attempts: number) => 30 * 2 ** Math.max(0, attempts - 1)
 // ---------------------------------------------------------------------------------------------
 // Parsing an upload into text and passages.
 
-export async function runParse(db: Db, files: FileStore, job: ClaimedJob): Promise<JobOutcome> {
+export async function runParse(db: Db, files: FileStore, job: ClaimedJob, ai?: AiSetup): Promise<JobOutcome> {
   const doc = await withContext(db, asJob(job), async (tx) => {
     const rows = await tx.execute<{ file_key: string | null; status: string }>(sql`select file_key, status from source_document where id = ${job.subject_id}`);
     return rows.rows[0];
@@ -86,7 +87,24 @@ export async function runParse(db: Db, files: FileStore, job: ClaimedJob): Promi
                            parsed_at = now(), updated_at = now(), version = version + 1
                          where id = ${job.subject_id}`);
   });
+  if (ai?.available) await readWhenParsed(db, job);
   return DONE;
+}
+
+/**
+ * A document added from the New project sheet asks to be read once parsed: when the last of the
+ * project's documents is parsed, the reading starts as the person who added them, so the project
+ * opens with the reading under way (docs/delivery-and-agile.md section 4.2).
+ */
+async function readWhenParsed(db: Db, job: ClaimedJob): Promise<void> {
+  await withContext(db, asJob(job), async (tx) => {
+    const asked = (await tx.execute<{ read: boolean }>(sql`select coalesce((payload->>'read')::boolean, false) as read from job where id = ${job.id}`)).rows[0]?.read;
+    if (!asked) return;
+    const doc = (await tx.execute<{ project_id: string }>(sql`select project_id from source_document where id = ${job.subject_id}`)).rows[0];
+    if (!doc) return;
+    const waiting = (await tx.execute(sql`select 1 from source_document where project_id = ${doc.project_id} and status in ('uploaded', 'parsing')`)).rows.length > 0;
+    if (!waiting) await queueReading(tx, job.org_id, doc.project_id);
+  });
 }
 
 /** After the last attempt, the document is marked as failed so the PM sees it and can upload it again. */

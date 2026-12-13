@@ -14,6 +14,7 @@ import { failDecisionJob, runDecisionJob } from './decisions/jobs';
 import { failCustomReportJob, runCustomReportJob } from './customReports/jobs';
 import { failDraftReport, runDraftReport, runPrepareReport } from './reports/jobs';
 import { SWEEP_MS, sweepReports } from './reports/sweep';
+import { failApproachJob, queueSuggestion, runApproachJob } from './approach/suggest';
 
 /**
  * How long a job stays with a worker that has stopped renewing its lease. A running job renews its
@@ -72,9 +73,13 @@ export class Worker {
   private async run(job: ClaimedJob): Promise<JobOutcome> {
     switch (job.kind) {
       case 'parse_document':
-        return runParse(this.db, this.files, job);
-      case 'read_documents':
-        return runReading(this.db, this.ai(), job, () => this.renew(job));
+        return runParse(this.db, this.files, job, this.ai());
+      case 'read_documents': {
+        // Once the contract is read, Deputy suggests how the work will run, while it is not chosen.
+        const outcome = await runReading(this.db, this.ai(), job, () => this.renew(job));
+        if (outcome.outcome === 'done') await queueSuggestion(this.db, this.ai(), job);
+        return outcome;
+      }
       case 'draft_plan':
       case 'challenge_plan':
       case 'draft_kickoff':
@@ -93,6 +98,8 @@ export class Worker {
         return runPrepareReport(this.db, this.ai(), job, this.today);
       case 'draft_report':
         return runDraftReport(this.db, this.ai(), job, this.today);
+      case 'suggest_approach':
+        return runApproachJob(this.db, this.ai(), job);
       default:
         log('warn', 'job.unknown_kind', { kind: job.kind, job: job.id });
         return { outcome: 'failed', error: UNKNOWN_KIND };
@@ -122,6 +129,8 @@ export class Worker {
         return failCustomReportJob(this.db, job, 'internal');
       case 'draft_report':
         return failDraftReport(this.db, job, 'internal');
+      case 'suggest_approach':
+        return failApproachJob(this.db, job, 'internal');
     }
   }
 

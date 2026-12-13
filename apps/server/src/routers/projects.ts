@@ -1,7 +1,7 @@
 import { sql } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import { DELIVERY_APPROACHES, type DeliveryApproach, type DeputyAuthority, type DocumentKind, type PartyKind, type ProjectRole, type Stage } from '@almodeer/domain';
+import { approachOf, DELIVERY_APPROACHES, type DeliveryApproach, type DeputyAuthority, type DocumentKind, type PartyKind, type ProjectRole, type Stage } from '@almodeer/domain';
 import type { RefusalReason } from '@almodeer/documents';
 
 export type DocumentStatus = 'uploaded' | 'parsing' | 'parsed' | 'refused' | 'failed';
@@ -50,8 +50,13 @@ export const projectsRouter = router({
           id: string; name: string; code: string; phase: Stage; approach: DeliveryApproach; starts_on: string | null;
           finishes_on: string | null; currency: string; time_zone: string; my_role: ProjectRole | null; runs: boolean; manages: boolean; client_name: string | null;
           documents: number; people: number; deputy_authority: DeputyAuthority; version: number; is_pm: boolean;
+          chosen_at: Date | null; phase_in_sprints: boolean; team_lead: boolean; product_owner: boolean; shared: boolean;
         }>(sql`select p.id, p.name, p.code, p.phase, p.approach, p.starts_on::text, p.finishes_on::text, p.currency, p.time_zone,
-                      p.deputy_authority, p.version,
+                      p.deputy_authority, p.version, p.approach_chosen_at as chosen_at,
+                      exists (select 1 from plan_task t where t.project_id = p.id and t.parent_id is null and t.in_sprints) as phase_in_sprints,
+                      exists (select 1 from agile_setup s join person pe on pe.id = s.team_lead_id where s.project_id = p.id and pe.user_id = app.user_id()) as team_lead,
+                      app.is_product_owner(p.id) as product_owner,
+                      app.project_role(p.id) in ('client_rep', 'vendor_rep') and exists (select 1 from app.shared_backlog(p.id)) as shared,
                       app.project_role(p.id) as my_role, app.runs_project(p.id) as runs, app.manages_project(p.id) as manages,
                       app.is_project_manager(p.id) as is_pm,
                       (select pa.name from party pa where pa.project_id = p.id and pa.kind = 'client' order by pa.created_at limit 1) as client_name,
@@ -72,6 +77,10 @@ export const projectsRouter = router({
         today: todayIn(r.time_zone, ctx.config.ALMODEER_TODAY),
         // The project's details are the project manager's alone; the working days are the plan's (manage).
         can: { invite: r.runs, readContent: r.my_role !== null, manage: r.manages, editDetails: r.is_pm },
+        // How the work runs as it reads now, and what decides the sub-pages it adds for this person
+        // (docs/delivery-and-agile.md sections 3.3 and 3.4): until it is chosen the project reads as Step by step.
+        approachChoice: approachOf({ approach: r.approach, chosenAt: r.chosen_at ? new Date(r.chosen_at).toISOString() : null }),
+        agile: { phaseInSprints: r.phase_in_sprints, teamLead: r.team_lead, productOwner: r.product_owner, sharedWithParty: r.shared === true },
       };
     }),
   ),

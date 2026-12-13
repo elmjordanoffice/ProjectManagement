@@ -3,7 +3,11 @@
  * checks as Deputy's real answers, or the journeys would test a path no real answer takes.
  */
 import { describe, expect, it } from 'vitest';
+import { parseDocument } from '@almodeer/documents';
 import {
+  ApproachOutput,
+  approachInstruction,
+  checkApproachAnswer,
   checkOptions,
   checkProgress,
   checkRequestReading,
@@ -24,6 +28,8 @@ import {
 } from '@almodeer/ai';
 import { DEMO_DAILY } from '../../e2e/fixtures/demo-daily';
 import { DEMO_DECISIONS } from '../../e2e/fixtures/demo-decisions';
+import { wadiGhaimApproach, wadiGhaimApproachDropped } from '../../e2e/fixtures/wadi-ghaim-reading';
+import { WADI_CONTRACT } from './new-project-setup';
 
 const request = (documents: string, instruction: string) => ({ documents, instruction }) as AiRequest<unknown>;
 
@@ -107,6 +113,29 @@ describe('the end-to-end answers for decisions', () => {
       const checked = checkOptions(raw, input);
       expect(checked.ok && checked.value.options.length, language).toBe(3);
       expect(checked.ok && checked.value.questions.length, language).toBe(1);
+    }
+  });
+});
+
+describe('the end-to-end answers about the Wadi Ghaim contract', () => {
+  it('suggest Mixed in two kept sentences in either language, and the dropped case keeps one of two', async () => {
+    const parsed = await parseDocument(new Uint8Array(WADI_CONTRACT));
+    if (!parsed.ok) throw new Error('the fixture should parse');
+    const rendered = renderDocuments([
+      {
+        id: 'contract',
+        title: 'Services agreement: Wadi Ghaim refill app',
+        kind: 'contract',
+        language: 'en',
+        passages: parsed.passages.map((p) => ({ id: `p${p.ordinal}`, clauseRef: p.clauseRef, heading: p.heading, pageStart: p.pageStart, text: p.text })),
+      },
+    ]);
+    for (const language of ['en', 'ar'] as const) {
+      const instruction = approachInstruction({ facts: [], approaches: [] }, language);
+      const kept = checkApproachAnswer(ApproachOutput.parse(wadiGhaimApproach(rendered.text, instruction)), rendered);
+      expect(kept, language).toMatchObject({ ok: true, value: { approach: 'hybrid', kept: 2, dropped: 0 } });
+      const dropped = checkApproachAnswer(ApproachOutput.parse(wadiGhaimApproachDropped(rendered.text, instruction)), rendered);
+      expect(dropped, language).toMatchObject({ ok: true, value: { kept: 1, dropped: 1, drops: ['quote_not_found'] } });
     }
   });
 });
