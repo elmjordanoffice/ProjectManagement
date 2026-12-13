@@ -31,6 +31,7 @@ import { onProject } from './new-projects';
 import { projectShots } from './projectShots';
 import { ritualShots } from './ritualShots';
 import { agilePlanShots } from './agilePlanShots';
+import { jiraShots } from './jiraShots';
 import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
 import { TEMPLATE, createReport, organisationUploads, worded } from './report-delivery';
 import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
@@ -1154,6 +1155,8 @@ const SHOTS: Shot[] = [
   ...sprintShots(),
   ...ritualShots(),
   ...agilePlanShots(),
+  // The Jira import (step 3f-b) last of all: once its issues are imported, the preview's shots would find them already here.
+  ...jiraShots(),
 ];
 
 // Deputy's reading has to exist before the review screens can be shot.

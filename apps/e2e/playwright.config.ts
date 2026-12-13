@@ -77,6 +77,10 @@ export default defineConfig({
     // the backlog's export, a client report's flagged parts and the plan set's releases. The file makes the database afresh and
     // plays the fixture before it starts, so it runs third under the same name, after the close of Sprint 4.
     { name: 'sprints', testMatch: /\/agile-plan\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    // Step 3f-b's Jira import (docs/delivery-and-agile.md sections 16 and 22.3): the accessibility of the import sheet, then F14
+    // with the CSV and F15 with the XML, on Wadi Ghaim refill app as its fixture plays it. The file makes the database afresh and
+    // plays the fixture before each part, F15 on the database as it stood before F14, so it runs after `sprints`.
+    { name: 'sprints-b', testMatch: /\/jira-import\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
     // Visual regression (`pnpm --filter @almodeer/e2e visual`). It seeds the database afresh before its first picture.
     // Chromium sees only the fonts the app bundles (fonts/fonts.conf) and smooths text without hinting
