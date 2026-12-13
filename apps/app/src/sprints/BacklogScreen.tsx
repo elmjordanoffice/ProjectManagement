@@ -11,7 +11,7 @@ import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import type { BacklogMove } from '@almodeer/domain';
-import { backlogSentenceText, countedInItemsText, doneOfText, formatDate, interpolate, isolate, pluralise, releaseTitle } from '@almodeer/i18n';
+import { backlogSentenceText, countedInItemsText, doneOfText, epicsSentenceText, formatDate, interpolate, isolate, pluralise, releasesSentenceText, releaseTitle } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -207,6 +207,35 @@ function BacklogView({ page, onOpen }: { page: BacklogPage; onOpen: (id: string)
   );
 }
 
+/**
+ * The Epics view's answer and its visual (section 6.2): how many epics are done, over one bar per epic
+ * of its own done of all, each labelled "{epic}: {done} of {total} points", so an epic counted in
+ * items is never measured against one counted in points. Tapping a bar opens the epic's stories.
+ */
+function EpicBars({ page, onOpen }: { page: BacklogPage; onOpen: (id: string) => void }) {
+  const t = useTheme();
+  const shown = page.epics.filter((e) => e.scope > 0);
+  const done = page.epics.filter((e) => e.scope > 0 && e.done >= e.scope).length;
+  const bars = shown.map((e) => {
+    const label = `${t.locale === 'ar' ? isolate(e.name) : e.name}: ${doneOfText(t.locale, e.unit, e.done, e.scope)}`;
+    // Each bar is its own epic's whole, done of all.
+    const part = (n: number) => Math.round((1000 * n) / e.scope);
+    return {
+      key: e.id,
+      label,
+      parts: [
+        { key: 'done', count: part(e.done), role: 'ink' as const, name: label },
+        { key: 'left', count: part(Math.max(0, e.scope - e.done)), role: 'inkMuted' as const, name: label },
+      ],
+    };
+  });
+  return (
+    <VisualCard title={epicsSentenceText(t.locale, { total: page.epics.length, done })} testID="epics-sentence">
+      {bars.length > 0 ? <PartsBars bars={bars} title={t.m.agile.backlogViews.epics} summary={bars.map((b) => b.label).join('. ')} onPartPress={(key) => onOpen(key)} /> : null}
+    </VisualCard>
+  );
+}
+
 function EpicsView({ page, onOpen }: { page: BacklogPage; onOpen: (id: string) => void }) {
   const t = useTheme();
   const w = t.m.sprints.backlog.epics;
@@ -214,6 +243,7 @@ function EpicsView({ page, onOpen }: { page: BacklogPage; onOpen: (id: string) =
   const [adding, setAdding] = useState(false);
   return (
     <View style={{ gap: space[3] }}>
+      {page.epics.length > 0 ? <EpicBars page={page} onOpen={setOpen} /> : null}
       {page.can.addEpic ? (
         <View style={{ alignItems: 'flex-start' }}>
           <Button label={t.m.agile.backlog.addEpic} icon={PlusIcon} variant="quiet" onPress={() => setAdding(true)} />
@@ -269,9 +299,18 @@ function ReleasesView({ page }: { page: BacklogPage }) {
   const w = t.m.sprints.backlog.releases;
   const [adding, setAdding] = useState(false);
   const date = (d: string) => formatDate(t.locale, d, 'long');
+  // The view's answer first: when each release is likely done (section 8.4); done per sprint, which each forecast rests on, after the releases.
+  const sentence = releasesSentenceText(
+    t.locale,
+    page.releases.map((r) => ({ name: releaseLabel(t.locale, r), case: r.forecast.case, likely: r.forecast.likely, due: r.milestone?.due ?? null })),
+  );
   return (
     <View style={{ gap: space[4] }}>
-      <VelocityCard figures={page.velocity} chart={page.velocityChart} testID="velocity-sentence" />
+      {page.releases.length > 0 ? (
+        <Text variant="title2" level={2} testID="releases-sentence">
+          {sentence}
+        </Text>
+      ) : null}
       {page.can.setRelease ? (
         <View style={{ alignItems: 'flex-start' }}>
           <Button label={t.m.agile.backlog.addRelease} icon={PlusIcon} variant="quiet" onPress={() => setAdding(true)} />
@@ -326,6 +365,7 @@ function ReleasesView({ page }: { page: BacklogPage }) {
           })}
         </View>
       )}
+      <VelocityCard figures={page.velocity} chart={page.velocityChart} testID="velocity-sentence" />
       <ReleaseSheet open={adding} onClose={() => setAdding(false)} milestones={page.milestones} release={null} nextNumber={(page.releases.at(-1)?.number ?? 0) + 1} />
     </View>
   );

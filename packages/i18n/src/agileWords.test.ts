@@ -30,6 +30,9 @@ import {
   sprintCardText,
   sprintRuleParagraph,
   standupSummaryText,
+  boardSentenceText,
+  epicsSentenceText,
+  releasesSentenceText,
   suggestionWords,
   templateWords,
   velocityListRows,
@@ -282,5 +285,37 @@ describe('the agile charts as lists, their text equivalents in reading order (se
     expect(releaseNameOf('en', { name: '', number: 1 })).toBe('Release 1');
     expect(releaseNameOf('en', { name: 'Pick-up', number: 1 })).toBe('Pick-up');
     expect(unbidi(releaseNameOf('ar', { name: '', number: 2 }))).toBe('الإصدار 2');
+  });
+});
+
+describe('the answers the Board, Epics and Releases views give first (sections 6.2, 8.4 and 9.3)', () => {
+  const both = <T,>(f: (l: 'en' | 'ar') => T) => [f('en'), f('ar')].map((x) => (typeof x === 'string' ? x.replace(/[\u2068\u2069]/g, '') : x));
+
+  it('says how much of the sprint the board holds done, a column over its limit and what is stuck', () => {
+    expect(both((l) => boardSentenceText(l, { total: 9, done: 4, stuck: 1, over: null }))).toEqual(['4 of 9 items are done. 1 item is stuck.', 'أُنجز 4 من أصل 9 بنود. متعثّر: بند واحد.']);
+    expect(both((l) => boardSentenceText(l, { total: 9, done: 4, stuck: 0, over: { column: l === 'en' ? 'In review' : 'قيد المراجعة', count: 4, limit: 3 } }))).toEqual([
+      '4 of 9 items are done. In review is over its limit: 4 of 3.',
+      'أُنجز 4 من أصل 9 بنود. قيد المراجعة فوق الحد: 4 من 3.',
+    ]);
+    expect(boardSentenceText('en', { total: 0, done: 0, stuck: 0, over: null })).toBe('No item in this sprint yet.');
+  });
+
+  it('counts the epics done', () => {
+    expect(both((l) => epicsSentenceText(l, { total: 3, done: 1 }))).toEqual(['1 of 3 epics are done.', 'أُنجز 1 من أصل 3 محاور.']);
+    expect(epicsSentenceText('ar', { total: 2, done: 0 })).toBe('أُنجز 0 من أصل محورين.');
+  });
+
+  it('gives every release’s likely date in one sentence, the first against its due date', () => {
+    const r = [
+      { name: 'Release 1', case: 'forecast' as const, likely: '2027-04-22', due: '2027-04-29' },
+      { name: 'Release 2', case: 'forecast' as const, likely: '2027-06-03', due: '2027-07-01' },
+    ];
+    expect(releasesSentenceText('en', r)).toBe('Release 1 is likely done by 22 Apr, before its due date; Release 2 by 3 Jun.');
+    expect(both((l) => releasesSentenceText(l, [{ ...r[0]!, name: l === 'en' ? 'Release 1' : 'الإصدار 1' }, { ...r[1]!, name: l === 'en' ? 'Release 2' : 'الإصدار 2', likely: '2027-07-15' }]))).toEqual([
+      'Release 1 is likely done by 22 Apr, before its due date; Release 2 by 15 Jul, after its due date.',
+      'يُتوقَّع إنجاز «الإصدار 1» بحلول 22 أبريل، قبل موعده؛ و«الإصدار 2» بحلول 15 يوليو، بعد موعده.',
+    ]);
+    expect(releasesSentenceText('en', [{ ...r[0]!, case: 'too_early', likely: null }])).toBe('Too early to forecast: done per sprint is measured once three sprints have closed.');
+    expect(releasesSentenceText('en', [{ ...r[0]!, case: 'delivered' }])).toBe('Every release is delivered.');
   });
 });

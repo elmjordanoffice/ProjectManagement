@@ -24,6 +24,7 @@ export const agileEn = {
     pointsOf: plural({ one: '1 point', other: '{count} points' }),
     sprintsOf: plural({ one: '1 sprint', other: '{count} sprints' }),
     answersOf: plural({ one: '1 answer', other: '{count} answers' }),
+    epicsOf: plural({ one: '1 epic', other: '{count} epics' }),
     /** As a subject: "2 working days to go". */
     workingDays: plural({ one: '1 working day', other: '{count} working days' }),
     weeks: plural({ one: '1 week', other: '{count} weeks' }),
@@ -35,6 +36,8 @@ export const agileEn = {
   sprintViews: { sprint: 'Sprint', board: 'Board', standup: 'Stand-up' },
 
   backlog: {
+    /** The Epics view's answer, over each epic's bar of done of all. */
+    epicsDone: '{done} of {total} are done.',
     question: 'What is next, and how much is left?',
     /** "3 of 4 items are not done yet.", `total` a counted phrase of items. */
     open: '{open} of {total} are not done yet.',
@@ -143,6 +146,18 @@ export const agileEn = {
       nothingDone: 'The last three sprints finished nothing, so no date is given.',
       delivered: '{release} was delivered on {date}.',
     },
+    /** The Releases view's answer, every release not yet delivered in one sentence: "Release 1 is likely done by 22 Apr, before its due date; Release 2 by 3 Jun." */
+    together: {
+      before: '{release} is likely done by {likely}, before its due date',
+      on: '{release} is likely done by {likely}, its due date',
+      after: '{release} is likely done by {likely}, after its due date',
+      noMilestone: '{release} is likely done by {likely}',
+      next: '{release} by {likely}',
+      nextAfter: '{release} by {likely}, after its due date',
+      join: '; ',
+      end: '.',
+      allDelivered: 'Every release is delivered.',
+    },
     under: '{done} of {scope} are done. It was planned for {planned}.',
     likelyOn: 'Likely {date}',
     plannedOn: 'Planned {date}',
@@ -191,6 +206,9 @@ export const agileEn = {
     doneAccepted: 'Done · Accepted by {name}',
     recordedAcceptance: 'Accepted by {name}, as recorded by {recorder}',
     waitsFor: 'Waits for {item}',
+    /** The board's answer, over its columns: "4 of 9 items are done. In review is over its limit: 4 of 3. 1 item is stuck." */
+    doneOf: '{done} of {total} are done.',
+    overLimit: '{column} is over its limit: {count} of {limit}.',
   },
 
   standup: {

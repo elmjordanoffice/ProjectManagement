@@ -103,6 +103,47 @@ export function backlogSentenceText(locale: Locale, s: BacklogSentenceForWords, 
   return s.release ? interpolate(w.openWithRelease, { ...params, release: own(locale, s.release.name), likely: longDate(locale, s.release.likely) }) : interpolate(w.open, params);
 }
 
+/** The Epics view's answer (section 6.2), over each epic's bar: "1 of 3 epics are done." */
+export function epicsSentenceText(locale: Locale, e: { total: number; done: number }): string {
+  return interpolate(words(locale).backlog.epicsDone, { done: number(locale, e.done), total: pluralise(locale, words(locale).phrases.epicsOf, e.total) });
+}
+
+/**
+ * The board's answer (section 9.3), over its columns: how much of the sprint is done, a column over
+ * its limit, and what is stuck. "4 of 9 items are done. In review is over its limit: 4 of 3. 1 item is
+ * stuck." With no item: "No item in this sprint yet."
+ */
+export function boardSentenceText(locale: Locale, b: { total: number; done: number; stuck: number; over: { column: string; count: number; limit: number } | null }): string {
+  const w = words(locale);
+  if (b.total === 0) return w.burndown.noItems;
+  const parts = [interpolate(w.board.doneOf, { done: number(locale, b.done), total: countPhrase(locale, 'items', b.total, 'of') })];
+  if (b.over) parts.push(interpolate(w.board.overLimit, { column: b.over.column, count: number(locale, b.over.count), limit: number(locale, b.over.limit) }));
+  if (b.stuck > 0) parts.push(pluralise(locale, w.standup.summary.stuck, b.stuck));
+  return parts.join(' ');
+}
+
+/**
+ * The Releases view's answer (section 8.4): every release not yet delivered in one sentence, the first
+ * against its milestone's due date, those after it by their likely dates, "Release 1 is likely done by
+ * 22 Apr, before its due date; Release 2 by 3 Jun." A release with no likely date yet says why, as its
+ * chart's title does; with every release delivered, so it says.
+ */
+export function releasesSentenceText(locale: Locale, releases: readonly { name: string; case: ReleaseForWords['case']; likely: string | null; due: string | null }[]): string {
+  const w = words(locale).release;
+  const open = releases.filter((r) => r.case !== 'delivered');
+  if (open.length === 0) return w.together.allDelivered;
+  const dated = open.filter((r) => r.case === 'forecast' && r.likely);
+  if (dated.length === 0) return open[0]!.case === 'nothing_done' ? w.title.nothingDone : w.title.tooEarly;
+  const parts = dated.map((r, i) => {
+    const params = { release: own(locale, r.name), likely: shortDate(locale, r.likely!) };
+    const after = r.due !== null && r.likely! > r.due;
+    if (i > 0) return interpolate(after ? w.together.nextAfter : w.together.next, params);
+    if (r.due === null) return interpolate(w.together.noMilestone, params);
+    return interpolate(after ? w.together.after : r.likely === r.due ? w.together.on : w.together.before, params);
+  });
+  return `${parts.join(w.together.join)}${w.together.end}`;
+}
+
 /** "Counted in items: 2 items have no estimate.", beside a figure that counts items on a project that counts points. */
 export function countedInItemsText(locale: Locale, unestimated: number): string {
   return pluralise(locale, words(locale).backlog.countedInItems, unestimated);

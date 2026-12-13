@@ -23,6 +23,7 @@ export const agileAr: typeof agileEn = {
     pointsOf: plural({ one: 'نقطة واحدة', two: 'نقطتين', few: '{count} نقاط', many: '{count} نقطة', other: '{count} نقطة' }),
     sprintsOf: plural({ one: 'دورة واحدة', two: 'دورتين', few: '{count} دورات', many: '{count} دورة', other: '{count} دورة' }),
     answersOf: plural({ one: 'إجابة واحدة', two: 'إجابتين', few: '{count} إجابات', many: '{count} إجابة', other: '{count} إجابة' }),
+    epicsOf: plural({ one: 'محور واحد', two: 'محورين', few: '{count} محاور', many: '{count} محورًا', other: '{count} محور' }),
     workingDays: plural({ one: 'يوم عمل واحد', two: 'يوما عمل', few: '{count} أيام عمل', many: '{count} يوم عمل', other: '{count} يوم عمل' }),
     weeks: plural({ one: 'أسبوع واحد', two: 'أسبوعان', few: '{count} أسابيع', many: '{count} أسبوعًا', other: '{count} أسبوع' }),
   },
@@ -32,6 +33,7 @@ export const agileAr: typeof agileEn = {
   sprintViews: { sprint: 'الدورة', board: 'اللوحة', standup: 'الوقفة اليومية' },
 
   backlog: {
+    epicsDone: 'أُنجز {done} من أصل {total}.',
     question: 'ما التالي، وكم تبقّى؟',
     open: '{open} من أصل {total} لم تُنجَز بعد.',
     openWithRelease: '{open} من أصل {total} لم تُنجَز بعد. ويُتوقَّع إنجاز «{release}» بحلول {likely}.',
@@ -154,6 +156,17 @@ export const agileAr: typeof agileEn = {
       nothingDone: 'لم تُنجز آخر ثلاث دورات شيئًا، لذا لا يُعطى موعد.',
       delivered: 'سُلِّم «{release}» في {date}.',
     },
+    together: {
+      before: 'يُتوقَّع إنجاز «{release}» بحلول {likely}، قبل موعده',
+      on: 'يُتوقَّع إنجاز «{release}» بحلول {likely}، وهو موعده',
+      after: 'يُتوقَّع إنجاز «{release}» بحلول {likely}، بعد موعده',
+      noMilestone: 'يُتوقَّع إنجاز «{release}» بحلول {likely}',
+      next: 'و«{release}» بحلول {likely}',
+      nextAfter: 'و«{release}» بحلول {likely}، بعد موعده',
+      join: '؛ ',
+      end: '.',
+      allDelivered: 'سُلِّمت الإصدارات كلها.',
+    },
     under: 'أُنجز {done} من {scope}. وكان موعده المخطَّط {planned}.',
     likelyOn: 'المتوقَّع {date}',
     plannedOn: 'المخطَّط {date}',
@@ -206,6 +219,8 @@ export const agileAr: typeof agileEn = {
     doneAccepted: 'منجز · قُبل · {name}',
     recordedAcceptance: 'قُبل · {name}، بتسجيل {recorder}',
     waitsFor: 'بانتظار «{item}»',
+    doneOf: 'أُنجز {done} من أصل {total}.',
+    overLimit: '{column} فوق الحد: {count} من {limit}.',
   },
 
   standup: {

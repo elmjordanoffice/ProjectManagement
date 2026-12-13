@@ -14,7 +14,7 @@ import { useRef, useState } from 'react';
 import { View, type GestureResponderHandlers } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { BOARD_LIMITS, columnsProblems, columnsToMoveTo, moveAsks, openingColumn, type ColumnCategory } from '@almodeer/domain';
-import { columnLimitText, interpolate, isolate, moveQuestion, pluralise } from '@almodeer/i18n';
+import { boardSentenceText, columnLimitText, interpolate, isolate, moveQuestion, pluralise } from '@almodeer/i18n';
 import { radius, shadow, space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -79,8 +79,20 @@ export function SprintBoard({ page, onOpen }: { page: BoardPage; onOpen: (id: st
   const columns = fits ? page.columns : page.columns.filter((c) => c.id === shown);
   // Cards are dragged only where every column is in view, and only on a pointer.
   const grips = fits && !t.touch;
+  // The board's answer first (docs/design-system.md section 14.1): how much is done, a column over its limit, what is stuck.
+  const items = page.columns.flatMap((c) => c.items);
+  const over = page.columns.find((c) => c.limit !== null && c.count > c.limit) ?? null;
+  const sentence = boardSentenceText(t.locale, {
+    total: items.length,
+    done: page.columns.filter((c) => c.category === 'done').reduce((n, c) => n + c.count, 0),
+    stuck: items.filter((i) => i.stuck && i.status !== 'done').length,
+    over: over ? { column: columnLabel(t.locale, over), count: over.count, limit: over.limit! } : null,
+  });
   return (
     <View style={{ gap: space[3] }} onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
+      <Text variant="title2" level={2} testID="board-sentence">
+        {sentence}
+      </Text>
       {page.can.columns ? (
         <View style={{ alignItems: 'flex-end' }}>
           <Button label={t.m.agile.board.settings} variant="quiet" size="small" onPress={() => setSettings(true)} />

@@ -230,7 +230,13 @@ export function RetroScreen() {
   return (
     <View style={{ gap: space[5] }}>
       {back}
-      <PageHeader title={interpolate(r.title, { sprint })} subtitle={v.retrospective ? retroSentenceText(t.locale, v.counts) : undefined} />
+      <PageHeader title={interpolate(r.title, { sprint })} />
+      {/* The record's answer first, on every screen: "1 helped, 1 held us back, 1 to try." (section 10.3) */}
+      {v.retrospective ? (
+        <Text variant="title2" level={2} testID="retro-sentence">
+          {retroSentenceText(t.locale, v.counts)}
+        </Text>
+      ) : null}
       {!v.sprint.offered && !v.retrospective ? (
         <Text variant="body" tone="muted">
           {interpolate(r.notYet, { date: formatDate(t.locale, v.sprint.endsOn, 'long') })}
