@@ -7,7 +7,7 @@
  * planned sprints on a project in Sprints (section 7.1).
  */
 import { useState } from 'react';
-import { Animated, View } from 'react-native';
+import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { formatDate, interpolate, pluralise, type Locale } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
@@ -20,6 +20,7 @@ import { sprintLabel } from '../sprints/words';
 import { sprintsErrorText, useRefreshSprints } from '../sprints/data';
 import { DateField } from './DatePicker';
 import { day } from './format';
+import { HIDDEN } from './Grid';
 import { LTR } from './Timeline';
 import type { PlanSnapshot } from './data';
 import { type Scale } from './scale';
@@ -61,7 +62,6 @@ function SprintBox({ sprint, x, width }: { sprint: LaneSprint; x: number; width:
   return (
     <PressLink
       href={sprintHref(sprint)}
-      aria-label={words}
       ring="inner"
       style={({ hovered }) => [
         {
@@ -84,9 +84,11 @@ function SprintBox({ sprint, x, width }: { sprint: LaneSprint; x: number; width:
     >
       {({ hovered, focusVisible }) => (
         <>
-          <Text variant="caption" weight={sprint.state === 'active' ? '600' : '500'} tone={tone.text} numberOfLines={1} align="center" tabular>
+          {/* The box names the sprint in full to a screen reader; what fits is what shows. */}
+          <Text variant="caption" weight={sprint.state === 'active' ? '600' : '500'} tone={tone.text} numberOfLines={1} align="center" tabular aria-hidden>
             {label}
           </Text>
+          <Text style={HIDDEN}>{words}</Text>
           <Tooltip label={`${words}. ${t.m.agilePlan.schedule.opens}`} show={hovered || focusVisible} />
         </>
       )}
@@ -95,24 +97,21 @@ function SprintBox({ sprint, x, width }: { sprint: LaneSprint; x: number; width:
 }
 
 /**
- * The lane above the phases, beside the task list: it scrolls with the timeline, so each sprint's box
- * sits over its dates. Rendered under the timeline's labels in the plan's sticky header.
+ * The lane above the phases, in the timeline: it scrolls with the timeline, so each sprint's box sits
+ * over its dates, and a box reached with the keyboard is brought into view.
  */
-export function SprintLaneBody({ snapshot, scale, scrollX }: { snapshot: PlanSnapshot; scale: Scale; scrollX: Animated.Value }) {
+export function SprintLaneBody({ snapshot, scale }: { snapshot: PlanSnapshot; scale: Scale }) {
   const t = useTheme();
-  const translateX = Animated.multiply(scrollX, -1);
   return (
-    <View {...LTR} style={{ height: laneHeight(t.touch), overflow: 'hidden', direction: 'ltr', borderTopWidth: 1, borderColor: t.c.line }}>
-      <Animated.View role="list" aria-label={t.m.agilePlan.schedule.lane} style={{ width: scale.width, height: laneHeight(t.touch), transform: [{ translateX }] }}>
-        {laneSprints(snapshot).map((s) => {
-          const span = scale.span(s.startsOn, s.endsOn);
-          return (
-            <View key={s.id} role="listitem">
-              <SprintBox sprint={s} x={span.x} width={span.width} />
-            </View>
-          );
-        })}
-      </Animated.View>
+    <View {...LTR} role="list" aria-label={t.m.agilePlan.schedule.lane} style={{ width: scale.width, height: laneHeight(t.touch), direction: 'ltr', borderBottomWidth: 1, borderColor: t.c.line }}>
+      {laneSprints(snapshot).map((s) => {
+        const span = scale.span(s.startsOn, s.endsOn);
+        return (
+          <View key={s.id} role="listitem">
+            <SprintBox sprint={s} x={span.x} width={span.width} />
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -121,7 +120,7 @@ export function SprintLaneBody({ snapshot, scale, scrollX }: { snapshot: PlanSna
 export function SprintLaneHead({ snapshot, width }: { snapshot: PlanSnapshot; width: number }) {
   const t = useTheme();
   return (
-    <View style={{ width, height: laneHeight(t.touch), flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[3], borderTopWidth: 1, borderColor: t.c.line }}>
+    <View style={{ width, height: laneHeight(t.touch), flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[3], borderBottomWidth: 1, borderColor: t.c.line }}>
       <Text variant="footnote" weight="600" style={{ flex: 1 }} numberOfLines={1}>
         {t.m.agilePlan.schedule.lane}
       </Text>
@@ -158,7 +157,6 @@ export function SprintRow({ sprint, level }: { sprint: LaneSprint; level: number
       <View style={{ width: space[2] + (level - 1) * 14 + 12 }} />
       <PressLink
         href={sprintHref(sprint)}
-        aria-label={sprintWords(t.locale, t.m, sprint)}
         style={({ pressed }) => ({ flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: space[2], paddingVertical: space[2], paddingEnd: space[4], backgroundColor: pressed ? t.c.fill : 'transparent' })}
       >
         <View style={{ width: 14, height: 14, borderRadius: 3, borderWidth: tone.width, borderStyle: sprint.state === 'planned' ? 'dashed' : 'solid', borderColor: tone.edge, backgroundColor: tone.fill }} />

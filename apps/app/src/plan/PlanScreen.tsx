@@ -423,6 +423,7 @@ function PlanDesk({ snapshot, viewers, switcher }: { snapshot: PlanSnapshot; vie
   const compact = t.layout === 'tablet' || (room > 0 ? room < TOOLBAR_LABELS : t.width < 1280);
   const tight = !t.touch && room > 0 && room < TOOLBAR_ICONS;
   const linkSource = snapshot.tasks.find((x) => x.id === linkFrom);
+  const lane = laneSprints(snapshot).length > 0 || snapshot.agile?.approach === 'agile';
 
   return (
     <View style={{ flex: 1, gap: space[3], minHeight: 0 }} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
@@ -513,20 +514,10 @@ function PlanDesk({ snapshot, viewers, switcher }: { snapshot: PlanSnapshot; vie
                   <TimelineHeader scale={scale} today={snapshot.today} weekStart={weekStart} scrollX={scrollX} />
                 </View>
               </View>
-              {/* On a project with sprints, the lane of sprints sits above the phases (section 17.1). */}
-              {laneSprints(snapshot).length > 0 || snapshot.agile?.approach === 'agile' ? (
-                <View style={{ flexDirection: 'row' }}>
-                  <View style={{ width: gridWidth, borderEndWidth: 1, borderColor: t.c.line }}>
-                    <SprintLaneHead snapshot={snapshot} width={gridWidth} />
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <SprintLaneBody snapshot={snapshot} scale={scale} scrollX={scrollX} />
-                  </View>
-                </View>
-              ) : null}
             </View>
             <View style={{ flexDirection: 'row' }}>
               <View style={{ width: gridWidth, borderEndWidth: 1, borderColor: t.c.line }}>
+                {lane ? <SprintLaneHead snapshot={snapshot} width={gridWidth} /> : null}
                 <GridRows
                   snapshot={snapshot}
                   calendar={calendar}
@@ -564,20 +555,24 @@ function PlanDesk({ snapshot, viewers, switcher }: { snapshot: PlanSnapshot; vie
                   tabIndex={0}
                   aria-label={t.m.plan.timeline}
                 >
-                  <TimelineBody
-                    snapshot={snapshot}
-                    calendar={calendar}
-                    rows={rows}
-                    scale={scale}
-                    showCritical={showCritical}
-                    showBaseline={showBaseline}
-                    selectedId={selectedId}
-                    picked={chosen}
-                    linkFrom={linkFrom}
-                    onSelect={(id) => choose(id, 'only')}
-                    onOpen={sheet.open}
-                    onLinkTo={(id) => void linkTo(id)}
-                  />
+                  {/* On a project with sprints, the lane of sprints sits above the phases and scrolls with the timeline (section 17.1). */}
+                  <View>
+                    {lane ? <SprintLaneBody snapshot={snapshot} scale={scale} /> : null}
+                    <TimelineBody
+                      snapshot={snapshot}
+                      calendar={calendar}
+                      rows={rows}
+                      scale={scale}
+                      showCritical={showCritical}
+                      showBaseline={showBaseline}
+                      selectedId={selectedId}
+                      picked={chosen}
+                      linkFrom={linkFrom}
+                      onSelect={(id) => choose(id, 'only')}
+                      onOpen={sheet.open}
+                      onLinkTo={(id) => void linkTo(id)}
+                    />
+                  </View>
                 </ScrollView>
               </View>
             </View>

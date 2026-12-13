@@ -73,7 +73,9 @@ async function reportPath(request: APIRequestContext): Promise<string> {
   clientReport ??= (async () => {
     const backlog = await trpc<{ parties: { id: string; kind: string }[] }>(request, 'backlog.page', { projectId: project }, 'query');
     const party = backlog.parties.find((p) => p.kind === 'client')!.id;
-    return (await trpc<{ id: string }>(request, 'reports.create', { projectId: project, kind: 'client_progress', audience: 'client', partyId: party, language: 'both' }, 'mutation')).id;
+    const id = (await trpc<{ id: string }>(request, 'reports.create', { projectId: project, kind: 'client_progress', audience: 'client', partyId: party, language: 'both' }, 'mutation')).id;
+    await expect.poll(async () => (await trpc<{ drafting: boolean }>(request, 'reports.get', { projectId: project, id, locale: 'en' }, 'query')).drafting, { timeout: 30_000 }).toBe(false);
+    return id;
   })();
   return `/report/reports/${await clientReport}`;
 }
@@ -106,7 +108,7 @@ export function agilePlanShots(): AgilePlanShot[] {
       project: wadi,
       ready: async (p, ar) => {
         await expect(p.getByRole('heading', { level: 1, name: ar ? 'الجدول الزمني' : 'Schedule' })).toBeVisible();
-        if (phoneSized(p)) await toMiddle(p, p.getByRole('link', { name: ar ? /^الدورة 4،/ : /^Sprint 4,/ }).first());
+        if (phoneSized(p)) await toMiddle(p, p.getByRole('link', { name: ar ? /^الدورة 4 / : /^Sprint 4 / }).first());
         else await expect(p.getByRole('list', { name: ar ? 'الدورات' : 'Sprints', exact: true })).toBeVisible();
       },
     },

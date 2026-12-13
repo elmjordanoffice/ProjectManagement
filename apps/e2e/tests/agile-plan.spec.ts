@@ -148,7 +148,7 @@ test('the Schedule draws Build as the block of its sprints, each item at its spr
     const ar = look[0] === 'ar';
     const phone = await open(browser, 'omar', '/plan/schedule', { phone: true, look });
     const rows = phone.getByRole('list', { name: ar ? 'قائمة المهام' : 'Task list' });
-    await expect(rows.getByRole('link', { name: ar ? /^الدورة 4،/ : 'Sprint 4, 28 Feb 2027 to 11 Mar 2027, running' })).toBeVisible();
+    await expect(rows.getByRole('link', { name: ar ? /^الدورة 4 .*جارية$/ : /^Sprint 4 .*Running$/ })).toBeVisible();
     await expectAccessible(phone);
     await phone.context().close();
   }
@@ -203,7 +203,8 @@ test('“Add sprints until {date}” lays planned sprints back to back on a proj
   const setup = await open(browser, 'layla', null);
   const sprints = await makeSprintsProject(setup.request);
   await setup.context().close();
-  for (const look of LOOKS) {
+  // Arabic first, which only looks: the English pass then lays the sprints out.
+  for (const look of [...LOOKS].reverse()) {
     const ar = look[0] === 'ar';
     const page = await open(browser, 'layla', '/run/sprint/next', { on: sprints, look });
     await page.getByRole('button', { name: ar ? 'إضافة دورات' : 'Add sprints' }).click();
@@ -253,9 +254,12 @@ test('a client report leaves the releases’ likely dates out until added, flagg
   const page0 = await trpc<{ parties: { id: string; kind: string }[] }>(setup.request, 'backlog.page', { projectId: project }, 'query');
   const party = page0.parties.find((p) => p.kind === 'client')!.id;
   const report = await trpc<{ id: string }>(setup.request, 'reports.create', { projectId: project, kind: 'client_progress', audience: 'client', partyId: party, language: 'en' }, 'mutation');
+  // Deputy's words are drafted as the report is made; the page opens once they are in.
+  await expect.poll(async () => (await trpc<{ drafting: boolean }>(setup.request, 'reports.get', { projectId: project, id: report.id, locale: 'en' }, 'query')).drafting, { timeout: 30_000 }).toBe(false);
   await setup.context().close();
 
-  for (const look of LOOKS) {
+  // Arabic first, which only looks: the English pass then adds the part and approves the report.
+  for (const look of [...LOOKS].reverse()) {
     const ar = look[0] === 'ar';
     const page = await open(browser, 'layla', `/report/reports/${report.id}`, { look });
     const parts = page.getByTestId('client-parts');
@@ -271,7 +275,7 @@ test('a client report leaves the releases’ likely dates out until added, flagg
       const approval = page.getByRole('dialog', { name: 'Approve this report' });
       await expect(approval.getByText('Flagged for this report’s readers')).toBeVisible();
       await expect(approval.getByRole('button', { name: 'Approve', exact: true })).toBeDisabled();
-      await approval.getByText('Include these on purpose').click();
+      await approval.getByRole('checkbox', { name: 'Include these on purpose' }).click();
       await approval.getByRole('button', { name: 'Approve', exact: true }).click();
       await expect(approval).toHaveCount(0);
       await expect(page.getByText(/^Approved by Layla Haddad on /)).toBeVisible();
