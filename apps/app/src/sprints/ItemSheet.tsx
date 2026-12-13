@@ -1,12 +1,14 @@
 /**
- * A backlog item's sheet (docs/delivery-and-agile.md sections 6.1, 6.2, 8.2 and 13): its kind, name,
- * epic and acceptance criteria, which the managers, the team lead and the product owner on our side
- * change; the definition of done every item meets; the team's estimate, its sprint and its release,
- * each changed by those section 5.5 lets; who does it and where it is on the board; who it is shared
- * with, which the project manager alone changes; and the product owner's answer, with Accept and Return
- * for the product owner, or a manager's record of the client's product owner's answer.
+ * A backlog item's sheet (docs/delivery-and-agile.md sections 6.1, 6.2, 8.2 and 13). It leads with what
+ * planning needs: the team's estimate, its sprint, its release and who does it, each changed by those
+ * section 5.5 lets, an estimate, sprint or release with one tap. Then its name and acceptance criteria,
+ * which the managers, the team lead and the product owner on our side change, the definition of done
+ * every item meets, and its kind and epic; who it is shared with, which the project manager alone
+ * changes; and the product owner's answer, with Accept and Return for the product owner, or a manager's
+ * record of the client's product owner's answer. What is typed is kept by the sheet's one Save, pinned
+ * at its foot.
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { ESTIMATE_BUTTONS } from '@almodeer/domain';
@@ -15,7 +17,7 @@ import { space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Divider, RadioGroup, Sheet, Spinner, Status, Text, TextField, useToast } from '../ui';
+import { Button, Divider, RadioGroup, Segmented, Sheet, Spinner, Status, Text, TextField, useToast } from '../ui';
 import { sprintsErrorText, useBacklog, useItem, useRefreshSprints, type BacklogPage } from './data';
 import { answerText, cardFlags, columnLabel, criteriaLines, parseEstimate, releaseLabel, sprintLabel } from './words';
 
@@ -50,25 +52,52 @@ function Lines({ lines, empty }: { lines: readonly string[]; empty: string }) {
   );
 }
 
+/** The sheet's one Save, as its body hands it up: whether anything typed waits to be kept, and keeping it. */
+interface SaveState {
+  dirty: boolean;
+  busy: boolean;
+  run: () => void;
+}
+
 export function ItemSheet({ itemId, onClose }: { itemId: string | null; onClose: () => void }) {
   const t = useTheme();
   const loaded = useItem(itemId);
   const backlog = useBacklog();
   const data = loaded.data;
+  const [save, setSave] = useState<SaveState | null>(null);
+  const ready = !!data && !!backlog.data;
   return (
-    <Sheet open={!!itemId} onClose={onClose} title={data?.item.name ?? t.m.common.loading} placement="end" width={560} detent="full">
+    <Sheet
+      open={!!itemId}
+      onClose={onClose}
+      title={data?.item.name ?? t.m.common.loading}
+      placement="end"
+      width={560}
+      detent="full"
+      footer={ready && save ? <Button label={t.m.sprints.item.save} variant="primary" block={t.layout === 'phone'} disabled={!save.dirty} loading={save.busy} onPress={save.run} /> : undefined}
+    >
       {!data || !backlog.data ? (
         <View style={{ padding: space[6], alignItems: 'center' }}>
           <Spinner />
         </View>
       ) : (
-        <ItemBody key={`${data.item.id}-${data.item.version}`} page={data} backlog={backlog.data} onSaved={() => void loaded.refetch()} />
+        <ItemBody key={`${data.item.id}-${data.item.version}`} page={data} backlog={backlog.data} onSaved={() => void loaded.refetch()} onSaveState={setSave} />
       )}
     </Sheet>
   );
 }
 
-function ItemBody({ page, backlog, onSaved }: { page: NonNullable<ReturnType<typeof useItem>['data']>; backlog: BacklogPage; onSaved: () => void }) {
+function ItemBody({
+  page,
+  backlog,
+  onSaved,
+  onSaveState,
+}: {
+  page: NonNullable<ReturnType<typeof useItem>['data']>;
+  backlog: BacklogPage;
+  onSaved: () => void;
+  onSaveState: (state: SaveState | null) => void;
+}) {
   const t = useTheme();
   const w = t.m.sprints.item;
   const client = useTRPCClient();
@@ -100,11 +129,16 @@ function ItemBody({ page, backlog, onSaved }: { page: NonNullable<ReturnType<typ
 
   const phase = backlog.phases[0]?.id ?? null;
   const parentFor = (e: string) => (e === 'none' ? (backlog.approach === 'hybrid' ? phase : null) : e);
+  const startEpic = page.parentId && backlog.epics.some((e) => e.id === page.parentId) ? page.parentId : 'none';
+  const edited = can.edit && (name.trim() !== item.name || kind !== item.kind || epic !== startEpic || criteriaLines(criteria).join('\n') !== item.criteria.join('\n'));
+  const typedEstimate = can.estimate && other.trim() !== '';
+  // The one Save keeps what was typed: the item's own fields, then another estimate, each on the version the one before left.
   const save = () =>
-    run(
-      () => client.backlog.edit.mutate({ projectId, taskId: item.id, version: item.version, kind, name: name.trim(), parentId: parentFor(epic), criteria: criteriaLines(criteria) }),
-      w.saved,
-    );
+    run(async () => {
+      let version = item.version;
+      if (edited) version = (await client.backlog.edit.mutate({ projectId, taskId: item.id, version, kind, name: name.trim(), parentId: parentFor(epic), criteria: criteriaLines(criteria) })).version;
+      if (typedEstimate && otherValue !== null) await client.backlog.estimate.mutate({ projectId, taskId: item.id, version, estimate: otherValue });
+    }, w.saved);
   const estimate = (value: number | null) => run(() => client.backlog.estimate.mutate({ projectId, taskId: item.id, version: item.version, estimate: value }), w.saved);
   const plan = (sprintId: string) => run(() => client.backlog.plan.mutate({ projectId, taskId: item.id, version: item.version, sprintId: sprintId === 'none' ? null : sprintId }), w.saved);
   const release = (releaseId: string) =>
@@ -113,6 +147,16 @@ function ItemBody({ page, backlog, onSaved }: { page: NonNullable<ReturnType<typ
   const flags = cardFlags(t.locale, t.m, item);
   const openSprints = backlog.sprints;
   const shares = backlog.shares.filter((s) => s.subject === 'item' && s.subjectId === item.id);
+  // Hands the one Save up to the sheet's footer, which presses the latest version of it.
+  const latest = useRef(save);
+  latest.current = save;
+  const press = useCallback(() => latest.current(), []);
+  const dirty = (edited || typedEstimate) && !!name.trim() && !(typedEstimate && otherValue === null);
+  const offersSave = can.edit || can.estimate;
+  useEffect(() => {
+    onSaveState(offersSave ? { dirty, busy: mutate.isPending, run: press } : null);
+  }, [offersSave, dirty, mutate.isPending, press, onSaveState]);
+  useEffect(() => () => onSaveState(null), [onSaveState]);
 
   return (
     <View style={{ gap: space[5] }}>
@@ -131,29 +175,6 @@ function ItemBody({ page, backlog, onSaved }: { page: NonNullable<ReturnType<typ
         ) : null}
       </View>
 
-      {can.edit ? (
-        <View style={{ gap: space[4] }}>
-          <TextField label={w.name} value={name} onChangeText={setName} maxLength={300} />
-          <RadioGroup<Kind> label={w.kind} value={kind} onChange={setKind} options={(['story', 'bug', 'task'] as const).map((k) => ({ value: k, label: t.m.agile.kinds[k] }))} />
-          <RadioGroup<string> label={w.epic} value={epic} onChange={setEpic} options={[{ value: 'none', label: w.noEpic }, ...backlog.epics.map((e) => ({ value: e.id, label: e.name }))]} />
-          <TextField label={w.criteria} help={t.m.sprints.backlog.add.criteriaHelp} value={criteria} onChangeText={setCriteria} multiline maxLength={4000} />
-          <View style={{ alignItems: 'flex-start' }}>
-            <Button label={w.save} disabled={!name.trim()} loading={mutate.isPending} onPress={save} />
-          </View>
-        </View>
-      ) : (
-        <Section title={w.criteria}>
-          <Lines lines={item.criteria} empty={w.noCriteria} />
-        </Section>
-      )}
-
-      {page.definitionOfDone.length > 0 ? (
-        <Section title={w.definitionOfDone}>
-          <Lines lines={page.definitionOfDone} empty="" />
-        </Section>
-      ) : null}
-      <Divider />
-
       <Section title={w.estimate}>
         {can.estimate ? (
           <View style={{ gap: space[3] }}>
@@ -163,11 +184,8 @@ function ItemBody({ page, backlog, onSaved }: { page: NonNullable<ReturnType<typ
               ))}
               <Button label={w.noEstimate} size="small" variant={item.estimate === null ? 'inverse' : 'secondary'} onPress={() => estimate(null)} />
             </View>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space[2] }}>
-              <View style={{ flex: 1, maxWidth: 220 }}>
-                <TextField label={w.estimateOther} help={w.estimateHelp} value={other} onChangeText={setOther} keyboardType="decimal-pad" error={other.trim() && otherValue === null ? w.estimateHelp : null} />
-              </View>
-              <Button label={w.save} size="small" disabled={otherValue === null} onPress={() => estimate(otherValue)} />
+            <View style={{ maxWidth: 220 }}>
+              <TextField label={w.estimateOther} help={w.estimateHelp} value={other} onChangeText={setOther} keyboardType="decimal-pad" error={other.trim() && otherValue === null ? w.estimateHelp : null} />
             </View>
             <Text variant="footnote" tone="muted">
               {item.estimate === null ? w.noEstimate : interpolate(t.m.agile.backlog.estimatedPoints, { points: countPhrase(t.locale, 'points', item.estimate, 'of') })}
@@ -209,6 +227,36 @@ function ItemBody({ page, backlog, onSaved }: { page: NonNullable<ReturnType<typ
           {item.owners.length > 0 ? item.owners.join(t.locale === 'ar' ? '، ' : ', ') : w.nobody}
         </Text>
       </Section>
+      <Divider />
+
+      {can.edit ? (
+        <View style={{ gap: space[4] }}>
+          <TextField label={w.name} value={name} onChangeText={setName} maxLength={300} />
+          <TextField label={w.criteria} help={t.m.sprints.backlog.add.criteriaHelp} value={criteria} onChangeText={setCriteria} multiline maxLength={4000} />
+        </View>
+      ) : (
+        <Section title={w.criteria}>
+          <Lines lines={item.criteria} empty={w.noCriteria} />
+        </Section>
+      )}
+
+      {page.definitionOfDone.length > 0 ? (
+        <Section title={w.definitionOfDone}>
+          <Lines lines={page.definitionOfDone} empty="" />
+        </Section>
+      ) : null}
+
+      {can.edit ? (
+        <View style={{ gap: space[4] }}>
+          <View style={{ gap: space[2] }}>
+            <Text variant="footnote" weight="600">
+              {w.kind}
+            </Text>
+            <Segmented<Kind> label={w.kind} value={kind} onChange={setKind} segments={(['story', 'bug', 'task'] as const).map((k) => ({ value: k, label: t.m.agile.kinds[k] }))} />
+          </View>
+          <RadioGroup<string> label={w.epic} value={epic} onChange={setEpic} options={[{ value: 'none', label: w.noEpic }, ...backlog.epics.map((e) => ({ value: e.id, label: e.name }))]} />
+        </View>
+      ) : null}
       <Divider />
 
       <Section title={w.sharing}>
