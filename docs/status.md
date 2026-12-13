@@ -1,6 +1,6 @@
 # Almodeer: status
 
-Updated 12 December 2026 (step 3c, reports and the sponsor, is finished and its gate passed; step 3d is next; Phases 1a, 1b and 2 wait on the Anthropic key).
+Updated 13 December 2026 (step 3c, reports and the sponsor, is finished and its gate passed; by the owner's new build order, step 3f is next; Phases 1a, 1b and 2 wait on the Anthropic key).
 
 Added to on 7 December 2026: the owner's six additions to the brief are designed, and the decisions engineering made under the owner's delegation are recorded below, with what they need from the owner and the customer.
 
@@ -20,7 +20,7 @@ Added to on 7 December 2026: the owner's six additions to the brief are designed
 - **Step 3b (spaces and registers) has passed its gate** (report below). Two independent reviews, one of the code and one of the screens, raised 44 points; all are fixed, the code's with tests. Deputy's drafting behind its screens is still hand-written test text until the Anthropic key arrives, as for the earlier steps.
 - **A demo copy can run on Render** from one Docker image (`deploy-render.md`), for fictional data only: anyone with its link can sign in as any demo person.
 - **Step 3c (reports and the sponsor) has passed its gate** (report below). Two independent reviews, of the code and of the screens, raised 43 points; 41 are fixed, the code's with tests, and 2 are settled within the design. Deputy's words behind its screens are still hand-written test text until the Anthropic key arrives.
-- **Next:** steps 3d to 3h, then Phases 4 and 5. With the key, run Phases 1a, 1b, 2 and 3 on the live model and agree the thresholds. The store gate follows when the accounts are ready.
+- **Build order changed by the owner (13 December 2026):** every project-management feature first, and meetings, minutes and Microsoft Teams last (`prd.md` section 2.5). **Next:** step 3f (new projects and the delivery approach, with agile), then 3h (knowledge and archive), Phase 4 (foresight), Phase 5's closure and portfolio, 3g (conversation), and last 3d and 3e (meetings and minutes) with Teams, Outlook and email. With the key, run Phases 1a, 1b, 2 and 3 on the live model and agree the thresholds. The store gate follows when the accounts are ready.
 
 The owner can still redirect anything below, and the open decisions can be answered at any point.
 
@@ -561,7 +561,7 @@ Page names here are as they were then; they were renamed on 6 December (Project 
 
 ## In progress
 
-Phase 3, living plans: step 3a (contract dates and money), the interface redesign, step 3b (spaces and registers) and step 3c (reports and the sponsor) have passed their gates. Step 3d (meetings anyone can propose) is next. The gates of Phases 1a, 1b and 2 wait on the Anthropic key; the store gate waits on the owner's accounts.
+Phase 3, living plans: step 3a (contract dates and money), the interface redesign, step 3b (spaces and registers) and step 3c (reports and the sponsor) have passed their gates. By the owner's build order of 13 December 2026, step 3f (new projects, the delivery approach and agile) is next, and meetings and minutes come last. The gates of Phases 1a, 1b and 2 wait on the Anthropic key; the store gate waits on the owner's accounts.
 
 The owner's additions are designed in `prd.md` version 2 and in the design notes for the steps after 3a: `spaces-and-registers.md` (3b), `reports-and-sponsor.md` (3c), `meetings-and-minutes.md` (3d and 3e) and `speech-evaluation.md` (3e). The second half of Phase 3 that `living-plans.md` first planned is folded into steps 3b to 3e, so nothing is built twice; each of its sections that moved now opens with a line naming the step and the section that replaces it. Each note also lists the honest limits that its step's report here will state once the step is built (`living-plans.md` section 16, `spaces-and-registers.md` section 19, `reports-and-sponsor.md` section 19.1 and `meetings-and-minutes.md` section 17).
 

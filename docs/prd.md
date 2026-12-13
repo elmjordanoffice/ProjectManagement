@@ -128,6 +128,20 @@ The owner's second additions (delivery approach, agile work, the project's rhyth
 13. **One accent colour, and real glass.** Real system glass comes with the native iPhone app. The accent is the brand's own accent colour, Almodeer orange #FF5F1A (`brand/tokens.css`). Correction: the recommendation the owner approved named #C42532, which is the darker red proposed for red text on light grounds (`design-system.md` section 3.3), not the brand colour. The owner left the choice to engineering when giving the go-ahead the same day: orange is the single accent, for the one main action and the current place, and Deputy is told apart by its stone mark and its name. Design-system principle 4 changes with the redesign.
 14. **Direct messages** are readable by their two people only, enforced by the database.
 
+
+### 2.5 Owner decision on the build order (13 December 2026)
+
+The owner asked to make Almodeer useful to a project manager with every feature first, and to connect it to Microsoft Teams for meetings and minutes of meeting at the end: "i wanna make the app useful as a pm , all features there ,and after that , we can connect it to ms teams and make it do the MoM and meetings creation, so push these till the end". The rest of the build runs in this order:
+
+1. **Step 3f, delivery approach and agile**, with the New project and Organisation area (UX-42) brought into it, so a project manager can create a real project.
+2. **Step 3h, knowledge and archive.**
+3. **Phase 4, foresight.**
+4. **Phase 5's project-management parts:** the closure pack, measuring benefits after go-live, and the full portfolio view.
+5. **Step 3g, project conversation.** It overlaps with Teams chat; the owner can still shrink or drop it.
+6. **Last, the Microsoft block:** step 3d (meetings), step 3e (minutes), the Teams and Outlook calendar integration (E3), the Teams channel link (D4), email and push, and Google Workspace calendar.
+
+The steps keep their names and designs; only their order changes. Where a step's design leans on meetings or minutes (for example a lesson drawn from minutes), that part waits for step 3e and the step works without it. The store release gate is unchanged, built when the owner's accounts exist.
+
 ## 3. Who uses it
 
 ### 3.1 Roles
@@ -493,7 +507,7 @@ These rules of `docs/living-plans.md` change, and a builder follows the replacem
 
 #### After step 3e
 
-The New project and Organisation area (UX-42) is built next, before Phase 4.
+By the owner's decision of 13 December 2026 (section 2.5), steps 3d and 3e are built last, with the other Microsoft 365 work. The New project and Organisation area (UX-42) is built in step 3f, first.
 
 ### Store release gate
 
