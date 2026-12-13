@@ -21,7 +21,7 @@ import { ArrowsClockwiseIcon } from '../ui/icons';
 import { GroupTitle } from './BacklogScreen';
 import { sprintsErrorText, usePlanning, useRefreshSprints, type PlanningPage } from './data';
 import { ItemRow } from './ItemRow';
-import { sprintLabel } from './words';
+import { goalLine, sprintLabel } from './words';
 
 export default function PlanningScreen() {
   const t = useTheme();
@@ -108,7 +108,7 @@ function Planning({ page }: { page: PlanningPage }) {
             </View>
           </View>
         ) : (
-          <Text variant="body">{s.goal ? interpolate(t.m.agile.sprint.goal, { goal: s.goal }) : t.m.agile.sprint.goalPrompt}</Text>
+          <Text variant="body">{s.goal ? goalLine(t.locale, t.m, s.goal) : t.m.agile.sprint.goalPrompt}</Text>
         )}
       </Card>
 

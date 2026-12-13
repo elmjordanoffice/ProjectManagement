@@ -23,7 +23,7 @@ import { GroupTitle } from './BacklogScreen';
 import { useAgileNav } from '../shell/nav';
 import { sprintsErrorText, useRefreshSprints, useSharedBacklog, type SharedBacklog, type SharedItem } from './data';
 import { ItemRow, OrderedRows } from './ItemRow';
-import { releaseLabel, sprintLabel } from './words';
+import { goalLine, releaseLabel, sprintLabel } from './words';
 
 export function SharedBacklogScreen() {
   const t = useTheme();
@@ -259,7 +259,7 @@ function SharedItemSheet({ page, item, onClose }: { page: SharedBacklog; item: S
                 {w.sprint}
               </Text>
               <Text variant="body">{`${sprintLabel(t.locale, item.sprint)} · ${interpolate(t.m.sprints.sprint.dates, { start: date(item.sprint.startsOn), end: date(item.sprint.endsOn) })}`}</Text>
-              {item.sprint.goal ? <Text variant="footnote">{interpolate(t.m.agile.sprint.goal, { goal: item.sprint.goal })}</Text> : null}
+              {item.sprint.goal ? <Text variant="footnote">{goalLine(t.locale, t.m, item.sprint.goal)}</Text> : null}
             </View>
           ) : null}
           <View style={{ gap: space[1] }}>

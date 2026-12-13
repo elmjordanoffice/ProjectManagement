@@ -15,6 +15,11 @@ export function sprintLabel(locale: Locale, s: { number: number; name: string | 
   return s.name ? own(locale, s.name) : sprintName(locale, s.number);
 }
 
+/** "Goal: {goal}", the team's own words set apart in an Arabic line, so they keep their own direction and stops. */
+export function goalLine(locale: Locale, m: Messages, goal: string): string {
+  return interpolate(m.agile.sprint.goal, { goal: own(locale, goal) });
+}
+
 /** "Release 1" in the reader's language, or the team's own name for it, set apart in an Arabic line. */
 export function releaseLabel(locale: Locale, r: { number: number; name: string | null }): string {
   return r.name ? own(locale, r.name) : releaseName(locale, r.number);

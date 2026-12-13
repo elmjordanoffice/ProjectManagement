@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ar, en, FSI, PDI } from '@almodeer/i18n';
-import { answerText, cardFlags, columnLabel, criteriaLines, estimateLabel, movesAt, parseEstimate, releaseLabel, sprintLabel, switchLabel } from './words';
+import { answerText, cardFlags, columnLabel, criteriaLines, estimateLabel, goalLine, movesAt, parseEstimate, releaseLabel, sprintLabel, switchLabel } from './words';
 
 const plain = { stuck: false, answer: null, addedAfterStart: false, carriedFrom: null, status: 'in_progress' as const };
 
@@ -12,6 +12,9 @@ describe('names the team left to the reader’s language', () => {
     // The team's own name is set apart in an Arabic line, as typed names are.
     expect(sprintLabel('ar', { number: 4, name: 'Pick-up' })).toBe(`${FSI}Pick-up${PDI}`);
     expect(releaseLabel('ar', { number: 1, name: 'Beta' })).toBe(`${FSI}Beta${PDI}`);
+    // A goal typed in English keeps its own direction and its full stop inside an Arabic line.
+    expect(goalLine('en', en, 'Reorder in one tap.')).toBe('Goal: Reorder in one tap.');
+    expect(goalLine('ar', ar, 'Reorder in one tap.')).toContain(`${FSI}Reorder in one tap.${PDI}`);
     expect(releaseLabel('en', { number: 1, name: null })).toBe('Release 1');
     expect(releaseLabel('ar', { number: 1, name: null })).toBe('الإصدار 1');
   });

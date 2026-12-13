@@ -18,7 +18,7 @@ import { usePastSprint } from './data';
 import { ItemRow } from './ItemRow';
 import { ItemSheet } from './ItemSheet';
 import { SprintRecords } from './SprintScreen';
-import { sprintLabel } from './words';
+import { goalLine, sprintLabel } from './words';
 
 export default function PastSprintScreen() {
   const t = useTheme();
@@ -38,8 +38,8 @@ export default function PastSprintScreen() {
     { key: 'open', title: w.past.unfinished, items: p.items },
   ].filter((g) => g.items.length > 0);
   const goal = s.goal ? (
-    <Text variant="body" autoDirection>
-      {interpolate(t.m.agile.sprint.goal, { goal: s.goal })}
+    <Text variant="body">
+      {goalLine(t.locale, t.m, s.goal)}
     </Text>
   ) : null;
   return (

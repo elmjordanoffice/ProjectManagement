@@ -31,7 +31,7 @@ import { sprintsErrorText, useBoard, useCloseSheet, useRefreshSprints, useSprint
 import { ItemRow } from './ItemRow';
 import { ItemSheet } from './ItemSheet';
 import { SprintBoard } from './SprintBoard';
-import { columnLabel, sprintLabel } from './words';
+import { columnLabel, goalLine, sprintLabel } from './words';
 
 export default function SprintScreen() {
   const t = useTheme();
@@ -158,8 +158,8 @@ function SprintView({ page, onOpen }: { page: SprintPage; onOpen: (id: string) =
     <View style={{ gap: space[4] }}>
       <BurndownCard figures={page.burndown!} chart={page.burndownChart!} today={page.today} endsOn={s.endsOn} testID="sprint-sentence">
         {s.goal ? (
-          <Text variant="body" autoDirection testID="sprint-goal">
-            {interpolate(t.m.agile.sprint.goal, { goal: s.goal })}
+          <Text variant="body" testID="sprint-goal">
+            {goalLine(t.locale, t.m, s.goal)}
           </Text>
         ) : null}
       </BurndownCard>
