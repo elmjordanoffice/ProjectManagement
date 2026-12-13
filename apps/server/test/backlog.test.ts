@@ -6,6 +6,7 @@
  * owner's view, order and requests, with a request in scope turned into a backlog item shared back.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createDb, DEMO, sql, withContext } from '@almodeer/db';
 import { code } from './helpers';
 import { playedWadiGhaim, type Played, type Who } from './wadi-ghaim-setup';
 
@@ -223,5 +224,34 @@ describe('the product owner’s answers', () => {
     ).rejects.toSatisfy(refused);
     await t.api('layla').backlog.recordAcceptance.mutate({ projectId: t.wg.project, taskId: t.wg.items.s4a!, outcome: 'accepted', reason: null, evidence: 'said_in_review', note: 'Said when the reorder was shown.' });
     expect((await itemOf(t.wg.items.s4a!)).answer).toMatchObject({ outcome: 'accepted', productOwner: 'Reem Khatib', recordedBy: 'Layla Haddad', evidence: 'said_in_review' });
+  });
+});
+
+describe('our side only (section 13.1; D11 without the client)', () => {
+  it('leaves Reem Khatib no backlog item, lets Hana Aziz answer as the product owner, and has Wadi Ghaim accept Release 1 through step 3a', async () => {
+    // Layla Haddad leaves the client out of the sprints, with Hana Aziz as product owner, through how the work runs.
+    const db = createDb(t.pools.app);
+    await withContext(db, { userId: DEMO.users.layla.id, orgId: DEMO.org }, async (tx) => {
+      await tx.execute(
+        sql`select app.set_agile_setup(${t.wg.project}, (select version from agile_setup where project_id = ${t.wg.project}), 2::smallint, 'points', 'our_side',
+                                       ${t.wg.people['Hana Aziz']!}, ${t.wg.people['Yousef Karim']!})`,
+      );
+    });
+    expect(await t.api('reem').backlog.reach.query({ projectId: t.wg.project })).toEqual({ sprints: false, shared: false });
+    expect((await t.api('reem').backlog.shared.query({ projectId: t.wg.project })).items).toEqual([]);
+    await expect(t.api('reem').backlog.accept.mutate({ projectId: t.wg.project, taskId: t.wg.items.bug!, outcome: 'accepted', reason: null })).rejects.toSatisfy(refused);
+    await expect(t.api('reem').backlog.ask.mutate({ projectId: t.wg.project, text: 'Something new', language: 'en' })).rejects.toSatisfy(refused);
+    expect((await page('hana')).can.accept).toBe(true);
+    await t.api('hana').backlog.accept.mutate({ projectId: t.wg.project, taskId: t.wg.items.bug!, outcome: 'accepted', reason: null });
+    expect((await itemOf(t.wg.items.bug!)).answer).toMatchObject({ outcome: 'accepted', productOwner: 'Hana Aziz' });
+
+    const r1 = (await t.api('layla').releases.get.query({ projectId: t.wg.project, number: 1 })).release;
+    const delivered = await t.api('layla').releases.deliver.mutate({ projectId: t.wg.project, releaseId: r1.id, version: r1.version, deliveredOn: '2027-03-10', reviewRuleId: null });
+    const acceptance = (await t.api('layla').acceptance.forTask.query({ taskId: t.wg.tasks.firstRelease })).delivery!;
+    expect(acceptance.id).toBe(delivered.acceptanceId);
+    await t.api('layla').acceptance.share.mutate({ id: acceptance.id, version: acceptance.version });
+    const waiting = await t.api('reem').acceptance.waiting.query({ projectId: t.wg.project });
+    await t.api('reem').acceptance.answer.mutate({ id: waiting[0]!.id, version: waiting[0]!.version, projectId: t.wg.project, accept: true, note: null });
+    expect((await t.api('layla').acceptance.forTask.query({ taskId: t.wg.tasks.firstRelease })).delivery).toMatchObject({ status: 'accepted' });
   });
 });

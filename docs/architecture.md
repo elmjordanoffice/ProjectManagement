@@ -565,6 +565,7 @@ Built in `0045_3f_joins.sql`.
 - **A vendor's person reads their own party's stand-up answers.** Section 10.1 of the design lets a vendor's person on the team answer and read their own party's; section 20 lists `standup_answer` among the tables a representative has no policy on. The policy admits a guest on the team, or a vendor representative, to their own party's answers only, never ours.
 - **A retrospective note writes no audit row.** The organisation's owners and admins read the audit trail directly, and its actor would name the note's author (decision E55).
 - **A release's baseline date comes from a trigger**, so the baseline holds the releases' planned dates as the release rows give them whatever the server writes.
+- **A client request opens its decision as it is sent** (`0047_3f_client_request_decision.sql`). `app.client_request` writes the request alone, and the client's product owner may not write a decision, so `app.open_client_decision(change, options)` opens it, for the sender, once, with the three options of any request as the server words them: the scope guard then meets it as any client request, and the project manager can decide it in scope and add it to the backlog.
 
 ## 4. Tenant isolation and privacy in the database
 

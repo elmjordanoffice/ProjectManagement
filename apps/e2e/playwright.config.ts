@@ -59,6 +59,10 @@ export default defineConfig({
     // Step 3c's journeys of the status and the sponsor (C8 to C11), with the accessibility of their screens. They make the
     // database afresh before they start, so they read the status exactly as seeded, whatever ran before them.
     { name: 'sponsor', testMatch: /sponsor\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
+    // Step 3f-a's journeys of work in sprints (docs/delivery-and-agile.md section 22.3): Wadi Ghaim refill app as its fixture
+    // plays it through the server's routes, on a database made afresh before they start. They run in order, the backlog first and
+    // the close of Sprint 4 last, as each builds on what the one before leaves.
+    { name: 'sprints', testMatch: /\/sprints\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
     // Visual regression (`pnpm --filter @almodeer/e2e visual`). It seeds the database afresh before its first picture.
     // Chromium sees only the fonts the app bundles (fonts/fonts.conf) and smooths text without hinting
