@@ -143,7 +143,7 @@ export function agilePlanShots(): AgilePlanShot[] {
         if (phoneSized(p)) return expect(sheet.getByTestId('add-sprints')).toBeVisible();
         const until = sheet.getByRole('textbox', { name: ar ? 'حتى' : 'Until' });
         await until.fill('2027-06-30');
-        await until.press('Tab');
+        await until.blur();
         await expect(sheet.getByRole('button', { name: ar ? /^إضافة دورات حتى / : /^Add sprints until / })).toBeEnabled();
       },
     },
