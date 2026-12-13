@@ -65,6 +65,11 @@ export const contract: EvalContract = {
   ],
   expected: {
     items: [
+      // Who the contract is between (step 3f-a): the New project sheet fills its client from these.
+      { kind: 'party', fields: { name: 'هيئة تطوير الواحة', side: 'client' }, cites: ['~أُبرم هذا العقد'] },
+      { kind: 'party', fields: { name: 'شركة المدار المتقدمة للمقاولات الكهروميكانيكية', side: 'supplier' }, cites: ['~أُبرم هذا العقد'] },
+      // What the agreement is for and when it starts: a reader might name it or leave it, so neither missed nor extra.
+      { kind: 'agreement', fields: { startDate: '2027-03-01' }, cites: ['٢-١'], optional: true },
       { kind: 'scope', fields: { statement: 'تشغيل أنظمة التكييف المركزية في مجمع المباني الحكومية', boundary: 'included' }, cites: ['١-١', '١-٢'] },
       { kind: 'scope', fields: { statement: 'توريد قطع الغيار، المواد الاستهلاكية', boundary: 'included' }, cites: ['١-٣'] },
       { kind: 'scope', fields: { statement: 'استبدال المبردات المركزية أو ضواغطها الرئيسية', boundary: 'excluded' }, cites: ['١-٤'] },

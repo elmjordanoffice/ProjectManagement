@@ -71,6 +71,9 @@ export const contract: EvalContract = {
   ],
   expected: {
     items: [
+      // Who the contract is between (step 3f-a): the New project sheet fills its client from these.
+      { kind: 'party', fields: { name: 'Diyar Social Development Foundation', side: 'client' }, cites: ['~This Agreement is made'] },
+      { kind: 'party', fields: { name: 'Marsad Research and Analytics', side: 'supplier' }, cites: ['~This Agreement is made'] },
       { kind: 'scope', fields: { statement: 'Design and carry out a household survey on living conditions', boundary: 'included' }, cites: ['1.1'] },
       { kind: 'scope', fields: { statement: 'Qualitative research, focus groups and interviews with officials', boundary: 'excluded' }, cites: ['1.2'] },
 

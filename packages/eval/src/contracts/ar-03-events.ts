@@ -57,6 +57,9 @@ export const contract: EvalContract = {
   ],
   expected: {
     items: [
+      // Who the contract is between (step 3f-a): the New project sheet fills its client from these.
+      { kind: 'party', fields: { name: 'مجلس الواحة للتنمية الاقتصادية', side: 'client' }, cites: ['~أُبرم هذا العقد'] },
+      { kind: 'party', fields: { name: 'شركة منصة الحدث لتنظيم المؤتمرات والمعارض', side: 'supplier' }, cites: ['~أُبرم هذا العقد'] },
       { kind: 'scope', fields: { statement: 'تنظيم مؤتمر الواحة السنوي للاستثمار وإدارته', boundary: 'included' }, cites: ['1-1'] },
       { kind: 'scope', fields: { statement: 'حجز قاعة رئيسية، ثلاث قاعات للجلسات المصاحبة', boundary: 'included' }, cites: ['2-1'] },
       { kind: 'scope', fields: { statement: 'تجهيز القاعات بأنظمة الصوت', boundary: 'included' }, cites: ['2-3'] },

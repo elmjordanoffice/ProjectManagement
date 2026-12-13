@@ -48,6 +48,11 @@ export const contract: EvalContract = {
   ],
   expected: {
     items: [
+      // Who the contract is between (step 3f-a): the New project sheet fills its client from these.
+      { kind: 'party', fields: { name: 'Qamar Health Cluster', side: 'client' }, cites: ['~This Services Agreement is made'] },
+      { kind: 'party', fields: { name: 'Sarab Systems', side: 'supplier' }, cites: ['~This Services Agreement is made'] },
+      // What the agreement is for and when it starts: a reader might name it or leave it, so neither missed nor extra.
+      { kind: 'agreement', fields: { subject: 'Qamar patient portal', startDate: '2027-01-10' }, cites: ['~This Services Agreement is made', '3.1'], optional: true },
       { kind: 'scope', fields: { statement: 'Design, build, test and deploy the Portal', boundary: 'included' }, cites: ['2.1'] },
       { kind: 'scope', fields: { statement: "Integrate the Portal with the hospital information system", boundary: 'included' }, cites: ['2.2'] },
       { kind: 'scope', fields: { statement: 'Train up to forty Client staff as trainers', boundary: 'included' }, cites: ['2.3'] },
