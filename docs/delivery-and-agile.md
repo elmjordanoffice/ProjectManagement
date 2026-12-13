@@ -501,7 +501,7 @@ A release «إصدار» groups items for a handover, and points to the contract
 ### 8.2 Accepting an item
 
 The product owner accepts or returns each item the team has done:
-- **Accept** «قبول» records that it does what was asked. **Return** «إعادة» needs a reason (1 to 500 characters), and moves the item back to the first column whose category is `in_progress`, with its reason shown on the card: "Returned by {name}: {reason}" «أُعيد · {name}: {reason}».
+- **Accept** «قبول» records that it does what was asked. **Return** «إعادة» needs a reason (1 to 500 characters), and moves the item back to the first column whose category is `in_progress`, with its reason shown on the card: "Returned by {name}: {reason}" «أُعيد · {name}: {reason}». An item returned after its sprint has closed, as the close sheet and the review invite, leaves that sprint for the backlog in the same change, marked in its history as returned, and is planned again like any item: a closed sprint keeps only what was done in it (section 7.3), and its figures stay those its close recorded. The same holds for an item of a closed sprint moved back out of Done.
 - Each answer is a row of `item_acceptance`, append-only, with who answered, when, and the evidence: in the app, or recorded by a manager for a client's product owner as said in the review, by email or by letter (section 13.4).
 - **Accepting is not done.** An item is done by the definition of done, which the team meets; it is accepted by the product owner, who says it is what they asked for. Both show on the card: "Done · Accepted by Reem Khatib" «منجز · قُبل · Reem Khatib».
 - **Who answers:** the product owner. When there is none, the project manager, who is offered "Accept" as the product owner would be.

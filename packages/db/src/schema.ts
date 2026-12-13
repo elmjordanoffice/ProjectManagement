@@ -1460,7 +1460,7 @@ export const itemState = pgTable('item_state', {
   taskId: uuid('task_id').notNull(),
   onDay: date('on_day', { mode: 'string' }).notNull(),
   at: ts('at').notNull().defaultNow(),
-  cause: text('cause').notNull().default('change').$type<'change' | 'close' | 'cancel' | 'restore'>(),
+  cause: text('cause').notNull().default('change').$type<'change' | 'close' | 'cancel' | 'restore' | 'return'>(),
   inBacklog: boolean('in_backlog').notNull(),
   kind: taskKind('kind').notNull(),
   sprintId: uuid('sprint_id'),

@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { roleUrl } from '../scripts/env';
 import { Conn, DEMO, TEST_DB, U, prepareTestDatabase, type Query } from './harness';
 import { OBSERVER, addObserver } from './registers-fixture';
-import { DEFINITION_OF_DONE, TEAM_WORDS, WG, insertAgileFixture } from './agile-fixture';
+import { DEFINITION_OF_DONE, TEAM_WORDS, WG, agileId, insertAgileFixture } from './agile-fixture';
 
 let app: Conn;
 let owner: pg.Client;
@@ -663,6 +663,63 @@ describe('sprints and the board (sections 7 and 9)', () => {
     });
   });
 
+  it('an item returned after its sprint closed leaves that sprint for the backlog in the same change, marked as returned in its history; the sprint keeps what its close recorded', async () => {
+    await app.as(U.yousef.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      // An item returned while its sprint runs stays in it, back in progress.
+      await actAs(q, U.reem.id);
+      await q("select app.accept_item($1, 'returned', 'Still slow on the old phones.', '2027-03-10')", [I.ready]);
+      await actAs(q, U.yousef.id);
+      expect((await q('select sprint_id, status from plan_task where id = $1', [I.ready]))[0]).toEqual({ sprint_id: S.s4, status: 'in_progress' });
+      await q("select app.close_sprint($1, $2, $3, '2027-03-11')", [
+        S.s4, await version(q, 'sprint', S.s4), choices({ [I.branch]: 'next', [I.approve]: 'next', [I.hours]: 'next', [I.ready]: 'next' }),
+      ]);
+      const recorded = (await q('select state, done_items, done_points from sprint where id = $1', [S.s4]))[0];
+      // Reem Khatib returns the payment, done in Sprint 4, after the close: the review and the close sheet invite it.
+      await actAs(q, U.reem.id);
+      await q("select app.accept_item($1, 'returned', 'Does not show the dose.', '2027-03-11')", [I.pay]);
+      await actAs(q, U.yousef.id);
+      expect((await q('select sprint_id, status, backlog_rank is not null as in_backlog, c.preset from plan_task t join board_column c on c.id = t.board_column_id where t.id = $1', [I.pay]))[0]).toEqual({
+        sprint_id: null, status: 'in_progress', in_backlog: true, preset: 'in_progress',
+      });
+      // One change of its history: out of the sprint and back in progress together, with its own cause.
+      expect(await q('select cause, sprint_id, status, on_day from item_state where task_id = $1 order by at desc, id desc limit 2', [I.pay])).toEqual([
+        { cause: 'return', sprint_id: null, status: 'in_progress', on_day: date('2027-03-11') },
+        { cause: 'change', sprint_id: S.s4, status: 'done', on_day: date('2027-03-08') },
+      ]);
+      expect((await q('select state, done_items, done_points from sprint where id = $1', [S.s4]))[0]).toEqual(recorded);
+      // The team lead plans it into Sprint 5 like any item of the backlog.
+      await q('select app.plan_item($1, $2, $3)', [I.pay, await version(q, 'plan_task', I.pay), S.s5]);
+      expect((await q('select sprint_id from plan_task where id = $1', [I.pay]))[0]!.sprint_id).toBe(S.s5);
+    });
+  });
+
+  it('an item moved out of Done in a closed sprint leaves it for the backlog, and the team lead plans an unfinished item out of a closed sprint', async () => {
+    await app.as(U.yousef.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const col = async (preset: string) => (await q('select id from board_column where project_id = $1 and preset = $2', [WG.project, preset]))[0]!.id as string;
+      // The search, done in closed Sprint 3, is moved back to In progress.
+      await q('select * from app.move_item($1, $2, $3)', [I.search, await col('in_progress'), await version(q, 'plan_task', I.search)]);
+      expect((await q('select sprint_id, status from plan_task where id = $1', [I.search]))[0]).toEqual({ sprint_id: null, status: 'in_progress' });
+      expect((await q('select done_items from sprint where id = $1', [S.s3]))[0]!.done_items).toBe(1);
+    });
+    // An unfinished item left in a closed sprint before this rule (written here with the item's trigger
+    // set aside) is planned out of it by the team lead; a done item of a closed sprint is not.
+    await owner.query('begin');
+    try {
+      await owner.query('alter table plan_task disable trigger plan_task_backlog');
+      await owner.query("update plan_task set status = 'in_progress', percent_complete = 50, board_column_id = (select id from board_column where project_id = $2 and preset = 'in_progress') where id = $1", [I.search, WG.project]);
+      await owner.query('alter table plan_task enable trigger plan_task_backlog');
+      await owner.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true), set_config('app.today', '2027-03-10', true)", [U.yousef.id, DEMO.org]);
+      const v = async (id: string) => Number((await owner.query('select version from plan_task where id = $1', [id])).rows[0].version);
+      expect((await owner.query('select sprint_id from plan_task where id = $1', [I.search])).rows[0].sprint_id).toBe(S.s3);
+      await owner.query('select app.plan_item($1, $2, $3)', [I.search, await v(I.search), S.s5]);
+      expect((await owner.query('select sprint_id from plan_task where id = $1', [I.search])).rows[0].sprint_id).toBe(S.s5);
+    } finally {
+      await owner.query('rollback');
+    }
+  });
+
   it('a sprint with nothing after it sends its unfinished items back to the backlog only', async () => {
     await app.as(U.yousef.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
@@ -1177,5 +1234,39 @@ describe('how agile work joins the rest (section 17)', () => {
       await actAs(q, U.reem.id);
       expect((await q('select name from app.shared_backlog($1)', [WG.project])).map((r) => r.name)).toContain('Search the prescription history');
     });
+  });
+});
+
+describe('writes that meet (sections 6.2 and 7.3)', () => {
+  it('planning takes the sprint before checking it, so a sprint cancelled at the same moment is never planned into', async () => {
+    const s6 = agileId('sprint:6-cancelled-while-planned');
+    await app.commitAs(U.yousef.id, DEMO.org, (q) =>
+      q("insert into sprint (id, org_id, project_id, starts_on, ends_on, phase_id) values ($1, $2, $3, '2027-03-28', '2027-04-08', $4)", [s6, DEMO.org, WG.project, WG.tasks.build]),
+    );
+    const other = await Conn.open('app');
+    try {
+      let release!: () => void;
+      const held = new Promise<void>((r) => (release = r));
+      let cancelled!: () => void;
+      const didCancel = new Promise<void>((r) => (cancelled = r));
+      // Layla Haddad cancels Sprint 6 and has not finished yet...
+      const first = other.commitAs(U.layla.id, DEMO.org, async (q) => {
+        await q("select app.cancel_sprint($1, $2, 'Release 2 moved.', $3)", [s6, await version(q, 'sprint', s6), TODAY]);
+        cancelled();
+        await held;
+      });
+      await didCancel;
+      // ...while Yousef Karim plans an item into it: the plan waits for the cancelling and is then refused.
+      const second = app.as(U.yousef.id, DEMO.org, async (q) => q('select app.plan_item($1, $2, $3)', [I.hours, await version(q, 'plan_task', I.hours), s6]));
+      const waited = await Promise.race([second.then(() => 'done', () => 'done'), new Promise((r) => setTimeout(() => r('waiting'), 300))]);
+      release();
+      await first;
+      expect(waited).toBe('waiting');
+      await expect(second).rejects.toThrow(/sprintNotOpen/);
+      expect((await owner.query('select count(*)::int as n from plan_task where sprint_id = $1', [s6])).rows[0].n).toBe(0);
+    } finally {
+      await other.close();
+      await owner.query('delete from sprint where id = $1', [s6]);
+    }
   });
 });
