@@ -39,3 +39,12 @@ export function offersSprints(snapshot: Pick<PlanSnapshot, 'canEdit' | 'agile' |
   if (!snapshot.canEdit || snapshot.agile?.approach !== 'hybrid' || task.parentId !== null || task.milestone) return false;
   return task.inSprints || !snapshot.tasks.some((x) => x.parentId === task.id);
 }
+
+/**
+ * Where "Add sprints until {date}" starts, as sprints.addUntil lays them: the week after the last
+ * sprint laid out while it is still to end, else the first week that begins on or after today.
+ */
+export function nextSprintStart(lastEndsOn: string | null, today: string): 'afterLast' | 'afterLastEnded' | 'first' {
+  if (!lastEndsOn) return 'first';
+  return lastEndsOn >= today ? 'afterLast' : 'afterLastEnded';
+}

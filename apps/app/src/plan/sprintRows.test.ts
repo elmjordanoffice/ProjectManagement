@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { laneSprints, offersSprints, sprintHref, sprintRowsAt, type LaneSprint } from './sprintRows';
+import { laneSprints, nextSprintStart, offersSprints, sprintHref, sprintRowsAt, type LaneSprint } from './sprintRows';
 
 /** Work in sprints on Plan → Schedule (docs/delivery-and-agile.md sections 5.3 and 17.1). */
 const sprint = (number: number, startsOn: string, endsOn: string, state: LaneSprint['state'], phaseId: string | null = null): LaneSprint => ({ id: `s${number}`, number, name: null, startsOn, endsOn, state, phaseId });
@@ -41,5 +41,14 @@ describe('“Runs in sprints” on a task sheet', () => {
     expect(offersSprints(plan('hybrid', false), row('pilot', null, '2027-08-01'))).toBe(false);
     expect(offersSprints(plan('agile'), row('pilot', null, '2027-08-01'))).toBe(false);
     expect(offersSprints(plan(null), row('pilot', null, '2027-08-01'))).toBe(false);
+  });
+});
+
+describe('adding sprints until a day', () => {
+  it('says where the next sprint starts as the server lays it: after the last one still to end, else from today', () => {
+    expect(nextSprintStart(null, '2027-03-10')).toBe('first');
+    expect(nextSprintStart('2027-03-11', '2027-03-10')).toBe('afterLast');
+    expect(nextSprintStart('2027-03-10', '2027-03-10')).toBe('afterLast');
+    expect(nextSprintStart('2027-02-25', '2027-03-10')).toBe('afterLastEnded');
   });
 });

@@ -22,7 +22,7 @@ import { GroupTitle } from './BacklogScreen';
 import { sprintsErrorText, usePlanning, useRefreshSprints, type PlanningPage } from './data';
 import { ItemRow } from './ItemRow';
 import { sprintLabel } from './words';
-import { AddSprintsSheet } from '../plan/SprintLane';
+import { AddSprintsSheet, nextSprintLine } from '../plan/SprintLane';
 
 export default function PlanningScreen() {
   const t = useTheme();
@@ -104,7 +104,7 @@ function Planning({ page }: { page: PlanningPage }) {
       {page.addSprints ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[3] }}>
           <Text variant="footnote" tone="muted">
-            {page.addSprints.lastEndsOn ? interpolate(t.m.agilePlan.addSprints.lastEnds, { date: date(page.addSprints.lastEndsOn) }) : t.m.agilePlan.addSprints.noneYet}
+            {nextSprintLine(t.m.agilePlan.addSprints, page.addSprints.lastEndsOn, page.today, date)}
           </Text>
           <Button label={t.m.agilePlan.addSprints.open} size="small" onPress={() => setAdding(true)} />
         </View>

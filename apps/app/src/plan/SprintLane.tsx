@@ -24,7 +24,7 @@ import { HIDDEN } from './Grid';
 import { LTR } from './Timeline';
 import type { PlanSnapshot } from './data';
 import { type Scale } from './scale';
-import { laneSprints, sprintHref, type LaneSprint } from './sprintRows';
+import { laneSprints, nextSprintStart, sprintHref, type LaneSprint } from './sprintRows';
 
 export { laneSprints, sprintRowsAt } from './sprintRows';
 
@@ -238,9 +238,16 @@ export function AddSprintsSheet({ weeks, lastEndsOn, today, weekStart, onClose }
         <Text variant="footnote" tone="muted">
           {interpolate(w.help, { weeks: pluralise(t.locale, t.m.agile.phrases.weeks, weeks) })}
         </Text>
-        <Text variant="footnote">{lastEndsOn ? interpolate(w.lastEnds, { date: day(t.locale, lastEndsOn) }) : w.noneYet}</Text>
+        <Text variant="footnote">{nextSprintLine(w, lastEndsOn, today, (d) => day(t.locale, d))}</Text>
         <DateField label={w.until} value={until} onChange={setUntil} days={{ today, weekStart }} />
       </View>
     </Sheet>
   );
+}
+
+/** Where the sprints to add start: after the last one laid out, or from today (sprints.addUntil). */
+export function nextSprintLine(w: { lastEnds: string; lastEnded: string; noneYet: string }, lastEndsOn: string | null, today: string, date: (d: string) => string): string {
+  const at = nextSprintStart(lastEndsOn, today);
+  if (at === 'first' || !lastEndsOn) return w.noneYet;
+  return interpolate(at === 'afterLast' ? w.lastEnds : w.lastEnded, { date: date(lastEndsOn) });
 }
