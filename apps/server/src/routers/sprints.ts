@@ -332,7 +332,8 @@ export const sprintsRouter = router({
         )
       ).rows;
       if (!rows[0]) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
-      const own = data.sprints.filter((s) => s.phaseId === input.taskId && s.state !== 'cancelled');
+      // A cancelled sprint was one of those planned, and took its days.
+      const own = data.sprints.filter((s) => s.phaseId === input.taskId);
       if (own.length > input.plannedSprints) {
         const dropped = own.slice(input.plannedSprints);
         if (dropped.some((s) => s.state !== 'planned' || backlogItems(data).some((i) => i.sprintId === s.id))) throw new TRPCError({ code: 'BAD_REQUEST', message: 'sprintNotOpen' });
