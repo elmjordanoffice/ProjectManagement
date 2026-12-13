@@ -387,7 +387,7 @@ function Cell({
   onOpen: () => void;
   selected: boolean;
   today: string;
-  /** On a project with sprints, the row's kind, sprint and estimate in words ("Story · Sprint 4 · 5 points"). */
+  /** On a project with sprints, the row's kind, sprint and estimate in words ("Story · Sprint 4 · 5 points"), on a line under the name, so the name keeps the cell's width. */
   detail: string | null;
   /** The pointer rests on the cell or the keyboard is on it. */
   hint: boolean;
@@ -427,12 +427,17 @@ function Cell({
             <View style={{ width: t.touch ? 32 : 18 }} />
           )}
           {task.milestone ? <Icon icon={DiamondIcon} size={12} weight="fill" color={diamond} /> : null}
-          <TaskName name={task.name} summary={task.summary} hint={hint} />
           {detail ? (
-            <Text variant="caption" tone="muted" numberOfLines={1} style={{ flexShrink: 0, maxWidth: '45%' }}>
-              {detail}
-            </Text>
-          ) : null}
+            // Two lines share the row's height, an Arabic line as tight as a Latin one; a pixel lower leaves room for the caption's descenders.
+            <View style={{ flex: 1, minWidth: 0, justifyContent: 'center', paddingBottom: 1 }}>
+              <TaskName name={task.name} summary={task.summary} hint={hint} tight />
+              <Text variant="caption" tone="muted" numberOfLines={1} style={[{ lineHeight: 16 }, UNCLIPPED]}>
+                {detail}
+              </Text>
+            </View>
+          ) : (
+            <TaskName name={task.name} summary={task.summary} hint={hint} />
+          )}
           {task.commentCount > 0 ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
               <Icon icon={ChatCircleIcon} size={12} color={t.c.inkMuted} />
@@ -496,7 +501,11 @@ function Cell({
 }
 
 /** The task's name on one line; when the column cuts it short, the whole name shows on hover and on keyboard focus (UX-33). */
-function TaskName({ name, summary, hint }: { name: string; summary: boolean; hint: boolean }) {
+/** A line cut to one keeps the glyphs that reach past its tightened height: the padding widens what it shows, the margin keeps its place. */
+const UNCLIPPED = { paddingVertical: 2, marginVertical: -2 } as const;
+
+/** The task's name on one line; `tight` when it shares the row with a caption under it. */
+function TaskName({ name, summary, hint, tight = false }: { name: string; summary: boolean; hint: boolean; tight?: boolean }) {
   const box = useRef<ComponentRef<typeof View>>(null);
   const [cut, setCut] = useState(false);
   useEffect(() => {
@@ -506,8 +515,8 @@ function TaskName({ name, summary, hint }: { name: string; summary: boolean; hin
     setCut(!!line && line.scrollWidth > line.clientWidth + 1);
   }, [hint, name]);
   return (
-    <View ref={box} style={{ flex: 1, minWidth: 0 }}>
-      <Text variant="footnote" weight={summary ? '600' : '400'} numberOfLines={1} autoDirection>
+    <View ref={box} style={tight ? { minWidth: 0 } : { flex: 1, minWidth: 0 }}>
+      <Text variant="footnote" weight={summary ? '600' : '400'} numberOfLines={1} autoDirection style={tight ? [{ lineHeight: 18 }, UNCLIPPED] : undefined}>
         {name}
       </Text>
       <Tooltip label={name} show={hint && cut} />
