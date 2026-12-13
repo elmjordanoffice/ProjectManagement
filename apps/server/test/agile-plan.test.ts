@@ -8,6 +8,9 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEMO } from '@almodeer/db';
+import { readXlsx } from '@almodeer/documents';
+import { messages } from '@almodeer/i18n';
+import { renderPlanPdfHtml } from '../src/transfer/planExport';
 import { code } from './helpers';
 import { playedWadiGhaim, type Played } from './wadi-ghaim-setup';
 
@@ -86,6 +89,53 @@ describe('the Schedule of a Mixed project (section 17.1)', () => {
     const items = new Set((await plan()).tasks.filter((x) => x.sprintDated).map((x) => x.id));
     expect(preview.moved.filter((m) => items.has(m.taskId))).toEqual([]);
     expect(preview.updates.filter((u) => items.has(u.taskId))).toEqual([]);
+  });
+});
+
+describe('the Schedule’s files (section 17.1)', () => {
+  const download = (url: string) => t.built.app.fetch(new Request(`http://localhost:8787${url}`));
+
+  it('give each row its kind, sprint and estimate in Excel, with the lane of sprints on a sheet of its own, in each language', async () => {
+    const p = await plan();
+    for (const language of ['en', 'ar'] as const) {
+      const { url } = await t.api('omar').transfer.planExportLink.mutate({ projectId: t.wg.project, format: 'xlsx', language, from: null, to: null, zoom: 'months', critical: false, baseline: false });
+      const read = readXlsx(new Uint8Array(await (await download(url)).arrayBuffer()));
+      if (!read.ok) throw new Error(read.reason);
+      const m = messages(language);
+      const sw = m.agilePlan.schedule;
+      const rows = read.sheets[0]!.rows.map((r) => r.map((c) => c.value));
+      expect(rows[0]!.slice(3, 7)).toEqual([m.transfer.columns.name, sw.exportKind, sw.exportSprint, sw.exportEstimate]);
+      const reorder = p.tasks.find((x) => x.name === 'Reorder a refill from the prescription history')!;
+      expect(rows[reorder.row]!.slice(3, 7)).toEqual([reorder.name, m.agile.kinds.story, language === 'en' ? 'Sprint 4' : 'الدورة 4', 5]);
+      const build = p.tasks.find((x) => x.id === t.wg.tasks.build)!;
+      expect(rows[build.row]![5]).toBe(language === 'en' ? 'A block of 10 sprints' : 'كتلة من 10 دورات');
+      const lane = read.sheets[1]!;
+      expect(lane.name).toBe(sw.lane);
+      expect(lane.rows.map((r) => r.map((c) => c.value)).slice(0, 5)).toEqual([
+        [sw.exportSprint, sw.exportStarts, sw.exportEnds, sw.exportState, sw.exportPhase],
+        [language === 'en' ? 'Sprint 1' : 'الدورة 1', { date: '2027-01-17' }, { date: '2027-01-28' }, sw.states.closed, 'Build'],
+        [language === 'en' ? 'Sprint 2' : 'الدورة 2', { date: '2027-01-31' }, { date: '2027-02-11' }, sw.states.closed, 'Build'],
+        [language === 'en' ? 'Sprint 3' : 'الدورة 3', { date: '2027-02-14' }, { date: '2027-02-25' }, sw.states.closed, 'Build'],
+        [language === 'en' ? 'Sprint 4' : 'الدورة 4', { date: '2027-02-28' }, { date: '2027-03-11' }, sw.states.active, 'Build'],
+      ]);
+    }
+  });
+
+  it('draw the lane of sprints above the rows in the PDF, with the kind, sprint and estimate columns, and none of it for the Qamar patient portal', async () => {
+    const p = await plan();
+    const options = { language: 'en' as const, from: null, to: null, zoom: 'months' as const, critical: false, baseline: false };
+    const html = renderPlanPdfHtml({ snapshot: p, project: { name: 'Wadi Ghaim refill app', code: 'WGR', client: 'Wadi Ghaim Pharmacies' }, lateWork: 0 }, options);
+    expect(html).toContain('class="lane"');
+    expect(html).toContain('>Sprints</td>');
+    expect(html).toContain('>Estimate (points)</th>');
+    // At this zoom a sprint's box has room for its number, and a closed sprint is filled in ink.
+    const lane = html.slice(html.indexOf('<svg class="lane"'), html.indexOf('</svg>', html.indexOf('<svg class="lane"')));
+    expect(lane.match(/<rect /g)).toHaveLength(10);
+    expect(lane).toContain('>4</text>');
+    const q = await plan('layla', DEMO.project);
+    const qamar = renderPlanPdfHtml({ snapshot: q, project: { name: 'Qamar patient portal', code: 'QPP', client: 'Qamar Hospital' }, lateWork: 0 }, options);
+    expect(qamar).not.toContain('class="lane"');
+    expect(qamar).not.toContain('Estimate (points)');
   });
 });
 
