@@ -99,6 +99,8 @@ export const agilePlanEn = {
   /** Plan → Schedule on a project with sprints (section 17.1). */
   schedule: {
     lane: 'Sprints',
+    /** In "Move unfinished work to after today", for a running sprint past its last day (section 17.1). */
+    closeFirst: 'Close {sprint} first, so its unfinished items move with it.',
     states: { planned: 'Planned', active: 'Running', closed: 'Closed', cancelled: 'Cancelled' },
     /** A sprint in the lane, as a button: "Sprint 4, 28 Feb to 11 Mar 2027, running". */
     sprint: '{name}, {from} to {to}, {state}',

@@ -46,6 +46,11 @@ export interface MovePreview {
   planEnd: { before: string; after: string };
   /** Deadlines missed once the work is moved; `newly` when only the move shows the miss. */
   missed: { taskId: string; name: string; deadline: string; finish: string; newly: boolean }[];
+  /**
+   * Running sprints past their last day (docs/delivery-and-agile.md section 17.1): the move leaves
+   * items in sprints where their sprint is, and a sprint's unfinished items move when it is closed.
+   */
+  closeFirst: { number: number; name: string | null }[];
 }
 
 /** Unfinished work the plan still has before `from`: not started but due to start, or under way but due to finish. */
@@ -133,5 +138,6 @@ export function planMoveUnfinished(data: PlanData, today: string): MovePreview {
     missed: after.tasks
       .filter((t) => t.deadlineMissed && t.deadline)
       .map((t) => ({ taskId: t.id, name: t.name, deadline: t.deadline!, finish: t.finish, newly: !was.get(t.id)!.deadlineMissed })),
+    closeFirst: (data.agile?.sprints ?? []).filter((x) => x.state === 'active' && x.endsOn < today).map((x) => ({ number: x.number, name: x.name })),
   };
 }

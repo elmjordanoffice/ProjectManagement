@@ -18,7 +18,9 @@ import { local } from '../lib/local';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
+import { Notice } from '../plans/Bits';
 import { Button, Card, Divider, ErrorState, Sheet, Skeleton, Tag, Text, useToast } from '../ui';
+import { sprintLabel } from '../sprints/words';
 import { usePlanActions } from './actions';
 import { day, weekStart } from './format';
 
@@ -31,6 +33,11 @@ function usePreview(enabled: boolean) {
 }
 
 const dismissKey = (projectId: string) => `moveUnfinished.${projectId}`;
+
+/** A running sprint past its last day is closed first: the move leaves items in sprints where their sprint is (section 17.1). */
+function closeFirstLines(t: ReturnType<typeof useTheme>, preview: Preview): string[] {
+  return preview.closeFirst.map((s) => interpolate(t.m.agilePlan.schedule.closeFirst, { sprint: sprintLabel(t.locale, s) }));
+}
 
 function Heading({ children }: { children: string }) {
   return (
@@ -170,10 +177,15 @@ export function MoveUnfinishedSheet({ open, onClose }: { open: boolean; onClose:
         </View>
       ) : preview.isError ? (
         <ErrorState onRetry={() => void preview.refetch()} />
-      ) : nothing ? (
-        <Text variant="body">{t.m.plan.moveNothing}</Text>
       ) : data ? (
-        <PreviewBody preview={data} />
+        <View style={{ gap: space[4] }}>
+          {closeFirstLines(t, data).map((line) => (
+            <Notice key={line} tone="warning">
+              {line}
+            </Notice>
+          ))}
+          {nothing ? <Text variant="body">{t.m.plan.moveNothing}</Text> : <PreviewBody preview={data} />}
+        </View>
       ) : null}
     </Sheet>
   );
@@ -204,6 +216,11 @@ export function MoveUnfinishedPrompt({ projectId, today }: { projectId: string; 
                     {interpolate(t.m.plan.movePromptKey, { name: data.keyDate.name, date: day(t.locale, data.keyDate.after) })}
                   </Text>
                 ) : null}
+                {closeFirstLines(t, data).map((line) => (
+                  <Text key={line} variant="footnote" weight="500">
+                    {line}
+                  </Text>
+                ))}
               </View>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
                 <Button

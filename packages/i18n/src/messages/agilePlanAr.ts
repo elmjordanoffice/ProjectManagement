@@ -103,6 +103,7 @@ export const agilePlanAr: typeof agilePlanEn = {
 
   schedule: {
     lane: 'الدورات',
+    closeFirst: 'أغلق {sprint} أولًا، لتنتقل بنودها غير المنجزة معها.',
     states: { planned: 'مخطَّطة', active: 'جارية', closed: 'مغلقة', cancelled: 'ملغاة' },
     sprint: '{name}، من {from} إلى {to}، {state}',
     opens: 'تُفتح في صفحة الدورة',

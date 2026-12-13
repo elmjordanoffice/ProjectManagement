@@ -100,6 +100,20 @@ describe('the Schedule of a Mixed project (section 17.1)', () => {
     const items = new Set((await plan()).tasks.filter((x) => x.sprintDated).map((x) => x.id));
     expect(preview.moved.filter((m) => items.has(m.taskId))).toEqual([]);
     expect(preview.updates.filter((u) => items.has(u.taskId))).toEqual([]);
+    expect(preview.closeFirst).toEqual([]);
+  });
+
+  it('names a running sprint past its last day, to be closed first so its unfinished items move with it', async () => {
+    const pinned = t.env.ALMODEER_TODAY!;
+    t.day('2027-03-14');
+    try {
+      const preview = await t.api('layla').plan.moveUnfinishedPreview.query({ projectId: t.wg.project });
+      expect(preview.closeFirst).toEqual([{ number: 4, name: null }]);
+    } finally {
+      t.day(pinned);
+    }
+    // The Qamar patient portal runs no sprint.
+    expect((await t.api('layla').plan.moveUnfinishedPreview.query({ projectId: DEMO.project })).closeFirst).toEqual([]);
   });
 });
 
