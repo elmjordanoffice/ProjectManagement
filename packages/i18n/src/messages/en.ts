@@ -8,6 +8,7 @@ import { reportDeliveryEn } from './reportDelivery';
 import { sponsorEn } from './sponsorEn';
 import { reportsEn } from './reportsEn';
 import { agileEn } from './agileEn';
+import { agilePlanEn } from './agilePlanEn';
 import { ritualsEn } from './ritualsEn';
 import { projectsEn } from './projectsEn';
 import { sprintsEn } from './sprintsEn';
@@ -3715,6 +3716,7 @@ export const en = {
   sponsor: sponsorEn,
   reports: reportsEn,
   agile: agileEn,
+  agilePlan: agilePlanEn,
   rituals: ritualsEn,
   projects: projectsEn,
   sprints: sprintsEn,

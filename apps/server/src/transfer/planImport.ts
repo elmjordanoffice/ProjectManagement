@@ -747,6 +747,12 @@ export function previewImport(plan: ImportPlan, data: PlanData, today: string, a
     owed_to_party_id: null,
     version: 1,
     comments: 0,
+    kind: 'task',
+    in_sprints: false,
+    planned_sprints: null,
+    sprint_id: null,
+    estimate: null,
+    backlog_rank: null,
   }));
   const after = computePlan(
     {

@@ -29,6 +29,12 @@ function planData(seed: SeedPlan): PlanData {
       owed_to_party_id: t.owedToPartyId,
       version: i + 1,
       comments: 0,
+      kind: 'task' as const,
+      in_sprints: false,
+      planned_sprints: null,
+      sprint_id: null,
+      estimate: null,
+      backlog_rank: null,
     })),
     links: seed.links.map((l) => ({ id: l.id, predecessor_id: l.predecessorId, successor_id: l.successorId, type: l.type, lag: l.lag, lag_unit: 'd', version: 1 })),
     assignments: [],
@@ -37,6 +43,7 @@ function planData(seed: SeedPlan): PlanData {
     baseline: null,
     managerPersonId: null,
     myUserId: 'user-layla',
+    agile: null,
   };
 }
 

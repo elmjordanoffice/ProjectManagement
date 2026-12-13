@@ -22,11 +22,13 @@ import { GroupTitle } from './BacklogScreen';
 import { sprintsErrorText, usePlanning, useRefreshSprints, type PlanningPage } from './data';
 import { ItemRow } from './ItemRow';
 import { sprintLabel } from './words';
+import { AddSprintsSheet } from '../plan/SprintLane';
 
 export default function PlanningScreen() {
   const t = useTheme();
   const router = useRouter();
   const page = usePlanning();
+  const [adding, setAdding] = useState(false);
   if (page.isPending) return <PageSkeleton rows={6} />;
   if (!page.data) return <ErrorState onRetry={() => void page.refetch()} detail={page.error?.message} />;
   const p = page.data;
@@ -34,7 +36,8 @@ export default function PlanningScreen() {
     return (
       <View style={{ gap: space[4] }}>
         <PageBack label={t.m.agile.pages.sprint} onPress={() => router.push('/run/sprint' as Href)} />
-        <EmptyState icon={ArrowsClockwiseIcon} title={t.m.agile.pages.sprint} body={t.m.sprints.planning.none} />
+        <EmptyState icon={ArrowsClockwiseIcon} title={t.m.agile.pages.sprint} body={t.m.sprints.planning.none} action={p.addSprints ? { label: t.m.agilePlan.addSprints.open, onPress: () => setAdding(true) } : undefined} />
+        {adding && p.addSprints ? <AddSprintsSheet weeks={p.addSprints.weeks} lastEndsOn={p.addSprints.lastEndsOn} today={p.today} weekStart={p.addSprints.weekStart} onClose={() => setAdding(false)} /> : null}
       </View>
     );
   return <Planning key={p.sprint.id} page={p} />;
@@ -50,6 +53,7 @@ function Planning({ page }: { page: PlanningPage }) {
   const { project } = useSession();
   const s = page.sprint!;
   const [goal, setGoal] = useState(s.goal ?? '');
+  const [adding, setAdding] = useState(false);
   const date = (d: string) => formatDate(t.locale, d, 'long');
   const name = sprintLabel(t.locale, s);
   const fail = (e: unknown) => toast.error(sprintsErrorText(t, e));
@@ -97,6 +101,15 @@ function Planning({ page }: { page: PlanningPage }) {
           {interpolate(w.startsOnce, { number: String(page.active.number) })}
         </Text>
       ) : null}
+      {page.addSprints ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[3] }}>
+          <Text variant="footnote" tone="muted">
+            {page.addSprints.lastEndsOn ? interpolate(t.m.agilePlan.addSprints.lastEnds, { date: date(page.addSprints.lastEndsOn) }) : t.m.agilePlan.addSprints.noneYet}
+          </Text>
+          <Button label={t.m.agilePlan.addSprints.open} size="small" onPress={() => setAdding(true)} />
+        </View>
+      ) : null}
+      {adding && page.addSprints ? <AddSprintsSheet weeks={page.addSprints.weeks} lastEndsOn={page.addSprints.lastEndsOn} today={page.today} weekStart={page.addSprints.weekStart} onClose={() => setAdding(false)} /> : null}
 
       <GroupTitle title={w.why} />
       <Card padding={space[4]}>

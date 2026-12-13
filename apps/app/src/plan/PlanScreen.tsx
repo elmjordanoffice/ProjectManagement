@@ -47,6 +47,7 @@ import { PlanFacts } from './PlanFacts';
 import { PlanHidden } from './PlanHidden';
 import { PasteSheet } from './PasteSheet';
 import { SelectionBar } from './SelectionBar';
+import { laneSprints, NotInSprintLine, SprintLaneBody, SprintLaneHead } from './SprintLane';
 import { rangeOf, toggled, topMost } from './selection';
 
 function issueText(m: ReturnType<typeof useTheme>['m'], snapshot: PlanSnapshot, issue: PlanSnapshot['issues'][number]): string {
@@ -185,6 +186,7 @@ function PlanDesk({ snapshot, viewers, switcher }: { snapshot: PlanSnapshot; vie
       if (x.deadline) dates.push(x.deadline);
       if (x.baseline) dates.push(x.baseline.start, x.baseline.finish);
     }
+    for (const s of laneSprints(snapshot)) dates.push(s.startsOn, s.endsOn);
     dates.sort();
     return makeScale({ zoom, from: dates[0]!, to: dates[dates.length - 1]!, rtl: t.isRTL, weekStart });
   }, [snapshot, zoom, t.isRTL, weekStart]);
@@ -476,6 +478,7 @@ function PlanDesk({ snapshot, viewers, switcher }: { snapshot: PlanSnapshot; vie
         </View>
       ) : null}
       <Issues snapshot={snapshot} onSelect={selectRow} />
+      <NotInSprintLine snapshot={snapshot} />
 
       {snapshot.tasks.length === 0 ? (
         <View style={{ flex: 1, justifyContent: 'center' }}>
@@ -501,13 +504,26 @@ function PlanDesk({ snapshot, viewers, switcher }: { snapshot: PlanSnapshot; vie
           }}
         >
           <ScrollView ref={body} stickyHeaderIndices={[0]} contentContainerStyle={{ paddingBottom: chosen.size > 1 ? space[6] + BAR_ROOM : space[6] }}>
-            <View style={{ flexDirection: 'row', backgroundColor: t.c.card, borderBottomWidth: 1, borderColor: t.c.line }}>
-              <View style={{ width: gridWidth, borderEndWidth: 1, borderColor: t.c.line }}>
-                <GridHeader width={gridWidth} />
+            <View style={{ backgroundColor: t.c.card, borderBottomWidth: 1, borderColor: t.c.line }}>
+              <View style={{ flexDirection: 'row' }}>
+                <View style={{ width: gridWidth, borderEndWidth: 1, borderColor: t.c.line }}>
+                  <GridHeader width={gridWidth} />
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <TimelineHeader scale={scale} today={snapshot.today} weekStart={weekStart} scrollX={scrollX} />
+                </View>
               </View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <TimelineHeader scale={scale} today={snapshot.today} weekStart={weekStart} scrollX={scrollX} />
-              </View>
+              {/* On a project with sprints, the lane of sprints sits above the phases (section 17.1). */}
+              {laneSprints(snapshot).length > 0 || snapshot.agile?.approach === 'agile' ? (
+                <View style={{ flexDirection: 'row' }}>
+                  <View style={{ width: gridWidth, borderEndWidth: 1, borderColor: t.c.line }}>
+                    <SprintLaneHead snapshot={snapshot} width={gridWidth} />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <SprintLaneBody snapshot={snapshot} scale={scale} scrollX={scrollX} />
+                  </View>
+                </View>
+              ) : null}
             </View>
             <View style={{ flexDirection: 'row' }}>
               <View style={{ width: gridWidth, borderEndWidth: 1, borderColor: t.c.line }}>

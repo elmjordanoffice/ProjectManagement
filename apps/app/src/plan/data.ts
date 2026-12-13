@@ -171,29 +171,39 @@ export interface Preview {
   start?: string;
 }
 
-/** The engine's input for the plan as it stands, with one change applied. */
+/**
+ * The engine's input for the plan as it stands, with one change applied. On a plan with sprints, rows
+ * dated by their sprint stay out, as links never move them, and a phase that runs in sprints is the one
+ * block of its planned sprints, kept at its first sprint's day once that has started (section 17.1).
+ */
 export function inputFor(snapshot: PlanSnapshot, calendar: Calendar, preview?: Preview) {
-  const tasks: PlanTaskInput[] = snapshot.tasks.map((t) => {
-    const changed = preview?.taskId === t.id ? preview : undefined;
-    const manual = t.mode === 'manual';
-    return {
-      id: t.id,
-      parentId: t.parentId,
-      order: t.row,
-      duration: t.summary ? 0 : (changed?.duration ?? t.duration),
-      mode: t.mode,
-      start: manual ? (changed?.start ?? t.manualStart) : null,
-      constraint: changed?.start && !manual ? { type: 'SNET', date: changed.start } : t.constraint,
-      deadline: t.deadline,
-      percentComplete: t.percentComplete,
-    };
-  });
+  const fixed = new Set(snapshot.tasks.filter((t) => t.sprintDated).map((t) => t.id));
+  const started = new Set((snapshot.agile?.sprints ?? []).filter((s) => s.phaseId && (s.state === 'active' || s.state === 'closed')).map((s) => s.phaseId!));
+  const tasks: PlanTaskInput[] = snapshot.tasks
+    .filter((t) => !fixed.has(t.id))
+    .map((t) => {
+      const changed = preview?.taskId === t.id ? preview : undefined;
+      const manual = t.mode === 'manual' || started.has(t.id);
+      return {
+        id: t.id,
+        parentId: t.parentId,
+        order: t.row,
+        duration: t.summary && !t.inSprints ? 0 : (changed?.duration ?? t.duration),
+        mode: manual ? 'manual' : 'auto',
+        start: manual ? (changed?.start ?? (started.has(t.id) ? t.start : t.manualStart)) : null,
+        constraint: changed?.start && !manual ? { type: 'SNET', date: changed.start } : t.constraint,
+        deadline: t.deadline,
+        percentComplete: t.percentComplete,
+      };
+    });
   return {
     projectStart: snapshot.projectStart,
     calendar,
     statusDate: snapshot.today,
     tasks,
-    links: snapshot.links.map((l) => ({ id: l.id, predecessorId: l.predecessorId, successorId: l.successorId, type: l.type, lag: { value: l.lag, unit: l.lagUnit } })),
+    links: snapshot.links
+      .filter((l) => !fixed.has(l.predecessorId) && !fixed.has(l.successorId))
+      .map((l) => ({ id: l.id, predecessorId: l.predecessorId, successorId: l.successorId, type: l.type, lag: { value: l.lag, unit: l.lagUnit } })),
   };
 }
 

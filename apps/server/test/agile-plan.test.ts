@@ -1,0 +1,160 @@
+/**
+ * Work in sprints in the plan (docs/delivery-and-agile.md sections 5.3, 7.1 and 17.1), on Wadi Ghaim
+ * refill app as its fixture plays it to Wednesday 10 March 2027: the Schedule with Build as one block of
+ * its ten planned sprints, scheduled by the engine with its links, and the work after it moving with it;
+ * each item in a sprint dated by its sprint and never moved by links; items in no sprint off the
+ * Schedule and counted; the sprint lane; the Qamar patient portal's Schedule as it was. Then a top-level
+ * row marked "Runs in sprints" and back, and "Add sprints until {date}" on a project in Sprints.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DEMO } from '@almodeer/db';
+import { code } from './helpers';
+import { playedWadiGhaim, type Played } from './wadi-ghaim-setup';
+
+let t: Played;
+const refused = (e: unknown) => ['FORBIDDEN', 'NOT_FOUND'].includes(code(e) ?? '');
+
+beforeAll(async () => {
+  t = await playedWadiGhaim();
+}, 180_000);
+
+afterAll(async () => {
+  await t?.close();
+});
+
+const plan = (who: Parameters<Played['api']>[0] = 'layla', projectId = t.wg.project) => t.api(who).plan.get.query({ projectId });
+
+describe('the Schedule of a Mixed project (section 17.1)', () => {
+  it('draws Build as one block of its ten planned sprints, and the work after it from where the block ends', async () => {
+    const p = await plan();
+    const build = p.tasks.find((x) => x.id === t.wg.tasks.build)!;
+    expect(build).toMatchObject({ inSprints: true, plannedSprints: 10, start: '2027-01-17', finish: '2027-06-03', sprintDated: false });
+    const train = p.tasks.find((x) => x.id === t.wg.tasks.train)!;
+    expect(train.start).toBe('2027-06-06');
+    const roll = p.tasks.find((x) => x.name === 'Roll out to the branches')!;
+    expect(roll.finish).toBe('2027-07-15');
+    expect(p.keyDate).toMatchObject({ name: 'Rollout complete', deadline: '2027-07-29', planned: '2027-07-15' });
+  });
+
+  it('dates each item in a sprint by its sprint, under its epic, and leaves items in no sprint off the Schedule', async () => {
+    const p = await plan();
+    const reorder = p.tasks.find((x) => x.name === 'Reorder a refill from the prescription history')!;
+    expect(reorder).toMatchObject({ kind: 'story', sprintDated: true, start: '2027-02-28', finish: '2027-03-11', estimate: 5, progress: 'done' });
+    expect(p.agile!.sprints.find((s) => s.id === reorder.sprintId)).toMatchObject({ number: 4, state: 'active' });
+    // In a running sprint an item is never behind: the burndown answers for the sprint (section 17.2).
+    const hours = p.tasks.find((x) => x.name === 'Show each branch’s opening hours')!;
+    expect(hours.progress).toBe('on_track');
+    // An epic spans its items' sprints.
+    const epic = p.tasks.find((x) => x.id === reorder.parentId)!;
+    expect(epic).toMatchObject({ kind: 'epic', summary: true, sprintDated: true });
+    expect(epic.start <= reorder.start && epic.finish >= reorder.finish).toBe(true);
+    // The build pipeline is in no sprint: not on the Schedule, and counted with the rest of the backlog not yet planned.
+    expect(p.tasks.some((x) => x.name === 'Set up the build pipeline')).toBe(false);
+    expect(p.agile!.notInSprint).toBeGreaterThan(0);
+    expect(p.agile).toMatchObject({ approach: 'hybrid', sprintWeeks: 2, estimates: 'points', runsSprints: true });
+  });
+
+  it('keeps an item where its sprint is whatever its links say, and the sprint lane holds the ten sprints in order', async () => {
+    const p = await plan('omar');
+    expect(p.agile!.runsSprints).toBe(false);
+    expect(p.agile!.sprints.map((s) => [s.number, s.state])).toEqual([
+      [1, 'closed'],
+      [2, 'closed'],
+      [3, 'closed'],
+      [4, 'active'],
+      [5, 'planned'],
+      [6, 'planned'],
+      [7, 'planned'],
+      [8, 'planned'],
+      [9, 'planned'],
+      [10, 'planned'],
+    ]);
+    for (const item of p.tasks.filter((x) => x.sprintDated && x.kind !== 'epic' && x.sprintId)) {
+      const s = p.agile!.sprints.find((x) => x.id === item.sprintId)!;
+      expect([item.start, item.finish]).toEqual([s.startsOn, s.endsOn]);
+    }
+  });
+
+  it('leaves the Qamar patient portal’s Schedule exactly as it was, with no sprint in it', async () => {
+    const q = await plan('layla', DEMO.project);
+    expect(q.agile).toBeNull();
+    expect(q.tasks.every((x) => x.kind === 'task' && !x.sprintDated && !x.inSprints && x.sprintId === null && x.estimate === null)).toBe(true);
+  });
+
+  it('moves no item in a sprint when unfinished work moves to after today', async () => {
+    const preview = await t.api('layla').plan.moveUnfinishedPreview.query({ projectId: t.wg.project });
+    const items = new Set((await plan()).tasks.filter((x) => x.sprintDated).map((x) => x.id));
+    expect(preview.moved.filter((m) => items.has(m.taskId))).toEqual([]);
+    expect(preview.updates.filter((u) => items.has(u.taskId))).toEqual([]);
+  });
+});
+
+describe('a phase that runs in sprints, marked on its task sheet (section 5.3)', () => {
+  it('marks an empty top-level row of a Mixed project with its planned sprints, laid across it from its start, and takes them away again', async () => {
+    // After Build, whose sprints run to 3 June 2027: a project's sprints never share a day (decision E50).
+    const added = await t.api('layla').plan.addTask.mutate({ projectId: t.wg.project, name: 'Pharmacy kiosk pilot', duration: 5, start: '2027-08-01' });
+    // Only the managers mark a phase: the team lead runs sprints, not the plan's shape.
+    await expect(t.api('yousef').sprints.phase.mutate({ projectId: t.wg.project, taskId: added.id, version: added.version, plannedSprints: 2 })).rejects.toSatisfy(refused);
+    const marked = await t.api('hana').sprints.phase.mutate({ projectId: t.wg.project, taskId: added.id, version: added.version, plannedSprints: 2 });
+    let p = await plan();
+    const pilot = p.tasks.find((x) => x.id === added.id)!;
+    expect(pilot).toMatchObject({ inSprints: true, plannedSprints: 2, duration: 20 });
+    const own = p.agile!.sprints.filter((s) => s.phaseId === added.id);
+    expect(own.map((s) => s.state)).toEqual(['planned', 'planned']);
+    expect([pilot.start, own[0]!.startsOn]).toEqual(['2027-08-01', '2027-08-01']);
+    // One more planned sprint lengthens the block by a sprint.
+    const three = await t.api('layla').sprints.phase.mutate({ projectId: t.wg.project, taskId: added.id, version: marked.version, plannedSprints: 3 });
+    p = await plan();
+    expect(p.tasks.find((x) => x.id === added.id)).toMatchObject({ plannedSprints: 3, duration: 30 });
+    expect(p.agile!.sprints.filter((s) => s.phaseId === added.id)).toHaveLength(3);
+    // Back to step by step: its planned sprints go, its length stays for the managers to change.
+    await expect(t.api('yousef').sprints.phaseOff.mutate({ projectId: t.wg.project, taskId: added.id, version: three.version })).rejects.toSatisfy(refused);
+    await t.api('layla').sprints.phaseOff.mutate({ projectId: t.wg.project, taskId: added.id, version: three.version });
+    p = await plan();
+    expect(p.tasks.find((x) => x.id === added.id)).toMatchObject({ inSprints: false, plannedSprints: null });
+    expect(p.agile!.sprints.filter((s) => s.phaseId === added.id)).toEqual([]);
+    await t.api('layla').plan.deleteTasks.mutate({ projectId: t.wg.project, tasks: [{ taskId: added.id, version: p.tasks.find((x) => x.id === added.id)!.version }] });
+  });
+
+  it('keeps Build in sprints, since its sprints have started and hold items', async () => {
+    const build = (await plan()).tasks.find((x) => x.id === t.wg.tasks.build)!;
+    await expect(t.api('layla').sprints.phaseOff.mutate({ projectId: t.wg.project, taskId: build.id, version: build.version })).rejects.toSatisfy((e) => e instanceof Error && e.message === 'phaseHoldsWork');
+  });
+});
+
+describe('"Add sprints until {date}" on a project in Sprints (section 7.1)', () => {
+  it('lays planned sprints back to back up to the day chosen, for the managers and the team lead, and nowhere but a project in Sprints', async () => {
+    const made = await t.api('layla').newProject.create.mutate({
+      name: 'Pharmacy kiosk app',
+      code: 'PKA',
+      client: 'Wadi Ghaim Pharmacies',
+      ourParty: null,
+      startsOn: '2027-03-14',
+      finishesOn: '2027-06-30',
+      template: 'sprints',
+      approach: 'sprints',
+      managerId: null,
+      clientPart: 'our_side',
+      people: [],
+      language: 'en',
+    });
+    const planning = await t.api('layla').sprints.planning.query({ projectId: made.projectId });
+    expect(planning.addSprints).toEqual({ weeks: 2, lastEndsOn: null, weekStart: 0 });
+    const first = await t.api('layla').sprints.addUntil.mutate({ projectId: made.projectId, until: '2027-04-30' });
+    expect(first.added).toBe(4);
+    const p = await plan('layla', made.projectId);
+    expect(p.agile!.sprints.map((s) => [s.number, s.startsOn, s.endsOn])).toEqual([
+      [1, '2027-03-14', '2027-03-25'],
+      [2, '2027-03-28', '2027-04-08'],
+      [3, '2027-04-11', '2027-04-22'],
+      [4, '2027-04-25', '2027-05-06'],
+    ]);
+    // A second call goes on from the week after the last.
+    expect((await t.api('layla').sprints.addUntil.mutate({ projectId: made.projectId, until: '2027-05-09' })).added).toBe(1);
+    expect((await t.api('layla').sprints.planning.query({ projectId: made.projectId })).addSprints?.lastEndsOn).toBe('2027-05-20');
+    // A Mixed project lays its sprints by its phases, not by a date.
+    await expect(t.api('layla').sprints.addUntil.mutate({ projectId: t.wg.project, until: '2027-12-31' })).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+    expect((await t.api('yousef').sprints.planning.query({ projectId: t.wg.project })).addSprints).toBeNull();
+    await expect(t.api('omar').sprints.addUntil.mutate({ projectId: made.projectId, until: '2027-12-31' })).rejects.toSatisfy(refused);
+  });
+});

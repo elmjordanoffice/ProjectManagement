@@ -1,0 +1,119 @@
+import type { Plural } from '../format';
+
+const plural = (p: Plural): Plural => p;
+
+/**
+ * How work in sprints shows in the plan (docs/delivery-and-agile.md sections 4.2, 5.3, 6.2, 7.1, 17.1,
+ * 17.5 and 17.8), in English: the New project sheet's details from the contract, a phase that runs in
+ * sprints, laying out planned sprints, the backlog's export, a client report's flagged parts, the plan
+ * set's releases, and the Schedule's sprint lane. `agilePlanAr.ts` has exactly the same shape. Code
+ * fills every count, date and name.
+ */
+export const agilePlanEn = {
+  /** The New project sheet's second step, filled from the contract (section 4.2). */
+  details: {
+    reading: 'The reading fills these in when it is done. You can type them now and the reading will not change what you typed.',
+    busy: 'Reading the contract for these details…',
+    fromContract: 'From the contract',
+    fromClause: 'From the contract, clause {clause}',
+    quote: '“{quote}”',
+    nothingFound: 'The contract does not give these, so they are yours to type.',
+    failed: 'The contract could not be read for these details, so they are yours to type.',
+    refused: 'The contract could not be read here: {reason}',
+  },
+
+  /** A phase that runs in sprints, on its task sheet (section 5.3). */
+  phase: {
+    title: 'Runs in sprints',
+    help: 'On the Schedule it is one block of its planned sprints, and its stories and bugs are planned on the backlog.',
+    planned: 'Planned sprints',
+    fewer: 'One sprint fewer',
+    more: 'One sprint more',
+    turnOn: 'Run it in sprints',
+    turnOff: 'Run it step by step',
+    on: plural({ one: '{name} runs in 1 sprint.', other: '{name} runs in {count} sprints.' }),
+    off: '{name} runs step by step again.',
+    lengthens: 'Each sprint more lengthens it by {days}, and the work after it moves with it.',
+    sprintsLaid: 'Its sprints: {from} to {to}.',
+    holdsWork: 'A sprint of it has started or holds items, so it keeps running in sprints.',
+    notEmpty: 'It holds tasks now, so it cannot run in sprints.',
+    overlaps: 'Its sprints would share days with another phase’s sprints. Move it to start after them.',
+  },
+
+  /** "Add sprints until {date}" on a project in Sprints (section 7.1). */
+  addSprints: {
+    open: 'Add sprints',
+    title: 'Add sprints',
+    until: 'Until',
+    help: 'Sprints of {weeks} are laid back to back from the week after the last one, up to the day chosen.',
+    lastEnds: 'The last sprint laid out ends on {date}.',
+    noneYet: 'No sprint is laid out yet.',
+    added: plural({ one: '1 sprint added.', other: '{count} sprints added.' }),
+    noneFits: 'No sprint starts on or before {date}. Choose a later day.',
+  },
+
+  /** Plan → Backlog's "Export to Excel" (section 6.2). */
+  export: {
+    action: 'Export to Excel',
+    sheet: 'Backlog',
+    title: '{code} backlog',
+    columns: {
+      kind: 'Kind',
+      name: 'Name',
+      epic: 'Epic',
+      estimate: 'Estimate (points)',
+      sprint: 'Sprint',
+      release: 'Release',
+      column: 'Column',
+      owner: 'Owner',
+      criteria: 'Acceptance criteria',
+      state: 'State',
+    },
+    states: { not_started: 'Not started', in_progress: 'In progress', done: 'Done' },
+    accepted: 'Accepted',
+    returned: 'Returned',
+  },
+
+  /** A client report's flagged parts of work in sprints (section 17.5). */
+  parts: {
+    title: 'Parts for {party}',
+    help: 'Each is left out unless you add it. Once added, it is flagged, and goes to the client only when you include it on purpose as you approve.',
+    burndown: 'The sprint’s burndown',
+    burndownWhy: 'It shows how the team’s sprint goes day by day.',
+    forecast: 'The releases’ likely dates',
+    forecastWhy: 'Beside a contract date, a forecast reads as a promise or as an admission.',
+    added: 'Added, flagged',
+    left: 'Left out',
+    addedToast: '{part} is in the report, flagged until you include it on purpose.',
+    removedToast: '{part} is left out of the report.',
+  },
+
+  /** The plan set's Schedule on a project with sprints (section 17.8). */
+  plan: {
+    releasePlan: 'Release plan',
+    checkReleaseLate: 'A release is planned after its milestone’s due date.',
+  },
+
+  /** Plan → Schedule on a project with sprints (section 17.1). */
+  schedule: {
+    lane: 'Sprints',
+    states: { planned: 'Planned', active: 'Running', closed: 'Closed', cancelled: 'Cancelled' },
+    /** A sprint in the lane, as a button: "Sprint 4, 28 Feb to 11 Mar 2027, running". */
+    sprint: '{name}, {from} to {to}, {state}',
+    opens: 'Opens it on Run → Sprint',
+    notInSprint: plural({ one: '1 backlog item is not in a sprint yet.', other: '{count} backlog items are not in a sprint yet.' }),
+    openBacklog: 'Open the backlog',
+    /** After a row's name: "Story · Sprint 4 · 5 points". */
+    detail: '{kind} · {sprint}',
+    row: '{label}, {detail}',
+    block: plural({ one: 'A block of 1 sprint', other: 'A block of {count} sprints' }),
+    fixed: 'Dated by its sprint, so links do not move it.',
+    exportKind: 'Kind',
+    exportSprint: 'Sprint',
+    exportEstimate: 'Estimate (points)',
+    exportStarts: 'Starts',
+    exportEnds: 'Ends',
+    exportState: 'State',
+    exportPhase: 'Phase',
+  },
+};

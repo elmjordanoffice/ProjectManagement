@@ -256,7 +256,8 @@ export function TimelineBody({
       const draggable = () => {
         const { snapshot: snap, editable: can } = latest.current;
         const task = snap.tasks.find((x) => x.id === taskId);
-        return !!task && can && !task.summary && (kind !== 'resize' || !task.milestone);
+        // A row in a sprint is dated by its sprint, and a phase that runs in sprints by its planned sprints: neither is dragged (section 17.1).
+        return !!task && can && !task.summary && !task.sprintDated && !task.inSprints && (kind !== 'resize' || !task.milestone);
       };
       const originY = () => (latest.current.rowOf.get(taskId) ?? 0) * ROW_HEIGHT + ROW_HEIGHT / 2;
       responder = PanResponder.create({
@@ -493,6 +494,53 @@ export function TimelineBody({
         }
 
         const s = scale.span(w.start, w.finish);
+        if (task.inSprints) {
+          // A phase that runs in sprints is the block of its planned sprints, each drawn in its place (section 5.3).
+          const own = (snapshot.agile?.sprints ?? []).filter((x) => x.phaseId === task.id && x.state !== 'cancelled');
+          const blockEnd = scale.rtl ? s.x : s.x + s.width;
+          return (
+            <View key={task.id} style={{ position: 'absolute', start: 0, top: y, width: scale.width, height: ROW_HEIGHT }} pointerEvents="box-none">
+              <View
+                {...handlers(task.id, 'move')}
+                style={[
+                  {
+                    position: 'absolute',
+                    start: s.x,
+                    width: Math.max(s.width, 4),
+                    top: (ROW_HEIGHT - BAR_HEIGHT) / 2,
+                    height: BAR_HEIGHT,
+                    borderRadius: 5,
+                    borderWidth: selected ? 2 : 1,
+                    borderStyle: selected ? 'solid' : 'dashed',
+                    borderColor: selected ? t.c.link : t.c.inkMuted,
+                  },
+                  web({ cursor: 'pointer', userSelect: 'none' }),
+                ]}
+              />
+              {own.map((sp) => {
+                const at = scale.span(sp.startsOn, sp.endsOn);
+                return (
+                  <View
+                    key={sp.id}
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      start: at.x + 1.5,
+                      width: Math.max(at.width - 3, 2),
+                      top: (ROW_HEIGHT - BAR_HEIGHT) / 2 + 3,
+                      height: BAR_HEIGHT - 6,
+                      borderRadius: 3,
+                      backgroundColor: sp.state === 'closed' ? t.c.ink : sp.state === 'active' ? t.c.card : t.c.inkMuted,
+                      borderWidth: sp.state === 'active' ? 2 : 0,
+                      borderColor: t.c.link,
+                    }}
+                  />
+                );
+              })}
+              <BarLabel scale={scale} anchor={blockEnd + sign * 8} text={pluralise(t.locale, t.m.agilePlan.schedule.block, task.plannedSprints ?? own.length)} />
+            </View>
+          );
+        }
         if (task.summary) {
           return (
             <View key={task.id} style={{ position: 'absolute', start: 0, top: y, width: scale.width, height: ROW_HEIGHT }} pointerEvents="box-none">
@@ -554,7 +602,7 @@ export function TimelineBody({
                 <View style={{ position: 'absolute', [scale.rtl ? 'start' : 'end']: 0, top: 0, bottom: 0, width: 6, backgroundColor: t.c.amber, borderWidth: 1, borderColor: t.c.amberEdge, borderRadius: 2 }} />
               ) : null}
             </View>
-            {editable ? (
+            {editable && !task.sprintDated ? (
               <View
                 {...handlers(task.id, 'resize')}
                 style={[

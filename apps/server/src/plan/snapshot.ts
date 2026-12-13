@@ -8,14 +8,18 @@ import type { PartyKind } from '@almodeer/domain';
 import {
   createCalendar,
   formatPredecessors,
+  outline,
   schedule,
+  sprintSchedule,
   variance,
   type Calendar,
   type ConstraintType,
   type Issue,
   type LinkType,
   type Progress,
+  type ScheduledTask,
   type ScheduleResult,
+  type SprintState,
 } from '@almodeer/schedule';
 
 /** The step between sibling positions, so a task can be added between two others without moving them. */
@@ -45,6 +49,38 @@ export type TaskRow = {
   owed_to_party_id: string | null;
   version: number;
   comments: number;
+  /** Work in sprints (docs/delivery-and-agile.md section 6.1): every row of a plan that runs no sprint is a task. */
+  kind: TaskKind;
+  in_sprints: boolean;
+  planned_sprints: number | null;
+  sprint_id: string | null;
+  /** Points, as the database's numeric gives it. */
+  estimate: string | null;
+  /** Its place in the backlog: a backlog item has one, any other row none. */
+  backlog_rank: string | null;
+};
+
+/** The kind of a row of the plan: a task, or an epic, story or bug of work in sprints. */
+export type TaskKind = 'task' | 'epic' | 'story' | 'bug';
+
+/** A sprint as the Schedule reads it: its name, dates and state, and the phase it sits in on a Mixed project. */
+export interface SprintLaneRow {
+  id: string;
+  number: number;
+  /** The team's name, or null for "Sprint {n}" in the reader's language. */
+  name: string | null;
+  startsOn: string;
+  endsOn: string;
+  state: SprintState;
+  phaseId: string | null;
+}
+
+/** How the work runs, for a project whose work runs in sprints; null for every other project. */
+type AgileRow = {
+  approach: 'agile' | 'hybrid';
+  sprint_weeks: number;
+  estimates: 'points' | 'items';
+  runs_sprints: boolean;
 };
 
 export type LinkRow = {
@@ -105,6 +141,8 @@ export interface PlanData {
   /** The project manager's person record. */
   managerPersonId: string | null;
   myUserId: string;
+  /** How the work runs and its sprints, on a project whose work runs in sprints; null on every other project. */
+  agile: (AgileRow & { sprints: SprintLaneRow[] }) | null;
 }
 
 export async function readPlan(tx: Tx, projectId: string, myUserId: string): Promise<PlanData | null> {
@@ -117,7 +155,8 @@ export async function readPlan(tx: Tx, projectId: string, myUserId: string): Pro
   // One connection answers one query at a time, so these run in turn.
   const tasks = await tx.execute<TaskRow>(sql`select t.id, t.parent_id, t.position, t.name, t.duration, t.mode, t.manual_start::text, t.constraint_type,
                                  t.constraint_date::text, t.deadline::text, t.deadline_source, t.alt_deadline::text, t.alt_deadline_source, t.percent_complete, t.status, t.notes, t.owed_to_party_id, t.version,
-                                 (select count(*)::int from task_comment c where c.task_id = t.id) as comments
+                                 (select count(*)::int from task_comment c where c.task_id = t.id) as comments,
+                                 t.kind::text as kind, t.in_sprints, t.planned_sprints, t.sprint_id, t.estimate::text as estimate, t.backlog_rank
                           from plan_task t where t.project_id = ${projectId} order by t.parent_id nulls first, t.position, t.created_at`);
   const links = await tx.execute<LinkRow>(sql`select id, predecessor_id, successor_id, type, lag, lag_unit, version from task_link
                           where project_id = ${projectId} order by created_at, id`);
@@ -132,6 +171,19 @@ export async function readPlan(tx: Tx, projectId: string, myUserId: string): Pro
                               where b.project_id = ${projectId} order by b.saved_at desc limit 1`);
   const manager = await tx.execute<{ person_id: string }>(sql`select pe.id as person_id from project_member m join person pe on pe.project_id = m.project_id and pe.user_id = m.user_id
                                         where m.project_id = ${projectId} and m.role = 'manager' limit 1`);
+  // Work in sprints: how it runs and its sprints, read only where the project's work runs in sprints, so every other plan reads as it did.
+  const agileRow = (
+    await tx.execute<AgileRow>(sql`select p.approach::text as approach, a.sprint_weeks, a.estimates::text as estimates, app.runs_sprints(p.id) as runs_sprints
+                                   from project p join agile_setup a on a.project_id = p.id
+                                   where p.id = ${projectId} and app.works_in_sprints(p.id) and p.approach in ('agile', 'hybrid')`)
+  ).rows[0];
+  const sprints = agileRow
+    ? (
+        await tx.execute<{ id: string; number: number; name: string | null; starts_on: string; ends_on: string; state: SprintState; phase_id: string | null }>(
+          sql`select id, number, name, starts_on::text, ends_on::text, state::text as state, phase_id from sprint where project_id = ${projectId} order by starts_on, number`,
+        )
+      ).rows.map((r): SprintLaneRow => ({ id: r.id, number: r.number, name: r.name, startsOn: r.starts_on, endsOn: r.ends_on, state: r.state, phaseId: r.phase_id }))
+    : [];
   return {
     projectId,
     project,
@@ -143,6 +195,7 @@ export async function readPlan(tx: Tx, projectId: string, myUserId: string): Pro
     baseline: baseline.rows[0] ?? null,
     managerPersonId: manager.rows[0]?.person_id ?? null,
     myUserId,
+    agile: agileRow ? { ...agileRow, sprints } : null,
   };
 }
 
@@ -202,6 +255,17 @@ export interface PlanTaskView {
   /** The party outside the team the task is owed to, such as the client for a contract milestone. */
   owedToPartyId: string | null;
   version: number;
+  /** Work in sprints (docs/delivery-and-agile.md sections 5.3, 6.1 and 17.1); a task with none of it on every other plan. */
+  kind: TaskKind;
+  /** A top-level row that runs in sprints: one block of its planned sprints. */
+  inSprints: boolean;
+  plannedSprints: number | null;
+  /** The sprint it is dated by: its own, or the item's it is a sub-task of. */
+  sprintId: string | null;
+  /** The team's estimate in points, on a backlog item. */
+  estimate: number | null;
+  /** Dated by its sprint, or by the items it holds, rather than by the engine: links never move it. */
+  sprintDated: boolean;
 }
 
 export interface PlanLinkView {
@@ -262,6 +326,20 @@ export interface PlanSnapshot {
   planEnd: { finish: string; phase: string | null };
   /** Waiting tasks are not counted as behind: what they wait for is (UX-13). */
   counts: { tasks: number; late: number; behind: number; critical: number; deadlinesMissed: number; done: number };
+  /**
+   * Work in sprints (docs/delivery-and-agile.md section 17.1), on a project whose work runs in sprints;
+   * null on every other project. The sprint lane's sprints, and how many backlog items are in no sprint
+   * yet, which are not on the Schedule.
+   */
+  agile: {
+    approach: 'agile' | 'hybrid';
+    sprintWeeks: number;
+    estimates: 'points' | 'items';
+    /** The managers and the team lead: they lay out planned sprints. */
+    runsSprints: boolean;
+    sprints: SprintLaneRow[];
+    notInSprint: number;
+  } | null;
 }
 
 export type WorkloadScope = 'everyone' | 'mine' | null;
@@ -276,12 +354,49 @@ export function workloadScope(project: { manages: boolean; role: string | null }
   return project.role === 'team' && me ? 'mine' : null;
 }
 
-/** Computes the schedule and everything the plan and task screens show. */
-export function computePlan(data: PlanData, today: string): { snapshot: PlanSnapshot; result: ScheduleResult; calendar: Calendar } {
-  const calendar = calendarOf(data.project);
-  const parents = new Set(data.tasks.map((t) => t.parent_id).filter((p): p is string => p !== null));
-  const projectStart = data.project.starts_on ?? today;
-  const result = schedule({
+/** A backlog row of work in sprints: an epic, story or bug, or a task with a place in the backlog. */
+const isBacklogRow = (t: TaskRow) => t.kind !== 'task' || t.backlog_rank !== null;
+
+/** What the engine needs to schedule a plan whose work runs in sprints: its phases, items and sprints, and each phase's progress. */
+export function sprintPartsOf(data: PlanData, agile: NonNullable<PlanData['agile']>) {
+  const phases = data.tasks.filter((t) => t.in_sprints && t.parent_id === null);
+  const phaseIds = new Set(phases.map((p) => p.id));
+  const parentOf = new Map(data.tasks.map((t) => [t.id, t.parent_id]));
+  const phaseOf = (id: string): string | null => {
+    for (let at = parentOf.get(id) ?? null; at; at = parentOf.get(at) ?? null) if (phaseIds.has(at)) return at;
+    return null;
+  };
+  const items = data.tasks.filter(isBacklogRow);
+  const work = items.filter((t) => t.kind !== 'epic' && t.backlog_rank !== null);
+  /** Points done of scope, or items done of all when one has no estimate or the project counts items (decision E48). */
+  const doneShare = (list: TaskRow[]): number => {
+    if (list.length === 0) return 0;
+    const byItems = agile.estimates === 'items' || list.some((i) => i.estimate === null);
+    const size = (i: TaskRow) => (byItems ? 1 : Number(i.estimate));
+    const total = list.reduce((n, i) => n + size(i), 0);
+    return total === 0 ? 0 : (100 * list.filter((i) => i.status === 'done').reduce((n, i) => n + size(i), 0)) / total;
+  };
+  const percentOf = new Map<string, number>();
+  for (const p of phases) percentOf.set(p.id, doneShare(work.filter((i) => phaseOf(i.id) === p.id)));
+  return {
+    parts: { phases: phases.map((p) => ({ id: p.id, plannedSprints: p.planned_sprints ?? 1 })), items: items.map((t) => ({ id: t.id, sprintId: t.sprint_id })), sprints: agile.sprints, sprintWeeks: agile.sprint_weeks },
+    /** A phase's progress: its items' points done of their scope (section 5.3). */
+    percentOf,
+    doneShare,
+  };
+}
+
+/**
+ * The Schedule of a plan whose work runs in sprints (docs/delivery-and-agile.md sections 5.3 and
+ * 17.1; decision E47): each phase that runs in sprints is one block of its planned sprints, scheduled
+ * by the engine with its links like any task, its progress its items' points done of their scope; each
+ * item in a sprint takes its sprint's first and last day, never moved by links; an epic spans its
+ * items' sprints; an item in no sprint has no dates and is not on the Schedule. The rows it returns are
+ * in the outline's order, with the outline's numbers over the rows shown.
+ */
+function sprintPlan(data: PlanData, agile: NonNullable<PlanData['agile']>, calendar: Calendar, projectStart: string, today: string): { result: ScheduleResult; dated: Set<string>; sprintOf: Map<string, string | null> } {
+  const { parts, percentOf, doneShare } = sprintPartsOf(data, agile);
+  const result = sprintSchedule({
     projectStart,
     calendar,
     statusDate: today,
@@ -294,16 +409,93 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       start: t.manual_start,
       constraint: { type: t.constraint_type, date: t.constraint_date },
       deadline: t.deadline,
-      percentComplete: t.percent_complete,
+      percentComplete: percentOf.get(t.id) ?? t.percent_complete,
     })),
-    links: data.links.map((l) => ({
-      id: l.id,
-      predecessorId: l.predecessor_id,
-      successorId: l.successor_id,
-      type: l.type,
-      lag: { value: l.lag, unit: l.lag_unit },
-    })),
+    links: data.links.map((l) => ({ id: l.id, predecessorId: l.predecessor_id, successorId: l.successor_id, type: l.type, lag: { value: l.lag, unit: l.lag_unit } })),
+    ...parts,
   });
+
+  // The rows shown: those the engine scheduled, and those in sprints that have dates.
+  const engine = new Map(result.schedule.tasks.map((t) => [t.id, t]));
+  const datedRows = new Map(result.dated.filter((d) => d.start !== null && d.finish !== null).map((d) => [d.id, d]));
+  const shown = data.tasks.filter((t) => engine.has(t.id) || datedRows.has(t.id));
+  const tree = outline(shown.map((t) => ({ id: t.id, parentId: t.parent_id, order: t.position })));
+  const byId = new Map(data.tasks.map((t) => [t.id, t]));
+  const childrenOf = new Map(tree.map((e) => [e.id, e.childIds]));
+  const below = (id: string): string[] => (childrenOf.get(id) ?? []).flatMap((c) => [c, ...below(c)]);
+  const tasks = tree.map((entry): ScheduledTask => {
+    const own = engine.get(entry.id);
+    const summary = entry.childIds.length > 0;
+    if (own) return { ...own, wbs: entry.wbs, level: entry.level, summary };
+    const d = datedRows.get(entry.id)!;
+    const row = byId.get(entry.id)!;
+    const start = d.start!;
+    const finish = d.finish!;
+    // An epic's progress is its items' points done of their scope; an item keeps its own.
+    const percentComplete = row.kind === 'epic' ? doneShare(below(entry.id).map((id) => byId.get(id)!).filter((t) => t.backlog_rank !== null && t.kind !== 'epic')) : row.percent_complete;
+    const done = row.status === 'done' || percentComplete >= 100;
+    return {
+      id: entry.id,
+      summary,
+      milestone: false,
+      wbs: entry.wbs,
+      level: entry.level,
+      start,
+      finish,
+      duration: calendar.workdaysBetween(start, finish) + 1,
+      earlyStart: start,
+      earlyFinish: finish,
+      lateStart: start,
+      lateFinish: finish,
+      totalSlack: 0,
+      freeSlack: 0,
+      critical: false,
+      percentComplete,
+      deadlineMissed: row.deadline !== null && finish > row.deadline,
+      // A sprint's work does not move evenly, so an item in a sprint is never behind (section 17.2): the burndown answers for the sprint.
+      progress: done ? 'done' : start > today ? 'not_started' : 'on_track',
+    };
+  });
+  const finishes = tasks.map((t) => t.finish).sort();
+  return {
+    result: { ...result.schedule, projectFinish: [result.schedule.projectFinish, finishes.at(-1) ?? result.schedule.projectFinish].sort().at(-1)!, tasks },
+    dated: new Set(datedRows.keys()),
+    sprintOf: new Map(result.dated.map((d) => [d.id, d.sprintId])),
+  };
+}
+
+/** Computes the schedule and everything the plan and task screens show. */
+export function computePlan(data: PlanData, today: string): { snapshot: PlanSnapshot; result: ScheduleResult; calendar: Calendar } {
+  const calendar = calendarOf(data.project);
+  const projectStart = data.project.starts_on ?? today;
+  const sprinted = data.agile ? sprintPlan(data, data.agile, calendar, projectStart, today) : null;
+  const result =
+    sprinted?.result ??
+    schedule({
+      projectStart,
+      calendar,
+      statusDate: today,
+      tasks: data.tasks.map((t) => ({
+        id: t.id,
+        parentId: t.parent_id,
+        order: t.position,
+        duration: t.duration,
+        mode: t.mode,
+        start: t.manual_start,
+        constraint: { type: t.constraint_type, date: t.constraint_date },
+        deadline: t.deadline,
+        percentComplete: t.percent_complete,
+      })),
+      links: data.links.map((l) => ({
+        id: l.id,
+        predecessorId: l.predecessor_id,
+        successorId: l.successor_id,
+        type: l.type,
+        lag: { value: l.lag, unit: l.lag_unit },
+      })),
+    });
+  // A summary has rows under it on the Schedule: on a plan in sprints, the rows shown.
+  const parents = sprinted ? new Set(result.tasks.filter((t) => t.summary).map((t) => t.id)) : new Set(data.tasks.map((t) => t.parent_id).filter((p): p is string => p !== null));
 
   const rowOf = new Map(result.tasks.map((t, i) => [t.id, i + 1]));
   const byId = new Map(data.tasks.map((t) => [t.id, t]));
@@ -379,6 +571,12 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       commentCount: row.comments,
       owedToPartyId: summary ? null : row.owed_to_party_id,
       version: row.version,
+      kind: row.kind,
+      inSprints: row.in_sprints,
+      plannedSprints: row.planned_sprints,
+      sprintId: sprinted?.sprintOf.get(s.id) ?? null,
+      estimate: row.estimate === null ? null : Number(row.estimate),
+      sprintDated: sprinted?.dated.has(s.id) ?? false,
     };
   });
 
@@ -442,6 +640,16 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       deadlinesMissed: tasks.filter((t) => t.deadlineMissed).length,
       done: leaves.filter((t) => t.status === 'done').length,
     },
+    agile: data.agile
+      ? {
+          approach: data.agile.approach,
+          sprintWeeks: data.agile.sprint_weeks,
+          estimates: data.agile.estimates,
+          runsSprints: data.agile.runs_sprints,
+          sprints: data.agile.sprints,
+          notInSprint: data.tasks.filter((t) => t.backlog_rank !== null && t.kind !== 'epic' && t.sprint_id === null && t.status !== 'done').length,
+        }
+      : null,
   };
   return { snapshot, result, calendar };
 }

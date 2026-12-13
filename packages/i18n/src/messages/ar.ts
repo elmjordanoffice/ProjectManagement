@@ -8,6 +8,7 @@ import { reportDeliveryAr } from './reportDelivery';
 import { sponsorAr } from './sponsorAr';
 import { reportsAr } from './reportsAr';
 import { agileAr } from './agileAr';
+import { agilePlanAr } from './agilePlanAr';
 import { sprintsAr } from './sprintsAr';
 import { ritualsAr } from './ritualsAr';
 import { projectsAr } from './projectsAr';
@@ -4506,6 +4507,7 @@ export const ar: Messages = {
   sponsor: sponsorAr,
   reports: reportsAr,
   agile: agileAr,
+  agilePlan: agilePlanAr,
   rituals: ritualsAr,
   projects: projectsAr,
   sprints: sprintsAr,

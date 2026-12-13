@@ -10,7 +10,7 @@
  * - moveItem: the managers and the team lead, any item; a team member, their own items;
  * - setColumn, setGoal, start, close, addUntil: the managers and the team lead;
  * - cancel: the project manager, with a reason;
- * - phase: the managers.
+ * - phase, phaseOff: the managers.
  * A limit never refuses a move (decision E51): the answer says how many the column now holds.
  */
 import { sql } from '@almodeer/db';
@@ -188,10 +188,13 @@ export const sprintsRouter = router({
         .map((s) => s.done!);
       const owners = new Map<string, number>();
       for (const i of chosen) for (const o of i.owners) owners.set(o.name, (owners.get(o.name) ?? 0) + 1);
+      const laidOut = data.sprints.filter((x) => x.state !== 'cancelled').map((x) => x.endsOn).sort();
       return {
         today: data.today,
         estimates: data.setup.estimates,
         can: sprintCan(data),
+        /** "Add sprints until {date}" (section 7.1), for those who run the sprints of a project in Sprints. */
+        addSprints: data.approach === 'agile' && data.facts.runsSprints ? { weeks: data.setup.sprintWeeks, lastEndsOn: laidOut.at(-1) ?? null, weekStart: data.calendar.workingWeekdays.includes(0) ? 0 : 1 } : null,
         sprint: sprint ? sprintOut(sprint) : null,
         active: active ? sprintOut(active) : null,
         /** Starting is offered once no other sprint is active. */
@@ -354,6 +357,30 @@ export const sprintsRouter = router({
           );
         }
       }
+      return { version: rows[0].version };
+    }),
+  ),
+
+  /**
+   * The reverse of `phase` (section 5.3): a top-level row that runs in sprints goes back to step by
+   * step, while it holds nothing and none of its sprints has started or holds an item. Its planned
+   * sprints are taken away; its length stays as it was, for the managers to change like any task's.
+   */
+  phaseOff: orgProcedure.input(projectInput.extend({ taskId: z.uuid(), version: z.number().int() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const data = await loadAgile(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      forbidUnless(data.facts.manages);
+      if (data.approach !== 'hybrid' || !data.phases.some((p) => p.id === input.taskId)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'invalid' });
+      const own = data.sprints.filter((s) => s.phaseId === input.taskId);
+      if (own.some((s) => s.state === 'active' || s.state === 'closed' || backlogItems(data).some((i) => i.sprintId === s.id))) throw new TRPCError({ code: 'BAD_REQUEST', message: 'phaseHoldsWork' });
+      for (const s of own) await tx.execute(sql`delete from sprint where id = ${s.id}`);
+      const rows = (
+        await tx.execute<{ version: number }>(
+          sql`update plan_task set in_sprints = false, planned_sprints = null, updated_at = now(), version = version + 1
+              where id = ${input.taskId} and project_id = ${input.projectId} and version = ${input.version} returning version`,
+        )
+      ).rows;
+      if (!rows[0]) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
       return { version: rows[0].version };
     }),
   ),
