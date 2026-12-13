@@ -95,6 +95,14 @@ test('F10: the stand-up — Lina answers on Lina’s own Today, Yousef records t
   const lina = await open(browser, 'lina', '/today');
   const card = lina.getByTestId('standup-card');
   await expect(card.getByRole('heading', { name: 'Your stand-up for today.' })).toBeVisible();
+  // The ring counts the stand-up, and the Next step names it rather than say nothing needs Lina; its button brings the card into view.
+  await expect(lina.getByTestId('today-sentence')).toHaveText('1 thing needs you today.');
+  await expect(lina.getByTestId('next-step')).toHaveText('Your stand-up for today.');
+  await lina.getByRole('button', { name: 'Open the stand-up', exact: true }).click();
+  await expect(card).toBeFocused();
+  // Nothing of Lina's is late a day before Sprint 4 ends: the strip reads as the Schedule does.
+  await expect(lina.getByTestId('status-late')).toHaveText('No late tasks');
+  await expect(lina.getByTestId('status-key-date')).toHaveText('Rollout complete due 29 Jul 2027, planned 15 Jul 2027');
   // Every item of Lina's in Sprint 4 is done, so the card asks only for the line for the day.
   await expect(card.getByText('Your items in this sprint are done.')).toBeVisible();
   await expect(card.getByRole('radiogroup')).toHaveCount(0);

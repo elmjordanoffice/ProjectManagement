@@ -61,6 +61,7 @@ import { useCreateAccess } from '../../../src/newProject/data';
 import { ORG_PAGE_HREF } from '../../../src/organisation/pages';
 import { useShell } from '../../../src/shell/ShellContext';
 import { SprintToday } from '../../../src/rituals/SprintToday';
+import { momentButton } from '../../../src/rituals/todayItems';
 
 /** The Today ring's size where it leads the screen. */
 const HERO_RING = 136;
@@ -584,15 +585,26 @@ export default function Today() {
     opens: 'button',
   }));
 
+  // A Scrum moment's card counts in the Today ring (docs/delivery-and-agile.md section 11.2), so when nothing else needs
+  // the person the Next step names the first moment open, and opens it, rather than say that nothing does.
+  const moment = !living && ranked.rule === 'nothing' ? (items ?? []).find((i) => i.key.startsWith('sprint:')) : undefined;
+  const momentTarget = moment?.target ?? null;
   // When the sentence already says nothing needs the person, the Next step does not say it again.
-  const showNext = !(!living && ranked.rule === 'nothing' && ring !== null && ring.open === 0);
-  const stepHasButton = showNext && !stepLoading && !!action;
-  const nextCard: ActionCard = {
-    key: 'next',
-    title: step.why,
-    testID: 'next-step',
-    action: action && go ? { label: action.label, onPress: go } : undefined,
-  };
+  const showNext = !(!living && ranked.rule === 'nothing' && !moment && ring !== null && ring.open === 0);
+  const stepHasButton = showNext && !stepLoading && (moment ? !!momentTarget : !!action);
+  const nextCard: ActionCard = moment
+    ? {
+        key: 'next',
+        title: moment.label,
+        testID: 'next-step',
+        action: momentTarget ? { label: momentButton(t.m, moment.key), onPress: () => openItem(momentTarget) } : undefined,
+      }
+    : {
+        key: 'next',
+        title: step.why,
+        testID: 'next-step',
+        action: action && go ? { label: action.label, onPress: go } : undefined,
+      };
 
   const next = showNext ? (
     <View style={{ gap: space[3] }}>

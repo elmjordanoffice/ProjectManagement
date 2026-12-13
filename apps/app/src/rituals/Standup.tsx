@@ -14,9 +14,10 @@ import type { Confidence } from '@almodeer/domain';
 import { space } from '@almodeer/tokens';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, ErrorState, Sheet, Skeleton, Switch, Text, TextField, useToast } from '../ui';
+import { Button, Card, ErrorState, Sheet, Skeleton, Switch, Text, TextField, domProps, useToast } from '../ui';
 import { ConfidenceChips } from '../commitments/CheckIn';
 import { ritualsErrorText, useProjectId, useRefreshRituals, type StandupCardView, type StandupSummaryView, type StandupTeamView } from './data';
+import { STANDUP_ID } from './todayItems';
 
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
 
@@ -122,7 +123,8 @@ export function StandupCard() {
   const answered = view.answer !== null && !changing;
   return (
     <Card>
-      <View testID="standup-card" style={{ gap: space[3] }}>
+      {/* Today's Next step and the ring's list bring the card into view, as their items open it. */}
+      <View testID="standup-card" role="region" aria-label={w.card} nativeID={STANDUP_ID} {...domProps({ tabIndex: -1 })} style={{ gap: space[3] }}>
         <View style={{ gap: space[1] }}>
           <Text variant="headline" level={2}>
             {answered ? r.answered : w.card}
