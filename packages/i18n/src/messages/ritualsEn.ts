@@ -92,6 +92,7 @@ export const ritualsEn = {
     madeLesson: 'The lesson is a draft until a manager confirms it.',
     noTries: 'The last retrospective tried nothing.',
     record: 'Save the retrospective',
+    savedAsYouGo: 'The day, like each note, is saved as soon as it is chosen.',
     saved: 'The retrospective is saved.',
     noRetroForSponsor: 'The retrospective is the team’s own, so it is not shown here.',
   },
