@@ -157,11 +157,17 @@ export interface ReportSources {
   agile: (AgileRecords & { sharedWith: ReadonlyMap<string, readonly string[]> }) | null;
 }
 
-/** The parties each backlog item is shared with, by a live share of the item, its epic or its release (section 13.2). */
+/**
+ * The parties each backlog item is shared with, by a live share of the item, its epic or its release
+ * (section 13.2), as app.shared_task_ids counts them: a client's party only while the client takes part
+ * in the sprints, so a client report is never composed with items its approval would refuse.
+ */
 async function sharesOf(tx: Tx, records: AgileRecords): Promise<Map<string, string[]>> {
   const shares = (
     await tx.execute<{ party_id: string; subject: 'item' | 'epic' | 'release'; task_id: string | null; release_id: string | null }>(
-      sql`select party_id, subject, task_id, release_id from backlog_share where project_id = ${records.projectId} and stopped_at is null`,
+      sql`select s.party_id, s.subject, s.task_id, s.release_id from backlog_share s join party pa on pa.id = s.party_id
+          where s.project_id = ${records.projectId} and s.stopped_at is null
+            and (pa.kind <> 'client' or exists (select 1 from agile_setup a where a.project_id = s.project_id and a.client_part = 'with_client'))`,
     )
   ).rows;
   const out = new Map<string, string[]>();

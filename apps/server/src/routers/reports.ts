@@ -551,7 +551,9 @@ export const reportsRouter = router({
       const blocks: ContentBlockKey[] = [...offered.filter((k) => keys.has(k)), ...(keys.has('custom') ? (['custom'] as const) : [])];
       const removed = [...c.removed.filter((r) => !input.add.includes(r.key)), ...input.remove.filter((k) => c.blocks.some((b) => b.key === k)).map((key) => ({ key, by: me }))];
       const custom = keys.has('custom') ? customIdsOf(c) : [];
-      const composed = new Set(composeReport((await loadSources(tx, report.project_id, ctx.userId, ctx.config.ALMODEER_TODAY, null, custom))!, requestOf(report, blocks, [], custom)).entries);
+      const sources = await loadSources(tx, report.project_id, ctx.userId, ctx.config.ALMODEER_TODAY, null, custom);
+      if (!sources) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
+      const composed = new Set(composeReport(sources, requestOf(report, blocks, [], custom)).entries);
       const added = c.entries.filter((e) => !composed.has(e));
       return {
         version: await recompose(tx, ctx.userId, ctx.config.ALMODEER_TODAY, report, input.version, {
@@ -638,7 +640,9 @@ export const reportsRouter = router({
       if (c.audience !== 'client' || !(await worksInSprints(tx, report.project_id))) throw bad('notOffered');
       const parts = [...new Set([...(c.parts ?? []).filter((p) => !input.remove.includes(p)), ...input.add])];
       const blocks = c.blocks.map((b) => b.key);
-      const composed = new Set(composeReport((await loadSources(tx, report.project_id, ctx.userId, ctx.config.ALMODEER_TODAY))!, requestOf(report, blocks, [])).entries);
+      const sources = await loadSources(tx, report.project_id, ctx.userId, ctx.config.ALMODEER_TODAY);
+      if (!sources) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
+      const composed = new Set(composeReport(sources, requestOf(report, blocks, [])).entries);
       const removedBlocks: string[] = input.remove.map((p) => (p === 'burndown' ? 'sprints' : 'releases'));
       return {
         version: await recompose(tx, ctx.userId, ctx.config.ALMODEER_TODAY, report, input.version, {

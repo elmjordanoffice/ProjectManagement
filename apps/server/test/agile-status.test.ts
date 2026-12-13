@@ -213,6 +213,26 @@ describe('the report blocks of work in sprints (section 17.5)', () => {
     await expect(api('layla').reports.approve.mutate({ id: report.id, version: added.version, includeOnPurpose: true })).resolves.toMatchObject({ version: expect.any(Number) });
   });
 
+  it('gives a client report no item of the sprints while the client stays out of them, as approving it would refuse them', async () => {
+    const reem = (await t.owner.query('select product_owner_id from agile_setup where project_id = $1', [wg.project])).rows[0].product_owner_id as string;
+    const clientPart = async (part: 'our_side' | 'with_client', productOwner: string) => {
+      await t.owner.query('begin');
+      await t.owner.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [DEMO.users.layla.id, DEMO.org]);
+      await t.owner.query('update agile_setup set client_part = $2, product_owner_id = $3 where project_id = $1', [wg.project, part, productOwner]);
+      await t.owner.query('commit');
+    };
+    // Layla keeps the client out of the sprints, with Hana Aziz as the product owner on our side; Release 1 stays shared.
+    await clientPart('our_side', wg.people['Hana Aziz']!);
+    try {
+      const report = await blocksOf('client_progress', 'client', wg.partyClient);
+      const sprints = report.page.laid[0]!.blocks.find((b) => b.key === 'sprints');
+      expect(JSON.stringify(sprints?.lines ?? [])).not.toContain('Choose a branch for pick-up');
+      expect(JSON.stringify(sprints?.lines ?? [])).not.toContain('Search the prescription history');
+    } finally {
+      await clientPart('with_client', reem);
+    }
+  });
+
   it('puts in an exported report the SVG packages/charts draws from the report\u2019s own data, for the burndown, done per sprint and each release', async () => {
     const weekly = await blocksOf('weekly_status');
     const monthly = await blocksOf('monthly');
