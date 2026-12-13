@@ -418,7 +418,14 @@ function sprintPlan(data: PlanData, agile: NonNullable<PlanData['agile']>, calen
   // The rows shown: those the engine scheduled, and those in sprints that have dates.
   const engine = new Map(result.schedule.tasks.map((t) => [t.id, t]));
   const datedRows = new Map(result.dated.filter((d) => d.start !== null && d.finish !== null).map((d) => [d.id, d]));
-  const shown = data.tasks.filter((t) => engine.has(t.id) || datedRows.has(t.id));
+  // A row is shown only under rows that are shown, so the outline never names a parent it leaves out.
+  const dated = (id: string) => engine.has(id) || datedRows.has(id);
+  const parentOf = new Map(data.tasks.map((t) => [t.id, t.parent_id]));
+  const under = (id: string): boolean => {
+    for (let at = parentOf.get(id) ?? null; at; at = parentOf.get(at) ?? null) if (!dated(at)) return false;
+    return true;
+  };
+  const shown = data.tasks.filter((t) => dated(t.id) && under(t.id));
   const tree = outline(shown.map((t) => ({ id: t.id, parentId: t.parent_id, order: t.position })));
   const byId = new Map(data.tasks.map((t) => [t.id, t]));
   const childrenOf = new Map(tree.map((e) => [e.id, e.childIds]));
@@ -459,7 +466,7 @@ function sprintPlan(data: PlanData, agile: NonNullable<PlanData['agile']>, calen
   const finishes = tasks.map((t) => t.finish).sort();
   return {
     result: { ...result.schedule, projectFinish: [result.schedule.projectFinish, finishes.at(-1) ?? result.schedule.projectFinish].sort().at(-1)!, tasks },
-    dated: new Set(datedRows.keys()),
+    dated: new Set(shown.filter((t) => datedRows.has(t.id)).map((t) => t.id)),
     sprintOf: new Map(result.dated.map((d) => [d.id, d.sprintId])),
   };
 }
