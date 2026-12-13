@@ -51,7 +51,12 @@ export default function PastSprintScreen() {
           {goal}
         </BurndownCard>
       ) : (
-        <VisualCard title={s.state === 'cancelled' ? interpolate(w.cancelled, { reason: s.cancelReason ?? '' }) : w.past.notStarted} testID="past-sprint-sentence">
+        // A planned sprint draws no burndown yet, and says so in the burndown's own words (docs/delivery-and-agile.md section 12.1).
+        <VisualCard
+          title={s.state === 'cancelled' ? interpolate(w.cancelled, { reason: s.cancelReason ?? '' }) : t.m.agile.burndown.notStarted}
+          note={s.state === 'cancelled' ? undefined : w.past.notStarted}
+          testID="past-sprint-sentence"
+        >
           {goal}
         </VisualCard>
       )}
