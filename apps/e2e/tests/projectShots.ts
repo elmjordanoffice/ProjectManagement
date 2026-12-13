@@ -1,6 +1,6 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { ar as arMessages, en as enMessages } from '@almodeer/i18n';
-import { trpc } from './helpers';
+import { setLook, trpc } from './helpers';
 import { choose, makeProject } from './new-projects';
 
 /**
@@ -28,6 +28,8 @@ const suggestedProject = (request: APIRequestContext) =>
     const list = await trpc<{ id: string; code: string }[]>(request, 'projects.list', undefined, 'query');
     const found = list.find((p) => p.code === 'WGS');
     if (found) return found.id;
+    // Deputy writes in the language of the project manager it runs as: English, as journey F1 has it.
+    await setLook(request, 'en', 'light');
     return (await makeProject(request, { name: 'Wadi Ghaim refill app', code: 'WGS', approach: 'later', contract: 'read' })).projectId;
   })());
 
@@ -38,6 +40,7 @@ const mixedProject = (request: APIRequestContext) =>
     const list = await trpc<{ id: string; code: string }[]>(request, 'projects.list', undefined, 'query');
     const found = list.find((p) => p.code === 'WGX');
     if (found) return found.id;
+    await setLook(request, 'en', 'light');
     const { projectId } = await makeProject(request, { name: 'Wadi Ghaim refill app, in Mixed', code: 'WGX', approach: 'later', contract: 'read' });
     await choose(request, projectId, 'mixed');
     return projectId;
@@ -88,8 +91,8 @@ export function projectShots(): ProjectShot[] {
       path: '/today',
       project: suggestedProject,
       ready: async (p) => {
-        const card = p.getByTestId('approach-suggestion');
-        await expect(card).toBeVisible();
+        await expect(p.getByTestId('approach-suggestion')).toBeVisible();
+        const card = p.getByTestId('choose-approach');
         await card.evaluate((el) => {
           (el as HTMLElement).style.scrollMarginTop = '96px';
           el.scrollIntoView({ block: 'start' });

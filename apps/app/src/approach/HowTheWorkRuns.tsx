@@ -86,7 +86,7 @@ function Approach({ data }: { data: ApproachView }) {
   const t = useTheme();
   const w = t.m.projects.settings;
   const [changing, setChanging] = useState(false);
-  const chosen = data.chosen && data.chosenAt ? interpolate(w.chosenBy, { name: data.chosenBy ?? '', date: formatDate(t.locale, new Date(data.chosenAt), 'long', 'local') }) : w.notChosen;
+  const chosen = data.chosen && data.chosenOn ? interpolate(w.chosenBy, { name: data.chosenBy ?? '', date: formatDate(t.locale, data.chosenOn, 'long') }) : w.notChosen;
   return (
     <View style={{ gap: space[3] }}>
       <Fact label={w.approach} value={approachName(t.locale, data.choice)} help={`${approachLine(t.locale, data.choice)} ${chosen}`} />

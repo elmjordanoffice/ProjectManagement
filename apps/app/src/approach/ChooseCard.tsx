@@ -173,7 +173,8 @@ function Choices({ data }: { data: ApproachView }) {
               <Button
                 label={w.suggestion.choose}
                 aria-label={interpolate(w.choose.chooseNamed, { approach: approachName(t.locale, choice) })}
-                variant={marked ? 'primary' : 'secondary'}
+                // Today's one main action is its Next step, so the choices are not orange; the suggested one is marked by its edge and its word.
+                variant="secondary"
                 loading={choose.isPending && choose.variables === choice}
                 disabled={choose.isPending}
                 onPress={() => choose.mutate(choice)}

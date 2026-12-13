@@ -113,3 +113,4 @@ export { WalletIcon } from 'phosphor-react-native/src/icons/Wallet';
 export { ScalesIcon } from 'phosphor-react-native/src/icons/Scales';
 export { SignpostIcon } from 'phosphor-react-native/src/icons/Signpost';
 export { FileArrowUpIcon } from 'phosphor-react-native/src/icons/FileArrowUp';
+export { FloppyDiskIcon } from 'phosphor-react-native/src/icons/FloppyDisk';

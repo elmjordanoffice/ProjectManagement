@@ -13,6 +13,7 @@ import {
   approachOf,
   approachPassages,
   BUILT_IN_TEMPLATES,
+  dayOnCalendar,
   TEMPLATE_SETTINGS,
   type BuiltInTemplate,
   type DeliveryApproach,
@@ -24,6 +25,7 @@ import { doneLineText } from '@almodeer/i18n';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { requireProjectManager } from '../access';
+import { todayIn } from '../plan/snapshot';
 import type { ApproachProposal } from '../approach/suggest';
 import { orgProcedure, router } from '../trpc';
 
@@ -155,8 +157,8 @@ export const approachRouter = router({
       const p = (
         await tx.execute<{
           approach: DeliveryApproach; chosen_at: Date | null; chosen_by: string | null; created_from: string | null; created_at: Date; created: boolean; version: number;
-          sees: boolean; manages: boolean; is_pm: boolean; runs: boolean;
-        }>(sql`select p.approach, p.approach_chosen_at as chosen_at, (select u.name from app_user u where u.id = p.approach_chosen_by) as chosen_by,
+          sees: boolean; manages: boolean; is_pm: boolean; runs: boolean; time_zone: string;
+        }>(sql`select p.approach, p.time_zone, p.approach_chosen_at as chosen_at, (select u.name from app_user u where u.id = p.approach_chosen_by) as chosen_by,
                       p.created_from, p.created_at, p.created_by is not null as created, p.version, app.sees_plan(p.id) as sees, app.manages_project(p.id) as manages,
                       app.is_project_manager(p.id) as is_pm, app.runs_sprints(p.id) as runs
                from project p where p.id = ${input.projectId}`)
@@ -199,7 +201,10 @@ export const approachRouter = router({
         choice,
         chosen,
         asks,
-        chosenAt,
+        // The day it was chosen, in the project's time zone, on the pinned calendar under test.
+        chosenOn: chosenAt
+          ? dayOnCalendar(chosenAt.toLocaleDateString('en-CA', { timeZone: p.time_zone }), todayIn(p.time_zone), todayIn(p.time_zone, ctx.config.ALMODEER_TODAY))
+          : null,
         chosenBy: p.chosen_by,
         projectVersion: p.version,
         setup,

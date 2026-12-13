@@ -41,7 +41,7 @@ function GeneralForm({ saved }: { saved: { name: string; projectCreation: Creati
     },
   });
   return (
-    <SettingsCard title={t.m.projects.organisation.pages.settings} testID="organisation-settings-form">
+    <SettingsCard title={w.title} testID="organisation-settings-form">
       <TextField label={w.name} value={name} onChangeText={setName} maxLength={120} error={name.trim() ? null : t.m.projects.newProject.nameNeeded} />
       <View style={{ gap: space[2] }}>
         <RadioGroup<Creation>

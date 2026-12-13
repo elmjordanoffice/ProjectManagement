@@ -412,7 +412,7 @@ function Steps({ setup, onClose }: { setup: NewProjectSetup; onClose: () => void
       open
       onClose={onClose}
       title={w.title}
-      description={`${interpolate(w.stepOf, { step: index + 1 })} · ${w.steps[step]}`}
+      description={interpolate(w.stepOf, { step: index + 1 })}
       width={640}
       detent="full"
       footer={

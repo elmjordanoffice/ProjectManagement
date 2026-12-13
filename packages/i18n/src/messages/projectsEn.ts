@@ -242,9 +242,11 @@ export const projectsEn = {
       retireBody: 'It is no longer offered for new projects. Projects made from it keep what it gave them.',
       retired: '{name} is retired.',
       retiredTag: 'Retired',
-      none: 'No project templates yet. Save a project’s outline as one.',
+      noneTitle: 'No project templates yet',
+      none: 'Save a project’s outline as a template, and it is offered when a project is created.',
     },
     settingsForm: {
+      title: 'Name and who creates projects',
       name: 'Name',
       whoCreates: 'Who creates projects',
       members: 'Every member',

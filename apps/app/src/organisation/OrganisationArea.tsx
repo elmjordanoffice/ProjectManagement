@@ -11,7 +11,7 @@ import { Redirect, type Href } from 'expo-router';
 import { radius, space } from '@almodeer/tokens';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { EmptyState, Group, GroupRow, PageHeader, PressLink, RowIcon, Text } from '../ui';
+import { EmptyState, Group, GroupRow, PageHeader, PressLink, RowIcon, Text, type MainAction } from '../ui';
 import { BuildingsIcon, GearSixIcon, NotepadIcon, StackIcon, UsersThreeIcon } from '../ui/icons';
 import type { IconComponent } from '../ui/Icon';
 import { ORG_PAGE_HREF, organisationPages, type OrgPage } from './pages';
@@ -58,7 +58,7 @@ function PageLinks({ pages, current }: { pages: OrgPage[]; current: OrgPage }) {
  * One page of the area: its title, the row of the area's pages on a wider screen, its sentence and
  * what it holds. Someone the page is not for is told so, though nothing leads them here.
  */
-export function OrganisationPage({ page, sentence, main, children }: { page: OrgPage; sentence?: string | null; main?: { label: string; onPress: () => void }; children: ReactNode }) {
+export function OrganisationPage({ page, sentence, main, children }: { page: OrgPage; sentence?: string | null; main?: MainAction; children: ReactNode }) {
   const t = useTheme();
   const session = useSession();
   const w = t.m.projects.organisation;

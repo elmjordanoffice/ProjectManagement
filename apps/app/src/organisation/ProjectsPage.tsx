@@ -17,16 +17,19 @@ import { useSession } from '../state/session';
 import { statusTone } from '../status/words';
 import { useTheme } from '../theme/ThemeProvider';
 import { Card, Dot, EmptyState, ErrorState, PageSkeleton, Press, Status, Tag, Text } from '../ui';
-import { StackIcon } from '../ui/icons';
+import { PlusIcon, StackIcon } from '../ui/icons';
 import { OrganisationPage } from './OrganisationArea';
 import { projectsSentence } from './words';
 
 type Row = AppRouterOutputs['organisation']['projects'][number];
 
-/** One fact of a project, its label above it. */
+const FACT_WIDTH = 180;
+
+/** One fact of a project, its label above it; on a wider screen each in a column of its own width, so the cards' facts line up. */
 function Fact({ label, value }: { label: string; value: string }) {
+  const t = useTheme();
   return (
-    <View style={{ gap: 2, minWidth: 140, flexShrink: 1 }}>
+    <View style={{ gap: 2, width: t.layout === 'phone' ? undefined : FACT_WIDTH, minWidth: 140, flexShrink: 1 }}>
       <Text variant="caption" tone="muted">
         {label}
       </Text>
@@ -57,7 +60,7 @@ function ProjectCard({ row }: { row: Row }) {
         <Fact label={w.approach} value={approachName(t.locale, row.approach.choice)} />
         <Fact label={w.stage} value={t.m.stages[row.stage]} />
         <Fact label={w.contractDate} value={row.contractDate ? formatDate(t.locale, row.contractDate, 'long') : w.noDate} />
-        <View style={{ gap: 2, minWidth: 140 }}>
+        <View style={{ gap: 2, width: t.layout === 'phone' ? undefined : FACT_WIDTH, minWidth: 140 }}>
           <Text variant="caption" tone="muted">
             {w.status}
           </Text>
@@ -94,7 +97,7 @@ export function ProjectsPage() {
     <OrganisationPage
       page="projects"
       sentence={rows ? projectsSentence(t.locale, t.m, rows.map((r) => r.status)) : null}
-      main={access.data?.canCreate ? { label: w.projectList.newProject, onPress: shell.openNewProject } : undefined}
+      main={access.data?.canCreate ? { label: w.projectList.newProject, icon: PlusIcon, onPress: shell.openNewProject } : undefined}
     >
       {projects.isPending ? (
         <PageSkeleton rows={3} />

@@ -65,7 +65,7 @@ test('F1: Layla creates Wadi Ghaim refill app in three steps, from the Mixed tem
   // The "+" beside PROJECTS in the sidebar.
   await page.getByRole('button', { name: 'New project', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'New project' });
-  await expect(sheet.getByText('Step 1 of 3 · Start from')).toBeVisible();
+  await expect(sheet.getByText('Step 1 of 3', { exact: true })).toBeVisible();
 
   // Step 1: the Mixed template, and the contract.
   await sheet.getByRole('radio', { name: /^Mixed\./ }).click();
@@ -77,7 +77,7 @@ test('F1: Layla creates Wadi Ghaim refill app in three steps, from the Mixed tem
   await sheet.getByRole('button', { name: 'Next' }).click();
 
   // Step 2: the details, the short code made from the name, and "Decide after the contract is read" chosen.
-  await expect(sheet.getByText('Step 2 of 3 · About the project')).toBeVisible();
+  await expect(sheet.getByText('Step 2 of 3', { exact: true })).toBeVisible();
   await sheet.getByRole('textbox', { name: 'Name' }).fill('Wadi Ghaim refill app');
   await sheet.getByRole('textbox', { name: 'Client' }).fill('Wadi Ghaim Pharmacies');
   await expect(sheet.getByRole('textbox', { name: 'Our side' })).toHaveValue('Sarab Systems');
@@ -90,7 +90,7 @@ test('F1: Layla creates Wadi Ghaim refill app in three steps, from the Mixed tem
   await sheet.getByRole('button', { name: 'Next' }).click();
 
   // Step 3: Layla manages it; Hana, Reem for the client, and Bilal, who has no email.
-  await expect(sheet.getByText('Step 3 of 3 · Who is on it')).toBeVisible();
+  await expect(sheet.getByText('Step 3 of 3', { exact: true })).toBeVisible();
   await expect(sheet.getByText('Layla Haddad')).toBeVisible();
   await addPerson(page, { name: 'Hana Aziz', email: 'hana@sarab.example', role: /^Co-manager\./ });
   await addPerson(page, { name: 'Reem Khatib', email: 'reem@wadi-ghaim.example', role: /^Client representative\./ });
@@ -150,7 +150,7 @@ test('F1 on a 390-wide phone: the sheet rises from the project switcher to the s
   await page.getByRole('button', { name: /, Organisations and projects$|, Projects$/ }).first().click();
   await page.getByRole('menuitem', { name: 'New project' }).click();
   const sheet = page.getByRole('dialog', { name: 'New project' });
-  await expect(sheet.getByText('Step 1 of 3 · Start from')).toBeVisible();
+  await expect(sheet.getByText('Step 1 of 3', { exact: true })).toBeVisible();
   const next = sheet.getByRole('button', { name: 'Next' });
   const box = (await next.boundingBox())!;
   // Within thumb reach: the main action sits at the foot of the screen.

@@ -16,7 +16,7 @@ import type { AppRouterOutputs } from '@almodeer/server/router';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, ConfirmDialog, ErrorState, MoreActions, PageSkeleton, RadioGroup, Sheet, Switch, Tag, Text, TextField, useToast } from '../ui';
-import { CopyIcon, TrashIcon, UserCircleIcon } from '../ui/icons';
+import { CopyIcon, TrashIcon, UserCircleIcon, UserPlusIcon } from '../ui/icons';
 import { OrganisationPage } from './OrganisationArea';
 import { membersSentence } from './words';
 
@@ -234,7 +234,7 @@ export function MembersPage() {
     <OrganisationPage
       page="members"
       sentence={data ? membersSentence(t.locale, t.m, data.members.length, data.guests.length) : null}
-      main={{ label: w.memberList.invite, onPress: () => setInviting(true) }}
+      main={{ label: w.memberList.invite, icon: UserPlusIcon, onPress: () => setInviting(true) }}
     >
       {members.isPending ? (
         <PageSkeleton rows={4} />

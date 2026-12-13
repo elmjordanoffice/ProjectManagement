@@ -16,7 +16,7 @@ import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { ReportTemplates, useOrganisationFiles } from '../settings/OrganisationSettings';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, ConfirmDialog, EmptyState, ErrorState, MoreActions, PageSkeleton, RadioGroup, Segmented, Sheet, Skeleton, Tag, Text, TextField, useToast } from '../ui';
-import { NotepadIcon, TrashIcon } from '../ui/icons';
+import { FloppyDiskIcon, NotepadIcon, TrashIcon } from '../ui/icons';
 import { OrganisationPage } from './OrganisationArea';
 import { ORG_PAGE_HREF } from './pages';
 import { templatesSentence } from './words';
@@ -145,7 +145,7 @@ export function TemplatesPage() {
   const data = templates.data;
   const sentence = data && files.data ? templatesSentence(t.locale, t.m, data.templates.filter((x) => x.active).length, files.data.templates.length) : null;
   return (
-    <OrganisationPage page="templates" sentence={sentence} main={view === 'projects' && data && data.projects.length > 0 ? { label: w.templateList.save, onPress: () => setSaving(true) } : undefined}>
+    <OrganisationPage page="templates" sentence={sentence} main={view === 'projects' && data && data.projects.length > 0 ? { label: w.templateList.save, icon: FloppyDiskIcon, onPress: () => setSaving(true) } : undefined}>
       <Segmented<TemplateView>
         label={w.pages.templates}
         value={view}
@@ -168,7 +168,7 @@ export function TemplatesPage() {
       ) : !data ? (
         <ErrorState onRetry={() => void templates.refetch()} />
       ) : data.templates.length === 0 ? (
-        <EmptyState icon={NotepadIcon} title={w.templateList.views.projects} body={w.templateList.none} />
+        <EmptyState icon={NotepadIcon} title={w.templateList.noneTitle} body={w.templateList.none} />
       ) : (
         <View role="list" aria-label={w.templateList.views.projects} style={{ gap: space[3] }}>
           {data.templates.map((tpl) => (
