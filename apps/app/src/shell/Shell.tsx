@@ -5,6 +5,7 @@ import { useGlobalSearchParams, usePathname } from 'expo-router';
 import { radius, space } from '@almodeer/tokens';
 import { local } from '../lib/local';
 import { useOnline } from '../lib/query';
+import { ORG_PAGE_HREF } from '../organisation/pages';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { PlanActionsProvider } from '../plan/actions';
@@ -265,8 +266,11 @@ export function Shell({ children }: { children: ReactNode }) {
           // Measured on the page itself, so a scroll bar's width is taken into account too.
           onLayout={(e) => setColumnStart(Math.round(e.nativeEvent.layout.x))}
         >
-          {/* On a phone the project's name, which opens the projects to switch to, sits over Today's large title. */}
-          {phone && isLanding(pathname) ? <ContextSwitcher variant="line" /> : null}
+          {/*
+            On a phone the project's name, which opens the projects and organisations to switch to, sits over Today's large title,
+            and over Organisation → Projects where an owner or admin with no project lands in Today's place (docs/delivery-and-agile.md section 4.7).
+          */}
+          {phone && (isLanding(pathname) || (!session.projectsLoading && !session.project && pathname === ORG_PAGE_HREF.projects)) ? <ContextSwitcher variant="line" /> : null}
           <View style={{ width: '100%', maxWidth: pageWidth, alignSelf: 'flex-start' }}>{page}</View>
         </View>
       </ScrollView>

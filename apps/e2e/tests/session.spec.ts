@@ -53,8 +53,10 @@ const orgMenu = (page: Page, name: RegExp) => page.getByRole('button', { name, e
 test('someone who joins a company from their personal organisation lands in it, and switches between the two', async ({ page, browser }) => {
   const email = 'noor.hamdan@example.test';
   await signInAs(page, email, '/');
-  await expect(heading(page, 'Today')).toBeVisible();
-  await expect(page.getByText('No projects yet')).toBeVisible();
+  // The owner of their personal organisation, with no project in it, lands on Organisation → Projects, with "New project" as
+  // its main action, in Today's place (docs/delivery-and-agile.md section 4.7).
+  await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
+  await expect(page).toHaveURL(/\/organisation\/projects$/);
 
   // The app keeps the personal organisation's empty project list. They open the invitation link at
   // once, while that list is still fresh, and accept.
@@ -71,7 +73,7 @@ test('someone who joins a company from their personal organisation lands in it, 
   await orgMenu(page, /Sarab Systems/).click();
   await page.getByRole('menuitemradio', { name: 'Personal' }).click();
   await expect(orgMenu(page, /Personal/)).toBeVisible();
-  await expect(page.getByText('No projects yet')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
   await expect(page.getByText('Qamar patient portal')).toHaveCount(0);
 
   // And back again, from the command palette.
@@ -106,13 +108,17 @@ test('on a phone, the project’s line over Today switches organisation, by poin
   const personal = menu.getByRole('menuitemradio', { name: 'Personal' });
   await expect(company).toHaveAttribute('aria-checked', 'true');
   await expect(company).toBeFocused();
-  // The arrow keys, Home and End move between the menu's items.
+  // The arrow keys, Home and End move between the menu's items: the organisations, then "New project", which a phone
+  // offers here as it has no sidebar (docs/delivery-and-agile.md section 4.1).
+  const newProject = menu.getByRole('menuitem', { name: 'New project' });
   await page.keyboard.press('ArrowDown');
   await expect(personal).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(newProject).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(company).toBeFocused();
   await page.keyboard.press('End');
-  await expect(personal).toBeFocused();
+  await expect(newProject).toBeFocused();
   // Typing a letter moves to the item that starts with it; with Alt, Ctrl or Cmd it is a shortcut.
   await page.keyboard.press('s');
   await expect(company).toBeFocused();
@@ -126,7 +132,7 @@ test('on a phone, the project’s line over Today switches organisation, by poin
   await page.keyboard.press('Enter');
   await expect(page.getByRole('main').getByRole('progressbar', { name: 'Loading' })).toBeVisible();
   await page.context().setOffline(false);
-  await expect(page.getByText('No projects yet')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
   // Focus goes to the organisation open now, though it is not the first in the list.
   await page.getByRole('button', { name: 'Personal, Organisation' }).focus();
   await page.keyboard.press('Enter');
@@ -147,7 +153,7 @@ test('two tabs of one browser stay in different organisations without undoing ea
   await expect(heading(other, 'Today')).toBeVisible();
   await orgMenu(other, /Sarab Systems/).click();
   await other.getByRole('menuitemradio', { name: 'Personal' }).click();
-  await expect(other.getByText('No projects yet')).toBeVisible();
+  await expect(other.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
 
   // The first tab stays in the company. Changing its appearance asks the server for nothing else:
   // the answers it holds are still the company's, so none is forgotten and fetched again.
@@ -176,7 +182,7 @@ test('two tabs of one browser stay in different organisations without undoing ea
     }).observe(document, { childList: true, subtree: true, characterData: true });
   });
   await other.reload();
-  await expect(other.getByText('No projects yet')).toBeVisible();
+  await expect(other.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
   await expect(orgMenu(other, /Personal/)).toBeVisible();
   expect(await other.evaluate(() => (window as unknown as { sawCompany: boolean }).sawCompany)).toBe(false);
 });
