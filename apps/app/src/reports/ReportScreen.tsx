@@ -34,6 +34,7 @@ import { CommentThread } from '../status/Comments';
 import { ReportDeliveryActions } from './delivery/ReportDeliveryActions';
 import { reportsErrorText, useRefreshReports, useReport, useReportLive, type LaidBlock, type LaidFigure, type LaidReport, type ManagedReport, type ReportWords } from './data';
 import { FigureSheet, WordsSheet } from './EditSheets';
+import { ClientParts } from './ClientParts';
 import { flaggedList, sourceTarget } from './figures';
 import { OUTGOING_STATUS_TONE } from '../ui/statusColours';
 
@@ -597,6 +598,8 @@ function ManagerReport({ page, language, onLanguage }: { page: ManagedReport; la
           </View>
         ) : null}
         {a.edit && (page.addable.length > 0 || page.entryChoices.length > 0 || page.customChoices.length > 0) ? <Button label={w.addBlocks} icon={PlusIcon} onPress={() => setDialog('add')} /> : null}
+        {/* A client's report on a project with sprints: the burndown and the releases' likely dates go in only on purpose (section 17.5). */}
+        {a.edit ? <ClientParts page={page} /> : null}
         {a.live ? <Button label={t.m.reports.live.open} onPress={() => setLive(true)} /> : null}
         {a.reopen ? <Button label={w.reopen} loading={reopen.isPending} onPress={() => reopen.mutate()} /> : null}
       </View>

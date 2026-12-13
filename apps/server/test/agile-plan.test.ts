@@ -185,6 +185,29 @@ describe('the backlog’s "Export to Excel" (section 6.2)', () => {
   });
 });
 
+describe('a client report’s parts (section 17.5)', () => {
+  it('offers the managers the burndown and the releases’ likely dates for the client’s report alone, each left out until added', async () => {
+    const page = async (id: string) => {
+      const p = await t.api('layla').reports.get.query({ projectId: t.wg.project, id, locale: 'en' });
+      if (p.view !== 'manager') throw new Error('Layla manages the project');
+      return p;
+    };
+    const forClient = await t.api('layla').reports.create.mutate({ projectId: t.wg.project, kind: 'client_progress', audience: 'client', partyId: t.wg.partyClient, language: 'en' });
+    const client = await page(forClient.id);
+    expect(client.parts).toEqual({ offered: ['burndown', 'forecast'], added: [] });
+    const forTeam = await t.api('layla').reports.create.mutate({ projectId: t.wg.project, kind: 'weekly_status', language: 'en' });
+    expect((await page(forTeam.id)).parts.offered).toEqual([]);
+    const withBurndown = await t.api('hana').reports.setParts.mutate({ id: forClient.id, version: client.version, add: ['burndown'], remove: [] });
+    const flagged = await page(forClient.id);
+    expect(flagged.parts.added).toEqual(['burndown']);
+    expect(flagged.flagged.blocks).toContain('sprints');
+    await t.api('layla').reports.setParts.mutate({ id: forClient.id, version: withBurndown.version, add: [], remove: ['burndown'] });
+    expect((await page(forClient.id)).flagged.blocks).not.toContain('sprints');
+    // The parts are the managers' to choose: the sponsor reads no draft.
+    await expect(t.api('omar').reports.setParts.mutate({ id: forClient.id, version: withBurndown.version + 1, add: ['forecast'], remove: [] })).rejects.toThrow();
+  });
+});
+
 describe('a phase that runs in sprints, marked on its task sheet (section 5.3)', () => {
   it('marks an empty top-level row of a Mixed project with its planned sprints, laid across it from its start, and takes them away again', async () => {
     // After Build, whose sprints run to 3 June 2027: a project's sprints never share a day (decision E50).
