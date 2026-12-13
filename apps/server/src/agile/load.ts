@@ -6,11 +6,13 @@
  * Nothing here counts or forecasts: the domain does.
  */
 import { sql, type Tx } from '@almodeer/db';
+import type { BurndownInput, BurnupInput, VelocityInput } from '@almodeer/charts';
 import {
   activeSprint,
   burndown,
   nextSprint,
   releaseForecasts,
+  releaseProgress,
   totalsOf,
   velocity,
   type Burndown,
@@ -30,6 +32,7 @@ import {
 import type { Calendar, SprintState } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
 import { calendarOf, todayIn } from '../plan/snapshot';
+import { burndownInput, burnupInput, velocityInput } from '../sprintRecords/chartInputs';
 
 /** What the reader is on the project, and what work in sprints lets them do (decision E49). */
 export interface AgileFacts {
@@ -413,6 +416,37 @@ export function burndownOf(data: AgileData, sprint: SprintView): Burndown {
 
 export function velocityOf(data: AgileData): Velocity {
   return velocity(data.sprints, data.setup.estimates);
+}
+
+/**
+ * The charts' inputs to packages/charts, through the one mapping the reports' files use too, so the
+ * app draws each chart from the same layout and the same marks as an export (decision E12).
+ */
+export function burndownChartOf(data: AgileData, figures: Burndown): BurndownInput {
+  return burndownInput(figures, data.today, data.calendar);
+}
+
+export function velocityChartOf(figures: Velocity): VelocityInput {
+  return velocityInput(figures);
+}
+
+/** A release's progress sprint by sprint, as its chart draws it, against its milestone's due date. */
+export function releaseChartOf(data: AgileData, forecast: ReleaseForecast): BurnupInput {
+  const release = data.releases.find((r) => r.id === forecast.releaseId)!;
+  const progress = releaseProgress(release.id, data.rows, data.sprints, data.today, forecast.unit, data.calendar);
+  return burnupInput(forecast, progress, release.milestone?.due ?? null);
+}
+
+/** Whether each sprint's review and retrospective are recorded, as the reader may read them: a sponsor reads no retrospective, so finds none. */
+export async function recordsOf(tx: Tx, projectId: string): Promise<Map<string, { review: boolean; retrospective: boolean }>> {
+  const rows = (
+    await tx.execute<{ sprint_id: string; review: boolean; retrospective: boolean }>(
+      sql`select x.id as sprint_id, exists (select 1 from sprint_review v where v.sprint_id = x.id) as review,
+                 exists (select 1 from retrospective o where o.sprint_id = x.id) as retrospective
+          from sprint x where x.project_id = ${projectId}`,
+    )
+  ).rows;
+  return new Map(rows.map((r) => [r.sprint_id, { review: r.review, retrospective: r.retrospective }]));
 }
 
 /** The domain's release rows: the name is left to the app, which says "Release {n}" in the reader's language when the team named none. */

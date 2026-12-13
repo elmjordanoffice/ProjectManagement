@@ -6,6 +6,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { errorCode, useTRPC } from '../lib/trpc';
+import { useAgileNav } from '../shell/nav';
 import { useSession } from '../state/session';
 import type { useTheme } from '../theme/ThemeProvider';
 
@@ -21,31 +22,35 @@ export type CloseSheetPage = AppRouterOutputs['sprints']['closeSheet'];
 export type ReleasePage = AppRouterOutputs['releases']['get'];
 export type ItemPage = AppRouterOutputs['backlog']['item'];
 
-/** Whether the person is offered Plan → Backlog and Run → Sprint on the current project. */
-export function useSprintsReach() {
-  const trpc = useTRPC();
-  const { project } = useSession();
-  return useQuery(trpc.backlog.reach.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project }));
-}
-
 /** Client and vendor representatives read the backlog shared with their party; everyone else who reads the plan, the whole backlog. */
 export function useReadsShared(): boolean {
   const { projectRole } = useSession();
   return projectRole === 'client_rep' || projectRole === 'vendor_rep';
 }
 
+/** Whether the person reads the whole backlog: offered Backlog, and not only the items shared with their party. */
+function useReadsBacklog(): boolean {
+  const backlog = useAgileNav()?.backlog;
+  return !!backlog && !backlog.sharedOnly;
+}
+
+/** Whether the person is offered Run → Sprint. */
+function useReadsSprint(): boolean {
+  return !!useAgileNav()?.sprint;
+}
+
 export function useBacklog() {
   const trpc = useTRPC();
   const { project } = useSession();
-  const reach = useSprintsReach();
-  return useQuery(trpc.backlog.page.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && reach.data?.sprints === true }));
+  const reads = useReadsBacklog();
+  return useQuery(trpc.backlog.page.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && reads }));
 }
 
 export function useSharedBacklog() {
   const trpc = useTRPC();
   const { project } = useSession();
-  const reach = useSprintsReach();
-  return useQuery(trpc.backlog.shared.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && reach.data?.shared === true }));
+  const shared = useAgileNav()?.backlog?.sharedOnly === true;
+  return useQuery(trpc.backlog.shared.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && shared }));
 }
 
 export function useItem(taskId: string | null) {
@@ -57,22 +62,22 @@ export function useItem(taskId: string | null) {
 export function useSprint() {
   const trpc = useTRPC();
   const { project } = useSession();
-  const reach = useSprintsReach();
-  return useQuery(trpc.sprints.current.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && reach.data?.sprints === true }));
+  const reads = useReadsSprint();
+  return useQuery(trpc.sprints.current.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && reads }));
 }
 
 export function useBoard() {
   const trpc = useTRPC();
   const { project } = useSession();
-  const reach = useSprintsReach();
-  return useQuery(trpc.sprints.board.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && reach.data?.sprints === true }));
+  const reads = useReadsSprint();
+  return useQuery(trpc.sprints.board.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && reads }));
 }
 
 export function usePlanning() {
   const trpc = useTRPC();
   const { project } = useSession();
-  const reach = useSprintsReach();
-  return useQuery(trpc.sprints.planning.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && reach.data?.sprints === true }));
+  const reads = useReadsSprint();
+  return useQuery(trpc.sprints.planning.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && reads }));
 }
 
 export function useCloseSheet(enabled: boolean) {
@@ -84,15 +89,15 @@ export function useCloseSheet(enabled: boolean) {
 export function usePastSprint(number: number) {
   const trpc = useTRPC();
   const { project } = useSession();
-  const reach = useSprintsReach();
-  return useQuery(trpc.sprints.one.queryOptions({ projectId: project?.id ?? '', number }, { enabled: !!project && number > 0 && reach.data?.sprints === true }));
+  const reads = useReadsSprint();
+  return useQuery(trpc.sprints.one.queryOptions({ projectId: project?.id ?? '', number }, { enabled: !!project && number > 0 && reads }));
 }
 
 export function useRelease(number: number) {
   const trpc = useTRPC();
   const { project } = useSession();
-  const reach = useSprintsReach();
-  return useQuery(trpc.releases.get.queryOptions({ projectId: project?.id ?? '', number }, { enabled: !!project && number > 0 && reach.data?.sprints === true }));
+  const reads = useReadsBacklog();
+  return useQuery(trpc.releases.get.queryOptions({ projectId: project?.id ?? '', number }, { enabled: !!project && number > 0 && reads }));
 }
 
 /** Fetches every page of work in sprints again after a change, with the plan and the change log that the same rows show. */

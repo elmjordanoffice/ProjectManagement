@@ -21,12 +21,15 @@ import { z } from 'zod';
 import {
   agileFacts,
   backlogItems,
+  burndownChartOf,
   burndownOf,
   comingSprint,
   currentSprint,
   forbidUnless,
   loadAgile,
+  recordsOf,
   requireSprints,
+  velocityChartOf,
   velocityOf,
   type AgileData,
   type SprintView,
@@ -71,12 +74,17 @@ export const sprintsRouter = router({
       const sprint = currentSprint(data);
       const next = comingSprint(data);
       const items = sprint ? backlogItems(data).filter((i) => i.sprintId === sprint.id).map(present) : [];
+      const burndown = sprint ? burndownOf(data, sprint) : null;
+      const records = await recordsOf(tx, input.projectId);
+      const velocity = velocityOf(data);
       return {
         today: data.today,
         estimates: data.setup.estimates,
         can: sprintCan(data),
-        sprint: sprint ? sprintOut(sprint) : null,
-        burndown: sprint ? burndownOf(data, sprint) : null,
+        sprint: sprint ? { ...sprintOut(sprint), recorded: records.get(sprint.id) ?? { review: false, retrospective: false } } : null,
+        burndown,
+        /** The burndown as packages/charts draws it, the same as in an exported report. */
+        burndownChart: burndown ? burndownChartOf(data, burndown) : null,
         /** Run → Sprint's three things: items stuck, done items waiting for the product owner, items added after the start. */
         stuck: items.filter((i) => i.stuck),
         waiting: items.filter((i) => i.status === 'done' && i.answer?.outcome !== 'accepted'),
@@ -88,8 +96,11 @@ export const sprintsRouter = router({
         closeOffered: !!sprint && data.today >= sprint.endsOn,
         /** Planning the next sprint is offered from the day before the current one ends until the next starts. */
         planningOffered: !!next && (!sprint || data.today >= data.calendar.previousWorkday(sprint.endsOn)),
-        past: [...closedSprints(data.sprints), ...data.sprints.filter((s) => s.state === 'cancelled')].reverse().map((s) => ({ ...sprintOut(s), done: s.done, planned: s.planned })),
-        velocity: velocityOf(data),
+        past: [...closedSprints(data.sprints), ...data.sprints.filter((s) => s.state === 'cancelled')]
+          .reverse()
+          .map((s) => ({ ...sprintOut(s), done: s.done, planned: s.planned, recorded: records.get(s.id) ?? { review: false, retrospective: false } })),
+        velocity,
+        velocityChart: velocityChartOf(velocity),
       };
     }),
   ),
@@ -104,11 +115,14 @@ export const sprintsRouter = router({
       // A closed sprint lists what it held at its close, from the items' history: its done items stay in it, and those it moved on are named.
       const held = new Set(data.rows.filter((r) => r.sprintId === sprint.id).map((r) => r.itemId));
       const items = backlogItems(data).filter((i) => (sprint.state === 'closed' ? held.has(i.id) : i.sprintId === sprint.id)).map(present);
+      const burndown = sprint.state === 'planned' || sprint.state === 'cancelled' ? null : burndownOf(data, sprint);
+      const records = await recordsOf(tx, input.projectId);
       return {
         today: data.today,
         estimates: data.setup.estimates,
-        sprint: sprintOut(sprint),
-        burndown: sprint.state === 'planned' ? null : burndownOf(data, sprint),
+        sprint: { ...sprintOut(sprint), recorded: records.get(sprint.id) ?? { review: false, retrospective: false } },
+        burndown,
+        burndownChart: burndown ? burndownChartOf(data, burndown) : null,
         done: items.filter((i) => i.sprint?.id === sprint.id && i.status === 'done'),
         movedOn: items.filter((i) => i.sprint?.id !== sprint.id),
         items: items.filter((i) => i.sprint?.id === sprint.id && i.status !== 'done'),
@@ -188,6 +202,7 @@ export const sprintsRouter = router({
         .map((s) => s.done!);
       const owners = new Map<string, number>();
       for (const i of chosen) for (const o of i.owners) owners.set(o.name, (owners.get(o.name) ?? 0) + 1);
+      const velocity = velocityOf(data);
       return {
         today: data.today,
         estimates: data.setup.estimates,
@@ -199,7 +214,8 @@ export const sprintsRouter = router({
         chosen: chosen.map(present),
         backlog: offered.map(present),
         guide: planningGuide(chosen.map((i) => ({ id: i.id, estimateTenths: i.estimateTenths, category: i.status })), lastThree, data.setup.estimates),
-        velocity: velocityOf(data),
+        velocity,
+        velocityChart: velocityChartOf(velocity),
         people: [...owners].map(([name, items]) => ({ name, items })),
         unowned: chosen.filter((i) => i.owners.length === 0).length,
       };

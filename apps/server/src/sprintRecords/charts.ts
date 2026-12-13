@@ -7,14 +7,6 @@
 import { burndown, releaseForecasts, releaseProgress, velocity, type Burndown, type ReleaseForecast, type ReleaseProgressPoint, type Velocity } from '@almodeer/domain';
 import type { AgileRecords, ReleaseRecord, SprintRecord } from './load';
 
-/** The sprint a page opens on: the active one, else the next planned, else the latest closed. */
-export function currentSprint(records: Pick<AgileRecords, 'sprints'>): SprintRecord | null {
-  const active = records.sprints.find((s) => s.state === 'active');
-  if (active) return active;
-  const planned = records.sprints.filter((s) => s.state === 'planned').sort((a, b) => a.startsOn.localeCompare(b.startsOn))[0];
-  return planned ?? records.sprints.filter((s) => s.state === 'closed').sort((a, b) => a.endsOn.localeCompare(b.endsOn)).at(-1) ?? null;
-}
-
 /** A sprint's burndown on the project's day, from the items' history. */
 export function burndownOf(records: AgileRecords, sprint: SprintRecord): Burndown {
   return burndown(

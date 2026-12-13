@@ -10,10 +10,6 @@ const plural = (p: Plural): Plural => p;
  * them. `sprintsAr.ts` has exactly the same shape. Code fills every count, date and name.
  */
 export const sprintsEn = {
-  pageLines: {
-    backlog: 'What is next, and how much is left.',
-    sprint: 'Will the sprint land: its work left, its board and what needs attention.',
-  },
   viewsLabel: 'Views',
 
   backlog: {

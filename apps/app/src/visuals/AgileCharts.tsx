@@ -194,10 +194,12 @@ export interface BurnupWordsView {
 
 function BurnupDrawn({ input, words, width, drawing, dir }: { input: BurnupInput; words: BurnupWordsView; width: number; drawing: Drawing; dir: Dir }) {
   const t = useTheme();
-  const layout = layoutBurnup({ ...input, width, drawing, dir });
+  const labelWidth = useLabelWidth();
+  const cap = t.text('caption').lineHeight;
+  const lines = [words.likely ?? '', ...(input.likely && input.due && input.likely > input.due ? [words.late] : [])];
+  const layout = layoutBurnup({ ...input, width, drawing, dir, likelyLabel: { width: Math.max(...lines.map((l) => labelWidth(l, 'caption'))), height: lines.length * cap } });
   const { plot } = layout;
   const floor = plot.y + plot.height;
-  const cap = t.text('caption').lineHeight;
   const lift = cap + MARK.labelGap;
   return (
     <View {...LTR} style={[ltrStyle, { width, height: layout.height + 2 * cap + lift }]}>
@@ -223,7 +225,7 @@ function BurnupDrawn({ input, words, width, drawing, dir }: { input: BurnupInput
         </Label>
       ) : null}
       {layout.likely && words.likely ? (
-        <Label x={layout.likely.x} y={lift + layout.likely.y + MARK.labelLine} anchor={beside(layout.likely.x, width)} width={width}>
+        <Label x={layout.likely.x} y={lift + layout.likely.label.y} anchor={beside(layout.likely.x, width)} width={width}>
           <Words tone={layout.likely.red ? 'danger' : 'primary'} weight="600">
             {words.likely}
           </Words>

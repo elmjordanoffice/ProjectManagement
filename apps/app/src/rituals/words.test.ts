@@ -1,18 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { ar, en, FSI, PDI } from '@almodeer/i18n';
 import { sprintCardItems } from './todayItems';
-import { sprintCardAction, sprintLabel } from './words';
+import { sprintCardAction } from './words';
 
 const plain = (s: string) => s.replace(new RegExp(`[${FSI}${PDI}]`, 'g'), '');
-
-describe('a sprint as a reader reads it', () => {
-  it('is "Sprint {n}" in the reader’s language unless it has its own name, which Arabic isolates', () => {
-    expect(sprintLabel('en', { number: 4, name: null })).toBe('Sprint 4');
-    expect(plain(sprintLabel('ar', { number: 4, name: null }))).toBe('الدورة 4');
-    expect(sprintLabel('en', { number: 4, name: 'Pick-up' })).toBe('Pick-up');
-    expect(sprintLabel('ar', { number: 4, name: 'Pick-up' })).toBe(`${FSI}Pick-up${PDI}`);
-  });
-});
 
 describe('Today’s sprint cards (docs/delivery-and-agile.md section 11.2)', () => {
   it('lead to the stand-up, the sprint and the sprint’s two records', () => {

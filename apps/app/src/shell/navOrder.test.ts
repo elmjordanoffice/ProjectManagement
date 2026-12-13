@@ -318,11 +318,32 @@ describe('Backlog and Sprint, by approach and by role', () => {
       'run: sprint, tasks, commitments, runDecisions',
       'report: stages, reports, health, sponsorView',
     ]);
+    expect(outline('team', facts('sprints', 'team'))).toEqual(['today', 'plan: schedule, backlog, team, plans, documents', 'run: sprint, tasks, commitments', 'report: stages']);
+    expect(outline('sponsor', facts('sprints', 'sponsor'))).toEqual(['today', 'plan: schedule, backlog, team, plans, documents', 'run: sprint, commitments', 'report: stages']);
+    expect(outline('client_rep', facts('sprints', 'client_rep', { sharedWithParty: true }))).toEqual(['today', 'plan: backlog, team, documents', 'run: commitments', 'report: stages']);
+    expect(outline('client_rep', facts('sprints', 'client_rep'))).toEqual(BY_ROLE.client_rep);
+    expect(outline('observer', facts('sprints', 'observer'))).toEqual(BY_ROLE.observer);
     expect(PAGE_HREF.backlog).toBe('/plan/backlog');
     expect(PAGE_HREF.sprint).toBe('/run/sprint');
     expect(spaceOf('backlog')).toBe('plan');
     expect(spaceOf('sprint')).toBe('run');
-    expect(sectionFor('/run/sprint/4/review')).toBe('sprint');
+  });
+
+  it('places a release’s page, the next sprint’s plan, a past sprint, its review and its retrospective under their pages, each going back to its page on a phone', () => {
+    const manager = spacesFor('manager', facts('sprints', 'manager'));
+    expect(sectionFor('/plan/backlog/releases/1')).toBe('backlog');
+    for (const path of ['/run/sprint/next', '/run/sprint/3', '/run/sprint/4/review', '/run/sprint/4/retrospective']) {
+      expect(sectionFor(path), path).toBe('sprint');
+      expect(phoneParent(path, manager), path).toEqual({ kind: 'page', section: 'sprint', href: '/run/sprint' });
+    }
+    expect(phoneParent('/plan/backlog/releases/1', manager)).toEqual({ kind: 'page', section: 'backlog', href: '/plan/backlog' });
+    expect(phoneParent('/run/sprint', manager)).toEqual({ kind: 'space', space: 'run', href: '/run' });
+  });
+
+  it('gives the sponsor Sprint and Board without the stand-up or the retrospective, and the team lead the running of the sprints', () => {
+    expect(agileNav('sprints', who('sponsor'), { phaseInSprints: true }).sprint).toMatchObject({ views: ['sprint', 'board'], runs: false, move: 'none', review: 'read', retrospective: false });
+    expect(agileNav('sprints', who('team'), { phaseInSprints: true }).sprint).toMatchObject({ views: ['sprint', 'board', 'standup'], runs: false, move: 'own', retrospective: true });
+    expect(agileNav('sprints', who('team', { teamLead: true }), { phaseInSprints: true }).sprint).toMatchObject({ runs: true, move: 'any', review: 'record' });
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ar, en } from '@almodeer/i18n';
+import { ar, en, FSI, PDI } from '@almodeer/i18n';
 import { answerText, cardFlags, columnLabel, criteriaLines, estimateLabel, movesAt, parseEstimate, releaseLabel, sprintLabel, switchLabel } from './words';
 
 const plain = { stuck: false, answer: null, addedAfterStart: false, carriedFrom: null, status: 'in_progress' as const };
@@ -9,6 +9,9 @@ describe('names the team left to the reader’s language', () => {
     expect(sprintLabel('en', { number: 4, name: null })).toBe('Sprint 4');
     expect(sprintLabel('ar', { number: 4, name: null })).toBe('الدورة 4');
     expect(sprintLabel('en', { number: 4, name: 'Payments' })).toBe('Payments');
+    // The team's own name is set apart in an Arabic line, as typed names are.
+    expect(sprintLabel('ar', { number: 4, name: 'Pick-up' })).toBe(`${FSI}Pick-up${PDI}`);
+    expect(releaseLabel('ar', { number: 1, name: 'Beta' })).toBe(`${FSI}Beta${PDI}`);
     expect(releaseLabel('en', { number: 1, name: null })).toBe('Release 1');
     expect(releaseLabel('ar', { number: 1, name: null })).toBe('الإصدار 1');
   });

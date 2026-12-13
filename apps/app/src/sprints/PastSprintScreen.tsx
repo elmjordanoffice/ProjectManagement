@@ -1,19 +1,23 @@
 /**
  * A sprint by its number (docs/delivery-and-agile.md section 3.1, `/run/sprint/[number]`): a past
- * sprint as it stood at its close, "Sprint 3 closed with 17 of 20 points done.", with what was done in
- * it and what its close moved on; a planned sprint with what is chosen for it so far.
+ * sprint as it stood at its close, titled by its burndown, "Sprint 3 closed with 17 of 20 points
+ * done.", with the burndown kept as it stood at the close, its review and retrospective, what was done
+ * in it and what its close moved on; a planned sprint with what is chosen for it so far. The running
+ * sprint is Run → Sprint itself.
  */
 import { View } from 'react-native';
-import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { burndownTitle, formatDate, interpolate } from '@almodeer/i18n';
+import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { formatDate, interpolate } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { VisualCard } from '../overview/TodayVisuals';
+import { BurndownCard } from '../rituals/Charts';
 import { Card, ErrorState, PageBack, PageHeader, PageSkeleton, Text } from '../ui';
 import { GroupTitle } from './BacklogScreen';
 import { usePastSprint } from './data';
 import { ItemRow } from './ItemRow';
 import { ItemSheet } from './ItemSheet';
+import { SprintRecords } from './SprintScreen';
 import { sprintLabel } from './words';
 
 export default function PastSprintScreen() {
@@ -25,6 +29,7 @@ export default function PastSprintScreen() {
   if (!page.data) return <ErrorState onRetry={() => void page.refetch()} detail={page.error?.message} />;
   const p = page.data;
   const s = p.sprint;
+  if (s.state === 'active') return <Redirect href="/run/sprint" />;
   const w = t.m.sprints.sprint;
   const date = (d: string) => formatDate(t.locale, d, 'long');
   const groups = [
@@ -32,15 +37,25 @@ export default function PastSprintScreen() {
     { key: 'moved', title: w.past.movedOn, items: p.movedOn },
     { key: 'open', title: w.past.unfinished, items: p.items },
   ].filter((g) => g.items.length > 0);
-  const title =
-    s.state === 'cancelled' ? interpolate(w.cancelled, { reason: s.cancelReason ?? '' }) : p.burndown ? burndownTitle(t.locale, p.burndown, s.endsOn) : w.past.notStarted;
+  const goal = s.goal ? (
+    <Text variant="body" autoDirection>
+      {interpolate(t.m.agile.sprint.goal, { goal: s.goal })}
+    </Text>
+  ) : null;
   return (
     <View style={{ gap: space[4] }}>
       <PageBack label={t.m.agile.pages.sprint} onPress={() => router.push('/run/sprint' as Href)} />
       <PageHeader compact title={sprintLabel(t.locale, s)} fact={interpolate(w.dates, { start: date(s.startsOn), end: date(s.endsOn) })} />
-      <VisualCard title={title} testID="past-sprint-sentence">
-        {s.goal ? <Text variant="body">{interpolate(t.m.agile.sprint.goal, { goal: s.goal })}</Text> : null}
-      </VisualCard>
+      {p.burndown && p.burndownChart ? (
+        <BurndownCard figures={p.burndown} chart={p.burndownChart} today={p.today} endsOn={s.endsOn} testID="past-sprint-sentence">
+          {goal}
+        </BurndownCard>
+      ) : (
+        <VisualCard title={s.state === 'cancelled' ? interpolate(w.cancelled, { reason: s.cancelReason ?? '' }) : w.past.notStarted} testID="past-sprint-sentence">
+          {goal}
+        </VisualCard>
+      )}
+      {s.state === 'closed' ? <SprintRecords number={s.number} recorded={s.recorded} /> : null}
       {groups.map((g) => (
         <View key={g.key} style={{ gap: space[2] }}>
           <GroupTitle title={g.title} count={g.items.length} />

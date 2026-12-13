@@ -41,6 +41,7 @@ import {
   forecastsOf,
   loadAgile,
   requireSprints,
+  velocityChartOf,
   velocityOf,
   type AgileData,
 } from '../agile/load';
@@ -97,20 +98,6 @@ function groupOf(data: AgileData, itemId: string): string[] {
 const releaseRefOf = (r: AgileData['releases'][number]) => ({ id: r.id, number: r.number, name: r.name });
 
 export const backlogRouter = router({
-  /**
-   * Whether the reader is offered Plan → Backlog and Run → Sprint on a project (section 3.4): those who
-   * read the plan, once its work runs in sprints; a client or vendor representative, Backlog alone, once
-   * an item is shared with their party. Anyone who can see the project may ask.
-   */
-  reach: orgProcedure.input(projectInput).query(({ ctx, input }) =>
-    ctx.run(async (tx) => {
-      const f = await agileFacts(tx, input.projectId);
-      if (!f.works) return { sprints: false, shared: false };
-      const shared = f.readingParty ? (await tx.execute(sql`select 1 from app.shared_backlog(${input.projectId}) limit 1`)).rows.length > 0 : false;
-      return { sprints: f.seesPlan, shared };
-    }),
-  ),
-
   /** Plan → Backlog for those who read the plan: the sentence, the release bars, the groups, the epics and the releases. */
   page: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
@@ -126,6 +113,7 @@ export const backlogRouter = router({
       );
       const listed = (rows: { id: string }[]) => rows.map((r) => out.get(r.id)!);
       const forecasts = forecastsOf(data);
+      const velocity = velocityOf(data);
       const first = forecasts.find((f) => f.case !== 'delivered') ?? null;
       const dueOf = (milestoneId: string) => data.releases.find((r) => r.milestone?.id === milestoneId)?.milestone?.due ?? null;
       const releaseOf = new Map(data.releases.map((r) => [r.id, r]));
@@ -176,7 +164,8 @@ export const backlogRouter = router({
           items: items.filter((i) => i.releaseId === r.id).length,
           notAccepted: items.filter((i) => i.releaseId === r.id && data.answers.get(i.id)?.outcome !== 'accepted').length,
         })),
-        velocity: velocityOf(data),
+        velocity,
+        velocityChart: velocityChartOf(velocity),
         sprints: data.sprints.filter((s) => s.state === 'planned' || s.state === 'active').map(sprintRef),
         phases: data.phases.map((p) => ({ id: p.id, name: p.name })),
         parties: data.parties,

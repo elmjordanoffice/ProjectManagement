@@ -264,7 +264,8 @@ describe('our side only (section 13.1; D11 without the client)', () => {
                                        ${t.wg.people['Hana Aziz']!}, ${t.wg.people['Yousef Karim']!})`,
       );
     });
-    expect(await t.api('reem').backlog.reach.query({ projectId: t.wg.project })).toEqual({ sprints: false, shared: false });
+    // Nothing is shared with Wadi Ghaim's party now, so Reem is offered no Backlog (projects.get's facts, which agileNav reads).
+    expect((await t.api('reem').projects.get.query({ projectId: t.wg.project })).agile.sharedWithParty).toBe(false);
     expect((await t.api('reem').backlog.shared.query({ projectId: t.wg.project })).items).toEqual([]);
     await expect(t.api('reem').backlog.accept.mutate({ projectId: t.wg.project, taskId: t.wg.items.bug!, outcome: 'accepted', reason: null })).rejects.toSatisfy(refused);
     await expect(t.api('reem').backlog.ask.mutate({ projectId: t.wg.project, text: 'Something new', language: 'en' })).rejects.toSatisfy(refused);

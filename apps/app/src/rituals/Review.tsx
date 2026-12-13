@@ -9,13 +9,13 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { amountPhrase, formatDate, interpolate, isolate, reviewSentenceText, type Locale } from '@almodeer/i18n';
+import { amountPhrase, formatDate, interpolate, isolate, reviewSentenceText, sprintName, type Locale } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, DateField, ErrorState, Group, GroupRow, MoreActions, PageBack, PageHeader, PageSkeleton, RadioGroup, Sheet, Switch, Text, TextField, useToast, type MoreAction } from '../ui';
 import { ritualsErrorText, useProjectId, useRefreshRituals, type ReviewView } from './data';
-import { sprintLabel } from './words';
+import { sprintLabel } from '../sprints/words';
 
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
 
@@ -318,7 +318,7 @@ export function ReviewScreen() {
   const projectId = useProjectId();
   const number = useSprintNumber();
   const query = useQuery(trpc.sprintReview.get.queryOptions({ projectId, number: number ?? 1 }, { enabled: !!projectId && number !== null, retry: false }));
-  const back = <PageBack label={t.m.rituals.sprintPage.back} onPress={() => router.push(`/run/sprint?number=${number ?? ''}` as Href)} />;
+  const back = <PageBack label={number ? sprintName(t.locale, number) : t.m.agile.pages.sprint} onPress={() => router.push((number ? `/run/sprint/${number}` : '/run/sprint') as Href)} />;
   if (query.isPending) return <PageSkeleton rows={4} />;
   if (!query.data) return <ErrorState message={ritualsErrorText(t.m, query.error)} onRetry={() => void query.refetch()} />;
   const v = query.data;

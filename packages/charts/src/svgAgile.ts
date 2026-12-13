@@ -103,7 +103,8 @@ export interface BurnupWords {
 /** The release's progress: its scope as a step line, what was done to today, the forecast dashed to the likely date, the due date as a reference line. */
 export function burnupSvg(o: BurnupInput & { width: number; words: BurnupWords; title: string; dir: Dir; c?: ColorRoles }): SvgVisual {
   const c = o.c ?? light;
-  const layout = layoutBurnup({ ...o, drawing: drawingFor(o.width) });
+  const lines = [o.words.likely ?? '', ...(o.likely && o.due && o.likely > o.due ? [o.words.late] : [])];
+  const layout = layoutBurnup({ ...o, drawing: drawingFor(o.width), likelyLabel: { width: Math.max(...lines.map((l) => estimateTextWidth(l, CAPTION))), height: lines.length * LINE } });
   const { plot } = layout;
   const floor = plot.y + plot.height;
   const parts: string[] = [line(plot.x, floor, plot.x + plot.width, floor, c.line, STROKE.baseline)];
@@ -125,8 +126,8 @@ export function burnupSvg(o: BurnupInput & { width: number; words: BurnupWords; 
   if (layout.likely) {
     const fill = layout.likely.red ? c.red : c.ink;
     parts.push(`<circle cx="${layout.likely.x}" cy="${layout.likely.y}" r="${MARK.labelGap + 1}" fill="${fill}" stroke="${c.card}" stroke-width="1.5"/>`);
-    if (o.words.likely) parts.push(text(layout.likely.x, layout.likely.y + MARK.labelLine, o.words.likely, { anchor: beside(layout.likely.x, o.width), fill, weight: 600 }));
-    if (layout.likely.red) parts.push(text(layout.likely.x, layout.likely.y + MARK.labelLine + LINE, o.words.late, { anchor: beside(layout.likely.x, o.width), fill: c.red }));
+    if (o.words.likely) parts.push(text(layout.likely.x, layout.likely.label.y, o.words.likely, { anchor: beside(layout.likely.x, o.width), fill, weight: 600 }));
+    if (layout.likely.red) parts.push(text(layout.likely.x, layout.likely.label.y + LINE, o.words.late, { anchor: beside(layout.likely.x, o.width), fill: c.red }));
   }
   return doc(o.width, layout.height, parts.join(''), o.title);
 }

@@ -10,19 +10,20 @@ import type { StoneTone } from '../ui';
 
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
 
-/** "Sprint 4", or the team's own name for it. */
+/** "Sprint 4" in the reader's language, or the team's own name for it, set apart in an Arabic line. */
 export function sprintLabel(locale: Locale, s: { number: number; name: string | null }): string {
-  return s.name ?? sprintName(locale, s.number);
+  return s.name ? own(locale, s.name) : sprintName(locale, s.number);
 }
 
-/** "Release 1", or the team's own name for it. */
+/** "Release 1" in the reader's language, or the team's own name for it, set apart in an Arabic line. */
 export function releaseLabel(locale: Locale, r: { number: number; name: string | null }): string {
-  return r.name ?? releaseName(locale, r.number);
+  return r.name ? own(locale, r.name) : releaseName(locale, r.number);
 }
 
-/** A column's name: the team's, or its preset's in the reader's language. */
+/** A column's name: the team's, set apart in an Arabic line, or its preset's in the reader's language. */
 export function columnLabel(locale: Locale, c: { name: string | null; preset: 'to_do' | 'in_progress' | 'in_review' | 'done' | null }): string {
-  return c.name ?? (c.preset ? defaultColumnName(locale, c.preset) : '');
+  if (c.name) return own(locale, c.name);
+  return c.preset ? defaultColumnName(locale, c.preset) : '';
 }
 
 /** The words on a column's switch on a phone: "In review 3/3", or "To do 0" with no limit. */

@@ -10,12 +10,12 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { amountPhrase, countedInItemsText, formatDate, interpolate, isolate, pluralise, velocityTitle } from '@almodeer/i18n';
+import { amountPhrase, countedInItemsText, formatDate, interpolate, isolate, pluralise } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { VisualCard } from '../overview/TodayVisuals';
+import { VelocityCard } from '../rituals/Charts';
 import { Button, Card, EmptyState, ErrorState, PageBack, PageHeader, PageSkeleton, Text, TextField, useToast } from '../ui';
 import { ArrowsClockwiseIcon } from '../ui/icons';
 import { GroupTitle } from './BacklogScreen';
@@ -113,7 +113,7 @@ function Planning({ page }: { page: PlanningPage }) {
       </Card>
 
       <GroupTitle title={w.what} />
-      <VisualCard title={velocityTitle(t.locale, page.velocity)} note={guideLines.length > 0 ? guideLines.join(' ') : undefined} testID="planning-guide" />
+      <VelocityCard figures={page.velocity} chart={page.velocityChart} note={guideLines.length > 0 ? guideLines.join(' ') : undefined} testID="planning-guide" />
       <View style={{ flexDirection: t.layout === 'desktop' ? 'row' : 'column', gap: space[4], alignItems: 'flex-start' }}>
         <View style={{ flex: 1, alignSelf: 'stretch', gap: space[2] }}>
           <GroupTitle title={w.backlog} count={page.backlog.length} />

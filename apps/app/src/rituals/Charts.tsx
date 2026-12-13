@@ -1,11 +1,16 @@
 /**
- * The agile charts' cards (docs/delivery-and-agile.md section 12; docs/design-system.md section 14.5):
- * each titled by its answer, with the line under it, its drawing, and "Show as a list" for its values
- * in reading order. Loading is a skeleton shaped like the chart, still; with too little data the title
- * says what is missing and nothing is drawn. Nothing here animates, so reduced motion reads the same.
+ * The agile charts' cards (docs/delivery-and-agile.md section 12; docs/design-system.md section 14.5),
+ * each the page's visual card: titled by its answer, with the line under it, its drawing, and "Show as
+ * a list" for its values in reading order. The drawings come from packages/charts, the one layout each
+ * chart has, which a report's files draw from too. Loading is a skeleton shaped like the chart, still;
+ * with too little data the title says what is missing and nothing is drawn. Nothing here animates, so
+ * reduced motion reads the same. Run → Sprint, Plan → Backlog, a release's page, sprint planning and
+ * Report → Health all show these same cards.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import type { BurndownInput, BurnupInput, VelocityInput } from '@almodeer/charts';
+import type { Burndown, ReleaseForecast, Velocity } from '@almodeer/domain';
 import {
   burndownListRows,
   burndownTextEquivalent,
@@ -22,29 +27,13 @@ import {
 } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
+import { VisualCard } from '../overview/TodayVisuals';
 import { Button, Card, Sheet, Skeleton, Text } from '../ui';
 import { ListBulletsIcon, SquaresFourIcon } from '../ui/icons';
 import { BurndownChart, BurnupChart, VelocityChart } from '../visuals/AgileCharts';
-import type { BurndownView, ReleaseCardView, ReleasesView } from './data';
-
-/** A chart's head: its title, which states its answer, and the line under it. */
-function Head({ title, under, testID }: { title: string; under?: string | null; testID?: string }) {
-  return (
-    <View style={{ gap: space[1] }}>
-      <Text variant="headline" level={3} testID={testID}>
-        {title}
-      </Text>
-      {under ? (
-        <Text variant="footnote" tone="muted">
-          {under}
-        </Text>
-      ) : null}
-    </View>
-  );
-}
 
 /** The chart or, one tap away, its values in reading order. */
-function ChartOrList({ chart, rows, label }: { chart: React.ReactNode; rows: string[]; label: string }) {
+function ChartOrList({ chart, rows, label }: { chart: ReactNode; rows: string[]; label: string }) {
   const t = useTheme();
   const [list, setList] = useState(false);
   return (
@@ -88,68 +77,82 @@ export function ChartSkeleton({ height }: { height: number }) {
   );
 }
 
+export interface BurndownCardProps {
+  figures: Burndown;
+  chart: BurndownInput;
+  today: string;
+  endsOn: string;
+  /** What follows the drawing in the card: the sprint's goal. */
+  children?: ReactNode;
+  testID?: string;
+}
+
 /** The sprint burndown: "9 points left with 2 working days to go.", the straight line's and additions' line, and the drawing. */
-export function BurndownCard({ view }: { view: BurndownView }) {
+export function BurndownCard({ figures, chart, today, endsOn, children, testID }: BurndownCardProps) {
   const t = useTheme();
-  const b = view.figures;
-  const title = burndownTitle(t.locale, b, view.sprint.endsOn);
-  const drawn = b.case !== 'not_started' && b.case !== 'no_items';
+  const title = burndownTitle(t.locale, figures, endsOn);
+  const drawn = figures.case !== 'not_started' && figures.case !== 'no_items';
   return (
-    <Card>
-      <View style={{ gap: space[3] }}>
-        <Head title={title} under={burndownUnderLine(t.locale, b)} testID="burndown-title" />
-        {drawn ? (
-          <ChartOrList
-            label={t.m.agile.burndown.name}
-            rows={burndownListRows(t.locale, b, view.today)}
-            chart={<BurndownChart input={view.chart} name={`${title} ${burndownTextEquivalent(t.locale, b, view.today)}`} />}
-          />
-        ) : null}
-      </View>
-    </Card>
+    <VisualCard title={title} note={burndownUnderLine(t.locale, figures) ?? undefined} testID={testID} titleTestID="burndown-title">
+      {drawn ? (
+        <ChartOrList
+          label={t.m.agile.burndown.name}
+          rows={burndownListRows(t.locale, figures, today)}
+          chart={<BurndownChart input={chart} name={`${title} ${burndownTextEquivalent(t.locale, figures, today)}`} />}
+        />
+      ) : null}
+      {children}
+    </VisualCard>
   );
 }
 
-/** Done per sprint: "The last three sprints finished 13, 18 and 17 points: 16 on average." */
-export function VelocityCard({ view }: { view: ReleasesView['velocity'] }) {
+/** Done per sprint: "The last three sprints finished 13, 18 and 17 points: 16 on average." Its line under the title explains velocity, or, beside planning, says how the plan compares. */
+export function VelocityCard({ figures, chart, note, testID }: { figures: Velocity; chart: VelocityInput; note?: string; testID?: string }) {
   const t = useTheme();
-  const v = view.figures;
-  const title = velocityTitle(t.locale, v);
+  const title = velocityTitle(t.locale, figures);
   return (
-    <Card>
-      <View style={{ gap: space[3] }}>
-        <Head title={title} under={t.m.agile.velocity.help} testID="velocity-title" />
-        {v.sprints.length > 0 ? (
-          <ChartOrList label={t.m.agile.velocity.name} rows={velocityListRows(t.locale, v)} chart={<VelocityChart input={view.chart} sprints={v.sprints} name={title} />} />
-        ) : null}
-      </View>
-    </Card>
+    <VisualCard title={title} note={note ?? t.m.agile.velocity.help} testID={testID} titleTestID="velocity-title">
+      {figures.sprints.length > 0 ? (
+        <ChartOrList label={t.m.agile.velocity.name} rows={velocityListRows(t.locale, figures)} chart={<VelocityChart input={chart} sprints={figures.sprints} name={title} />} />
+      ) : null}
+    </VisualCard>
   );
+}
+
+export interface ReleaseCardProps {
+  number: number;
+  /** Its own name, or null or "" for "Release {n}" in the reader's language. */
+  name: string | null;
+  milestone: { due: string | null; source: string | null } | null;
+  forecast: ReleaseForecast;
+  chart: BurnupInput;
 }
 
 /** A release's card: its forecast against its milestone's due date, the line under it, its progress, and how the forecast is worked out. */
-export function ReleaseCard({ card }: { card: ReleaseCardView }) {
+export function ReleaseCard({ card, children }: { card: ReleaseCardProps; children?: ReactNode }) {
   const t = useTheme();
   const [method, setMethod] = useState(false);
   const f = card.forecast;
-  const named = { ...f, name: releaseNameOf(t.locale, card) };
+  const named = { ...f, name: releaseNameOf(t.locale, { name: card.name ?? '', number: card.number }) };
   const due = card.milestone?.due ?? null;
   const title = releaseTitle(t.locale, named, due);
   const how = releaseMethod(t.locale, named);
   const words = burnupMarkWords(t.locale, named, due ? { date: due, source: card.milestone?.source ?? null } : null);
   return (
-    <Card>
-      <View testID={`release-${card.number}`} style={{ gap: space[3] }}>
-        <Head title={title} under={releaseUnderLine(t.locale, named)} testID={`release-${card.number}-title`} />
-        {f.case !== 'delivered' ? (
-          <ChartOrList label={t.m.agile.release.progress} rows={releaseListRows(t.locale, { ...named, number: card.number })} chart={<BurnupChart input={card.chart} words={words} name={`${title} ${releaseUnderLine(t.locale, named)}`} />} />
-        ) : null}
-        {how ? (
-          <View style={{ alignItems: 'flex-start' }}>
-            <Button label={t.m.rituals.charts.method} variant="quiet" size="small" onPress={() => setMethod(true)} />
-          </View>
-        ) : null}
-      </View>
+    <VisualCard title={title} note={f.plannedOn ? releaseUnderLine(t.locale, named) : undefined} testID={`release-${card.number}`} titleTestID={`release-${card.number}-title`}>
+      {f.case !== 'delivered' ? (
+        <ChartOrList
+          label={t.m.agile.release.progress}
+          rows={releaseListRows(t.locale, { ...named, number: card.number })}
+          chart={<BurnupChart input={card.chart} words={words} name={`${title} ${releaseUnderLine(t.locale, named)}`} />}
+        />
+      ) : null}
+      {how ? (
+        <View style={{ alignItems: 'flex-start' }}>
+          <Button label={t.m.rituals.charts.method} variant="quiet" size="small" onPress={() => setMethod(true)} />
+        </View>
+      ) : null}
+      {children}
       {how ? (
         <Sheet open={method} onClose={() => setMethod(false)} title={how.title}>
           <View style={{ gap: space[3] }}>
@@ -167,12 +170,12 @@ export function ReleaseCard({ card }: { card: ReleaseCardView }) {
           </View>
         </Sheet>
       ) : null}
-    </Card>
+    </VisualCard>
   );
 }
 
 /** The releases tied to milestones, each with its card, for Report → Health (section 3.1), and done per sprint, which each forecast rests on. */
-export function ReleaseCards({ releases }: { releases: ReleasesView }) {
+export function ReleaseCards({ releases }: { releases: { releases: (ReleaseCardProps & { id: string })[]; velocity: { figures: Velocity; chart: VelocityInput } } }) {
   const t = useTheme();
   const tied = releases.releases.filter((r) => r.milestone !== null);
   return (
@@ -187,7 +190,7 @@ export function ReleaseCards({ releases }: { releases: ReleasesView }) {
       ) : (
         tied.map((r) => <ReleaseCard key={r.id} card={r} />)
       )}
-      <VelocityCard view={releases.velocity} />
+      <VelocityCard figures={releases.velocity.figures} chart={releases.velocity.chart} />
     </View>
   );
 }

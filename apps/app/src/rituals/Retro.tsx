@@ -10,13 +10,13 @@ import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { RETRO_LISTS, type RetroList } from '@almodeer/domain';
-import { formatDate, formatNumber, interpolate, isolate, retroSentenceText, type Locale } from '@almodeer/i18n';
+import { formatDate, formatNumber, interpolate, isolate, retroSentenceText, sprintName, type Locale } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, DateField, ErrorState, MoreActions, PageBack, PageHeader, PageSkeleton, RadioGroup, Sheet, Tag, Text, TextField, useToast, type MoreAction } from '../ui';
 import { ritualsErrorText, useProjectId, useRefreshRituals, type RetroView } from './data';
-import { sprintLabel } from './words';
+import { sprintLabel } from '../sprints/words';
 import { useSprintNumber } from './Review';
 
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
@@ -220,7 +220,7 @@ export function RetroScreen() {
   const projectId = useProjectId();
   const number = useSprintNumber();
   const query = useQuery(trpc.retrospective.get.queryOptions({ projectId, number: number ?? 1 }, { enabled: !!projectId && number !== null, retry: false }));
-  const back = <PageBack label={t.m.rituals.sprintPage.back} onPress={() => router.push(`/run/sprint?number=${number ?? ''}` as Href)} />;
+  const back = <PageBack label={number ? sprintName(t.locale, number) : t.m.agile.pages.sprint} onPress={() => router.push((number ? `/run/sprint/${number}` : '/run/sprint') as Href)} />;
   if (query.isPending) return <PageSkeleton rows={4} />;
   if (!query.data) return <ErrorState message={ritualsErrorText(t.m, query.error)} onRetry={() => void query.refetch()} />;
   const v = query.data;

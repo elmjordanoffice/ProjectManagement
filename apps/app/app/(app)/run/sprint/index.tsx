@@ -1,4 +1,4 @@
-import SprintPage from '../../../../src/rituals/SprintPage';
+import SprintScreen from '../../../../src/sprints/SprintScreen';
 
-/** Run → Sprint (docs/delivery-and-agile.md section 7.4): the sprint with its burndown, and the stand-up. */
-export default SprintPage;
+/** Run → Sprint (docs/delivery-and-agile.md section 7.4): the Sprint, Board and Stand-up views. */
+export default SprintScreen;

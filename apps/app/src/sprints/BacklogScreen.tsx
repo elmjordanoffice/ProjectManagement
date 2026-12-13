@@ -10,17 +10,19 @@ import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import type { BacklogMove } from '@almodeer/domain';
-import { backlogSentenceText, countedInItemsText, doneOfText, formatDate, interpolate, isolate, pluralise, releaseTitle, velocityTitle } from '@almodeer/i18n';
+import { backlogSentenceText, countedInItemsText, doneOfText, formatDate, interpolate, isolate, pluralise, releaseTitle } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { VisualCard } from '../overview/TodayVisuals';
+import { VelocityCard } from '../rituals/Charts';
 import { PartsBars } from '../visuals/PartsBars';
 import { Button, Card, EmptyState, ErrorState, PageHeader, PageSkeleton, Press, Segmented, Status, Text, useToast } from '../ui';
 import { ListNumbersIcon, PlusIcon } from '../ui/icons';
+import { useAgileNav } from '../shell/nav';
 import { AddEpicSheet, AddItemSheet } from './AddItemSheet';
-import { sprintsErrorText, useBacklog, useReadsShared, useRefreshSprints, useSprintsReach, type BacklogItem, type BacklogPage } from './data';
+import { sprintsErrorText, useBacklog, useReadsShared, useRefreshSprints, type BacklogItem, type BacklogPage } from './data';
 import { ItemRow } from './ItemRow';
 import { ItemSheet } from './ItemSheet';
 import { ReleaseSheet } from './ReleaseSheet';
@@ -54,13 +56,13 @@ function TeamBacklog() {
   const t = useTheme();
   const router = useRouter();
   const params = useLocalSearchParams<{ view?: string; item?: string }>();
-  const reach = useSprintsReach();
+  const offer = useAgileNav();
   const page = useBacklog();
   const [adding, setAdding] = useState(false);
   const view: View_ = VIEWS.includes(params.view as View_) ? (params.view as View_) : 'backlog';
   const open = (id: string | null) => router.setParams({ item: id ?? undefined });
-  if (reach.isPending || (reach.data?.sprints && page.isPending)) return <PageSkeleton rows={6} />;
-  if (reach.data && !reach.data.sprints) return <EmptyState icon={ListNumbersIcon} title={t.m.common.notFound} body={t.m.common.notAllowed} />;
+  if (!offer || (offer.backlog && page.isPending)) return <PageSkeleton rows={6} />;
+  if (!offer.backlog) return <EmptyState icon={ListNumbersIcon} title={t.m.common.notFound} body={t.m.common.notAllowed} />;
   if (!page.data) return <ErrorState onRetry={() => void page.refetch()} detail={page.error?.message} />;
   const p = page.data;
   const notDone = p.groups.notInSprint.length + (p.groups.next?.items.length ?? 0) + (p.groups.current?.items.length ?? 0);
@@ -267,7 +269,7 @@ function ReleasesView({ page }: { page: BacklogPage }) {
   const date = (d: string) => formatDate(t.locale, d, 'long');
   return (
     <View style={{ gap: space[4] }}>
-      <VisualCard title={velocityTitle(t.locale, page.velocity)} note={t.m.agile.velocity.help} testID="velocity-sentence" />
+      <VelocityCard figures={page.velocity} chart={page.velocityChart} testID="velocity-sentence" />
       {page.can.setRelease ? (
         <View style={{ alignItems: 'flex-start' }}>
           <Button label={t.m.agile.backlog.addRelease} icon={PlusIcon} variant="quiet" onPress={() => setAdding(true)} />

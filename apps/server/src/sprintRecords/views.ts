@@ -1,30 +1,14 @@
 /**
- * The agile charts as the app draws them (docs/delivery-and-agile.md section 12): each chart's figures,
- * which its title, its text equivalent and its list are worded from, and its input to packages/charts,
- * the same a report's files draw from. Counts of the team's work only: nothing here is by person.
+ * The release and velocity charts as Report → Health draws them (docs/delivery-and-agile.md section
+ * 12): each chart's figures, which its title, its text equivalent and its list are worded from, and
+ * its input to packages/charts, the same a report's files draw from. Counts of the team's work only:
+ * nothing here is by person.
  */
-import type { BurndownInput, BurnupInput, VelocityInput } from '@almodeer/charts';
-import type { Burndown, ReleaseForecast, Velocity } from '@almodeer/domain';
-import { burndownOf, releaseCharts, velocityOf } from './charts';
-import { burndownInput, burnupInput, velocityInput } from './chartInputs';
-import type { AgileRecords, SprintRecord } from './load';
-
-export interface BurndownView {
-  sprint: Pick<SprintRecord, 'id' | 'number' | 'name' | 'goal' | 'startsOn' | 'endsOn' | 'state'>;
-  figures: Burndown;
-  chart: BurndownInput;
-  today: string;
-}
-
-export function burndownView(records: AgileRecords, sprint: SprintRecord): BurndownView {
-  const figures = burndownOf(records, sprint);
-  return {
-    sprint: { id: sprint.id, number: sprint.number, name: sprint.name, goal: sprint.goal, startsOn: sprint.startsOn, endsOn: sprint.endsOn, state: sprint.state },
-    figures,
-    chart: burndownInput(figures, records.today, records.calendar),
-    today: records.today,
-  };
-}
+import type { BurnupInput, VelocityInput } from '@almodeer/charts';
+import type { ReleaseForecast, Velocity } from '@almodeer/domain';
+import { releaseCharts, velocityOf } from './charts';
+import { burnupInput, velocityInput } from './chartInputs';
+import type { AgileRecords } from './load';
 
 export interface VelocityView {
   figures: Velocity;

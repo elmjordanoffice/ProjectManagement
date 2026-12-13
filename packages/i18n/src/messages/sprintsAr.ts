@@ -9,10 +9,6 @@ const plural = (p: Plural): Plural => p;
  * gender: a line about a person puts the name after a noun or a colon, or uses the passive.
  */
 export const sprintsAr: typeof sprintsEn = {
-  pageLines: {
-    backlog: 'ما التالي، وكم تبقّى.',
-    sprint: 'هل تكتمل الدورة: العمل المتبقي فيها، ولوحتها، وما يحتاج إلى انتباه.',
-  },
   viewsLabel: 'طرق العرض',
 
   backlog: {

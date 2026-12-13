@@ -13,7 +13,7 @@ import { sql } from '@almodeer/db';
 import { isIsoDate } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import { agileFacts, backlogItems, forbidUnless, forecastsOf, loadAgile, requireSprints } from '../agile/load';
+import { agileFacts, backlogItems, forbidUnless, forecastsOf, loadAgile, releaseChartOf, requireSprints } from '../agile/load';
 import { presenter } from '../agile/present';
 import { currentFacts, readRules, todayOf } from '../living/load';
 import { reviewEnds } from './acceptance';
@@ -44,6 +44,8 @@ export const releasesRouter = router({
         can: { edit: data.facts.manages, deliver: data.facts.projectManager },
         release: { id: release.id, number: release.number, name: release.name, milestone: release.milestone, plannedOn: release.plannedOn, deliveredOn: release.deliveredOn, version: release.version },
         forecast,
+        /** Its progress and forecast as packages/charts draws it, the same as in an exported report. */
+        chart: releaseChartOf(data, forecast),
         groups: byEpic,
         notAccepted: items.filter((i) => i.answer?.outcome !== 'accepted').length,
       };

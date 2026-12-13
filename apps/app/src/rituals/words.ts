@@ -1,16 +1,9 @@
 /**
- * The ceremonies' small pieces of wording and wayfinding, kept apart from the screens so they can be
- * tested on their own: a sprint's name as a reader reads it, and where each of Today's sprint cards
- * leads (docs/delivery-and-agile.md section 11.2).
+ * Where each of Today's sprint cards leads (docs/delivery-and-agile.md section 11.2), kept apart from
+ * the screens so it can be tested on its own. A sprint's name is sprints/words.ts's sprintLabel.
  */
-import { isolate, sprintName, type Locale, type Messages } from '@almodeer/i18n';
+import type { Messages } from '@almodeer/i18n';
 import type { SprintCard } from '@almodeer/domain';
-
-/** A sprint by its own name, isolated in Arabic, or "Sprint {n}" in the reader's language. */
-export function sprintLabel(locale: Locale, sprint: { number: number; name: string | null }): string {
-  if (!sprint.name) return sprintName(locale, sprint.number);
-  return locale === 'ar' ? isolate(sprint.name) : sprint.name;
-}
 
 /** Where a card's buttons go, and their words; the stand-up card is the person's own form, and items to accept open a sheet. */
 export function sprintCardAction(m: Messages, card: SprintCard): { label: string; href: string }[] {

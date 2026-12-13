@@ -7,7 +7,7 @@
  */
 import { packLabels, type PlacedLabel } from './milestones';
 import { labelRoom, mirrorSpan, mirrorX, polyline, round, type Point } from './geometry';
-import type { Dir, Drawing } from './sizes';
+import { MARK, type Dir, type Drawing } from './sizes';
 import { dayNumber } from './time';
 
 /** The heights each chart aims for, by drawing (section 12). */
@@ -233,7 +233,12 @@ export interface BurnupLayout {
   done: string;
   /** The forecast, dashed, from today's done to the scope at the likely date: the part up to the due date, and the part past it in red. */
   forecast: { path: string; latePath: string | null } | null;
-  likely: { x: number; y: number; red: boolean } | null;
+  /**
+   * The likely date's dot, and where its words go: under the dot, held on the side away from the edge
+   * it would cross, and low enough to clear the dashed forecast where they run back over it, as on a
+   * phone, where the forecast climbs steeply to the dot; above the dot when there is no room under it.
+   */
+  likely: { x: number; y: number; red: boolean; label: { y: number } } | null;
   planned: { x: number } | null;
   due: { x: number } | null;
   today: { x: number } | null;
@@ -243,7 +248,25 @@ export interface BurnupLayout {
 
 const BURNUP_PAD = { top: 18, bottom: 20, side: 8 } as const;
 
-export function layoutBurnup(o: BurnupInput & { width: number; drawing: Drawing; dir?: Dir; height?: number }): BurnupLayout {
+/**
+ * The top of the likely date's words, in the drawing's own coordinates, worked out before the drawing
+ * is mirrored for Arabic, where the same holds on the other side. The words hang under the dot. Held on
+ * their end side, past the middle, they run back towards today, over the dashed forecast that climbs
+ * from today's points done to the dot; they then go down until the forecast passes above them across
+ * their whole width. With no room for them above the axis there, they go above the dot instead.
+ */
+function likelyLabelY(today: Point, dot: Point, width: number, plot: PlotBox, label: { width: number; height: number } | undefined): number {
+  const under = dot.y + MARK.labelLine;
+  if (!label || dot.x <= width / 2 || dot.x <= today.x) return under;
+  const reach = Math.max(today.x, dot.x - label.width);
+  const forecastY = dot.y + ((today.y - dot.y) * (dot.x - reach)) / (dot.x - today.x);
+  const clear = Math.max(under, forecastY + MARK.labelGap);
+  return clear + label.height <= plot.y + plot.height - MARK.labelGap ? clear : dot.y - MARK.labelLine - label.height;
+}
+
+export function layoutBurnup(
+  o: BurnupInput & { width: number; drawing: Drawing; dir?: Dir; height?: number; likelyLabel?: { width: number; height: number } },
+): BurnupLayout {
   const dir = o.dir ?? 'ltr';
   const height = o.height ?? AGILE_HEIGHTS.burnup[o.drawing];
   const plot: PlotBox = { x: BURNUP_PAD.side, y: BURNUP_PAD.top, width: o.width - 2 * BURNUP_PAD.side, height: height - BURNUP_PAD.top - BURNUP_PAD.bottom };
@@ -274,7 +297,7 @@ export function layoutBurnup(o: BurnupInput & { width: number; drawing: Drawing;
       const split = { x: xOf(o.due!), y: a.y + (b.y - a.y) * t };
       forecast = { path: polyline([a, split], o.width, dir), latePath: polyline([split, b], o.width, dir) };
     } else forecast = red ? { path: '', latePath: polyline([a, b], o.width, dir) } : { path: polyline([a, b], o.width, dir), latePath: null };
-    likely = { x: mirrorX(b.x, o.width, dir), y: b.y, red };
+    likely = { x: mirrorX(b.x, o.width, dir), y: b.y, red, label: { y: likelyLabelY(a, b, o.width, plot, o.likelyLabel) } };
   }
   return {
     width: o.width,

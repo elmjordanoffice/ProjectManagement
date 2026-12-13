@@ -103,6 +103,24 @@ describe('the release’s progress', () => {
     expect(late.forecast!.latePath).not.toBeNull();
     expect(layoutBurnup({ ...r1, likely: null, width: 600, drawing: 'tablet' }).forecast).toBeNull();
   });
+
+  it('keeps the likely date’s words off the dashed forecast on a phone, in either direction', () => {
+    const label = { width: 80, height: 16 };
+    for (const dir of ['ltr', 'rtl'] as const) {
+      const l = layoutBurnup({ ...r1, width: 310, drawing: 'phone', dir, likelyLabel: label });
+      const today = l.points[4]!;
+      const dot = l.likely!;
+      // The words run back from the dot towards today, over the forecast's span: wherever they reach, the forecast passes above their top.
+      const run = Math.abs(dot.x - today.x);
+      const reach = Math.min(label.width, run);
+      const forecastAtReach = dot.y + ((today.doneY - dot.y) * reach) / run;
+      expect(dot.label.y, dir).toBeGreaterThan(forecastAtReach);
+      expect(dot.label.y + label.height, dir).toBeLessThanOrEqual(l.plot.y + l.plot.height);
+    }
+    // Without a measured width the words hang just under the dot, as before.
+    const plain = layoutBurnup({ ...r1, width: 310, drawing: 'phone' });
+    expect(plain.likely!.label.y).toBe(plain.likely!.y + 8);
+  });
 });
 
 describe('the exported charts', () => {

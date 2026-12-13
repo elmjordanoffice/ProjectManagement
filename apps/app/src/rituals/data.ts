@@ -8,7 +8,6 @@ import type { AppRouterOutputs } from '@almodeer/server/router';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 
-export type BurndownView = NonNullable<AppRouterOutputs['agileCharts']['burndown']>;
 export type ReleasesView = AppRouterOutputs['agileCharts']['releases'];
 export type ReleaseCardView = ReleasesView['releases'][number];
 export type StandupCardView = NonNullable<AppRouterOutputs['standup']['mine']>;
@@ -17,22 +16,9 @@ export type StandupTeamView = AppRouterOutputs['standup']['team'];
 export type ReviewView = AppRouterOutputs['sprintReview']['get'];
 export type RetroView = AppRouterOutputs['retrospective']['get'];
 export type MomentsView = AppRouterOutputs['sprintMoments']['today'];
-export type SprintsView = AppRouterOutputs['agileCharts']['sprints'];
 
 export function useProjectId(): string {
   return useSession().project?.id ?? '';
-}
-
-export function useBurndown(number: number | null, enabled = true) {
-  const trpc = useTRPC();
-  const projectId = useProjectId();
-  return useQuery(trpc.agileCharts.burndown.queryOptions({ projectId, number }, { enabled: !!projectId && enabled }));
-}
-
-export function useSprints(number: number | null, enabled = true) {
-  const trpc = useTRPC();
-  const projectId = useProjectId();
-  return useQuery(trpc.agileCharts.sprints.queryOptions({ projectId, number }, { enabled: !!projectId && enabled }));
 }
 
 export function useReleases(enabled = true) {

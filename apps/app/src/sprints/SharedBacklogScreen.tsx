@@ -20,7 +20,8 @@ import { VisualCard } from '../overview/TodayVisuals';
 import { Button, Card, EmptyState, ErrorState, PageHeader, PageSkeleton, Sheet, Text, TextField, useToast } from '../ui';
 import { ListNumbersIcon, PaperPlaneTiltIcon } from '../ui/icons';
 import { GroupTitle } from './BacklogScreen';
-import { sprintsErrorText, useRefreshSprints, useSharedBacklog, useSprintsReach, type SharedBacklog, type SharedItem } from './data';
+import { useAgileNav } from '../shell/nav';
+import { sprintsErrorText, useRefreshSprints, useSharedBacklog, type SharedBacklog, type SharedItem } from './data';
 import { ItemRow } from './ItemRow';
 import { movesAt, releaseLabel, sprintLabel } from './words';
 
@@ -28,7 +29,7 @@ export function SharedBacklogScreen() {
   const t = useTheme();
   const router = useRouter();
   const params = useLocalSearchParams<{ item?: string }>();
-  const reach = useSprintsReach();
+  const offer = useAgileNav();
   const page = useSharedBacklog();
   const client = useTRPCClient();
   const toast = useToast();
@@ -44,8 +45,9 @@ export function SharedBacklogScreen() {
     },
     onError: (e) => toast.error(sprintsErrorText(t, e)),
   });
-  if (reach.isPending || (reach.data?.shared && page.isPending)) return <PageSkeleton rows={5} />;
-  if (reach.data && !reach.data.shared) return <EmptyState icon={ListNumbersIcon} title={t.m.agile.pages.backlog} body={t.m.common.notFound} />;
+  const shared = offer?.backlog?.sharedOnly === true;
+  if (!offer || (shared && page.isPending)) return <PageSkeleton rows={5} />;
+  if (!shared) return <EmptyState icon={ListNumbersIcon} title={t.m.agile.pages.backlog} body={t.m.common.notFound} />;
   if (!page.data) return <ErrorState onRetry={() => void page.refetch()} detail={page.error?.message} />;
   const p = page.data;
   const w = t.m.sprints.client;

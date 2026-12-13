@@ -1,20 +1,20 @@
 /**
- * A release's page (docs/delivery-and-agile.md sections 8 and 12.3): titled by its forecast, "Release 1
- * is likely done by 22 April 2027, before its due date, 29 April 2027.", with how the forecast is
- * worked out, the milestone it delivers and its items by epic. The project manager marks it delivered,
+ * A release's page (docs/delivery-and-agile.md sections 8.4 and 12.3): the release progress chart as
+ * its visual, titled by its forecast, "Release 1 is likely done by 22 April 2027, before its due date,
+ * 29 April 2027.", with how the forecast is worked out, the milestone it delivers and its items by epic. The project manager marks it delivered,
  * which is step 3a's delivery of its milestone: the client then accepts it as any milestone.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { deliveryWords, formatDate, interpolate, isolate, releaseMethod, releaseTitle, releaseUnderLine } from '@almodeer/i18n';
+import { deliveryWords, formatDate, interpolate, isolate } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { parseDay } from '../lib/dates';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { VisualCard } from '../overview/TodayVisuals';
+import { ReleaseCard } from '../rituals/Charts';
 import { Button, Card, DateField, ErrorState, PageBack, PageHeader, PageSkeleton, RadioGroup, Sheet, Text, useToast } from '../ui';
 import { PackageIcon } from '../ui/icons';
 import { GroupTitle } from './BacklogScreen';
@@ -37,8 +37,6 @@ export default function ReleaseScreen() {
   if (!page.data) return <ErrorState onRetry={() => void page.refetch()} detail={page.error?.message} />;
   const p = page.data;
   const name = releaseLabel(t.locale, p.release);
-  const forecast = { ...p.forecast, name };
-  const method = releaseMethod(t.locale, forecast);
   const m = p.release.milestone;
   const date = (d: string) => formatDate(t.locale, d, 'long');
   const delivery = deliveryWords(t.locale, p.release.number, p.notAccepted);
@@ -52,26 +50,7 @@ export default function ReleaseScreen() {
         main={p.can.deliver && !p.release.deliveredOn ? { label: delivery.action, icon: PackageIcon, onPress: () => setDelivering(true) } : undefined}
         action={p.can.edit ? <Button label={t.m.sprints.release.edit} variant="quiet" onPress={() => setEditing(true)} /> : undefined}
       />
-      <VisualCard title={releaseTitle(t.locale, forecast, m?.due ?? null)} note={p.release.plannedOn ? releaseUnderLine(t.locale, forecast) : undefined} testID="release-title">
-        {method ? (
-          <View style={{ gap: space[2] }}>
-            <Text variant="footnote" weight="600">
-              {method.title}
-            </Text>
-            {method.lines.map((l, i) => (
-              <Text key={i} variant="footnote">
-                <Text variant="footnote" weight="600">
-                  {l.lead}
-                </Text>
-                {` ${l.body}`}
-              </Text>
-            ))}
-            <Text variant="footnote" tone="muted">
-              {method.closing}
-            </Text>
-          </View>
-        ) : null}
-      </VisualCard>
+      <ReleaseCard card={{ number: p.release.number, name: p.release.name, milestone: m, forecast: p.forecast, chart: p.chart }} />
       <GroupTitle title={t.m.sprints.release.itemsByEpic} />
       {p.groups.length === 0 ? (
         <Text variant="body" tone="muted">

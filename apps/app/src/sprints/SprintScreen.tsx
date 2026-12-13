@@ -1,44 +1,50 @@
 /**
- * Run → Sprint (docs/delivery-and-agile.md section 7.4): "Will the sprint land?" The Sprint view says
- * it in one sentence, "9 points left with 2 working days to go.", with the goal under it and at most
- * three things: items stuck, done items waiting for the product owner, and items added after the start;
- * then "Show more": every item, the sprint's dates and past sprints. The Board is a view of its own.
- * The team lead and the managers close the sprint from its last day with the close sheet prepared, and
- * plan the next one from the day before; the project manager alone cancels one, with a reason.
+ * Run → Sprint (docs/delivery-and-agile.md sections 3.1, 7.4, 9 and 10.1): "Will the sprint land?"
+ * Three views, which fit a 390-wide phone in Arabic: Sprint, Board and Stand-up. The Sprint view is the
+ * page pattern: the sentence as the burndown's title, "9 points left with 2 working days to go.", the
+ * burndown, the goal under it, and at most three things: items stuck, done items waiting for the
+ * product owner, and items added after the start; then "Show more": every item by column, the
+ * sprint's dates, its review and retrospective, and past sprints with done per sprint. The team lead and
+ * the managers close the sprint from its last day with the close sheet prepared, and plan the next one
+ * from the day before; the project manager alone cancels one, with a reason. What each person is offered
+ * follows section 3.4 through agileNav: the sponsor reads Sprint and Board, with no Stand-up and no
+ * retrospective.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { amountPhrase, burndownTitle, burndownUnderLine, formatDate, interpolate, isolate, velocityTitle } from '@almodeer/i18n';
+import type { SprintView as SprintViewKey } from '@almodeer/domain';
+import { amountPhrase, formatDate, interpolate, isolate } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
+import { useAgileNav } from '../shell/nav';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { VisualCard } from '../overview/TodayVisuals';
-import { Button, Card, EmptyState, ErrorState, PageHeader, PageSkeleton, RadioGroup, Segmented, Sheet, Text, TextField, useToast } from '../ui';
+import { Button, Card, EmptyState, ErrorState, Group, GroupRow, PageHeader, PageSkeleton, RadioGroup, Segmented, Sheet, Text, TextField, useToast } from '../ui';
 import { ArrowsClockwiseIcon } from '../ui/icons';
+import { BurndownCard, VelocityCard } from '../rituals/Charts';
+import { StandupView } from '../rituals/Standup';
 import { GroupTitle } from './BacklogScreen';
-import { sprintsErrorText, useBoard, useCloseSheet, useRefreshSprints, useSprint, useSprintsReach, type SprintPage } from './data';
+import { sprintsErrorText, useBoard, useCloseSheet, useRefreshSprints, useSprint, type SprintPage } from './data';
 import { ItemRow } from './ItemRow';
 import { ItemSheet } from './ItemSheet';
 import { SprintBoard } from './SprintBoard';
 import { columnLabel, sprintLabel } from './words';
 
-type View_ = 'sprint' | 'board';
-const VIEWS: View_[] = ['sprint', 'board'];
-
 export default function SprintScreen() {
   const t = useTheme();
   const router = useRouter();
   const params = useLocalSearchParams<{ view?: string; item?: string }>();
-  const reach = useSprintsReach();
+  const offer = useAgileNav();
   const page = useSprint();
   const [closing, setClosing] = useState(false);
-  const view: View_ = VIEWS.includes(params.view as View_) ? (params.view as View_) : 'sprint';
+  const views = offer?.sprint?.views ?? [];
+  const view: SprintViewKey = views.includes(params.view as SprintViewKey) ? (params.view as SprintViewKey) : 'sprint';
   const open = (id: string | null) => router.setParams({ item: id ?? undefined });
-  if (reach.isPending || (reach.data?.sprints && page.isPending)) return <PageSkeleton rows={5} />;
-  if (reach.data && !reach.data.sprints) return <EmptyState icon={ArrowsClockwiseIcon} title={t.m.common.notFound} body={t.m.common.notAllowed} />;
+  if (!offer || (offer.sprint && page.isPending)) return <PageSkeleton rows={5} />;
+  if (!offer.sprint) return <EmptyState icon={ArrowsClockwiseIcon} title={t.m.common.notFound} body={t.m.common.notAllowed} />;
   if (!page.data) return <ErrorState onRetry={() => void page.refetch()} detail={page.error?.message} />;
   const p = page.data;
   const s = p.sprint;
@@ -58,11 +64,21 @@ export default function SprintScreen() {
         fact={s ? `${sprintLabel(t.locale, s)} · ${interpolate(t.m.sprints.sprint.dates, { start: date(s.startsOn), end: date(s.endsOn) })}` : undefined}
         main={main}
       />
-      <View style={{ marginTop: -space[4] }}>
-        <Segmented label={t.m.sprints.viewsLabel} value={view} segments={VIEWS.map((v) => ({ value: v, label: t.m.agile.sprintViews[v] }))} onChange={(v) => router.push(`/run/sprint?view=${v}` as Href)} views />
-      </View>
-      {view === 'sprint' ? <SprintView page={p} onOpen={open} /> : <BoardView onOpen={open} />}
-      {s ? <CloseSprintSheet open={closing} onClose={() => setClosing(false)} /> : null}
+      {views.length > 1 ? (
+        <View style={{ marginTop: -space[4] }}>
+          <Segmented
+            label={t.m.sprints.viewsLabel}
+            value={view}
+            segments={views.map((v) => ({ value: v, label: t.m.agile.sprintViews[v] }))}
+            onChange={(v) => router.push((v === 'sprint' ? '/run/sprint' : `/run/sprint?view=${v}`) as Href)}
+            views
+          />
+        </View>
+      ) : null}
+      {view === 'sprint' ? <SprintView page={p} onOpen={open} /> : null}
+      {view === 'board' ? <BoardView onOpen={open} /> : null}
+      {view === 'standup' ? <StandupView /> : null}
+      {s && p.can.close ? <CloseSprintSheet open={closing} onClose={() => setClosing(false)} /> : null}
       <ItemSheet itemId={params.item ?? null} onClose={() => open(null)} />
     </View>
   );
@@ -73,6 +89,45 @@ function BoardView({ onOpen }: { onOpen: (id: string) => void }) {
   if (board.isPending) return <PageSkeleton rows={4} />;
   if (!board.data) return <ErrorState onRetry={() => void board.refetch()} detail={board.error?.message} />;
   return <SprintBoard page={board.data} onOpen={onOpen} />;
+}
+
+/** A list of items under its title, each row opening the item. */
+function ItemGroup({ title, items, onOpen, level = 2 }: { title: string; items: SprintPage['items']; onOpen: (id: string) => void; level?: 2 | 3 }) {
+  return (
+    <View style={{ gap: space[2] }}>
+      {level === 2 ? (
+        <GroupTitle title={title} count={items.length} />
+      ) : (
+        <Text variant="headline" level={3}>
+          {title}
+        </Text>
+      )}
+      <Card padding={space[2]}>
+        <View role="list" aria-label={title}>
+          {items.map((item) => (
+            <ItemRow key={item.id} item={item} moves={[]} onMove={() => undefined} onOpen={() => onOpen(item.id)} />
+          ))}
+        </View>
+      </Card>
+    </View>
+  );
+}
+
+/**
+ * A sprint's review and retrospective, each recorded or not yet, opened from here: the review for
+ * everyone who reads the sprint, the retrospective for the team only (section 3.4; decision E55).
+ */
+export function SprintRecords({ number, recorded }: { number: number; recorded: { review: boolean; retrospective: boolean } }) {
+  const t = useTheme();
+  const offer = useAgileNav()?.sprint;
+  const r = t.m.rituals.records;
+  const state = (yes: boolean) => (yes ? t.m.rituals.sprintPage.recordedShort : t.m.rituals.sprintPage.notRecordedShort);
+  return (
+    <Group title={t.m.rituals.sprintPage.records}>
+      <GroupRow title={r.review} subtitle={state(recorded.review)} href={`/run/sprint/${number}/review`} />
+      {offer?.retrospective ? <GroupRow title={r.retrospective} subtitle={state(recorded.retrospective)} href={`/run/sprint/${number}/retrospective`} /> : null}
+    </Group>
+  );
 }
 
 function SprintView({ page, onOpen }: { page: SprintPage; onOpen: (id: string) => void }) {
@@ -86,45 +141,36 @@ function SprintView({ page, onOpen }: { page: SprintPage; onOpen: (id: string) =
   if (!s) {
     return (
       <View style={{ gap: space[4] }}>
-        <VisualCard title={page.next ? interpolate(w.nextLine, { number: String(page.next.number), date: date(page.next.startsOn) }) : t.m.agile.sprint.none} />
+        <VisualCard title={page.next ? interpolate(w.nextLine, { number: String(page.next.number), date: date(page.next.startsOn) }) : t.m.agile.sprint.none} testID="sprint-sentence" />
         <PastSprints page={page} />
       </View>
     );
   }
-  const b = page.burndown!;
   const things = [
     { key: 'stuck', title: w.things.stuck, items: page.stuck },
     { key: 'waiting', title: w.things.waiting, items: page.waiting },
     { key: 'added', title: w.things.added, items: page.added },
   ].filter((g) => g.items.length > 0);
   const byColumn = page.columns.map((c) => ({ column: c, items: page.items.filter((i) => i.columnId === c.id) })).filter((g) => g.items.length > 0);
+  // The review and retrospective are offered from the sprint's last day, and shown once held.
+  const records = page.today >= s.endsOn || s.recorded.review || s.recorded.retrospective;
   return (
     <View style={{ gap: space[4] }}>
-      <VisualCard title={burndownTitle(t.locale, b, s.endsOn)} note={burndownUnderLine(t.locale, b) ?? undefined} testID="sprint-sentence">
+      <BurndownCard figures={page.burndown!} chart={page.burndownChart!} today={page.today} endsOn={s.endsOn} testID="sprint-sentence">
         {s.goal ? (
-          <Text variant="body" autoDirection>
+          <Text variant="body" autoDirection testID="sprint-goal">
             {interpolate(t.m.agile.sprint.goal, { goal: s.goal })}
           </Text>
         ) : null}
-      </VisualCard>
+      </BurndownCard>
       {things.length === 0 ? (
         <Text variant="body" tone="muted">
           {w.nothingNeeds}
         </Text>
       ) : (
-        things.map((g) => (
-          <View key={g.key} style={{ gap: space[2] }}>
-            <GroupTitle title={g.title} count={g.items.length} />
-            <Card padding={space[2]}>
-              <View role="list" aria-label={g.title}>
-                {g.items.map((item) => (
-                  <ItemRow key={item.id} item={item} moves={[]} onMove={() => undefined} onOpen={() => onOpen(item.id)} />
-                ))}
-              </View>
-            </Card>
-          </View>
-        ))
+        things.map((g) => <ItemGroup key={g.key} title={g.title} items={g.items} onOpen={onOpen} />)
       )}
+      {records ? <SprintRecords number={s.number} recorded={s.recorded} /> : null}
       <View style={{ alignItems: 'flex-start' }}>
         <Button label={more ? w.showLess : w.showMore} variant="quiet" aria-expanded={more} onPress={() => setMore(!more)} />
       </View>
@@ -135,19 +181,9 @@ function SprintView({ page, onOpen }: { page: SprintPage; onOpen: (id: string) =
           </Text>
           <GroupTitle title={w.everyItem} count={page.items.length} />
           {byColumn.map((g) => (
-            <View key={g.column.id} style={{ gap: space[2] }}>
-              <Text variant="headline" level={3}>
-                {columnLabel(t.locale, g.column)}
-              </Text>
-              <Card padding={space[2]}>
-                <View role="list" aria-label={columnLabel(t.locale, g.column)}>
-                  {g.items.map((item) => (
-                    <ItemRow key={item.id} item={item} moves={[]} onMove={() => undefined} onOpen={() => onOpen(item.id)} />
-                  ))}
-                </View>
-              </Card>
-            </View>
+            <ItemGroup key={g.column.id} title={columnLabel(t.locale, g.column)} items={g.items} onOpen={onOpen} level={3} />
           ))}
+          {records ? null : <SprintRecords number={s.number} recorded={s.recorded} />}
           <PastSprints page={page} />
           {page.can.cancel ? (
             <View style={{ alignItems: 'flex-start' }}>
@@ -166,40 +202,35 @@ function SprintView({ page, onOpen }: { page: SprintPage; onOpen: (id: string) =
   );
 }
 
+/** The sprints closed or cancelled, latest first, each opening its own page, under done per sprint. */
 function PastSprints({ page }: { page: SprintPage }) {
   const t = useTheme();
-  const router = useRouter();
   const w = t.m.sprints.sprint;
   if (page.past.length === 0) return null;
   return (
-    <View style={{ gap: space[2] }}>
+    <View style={{ gap: space[3] }}>
       <GroupTitle title={w.pastSprints} count={page.past.length} />
-      <VisualCard title={velocityTitle(t.locale, page.velocity)} note={t.m.agile.velocity.help} />
-      <Card padding={space[2]}>
-        <View role="list" aria-label={w.pastSprints}>
-          {page.past.map((s) => (
-            <View key={s.id} role="listitem" style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[2] }}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text variant="body" weight="500">
-                  {sprintLabel(t.locale, s)}
-                </Text>
-                <Text variant="footnote" tone="muted" tabular>
-                  {s.state === 'cancelled'
-                    ? interpolate(w.cancelled, { reason: s.cancelReason ?? '' })
-                    : s.done && s.planned
-                      ? interpolate(t.m.agile.burndown.title.closed, {
-                          number: String(s.number),
-                          done: String(s.done.pointsTenths === null ? s.done.items : s.done.pointsTenths / 10),
-                          scope: amountPhrase(t.locale, s.done.pointsTenths === null ? 'items' : 'points', s.planned.pointsTenths === null ? s.planned.items : s.planned.pointsTenths / 10, 'of'),
-                        })
-                      : ''}
-                </Text>
-              </View>
-              <Button label={interpolate(w.past.open, { number: String(s.number) })} variant="quiet" size="small" onPress={() => router.push(`/run/sprint/${s.number}` as Href)} />
-            </View>
-          ))}
-        </View>
-      </Card>
+      <VelocityCard figures={page.velocity} chart={page.velocityChart} />
+      <Group label={w.pastSprints}>
+        {page.past.map((s) => (
+          <GroupRow
+            key={s.id}
+            title={sprintLabel(t.locale, s)}
+            subtitle={
+              s.state === 'cancelled'
+                ? interpolate(w.cancelled, { reason: s.cancelReason ?? '' })
+                : s.done && s.planned
+                  ? interpolate(t.m.agile.burndown.title.closed, {
+                      number: String(s.number),
+                      done: String(s.done.pointsTenths === null ? s.done.items : s.done.pointsTenths / 10),
+                      scope: amountPhrase(t.locale, s.done.pointsTenths === null ? 'items' : 'points', s.planned.pointsTenths === null ? s.planned.items : s.planned.pointsTenths / 10, 'of'),
+                    })
+                  : null
+            }
+            href={`/run/sprint/${s.number}`}
+          />
+        ))}
+      </Group>
     </View>
   );
 }

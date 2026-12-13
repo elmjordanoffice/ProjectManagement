@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { usePathname } from 'expo-router';
-import { agileNav, PLAN_KINDS, runsProject } from '@almodeer/domain';
+import { agileNav, PLAN_KINDS, runsProject, type AgileNav } from '@almodeer/domain';
 import { pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import { useRegisterReach } from '../registers/data';
 import { useDocuments } from '../screens/hooks';
@@ -20,7 +20,7 @@ import {
   HandshakeIcon,
   KanbanIcon,
   LightbulbIcon,
-  ListBulletsIcon,
+  ListNumbersIcon,
   MapTrifoldIcon,
   NotepadIcon,
   PathIcon,
@@ -57,7 +57,7 @@ export const PAGES: Record<Section, PageItem> = {
   today: { key: 'today', href: PAGE_HREF.today, label: (m) => m.nav.overview, icon: SunHorizonIcon },
   schedule: { key: 'schedule', href: PAGE_HREF.schedule, label: (m) => m.nav.plan, icon: ChartBarHorizontalIcon, line: (m) => m.plan.tagline },
   // Work in sprints (docs/delivery-and-agile.md section 3): offered only where the project's approach gives them to the person.
-  backlog: { key: 'backlog', href: PAGE_HREF.backlog, label: (m) => m.agile.pages.backlog, icon: ListBulletsIcon, line: (m) => m.agile.backlog.question },
+  backlog: { key: 'backlog', href: PAGE_HREF.backlog, label: (m) => m.agile.pages.backlog, icon: ListNumbersIcon, line: (m) => m.agile.backlog.question },
   sprint: { key: 'sprint', href: PAGE_HREF.sprint, label: (m) => m.agile.pages.sprint, icon: ArrowsClockwiseIcon, line: (m) => m.agile.sprint.question },
   contract: { key: 'contract', href: PAGE_HREF.contract, label: (m) => m.nav.contract, icon: SignatureIcon, line: (m) => m.nav.pageLines.contract },
   scope: { key: 'scope', href: PAGE_HREF.scope, label: (m) => m.registerPages.pages.scope, icon: SealCheckIcon, line: (m) => m.registerPages.pageLines.scope },
@@ -113,24 +113,23 @@ export interface SpaceItem {
 }
 
 /**
- * What the project's approach offers the person (agileNav): read with the project's details, so a
- * project whose approach is not chosen, or is Step by step, offers no Backlog or Sprint.
+ * What the project's approach offers the person (agileNav, docs/delivery-and-agile.md sections 3.3 and
+ * 3.4), from the project's details, which say whether a phase runs in sprints, whether the person is
+ * the team lead or the product owner, and whether an item is shared with their party: one source for
+ * the navigation and every screen of work in sprints. Null while the details load, when nothing of
+ * either is offered, so a project whose approach is not chosen, or is Step by step, never shows them.
  */
-function useAgileNav(): NavFacts['agile'] {
+export function useAgileNav(): AgileNav | null {
   const { projectRole } = useSession();
-  const project = useProject();
-  const p = project.data;
-  return useMemo(() => {
-    if (!p) return null;
-    const { backlog, sprint } = agileNav(p.approachChoice.choice, { role: projectRole, ...p.agile }, { phaseInSprints: p.agile.phaseInSprints });
-    return { backlog, sprint };
-  }, [p, projectRole]);
+  const p = useProject().data;
+  return useMemo(() => (p ? agileNav(p.approachChoice.choice, { role: projectRole, ...p.agile }, { phaseInSprints: p.agile.phaseInSprints }) : null), [p, projectRole]);
 }
 
 /** What decides, from the project's contents, whether a page is offered right now. */
 function useNavFacts(): NavFacts {
   const { projectRole } = useSession();
-  const agile = useAgileNav();
+  const offers = useAgileNav();
+  const agile = useMemo(() => (offers ? { backlog: offers.backlog, sprint: offers.sprint } : null), [offers]);
   const documents = useDocuments();
   const reach = useRegisterReach();
   const decisions = useDecisionLog(projectRole === 'team' || projectRole === 'sponsor');
