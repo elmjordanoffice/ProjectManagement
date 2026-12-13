@@ -926,6 +926,16 @@ The import is recorded in `jira_import` (section 21), as finance's spreadsheet i
 - Making sprints from the export's sprint names with guessed dates. A sprint's dates drive commitments and charts; a guessed date would be invented.
 - Bringing Jira's history in as velocity. A CSV or XML export holds no sprint dates or estimate history, so the chart would show numbers no record supports. Velocity starts with the first sprint closed in Almodeer.
 
+### 16.4 As built (3f-b)
+
+The import is built as this section designs it (`docs/architecture.md` sections 3.14 and 3.14.2). Where the build settled something this section left open, or differs, and why:
+- **The history.** Each imported item's first history row is marked as from Jira, and a done issue's row carries the day Jira says it was done, never after the project's day, in no sprint, so no burndown, velocity or sprint record counts it. The item's sheet shows, under "From Jira" «من Jira», when it was imported and under which key, "In Jira: {sprints}" «في Jira: {sprints}» with every sprint the issue was in, in order, and "Done on {date}, from Jira. It counts in no sprint here." Every sprint is kept rather than the last alone, since the last is the one Jira counts the issue in and the earlier ones say it was carried over.
+- **Another issue type waits for a choice,** as an unmatched status does: "Import {n} items" is offered once every status has a column, every fix version a release, "Create a release" or "Leave without a release", and every other type Story or Task. A default would be a choice the manager did not make.
+- **The undo also stops** while anyone has checked in on, accepted or returned, shared or given a file to an imported item, added a row under one, or used a release the import made, besides a change, a comment or a link: each is someone's work that taking the import back out would lose, and none of them changes the item's version.
+- **Epics and sub-tasks.** An epic's status, estimate and fix version are not brought in: its progress, points and release are its items'. A sub-task is not a backlog item, so its estimate and fix version are not brought in either; an estimate left out is listed with its key, as one outside 0 to 100 is. An item with several fix versions keeps the first, and the preview counts them.
+- **The empty backlog's sentence** offers "or import from Jira" to the managers, who alone may import; the others who add items read "The backlog is empty. Add the first item." In Arabic it reads «قائمة العمل فارغة. يمكنك إضافة أول بند، أو الاستيراد من Jira.», as the sentence without the import already does, so it addresses no one in a form that guesses their gender.
+- **F15** runs on the database made afresh with Wadi Ghaim refill app played again, which is the database as it stood before F14, as the other journeys of this step start.
+
 ## 17. How agile work joins the rest (3f-a)
 
 Agile work lives with the Schedule, the commitments, the status rule and the reports, not beside them. Where a method changes for work in sprints, this section says so.
