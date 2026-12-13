@@ -83,7 +83,7 @@ export function Origin({ origin }: { origin: EntryOrigin }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       {origin === 'deputy' ? <DeputyStone size={10} /> : <Icon icon={ORIGIN_ICONS[origin]} size={14} color={t.c.inkMuted} />}
-      <Text variant="footnote" tone={origin === 'deputy' ? 'deputy' : 'muted'} weight="500">
+      <Text variant="footnote" tone={origin === 'deputy' ? 'deputy' : 'muted'} weight="500" style={{ flexShrink: 1 }}>
         {t.m.plans.origins[origin]}
       </Text>
     </View>
