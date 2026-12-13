@@ -27,7 +27,7 @@ export const agileAr: typeof agileEn = {
     weeks: plural({ one: 'أسبوع واحد', two: 'أسبوعان', few: '{count} أسابيع', many: '{count} أسبوعًا', other: '{count} أسبوع' }),
   },
   kinds: { epic: 'محور', story: 'قصة', bug: 'عطل', task: 'مهمة' },
-  pages: { backlog: 'قائمة العمل', sprint: 'الدورة' },
+  pages: { backlog: 'قائمة العمل', sprint: 'الدورة', flow: 'التدفّق' },
   backlogViews: { backlog: 'قائمة العمل', epics: 'المحاور', releases: 'الإصدارات' },
   sprintViews: { sprint: 'الدورة', board: 'اللوحة', standup: 'الوقفة اليومية' },
 

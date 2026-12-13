@@ -19,7 +19,7 @@ const longDate = (locale: Locale, date: string) => formatDate(locale, date, 'lon
 const shortDate = (locale: Locale, date: string) => formatDate(locale, date, 'short');
 
 export type CountUnitWord = 'points' | 'items';
-export type ApproachWord = 'step_by_step' | 'sprints' | 'mixed';
+export type ApproachWord = 'step_by_step' | 'sprints' | 'mixed' | 'flow';
 
 /** A counted phrase: "9 points", «9 نقاط»; `of` takes the form after a preposition or as an object, «من أصل بندين». */
 export function countPhrase(locale: Locale, kind: 'items' | 'points' | 'sprints' | 'stories' | 'bugs' | 'releases' | 'answers' | 'workingDays' | 'weeks', n: number, form: 'subject' | 'of' = 'subject'): string {

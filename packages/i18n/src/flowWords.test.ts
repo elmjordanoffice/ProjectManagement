@@ -1,0 +1,223 @@
+import { describe, expect, it } from 'vitest';
+import { FSI, PDI, type Locale } from './format';
+import {
+  approachesList,
+  changeText,
+  conversionLine,
+  conversionSummary,
+  countOrNone,
+  flowBoardSentence,
+  flowOverTimeRows,
+  flowOverTimeSoFar,
+  flowOverTimeText,
+  flowOverTimeTitle,
+  flowPart,
+  flowPhrase,
+  flowReleaseForecastLines,
+  flowReleaseMethod,
+  flowReleaseTitle,
+  flowRetrospectiveDueText,
+  flowRetrospectiveName,
+  flowRuleParagraph,
+  flowWeeksSoFar,
+  inProgressSince,
+  itemAgeLine,
+  itemAgeRows,
+  itemAgeTitle,
+  itemAgeValue,
+  milestonesStayText,
+  recordSprintFacts,
+  recordSprintLine,
+  sprintEndedText,
+  sprintsAddedText,
+  type FlowReleaseForWords,
+} from './flowWords';
+import { ar } from './messages/ar';
+import { en } from './messages/en';
+import { approachLine, approachName, templateWords } from './agileWords';
+
+const both = (f: (l: Locale) => string | null) => [f('en'), f('ar')];
+/** An English name set apart in an Arabic line. */
+const iso = (s: string) => `${FSI}${s}${PDI}`;
+
+describe('the words of continuous flow (sections 5.1, 4.3 and 24.2)', () => {
+  it('name the approach and its template in both languages', () => {
+    expect(both((l) => approachName(l, 'flow'))).toEqual(['Continuous flow', 'تدفّق مستمر']);
+    expect(both((l) => approachLine(l, 'flow'))).toEqual(['Work is pulled through a board with limits, with no sprints.', 'يُسحب العمل عبر لوحة ذات حدود، بلا دورات.']);
+    expect(both((l) => templateWords(l, 'flow').line)).toEqual(['Pull work through a board with limits, with no sprints.', 'سحب العمل عبر لوحة ذات حدود، بلا دورات.']);
+    expect([en.agile.pages.flow, ar.agile.pages.flow, en.flow.question, ar.flow.question]).toEqual(['Flow', 'التدفّق', 'Is work piling up anywhere?', 'هل يتراكم العمل في مكان ما؟']);
+    expect([en.flow.views, ar.flow.views]).toEqual([
+      { board: 'Board', 'over-time': 'Flow over time', age: 'Item age' },
+      { board: 'اللوحة', 'over-time': 'التدفّق عبر الزمن', age: 'عمر البنود' },
+    ]);
+  });
+
+  it('take Arabic’s plural forms, with their own forms after a preposition or as an object', () => {
+    expect([1, 2, 3, 12, 100].map((n) => flowPhrase('ar', 'rows', n))).toEqual(['صف واحد', 'صفان', '3 صفوف', '12 صفًا', '100 صف']);
+    expect([1, 2, 3, 12, 100].map((n) => flowPhrase('ar', 'milestones', n))).toEqual(['معلَم واحد', 'معلَمان', '3 معالم', '12 معلَمًا', '100 معلَم']);
+    expect([1, 2, 3, 12, 100].map((n) => flowPhrase('ar', 'workingDaysOf', n))).toEqual(['يوم عمل واحد', 'يومَي عمل', '3 أيام عمل', '12 يوم عمل', '100 يوم عمل']);
+    expect([1, 2, 3, 12, 100].map((n) => flowPhrase('ar', 'weeksOf', n))).toEqual(['أسبوع واحد', 'أسبوعين', '3 أسابيع', '12 أسبوعًا', '100 أسبوع']);
+    expect([1, 2].map((n) => flowPhrase('en', 'rows', n))).toEqual(['1 row', '2 rows']);
+  });
+
+  it('give a count that can be nought a sentence of its own in both languages', () => {
+    expect(both((l) => countOrNone(l, (l === 'ar' ? ar : en).flow.convert.summary, 0))).toEqual(['No row of the plan changes.', 'لا يتغيّر أي صف في الخطة.']);
+    expect(both((l) => flowOverTimeSoFar(l, 0))).toEqual(['No working day holds a move yet.', 'لا يوم عمل فيه نقل بند بعد.']);
+    expect(both((l) => flowWeeksSoFar(l, [0, 0, 0, 0, 0, 0]))).toEqual(['None of the last six weeks holds a finished item yet.', 'لا أسبوع من آخر ستة فيه بند منجز بعد.']);
+  });
+});
+
+describe('Run → Flow (section 14)', () => {
+  it('says what is in progress and what was done in the last two weeks', () => {
+    expect(both((l) => flowBoardSentence(l, { inProgress: 2, doneRecently: 1 }))).toEqual([
+      '2 items are in progress. 1 item was done in the last two weeks.',
+      'قيد التنفيذ: بندان. أُنجز خلال الأسبوعين الماضيين: بند واحد.',
+    ]);
+    expect(both((l) => flowBoardSentence(l, { inProgress: 0, doneRecently: 0 }))).toEqual([
+      'Nothing is in progress. Nothing was done in the last two weeks.',
+      'لا شيء قيد التنفيذ. لم يُنجز شيء خلال الأسبوعين الماضيين.',
+    ]);
+  });
+
+  it('titles flow over time by the column that grew, or says it has too little to draw', () => {
+    expect(both((l) => flowOverTimeTitle(l, { drawn: true, growth: { column: 'In review', from: 0, to: 2 } }))).toEqual([
+      'In review has grown from 0 to 2 items in two weeks.',
+      `زاد ما في «${iso('In review')}» من 0 إلى بندين خلال أسبوعين.`,
+    ]);
+    expect(both((l) => flowOverTimeTitle(l, { drawn: true, growth: null }))).toEqual(['No column has grown in two weeks.', 'لم يزد ما في أي عمود خلال أسبوعين.']);
+    expect(both((l) => flowOverTimeTitle(l, { drawn: false, growth: null }))).toEqual([
+      'Flow over time shows once five working days hold a move.',
+      'يظهر التدفّق عبر الزمن بعد خمسة أيام عمل فيها نقل بند.',
+    ]);
+    expect(both((l) => flowOverTimeSoFar(l, 2))).toEqual(['So far, 2 working days hold a move.', 'أيام العمل التي فيها نقل بند حتى الآن: يوما عمل.']);
+    expect(flowPart('en', 'Done', 4)).toBe('Done 4');
+    expect(flowOverTimeRows('en', [{ day: '2027-03-09', parts: [{ column: 'To do', count: 2 }] }, { day: '2027-03-10', parts: [{ column: 'To do', count: 1 }, { column: 'Done', count: 1 }] }])).toEqual([
+      '10 Mar 2027: To do 1, Done 1',
+      '9 Mar 2027: To do 2',
+    ]);
+    expect(both((l) => flowOverTimeText(l, 2, [{ column: 'Done', count: 1 }]))).toEqual([
+      'In the last 2 weeks, the items in each column at each working day’s end. On the last day: Done 1.',
+      `في آخر أسبوعين، ما في كل عمود في نهاية كل يوم عمل. وفي آخر يوم: ${iso('Done')} 1.`,
+    ]);
+  });
+
+  it('titles item age by the item in progress longest, by item and never by person', () => {
+    expect(both((l) => itemAgeTitle(l, { name: 'Load the clinic list', days: 2 }))).toEqual([
+      'Load the clinic list has been in progress for 2 working days, the longest.',
+      `البند «${iso('Load the clinic list')}» قيد التنفيذ منذ يومَي عمل، وهو الأطول.`,
+    ]);
+    expect(both((l) => itemAgeTitle(l, null))).toEqual(['Nothing is in progress.', 'لا شيء قيد التنفيذ.']);
+    expect(both((l) => itemAgeValue(l, 2, 'In progress'))).toEqual(['2 working days · In progress', `يوما عمل · ${iso('In progress')}`]);
+    expect(both((l) => itemAgeLine(l, 6, 12))).toEqual(['85 of 100 finished items took 6 working days or less.', 'استغرق إنجاز 85 من كل 100 بند 6 أيام عمل أو أقل.']);
+    expect(both((l) => itemAgeLine(l, null, 3))).toEqual([
+      'The line for 85 of every 100 finished items shows once ten items have finished. 3 have so far.',
+      'يظهر خط 85 من كل 100 بند منجز بعد إنجاز عشرة بنود. والمنجز حتى الآن: 3 بنود.',
+    ]);
+    expect(itemAgeRows('en', [{ name: 'A', days: 9, column: 'In review', olderThanMost: true }])).toEqual(['A: 9 working days, In review · Older than most']);
+  });
+});
+
+describe('the forecast in continuous flow (section 14.4)', () => {
+  const r: FlowReleaseForWords = {
+    name: 'Release 1',
+    case: 'forecast',
+    unit: 'items',
+    scope: 9,
+    done: 4,
+    leftWithBefore: 5,
+    perSprint: null,
+    lastThree: [],
+    sprintsNeeded: null,
+    likely: '2027-05-06',
+    plannedOn: '2027-04-29',
+    deliveredOn: null,
+    flow: { perWeek: 0.7, weeks: [1, 1, 1, 1, 0, 0], weeksNeeded: 8 },
+  };
+
+  it('is too early until four weeks hold a finished item, then gives the release’s likely date', () => {
+    expect(both((l) => flowReleaseTitle(l, { ...r, case: 'too_early', likely: null }, '2027-04-29'))).toEqual([
+      'Too early to forecast: items finished per week are measured once four weeks have finished items.',
+      'من السابق لأوانه التوقّع: يُقاس ما يُنجز أسبوعيًا بعد أربعة أسابيع فيها بنود منجزة.',
+    ]);
+    expect(flowReleaseTitle('en', r, '2027-04-29')).toBe('Release 1 is likely done by 6 May 2027, after its due date, 29 April 2027.');
+    expect(both((l) => flowWeeksSoFar(l, [1, 0, 1, 0, 1, 0]))).toEqual(['So far, 3 of the last six weeks hold a finished item.', 'الأسابيع التي فيها بنود منجزة من آخر ستة حتى الآن: 3 أسابيع.']);
+  });
+
+  it('explains its method in plain words, and gives the status’s line and the rule’s paragraph in its flow form', () => {
+    const m = flowReleaseMethod('en', r)!;
+    expect(m.lines.map((x) => `${x.lead} ${x.body}`)).toEqual([
+      'Finished per week: 0.7 items. The average of the items finished in each of the last six weeks, 1, 1, 1, 1, 0 and 0.',
+      'Left: 5 items. The items not done in Release 1 and in the releases before it.',
+      'At that pace, the 5 items take 8 weeks from the start of next week, so the release is likely done by 6 May 2027. It was planned for 29 April 2027.',
+    ]);
+    expect(flowReleaseMethod('ar', r)!.lines[2]!.body).toBe('تحتاج البنود المتبقية، 5 بنود، إلى 8 أسابيع من بداية الأسبوع القادم، فيُتوقَّع إنجاز الإصدار بحلول 6 مايو 2027. وكان موعده المخطَّط 29 أبريل 2027.');
+    expect(flowReleaseMethod('en', { ...r, case: 'too_early' })).toBeNull();
+    expect(flowReleaseForecastLines('en', [r])).toEqual(['Releases: Release 1 is likely done by 6 May 2027 at the items finished per week over the last six weeks, 0.7 items.']);
+    expect(both((l) => flowRuleParagraph(l).heading)).toEqual(['Work in continuous flow.', 'العمل في تدفّق مستمر.']);
+    expect(flowRuleParagraph('ar').body).toContain('بمتوسط ما أُنجز أسبوعيًا في آخر ستة أسابيع');
+  });
+
+  it('reads an item in progress with no deadline as in progress since a day, never as overdue', () => {
+    expect(both((l) => inProgressSince(l, '2027-03-02'))).toEqual(['In progress since 2 March 2027', 'قيد التنفيذ منذ 2 مارس 2027']);
+  });
+
+  it('names a retrospective of continuous flow and offers it four weeks on', () => {
+    expect(both((l) => flowRetrospectiveName(l, 2))).toEqual(['Retrospective 2', 'وقفة التحسين 2']);
+    expect(both((l) => flowRetrospectiveDueText(l, '2027-03-01'))).toEqual(['Four weeks have passed since 1 March 2027: hold a retrospective.', 'مضت أربعة أسابيع منذ 1 مارس 2027: حان وقت وقفة التحسين.']);
+  });
+});
+
+describe('converting (section 15)', () => {
+  it('says what happens to each row as a noun phrase, agreeing with no one', () => {
+    expect(both((l) => changeText(l, { change: 'item', sprint: 2 }))).toEqual(['To the backlog, in Sprint 2', 'إلى قائمة العمل، في الدورة 2']);
+    expect(both((l) => changeText(l, { change: 'phase_in_sprints', sprints: 3 }))).toEqual(['In sprints: 3 sprints', 'بالدورات: 3 دورات']);
+    expect(both((l) => changeText(l, { change: 'task', duration: 2, startsNoEarlier: '2027-03-14', unscheduled: false }))).toEqual([
+      'A task of 2 working days, starting no earlier than 14 March 2027',
+      'مهمة مدتها يوما عمل، لا تبدأ قبل 14 مارس 2027',
+    ]);
+    expect(both((l) => changeText(l, { change: 'task', duration: 1, startsNoEarlier: null, unscheduled: true }))).toEqual([
+      'A task of 1 working day, under “Not yet scheduled”',
+      'مهمة مدتها يوم عمل واحد، تحت «لم تُجدوَل بعد»',
+    ]);
+    expect(both((l) => changeText(l, { change: 'epic' }))).toEqual(['An epic, holding what is under it', 'محور يضم ما تحته']);
+    expect(both((l) => changeText(l, { change: 'milestone_out' }))).toEqual(['Out of its phase, right after it', 'خارج مرحلته، بعدها مباشرة']);
+    expect(both((l) => changeText(l, { change: 'leaves_sprint' }))).toEqual(['Out of the sprint, on the board', 'خارج الدورة، على اللوحة']);
+    expect(both((l) => changeText(l, { change: 'to_sprint', sprint: 5 }))).toEqual(['Into Sprint 5', 'إلى الدورة 5']);
+    expect(both((l) => changeText(l, { change: 'phase', duration: 20 }))).toEqual(['A phase of 20 working days', 'مرحلة مدتها 20 يوم عمل']);
+  });
+
+  it('lists the sprints laid out and ended, the milestones that stay, and the rows that change', () => {
+    expect(sprintsAddedText('en', [{ number: 1, startsOn: '2027-03-14', endsOn: '2027-03-25' }])).toBe('1 sprint is laid out: Sprint 1, 14 March 2027 to 25 March 2027.');
+    expect(sprintsAddedText('ar', [{ number: 1, startsOn: '2027-03-14', endsOn: '2027-03-25' }, { number: 2, startsOn: '2027-03-28', endsOn: '2027-04-08' }])).toBe(
+      'تُضاف دورتان: الدورة 1، من 14 مارس 2027 إلى 25 مارس 2027؛ الدورة 2، من 28 مارس 2027 إلى 8 أبريل 2027.',
+    );
+    expect(sprintsAddedText('en', [])).toBeNull();
+    expect(both((l) => sprintEndedText(l, { number: 4, becomes: 'closed' }))).toEqual(['Sprint 4 closes today, as on its last day.', 'تُغلق الدورة 4 اليوم، كما تُغلق في آخر أيامها.']);
+    expect(both((l) => sprintEndedText(l, { number: 5, becomes: 'cancelled' }))).toEqual(['Sprint 5 ends before it starts.', 'تنتهي الدورة 5 قبل أن تبدأ.']);
+    expect(both((l) => milestonesStayText(l, 2))).toEqual(['2 milestones at the top stay where they are.', 'ما يبقى في مكانه من معالم أعلى الجدول: معلَمان.']);
+    expect(milestonesStayText('en', 0)).toBeNull();
+    expect(both((l) => conversionSummary(l, 3))).toEqual(['3 rows of the plan change. Nothing is deleted.', 'تتغيّر 3 صفوف في الخطة، ولا يُحذف شيء.']);
+    expect(both((l) => approachesList(l, ['mixed', 'sprints', 'flow']))).toEqual(['Mixed, Sprints and Continuous flow', 'مختلط، دورات قصيرة وتدفّق مستمر']);
+  });
+
+  it('records each conversion with who made it and how many rows changed, the name after a noun', () => {
+    expect(both((l) => conversionLine(l, { from: 'step_by_step', to: 'mixed', on: '2027-03-10', by: 'Layla Haddad', rows: 1 }).line)).toEqual([
+      'From Step by step to Mixed, on 10 March 2027 by Layla Haddad',
+      `من «${iso('خطوة بخطوة')}» إلى «${iso('مختلط')}»، في 10 مارس 2027، بتسجيل ${iso('Layla Haddad')}`,
+    ]);
+    expect(both((l) => conversionLine(l, { from: 'mixed', to: 'step_by_step', on: '2027-03-10', by: 'Layla', rows: 2 }).rows)).toEqual(['2 rows changed', 'تغيّر صفان']);
+  });
+
+  it('keeps the sprint records read-only under their own heading', () => {
+    expect([en.flow.records.heading, ar.flow.records.heading]).toEqual(['From when the project worked in sprints', 'من فترة العمل في دورات']);
+    expect([en.flow.convert.unscheduledName, ar.flow.convert.unscheduledName]).toEqual(['Not yet scheduled', 'لم تُجدوَل بعد']);
+    expect(both((l) => recordSprintLine(l, { number: 3, startsOn: '2027-02-14', endsOn: '2027-02-25' }))).toEqual([
+      'Sprint 3 · 14 February 2027 to 25 February 2027',
+      'الدورة 3 · من 14 فبراير 2027 إلى 25 فبراير 2027',
+    ]);
+    expect(recordSprintFacts('en', { state: 'closed', unit: 'points', planned: 20, done: 17, cancelReason: null, accepted: 3, returned: 1 })).toEqual(['Done: 17 of 20 points', '3 accepted, 1 returned']);
+    expect(recordSprintFacts('ar', { state: 'cancelled', unit: 'items', planned: null, done: null, cancelReason: 'Ended when the work changed to Step by step.', accepted: 0, returned: 0 })).toEqual([
+      `انتهت: ${iso('Ended when the work changed to Step by step.')}`,
+    ]);
+  });
+});

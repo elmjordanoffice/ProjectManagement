@@ -10,6 +10,7 @@ import { reportsAr } from './reportsAr';
 import { agileAr } from './agileAr';
 import { agilePlanAr } from './agilePlanAr';
 import { sprintsAr } from './sprintsAr';
+import { flowAr } from './flowAr';
 import { ritualsAr } from './ritualsAr';
 import { projectsAr } from './projectsAr';
 
@@ -4531,4 +4532,5 @@ export const ar: Messages = {
   rituals: ritualsAr,
   projects: projectsAr,
   sprints: sprintsAr,
+  flow: flowAr,
 };

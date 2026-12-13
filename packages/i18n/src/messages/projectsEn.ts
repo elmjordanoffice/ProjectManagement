@@ -17,6 +17,7 @@ export const projectsEn = {
     step_by_step: 'Step by step',
     sprints: 'Sprints',
     mixed: 'Mixed',
+    flow: 'Continuous flow',
     /** Offered when a contract was added with Deputy on: the suggestion comes from the reading. */
     later: 'Decide after the contract is read',
   },
@@ -24,6 +25,7 @@ export const projectsEn = {
     step_by_step: 'Phases and milestones in order, planned ahead.',
     sprints: 'The team builds in short sprints from an ordered backlog, and the plan is refined each sprint.',
     mixed: 'Phases and contract milestones outside; sprints inside the phases you choose.',
+    flow: 'Work is pulled through a board with limits, with no sprints.',
     later: 'The project reads as Step by step until you choose.',
   },
   templates: {
@@ -31,6 +33,7 @@ export const projectsEn = {
     step_by_step: { name: 'Step by step', line: 'Phases and milestones in order, like a contract schedule.' },
     sprints: { name: 'Sprints', line: 'Work in short sprints from an ordered backlog.' },
     mixed: { name: 'Mixed', line: 'Phases and milestones outside, sprints inside the phases you choose.' },
+    flow: { name: 'Continuous flow', line: 'Pull work through a board with limits, with no sprints.' },
   },
   /** The definition of done's lines a template sets. */
   doneLines: { meets_criteria: 'Meets its acceptance criteria.' },
