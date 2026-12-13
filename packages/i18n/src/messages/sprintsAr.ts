@@ -219,6 +219,13 @@ export const sprintsAr: typeof sprintsEn = {
     deliveredToast: 'سُجّل تسليم «{release}».',
     deliveryLine: 'تسليم «{milestone}» إلى {party}، ثم يقبله {party} أو يردّ بقائمة عيوب.',
     noParty: 'لا طرف يُستحق له هذا المعلَم، فلا يُطلب من أحد قبوله.',
+    notDone: plural({
+      one: 'بنود لم تُنجَز بعد فيه: بند واحد.',
+      two: 'بنود لم تُنجَز بعد فيه: بندان.',
+      few: 'بنود لم تُنجَز بعد فيه: {count} بنود.',
+      many: 'بنود لم تُنجَز بعد فيه: {count} بندًا.',
+      other: 'بنود لم تُنجَز بعد فيه: {count} بند.',
+    }),
   },
 
   client: {

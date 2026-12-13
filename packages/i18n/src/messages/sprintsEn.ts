@@ -215,6 +215,7 @@ export const sprintsEn = {
     deliveredToast: '{release} is marked delivered.',
     deliveryLine: 'The delivery of {milestone} to {party}, which {party} then accepts or answers with defects.',
     noParty: 'No party is owed this milestone, so no one is asked to accept it.',
+    notDone: plural({ one: '1 item in it is not done yet.', other: '{count} items in it are not done yet.' }),
   },
 
   client: {

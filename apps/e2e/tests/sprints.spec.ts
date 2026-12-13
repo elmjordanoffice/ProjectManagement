@@ -347,8 +347,18 @@ test('F12, the releases: done per sprint, and Release 1 likely done by 22 April 
   await expect(page.getByRole('dialog').getByText('Done per sprint: 16 points.')).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Refill ordering' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Mark Release 1 delivered', exact: true })).toBeVisible();
+  // With work left in it, delivering is a secondary button, and its sheet says what is not done or not accepted yet.
+  await page.getByRole('button', { name: 'Mark Release 1 delivered', exact: true }).click();
+  const deliver = page.getByRole('dialog', { name: 'Mark Release 1 delivered' });
+  await expect(deliver.getByText(/^\d+ items in it are not done yet\.$/)).toBeVisible();
+  await expect(deliver.getByText(/^\d+ items are not accepted by the product owner yet\.$/)).toBeVisible();
+  await deliver.getByRole('button', { name: 'Close', exact: true }).click();
   await page.context().close();
+  // On a phone it is a labelled button on the page, never an icon alone in the navigation bar.
+  const phone = await open(browser, 'layla', '/plan/backlog/releases/1', { phone: true });
+  await expect(phone.getByRole('button', { name: 'Mark Release 1 delivered', exact: true })).toHaveText('Mark Release 1 delivered');
+  await expect(phone.getByRole('banner').getByRole('button', { name: 'Mark Release 1 delivered' })).toHaveCount(0);
+  await phone.context().close();
 });
 
 test('F9: the board’s limits warn and never refuse', async ({ browser }) => {
