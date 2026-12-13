@@ -189,9 +189,10 @@ function SetupForm({ data, setup }: { data: ApproachView; setup: Setup }) {
           label={a.client}
           value={form.clientPart}
           onChange={(clientPart) => set({ clientPart })}
+          // The same order as the New project sheet's: the client taking part first.
           segments={[
-            { value: 'our_side', label: a.ourSideOnly },
             { value: 'with_client', label: a.clientTakesPart },
+            { value: 'our_side', label: a.ourSideOnly },
           ]}
         />
       </View>
