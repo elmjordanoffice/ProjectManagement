@@ -407,11 +407,16 @@ function sprintShots(): Shot[] {
     } },
     { name: 'release', signedIn: true, project: wg, path: '/plan/backlog/releases/1', ready: async (p, ar) => {
       await h1(p, 'Release 1', 'الإصدار 1', ar);
-      await expect(p.getByTestId('release-title')).toBeVisible();
+      await expect(p.getByTestId('release-1-title')).toBeVisible();
     } },
     { name: 'sprint', signedIn: true, as: 'yousef', project: wg, path: '/run/sprint', ready: async (p, ar) => {
       await h1(p, 'Sprint', 'الدورة', ar);
-      await expect(p.getByTestId('sprint-sentence')).toBeVisible();
+      await expect(p.getByTestId('burndown-title')).toBeVisible();
+      await expect(p.getByRole('img', { name: ar ? /^المتبقي/ : /^9 points left/ })).toBeVisible();
+    } },
+    { name: 'sprint-past', signedIn: true, as: 'yousef', project: wg, path: '/run/sprint/3', ready: async (p, ar) => {
+      await h1(p, 'Sprint 3', 'الدورة 3', ar);
+      await expect(p.getByTestId('burndown-title')).toBeVisible();
     } },
     { name: 'board', signedIn: true, as: 'yousef', project: wg, path: '/run/sprint?view=board', ready: async (p, ar) => {
       await h1(p, 'Sprint', 'الدورة', ar);

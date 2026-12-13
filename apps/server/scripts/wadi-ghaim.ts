@@ -3,22 +3,28 @@
  * written by us. The second demo project, Mixed, of Sarab Systems for Wadi Ghaim Pharmacies, played
  * through the server's own routes in process, as apps/server/test calls them, one day at a time with
  * the project's day pinned to the day played, so every item's history carries the day it would have
- * had, and every chart is drawn from rows the routes wrote.
+ * had, every status the rule records after a change carries its day, and every chart is drawn from
+ * rows the routes wrote. Its ceremonies follow (wadi-ghaim-ceremonies.ts).
  *
- * It plays from Thursday 31 December 2026 to Wednesday 10 March 2027: the project, its people, how its
- * work runs, the outline with Build running in ten sprints and the contract's three milestones, the
- * Schedule's baseline, two releases, four epics and the backlog with its estimates, owners and releases,
- * Release 1 shared with Wadi Ghaim Pharmacies, Discovery done, Sprints 1 to 3 played and closed with
- * Reem Khatib's acceptance of every done item, and Sprint 4 as it stands on 10 March. The stand-up,
- * the reviews and the retrospectives are played by a part of their own.
+ * It plays from Thursday 31 December 2026 to Wednesday 10 March 2027: Layla Haddad creates the project
+ * through the New project route with its people, those with an account join by accepting their
+ * invitations, and Layla sets how the work runs; then the outline with Build running in ten sprints and
+ * the contract's three milestones, the Schedule's baseline, two releases, four epics and the backlog
+ * with its estimates, owners and releases, Release 1 shared with Wadi Ghaim Pharmacies, Discovery done,
+ * Sprints 1 to 3 played and closed, and Sprint 4 as it stands on 10 March.
  *
- * No route creates a project or adds a person without an account yet, so a small helper creates the
- * project through the database's `app.create_project` as Layla Haddad, and the database's owner writes
- * the people, as the demo seed does; each person with an account joins by accepting an invitation.
- * How the work runs is set through `app.set_agile_setup` as Layla, the project manager.
+ * - `demo`: Sprints 1 to 3 finished 13, 18 and 17 points, Reem Khatib accepting every done item in the
+ *   app on each sprint's last day; Sprint 4 started with 19, a bug of 2 was added on Wednesday 3 March,
+ *   and 12 points are done by 10 March, its four done items waiting for Reem's answer.
+ * - `slow`, for the server's status tests only: the same project, made the same way under its own name
+ *   and code, but its first three sprints finished 6, 9 and 9 points, Sprint 4 has 4 done, and no item
+ *   is answered. Its likely finish moves to Thursday 2 December 2027.
+ *
+ * The contract's milestones are added to the Schedule by hand, as a project manager adds milestones: the
+ * reading that would offer them runs only with Deputy on (journey F5 walks that), and the fixture plays
+ * with Deputy off.
  */
 import { createTRPCClient, httpLink } from '@trpc/client';
-import pg from 'pg';
 import superjson from 'superjson';
 import { DEMO } from '@almodeer/db';
 import { ORG_HEADER, type createApp } from '../src/app';
@@ -30,21 +36,32 @@ type Api = ReturnType<typeof clientOf>;
 export type WgPerson = 'layla' | 'hana' | 'yousef' | 'omar' | 'lina' | 'reem';
 type Owner = 'tariq' | 'dana' | 'sami' | 'lina';
 
-export const WG_PROJECT = { name: 'Wadi Ghaim refill app', code: 'WGR', client: 'Wadi Ghaim Pharmacies', startsOn: '2027-01-03', finishesOn: '2027-07-29' } as const;
+export const WG_PROJECT = { client: 'Wadi Ghaim Pharmacies', startsOn: '2027-01-03', finishesOn: '2027-07-29' } as const;
+
+/** The names each variant is created with; the slow fixture is the same project under its own name and code. */
+export const WG_VARIANTS = {
+  demo: { name: 'Wadi Ghaim refill app', code: 'WGR' },
+  slow: { name: 'Wadi Ghaim refill app, slow fixture', code: 'WGS' },
+} as const;
+export type WgVariant = keyof typeof WG_VARIANTS;
 export const WG_DEFINITION_OF_DONE = ['Meets its acceptance criteria.', 'Reviewed by someone who did not build it.'];
 export const WG_TODAY = '2027-03-10';
 
-/** Our people and the client's, with the accounts the demo seed holds for some of them. */
+/**
+ * Our people and the client's, as the New project sheet's third step adds them: each with the role they
+ * hold, and an account for those the demo seed has one for (`joins`), who join by accepting an
+ * invitation. Dana Yassin, Tariq Habib, Sami Odeh and Bilal Saad have no account.
+ */
 const PEOPLE = [
-  { key: 'hana', party: 'us', name: 'Hana Aziz', title: 'PMO analyst', email: 'hana@sarab.example', role: 'co_manager' },
-  { key: 'yousef', party: 'us', name: 'Yousef Karim', title: 'Technical lead', email: 'yousef@sarab.example', role: 'team' },
-  { key: 'omar', party: 'us', name: 'Omar Saleh', title: 'Delivery director', email: 'omar@sarab.example', role: 'sponsor' },
-  { key: 'lina', party: 'us', name: 'Lina Farouk', title: 'Test lead', email: 'lina@sarab.example', role: 'team' },
-  { key: 'dana', party: 'us', name: 'Dana Yassin', title: 'UX designer', email: 'dana@sarab.example', role: null },
-  { key: 'tariq', party: 'us', name: 'Tariq Habib', title: 'Software engineer', email: 'tariq@sarab.example', role: null },
-  { key: 'sami', party: 'us', name: 'Sami Odeh', title: 'Integration engineer', email: 'sami@sarab.example', role: null },
-  { key: 'reem', party: 'client', name: 'Reem Khatib', title: 'Digital products manager', email: 'reem@wadi-ghaim.example', role: 'client_rep' },
-  { key: 'bilal', party: 'client', name: 'Bilal Saad', title: 'Pharmacy operations lead', email: 'bilal@wadi-ghaim.example', role: null },
+  { key: 'hana', name: 'Hana Aziz', title: 'PMO analyst', email: 'hana@sarab.example', role: 'co_manager', joins: true },
+  { key: 'yousef', name: 'Yousef Karim', title: 'Technical lead', email: 'yousef@sarab.example', role: 'team', joins: true },
+  { key: 'omar', name: 'Omar Saleh', title: 'Delivery director', email: 'omar@sarab.example', role: 'sponsor', joins: true },
+  { key: 'lina', name: 'Lina Farouk', title: 'Test lead', email: 'lina@sarab.example', role: 'team', joins: true },
+  { key: 'dana', name: 'Dana Yassin', title: 'UX designer', email: 'dana@sarab.example', role: 'team', joins: false },
+  { key: 'tariq', name: 'Tariq Habib', title: 'Software engineer', email: 'tariq@sarab.example', role: 'team', joins: false },
+  { key: 'sami', name: 'Sami Odeh', title: 'Integration engineer', email: 'sami@sarab.example', role: 'team', joins: false },
+  { key: 'reem', name: 'Reem Khatib', title: 'Digital products manager', email: 'reem@wadi-ghaim.example', role: 'client_rep', joins: true },
+  { key: 'bilal', name: 'Bilal Saad', title: 'Pharmacy operations lead', email: 'bilal@wadi-ghaim.example', role: 'client_rep', joins: false },
 ] as const;
 
 export const WG_EPICS = [
@@ -131,29 +148,43 @@ export const WG_BUG: Item = {
 
 type Column = 'to_do' | 'in_progress' | 'in_review' | 'done';
 
-/** How each sprint was played: what it held at its start, what was added, each move by day, and where each unfinished item went at its close. */
+/**
+ * How each sprint was played: what was planned into it at its start (besides what the last close
+ * carried into it), what was added, each move by day, and where each unfinished item went at its close.
+ */
 interface SprintPlay {
   goal: string;
   planned: string[];
   moves: { item: string; on: string; to: Column }[];
+  /** Whether the sprint closes on its last day; the running sprint does not. */
+  closes: boolean;
   /** Unfinished items at the close: to the next sprint, or back to the backlog. */
   carried: Record<string, 'next' | 'backlog'>;
-  /** Reem accepts every done item on the sprint's last day, in the review, and the sprint closes. */
+  /** Reem accepts every done item on the sprint's last day, in the app, before it closes. */
   accepted: boolean;
   /** The day Lina Farouk finds the bug, which joins the running sprint. */
   found?: string;
 }
 
+/** The sprints' goals, the same in both variants: Yousef Karim sets each at planning. */
+const GOALS = [
+  'A patient signs in, sees their prescriptions and asks for a refill.',
+  'Pharmacists see, check and answer refill requests.',
+  'A patient chooses where and when to collect a refill.',
+  'Reorder in one tap and know when a refill is ready.',
+] as const;
+
 export const WG_SPRINTS: SprintPlay[] = [
   {
-    goal: 'A patient signs in, sees their prescriptions and asks for a refill.',
+    goal: GOALS[0],
     planned: ['s1a', 's1b', 's1c', 's1d'],
     moves: [{ item: 's1c', on: '2027-01-21', to: 'done' }, { item: 's1a', on: '2027-01-25', to: 'done' }, { item: 's1b', on: '2027-01-27', to: 'done' }],
+    closes: true,
     carried: { s1d: 'backlog' },
     accepted: true,
   },
   {
-    goal: 'Pharmacists see, check and answer refill requests.',
+    goal: GOALS[1],
     planned: ['s1d', 's2a', 's2b', 's2c', 's2d'],
     moves: [
       { item: 's1d', on: '2027-02-02', to: 'done' },
@@ -162,11 +193,12 @@ export const WG_SPRINTS: SprintPlay[] = [
       { item: 's2d', on: '2027-02-09', to: 'done' },
       { item: 's2b', on: '2027-02-11', to: 'done' },
     ],
+    closes: true,
     carried: {},
     accepted: true,
   },
   {
-    goal: 'A patient chooses where and when to collect a refill.',
+    goal: GOALS[2],
     planned: ['s3a', 's3b', 's3c', 's3d', 's3e', 's3f'],
     moves: [
       { item: 's3b', on: '2027-02-16', to: 'done' },
@@ -175,11 +207,12 @@ export const WG_SPRINTS: SprintPlay[] = [
       { item: 's3e', on: '2027-02-23', to: 'done' },
       { item: 's3d', on: '2027-02-25', to: 'done' },
     ],
+    closes: true,
     carried: { s3a: 'next' },
     accepted: true,
   },
   {
-    goal: 'Reorder in one tap and know when a refill is ready.',
+    goal: GOALS[3],
     planned: ['s4a', 's4b', 's4c', 's4d', 's4e'],
     moves: [
       { item: 's3a', on: '2027-02-28', to: 'in_progress' },
@@ -191,15 +224,53 @@ export const WG_SPRINTS: SprintPlay[] = [
       { item: 'bug', on: '2027-03-08', to: 'done' },
       { item: 's4c', on: '2027-03-09', to: 'in_review' },
     ],
+    closes: false,
     carried: {},
     accepted: false,
     found: '2027-03-03',
   },
 ];
 
+/** The slow fixture's sprints: the same backlog, finishing 6, 9 and 9 points, then 4 so far, each carrying on what it did not finish; nothing is answered. */
+export const WG_SLOW_SPRINTS: SprintPlay[] = [
+  {
+    goal: GOALS[0],
+    planned: ['s1a', 's1b', 's1c', 's1d'],
+    moves: [{ item: 's1c', on: '2027-01-24', to: 'done' }, { item: 's1d', on: '2027-01-27', to: 'done' }],
+    closes: true,
+    carried: { s1a: 'next', s1b: 'next' },
+    accepted: false,
+  },
+  {
+    goal: GOALS[1],
+    planned: ['s2a', 's2c', 's3b'],
+    moves: [{ item: 's2c', on: '2027-02-04', to: 'done' }, { item: 's1b', on: '2027-02-09', to: 'done' }, { item: 's3b', on: '2027-02-11', to: 'done' }],
+    closes: true,
+    carried: { s1a: 'next', s2a: 'next' },
+    accepted: false,
+  },
+  {
+    goal: GOALS[2],
+    planned: ['s2d', 's3e', 's4b', 's3a'],
+    moves: [{ item: 's2d', on: '2027-02-18', to: 'done' }, { item: 's3e', on: '2027-02-22', to: 'done' }, { item: 's4b', on: '2027-02-25', to: 'done' }],
+    closes: true,
+    carried: { s1a: 'next', s2a: 'next', s3a: 'next' },
+    accepted: false,
+  },
+  {
+    goal: GOALS[3],
+    planned: ['s4e', 's3f', 's3c'],
+    moves: [{ item: 's3a', on: '2027-03-02', to: 'done' }, { item: 's4e', on: '2027-03-08', to: 'done' }],
+    closes: false,
+    carried: {},
+    accepted: false,
+  },
+];
+
 /** The ids the play wrote, for the tests and the journeys that read the project. */
 export interface WadiGhaimIds {
   project: string;
+  code: string;
   partyUs: string;
   partyClient: string;
   people: Record<string, string>;
@@ -241,32 +312,13 @@ export interface PlayOptions {
   app: App;
   /** The server's settings, whose pinned day the play moves day by day. */
   env: { ALMODEER_TODAY?: string; APP_ORIGIN: string };
-  /** The app role's connection, which the helper creates the project on as Layla Haddad. */
-  appUrl: string;
-  /** The database owner's connection, which writes the people as the demo seed does. */
-  ownerUrl: string;
-}
-
-/** Runs statements in one transaction on a connection, as a person of the demo organisation on a day. */
-async function asPerson<T>(url: string, user: string, day: string, fn: (q: pg.Client) => Promise<T>): Promise<T> {
-  const c = new pg.Client({ connectionString: url });
-  await c.connect();
-  try {
-    await c.query('begin');
-    await c.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true), set_config('app.today', $3, true)", [user, DEMO.org, day]);
-    const out = await fn(c);
-    await c.query('commit');
-    return out;
-  } catch (e) {
-    await c.query('rollback');
-    throw e;
-  } finally {
-    await c.end();
-  }
+  /** The demo, or the slow fixture of the server's status tests. */
+  variant?: WgVariant;
 }
 
 /** Plays Wadi Ghaim refill app's history from 31 December 2026 to 10 March 2027 through the server's routes. */
 export async function playWadiGhaim(o: PlayOptions): Promise<WadiGhaimIds> {
+  const variant = o.variant ?? 'demo';
   const U = DEMO.users;
   const cookies = new Map<WgPerson, string>();
   for (const who of ['layla', 'hana', 'yousef', 'omar', 'lina', 'reem'] as const) cookies.set(who, await signInDev(o.app, U[who].email, o.env.APP_ORIGIN));
@@ -279,37 +331,26 @@ export async function playWadiGhaim(o: PlayOptions): Promise<WadiGhaimIds> {
   const lina = as('lina');
   const reem = as('reem');
 
-  // Thursday 31 December 2026: Layla Haddad creates the project from the Mixed template.
+  // Thursday 31 December 2026: Layla Haddad creates the project from the Mixed template, with the client taking part in the sprints and the people of the sheet's third step.
   on('2026-12-31');
-  const project = await asPerson(o.appUrl, U.layla.id, '2026-12-31', async (c) => {
-    const row = await c.query<{ id: string }>("select app.create_project($1, $2, $3, null, $4, $5, 'hybrid', 'mixed', null, $6) as id", [
-      WG_PROJECT.name,
-      WG_PROJECT.code,
-      WG_PROJECT.client,
-      WG_PROJECT.startsOn,
-      WG_PROJECT.finishesOn,
-      JSON.stringify(WG_DEFINITION_OF_DONE),
-    ]);
-    return row.rows[0]!.id;
+  const made = await layla.newProject.create.mutate({
+    ...WG_VARIANTS[variant],
+    client: WG_PROJECT.client,
+    ourParty: null,
+    startsOn: WG_PROJECT.startsOn,
+    finishesOn: WG_PROJECT.finishesOn,
+    template: 'mixed',
+    approach: 'mixed',
+    managerId: null,
+    clientPart: 'with_client',
+    people: PEOPLE.map((p) => ({ name: p.name, email: p.email, roleTitle: p.title, role: p.role })),
+    language: 'en',
   });
-  const parties = await asPerson(o.ownerUrl, U.layla.id, '2026-12-31', async (c) => {
-    const rows = (await c.query<{ id: string; kind: string }>('select id, kind from party where project_id = $1', [project])).rows;
-    const us = rows.find((r) => r.kind === 'internal')!.id;
-    const client = rows.find((r) => r.kind === 'client')!.id;
-    for (const p of PEOPLE) {
-      await c.query('insert into person (id, org_id, project_id, party_id, name, role_title, email) values (app.uuidv7(), $1, $2, $3, $4, $5, $6)', [
-        DEMO.org,
-        project,
-        p.party === 'us' ? us : client,
-        p.name,
-        p.title,
-        p.email,
-      ]);
-    }
-    return { us, client };
-  });
+  const project = made.projectId;
+  const parties = { us: made.ourPartyId, client: made.clientPartyId! };
+  // Those with an account join through their invitations, each to their own party.
   for (const p of PEOPLE) {
-    if (!p.role) continue;
+    if (!p.joins) continue;
     const guest = p.role === 'client_rep';
     const invited = await layla.invitations.create.mutate({ email: p.email, orgRole: guest ? 'guest' : 'member', projectId: project, projectRole: p.role, partyId: guest ? parties.client : undefined });
     await as(p.key as WgPerson).invitations.accept.mutate({ id: invited.id });
@@ -317,14 +358,18 @@ export async function playWadiGhaim(o: PlayOptions): Promise<WadiGhaimIds> {
   const people = Object.fromEntries((await layla.projects.people.query({ projectId: project })).parties.flatMap((pa) => pa.people.map((pe) => [pe.name, pe.id] as const)));
   const person = (key: string) => people[PEOPLE.find((p) => p.key === key)?.name ?? 'Layla Haddad']!;
 
-  // How the work runs: two-week sprints in points, the client taking part with Reem Khatib as product owner, Yousef Karim as team lead.
-  await asPerson(o.appUrl, U.layla.id, '2026-12-31', async (c) => {
-    await c.query("select app.set_agile_setup($1, (select version from agile_setup where project_id = $1), 2::smallint, 'points', 'with_client', $2, $3)", [
-      project,
-      person('reem'),
-      person('yousef'),
-    ]);
+  // How the work runs: two-week sprints in points, the client taking part with Reem Khatib as product owner, Yousef Karim as team lead, and the team's definition of done.
+  const setup = (await layla.approach.get.query({ projectId: project })).setup!;
+  const setUp = await layla.approach.setup.mutate({
+    projectId: project,
+    version: setup.version,
+    sprintWeeks: 2,
+    estimates: 'points',
+    clientPart: 'with_client',
+    productOwnerId: person('reem'),
+    teamLeadId: person('yousef'),
   });
+  await layla.approach.definitionOfDone.mutate({ projectId: project, version: setUp.version, lines: WG_DEFINITION_OF_DONE });
   // The board's four default columns, with In review holding three at most.
   const board = await layla.sprints.board.query({ projectId: project });
   const columns = Object.fromEntries(board.columns.map((c) => [c.preset!, c.id])) as Record<Column, string>;
@@ -419,7 +464,7 @@ export async function playWadiGhaim(o: PlayOptions): Promise<WadiGhaimIds> {
     await prepare(WG_BUG);
     await yousef.backlog.plan.mutate({ projectId: project, taskId: items.bug, version: await version(items.bug), sprintId });
   };
-  for (const play of WG_SPRINTS) {
+  for (const play of variant === 'demo' ? WG_SPRINTS : WG_SLOW_SPRINTS) {
     const sprint = (await layla.sprints.planning.query({ projectId: project })).sprint!;
     on(sprint.startsOn);
     for (const key of play.planned) await yousef.backlog.plan.mutate({ projectId: project, taskId: items[key]!, version: await version(items[key]!), sprintId: sprint.id });
@@ -430,10 +475,10 @@ export async function playWadiGhaim(o: PlayOptions): Promise<WadiGhaimIds> {
       if (play.found && !items.bug && m.on > play.found) await findBug(play.found, sprint.id);
       await move(m.item, m.to, m.on);
     }
-    if (!play.accepted) continue;
-    // The review on the sprint's last day: Reem Khatib accepts every done item in the app, and Yousef closes the sprint.
+    if (!play.closes) continue;
+    // On the sprint's last day Reem Khatib accepts every done item in the app, in the demo, and Yousef closes the sprint.
     on(sprint.endsOn);
-    for (const m of play.moves) if (m.to === 'done') await reem.backlog.accept.mutate({ projectId: project, taskId: items[m.item]!, outcome: 'accepted', reason: null });
+    if (play.accepted) for (const m of play.moves) if (m.to === 'done') await reem.backlog.accept.mutate({ projectId: project, taskId: items[m.item]!, outcome: 'accepted', reason: null });
     const active = (await yousef.sprints.closeSheet.query({ projectId: project })).sprint;
     const choices = Object.fromEntries(Object.entries(play.carried).map(([key, choice]) => [items[key]!, choice]));
     await yousef.sprints.close.mutate({ projectId: project, sprintId: active.id, version: active.version, choices });
@@ -442,6 +487,7 @@ export async function playWadiGhaim(o: PlayOptions): Promise<WadiGhaimIds> {
   on(WG_TODAY);
   return {
     project,
+    code: WG_VARIANTS[variant].code,
     partyUs: parties.us,
     partyClient: parties.client,
     people,

@@ -347,6 +347,107 @@ describe('Backlog and Sprint, by approach and by role', () => {
   });
 });
 
+/**
+ * Gate 3f-a, item 7 (docs/delivery-and-agile.md sections 3.3 and 3.4): each person of the demo, signed
+ * in on each project, with the facts projects.get gives them, against the table of section 3.4. The
+ * sidebar, the rail and the tab bar draw the spaces spacesFor gives, each space's home and the phone's
+ * and tablet's sub-page rows list its pages, and the command palette's "Go to" lists pagesFor, so one
+ * check of both covers every place. agileNav's answer is what each page then offers inside.
+ */
+describe('gate item 7: each role on each project, against section 3.4', () => {
+  type Person = { who: string; role: ProjectRole | null; teamLead?: boolean; productOwner?: boolean; sharedWithParty?: boolean };
+  const facts = (choice: ApproachChoice, p: Person, phaseInSprints: boolean): NavFacts => ({
+    readsDocuments: true,
+    readsDecisions: true,
+    readsReports: true,
+    agile: agileNav(choice, { role: p.role, teamLead: !!p.teamLead, productOwner: !!p.productOwner, sharedWithParty: !!p.sharedWithParty }, { phaseInSprints }),
+  });
+  /** Where Backlog and Sprint show for a person: in each space's sub-pages (sidebar, rail, tab bar's homes, sub-page rows) and in the palette. */
+  const places = (choice: ApproachChoice, p: Person, phaseInSprints = true) => {
+    const f = facts(choice, p, phaseInSprints);
+    const spaces = spacesFor(p.role, f);
+    const inSpaces = spaces.flatMap((s) => s.pages.filter((x) => x === 'backlog' || x === 'sprint').map((x) => `${s.key}: ${x}`));
+    const palette = pagesFor(p.role, f).filter((x) => x === 'backlog' || x === 'sprint');
+    return { inSpaces, palette, nav: f.agile! };
+  };
+
+  // The Qamar patient portal: Step by step. Its people, by their roles there, and the organisation's leaders without one.
+  const QAMAR: Person[] = [
+    { who: 'Layla Haddad', role: 'manager' },
+    { who: 'Hana Aziz', role: 'co_manager' },
+    { who: 'Yousef Karim', role: 'team' },
+    { who: 'Omar Saleh', role: 'sponsor' },
+    { who: 'Salma Rahman', role: 'client_rep' },
+    { who: 'Rami Aoun', role: 'vendor_rep' },
+    { who: 'an observer', role: 'observer' },
+    { who: 'Faris Nasser, Maha Qasim, Noura Al-Faisal', role: null },
+  ];
+
+  it('offers no role on the Qamar patient portal Backlog, Sprint or the sprint lane, in any place', () => {
+    for (const p of QAMAR) {
+      const got = places('step_by_step', { ...p, teamLead: true, productOwner: true, sharedWithParty: true });
+      expect(got, p.who).toMatchObject({ inSpaces: [], palette: [], nav: { backlog: null, sprint: null, sprintLane: false, tasksBoard: true } });
+    }
+  });
+
+  it('offers each person on Wadi Ghaim refill app what section 3.4 sets, the same in every place', () => {
+    const backlogEvery = ['backlog', 'epics', 'releases'];
+    const sprintEvery = ['sprint', 'board', 'standup'];
+    const table: { person: Person; inSpaces: string[]; backlog: object | null; sprint: object | null }[] = [
+      // Project manager: every view; orders, adds, shares; plans, starts and closes sprints; records reviews and retrospectives.
+      { person: { who: 'Layla Haddad', role: 'manager' }, inSpaces: ['plan: backlog', 'run: sprint'], backlog: { views: backlogEvery, order: true, add: ['story', 'bug', 'task'], share: true, sharedOnly: false }, sprint: { views: sprintEvery, runs: true, move: 'any', review: 'record', retrospective: true } },
+      // Co-manager: as the project manager, but does not share.
+      { person: { who: 'Hana Aziz', role: 'co_manager' }, inSpaces: ['plan: backlog', 'run: sprint'], backlog: { views: backlogEvery, order: true, add: ['story', 'bug', 'task'], share: false }, sprint: { views: sprintEvery, runs: true, move: 'any', review: 'record' } },
+      // Team lead, a team member: orders, adds, estimates; runs the sprints and moves any item.
+      { person: { who: 'Yousef Karim', role: 'team', teamLead: true }, inSpaces: ['plan: backlog', 'run: sprint'], backlog: { views: backlogEvery, order: true, add: ['story', 'bug', 'task'], estimates: true, share: false }, sprint: { views: sprintEvery, runs: true, move: 'any', review: 'record', retrospective: true } },
+      // Team member: reads the backlog and adds a bug; moves their own items, answers the stand-up, reads reviews, adds retrospective notes.
+      { person: { who: 'Lina Farouk', role: 'team' }, inSpaces: ['plan: backlog', 'run: sprint'], backlog: { views: backlogEvery, order: false, add: ['bug'], share: false }, sprint: { views: sprintEvery, runs: false, move: 'own', review: 'read', retrospective: true, accept: false } },
+      // Sponsor: reads every view; Sprint and Board, read-only, reviews read; no Stand-up and no retrospective.
+      { person: { who: 'Omar Saleh', role: 'sponsor' }, inSpaces: ['plan: backlog', 'run: sprint'], backlog: { views: backlogEvery, order: false, add: [], share: false }, sprint: { views: ['sprint', 'board'], runs: false, move: 'none', review: 'read', retrospective: false, accept: false } },
+      // The client's product owner: Backlog and Releases with their party's items and estimates, which they order; no Sprint.
+      { person: { who: 'Reem Khatib', role: 'client_rep', productOwner: true, sharedWithParty: true }, inSpaces: ['plan: backlog'], backlog: { views: ['backlog', 'releases'], sharedOnly: true, estimates: true, order: true, add: [], share: false }, sprint: null },
+      // An observer, and the organisation's leaders without a project role: neither.
+      { person: { who: 'an observer', role: 'observer' }, inSpaces: [], backlog: null, sprint: null },
+      { person: { who: 'Faris Nasser, Maha Qasim, Noura Al-Faisal', role: null }, inSpaces: [], backlog: null, sprint: null },
+    ];
+    for (const row of table) {
+      const got = places('mixed', row.person);
+      expect(got.inSpaces, row.person.who).toEqual(row.inSpaces);
+      // The command palette's "Go to" lists the same pages as the spaces.
+      expect(got.palette, row.person.who).toEqual(row.inSpaces.map((x) => x.split(': ')[1]));
+      if (row.backlog) expect(got.nav.backlog, row.person.who).toMatchObject(row.backlog);
+      else expect(got.nav.backlog, row.person.who).toBeNull();
+      if (row.sprint) expect(got.nav.sprint, row.person.who).toMatchObject(row.sprint);
+      else expect(got.nav.sprint, row.person.who).toBeNull();
+    }
+    // A client or vendor representative who is not the product owner reads their party's items without estimates.
+    expect(places('mixed', { who: 'a vendor representative', role: 'vendor_rep', sharedWithParty: true }).nav.backlog).toMatchObject({ views: ['backlog', 'releases'], sharedOnly: true, estimates: false, order: false });
+    // The product owner on our side orders and accepts.
+    expect(places('mixed', { who: 'a product owner on our side', role: 'team', productOwner: true }).nav).toMatchObject({ backlog: { order: true, add: ['story', 'bug', 'task'] }, sprint: { accept: true, runs: false } });
+  });
+
+  it('keeps each space’s home and its sub-page rows to the same pages, two taps from the tab bar, on Wadi Ghaim', () => {
+    for (const p of [{ who: 'Layla Haddad', role: 'manager' as const }, { who: 'Lina Farouk', role: 'team' as const }, { who: 'Omar Saleh', role: 'sponsor' as const }]) {
+      const spaces = spacesFor(p.role, facts('mixed', p, true));
+      const plan = spaces.find((s) => s.key === 'plan')!;
+      const run = spaces.find((s) => s.key === 'run')!;
+      expect(plan, p.who).toMatchObject({ home: true, href: '/plan' });
+      expect(plan.pages.indexOf('backlog'), p.who).toBe(plan.pages.indexOf('schedule') + 1);
+      expect(run, p.who).toMatchObject({ home: true, href: '/run' });
+      expect(run.pages[0], p.who).toBe('sprint');
+      for (const page of ['backlog', 'sprint'] as const) expect(phoneParent(PAGE_HREF[page], spaces), `${p.who}: ${page}`).toMatchObject({ kind: 'space' });
+    }
+  });
+
+  it('offers a Mixed project Backlog once chosen and Sprint once a phase runs in sprints, and a project not yet chosen neither', () => {
+    const layla: Person = { who: 'Layla Haddad', role: 'manager' };
+    expect(places('mixed', layla, false).inSpaces).toEqual(['plan: backlog']);
+    expect(places('mixed', layla, true).inSpaces).toEqual(['plan: backlog', 'run: sprint']);
+    // Until the approach is chosen the project reads as Step by step (approachOf), so nothing of either shows.
+    expect(places('step_by_step', layla, true).inSpaces).toEqual([]);
+  });
+});
+
 describe('the Organisation area on a phone', () => {
   it('goes back from its pages to its list of pages, and from the list to Today', () => {
     const manager = spacesFor('manager', reads);

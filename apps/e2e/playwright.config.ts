@@ -63,14 +63,14 @@ export default defineConfig({
     // (docs/delivery-and-agile.md section 22.3). They make the database afresh before they start, so they
     // begin from the demo seed, before any project is made, whatever ran before them.
     { name: 'projects', testMatch: /\/projects\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
-    // Step 3f-a's journeys of work in sprints (docs/delivery-and-agile.md section 22.3): Wadi Ghaim refill app as its fixture
-    // plays it through the server's routes, on a database made afresh before they start. They run in order, the backlog first and
-    // the close of Sprint 4 last, as each builds on what the one before leaves.
+    // Step 3f-a's journeys of work in sprints (docs/delivery-and-agile.md section 22.3), on Wadi Ghaim refill app as its fixture
+    // plays its history and its ceremonies through the server's routes. Each file makes the database afresh and plays the fixture
+    // before it starts, and its journeys run in order, each building on what the one before leaves. The status, the charts and the
+    // ceremonies (rituals.spec.ts: F12, F10 and the review and retrospective of F11) read the fixture as played; the backlog, the
+    // board and the close of Sprint 4 (sprints.spec.ts: F7 to F9 and F11's close) come second, since closing Sprint 4 changes done
+    // per sprint. Projects run in the order listed, so they are two projects of the same name; --project=sprints runs both.
+    { name: 'sprints', testMatch: /\/rituals\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'sprints', testMatch: /\/sprints\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
-    // Step 3f-a's ceremonies, Scrum moments and agile charts on Wadi Ghaim refill app (docs/delivery-and-agile.md sections 10 to
-    // 12), with the accessibility of their screens. They make the database afresh and play the project's history and its ceremonies
-    // through the server's fixture scripts, so they read the figures as the history gives them, whatever ran before.
-    { name: 'rituals', testMatch: /rituals\.spec\.ts/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
     // Visual regression (`pnpm --filter @almodeer/e2e visual`). It seeds the database afresh before its first picture.
     // Chromium sees only the fonts the app bundles (fonts/fonts.conf) and smooths text without hinting

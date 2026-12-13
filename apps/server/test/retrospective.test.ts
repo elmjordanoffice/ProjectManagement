@@ -6,54 +6,27 @@
  * client's representatives and anyone outside the team read none of it, and no response names an
  * author.
  */
-import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDb, createPool, DEMO } from '@almodeer/db';
+import { DEMO } from '@almodeer/db';
 import { retroSentenceText } from '@almodeer/i18n';
-import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
-import { roleUrl } from '../../../packages/db/scripts/env';
-import { CEREMONY_WORDS, playCeremonies, type Call } from '../../e2e/fixtures/wadi-ghaim-ceremonies';
-import { createApp } from '../src/app';
-import { loadEnv } from '../src/env';
-import { recordSeededStatus } from '../src/status/seed';
-import { playWadiGhaim, type WadiGhaimIds } from './fixtures/wadi-ghaim';
-import { baseEnv, client as clientFor, code, signIn } from './helpers';
+import { CEREMONY_WORDS } from '../scripts/wadi-ghaim-ceremonies';
+import { code } from './helpers';
+import type { WadiGhaimIds } from '../scripts/wadi-ghaim';
+import { playedWadiGhaim, type Played, type Who } from './wadi-ghaim-setup';
 
-const env = loadEnv({ ...baseEnv, ALMODEER_TODAY: '2027-03-10' });
-let pools: { app: pg.Pool; auth: pg.Pool };
-let built: ReturnType<typeof createApp>;
-let owner: pg.Client;
-type Who = 'layla' | 'yousef' | 'omar' | 'lina' | 'reem' | 'salma';
-const cookies = {} as Record<Who, string>;
-const api = (who: Who) => clientFor(built.app, cookies[who]);
+let t: Played;
+const api = (who: Who) => t.api(who);
 let wg: WadiGhaimIds;
 
-function caller(who: Who): Call {
-  return async <T>(procedure: string, input: unknown, kind: 'query' | 'mutation') => {
-    const [space, name] = procedure.split('.') as [string, string];
-    const node = (api(who) as unknown as Record<string, Record<string, { query: (i: unknown) => Promise<T>; mutate: (i: unknown) => Promise<T> }>>)[space]![name]!;
-    return kind === 'query' ? node.query(input) : node.mutate(input);
-  };
-}
-
 beforeAll(async () => {
-  await prepareTestDatabase();
-  owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
-  await owner.connect();
-  await recordSeededStatus(roleUrl('owner', TEST_DB));
-  pools = { app: createPool(baseEnv.DATABASE_URL), auth: createPool(baseEnv.AUTH_DATABASE_URL) };
-  wg = await playWadiGhaim({ db: createDb(pools.app), owner: (text, params) => owner.query(text, params) }, 'demo');
-  built = createApp(env, pools, { ai: () => ({ available: false, reason: 'off', effort: 'high' }) });
-  for (const who of ['layla', 'yousef', 'omar', 'lina', 'reem', 'salma'] as const) cookies[who] = await signIn(built.app, DEMO.users[who].email);
-  await playCeremonies({ projectId: wg.project, as: (who) => caller(who), day: (on) => (env.ALMODEER_TODAY = on) });
-  env.ALMODEER_TODAY = '2027-03-11';
-}, 300_000);
+  // Wadi Ghaim played through the routes, with its ceremonies: the reviews and retrospectives of Sprints 1 to 3 and the stand-up of 9 March.
+  t = await playedWadiGhaim({ ceremonies: true, seededStatus: true });
+  wg = t.wg;
+  t.day('2027-03-11');
+}, 600_000);
 
 afterAll(async () => {
-  await built?.pdf.stop();
-  await owner?.end();
-  await pools?.app.end();
-  await pools?.auth.end();
+  await t?.close();
 });
 
 const P = () => ({ projectId: wg.project });
@@ -99,10 +72,10 @@ describe('Sprint 4’s retrospective, on 11 March 2027', () => {
     const page = await api('yousef').retrospective.get.query({ ...P(), number: 4 });
     expect(page.next).toMatchObject({ number: 5 });
     await expect(api('lina').retrospective.toTask.mutate({ ...P(), noteId: notes.tryNext!, sprintId: page.next!.id, ownerId: null })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
-    const task = await api('yousef').retrospective.toTask.mutate({ ...P(), noteId: notes.tryNext!, sprintId: page.next!.id, ownerId: wg.people.yousef });
-    expect((await owner.query('select name, sprint_id from plan_task where id = $1', [task.taskId])).rows[0]).toEqual({ name: 'Ask Wadi Ghaim for the branch hours in planning.', sprint_id: page.next!.id });
+    const task = await api('yousef').retrospective.toTask.mutate({ ...P(), noteId: notes.tryNext!, sprintId: page.next!.id, ownerId: wg.people['Yousef Karim']! });
+    expect((await t.owner.query('select name, sprint_id from plan_task where id = $1', [task.taskId])).rows[0]).toEqual({ name: 'Ask Wadi Ghaim for the branch hours in planning.', sprint_id: page.next!.id });
     const lesson = await api('yousef').retrospective.toLesson.mutate({ ...P(), noteId: notes.heldBack! });
-    expect((await owner.query('select kind, state, title from register_entry where id = $1', [lesson.entryId])).rows[0]).toEqual({ kind: 'lesson', state: 'draft', title: 'The branch hours came late from Wadi Ghaim.' });
+    expect((await t.owner.query('select kind, state, title from register_entry where id = $1', [lesson.entryId])).rows[0]).toEqual({ kind: 'lesson', state: 'draft', title: 'The branch hours came late from Wadi Ghaim.' });
     const after = await api('lina').retrospective.get.query({ ...P(), number: 4 });
     expect(after.lists.try[0]!.became).toMatchObject({ kind: 'task', sprint: 5 });
     expect(after.lists.held_back[0]!.became).toMatchObject({ kind: 'lesson' });
@@ -116,7 +89,7 @@ describe('Sprint 4’s retrospective, on 11 March 2027', () => {
   });
 
   it('keeps the author of a note from every reader of the database but the author', async () => {
-    const c = await pools.app.connect();
+    const c = await t.pools.app.connect();
     try {
       await c.query('begin');
       await c.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [DEMO.users.yousef.id, DEMO.org]);

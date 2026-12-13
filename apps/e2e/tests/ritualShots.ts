@@ -1,13 +1,14 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { USERS } from './helpers';
-import { ensureWadiGhaim } from './wadiGhaim';
+import { ensureWadiGhaim } from './wadi-ghaim';
 
 /**
  * The screenshot matrix's shots of step 3f-a's ceremonies and agile charts (docs/delivery-and-agile.md
  * sections 10 to 12), on Wadi Ghaim refill app as its fixture leaves it on 10 March 2027: Lina's
  * stand-up card on Lina's own Today, Sprint 3's review and retrospective as Yousef Karim recorded
- * them, Sprint 4's burndown on Run → Sprint, and done per sprint and Release 1's progress on Report →
- * Health. The fixture is played the first time a shot needs it.
+ * them, the stand-up's summary on Run → Sprint, and done per sprint and Release 1's progress on Report
+ * → Health. Run → Sprint's own view, with Sprint 4's burndown, is the `sprint` shot of the work in
+ * sprints. The fixture is played the first time a shot needs it.
  */
 export interface RitualShot {
   name: string;
@@ -37,14 +38,6 @@ export function ritualShots(): RitualShot[] {
       path: '/today',
       project,
       ready: (p) => toTop(p, 'standup-card'),
-    },
-    {
-      name: 'sprint-burndown',
-      signedIn: true,
-      as: 'yousef',
-      path: '/run/sprint',
-      project,
-      ready: (p) => expect(p.getByTestId('burndown-title')).toBeVisible(),
     },
     {
       name: 'standup-summary',

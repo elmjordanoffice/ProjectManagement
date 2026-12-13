@@ -282,7 +282,7 @@ test('F4: Faris reaches the Organisation area from the account menu; Noura is of
   await layla.context().close();
 });
 
-test('F4: Maha saves the Qamar patient portal as a template, which those who may create projects are offered', async ({ browser }) => {
+test('F6: Maha saves the Qamar patient portal as a template, which Hana is offered and makes a project from, with its outline and no fact of the Qamar patient portal', async ({ browser }) => {
   const maha = await open(browser, 'maha', '/organisation/templates');
   await maha.getByRole('button', { name: 'Save a project as a template' }).click();
   const sheet = maha.getByRole('dialog', { name: 'Save a project as a template' });
@@ -294,8 +294,22 @@ test('F4: Maha saves the Qamar patient portal as a template, which those who may
   await expect(maha.getByRole('list', { name: 'Projects' }).getByRole('heading', { name: 'Contract delivery, phases' })).toBeVisible();
   await maha.context().close();
   const hana = await open(browser, 'hana', null);
-  const offered = await trpc<{ templates: { name: string; approach: string }[] }>(hana.request, 'newProject.setup', undefined, 'query');
+  const offered = await trpc<{ templates: { id: string; name: string; approach: string }[] }>(hana.request, 'newProject.setup', undefined, 'query');
   expect(offered.templates).toEqual([expect.objectContaining({ name: 'Contract delivery, phases', approach: 'predictive' })]);
+  // Hana makes a project from it: the outline with its durations and links, starting on its own start date, and no deadline, person or progress.
+  const made = await trpc<{ projectId: string }>(
+    hana.request,
+    'newProject.create',
+    { name: 'Clinic booking, second phase', code: 'CBS', client: null, ourParty: null, startsOn: '2027-05-02', finishesOn: null, template: offered.templates[0]!.id, approach: 'step_by_step', managerId: null, clientPart: 'our_side', people: [], language: 'en' },
+    'mutation',
+  );
+  type Plan = { tasks: { name: string; duration: number; deadline: string | null; assignees: unknown[]; percentComplete: number; start: string; summary: boolean }[]; links: unknown[] };
+  const plan = await trpc<Plan>(hana.request, 'plan.get', { projectId: made.projectId }, 'query');
+  expect(plan.tasks.length).toBeGreaterThan(0);
+  expect(plan.links.length).toBeGreaterThan(0);
+  expect(plan.tasks.every((t) => t.deadline === null && t.assignees.length === 0 && t.percentComplete === 0)).toBe(true);
+  expect(plan.tasks.some((t) => !t.summary && t.duration > 0)).toBe(true);
+  expect(plan.tasks.map((t) => t.start).sort()[0]).toBe('2027-05-02');
   await hana.context().close();
 });
 
@@ -325,7 +339,7 @@ test('F5: Layla adds the contract’s confirmed milestones to the Schedule, take
   await page.context().close();
 });
 
-test('navigation follows the approach: on the Qamar patient portal no role is offered Backlog, Sprint or a sprint word; on Wadi Ghaim the managers are', async ({ browser }) => {
+test('F13 on the Qamar patient portal: no role is offered Backlog, Sprint or a sprint word; on Wadi Ghaim, once Mixed is chosen, the managers are offered Backlog', async ({ browser }) => {
   for (const who of ['layla', 'hana', 'yousef', 'omar', 'salma', 'faris'] as const) {
     const page = await open(browser, who, '/plan');
     await expect(heading(page, 'Plan')).toBeVisible();

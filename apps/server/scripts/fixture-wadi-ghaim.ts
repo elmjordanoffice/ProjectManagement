@@ -1,23 +1,24 @@
 /**
- * Plays Wadi Ghaim refill app's history through the server's routes, in process, after the demo seed
- * (`pnpm db:seed`) and for the `sprints` end-to-end journeys (docs/delivery-and-agile.md section 22.1).
- * Demo data, fictional and written by us (scripts/wadi-ghaim.ts). Development and CI only.
+ * Plays Wadi Ghaim refill app through the server's routes, in process, after the demo seed (`pnpm
+ * db:seed`) and for the `sprints` end-to-end journeys (docs/delivery-and-agile.md section 22.1): its
+ * history to Wednesday 10 March 2027 (wadi-ghaim.ts), then its ceremonies (wadi-ghaim-ceremonies.ts).
+ * Demo data, fictional and written by us. Development and CI only.
  */
 import { mkdtempSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createPool } from '@almodeer/db';
+import { createPool, DEMO } from '@almodeer/db';
 import { roleUrl } from '../../../packages/db/scripts/env';
 import { createApp } from '../src/app';
 import { loadEnv } from '../src/env';
-import { playWadiGhaim } from './wadi-ghaim';
+import { clientOf, playWadiGhaim, signInDev, WG_TODAY } from './wadi-ghaim';
+import { playCeremonies, routeCaller, type CeremonyPerson } from './wadi-ghaim-ceremonies';
 
 if (process.env.NODE_ENV === 'production') throw new Error('The demo fixtures are for development and CI only.');
-const appUrl = roleUrl('app');
 const origin = 'http://localhost:8787';
 const env = loadEnv({
   NODE_ENV: 'test',
-  DATABASE_URL: appUrl,
+  DATABASE_URL: roleUrl('app'),
   AUTH_DATABASE_URL: roleUrl('auth'),
   BETTER_AUTH_SECRET: 'fixture-secret-that-is-long-enough-for-better-auth',
   BETTER_AUTH_URL: origin,
@@ -30,10 +31,15 @@ const env = loadEnv({
   ALMODEER_TODAY: '2026-12-31',
 });
 const pools = { app: createPool(env.DATABASE_URL), auth: createPool(env.AUTH_DATABASE_URL) };
+const built = createApp(env, pools, { ai: () => ({ available: false, reason: 'off', effort: 'high' }) });
 try {
-  const { app } = createApp(env, pools, { ai: () => ({ available: false, reason: 'off', effort: 'high' }) });
-  const ids = await playWadiGhaim({ app, env, appUrl, ownerUrl: process.env.DATABASE_OWNER_URL ?? roleUrl('owner') });
-  console.log(`Played Wadi Ghaim refill app (${ids.project}) to 10 March 2027.`);
+  const ids = await playWadiGhaim({ app: built.app, env });
+  const callers = {} as Record<CeremonyPerson, ReturnType<typeof routeCaller>>;
+  for (const who of ['yousef', 'lina'] as const) callers[who] = routeCaller(clientOf(built.app, await signInDev(built.app, DEMO.users[who].email, env.APP_ORIGIN)));
+  await playCeremonies({ projectId: ids.project, as: (who) => callers[who], day: (on) => (env.ALMODEER_TODAY = on) });
+  env.ALMODEER_TODAY = WG_TODAY;
+  console.log(`Played Wadi Ghaim refill app (${ids.project}) and its ceremonies to 10 March 2027.`);
 } finally {
+  await built.pdf.stop();
   await Promise.all([pools.app.end(), pools.auth.end()]);
 }

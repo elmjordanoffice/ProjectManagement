@@ -8,54 +8,25 @@
  * Khatib accepts two items and returns one with its reason, and a line of feedback becomes a backlog
  * item and another a client request.
  */
-import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDb, createPool, DEMO } from '@almodeer/db';
 import { reviewSentenceText, standupSummaryText } from '@almodeer/i18n';
-import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
-import { roleUrl } from '../../../packages/db/scripts/env';
-import { playCeremonies, type Call } from '../../e2e/fixtures/wadi-ghaim-ceremonies';
-import { createApp } from '../src/app';
-import { loadEnv } from '../src/env';
-import { recordSeededStatus } from '../src/status/seed';
-import { playWadiGhaim, type WadiGhaimIds } from './fixtures/wadi-ghaim';
-import { baseEnv, client as clientFor, code, message, signIn } from './helpers';
+import { code, message } from './helpers';
+import type { WadiGhaimIds } from '../scripts/wadi-ghaim';
+import { playedWadiGhaim, type Played, type Who } from './wadi-ghaim-setup';
 
-const env = loadEnv({ ...baseEnv, ALMODEER_TODAY: '2027-03-10' });
-let pools: { app: pg.Pool; auth: pg.Pool };
-let built: ReturnType<typeof createApp>;
-let owner: pg.Client;
-type Who = 'layla' | 'hana' | 'yousef' | 'omar' | 'lina' | 'reem' | 'salma';
-const cookies = {} as Record<Who, string>;
-const api = (who: Who) => clientFor(built.app, cookies[who]);
+let t: Played;
+const api = (who: Who) => t.api(who);
 let wg: WadiGhaimIds;
 
-function caller(who: Who): Call {
-  return async <T>(procedure: string, input: unknown, kind: 'query' | 'mutation') => {
-    const [space, name] = procedure.split('.') as [string, string];
-    const node = (api(who) as unknown as Record<string, Record<string, { query: (i: unknown) => Promise<T>; mutate: (i: unknown) => Promise<T> }>>)[space]![name]!;
-    return kind === 'query' ? node.query(input) : node.mutate(input);
-  };
-}
-
 beforeAll(async () => {
-  await prepareTestDatabase();
-  owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
-  await owner.connect();
-  await recordSeededStatus(roleUrl('owner', TEST_DB));
-  pools = { app: createPool(baseEnv.DATABASE_URL), auth: createPool(baseEnv.AUTH_DATABASE_URL) };
-  wg = await playWadiGhaim({ db: createDb(pools.app), owner: (text, params) => owner.query(text, params) }, 'demo');
-  built = createApp(env, pools, { ai: () => ({ available: false, reason: 'off', effort: 'high' }) });
-  for (const who of ['layla', 'hana', 'yousef', 'omar', 'lina', 'reem', 'salma'] as const) cookies[who] = await signIn(built.app, DEMO.users[who].email);
-  await playCeremonies({ projectId: wg.project, as: (who) => caller(who), day: (on) => (env.ALMODEER_TODAY = on) });
-  env.ALMODEER_TODAY = '2027-03-10';
-}, 300_000);
+  // Wadi Ghaim played through the routes, with its ceremonies: the reviews and retrospectives of Sprints 1 to 3 and the stand-up of 9 March.
+  t = await playedWadiGhaim({ ceremonies: true, seededStatus: true });
+  wg = t.wg;
+  t.day('2027-03-10');
+}, 600_000);
 
 afterAll(async () => {
-  await built?.pdf.stop();
-  await owner?.end();
-  await pools?.app.end();
-  await pools?.auth.end();
+  await t?.close();
 });
 
 const P = () => ({ projectId: wg.project });
@@ -129,8 +100,8 @@ describe('the stand-up of 10 March 2027', () => {
     const sami = summary.answers.find((a) => a.name === 'Sami Odeh')!;
     const draft = await api('yousef').standup.stuckToIssue.mutate({ ...P(), answerId: sami.id, taskId: sami.stuck[0]!.taskId, title: 'Show each branch’s opening hours is held up' });
     expect(draft.confirmed).toBe(false);
-    const state = (await owner.query('select state, title, owner_person_id from register_entry where id = $1', [draft.entryId])).rows[0];
-    expect(state).toEqual({ state: 'draft', title: 'Show each branch’s opening hours is held up', owner_person_id: wg.people.yousef });
+    const state = (await t.owner.query('select state, title, owner_person_id from register_entry where id = $1', [draft.entryId])).rows[0];
+    expect(state).toEqual({ state: 'draft', title: 'Show each branch’s opening hours is held up', owner_person_id: wg.people['Yousef Karim']! });
     const made = await api('layla').standup.stuckToIssue.mutate({ ...P(), answerId: sami.id, taskId: sami.stuck[0]!.taskId, title: 'Branch hours are held up' });
     expect(made.confirmed).toBe(true);
     await expect(api('lina').standup.stuckToIssue.mutate({ ...P(), answerId: sami.id, taskId: sami.stuck[0]!.taskId, title: 'Mine' })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
@@ -139,14 +110,14 @@ describe('the stand-up of 10 March 2027', () => {
 
 describe('Sprint 4’s review, on 11 March 2027', () => {
   it('is not offered before the sprint’s last day', async () => {
-    env.ALMODEER_TODAY = '2027-03-10';
+    t.day('2027-03-10');
     const review = await api('yousef').sprintReview.get.query({ ...P(), number: 4 });
     expect(review.sprint.offered).toBe(false);
     await expect(api('yousef').sprintReview.save.mutate({ ...P(), sprintId: review.sprint.id, heldOn: '2027-03-10', people: [], nextLine: null, version: null })).rejects.toSatisfy((e) => message(e) === 'notYet');
   });
 
   it('records who took part, Reem’s answers and the feedback, and reads its sentence', async () => {
-    env.ALMODEER_TODAY = '2027-03-11';
+    t.day('2027-03-11');
     const page = await api('yousef').sprintReview.get.query({ ...P(), number: 4 });
     const person = (name: string) => page.people.find((p) => p.name === name)!.id;
     const saved = await api('yousef').sprintReview.save.mutate({ ...P(), sprintId: page.sprint.id, heldOn: '2027-03-11', people: ['Layla Haddad', 'Yousef Karim', 'Reem Khatib'].map(person), nextLine: 'Payment by card comes next.', version: null });
@@ -164,10 +135,10 @@ describe('Sprint 4’s review, on 11 March 2027', () => {
     const a = await api('yousef').sprintReview.addFeedback.mutate({ ...P(), reviewId: saved.id, line: 'Show the pharmacist’s name beside each answer.', fromPersonId: person('Reem Khatib') });
     const b = await api('yousef').sprintReview.addFeedback.mutate({ ...P(), reviewId: saved.id, line: 'Let patients pay at the counter with a code.', fromPersonId: null });
     const story = await api('yousef').sprintReview.feedbackToBacklog.mutate({ ...P(), feedbackId: a.id });
-    expect((await owner.query('select kind, name, sprint_id from plan_task where id = $1', [story.taskId])).rows[0]).toEqual({ kind: 'story', name: 'Show the pharmacist’s name beside each answer.', sprint_id: null });
+    expect((await t.owner.query('select kind, name, sprint_id from plan_task where id = $1', [story.taskId])).rows[0]).toEqual({ kind: 'story', name: 'Show the pharmacist’s name beside each answer.', sprint_id: null });
     await expect(api('yousef').sprintReview.feedbackToRequest.mutate({ ...P(), feedbackId: b.id, partyId: wg.partyClient })).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
     const request = await api('layla').sprintReview.feedbackToRequest.mutate({ ...P(), feedbackId: b.id, partyId: wg.partyClient });
-    expect((await owner.query('select origin, request, received_on::text from change_request where id = $1', [request.changeId])).rows[0]).toEqual({ origin: 'client', request: 'Let patients pay at the counter with a code.', received_on: '2027-03-11' });
+    expect((await t.owner.query('select origin, request, received_on::text from change_request where id = $1', [request.changeId])).rows[0]).toEqual({ origin: 'client', request: 'Let patients pay at the counter with a code.', received_on: '2027-03-11' });
     const feedback = (await api('omar').sprintReview.get.query({ ...P(), number: 4 })).feedback.map((f) => f.became);
     expect(feedback).toEqual(['item', 'request']);
   });

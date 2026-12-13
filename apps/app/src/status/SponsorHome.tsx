@@ -18,7 +18,7 @@
 import { useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { View } from 'react-native';
 import { IMPACT_WORDS, LIKELIHOOD_WORDS } from '@almodeer/domain';
-import { askCaption, contractSource, formatDate, interpolate, milestonesTitle, needsHeading, needsLine, pluralise, riskLines, sponsorStatusSentence } from '@almodeer/i18n';
+import { askCaption, contractSource, formatDate, interpolate, milestonesTitle, needsHeading, needsLine, pluralise, releaseMilestoneLine, releaseNameOf, riskLines, sponsorStatusSentence } from '@almodeer/i18n';
 import type { RiskRating } from '@almodeer/domain';
 import { space } from '@almodeer/tokens';
 import { clauseOf } from '../overview/answers';
@@ -58,7 +58,12 @@ function Block({ heading, children, testID, id, grow = false }: { heading: strin
   );
 }
 
-/** Block 2: the milestone track with milestones only, titled by the milestone that matters most, then the last two done and the next two. */
+/**
+ * Block 2: the milestone track with milestones only, titled by the milestone that matters most, then
+ * the last two done and the next two. A milestone a release delivers shows that release's progress
+ * and likely date in place of its own lines (docs/delivery-and-agile.md section 17.3): "First release
+ * accepted · Release 1, 60 of 96 points · likely 22 Apr · due 29 Apr".
+ */
 function Milestones({ home }: { home: SponsorHome }) {
   const t = useTheme();
   const m = t.m.sponsor.home.milestones;
@@ -66,6 +71,8 @@ function Milestones({ home }: { home: SponsorHome }) {
   const { done, next } = milestoneRows(home.milestones);
   const date = (d: string) => formatDate(t.locale, d, 'long');
   const contract = home.status.forecast?.contract ?? null;
+  const releases = home.status.forecast?.agile?.releases ?? [];
+  const releaseOf = (x: { id: string; done: boolean; due: string | null }) => (x.done || !x.due ? undefined : releases.find((r) => r.milestoneId === x.id && r.likely !== null));
   return (
     <Block heading={t.m.sponsor.home.blocks.milestones} testID="sponsor-milestones">
       <Text variant="headline" weight="500" testID="sponsor-milestones-title">
@@ -87,31 +94,43 @@ function Milestones({ home }: { home: SponsorHome }) {
                 {m.noneDone}
               </Text>
             ) : null}
-            {[...done, ...next].map((x) => (
-              <View key={x.id} style={{ gap: 2 }} testID="sponsor-milestone">
-                <Text variant="body" weight="500" autoDirection>
-                  {x.name}
-                </Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space[3], rowGap: 2, alignItems: 'center' }}>
-                  {x.done && x.doneOn ? (
-                    <Text variant="footnote" tone="muted" tabular>
-                      {interpolate(m.done, { date: date(x.doneOn) })}
+            {[...done, ...next].map((x) => {
+              const release = releaseOf(x);
+              if (release)
+                return (
+                  <View key={x.id} style={{ gap: 2 }} testID="sponsor-milestone">
+                    <Text variant="body" weight="500" tabular>
+                      {releaseMilestoneLine(t.locale, { milestone: x.name, release: releaseNameOf(t.locale, release), unit: release.unit, done: release.done, scope: release.scope, likely: release.likely, due: x.due! })}
                     </Text>
-                  ) : null}
-                  {!x.done && x.due ? (
-                    <Text variant="footnote" tone="muted" tabular>
-                      {interpolate(m.due, { date: x.source ? `${date(x.due)} (${contractSource(t.locale, x.source)})` : date(x.due) })}
-                    </Text>
-                  ) : null}
-                  {!x.done && x.expected ? (
-                    <Text variant="footnote" tone="muted" tabular>
-                      {interpolate(m.expected, { date: date(x.expected) })}
-                    </Text>
-                  ) : null}
-                  {x.late ? <Status tone="red" label={m.lateWord} /> : x.expectedAfter ? <Status tone="amber" label={m.expectedAfterWord} /> : null}
+                    {x.late ? <Status tone="red" label={m.lateWord} /> : x.expectedAfter ? <Status tone="amber" label={m.expectedAfterWord} /> : null}
+                  </View>
+                );
+              return (
+                <View key={x.id} style={{ gap: 2 }} testID="sponsor-milestone">
+                  <Text variant="body" weight="500" autoDirection>
+                    {x.name}
+                  </Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space[3], rowGap: 2, alignItems: 'center' }}>
+                    {x.done && x.doneOn ? (
+                      <Text variant="footnote" tone="muted" tabular>
+                        {interpolate(m.done, { date: date(x.doneOn) })}
+                      </Text>
+                    ) : null}
+                    {!x.done && x.due ? (
+                      <Text variant="footnote" tone="muted" tabular>
+                        {interpolate(m.due, { date: x.source ? `${date(x.due)} (${contractSource(t.locale, x.source)})` : date(x.due) })}
+                      </Text>
+                    ) : null}
+                    {!x.done && x.expected ? (
+                      <Text variant="footnote" tone="muted" tabular>
+                        {interpolate(m.expected, { date: date(x.expected) })}
+                      </Text>
+                    ) : null}
+                    {x.late ? <Status tone="red" label={m.lateWord} /> : x.expectedAfter ? <Status tone="amber" label={m.expectedAfterWord} /> : null}
+                  </View>
                 </View>
-              </View>
-            ))}
+              );
+            })}
           </View>
         </>
       ) : null}

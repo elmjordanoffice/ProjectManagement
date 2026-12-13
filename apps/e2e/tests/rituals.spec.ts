@@ -2,17 +2,19 @@ import { ar, en } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { USERS, expectAccessible, presetLook, signInAs, trpc, trpcStatus } from './helpers';
-import { openOnProject, playWadiGhaim, wadiGhaimId } from './wadiGhaim';
+import { onProject } from './new-projects';
+import { playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
 
 /**
- * The ceremonies, the Scrum moments and the agile charts on Wadi Ghaim refill app (docs/delivery-and-
- * agile.md sections 10 to 12, and gate 3f-a items 10, 12, 13 and 16), on 10 March 2027, during
- * Sprint 4, with the accessibility of their screens in both languages and appearances.
+ * Step 3f-a's journeys of the ceremonies, the status and the agile charts on Wadi Ghaim refill app
+ * (docs/delivery-and-agile.md section 22.3: F12, F10 and the review and retrospective of F11; gate
+ * items 10, 12, 13 and 16), on 10 March 2027, during Sprint 4, with the accessibility of their screens
+ * in both languages and appearances. They run first in the `sprints` project, before sprints.spec.ts.
  *
  * They make the database afresh and play the project's history and its ceremonies through the
- * server's own fixture scripts, so they read the figures exactly as the history gives them. The charts
- * and the status are read first: the stand-up, the answers and the retrospective's task change the
- * sprint after them.
+ * server's fixture script, so they read the figures exactly as the history gives them. The charts and
+ * the status are read first: the stand-up, the answers and the retrospective's task change the sprint
+ * after them.
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -29,7 +31,7 @@ async function open(browser: Browser, who: keyof typeof USERS, at: string, opts:
   });
   const page = await ctx.newPage();
   await presetLook(page, opts.locale ?? 'en', opts.appearance ?? 'light');
-  await openOnProject(page, project);
+  await onProject(page, project);
   await signInAs(page, USERS[who].email, at);
   return page;
 }
@@ -46,14 +48,17 @@ test.beforeAll(async ({ browser }) => {
   await ctx.close();
 });
 
-test('F10, F16: the sprint, the releases and done per sprint read their answers, and the status reads the same for the sponsor', async ({ browser }) => {
+test('F12: the sprint, the releases and done per sprint read their answers, and the status reads the same for the sponsor', async ({ browser }) => {
   // Run → Sprint opens on Sprint 4, titled by its burndown's answer, with the drawing and its list one tap away.
   const yousef = await open(browser, 'yousef', '/run/sprint');
   await expect(yousef.getByTestId('burndown-title')).toHaveText('9 points left with 2 working days to go.');
   await expect(yousef.getByText('A straight line from the start would leave 3.8 by now. 2 points were added after the start.')).toBeVisible();
   await yousef.getByRole('button', { name: 'Show as a list: Work left in the sprint' }).click();
   await expect(yousef.getByRole('listitem').filter({ hasText: 'left' }).first()).toBeVisible();
-  await expect(yousef.getByText('1 done item waits for the product owner.').or(yousef.getByText(/done items wait for the product owner/))).toBeVisible();
+  // The three things under it: the four done items wait for the product owner, and the bug was added after the start.
+  await expect(yousef.getByRole('list', { name: 'Done, waiting for the product owner', exact: true }).getByRole('listitem')).toHaveCount(4);
+  await expect(yousef.getByRole('list', { name: 'Added after the start', exact: true }).getByRole('listitem')).toHaveCount(1);
+  await expect(yousef.getByTestId('sprint-goal')).toHaveText('Goal: Reorder in one tap and know when a refill is ready.');
   await yousef.context().close();
 
   // Report → Health: each release against its milestone, and done per sprint, which the forecast rests on.
@@ -71,14 +76,15 @@ test('F10, F16: the sprint, the releases and done per sprint read their answers,
   expect(forManager.status).toBe('on_track');
   await layla.context().close();
 
-  // One status for everyone: the sponsor reads the same as the project manager.
+  // One status for everyone: the sponsor reads the same as the project manager, and block 2 of their home shows each release's milestone with its progress and likely date.
   const omar = await open(browser, 'omar', '/sponsor');
   const forSponsor = await trpc<{ status: string }>(omar.request, 'status.read', { projectId: project }, 'query');
   expect(forSponsor.status).toBe(forManager.status);
+  await expect(omar.getByTestId('sponsor-milestones').getByText('First release accepted · Release 1, 60 of 96 points · likely 22 Apr · due 29 Apr', { exact: true })).toBeVisible();
   await omar.context().close();
 });
 
-test('F12: the stand-up — Lina answers on Lina’s own Today, Yousef records three answers as told, and the summary names nobody missing', async ({ browser }) => {
+test('F10: the stand-up — Lina answers on Lina’s own Today, Yousef records three answers as told, and the summary names nobody missing', async ({ browser }) => {
   // Lina's card on Lina's own Today, answered in under a minute.
   const lina = await open(browser, 'lina', '/today');
   const card = lina.getByTestId('standup-card');
@@ -138,17 +144,16 @@ test('F12: the stand-up — Lina answers on Lina’s own Today, Yousef records t
   await omar.context().close();
 });
 
-test('F13: Reem accepts two items and returns one; a review’s feedback becomes a backlog item; retrospective notes carry no name and become a task and a lesson', async ({ browser }) => {
+test('F11: Reem accepts two of Sprint 4’s four done items and returns one; a review’s feedback becomes a backlog item; retrospective notes carry no name and become a task and a lesson', async ({ browser }) => {
   // Reem, the client's product owner, answers from Today.
   const reem = await open(browser, 'reem', '/today');
-  // Sprint 4's four done items: Reem accepts two and returns one, and one is left for later.
+  // Sprint 4's four done items: Reem accepts two and returns one, and "Reorder a refill from the prescription history" is left for later.
   await expect(reem.getByRole('heading', { name: '4 items wait for your acceptance.' })).toBeVisible();
   await reem.getByRole('button', { name: 'Accept or return' }).click();
   const sheet = reem.getByRole('dialog', { name: 'Waiting for your acceptance' });
   const returned = 'Pay on pick-up or online';
-  for (let n = 0; n < 2; n++) {
-    const row = sheet.getByRole('listitem').filter({ hasNotText: returned }).first();
-    await row.getByRole('button', { name: 'Accept', exact: true }).click();
+  for (const [n, accepted] of ['See when a refill is ready', 'The refill list shows expired prescriptions'].entries()) {
+    await sheet.getByRole('listitem').filter({ hasText: accepted }).getByRole('button', { name: 'Accept', exact: true }).click();
     await expect(reem.getByText('Accepted.', { exact: true }).first()).toBeVisible();
     await expect(sheet.getByRole('listitem')).toHaveCount(3 - n);
   }
@@ -157,6 +162,7 @@ test('F13: Reem accepts two items and returns one; a review’s feedback becomes
   await sheet.getByRole('button', { name: 'Return', exact: true }).click();
   await expect(reem.getByText('Returned to the team.')).toBeVisible();
   await expect(sheet.getByRole('listitem')).toHaveCount(1);
+  await expect(sheet.getByRole('listitem')).toContainText('Reorder a refill from the prescription history');
   // Reem reads no retrospective and no stand-up.
   expect([403, 404]).toContain(await trpcStatus(reem.request, 'retrospective.get', { projectId: project, number: 3 }, 'query'));
   expect([403, 404]).toContain(await trpcStatus(reem.request, 'standup.summary', { projectId: project }, 'query'));

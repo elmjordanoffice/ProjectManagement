@@ -1,18 +1,16 @@
 /**
  * How work in sprints joins the rest (docs/delivery-and-agile.md section 17; section 1.1, items 10 and
- * 16 to 20): Wadi Ghaim refill app and its slow fixture, played day by day through the database's own
- * functions with the status rule run after each day's changes, and Wadi Ghaim's ceremonies played
+ * 16 to 20): Wadi Ghaim refill app and its slow fixture, played day by day through the server's routes,
+ * which run the status rule after each change on the day played, and Wadi Ghaim's ceremonies played
  * through the routes. The status is read as Layla Haddad and as Omar Saleh with the pinned date moved
  * one working day at a time, always the same; the rule's version 2 applies to a project whose work
  * runs in sprints, and the Qamar patient portal keeps version 1. Then the five ring checks, the three
  * report blocks, "Since you last looked", the four readiness keys and the custom reports' version 2.
  */
-import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDb, createPool, DEMO, sql, withContext, type Db } from '@almodeer/db';
+import { createDb, DEMO, sql, withContext, type Db } from '@almodeer/db';
 import { STATUS_RULE, STATUS_RULE_V2 } from '@almodeer/domain';
 import { agileSinceLineText, sinceLineText, warningLine, type ReasonForWords } from '@almodeer/i18n';
-import { playCeremonies, type Call } from '../../e2e/fixtures/wadi-ghaim-ceremonies';
 import { burndownSvg, burnupSvg, drawingFor, velocitySvg } from '@almodeer/charts';
 import { readDocxLayout } from '@almodeer/documents';
 import { FrozenReportContent } from '@almodeer/domain';
@@ -21,57 +19,24 @@ import { reportDocument } from '../src/delivery/document';
 import { readReport, reportFacts } from '../src/delivery/load';
 import { renderReport } from '../src/exports/report';
 import { CHART_WIDTH } from '../src/exports/reportCharts';
-import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
-import { roleUrl } from '../../../packages/db/scripts/env';
-import { createApp } from '../src/app';
-import { loadEnv } from '../src/env';
-import { recordSeededStatus } from '../src/status/seed';
-import { playWadiGhaim, type WadiGhaimIds } from './fixtures/wadi-ghaim';
-import { playSlowWadiGhaim } from './fixtures/wadi-ghaim-slow';
-import { baseEnv, client as clientFor, signIn } from './helpers';
+import type { WadiGhaimIds } from '../scripts/wadi-ghaim';
+import { playedWadiGhaim, type Played, type Who } from './wadi-ghaim-setup';
 
-const env = loadEnv({ ...baseEnv, ALMODEER_TODAY: '2027-03-10' });
-let pools: { app: pg.Pool; auth: pg.Pool };
-let built: ReturnType<typeof createApp>;
-let owner: pg.Client;
-type Who = 'layla' | 'hana' | 'yousef' | 'omar' | 'lina' | 'reem' | 'salma';
-const cookies = {} as Record<Who, string>;
-const api = (who: Who) => clientFor(built.app, cookies[who]);
+let t: Played;
+const api = (who: Who) => t.api(who);
 let wg: WadiGhaimIds;
 let slow: WadiGhaimIds;
 let db: Db;
-
-/** A route called by its path, as the e2e fixture calls them. */
-function caller(who: Who): Call {
-  return async <T>(procedure: string, input: unknown, kind: 'query' | 'mutation') => {
-    const [space, name] = procedure.split('.') as [string, string];
-    const node = (api(who) as unknown as Record<string, Record<string, { query: (i: unknown) => Promise<T>; mutate: (i: unknown) => Promise<T> }>>)[space]![name]!;
-    return kind === 'query' ? node.query(input) : node.mutate(input);
-  };
-}
-
 beforeAll(async () => {
-  await prepareTestDatabase();
-  owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
-  await owner.connect();
-  await recordSeededStatus(roleUrl('owner', TEST_DB));
-  pools = { app: createPool(baseEnv.DATABASE_URL), auth: createPool(baseEnv.AUTH_DATABASE_URL) };
-  db = createDb(pools.app);
-  const query = (text: string, params?: unknown[]) => owner.query(text, params);
-  wg = await playWadiGhaim({ db, owner: query }, 'demo');
-  slow = await playSlowWadiGhaim({ db, owner: query });
-  built = createApp(env, pools, { ai: () => ({ available: false, reason: 'off', effort: 'high' }) });
-  for (const who of ['layla', 'hana', 'yousef', 'omar', 'lina', 'reem', 'salma'] as const) cookies[who] = await signIn(built.app, DEMO.users[who].email);
-  // Wadi Ghaim's ceremonies, through the routes: the reviews and retrospectives of Sprints 1 to 3, Reem's acceptances and the stand-up of 9 March.
-  await playCeremonies({ projectId: wg.project, as: (who) => caller(who), day: (on) => (env.ALMODEER_TODAY = on) });
-  env.ALMODEER_TODAY = '2027-03-10';
-}, 300_000);
+  // Wadi Ghaim and its slow fixture, played through the routes, with Wadi Ghaim's ceremonies: the reviews and retrospectives of Sprints 1 to 3 and the stand-up of 9 March.
+  t = await playedWadiGhaim({ ceremonies: true, slow: true, seededStatus: true });
+  wg = t.wg;
+  slow = t.slow!;
+  db = createDb(t.pools.app);
+}, 600_000);
 
 afterAll(async () => {
-  await built?.pdf.stop();
-  await owner?.end();
-  await pools?.app.end();
-  await pools?.auth.end();
+  await t?.close();
 });
 
 const read = (who: Who, projectId: string) => api(who).status.read.query({ projectId });
@@ -79,7 +44,7 @@ const keys = (rs: readonly { key: string }[]) => rs.map((r) => r.key);
 
 describe('Wadi Ghaim refill app on 10 March 2027', () => {
   it('reads On track for Layla and for Omar, the same, at the rule’s version 2', async () => {
-    env.ALMODEER_TODAY = '2027-03-10';
+    t.day('2027-03-10');
     const layla = await read('layla', wg.project);
     const omar = await read('omar', wg.project);
     for (const v of [layla, omar]) {
@@ -113,7 +78,7 @@ describe('the slow fixture, read day by day', () => {
 
   it('reads the same for Layla and Omar on each working day from 25 February to 15 March', async () => {
     for (const day of DAYS) {
-      env.ALMODEER_TODAY = day;
+      t.day(day);
       const layla = await read('layla', slow.project);
       const omar = await read('omar', slow.project);
       expect({ day, status: omar.status, since: omar.since, updated: omar.updated, reasons: keys(omar.reasons) }).toEqual({ day, status: layla.status, since: layla.since, updated: layla.updated, reasons: keys(layla.reasons) });
@@ -152,7 +117,7 @@ const checksOf = (h: Health) => Object.fromEntries(h.rings.flatMap((r) => r.chec
 
 describe('the health rings on a project with sprints (section 17.4)', () => {
   it('on Wadi Ghaim, every new check reads fine but the one item in the sprint with no acceptance criteria', async () => {
-    env.ALMODEER_TODAY = '2027-03-10';
+    t.day('2027-03-10');
     const checks = checksOf(await api('layla').status.health.query({ projectId: wg.project }));
     expect(checks.releases_after_due).toMatchObject({ state: 'fine' });
     expect(checks.items_unanswered).toMatchObject({ state: 'fine' });
@@ -267,7 +232,7 @@ describe('the report blocks of work in sprints (section 17.5)', () => {
             return burnupSvg({ points: (c as Extract<typeof c, { kind: 'burnup' }>).points, likely: (c as Extract<typeof c, { kind: 'burnup' }>).likely, planned: (c as Extract<typeof c, { kind: 'burnup' }>).planned, due: (c as Extract<typeof c, { kind: 'burnup' }>).due, width: CHART_WIDTH.page, words: (c as Extract<typeof c, { kind: 'burnup' }>).words, title: c.title, dir: 'ltr' }).svg;
         }
       });
-      const file = await renderReport(doc, 'docx', built.pdf);
+      const file = await renderReport(doc, 'docx', t.built.pdf);
       const pictures = readDocxLayout(file.bytes).pictures.map((p) => p.svg);
       for (const svg of byHand) expect(pictures).toContain(svg);
       expect(agile.map((c) => c.kind)).toEqual(id === weekly.id ? ['burndown'] : ['burnup', 'burnup', 'velocity']);
@@ -279,7 +244,7 @@ describe('"Since you last looked" on a project with sprints (section 17.6)', () 
   it('lists the stuck item and the item Reem accepted for Layla, and the stuck item neither for Reem nor for Omar', async () => {
     // Each reader's first visit starts their list; what happens after it is listed.
     for (const who of ['layla', 'omar', 'reem', 'yousef'] as const) await api(who).since.list.query({ projectId: wg.project, space: who === 'omar' ? 'sponsor_home' : 'today' });
-    env.ALMODEER_TODAY = '2027-03-10';
+    t.day('2027-03-10');
     const answer = await api('yousef').standup.team.query({ projectId: wg.project });
     const sami = answer.people.find((p) => p.name === 'Sami Odeh')!;
     expect(sami.items.map((i) => i.name)).toEqual(['Pharmacist approves or queries a refill', 'Show each branch\u2019s opening hours']);
@@ -337,7 +302,7 @@ describe('the custom reports\u2019 catalogue, version 2 (section 17.5)', () => {
   });
 
   it('still runs a report saved under version 1, as it did', async () => {
-    await owner.query(
+    await t.owner.query(
       `insert into saved_report (id, org_id, project_id, owner_id, name, request, query, catalogue_version)
        values (app.uuidv7(), $1, $2, $3, 'Late tasks by party', null, $4, 1)`,
       [DEMO.org, wg.project, DEMO.users.layla.id, JSON.stringify(draft({ measures: ['tasks_late'], dimensions: ['party'] }))],
@@ -361,17 +326,17 @@ describe('the budget joins work in sprints (section 17.9)', () => {
     const line = page.lines.find((l) => l.name === 'Build team')!;
     // "Set up the build pipeline" has no estimate, so the phase counts items, as its progress on the likely Schedule does: 17 of 37, 46%.
     expect(line).toMatchObject({ percent: 46, earnedMinor: '460000' });
-    const totals = await owner.query('select earned_minor::text as earned from app.budget_totals($1)', [wg.project]);
+    const totals = await t.owner.query('select earned_minor::text as earned from app.budget_totals($1)', [wg.project]);
     expect(totals.rows[0].earned).toBe('460000');
     // Once it is estimated, the phase counts points: 60 of 159, 38%.
-    const pipeline = (await owner.query("select id from plan_task where project_id = $1 and name = 'Set up the build pipeline'", [wg.project])).rows[0] as { id: string };
-    await owner.query('update plan_task set estimate = 3 where id = $1', [pipeline.id]);
+    const pipeline = (await t.owner.query("select id from plan_task where project_id = $1 and name = 'Set up the build pipeline'", [wg.project])).rows[0] as { id: string };
+    await t.owner.query('update plan_task set estimate = 3 where id = $1', [pipeline.id]);
     expect((await api('layla').budget.page.query({ projectId: wg.project })).lines.find((l) => l.name === 'Build team')).toMatchObject({ percent: 38, earnedMinor: '380000' });
-    expect((await owner.query('select earned_minor::text as earned from app.budget_totals($1)', [wg.project])).rows[0].earned).toBe('380000');
-    await owner.query('update plan_task set estimate = null where id = $1', [pipeline.id]);
+    expect((await t.owner.query('select earned_minor::text as earned from app.budget_totals($1)', [wg.project])).rows[0].earned).toBe('380000');
+    await t.owner.query('update plan_task set estimate = null where id = $1', [pipeline.id]);
     // Qamar's budget, step by step, reads as before on both.
     const qamar = await api('layla').budget.page.query({ projectId: DEMO.project });
-    const qamarTotals = await owner.query('select earned_minor::text as earned from app.budget_totals($1)', [DEMO.project]);
+    const qamarTotals = await t.owner.query('select earned_minor::text as earned from app.budget_totals($1)', [DEMO.project]);
     expect(qamar.earnedMinor).toBe(qamarTotals.rows[0].earned);
   });
 });
