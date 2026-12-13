@@ -29,8 +29,8 @@ export { laneSprints, sprintRowsAt } from './sprintRows';
 
 type Theme = ReturnType<typeof useTheme>;
 
-/** The height of the lane under the timeline's labels. */
-export const LANE_HEIGHT = 44;
+/** The height of the lane under the timeline's labels: on a touch screen its boxes are as tall as a finger needs. */
+export const laneHeight = (touch: boolean) => (touch ? 56 : 44);
 
 
 /** "Sprint 4, 28 Feb 2027 to 11 Mar 2027, running": what a sprint's box says to a screen reader, and its tooltip. */
@@ -69,7 +69,7 @@ function SprintBox({ sprint, x, width }: { sprint: LaneSprint; x: number; width:
           start: x + 1,
           width: Math.max(width - 2, 18),
           top: 6,
-          height: LANE_HEIGHT - 12,
+          height: laneHeight(t.touch) - 12,
           borderRadius: radius.s,
           borderWidth: tone.width,
           borderStyle: sprint.state === 'planned' ? 'dashed' : 'solid',
@@ -102,8 +102,8 @@ export function SprintLaneBody({ snapshot, scale, scrollX }: { snapshot: PlanSna
   const t = useTheme();
   const translateX = Animated.multiply(scrollX, -1);
   return (
-    <View {...LTR} style={{ height: LANE_HEIGHT, overflow: 'hidden', direction: 'ltr', borderTopWidth: 1, borderColor: t.c.line }}>
-      <Animated.View role="list" aria-label={t.m.agilePlan.schedule.lane} style={{ width: scale.width, height: LANE_HEIGHT, transform: [{ translateX }] }}>
+    <View {...LTR} style={{ height: laneHeight(t.touch), overflow: 'hidden', direction: 'ltr', borderTopWidth: 1, borderColor: t.c.line }}>
+      <Animated.View role="list" aria-label={t.m.agilePlan.schedule.lane} style={{ width: scale.width, height: laneHeight(t.touch), transform: [{ translateX }] }}>
         {laneSprints(snapshot).map((s) => {
           const span = scale.span(s.startsOn, s.endsOn);
           return (
@@ -121,7 +121,7 @@ export function SprintLaneBody({ snapshot, scale, scrollX }: { snapshot: PlanSna
 export function SprintLaneHead({ snapshot, width }: { snapshot: PlanSnapshot; width: number }) {
   const t = useTheme();
   return (
-    <View style={{ width, height: LANE_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[3], borderTopWidth: 1, borderColor: t.c.line }}>
+    <View style={{ width, height: laneHeight(t.touch), flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[3], borderTopWidth: 1, borderColor: t.c.line }}>
       <Text variant="footnote" weight="600" style={{ flex: 1 }} numberOfLines={1}>
         {t.m.agilePlan.schedule.lane}
       </Text>
