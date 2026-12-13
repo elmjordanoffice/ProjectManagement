@@ -10,7 +10,7 @@ import { View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import type { OrgRole } from '@almodeer/domain';
-import { interpolate } from '@almodeer/i18n';
+import { interpolate, isolate } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
@@ -208,9 +208,9 @@ function MayCreate({ member, named }: { member: Member; named?: boolean }) {
 
 const offersMayCreate = (member: Member, listed: boolean) => listed && (member.role === 'member' || member.role === 'portfolio_lead');
 
-/** The projects a member is on, each with their role there. */
+/** The projects a member is on, each with their role there; in Arabic each name typed in another language keeps its own direction. */
 function projectsOf(t: Theme, member: Member): string {
-  return member.projects.map((p) => `${p.name} (${t.m.projectRoles[p.role]})`).join(t.locale === 'ar' ? '، ' : ', ');
+  return member.projects.map((p) => `${t.locale === 'ar' ? isolate(p.name) : p.name} (${t.m.projectRoles[p.role]})`).join(t.locale === 'ar' ? '، ' : ', ');
 }
 
 /** One member: their name and address, role, the projects they are on, and what an owner or admin may change. */
