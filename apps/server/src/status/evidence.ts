@@ -69,13 +69,13 @@ export interface RawEvidence {
   facts: { id: string; kind: string; key: string; hash: string; fields: unknown }[];
   budget: { budgetMinor: string; spentMinor: string; workDoneMinor: string; costsTo: string | null; lines: number; costs: number };
   confidence: { on: string; count: number }[];
-  /** For a project whose work runs in sprints only (migration 0045): no name and no person. */
+  /** For a project whose work runs in sprints or in continuous flow only (migrations 0045 and 0060): no name and no person. */
   agile?: RawAgileEvidence;
 }
 
 /** The agile part of the evidence as `app.agile_evidence` writes it. */
 export interface RawAgileEvidence {
-  cadence: 'sprints';
+  cadence: 'sprints' | 'flow';
   sprintWeeks: number;
   estimates: 'points' | 'items';
   sprints: {
@@ -98,6 +98,8 @@ export interface RawAgileEvidence {
   phases: { id: string; plannedSprints: number }[];
   items: { id: string; kind: ItemKind; inBacklog: boolean; sprintId: string | null; releaseId: string | null; estimate: number | null; status: 'not_started' | 'in_progress' | 'done' }[];
   baselineReleases: Record<string, string> | null;
+  /** In continuous flow only: the day each item that is done was last finished. */
+  finished?: { id: string; on: string }[];
 }
 
 /** Points as whole tenths, as the agile modules count them: 2.5 points is 25. */
@@ -113,6 +115,8 @@ export function sprintTotals(items: number | null, points: number | string | nul
 export function agileEvidenceOf(raw: RawAgileEvidence, approach: 'agile' | 'hybrid', releaseNames: ReadonlyMap<string, string>): AgileEvidence {
   return {
     approach,
+    cadence: raw.cadence,
+    ...(raw.finished ? { finished: raw.finished.map((f) => ({ id: f.id, on: f.on })) } : {}),
     sprintWeeks: raw.sprintWeeks,
     estimates: raw.estimates,
     phases: raw.phases.map((p) => ({ id: p.id, plannedSprints: p.plannedSprints })),

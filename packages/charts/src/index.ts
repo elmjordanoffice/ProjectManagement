@@ -54,3 +54,7 @@ export { AGILE_HEIGHTS, layoutBurndown, layoutBurnup, layoutVelocity } from './a
 export type { BurndownInput, BurndownLayout, BurnupInput, BurnupLayout, PlotBox, VelocityInput, VelocityLayout } from './agile';
 export { burndownSvg, burnupSvg, velocitySvg } from './svgAgile';
 export type { BurndownWords, BurnupWords, VelocityWords } from './svgAgile';
+export { FLOW_HEIGHTS, FLOW_WEEKS, flowRoles, layoutFlowOverTime, layoutItemAge } from './flow';
+export type { FlowOverTimeInput, FlowOverTimeLayout, ItemAgeInput, ItemAgeLayout } from './flow';
+export { flowDaysShown, flowOverTimeSvg, itemAgeSvg } from './svgFlow';
+export type { FlowOverTimeWords, ItemAgeWords } from './svgFlow';

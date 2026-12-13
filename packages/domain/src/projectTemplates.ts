@@ -11,8 +11,8 @@ import { DEFAULT_COLUMNS } from './agile/board';
 import type { EstimateMode, ItemKind, SprintWeeks } from './agile/model';
 import type { DeliveryApproach } from './path';
 
-/** The built-in templates of 3f-a, in the order the New project sheet lists them; Continuous flow joins in 3f-b. */
-export const BUILT_IN_TEMPLATES = ['blank', 'step_by_step', 'sprints', 'mixed'] as const;
+/** The built-in templates, in the order the New project sheet lists them: Continuous flow (3f-b) after Mixed. */
+export const BUILT_IN_TEMPLATES = ['blank', 'step_by_step', 'sprints', 'mixed', 'flow'] as const;
 export type BuiltInTemplate = (typeof BUILT_IN_TEMPLATES)[number];
 
 /** The lines a template may put in the definition of done, as keys the words give in the project's language. */
@@ -23,8 +23,8 @@ export type DoneLine = (typeof DONE_LINES)[number];
 export interface TemplateSettings {
   /** Null: chosen in the sheet's second step. */
   approach: DeliveryApproach | null;
-  /** The cadence of agile work: sprints in 3f-a. */
-  cadence: 'sprints' | null;
+  /** The cadence of agile work: sprints, or continuous flow with no sprints. */
+  cadence: 'sprints' | 'flow' | null;
   sprintWeeks: SprintWeeks | null;
   estimates: EstimateMode | null;
   /** The board's columns, by their default keys, with their limits; empty when the approach has no sprint board. */
@@ -40,6 +40,15 @@ const SPRINT_SETTINGS = {
   definitionOfDone: ['meets_criteria'],
 } as const satisfies Omit<TemplateSettings, 'approach'>;
 
+/** Continuous flow: the board's four columns with a limit of 3 on In progress, and the definition of done's one line; no sprint length. */
+const FLOW_SETTINGS = {
+  cadence: 'flow',
+  sprintWeeks: null,
+  estimates: 'points',
+  columns: DEFAULT_COLUMNS.map((c) => ({ key: c.key, limit: c.key === 'in_progress' ? 3 : null })),
+  definitionOfDone: ['meets_criteria'],
+} as const satisfies Omit<TemplateSettings, 'approach'>;
+
 const NONE = { cadence: null, sprintWeeks: null, estimates: null, columns: [], definitionOfDone: [] } as const satisfies Omit<TemplateSettings, 'approach'>;
 
 /** What each built-in template sets: the approach and its settings, and no task, date or person. */
@@ -48,6 +57,7 @@ export const TEMPLATE_SETTINGS: Readonly<Record<BuiltInTemplate, TemplateSetting
   step_by_step: { approach: 'predictive', ...NONE },
   sprints: { approach: 'agile', ...SPRINT_SETTINGS },
   mixed: { approach: 'hybrid', ...SPRINT_SETTINGS },
+  flow: { approach: 'agile', ...FLOW_SETTINGS },
 };
 
 /** The limits on an organisation's template (section 4.3). */

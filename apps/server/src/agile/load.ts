@@ -10,6 +10,8 @@ import type { BurndownInput, BurnupInput, VelocityInput } from '@almodeer/charts
 import {
   activeSprint,
   burndown,
+  finishedOn,
+  flowReleaseForecasts,
   nextSprint,
   releaseForecasts,
   releaseProgress,
@@ -139,6 +141,8 @@ export interface ShareView {
 export interface AgileData {
   projectId: string;
   approach: 'predictive' | 'agile' | 'hybrid';
+  /** Agile work in sprints, or in continuous flow (3f-b). */
+  cadence: 'sprints' | 'flow';
   today: string;
   calendar: Calendar;
   facts: AgileFacts;
@@ -164,16 +168,20 @@ const tenths = (n: string | number | null): number | null => (n === null ? null 
 const iso = (d: Date | string | null): string | null => (d === null ? null : d instanceof Date ? d.toISOString() : new Date(d).toISOString());
 
 /** The reader's facts on the project; not found when they cannot see it. */
-export async function agileFacts(tx: Tx, projectId: string): Promise<AgileFacts & { timeZone: string; weekdays: number[]; holidays: string[]; approach: AgileData['approach']; works: boolean }> {
+export async function agileFacts(
+  tx: Tx,
+  projectId: string,
+): Promise<AgileFacts & { timeZone: string; weekdays: number[]; holidays: string[]; approach: AgileData['approach']; works: boolean; cadence: 'sprints' | 'flow' | null }> {
   const row = (
     await tx.execute<{
       role: ProjectRole | null; manages: boolean; pm: boolean; runs: boolean; po: boolean; sees: boolean; party: string | null; person: string | null;
       guest: boolean; time_zone: string; working_weekdays: number[]; holidays: string[]; approach: AgileData['approach']; works: boolean;
+      cadence: 'sprints' | 'flow' | null;
     }>(sql`select app.project_role(p.id) as role, app.manages_project(p.id) as manages, app.is_project_manager(p.id) as pm,
                   app.runs_sprints(p.id) as runs, app.is_product_owner(p.id) as po, app.sees_plan(p.id) as sees,
                   case when app.project_role(p.id) in ('client_rep', 'vendor_rep') then app.guest_party(p.id) end as party,
                   (select pm.person_id from project_member pm where pm.project_id = p.id and pm.user_id = app.user_id()) as person, app.org_role() = 'guest' as guest, p.time_zone, p.working_weekdays, p.holidays::text[] as holidays,
-                  p.approach, app.works_in_sprints(p.id) as works
+                  p.approach, app.works_agile(p.id) as works, app.work_cadence(p.id) as cadence
            from project p where p.id = ${projectId}`)
   ).rows[0];
   if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
@@ -192,10 +200,11 @@ export async function agileFacts(tx: Tx, projectId: string): Promise<AgileFacts 
     holidays: row.holidays,
     approach: row.approach,
     works: row.works,
+    cadence: row.cadence,
   };
 }
 
-/** Refuses a project whose work does not run in sprints: it has no backlog and no sprint page. */
+/** Refuses a project whose work runs neither in sprints nor in continuous flow (or, given whether it runs in sprints, one that does not): it has no backlog and no sprint page. */
 export function requireSprints(works: boolean): void {
   if (!works) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
 }
@@ -323,8 +332,11 @@ export async function loadAgile(tx: Tx, projectId: string, pinned: string | unde
   const phases = taskRows.filter((t) => t.in_sprints).map((t) => ({ id: t.id, name: t.name, plannedSprints: t.planned_sprints ?? 0, version: t.version }));
 
   const states = (
-    await tx.execute<{ task_id: string; on_day: string; at: Date; cause: string; sprint_id: string | null; release_id: string | null; status: ColumnCategory; estimate: string | null; in_backlog: boolean }>(
-      sql`select task_id, on_day::text, at, cause, sprint_id, release_id, status, estimate, in_backlog from item_state where project_id = ${projectId} order by at, id`,
+    await tx.execute<{
+      task_id: string; on_day: string; at: Date; cause: string; sprint_id: string | null; release_id: string | null; status: ColumnCategory; estimate: string | null; in_backlog: boolean;
+      board_column_id: string | null;
+    }>(
+      sql`select task_id, on_day::text, at, cause, sprint_id, release_id, status, estimate, in_backlog, board_column_id from item_state where project_id = ${projectId} order by at, id`,
     )
   ).rows;
   const rows: ItemStateRow[] = [];
@@ -332,7 +344,7 @@ export async function loadAgile(tx: Tx, projectId: string, pinned: string | unde
   const lastSprint = new Map<string, string | null>();
   for (const s of states) {
     if (s.in_backlog) {
-      rows.push({ itemId: s.task_id, on: s.on_day, at: iso(s.at)!, sprintId: s.sprint_id, releaseId: s.release_id, category: s.status, estimateTenths: tenths(s.estimate) });
+      rows.push({ itemId: s.task_id, on: s.on_day, at: iso(s.at)!, sprintId: s.sprint_id, releaseId: s.release_id, category: s.status, estimateTenths: tenths(s.estimate), columnId: s.board_column_id });
     }
     // A sprint's close moves each unfinished item on, to the next sprint or back to the backlog, and marks it as carried over.
     const before = lastSprint.get(s.task_id) ?? null;
@@ -370,6 +382,7 @@ export async function loadAgile(tx: Tx, projectId: string, pinned: string | unde
   return {
     projectId,
     approach: f.approach,
+    cadence: f.cadence ?? 'sprints',
     today,
     calendar,
     facts: f,
@@ -454,8 +467,10 @@ export function releaseRows(data: AgileData): ReleaseRow[] {
   return data.releases.map((r) => ({ id: r.id, number: r.number, name: r.name ?? '', milestoneId: r.milestone?.id ?? null, plannedOn: r.plannedOn, deliveredOn: r.deliveredOn }));
 }
 
+/** Each release's forecast: from the points done per sprint, or in continuous flow from the items finished per week (section 14.4). */
 export function forecastsOf(data: AgileData): ReleaseForecast[] {
   const items: ForecastItem[] = backlogItems(data).map((i) => ({ id: i.id, releaseId: i.releaseId, estimateTenths: i.estimateTenths, done: i.status === 'done' }));
+  if (data.cadence === 'flow') return flowReleaseForecasts({ today: data.today, releases: releaseRows(data), items, finished: finishedOn(data.rows), calendar: data.calendar });
   return releaseForecasts({ today: data.today, releases: releaseRows(data), items, sprints: data.sprints, estimates: data.setup.estimates, sprintWeeks: data.setup.sprintWeeks, calendar: data.calendar });
 }
 

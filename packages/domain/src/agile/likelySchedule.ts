@@ -22,6 +22,7 @@
 import { moveUnfinishedWork, schedule, sprintEngineInput, type Calendar, type LinkInput, type MoveTaskInput, type ScheduleResult, type SprintState } from '@almodeer/schedule';
 import { calendarFor, FORECAST_THRESHOLDS, keyTaskOf, moveInputOf, paceMeasurable, paceSoFar, type FinishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from '../forecast';
 import { countUnit, wholeOf, type EstimateMode, type ItemKind, type SprintTotals } from './model';
+import { flowReleaseForecasts } from './flow';
 import { releaseForecasts, type ReleaseForecast } from './releaseForecast';
 
 /**
@@ -30,8 +31,12 @@ import { releaseForecasts, type ReleaseForecast } from './releaseForecast';
  * fixed order, so the fingerprint stays stable. Estimates are whole tenths, as evidence holds integers.
  */
 export interface AgileEvidence {
-  /** How the work runs: Sprints (`agile`) or Mixed (`hybrid`). */
+  /** How the work runs: Sprints or continuous flow (`agile`), or Mixed (`hybrid`). */
   approach: 'agile' | 'hybrid';
+  /** Agile work in sprints, or in continuous flow (3f-b), whose releases are forecast from the items finished per week. */
+  cadence?: 'sprints' | 'flow';
+  /** In continuous flow: the day each item that is done was last finished. */
+  finished?: readonly { id: string; on: string }[];
   sprintWeeks: number;
   estimates: EstimateMode;
   /** Rows that run in sprints, with the sprints each plans for. */
@@ -44,8 +49,8 @@ export interface AgileEvidence {
 
 /** What the forecast adds for work in sprints, for its card and its method text. */
 export interface AgileForecast {
-  /** Sprints: the key date follows the releases; Mixed: the step-by-step pace stretches each step-by-step task too. */
-  method: 'sprints' | 'mixed';
+  /** Sprints: the key date follows the releases; Mixed: the step-by-step pace stretches each step-by-step task too; continuous flow: the releases follow the items finished per week. */
+  method: 'sprints' | 'mixed' | 'flow';
   releases: ReleaseForecast[];
   /** Why there is too little data: releases before three sprints have closed; the step-by-step pace before it can be measured. */
   tooEarly: ('releases' | 'pace')[];
@@ -135,16 +140,12 @@ export function likelySchedule(evidence: ScheduleEvidence, agile: AgileEvidence,
   const at = { projectStart: input.projectStart, calendar, today };
   const moved = moveUnfinishedWork({ ...at, tasks: prepared.tasks, links: prepared.links, keep: prepared.started });
 
-  // Step 2: the releases.
-  const releases = releaseForecasts({
-    today,
-    releases: agile.releases,
-    items: workItems.map((i) => ({ id: i.id, releaseId: i.releaseId, estimateTenths: i.estimateTenths, done: i.done })),
-    sprints: agile.sprints,
-    estimates: agile.estimates,
-    sprintWeeks: agile.sprintWeeks,
-    calendar,
-  });
+  // Step 2: the releases, from the points done per sprint, or in continuous flow from the items finished per week (section 14.4).
+  const forecastItems = workItems.map((i) => ({ id: i.id, releaseId: i.releaseId, estimateTenths: i.estimateTenths, done: i.done }));
+  const releases: ReleaseForecast[] =
+    agile.cadence === 'flow'
+      ? flowReleaseForecasts({ today, releases: agile.releases, items: forecastItems, finished: new Map((agile.finished ?? []).map((f) => [f.id, f.on])), calendar })
+      : releaseForecasts({ today, releases: agile.releases, items: forecastItems, sprints: agile.sprints, estimates: agile.estimates, sprintWeeks: agile.sprintWeeks, calendar });
   const releasesMeasured = releases.some((r) => r.case === 'forecast' || r.case === 'nothing_done');
   const open = releases.filter((r) => r.case !== 'delivered');
   const datedBy = (pick: (r: ReleaseForecast) => string | null) => {
@@ -194,7 +195,7 @@ export function likelySchedule(evidence: ScheduleEvidence, agile: AgileEvidence,
   const sideOf = (date: string): FinishForecast['against'] =>
     !contract ? null : date === contract.date ? { side: 'on', workingDays: 0 } : date < contract.date ? { side: 'before', workingDays: calendar.workdaysBetween(date, contract.date) } : { side: 'after', workingDays: calendar.workdaysBetween(contract.date, date) };
   const agileOf = (result: ScheduleResult | null): AgileForecast => ({
-    method: agile.approach === 'hybrid' ? 'mixed' : 'sprints',
+    method: agile.approach === 'hybrid' ? 'mixed' : agile.cadence === 'flow' ? 'flow' : 'sprints',
     releases,
     tooEarly,
     stepPace,

@@ -17,6 +17,8 @@ export interface ItemStateRow {
   releaseId: string | null;
   /** The category of its board column. */
   category: ColumnCategory;
+  /** Its board column, which continuous flow counts by (section 14.2); absent where only the category matters. */
+  columnId?: string | null;
   estimateTenths: number | null;
 }
 

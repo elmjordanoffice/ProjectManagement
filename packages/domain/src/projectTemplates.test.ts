@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { BUILT_IN_TEMPLATES, outlineRows, projectCodeFrom, TEMPLATE_SETTINGS, templateOutline, TemplateOutlineSchema, type TemplateSourceRow } from './projectTemplates';
 
 describe('the built-in templates', () => {
-  it('are Blank, Step by step, Sprints and Mixed, and set the approach and its settings, never a task, date or person', () => {
-    expect(BUILT_IN_TEMPLATES).toEqual(['blank', 'step_by_step', 'sprints', 'mixed']);
+  it('are Blank, Step by step, Sprints, Mixed and Continuous flow, and set the approach and its settings, never a task, date or person', () => {
+    expect(BUILT_IN_TEMPLATES).toEqual(['blank', 'step_by_step', 'sprints', 'mixed', 'flow']);
     expect(TEMPLATE_SETTINGS.blank.approach).toBeNull();
     expect(TEMPLATE_SETTINGS.step_by_step).toEqual({ approach: 'predictive', cadence: null, sprintWeeks: null, estimates: null, columns: [], definitionOfDone: [] });
     expect(TEMPLATE_SETTINGS.mixed).toEqual({
@@ -20,6 +20,20 @@ describe('the built-in templates', () => {
       definitionOfDone: ['meets_criteria'],
     });
     expect(TEMPLATE_SETTINGS.sprints.approach).toBe('agile');
+    // Continuous flow (section 4.3): the board's four columns with a limit of 3 on In progress, the definition of done's one line, and no sprint length.
+    expect(TEMPLATE_SETTINGS.flow).toEqual({
+      approach: 'agile',
+      cadence: 'flow',
+      sprintWeeks: null,
+      estimates: 'points',
+      columns: [
+        { key: 'to_do', limit: null },
+        { key: 'in_progress', limit: 3 },
+        { key: 'in_review', limit: null },
+        { key: 'done', limit: null },
+      ],
+      definitionOfDone: ['meets_criteria'],
+    });
     expect(JSON.stringify(TEMPLATE_SETTINGS)).not.toMatch(/\d{4}-\d{2}-\d{2}|person|owner|deadline|percent/i);
   });
 });
