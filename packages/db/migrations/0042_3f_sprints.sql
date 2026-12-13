@@ -9,7 +9,8 @@
 --
 -- Who may do what (enforced here and tested in test/agile.test.ts):
 --   read how the work runs, the board, sprints,
---     releases, item history and shares:    those app.sees_plan admits (managers, team members, the
+--     releases, item history, the product
+--     owner's answers and shares:            those app.sees_plan admits (managers, team members, the
 --                                            sponsor); never a client or vendor representative, an
 --                                            observer, or the organisation's leaders without a role
 --   how the work runs:                       the project manager (app.set_agile_setup); the definition
@@ -33,16 +34,18 @@
 --   share with a party, stop sharing:        the project manager only (app.share_backlog,
 --                                            app.unshare_backlog)
 --   read what is shared:                     a client or vendor representative, only the items shared
---                                            with their party, through app.shared_backlog; the estimate
---                                            only the party's product owner
+--                                            with their party, through app.shared_backlog,
+--                                            app.shared_releases and app.shared_setup; estimates and
+--                                            points only the party's product owner
 --   ask for something new:                   the client's product owner (app.client_request), as a
 --                                            client request the managers then read
--- Item history (`item_state`) is written only by a trigger and is only added to.
+-- Item history (`item_state`) is written only by a trigger, and the product owner's answers
+-- (`item_acceptance`) only by migration 0044's functions; both are only added to.
 --
--- The project's day. A row that records the project's day (item_state.on_day, and the stand-up, the
--- acceptance and the review of migration 0044) takes it from `app.today` when the server sets it for the
--- transaction, as it does whenever it pins the day (ALMODEER_TODAY), and otherwise from today in the
--- project's time zone. A function that takes the project's day (`p_today`) sets `app.today` from it.
+-- The project's day. Item history records the project's day from `app.today` when it is set for the
+-- transaction, as the server must set it whenever it pins the day (ALMODEER_TODAY), and otherwise from
+-- today in the project's time zone. A function that takes the project's day (`p_today`) sets `app.today`
+-- from it, so the history it writes carries the same day.
 
 create type task_kind as enum ('task', 'epic', 'story', 'bug');
 create type sprint_state as enum ('planned', 'active', 'closed', 'cancelled');
@@ -353,6 +356,13 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
       and (app.org_role() <> 'guest' or (s.client_part = 'with_client' and app.project_role(p) = 'client_rep'))), false)
 $$;
 
+-- Whether the work of a project the caller can see runs in sprints, whatever else they may read of it:
+-- the checks on its rows answer the same to a writer the rules then refuse.
+create function app.works_in_sprints(p uuid) returns boolean
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select app.can_see_project(p) and exists (select 1 from public.agile_setup a where a.project_id = p and a.cadence = 'sprints')
+$$;
+
 -- Whether a person may be the product owner: someone on our side with an account who manages the
 -- project or is on its team, or, while the client takes part, a client representative with an account.
 create function app.valid_product_owner(p uuid, p_person uuid, p_client_part text) returns boolean
@@ -383,7 +393,7 @@ $$;
 create function app.column_for(p uuid, p_status task_status) returns uuid
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select c.id from public.board_column c
-  where c.project_id = p and c.category = p_status
+  where c.project_id = p and c.category = p_status and app.can_see_project(p)
   order by case when p_status = 'done' then -c.position else c.position end
   limit 1
 $$;
@@ -395,7 +405,8 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
     select t.id, t.parent_id, t.in_sprints, 0 from public.plan_task t where t.id = p_task
     union all
     select t.id, t.parent_id, t.in_sprints, u.depth + 1 from up u join public.plan_task t on t.id = u.parent_id where u.depth < 200)
-  select coalesce(bool_or(in_sprints), false) from up
+  select coalesce(bool_or(up.in_sprints), false) from up
+  where app.can_see_project((select t.project_id from public.plan_task t where t.id = p_task))
 $$;
 
 -- The items shared with a party: through an active share of the item, of its epic or of its release.
@@ -654,7 +665,7 @@ declare
   v_owner boolean := current_user = (select pg_get_userbyid(c.relowner) from pg_catalog.pg_class c where c.oid = tg_relid);
 begin
   if tg_op = 'INSERT' then
-    if not exists (select 1 from public.agile_setup a where a.project_id = new.project_id and a.cadence = 'sprints') then
+    if not app.works_in_sprints(new.project_id) then
       raise exception 'noSprints' using errcode = '22023', detail = 'Sprints belong to a project whose work runs in sprints.';
     end if;
     if not v_owner then
@@ -706,7 +717,7 @@ declare
   v_owner boolean := current_user = (select pg_get_userbyid(c.relowner) from pg_catalog.pg_class c where c.oid = tg_relid);
 begin
   if tg_op = 'INSERT' then
-    if not exists (select 1 from public.agile_setup a where a.project_id = new.project_id) then
+    if not app.works_in_sprints(new.project_id) then
       raise exception 'noSprints' using errcode = '22023', detail = 'Releases belong to a project whose work runs in sprints.';
     end if;
     if not v_owner then
@@ -1230,6 +1241,34 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
   order by c.number
 $$;
 
+-- A new backlog item made from something else (a client request here; a retrospective note or a
+-- review's feedback in migration 0044): a story or a task at the foot of the backlog, in `p_sprint` or in
+-- none, assigned to a person when one is given. On a Mixed project it sits in the phase of the sprint it
+-- came from (`p_from_sprint`), or else the first phase that runs in sprints. Not for the app.
+create function app.add_item(p_project uuid, p_kind task_kind, p_name text, p_sprint uuid, p_from_sprint uuid, p_owner uuid, p_today date) returns uuid
+language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_id uuid := app.uuidv7();
+  v_parent uuid;
+begin
+  if p_today is not null then perform set_config('app.today', p_today::text, true); end if;
+  if (select pr.approach from public.project pr where pr.id = p_project) = 'hybrid' then
+    select x.phase_id into v_parent from public.sprint x where x.id = p_from_sprint;
+    if v_parent is null then
+      select t.id into v_parent from public.plan_task t where t.project_id = p_project and t.in_sprints order by t.position, t.id limit 1;
+    end if;
+    if v_parent is null then raise exception 'noSprintPhase' using errcode = '22023'; end if;
+  end if;
+  insert into public.plan_task (id, org_id, project_id, parent_id, position, name, duration, kind, sprint_id, created_by)
+  values (v_id, app.org_id(), p_project, v_parent,
+    (select coalesce(max(t.position) + 1024, 0) from public.plan_task t where t.project_id = p_project and t.parent_id is not distinct from v_parent),
+    left(btrim(p_name), 300), 1, p_kind, p_sprint, app.user_id());
+  if p_owner is not null then
+    insert into public.task_assignment (id, org_id, project_id, task_id, person_id) values (app.uuidv7(), app.org_id(), p_project, v_id, p_owner);
+  end if;
+  return v_id;
+end $$;
+
 -- A client request decided as in scope becomes a story at the foot of the backlog, linked to the
 -- request, and shared with the party it came from while the client takes part (section 13.3): the
 -- project manager, who decides requests and alone shares. Returns the item.
@@ -1238,7 +1277,7 @@ language plpgsql volatile security definer set search_path = pg_catalog, public,
 declare
   c public.change_request;
   v_party uuid;
-  v_id uuid := app.uuidv7();
+  v_id uuid;
 begin
   select * into c from public.change_request where id = p_change and org_id = app.org_id() for update;
   if c.id is null or not app.manages_project(c.project_id) or not exists (select 1 from public.agile_setup a where a.project_id = c.project_id) then
@@ -1251,10 +1290,7 @@ begin
   if exists (select 1 from public.record_link l where l.from_type = 'change_request' and l.from_id = c.id and l.relation = 'became' and l.to_type = 'plan_task') then
     raise exception 'alreadyAdded' using errcode = '22023';
   end if;
-  if p_today is not null then perform set_config('app.today', p_today::text, true); end if;
-  insert into public.plan_task (id, org_id, project_id, parent_id, position, name, duration, kind, created_by)
-  values (v_id, c.org_id, c.project_id, null, (select coalesce(max(x.position) + 1024, 0) from public.plan_task x where x.project_id = c.project_id and x.parent_id is null),
-    left(btrim(c.request), 300), 1, 'story', app.user_id());
+  v_id := app.add_item(c.project_id, 'story', c.request, null, null, null, p_today);
   insert into public.record_link (id, org_id, project_id, from_type, from_id, to_type, to_id, relation, created_by)
   values (app.uuidv7(), c.org_id, c.project_id, 'change_request', c.id, 'plan_task', v_id, 'became', app.user_id());
   select pe.party_id into v_party from public.person pe join public.party pa on pa.id = pe.party_id
@@ -1353,6 +1389,10 @@ create policy item_acceptance_select on item_acceptance for select using (org_id
 -- its functions; a backlog item's place only through the ordering functions.
 revoke execute on all functions in schema app from public;
 grant execute on function
+  app.rank_between(text, text),
+  app.works_in_sprints(uuid),
+  app.column_for(uuid, task_status),
+  app.under_sprint_phase(uuid),
   app.runs_sprints(uuid),
   app.is_product_owner(uuid),
   app.set_agile_setup(uuid, integer, smallint, text, text, uuid, uuid),

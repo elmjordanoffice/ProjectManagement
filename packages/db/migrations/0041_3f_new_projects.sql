@@ -14,7 +14,7 @@
 --                                      only by another owner; the organisation keeps an owner
 --   "May create projects":             owners and admins
 --   project templates:                 owners and admins save, read and retire them; whoever may create
---                                      a project lists the active ones by name and line only
+--                                      a project lists the active ones by name, line and approach only
 -- A template is a frozen copy of a project's structure: names, levels, kinds, durations, phases that
 -- run in sprints with their planned sprints, links by row with their type and lag, and how the work
 -- runs. Never a person, date, deadline, progress, note, comment, story, bug, entry or contract text

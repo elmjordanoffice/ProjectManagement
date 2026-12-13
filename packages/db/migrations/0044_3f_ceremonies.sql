@@ -11,7 +11,8 @@
 --                                      it never counts as the client's own tap
 --   answer the stand-up:               each person with an item in the active sprint, their own; the
 --                                      managers and the team lead for someone else, "as told"
---                                      (app.answer_standup)
+--                                      (app.answer_standup); the team lead also checks in for an owner
+--                                      without an account, as the managers do (app.check_in)
 --   read stand-up answers:             the managers, the team lead and the team members of our
 --                                      organisation; a vendor's person, or a guest on the team, only
 --                                      their own party's; the sponsor, client representatives,
@@ -170,6 +171,13 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
   select coalesce(app.register_role(p) in ('manager', 'team'), false)
 $$;
 
+-- The state of a sprint of a project the caller can see, whatever else they may read of it: the checks
+-- below answer the same to a writer the rules then refuse.
+create function app.sprint_state(p_sprint uuid, p uuid) returns sprint_state
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select x.state from public.sprint x where x.id = p_sprint and x.project_id = p and app.can_see_project(p)
+$$;
+
 -- A review or a retrospective belongs to an active or closed sprint of a project whose work runs in
 -- sprints; a review's people are people of the project; who recorded it is the writer. Runs as the
 -- writer, so the database's own writes keep what they set.
@@ -178,7 +186,7 @@ language plpgsql set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_owner boolean := current_user = (select pg_get_userbyid(c.relowner) from pg_catalog.pg_class c where c.oid = tg_relid);
 begin
-  if tg_op = 'INSERT' and not exists (select 1 from public.sprint x where x.id = new.sprint_id and x.project_id = new.project_id and x.state in ('active', 'closed')) then
+  if tg_op = 'INSERT' and app.sprint_state(new.sprint_id, new.project_id) is distinct from 'active' and app.sprint_state(new.sprint_id, new.project_id) is distinct from 'closed' then
     raise exception 'sprintNotHeld' using errcode = '22023', detail = 'A review or a retrospective is kept for an active or closed sprint.';
   end if;
   if tg_op = 'UPDATE' and new.sprint_id is distinct from old.sprint_id then
@@ -422,32 +430,6 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
   order by n.created_at, n.id
 $$;
 
--- A new backlog item for one of the steps below: a story or a task at the foot of the backlog, in a
--- sprint or not, under the sprint's phase on a Mixed project, assigned to a person when one is given.
-create function app.add_item(p_project uuid, p_kind task_kind, p_name text, p_sprint uuid, p_owner uuid, p_today date) returns uuid
-language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
-declare
-  v_id uuid := app.uuidv7();
-  v_parent uuid;
-begin
-  if p_today is not null then perform set_config('app.today', p_today::text, true); end if;
-  if (select pr.approach from public.project pr where pr.id = p_project) = 'hybrid' then
-    select x.phase_id into v_parent from public.sprint x where x.id = p_sprint;
-    if v_parent is null then
-      select t.id into v_parent from public.plan_task t where t.project_id = p_project and t.in_sprints order by t.position, t.id limit 1;
-    end if;
-    if v_parent is null then raise exception 'noSprintPhase' using errcode = '22023'; end if;
-  end if;
-  insert into public.plan_task (id, org_id, project_id, parent_id, position, name, duration, kind, sprint_id, created_by)
-  values (v_id, app.org_id(), p_project, v_parent,
-    (select coalesce(max(t.position) + 1024, 0) from public.plan_task t where t.project_id = p_project and t.parent_id is not distinct from v_parent),
-    left(btrim(p_name), 300), 1, p_kind, p_sprint, app.user_id());
-  if p_owner is not null then
-    insert into public.task_assignment (id, org_id, project_id, task_id, person_id) values (app.uuidv7(), app.org_id(), p_project, v_id, p_owner);
-  end if;
-  return v_id;
-end $$;
-
 -- A "What we will try" note becomes a task in a planned or active sprint, with an owner chosen (section
 -- 10.3): the managers and the team lead. Returns the task.
 create function app.note_to_task(p_note uuid, p_sprint uuid, p_owner uuid, p_today date) returns uuid
@@ -467,7 +449,7 @@ begin
   if p_owner is not null and not exists (select 1 from public.person pe where pe.id = p_owner and pe.project_id = n.project_id) then
     raise exception 'person not found' using errcode = 'P0002';
   end if;
-  v_id := app.add_item(n.project_id, 'task', n.body, p_sprint, p_owner, p_today);
+  v_id := app.add_item(n.project_id, 'task', n.body, p_sprint, p_sprint, p_owner, p_today);
   update public.retro_note set became_task_id = v_id where id = n.id;
   return v_id;
 end $$;
@@ -507,11 +489,7 @@ begin
   if not app.runs_sprints(f.project_id) then raise exception 'only the managers and the team lead add feedback to the backlog' using errcode = '42501'; end if;
   if f.became <> 'noted' then raise exception 'alreadyBecame' using errcode = '22023'; end if;
   select r.sprint_id into v_sprint from public.sprint_review r where r.id = f.review_id;
-  v_id := app.add_item(f.project_id, 'story', f.line, null, null, p_today);
-  if (select pr.approach from public.project pr where pr.id = f.project_id) = 'hybrid' then
-    update public.plan_task t set parent_id = (select x.phase_id from public.sprint x where x.id = v_sprint)
-    where t.id = v_id and (select x.phase_id from public.sprint x where x.id = v_sprint) is not null;
-  end if;
+  v_id := app.add_item(f.project_id, 'story', f.line, null, v_sprint, null, p_today);
   update public.review_feedback set became = 'item', became_task_id = v_id where id = f.id;
   return v_id;
 end $$;
@@ -678,6 +656,7 @@ create policy retro_note_delete on retro_note for delete using (
 revoke execute on all functions in schema app from public;
 grant execute on function
   app.valid_stuck(jsonb),
+  app.sprint_state(uuid, uuid),
   app.reads_team_records(uuid),
   app.accept_item(uuid, text, text, date),
   app.record_item_acceptance(uuid, text, text, text, text, uuid, date),

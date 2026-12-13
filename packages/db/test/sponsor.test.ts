@@ -1,6 +1,7 @@
 /**
  * The sponsor never reads another person's confidence (decision E32; docs/spaces-and-registers.md
- * section 16, docs/reports-and-sponsor.md section 16, docs/architecture.md section 4.1). Signed in as
+ * section 16, docs/reports-and-sponsor.md section 16, docs/delivery-and-agile.md section 20,
+ * docs/architecture.md section 4.1). Signed in as
  * Omar Saleh, the sponsor, this reads every table and view the app role may read and calls every
  * function it may call that reads, every request the sponsor's home makes included (the status, the
  * budget, the questions addressed to them, "Since you last looked", comments, sent reports and a live
@@ -8,7 +9,11 @@
  * words), a people prompt, a stakeholder assessment, a rating of someone on our side, a draft or a
  * proposed change, a slip decision (which exists only because an owner said "will miss"), an event of
  * a draft letter, a quality check or a decision in a task's history, or a task, entry or person id
- * under the status's confidence reason. The private review is Phase 4's: no table holds one yet, and
+ * under the status's confidence reason. From step 3f the sponsor is also on Wadi Ghaim refill app, whose
+ * work runs in sprints (test/agile-fixture.ts): every table and function of step 3f is read and called
+ * there too, and the test fails if any result holds a stand-up answer (its id or its words), a
+ * retrospective note (its id or its words), a stuck line or the check-ins our people gave on the
+ * stand-up. The private review is Phase 4's: no table holds one yet, and
  * no table or function the sponsor reaches holds anything of it. The sponsor still reads their own
  * check-in on a commitment they own, and an issue drafted from Dana Yassin's check-in shows them
  * neither the check-in nor its words. Words are compared as the check-in scrub compares them
@@ -22,6 +27,7 @@ import { planId } from '../seed/plan';
 import { Conn, DEMO, TEST_DB, U, prepareTestDatabase, type Query } from './harness';
 import { FIXTURE, SEEDED, TITLES, addObserver, insertRegisterFixture } from './registers-fixture';
 import { REPORTS, SNAPSHOT, WRITTEN, insertReportFixture } from './reports-fixture';
+import { TEAM_WORDS, WG, insertAgileFixture } from './agile-fixture';
 
 let app: Conn;
 let owner: pg.Client;
@@ -30,7 +36,11 @@ const TODAY = '2027-03-10';
 const P = DEMO.people;
 
 /** What the sponsor must never read, gathered with the owner role. */
-const forbidden = { checkinIds: [] as string[], notes: [] as string[], promptIds: [] as string[], assessmentIds: [] as string[], draftIds: [] as string[], proposalIds: [] as string[] };
+const forbidden = {
+  checkinIds: [] as string[], notes: [] as string[], promptIds: [] as string[], assessmentIds: [] as string[], draftIds: [] as string[], proposalIds: [] as string[],
+  /** Step 3f: the team's own words and records, which the sponsor never reads. */
+  standupIds: [] as string[], retroIds: [] as string[], teamWords: [] as string[],
+};
 /** Omar's own check-in, on a task Omar owns. */
 let ownCheckin = '';
 /** A slip decision on the will-miss check-in of Dana Yassin, naming Omar among the people who agreed. */
@@ -43,6 +53,7 @@ beforeAll(async () => {
   await addObserver(owner);
   await insertRegisterFixture(owner);
   await insertReportFixture(owner);
+  await insertAgileFixture(owner);
   // More for the sponsor to miss: Yousef's check-in today, the project manager's people prompt about
   // Dana, Yousef's progress draft, Deputy's draft letter and a draft quality check on Yousef's task, a
   // slip decision from a will-miss check-in naming Omar, and Omar's own check-in on a task assigned to them.
@@ -93,7 +104,7 @@ beforeAll(async () => {
   await owner.query('commit');
 
   const all = async (text: string) => (await owner.query(text)).rows;
-  for (const r of await all(`select id, note from commitment_checkin where project_id = '${DEMO.project}' and person_id <> '${P.omar}'`)) {
+  for (const r of await all(`select id, note from commitment_checkin where person_id not in ('${P.omar}', '${WG.people.omar}')`)) {
     forbidden.checkinIds.push(r.id);
     if (r.note) forbidden.notes.push(r.note);
   }
@@ -106,6 +117,13 @@ beforeAll(async () => {
     )
   ).map((r) => r.id);
   forbidden.proposalIds = (await all('select id from register_proposal')).map((r) => r.id);
+  forbidden.standupIds = (await all('select id from standup_answer')).map((r) => r.id);
+  forbidden.retroIds = (await all('select id from retro_note union all select id from retrospective')).map((r) => r.id);
+  forbidden.teamWords = [
+    ...(await all("select today_line as w from standup_answer where today_line is not null union all select s->>'line' from standup_answer, jsonb_array_elements(stuck) s union all select body from retro_note")).map((r) => r.w as string),
+  ];
+  expect(forbidden.standupIds.length).toBeGreaterThan(0);
+  expect(forbidden.teamWords).toEqual(expect.arrayContaining(Object.values(TEAM_WORDS)));
   app = await Conn.open('app');
 }, 60_000);
 
@@ -137,6 +155,13 @@ const WRITES = new Set([
   'share_acceptance', 'update_project_details', 'update_task_progress', 'uuidv7',
   // Step 3c: recording the status, clearing "Since you last looked", live links and the logo.
   'record_status', 'open_seen_line', 'mark_all_seen', 'make_report_link', 'revoke_report_link', 'set_organisation_logo',
+  // Step 3f: creating projects, the organisation's members and templates, how the work runs, the backlog, sprints, releases,
+  // sharing, the client's asks and answers, the stand-up, reviews and retrospectives.
+  'create_project', 'set_organisation_settings', 'set_member_role', 'remove_member', 'set_may_create', 'save_project_template', 'retire_project_template',
+  'choose_approach', 'set_agile_setup', 'set_definition_of_done', 'save_backlog_item', 'estimate_item', 'plan_item', 'order_backlog', 'order_shared',
+  'move_item', 'start_sprint', 'close_sprint', 'cancel_sprint', 'share_backlog', 'unshare_backlog', 'client_request', 'request_to_backlog',
+  'mark_release_delivered', 'accept_item', 'record_item_acceptance', 'answer_standup', 'note_to_task', 'note_to_lesson', 'feedback_to_backlog',
+  'feedback_to_request', 'stuck_to_issue',
 ]);
 
 /** How each reading function is called: with every project, task, entry, decision, person or document it takes. */
@@ -152,6 +177,7 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
   const documents = await ids(`select id from plan_document where project_id = '${project}'`);
   const reports = await ids(`select outgoing_id as id from report where project_id = '${project}'`);
   const subjects = (await owner.query('select distinct subject_type, subject_id from comment where project_id = $1', [project])).rows as { subject_type: string; subject_id: string }[];
+  const wgTasks = await ids(`select id from plan_task where project_id = '${WG.project}'`);
   const one = (sql: string, args: unknown[] = []) => [[sql, args]] as [string, unknown[]][];
   const each = (sql: string, list: string[], extra: unknown[] = []) => list.map((id) => [sql, [id, ...extra]] as [string, unknown[]]);
   return {
@@ -233,6 +259,36 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     valid_recipients: one(`select app.valid_recipients('[{"name": "Omar Saleh", "party": "Sarab Systems"}]') as r`),
     valid_template_fields: one("select app.valid_template_fields('{org.name}') as r"),
     valid_report_query: one(`select app.valid_report_query('{"measures": ["tasks"], "period": "this_month"}') as r`),
+    // Step 3f, on Wadi Ghaim refill app: the sponsor reads the plan, sprints, releases and reviews there, and no stand-up or retrospective.
+    can_create_project: one('select app.can_create_project() as r'),
+    project_templates: one('select * from app.project_templates()'),
+    valid_lines: one(`select app.valid_lines('["A line."]', 12, 200) as r`),
+    valid_template_outline: one(`select app.valid_template_outline('[{"name": "A", "level": 0, "kind": "task", "duration": 1}]', '[]') as r`),
+    valid_template_setup: one('select app.valid_template_setup(null) as r'),
+    valid_stuck: one(`select app.valid_stuck('[]') as r`),
+    rank_between: one("select app.rank_between('a', 'b') as r"),
+    works_in_sprints: one('select app.works_in_sprints($1) as r', [WG.project]),
+    column_for: one("select app.column_for($1, 'done') as r", [WG.project]),
+    under_sprint_phase: each('select app.under_sprint_phase($1) as r', wgTasks),
+    runs_sprints: one('select app.runs_sprints($1) as r', [WG.project]),
+    is_product_owner: one('select app.is_product_owner($1) as r', [WG.project]),
+    reads_team_records: one('select app.reads_team_records($1) as r', [WG.project]),
+    sprint_state: each('select app.sprint_state($1, $2) as r', Object.values(WG.sprints), [WG.project]),
+    shared_backlog: one('select * from app.shared_backlog($1)', [WG.project]),
+    shared_releases: one('select * from app.shared_releases($1)', [WG.project]),
+    shared_setup: one('select * from app.shared_setup($1)', [WG.project]),
+    my_requests: one('select * from app.my_requests($1)', [WG.project]),
+    standup_summary: each('select * from app.standup_summary($1, $2)', Object.values(WG.sprints), [TODAY]),
+    my_retro_notes: one('select app.my_retro_notes($1) as r', [WG.retrospective]),
+    wadi_ghaim: [
+      ['select * from app.changes_since($1, null)', [WG.project]],
+      ['select app.readiness_evidence($1) as r', [WG.project]],
+      ['select * from app.status_evidence($1, $2)', [WG.project, TODAY]],
+      ['select * from app.status_changes($1, null)', [WG.project]],
+      ['select * from app.project_status($1)', [WG.project]],
+      ['select * from app.my_party_commitments($1)', [WG.project]],
+      ...wgTasks.map((id) => ['select * from app.task_history($1)', [id]] as [string, unknown[]]),
+    ],
   };
 }
 
@@ -249,10 +305,16 @@ describe('the sponsor reads no one else’s confidence', () => {
       expect.arrayContaining([
         'commitment_checkin', 'register_entry', 'risk_register', 'raid_log', 'decision', 'people_prompt', 'progress_draft',
         'status_snapshot', 'status_note', 'last_seen', 'report', 'report_figure', 'report_link', 'report_template', 'saved_report', 'comment',
+        'agile_setup', 'board_column', 'sprint', 'release', 'item_state', 'item_acceptance', 'backlog_share', 'standup_answer', 'sprint_review',
+        'review_feedback', 'retrospective', 'retro_note', 'project_template',
       ]),
     );
     // The status reaches the sponsor through app.project_status only, and reports through app.shared_outgoing.
     for (const table of ['status_snapshot', 'report', 'report_figure', 'report_link', 'report_template']) expect([table, read[table]]).toEqual([table, []]);
+    // No stand-up answer and no retrospective, of any sprint.
+    for (const table of ['standup_answer', 'retrospective', 'retro_note']) expect([table, read[table]]).toEqual([table, []]);
+    // The plan of Wadi Ghaim refill app, its sprints, releases and reviews, which hold no one's confidence.
+    for (const table of ['sprint', 'release', 'board_column', 'item_state', 'sprint_review', 'review_feedback']) expect([table, read[table]!.length > 0]).toEqual([table, true]);
     // Only their own check-in, and no one's progress draft or people prompt.
     expect(read.commitment_checkin!.map((r) => r.id)).toEqual([ownCheckin]);
     expect(read.progress_draft).toEqual([]);
@@ -264,10 +326,11 @@ describe('the sponsor reads no one else’s confidence', () => {
     expect(read.decision!.filter((d) => d.kind === 'slip')).toEqual([]);
     const text = JSON.stringify(read);
     expect(text).not.toContain(SLIP);
-    for (const id of [...forbidden.checkinIds, ...forbidden.promptIds, ...forbidden.assessmentIds, ...forbidden.draftIds, ...forbidden.proposalIds]) {
+    for (const id of [...forbidden.checkinIds, ...forbidden.promptIds, ...forbidden.assessmentIds, ...forbidden.draftIds, ...forbidden.proposalIds, ...forbidden.standupIds, ...forbidden.retroIds]) {
       expect(text, id).not.toContain(id);
     }
     for (const note of forbidden.notes) expect(sharesSixWords(text, note), note).toBe(false);
+    for (const words of forbidden.teamWords) expect(sharesSixWords(text, words) || text.includes(words), words).toBe(false);
     // No column anywhere hands the sponsor a confidence level tied to a person, apart from their own check-in.
     for (const [table, rows] of Object.entries(read)) {
       for (const row of rows) {
@@ -294,10 +357,14 @@ describe('the sponsor reads no one else’s confidence', () => {
       }
     });
     const text = JSON.stringify(results);
-    for (const id of [...forbidden.checkinIds, ...forbidden.promptIds, ...forbidden.assessmentIds, ...forbidden.draftIds, ...forbidden.proposalIds]) {
+    for (const id of [...forbidden.checkinIds, ...forbidden.promptIds, ...forbidden.assessmentIds, ...forbidden.draftIds, ...forbidden.proposalIds, ...forbidden.standupIds, ...forbidden.retroIds]) {
       expect(text, id).not.toContain(id);
     }
     for (const note of forbidden.notes) expect(sharesSixWords(text, note), note).toBe(false);
+    for (const words of forbidden.teamWords) expect(sharesSixWords(text, words) || text.includes(words), words).toBe(false);
+    // The stand-up's summary and the retrospective's notes are the team's: nothing reaches the sponsor.
+    expect([results.standup_summary, results.my_retro_notes]).toEqual([[], []]);
+    expect(results.status_evidence!.length + (results.wadi_ghaim as unknown[]).filter((r) => (r as Record<string, unknown>).evidence).length).toBe(0);
     expect(results.entry_checkin_source).toEqual([]);
     expect(results.decision_checkin_source).toEqual([]);
     expect(text).not.toMatch(/"confidence":"(sure|likely|at_risk|will_miss)"/);
@@ -392,11 +459,13 @@ describe('the sponsor reads no one else’s confidence', () => {
   });
 
   it('the managers and the team still read every check-in, as Phase 2 set', async () => {
-    const all = Number((await owner.query('select count(*)::int as n from commitment_checkin where project_id = $1', [DEMO.project])).rows[0].n);
-    for (const user of [U.layla, U.hana, U.yousef]) {
-      await app.as(user.id, DEMO.org, async (q) => {
-        expect([user.name, Number((await q('select count(*) as n from commitment_checkin'))[0]!.n)]).toEqual([user.name, all]);
-      });
+    for (const project of [DEMO.project, WG.project]) {
+      const all = Number((await owner.query('select count(*)::int as n from commitment_checkin where project_id = $1', [project])).rows[0].n);
+      for (const user of [U.layla, U.hana, U.yousef]) {
+        await app.as(user.id, DEMO.org, async (q) => {
+          expect([user.name, Number((await q('select count(*) as n from commitment_checkin where project_id = $1', [project]))[0]!.n)]).toEqual([user.name, all]);
+        });
+      }
     }
   });
 });

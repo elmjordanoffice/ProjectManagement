@@ -594,7 +594,6 @@ grant execute on function
   app.readiness_evidence(uuid, date),
   app.changes_since(uuid, timestamptz),
   app.status_changes(uuid, timestamptz),
-  app.report_block_keys(),
   app.delete_tasks(uuid, jsonb),
   app.restore_tasks(uuid)
   to almodeer_app;

@@ -445,6 +445,8 @@ async function insertReports(c: pg.Client): Promise<void> {
 async function insertAgile(c: pg.Client): Promise<void> {
   const base = [OTHER.org, OTHER.project];
   const by = OTHER.pm.id;
+  // As the other organisation's project manager, so the story takes its column as a manager's would.
+  await c.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [by, OTHER.org]);
   await c.query("update project set approach = 'agile', approach_chosen_at = now(), approach_chosen_by = $2 where id = $1", [OTHER.project, by]);
   await c.query('insert into agile_setup (project_id, org_id) values ($1, $2)', [OTHER.project, OTHER.org]);
   await c.query(
@@ -493,6 +495,7 @@ async function insertAgile(c: pg.Client): Promise<void> {
   await c.query("insert into project_template (id, org_id, name, approach, outline, links, made_from, made_by) values ($1, $2, 'Other template', 'predictive', $3, '[]', $4, $5)", [
     OTHER.projectTemplate, OTHER.org, JSON.stringify([{ name: 'Other phase', level: 0, kind: 'task', duration: 5 }]), OTHER.project, by,
   ]);
+  await c.query("select set_config('app.user_id', '', true), set_config('app.org_id', '', true)");
 }
 
 export type Role = 'app' | 'auth' | 'owner';
