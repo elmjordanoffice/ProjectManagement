@@ -91,6 +91,8 @@ export const agilePlanEn = {
   /** The plan set's Schedule on a project with sprints (section 17.8). */
   plan: {
     releasePlan: 'Release plan',
+    releasePlanInSentence: 'the release plan',
+    sprintsFromTo: 'Sprints {first} to {last}',
     checkReleaseLate: 'A release is planned after its milestone’s due date.',
   },
 

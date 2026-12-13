@@ -63,12 +63,19 @@ const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message })
 
 async function rolesIn(tx: Tx, projectId: string) {
   const row = (
-    await tx.execute<{ manages: boolean; approves: boolean; sees: boolean }>(
-      sql`select app.manages_project(${projectId}) as manages, app.is_project_manager(${projectId}) as approves, app.sees_plan(${projectId}) as sees`,
+    await tx.execute<{ manages: boolean; approves: boolean; sees: boolean; sprints: 'agile' | 'hybrid' | null }>(
+      sql`select app.manages_project(${projectId}) as manages, app.is_project_manager(${projectId}) as approves, app.sees_plan(${projectId}) as sees,
+                 (select case when app.works_in_sprints(p.id) and p.approach in ('agile', 'hybrid') then p.approach::text end from project p where p.id = ${projectId}) as sprints`,
     )
   ).rows[0];
-  return { manages: row?.manages ?? false, approves: row?.approves ?? false, sees: row?.sees ?? false };
+  return { manages: row?.manages ?? false, approves: row?.approves ?? false, sees: row?.sees ?? false, sprints: row?.sprints ?? null };
 }
+
+/**
+ * How a plan is named on a project whose work runs in sprints (docs/delivery-and-agile.md section
+ * 17.8): the Schedule of a project in Sprints is its release plan; every other plan keeps its name.
+ */
+const namedFor = (kind: PlanKind, sprints: 'agile' | 'hybrid' | null) => ({ sprints: sprints !== null, releasePlan: kind === 'schedule' && sprints === 'agile' });
 
 const isOpen = (status: string | null | undefined) => status === 'queued' || status === 'running';
 
@@ -308,6 +315,7 @@ export const plansRouter = router({
           const status: PlanStatus = !current ? 'none' : current.status === 'approved' ? 'approved' : approved ? 'changes' : 'draft';
           return {
             kind,
+            ...namedFor(kind, roles.sprints),
             documentId: d?.id ?? null,
             status,
             current,
@@ -344,7 +352,7 @@ export const plansRouter = router({
         : [];
       const chosenId = input.versionId ?? (roles.manages ? doc?.current_version_id : doc?.approved_version_id) ?? null;
       if (input.versionId && !versions.some((v) => v.id === input.versionId)) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
-      const base = { kind: input.kind, canManage: roles.manages, canApprove: roles.approves, documentId: doc?.id ?? null, versions, fromRegister: isRegisterPlan(input.kind) };
+      const base = { kind: input.kind, ...namedFor(input.kind, roles.sprints), canManage: roles.manages, canApprove: roles.approves, documentId: doc?.id ?? null, versions, fromRegister: isRegisterPlan(input.kind) };
       // The Schedule's dates come from the Project plan, which assumes late work catches up until the
       // project manager moves it: the page says so while that is the case (UX-77).
       const lateWork = input.kind === 'schedule' ? await lateWorkIn(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY) : 0;
@@ -486,8 +494,11 @@ export const plansRouter = router({
         await requireManager(tx, v.project_id);
         requireOwnEditor(v.kind);
         requireEditable(v);
-        if (!sectionDef(v.kind, input.section)) throw bad('invalid');
+        const def = sectionDef(v.kind, input.section);
+        if (!def) throw bad('invalid');
         const content = parsePlanContent(v.kind, v.content);
+        // A section of work in sprints is edited only on a plan that holds it (docs/delivery-and-agile.md section 17.8).
+        if (def.sprints && !(input.section in content.sections)) throw bad('invalid');
         const candidate = planContentSchema(v.kind).safeParse({ ...content, sections: { ...content.sections, [input.section]: input.value } });
         if (!candidate.success) throw bad('invalid');
         const people = new Set((await peopleOf(tx, v.project_id)).map((p) => p.id));
@@ -590,7 +601,8 @@ export const plansRouter = router({
       const content = parsePlanContent('schedule', v.content);
       const brief = await loadBrief(tx, v.project_id, ctx.userId, content.language, ctx.config.ALMODEER_TODAY);
       const composed = composePlan('schedule', brief, composeWords(content.language, brief.project.currency), newEntryId);
-      const saved = store({ ...content, sections: { ...content.sections, milestones: composed.sections.milestones! } }, 'schedule');
+      // On a project with sprints, the releases come from the records as they are now too (section 17.8).
+      const saved = store({ ...content, sections: { ...content.sections, milestones: composed.sections.milestones!, ...(composed.sections.releases ? { releases: composed.sections.releases } : {}) } }, 'schedule');
       const rows = (
         await tx.execute<{ version: number }>(sql`update plan_version set content = ${saved.content}::jsonb, summary = ${saved.summary}::jsonb, updated_at = now(), version = version + 1
                                                   where id = ${v.id} and version = ${input.rowVersion} and status = 'draft' returning version`)

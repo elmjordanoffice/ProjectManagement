@@ -33,11 +33,28 @@ export interface BriefMilestone {
   planned: string;
 }
 
+/**
+ * A release as the plan set gives it (docs/delivery-and-agile.md section 17.8), its words already in
+ * the plan's language: its name, the milestone it delivers with its due date, its planned date, the
+ * sprints it is planned across and its scope.
+ */
+export interface BriefRelease {
+  name: string;
+  milestone: string;
+  /** The milestone's due date, as the contract gives it; empty when it delivers none. */
+  due: string;
+  planned: string;
+  sprints: string;
+  scope: string;
+}
+
 export interface PlanningBrief {
   language: 'en' | 'ar';
   facts: BriefFact[];
   people: BriefPerson[];
   milestones: BriefMilestone[];
+  /** On a project whose work runs in sprints, its releases in order; absent on every other project. */
+  releases?: BriefRelease[];
 }
 
 /** The few words composed cells need, in the plan's language. */
@@ -122,7 +139,7 @@ const LEADING: readonly ProjectRole[] = ['manager', 'co_manager', 'sponsor', 'cl
 
 /** A plan with every section that comes from the project's own records filled in, and the rest left for Deputy. */
 export function composePlan(kind: PlanKind, brief: PlanningBrief, words: ComposeWords, newId: () => string): PlanContent {
-  const content = emptyPlan(kind, brief.language);
+  const content = emptyPlan(kind, brief.language, brief.releases !== undefined);
   const set = (key: string, value: PlanContent['sections'][string]) => {
     content.sections[key] = value;
   };
@@ -173,6 +190,12 @@ export function composePlan(kind: PlanKind, brief: PlanningBrief, words: Compose
           ? brief.milestones.map((m) => row(newId(), { milestone: m.name, contract: m.deadline ?? '', planned: m.planned }, 'plan', []))
           : facts(brief, 'milestone').map((m) => row(newId(), { milestone: m.fields.title, contract: m.fields.date ?? m.fields.dateRule ?? '', planned: '' }, 'contract', [factRef(m)]));
       set(key, { block: 'table', rows });
+    }
+    if (kind === 'schedule' && key === 'releases' && brief.releases) {
+      set(key, {
+        block: 'table',
+        rows: brief.releases.map((r) => row(newId(), { release: r.name, milestone: r.milestone, due: r.due, planned: r.planned, sprints: r.sprints, scope: r.scope }, 'plan', [])),
+      });
     }
     if (kind === 'stakeholders' && key === 'register') {
       set(key, {

@@ -59,7 +59,7 @@ function PlanTile({ plan, manages, canApprove }: { plan: PlanItem; manages: bool
         </View>
         <View style={{ gap: space[1] }}>
           <Text variant="title2" level={2}>
-            {t.m.planKinds[plan.kind]}
+            {plan.releasePlan ? t.m.agilePlan.plan.releasePlan : t.m.planKinds[plan.kind]}
           </Text>
           <Text variant="footnote" tone="muted">
             {t.m.planKindSummaries[plan.kind]}

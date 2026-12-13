@@ -208,6 +208,75 @@ describe('a client report’s parts (section 17.5)', () => {
   });
 });
 
+describe('the plan set’s Schedule on a project with sprints (section 17.8)', () => {
+  /** A milestone fact the project manager confirmed, so the plan set can be drafted: Wadi Ghaim's fixture reads no contract. */
+  const confirmFact = async (projectId: string) => {
+    await t.owner.query(
+      `insert into contract_item (id, org_id, project_id, kind, fields, origin, review_status, reviewed_by, reviewed_at)
+       values (app.uuidv7(), $1, $2, 'milestone', $3, 'manual', 'confirmed', $4, now())`,
+      [DEMO.org, projectId, JSON.stringify({ title: 'Rollout complete', date: '2027-07-29', dateRule: null }), DEMO.users.layla.id],
+    );
+  };
+
+  it('keeps the name Schedule on a Mixed project and gains "Releases and sprints", composed from the records', async () => {
+    await confirmFact(t.wg.project);
+    await t.api('layla').plans.draft.mutate({ projectId: t.wg.project, kinds: ['schedule'], language: 'en' });
+    const page = await t.api('layla').plans.get.query({ projectId: t.wg.project, kind: 'schedule' });
+    expect(page).toMatchObject({ sprints: true, releasePlan: false });
+    const section = page.version!.content.sections.releases;
+    if (section?.block !== 'table') throw new Error('a table');
+    expect(section.rows.map((r) => r.cells)).toEqual([
+      { release: 'Release 1', milestone: 'First release accepted', due: '2027-04-29', planned: '2027-04-08', sprints: 'Sprints 1 to 6', scope: '96 points' },
+      { release: 'Release 2', milestone: 'Full release accepted', due: '2027-07-01', planned: '2027-06-03', sprints: 'Sprints 7 to 10', scope: '60 points' },
+    ]);
+    // Neither release is planned after its milestone's due date, so the second opinion's new check finds nothing.
+    await t.api('layla').plans.challenge.mutate({ versionId: page.version!.id });
+    const reviewed = await t.api('layla').plans.get.query({ projectId: t.wg.project, kind: 'schedule' });
+    expect(reviewed.points.filter((p) => p.code === 'release_late')).toEqual([]);
+    const list = await t.api('layla').plans.list.query({ projectId: t.wg.project });
+    if (!list.visible) throw new Error('Layla sees the plans');
+    expect(list.plans.find((p) => p.kind === 'schedule')).toMatchObject({ sprints: true, releasePlan: false });
+    expect(list.plans.find((p) => p.kind === 'charter')).toMatchObject({ releasePlan: false });
+  });
+
+  it('flags a release planned after its milestone’s due date in the second opinion, certain from the records', async () => {
+    const page = await t.api('layla').plans.get.query({ projectId: t.wg.project, kind: 'schedule' });
+    const v = page.version!;
+    const section = v.content.sections.releases;
+    if (section?.block !== 'table') throw new Error('a table');
+    const late = { ...section, rows: section.rows.map((r, i) => (i === 0 ? { ...r, cells: { ...r.cells, planned: '2027-05-06' } } : r)) };
+    await t.api('layla').plans.editSection.mutate({ versionId: v.id, rowVersion: v.rowVersion, section: 'releases', value: late });
+    await t.api('layla').plans.challenge.mutate({ versionId: v.id });
+    const reviewed = await t.api('layla').plans.get.query({ projectId: t.wg.project, kind: 'schedule' });
+    expect(reviewed.points.filter((p) => p.code === 'release_late').map((p) => [p.section, p.subject])).toEqual([['releases', 'Release 1']]);
+  });
+
+  it('names the Schedule of a project in Sprints its release plan, and gives the Qamar patient portal no section of sprints', async () => {
+    const made = await t.api('layla').newProject.create.mutate({
+      name: 'Pharmacy loyalty card',
+      code: 'PLC',
+      client: 'Wadi Ghaim Pharmacies',
+      ourParty: null,
+      startsOn: '2027-03-14',
+      finishesOn: '2027-06-30',
+      template: 'sprints',
+      approach: 'sprints',
+      managerId: null,
+      clientPart: 'our_side',
+      people: [],
+      language: 'en',
+    });
+    const list = await t.api('layla').plans.list.query({ projectId: made.projectId });
+    if (!list.visible) throw new Error('Layla sees the plans');
+    expect(list.plans.find((p) => p.kind === 'schedule')).toMatchObject({ sprints: true, releasePlan: true });
+    const qamar = await t.api('layla').plans.list.query({ projectId: DEMO.project });
+    if (!qamar.visible) throw new Error('Layla sees the plans');
+    expect(qamar.plans.every((p) => !p.sprints && !p.releasePlan)).toBe(true);
+    const schedule = await t.api('layla').plans.get.query({ projectId: DEMO.project, kind: 'schedule' });
+    expect(Object.keys(schedule.version?.content.sections ?? {})).not.toContain('releases');
+  });
+});
+
 describe('a phase that runs in sprints, marked on its task sheet (section 5.3)', () => {
   it('marks an empty top-level row of a Mixed project with its planned sprints, laid across it from its start, and takes them away again', async () => {
     // After Build, whose sprints run to 3 June 2027: a project's sprints never share a day (decision E50).

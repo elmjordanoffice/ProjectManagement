@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { radius, space } from '@almodeer/tokens';
 import { formatDate, formatNumber, interpolate, pluralise, type Locale } from '@almodeer/i18n';
-import { emptySection, isRegisterPlan, PLAN_KINDS, PLAN_REGISTER, sectionsOf, type PlanKind, type SectionDef, type SectionValue } from '@almodeer/domain';
+import { emptySection, isRegisterPlan, PLAN_KINDS, PLAN_REGISTER, sectionsIn, type PlanKind, type SectionDef, type SectionValue } from '@almodeer/domain';
 import { openFileLink } from '../lib/files';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { usePlanLive } from '../plan/data';
@@ -228,7 +228,7 @@ export default function PlanScreen() {
     trpc.plans.approve.mutationOptions({
       onSuccess: () => {
         setApproving(null);
-        toast.success(interpolate(t.m.plans.approved, { plan: kind ? t.m.planKindsInSentence[kind] : '' }));
+        toast.success(interpolate(t.m.plans.approved, { plan: page.data?.releasePlan ? t.m.agilePlan.plan.releasePlanInSentence : kind ? t.m.planKindsInSentence[kind] : '' }));
         refresh();
         void qc.invalidateQueries(trpc.plan.pathFilter());
         void qc.invalidateQueries(trpc.kickoff.pathFilter());
@@ -295,8 +295,10 @@ export default function PlanScreen() {
       </>
     );
   }
-  const planName = t.m.planKinds[kind];
-  const inSentence = t.m.planKindsInSentence[kind];
+  // The Schedule of a project in Sprints is its release plan (docs/delivery-and-agile.md section 17.8).
+  const releasePlan = page.data?.releasePlan === true;
+  const planName = releasePlan ? t.m.agilePlan.plan.releasePlan : t.m.planKinds[kind];
+  const inSentence = releasePlan ? t.m.agilePlan.plan.releasePlanInSentence : t.m.planKindsInSentence[kind];
   if (page.isPending) return <PageSkeleton rows={4} />;
   if (!page.data) {
     if (errorCode(page.error) === 'notAllowed' || errorCode(page.error) === 'FORBIDDEN') {
@@ -457,7 +459,8 @@ export default function PlanScreen() {
     </Card>
   );
 
-  const sections = sectionsOf(kind);
+  // A section of work in sprints shows only on a plan that holds it (docs/delivery-and-agile.md section 17.8).
+  const sections = sectionsIn(kind, version.content);
   const planDocument = (
     <Card padding={phone ? space[4] : desktop ? space[8] : space[6]}>
       <View style={{ gap: space[6] }}>

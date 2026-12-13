@@ -43,11 +43,15 @@ export interface ColumnDef {
   type: ColumnType;
 }
 
-export type SectionDef =
+export type SectionDef = (
   | { key: string; block: 'text'; filledBy: FilledBy }
   | { key: string; block: 'list'; filledBy: FilledBy }
   | { key: string; block: 'table'; filledBy: FilledBy; columns: readonly ColumnDef[] }
-  | { key: string; block: 'matrix'; filledBy: FilledBy };
+  | { key: string; block: 'matrix'; filledBy: FilledBy }
+) & {
+  /** A section a plan holds only on a project whose work runs in sprints (docs/delivery-and-agile.md section 17.8). */
+  sprints?: true;
+};
 
 const col = (key: string, type: ColumnType = 'text'): ColumnDef => ({ key, type });
 
@@ -83,6 +87,14 @@ export const PLAN_SECTIONS = {
   schedule: [
     { key: 'approach', block: 'text', filledBy: 'deputy' },
     { key: 'milestones', block: 'table', filledBy: 'plan', columns: [col('milestone'), col('contract', 'when'), col('planned', 'date')] },
+    // "Releases and sprints": each release, the milestone it delivers with its due date, its planned date, its sprints and its scope.
+    {
+      key: 'releases',
+      block: 'table',
+      filledBy: 'plan',
+      columns: [col('release'), col('milestone'), col('due', 'when'), col('planned', 'date'), col('sprints'), col('scope')],
+      sprints: true,
+    },
     { key: 'buffer', block: 'text', filledBy: 'deputy' },
     { key: 'dependencies', block: 'list', filledBy: 'deputy' },
   ],
@@ -119,6 +131,11 @@ export function sectionsOf(kind: PlanKind): readonly SectionDef[] {
 
 export function sectionDef(kind: PlanKind, key: string): SectionDef | undefined {
   return sectionsOf(kind).find((s) => s.key === key);
+}
+
+/** The sections a plan's content holds: every section of its kind, and those of work in sprints only where it has them. */
+export function sectionsIn(kind: PlanKind, content: PlanContent): readonly SectionDef[] {
+  return sectionsOf(kind).filter((s) => !s.sprints || s.key in content.sections);
 }
 
 export const LIMITS = { text: 4000, item: 600, cell: 200, longCell: 1000, why: 600, entries: 60, refs: 12, columns: 24 } as const;
@@ -218,7 +235,7 @@ export interface PlanContent {
 
 /** The schema a plan's content must meet, built from its section definitions. */
 export function planContentSchema(kind: PlanKind): z.ZodType<PlanContent> {
-  const sections = Object.fromEntries(sectionsOf(kind).map((s) => [s.key, sectionSchema(s)]));
+  const sections = Object.fromEntries(sectionsOf(kind).map((s) => [s.key, s.sprints ? sectionSchema(s).optional() : sectionSchema(s)]));
   return z.object({ language: z.enum(['en', 'ar']), sections: z.object(sections).strict() }) as unknown as z.ZodType<PlanContent>;
 }
 
@@ -250,8 +267,9 @@ export function emptySection(def: SectionDef): SectionValue {
   }
 }
 
-export function emptyPlan(kind: PlanKind, language: 'en' | 'ar'): PlanContent {
-  return { language, sections: Object.fromEntries(sectionsOf(kind).map((s) => [s.key, emptySection(s)])) };
+/** An empty plan of a kind; on a project whose work runs in sprints, with the sections of work in sprints too. */
+export function emptyPlan(kind: PlanKind, language: 'en' | 'ar', sprints = false): PlanContent {
+  return { language, sections: Object.fromEntries(sectionsOf(kind).filter((s) => sprints || !s.sprints).map((s) => [s.key, emptySection(s)])) };
 }
 
 export function sectionIsEmpty(value: SectionValue): boolean {
@@ -274,6 +292,13 @@ export function milestoneLate(row: TableRow): boolean {
   return isIsoDate(contract) && isIsoDate(planned) && planned > contract;
 }
 
+/** True when a release row's planned date falls after its milestone's due date (both calendar dates). */
+export function releaseLate(row: TableRow): boolean {
+  const due = row.cells.due ?? '';
+  const planned = row.cells.planned ?? '';
+  return isIsoDate(due) && isIsoDate(planned) && planned > due;
+}
+
 /**
  * What readiness needs to know about a plan, worked out whenever a version is saved and stored
  * with it. Only approved versions count towards readiness.
@@ -292,7 +317,7 @@ export interface PlanSummary {
 }
 
 export function summarisePlan(kind: PlanKind, content: PlanContent): PlanSummary {
-  const values = sectionsOf(kind).map((s) => content.sections[s.key]!);
+  const values = sectionsIn(kind, content).map((s) => content.sections[s.key]!);
   const text = (key: string) => {
     const v = content.sections[key];
     return v?.block === 'text' && v.text.trim() !== '';
@@ -329,6 +354,7 @@ export const PLAN_CHECK_CODES = [
   'risk_without_owner',
   'risk_without_response',
   'milestone_late',
+  'release_late',
   'stakeholder_without_engagement',
   'communication_without_owner',
   'number_not_in_sources',
@@ -347,7 +373,7 @@ export interface PlanCheck {
 export function checkPlan(kind: PlanKind, content: PlanContent): PlanCheck[] {
   const checks: PlanCheck[] = [];
   const add = (section: string, code: PlanCheckCode, entryId: string | null = null, subject: string | null = null) => checks.push({ section, code, entryId, subject });
-  for (const def of sectionsOf(kind)) {
+  for (const def of sectionsIn(kind, content)) {
     const value = content.sections[def.key]!;
     if (sectionIsEmpty(value)) {
       add(def.key, 'empty_section');
@@ -370,6 +396,8 @@ export function checkPlan(kind: PlanKind, content: PlanContent): PlanCheck[] {
         if (row.check) add(def.key, 'number_not_in_sources', row.id, subject);
         if (kind === 'scope' && def.key === 'deliverables' && (c.acceptance ?? '').trim() === '') add(def.key, 'deliverable_without_acceptance', row.id, subject);
         if (kind === 'schedule' && def.key === 'milestones' && milestoneLate(row)) add(def.key, 'milestone_late', row.id, subject);
+        // Certain from the records: a release planned after its milestone's due date (section 17.8).
+        if (kind === 'schedule' && def.key === 'releases' && releaseLate(row)) add(def.key, 'release_late', row.id, c.release ?? null);
         if (kind === 'risks') {
           if ((c.owner ?? '').trim() === '') add(def.key, 'risk_without_owner', row.id, subject);
           if ((c.response ?? '').trim() === '') add(def.key, 'risk_without_response', row.id, subject);
