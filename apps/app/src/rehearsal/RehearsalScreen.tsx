@@ -17,7 +17,8 @@ import { space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, EmptyState, ErrorState, Group, GroupRow, PageHeader, PageSkeleton, Sheet, Spinner, Tag, Text, TextField, useToast } from '../ui';
+import { Button, Card, EmptyState, ErrorState, Group, GroupRow, Icon, PageHeader, PageSkeleton, Sheet, Spinner, Tag, Text, TextField, useToast } from '../ui';
+import { WarningIcon } from '../ui/icons';
 import { useManages, useRefreshRoom, useRoom, type Answer, type Rehearsal, type Sign, type Way } from './data';
 
 const strip = (text: string) => text.replace(/[\u2066-\u2069]/g, '');
@@ -206,6 +207,30 @@ function SignCard({ sign, rehearsal }: { sign: Sign; rehearsal: Rehearsal }) {
   );
 }
 
+/**
+ * While Deputy joins the signs into ways, and when it could not: a card above the signs, which are
+ * listed beneath it as code found them and can be answered meanwhile.
+ */
+function DeputyState({ failed }: { failed: boolean }) {
+  const t = useTheme();
+  const r = t.m.rehearsal;
+  return (
+    <Card padding={space[4]}>
+      <View role={failed ? 'alert' : 'status'} style={{ flexDirection: 'row', gap: space[3], alignItems: 'flex-start' }} testID={failed ? 'rehearsal-deputy-failed' : 'rehearsal-deputy-working'}>
+        {failed ? <Icon icon={WarningIcon} size={20} color={t.c.inkMuted} /> : <Spinner label={r.waiting} />}
+        <View style={{ flex: 1, gap: space[1] }}>
+          <Text variant="body" weight="600">
+            {failed ? r.failed : r.waiting}
+          </Text>
+          <Text variant="footnote" tone="muted">
+            {r.meanwhile}
+          </Text>
+        </View>
+      </View>
+    </Card>
+  );
+}
+
 function Body({ rehearsal, underWay }: { rehearsal: Rehearsal; underWay: boolean }) {
   const t = useTheme();
   const r = t.m.rehearsal;
@@ -233,17 +258,7 @@ function Body({ rehearsal, underWay }: { rehearsal: Rehearsal; underWay: boolean
           <Button label={r.latest} variant="quiet" size="small" onPress={() => router.push('/plan/rehearsal' as Href)} />
         </View>
       ) : null}
-      {rehearsal.waysState === 'waiting' ? (
-        <View role="status" style={{ flexDirection: 'row', gap: space[2], alignItems: 'center' }}>
-          <Spinner />
-          <Text variant="body">{r.waiting}</Text>
-        </View>
-      ) : null}
-      {rehearsal.waysState === 'failed' ? (
-        <Text role="alert" variant="body">
-          {r.failed}
-        </Text>
-      ) : null}
+      {rehearsal.waysState === 'waiting' || rehearsal.waysState === 'failed' ? <DeputyState failed={rehearsal.waysState === 'failed'} /> : null}
       {rehearsal.waysState === 'off' && !rehearsal.deputy && rehearsal.signs.length > 0 ? <Text variant="body">{r.deputyOff}</Text> : null}
       {byWays ? (
         <View style={{ gap: space[1] }}>

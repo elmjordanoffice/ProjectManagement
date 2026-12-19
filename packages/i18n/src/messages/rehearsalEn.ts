@@ -28,8 +28,10 @@ export const rehearsalEn = {
   neverOff: 'Code reads the contract, the Schedule, the registers and earlier projects’ lessons for signs of how the project could fail, each with what could be changed now.',
   heldOn: 'Rehearsed on {date} by {name}',
   waiting: 'Deputy is joining the signs into ways…',
-  failed: 'Deputy couldn’t join the signs this time. The signs stand on their own; rehearse again in a moment.',
+  failed: 'Deputy couldn’t join the signs into ways this time. Rehearse again in a moment.',
   deputyOff: 'Deputy is off, so the signs are listed as code found them, each with what could be changed.',
+  /** Under Deputy's working and failed states: the signs below are there and can be answered. */
+  meanwhile: 'The signs below are listed as they were found, each with what could be changed, and can be answered now.',
   /** Shown beside the ways when code dropped any. */
   kept: plural({ one: 'Kept 1', other: 'Kept {count}' }),
   dropped: plural({ one: 'dropped 1', other: 'dropped {count}' }),
