@@ -235,6 +235,8 @@ export function flowShots(): FlowShot[] {
         await lastLookedAgo(USERS.layla.email, '5 days', 'today', JABAL_SAHR.project);
       },
       ready: async (p, isAr) => {
+        // Today keeps Since you last looked under "Show more".
+        await p.getByRole('button', { name: isAr ? 'عرض المزيد' : 'Show more' }).click();
         const since = p.getByTestId('since-today');
         const line = since.getByText(isAr ? /تغيّرت طريقة تحديد الحالة/ : /How the status is set changed/).first();
         await expect(line).toBeVisible();
