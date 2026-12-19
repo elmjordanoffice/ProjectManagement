@@ -92,7 +92,8 @@ export function NotHeardScreen() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] }}>
           {asked ? <Tag label={asked} outline /> : null}
           {l.messageId ? <Button size="small" variant="quiet" label={w.actions.openMessage} onPress={() => setMessage(l.messageId)} /> : null}
-          {l.ask && !l.asked ? (
+          {/* Beneath a party's line, word is asked of the party once, from its own line. */}
+          {l.ask && !l.asked && !(nested && l.ask === 'party') ? (
             <Button
               size="small"
               label={askLabel}

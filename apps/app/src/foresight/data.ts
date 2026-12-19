@@ -115,6 +115,8 @@ export function lineSentence(m: Messages, locale: Locale, l: NotHeardLine, under
     case 'dependency':
       return interpolate(w.dependency, { dependency: inSentence(l.name), date: long(locale, l.neededOn), last: long(locale, l.lastWordOn ?? l.neededOn) });
     case 'duty':
+      // Beneath its party's line, under its own name: the party and the duty are already said.
+      if (under) return l.clause ? interpolate(w.dutyUnder, { clause: clauseName(m, l.clause), date: long(locale, l.neededOn) }) : interpolate(w.dutyUnderNoClause, { date: long(locale, l.neededOn) });
       return l.clause
         ? interpolate(w.duty, { clause: clauseName(m, l.clause), party, duty: lowerFirst(locale, inSentence(l.name)), date: long(locale, l.neededOn) })
         : interpolate(w.dutyNoClause, { party, duty: lowerFirst(locale, inSentence(l.name)), date: long(locale, l.neededOn) });

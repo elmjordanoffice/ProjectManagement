@@ -56,7 +56,8 @@ test('F7: the lines on 10 March 2027 name records, the soonest needed first, a p
   const card = page.locator('div').filter({ has: party }).filter({ hasText: REVIEW }).last();
   await expect(card.getByRole('listitem').filter({ hasText: REVIEW })).toContainText('No check-in since 17 February 2027.');
   await expect(page.getByText(DEPENDENCY)).toBeVisible();
-  await expect(page.getByText(/Under clause 5\.2, Qamar Health Cluster was to .* by 7 February 2027; nothing records that it has\./)).toBeVisible();
+  // Beneath Qamar's line, the duty under clause 5.2 is named by its record, then its clause and date.
+  await expect(page.getByText('Under clause 5.2, due by 7 February 2027; nothing records that it was done.')).toBeVisible();
   // No control by person: no filter, sort or group by anyone.
   await expect(page.getByRole('combobox')).toHaveCount(0);
   await expectAccessible(page);

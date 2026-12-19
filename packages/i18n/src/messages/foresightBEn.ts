@@ -32,6 +32,8 @@ export const notHeardEn = {
     dependency: '{dependency} is needed by {date}; nothing recorded since {last}.',
     duty: 'Under {clause}, {party} was to {duty} by {date}; nothing records that it has.',
     dutyNoClause: '{party} was to {duty} by {date}; nothing records that it has.',
+    dutyUnder: 'Under {clause}, due by {date}; nothing records that it was done.',
+    dutyUnderNoClause: 'Due by {date}; nothing records that it was done.',
     risk: '{risk} was due for review on {date}.',
   },
   documents: { payment_request: 'Payment request {number}', change_request: 'Change request {number}', question: '“{title}”' },
