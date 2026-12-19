@@ -5,10 +5,14 @@
  * and their SHA-256, and keeping and deleting with a tombstone.
  */
 import { createHash } from 'node:crypto';
+import { readdir, utimes } from 'node:fs/promises';
+import path from 'node:path';
 import { strFromU8, unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readXlsx } from '@almodeer/documents';
 import { DEMO } from '@almodeer/db';
+import { LocalEncryptedStore } from '../src/files';
+import { PreviewDrawer } from '../src/archive/preview';
 import { code, message } from './helpers';
 import { playedQamarLab, type PlayedQlr } from './qamar-lab-setup';
 
@@ -122,6 +126,31 @@ describe('the export', () => {
     const arZip = unzipSync(new Uint8Array(await (await p.built.app.fetch(new Request(`http://localhost:8787${arabic.download!}`))).arrayBuffer()));
     expect(Object.keys(arZip).some((n) => n.startsWith('1 الانطلاق/'))).toBe(true);
   });
+
+  it('refuses an export larger than the limit, saying so, instead of building it in memory', async () => {
+    const tools = { pdf: p.built.pdf, preview: new PreviewDrawer(), fetch: async (path: string) => p.built.app.fetch(new Request(`http://localhost${path}`)), secret: p.env.FILE_SIGNING_SECRET };
+    p.built.worker.useArchive({ ...tools, maxExportBytes: 64 * 1024 });
+    try {
+      await p.api('hana').archive.requestExport.mutate({ projectId: P(), language: 'both' });
+      await p.built.worker.drain();
+    } finally {
+      p.built.worker.useArchive(tools);
+    }
+    const refused = (await p.api('hana').archive.exports.query({ projectId: P() })).exports.find((e) => e.language === 'both')!;
+    expect([refused.state, refused.tooLarge, refused.download]).toEqual(['failed', true, null]);
+    expect((await p.owner.query("select error from archive_export where language = 'both' and project_id = $1", [P()])).rows[0].error).toBe('tooLarge');
+  });
+
+  it('removes each export’s file after its seven days and marks it expired', async () => {
+    const ready = (await p.owner.query("select id, file_key from archive_export where project_id = $1 and state = 'ready'", [P()])).rows as { id: string; file_key: string }[];
+    expect(ready.length).toBe(2);
+    await uploadedAgo(3600);
+    await p.owner.query("update archive_export set expires_at = now() - interval '1 minute' where project_id = $1 and state = 'ready'", [P()]);
+    expect(await p.built.worker.sweepExports()).toBe(2);
+    const after = await p.api('hana').archive.exports.query({ projectId: P() });
+    expect(after.exports.filter((e) => e.state === 'expired').map((e) => e.download)).toEqual([null, null]);
+    for (const r of ready) await expect(readStored(r.file_key)).rejects.toThrow();
+  });
 });
 
 describe('keeping and deleting', () => {
@@ -144,17 +173,33 @@ describe('keeping and deleting', () => {
     await p.built.worker.sweepDeletions();
     expect((await p.owner.query('select count(*)::int as n from project where id = $1', [P()])).rows[0].n).toBe(1);
     p.day('2034-04-10');
+    // Every file as uploaded long ago; then the bytes of one uploaded again as the deletion runs, which a
+    // new row is about to use: identical bytes share their stored file, so it must stay.
+    await uploadedAgo(3600);
+    const [org] = keys[0]!.split('/');
+    await store().put(org!, await readStored(keys[0]!));
     expect(await p.built.worker.sweepDeletions()).toBe(1);
     expect((await p.owner.query('select count(*)::int as n from project where id = $1', [P()])).rows[0].n).toBe(0);
     const stone = (await p.owner.query('select name, code, deletion_requested_by from project_tombstone where project_id = $1', [P()])).rows[0];
     expect(stone).toEqual({ name: 'Qamar lab results app', code: 'QLR', deletion_requested_by: DEMO.users.faris.id });
-    // Files no other row uses are gone from storage; a file the demo project also holds would stay.
-    for (const key of keys.slice(0, 3)) await expect(readStored(key)).rejects.toThrow();
+    // Files no other row uses are gone from storage; a file the demo project also holds would stay, and so
+    // does the one uploaded again while the deletion ran.
+    for (const key of keys.slice(1, 3)) await expect(readStored(key)).rejects.toThrow();
+    expect((await readStored(keys[0]!)).byteLength).toBeGreaterThan(0);
   });
 });
 
+const store = () => new LocalEncryptedStore(p.env.FILE_STORAGE_DIR, p.env.FILE_ENCRYPTION_KEY);
+
 /** Reads a stored file straight from the file store the app uses. */
 async function readStored(key: string): Promise<Uint8Array> {
-  const { LocalEncryptedStore } = await import('../src/files');
-  return new LocalEncryptedStore(p.env.FILE_STORAGE_DIR, p.env.FILE_ENCRYPTION_KEY).get(key);
+  return store().get(key);
+}
+
+/** Marks every stored file as uploaded `seconds` ago. */
+async function uploadedAgo(seconds: number): Promise<void> {
+  const when = new Date(Date.now() - seconds * 1000);
+  for (const entry of await readdir(p.env.FILE_STORAGE_DIR, { recursive: true, withFileTypes: true })) {
+    if (entry.isFile()) await utimes(path.join(entry.parentPath, entry.name), when, when);
+  }
 }

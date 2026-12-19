@@ -168,20 +168,22 @@ begin
   return exists (select 1 from public.project pr where pr.id = v_project and pr.archived_at is not null);
 end $$;
 
--- Export ZIPs past their seven days, for the worker's sweep only: each is marked expired and its file handed
--- back to remove, unless another row still holds the same bytes.
-create function app.expire_archive_exports(p_now timestamptz) returns table (file_key text)
+-- Export ZIPs past their seven days, for the worker's sweep only: each is marked expired, and its file handed
+-- back to remove, or null when another row still holds the same bytes.
+create function app.expire_archive_exports(p_now timestamptz) returns table (export_id uuid, file_key text)
 language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
+  v_ids uuid[];
   v_keys text[];
 begin
   if app.user_id() is not null then raise exception 'only the sweep expires exports' using errcode = '42501'; end if;
   with due as (
     select x.id, x.file_key from public.archive_export x where x.state = 'ready' and x.expires_at <= p_now for update skip locked),
   gone as (
-    update public.archive_export x set state = 'expired', file_key = null, made_at = null from due where x.id = due.id returning due.file_key)
-  select array_agg(distinct g.file_key) into v_keys from gone g;
-  return query select k from unnest(coalesce(v_keys, '{}')) k where not exists (select 1 from app.file_keys_in_use(v_keys) u where u = k);
+    update public.archive_export x set state = 'expired', file_key = null from due where x.id = due.id returning x.id, due.file_key)
+  select coalesce(array_agg(g.id), '{}'), coalesce(array_agg(g.file_key), '{}') into v_ids, v_keys from gone g;
+  return query select t.i, case when exists (select 1 from app.file_keys_in_use(v_keys) u where u = t.k) then null else t.k end
+    from unnest(v_ids, v_keys) as t(i, k);
 end $$;
 
 revoke execute on function app.project_file_keys(uuid), app.file_keys_in_use(text[]), app.expire_archive_exports(timestamptz) from public;

@@ -17,7 +17,7 @@ import { SWEEP_MS, sweepReports } from './reports/sweep';
 import { failApproachJob, queueSuggestion, runApproachJob } from './approach/suggest';
 import { expireQuestions, failAskJob, runAskJob } from './ask/jobs';
 import { runArchiveExport, runArchiveText, runThumbnail } from './archive/jobs';
-import { deleteDueProjects } from './archive/retention';
+import { deleteDueProjects, expireExports } from './archive/retention';
 import type { ExportFetch } from './archive/export';
 import type { PdfRenderer } from './exports/render';
 import type { PreviewDrawer } from './archive/preview';
@@ -77,6 +77,11 @@ export class Worker {
    */
   async sweepDeletions(): Promise<number> {
     return deleteDueProjects(this.db, this.files, this.today);
+  }
+
+  /** Marks the archive exports past their seven days expired and removes their files (section 12). The sweep does this every 15 minutes. */
+  async sweepExports(): Promise<number> {
+    return expireExports(this.db, this.files);
   }
 
   private get today(): string | undefined {
@@ -148,7 +153,7 @@ export class Worker {
         return runThumbnail(this.db, this.files, this.archive.preview, job);
       case 'export_archive':
         if (!this.archive) return { outcome: 'retry', error: 'archive.not_ready', delaySeconds: 30 };
-        return runArchiveExport(this.db, this.files, this.archive.pdf, this.archive.fetch, this.archive.secret, job, this.today);
+        return runArchiveExport(this.db, this.files, this.archive, job, this.today);
       default:
         log('warn', 'job.unknown_kind', { kind: job.kind, job: job.id });
         return { outcome: 'failed', error: UNKNOWN_KIND };
@@ -228,6 +233,7 @@ export class Worker {
         // Ask's questions are kept seven days (docs/knowledge-and-archive.md section 18.6).
         expireQuestions(this.db).catch((error: unknown) => log('warn', 'ask.expire_failed', { error: error instanceof Error ? error.name : 'unknown' })),
         this.sweepDeletions().catch((error: unknown) => log('warn', 'archive.deletion_sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
+        this.sweepExports().catch((error: unknown) => log('warn', 'archive.export_sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
       ]);
     };
     sweep();
