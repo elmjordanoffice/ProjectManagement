@@ -60,6 +60,8 @@ import { archiveRouter } from './routers/archive';
 import { retentionRouter } from './routers/retention';
 import { whatIfRouter } from './routers/whatIf';
 import { rehearsalRouter } from './routers/rehearsal';
+import { notHeardRouter } from './routers/notHeard';
+import { privateReviewRouter } from './routers/privateReview';
 
 export const appRouter = router({
   me: meRouter,
@@ -123,6 +125,8 @@ export const appRouter = router({
   retention: retentionRouter,
   whatIf: whatIfRouter,
   rehearsal: rehearsalRouter,
+  notHeard: notHeardRouter,
+  privateReview: privateReviewRouter,
 });
 
 export type AppRouter = typeof appRouter;

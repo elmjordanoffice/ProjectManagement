@@ -7,6 +7,7 @@
  * desktop, and a sheet that opens at full height on a phone, closed from its bar or by dragging
  * its handle down.
  */
+import { MilestoneReviewLink } from '../foresight/MilestoneReviewLink';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
@@ -311,6 +312,8 @@ function TaskSheet({ taskId, onClose }: { taskId: string; onClose: () => void })
           <Divider />
         </>
       ) : null}
+      {/* The milestone's private review, for its holder alone (docs/foresight.md section 3.1). */}
+      {task.milestone ? <MilestoneReviewLink taskId={task.id} onOpen={onClose} /> : null}
       {offersSprints(snapshot, task) ? (
         <>
           <Section title={t.m.agilePlan.phase.title}>

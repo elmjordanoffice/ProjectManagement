@@ -24,7 +24,9 @@ import { useHealth, useManages, type HealthRing } from './data';
 type Item = HealthRing['checks'][number]['items'][number];
 
 /** Where an item behind a ring's reason opens: its own page, or the list it sits in. */
-export function itemTarget(item: Pick<Item, 'kind' | 'id' | 'number' | 'lacks'>): { task: string } | { href: string } | null {
+export function itemTarget(item: Pick<Item, 'kind' | 'id' | 'number' | 'lacks'>, check?: string): { task: string } | { href: string } | null {
+  // A party gone quiet opens its Not heard yet line (docs/foresight.md section 8.5).
+  if (check === 'parties_quiet') return { href: `/run/not-heard?party=${item.id}` };
   switch (item.kind) {
     case 'task':
     case 'item':
@@ -120,7 +122,7 @@ function RingReasons({ ring, money }: { ring: HealthRing; money: { currency: str
               {reason.items.length > 0 && !reason.heading.includes(':') ? `${reason.heading}:` : reason.heading}
             </Text>
             {reason.items.map((text, i) => {
-              const target = itemTarget(check.items[i]!);
+              const target = itemTarget(check.items[i]!, check.key);
               return target ? (
                 <ReasonLink key={`${check.key}-${i}`} label={text} onPress={() => open(target)} />
               ) : (

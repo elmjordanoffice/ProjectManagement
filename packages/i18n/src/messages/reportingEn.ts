@@ -216,6 +216,11 @@ export const reportingEn = {
       reports_late: { heading: plural({ one: '1 report due and not sent', other: '{count} reports due and not sent' }), item: '{name}, due {date}' },
       owed_to_client_at_risk: { heading: plural({ one: '1 commitment owed to the client at risk', other: '{count} commitments owed to the client at risk' }), item: '{name}: {why}' },
       parties_unreached: { heading: plural({ one: '1 party that no message in the communication plan reaches', other: '{count} parties that no message in the communication plan reaches' }), item: '{name}' },
+      parties_quiet: {
+        heading: plural({ one: '1 party gone quiet while it owes work soon', other: '{count} parties gone quiet while they owe work soon' }),
+        item: '{name}, nothing recorded since {date}',
+        never: '{name}, nothing recorded yet',
+      },
       engagement_gaps: { sentence: plural({ one: '1 person to manage closely is less engaged than wanted.', other: '{count} people to manage closely are less engaged than wanted.' }) },
       over_capacity: { sentence: plural({ one: '1 person is over capacity this week or next.', other: '{count} people are over capacity this week or next.' }) },
       unassigned: { heading: plural({ one: '1 unfinished task with no one assigned', other: '{count} unfinished tasks with no one assigned' }), item: '{name}' },

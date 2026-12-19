@@ -20,6 +20,7 @@ import { knowledgeEn } from './knowledgeEn';
 import { archiveEn } from './archiveEn';
 import { foresightEn } from './foresightEn';
 import { whatIfEn } from './whatIfEn';
+import { notHeardEn, privateReviewEn } from './foresightBEn';
 
 const plural = (p: Plural): Plural => p;
 
@@ -3764,6 +3765,8 @@ export const en = {
   archive: archiveEn,
   foresight: foresightEn,
   whatIf: whatIfEn,
+  notHeard: notHeardEn,
+  privateReview: privateReviewEn,
 };
 
 export type Messages = typeof en;

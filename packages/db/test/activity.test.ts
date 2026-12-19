@@ -293,13 +293,15 @@ describe('deleting tasks in one change', () => {
       // decision and an issue: which task, check-in or delivery they pointed at is saved and put back. From step 3f so do a release, a
       // sprint, a feedback line and a retrospective note, for the milestone, phase or item they pointed at.
       const repointed = new Set(['due_rule', 'budget_line', 'decision', 'register_entry', 'release', 'sprint', 'review_feedback', 'retro_note']);
+      // Phase 4b: a private review keeps its milestone's name in its frozen facts, so the milestone going takes nothing from it.
+      const frozen = new Set(['private_review']);
       // A payment request keeps the delivery it was made for: the deletion is refused instead.
       const refusing = new Set(['outgoing']);
       const refs = await q(
         "select distinct conrelid::regclass::text as t, confrelid::regclass::text as ref from pg_constraint where contype = 'f' and confrelid::regclass::text = any($1) order by 1",
         [[...saved]],
       );
-      const missing = refs.filter((r) => !saved.has(r.t as string) && !repointed.has(r.t as string) && !refusing.has(r.t as string)).map((r) => `${r.t} -> ${r.ref}`);
+      const missing = refs.filter((r) => !saved.has(r.t as string) && !repointed.has(r.t as string) && !refusing.has(r.t as string) && !frozen.has(r.t as string)).map((r) => `${r.t} -> ${r.ref}`);
       expect(missing).toEqual([]);
       // From step 3f, app.delete_tasks and app.restore_tasks keep the agile records and call the step 3b functions for the rest.
       const [fns] = await q(

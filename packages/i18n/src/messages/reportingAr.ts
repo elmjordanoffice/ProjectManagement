@@ -353,6 +353,17 @@ export const reportingAr: typeof reportingEn = {
         }),
         item: '«{name}»: {why}',
       },
+      parties_quiet: {
+        heading: plural({
+          one: 'أطراف انقطع خبرها وعليها عمل قريب: طرف واحد',
+          two: 'أطراف انقطع خبرها وعليها عمل قريب: طرفان',
+          few: 'أطراف انقطع خبرها وعليها عمل قريب: {count} أطراف',
+          many: 'أطراف انقطع خبرها وعليها عمل قريب: {count} طرفًا',
+          other: 'أطراف انقطع خبرها وعليها عمل قريب: {count} طرف',
+        }),
+        item: '{name}، لم يُسجَّل شيء منذ {date}',
+        never: '{name}، لم يُسجَّل شيء بعد',
+      },
       parties_unreached: {
         heading: plural({
           one: 'أطراف لا تصلها أي رسالة في خطة التواصل: طرف واحد',

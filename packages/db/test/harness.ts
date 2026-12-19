@@ -96,6 +96,9 @@ export const OTHER = {
   rehearsalWay: '01a2309f-0000-7000-8000-0000000004b3',
   rehearsalAnswer: '01a2309f-0000-7000-8000-0000000004b4',
   rehearsalDismissal: '01a2309f-0000-7000-8000-0000000004b5',
+  notHeardAnswer: '01a2309f-0000-7000-8000-0000000000f4',
+  privateReview: '01a2309f-0000-7000-8000-0000000000f5',
+  privateReviewMade: '01a2309f-0000-7000-8000-0000000000f6',
 } as const;
 
 /** A reading of the demo contract written by the test harness (not by Deputy), so access rules have rows to act on. */
@@ -201,6 +204,7 @@ export async function prepareTestDatabase(): Promise<void> {
     await insertAgile(c);
     await insertKnowledge(c);
     await insertWhatIf(c);
+    await insertForesight(c);
     const p = await c.query('select id, text from passage where document_id = $1 and length(text) > 40 order by ordinal limit 1', [DEMO.docContract]);
     READING.passage = p.rows[0].id;
     READING.quote = (p.rows[0].text as string).slice(0, 30);
@@ -613,6 +617,28 @@ async function insertKnowledge(c: pg.Client): Promise<void> {
   ]);
 }
 
+/**
+ * Phase 4b for the other organisation: an answer on its Not heard yet and its manager's private review,
+ * so another organisation's radar and reviews have rows to miss.
+ */
+async function insertForesight(c: pg.Client): Promise<void> {
+  const by = OTHER.pm.id;
+  await c.query(
+    `insert into not_heard_answer (id, org_id, project_id, line_key, answer, note, answered_on, quiet_until, answered_by)
+     values ($1, $2, $3, $4, 'heard', 'Other note', '2027-03-10', '2027-03-24', $5)`,
+    [OTHER.notHeardAnswer, OTHER.org, OTHER.project, `commitment:${OTHER.taskA}`, by],
+  );
+  await c.query(
+    `insert into private_review (id, org_id, project_id, milestone_task_id, occasion, owner_user_id, prepared_on, milestone_on, period_from, period_to, facts)
+     values ($1, $2, $3, $4, 'done', $5, '2027-03-10', '2027-03-01', '2027-01-01', '2027-03-01', '{"early": [], "late": [], "decisions": []}')`,
+    [OTHER.privateReview, OTHER.org, OTHER.project, OTHER.taskA, by],
+  );
+  await c.query(
+    `insert into private_review_made (id, org_id, project_id, owner_user_id, milestone_task_id, occasion, milestone_on) values ($1, $2, $3, $4, $5, 'done', '2027-03-01')`,
+    [OTHER.privateReviewMade, OTHER.org, OTHER.project, by, OTHER.taskA],
+  );
+}
+
 export type Role = 'app' | 'auth' | 'owner';
 
 /** A connection as one of the database roles, with helpers to run statements in a request context. */
@@ -762,6 +788,10 @@ export const TENANT_TABLES = [
   'rehearsal_way',
   'rehearsal_answer',
   'rehearsal_dismissal',
+  // Phase 4b: Not heard yet's answers and the private review.
+  'not_heard_answer',
+  'private_review',
+  'private_review_made',
 ] as const;
 
 export function orgColumn(table: (typeof TENANT_TABLES)[number]): string {

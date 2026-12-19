@@ -522,7 +522,7 @@ describe('reports change only while a draft', () => {
         q("insert into outgoing (id, org_id, project_id, kind, title, language, content, created_by) values (app.uuidv7(), $1, $2, 'minutes', 'Minutes', 'en', '{}', $3)", [
           DEMO.org, DEMO.project, U.layla.id,
         ]),
-      ).rejects.toThrow(/outgoing_kind_3c/);
+      ).rejects.toThrow(/outgoing_kind_4b/);
     });
   });
 });

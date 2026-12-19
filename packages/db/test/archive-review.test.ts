@@ -204,6 +204,9 @@ describe('the stored files a deletion removes', () => {
     'record_link.to_fact_key', 'register_entry.moment_key', 'rehearsal_sign.key', 'report_figure.key', 'status_snapshot.evidence_key',
     // The list itself.
     'file_key_column.json_key',
+    // Phase 4b: a Not heard yet line's key (its kind and record), and the private review's habit from the fixed list.
+    'not_heard_answer.line_key',
+    'private_review.habit_key',
   ]);
 
   it('lists every column that holds a stored file’s key, found from the catalog by its name', async () => {

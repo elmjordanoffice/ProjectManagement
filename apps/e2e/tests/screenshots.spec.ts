@@ -40,6 +40,7 @@ import { archiveShots } from './archiveShots';
 import { forecastShots } from './forecastShots';
 import { undoApplied, whatIfShots } from './whatIfShots';
 import { rehearsalShots } from './rehearsalShots';
+import { foresightBShots } from './foresightBShots';
 import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
 import { TEMPLATE, createReport, organisationUploads, worded } from './report-delivery';
 import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
@@ -1190,6 +1191,8 @@ const SHOTS: Shot[] = [
   // The rehearsal room (Phase 4b) after the archive: QPP with Qamar lab results app's lessons, its own fixture played once. Its
   // signs read the Schedule as seeded, so it comes before the time machine applies a scenario.
   ...rehearsalShots(),
+  // Phase 4b's Not heard yet and the private review, on the Qamar patient portal on 10 March 2027 (docs/foresight.md sections 8 and 9).
+  ...foresightBShots(),
   // Phase 4a's time machine after every shot of the Qamar patient portal's Schedule as seeded: its last shot applies a scenario.
   ...whatIfShots(),
   // Then the forecast's chances drawn: the scenario applied above undone, so the Schedule is as seeded, and the Qamar patient
