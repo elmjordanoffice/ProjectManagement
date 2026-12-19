@@ -88,6 +88,23 @@ describe('Sprint 4’s retrospective, on 11 March 2027', () => {
     expect(after.lists.held_back[0]!.became).toMatchObject({ kind: 'lesson' });
   });
 
+  it('offers each “What held us back” note not made into anything as a lesson on the close sheet, with no author (docs/knowledge-and-archive.md section 13.3)', async () => {
+    // The note made a lesson above is no longer offered.
+    expect((await api('yousef').sprints.closeSheet.query(P())).heldBack).toEqual([]);
+    const second = (await api('lina').retrospective.addNote.mutate({ ...P(), retrospectiveId, list: 'held_back', text: 'The test devices arrived on the sprint’s last day.' })).id;
+    const sheet = await api('yousef').sprints.closeSheet.query(P());
+    expect(sheet.heldBack).toEqual([{ id: second, text: 'The test devices arrived on the sprint’s last day.' }]);
+    for (const author of AUTHORS) expect(JSON.stringify(sheet.heldBack)).not.toContain(author);
+    const lesson = await api('yousef').retrospective.toLesson.mutate({ ...P(), noteId: second });
+    expect((await t.owner.query('select state, owner_person_id, named_person_ids, scope from register_entry where id = $1', [lesson.entryId])).rows[0]).toEqual({
+      state: 'draft',
+      owner_person_id: null,
+      named_person_ids: [],
+      scope: 'project',
+    });
+    expect((await api('yousef').sprints.closeSheet.query(P())).heldBack).toEqual([]);
+  });
+
   it('is read by none of the sponsor, the client’s representatives and anyone outside the team', async () => {
     for (const who of ['omar', 'reem', 'salma'] as const) {
       await expect(api(who).retrospective.get.query({ ...P(), number: 4 })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN' || code(e) === 'NOT_FOUND');

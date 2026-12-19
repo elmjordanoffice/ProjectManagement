@@ -6,7 +6,10 @@
  */
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useRouter, type Href } from 'expo-router';
+import { interpolate } from '@almodeer/i18n';
+import { managesRegisters } from './views';
 import { ENTRY_STATUSES_3B, IMPACT_WORDS, LIKELIHOOD_WORDS, emptyFields, isIsoDate, type RegisterKind, type Sharing } from '@almodeer/domain';
 import { space } from '@almodeer/tokens';
 import { errorCode, useTRPC } from '../lib/trpc';
@@ -17,6 +20,10 @@ import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, DateField, RadioGroup, Segmented, Sheet, TextField, useToast } from '../ui';
 import { useRefreshRegisters, type Entry } from './data';
+import { CostFields, costDraftOf, costFromDraft, ScopeChoice, useProjectCurrency, type CostDraft } from '../knowledge/LessonExtras';
+import { useRefreshKnowledge } from '../knowledge/data';
+import { costLine, tagsFrom } from '../knowledge/words';
+import { DEFAULT_LESSON_SCOPE, type CostOrSaving, type LessonScope } from '@almodeer/domain';
 import { statusWord } from './words';
 
 type Text = Record<string, string>;
@@ -38,6 +45,37 @@ function fieldLabel(m: ReturnType<typeof useTheme>['m'], kind: RegisterKind, key
   const f = m.registerPages.fields;
   if (kind === 'issue' && key === 'impact') return f.issueImpact;
   return (f as Record<string, string>)[key] ?? key;
+}
+
+/**
+ * Under a new risk's title, for the managers: what earlier projects learned that this risk matches, by
+ * the same rules lessons are offered by (docs/knowledge-and-archive.md section 14.2). Each opens the
+ * organisation's copy in Knowledge.
+ */
+function EarlierLessons({ title }: { title: string }) {
+  const t = useTheme();
+  const trpc = useTRPC();
+  const router = useRouter();
+  const { project, projectRole } = useSession();
+  const words = title.trim();
+  const found = useQuery(
+    trpc.lessons.forRisk.queryOptions({ projectId: project?.id ?? '', title: words }, { enabled: !!project && managesRegisters(projectRole) && words.length >= 3, placeholderData: (previous) => previous }),
+  );
+  const lessons = words.length >= 3 ? (found.data ?? []) : [];
+  if (lessons.length === 0) return null;
+  return (
+    <View style={{ gap: space[1] }} testID="earlier-lessons">
+      {lessons.map((l) => (
+        <Button
+          key={l.lessonId}
+          label={interpolate(t.m.knowledge.offers.earlierLearned, { title: l.title })}
+          variant="quiet"
+          size="small"
+          onPress={() => router.push(`/knowledge/lessons/${l.lessonId}` as Href)}
+        />
+      ))}
+    </View>
+  );
 }
 
 export function EntryForm({
@@ -79,12 +117,18 @@ export function EntryForm({
   const [onParty, setOnParty] = useState<string>(typeof start.onPartyId === 'string' ? (start.onPartyId as string) : NONE);
   const [verifier, setVerifier] = useState<string>(typeof start.whoCanConfirm === 'string' ? (start.whoCanConfirm as string) : NONE);
   const [tried, setTried] = useState(false);
+  // A lesson's cost or saving, tags and who may learn from it (docs/knowledge-and-archive.md sections 13.1 and 13.2).
+  const currency = useProjectCurrency();
+  const refreshKnowledge = useRefreshKnowledge();
+  const [cost, setCost] = useState<CostDraft>(() => costDraftOf(start.costOrSaving as CostOrSaving | null | undefined));
+  const [tags, setTags] = useState((entry?.tags ?? []).join(t.locale === 'ar' ? '، ' : ', '));
+  const [scope, setScope] = useState<LessonScope>(DEFAULT_LESSON_SCOPE);
 
   const parties = people.data?.parties ?? [];
   const ours = useMemo(() => parties.filter((x) => x.kind === 'internal' || x.kind === 'sponsor').flatMap((x) => x.people), [parties]);
   const everyone = useMemo(() => parties.flatMap((x) => x.people), [parties]);
   const done = async () => {
-    await refresh();
+    await Promise.all([refresh(), refreshKnowledge()]);
     toast.success(entry ? p.form.saved : p.form.added);
     onClose();
   };
@@ -112,12 +156,14 @@ export function EntryForm({
       out.onPartyId = onParty === NONE ? null : onParty;
     }
     if (kind === 'assumption') out.whoCanConfirm = verifier === NONE ? null : verifier;
+    if (kind === 'lesson') out.costOrSaving = costFromDraft(cost, currency) ?? null;
     return out;
   };
 
   const save = () => {
     setTried(true);
     if (!project || !title.trim() || badDates) return;
+    if (kind === 'lesson' && costFromDraft(cost, currency) === undefined) return;
     const input = {
       title: title.trim(),
       description: description.trim() ? description.trim() : null,
@@ -126,8 +172,9 @@ export function EntryForm({
       reviewOn: kind === 'risk' || kind === 'issue' ? reviewIso : (entry?.reviewOn ?? null),
       sharing,
     };
-    if (entry) correct.mutate({ entryId: entry.id, version: entry.version, entry: input, fields: fields(), status, closedOn: status === ENTRY_STATUSES_3B[kind][0] ? null : closedIso });
-    else create.mutate({ projectId: project.id, kind, entry: input, fields: fields() });
+    const tagged = kind === 'lesson' ? tagsFrom(tags) : undefined;
+    if (entry) correct.mutate({ entryId: entry.id, version: entry.version, entry: input, fields: fields(), status, closedOn: status === ENTRY_STATUSES_3B[kind][0] ? null : closedIso, tags: tagged });
+    else create.mutate({ projectId: project.id, kind, entry: input, fields: fields(), tags: tagged ?? [], scope: kind === 'lesson' ? scope : undefined });
   };
 
   const scale = (words: readonly string[], names: Record<string, string>) => [
@@ -157,6 +204,7 @@ export function EntryForm({
           <RadioGroup label={p.columns.kind} value={kind} options={kinds.map((k) => ({ value: k, label: p.kinds[k] }))} onChange={setKind} />
         ) : null}
         <TextField label={p.form.title} value={title} onChangeText={setTitle} maxLength={300} error={titleError} multiline />
+        {kind === 'risk' && !entry ? <EarlierLessons title={title} /> : null}
         <TextField label={p.form.description} value={description} onChangeText={setDescription} maxLength={4000} multiline />
         {kind === 'risk' ? (
           <>
@@ -188,6 +236,19 @@ export function EntryForm({
           <DateField key={k} label={fieldLabel(t.m, kind, k)} value={dates[k] ?? ''} onChangeText={(v) => setDates((x) => ({ ...x, [k]: v }))} />
         ))}
         {kind === 'risk' || kind === 'issue' ? <DateField label={p.form.reviewOn} value={reviewOn} onChangeText={setReviewOn} /> : null}
+        {kind === 'lesson' ? <CostFields value={cost} onChange={setCost} currency={currency} tried={tried} /> : null}
+        {kind === 'lesson' ? <TextField label={t.m.knowledge.tags.label} help={t.m.knowledge.tags.hint} value={tags} onChangeText={setTags} maxLength={440} /> : null}
+        {kind === 'lesson' && !entry ? (
+          <ScopeChoice
+            value={scope}
+            onChange={setScope}
+            preview={{
+              title: title.trim(),
+              lines: [texts.whatHappened?.trim() || null, texts.learned?.trim() || null, texts.nextTime?.trim() || null, costLine(t.locale, costFromDraft(cost, currency))],
+              tags: tagsFrom(tags),
+            }}
+          />
+        ) : null}
         <RadioGroup label={p.form.owner} value={owner} options={[{ value: NONE, label: p.form.noOwnerChoice }, ...ours.map((x) => ({ value: x.id, label: x.name }))]} onChange={setOwner} />
         <Segmented
           label={p.form.sharing}

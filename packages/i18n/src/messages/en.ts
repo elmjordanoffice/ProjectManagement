@@ -15,6 +15,7 @@ import { sprintsEn } from './sprintsEn';
 import { jiraEn } from './jiraEn';
 import { askEn } from './askEn';
 import { flowEn } from './flowEn';
+import { knowledgeEn } from './knowledgeEn';
 
 const plural = (p: Plural): Plural => p;
 
@@ -2817,6 +2818,7 @@ export const en = {
       communication: 'Communication plan',
       log: 'Decision log',
       lessons: 'Lessons',
+      'from-others': 'From other projects',
       team: 'Team',
       responsibilities: 'Responsibilities',
     },
@@ -3747,6 +3749,7 @@ export const en = {
   jira: jiraEn,
   ask: askEn,
   flow: flowEn,
+  knowledge: knowledgeEn,
 };
 
 export type Messages = typeof en;

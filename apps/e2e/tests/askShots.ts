@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { USERS } from './helpers';
 import { ensureAskProject } from './ask-project';
 
@@ -14,7 +14,7 @@ export interface AskShot {
   signedIn: boolean;
   path: string;
   as: keyof typeof USERS;
-  project?: () => Promise<string>;
+  project?: (request: APIRequestContext) => Promise<string>;
   ready: (page: Page, ar: boolean) => Promise<void>;
 }
 
@@ -43,7 +43,7 @@ async function ask(page: Page, ar: boolean, words: string, all: boolean, shows: 
   await page.mouse.move(0, 0);
 }
 
-const project = () => ensureAskProject();
+const project = (request: APIRequestContext) => ensureAskProject(request);
 
 export function askShots(): AskShot[] {
   return [

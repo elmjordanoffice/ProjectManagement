@@ -15,7 +15,7 @@ export type RegisterPage = (typeof REGISTER_PAGES)[number];
  * Views a page can hold, as the server's reach names them, plus Scope and quality's change log and
  * Decisions and lessons' decision log, which come from the decisions and change requests.
  */
-export type RegisterView = 'deliverables' | 'changes' | 'benefits' | 'risks' | 'raid' | 'register' | 'communication' | 'log' | 'lessons' | 'responsibilities';
+export type RegisterView = 'deliverables' | 'changes' | 'benefits' | 'risks' | 'raid' | 'register' | 'communication' | 'log' | 'lessons' | 'from-others' | 'responsibilities';
 
 /** The RAID log's filters, which are the issue, assumption and dependency logs. */
 export const RAID_FILTERS = ['issues', 'assumptions', 'dependencies'] as const;
@@ -33,7 +33,8 @@ export const PAGE_VIEWS: Record<RegisterPage, readonly RegisterView[]> = {
   scope: ['deliverables', 'changes', 'benefits'],
   risks: ['risks', 'raid'],
   stakeholders: ['register', 'communication'],
-  decisions: ['log', 'lessons'],
+  // From other projects is the managers' alone: lessons offered to the project (docs/knowledge-and-archive.md section 14.2).
+  decisions: ['log', 'lessons', 'from-others'],
 };
 
 const MANAGERS: readonly ProjectRole[] = ['manager', 'co_manager'];
@@ -48,8 +49,8 @@ export function managesRegisters(role: ProjectRole | null): boolean {
 export function viewsOffered(page: RegisterPage, role: ProjectRole | null, reach: Reach | null): RegisterView[] {
   if (managesRegisters(role)) return [...PAGE_VIEWS[page]];
   if (!role || !READERS.includes(role) || !reach) return [];
-  // A team member reads no stakeholder row (decision E37), so the register is never theirs; the change log is the managers'.
-  return PAGE_VIEWS[page].filter((v) => reach[v] === true && v !== 'changes' && !(role === 'team' && v === 'register'));
+  // A team member reads no stakeholder row (decision E37), so the register is never theirs; the change log and lessons offered are the managers'.
+  return PAGE_VIEWS[page].filter((v) => reach[v] === true && v !== 'changes' && v !== 'from-others' && !(role === 'team' && v === 'register'));
 }
 
 /** Whether a register page is offered at all: it is while one of its views is. */

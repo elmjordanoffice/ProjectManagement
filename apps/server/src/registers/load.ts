@@ -11,6 +11,7 @@ import {
   pastItsDate,
   riskNeedsAttention,
   type EntryFields,
+  type LessonScope,
   type PersonRef,
   type RegisterEntryView,
   type RegisterKind,
@@ -71,11 +72,14 @@ type EntryRow = {
   why: string | null;
   sharing: Sharing;
   version: number;
+  tags: string[];
+  scope: LessonScope;
 };
 
 /** The columns of an entry the app role may select: never the check-in an issue was drafted from. */
 const ENTRY_COLUMNS = sql`e.id, e.project_id, e.kind, e.number, e.title, e.description, e.owner_person_id, e.named_person_ids, e.status,
-  e.raised_on::text, e.review_on::text, e.last_reviewed_on::text, e.closed_on::text, e.note, e.fields, e.refs, e.state, e.origin, e.why, e.sharing, e.version`;
+  e.raised_on::text, e.review_on::text, e.last_reviewed_on::text, e.closed_on::text, e.note, e.fields, e.refs, e.state, e.origin, e.why, e.sharing, e.version,
+  e.tags, e.scope`;
 
 /**
  * Entries as the reader may read them: confirmed entries of the kinds asked for, or the drafts
@@ -134,6 +138,8 @@ export function entryView(row: EntryRow, people: Map<string, PersonRef>, role: R
     why: manages ? row.why : null,
     sharing: row.sharing,
     version: row.version,
+    tags: row.tags,
+    scope: row.scope,
     dueOn: dateThatMatters(view),
     pastItsDate: row.state === 'confirmed' && pastItsDate(view, today),
     needsAttention:

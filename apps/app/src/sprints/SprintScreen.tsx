@@ -13,11 +13,11 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { SprintView as SprintViewKey } from '@almodeer/domain';
-import { amountPhrase, formatDate, interpolate, isolate } from '@almodeer/i18n';
+import { amountPhrase, closeNotesLine, formatDate, interpolate, isolate } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
-import { useTRPCClient } from '../lib/trpc';
+import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useAgileNav } from '../shell/nav';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -28,7 +28,7 @@ import { ArrowsClockwiseIcon } from '../ui/icons';
 import { BurndownCard, VelocityCard } from '../rituals/Charts';
 import { StandupView } from '../rituals/Standup';
 import { GroupTitle } from './BacklogScreen';
-import { sprintsErrorText, useBoard, useCloseSheet, useRefreshSprints, useSprint, type SprintPage } from './data';
+import { sprintsErrorText, useBoard, useCloseSheet, useRefreshSprints, useSprint, type CloseSheetPage, type SprintPage } from './data';
 import { ItemRow } from './ItemRow';
 import { ItemSheet } from './ItemSheet';
 import { SprintBoard } from './SprintBoard';
@@ -322,6 +322,7 @@ function CloseSprintSheet({ open, onClose }: { open: boolean; onClose: () => voi
               </>
             )}
           </View>
+          {data.heldBack.length > 0 && project ? <HeldBackNotes projectId={project.id} notes={data.heldBack} /> : null}
           {data.waiting.length > 0 ? (
             <View style={{ gap: space[2] }}>
               <Text variant="headline" level={2}>
@@ -340,6 +341,51 @@ function CloseSprintSheet({ open, onClose }: { open: boolean; onClose: () => voi
         </View>
       ) : null}
     </Sheet>
+  );
+}
+
+/**
+ * The sprint's "What held us back" notes that have not become anything yet, each offered as a lesson
+ * with one tap and no author (docs/knowledge-and-archive.md section 13.3). The draft counts only once a
+ * manager confirms it, as every draft does.
+ */
+function HeldBackNotes({ projectId, notes }: { projectId: string; notes: CloseSheetPage['heldBack'] }) {
+  const t = useTheme();
+  const client = useTRPCClient();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const trpc = useTRPC();
+  const [made, setMade] = useState<string[]>([]);
+  const lesson = useMutation({
+    mutationFn: (noteId: string) => client.retrospective.toLesson.mutate({ projectId, noteId }),
+    onSuccess: async (_r, noteId) => {
+      setMade((m) => [...m, noteId]);
+      await Promise.all([qc.invalidateQueries(trpc.registers.pathFilter()), qc.invalidateQueries(trpc.retrospective.pathFilter())]);
+      toast.success(t.m.knowledge.moments.madeLesson);
+    },
+    onError: (e) => toast.error(sprintsErrorText(t, e)),
+  });
+  const left = notes.filter((n) => !made.includes(n.id));
+  if (left.length === 0) return null;
+  return (
+    <View style={{ gap: space[2] }} testID="held-back-notes">
+      <Text variant="headline" level={2}>
+        {t.m.agile.retro.lists.held_back}
+      </Text>
+      <Text variant="footnote" tone="muted">
+        {closeNotesLine(t.locale, left.length)}
+      </Text>
+      <View role="list" aria-label={t.m.agile.retro.lists.held_back} style={{ gap: space[2] }}>
+        {left.map((n) => (
+          <View key={n.id} role="listitem" style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], flexWrap: 'wrap' }}>
+            <Text variant="body" autoDirection style={{ flex: 1, minWidth: 160 }}>
+              {n.text}
+            </Text>
+            <Button label={t.m.agile.retro.makeLesson} size="small" loading={lesson.isPending && lesson.variables === n.id} onPress={() => lesson.mutate(n.id)} />
+          </View>
+        ))}
+      </View>
+    </View>
   );
 }
 

@@ -7,7 +7,9 @@
 import { useState } from 'react';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { dateWindow } from '@almodeer/charts';
-import { formatDate, interpolate, lessonsSentence } from '@almodeer/i18n';
+import { detailLine, formatDate, interpolate, lessonsSentence } from '@almodeer/i18n';
+import type { CostOrSaving } from '@almodeer/domain';
+import { costLine } from '../knowledge/words';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { ErrorState, PageSkeleton } from '../ui';
@@ -68,6 +70,9 @@ export function LessonsScreen({ offered }: { offered: readonly RegisterView[] })
     { key: 'owner', label: p.columns.owner, text: (e) => personWord(w, e.owner) },
     { key: 'status', label: p.columns.status, text: (e) => statusWord(w, e.kind, e.status) },
     { key: 'from', label: p.columns.drawnFrom, text: (e) => drawnFrom(e).join(', ') },
+    { key: 'cost', label: t.m.knowledge.costOrSaving.label, text: (e) => costLine(t.locale, (e.fields as { costOrSaving?: CostOrSaving | null }).costOrSaving) ?? '' },
+    { key: 'tags', label: t.m.knowledge.tags.label, text: (e) => e.tags.join(t.locale === 'ar' ? '، ' : ', ') },
+    { key: 'scope', label: t.m.knowledge.scope.question, text: (e) => t.m.knowledge.scope[e.scope === 'organisation' ? 'shared' : 'kept'] },
     { key: 'raised', label: p.columns.raisedOn, text: (e) => formatDate(t.locale, e.raisedOn), compare: (a, b) => a.raisedOn.localeCompare(b.raisedOn) },
     { key: 'sources', label: p.columns.sources, text: (e) => sourcesText(w, e, clauses.data?.clauses) },
   ];
@@ -83,7 +88,16 @@ export function LessonsScreen({ offered }: { offered: readonly RegisterView[] })
       <AnswerCard sentence={sentence} note={lessons.length ? undefined : p.lessons.emptyHow} onTable={lessons.length ? () => setTable(true) : undefined} onExport={lessons.length ? () => setExporting(true) : undefined} testID="register-answer">
         {dots.length > 0 ? <DateDots dots={dots} from={window.from} to={window.to} today={today} title={sentence} summary={dots.map((d) => d.name).join('; ')} onDotPress={open} /> : null}
       </AnswerCard>
-      <RowsGroup label={p.names.lessons} rows={lessons.map((e) => ({ id: e.id, title: e.title, subtitle: entryLine(w, e) }))} onOpen={open} />
+      <RowsGroup
+        label={p.names.lessons}
+        rows={lessons.map((e) => ({
+          id: e.id,
+          title: e.title,
+          // Who may learn from it and what it cost or saved, beside the register's own line (docs/knowledge-and-archive.md section 13).
+          subtitle: detailLine(t.locale, [entryLine(w, e), t.m.knowledge.scope[e.scope === 'organisation' ? 'shared' : 'kept'], costLine(t.locale, (e.fields as { costOrSaving?: CostOrSaving | null }).costOrSaving)]),
+        }))}
+        onOpen={open}
+      />
       {manages ? <DraftsGroup table="register_entry" drafts={entries.data.drafts.map((d) => ({ id: d.id, version: d.version, title: d.title, subtitle: null, byDeputy: d.origin === 'deputy' }))} onOpen={open} /> : null}
       <FullTable open={table} onClose={() => setTable(false)} title={interpolate(p.fullTableOf, { name: p.names.lessons })} columns={columns} rows={lessons} rowKey={(e) => e.id} isOpen={(e) => e.open} onRow={(e) => (setTable(false), open(e.id))} />
       <ExportSheet open={exporting} register="lessons" onClose={() => setExporting(false)} />

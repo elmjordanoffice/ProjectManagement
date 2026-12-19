@@ -6,9 +6,10 @@ import { offersProjectSettings } from '../settings/projectDetails';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Divider, Dot, Icon, MenuItem, MenuSection, Popover, Press, Text, type PressRef } from '../ui';
-import { CaretDownIcon, GearSixIcon, PlusIcon } from '../ui/icons';
+import { BookOpenTextIcon, CaretDownIcon, GearSixIcon, PlusIcon } from '../ui/icons';
+import { KNOWLEDGE_HOME } from '../knowledge/place';
 import { useCreateAccess } from '../newProject/data';
-import { useInOrganisation } from './nav';
+import { useInKnowledge, useInOrganisation } from './nav';
 import { useShell } from './ShellContext';
 
 /**
@@ -35,9 +36,12 @@ export function ContextSwitcher({ variant }: { variant: 'crumb' | 'line' }) {
   const access = useCreateAccess();
   // A phone has no sidebar, so its "New project" is in the project switcher.
   const creates = !crumb && access.data?.canCreate === true;
+  // A phone has no sidebar either, so Knowledge is the switcher's last row, for members of the organisation (docs/knowledge-and-archive.md section 3.4).
+  const knows = !crumb && s.orgRole !== null && s.orgRole !== 'guest';
   const inOrganisation = useInOrganisation();
-  // Above the page, only a project is named: with none, or in the Organisation area, which is outside any project, the page's own title says where you are.
-  if (crumb && (!s.project || inOrganisation)) return <View style={{ flex: 1 }} />;
+  const inKnowledge = useInKnowledge();
+  // Above the page, only a project is named: with none, or in the Organisation area or Knowledge, which are outside any project, the page's own title says where you are.
+  if (crumb && (!s.project || inOrganisation || inKnowledge)) return <View style={{ flex: 1 }} />;
   const title = s.project?.name ?? orgName(s.org);
   const face = (
     <>
@@ -57,10 +61,18 @@ export function ContextSwitcher({ variant }: { variant: 'crumb' | 'line' }) {
   const row = { flexDirection: 'row', alignItems: 'center', gap: space[2], minWidth: 0 } as const;
   // On a phone the line keeps a fingertip's height, as the button it is everywhere else.
   const lineHeight = crumb ? undefined : 44;
-  if (!manyOrgs && !manyProjects && !settings && !creates) return <View style={{ ...row, flex: 1, minHeight: lineHeight }}>{face}</View>;
+  if (!manyOrgs && !manyProjects && !settings && !creates && !knows) return <View style={{ ...row, flex: 1, minHeight: lineHeight }}>{face}</View>;
 
   const menuLabel =
-    manyOrgs && manyProjects ? t.m.shell.switcher : manyOrgs ? t.m.account.organisation : manyProjects ? t.m.shell.projects : t.m.projectSettings.title;
+    manyOrgs && manyProjects
+      ? t.m.shell.switcher
+      : manyOrgs
+        ? t.m.account.organisation
+        : manyProjects
+          ? t.m.shell.projects
+          : settings || creates
+            ? t.m.projectSettings.title
+            : t.m.shell.switcher;
   return (
     <View style={{ ...row, flex: 1 }}>
       <Press
@@ -140,6 +152,21 @@ export function ContextSwitcher({ variant }: { variant: 'crumb' | 'line' }) {
                   onPress={() => {
                     setOpen(false);
                     router.push('/settings/project');
+                  }}
+                />
+              </MenuSection>
+            </>
+          ) : null}
+          {knows ? (
+            <>
+              {manyOrgs || manyProjects || creates || settings ? <Divider /> : null}
+              <MenuSection>
+                <MenuItem
+                  icon={BookOpenTextIcon}
+                  label={t.m.knowledge.nav.knowledge}
+                  onPress={() => {
+                    setOpen(false);
+                    router.push(KNOWLEDGE_HOME);
                   }}
                 />
               </MenuSection>

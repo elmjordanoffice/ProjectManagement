@@ -6,6 +6,7 @@ import { radius, space } from '@almodeer/tokens';
 import { local } from '../lib/local';
 import { useOnline } from '../lib/query';
 import { ORG_PAGE_HREF } from '../organisation/pages';
+import { inKnowledge } from '../knowledge/place';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { PlanActionsProvider } from '../plan/actions';
@@ -187,14 +188,17 @@ export function Shell({ children }: { children: ReactNode }) {
           ? t.m.projectSettings.title
           : pathname === '/organisation' || pathname.startsWith('/organisation/')
             ? t.m.projects.organisation.title
-            : pathname === '/projects/new'
+            : inKnowledge(pathname)
+              ? t.m.knowledge.title
+              : pathname === '/projects/new'
               ? t.m.projects.newProject.title
               : undefined;
   // A section's own page is titled by the section, as the navigation names it. A page inside a
   // section (a document, a brief, a plan) by its heading, once it has one.
   const inside = current !== null && pathname !== PAGES[current].href;
   // The person's own settings, the organisation's pages and a new project belong to no open project.
-  const outsideProject = accountSettings || pathname === '/organisation' || pathname.startsWith('/organisation/') || pathname === '/projects/new';
+  // Knowledge is the organisation's, outside any project, too (docs/knowledge-and-archive.md section 3.1).
+  const outsideProject = accountSettings || pathname === '/organisation' || pathname.startsWith('/organisation/') || inKnowledge(pathname) || pathname === '/projects/new';
   useDocumentTitle(inside ? (pageName ?? sectionName) : sectionName, outsideProject ? undefined : session.project?.name, t.m.common.appName);
 
   // A new page starts at its top, with its large title showing, and the tablet sidebar closes once you have chosen.

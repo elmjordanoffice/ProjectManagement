@@ -29,14 +29,15 @@ import {
   type PressRef,
   type PressState,
 } from '../ui';
-import { BuildingsIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, CaretUpDownIcon, MagnifyingGlassIcon, MoonIcon, PlusIcon } from '../ui/icons';
+import { BookOpenTextIcon, BuildingsIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, CaretUpDownIcon, MagnifyingGlassIcon, MoonIcon, PlusIcon } from '../ui/icons';
 import { ORGANISATION_HOME } from '../organisation/pages';
+import { KNOWLEDGE_HOME } from '../knowledge/place';
 import { useCreateAccess } from '../newProject/data';
 import { useScrollFade } from '../ui/scrollFade';
 import { AccountMenu } from './AccountMenu';
 import { useNavBadges, type NavBadge } from './badges';
 import { currentness, SPACES, type Section, type Space } from './navOrder';
-import { spaceSignal, useCurrentPlace, useInOrganisation, useNav, type PageItem, type SpaceItem } from './nav';
+import { spaceSignal, useCurrentPlace, useInKnowledge, useInOrganisation, useNav, type PageItem, type SpaceItem } from './nav';
 import { NavMarkerFill, useNavMarker, type NavMarker } from './NavMarker';
 import { useShell } from './ShellContext';
 import { useDeputyWork } from './useDeputyWork';
@@ -373,6 +374,47 @@ function OrganisationPlace({ rail, onNavigate }: { rail: boolean; onNavigate?: (
 }
 
 /**
+ * Knowledge (docs/knowledge-and-archive.md section 3.4; decision E78), below the spaces and Deputy and
+ * set apart from them by a rule, since it is the organisation's and not the project's: the
+ * organisation's lessons and its Library. Marked with the accent while it is the current place.
+ * Offered to members of the organisation, never to a guest.
+ */
+function KnowledgeRow({ rail, onNavigate }: { rail: boolean; onNavigate?: () => void }) {
+  const t = useTheme();
+  const s = useSession();
+  const here = useInKnowledge();
+  if (!s.orgRole || s.orgRole === 'guest') return null;
+  const label = t.m.knowledge.nav.knowledge;
+  return (
+    <PressLink
+      href={KNOWLEDGE_HOME}
+      onPress={onNavigate}
+      aria-current={here ? 'page' : undefined}
+      ring={here ? 'outer' : 'inner'}
+      style={(state) => [
+        rowLook(t, here, false)(state),
+        rail
+          ? { flexDirection: 'column', justifyContent: 'center', gap: 2, height: undefined, minHeight: 48, paddingHorizontal: 2, paddingVertical: space[1] + 2, borderRadius: radius.m - 2 }
+          : { height: t.touch ? 44 : 38 },
+      ]}
+    >
+      <Icon icon={BookOpenTextIcon} size={20} weight={here ? 'fill' : 'regular'} color={here ? t.c.onAccent : t.c.ink} />
+      <Text
+        variant={rail ? 'caption' : 'body'}
+        weight={here ? '600' : '500'}
+        tone={here ? 'onAccent' : 'primary'}
+        align={rail ? 'center' : undefined}
+        numberOfLines={rail ? 2 : 1}
+        maxFontSizeMultiplier={rail ? CHROME_MAX_FONT_SCALE : undefined}
+        style={rail ? { alignSelf: 'stretch' } : { flex: 1 }}
+      >
+        {label}
+      </Text>
+    </PressLink>
+  );
+}
+
+/**
  * Deputy, below the spaces, with its orange stone and glow edge (docs/design-system.md sections 6.3
  * and 8.2): it opens and closes the Deputy panel, and counts what Deputy has ready for the person.
  */
@@ -661,6 +703,7 @@ function ProjectRows({ rail, onNavigate, onExpand }: { rail: boolean; onNavigate
   const t = useTheme();
   const s = useSession();
   const inOrganisation = useInOrganisation();
+  const inKnowledge = useInKnowledge();
   const access = useCreateAccess();
   const creates = access.data?.canCreate === true;
   if (s.projects.length === 0 && !creates) return null;
@@ -673,8 +716,8 @@ function ProjectRows({ rail, onNavigate, onExpand }: { rail: boolean; onNavigate
     if (current && !shown.includes(current)) shown = [...shown.slice(0, RAIL_PROJECTS - 1), current];
   }
   const hidden = s.projects.length - shown.length;
-  // In the Organisation area no project is the current place, so none is marked as one.
-  const currentId = inOrganisation ? null : s.project?.id;
+  // In the Organisation area and in Knowledge no project is the current place, so none is marked as one.
+  const currentId = inOrganisation || inKnowledge ? null : s.project?.id;
   return (
     <View style={{ gap: 2 }}>
       {rail ? (
@@ -775,7 +818,9 @@ export function Sidebar({
   const badges = useNavBadges();
   const open = useOpenSpaces(place.space);
   const inOrganisation = useInOrganisation();
-  const marker = useNavMarker(rail && !inOrganisation && place.space && spaces.some((s) => s.key === place.space) ? place.space : null, 'y');
+  const inKnowledge = useInKnowledge();
+  const outside = inOrganisation || inKnowledge;
+  const marker = useNavMarker(rail && !outside && place.space && spaces.some((s) => s.key === place.space) ? place.space : null, 'y');
   const width = rail ? RAIL_WIDTH : SIDEBAR_WIDTH;
   const edgeHit = t.touch ? 44 : 28;
   // The middle fades out at an end that still hides rows, so a heading the foot cuts reads as more below.
@@ -786,7 +831,7 @@ export function Sidebar({
       {inOrganisation ? (
         // Outside any project: the area is the current place, and no project's space or Deputy is offered from it.
         <OrganisationPlace rail={rail} onNavigate={onNavigate} />
-      ) : (
+      ) : inKnowledge ? null : (
         <>
           {rail ? <NavMarkerFill marker={marker} radius={radius.m - 2} /> : null}
           {spaces.map((item) =>
@@ -800,6 +845,11 @@ export function Sidebar({
             <DeputyRow rail={rail} />
           </View>
         </>
+      )}
+      {inOrganisation ? null : (
+        <View style={{ marginTop: inKnowledge ? 0 : rail ? space[2] : space[3], paddingTop: inKnowledge ? 0 : rail ? space[2] : space[3], borderTopWidth: inKnowledge ? 0 : 1, borderTopColor: t.c.cardEdge }}>
+          <KnowledgeRow rail={rail} onNavigate={onNavigate} />
+        </View>
       )}
     </View>
   );

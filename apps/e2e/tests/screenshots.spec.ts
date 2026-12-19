@@ -33,6 +33,7 @@ import { ritualShots } from './ritualShots';
 import { agilePlanShots } from './agilePlanShots';
 import { jiraShots } from './jiraShots';
 import { flowShots } from './flowShots';
+import { knowledgeShots } from './knowledgeShots';
 import { askShots } from './askShots';
 import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
 import { TEMPLATE, createReport, organisationUploads, worded } from './report-delivery';
@@ -1161,7 +1162,9 @@ const SHOTS: Shot[] = [
   ...flowShots(),
   // The Jira import (step 3f-b): once its issues are imported, the preview's shots would find them already here.
   ...jiraShots(),
-  // One search everywhere and Ask (step 3h-b) last: their fixture adds Qamar lab results app, which no shot before them shows.
+  // Knowledge (step 3h-b) after the shots before it: its fixture adds Qamar lab results app and its lessons, which no shot before it shows.
+  ...knowledgeShots(),
+  // One search everywhere and Ask (step 3h-b) last, on Qamar lab results app as Knowledge's shots leave it.
   ...askShots(),
 ];
 

@@ -118,6 +118,7 @@ export { FloppyDiskIcon } from 'phosphor-react-native/src/icons/FloppyDisk';
 export { ListNumbersIcon } from 'phosphor-react-native/src/icons/ListNumbers';
 export { PackageIcon } from 'phosphor-react-native/src/icons/Package';
 export { PaperPlaneTiltIcon } from 'phosphor-react-native/src/icons/PaperPlaneTilt';
+export { BookOpenTextIcon } from 'phosphor-react-native/src/icons/BookOpenText';
 // One search everywhere and Ask (docs/knowledge-and-archive.md sections 11 and 18).
 export { BooksIcon } from 'phosphor-react-native/src/icons/Books';
 export { ArchiveIcon } from 'phosphor-react-native/src/icons/Archive';

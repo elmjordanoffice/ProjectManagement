@@ -5,6 +5,7 @@
  * registers.md section 18.2). A brief like the demo's is written here by hand.
  */
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import {
   checkRegistersDraft,
   checkRegistersUpdate,
@@ -17,6 +18,7 @@ import {
 } from '@almodeer/ai';
 import type { BriefFact } from '@almodeer/domain';
 import { DEMO_REGISTERS } from '../../e2e/fixtures/demo-registers';
+import { lessonAnswer, SIGNED_REQUEST } from './lessons-fixtures';
 
 const id = (n: number) => `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 let next = 0;
@@ -173,6 +175,18 @@ describe('the end-to-end answers for drafting the registers', () => {
     expect(checked.changes[0]).toMatchObject({ entryId: id(600), ownerPersonId: id(101), field: null, refs: [{ kind: 'comment', id: id(601) }] });
     expect(checked.changes[1]).toMatchObject({ entryId: id(600), ownerPersonId: null, field: 'needed', refs: [{ kind: 'comment', id: id(601) }] });
     for (const c of checked.changes) expect(c.why).toBeTruthy();
+  });
+
+  it('since last time, keep a lesson from a signed change request and drop one whose words hold an amount no source holds; neither has a cost (docs/knowledge-and-archive.md section 13.1)', () => {
+    const b = brief('en');
+    b.evidence = { checkins: [], comments: [], decisions: [], requests: [SIGNED_REQUEST], acceptances: [], joined: [] };
+    const rendered = renderRegistersBrief(b);
+    const checked = checkRegistersUpdate(RegistersUpdateOutput.parse(lessonAnswer()), rendered, new Map());
+    expect(checked.counts.lesson).toEqual({ kept: 1, dropped: 1 });
+    expect(checked.lessons.map((l) => l.title)).toEqual(['A results history screen was asked for after the design was approved.']);
+    expect(Object.keys(checked.lessons[0]!).sort()).toEqual(['learned', 'nextTime', 'refs', 'title', 'whatHappened', 'why']);
+    // The schema Deputy answers in has no field for a cost or saving.
+    expect(JSON.stringify(z.toJSONSchema(RegistersUpdateOutput))).not.toMatch(/cost|saving|amount/i);
   });
 
   it('removes from an issue any run of six words of the note, and every confidence level', () => {

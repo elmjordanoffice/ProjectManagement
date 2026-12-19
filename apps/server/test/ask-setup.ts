@@ -1,9 +1,10 @@
 /**
  * The server tests of one search everywhere and Ask start from the demo with its confirmed register
- * fixture on the Qamar patient portal, and Qamar lab results app as its fixture plays it through the
- * routes (scripts/qamar-lab.ts), with the day pinned to Wednesday 10 March 2027 once it has played. Its
- * lessons L1 to L3 are shared with the organisation and L4 kept to the project, as section 21.2 of
- * docs/knowledge-and-archive.md has Hana Aziz set them. Deputy answers from the HAND-WRITTEN end-to-end
+ * fixture on the Qamar patient portal, and Qamar lab results app as its fixtures play it through the
+ * routes (scripts/qamar-lab.ts, then scripts/knowledge.ts, which shares L1 to L3 with the organisation,
+ * keeps L4 to the project and fills the Library, as section 21.2 of docs/knowledge-and-archive.md has
+ * Hana Aziz set them), with the day pinned to Wednesday 10 March 2027 once it has played. Deputy answers
+ * from the HAND-WRITTEN end-to-end
  * fixtures (apps/e2e/fixtures), never a model, and every request it receives is kept to be read.
  */
 import pg from 'pg';
@@ -16,6 +17,7 @@ import { fixtures } from '../../e2e/fixtures';
 import { createApp } from '../src/app';
 import { loadEnv } from '../src/env';
 import { playQamarLab, QLR_TODAY, type QamarLabIds } from '../scripts/qamar-lab';
+import { playKnowledge } from '../scripts/knowledge';
 import { baseEnv, client, signIn } from './helpers';
 
 export const PEOPLE = ['layla', 'hana', 'yousef', 'omar', 'salma', 'rami', 'faris', 'maha', 'noura', 'lina'] as const;
@@ -62,12 +64,8 @@ export async function askSetup(): Promise<AskSetup> {
   let ai: AiSetup = off;
   const built = createApp(env, pools, { ai: () => ai });
   const qlr = await playQamarLab({ app: built.app, env, drain: () => built.worker.drain(), deputy: (yes) => (ai = yes ? on : off) });
+  await playKnowledge({ app: built.app, env });
   env.ALMODEER_TODAY = QLR_TODAY;
-  // Hana shares L1 to L3 with the organisation and keeps L4 to the project (section 21.2).
-  await owner.query("update register_entry set scope = 'organisation', scope_set_by = $2, scope_set_at = now() where id = any($1::uuid[])", [
-    [qlr.lessons.L1, qlr.lessons.L2, qlr.lessons.L3],
-    DEMO.users.hana.id,
-  ]);
   ai = on;
   const cookies = new Map<Who, string>();
   for (const who of PEOPLE) cookies.set(who, await signIn(built.app, DEMO.users[who].email));

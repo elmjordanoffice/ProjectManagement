@@ -7,7 +7,8 @@ describe('the register pages’ views (docs/spaces-and-registers.md section 3.3)
     expect(viewsOffered('stakeholders', 'co_manager', {})).toEqual(['register', 'communication']);
     // The change log and the decision log joined Scope and quality and Decisions and lessons at the places section 3.3 gives them.
     expect(viewsOffered('scope', 'manager', {})).toEqual(['deliverables', 'changes', 'benefits']);
-    expect(viewsOffered('decisions', 'manager', {})).toEqual(['log', 'lessons']);
+    // Step 3h-b adds lessons from other projects, the managers' alone (docs/knowledge-and-archive.md section 14.2).
+    expect(viewsOffered('decisions', 'manager', {})).toEqual(['log', 'lessons', 'from-others']);
     expect(filtersOffered('manager', null)).toEqual(['issues', 'assumptions', 'dependencies']);
   });
 
@@ -22,6 +23,7 @@ describe('the register pages’ views (docs/spaces-and-registers.md section 3.3)
     expect(viewsOffered('scope', 'sponsor', { deliverables: true, changes: true })).toEqual(['deliverables']);
     expect(viewsOffered('decisions', 'team', { log: true })).toEqual(['log']);
     expect(viewsOffered('decisions', 'sponsor', { log: false, lessons: true })).toEqual(['lessons']);
+    expect(viewsOffered('decisions', 'team', { log: true, 'from-others': true })).toEqual(['log']);
     expect(pageOffered('risks', 'client_rep', { risks: true })).toBe(false);
     expect(pageOffered('risks', 'observer', { risks: true })).toBe(false);
     expect(pageOffered('risks', null, { risks: true })).toBe(false);

@@ -85,9 +85,10 @@ export default defineConfig({
     // fixture project: F16 and F17 (flow.spec.ts) and F18 (convert.spec.ts). Each file makes the database afresh and the project
     // before it starts, so they read Jabal Sahr as made, whatever ran before them: `playwright test --project=flow`.
     { name: 'flow', testMatch: /\/(flow|convert)\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
-    // Step 3h-b's knowledge and Ask (docs/knowledge-and-archive.md section 21.3), on a fresh database with the demo and Qamar lab
-    // results app as its fixture plays it: knowledge.spec.ts (H12 to H16), then ask.spec.ts (H17 to H20), which makes the
-    // database afresh itself. Projects run in the order listed, so they are two projects of the same name: --project=knowledge.
+    // Step 3h-b's lessons across the organisation and the Library, then Ask (docs/knowledge-and-archive.md section 21.3):
+    // knowledge.spec.ts (H12 to H16), on Qamar lab results app as its fixture plays it and its knowledge, with the Qamar patient
+    // portal's registers confirmed, then ask.spec.ts (H17 to H20). Each file makes the database afresh before it starts. Projects
+    // run in the order listed, so they are two projects of the same name: `playwright test --project=knowledge`.
     { name: 'knowledge', testMatch: /\/knowledge\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'knowledge', testMatch: /\/ask\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },

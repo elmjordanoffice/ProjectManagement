@@ -37,6 +37,7 @@ import {
 import { queueDecisionJob } from '../decisions/jobs';
 import { optionsOf, optionView, readDecisions, readingOf, type DecisionRow } from '../decisions/load';
 import { REGISTER_FORMATS, signRegisterLink } from '../money/links';
+import { draftMomentLessons } from '../knowledge/moments';
 
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
 const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
@@ -393,9 +394,13 @@ export const changesRouter = router({
       if (!OUTCOMES_BY_KIND.change_request.includes(input.outcome)) throw bad('invalid');
       if (input.on > (await todayOf(tx, doc.project_id, ctx.config.ALMODEER_TODAY))) throw bad('dateInFuture');
       if (doc.sent_on !== null && input.on < doc.sent_on) throw bad('beforeSent');
-      return {
-        version: (await tx.execute<{ v: number }>(sql`select app.set_outgoing_outcome(${doc.id}, ${input.version}, ${input.outcome}::outgoing_outcome, ${input.on}::date) as v`)).rows[0]!.v,
-      };
+      const version = (await tx.execute<{ v: number }>(sql`select app.set_outgoing_outcome(${doc.id}, ${input.version}, ${input.outcome}::outgoing_outcome, ${input.on}::date) as v`)).rows[0]!.v;
+      // A change request signed drafts a lesson for the managers (docs/knowledge-and-archive.md section 13.3).
+      if (input.outcome === 'signed') {
+        const today = await todayOf(tx, doc.project_id, ctx.config.ALMODEER_TODAY);
+        await draftMomentLessons(tx, { orgId: ctx.orgId, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY }, doc.project_id, today, { moment: 'change_request', id: doc.id });
+      }
+      return { version };
     }),
   ),
 

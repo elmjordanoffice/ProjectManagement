@@ -56,7 +56,7 @@ import { canonicalJson } from './verify';
 
 export const REGISTERS_PROMPT_VERSIONS = {
   first: 'registers-draft-2026-12-08',
-  update: 'registers-update-2026-12-08',
+  update: 'registers-update-2026-12-19',
 } as const;
 
 const MAX_TOKENS = { first: 32000, update: 16000 } as const;
@@ -363,6 +363,18 @@ const IssueOut = z.object({
   refs: Refs,
   why: Why,
 });
+/**
+ * A lesson from what the evidence shows happened (docs/knowledge-and-archive.md section 13.3). It has
+ * no field for a cost or saving: those are typed by a manager and never drafted (decision E74).
+ */
+const LessonOut = z.object({
+  title: z.string().describe('What happened, as a fact about the work, in one sentence.'),
+  whatHappened: z.string(),
+  learned: z.string().describe('What the project learned from it.'),
+  nextTime: z.string().describe('What to do next time.'),
+  refs: Refs,
+  why: Why,
+});
 const ChangeOut = z.object({
   entry: z.string().describe('The number (E) of the entry to change.'),
   status: z.string().describe('Its new status, or an empty string.'),
@@ -390,6 +402,7 @@ export const RegistersUpdateOutput = z.object({
   issues: z.array(IssueOut),
   dependencies: z.array(DependencyOut),
   benefits: z.array(BenefitOut),
+  lessons: z.array(LessonOut),
   changes: z.array(ChangeOut),
 });
 export type RegistersUpdateOutput = z.infer<typeof RegistersUpdateOutput>;
@@ -405,6 +418,7 @@ export const FIRST_DRAFT_INSTRUCTION = `Draft the project's registers from the b
 
 export const UPDATE_INSTRUCTION = `From the evidence that arrived since the last time, draft what the registers now need:
 - new risks, assumptions, issues, dependencies and benefits the evidence shows, each citing the evidence;
+- lessons from what happened: a contract date missed, a slip decided, a change request signed, each with what happened, what was learned and what to do next time, citing the evidence;
 - changes to existing entries (E): a new status, a new owner, or a field that holds no date, each citing the evidence it rests on.
 An issue drawn from a check-in states a fact about the work, never what someone said or how sure they felt. Draft nothing the evidence does not show.`;
 
@@ -460,7 +474,7 @@ export function withoutNoteWords(text: string, note: string): string {
 }
 
 /** The kinds a count is kept for. */
-export const DRAFT_KINDS = ['risk', 'assumption', 'issue', 'dependency', 'benefit', 'stakeholder', 'matrix', 'message', 'change'] as const;
+export const DRAFT_KINDS = ['risk', 'assumption', 'issue', 'dependency', 'benefit', 'lesson', 'stakeholder', 'matrix', 'message', 'change'] as const;
 export type DraftKind = (typeof DRAFT_KINDS)[number];
 export type DraftCounts = Record<DraftKind, { kept: number; dropped: number }>;
 
@@ -515,6 +529,14 @@ export interface DraftedIssue {
   refs: RegisterRef[];
   why: string | null;
 }
+export interface DraftedLesson {
+  title: string;
+  whatHappened: string | null;
+  learned: string | null;
+  nextTime: string | null;
+  refs: RegisterRef[];
+  why: string | null;
+}
 export interface DraftedRating {
   personId: string | null;
   groupName: string | null;
@@ -557,6 +579,7 @@ export interface CheckedRegisters {
   issues: DraftedIssue[];
   dependencies: DraftedDependency[];
   benefits: DraftedBenefit[];
+  lessons: DraftedLesson[];
   ratings: DraftedRating[];
   matrix: DraftedRow[];
   messages: DraftedMessage[];
@@ -712,6 +735,23 @@ function checkIssue(c: Checker, i: z.infer<typeof IssueOut>): DraftedIssue | nul
   };
 }
 
+/** A lesson keeps only words its sources hold the figures of: a draft whose words hold an amount none of its sources does is dropped. */
+function checkLesson(c: Checker, l: z.infer<typeof LessonOut>): DraftedLesson | null {
+  const sources = c.resolve(l.refs);
+  const why = c.why(l.why);
+  const title = words(l.title, REGISTER_LIMITS.title);
+  const ok = title !== null && why !== undefined && hasEvidence(sources) && c.words([l.title, l.whatHappened, l.learned, l.nextTime, l.why], sources);
+  if (!c.keep('lesson', ok)) return null;
+  return {
+    title: title!,
+    whatHappened: words(l.whatHappened, REGISTER_LIMITS.text),
+    learned: words(l.learned, REGISTER_LIMITS.text),
+    nextTime: words(l.nextTime, REGISTER_LIMITS.text),
+    refs: c.refsOf(sources),
+    why: why ?? null,
+  };
+}
+
 function checkRating(c: Checker, r: z.infer<typeof RatingOut>): DraftedRating | null {
   const why = c.why(r.why);
   const person = r.person.trim() === '' ? null : (c.rendered.people.get(r.person.trim().toUpperCase()) ?? null);
@@ -807,6 +847,7 @@ export function checkRegistersDraft(output: RegistersDraftOutput, rendered: Rend
     issues: [],
     dependencies: keep(output.dependencies, checkDependency),
     benefits: keep(output.benefits, checkBenefit),
+    lessons: [],
     ratings: keep(output.stakeholders, checkRating),
     matrix: keep(output.matrix, checkRow),
     messages: keep(output.messages, checkMessage),
@@ -825,6 +866,7 @@ export function checkRegistersUpdate(output: RegistersUpdateOutput, rendered: Re
     issues: keep(output.issues, checkIssue),
     dependencies: keep(output.dependencies, checkDependency),
     benefits: keep(output.benefits, checkBenefit),
+    lessons: keep(output.lessons, checkLesson),
     ratings: [],
     matrix: [],
     messages: [],

@@ -13,6 +13,7 @@ import { sprintsAr } from './sprintsAr';
 import { jiraAr } from './jiraAr';
 import { askAr } from './askAr';
 import { flowAr } from './flowAr';
+import { knowledgeAr } from './knowledgeAr';
 import { ritualsAr } from './ritualsAr';
 import { projectsAr } from './projectsAr';
 
@@ -3444,6 +3445,7 @@ export const ar: Messages = {
       communication: 'خطة التواصل',
       log: 'سجل القرارات',
       lessons: 'الدروس المستفادة',
+      'from-others': 'من مشاريع أخرى',
       team: 'الفريق',
       responsibilities: 'المسؤوليات',
     },
@@ -4544,4 +4546,5 @@ export const ar: Messages = {
   jira: jiraAr,
   ask: askAr,
   flow: flowAr,
+  knowledge: knowledgeAr,
 };

@@ -55,10 +55,12 @@ async function ask(page: Page, words: string, scope: 'This project' | 'All my pr
   return answer;
 }
 
-test.beforeAll(async () => {
+test.beforeAll(async ({ browser }) => {
   test.setTimeout(300_000);
   resetDatabase();
-  qlr = await ensureAskProject();
+  const ctx = await browser.newContext();
+  qlr = await ensureAskProject((await ctx.newPage()).request);
+  await ctx.close();
 });
 
 test('H17: Hana asks across all her projects and reads each sentence over its quotes, each chip opening its source with the words marked; in Arabic, from clause 6.2’s English words', async ({ browser }) => {

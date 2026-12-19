@@ -40,6 +40,7 @@ import { currentFacts, type LiveFact } from '../living/load';
 import { backoff, MAX_ATTEMPTS, type ClaimedJob, type JobOutcome } from '../pipeline';
 import { loadBrief } from '../plans/brief';
 import { loadSnapshot } from '../routers/plan';
+import { draftMomentLessons } from '../knowledge/moments';
 import { todayIn } from '../plan/snapshot';
 
 const asJob = (job: ClaimedJob) => ({ userId: job.requested_by, orgId: job.org_id });
@@ -202,7 +203,9 @@ export async function prepareRegisters(
 ): Promise<{ drafted: number; asked: boolean }> {
   if (!(await registersStarted(tx, projectId))) return { drafted: 0, asked: false };
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${projectId} || ':registers', 0))`);
-  const drafted = await draftByCodeAlone(tx, ctx.orgId, projectId, today);
+  // The moments that draft a lesson are checked too, by code alone (docs/knowledge-and-archive.md section 13.3).
+  const drafted =
+    (await draftByCodeAlone(tx, ctx.orgId, projectId, today)) + (await draftMomentLessons(tx, { orgId: ctx.orgId, userId: ctx.userId, pinned: today }, projectId, today));
   const ai = ctx.ai();
   if (!ai.available) return { drafted, asked: false };
   const runs = await draftRuns(tx, projectId);
@@ -482,6 +485,12 @@ async function saveDrafts(tx: Tx, orgId: string, projectId: string, today: strin
         if (fact) await link(tx, orgId, projectId, { type: 'register_entry', id }, { type: 'deliverable', fact }, 'depends_on');
       }
     }
+  }
+
+  // A lesson's cost or saving is never drafted: Deputy's lessons have no field for it (docs/knowledge-and-archive.md section 13.1).
+  for (const l of out.lessons) {
+    const fields = { whatHappened: l.whatHappened, learned: l.learned, nextTime: l.nextTime };
+    await add('lesson', { kind: 'lesson', title: l.title, owner: null, origin: 'deputy', fields, refs: l.refs, why: l.why });
   }
 
   // Ratings fill the empty influence and interest of a person's draft row, which then becomes Deputy's
