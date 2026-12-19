@@ -93,6 +93,8 @@ const DRAW_PDF_PAGES = `async ({ lib, worker, data, max, scale, maxPixels }) => 
   return { pages, count: doc.numPages };
 }`;
 
+/** Set once Chromium's sandbox has failed to start here (user namespaces blocked by the host). */
+let sandboxUnavailable = false;
 let wrapperDir: Promise<string> | null = null;
 /** A launcher, kept where only root reaches it, that starts Chromium as nobody. */
 function rootWrapper(): Promise<string> {
@@ -165,12 +167,14 @@ export class PreviewDrawer {
       args: ['--js-flags=--jitless', '--proxy-server=socks5://127.0.0.1:9', '--proxy-bypass-list=<-loopback>', '--disable-gpu', '--disable-file-system', '--disable-extensions'],
     };
     // Root cannot keep Chromium's sandbox; nobody, or the server's own user, can where the kernel allows it.
-    if (!root || asNobody) {
+    // Once it has failed to start, this process stops trying, so a file is not launched twice each time.
+    if ((!root || asNobody) && !sandboxUnavailable) {
       try {
         const context = await chromium.launchPersistentContext(profile, { ...base, chromiumSandbox: true });
         this.last = { uid: uidOf(profile), sandbox: true };
         return context;
       } catch {
+        sandboxUnavailable = true;
         log('warn', 'preview.no_sandbox', {});
       }
     }
