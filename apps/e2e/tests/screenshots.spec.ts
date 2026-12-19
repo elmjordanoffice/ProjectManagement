@@ -38,7 +38,7 @@ import { answeredOfferShots, knowledgeShots } from './knowledgeShots';
 import { askShots } from './askShots';
 import { archiveShots } from './archiveShots';
 import { forecastShots } from './forecastShots';
-import { undoApplied, whatIfShots } from './whatIfShots';
+import { undoApplied, whatIfChancesShot, whatIfShots } from './whatIfShots';
 import { rehearsalShots } from './rehearsalShots';
 import { foresightBShots } from './foresightBShots';
 import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
@@ -1198,6 +1198,8 @@ const SHOTS: Shot[] = [
   // Then the forecast's chances drawn: the scenario applied above undone, so the Schedule is as seeded, and the Qamar patient
   // portal's fixture progress played to 28 March 2027, which moves the day, so it comes last.
   ...FORECAST.filter((s) => s.prepare).map((s) => ({ ...s, prepare: async (r: APIRequestContext) => (await undoApplied(r), s.prepare!(r)) })),
+  // A scenario's chances, on 28 March 2027 as the forecast's chances leave it.
+  whatIfChancesShot(),
 ];
 
 // Deputy's reading has to exist before the review screens can be shot.

@@ -1,6 +1,7 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { whatIfScenarios, WHAT_IF_NAMES, type WhatIfKey } from '../fixtures/what-if';
 import { confirmRegisters, DEMO, setUpContract, startRegisters, trpc } from './helpers';
+import { playedTo28March } from './forecastShots';
 
 /**
  * The screenshot matrix's shots of the time machine (docs/foresight.md section 6), on the Qamar patient
@@ -174,3 +175,28 @@ export function whatIfShots(): WhatIfShot[] {
     },
   ];
 }
+
+/**
+ * A scenario's chances (docs/foresight.md section 6.3), once the Qamar patient portal has eight stretches:
+ * "Holidays from 16 to 20 May 2027" with QPP's fixture progress played to 28 March 2027, its Schedule
+ * replayed at each stretch's pace beside the plan as it is. It moves the day, so it comes after every
+ * shot of 10 March.
+ */
+export function whatIfChancesShot(): WhatIfShot {
+  return {
+    name: 'what-if-chances',
+    signedIn: true,
+    path: async (r) => {
+      const ids = await anchored(r);
+      await playedTo28March(r);
+      return `/plan/what-if/${ids.holidays}`;
+    },
+    ready: async (p, ar) => {
+      await fullResult(p, ar);
+      await expect(p.getByTestId('scenario-chances')).toBeVisible();
+      await fromServer(p, ar);
+      await scrollTo(p, 'key-date');
+    },
+  };
+}
+

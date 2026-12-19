@@ -39,7 +39,7 @@ async function openMethod(page: Page, card: string, ar: boolean) {
 }
 
 /** QPP's fixture progress played to Sunday 28 March 2027, once: its design is then done. */
-async function playedTo28March(request: APIRequestContext) {
+export async function playedTo28March(request: APIRequestContext) {
   const plan = await trpc<{ tasks: { id: string; percentComplete: number }[] }>(request, 'plan.get', { projectId: DEMO.project }, 'query');
   if (plan.tasks.find((t) => t.id === planId('sdd'))!.percentComplete < 100) {
     await playProgress((procedure, input, kind) => trpc(request, procedure, input, kind), (day) => moveDay(request, day), '2027-03-10', '2027-03-28');
