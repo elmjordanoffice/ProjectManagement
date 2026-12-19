@@ -157,7 +157,7 @@ export function askShots(): AskShot[] {
       ready: async (p, ar) => {
         await answerIn(p, ar);
         await openFirstQuote(p, ar);
-        await region(p, ar).getByRole('link', { name: ar ? /^مقتبس من المادة 4\.1/ : /^Quoted from Clause 4\.1/ }).click();
+        await region(p, ar).getByRole('link', { name: ar ? /^مقتبس من \u2068?المادة 4\.1/ : /^Quoted from Clause 4\.1/ }).click();
         await expect(p).toHaveURL(/\/plan\/documents\/.+passage=.+quote=approve/);
         const marked = p.locator('[id^="passage-"]').filter({ hasText: 'The Customer shall approve the hosting environment' });
         await expect(marked.locator('text=approve the hosting environment within ten working days').first()).toBeVisible();
