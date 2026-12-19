@@ -31,8 +31,11 @@ export function itemKind(t: Words, item: Pick<ArchiveItem, 'type' | 'subKind' | 
 }
 
 /** Where an item opens: a file's page, the source's reading, the outgoing document or the plan. A task's file opens its task's sheet. */
-export function itemHref(item: Pick<ArchiveItem, 'type' | 'id' | 'subKind'>): string | null {
+export function itemHref(item: Pick<ArchiveItem, 'type' | 'id' | 'subKind' | 'linkedId'>): string | null {
   if (item.type === 'file' || item.type === 'source') return `/plan/documents/${item.id}`;
+  // A report opens in Report → Reports, its home; a change request on its request's page for the managers, who alone are given the request.
+  if (item.type === 'outgoing' && item.subKind === 'report') return `/report/reports/${item.id}`;
+  if (item.type === 'outgoing' && item.subKind === 'change_request' && item.linkedId) return `/plan/scope/changes/${item.linkedId}`;
   if (item.type === 'outgoing') return `/plan/documents/outgoing/${item.id}`;
   if (item.type === 'plan') return `/plan/plans/${item.subKind}`;
   return null;

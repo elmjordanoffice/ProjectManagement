@@ -19,6 +19,7 @@ import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { Notice } from '../plans/Bits';
 import { TAB_BAR_HEIGHT } from '../shell/TabBar';
 import { useSession } from '../state/session';
+import { SignedCopy } from '../archive/SignedCopy';
 import { useTheme } from '../theme/ThemeProvider';
 import {
   Button,
@@ -88,6 +89,7 @@ export default function OutgoingScreen() {
         <>
           <PageHeader fact={p.sentOn ? interpolate(t.m.outgoing.sentOn, { date: fullDay(t.locale, p.sentOn) }) : t.m.outgoing.statuses.sent} title={p.title} />
           <View style={{ gap: space[4] }}>
+            <SignedCopy outgoingId={p.id} label={p.title} canAttach={false} />
             <LanguageChoice value={shownLanguage} onChange={setLanguage} />
             <DocumentBody doc={p.doc} />
           </View>

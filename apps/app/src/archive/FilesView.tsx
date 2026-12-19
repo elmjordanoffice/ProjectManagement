@@ -21,6 +21,7 @@ import { ArchiveGrid } from './ArchiveGrid';
 import { useArchiveItems, useThumbnails, type ArchiveItem } from './data';
 import { ExportPanel } from './ExportPanel';
 import { FilterSelect } from './FilterSelect';
+import { KeepTaskFileSheet } from './KeepTaskFileSheet';
 import { itemHref, itemTitle } from './words';
 
 const STAGE_WORD = { initiating: 'initiating', planning: 'planning', executing: 'executing', closing: 'closing' } as const;
@@ -39,6 +40,7 @@ export function FilesView({ views }: { views: React.ReactNode }) {
   const [words, setWords] = useState('');
   const [all, setAll] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [keeping, setKeeping] = useState<ArchiveItem | null>(null);
   const a = t.m.archive;
 
   const data = index.data;
@@ -58,6 +60,8 @@ export function FilesView({ views }: { views: React.ReactNode }) {
   const open = (item: ArchiveItem) => {
     const href = itemHref(item);
     if (href) router.push(href as never);
+    // A manager may keep a task's file in the archive; everyone else opens its task.
+    else if (item.type === 'task_file' && manages) setKeeping(item);
     else if (item.taskId) tasks.open(item.taskId);
   };
   const filtered = !!(tag || lifecycle || addedBy || words.trim());
@@ -166,6 +170,18 @@ export function FilesView({ views }: { views: React.ReactNode }) {
           projectTags={projectTags}
           orgTags={data.orgTags}
           onAdded={(id) => router.push(`/plan/documents/${id}`)}
+        />
+      ) : null}
+      {keeping ? (
+        <KeepTaskFileSheet
+          item={keeping}
+          onClose={() => setKeeping(null)}
+          onOpenTask={() => {
+            setKeeping(null);
+            if (keeping.taskId) tasks.open(keeping.taskId);
+          }}
+          projectTags={projectTags}
+          orgTags={data.orgTags}
         />
       ) : null}
       {data.archived ? (

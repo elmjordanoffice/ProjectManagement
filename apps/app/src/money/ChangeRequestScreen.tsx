@@ -22,6 +22,7 @@ import { DocumentBody } from '../living/OutgoingScreen';
 import { Chip } from '../plan/TaskSheet';
 import { Notice } from '../plans/Bits';
 import { useSession } from '../state/session';
+import { SignedCopy } from '../archive/SignedCopy';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, DateField, ErrorState, Group, GroupRow, PageBack, PageHeader, PageSkeleton, RadioGroup, Segmented, Sheet, Status, Tag, Text, TextField, useToast } from '../ui';
 import { CopyIcon, DownloadSimpleIcon, PencilSimpleIcon, SealCheckIcon } from '../ui/icons';
@@ -443,6 +444,8 @@ function Document({ page, language, onLanguage }: { page: ChangePage; language: 
         </Text>
         <Status tone={doc.status === 'sent' ? 'ink' : doc.status === 'approved' ? 'amber' : 'grey'} label={statusLabel} />
       </View>
+      {/* Its signed copy sits beside its frozen copy, once the other side signed it (docs/knowledge-and-archive.md section 6). */}
+      {doc.status === 'sent' ? <SignedCopy outgoingId={doc.id} label={`CR-${page.request.number}`} canAttach={doc.outcome === 'signed'} /> : null}
       {doc.gaps.length > 0 && doc.status === 'draft' ? <Notice tone="warning">{interpolate(c.gaps, { list: doc.gaps.map((g) => c.gapWords[g]).join(t.locale === 'ar' ? '، ' : ', ') })}</Notice> : null}
       <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
         {doc.actions.edit ? <Button label={c.editDocument} icon={PencilSimpleIcon} variant={doc.gaps.length > 0 ? 'primary' : 'secondary'} onPress={() => setEditing(true)} /> : null}

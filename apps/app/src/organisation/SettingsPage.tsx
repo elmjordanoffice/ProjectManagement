@@ -14,6 +14,7 @@ import { OrganisationLogo, WithOrganisationFiles } from '../settings/Organisatio
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, ErrorState, PageSkeleton, RadioGroup, Text, TextField, useToast } from '../ui';
 import { OrganisationPage } from './OrganisationArea';
+import { KeepingPeriod } from '../archive/KeepingPeriod';
 
 type Creation = 'members' | 'listed';
 
@@ -77,6 +78,7 @@ export function SettingsPage() {
         <GeneralForm key={general.data.version} saved={general.data} />
       )}
       <WithOrganisationFiles>{(files) => <OrganisationLogo logo={files.logo} organisation={files.organisation} />}</WithOrganisationFiles>
+      <KeepingPeriod />
     </OrganisationPage>
   );
 }

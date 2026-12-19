@@ -188,7 +188,28 @@ function livingStep(t: ReturnType<typeof useTheme>, work: ReturnType<typeof useC
  * people who need them and the next thing coming. The rest of each role's Overview, the project at a
  * glance among it, sits under "Show more", which stays as the person left it.
  */
+/**
+ * Today on an archived project (docs/knowledge-and-archive.md section 3.1): nothing here needs the
+ * person, and nothing is prepared, since the project is read-only.
+ */
 export default function Today() {
+  const session = useSession();
+  return session.project?.archivedOn ? <ArchivedToday on={session.project.archivedOn} /> : <ActiveToday />;
+}
+
+function ArchivedToday({ on }: { on: string }) {
+  const t = useTheme();
+  return (
+    <View>
+      <PageHeader title={t.m.nav.spaces.today} />
+      <Text variant="title2" level={2} role="status">
+        {interpolate(t.m.archive.archiving.today, { date: formatDate(t.locale, on, 'long') })}
+      </Text>
+    </View>
+  );
+}
+
+function ActiveToday() {
   const t = useTheme();
   // Opening Today keeps the registers current, for the managers (docs/spaces-and-registers.md section 8).
   usePrepareRegisters();
