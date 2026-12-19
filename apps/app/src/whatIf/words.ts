@@ -166,7 +166,8 @@ export function compareSentence(m: M, locale: Locale, key: string | null, scenar
 /** "26 days after its date": how far past its contract date a date falls, in words beside it. */
 export function lateBy(m: M, locale: Locale, deadline: string, date: string): string {
   const days = Math.round((Date.parse(date) - Date.parse(deadline)) / 86_400_000);
-  return say(locale, m.results.lateBy, { days: pluralise(locale, m.results.calendarDays, days) });
+  // The count and its word stay together on one line: "26 days", «26 يومًا».
+  return say(locale, m.results.lateBy, { days: noBreak(pluralise(locale, m.results.calendarDays, days)) });
 }
 
 /** A change request's words for a scenario that moves work after go-live: the change, and its effect worked out (section 6.7). */

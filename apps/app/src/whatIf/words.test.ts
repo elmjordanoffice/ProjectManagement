@@ -64,8 +64,8 @@ describe('money in one form', () => {
 
 describe('a date past its contract date, in words', () => {
   it('says how many days after its date it falls', () => {
-    expect(lateBy(en.whatIf, 'en', '2027-08-31', '2027-09-26')).toBe('26 days after its date');
-    expect(lateBy(ar.whatIf, 'ar', '2027-08-31', '2027-09-26')).toBe('بعد موعده بـ26 يومًا');
+    expect(strip(lateBy(en.whatIf, 'en', '2027-08-31', '2027-09-26'))).toBe('26 days after its date');
+    expect(strip(lateBy(ar.whatIf, 'ar', '2027-08-31', '2027-09-26'))).toBe('بعد موعده بـ26 يومًا');
   });
 });
 
@@ -138,7 +138,7 @@ describe('comparing (section 6.6)', () => {
       ['31 Aug 2027', false, '18 working days earlier'],
       ['3 Oct 2027', true, '5 working days later'],
     ]);
-    expect(keyRow!.cells[0]!.lateWords).toBe('26 days after its date');
+    expect(strip(keyRow!.cells[0]!.lateWords!)).toBe('26 days after its date');
     expect(milestones!.cells.map((c) => c.diff)).toEqual([null, '3 fewer', 'No change']);
     expect(commitments!.cells.map((c) => [c.lines[0], c.diff])).toEqual([
       ['24 commitments', null],
