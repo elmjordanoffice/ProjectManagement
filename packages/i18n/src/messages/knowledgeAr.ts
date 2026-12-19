@@ -93,6 +93,14 @@ export const knowledgeAr: typeof knowledgeEn = {
       many: 'قد يفيد هنا {count} درسًا من مشاريع أخرى.',
       other: 'قد يفيد هنا {count} درس من مشاريع أخرى.',
     }),
+    open: plural({
+      zero: 'وأُجيب عنها كلها.',
+      one: 'ولم يُجَب عن واحد منها بعد.',
+      two: 'ولم يُجَب عن اثنين منها بعد.',
+      few: 'ولم يُجَب عن {count} منها بعد.',
+      many: 'ولم يُجَب عن {count} منها بعد.',
+      other: 'ولم يُجَب عن {count} منها بعد.',
+    }),
     card: 'من مشاريع سابقة: قد يفيد درس من {project}.',
     nextTime: 'في المرة القادمة: {text}',
     why: {
