@@ -14,7 +14,7 @@ import { space } from '@almodeer/tokens';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, EmptyState, ErrorState, Icon, PageSkeleton, Segmented, Text, TextField } from '../ui';
+import { Button, Card, EmptyState, ErrorState, Icon, PageHeader, PageSkeleton, Segmented, Text, TextField } from '../ui';
 import { ArchiveIcon, FilesIcon, TableIcon, UploadSimpleIcon } from '../ui/icons';
 import { AddFileSheet } from './AddFileSheet';
 import { ArchiveGrid } from './ArchiveGrid';
@@ -75,14 +75,11 @@ export function FilesView({ views }: { views: React.ReactNode }) {
 
   return (
     <View>
-      <View style={{ gap: space[2], marginBottom: space[6] }}>
-        <Text variant={t.layout === 'phone' ? 'largeTitle' : 'display'} level={1} display={t.layout !== 'phone'}>
-          {t.m.documents.title}
-        </Text>
-        <Text variant="headline" weight="400" role="status">
-          {sentence}
-        </Text>
-      </View>
+      <PageHeader title={t.m.documents.title} main={manages ? { label: a.add.action, icon: UploadSimpleIcon, onPress: () => setAdding(true) } : undefined} />
+      {/* The page's answer first, in a sentence (section 3.2). */}
+      <Text variant="headline" weight="400" role="status" style={{ marginTop: -space[4], marginBottom: space[6] }}>
+        {sentence}
+      </Text>
       {views}
       {data.items.length === 0 ? (
         <EmptyState icon={FilesIcon} title={a.sentence.none} body={manages ? a.add.sharingHint : t.m.documents.emptyBody} action={manages ? { label: a.add.action, onPress: () => setAdding(true) } : undefined} />
@@ -102,7 +99,6 @@ export function FilesView({ views }: { views: React.ReactNode }) {
             />
             <View style={{ flex: 1 }} />
             <Button label={a.fullTable} icon={TableIcon} variant="quiet" onPress={() => router.push('/plan/documents/all')} />
-            {manages ? <Button label={a.add.action} icon={UploadSimpleIcon} variant="primary" onPress={() => setAdding(true)} /> : null}
           </View>
           <Card padding={space[4]}>
             <View role="group" aria-label={a.filters.label} style={{ flexDirection: t.layout === 'phone' ? 'column' : 'row', gap: space[3], flexWrap: 'wrap', alignItems: 'flex-end' }}>
