@@ -126,7 +126,9 @@ export function foresightBShots(): ForesightShot[] {
         const card = page.getByRole('button', { name: ar ? /^فتح مراجعتك: / : /^Open your review: / });
         await expect(card.first()).toBeVisible();
         await page.waitForLoadState('networkidle');
-        await toTop(page.getByText(ar ? /^مراجعتك الخاصة لـ/ : /^Your private review of /));
+        // Wider screens show the review's cards and the three lines together; a phone shows the lines, its review cards just above.
+        const phone = (page.viewportSize()?.width ?? 0) < 600;
+        await toTop(phone ? page.getByRole('heading', { level: 2, name: ar ? 'لم يصلنا بعد' : 'Not heard yet' }) : page.getByText(ar ? /^مراجعتك الخاصة لـ/ : /^Your private review of /));
       },
     },
     {

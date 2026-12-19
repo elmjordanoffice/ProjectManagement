@@ -158,7 +158,8 @@ export function rehearsalShots(): RehearsalShot[] {
       path: '/today',
       ready: async (page) => {
         await expect(page.getByTestId('rehearsal-offer')).toBeVisible();
-        await page.getByTestId('rehearsal-offer').scrollIntoViewIfNeeded();
+        // Today's sentence above, then the offer whole above the tab bar: the offer at the screen's middle.
+        await page.getByTestId('rehearsal-offer').evaluate((el) => el.scrollIntoView({ block: 'center' }));
       },
     },
     {

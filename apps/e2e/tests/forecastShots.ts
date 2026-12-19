@@ -2,6 +2,7 @@ import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { DEMO } from '../../../packages/db/seed/demo';
 import { planId } from '../../../packages/db/seed/plan';
 import { playProgress } from '../fixtures/foresight-progress';
+import { failing } from './foresightBShots';
 import { trpc, USERS } from './helpers';
 import { ensureJabalFlow, JABAL_SAHR } from './jabal-sahr';
 import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
@@ -21,6 +22,8 @@ export interface ForecastShot {
   path: string;
   as: keyof typeof USERS;
   prepare?: (request: APIRequestContext) => Promise<void>;
+  /** On the page, before the app opens: such as failing a route's answer, so its error state shows. */
+  before?: (page: Page) => Promise<void>;
   ready: (page: Page, ar: boolean) => Promise<void>;
 }
 
@@ -187,6 +190,17 @@ export function forecastShots(): ForecastShot[] {
       as: 'layla',
       ready: async (page) => {
         await toTop(page, 'health-outside');
+      },
+    },
+    {
+      // Report → Health, where the forecast card lives, when its figures cannot be read: what happened, and a retry.
+      name: 'forecast-error',
+      signedIn: true,
+      path: '/report/health',
+      as: 'layla',
+      before: failing('status.health'),
+      ready: async (page, ar) => {
+        await expect(page.getByRole('alert').filter({ hasText: ar ? 'تعذّر التحميل' : 'This didn’t load' })).toBeVisible({ timeout: 30_000 });
       },
     },
     {
