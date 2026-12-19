@@ -1,6 +1,6 @@
 # Almodeer: status
 
-Updated 19 December 2026 (step 3f, new projects, work in sprints, the Jira import, continuous flow and converting, is finished and the gates of 3f-a and 3f-b passed; step 3h, knowledge and archive, follows; Phases 1a, 1b and 2 wait on the Anthropic key).
+Updated 19 December 2026 (step 3h, knowledge and archive, is finished and the gates of 3h-a and 3h-b passed; Phase 4, foresight, follows; Phases 1a, 1b and 2 wait on the Anthropic key).
 
 Added to on 7 December 2026: the owner's six additions to the brief are designed, and the decisions engineering made under the owner's delegation are recorded below, with what they need from the owner and the customer.
 
@@ -23,9 +23,77 @@ Added to on 7 December 2026: the owner's six additions to the brief are designed
 - **Build order changed by the owner (13 December 2026):** every project-management feature first, and meetings, minutes and Microsoft Teams last (`prd.md` section 2.5). **Next:** step 3f (new projects and the delivery approach, with agile), then 3h (knowledge and archive), Phase 4 (foresight), Phase 5's closure and portfolio, 3g (conversation), and last 3d and 3e (meetings and minutes) with Teams, Outlook and email. With the key, run Phases 1a, 1b, 2 and 3 on the live model and agree the thresholds. The store gate follows when the accounts are ready.
 
 - **Step 3f-a (new projects and work in sprints) has passed its gate** (report below). Two independent reviews, of the code and of the screens, raised 61 points; all are fixed, the code's with tests. Deputy's words behind its screens are still hand-written test text until the Anthropic key arrives.
-- **Step 3f-b (the Jira import, continuous flow and converting) has passed its gate** (report below), which finishes step 3f. Two independent reviews, of the code and of the screens, raised 24 points; all are fixed, the code's each with a test. The Jira importer was written against hand-made files; a real export is its first real test. **Next:** step 3h, knowledge and archive, already designed in `docs/knowledge-and-archive.md`.
+- **Step 3f-b (the Jira import, continuous flow and converting) has passed its gate** (report below), which finishes step 3f. Two independent reviews, of the code and of the screens, raised 24 points; all are fixed, the code's each with a test. The Jira importer was written against hand-made files; a real export is its first real test.
+- **Step 3h-a (the archive) has passed its gate** (report below). Documents is now the project's archive: every file, plan version and sent document in one index, previewed, versioned and tagged, a check before archiving, archiving read-only, restoring, the export and deleting for good. An independent review of the code raised 10 points and 5 smaller ones; all are fixed, each with a test. An independent review of the screens raised 13 points and named the states no picture showed; all are fixed and pictured, money's decimals kept on purpose.
+- **Step 3h-b (knowledge and Ask) has passed its gate** (report below), which finishes step 3h. Lessons carry what they cost or saved and are shared with the organisation, offered to other projects where they fit; the Library keeps guides, terms, contacts, client questions and templates; one search reaches every project; and Ask answers a question with the quotes it rests on. **Ask's answers are hand-written until the Anthropic key and `AI_MODEL` are set**, and say so on screen. **Next:** Phase 4, foresight.
 
 The owner can still redirect anything below, and the open decisions can be answered at any point.
+
+## Step 3h-a report: the archive (19 December 2026)
+
+**What you can do now.**
+
+- **Find any file of a project in one place.** Plan → Documents opens on Files: every file kept in the archive, every plan version, every document sent and the files on tasks, in one index, without a copy of any of them. It answers first ("17 files in the archive; 1 waits for you."), shows each as a thumbnail with its lifecycle (Received, Approved, Signed, Sent, Replaced), and groups them by newest, stage, kind or month; the full table is one tap away. Search finds a file by a word inside it or by its description. Each person sees only what they may read: a team member, the sponsor and the client each their own share.
+- **Keep files properly.** Add a file (PDF, Word, Excel, PowerPoint, PNG, JPEG or HEIC, up to 50 MB) with its kind, lifecycle, description, tags and who reads it. A new version replaces the old one, which reads Replaced and stays. A scan or a photo is found by its description, so it cannot be kept without one. A file on a task can be kept in the archive from Files. A signed change request takes its signed copy from its own page. Files preview page by page on a phone, a tablet and a computer; every download is a link that lasts five minutes, after a check of who you are.
+- **Check the archive before archiving.** Report → Stages → Closing → Check the archive lists ten checks (the contract kept, every plan approved, each milestone accepted, each payment requested, each signed change request's copy kept, and so on), with what is missing and a way to fix it or answer it with a reason. "Archive the project" is the project manager's alone; the co-manager sees the check and why.
+- **Archive and restore a project.** An archived project is read-only in every space ("Read-only. Archived on 10 March 2027 · Hana Aziz."), leaves Today, the sponsor's list and every reminder, and sits under Archived in the project switcher. Our own people keep reading what they read; the client's and vendors' representatives lose access. Restoring asks why, and brings back only the guests you switch on. Each archive and restore is kept in the project's history.
+- **Export the archive** as one ZIP, in English or Arabic: an index (Excel and PDF) of every item with its stage, kind, lifecycle, date, version and fingerprint, each file in its folder, the approved documents as their frozen PDFs and every register in Excel.
+- **Keep and delete.** An owner sets how long archived projects are kept (Organisation → Settings). Past that, Organisation → Projects → Archived says so; nothing is deleted on its own. An owner asks for a deletion, which runs 30 days later and leaves a record of the project's name, dates and who asked.
+
+**What proves it works.**
+
+- 3,748 unit, database and server tests pass on fresh databases (265 files), 259 more than at step 3f-b. Every type check and lint rule passes.
+- In the browser, all 733 journeys and checks pass, each Playwright project on its own fresh database: the earlier steps' journeys 210, accessibility 380, the sponsor's 48, new projects 21, reports 22, work in sprints 23, the Jira import 4, continuous flow and converting 5, the archive's journeys H1 to H11 (11) and knowledge's H12 to H20 (9). Of the 21 visual baselines, 11 match as they were and 10 desktop ones were made again, because Knowledge now sits in the sidebar under Deputy (and Documents' baseline pictures its Contract reading under the three views); the cards' fade, now drawn by the browser, changed none.
+- Server and database tests check every role's index against the design, that files in the archive are read for search and never for facts, that archiving leaves every table read-only and stops every job, that deleting is an owner's alone and waits 30 days, and that the export's files match its index byte for byte.
+- 408 screenshots (34 shots: the archive's screens and the states its day does not show; three sizes, two languages, two appearances) were looked at: `design-review/phase-3h-a/review.md`.
+- An independent review of the code raised 10 points and 5 smaller ones, for the archive and knowledge together. All are fixed, each with a test. What mattered most: uploaded PDFs were drawn in a browser with no sandbox, no time limit and no size cap, and are now drawn each in a locked-down browser of its own; the deletion sweep could delete a project restored while it waited; and a deletion could remove a stored file the Library, a report template or the logo still used.
+- An independent review of the screens raised 13 points and named the states no picture showed. All are fixed and pictured. What mattered most: the full table was unusable on a phone and a tablet; an archived project did not look read-only (its line looked like a text field); the check's ring looked like a loading spinner; and "Delete this project for good" was louder than Restore.
+- The gate found six more: the archived line showed on the sponsor's list across all their projects; a scanned PDF kept from its task got a generic error instead of asking for its description; the co-manager's view of the check said nothing about why there was no Archive button; the delete confirmation's question had no question mark; a dismissed Jira banner (step 3f-b's) could come back on a reload straight after dismissing it; and eleven earlier journeys and checks still read the contract where Documents used to open. A test of "Since you last looked" that sometimes ran out of time under load now takes about fifteen seconds, with every check it made.
+
+**Honest limits.**
+
+- **PDF text is read in the server's own process.** Drawing a PDF's pages runs in a locked-down browser, but reading its words for search does not yet run in a sandbox of its own.
+- **The export is capped at 1 GB of files** and kept for seven days; a larger archive is refused and says so.
+- **The keeping period is the organisation's.** The first customer's retention policy sets the number of years; until then none is set, and archived projects are kept until an owner deletes one.
+- A HEIC photo is kept and downloaded but not previewed.
+- On the demo, times of day show the real clock while the day is pinned. In real use both are today.
+
+**Still needed from you:** listed once for the whole of step 3h, at the end of the Step 3h-b report below; for the archive, the first customer's retention policy above all.
+
+## Step 3h-b report: knowledge and Ask (19 December 2026)
+
+**What you can do now.**
+
+- **Learn from every project.** A lesson now carries what it cost or saved and its tags, and asks "Who may learn from it?": the whole organisation (the default) or this project only. Knowledge, below the spaces in the sidebar, lists every lesson shared by any project, by stage, tag and words, without the name of who wrote it, the people named in it or its sources. New moments draft a lesson for you to confirm: a contract date missed, a slip decided, a change request signed, a sprint's "what held us back".
+- **Be offered what earlier projects learned.** Where a lesson fits (the same client, the same approach, or words a risk shares), Today offers it once, with why in words ("Same client, Qamar Health Cluster. Mentions hosting, like the risk “The production environment is late because hosting is not approved”."), and Plan → Decisions and lessons → From other projects lists them all. Answer "Useful", "Make it a risk" (a draft risk naming the lesson) or "Not for this project", which is not offered again.
+- **Keep the Library.** Knowledge → Library holds the organisation's guides, terms, contacts, client questions and templates, each with a review date; one past it reads "Due for a check" until someone marks it still right.
+- **Search everything at once.** The search has "This project" and "All my projects": passages, registers, decisions, files in the archive, the organisation's lessons and the Library, five to a group, archived projects' results last and marked. A guest searches only their own places.
+- **Ask a question.** Type a question and press Ask. The answer comes in sentences, each with the exact words it rests on and a chip that opens the source with those words marked; it counts its sources and says "Deputy can be wrong." When nothing supports an answer, it says so and shows what the search found. It refuses to rate or compare people, to draft messages and to forecast, and says where to go instead. It never reads more than the person asking may read, and a question is kept seven days, for that person alone. **Until the Anthropic key is set, each answer is written by hand and says so: "Demo answer, written by hand until Deputy is connected."**
+
+**What proves it works.**
+
+- The 3,748 tests of the 3h-a report include knowledge and Ask's: a guest reads no organisation lesson, a lesson shared with the organisation carries no person, every request Deputy received holds nothing the asker could not read, and questions are the asker's alone.
+- In the browser, the knowledge journeys H12 to H20 pass (9), within the 733 of the 3h-a report.
+- **The Ask evaluation** (60 questions in English and Arabic) replays and meets every threshold: 30 of 30 answered with an expected item cited (at least 24 needed), 0 sentences kept with a figure the quote lacks, 0 of 15 unanswerable questions answered (at most 1), 10 of 10 refusals of the right kind and 5 of 5 limited readers told nothing was found. **These answers are hand-written stand-ins, not the model's.** The live run (`pnpm --filter @almodeer/eval ask:record`, with the key and `AI_MODEL` set) must pass the same thresholds before Ask is relied on.
+- 432 screenshots (36 shots; three sizes, two languages, two appearances) were looked at: `design-review/phase-3h-b/review.md`.
+- The independent review of the screens found, for this part: English titles broken apart in Arabic lines; the answer's "Hand-written test answer" reading as a debugging label; the answer counting sources it did not quote; source chips naming a file's slug; and nine Arabic wordings to correct. All are fixed and pictured. Money keeps its decimals on purpose (design system section 14.4).
+- The gate found five more: the search could look across all projects while one was open, if opened while the projects were loading; From other projects counted only the lessons not yet answered, so three cards sat under "1 lesson may help here"; an English title in a phone's navigation bar lost its start on an Arabic page; the archived line showed in Knowledge; and the earlier journeys did not expect Knowledge in the navigation.
+
+**Honest limits.**
+
+- **Ask's answers are hand-written until the Anthropic key and `AI_MODEL` are set**, and the evaluation's answers too. The live run must pass its thresholds then.
+- Lessons are offered by matching words, the client and the approach, not by meaning.
+- Ask answers from what one search finds; a question whose answer is spread over many records may read as nothing found.
+
+**Still needed from you.**
+
+- **The Anthropic key and `AI_MODEL`**, so Ask answers on the live model and its evaluation can be recorded, and the gates of Phases 1a, 1b and 2 can pass.
+- **The quality thresholds** for the evaluations (open decision 4), Ask's among them: agree them as proposed, or set your own.
+- **The first customer's retention policy**, which sets how long archived projects are kept.
+- **Microsoft Entra registration** (and Google's), so real sign-in can be tested before the first real deployment.
+- **Whether the Render deploy works for you** (`deploy-render.md`): open the demo link once and say whether it starts and signs you in. This step's database changes upgrade it in place.
+
+**Next:** Phase 4, foresight.
 
 ## Step 3f-b report: the Jira import, continuous flow and converting (19 December 2026)
 
@@ -646,10 +714,13 @@ Page names here are as they were then; they were renamed on 6 December (Project 
 - Phase 3, step 3b, spaces and registers: built, tested and its gate passed (Step 3b report, `spaces-and-registers.md`, `design-review/phase-3b/`).
 - Phase 3, step 3c, reports and the sponsor: built, tested and its gate passed (Step 3c report, `reports-and-sponsor.md`, `design-review/phase-3c/`).
 - Phase 3, step 3f-a, new projects and work in sprints: built, tested and its gate passed (Step 3f-a report, `delivery-and-agile.md`, `design-review/phase-3f-a/`).
+- Phase 3, step 3f-b, the Jira import, continuous flow and converting: built, tested and its gate passed (Step 3f-b report, `delivery-and-agile.md`, `design-review/phase-3f-b/`).
+- Phase 3, step 3h-a, the archive: built, tested and its gate passed (Step 3h-a report, `knowledge-and-archive.md`, `design-review/phase-3h-a/`).
+- Phase 3, step 3h-b, knowledge and Ask: built, tested and its gate passed; Ask's answers are hand-written until the Anthropic key arrives (Step 3h-b report, `knowledge-and-archive.md`, `design-review/phase-3h-b/`).
 
 ## In progress
 
-Phase 3, living plans: step 3a (contract dates and money), the interface redesign, step 3b (spaces and registers), step 3c (reports and the sponsor) and step 3f-a (new projects and work in sprints) have passed their gates. By the owner's build order of 13 December 2026, step 3f-b (Jira import, continuous flow and converting) is next, and meetings and minutes come last. The gates of Phases 1a, 1b and 2 wait on the Anthropic key; the store gate waits on the owner's accounts.
+Phase 3, living plans: step 3a (contract dates and money), the interface redesign, step 3b (spaces and registers), step 3c (reports and the sponsor), step 3f (new projects, work in sprints, the Jira import, continuous flow and converting) and step 3h (knowledge and archive) have passed their gates. By the owner's build order of 13 December 2026, Phase 4 (foresight) is next, then Phase 5's closure and portfolio, 3g (conversation), and meetings and minutes last. The gates of Phases 1a, 1b and 2, and the live run of Ask's evaluation, wait on the Anthropic key; the store gate waits on the owner's accounts.
 
 The owner's additions are designed in `prd.md` version 2 and in the design notes for the steps after 3a: `spaces-and-registers.md` (3b), `reports-and-sponsor.md` (3c), `meetings-and-minutes.md` (3d and 3e) and `speech-evaluation.md` (3e). The second half of Phase 3 that `living-plans.md` first planned is folded into steps 3b to 3e, so nothing is built twice; each of its sections that moved now opens with a line naming the step and the section that replaces it. Each note also lists the honest limits that its step's report here will state once the step is built (`living-plans.md` section 16, `spaces-and-registers.md` section 19, `reports-and-sponsor.md` section 19.1 and `meetings-and-minutes.md` section 17).
 
