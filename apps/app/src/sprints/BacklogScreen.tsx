@@ -3,8 +3,9 @@
  * sentence over the release bars, then every item in the backlog's order, grouped: the current
  * sprint's, the next sprint's, those not in a sprint, and the done ones folded. Epics and Releases are
  * views of their own. A row opens the item (`?item=`); for those who order the backlog, its "⋯" menu
- * and Alt with an arrow move it, and on a pointer its grip drags it. A client's or vendor's
- * representative reads the items shared with their party instead.
+ * and Alt with an arrow move it, and on a pointer its grip drags it. The managers' "⋯" holds "Import
+ * from Jira" (section 16.3). A client's or vendor's representative reads the items shared with their
+ * party instead.
  */
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -19,8 +20,8 @@ import { useTheme } from '../theme/ThemeProvider';
 import { VisualCard } from '../overview/TodayVisuals';
 import { VelocityCard } from '../rituals/Charts';
 import { PartsBars } from '../visuals/PartsBars';
-import { Button, Card, EmptyState, ErrorState, PageHeader, Press, Segmented, Text, useToast } from '../ui';
-import { ListNumbersIcon, PlusIcon } from '../ui/icons';
+import { Button, Card, EmptyState, ErrorState, MoreActions, PageHeader, Press, Segmented, Text, useToast } from '../ui';
+import { ListNumbersIcon, PlusIcon, UploadSimpleIcon } from '../ui/icons';
 import { useAgileNav } from '../shell/nav';
 import { FootAction } from '../shell/FootAction';
 import { BacklogSkeleton } from './Skeletons';
@@ -29,6 +30,7 @@ import { ExportBacklog } from './ExportBacklog';
 import { sprintsErrorText, useBacklog, useReadsShared, useRefreshSprints, type BacklogItem, type BacklogPage } from './data';
 import { ItemRow, OrderedRows } from './ItemRow';
 import { ItemSheet } from './ItemSheet';
+import { JiraImportSheet } from './JiraImport';
 import { ReleaseSheet } from './ReleaseSheet';
 import { SharedBacklogScreen } from './SharedBacklogScreen';
 import { clauseLabel, releaseLabel, sprintLabel } from './words';
@@ -67,6 +69,7 @@ function TeamBacklog() {
   const offer = useAgileNav();
   const page = useBacklog();
   const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
   const view: View_ = VIEWS.includes(params.view as View_) ? (params.view as View_) : 'backlog';
   const open = (id: string | null) => router.setParams({ item: id ?? undefined });
   if (!offer || (offer.backlog && page.isPending)) return <BacklogSkeleton />;
@@ -89,8 +92,16 @@ function TeamBacklog() {
         title={w.pages.backlog}
         count={nothing ? undefined : pluralise(t.locale, t.m.sprints.backlog.count, notDone)}
         main={add && !phone && !empty ? add : undefined}
-        // The managers, the team lead and the sponsor export the backlog (section 6.2), once it holds something.
-        action={!nothing && (p.can.estimate || projectRole === 'sponsor') ? <ExportBacklog /> : undefined}
+        // The managers, the team lead and the sponsor export the backlog once it holds something (section 6.2); the managers
+        // import from Jira, into an empty backlog too (section 16.3).
+        action={
+          (!nothing && (p.can.estimate || projectRole === 'sponsor')) || p.can.importJira ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+              {!nothing && (p.can.estimate || projectRole === 'sponsor') ? <ExportBacklog /> : null}
+              {p.can.importJira ? <MoreActions label={t.m.jira.menu} actions={[{ key: 'jira', label: t.m.jira.open, icon: UploadSimpleIcon, onPress: () => setImporting(true) }]} /> : null}
+            </View>
+          ) : undefined
+        }
       />
       <View style={{ marginTop: -space[4] }}>
         <Segmented
@@ -107,6 +118,7 @@ function TeamBacklog() {
       <FootAction main={empty ? null : add} />
       <AddItemSheet open={adding} onClose={() => setAdding(false)} page={p} />
       <ItemSheet itemId={params.item ?? null} onClose={() => open(null)} />
+      {p.can.importJira ? <JiraImportSheet open={importing} onClose={() => setImporting(false)} /> : null}
     </View>
   );
 }
@@ -155,11 +167,15 @@ function BacklogView({ page, onOpen, onAdd }: { page: BacklogPage; onOpen: (id: 
   const { project } = useSession();
   const [showDone, setShowDone] = useState(false);
   const first = page.firstRelease;
-  const sentence = backlogSentenceText(
-    t.locale,
-    page.sentence.case === 'open' && page.sentence.release && first ? { ...page.sentence, release: { ...page.sentence.release, name: releaseLabel(t.locale, first) } } : page.sentence,
-    page.can.add.length > 0,
-  );
+  // An empty backlog asks those who may import to add the first item or bring Jira's in (section 6.2).
+  const sentence =
+    page.sentence.case === 'empty' && page.can.importJira
+      ? t.m.jira.emptyImport
+      : backlogSentenceText(
+          t.locale,
+          page.sentence.case === 'open' && page.sentence.release && first ? { ...page.sentence, release: { ...page.sentence.release, name: releaseLabel(t.locale, first) } } : page.sentence,
+          page.can.add.length > 0,
+        );
   // A forecast counts items when an item it counts has no estimate, and says how many have none (decision E48).
   const unestimated = useMemo(() => page.releases.find((r) => r.forecast.case !== 'delivered')?.forecast.unestimated ?? 0, [page]);
   const move = useMutation({

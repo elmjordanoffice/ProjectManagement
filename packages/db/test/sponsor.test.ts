@@ -162,6 +162,10 @@ const WRITES = new Set([
   'move_item', 'start_sprint', 'close_sprint', 'cancel_sprint', 'share_backlog', 'unshare_backlog', 'client_request', 'open_client_decision', 'request_to_backlog',
   'mark_release_delivered', 'accept_item', 'record_item_acceptance', 'answer_standup', 'note_to_task', 'note_to_lesson', 'feedback_to_backlog',
   'feedback_to_request', 'stuck_to_issue',
+  // Step 3f-b: importing from Jira and undoing an import.
+  'apply_jira_import', 'undo_jira_import',
+  // Step 3f-b: converting the project, and the stand-up of continuous flow.
+  'convert_approach', 'answer_flow_standup',
 ]);
 
 /** How each reading function is called: with every project, task, entry, decision, person or document it takes. */
@@ -280,6 +284,12 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     my_requests: one('select * from app.my_requests($1)', [WG.project]),
     standup_summary: each('select * from app.standup_summary($1, $2)', Object.values(WG.sprints), [TODAY]),
     my_retro_notes: one('select app.my_retro_notes($1) as r', [WG.retrospective]),
+    jira_item: each('select * from app.jira_item($1)', wgTasks),
+    // Step 3f-b: how the work runs, whether a sprint's records may change, and the stand-up of continuous flow.
+    works_agile: one('select app.works_agile($1) as r', [WG.project]),
+    work_cadence: one('select app.work_cadence($1) as r', [WG.project]),
+    records_open: each('select app.records_open($1, $2) as r', Object.values(WG.sprints), [WG.project]).map(([sql, [sprint]]) => [sql, [WG.project, sprint]] as [string, unknown[]]),
+    flow_standup_summary: one('select * from app.flow_standup_summary($1, $2)', [WG.project, TODAY]),
     wadi_ghaim: [
       ['select * from app.changes_since($1, null)', [WG.project]],
       ['select app.readiness_evidence($1) as r', [WG.project]],
@@ -363,7 +373,7 @@ describe('the sponsor reads no one else’s confidence', () => {
     for (const note of forbidden.notes) expect(sharesSixWords(text, note), note).toBe(false);
     for (const words of forbidden.teamWords) expect(sharesSixWords(text, words) || text.includes(words), words).toBe(false);
     // The stand-up's summary and the retrospective's notes are the team's: nothing reaches the sponsor.
-    expect([results.standup_summary, results.my_retro_notes]).toEqual([[], []]);
+    expect([results.standup_summary, results.my_retro_notes, results.flow_standup_summary]).toEqual([[], [], []]);
     expect(results.status_evidence!.length + (results.wadi_ghaim as unknown[]).filter((r) => (r as Record<string, unknown>).evidence).length).toBe(0);
     expect(results.entry_checkin_source).toEqual([]);
     expect(results.decision_checkin_source).toEqual([]);

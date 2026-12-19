@@ -102,6 +102,8 @@ export const sprintsRouter = router({
   current: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const data = await loadAgile(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      // Run → Sprint is a project in sprints' own: in continuous flow the board is Run → Flow's.
+      requireSprints(data.cadence === 'sprints');
       const present = presenter(data, await stuckToday(tx, data));
       const sprint = currentSprint(data);
       const next = comingSprint(data);
@@ -170,6 +172,8 @@ export const sprintsRouter = router({
   board: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const data = await loadAgile(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      // Run → Sprint is a project in sprints' own: in continuous flow the board is Run → Flow's.
+      requireSprints(data.cadence === 'sprints');
       const sprint = currentSprint(data);
       return {
         today: data.today,
@@ -286,6 +290,8 @@ export const sprintsRouter = router({
   planning: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const data = await loadAgile(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      // Run → Sprint is a project in sprints' own: in continuous flow the board is Run → Flow's.
+      requireSprints(data.cadence === 'sprints');
       const present = presenter(data, new Set());
       const sprint = comingSprint(data);
       const active = currentSprint(data);
@@ -357,6 +363,8 @@ export const sprintsRouter = router({
   closeSheet: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const data = await loadAgile(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      // Run → Sprint is a project in sprints' own: in continuous flow the board is Run → Flow's.
+      requireSprints(data.cadence === 'sprints');
       const sprint = currentSprint(data);
       if (!sprint) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       const next = comingSprint(data);

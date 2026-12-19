@@ -31,7 +31,7 @@ export const agileEn = {
   },
   kinds: { epic: 'Epic', story: 'Story', bug: 'Bug', task: 'Task' },
   /** The sub-pages and views work in sprints adds (section 3.1). */
-  pages: { backlog: 'Backlog', sprint: 'Sprint' },
+  pages: { backlog: 'Backlog', sprint: 'Sprint', flow: 'Flow' },
   backlogViews: { backlog: 'Backlog', epics: 'Epics', releases: 'Releases' },
   sprintViews: { sprint: 'Sprint', board: 'Board', standup: 'Stand-up' },
 

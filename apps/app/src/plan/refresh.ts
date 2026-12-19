@@ -36,9 +36,11 @@ export function refreshFromPlan(qc: QueryClient, trpc: ReturnType<typeof useTRPC
     qc.invalidateQueries(trpc.sponsor.pathFilter()),
     qc.invalidateQueries(trpc.comments.pathFilter()),
     // Work in sprints announces its changes on the same channel: the backlog, the sprints and their board,
-    // the releases, the ceremonies' records, the charts and Today's sprint cards.
+    // the flow board and its charts in continuous flow, the releases, the ceremonies' records, the charts
+    // and Today's sprint cards.
     qc.invalidateQueries(trpc.backlog.pathFilter()),
     qc.invalidateQueries(trpc.sprints.pathFilter()),
+    qc.invalidateQueries(trpc.flow.pathFilter()),
     qc.invalidateQueries(trpc.releases.pathFilter()),
     qc.invalidateQueries(trpc.standup.pathFilter()),
     qc.invalidateQueries(trpc.sprintReview.pathFilter()),

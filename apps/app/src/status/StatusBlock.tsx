@@ -9,7 +9,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { projectStatusWord, ruleWording, sinceLine, updatedLine } from '@almodeer/i18n';
+import { flowRuleParagraph, projectStatusWord, ruleWording, sinceLine, sprintRuleParagraph, updatedLine } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, Sheet, Status, Text } from '../ui';
@@ -18,10 +18,15 @@ import type { StatusView } from './data';
 import { NotePanel } from './Note';
 import { buildingLines, statusTone, whyLines } from './words';
 
-/** "How this status is set": the rule in plain words, as section 9.3 writes it, the same on every screen. */
+/**
+ * "How this status is set": the rule in plain words, as section 9.3 writes it, the same on every screen.
+ * Version 2, for work in sprints or in continuous flow, adds its one paragraph after the statuses
+ * (docs/delivery-and-agile.md section 17.3).
+ */
 export function HowSetSheet({ open, onClose, view }: { open: boolean; onClose: () => void; view: Pick<StatusView, 'rule' | 'timeZone'> }) {
   const t = useTheme();
   const rule = ruleWording(t.locale, { key: view.rule.key, timeZone: view.timeZone, rule: { version: view.rule.version, since: view.rule.since } });
+  const agile = view.rule.agile === 'flow' ? flowRuleParagraph(t.locale) : view.rule.agile === 'sprints' ? sprintRuleParagraph(t.locale) : null;
   return (
     <Sheet open={open} onClose={onClose} title={rule.title} detent="full" bodyFocusable>
       <View style={{ gap: space[4] }} testID="status-rule">
@@ -44,6 +49,14 @@ export function HowSetSheet({ open, onClose, view }: { open: boolean; onClose: (
           </View>
         ))}
         <Text variant="body">{rule.onTrack}</Text>
+        {agile ? (
+          <Text variant="body" testID="status-rule-agile">
+            <Text variant="body" weight="600">
+              {agile.heading}
+            </Text>{' '}
+            {agile.body}
+          </Text>
+        ) : null}
         <Text variant="body">{rule.closing}</Text>
         <Text variant="footnote" tone="muted">
           {rule.version}

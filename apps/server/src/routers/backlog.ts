@@ -9,7 +9,7 @@
  * - edit: the managers, the team lead and the product owner on our side;
  * - estimate, plan: the managers and the team lead;
  * - move: the managers, the team lead and the product owner on our side;
- * - setRelease: the managers;
+ * - setRelease, importing from Jira (routers/jira.ts): the managers;
  * - share, unshare, requestToBacklog: the project manager;
  * - accept: the product owner (the client's, for the items shared with their party), or the project
  *   manager while none is named;
@@ -75,6 +75,7 @@ export function backlogCan(data: Pick<AgileData, 'facts' | 'setup'>, clientProdu
     share: f.projectManager,
     accept: ourProductOwner || (data.setup.productOwnerId === null && f.projectManager),
     recordAcceptance: f.manages && clientProductOwner,
+    importJira: f.manages,
   };
 }
 
@@ -191,14 +192,24 @@ export const backlogRouter = router({
     }),
   ),
 
-  /** One item, for its sheet: its kind, epic, estimate, criteria, sprint, release, column and the product owner's answer. */
+  /**
+   * One item, for its sheet: its kind, epic, estimate, criteria, sprint, release, column and the product
+   * owner's answer; and, for an item imported from Jira, its key, the sprints it was in in Jira and the
+   * day Jira says it was done, which counts in no sprint here (section 16.2).
+   */
   item: orgProcedure.input(projectInput.extend({ taskId: z.uuid() })).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const data = await loadAgile(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const item = backlogItems(data).find((i) => i.id === input.taskId);
       if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       const column = data.columns.find((c) => c.id === item.columnId) ?? null;
+      const jira = (
+        await tx.execute<{ key: string; sprints: string[]; done_on: string | null; imported_at: Date }>(
+          sql`select key, sprints, done_on::text, imported_at from app.jira_item(${input.taskId})`,
+        )
+      ).rows[0];
       return {
+        jira: jira ? { key: jira.key, sprints: jira.sprints, doneOn: jira.done_on, importedAt: new Date(jira.imported_at) } : null,
         item: presenter(data, await stuckToday(tx, data))(item),
         column,
         parentId: data.items.find((i) => i.id === item.id)!.parentId,

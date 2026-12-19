@@ -141,7 +141,7 @@ function Choices({ data }: { data: ApproachView }) {
       await refresh();
       const code = errorCode(e);
       // While the choice waits the project reads as Step by step, so a refusal to convert is about the Schedule's tasks.
-      const conversion = choice === 'sprints' ? w.settings.refused.scheduleNeedsConversion : w.settings.refused.conversionNeeded;
+      const conversion = choice === 'sprints' || choice === 'flow' ? w.settings.refused.scheduleNeedsConversion : w.settings.refused.conversionNeeded;
       toast.error(code === 'changedElsewhere' ? w.settings.changedElsewhere : code === 'conversionNeeded' ? conversion : code === 'notAllowed' ? w.settings.pmOnly : t.m.common.errorBody);
     },
   });

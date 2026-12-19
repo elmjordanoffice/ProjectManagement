@@ -107,7 +107,7 @@ export const orgTemplateOf = (form: Pick<NewProjectForm, 'template'>, templates:
 export function offeredApproaches(form: Pick<NewProjectForm, 'template' | 'files'>, deputy: boolean, templates: readonly OrgTemplate[]): ApproachPick[] {
   if (orgTemplateOf(form, templates)) return [];
   const later = deputy && form.files.length > 0;
-  return ['step_by_step', 'sprints', 'mixed', ...(later ? (['later'] as const) : [])];
+  return ['step_by_step', 'sprints', 'mixed', 'flow', ...(later ? (['later'] as const) : [])];
 }
 
 /**
@@ -119,8 +119,9 @@ export function defaultApproach(form: Pick<NewProjectForm, 'template' | 'files'>
   if (own) return CHOICE_OF[own.approach];
   if (deputy && form.files.length > 0) return 'later';
   if (!isBuiltIn(form.template)) return null;
-  const approach = TEMPLATE_SETTINGS[form.template].approach;
-  return approach ? CHOICE_OF[approach] : null;
+  const { approach, cadence } = TEMPLATE_SETTINGS[form.template];
+  // Continuous flow is agile work with the cadence `flow` (section 5.1).
+  return approach ? (cadence === 'flow' ? 'flow' : CHOICE_OF[approach]) : null;
 }
 
 /** Applies a change, keeping the defaults in step: the code follows the name until typed, and the approach follows the template and the contract until picked. */

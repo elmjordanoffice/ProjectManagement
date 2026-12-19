@@ -111,6 +111,19 @@ const NAMED_REFUSALS = new Set([
   'unknownItem',
   'decisionOpen',
   'noSprints',
+  // The Jira import (migration 0055): an issue already in the project, an import already undone.
+  'alreadyHere',
+  'alreadyUndone',
+  'notInSprints',
+  // Continuous flow and converting (migration 0060).
+  'conversionNotOffered',
+  'notAPhase',
+  'badPlan',
+  'badPlacement',
+  'badCadence',
+  'recordsReadOnly',
+  'notInFlow',
+  'nothingInProgress',
 ]);
 
 /** Maps database refusals to API errors, so a row-level security refusal reads as "not allowed", not "server error". */

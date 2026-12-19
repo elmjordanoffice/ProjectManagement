@@ -16,6 +16,8 @@ const projectId = '01a2309e-27e8-727b-948b-9670cde03c71';
 const AGILE: QueryKey[] = [
   trpc.backlog.page.queryKey({ projectId }),
   trpc.sprints.current.queryKey({ projectId }),
+  trpc.flow.board.queryKey({ projectId }),
+  trpc.flow.charts.queryKey({ projectId }),
   trpc.releases.get.queryKey({ projectId, number: 1 }),
   trpc.standup.summary.queryKey({ projectId }),
   trpc.sprintReview.get.queryKey({ projectId, number: 4 }),

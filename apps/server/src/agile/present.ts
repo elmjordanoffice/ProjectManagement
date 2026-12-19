@@ -54,12 +54,13 @@ export const sprintRef = (s: SprintView): SprintRef => ({ id: s.id, number: s.nu
 
 /** The items said to be stuck in today's stand-up of the active sprint, as those who read the team's records read them. */
 export async function stuckToday(tx: Tx, data: AgileData): Promise<Set<string>> {
-  const sprint = currentSprint(data);
-  if (!sprint) return new Set();
+  // In continuous flow, today's stand-up belongs to no sprint (section 14.1).
+  const sprint = data.cadence === 'flow' ? null : currentSprint(data);
+  if (!sprint && data.cadence !== 'flow') return new Set();
   const rows = (
     await tx.execute<{ task_id: string }>(
       sql`select distinct x->>'taskId' as task_id from standup_answer a, jsonb_array_elements(a.stuck) x
-          where a.sprint_id = ${sprint.id} and a.on_day = ${data.today}::date`,
+          where a.project_id = ${data.projectId} and a.sprint_id is not distinct from ${sprint?.id ?? null}::uuid and a.on_day = ${data.today}::date`,
     )
   ).rows;
   return new Set(rows.map((r) => r.task_id));

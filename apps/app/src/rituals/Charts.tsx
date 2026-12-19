@@ -10,13 +10,14 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import type { BurndownInput, BurnupInput, VelocityInput } from '@almodeer/charts';
-import type { Burndown, ReleaseForecast, Velocity } from '@almodeer/domain';
+import type { Burndown, FlowReleaseForecast, ReleaseForecast, Velocity } from '@almodeer/domain';
 import {
   burndownListRows,
   burndownTextEquivalent,
   burndownTitle,
   burndownUnderLine,
   burnupMarkWords,
+  flowWeeksSoFar,
   releaseListRows,
   releaseMethod,
   releaseNameOf,
@@ -33,7 +34,7 @@ import { ListBulletsIcon, SquaresFourIcon } from '../ui/icons';
 import { BurndownChart, BurnupChart, VelocityChart } from '../visuals/AgileCharts';
 
 /** The chart or, one tap away, its values in reading order. */
-function ChartOrList({ chart, rows, label }: { chart: ReactNode; rows: string[]; label: string }) {
+export function ChartOrList({ chart, rows, label }: { chart: ReactNode; rows: string[]; label: string }) {
   const t = useTheme();
   const [list, setList] = useState(false);
   return (
@@ -175,7 +176,12 @@ export function ReleaseCard({ card, children }: { card: ReleaseCardProps; childr
   const how = releaseMethod(t.locale, named);
   const words = burnupMarkWords(t.locale, named, due ? { date: due, source: card.milestone?.source ?? null } : null, (card.chart.sprints ?? []).map((s) => s.number));
   return (
-    <VisualCard title={title} note={f.plannedOn ? releaseUnderLine(t.locale, named) : undefined} testID={`release-${card.number}`} titleTestID={`release-${card.number}-title`}>
+    <VisualCard
+      title={title}
+      note={'flow' in f && f.case === 'too_early' ? flowWeeksSoFar(t.locale, (f as FlowReleaseForecast).flow.weeks) : f.plannedOn ? releaseUnderLine(t.locale, named) : undefined}
+      testID={`release-${card.number}`}
+      titleTestID={`release-${card.number}-title`}
+    >
       {f.case !== 'delivered' ? (
         <ChartOrList
           label={t.m.agile.release.progress}
@@ -210,8 +216,12 @@ export function ReleaseCard({ card, children }: { card: ReleaseCardProps; childr
   );
 }
 
-/** The releases tied to milestones, each with its card, for Report → Health (section 3.1), and done per sprint, which each forecast rests on. */
-export function ReleaseCards({ releases }: { releases: { releases: (ReleaseCardProps & { id: string })[]; velocity: { figures: Velocity; chart: VelocityInput } } }) {
+/**
+ * The releases tied to milestones, each with its card, for Report → Health (section 3.1), and done per
+ * sprint, which each forecast rests on; in continuous flow, which has no sprint, the forecast rests on
+ * the items finished per week, which its method says, and there is no done per sprint.
+ */
+export function ReleaseCards({ releases }: { releases: { releases: (ReleaseCardProps & { id: string })[]; velocity: { figures: Velocity; chart: VelocityInput } | null } }) {
   const t = useTheme();
   const tied = releases.releases.filter((r) => r.milestone !== null);
   return (
@@ -226,7 +236,7 @@ export function ReleaseCards({ releases }: { releases: { releases: (ReleaseCardP
       ) : (
         tied.map((r) => <ReleaseCard key={r.id} card={r} />)
       )}
-      <VelocityCard figures={releases.velocity.figures} chart={releases.velocity.chart} />
+      {releases.velocity ? <VelocityCard figures={releases.velocity.figures} chart={releases.velocity.chart} /> : null}
     </View>
   );
 }

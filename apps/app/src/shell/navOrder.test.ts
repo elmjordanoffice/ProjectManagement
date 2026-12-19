@@ -294,6 +294,18 @@ describe('Backlog and Sprint, by approach and by role', () => {
     for (const role of ROLES) expect(pagesFor(asRole(role), { readsDocuments: true, agile: null }).filter((p) => p === 'backlog' || p === 'sprint'), role).toEqual([]);
   });
 
+  it('in continuous flow, the managers, the team and the sponsor are offered Backlog and Flow, first in Run, and never Sprint (section 3.3)', () => {
+    const flowPages = (role: NavRole) => pagesFor(asRole(role), facts('flow', asRole(role), {}, false)).filter((p) => p === 'backlog' || p === 'sprint' || p === 'flow');
+    for (const role of ['manager', 'co_manager', 'team', 'sponsor'] as const) expect(flowPages(role), role).toEqual(['backlog', 'flow']);
+    for (const role of ['observer', 'none', 'client_rep', 'vendor_rep'] as const) expect(flowPages(role), role).toEqual([]);
+    const run = spacesFor('manager', facts('flow', 'manager', {}, false)).find((s) => s.key === 'run')!;
+    expect(run.pages).toEqual(['flow', 'tasks', 'commitments', 'runDecisions']);
+    // On a project in sprints or step by step, no role is offered Flow.
+    for (const choice of ['sprints', 'mixed', 'step_by_step'] as const) {
+      for (const role of ROLES) expect(pagesFor(asRole(role), facts(choice, asRole(role))).includes('flow'), `${choice} ${role}`).toBe(false);
+    }
+  });
+
   it('on a project in sprints, the managers, the team and the sponsor are offered both; observers and leaders without a role neither', () => {
     for (const role of ['manager', 'co_manager', 'team', 'sponsor'] as const) expect(agilePages('sprints', role), role).toEqual(['backlog', 'sprint']);
     for (const role of ['observer', 'none'] as const) expect(agilePages('sprints', role), role).toEqual([]);

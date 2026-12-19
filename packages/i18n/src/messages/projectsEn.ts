@@ -17,6 +17,7 @@ export const projectsEn = {
     step_by_step: 'Step by step',
     sprints: 'Sprints',
     mixed: 'Mixed',
+    flow: 'Continuous flow',
     /** Offered when a contract was added with Deputy on: the suggestion comes from the reading. */
     later: 'Decide after the contract is read',
   },
@@ -24,6 +25,7 @@ export const projectsEn = {
     step_by_step: 'Phases and milestones in order, planned ahead.',
     sprints: 'The team builds in short sprints from an ordered backlog, and the plan is refined each sprint.',
     mixed: 'Phases and contract milestones outside; sprints inside the phases you choose.',
+    flow: 'Work is pulled through a board with limits, with no sprints.',
     later: 'The project reads as Step by step until you choose.',
   },
   templates: {
@@ -31,6 +33,7 @@ export const projectsEn = {
     step_by_step: { name: 'Step by step', line: 'Phases and milestones in order, like a contract schedule.' },
     sprints: { name: 'Sprints', line: 'Work in short sprints from an ordered backlog.' },
     mixed: { name: 'Mixed', line: 'Phases and milestones outside, sprints inside the phases you choose.' },
+    flow: { name: 'Continuous flow', line: 'Pull work through a board with limits, with no sprints.' },
   },
   /** The definition of done's lines a template sets. */
   doneLines: { meets_criteria: 'Meets its acceptance criteria.' },
@@ -153,9 +156,9 @@ export const projectsEn = {
     refused: {
       productOwner: 'That person cannot be the product owner: they need an account and a role on the team, or to represent the client while the client takes part.',
       teamLead: 'That person cannot lead the team: they need an account on our side and a role of team member, co-manager or project manager.',
-      conversionNeeded: 'Work already runs this way, so another approach needs a conversion.',
+      conversionNeeded: 'Work already runs this way, so another approach needs a conversion: choose Convert to see what moves before it does.',
       scheduleNeedsConversion:
-        'The Schedule already holds tasks. In Sprints they would move into the backlog, which is a conversion that is not available yet. Choose Mixed to keep them in the Schedule and run new phases in sprints.',
+        'The Schedule already holds tasks, and in Sprints or Continuous flow they would move into the backlog, which is a conversion. Keep Step by step and choose Convert to see what moves before it does, or choose Mixed to keep them in the Schedule and run new phases in sprints.',
       badLines: 'Each line holds 1 to 200 characters, and there are at most 12.',
     },
   },

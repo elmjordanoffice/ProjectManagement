@@ -23,7 +23,7 @@ import { AvatarStack, Button, ConfirmDialog, EmptyState, IconButton, MenuItem, P
 import { Icon } from '../ui/Icon';
 import { ArrowsClockwiseIcon, DotsSixVerticalIcon, DotsThreeIcon, PlusIcon } from '../ui/icons';
 import { web } from '../ui/web';
-import { sprintsErrorText, useRefreshSprints, type BoardColumnView, type BoardPage } from './data';
+import { sprintsErrorText, useRefreshSprints, type AnyBoard, type BoardColumnView } from './data';
 import { useDrag } from './drag';
 import { landingColumn, type Box } from './dragPlaces';
 import { cardFlags, columnLabel, estimateLabel, switchLabel } from './words';
@@ -32,7 +32,7 @@ type Card = BoardColumnView['items'][number];
 
 const COLUMN_WIDTH = 200;
 
-export function SprintBoard({ page, onOpen }: { page: BoardPage; onOpen: (id: string) => void }) {
+export function SprintBoard({ page, onOpen }: { page: AnyBoard; onOpen: (id: string) => void }) {
   const t = useTheme();
   const client = useTRPCClient();
   const toast = useToast();
@@ -73,7 +73,8 @@ export function SprintBoard({ page, onOpen }: { page: BoardPage; onOpen: (id: st
     if (land && card) ask(card, land.to);
   });
   const target = drag ? (landing(drag.key, drag.dx)?.to.id ?? null) : null;
-  if (!page.sprint) return <EmptyState icon={ArrowsClockwiseIcon} title={t.m.sprints.board.title} body={t.m.sprints.board.noSprint} />;
+  // Continuous flow's board belongs to no sprint (section 14.1).
+  if (!page.sprint && !page.flow) return <EmptyState icon={ArrowsClockwiseIcon} title={t.m.sprints.board.title} body={t.m.sprints.board.noSprint} />;
   // Every column side by side where they fit at 200 each; otherwise, as on a phone, one at a time from the switch.
   const fits = t.layout !== 'phone' && width > 0 && width >= page.columns.length * COLUMN_WIDTH + (page.columns.length - 1) * space[3];
   const columns = fits ? page.columns : page.columns.filter((c) => c.id === shown);
@@ -150,7 +151,7 @@ function Column({
   raised,
   onLayout,
 }: {
-  page: BoardPage;
+  page: AnyBoard;
   column: BoardColumnView;
   onMove: (card: Card, to: BoardColumnView) => void;
   onOpen: (id: string) => void;
@@ -232,7 +233,7 @@ function BoardCard({
   onOpen,
   grip,
 }: {
-  page: BoardPage;
+  page: AnyBoard;
   card: Card;
   from: BoardColumnView;
   onMove: (card: Card, to: BoardColumnView) => void;
@@ -327,7 +328,7 @@ function BoardCard({
  * columns, the first for work not started, the last for work done, and one in progress, so a column
  * whose removal would break it offers no Remove.
  */
-function BoardSettingsSheet({ open, onClose, page }: { open: boolean; onClose: () => void; page: BoardPage }) {
+function BoardSettingsSheet({ open, onClose, page }: { open: boolean; onClose: () => void; page: AnyBoard }) {
   const t = useTheme();
   const w = t.m.sprints.board.settings;
   const client = useTRPCClient();
@@ -413,7 +414,7 @@ function BoardSettingsSheet({ open, onClose, page }: { open: boolean; onClose: (
 }
 
 /** A new column: its name, the kind of items it holds, and the column it follows; never after the last, which holds the work done. */
-function AddColumn({ page, onDone }: { page: BoardPage; onDone: () => void }) {
+function AddColumn({ page, onDone }: { page: AnyBoard; onDone: () => void }) {
   const t = useTheme();
   const w = t.m.sprints.board.settings;
   const client = useTRPCClient();
@@ -450,7 +451,7 @@ function AddColumn({ page, onDone }: { page: BoardPage; onDone: () => void }) {
 }
 
 /** Removing a column: said in words first, and its items, if it holds any, moved to a column of their kind chosen here. */
-function RemoveColumn({ page, column, onDone }: { page: BoardPage; column: BoardColumnView; onDone: () => void }) {
+function RemoveColumn({ page, column, onDone }: { page: AnyBoard; column: BoardColumnView; onDone: () => void }) {
   const t = useTheme();
   const w = t.m.sprints.board.settings;
   const client = useTRPCClient();

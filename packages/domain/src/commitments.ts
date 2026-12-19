@@ -63,6 +63,12 @@ export interface CommitmentTaskInput {
   assignees: string[];
   owedToPartyId: string | null;
   notes: string | null;
+  /**
+   * An item of continuous flow in progress with no deadline (docs/delivery-and-agile.md section 14.1):
+   * the day it first entered progress. It is due today, so it is never overdue, and reads "In progress
+   * since {date}".
+   */
+  inProgressSince?: string | null;
 }
 
 export interface CommitmentLinkInput {
@@ -140,6 +146,8 @@ export interface Commitment {
   waitedOnBy: string[];
   due: string;
   dueSource: 'deadline' | 'baseline' | 'plan';
+  /** An item of continuous flow in progress with no deadline: the day it first entered progress; it is never overdue. */
+  inProgressSince: string | null;
   /** The plan's current finish. */
   finish: string;
   kept: boolean;
@@ -230,7 +238,8 @@ export function buildCommitments(input: {
   for (const t of input.tasks) {
     if (!isCommitment(t)) continue;
     const kept = t.status === 'done';
-    const due = t.deadline ?? t.baselineFinish ?? t.finish;
+    const since = !t.deadline ? (t.inProgressSince ?? null) : null;
+    const due = since ? today : (t.deadline ?? t.baselineFinish ?? t.finish);
     const dueSource = t.deadline ? 'deadline' : t.baselineFinish ? 'baseline' : 'plan';
     const overdue = !kept && due < today;
     const owners: CommitmentOwner[] = t.assignees.map((personId) => {
@@ -291,6 +300,7 @@ export function buildCommitments(input: {
       waitedOnBy: kept ? [] : stillWaiting.map((s) => s.id),
       due,
       dueSource,
+      inProgressSince: since,
       finish: t.finish,
       kept,
       overdue,

@@ -8,20 +8,14 @@
  */
 import { readXlsx, type ReadCell } from '@almodeer/documents';
 import { blankRow, type ImportCell } from '@almodeer/domain';
-import { TRPCError } from '@trpc/server';
-import { z } from 'zod';
-import type { FileStore } from '../files';
+import { storedBytes, storedFileInput, type StoredFile } from '../storedFile';
 
 export const MAX_FINANCE_BYTES = 5 * 1024 * 1024;
 /** Data rows read from one file; finance exports a month or a quarter at a time. */
 export const MAX_FINANCE_ROWS = 2000;
 
-export const financeFileInput = z.object({
-  key: z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f]{64}$/),
-  sha256: z.string().regex(/^[0-9a-f]{64}$/),
-  name: z.string().trim().min(1).max(255),
-});
-export type FinanceFile = z.infer<typeof financeFileInput>;
+export const financeFileInput = storedFileInput;
+export type FinanceFile = StoredFile;
 
 export type FinanceSheet = { ok: true; headings: string[]; rows: ImportCell[][] } | { ok: false; error: 'unreadable' | 'noRows' | 'tooMany' };
 
@@ -52,11 +46,4 @@ export function readFinanceSheet(bytes: Uint8Array): FinanceSheet {
  * The bytes of a finance file this organisation stored, checked against its fingerprint. A key of
  * another organisation is refused before anything is read.
  */
-export async function financeBytes(files: FileStore, orgId: string, file: FinanceFile): Promise<Uint8Array> {
-  if (!file.key.startsWith(`${orgId}/`) || !file.key.endsWith(`/${file.sha256}`)) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
-  try {
-    return await files.get(file.key);
-  } catch {
-    throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
-  }
-}
+export const financeBytes = storedBytes;

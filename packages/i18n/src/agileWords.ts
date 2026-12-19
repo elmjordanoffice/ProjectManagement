@@ -19,7 +19,7 @@ const longDate = (locale: Locale, date: string) => formatDate(locale, date, 'lon
 const shortDate = (locale: Locale, date: string) => formatDate(locale, date, 'short');
 
 export type CountUnitWord = 'points' | 'items';
-export type ApproachWord = 'step_by_step' | 'sprints' | 'mixed';
+export type ApproachWord = 'step_by_step' | 'sprints' | 'mixed' | 'flow';
 
 /** A counted phrase: "9 points", «9 نقاط»; `of` takes the form after a preposition or as an object, «من أصل بندين». */
 export function countPhrase(locale: Locale, kind: 'items' | 'points' | 'sprints' | 'stories' | 'bugs' | 'releases' | 'answers' | 'workingDays' | 'weeks', n: number, form: 'subject' | 'of' = 'subject'): string {
@@ -270,6 +270,8 @@ export interface ReleaseForWords {
   likely: string | null;
   plannedOn: string | null;
   deliveredOn: string | null;
+  /** In continuous flow: the items finished per week it rests on (packages/domain `FlowReleaseForecast`). */
+  flow?: { perWeek: number | null; weeks: readonly number[]; weeksNeeded: number | null };
 }
 
 /** The release chart's title (section 12.3), against its milestone's due date when it has one. */
@@ -277,7 +279,8 @@ export function releaseTitle(locale: Locale, r: ReleaseForWords, due: string | n
   const t = words(locale).release.title;
   const release = own(locale, r.name);
   if (r.case === 'delivered') return interpolate(t.delivered, { release, date: longDate(locale, r.deliveredOn!) });
-  if (r.case === 'too_early') return t.tooEarly;
+  // In continuous flow (section 14.4) the forecast waits for four weeks with finished items, not three sprints.
+  if (r.case === 'too_early') return r.flow ? all(locale).flow.forecast.tooEarly : t.tooEarly;
   if (r.case === 'nothing_done') return t.nothingDone;
   const likely = longDate(locale, r.likely!);
   if (!due) return interpolate(t.noMilestone, { release, likely });
@@ -302,6 +305,7 @@ function list(locale: Locale, items: readonly string[]): string {
 
 /** "How this forecast is worked out" for a release with a likely date; null otherwise. */
 export function releaseMethod(locale: Locale, r: ReleaseForWords): { title: string; lines: { lead: string; body: string }[]; closing: string } | null {
+  if (r.flow) return flowMethod(locale, r, r.flow);
   if (r.case !== 'forecast' || r.perSprint === null) return null;
   const m = words(locale).release.method;
   const u = m[r.unit];
@@ -317,6 +321,22 @@ export function releaseMethod(locale: Locale, r: ReleaseForWords): { title: stri
       },
     ],
     closing: u.closing,
+  };
+}
+
+/** "How this forecast is worked out" in continuous flow (section 14.4): items finished per week in place of points per sprint. */
+function flowMethod(locale: Locale, r: ReleaseForWords, f: NonNullable<ReleaseForWords['flow']>): { title: string; lines: { lead: string; body: string }[]; closing: string } | null {
+  if (r.case !== 'forecast' || f.perWeek === null) return null;
+  const m = all(locale).flow.forecast.method;
+  const left = amountPhrase(locale, 'items', r.leftWithBefore);
+  return {
+    title: words(locale).release.method.title,
+    lines: [
+      { lead: interpolate(m.perWeek, { average: amountPhrase(locale, 'items', f.perWeek) }), body: interpolate(m.perWeekBody, { list: list(locale, f.weeks.map((n) => number(locale, n))) }) },
+      { lead: interpolate(m.left, { left }), body: interpolate(m.leftBody, { release: own(locale, r.name) }) },
+      { lead: m.atPace, body: interpolate(m.atPaceBody, { left, weeks: pluralise(locale, all(locale).flow.phrases.weeksOf, f.weeksNeeded ?? 0), likely: longDate(locale, r.likely!), planned: r.plannedOn ? longDate(locale, r.plannedOn) : '' }) },
+    ],
+    closing: m.closing,
   };
 }
 

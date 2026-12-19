@@ -41,10 +41,10 @@ const createInput = z
     /** A built-in template's key, or one of the organisation's templates by id. */
     template: z.union([z.enum(BUILT_IN_TEMPLATES), z.uuid()]),
     /** `later`: decide after the contract is read; the project reads as Step by step until then. */
-    approach: z.enum(['step_by_step', 'sprints', 'mixed', 'later']),
+    approach: z.enum(['step_by_step', 'sprints', 'mixed', 'flow', 'later']),
     /** Someone else as the project manager, which only an owner or admin may name; null for the person creating it. */
     managerId: z.uuid().nullable(),
-    /** Whether the client takes part in the sprints (section 13), for a project in Sprints or Mixed. */
+    /** Whether the client takes part in the sprints (section 13), for a project in Sprints, Mixed or Continuous flow. */
     clientPart: z.enum(['our_side', 'with_client']),
     people: z
       .array(
@@ -141,7 +141,7 @@ export const newProjectRouter = router({
         await tx.execute<{ id: string }>(
           sql`select app.create_project(${input.name}, ${input.code}, ${input.client}, ${input.ourParty}, ${input.startsOn}::date, ${input.finishesOn}::date,
                                         ${stored?.approach ?? null}::delivery_approach, ${input.template}, ${input.managerId}::uuid,
-                                        ${lines ? JSON.stringify(lines) : null}::jsonb) as id`,
+                                        ${lines ? JSON.stringify(lines) : null}::jsonb, ${builtIn ? (stored?.cadence ?? null) : null}) as id`,
         )
       ).rows[0]!.id;
       const parties = (
