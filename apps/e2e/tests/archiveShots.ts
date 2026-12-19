@@ -1,11 +1,11 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { trpc, USERS } from './helpers';
-import { ensureQamarLab } from './qamar-lab';
+import { ensureKnowledge } from './knowledge-fixture';
 import { moveDay } from './wadi-ghaim';
 
 /**
  * The screenshot matrix's shots of step 3h-a's archive (docs/knowledge-and-archive.md sections 3 to 12),
- * on Qamar lab results app as its fixture plays it, on Wednesday 10 March 2027: Files, a scan's page,
+ * on Qamar lab results app as its fixture and its knowledge play it, on Wednesday 10 March 2027: Files, a scan's page,
  * the user guide's pages, the add sheet, the full table, the archive check, the archiving sheet; then,
  * once a shot has archived QLR, an archived project's Today and Files, the restore sheet, Organisation →
  * Projects → Archived and Organisation → Settings with the keeping period. The project is made the first
@@ -24,7 +24,7 @@ export interface ArchiveShot {
 async function project(request: APIRequestContext): Promise<string> {
   await request.post('/api/auth/dev/sign-in', { data: { email: USERS.hana.email } });
   await moveDay(request, '2027-03-10');
-  return ensureQamarLab(request);
+  return ensureKnowledge(request);
 }
 
 type Item = { id: string; title: string; type: string; description: string | null };

@@ -1,7 +1,9 @@
 /**
  * The archive's server tests start from Qamar lab results app as its fixture plays it through the routes
- * (scripts/qamar-lab.ts), on the test database seeded with the demo, with the day pinned to Wednesday
- * 10 March 2027 once it has played. Deputy answers the agreement's reading from the hand-written
+ * (scripts/qamar-lab.ts), then its knowledge (scripts/knowledge.ts), as `pnpm db:seed` leaves it: the
+ * lessons its moments drafted are confirmed or set aside, so the archive check finds no lesson left a
+ * draft. On the test database seeded with the demo, with the day pinned to Wednesday 10 March 2027 once
+ * it has played. Deputy answers the agreement's reading from the hand-written
  * end-to-end fixtures and is off for the rest. Each test file plays it afresh.
  */
 import pg from 'pg';
@@ -13,6 +15,7 @@ import { fixtures } from '../../e2e/fixtures';
 import { ORG_HEADER, createApp } from '../src/app';
 import { loadEnv } from '../src/env';
 import { playQamarLab, qlrFile, QLR_TODAY, type QamarLabIds } from '../scripts/qamar-lab';
+import { playKnowledge } from '../scripts/knowledge';
 import { baseEnv, client, signIn } from './helpers';
 
 export type Who = 'hana' | 'yousef' | 'omar' | 'salma' | 'layla' | 'lina' | 'faris' | 'maha' | 'noura';
@@ -48,6 +51,7 @@ export async function playedQamarLab(): Promise<PlayedQlr> {
       ai = yes ? on : off;
     },
   });
+  await playKnowledge({ app: built.app, env });
   env.ALMODEER_TODAY = QLR_TODAY;
   const cookies = new Map<Who, string>();
   for (const who of ['hana', 'yousef', 'omar', 'salma', 'layla', 'lina', 'faris', 'maha', 'noura'] as const) cookies.set(who, await signIn(built.app, DEMO.users[who].email));

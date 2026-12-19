@@ -2,12 +2,14 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { expectAccessible, presetLook, signInAs, trpc, USERS } from './helpers';
 import { onProject } from './new-projects';
-import { ensureQamarLab, qamarLabId } from './qamar-lab';
+import { ensureKnowledge } from './knowledge-fixture';
+import { qamarLabId } from './qamar-lab';
 import { moveDay } from './wadi-ghaim';
 
 /**
  * Step 3h-a's journeys of the archive (docs/knowledge-and-archive.md section 21.3), on Qamar lab results
- * app as its fixture plays it, on a database made afresh, with the day pinned to 10 March 2027:
+ * app as its fixture and its knowledge play it, as `pnpm db:seed` leaves it (the lessons its moments
+ * drafted confirmed or set aside), on a database made afresh, with the day pinned to 10 March 2027:
  *
  * - H1: Hana opens Documents and lands on Files: the sentence, CR-2 waiting first, the 17 items by kind,
  *   by stage and by month, and the full table; on a 390-wide phone, two columns.
@@ -44,7 +46,7 @@ test.beforeAll(async ({ browser }) => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   await signInAs(page, USERS.hana.email, null);
-  QLR = await ensureQamarLab(page.request);
+  QLR = await ensureKnowledge(page.request);
   await moveDay(page.request, '2027-03-10');
   await ctx.close();
 });

@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { expectAccessible, presetLook, signInAs, trpc, trpcRefusal, USERS } from './helpers';
 import { onProject } from './new-projects';
-import { ensureQamarLab, qamarLabId } from './qamar-lab';
+import { ensureKnowledge } from './knowledge-fixture';
+import { qamarLabId } from './qamar-lab';
 import { moveDay } from './wadi-ghaim';
 
 /**
@@ -37,7 +38,7 @@ test.beforeAll(async ({ browser }) => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   await signInAs(page, USERS.hana.email, null);
-  QLR = await ensureQamarLab(page.request);
+  QLR = await ensureKnowledge(page.request);
   await moveDay(page.request, '2027-03-10');
   await ctx.close();
 });
