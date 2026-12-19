@@ -379,6 +379,7 @@ export const archiveAr: typeof archiveEn = {
     trackFrom: 'أُرشف {date}',
     trackFromToday: 'أُرشف {date} · اليوم',
     trackTo: 'محفوظ حتى {date}',
+    trackToday: 'اليوم، {date}',
     today: 'اليوم',
     delete: 'حذف هذا المشروع نهائيًا',
     deleteTitle: 'حذف «{project}» نهائيًا',

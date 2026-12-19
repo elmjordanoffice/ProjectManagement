@@ -350,6 +350,8 @@ export const archiveEn = {
     trackFromToday: 'Archived {date} · today',
     /** Under the track, at its end. */
     trackTo: 'Kept until {date}',
+    /** Under the track's end, once the keeping period has passed and the track runs on to today. */
+    trackToday: 'Today, {date}',
     today: 'Today',
     delete: 'Delete this project for good',
     deleteTitle: 'Delete {project} for good',

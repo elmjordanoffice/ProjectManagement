@@ -60,9 +60,15 @@ function Track({ row, today }: { row: Row & { keepUntil: string }; today: string
           {interpolate(todayAtStart ? w.trackFromToday : w.trackFrom, { date: short(row.archivedOn) })}
         </Text>
         <Text variant="caption" tone="muted">
-          {interpolate(w.trackTo, { date: short(end) })}
+          {/* Past the keeping period the track runs on to today, so its end is today, and the period's end is said beneath. */}
+          {end < today ? interpolate(w.trackToday, { date: short(today) }) : interpolate(w.trackTo, { date: short(end) })}
         </Text>
       </View>
+      {end < today ? (
+        <Text variant="footnote" tone="muted">
+          {interpolate(w.keepUntil, { date: formatDate(t.locale, end, 'long') })}
+        </Text>
+      ) : null}
     </View>
   );
 }
