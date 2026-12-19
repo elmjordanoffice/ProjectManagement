@@ -1,0 +1,29 @@
+{
+  "key": "1ca63da63d586382fa0daf680f5b5f0a54af1a69e1d4f975d6cef74d46733e8a",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.768Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "يبدأ العقد في ١ مارس ٢٠٢٧ ويستمر سنتين ميلاديتين وفق البند ٢-١.",
+        "sources": [
+          {
+            "item": "S1",
+            "quote": "تبدأ مدة هذا العقد في ١ مارس ٢٠٢٧، وهو تاريخ استلام الموقع، وتستمر سنتين ميلاديتين."
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

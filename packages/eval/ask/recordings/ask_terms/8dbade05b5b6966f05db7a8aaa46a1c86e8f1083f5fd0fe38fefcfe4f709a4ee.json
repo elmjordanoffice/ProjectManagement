@@ -1,0 +1,19 @@
+{
+  "key": "8dbade05b5b6966f05db7a8aaa46a1c86e8f1083f5fd0fe38fefcfe4f709a4ee",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.829Z",
+  "output": {
+    "terms": [
+      "CR-2 signed",
+      "change request signature"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "key": "177eca93d0f7755966068b66140c1d1dbc0dc2cd5353278e63a8f4fcc33369bf",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.705Z",
+  "output": {
+    "terms": [
+      "complete mobilisation",
+      "mobilisation"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

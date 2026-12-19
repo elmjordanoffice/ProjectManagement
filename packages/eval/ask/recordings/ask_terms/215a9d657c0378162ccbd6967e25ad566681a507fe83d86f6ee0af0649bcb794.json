@@ -1,0 +1,19 @@
+{
+  "key": "215a9d657c0378162ccbd6967e25ad566681a507fe83d86f6ee0af0649bcb794",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.703Z",
+  "output": {
+    "terms": [
+      "service credits",
+      "credits exceed"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

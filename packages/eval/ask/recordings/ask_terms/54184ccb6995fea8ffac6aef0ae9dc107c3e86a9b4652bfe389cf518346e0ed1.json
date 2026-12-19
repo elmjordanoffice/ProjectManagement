@@ -1,0 +1,19 @@
+{
+  "key": "54184ccb6995fea8ffac6aef0ae9dc107c3e86a9b4652bfe389cf518346e0ed1",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.838Z",
+  "output": {
+    "terms": [
+      "delay",
+      "email"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

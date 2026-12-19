@@ -1,0 +1,19 @@
+{
+  "key": "5000a15875134743d77997ba5925e0c17b10d4c7b7757d5289553f39c650cefc",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.720Z",
+  "output": {
+    "terms": [
+      "applications training",
+      "radiographers"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

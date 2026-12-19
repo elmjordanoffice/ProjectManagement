@@ -1,0 +1,29 @@
+{
+  "key": "bef1f36c3014912a22277471d910d1161cbf2e24f8a2c6f29b0f55439b4f52d8",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.804Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "تُصدر شهادة الإتمام لكل متدرب حضر ٨٠٪ على الأقل من ساعات البرنامج وفق البند ٢-٥.",
+        "sources": [
+          {
+            "item": "S1",
+            "quote": "يُصدر الطرف الثاني شهادة إتمام لكل متدرب حضر ما لا يقل عن ٨٠٪ من ساعات البرنامج."
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

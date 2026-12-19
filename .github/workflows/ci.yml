@@ -82,3 +82,10 @@ jobs:
         env:
           AI_MODEL: ${{ vars.AI_MODEL }}
         run: pnpm eval
+
+      # Ask's evaluation set (docs/knowledge-and-archive.md section 18.7) replays its recordings against
+      # its thresholds. The model they were made with is in packages/eval/ask/recordings/recorded-with.json:
+      # hand-written stand-ins until a live run records the model's (pnpm --filter @almodeer/eval ask:record,
+      # with ANTHROPIC_API_KEY and AI_MODEL). A change to its prompt or schema fails here until then.
+      - name: Ask evaluation (recorded responses)
+        run: pnpm --filter @almodeer/eval ask

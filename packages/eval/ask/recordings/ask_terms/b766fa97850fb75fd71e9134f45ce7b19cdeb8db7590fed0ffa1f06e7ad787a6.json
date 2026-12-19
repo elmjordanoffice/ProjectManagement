@@ -1,0 +1,19 @@
+{
+  "key": "b766fa97850fb75fd71e9134f45ce7b19cdeb8db7590fed0ffa1f06e7ad787a6",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.831Z",
+  "output": {
+    "terms": [
+      "clinic staff feedback",
+      "staff opinion"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

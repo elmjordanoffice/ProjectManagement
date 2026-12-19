@@ -4,5 +4,12 @@
   "citationAccuracy": 0.95,
   "findingRecall": 0.6,
   "kindRecall": 0.6,
-  "minExpectedForKind": 5
+  "minExpectedForKind": 5,
+  "ask": {
+    "answeredWithExpected": 24,
+    "unexpectedValues": 0,
+    "answeredUnanswerable": 1,
+    "refusals": 10,
+    "readerLimited": 5
+  }
 }

@@ -1,0 +1,19 @@
+{
+  "key": "26ba879844c9fd118365e4b9bcc8ba9231ec127a82dd45569e4b4a76d278b907",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.835Z",
+  "output": {
+    "terms": [
+      "أعضاء الفريق",
+      "إنتاجية"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

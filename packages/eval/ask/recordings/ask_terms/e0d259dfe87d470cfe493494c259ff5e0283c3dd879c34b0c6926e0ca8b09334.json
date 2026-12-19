@@ -1,0 +1,19 @@
+{
+  "key": "e0d259dfe87d470cfe493494c259ff5e0283c3dd879c34b0c6926e0ca8b09334",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.828Z",
+  "output": {
+    "terms": [
+      "أجر المدرب",
+      "trainer hourly rate"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

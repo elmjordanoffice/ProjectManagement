@@ -1,0 +1,29 @@
+{
+  "key": "035bb9bb277d5f550ed219807c2ad20a445294652393bb3252ba5607b7d886dc",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.655Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "Clause 2.3 requires the migration to be complete by 30 June 2027.",
+        "sources": [
+          {
+            "item": "S1",
+            "quote": "The migration shall be complete by 30 June 2027."
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

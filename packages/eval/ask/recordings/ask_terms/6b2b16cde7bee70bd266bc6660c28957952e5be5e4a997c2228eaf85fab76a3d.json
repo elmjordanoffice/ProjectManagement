@@ -1,0 +1,19 @@
+{
+  "key": "6b2b16cde7bee70bd266bc6660c28957952e5be5e4a997c2228eaf85fab76a3d",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.830Z",
+  "output": {
+    "terms": [
+      "ميزانية التسويق",
+      "marketing budget"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

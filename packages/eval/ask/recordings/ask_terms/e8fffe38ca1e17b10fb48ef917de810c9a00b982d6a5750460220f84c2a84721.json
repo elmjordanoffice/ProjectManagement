@@ -1,0 +1,20 @@
+{
+  "key": "e8fffe38ca1e17b10fb48ef917de810c9a00b982d6a5750460220f84c2a84721",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.816Z",
+  "output": {
+    "terms": [
+      "migration penalty",
+      "late migration",
+      "service credits"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

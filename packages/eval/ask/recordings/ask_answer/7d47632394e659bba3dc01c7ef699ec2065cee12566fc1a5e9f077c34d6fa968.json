@@ -1,0 +1,29 @@
+{
+  "key": "7d47632394e659bba3dc01c7ef699ec2065cee12566fc1a5e9f077c34d6fa968",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.745Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "Clause ٤-١ has the contractor respond to emergency fault reports within two hours of receiving them, at any hour.",
+        "sources": [
+          {
+            "item": "S2",
+            "quote": "يستجيب المقاول لبلاغات الأعطال الطارئة خلال ساعتين من تلقيها"
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

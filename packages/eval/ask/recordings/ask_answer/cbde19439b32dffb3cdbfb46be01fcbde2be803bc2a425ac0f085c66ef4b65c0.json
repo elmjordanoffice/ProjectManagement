@@ -1,0 +1,29 @@
+{
+  "key": "cbde19439b32dffb3cdbfb46be01fcbde2be803bc2a425ac0f085c66ef4b65c0",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.800Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "يشمل البرنامج ٦٠ موظفاً من موظفي الطرف الأول وفق البند ١-١.",
+        "sources": [
+          {
+            "item": "S1",
+            "quote": "لستين (٦٠) موظفاً من موظفي الطرف الأول"
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

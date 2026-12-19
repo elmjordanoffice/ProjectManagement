@@ -1,0 +1,20 @@
+{
+  "key": "082d0b44c96ece20bc617cd0b48e1139a35d1542ea188bd9985775b6cf6774e0",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.800Z",
+  "output": {
+    "terms": [
+      "الخطة التدريبية التفصيلية",
+      "موعد أقصاه",
+      "training plan"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "key": "0dc370b05187ce3a591ce993100317df8f598d92ac98957f9f7a49f94794da8b",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.827Z",
+  "output": {
+    "terms": [
+      "مكان الاختبار",
+      "قاعة الاختبار"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

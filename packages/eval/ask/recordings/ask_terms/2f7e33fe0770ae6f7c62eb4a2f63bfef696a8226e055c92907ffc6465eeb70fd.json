@@ -1,0 +1,20 @@
+{
+  "key": "2f7e33fe0770ae6f7c62eb4a2f63bfef696a8226e055c92907ffc6465eeb70fd",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.794Z",
+  "output": {
+    "terms": [
+      "تكاليف الكهرباء",
+      "الكهرباء والمياه",
+      "electricity costs"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

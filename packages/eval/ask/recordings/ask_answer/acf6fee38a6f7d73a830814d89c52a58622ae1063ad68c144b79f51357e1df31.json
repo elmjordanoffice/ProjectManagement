@@ -1,0 +1,29 @@
+{
+  "key": "acf6fee38a6f7d73a830814d89c52a58622ae1063ad68c144b79f51357e1df31",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.723Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "Clause 4.1 provides on-site applications training for 12 radiographers and 4 radiologists after acceptance.",
+        "sources": [
+          {
+            "item": "S1",
+            "quote": "twelve (12) radiographers and four (4) radiologists"
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "key": "169c850b5dca6a053a5bad0c7b3f156fa3e40ac33e06ee72f69bda88c24e2a0b",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.812Z",
+  "output": {
+    "terms": [
+      "اكتمال الترحيل",
+      "migration complete",
+      "migration"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

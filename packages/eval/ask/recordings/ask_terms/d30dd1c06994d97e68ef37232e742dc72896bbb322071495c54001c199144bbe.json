@@ -1,0 +1,19 @@
+{
+  "key": "d30dd1c06994d97e68ef37232e742dc72896bbb322071495c54001c199144bbe",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.830Z",
+  "output": {
+    "terms": [
+      "backup data centre",
+      "disaster recovery site"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

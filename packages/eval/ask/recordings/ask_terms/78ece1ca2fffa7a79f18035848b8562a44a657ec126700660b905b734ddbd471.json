@@ -1,0 +1,20 @@
+{
+  "key": "78ece1ca2fffa7a79f18035848b8562a44a657ec126700660b905b734ddbd471",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.824Z",
+  "output": {
+    "terms": [
+      "اسم المشرف",
+      "مشرفاً من منسوبيها",
+      "supervisor name"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

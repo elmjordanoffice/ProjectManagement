@@ -1,0 +1,20 @@
+{
+  "key": "31cac2383cdfb9adc3280dfb23a9850b8f6928f7358658cf38081ef04bf7ba75",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.777Z",
+  "output": {
+    "terms": [
+      "مجموع الغرامات",
+      "الغرامات",
+      "penalty cap"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

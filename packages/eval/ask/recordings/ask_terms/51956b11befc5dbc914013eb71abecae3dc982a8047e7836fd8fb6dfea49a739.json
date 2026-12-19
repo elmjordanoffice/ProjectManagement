@@ -1,0 +1,19 @@
+{
+  "key": "51956b11befc5dbc914013eb71abecae3dc982a8047e7836fd8fb6dfea49a739",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.836Z",
+  "output": {
+    "terms": [
+      "Yousef",
+      "Lina"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "key": "353b2008ae15782c280ac57ef77b137019646223b686ca713278b621676b4fde",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.797Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "تتحمّل الجهة تكاليف الكهرباء والمياه اللازمة لتشغيل الأنظمة وفق البند ٨-٢.",
+        "sources": [
+          {
+            "item": "S1",
+            "quote": "تتحمّل الجهة تكاليف الكهرباء والمياه اللازمة لتشغيل الأنظمة."
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

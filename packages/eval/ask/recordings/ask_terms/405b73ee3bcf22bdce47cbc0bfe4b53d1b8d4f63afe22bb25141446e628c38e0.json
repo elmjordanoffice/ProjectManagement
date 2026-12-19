@@ -1,0 +1,19 @@
+{
+  "key": "405b73ee3bcf22bdce47cbc0bfe4b53d1b8d4f63afe22bb25141446e628c38e0",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.818Z",
+  "output": {
+    "terms": [
+      "parking",
+      "car park"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "key": "f7c6a7bbd5173961fa7a2d118f6ad597397bbc5d42b2a04b4df83fbb67c0b5c9",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.815Z",
+  "output": {
+    "terms": [
+      "سداد الفاتورة",
+      "pay invoice",
+      "invoice date"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

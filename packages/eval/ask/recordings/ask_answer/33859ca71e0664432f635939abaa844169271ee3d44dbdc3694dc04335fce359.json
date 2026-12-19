@@ -1,0 +1,29 @@
+{
+  "key": "33859ca71e0664432f635939abaa844169271ee3d44dbdc3694dc04335fce359",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.703Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "Clause 3.1 requires not fewer than 60 security guards on the Campus.",
+        "sources": [
+          {
+            "item": "S1",
+            "quote": "sixty (60) security guards"
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

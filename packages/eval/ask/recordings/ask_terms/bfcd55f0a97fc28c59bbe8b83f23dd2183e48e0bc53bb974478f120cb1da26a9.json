@@ -1,0 +1,20 @@
+{
+  "key": "bfcd55f0a97fc28c59bbe8b83f23dd2183e48e0bc53bb974478f120cb1da26a9",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.760Z",
+  "output": {
+    "terms": [
+      "مدة العقد",
+      "تبدأ مدة",
+      "contract term"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

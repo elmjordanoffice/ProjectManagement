@@ -1,0 +1,20 @@
+{
+  "key": "88a132e71ca93207b52beb6451d09953369412678c3ed598cea26fed3284257c",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.841Z",
+  "output": {
+    "terms": [
+      "pricing",
+      "results screen",
+      "priced"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "key": "c2d6cd51d629ec0ba3000bdf3f06dc7a2364b0a76cc4cfa32f6a7c6038a80ca8",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.651Z",
+  "output": {
+    "terms": [
+      "migration complete",
+      "migration"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "key": "01519bcddf7fe7105948e07202b7708c2d910c67c5e2b1ccb71f98dcd8677e11",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.802Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "تُسلَّم الخطة التدريبية التفصيلية في موعد أقصاه ٣١ يناير ٢٠٢٧ وفق البند ٢-١.",
+        "sources": [
+          {
+            "item": "S1",
+            "quote": "يقدّم الطرف الثاني الخطة التدريبية التفصيلية في موعد أقصاه ٣١ يناير ٢٠٢٧"
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

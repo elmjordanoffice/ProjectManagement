@@ -1,0 +1,19 @@
+{
+  "key": "48e9c91e5d3f8ed2df474637265d17af68030908d6c63a23cc2ca6f7dd6400f3",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.840Z",
+  "output": {
+    "terms": [
+      "status report",
+      "radiology department"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

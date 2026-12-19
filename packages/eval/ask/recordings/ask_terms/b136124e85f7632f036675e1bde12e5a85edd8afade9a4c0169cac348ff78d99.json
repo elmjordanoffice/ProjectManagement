@@ -1,0 +1,19 @@
+{
+  "key": "b136124e85f7632f036675e1bde12e5a85edd8afade9a4c0169cac348ff78d99",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.842Z",
+  "output": {
+    "terms": [
+      "testing release",
+      "two dates"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

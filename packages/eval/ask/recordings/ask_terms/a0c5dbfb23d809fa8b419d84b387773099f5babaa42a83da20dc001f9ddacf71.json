@@ -1,0 +1,19 @@
+{
+  "key": "a0c5dbfb23d809fa8b419d84b387773099f5babaa42a83da20dc001f9ddacf71",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.819Z",
+  "output": {
+    "terms": [
+      "colour",
+      "scanner colour"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

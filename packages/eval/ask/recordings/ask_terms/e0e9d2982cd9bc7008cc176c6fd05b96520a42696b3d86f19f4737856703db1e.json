@@ -1,0 +1,19 @@
+{
+  "key": "e0e9d2982cd9bc7008cc176c6fd05b96520a42696b3d86f19f4737856703db1e",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.817Z",
+  "output": {
+    "terms": [
+      "account manager",
+      "Provider contact"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

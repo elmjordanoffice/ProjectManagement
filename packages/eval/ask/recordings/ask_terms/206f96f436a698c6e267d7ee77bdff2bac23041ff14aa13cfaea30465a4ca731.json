@@ -1,0 +1,19 @@
+{
+  "key": "206f96f436a698c6e267d7ee77bdff2bac23041ff14aa13cfaea30465a4ca731",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.726Z",
+  "output": {
+    "terms": [
+      "release to patients",
+      "miss its date"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

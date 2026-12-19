@@ -1,0 +1,29 @@
+{
+  "key": "dc1861292223cca2d456839e9a10df3f46ceaa424f6caadd681141f998fb2b50",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.729Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "The lesson records that training clinic staff in groups of eight needed fewer repeat sessions.",
+        "sources": [
+          {
+            "item": "S1",
+            "quote": "Small groups needed fewer repeat sessions."
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

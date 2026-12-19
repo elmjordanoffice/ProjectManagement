@@ -1,0 +1,19 @@
+{
+  "key": "c3cdcfe5c4e11cbdd38f92b8d7cdafe44f35c930a5c48311cf830f5fdfd408a7",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.821Z",
+  "output": {
+    "terms": [
+      "number of scanners",
+      "existing MRI"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

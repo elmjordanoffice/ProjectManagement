@@ -1,0 +1,19 @@
+{
+  "key": "297636faf3e98230c298cf61298a10140b989c59cfc55c3f87fd42bea4b46fe9",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.839Z",
+  "output": {
+    "terms": [
+      "تأخر الصيانة",
+      "رسالة"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

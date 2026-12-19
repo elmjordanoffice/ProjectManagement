@@ -1,0 +1,20 @@
+{
+  "key": "11f175320ca3334c6b6d2242b46365406fd92274342bdc7e1f23c1bcc7b3c066",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.729Z",
+  "output": {
+    "terms": [
+      "emergency fault",
+      "الأعطال الطارئة",
+      "بلاغات الأعطال"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

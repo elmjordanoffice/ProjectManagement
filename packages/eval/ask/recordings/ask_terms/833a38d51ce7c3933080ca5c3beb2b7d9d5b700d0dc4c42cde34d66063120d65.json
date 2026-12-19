@@ -1,0 +1,19 @@
+{
+  "key": "833a38d51ce7c3933080ca5c3beb2b7d9d5b700d0dc4c42cde34d66063120d65",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.713Z",
+  "output": {
+    "terms": [
+      "warranty",
+      "warrants equipment"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

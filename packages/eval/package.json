@@ -13,7 +13,10 @@
     "render": "tsx scripts/render.ts",
     "eval": "tsx scripts/eval.ts",
     "eval:record": "tsx scripts/eval.ts --record",
-    "corrections": "tsx scripts/corrections.ts"
+    "corrections": "tsx scripts/corrections.ts",
+    "ask": "tsx scripts/ask.ts",
+    "ask:record": "tsx scripts/ask.ts --record",
+    "ask:hand-written": "tsx scripts/ask.ts --hand-written"
   },
   "dependencies": {
     "@almodeer/ai": "workspace:*",

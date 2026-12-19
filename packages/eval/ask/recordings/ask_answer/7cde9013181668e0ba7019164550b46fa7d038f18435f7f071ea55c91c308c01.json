@@ -1,0 +1,29 @@
+{
+  "key": "7cde9013181668e0ba7019164550b46fa7d038f18435f7f071ea55c91c308c01",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.760Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "Clause ٤-٢ pays 40% of the contract value once the training plan is approved.",
+        "sources": [
+          {
+            "item": "S1",
+            "quote": "يصرف الطرف الأول ٤٠٪ من قيمة العقد بعد اعتماده الخطة التدريبية."
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

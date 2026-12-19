@@ -1,0 +1,20 @@
+{
+  "key": "60a265f908a445266c5a360346edbe4055854890b466d9483f975af352ac835f",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.769Z",
+  "output": {
+    "terms": [
+      "جدول الصيانة",
+      "الصيانة الوقائية",
+      "maintenance schedule"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

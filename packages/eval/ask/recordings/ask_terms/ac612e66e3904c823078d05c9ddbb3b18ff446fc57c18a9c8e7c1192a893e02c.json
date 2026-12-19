@@ -1,0 +1,19 @@
+{
+  "key": "ac612e66e3904c823078d05c9ddbb3b18ff446fc57c18a9c8e7c1192a893e02c",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.660Z",
+  "output": {
+    "terms": [
+      "security incident",
+      "notify incident"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}
