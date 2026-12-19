@@ -12,7 +12,8 @@ import { sql, type schema, type Tx } from '@almodeer/db';
 export interface ActionRecord {
   /** The job that ran it; one row per job. */
   jobId: string;
-  projectId: string;
+  /** Null only for a question asked over "All my projects", which is about the organisation. */
+  projectId: string | null;
   task: schema.AssistantTask;
   subjectType: schema.AssistantSubject;
   subjectId: string;

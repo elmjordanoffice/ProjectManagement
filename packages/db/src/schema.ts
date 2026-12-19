@@ -409,10 +409,10 @@ export const extractionRejection = pgTable('extraction_rejection', {
 });
 
 /**
- * The jobs the queue admits (migrations 0027 and 0045), each with its runner: step 3c's prepare_report
+ * The jobs the queue admits (migrations 0027, 0045 and 0091), each with its runner: step 3c's prepare_report
  * (the worker's sweep queues it for a report rule's date), draft_report (Deputy words a report),
- * custom_report_query (Deputy turns a question into a custom report) and step 3f's suggest_approach
- * (Deputy suggests how the work runs, once the contract is read).
+ * custom_report_query (Deputy turns a question into a custom report), step 3f's suggest_approach
+ * (Deputy suggests how the work runs, once the contract is read) and step 3h's answer_question (Ask).
  */
 export type JobKind =
   | 'parse_document'
@@ -428,7 +428,8 @@ export type JobKind =
   | 'prepare_report'
   | 'draft_report'
   | 'custom_report_query'
-  | 'suggest_approach';
+  | 'suggest_approach'
+  | 'answer_question';
 
 export const job = pgTable('job', {
   id: uuid('id').primaryKey(),

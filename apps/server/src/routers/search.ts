@@ -251,60 +251,58 @@ const risks: Provider = async (s) => {
 
 /** What memory found of one kind, in its order. */
 const memoryOf = async (s: Search, kind: MemoryRow['kind']) => (s.words ? (await s.memory()).filter((r) => r.kind === kind) : []);
-const snippet = (s: Search, body: string | null) => snippetAround(body ?? '', s.query);
-
-/** The other register entries: assumptions, issues, dependencies, lessons and benefits. */
-const entries: Provider = async (s) =>
-  (await memoryOf(s, 'entry'))
-    .filter((r) => r.sub !== 'risk')
-    .slice(0, LIMIT.entry)
-    .map((r) => {
-      const kind = r.sub as RegisterKind;
-      return {
-        kind: 'entry' as const,
-        id: r.id,
-        entryKind: kind,
-        label: entryLabel(kind, r.label === null ? null : Number(r.label)),
-        title: r.title,
-        snippet: snippet(s, r.body),
-        draft: r.state === 'draft',
-      };
-    });
-
-const decisions: Provider = async (s) =>
-  (await memoryOf(s, 'decision'))
-    .slice(0, LIMIT.decision)
-    // A slip's question is stored as its task's name and worded by the reader's language (decisionQuestion), so its kind goes with it.
-    .map((r) => ({ kind: 'decision' as const, id: r.id, question: r.title, decisionKind: r.sub ?? 'general', snippet: snippet(s, r.body), decided: r.state === 'decided' }));
-
-/** Stakeholders: the managers' rows, and for the sponsor the shared rows; nobody else finds any. */
-const stakeholders: Provider = async (s) =>
-  (await memoryOf(s, 'stakeholder'))
-    .slice(0, LIMIT.stakeholder)
-    .map((r) => ({ kind: 'stakeholder' as const, id: r.id, name: r.title, party: r.label ?? '', role: r.body, draft: r.state === 'draft' }));
-
-const requests: Provider = async (s) =>
-  (await memoryOf(s, 'change_request')).slice(0, LIMIT.request).map((r) => ({ kind: 'request' as const, id: r.id, label: `CR${r.label ?? ''}`, snippet: snippet(s, r.body) }));
-
-/** Issues from the contract reading, for the managers. */
-const issues: Provider = async (s) =>
-  (await memoryOf(s, 'finding')).slice(0, LIMIT.issue).map((r) => ({ kind: 'issue' as const, id: r.id, title: r.title, snippet: snippet(s, r.body) }));
-
-const comments: Provider = async (s) =>
-  (await memoryOf(s, 'comment'))
-    .slice(0, LIMIT.comment)
-    .map((r) => ({ kind: 'comment' as const, id: r.id, taskId: r.ref_id ?? '', task: r.title, snippet: snippet(s, r.body), on: r.sub ?? '' }));
 
 /**
- * Documents that leave the project: every one for the managers, those sent and shared with them for
- * anyone else. A report joins project memory once it is marked sent (docs/reports-and-sponsor.md
- * section 12.10): a draft is still the managers' work in Report → Reports.
+ * How each kind of project memory becomes a result. The project's search and the search across all
+ * a person's projects share them, so a result reads the same in both.
  */
-const documents: Provider = async (s) =>
-  (await memoryOf(s, 'outgoing'))
-    .filter((r) => r.sub !== 'report' || r.state === 'sent')
-    .slice(0, LIMIT.document)
-    .map((r) => ({ kind: 'document' as const, id: r.id, title: r.title, snippet: snippet(s, r.body), sent: r.state === 'sent', report: r.sub === 'report' }));
+const FROM_MEMORY: { [K in MemoryRow['kind']]: (r: MemoryRow, query: string) => SearchHit } = {
+  entry: (r, query) => {
+    const kind = r.sub as RegisterKind;
+    return {
+      kind: 'entry',
+      id: r.id,
+      entryKind: kind,
+      label: entryLabel(kind, r.label === null ? null : Number(r.label)),
+      title: r.title,
+      snippet: snippetAround(r.body ?? '', query),
+      draft: r.state === 'draft',
+    };
+  },
+  // A slip's question is stored as its task's name and worded by the reader's language (decisionQuestion), so its kind goes with it.
+  decision: (r, query) => ({ kind: 'decision', id: r.id, question: r.title, decisionKind: r.sub ?? 'general', snippet: snippetAround(r.body ?? '', query), decided: r.state === 'decided' }),
+  stakeholder: (r) => ({ kind: 'stakeholder', id: r.id, name: r.title, party: r.label ?? '', role: r.body, draft: r.state === 'draft' }),
+  change_request: (r, query) => ({ kind: 'request', id: r.id, label: `CR${r.label ?? ''}`, snippet: snippetAround(r.body ?? '', query) }),
+  finding: (r, query) => ({ kind: 'issue', id: r.id, title: r.title, snippet: snippetAround(r.body ?? '', query) }),
+  comment: (r, query) => ({ kind: 'comment', id: r.id, taskId: r.ref_id ?? '', task: r.title, snippet: snippetAround(r.body ?? '', query), on: r.sub ?? '' }),
+  outgoing: (r, query) => ({ kind: 'document', id: r.id, title: r.title, snippet: snippetAround(r.body ?? '', query), sent: r.state === 'sent', report: r.sub === 'report' }),
+  passage: (r) => ({ kind: 'passage', id: r.id, documentId: r.ref_id ?? '', documentTitle: r.title, clauseRef: r.label, text: r.body ?? '' }),
+};
+
+/** A report joins project memory once it is marked sent (docs/reports-and-sponsor.md section 12.10): a draft is still the managers' work in Report → Reports. */
+const sentOrNotReport = (r: MemoryRow) => r.kind !== 'outgoing' || r.sub !== 'report' || r.state === 'sent';
+
+/** What memory found of one kind, as results, in its order. */
+const memoryHits = async (s: Search, kind: MemoryRow['kind'], keep: (r: MemoryRow) => boolean = () => true) =>
+  (await memoryOf(s, kind)).filter(keep).map((r) => FROM_MEMORY[kind](r, s.query));
+
+/** The other register entries: assumptions, issues, dependencies, lessons and benefits. */
+const entries: Provider = async (s) => (await memoryHits(s, 'entry', (r) => r.sub !== 'risk')).slice(0, LIMIT.entry);
+
+const decisions: Provider = async (s) => (await memoryHits(s, 'decision')).slice(0, LIMIT.decision);
+
+/** Stakeholders: the managers' rows, and for the sponsor the shared rows; nobody else finds any. */
+const stakeholders: Provider = async (s) => (await memoryHits(s, 'stakeholder')).slice(0, LIMIT.stakeholder);
+
+const requests: Provider = async (s) => (await memoryHits(s, 'change_request')).slice(0, LIMIT.request);
+
+/** Issues from the contract reading, for the managers. */
+const issues: Provider = async (s) => (await memoryHits(s, 'finding')).slice(0, LIMIT.issue);
+
+const comments: Provider = async (s) => (await memoryHits(s, 'comment')).slice(0, LIMIT.comment);
+
+/** Documents that leave the project: every one for the managers, those sent and shared with them for anyone else. */
+const documents: Provider = async (s) => (await memoryHits(s, 'outgoing', sentOrNotReport)).slice(0, LIMIT.document);
 
 /**
  * Contract passages by words they contain, and by the words project memory finds once folded and
@@ -330,6 +328,22 @@ const passages: Provider = async (s) => {
   }
   return found;
 };
+
+/** The most results the search across all a person's projects returns; the palette shows five to a group with "Show more". */
+export const EVERYWHERE_LIMIT = 50;
+
+/** A result of the search across all a person's projects: project memory, or for the organisation's leaders a name or title. */
+export type EverywhereResult =
+  | SearchHit
+  | { kind: 'project'; id: string; name: string; code: string }
+  | { kind: 'title'; id: string; title: string; documentKind: string };
+
+export interface EverywhereHit {
+  project: { id: string; name: string; code: string; archived: boolean };
+  hit: EverywhereResult;
+}
+
+type EverywhereRow = Omit<MemoryRow, 'kind'> & { kind: MemoryRow['kind'] | 'project' | 'document_title'; project_id: string; project_name: string; project_code: string; archived: boolean; rank: number };
 
 /** In the order the palette shows them. Tasks come before commitments, which leave out the tasks already found. */
 const PROVIDERS: readonly Provider[] = [tasks, commitments, briefs, risks, entries, decisions, stakeholders, requests, issues, comments, documents, passages];
@@ -371,4 +385,37 @@ export const searchRouter = router({
         return { hits };
       }),
     ),
+
+  /**
+   * "All my projects" (docs/knowledge-and-archive.md section 11; decision E79): project memory across
+   * every project the person has a role on, archived ones included and after the active ones, each
+   * result labelled with its project; the organisation's leaders without a role on a project find its
+   * name and its documents' titles only. Run as the caller (app.search_everywhere), so each record's
+   * own rules decide what is found. At most 50 results; the palette shows five to a group.
+   */
+  everywhere: orgProcedure.input(z.object({ query: z.string().trim().max(100) })).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      if (input.query.length < 2) return { hits: [] as EverywhereHit[] };
+      const rows = (
+        await tx.execute<EverywhereRow>(
+          sql`select project_id, project_name, project_code, archived, kind, id, ref_id, title, left(body, 4000) as body, label, state, sub, rank
+              from app.search_everywhere(${input.query})`,
+        )
+      ).rows;
+      const memory = (r: EverywhereRow): r is EverywhereRow & MemoryRow => r.kind !== 'project' && r.kind !== 'document_title';
+      const hits: EverywhereHit[] = rows
+        .filter((r) => !memory(r) || sentOrNotReport(r))
+        .sort((a, b) => Number(a.archived) - Number(b.archived) || b.rank - a.rank || a.project_name.localeCompare(b.project_name) || a.id.localeCompare(b.id))
+        .slice(0, EVERYWHERE_LIMIT)
+        .map((r) => ({
+          project: { id: r.project_id, name: r.project_name, code: r.project_code, archived: r.archived },
+          hit: memory(r)
+            ? FROM_MEMORY[r.kind](r, input.query)
+            : r.kind === 'project'
+              ? { kind: 'project' as const, id: r.id, name: r.title, code: r.label ?? '' }
+              : { kind: 'title' as const, id: r.id, title: r.title, documentKind: r.sub ?? 'other' },
+        }));
+      return { hits };
+    }),
+  ),
 });

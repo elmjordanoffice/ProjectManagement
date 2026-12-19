@@ -52,6 +52,7 @@ import { agileChartsRouter } from './routers/agileCharts';
 import { sprintMomentsRouter } from './routers/sprintMoments';
 import { backlogExportRouter } from './agile/backlogExport';
 import { jiraRouter } from './routers/jira';
+import { askRouter } from './routers/ask';
 
 export const appRouter = router({
   me: meRouter,
@@ -74,6 +75,7 @@ export const appRouter = router({
   deputy: deputyRouter,
   transfer: transferRouter,
   search: searchRouter,
+  ask: askRouter,
   registers: registersRouter,
   stakeholders: stakeholdersRouter,
   matrix: matrixRouter,

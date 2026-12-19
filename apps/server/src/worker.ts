@@ -15,6 +15,7 @@ import { failCustomReportJob, runCustomReportJob } from './customReports/jobs';
 import { failDraftReport, runDraftReport, runPrepareReport } from './reports/jobs';
 import { SWEEP_MS, sweepReports } from './reports/sweep';
 import { failApproachJob, queueSuggestion, runApproachJob } from './approach/suggest';
+import { expireQuestions, failAskJob, runAskJob } from './ask/jobs';
 
 /**
  * How long a job stays with a worker that has stopped renewing its lease. A running job renews its
@@ -100,6 +101,8 @@ export class Worker {
         return runDraftReport(this.db, this.ai(), job, this.today);
       case 'suggest_approach':
         return runApproachJob(this.db, this.ai(), job);
+      case 'answer_question':
+        return runAskJob(this.db, this.ai(), job);
       default:
         log('warn', 'job.unknown_kind', { kind: job.kind, job: job.id });
         return { outcome: 'failed', error: UNKNOWN_KIND };
@@ -131,6 +134,8 @@ export class Worker {
         return failDraftReport(this.db, job, 'internal');
       case 'suggest_approach':
         return failApproachJob(this.db, job, 'internal');
+      case 'answer_question':
+        return failAskJob(this.db, job, 'internal');
     }
   }
 
@@ -172,7 +177,11 @@ export class Worker {
     if (this.running) return;
     this.running = true;
     const sweep = () => {
-      this.sweeping = this.sweepReports().catch((error: unknown) => log('warn', 'reports.sweep_failed', { error: error instanceof Error ? error.name : 'unknown' }));
+      this.sweeping = Promise.all([
+        this.sweepReports().catch((error: unknown) => log('warn', 'reports.sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
+        // Ask's questions are kept seven days (docs/knowledge-and-archive.md section 18.6).
+        expireQuestions(this.db).catch((error: unknown) => log('warn', 'ask.expire_failed', { error: error instanceof Error ? error.name : 'unknown' })),
+      ]);
     };
     sweep();
     this.sweepTimer = setInterval(sweep, SWEEP_MS);
