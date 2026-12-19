@@ -113,10 +113,16 @@ export function epicsSentenceText(locale: Locale, e: { total: number; done: numb
  * its limit, and what is stuck. "4 of 9 items are done. In review is over its limit: 4 of 3. 1 item is
  * stuck." With no item: "No item in this sprint yet."
  */
-export function boardSentenceText(locale: Locale, b: { total: number; done: number; stuck: number; over: { column: string; count: number; limit: number } | null }): string {
+export function boardSentenceText(
+  locale: Locale,
+  b: { total: number; done: number; stuck: number; over: { column: string; count: number; limit: number } | null },
+  flow = false,
+): string {
   const w = words(locale);
-  if (b.total === 0) return w.burndown.noItems;
-  const parts = [interpolate(w.board.doneOf, { done: number(locale, b.done), total: countPhrase(locale, 'items', b.total, 'of') })];
+  // Continuous flow's board sits under Run → Flow's own answer, which says what is in progress and done:
+  // the board adds only a column over its limit and what is stuck, or nothing (section 14.1).
+  if (!flow && b.total === 0) return w.burndown.noItems;
+  const parts = flow ? [] : [interpolate(w.board.doneOf, { done: number(locale, b.done), total: countPhrase(locale, 'items', b.total, 'of') })];
   if (b.over) parts.push(interpolate(w.board.overLimit, { column: b.over.column, count: number(locale, b.over.count), limit: number(locale, b.over.limit) }));
   if (b.stuck > 0) parts.push(pluralise(locale, w.standup.summary.stuck, b.stuck));
   return parts.join(' ');

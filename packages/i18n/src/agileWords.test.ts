@@ -303,6 +303,14 @@ describe('the answers the Board, Epics and Releases views give first (sections 6
     expect(boardSentenceText('en', { total: 0, done: 0, stuck: 0, over: null })).toBe('No item in this sprint yet.');
   });
 
+  it('adds to continuous flow’s answer only a column over its limit and what is stuck, or nothing', () => {
+    expect(boardSentenceText('en', { total: 8, done: 1, stuck: 0, over: null }, true)).toBe('');
+    expect(both((l) => boardSentenceText(l, { total: 8, done: 1, stuck: 1, over: { column: l === 'en' ? 'In progress' : 'قيد التنفيذ', count: 4, limit: 3 } }, true))).toEqual([
+      'In progress is over its limit: 4 of 3. 1 item is stuck.',
+      'قيد التنفيذ فوق الحد: 4 من 3. متعثّر: بند واحد.',
+    ]);
+  });
+
   it('counts the epics done', () => {
     expect(both((l) => epicsSentenceText(l, { total: 3, done: 1 }))).toEqual(['1 of 3 epics are done.', 'أُنجز 1 من أصل 3 محاور.']);
     expect(epicsSentenceText('ar', { total: 2, done: 0 })).toBe('أُنجز 0 من أصل محورين.');
