@@ -83,9 +83,10 @@ create index register_entry_org_lessons_idx on register_entry(org_id) where kind
 
 -- What a lesson keeps beside the register's own rules: the stage the project was in when it was
 -- confirmed, and who said who may learn from it and when. A draft is kept to its project until a
--- manager confirms it and says otherwise; the database's own writes keep what they set.
+-- manager confirms it and says otherwise; the database's own writes keep what they set. It runs as the
+-- writer, so it can tell the database's own writes from a person's, as app.register_state does.
 create function app.lesson_row() returns trigger
-language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+language plpgsql set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_owner boolean := current_user = (select pg_get_userbyid(c.relowner) from pg_catalog.pg_class c where c.oid = tg_relid);
   v_scope_act boolean := current_setting('app.register_act', true) = 'scope';
