@@ -92,6 +92,7 @@ function Answers({ item, readOnly }: { item: Item; readOnly: boolean }) {
         ) : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
           {a.riskId ? <Button label={r.openRisk} variant="quiet" size="small" onPress={() => router.push(`/plan/risks?entry=${a.riskId}` as Href)} /> : null}
+          {a.scenarioId ? <Button label={r.openScenario} variant="quiet" size="small" onPress={() => router.push(`/plan/what-if/${a.scenarioId}` as Href)} /> : null}
           {readOnly ? null : <Button label={r.change} variant="quiet" size="small" onPress={() => setChanging(true)} />}
         </View>
       </View>
@@ -107,7 +108,7 @@ function Answers({ item, readOnly }: { item: Item; readOnly: boolean }) {
         size="small"
         block={phone}
         disabled={answer.isPending}
-        onPress={() => void send('tried').then(() => router.push(tryHref(strip(item.title), item.tryChange) as Href))}
+        onPress={() => void send('tried').then(() => router.push(tryHref(strip(item.title), item.tryChange, item.id) as Href))}
       />
       <Button label={r.answers.covered} variant="quiet" size="small" block={phone} disabled={answer.isPending} onPress={() => setReason('covered')} />
       <Button label={r.answers.not_likely} variant="quiet" size="small" block={phone} disabled={answer.isPending} onPress={() => setReason('not_likely')} />

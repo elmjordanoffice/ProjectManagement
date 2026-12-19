@@ -143,11 +143,15 @@ export function signTry(sign: RehearsalSign): TryChange | null {
 }
 
 /**
- * The address "Try it in the time machine" opens: the time machine's new scenario (Plan → Schedule →
- * "What if…", built in step 4a) with its name and the matching change set, read from the query.
+ * The address "Try it in the time machine" opens: the time machine's new scenario, Plan → What if…
+ * (`/plan/what-if/new`, on the project the app is open on, as every Plan page), with its name, the
+ * matching change of section 6.2 and the record it points at (`change`, `task`, `entry`, `on`, and
+ * `base` for "At the pace so far"), and the way or sign it was tried from (`rehearsal`), on whose
+ * answer the scenario is kept once a manager saves it.
  */
-export function tryHref(name: string, change: TryChange | null): string {
-  const q = new URLSearchParams({ name: name.slice(0, 80) });
+export function tryHref(name: string, change: TryChange | null, item: string | null = null): string {
+  // A scenario's name, as the time machine's are: the way's or sign's words without their full stop.
+  const q = new URLSearchParams({ name: name.trim().replace(/\.$/, '').slice(0, 80) });
   if (change) {
     q.set('change', change.kind);
     if ('taskId' in change && change.taskId) q.set('task', change.taskId);
@@ -155,6 +159,7 @@ export function tryHref(name: string, change: TryChange | null): string {
     if (change.kind === 'dependency' && change.on) q.set('on', change.on);
     if (change.kind === 'base') q.set('base', change.base);
   }
+  if (item) q.set('rehearsal', item);
   return `/plan/what-if/new?${q.toString()}`;
 }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WhatIfPlan } from '@almodeer/domain';
-import { presetFrom } from './preset';
+import { tryHref } from '@almodeer/domain';
+import { presetFrom, type PresetParams } from './preset';
 
 const ID = (n: number) => `01a230c3-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const task = (id: string, name: string, duration: number, parentId: string | null = null) => ({ id, name, duration, parentId });
@@ -12,11 +13,15 @@ const plan = {
   },
   dependencies: [{ id: ID(20), title: 'Hosting approval', taskId: ID(4), neededBy: '2027-03-15' }],
   assumptions: [{ id: ID(21), title: 'Test environments ready', taskId: ID(4), verifyBy: null }],
+  pace: { doneHundredths: 3650, plannedDays: 50 },
 } as unknown as WhatIfPlan;
+
+/** The address the rehearsal room opens, read as the page reads its query. */
+const read = (href: string): PresetParams => Object.fromEntries(new URL(href, 'http://localhost').searchParams);
 
 describe('a new scenario started from its address (the rehearsal room’s "Try it in the time machine")', () => {
   it('sets the one change each kind names, with the name filled in', () => {
-    expect(presetFrom({ name: 'Review takes longer', change: 'duration', task: ID(3) }, plan)).toEqual({ name: 'Review takes longer', changes: [{ kind: 'duration', taskId: ID(3), days: 10 }] });
+    expect(presetFrom({ name: 'Review takes longer', change: 'duration', task: ID(3) }, plan)).toEqual({ name: 'Review takes longer', changes: [{ kind: 'duration', taskId: ID(3), days: 10 }], base: 'plan', rehearsal: null });
     expect(presetFrom({ change: 'dependency', entry: ID(20), on: '2027-05-03' }, plan).changes).toEqual([{ kind: 'dependency', entryId: ID(20), on: '2027-05-03' }]);
     expect(presetFrom({ change: 'dependency', entry: ID(20) }, plan).changes).toEqual([{ kind: 'dependency', entryId: ID(20), on: '2027-03-15' }]);
     expect(presetFrom({ change: 'assumption', entry: ID(21) }, plan).changes).toEqual([{ kind: 'assumption', entryId: ID(21), days: 5 }]);
@@ -26,13 +31,24 @@ describe('a new scenario started from its address (the rehearsal room’s "Try i
   });
 
   it('opens with the name alone for a kind with no change, and empty for anything that does not read', () => {
-    expect(presetFrom({ name: 'At the pace so far', change: 'base' }, plan)).toEqual({ name: 'At the pace so far', changes: [] });
-    expect(presetFrom({ change: 'duration', task: ID(99) }, plan)).toEqual({ name: '', changes: [] });
+    expect(presetFrom({ name: 'At the pace so far', change: 'base' }, plan)).toEqual({ name: 'At the pace so far', changes: [], base: 'plan', rehearsal: null });
+    expect(presetFrom({ change: 'duration', task: ID(99) }, plan)).toEqual({ name: '', changes: [], base: 'plan', rehearsal: null });
     expect(presetFrom({ change: 'duration', task: ID(1) }, plan).changes).toEqual([]);
     expect(presetFrom({ change: 'days_off', on: '2027-02-30' }, plan).changes).toEqual([]);
     expect(presetFrom({ change: 'start', task: 'not-an-id' }, plan).changes).toEqual([]);
-    expect(presetFrom({ change: 'rates' }, plan)).toEqual({ name: '', changes: [] });
-    expect(presetFrom({}, plan)).toEqual({ name: '', changes: [] });
+    expect(presetFrom({ change: 'rates' }, plan)).toEqual({ name: '', changes: [], base: 'plan', rehearsal: null });
+    expect(presetFrom({}, plan)).toEqual({ name: '', changes: [], base: 'plan', rehearsal: null });
+    // Days off need their dates, which only the manager knows.
+    expect(presetFrom({ change: 'days_off' }, plan).changes).toEqual([]);
+    expect(presetFrom({ rehearsal: 'not-an-id' }, plan).rehearsal).toBeNull();
     expect(presetFrom({ name: ['First', 'Second'] }, plan).name).toBe('First');
+  });
+
+  it('reads the address the rehearsal room’s "Try it in the time machine" builds, with the way it was tried from', () => {
+    const href = tryHref('Hosting approval takes weeks, not days', { kind: 'dependency', entryId: ID(20), taskId: ID(4), on: '2027-03-15' }, ID(30));
+    expect(presetFrom(read(href), plan)).toEqual({ name: 'Hosting approval takes weeks, not days', changes: [{ kind: 'dependency', entryId: ID(20), on: '2027-03-15' }], base: 'plan', rehearsal: ID(30) });
+    // "Try the options": the plan at the pace so far, with no change set; with no pace to work from, as it is.
+    expect(presetFrom(read(tryHref('Go-live is likely after its date', { kind: 'base', base: 'pace' }, ID(31))), plan)).toEqual({ name: 'Go-live is likely after its date', changes: [], base: 'pace', rehearsal: ID(31) });
+    expect(presetFrom(read(tryHref('Go-live is likely after its date', { kind: 'base', base: 'pace' })), { ...plan, pace: null }).base).toBe('plan');
   });
 });

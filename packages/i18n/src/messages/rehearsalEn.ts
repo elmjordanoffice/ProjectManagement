@@ -64,6 +64,7 @@ export const rehearsalEn = {
   },
   answeredBy: '{name}, {date}',
   openRisk: 'Open the draft risk',
+  openScenario: 'Open the scenario',
   reasonLabel: 'Why',
   reasonCovered: 'What covers it',
   reasonHint: 'Kept with the rehearsal, with who answered and when.',

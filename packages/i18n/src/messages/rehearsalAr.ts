@@ -74,6 +74,7 @@ export const rehearsalAr: typeof rehearsalEn = {
   },
   answeredBy: '{name}، {date}',
   openRisk: 'فتح مسودة الخطر',
+  openScenario: 'فتح السيناريو',
   reasonLabel: 'السبب',
   reasonCovered: 'ما يعالجه',
   reasonHint: 'يُحفظ مع التمرين، مع من أجاب ومتى.',

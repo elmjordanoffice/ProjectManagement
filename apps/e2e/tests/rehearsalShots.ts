@@ -6,7 +6,8 @@ import { ensureRehearsalRecords, rehearseQpp } from './rehearsal-fixture';
  * The screenshot matrix's shots of the rehearsal room (docs/foresight.md section 7), into
  * docs/design-review/phase-4b/after: QPP rehearsed with Deputy's HAND-WRITTEN ways (apps/e2e/fixtures/
  * demo-rehearsal.ts) in the language of the shot, labelled as such on the page; its ways answered;
- * code's signs shown; an earlier rehearsal, read-only; and a new project in Starting up never
+ * code's signs shown; "Try it in the time machine" opening the time machine's new scenario with the way's
+ * change set; an earlier rehearsal, read-only; and a new project in Starting up never
  * rehearsed, with the room's empty state, Today's offer and Starting up's readiness item. Each QPP shot
  * rehearses afresh, so the latest rehearsal is in the shot's language and answered as the shot needs.
  */
@@ -89,6 +90,22 @@ export function rehearsalShots(): RehearsalShot[] {
         await ways(page, ar);
         await expect(page.getByTestId('rehearsal-answer')).toHaveCount(4);
         await page.getByTestId('rehearsal-way').nth(2).scrollIntoViewIfNeeded();
+      },
+    },
+    {
+      // "Try it in the time machine" on the hosting way: the time machine's new scenario with the way's name and its change set, not yet kept.
+      name: 'rehearsal-try-scenario',
+      signedIn: true,
+      path: async (request, ar) => {
+        await fresh(request, ar);
+        return ROOM;
+      },
+      ready: async (page, ar) => {
+        await ways(page, ar);
+        await page.getByTestId('rehearsal-way').nth(1).getByRole('button', { name: ar ? 'تجربته في آلة الزمن' : 'Try it in the time machine' }).click();
+        await expect(page).toHaveURL(/\/plan\/what-if\/new\?/);
+        await expect(page.getByTestId('scenario-sentence').first()).toBeVisible();
+        await expect(page.getByText(ar ? 'حُسب على الخادم.' : 'Worked out on the server.').first()).toBeVisible();
       },
     },
     {

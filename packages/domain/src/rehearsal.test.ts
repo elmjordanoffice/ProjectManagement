@@ -167,5 +167,9 @@ describe('the time machine’s changes', () => {
     expect(tryChangeFor(dep, 'assumption')).toBeNull();
     expect(tryHref('Hosting approval takes weeks', signTry(dep))).toBe('/plan/what-if/new?name=Hosting+approval+takes+weeks&change=dependency&task=t1&entry=d1&on=2027-03-15');
     expect(tryHref('Two dates', null)).toBe('/plan/what-if/new?name=Two+dates');
+    expect(tryHref('Hosting approval takes weeks, not days.', null)).toBe('/plan/what-if/new?name=Hosting+approval+takes+weeks%2C+not+days');
+    // The way or sign it was tried from, on whose answer the scenario is kept once saved.
+    expect(tryHref('Hosting approval takes weeks', signTry(dep), 'w1')).toBe('/plan/what-if/new?name=Hosting+approval+takes+weeks&change=dependency&task=t1&entry=d1&on=2027-03-15&rehearsal=w1');
+    expect(tryHref('At the pace so far', { kind: 'base', base: 'pace' }, 's1')).toBe('/plan/what-if/new?name=At+the+pace+so+far&change=base&base=pace&rehearsal=s1');
   });
 });

@@ -3,13 +3,14 @@
  * for every role: the rehearsal, its signs, ways and answers, and Today's dismissed offers are the
  * project's managers' alone, read and written; app.start_rehearsal and app.answer_rehearsal refuse
  * everyone else; an earlier rehearsal is read-only; "Make it a risk" makes a draft risk linked to the
- * tasks its signs name; readiness counts a rehearsal held before work started; and a suggest_habit row
- * of What Deputy did is read by the person who asked alone. isolation.test.ts covers both organisations.
+ * tasks its signs name; "Try it in the time machine" keeps the scenario once saved, and a scenario
+ * removed leaves the answer; readiness counts a rehearsal held before work started; and a suggest_habit
+ * row of What Deputy did is read by the person who asked alone. isolation.test.ts covers both organisations.
  */
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { roleUrl } from '../scripts/env';
-import { Conn, DEMO, TEST_DB, U, prepareTestDatabase, type Query } from './harness';
+import { Conn, DEMO, OTHER, TEST_DB, U, prepareTestDatabase, type Query } from './harness';
 import { OBSERVER, addObserver } from './registers-fixture';
 
 let app: Conn;
@@ -87,6 +88,7 @@ describe('the rehearsal room’s tables', () => {
       for (const table of TABLES) expect([table, await count(q, `select count(*) as n from ${table}`)]).toEqual([table, 0]);
       expect(await attempt(q, "select app.start_rehearsal($1, '2027-03-10', false, 'en', '[]'::jsonb)", [P])).toBe('42501');
       expect(await attempt(q, "select app.answer_rehearsal($1, 'not_likely', 'Not here.', null, null, '2027-03-10')", [way])).toBe('42501');
+      expect(await attempt(q, 'select app.rehearsal_scenario($1, $2)', [way, OTHER.scenario])).toBe('42501');
       expect(
         await attempt(q, "insert into rehearsal (id, org_id, project_id, held_on, held_by, stage, before_work, deputy, ways_state) values (app.uuidv7(), $1, $2, '2027-03-10', $3, 'initiating', true, false, 'off')", [ORG, P, id]),
       ).toBe('42501');
@@ -116,6 +118,60 @@ describe('the rehearsal room’s tables', () => {
       await q("select app.start_rehearsal($1, '2027-03-11', false, 'en', '[]'::jsonb)", [P]);
       expect(await attempt(q, "select app.answer_rehearsal($1, 'not_likely', 'Late.', null, null, '2027-03-11')", [sign])).toBe('42501');
     });
+  });
+});
+
+describe('the scenario "Try it in the time machine" opened', () => {
+  /** A scenario kept on QPP by Layla, as the time machine keeps one. */
+  const keepScenario = async (q: Query) =>
+    (
+      await q(
+        `insert into scenario (id, org_id, project_id, name, changes, fingerprint, basis, worked_out_on, made_by)
+         values (app.uuidv7(), $1, $2, 'Design acceptance slips and takes the build with it.', '[]', md5('tried'), '{}', '2027-03-10', $3) returning id`,
+        [ORG, P, U.layla.id],
+      )
+    )[0]!.id as string;
+
+  it('is kept on the answer once saved, and only on an answer "tried" of the latest rehearsal with no scenario yet', async () => {
+    await app.as(U.layla.id, ORG, async (q) => {
+      const scenario = await keepScenario(q);
+      // Not tried yet: nothing to keep it on.
+      expect((await q('select app.rehearsal_scenario($1, $2) as kept', [way, scenario]))[0]!.kept).toBe(false);
+      await q("select app.answer_rehearsal($1, 'tried', null, null, null, '2027-03-10')", [way]);
+      expect((await q('select app.rehearsal_scenario($1, $2) as kept', [way, scenario]))[0]!.kept).toBe(true);
+      expect(await q('select answer, scenario_id from rehearsal_answer where way_id = $1', [way])).toEqual([{ answer: 'tried', scenario_id: scenario }]);
+      // Kept once: a second scenario does not replace it.
+      expect((await q('select app.rehearsal_scenario($1, $2) as kept', [way, await keepScenario(q)]))[0]!.kept).toBe(false);
+      // Another organisation's scenario is never kept on it.
+      await q("select app.answer_rehearsal($1, 'tried', null, null, null, '2027-03-10')", [sign]);
+      expect((await q('select app.rehearsal_scenario($1, $2) as kept', [sign, OTHER.scenario]))[0]!.kept).toBe(false);
+    });
+  });
+
+  it('keeps the answer when the scenario is removed: tried, with no scenario kept', async () => {
+    await app.as(U.layla.id, ORG, async (q) => {
+      const scenario = await keepScenario(q);
+      await q("select app.answer_rehearsal($1, 'tried', null, null, null, '2027-03-10')", [way]);
+      await q('select app.rehearsal_scenario($1, $2)', [way, scenario]);
+      await q('delete from scenario where id = $1', [scenario]);
+      expect(await q('select answer, scenario_id, answered_by from rehearsal_answer where way_id = $1', [way])).toEqual([{ answer: 'tried', scenario_id: null, answered_by: U.layla.id }]);
+    });
+  });
+
+  it('refuses, by its key, a scenario of another project', async () => {
+    await owner.query('begin');
+    try {
+      const refused = await owner
+        .query(
+          `insert into rehearsal_answer (id, org_id, project_id, rehearsal_id, sign_id, answer, scenario_id, answered_by, answered_on)
+           values (app.uuidv7(), $1, $2, $3, $4, 'tried', $5, $6, '2027-03-10')`,
+          [ORG, P, rehearsal, sign, OTHER.scenario, U.layla.id],
+        )
+        .then(() => null, (e: { code?: string }) => e.code);
+      expect(refused).toBe('23503');
+    } finally {
+      await owner.query('rollback');
+    }
   });
 });
 

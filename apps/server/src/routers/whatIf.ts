@@ -167,9 +167,22 @@ export const whatIfRouter = router({
     }),
   ),
 
-  /** Keeps a scenario as worked out now: new without an id, or changed at the version read. At most 10 are kept. */
+  /**
+   * Keeps a scenario as worked out now: new without an id, or changed at the version read. At most 10 are
+   * kept. A new one opened by the rehearsal room's "Try it in the time machine" names the way or sign it
+   * was tried from, and is kept on that answer (docs/foresight.md section 7.4).
+   */
   save: orgProcedure
-    .input(projectInput.extend({ id: z.uuid().nullable(), version: z.number().int().nullable(), name, changes: changesInput, base }))
+    .input(
+      projectInput.extend({
+        id: z.uuid().nullable(),
+        version: z.number().int().nullable(),
+        name,
+        changes: changesInput,
+        base,
+        rehearsalItemId: z.uuid().nullable().default(null),
+      }),
+    )
     .mutation(({ ctx, input }) =>
       ctx.run(async (tx) => {
         await requireManager(tx, input.projectId);
@@ -185,6 +198,17 @@ export const whatIfRouter = router({
           )
         ).rows[0];
         if (!row) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
+        if (!input.id && input.rehearsalItemId) {
+          // Only a way or sign of this project's rehearsals, as the manager reads them; anything else keeps the scenario alone.
+          const item = input.rehearsalItemId;
+          const ours = (
+            await tx.execute<{ yes: boolean }>(
+              sql`select exists (select 1 from rehearsal_way where id = ${item} and project_id = ${input.projectId}
+                                 union all select 1 from rehearsal_sign where id = ${item} and project_id = ${input.projectId}) as yes`,
+            )
+          ).rows[0]!.yes;
+          if (ours) await tx.execute(sql`select app.rehearsal_scenario(${item}, ${row.id})`);
+        }
         return row;
       }),
     ),

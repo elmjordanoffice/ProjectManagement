@@ -1,13 +1,16 @@
 /**
  * A new scenario started with one change already set, from its address (docs/foresight.md section
- * 7.4: the rehearsal room's "Try it in the time machine" opens a scenario with the matching change):
- * `/plan/what-if/new?name=…&change=<kind>&task=…&entry=…&on=…`. The kinds are the rehearsal room's:
- * `duration`, `start`, `dependency`, `assumption`, `side_by_side`, `days_off` and `base`. Each is read
- * against the plan the page holds; a kind with no matching change (`base`), a record the plan does
- * not hold, a date that is not one, or no kind at all opens the scenario with the name alone, and
- * nothing here ever fails. The scenario is not kept until the manager saves it.
+ * 7.4: the rehearsal room's "Try it in the time machine" opens a scenario with the matching change,
+ * `tryHref` in packages/domain/src/rehearsal.ts): `/plan/what-if/new?name=…&change=<kind>&task=…&entry=…&on=…`,
+ * with `base=pace` for "At the pace so far" and `rehearsal=<way or sign>` for the answer the scenario
+ * is kept on once saved. The kinds are the rehearsal room's: `duration`, `start`, `dependency`,
+ * `assumption`, `side_by_side`, `days_off` and `base`. Each is read against the plan the page holds;
+ * a record the plan does not hold, a date that is not one, or no kind at all opens the scenario with
+ * the name alone, and nothing here ever fails. Days off need their dates: Almodeer knows no holiday
+ * dates, so without them the manager types them (section 2). The scenario is not kept until the
+ * manager saves it.
  */
-import { WHAT_IF_LIMITS, WhatIfChange, type WhatIfPlan } from '@almodeer/domain';
+import { WHAT_IF_LIMITS, WhatIfChange, type WhatIfBase, type WhatIfPlan } from '@almodeer/domain';
 
 export interface PresetParams {
   name?: string | string[];
@@ -15,6 +18,16 @@ export interface PresetParams {
   task?: string | string[];
   entry?: string | string[];
   on?: string | string[];
+  base?: string | string[];
+  rehearsal?: string | string[];
+}
+
+/** What a new scenario starts with: its name, its one change, its base, and the rehearsal's way or sign it was tried from. */
+export interface Preset {
+  name: string;
+  changes: WhatIfChange[];
+  base: WhatIfBase;
+  rehearsal: string | null;
 }
 
 const one = (v: string | string[] | undefined): string | null => {
@@ -22,10 +35,11 @@ const one = (v: string | string[] | undefined): string | null => {
   return typeof s === 'string' && s.trim() ? s.trim() : null;
 };
 
+const isId = (s: string | null): s is string => !!s && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 const isDay = (s: string | null): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s);
 
 /** The scenario's name and its one change, as the address sets them; an empty start when it sets nothing that reads. */
-export function presetFrom(params: PresetParams, plan: WhatIfPlan): { name: string; changes: WhatIfChange[] } {
+export function presetFrom(params: PresetParams, plan: WhatIfPlan): Preset {
   const name = (one(params.name) ?? '').slice(0, WHAT_IF_LIMITS.nameLength);
   const kind = one(params.change);
   const taskId = one(params.task);
@@ -60,5 +74,8 @@ export function presetFrom(params: PresetParams, plan: WhatIfPlan): { name: stri
     }
   })();
   const parsed = change ? WhatIfChange.safeParse(change) : null;
-  return { name, changes: parsed?.success ? [parsed.data] : [] };
+  // "At the pace so far" when the address asks for it and the plan has a pace to work from.
+  const base: WhatIfBase = kind === 'base' && one(params.base) === 'pace' && plan.pace ? 'pace' : 'plan';
+  const rehearsal = one(params.rehearsal);
+  return { name, changes: parsed?.success ? [parsed.data] : [], base, rehearsal: isId(rehearsal) ? rehearsal : null };
 }

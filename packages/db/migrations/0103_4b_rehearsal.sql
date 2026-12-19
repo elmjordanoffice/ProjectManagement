@@ -5,8 +5,8 @@
 --   rehearsal_sign             code's signs (section 7.2): each by its key, numbered S1… as Deputy reads them, with
 --                              its facts (ids, dates, amounts) and the sources it cites
 --   rehearsal_way              Deputy's ways to fail, as code checked and ordered them (section 7.3, E98)
---   rehearsal_answer           a manager's answer to a way or a sign: made a risk, tried in the time machine, covered,
---                              or not likely here; the last two with a reason that is kept
+--   rehearsal_answer           a manager's answer to a way or a sign: made a risk, tried in the time machine (with the
+--                              scenario, once kept), covered, or not likely here; the last two with a reason that is kept
 --   rehearsal_dismissal        Today's offer to rehearse, dismissed in a stage (section 7.5)
 --
 -- Signs are found by code on the server (packages/domain/src/rehearsal.ts), over the critical path the
@@ -99,7 +99,8 @@ create table rehearsal_answer (
   reason text check (length(btrim(reason)) between 1 and 500),
   -- The draft risk "Make it a risk" made.
   risk_id uuid,
-  -- The time machine's scenario "Try it" opened (migration 0102's `scenario`, built in step 4a), when one was saved.
+  -- The time machine's scenario "Try it" opened (migration 0102's `scenario`), once a manager keeps it. A scenario
+  -- removed leaves the answer as it was given, tried, with no scenario kept.
   scenario_id uuid,
   answered_by uuid not null references app_user(id),
   -- The project's day it was answered on, which the room shows, and the moment.
@@ -110,6 +111,7 @@ create table rehearsal_answer (
   foreign key (project_id, way_id) references rehearsal_way(project_id, id) on delete cascade,
   foreign key (project_id, sign_id) references rehearsal_sign(project_id, id) on delete cascade,
   foreign key (project_id, risk_id) references register_entry(project_id, id) on delete set null (risk_id),
+  foreign key (project_id, scenario_id) references scenario(project_id, id) on delete set null (scenario_id),
   unique (way_id),
   unique (sign_id),
   check ((way_id is null) <> (sign_id is null)),
@@ -234,6 +236,28 @@ begin
   return v_id;
 end $$;
 
+-- Keeps on an answer `tried` the scenario a manager saved from "Try it in the time machine" (section 7.4):
+-- the answer to that way or sign on the latest rehearsal (earlier ones are read-only), with no scenario
+-- kept yet, and a scenario of the same project. Anything else is left as it is; returns whether it kept it.
+create function app.rehearsal_scenario(p_item uuid, p_scenario uuid) returns boolean
+language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_project uuid;
+begin
+  select w.project_id into v_project from public.rehearsal_way w where w.id = p_item and w.org_id = app.org_id();
+  if not found then
+    select s.project_id into v_project from public.rehearsal_sign s where s.id = p_item and s.org_id = app.org_id();
+  end if;
+  if v_project is null or not app.manages_project(v_project) then
+    raise exception 'only the managers answer the rehearsal' using errcode = '42501';
+  end if;
+  update public.rehearsal_answer a set scenario_id = p_scenario
+  where (a.way_id = p_item or a.sign_id = p_item) and a.answer = 'tried' and a.scenario_id is null
+    and not exists (select 1 from public.rehearsal r where r.project_id = a.project_id and r.id > a.rehearsal_id)
+    and exists (select 1 from public.scenario s where s.id = p_scenario and s.project_id = a.project_id);
+  return found;
+end $$;
+
 -- Whether a rehearsal of the project is held (section 7.5): every way of one rehearsal answered, or every
 -- sign when Deputy gave it no way (off, failed, or no way kept). One waiting for Deputy is not held yet.
 create function app.rehearsal_held(p_project uuid) returns boolean
@@ -330,6 +354,7 @@ revoke execute on all functions in schema app from public;
 grant execute on function
   app.start_rehearsal(uuid, date, boolean, locale, jsonb),
   app.answer_rehearsal(uuid, text, text, text, uuid, date),
+  app.rehearsal_scenario(uuid, uuid),
   app.rehearsal_held(uuid),
   app.work_started(uuid),
   app.readiness_evidence(uuid, date)

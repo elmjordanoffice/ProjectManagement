@@ -178,8 +178,9 @@ const WRITES = new Set([
   'job_on_archived_project', 'expire_archive_exports',
   // Phase 4a: keeping, applying and undoing a scenario, and naming a penalty's milestone (each refuses the sponsor).
   'save_scenario', 'apply_scenario', 'undo_scenario', 'set_penalty_anchor',
-  // Phase 4b: keeping a rehearsal and answering it, the managers' alone (each refuses the sponsor).
-  'start_rehearsal', 'answer_rehearsal',
+  // Phase 4b: keeping a rehearsal and answering it, and keeping the scenario tried on its answer, the managers' alone (each
+  // refuses the sponsor).
+  'start_rehearsal', 'answer_rehearsal', 'rehearsal_scenario',
   // Phase 4b: answering Not heard yet and asking for word (each refuses all but the managers), and the private review's
   // own saving and deleting, which touch only the caller's own reviews.
   'answer_not_heard', 'ask_for_word', 'save_private_review', 'delete_private_review',

@@ -2,9 +2,9 @@
  * The rehearsal room on the Qamar patient portal (docs/foresight.md section 7; gate items 15 to 19):
  * QPP with its confirmed register fixture, Qamar lab results app played with its knowledge so its
  * lessons are offered to QPP, the day pinned to Wednesday 10 March 2027, and Deputy answering from the
- * HAND-WRITTEN end-to-end fixtures (apps/e2e/fixtures/demo-rehearsal.ts), never a model. The outside
- * view is a sign from three finished projects of the second test organisation
- * (apps/e2e/fixtures/finished-projects.ts).
+ * HAND-WRITTEN end-to-end fixtures (apps/e2e/fixtures/demo-rehearsal.ts), never a model. The scenario
+ * "Try it in the time machine" opened is kept on its answer once saved; and the outside view is a sign
+ * from three finished projects of the second test organisation (apps/e2e/fixtures/finished-projects.ts).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEMO } from '@almodeer/db';
@@ -127,6 +127,29 @@ describe('rehearsing QPP with Deputy (gate items 15 to 17)', () => {
     const sign = after.signs.find((x) => x.key === 'two_dates')!;
     const fromSign = await layla().rehearsal.answer.mutate({ itemId: sign.id, answer: 'risk', language: 'en' });
     expect((await s.owner.query('select title from register_entry where id = $1', [fromSign.riskId])).rows[0]!.title).toMatch(/^Clause 4\.3 and Annex B, M4 give Release for user acceptance testing two dates/);
+  });
+
+  it('keeps the scenario "Try it in the time machine" opened once a manager saves it, and the answer when the scenario is removed', async () => {
+    const hosting = (await room()).ways[1]!;
+    expect(hosting.answer).toMatchObject({ answer: 'tried', scenarioId: null });
+    const change = hosting.tryChange as { entryId: string; on: string };
+    const saved = await layla().whatIf.save.mutate({
+      projectId: P,
+      id: null,
+      version: null,
+      name: 'Hosting approval takes weeks, not days',
+      changes: [{ kind: 'dependency', entryId: change.entryId, on: change.on }],
+      base: 'plan',
+      rehearsalItemId: hosting.id,
+    });
+    expect((await room()).ways[1]!.answer).toMatchObject({ answer: 'tried', scenarioId: saved.id, by: 'Layla Haddad' });
+    // Saved again, or saved from another way, it is kept once.
+    const other = await layla().whatIf.save.mutate({ projectId: P, id: null, version: null, name: 'Another try', changes: [], base: 'plan', rehearsalItemId: hosting.id });
+    expect((await room()).ways[1]!.answer?.scenarioId).toBe(saved.id);
+    await layla().whatIf.remove.mutate({ projectId: P, id: other.id });
+    // Removed, the scenario leaves the answer as it was given.
+    await layla().whatIf.remove.mutate({ projectId: P, id: saved.id });
+    expect((await room()).ways[1]!.answer).toMatchObject({ answer: 'tried', scenarioId: null, by: 'Layla Haddad' });
   });
 
   it('rehearses again: the earlier rehearsal stays read-only with its answers, and a sign that no longer holds says so', async () => {
