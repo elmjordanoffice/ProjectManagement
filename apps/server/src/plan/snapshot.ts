@@ -31,6 +31,9 @@ export type ScheduleMode = 'auto' | 'manual';
 
 export type TaskRow = {
   id: string;
+  /** When the percent first rose above 0 and when it reached 100 (migration 0100); read where the plan is. */
+  actual_start_on?: string | null;
+  actual_finish_on?: string | null;
   parent_id: string | null;
   position: number;
   name: string;
@@ -133,6 +136,8 @@ type ProjectRow = {
   version: number;
   manages: boolean;
   role: string | null;
+  /** The first day the progress history covers (migration 0100). */
+  progress_kept_from?: string | null;
 };
 
 type BaselineRow = {
@@ -160,7 +165,7 @@ export interface PlanData {
 
 export async function readPlan(tx: Tx, projectId: string, myUserId: string): Promise<PlanData | null> {
   const project = (
-    await tx.execute<ProjectRow>(sql`select starts_on::text, finishes_on::text, working_weekdays, holidays::text[] as holidays, time_zone, version,
+    await tx.execute<ProjectRow>(sql`select starts_on::text, finishes_on::text, working_weekdays, holidays::text[] as holidays, time_zone, version, progress_kept_from::text,
                                             app.manages_project(id) as manages, app.project_role(id)::text as role
                                      from project where id = ${projectId} and app.sees_plan(id)`)
   ).rows[0];
@@ -168,6 +173,7 @@ export async function readPlan(tx: Tx, projectId: string, myUserId: string): Pro
   // One connection answers one query at a time, so these run in turn.
   const tasks = await tx.execute<TaskRow>(sql`select t.id, t.parent_id, t.position, t.name, t.duration, t.mode, t.manual_start::text, t.constraint_type,
                                  t.constraint_date::text, t.deadline::text, t.deadline_source, t.alt_deadline::text, t.alt_deadline_source, t.percent_complete, t.status, t.notes, t.owed_to_party_id, t.version,
+                                 t.actual_start_on::text, t.actual_finish_on::text,
                                  (select count(*)::int from task_comment c where c.task_id = t.id) as comments,
                                  t.kind::text as kind, t.in_sprints, t.planned_sprints, t.sprint_id, t.estimate::text as estimate, t.backlog_rank, t.release_id
                           from plan_task t where t.project_id = ${projectId} order by t.parent_id nulls first, t.position, t.created_at`);
@@ -280,6 +286,9 @@ export interface PlanTaskView {
   estimate: number | null;
   /** Dated by its sprint, or by the items it holds, rather than by the engine: links never move it. */
   sprintDated: boolean;
+  /** When it really started and finished, kept from Phase 4a (docs/foresight.md section 4). */
+  actualStartOn: string | null;
+  actualFinishOn: string | null;
 }
 
 export interface PlanLinkView {
@@ -315,6 +324,8 @@ export interface PlanSnapshot {
   projectFinish: string;
   /** The finish date in the contract, when the project records one. */
   contractFinish: string | null;
+  /** The first day the progress history covers, for a task's actual dates (docs/foresight.md section 4). */
+  progressKeptFrom: string | null;
   calendar: { workingWeekdays: number[]; holidays: string[]; timeZone: string; version: number };
   canEdit: boolean;
   /** The person record of whoever is reading, so the app can show "my tasks". */
@@ -639,6 +650,8 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       waitingOn,
       commentCount: row.comments,
       owedToPartyId: summary ? null : row.owed_to_party_id,
+      actualStartOn: summary ? null : (row.actual_start_on ?? null),
+      actualFinishOn: summary ? null : (row.actual_finish_on ?? null),
       version: row.version,
       kind: row.kind,
       inSprints: row.in_sprints,
@@ -663,6 +676,7 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
     projectStart: result.projectStart,
     projectFinish: result.projectFinish,
     contractFinish,
+    progressKeptFrom: data.project.progress_kept_from ?? null,
     calendar: {
       workingWeekdays: [...data.project.working_weekdays].sort((a, b) => a - b),
       holidays: data.project.holidays,

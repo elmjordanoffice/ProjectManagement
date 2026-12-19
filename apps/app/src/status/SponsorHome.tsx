@@ -18,7 +18,7 @@
 import { useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { View } from 'react-native';
 import { IMPACT_WORDS, LIKELIHOOD_WORDS } from '@almodeer/domain';
-import { askCaption, contractSource, formatDate, interpolate, milestonesTitle, needsHeading, needsLine, pluralise, releaseMilestoneLine, releaseNameOf, riskLines, sponsorStatusSentence } from '@almodeer/i18n';
+import { askCaption, chancesLine, contractSource, formatDate, interpolate, milestonesTitle, needsHeading, needsLine, pluralise, releaseMilestoneLine, releaseNameOf, riskLines, sponsorStatusSentence } from '@almodeer/i18n';
 import type { RiskRating } from '@almodeer/domain';
 import { space } from '@almodeer/tokens';
 import { clauseOf } from '../overview/answers';
@@ -33,7 +33,7 @@ import type { SinceTargetView } from '../since/lines';
 import { Button, Card, ErrorState, PageSkeleton, Skeleton, Status, Text } from '../ui';
 import { MilestoneTrack, RiskMap } from '../visuals';
 import { AnswerSheet } from './AnswerSheet';
-import { BudgetCard } from './Cards';
+import { BudgetCard, ForecastMethod } from './Cards';
 import { useCommentThread } from './Comments';
 import { useSponsorHome, type SponsorAsk, type SponsorHome } from './data';
 import { StatusBlock } from './StatusBlock';
@@ -282,11 +282,23 @@ export function SponsorHomeView({ projectId, preview }: { projectId: string; pre
         sentence={sponsorStatusSentence(t.locale, h.status.status, h.status.forecast)}
         canWrite={preview && projectRole === 'manager'}
         beneath={
-          waiting > 0 ? (
-            <View style={{ alignItems: 'flex-start' }}>
-              <Button label={needsLine(t.locale, h.managerName, waiting)} variant="quiet" size="small" onPress={jump} />
-            </View>
-          ) : null
+          <>
+            {/* The forecast's chances, the same line every reader of the forecast reads, with its basis one tap away (docs/foresight.md section 5.2). */}
+            {h.status.forecast?.chances && chancesLine(t.locale, h.status.forecast.chances) ? (
+              // `beneath` is drawn out to the quiet buttons' edge: the line keeps the status's own, the button the buttons'.
+              <View style={{ gap: space[1] }}>
+                <Text variant="body" testID="sponsor-chances" style={{ marginStart: space[3] }}>
+                  {chancesLine(t.locale, h.status.forecast.chances)}
+                </Text>
+                <ForecastMethod forecast={h.status.forecast} />
+              </View>
+            ) : null}
+            {waiting > 0 ? (
+              <View style={{ alignItems: 'flex-start' }}>
+                <Button label={needsLine(t.locale, h.managerName, waiting)} variant="quiet" size="small" onPress={jump} />
+              </View>
+            ) : null}
+          </>
         }
         comments={thread}
       />

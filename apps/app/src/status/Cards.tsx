@@ -7,7 +7,25 @@
  */
 import { useState } from 'react';
 import { View } from 'react-native';
-import { budgetWords, flowReleaseForecastLines, forecastMethod, forecastSentence, forecastTitle, interpolate, moneyText, releaseForecastLines, type FlowReleaseForWords, type ForecastReader } from '@almodeer/i18n';
+import {
+  budgetWords,
+  chancesLine,
+  chancesMethod,
+  flowReleaseForecastLines,
+  formatDate,
+  forecastMethod,
+  forecastSentence,
+  forecastTitle,
+  interpolate,
+  moneyText,
+  releaseChancesLine,
+  releaseNameOf,
+  releaseForecastLines,
+  stretchDate,
+  stretchRows,
+  type FlowReleaseForWords,
+  type ForecastReader,
+} from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { VisualCard } from '../overview/TodayVisuals';
 import { useTheme } from '../theme/ThemeProvider';
@@ -21,13 +39,14 @@ import type { BudgetSummary, ForecastView } from './data';
  * work, one line per release comes first: at the points per sprint, or in continuous flow at the
  * items finished per week (docs/delivery-and-agile.md sections 14.4 and 17.3).
  */
-export function ForecastMethod({ forecast, open: startOpen = false }: { forecast: ForecastView; open?: boolean }) {
+export function ForecastMethod({ forecast, open: startOpen = false, stretchesOpen = false }: { forecast: ForecastView; open?: boolean; stretchesOpen?: boolean }) {
   const t = useTheme();
   const [open, setOpen] = useState(startOpen);
   const method = forecastMethod(t.locale, forecast, forecast.calendar);
   const agile = forecast.agile;
   const releases = !agile ? [] : agile.method === 'flow' ? flowReleaseForecastLines(t.locale, agile.releases.filter((r): r is typeof r & FlowReleaseForWords => 'flow' in r)) : releaseForecastLines(t.locale, agile.releases);
-  if (!method && releases.length === 0) return null;
+  const chances = forecast.chances ? chancesMethod(t.locale, forecast.chances, forecast.key?.name ?? null) : null;
+  if (!method && releases.length === 0 && !chances) return null;
   return (
     <View style={{ gap: space[2] }}>
       <View style={{ alignItems: 'flex-start' }}>
@@ -60,6 +79,68 @@ export function ForecastMethod({ forecast, open: startOpen = false }: { forecast
               </Text>
             </>
           ) : null}
+          {chances && forecast.chances ? <ChancesMethod chances={forecast.chances} words={chances} stretchesOpen={stretchesOpen} /> : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * "How the chances are worked out" (docs/foresight.md section 5.3), and "Show the {k} stretches": each
+ * stretch's dates, work done, work owed, pace and the date it gives, newest first, read the same by a
+ * screen reader as a list.
+ */
+function ChancesMethod({ chances, words, stretchesOpen }: { chances: NonNullable<ForecastView['chances']>; words: NonNullable<ReturnType<typeof chancesMethod>>; stretchesOpen: boolean }) {
+  const t = useTheme();
+  const [shown, setShown] = useState(stretchesOpen);
+  const list = stretchRows(t.locale, chances);
+  const w = t.m.foresight.list;
+  return (
+    <View style={{ gap: space[2] }} testID="forecast-chances-method">
+      <Text variant="headline">{words.title}</Text>
+      <Text variant="body">
+        <Text variant="body" weight="600">
+          {words.stretchesTitle}
+        </Text>{' '}
+        {words.stretchesBody}
+      </Text>
+      <Text variant="body">
+        <Text variant="body" weight="600">
+          {words.replayTitle}
+        </Text>{' '}
+        {words.replayBody}
+      </Text>
+      <Text variant="body">{words.limits}</Text>
+      <Text variant="body" testID="forecast-critical-pace">
+        <Text variant="body" weight="600">
+          {words.criticalTitle}
+        </Text>{' '}
+        {words.critical}
+      </Text>
+      {list.rows.length > 0 ? (
+        <View style={{ alignItems: 'flex-start' }}>
+          <Button label={shown ? w.hide : list.show} variant="quiet" size="small" icon={shown ? CaretUpIcon : CaretDownIcon} iconEnd aria-expanded={shown} onPress={() => setShown(!shown)} testID="forecast-stretches-toggle" />
+        </View>
+      ) : null}
+      {shown ? (
+        <View style={{ gap: space[1] }} testID="forecast-stretches" role="list" aria-label={w.caption}>
+          <Text variant="caption" tone="muted">
+            {w.caption}
+          </Text>
+          {list.rows.map((row, i) => (
+            <View key={chances.stretches[i]!.to} role="listitem" style={{ gap: 2, paddingVertical: space[1], borderBottomWidth: 1, borderBottomColor: t.c.line }}>
+              <Text variant="body" weight="600" tabular>
+                {row.dates}
+              </Text>
+              <Text variant="footnote" tabular>
+                {`${w.columns.done}: ${row.done} · ${w.columns.planned}: ${row.planned} · ${w.columns.pace}: ${row.pace}`}
+              </Text>
+              <Text variant="footnote" tone="muted" tabular>
+                {`${w.columns.date}: ${row.date}`}
+              </Text>
+            </View>
+          ))}
         </View>
       ) : null}
     </View>
@@ -72,25 +153,55 @@ export function ForecastMethod({ forecast, open: startOpen = false }: { forecast
  */
 export function ForecastCard({ forecast, reader, title, onContract, testID }: { forecast: ForecastView; reader: ForecastReader; title?: string; onContract?: () => void; testID?: string }) {
   const t = useTheme();
-  const [method, setMethod] = useState(false);
+  const [method, setMethod] = useState<'shut' | 'open' | 'stretches'>('shut');
   const answer = forecastTitle(t.locale, forecast, reader);
   const sentence = forecastSentence(t.locale, forecast, reader);
+  const chances = forecast.chances;
+  const chancesText = chances ? chancesLine(t.locale, chances) : null;
   const drawn = forecast.earliest !== null;
+  // With chances, the band runs from the earliest date to the slowest stretch's date (section 5.2).
+  const spreadOn = chances?.case === 'chances';
+  const dated = spreadOn ? chances.stretches.filter((s) => !s.beyond).map((s) => s.finish) : [];
+  const latest = [forecast.latest, ...dated].filter((d): d is string => !!d).sort().at(-1) ?? forecast.latest;
   return (
     <VisualCard title={title ?? answer} note={title ? answer : undefined} testID={testID}>
       {drawn ? (
         <FinishForecast
-          marks={{ today: forecast.today, earliest: forecast.earliest!, likely: forecast.likely, latest: forecast.latest, contract: forecast.contract }}
+          marks={{ today: forecast.today, earliest: forecast.earliest!, likely: forecast.likely, latest, contract: forecast.contract }}
+          spread={
+            spreadOn
+              ? {
+                  stretches: chances.stretches.map((s) => ({ finish: s.finish, beyond: s.beyond, label: interpolate(t.m.foresight.list.dot, { from: formatDate(t.locale, s.from, 'medium'), to: formatDate(t.locale, s.to, 'medium'), date: stretchDate(t.locale, s) }) })),
+                  beyondLabel: chances.slowestBeyond ? stretchDate(t.locale, { finish: chances.slowest!, beyond: true }) : null,
+                  more: (n) => interpolate(t.m.foresight.list.more, { n }),
+                  onStretch: () => setMethod('stretches'),
+                }
+              : undefined
+          }
           title={answer}
-          summary={sentence}
-          onLikely={forecast.case === 'range' ? () => setMethod(true) : undefined}
+          summary={chancesText ? `${sentence} ${chancesText}` : sentence}
+          onLikely={forecast.case === 'range' ? () => setMethod('open') : undefined}
           onContract={onContract}
         />
       ) : null}
       <Text variant="body" testID={testID ? `${testID}-sentence` : undefined}>
         {sentence}
       </Text>
-      <ForecastMethod key={method ? 'open' : 'shut'} forecast={forecast} open={method} />
+      {chancesText ? (
+        <Text variant="body" testID={testID ? `${testID}-chances` : 'forecast-chances'}>
+          {chancesText}
+        </Text>
+      ) : null}
+      {(forecast.releaseChances ?? []).map((rc) => {
+        const release = forecast.agile?.releases.find((r) => r.releaseId === rc.releaseId);
+        const line = release ? releaseChancesLine(t.locale, rc, releaseNameOf(t.locale, { name: release.name, number: release.number })) : null;
+        return line ? (
+          <Text key={rc.releaseId} variant="body" testID={`forecast-release-chances-${release!.number}`}>
+            {line}
+          </Text>
+        ) : null;
+      })}
+      <ForecastMethod key={method} forecast={forecast} open={method !== 'shut'} stretchesOpen={method === 'stretches'} />
     </VisualCard>
   );
 }

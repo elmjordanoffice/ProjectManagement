@@ -18,6 +18,7 @@ import { agileRingRecords, ringRecords } from '../status/rings';
 import { readAgile } from '../sprintRecords/load';
 import { releaseCards } from '../sprintRecords/views';
 import { forecastView, owedNamesOf, readStatus, reasonView, sponsorName, type ReasonView } from '../status/view';
+import type { OutsideView } from '@almodeer/i18n';
 
 const projectInput = z.object({ projectId: z.uuid() });
 
@@ -168,6 +169,8 @@ export const statusRouter = router({
         sprints: agile !== null,
         releases: agile ? releaseCards(agile).filter((r) => r.milestone !== null) : [],
         forecast: forecastView(run),
+        // The outside view (docs/foresight.md section 5.6): the organisation's finished projects, counts and a range only.
+        outside: (await tx.execute<{ v: OutsideView | null }>(sql`select app.outside_view(${input.projectId}) as v`)).rows[0]?.v ?? null,
         budget: await readBudgetSummary(tx, input.projectId),
         money: { currency: run.read.raw.project.currency.trim(), digits: currencyDigits(run.read.raw.project.currency.trim()) },
       };

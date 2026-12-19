@@ -27,6 +27,8 @@ interface Rule {
 }
 
 const RULES: Rule[] = [
+  // The forecast's chances are counted from the project's own stretches; «احتمالية» reads as a stated probability (docs/foresight.md section 16.2).
+  { idea: 'chances', use: 'الفرص', rejects: /احتمالي/ },
   { idea: 'fact', use: 'معلومة', rejects: /حقيقة|حقائق|حقيقت/ },
   // "ملخص" is a summary written after a meeting; a plan's own Summary section is one.
   { idea: 'meeting brief', use: 'إحاطة', rejects: /ملخص/, allowed: (key) => key.startsWith('planSections.') },

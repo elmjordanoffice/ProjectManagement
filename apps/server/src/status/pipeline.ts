@@ -17,6 +17,7 @@ import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { todayIn } from '../plan/snapshot';
 import { log } from '../logger';
 import { readStatusEvidence, type ReadEvidence } from './evidence';
+import { readHistory, workOutReplay, type Replay } from './replay';
 
 /** A reason as a snapshot keeps it (`app.valid_status_reasons`): its key, count, whether it counts, its day, and the ids of a dated reason's records. */
 export interface DbReason {
@@ -108,6 +109,8 @@ export interface StatusRun {
   previous: StoredStatus | null;
   /** The latest snapshot once the run is recorded: the day it was computed for and the moment it was recorded. */
   snapshot: { id: string; computedOn: string; computedAt: string; appended: boolean } | null;
+  /** The finish forecast's chances for the day (docs/foresight.md section 5), which the rule does not read. */
+  replay: Replay;
 }
 
 /**
@@ -129,9 +132,13 @@ export async function runStatus(tx: Tx, projectId: string, userId: string, pinne
   const latest = await latestSnapshot(tx, projectId);
   const previous = latest && latest.computed_on <= day ? storedOf(latest, calendar) : null;
   const result = projectStatus({ day, evidence: read.evidence, previous });
+  const replay = workOutReplay(read, result, await readHistory(tx, projectId, day));
   const asStored = latest ? { id: latest.id, computedOn: latest.computed_on, computedAt: new Date(latest.computed_at).toISOString(), appended: false } : null;
-  if (!options.record || (latest && latest.computed_on > day)) return { day, timeZone: project.time_zone, read, result, previous, snapshot: asStored };
+  if (!options.record || (latest && latest.computed_on > day)) return { day, timeZone: project.time_zone, read, result, previous, snapshot: asStored, replay };
   const s = result.stored;
+  // A snapshot keeps the replay of its day, and the outside view apart for the managers: both go in with the row.
+  const outside = (await tx.execute<{ v: unknown }>(sql`select app.outside_view(${projectId}) as v`)).rows[0]?.v ?? null;
+  await tx.execute(sql`select set_config('app.status_replay', ${JSON.stringify(replay)}, true), set_config('app.status_replay_managers', ${outside === null ? '' : JSON.stringify({ outside })}, true)`);
   const recorded = (
     await tx.execute<{ snapshot_id: string; appended: boolean }>(
       sql`select snapshot_id, appended from app.record_status(${projectId}, ${day}::date, ${read.fingerprint}, ${s.status}::project_status, ${s.since}::date,
@@ -146,6 +153,7 @@ export async function runStatus(tx: Tx, projectId: string, userId: string, pinne
     result,
     previous,
     snapshot: now ? { id: now.id, computedOn: now.computed_on, computedAt: new Date(now.computed_at).toISOString(), appended: recorded.appended } : null,
+    replay,
   };
 }
 

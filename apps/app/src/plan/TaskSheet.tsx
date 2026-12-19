@@ -10,7 +10,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { formatPercent, interpolate, pluralise } from '@almodeer/i18n';
+import { actualLines, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import { radius, shadow, space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
@@ -705,6 +705,14 @@ function WhenSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTas
             }
             tone={variance.finishDays > 0 ? 'danger' : variance.finishDays < 0 ? 'success' : undefined}
           />
+        ) : null}
+        {!task.summary && snapshot.progressKeptFrom ? (
+          <View testID="task-actual">
+            <Fact
+              label={t.m.foresight.actual.title}
+              value={actualLines(t.locale, { actualStartOn: task.actualStartOn, actualFinishOn: task.actualFinishOn, percentComplete: task.percentComplete, keptFrom: snapshot.progressKeptFrom }).join(' · ')}
+            />
+          </View>
         ) : null}
       </View>
     </Section>
