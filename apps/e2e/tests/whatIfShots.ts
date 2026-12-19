@@ -151,14 +151,14 @@ async function holdSlider(p: Page): Promise<void> {
     await p.mouse.move(x(REVIEW_LONGER.to) + (rtl ? -1 : 1), box.y + box.height / 2, { steps: 8 });
   };
   await drag();
-  // A drag the page cut short is let go, put back and made again, so the shot holds the value it names.
-  if ((await slider.getAttribute('aria-valuenow')) !== String(REVIEW_LONGER.to)) {
-    await p.mouse.up();
+  // Where the first sentence grows a line as the finger moves, the page under the finger shifts and the drag can fall
+  // short; the slider's own keys then take it the rest of the way, still held, so the shot holds the value it names.
+  const now = Number(await slider.getAttribute('aria-valuenow'));
+  if (now !== REVIEW_LONGER.to) {
     await slider.focus();
-    await p.keyboard.press('Home');
-    for (let i = 1; i < REVIEW_LONGER.from; i++) await p.keyboard.press(rtl ? 'ArrowLeft' : 'ArrowRight');
-    await expect(slider).toHaveAttribute('aria-valuenow', String(REVIEW_LONGER.from));
-    await drag();
+    const ahead = rtl ? 'ArrowLeft' : 'ArrowRight';
+    const back = rtl ? 'ArrowRight' : 'ArrowLeft';
+    for (let i = 0; i < Math.abs(REVIEW_LONGER.to - now); i++) await p.keyboard.press(now < REVIEW_LONGER.to ? ahead : back);
   }
   await expect(slider).toHaveAttribute('aria-valuenow', String(REVIEW_LONGER.to));
   await expect(sentence).not.toHaveText(before);
@@ -300,7 +300,9 @@ export function whatIfShots(): WhatIfShot[] {
         await p.getByRole('dialog').getByRole('button', { name: ar ? 'تطبيق' : 'Apply', exact: true }).click();
         await expect(p.getByTestId('apply-refused')).toBeVisible();
         await expect(p.getByRole('dialog')).toHaveCount(0);
-        await p.getByTestId('apply-refused').scrollIntoViewIfNeeded();
+        // Read again, the scenario is stale: Apply is gone, and the refusal sits in the banner at the top.
+        await expect(p.getByRole('button', { name: ar ? 'تطبيق على الجدول الزمني' : 'Apply to the Schedule' })).toHaveCount(0);
+        await p.getByTestId('stale-banner').evaluate((el) => el.scrollIntoView({ block: 'center' }));
       },
     },
   ];

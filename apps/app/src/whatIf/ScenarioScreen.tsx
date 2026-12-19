@@ -438,14 +438,19 @@ function Scenario({ page, back, preset }: { page: ScenarioPage; back: React.Reac
     </View>
   );
 
-  // Worked out before the plan changed, or undone: what can be done about it, at the top.
-  const status = stale ? (
-    <Banner text={kept.state === 'undone' ? stateLine(t, kept) : interpolate(m.states.stale, { date: day(t.locale, kept.workedOutOn, 'medium') })} testID="stale-banner">
-      <View style={{ flexDirection: 'row' }}>
-        <Button label={m.states.workAgain} variant="primary" size="small" disabled={!name.trim()} loading={save.isPending} onPress={() => save.mutate()} />
-      </View>
-    </Banner>
-  ) : null;
+  // Worked out before the plan changed, undone, or its apply refused: what happened and what can be done about it, at the top.
+  const status =
+    stale || refused ? (
+      <Banner
+        text={kept?.state === 'undone' ? stateLine(t, kept) : interpolate(m.states.stale, { date: day(t.locale, kept?.workedOutOn ?? plan.today, 'medium') })}
+        testID="stale-banner"
+      >
+        {refused ? <Refused text={refused} /> : null}
+        <View style={{ flexDirection: 'row' }}>
+          <Button label={m.states.workAgain} variant="primary" size="small" disabled={!name.trim()} loading={save.isPending} onPress={() => save.mutate()} />
+        </View>
+      </Banner>
+    ) : null;
 
   const answer = empty ? (
     <Text variant={phone ? 'headline' : 'title2'} level={2} tone="muted" testID="scenario-empty">
@@ -515,7 +520,6 @@ function Scenario({ page, back, preset }: { page: ScenarioPage; back: React.Reac
               </View>
             )}
           </Pinned>
-          {refused ? <Refused text={refused} /> : null}
           {changeCards}
           {ownRoutes}
           {actionsRow}
@@ -543,7 +547,6 @@ function Scenario({ page, back, preset }: { page: ScenarioPage; back: React.Reac
             {changeCards}
             {ownRoutes}
             {actionsRow}
-            {refused ? <Refused text={refused} /> : null}
           </View>
           <View style={[{ flex: wide ? 1 : undefined, width: wide ? undefined : '100%', gap: space[5] }, dim]}>
             {answer}
