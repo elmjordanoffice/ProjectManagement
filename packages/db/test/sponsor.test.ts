@@ -174,6 +174,8 @@ const WRITES = new Set([
   'add_archive_file', 'set_lifecycle', 'set_file_tags', 'set_file_sharing', 'set_file_details', 'set_file_thumbnail', 'keep_refused_source',
   'request_archive_export', 'finish_archive_export', 'archive_project', 'restore_project', 'set_keep_archived', 'request_project_deletion',
   'cancel_project_deletion', 'delete_project',
+  // Step 3h after its review: the worker's own checks and sweeps, which refuse anyone signed in.
+  'job_on_archived_project', 'expire_archive_exports',
 ]);
 
 /** How each reading function is called: with every project, task, entry, decision, person or document it takes. */
@@ -329,7 +331,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     archived_guests: one('select * from app.archived_guests($1)', [project]),
     archived_projects: one('select * from app.archived_projects()'),
     projects_to_delete: one('select * from app.projects_to_delete(null)'),
-    job_on_archived_project: one("select app.job_on_archived_project('parse_document', $1) as r", [DEMO.docContract]),
+    // Whether an action is someone else's question: a yes or no, never the row.
+    others_question: one('select app.others_question($1) as r', [project]),
     fold_tag: one("select app.fold_tag('الموافقات') as r"),
     valid_tags: one("select app.valid_tags(array['hosting']) as r"),
   };
