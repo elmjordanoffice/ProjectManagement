@@ -116,7 +116,8 @@ export function PrivateReviewsScreen() {
     <View>
       <PageBack label={t.m.nav.spaces.today} onPress={() => router.push('/today' as Href)} />
       <PageHeader compact title={w.listTitle} />
-      <OnlyYou />
+      {/* The list's own sentence says they are the reader's alone; with none, the lock line says it. */}
+      {reviews.data.length === 0 ? <OnlyYou /> : null}
       {reviews.data.length === 0 ? (
         <EmptyState icon={LockSimpleIcon} title={w.listTitle} body={w.listEmpty} />
       ) : (
