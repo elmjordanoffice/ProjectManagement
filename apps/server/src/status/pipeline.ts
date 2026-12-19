@@ -116,9 +116,13 @@ export interface StatusRun {
  * database refuses it (`staleDay`), and the latest snapshot stands.
  */
 export async function runStatus(tx: Tx, projectId: string, userId: string, pinned: string | undefined, options: { record: boolean } = { record: true }): Promise<StatusRun | null> {
-  const project = (await tx.execute<{ time_zone: string }>(sql`select time_zone from project where id = ${projectId}`)).rows[0];
+  const project = (await tx.execute<{ time_zone: string; archived_on: string | null }>(sql`select time_zone, archived_on::text from project where id = ${projectId}`)).rows[0];
   if (!project) return null;
-  const day = todayIn(project.time_zone, pinned);
+  // An archived project's records no longer change, and its status stands as it was on the day it was archived:
+  // the rule reads it for that day and records nothing (docs/knowledge-and-archive.md section 10.2).
+  const today = todayIn(project.time_zone, pinned);
+  const day = project.archived_on && project.archived_on < today ? project.archived_on : today;
+  if (project.archived_on) options = { record: false };
   const read = await readStatusEvidence(tx, projectId, day, userId, pinned);
   if (!read) return null;
   const calendar = calendarFor(read.evidence.schedule);

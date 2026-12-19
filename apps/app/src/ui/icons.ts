@@ -118,3 +118,12 @@ export { FloppyDiskIcon } from 'phosphor-react-native/src/icons/FloppyDisk';
 export { ListNumbersIcon } from 'phosphor-react-native/src/icons/ListNumbers';
 export { PackageIcon } from 'phosphor-react-native/src/icons/Package';
 export { PaperPlaneTiltIcon } from 'phosphor-react-native/src/icons/PaperPlaneTilt';
+// The archive (docs/knowledge-and-archive.md): a file's kind on its card, the archive's acts, tags.
+export { ArchiveIcon } from 'phosphor-react-native/src/icons/Archive';
+export { FileDocIcon } from 'phosphor-react-native/src/icons/FileDoc';
+export { FilePdfIcon } from 'phosphor-react-native/src/icons/FilePdf';
+export { FilePptIcon } from 'phosphor-react-native/src/icons/FilePpt';
+export { FileXlsIcon } from 'phosphor-react-native/src/icons/FileXls';
+export { ImageIcon } from 'phosphor-react-native/src/icons/Image';
+export { TagIcon } from 'phosphor-react-native/src/icons/Tag';
+export { TableIcon } from 'phosphor-react-native/src/icons/Table';

@@ -6,6 +6,7 @@
  * its main action for those who may create one.
  */
 import { View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { approachName, formatDate } from '@almodeer/i18n';
 import { identityFor, space } from '@almodeer/tokens';
@@ -16,7 +17,8 @@ import { useShell } from '../shell/ShellContext';
 import { useSession } from '../state/session';
 import { statusTone } from '../status/words';
 import { useTheme } from '../theme/ThemeProvider';
-import { Card, Dot, EmptyState, ErrorState, PageSkeleton, Press, Status, Tag, Text } from '../ui';
+import { Card, Dot, EmptyState, ErrorState, PageSkeleton, Press, Segmented, Status, Tag, Text } from '../ui';
+import { ArchivedProjects } from '../archive/ArchivedProjects';
 import { PlusIcon, StackIcon } from '../ui/icons';
 import { OrganisationPage } from './OrganisationArea';
 import { projectsSentence } from './words';
@@ -93,12 +95,39 @@ export function ProjectsPage() {
   const projects = useQuery(trpc.organisation.projects.queryOptions());
   const access = useCreateAccess();
   const rows = projects.data;
+  const router = useRouter();
+  const params = useLocalSearchParams<{ view?: string }>();
+  // Archived projects have a view of their own (docs/knowledge-and-archive.md section 10.4).
+  const archived = params.view === 'archived';
+  const views = (
+    <View style={{ marginBottom: space[5] }}>
+      <Segmented
+        label={t.m.archive.retention.viewsLabel}
+        value={archived ? 'archived' : 'active'}
+        segments={[
+          { value: 'active' as const, label: t.m.archive.retention.activeView },
+          { value: 'archived' as const, label: t.m.archive.retention.archivedView },
+        ]}
+        onChange={(v) => router.setParams({ view: v === 'archived' ? 'archived' : undefined })}
+        views
+      />
+    </View>
+  );
+  if (archived) {
+    return (
+      <OrganisationPage page="projects">
+        {views}
+        <ArchivedProjects />
+      </OrganisationPage>
+    );
+  }
   return (
     <OrganisationPage
       page="projects"
       sentence={rows ? projectsSentence(t.locale, t.m, rows.map((r) => r.status)) : null}
       main={access.data?.canCreate ? { label: w.projectList.newProject, icon: PlusIcon, onPress: shell.openNewProject } : undefined}
     >
+      {views}
       {projects.isPending ? (
         <PageSkeleton rows={3} />
       ) : !rows ? (

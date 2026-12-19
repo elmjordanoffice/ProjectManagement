@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useState, type ReactNode } from 'react';
 import { Animated, Platform, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
 import { cardShadow, corner, radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
@@ -195,6 +195,12 @@ export function Eyebrow({ children }: { children: string }) {
 }
 
 /** A page's one main action, filled with the accent: "Add a document", "Invite". */
+/**
+ * Whether the open project is archived, and so read-only (docs/knowledge-and-archive.md section 10.2):
+ * the shell says so, and a page's main action, which always writes, is not offered.
+ */
+export const ReadOnlyContext = createContext(false);
+
 export interface MainAction {
   label: string;
   icon?: IconComponent;
@@ -232,7 +238,7 @@ export function PageHeader({
   title,
   subtitle,
   action,
-  main,
+  main: offered,
   compact,
   count,
 }: {
@@ -255,6 +261,8 @@ export function PageHeader({
   count?: string;
 }) {
   const t = useTheme();
+  const readOnly = useContext(ReadOnlyContext);
+  const main = readOnly ? undefined : offered;
   const phone = t.layout === 'phone';
   const top = factUnder ? eyebrow : (fact ?? eyebrow);
   const under = fact && (phone || factUnder);

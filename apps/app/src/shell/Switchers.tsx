@@ -2,11 +2,12 @@ import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { identityFor, radius, space } from '@almodeer/tokens';
+import { formatNumber } from '@almodeer/i18n';
 import { offersProjectSettings } from '../settings/projectDetails';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Divider, Dot, Icon, MenuItem, MenuSection, Popover, Press, Text, type PressRef } from '../ui';
-import { CaretDownIcon, GearSixIcon, PlusIcon } from '../ui/icons';
+import { CaretDownIcon, CaretRightIcon, GearSixIcon, PlusIcon } from '../ui/icons';
 import { useCreateAccess } from '../newProject/data';
 import { useInOrganisation } from './nav';
 import { useShell } from './ShellContext';
@@ -25,6 +26,8 @@ export function ContextSwitcher({ variant }: { variant: 'crumb' | 'line' }) {
   const router = useRouter();
   const anchor = useRef<PressRef>(null);
   const [open, setOpen] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
+  const archived = s.projects.filter((p) => !!p.archivedOn);
   const crumb = variant === 'crumb';
   const orgName = (o: { name: string; kind: 'company' | 'personal' }) => (o.kind === 'personal' ? t.m.account.personal : o.name);
   const orgs = s.me.organisations;
@@ -105,17 +108,42 @@ export function ContextSwitcher({ variant }: { variant: 'crumb' | 'line' }) {
           ) : null}
           {manyProjects ? (
             <MenuSection title={t.m.shell.projects}>
-              {s.projects.map((p) => (
-                <MenuItem
-                  key={p.id}
-                  label={p.name}
-                  checked={p.id === s.project?.id}
-                  onPress={() => {
-                    setOpen(false);
-                    s.setProject(p.id);
-                  }}
-                />
-              ))}
+              {s.projects
+                .filter((p) => !p.archivedOn)
+                .map((p) => (
+                  <MenuItem
+                    key={p.id}
+                    label={p.name}
+                    checked={p.id === s.project?.id}
+                    onPress={() => {
+                      setOpen(false);
+                      s.setProject(p.id);
+                    }}
+                  />
+                ))}
+            </MenuSection>
+          ) : null}
+          {manyProjects && archived.length > 0 ? (
+            // Archived projects sit under their own group, collapsed until opened (docs/knowledge-and-archive.md section 10.4).
+            <MenuSection>
+              <MenuItem
+                icon={showArchived ? CaretDownIcon : CaretRightIcon}
+                label={`${t.m.archive.switcher.archived} (${formatNumber(t.locale, archived.length)})`}
+                onPress={() => setShowArchived((v) => !v)}
+              />
+              {showArchived
+                ? archived.map((p) => (
+                    <MenuItem
+                      key={p.id}
+                      label={p.name}
+                      checked={p.id === s.project?.id}
+                      onPress={() => {
+                        setOpen(false);
+                        s.setProject(p.id);
+                      }}
+                    />
+                  ))
+                : null}
             </MenuSection>
           ) : null}
           {creates ? (
