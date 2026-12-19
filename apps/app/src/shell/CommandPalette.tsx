@@ -420,8 +420,9 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
           }}
           onSubmitEditing={() => current && run(current)}
           style={[
-            // Typed words start at their own side (dir="auto"), so an English question in an Arabic sheet keeps its first letter in view.
-            { flex: 1, fontSize: body.fontSize + 2, lineHeight: body.lineHeight + 2, color: t.c.ink, fontFamily: familyFor(t.locale, '400'), textAlign: query ? undefined : t.isRTL ? 'right' : 'left' },
+            // Typed words start at their own side (dir="auto"), so an English question in an Arabic sheet keeps its first letter in view;
+            // the field may shrink below a text field's own width (minWidth 0), so on a phone it never runs past the sheet's edge.
+            { flex: 1, minWidth: 0, fontSize: body.fontSize + 2, lineHeight: body.lineHeight + 2, color: t.c.ink, fontFamily: familyFor(t.locale, '400'), textAlign: query ? undefined : t.isRTL ? 'right' : 'left' },
             web({ outlineStyle: 'none' }),
           ]}
         />
