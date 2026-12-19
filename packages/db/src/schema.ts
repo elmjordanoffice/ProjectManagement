@@ -465,7 +465,9 @@ export type JobKind =
   // The archive (migration 0081): a file's text read for search, its pictures drawn, and the export.
   | 'read_archive_text'
   | 'make_thumbnail'
-  | 'export_archive';
+  | 'export_archive'
+  // The rehearsal room (migration 0103): Deputy joins a rehearsal's signs into ways to fail.
+  | 'rehearse_failures';
 
 export const job = pgTable('job', {
   id: uuid('id').primaryKey(),
@@ -953,7 +955,9 @@ export type AssistantTask =
   | 'draft_report'
   | 'custom_report_query'
   | 'suggest_approach'
-  | 'answer_question';
+  | 'answer_question'
+  // Phase 4b (assistant_action_4b, migration 0103): the rehearsal's ways, about the project.
+  | 'rehearse_failures';
 export type AssistantSubject = 'extraction_run' | 'plan_run' | 'kickoff_draft' | 'progress_draft' | 'meeting_brief' | 'decision' | 'project' | 'outgoing' | 'organisation';
 
 export const assistantAction = pgTable('assistant_action', {

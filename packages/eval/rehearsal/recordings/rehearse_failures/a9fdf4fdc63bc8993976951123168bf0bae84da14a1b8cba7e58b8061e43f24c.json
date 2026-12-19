@@ -1,0 +1,126 @@
+{
+  "key": "a9fdf4fdc63bc8993976951123168bf0bae84da14a1b8cba7e58b8061e43f24c",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.683Z",
+  "output": {
+    "ways": [
+      {
+        "title": "Go-live lands well after the contract date.",
+        "how": "Go-live finishes after its date if the rest goes to plan, and later still at the pace so far.",
+        "signs": [
+          "S1",
+          "S2"
+        ],
+        "changes": [
+          {
+            "text": "Try the options in the time machine",
+            "moves": "Shows which options bring it back",
+            "refs": [
+              "S1"
+            ],
+            "tries": "base",
+            "trySign": "S1"
+          },
+          {
+            "text": "Raise it with the sponsor now",
+            "moves": "Costs a conversation with the sponsor",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "Users are not trained in time.",
+        "how": "Training rests on an assumption still open, on the critical path.",
+        "signs": [
+          "S3"
+        ],
+        "changes": [
+          {
+            "text": "Verify it now",
+            "moves": "Settles the assumption",
+            "refs": [
+              "S3"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Set what happens if it proves wrong",
+            "moves": "Shows the slip",
+            "refs": [
+              "S3"
+            ],
+            "tries": "assumption",
+            "trySign": "S3"
+          }
+        ]
+      },
+      {
+        "title": "Production access comes late.",
+        "how": "Production access is needed soon with nothing recorded.",
+        "signs": [
+          "S4"
+        ],
+        "changes": [
+          {
+            "text": "Ask for word now",
+            "moves": "Moves the record onto a date",
+            "refs": [
+              "S4"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Hold the task in the time machine",
+            "moves": "Shows what moves if it is late",
+            "refs": [
+              "S4"
+            ],
+            "tries": "dependency",
+            "trySign": "S4"
+          }
+        ]
+      },
+      {
+        "title": "The data freeze is planned for the wrong date.",
+        "how": "The contract gives the data freeze two dates.",
+        "signs": [
+          "S5"
+        ],
+        "changes": [
+          {
+            "text": "Ask the client which date governs, in writing",
+            "moves": "Settles the date to plan for",
+            "refs": [
+              "S5"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Plan for the earlier date until it is settled",
+            "moves": "Keeps the earlier date safe",
+            "refs": [
+              "S5"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

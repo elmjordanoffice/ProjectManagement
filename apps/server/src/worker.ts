@@ -16,6 +16,7 @@ import { failDraftReport, runDraftReport, runPrepareReport } from './reports/job
 import { SWEEP_MS, sweepReports } from './reports/sweep';
 import { failApproachJob, queueSuggestion, runApproachJob } from './approach/suggest';
 import { expireQuestions, failAskJob, runAskJob } from './ask/jobs';
+import { failRehearsalJob, runRehearsalJob } from './rehearsal/jobs';
 import { runArchiveExport, runArchiveText, runThumbnail } from './archive/jobs';
 import { deleteDueProjects, expireExports } from './archive/retention';
 import type { ExportFetch } from './archive/export';
@@ -146,6 +147,8 @@ export class Worker {
         return runApproachJob(this.db, this.ai(), job);
       case 'answer_question':
         return runAskJob(this.db, this.ai(), job);
+      case 'rehearse_failures':
+        return runRehearsalJob(this.db, this.ai(), job);
       case 'read_archive_text':
         return runArchiveText(this.db, this.files, job);
       case 'make_thumbnail':
@@ -187,6 +190,8 @@ export class Worker {
         return failApproachJob(this.db, job, 'internal');
       case 'answer_question':
         return failAskJob(this.db, job, 'internal');
+      case 'rehearse_failures':
+        return failRehearsalJob(this.db, job, 'internal');
     }
   }
 

@@ -1,0 +1,126 @@
+{
+  "key": "e9aeac6d4cf0d66cf0fbce4c6d21e1dd24e9f3d8a346b4ab1ddf242770507ae8",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.695Z",
+  "output": {
+    "ways": [
+      {
+        "title": "يقع التشغيل بعد موعد العقد بكثير.",
+        "how": "ينتهي التشغيل بعد موعده إن سار الباقي حسب الخطة، وبعده أكثر بالوتيرة الحالية.",
+        "signs": [
+          "S1",
+          "S2"
+        ],
+        "changes": [
+          {
+            "text": "تجربة الخيارات في آلة الزمن",
+            "moves": "يبيّن الخيارات التي تعيده",
+            "refs": [
+              "S1"
+            ],
+            "tries": "base",
+            "trySign": "S1"
+          },
+          {
+            "text": "عرض الأمر على الراعي الآن",
+            "moves": "يتطلب حديثًا مع الراعي",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "لا يُدرَّب المستخدمون في الوقت.",
+        "how": "يستند التدريب إلى افتراض ما زال مفتوحًا، على المسار الحرج.",
+        "signs": [
+          "S3"
+        ],
+        "changes": [
+          {
+            "text": "التحقق منه الآن",
+            "moves": "يحسم الافتراض",
+            "refs": [
+              "S3"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "تحديد ما يحدث إن ثبت خطؤه",
+            "moves": "يبيّن التأخر",
+            "refs": [
+              "S3"
+            ],
+            "tries": "assumption",
+            "trySign": "S3"
+          }
+        ]
+      },
+      {
+        "title": "يتأخر الوصول إلى بيئة الإنتاج.",
+        "how": "الوصول إلى الإنتاج مطلوب قريبًا ولم يُسجَّل شيء.",
+        "signs": [
+          "S4"
+        ],
+        "changes": [
+          {
+            "text": "طلب إفادة الآن",
+            "moves": "يضع السجل على موعد",
+            "refs": [
+              "S4"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "إيقاف المهمة في آلة الزمن",
+            "moves": "يبيّن ما يتحرك إن تأخر",
+            "refs": [
+              "S4"
+            ],
+            "tries": "dependency",
+            "trySign": "S4"
+          }
+        ]
+      },
+      {
+        "title": "يُخطَّط لتجميد البيانات في الموعد الخطأ.",
+        "how": "يحدد العقد لتجميد البيانات موعدين.",
+        "signs": [
+          "S5"
+        ],
+        "changes": [
+          {
+            "text": "سؤال العميل كتابيًا عن الموعد الذي يسري",
+            "moves": "يحسم الموعد الذي يُخطَّط له",
+            "refs": [
+              "S5"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "التخطيط للموعد الأبكر إلى أن يُحسم",
+            "moves": "يحمي الموعد الأبكر",
+            "refs": [
+              "S5"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

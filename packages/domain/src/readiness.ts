@@ -45,6 +45,12 @@ export interface ReadinessEvidence {
    * from the report rules' dates (reportSchedule.ts), which the database cannot date.
    */
   reports?: ReportScheduleEvidence;
+  /**
+   * Whether a rehearsal is held (docs/foresight.md section 7.5): given while the project is in Starting
+   * up with no task started, and after that once a rehearsal was held then, so a project already under
+   * way reads the same readiness as before.
+   */
+  rehearsal?: { held: boolean };
 }
 
 /** What readiness reads from the registers: counts only, never an entry. */
@@ -153,7 +159,10 @@ export type ReadinessReason =
   | 'items_counted'
   | 'no_sprint_closed'
   | 'sprints_unreviewed'
-  | 'sprints_reviewed';
+  | 'sprints_reviewed'
+  // The rehearsal room (docs/foresight.md section 7.5).
+  | 'rehearsal_held'
+  | 'rehearsal_not_held';
 
 export interface ReadinessItem {
   key: string;
@@ -175,6 +184,9 @@ type Outcome = Pick<ReadinessItem, 'status' | 'reason'> & { count?: number; plan
 
 const ready = (reason: ReadinessReason, count?: number, plan?: PlanKind): Outcome => ({ status: 'ready', reason, count, plan });
 const missing = (reason: ReadinessReason, count?: number, plan?: PlanKind): Outcome => ({ status: 'missing', reason, count, plan });
+
+/** Starting up's readiness item of the rehearsal room (docs/foresight.md section 7.5). */
+export const REHEARSAL_KEY = 'rehearsalHeld';
 
 /** Each item Almodeer can check, and how. */
 const CHECKS: Record<string, (e: ReadinessEvidence) => Outcome> = {
@@ -276,6 +288,7 @@ const CHECKS: Record<string, (e: ReadinessEvidence) => Outcome> = {
     if (e.acceptances.waiting > 0) return missing('acceptance_waiting', e.acceptances.waiting);
     return ready('acceptance_recorded', e.acceptances.recorded);
   },
+  rehearsalHeld: (e) => (e.rehearsal?.held ? ready('rehearsal_held') : missing('rehearsal_not_held')),
   finalPayments: (e) => {
     if (e.payments.due === 0) return missing('no_payments_yet');
     if (e.payments.sent < e.payments.due) return missing('payments_unclaimed', e.payments.due - e.payments.sent);
@@ -289,11 +302,16 @@ export function isAutoReadiness(key: string): boolean {
 }
 
 /** Every readiness key, those of work in sprints included, for validating what a manager marks. */
-export const READINESS_KEYS: readonly string[] = [...new Set([...Object.values(READINESS).flat(), ...Object.values(READINESS_AGILE).flat()])];
+export const READINESS_KEYS: readonly string[] = [...new Set([...Object.values(READINESS).flat(), ...Object.values(READINESS_AGILE).flat(), REHEARSAL_KEY])];
+
+/** A stage's keys: its own, and in Starting up the rehearsal's while the evidence gives it. */
+function stageKeys(stage: Stage | 'monitoring', evidence: ReadinessEvidence): readonly string[] {
+  return stage === 'initiating' && evidence.rehearsal ? [...READINESS[stage], REHEARSAL_KEY] : READINESS[stage];
+}
 
 export function assessReadiness(stage: Stage | 'monitoring', evidence: ReadinessEvidence, marks: readonly ReadinessMark[]): ReadinessItem[] {
   const byKey = new Map(marks.map((m) => [m.key, m]));
-  return READINESS[stage].map((key): ReadinessItem => {
+  return stageKeys(stage, evidence).map((key): ReadinessItem => {
     const mark = byKey.get(key);
     const check = CHECKS[key];
     const auto = Boolean(check);

@@ -1,0 +1,126 @@
+{
+  "key": "6e0ccce22587d234a27f0085112fd58e813b4b79f31698eb24ec4ce4c5f15bbf",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.496Z",
+  "output": {
+    "ways": [
+      {
+        "title": "Go-live lands after the contract date.",
+        "how": "Go-live finishes after 30 September 2027 if the rest goes to plan, and later at the pace so far.",
+        "signs": [
+          "S1",
+          "S2"
+        ],
+        "changes": [
+          {
+            "text": "Try running the tasks side by side",
+            "moves": "Moves the finish earlier",
+            "refs": [
+              "S1"
+            ],
+            "tries": "side_by_side",
+            "trySign": "S1"
+          },
+          {
+            "text": "Raise it with the sponsor now",
+            "moves": "Costs a conversation with the sponsor",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "Billing access arrives late and integration stalls.",
+        "how": "Access to the billing system is needed soon with nothing recorded.",
+        "signs": [
+          "S3"
+        ],
+        "changes": [
+          {
+            "text": "Ask for word now",
+            "moves": "Moves the record onto a date",
+            "refs": [
+              "S3"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Hold the task in the time machine",
+            "moves": "Shows what moves if it is late",
+            "refs": [
+              "S3"
+            ],
+            "tries": "dependency",
+            "trySign": "S3"
+          }
+        ]
+      },
+      {
+        "title": "Data cleansing takes longer than planned.",
+        "how": "An earlier project’s lesson says cleansing took twice as long.",
+        "signs": [
+          "S5"
+        ],
+        "changes": [
+          {
+            "text": "Make the lesson a risk",
+            "moves": "Costs an owner and a response",
+            "refs": [
+              "S5"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Try a longer cleansing in the time machine",
+            "moves": "Shows which dates move",
+            "refs": [
+              "S5"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "Holidays push testing past its dates.",
+        "how": "No holidays are entered though the contract leaves them out.",
+        "signs": [
+          "S4"
+        ],
+        "changes": [
+          {
+            "text": "Enter the holidays in the calendar",
+            "moves": "Moves every later date to where it can be",
+            "refs": [
+              "S4"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Try the holidays in the time machine",
+            "moves": "Shows which dates move",
+            "refs": [
+              "S4"
+            ],
+            "tries": "days_off",
+            "trySign": "S4"
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

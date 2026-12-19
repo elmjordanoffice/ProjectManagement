@@ -1,0 +1,126 @@
+{
+  "key": "4086853952261ba9db46e74d4412a148a2bb38c9951f1f090f3862dffbe01923",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.622Z",
+  "output": {
+    "ways": [
+      {
+        "title": "يبدأ التجهيز دون المخططات.",
+        "how": "كانت المخططات مطلوبة في موعد فات ولم يُسجَّل شيء منذ ذلك.",
+        "signs": [
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "طلب إفادة الآن",
+            "moves": "يضع السجل على موعد",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "إيقاف المهمة في آلة الزمن",
+            "moves": "يبيّن ما يتحرك إن تأخر",
+            "refs": [
+              "S1"
+            ],
+            "tries": "dependency",
+            "trySign": "S1"
+          }
+        ]
+      },
+      {
+        "title": "يتجاوز التجهيز موعده فيضيق التسليم.",
+        "how": "ينتهي التجهيز بعد موعده، ولا هامش يُذكر قبل التسليم.",
+        "signs": [
+          "S2",
+          "S4"
+        ],
+        "changes": [
+          {
+            "text": "تجربة تنفيذ المهام جنبًا إلى جنب",
+            "moves": "يقدّم الانتهاء",
+            "refs": [
+              "S2"
+            ],
+            "tries": "side_by_side",
+            "trySign": "S2"
+          },
+          {
+            "text": "عرض الأمر على الراعي الآن",
+            "moves": "يتطلب حديثًا مع الراعي",
+            "refs": [
+              "S4"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "توقف موافقة المالك الأعمال.",
+        "how": "موافقة المالك على المسار الحرج.",
+        "signs": [
+          "S3"
+        ],
+        "changes": [
+          {
+            "text": "الاتفاق على مواعيد الموافقة كتابيًا",
+            "moves": "يضع الموافقة على مواعيد",
+            "refs": [
+              "S3"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "تجربة تنفيذ المهام جنبًا إلى جنب",
+            "moves": "يقدّم الانتهاء",
+            "refs": [
+              "S3"
+            ],
+            "tries": "side_by_side",
+            "trySign": "S3"
+          }
+        ]
+      },
+      {
+        "title": "يُخطَّط للتسليم في الموعد الخطأ.",
+        "how": "يحدد العقد للتسليم موعدين.",
+        "signs": [
+          "S6"
+        ],
+        "changes": [
+          {
+            "text": "سؤال العميل كتابيًا عن الموعد الذي يسري",
+            "moves": "يحسم الموعد الذي يُخطَّط له",
+            "refs": [
+              "S6"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "التخطيط للموعد الأبكر إلى أن يُحسم",
+            "moves": "يحمي الموعد الأبكر",
+            "refs": [
+              "S6"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

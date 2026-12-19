@@ -1,0 +1,98 @@
+{
+  "key": "f19c8d9e10404dff6ab29469abc7749217778a6bead9df0e49b0cf508b723ce6",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.606Z",
+  "output": {
+    "ways": [
+      {
+        "title": "تنتظر القرارات لجنة نادرًا ما تجتمع.",
+        "how": "اجتمعت لجنة توجيه مشروع سابق مرتين فقط.",
+        "signs": [
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "تحويل الدرس إلى خطر",
+            "moves": "يتطلب مالكًا واستجابة",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "الاتفاق على مواعيد اللجنة الآن",
+            "moves": "يضع القرارات على مواعيد",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "تقصّر العطل الجدول دون أن تُرى.",
+        "how": "لا عطلة مُدخلة.",
+        "signs": [
+          "S2"
+        ],
+        "changes": [
+          {
+            "text": "إدخال العطل في التقويم",
+            "moves": "ينقل كل موعد لاحق إلى حيث يمكن",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "تجربة العطل في آلة الزمن",
+            "moves": "يبيّن المواعيد التي تتحرك",
+            "refs": [
+              "S2"
+            ],
+            "tries": "days_off",
+            "trySign": "S2"
+          }
+        ]
+      },
+      {
+        "title": "يتعطل القبول في صمت.",
+        "how": "لا قاعدة تحدد معنى السكوت.",
+        "signs": [
+          "S3"
+        ],
+        "changes": [
+          {
+            "text": "طلب قاعدة مكتوبة",
+            "moves": "يحسم معنى السكوت",
+            "refs": [
+              "S3"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "التخطيط للمتابعة",
+            "moves": "يتطلب تذكيرًا",
+            "refs": [
+              "S3"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

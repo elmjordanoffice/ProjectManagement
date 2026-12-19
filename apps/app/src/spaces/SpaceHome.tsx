@@ -20,6 +20,7 @@ import { PlanThings } from '../registers/PlanThings';
 import { usePrepareRegisters } from '../registers/data';
 import { usePeople, useProject } from '../screens/hooks';
 import { MovedLine } from '../since/MovedLine';
+import { RehearsalRow } from '../rehearsal/Offer';
 import { useNavBadges } from '../shell/badges';
 import { LANDING, useNav, type SpaceItem } from '../shell/nav';
 import { useSession } from '../state/session';
@@ -114,6 +115,8 @@ function Home({ item }: { item: SpaceItem }) {
             />
           );
         })}
+        {/* The rehearsal room is a row of Plan's home, for the managers (docs/foresight.md section 3.1). */}
+        {item.key === 'plan' ? <RehearsalRow /> : null}
       </Group>
     </View>
   );

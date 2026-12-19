@@ -1,0 +1,72 @@
+{
+  "key": "dd5bde8146473c749396e6330f6a005a862ec0e5466dedc4bae12e77d3147c67",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.732Z",
+  "output": {
+    "ways": [
+      {
+        "title": "يستند المسار الحرج إلى قلة من الأشخاص.",
+        "how": "إن غاب أحدهما تنتظر مهام حرجة.",
+        "signs": [
+          "S1",
+          "S2"
+        ],
+        "changes": [
+          {
+            "text": "مشاركة المعرفة بهذه المهام",
+            "moves": "يتطلب وقتًا من الفريق",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "التخطيط لمن يغطي العمل",
+            "moves": "يُبقي العمل الحرج ماضيًا",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "Noor Hassan الحلقة الأضعف.",
+        "how": "Noor Hassan غير موثوق.",
+        "signs": [
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "مشاركة المعرفة بهذه المهام",
+            "moves": "يتطلب وقتًا من الفريق",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "التخطيط لمن يغطي العمل",
+            "moves": "يُبقي العمل الحرج ماضيًا",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

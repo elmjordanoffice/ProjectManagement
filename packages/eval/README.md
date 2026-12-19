@@ -1,8 +1,9 @@
 # Evaluation sets
 
 `pnpm --filter @almodeer/eval eval` runs the contract reading's set; `pnpm --filter @almodeer/eval ask`
-runs Ask's (docs/knowledge-and-archive.md section 18.7). Both replay recorded responses in CI, so they are
-fast, free and repeatable, and both score against `thresholds.json`.
+runs Ask's (docs/knowledge-and-archive.md section 18.7); `pnpm --filter @almodeer/eval rehearsal` runs the
+rehearsal room's (docs/foresight.md section 13.3). Each replays recorded responses in CI, so they are
+fast, free and repeatable, and each scores against `thresholds.json`.
 
 ## Ask's recordings and the "fails on change" guard
 
@@ -18,3 +19,17 @@ fast, free and repeatable, and both score against `thresholds.json`.
   and after a change to a prompt or a schema the replay and CI keep failing until a live run.
 - The fingerprint now in `recorded-with.json` was set once, when this guard was added, for the prompts the
   hand-written stand-ins were recorded against; from then on only `ask:record` changes it.
+
+## The rehearsal's recordings and the same guard
+
+- `rehearsal` replays `rehearsal/recordings`: 40 hand-written cases (`rehearsal/cases.ts`), each a small
+  fictional project's signs in English and in Arabic, asked through the same request and checks as the
+  server's `rehearse_failures` job, scored against `thresholds.json` ("rehearsal", E99).
+- `rehearsal/recordings/recorded-with.json` keeps the fingerprint of the prompt and the schema
+  (`rehearsalFingerprint` in `rehearsal/run.ts`) that a **live** run last recorded. The replay, here and
+  in CI (`src/rehearsal.test.ts`), fails when the current prompt or schema does not match it.
+- Only `rehearsal:record`, with `ANTHROPIC_API_KEY` and `AI_MODEL`, moves the fingerprint, and only if
+  the model meets the thresholds. `rehearsal:hand-written` re-records the hand-written stand-ins, which
+  answer by each case's signs alone and keep the fingerprint as it was.
+- The fingerprint now in `recorded-with.json` was set once, when the set was added, for the prompt the
+  hand-written stand-ins were recorded against; no live run has been made yet, as no key is configured.

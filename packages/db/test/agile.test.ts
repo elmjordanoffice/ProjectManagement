@@ -448,7 +448,7 @@ describe('how the work runs (sections 4.4 and 5)', () => {
         { action_id: a, event: 'approved' },
         { action_id: b, event: 'rejected' },
       ]);
-      await expect(suggest(first, 'agile', second)).rejects.toThrow(/assistant_action_3h/);
+      await expect(suggest(first, 'agile', second)).rejects.toThrow(/assistant_action_4b/);
     });
   });
 

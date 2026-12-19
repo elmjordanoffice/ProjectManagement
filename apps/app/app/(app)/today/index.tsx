@@ -35,6 +35,7 @@ import {
 import { ArrowUpRightIcon, BuildingsIcon, CaretDownIcon, CaretUpIcon, FileTextIcon, LockSimpleIcon } from '../../../src/ui/icons';
 import { ActionStack, TodayRing, type ActionCard } from '../../../src/visuals';
 import { TodayOfferCard } from '../../../src/knowledge/Offers';
+import { RehearsalOfferCard } from '../../../src/rehearsal/Offer';
 import { DecisionCards, ManagerMore, PEOPLE_ID, PeoplePromptsSheet, useDecisionRows, usePeoplePrompts } from '../../../src/commitments/Today';
 import { GuestSections, useGuestHome } from '../../../src/commitments/GuestHome';
 import { useCommitments } from '../../../src/commitments/data';
@@ -811,6 +812,8 @@ function ActiveToday() {
       {manages ? <MoveUnfinishedPrompt projectId={p.id} today={today} /> : null}
       {/* A lesson from an earlier project that fits this one, for the managers alone (docs/knowledge-and-archive.md section 14.2). */}
       {manages ? <TodayOfferCard /> : null}
+      {/* Rehearse how the project could fail, once in Starting up and once in Planning (docs/foresight.md section 7.5). */}
+      {manages ? <RehearsalOfferCard /> : null}
 
       {phone && strip ? status : null}
 

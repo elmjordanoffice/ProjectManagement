@@ -1,0 +1,71 @@
+{
+  "key": "99f95deb349e830946ce04033c145c65855add25e7eb41cc2512dfaf4b47680b",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.546Z",
+  "output": {
+    "ways": [
+      {
+        "title": "ينتهي المشروع متأخرًا كما انتهت معظم المشاريع قبله.",
+        "how": "انتهت معظم المشاريع المنتهية من هذا النوع بعد خط أساسها الأول.",
+        "signs": [
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "الاحتفاظ بوقت احتياطي قبل موعد العقد",
+            "moves": "يقدّم الانتهاء المخطط",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "عرض الأمر على الراعي الآن",
+            "moves": "يتطلب حديثًا مع الراعي",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "تأكل العطل هامش الجدول.",
+        "how": "لا عطلة مُدخلة رغم أن أيام العمل تستثنيها.",
+        "signs": [
+          "S2"
+        ],
+        "changes": [
+          {
+            "text": "إدخال العطل في التقويم",
+            "moves": "ينقل كل موعد لاحق إلى حيث يمكن",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "تجربة العطل في آلة الزمن",
+            "moves": "يبيّن المواعيد التي تتحرك",
+            "refs": [
+              "S2"
+            ],
+            "tries": "days_off",
+            "trySign": "S2"
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

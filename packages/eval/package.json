@@ -16,12 +16,16 @@
     "corrections": "tsx scripts/corrections.ts",
     "ask": "tsx scripts/ask.ts",
     "ask:record": "tsx scripts/ask.ts --record",
-    "ask:hand-written": "tsx scripts/ask.ts --hand-written"
+    "ask:hand-written": "tsx scripts/ask.ts --hand-written",
+    "rehearsal": "tsx scripts/rehearsal.ts",
+    "rehearsal:record": "tsx scripts/rehearsal.ts --record",
+    "rehearsal:hand-written": "tsx scripts/rehearsal.ts --hand-written"
   },
   "dependencies": {
     "@almodeer/ai": "workspace:*",
     "@almodeer/documents": "workspace:*",
-    "@almodeer/domain": "workspace:*"
+    "@almodeer/domain": "workspace:*",
+    "@almodeer/i18n": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

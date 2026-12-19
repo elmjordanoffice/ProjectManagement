@@ -1,0 +1,127 @@
+{
+  "key": "e7bc1a4eeef6b53389d92d0816946cf7be633fcabc7edd3b5ec3e580d5f11805",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.577Z",
+  "output": {
+    "ways": [
+      {
+        "title": "The payment sandbox is not ready and integration slips.",
+        "how": "The sandbox assumption was to be verified already and is still open, under a critical task.",
+        "signs": [
+          "S2",
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "Verify the sandbox now",
+            "moves": "Settles the assumption",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Set what happens if it proves wrong",
+            "moves": "Shows the slip in the time machine",
+            "refs": [
+              "S2"
+            ],
+            "tries": "assumption",
+            "trySign": "S2"
+          }
+        ]
+      },
+      {
+        "title": "Certification needs a second round.",
+        "how": "Certification by the gateway is on the critical path, and an earlier project needed a second round.",
+        "signs": [
+          "S3",
+          "S5"
+        ],
+        "changes": [
+          {
+            "text": "Book the certification slot now",
+            "moves": "Moves certification earlier",
+            "refs": [
+              "S3"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Try running the tasks side by side",
+            "moves": "Moves the finish earlier",
+            "refs": [
+              "S3"
+            ],
+            "tries": "side_by_side",
+            "trySign": "S3"
+          }
+        ]
+      },
+      {
+        "title": "The certification slot comes late.",
+        "how": "The slot is needed soon with nothing recorded.",
+        "signs": [
+          "S4"
+        ],
+        "changes": [
+          {
+            "text": "Ask for word now",
+            "moves": "Moves the record onto a date",
+            "refs": [
+              "S4"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Hold the task in the time machine",
+            "moves": "Shows what moves if it is late",
+            "refs": [
+              "S4"
+            ],
+            "tries": "dependency",
+            "trySign": "S4"
+          }
+        ]
+      },
+      {
+        "title": "Integration finishes 40 days late.",
+        "how": "Integration finishes after its date.",
+        "signs": [
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "Try running the tasks side by side",
+            "moves": "Moves the finish earlier",
+            "refs": [
+              "S1"
+            ],
+            "tries": "side_by_side",
+            "trySign": "S1"
+          },
+          {
+            "text": "Raise it with the sponsor now",
+            "moves": "Costs a conversation with the sponsor",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

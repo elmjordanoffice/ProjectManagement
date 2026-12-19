@@ -102,6 +102,9 @@ export default defineConfig({
     // Projects run in the order listed, so they are two projects of the same name: `playwright test --project=foresight`.
     { name: 'foresight', testMatch: /\/forecast-chances\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'foresight', testMatch: /\/(what-if|foresight-roles)\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    // Phase 4b's rehearsal room (docs/foresight.md section 14.3, journey F6): rehearsal.spec.ts makes the database afresh with the
+    // seed and Qamar lab results app with its knowledge, so QPP is offered its lessons, before it starts: `playwright test --project=foresight-b`.
+    { name: 'foresight-b', testMatch: /\/rehearsal\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
     // Visual regression (`pnpm --filter @almodeer/e2e visual`). It seeds the database afresh before its first picture.
     // Chromium sees only the fonts the app bundles (fonts/fonts.conf) and smooths text without hinting
