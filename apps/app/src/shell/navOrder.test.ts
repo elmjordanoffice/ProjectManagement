@@ -466,5 +466,8 @@ describe('the Organisation area on a phone', () => {
     expect(phoneParent('/organisation', manager)).toEqual({ kind: 'space', space: 'today', href: LANDING });
     expect(phoneParent('/organisation/members', manager)).toEqual({ kind: 'organisation', href: '/organisation' });
     expect(phoneParent('/organisation/templates', manager)).toEqual({ kind: 'organisation', href: '/organisation' });
+    expect(phoneParent('/knowledge', manager)).toEqual({ kind: 'space', space: 'today', href: '/today' });
+    expect(phoneParent('/knowledge/lessons/l1', manager)).toEqual({ kind: 'knowledge', href: '/knowledge' });
+    expect(phoneParent('/knowledge/library/new', manager)).toEqual({ kind: 'knowledge', href: '/knowledge' });
   });
 });

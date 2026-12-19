@@ -39,11 +39,16 @@ function Line({ label, value }: { label: string; value: string | null | undefine
   );
 }
 
-/** A guide's text as written: a line starting with # is a heading, one with - a list item. */
+/**
+ * A guide's text as written, after its first paragraph, which the page answers with first: a line
+ * starting with # is a heading, one with - a list item.
+ */
 function GuideText({ body }: { body: string }) {
+  const rest = body.split(/\n\s*\n/).slice(1).join('\n\n');
+  if (!rest.trim()) return null;
   return (
     <View style={{ gap: space[2] }}>
-      {body.split('\n').map((line, i) => {
+      {rest.split('\n').map((line, i) => {
         const text = line.trim();
         if (!text) return null;
         if (text.startsWith('#'))

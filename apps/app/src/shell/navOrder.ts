@@ -250,8 +250,8 @@ export function spaceHomeOf(pathname: string): Space | null {
   return SPACES.find((s) => SPACE_HOME[s] === pathname) ?? null;
 }
 
-/** What a phone screen's back button returns to: a space, by its name, a page, by its own, or the Organisation area's list of pages. */
-export type Parent = { kind: 'space'; space: Space; href: string } | { kind: 'page'; section: Section; href: string } | { kind: 'organisation'; href: string };
+/** What a phone screen's back button returns to: a space, by its name, a page, by its own, the Organisation area's list of pages, or Knowledge. */
+export type Parent = { kind: 'space'; space: Space; href: string } | { kind: 'page'; section: Section; href: string } | { kind: 'organisation'; href: string } | { kind: 'knowledge'; href: string };
 
 /** Where an outgoing document sits among the Documents views: Outgoing for the managers, Sent for everyone else. */
 const OUTGOING_PREFIX = `${PAGE_HREF.documents}/outgoing/`;
@@ -264,7 +264,7 @@ const CHANGE_PREFIX = `${PAGE_HREF.scope}/changes/`;
  * screen. A space's page goes back to the space's home where the space has one; a page inside a page
  * (a document, a plan, a party) to that page, and an outgoing document to the view it is listed in,
  * Outgoing for the managers (`manages`) and Sent for everyone else; a meeting brief, the settings and
- * the Organisation area to Today, and the area's pages to its list.
+ * the Organisation area and Knowledge to Today, the area's pages to its list, and Knowledge's pages to it.
  */
 export function phoneParent(pathname: string, spaces: SpaceNav[], manages = false): Parent | null {
   if (spaceHomeOf(pathname)) return null;
@@ -272,6 +272,9 @@ export function phoneParent(pathname: string, spaces: SpaceNav[], manages = fals
   // The Organisation area is pushed from the account menu on Today; each of its pages from its list of pages.
   if (pathname === '/organisation') return { kind: 'space', space: 'today', href: LANDING };
   if (pathname.startsWith('/organisation/')) return { kind: 'organisation', href: '/organisation' };
+  // Knowledge is reached from the project switcher on Today; a lesson or a Library item goes back to it (docs/knowledge-and-archive.md section 3.4).
+  if (pathname === '/knowledge') return { kind: 'space', space: 'today', href: LANDING };
+  if (pathname.startsWith('/knowledge/')) return { kind: 'knowledge', href: '/knowledge' };
   const section = sectionFor(pathname);
   if (!section) return null;
   const space = spaceOf(section);

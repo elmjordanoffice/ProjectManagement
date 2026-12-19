@@ -114,6 +114,7 @@ export const knowledgeAr: typeof knowledgeEn = {
     madeRisk: 'أُنشئ خطر مسودة من الدرس. أكّده في المخاطر والمشكلات.',
     earlierLearned: 'تعلّمت مشاريع سابقة: {title}',
     fromLesson: 'من درس مشروع سابق',
+    openLesson: 'فتح الدرس',
     openRisk: 'فتح الخطر',
     answerError: 'تعذّر حفظ الإجابة.',
   },

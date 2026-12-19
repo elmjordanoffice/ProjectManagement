@@ -9,7 +9,7 @@ import { Divider, Dot, Icon, MenuItem, MenuSection, Popover, Press, Text, type P
 import { BookOpenTextIcon, CaretDownIcon, GearSixIcon, PlusIcon } from '../ui/icons';
 import { KNOWLEDGE_HOME } from '../knowledge/place';
 import { useCreateAccess } from '../newProject/data';
-import { useInOrganisation } from './nav';
+import { useInKnowledge, useInOrganisation } from './nav';
 import { useShell } from './ShellContext';
 
 /**
@@ -39,8 +39,9 @@ export function ContextSwitcher({ variant }: { variant: 'crumb' | 'line' }) {
   // A phone has no sidebar either, so Knowledge is the switcher's last row, for members of the organisation (docs/knowledge-and-archive.md section 3.4).
   const knows = !crumb && s.orgRole !== null && s.orgRole !== 'guest';
   const inOrganisation = useInOrganisation();
-  // Above the page, only a project is named: with none, or in the Organisation area, which is outside any project, the page's own title says where you are.
-  if (crumb && (!s.project || inOrganisation)) return <View style={{ flex: 1 }} />;
+  const inKnowledge = useInKnowledge();
+  // Above the page, only a project is named: with none, or in the Organisation area or Knowledge, which are outside any project, the page's own title says where you are.
+  if (crumb && (!s.project || inOrganisation || inKnowledge)) return <View style={{ flex: 1 }} />;
   const title = s.project?.name ?? orgName(s.org);
   const face = (
     <>

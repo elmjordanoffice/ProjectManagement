@@ -166,6 +166,8 @@ const WRITES = new Set([
   'apply_jira_import', 'undo_jira_import',
   // Step 3f-b: converting the project, and the stand-up of continuous flow.
   'convert_approach', 'answer_flow_standup',
+  // Step 3h-b: who may learn from a lesson, and the answers to a lesson offered (each refuses the sponsor).
+  'set_lesson_scope', 'answer_lesson_offer', 'lesson_to_risk', 'check_lesson_offer',
 ]);
 
 /** How each reading function is called: with every project, task, entry, decision, person or document it takes. */
@@ -290,6 +292,18 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     work_cadence: one('select app.work_cadence($1) as r', [WG.project]),
     records_open: each('select app.records_open($1, $2) as r', Object.values(WG.sprints), [WG.project]).map(([sql, [sprint]]) => [sql, [WG.project, sprint]] as [string, unknown[]]),
     flow_standup_summary: one('select * from app.flow_standup_summary($1, $2)', [WG.project, TODAY]),
+    // Step 3h-b: the organisation's lessons, those offered to a project, the Library and its checks.
+    tags_ok: one("select app.tags_ok('{hosting}') as r"),
+    tags_text: one("select app.tags_text('{hosting}') as r"),
+    cost_or_saving_ok: one("select app.cost_or_saving_ok('null') as r"),
+    reads_knowledge: one('select app.reads_knowledge() as r'),
+    knowledge_fields_ok: one("select app.knowledge_fields_ok('guide', '{}') as r"),
+    edits_knowledge: one('select app.edits_knowledge($1) as r', [project]),
+    knowledge_target_project: each("select app.knowledge_target_project('register_entry', $1) as r", entries),
+    reads_knowledge_target: each("select app.reads_knowledge_target('register_entry', $1) as r", entries),
+    org_lessons: one("select * from app.org_lessons(null, '{}')"),
+    lesson_offers: one('select * from app.lesson_offers($1)', [project]),
+    search_library: one("select * from app.search_library('hosting')"),
     wadi_ghaim: [
       ['select * from app.changes_since($1, null)', [WG.project]],
       ['select app.readiness_evidence($1) as r', [WG.project]],

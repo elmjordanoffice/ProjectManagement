@@ -138,7 +138,9 @@ export function NavBar({ collapsed, title, actions }: { collapsed: boolean; titl
       ? SPACE_LOOK[parent.space].label(t.m)
       : parent.kind === 'organisation'
         ? t.m.projects.organisation.title
-        : PAGES[parent.section].label(t.m)
+        : parent.kind === 'knowledge'
+          ? t.m.knowledge.title
+          : PAGES[parent.section].label(t.m)
     : null;
   // A space's own screen: its tab leads here.
   const own = !parent && nav.spaces.some((s) => s.href === place.pathname);

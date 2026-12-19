@@ -103,6 +103,7 @@ export const knowledgeEn = {
     madeRisk: 'A draft risk was made from the lesson. Confirm it in Risks and issues.',
     earlierLearned: 'Earlier projects learned: {title}',
     fromLesson: 'From an earlier project’s lesson',
+    openLesson: 'Open the lesson',
     openRisk: 'Open the risk',
     answerError: 'The answer could not be saved.',
   },

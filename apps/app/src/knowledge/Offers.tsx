@@ -74,11 +74,11 @@ export function OfferCard({ offer, heading }: { offer: Offer; heading?: string }
         ) : project ? (
           <View style={{ flexDirection: phone ? 'column' : 'row', flexWrap: 'wrap', gap: space[2] }}>
             <Button label={o.answers.useful} variant="secondary" block={phone} disabled={busy} onPress={() => answer.mutate({ projectId: project.id, lessonId: offer.lessonId, answer: 'useful' })} />
-            <Button label={o.answers.made_risk} variant="inverse" block={phone} loading={risk.isPending} disabled={busy} onPress={() => risk.mutate({ projectId: project.id, lessonId: offer.lessonId })} />
+            <Button label={o.answers.made_risk} variant="secondary" block={phone} loading={risk.isPending} disabled={busy} onPress={() => risk.mutate({ projectId: project.id, lessonId: offer.lessonId })} />
             <Button label={o.answers.not_relevant} variant="quiet" block={phone} disabled={busy} onPress={() => answer.mutate({ projectId: project.id, lessonId: offer.lessonId, answer: 'not_relevant' })} />
           </View>
         ) : null}
-        <Button label={t.m.knowledge.lessons.list} variant="quiet" size="small" onPress={() => router.push(`${KNOWLEDGE_HOME}/lessons/${offer.lessonId}` as Href)} />
+        <Button label={o.openLesson} variant="quiet" size="small" onPress={() => router.push(`${KNOWLEDGE_HOME}/lessons/${offer.lessonId}` as Href)} />
       </View>
     </Card>
   );
