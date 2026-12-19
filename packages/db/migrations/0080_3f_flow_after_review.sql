@@ -29,7 +29,12 @@ begin
   select a.cadence into v_cadence from public.agile_setup a where a.project_id = p_project;
   v_has := v_cadence is not null;
   if p_approach is null then raise exception 'the approach is required' using errcode = '23502'; end if;
-  v_new := case when p_approach = 'predictive' then null else coalesce(p_cadence, p_setup->>'cadence', 'sprints') end;
+  -- Mixed work runs in sprints; agile work runs in sprints or in continuous flow, and which is never guessed.
+  v_new := case when p_approach = 'predictive' then null when p_approach = 'hybrid' then coalesce(p_cadence, p_setup->>'cadence', 'sprints')
+                else coalesce(p_cadence, p_setup->>'cadence') end;
+  if p_approach = 'agile' and v_new is null then
+    raise exception 'badCadence' using errcode = '22023', detail = 'Agile work runs in sprints or in continuous flow: say which.';
+  end if;
   if v_new is not null and (v_new not in ('sprints', 'flow') or (p_approach = 'hybrid' and v_new = 'flow')) then
     raise exception 'badCadence' using errcode = '22023', detail = 'Mixed work runs in sprints; continuous flow is agile work with no sprints.';
   end if;

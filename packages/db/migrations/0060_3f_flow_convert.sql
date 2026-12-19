@@ -53,9 +53,12 @@ $$;
 
 -- Whether a sprint's records may still change: only while the work runs in sprints. A retrospective of
 -- continuous flow (`p_sprint` null) may change only while the work runs in continuous flow.
+-- Asked about a project the caller cannot see, it answers false and says nothing of how its work runs;
+-- the tables' owner (migrations, the seed, the fixtures) is answered for every project.
 create function app.records_open(p uuid, p_sprint uuid) returns boolean
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select exists (select 1 from public.agile_setup a where a.project_id = p and a.cadence = case when p_sprint is null then 'flow' else 'sprints' end)
+  select (session_user = (select pg_get_userbyid(c.relowner) from pg_catalog.pg_class c where c.oid = 'public.agile_setup'::regclass) or app.can_see_project(p))
+    and exists (select 1 from public.agile_setup a where a.project_id = p and a.cadence = case when p_sprint is null then 'flow' else 'sprints' end)
 $$;
 
 -- The working days of a sprint on its project's calendar.
@@ -143,7 +146,10 @@ language sql immutable set search_path = pg_catalog, public, pg_temp as $$
 $$;
 
 -- How the project's work runs (migration 0043), with continuous flow: a change of cadence once work
--- exists in one is a conversion, as a change of approach is.
+-- exists in one is a conversion, as a change of approach is. As migration 0080 states it, with migration
+-- 0077's refusal over step-by-step work at the top of the Schedule: a database that already has 0077 runs
+-- this file after it, and no file leaves that database without the review's rules (0080 states it again,
+-- after 0077, for a database made afresh).
 create or replace function app.set_approach(p_project uuid, p_approach delivery_approach, p_cadence text, p_setup jsonb) returns void
 language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -157,7 +163,12 @@ begin
   select a.cadence into v_cadence from public.agile_setup a where a.project_id = p_project;
   v_has := v_cadence is not null;
   if p_approach is null then raise exception 'the approach is required' using errcode = '23502'; end if;
-  v_new := case when p_approach = 'predictive' then null else coalesce(p_cadence, p_setup->>'cadence', 'sprints') end;
+  -- Mixed work runs in sprints; agile work runs in sprints or in continuous flow, and which is never guessed.
+  v_new := case when p_approach = 'predictive' then null when p_approach = 'hybrid' then coalesce(p_cadence, p_setup->>'cadence', 'sprints')
+                else coalesce(p_cadence, p_setup->>'cadence') end;
+  if p_approach = 'agile' and v_new is null then
+    raise exception 'badCadence' using errcode = '22023', detail = 'Agile work runs in sprints or in continuous flow: say which.';
+  end if;
   if v_new is not null and (v_new not in ('sprints', 'flow') or (p_approach = 'hybrid' and v_new = 'flow')) then
     raise exception 'badCadence' using errcode = '22023', detail = 'Mixed work runs in sprints; continuous flow is agile work with no sprints.';
   end if;
@@ -165,6 +176,13 @@ begin
      and not (pr.approach = 'hybrid' and p_approach = 'agile' and v_has and v_new = 'sprints' and not exists (
        select 1 from public.plan_task t where t.project_id = p_project and t.parent_id is null and not t.in_sprints and t.duration > 0)) then
     raise exception 'conversionNeeded' using errcode = '22023', detail = 'Work already runs in this approach; moving it to another is a conversion.';
+  end if;
+  -- Sprints and continuous flow plan the work in the backlog: a task or phase at the top of the Schedule
+  -- would become an item, so choosing either over step-by-step work is a conversion (Convert, section 15).
+  if p_approach = 'agile' and (pr.approach <> 'agile' or not v_has) and exists (
+       select 1 from public.plan_task t
+       where t.project_id = p_project and t.parent_id is null and t.kind = 'task' and t.duration > 0 and not t.in_sprints and t.backlog_rank is null) then
+    raise exception 'conversionNeeded' using errcode = '22023', detail = 'The Schedule holds step-by-step work; moving it into the backlog is a conversion.';
   end if;
   if p_approach = 'predictive' then
     delete from public.board_column where project_id = p_project;
@@ -301,7 +319,8 @@ create unique index retrospective_flow_number_idx on retrospective(project_id, n
 
 -- A phase is marked or unmarked as running in sprints while it holds nothing, but by a conversion; and a
 -- row whose duration a conversion keeps as its original duration takes its shape as a backlog item then
--- (migration 0042, with app.convert_approach's own marks).
+-- (migration 0042, with app.convert_approach's own marks). As migration 0080 states it, with migrations
+-- 0076's and 0077's rules, for the same reason as app.set_approach above.
 create or replace function app.shape_plan_item() returns trigger
 language plpgsql set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -367,8 +386,12 @@ begin
     end if;
   end if;
 
+  -- A row at the top of a Sprints project is an item, unless rows sit under it and it is not one
+  -- already: a phase is never made an item by an edit.
   v_item := not new.in_sprints and new.kind <> 'epic' and new.duration > 0
-    and ((new.parent_id is null and v_approach = 'agile') or v_par_kind is not distinct from 'epic' or v_par_in);
+    and ((new.parent_id is null and v_approach = 'agile'
+          and (tg_op = 'INSERT' or old.backlog_rank is not null or not exists (select 1 from public.plan_task c where c.parent_id = new.id)))
+         or v_par_kind is not distinct from 'epic' or v_par_in);
   if not v_item then
     if new.sprint_id is not null or new.release_id is not null or new.estimate is not null then
       raise exception 'notAnItem' using errcode = '22023', detail = 'A sprint, a release and an estimate belong to backlog items.';
@@ -390,7 +413,8 @@ begin
     end if;
   end if;
 
-  -- Its sprint: joined or left only while planned or active, and a closed sprint is left only at its close.
+  -- Its sprint: joined or left only while planned or active, and a closed sprint is left only at its close,
+  -- through the database's own functions, or below, when the item is no longer done.
   if new.sprint_id is distinct from (case when tg_op = 'UPDATE' then old.sprint_id end) and not v_owner then
     if new.sprint_id is not null then
       select x.state into v_state from public.sprint x where x.id = new.sprint_id;
@@ -413,6 +437,13 @@ begin
   elsif new.board_column_id is null
      or new.status is distinct from (select c.category from public.board_column c where c.id = new.board_column_id) then
     new.board_column_id := app.column_for(new.project_id, new.status);
+  end if;
+
+  -- A closed or cancelled sprint keeps only what was done in it: an item of one that is no longer done,
+  -- returned by the product owner or moved back on the board, leaves it for the backlog.
+  if tg_op = 'UPDATE' and new.sprint_id is not null and new.sprint_id = old.sprint_id and new.status <> 'done'
+     and (select x.state from public.sprint x where x.id = new.sprint_id) in ('closed', 'cancelled') then
+    new.sprint_id := null;
   end if;
   return new;
 end $$;
@@ -866,6 +897,12 @@ begin
 
   if p_to = 'step_by_step' then
     update public.project set approach = 'predictive', approach_chosen_at = now(), approach_chosen_by = app.user_id() where id = pr.id;
+    -- Phases stop running in sprints first, so an epic in one becomes a phase where it stands: made a task
+    -- while its phase still ran in sprints, it would take a place in the backlog and leave the phase.
+    update public.plan_task t set in_sprints = false, planned_sprints = null, duration = coalesce(t.original_duration, t.duration), original_duration = null,
+      updated_at = now(), version = t.version + 1
+    where t.project_id = pr.id and t.in_sprints;
+    update public.plan_task t set kind = 'task', updated_at = now(), version = t.version + 1 where t.project_id = pr.id and t.kind = 'epic';
     -- An item never in a sprint, with no duration of its own from before, waits under "Not yet scheduled".
     if exists (select 1 from public.plan_task t where t.project_id = pr.id and t.backlog_rank is not null and t.sprint_id is null and t.original_duration is null) then
       if v_unscheduled_name is null or length(v_unscheduled_name) > 300 then raise exception 'badPlan' using errcode = '22023'; end if;
@@ -876,10 +913,6 @@ begin
         v_unscheduled_name, 1, app.user_id());
       v_made := v_made || v_unscheduled;
     end if;
-    update public.plan_task t set kind = 'task', updated_at = now(), version = t.version + 1 where t.project_id = pr.id and t.kind = 'epic';
-    update public.plan_task t set in_sprints = false, planned_sprints = null, duration = coalesce(t.original_duration, t.duration), original_duration = null,
-      updated_at = now(), version = t.version + 1
-    where t.project_id = pr.id and t.in_sprints;
     v_k := 0;
     for r in select t.*, x2.starts_on as sprint_start from public.plan_task t left join public.sprint x2 on x2.id = t.sprint_id
              where t.project_id = pr.id and t.backlog_rank is not null order by t.backlog_rank collate "C", t.id loop
@@ -1017,7 +1050,9 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
 $$;
 
 -- The agile part of the status evidence (migration 0045), with, in continuous flow, the day each item
--- that is done was last finished, which items finished per week count. A project in sprints gets the
+-- that is done was last finished, which items finished per week count. An item finishes when a move made
+-- here takes it into done: one that came in from Jira already done, and has not been moved since, has not
+-- finished here (section 16: Jira's history is not the team's pace). A project in sprints gets the
 -- evidence it got before, with the same fingerprint.
 create or replace function app.agile_evidence(p uuid) returns jsonb
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -1039,12 +1074,13 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
     'baselineReleases', (select b.releases from public.plan_baseline b where b.project_id = p order by b.saved_at desc, b.id desc limit 1))
     || case when s.cadence = 'flow' then jsonb_build_object('finished', (
          select coalesce(jsonb_agg(jsonb_build_object('id', f.task_id, 'on', f.on_day) order by f.task_id), '[]')
-         from (select distinct on (y.task_id) y.task_id, y.on_day
-               from (select st.task_id, st.on_day, st.at, st.id, st.status, lag(st.status) over (partition by st.task_id order by st.at, st.id) as before
+         from (select distinct on (y.task_id) y.task_id, y.on_day, y.cause
+               from (select st.task_id, st.on_day, st.at, st.id, st.status, st.cause, lag(st.status) over (partition by st.task_id order by st.at, st.id) as before
                      from public.item_state st where st.project_id = p) y
                join public.plan_task t on t.id = y.task_id and t.status = 'done' and t.backlog_rank is not null
                where y.status = 'done' and y.before is distinct from 'done'
-               order by y.task_id, y.at desc, y.id desc) f)) else '{}' end
+               order by y.task_id, y.at desc, y.id desc) f
+         where f.cause <> 'jira')) else '{}' end
   from public.agile_setup s where s.project_id = p
 $$;
 
