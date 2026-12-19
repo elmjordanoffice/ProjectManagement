@@ -92,13 +92,17 @@ test('F6: Layla rehearses QPP: code’s signs, four ways the closest first with 
   await expect(page.getByRole('heading', { level: 1, name: 'New scenario' })).toBeVisible();
   await expect(page.getByLabel('Name')).toHaveValue('Hosting approval takes weeks, not days');
   await expect(page.getByRole('button', { name: `Dependency: ${DEPENDENCY}` })).toBeVisible();
-  await expect(page.getByLabel('Arrives on')).toHaveValue('2027-03-15');
-  await expect(page.getByText('Worked out on the server.').first()).toBeVisible();
+  // The app's date picker shows the date in words; with a pointer it also takes a typed date.
+  await expect(page.getByRole('textbox', { name: 'Arrives on', exact: true })).toHaveValue('15 Mar 2027');
+  // The server's figures have replaced the app's: the answer is no longer busy.
+  await expect(page.getByTestId('scenario-answer').first()).toHaveAttribute('aria-busy', 'false');
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
   expect((await trpc<{ scenarios: unknown[] }>(page.request, 'whatIf.list', { projectId: DEMO.project }, 'query')).scenarios).toHaveLength(0);
   await expectAccessible(page);
   // Kept with the approval seven weeks after it is needed, the scenario is the one the answer opened.
-  await page.getByLabel('Arrives on').fill('2027-05-03');
+  const arrives = page.getByRole('textbox', { name: 'Arrives on', exact: true });
+  await arrives.fill('2027-05-03');
+  await arrives.press('Enter');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Scenario saved.')).toBeVisible();
   await expect(page).toHaveURL(/\/plan\/what-if\/[0-9a-f-]{36}$/);

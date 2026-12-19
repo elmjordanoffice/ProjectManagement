@@ -105,7 +105,8 @@ export function rehearsalShots(): RehearsalShot[] {
         await page.getByTestId('rehearsal-way').nth(1).getByRole('button', { name: ar ? 'تجربته في آلة الزمن' : 'Try it in the time machine', exact: true }).click();
         await expect(page).toHaveURL(/\/plan\/what-if\/new\?/);
         await expect(page.getByTestId('scenario-sentence').first()).toBeVisible();
-        await expect(page.getByText(ar ? 'حُسب على الخادم.' : 'Worked out on the server.').first()).toBeVisible();
+        // The server's figures have replaced the app's: the answer is no longer busy.
+        await expect(page.getByTestId('scenario-answer').first()).toHaveAttribute('aria-busy', 'false');
       },
     },
     {
