@@ -208,9 +208,14 @@ function MayCreate({ member, named }: { member: Member; named?: boolean }) {
 
 const offersMayCreate = (member: Member, listed: boolean) => listed && (member.role === 'member' || member.role === 'portfolio_lead');
 
-/** The projects a member is on, each with their role there; in Arabic each name typed in another language keeps its own direction. */
+/** Each project a member is on, with their role there; in Arabic each name typed in another language keeps its own direction. */
+function projectLines(t: Theme, member: Member): string[] {
+  return member.projects.map((p) => `${t.locale === 'ar' ? isolate(p.name) : p.name} (${t.m.projectRoles[p.role]})`);
+}
+
+/** The projects a member is on, as one line: "Qamar patient portal (Co-manager), …". */
 function projectsOf(t: Theme, member: Member): string {
-  return member.projects.map((p) => `${t.locale === 'ar' ? isolate(p.name) : p.name} (${t.m.projectRoles[p.role]})`).join(t.locale === 'ar' ? '، ' : ', ');
+  return projectLines(t, member).join(t.locale === 'ar' ? '، ' : ', ');
 }
 
 /** One member: their name and address, role, the projects they are on, and what an owner or admin may change. */
@@ -304,12 +309,21 @@ function MembersTable({ label, rows, listed, myRole, guest }: { label: string; r
       key: 'projects',
       label: w.columns.projects,
       flex: 2.5,
+      // One project to a line, so a name never breaks across two lines into the next one's, in Arabic above all.
       cell: (r) =>
-        r.kind === 'member' ? (
-          <Text variant="footnote" tone={r.member.projects.length > 0 ? 'primary' : 'muted'} autoDirection>
-            {projectsOf(t, r.member) || w.columns.noProject}
+        r.kind !== 'member' ? null : r.member.projects.length === 0 ? (
+          <Text variant="footnote" tone="muted">
+            {w.columns.noProject}
           </Text>
-        ) : null,
+        ) : (
+          <View style={{ gap: 2 }}>
+            {projectLines(t, r.member).map((line, i) => (
+              <Text key={i} variant="footnote" autoDirection>
+                {line}
+              </Text>
+            ))}
+          </View>
+        ),
     },
     ...(listed && !guest
       ? [
