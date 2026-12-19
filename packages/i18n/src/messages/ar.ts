@@ -15,6 +15,7 @@ import { askAr } from './askAr';
 import { flowAr } from './flowAr';
 import { knowledgeAr } from './knowledgeAr';
 import { archiveAr } from './archiveAr';
+import { whatIfAr } from './whatIfAr';
 import { ritualsAr } from './ritualsAr';
 import { projectsAr } from './projectsAr';
 
@@ -4552,4 +4553,5 @@ export const ar: Messages = {
   flow: flowAr,
   knowledge: knowledgeAr,
   archive: archiveAr,
+  whatIf: whatIfAr,
 };
