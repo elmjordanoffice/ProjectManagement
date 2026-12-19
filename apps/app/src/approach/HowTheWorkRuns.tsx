@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { APPROACH_CHOICES, type ApproachChoice } from '@almodeer/domain';
-import { approachLine, approachName, formatDate, interpolate, pluralise } from '@almodeer/i18n';
+import { approachLine, approachName, convertedLine, formatDate, interpolate, pluralise } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { errorCode, useTRPCClient } from '../lib/trpc';
 import { Fact, SettingsCard } from '../settings/parts';
@@ -95,7 +95,11 @@ function Approach({ data }: { data: ApproachView }) {
   const [changing, setChanging] = useState(false);
   const [converting, setConverting] = useState(false);
   // The name set apart and kept on one line, and the date before it in Arabic, so neither tears the other (design system section 11).
-  const chosen = data.chosen && data.chosenOn ? interpolate(w.chosenBy, { name: personName(t.locale, data.chosenBy ?? ''), date: formatDate(t.locale, data.chosenOn, 'long') }) : w.notChosen;
+  const chosen = data.converted
+    ? convertedLine(t.locale, data.converted)
+    : data.chosen && data.chosenOn
+      ? interpolate(w.chosenBy, { name: personName(t.locale, data.chosenBy ?? ''), date: formatDate(t.locale, data.chosenOn, 'long') })
+      : w.notChosen;
   return (
     <View style={{ gap: space[3] }}>
       <Fact label={w.approach} value={approachName(t.locale, data.choice)} help={`${approachLine(t.locale, data.choice)} ${chosen}`} />

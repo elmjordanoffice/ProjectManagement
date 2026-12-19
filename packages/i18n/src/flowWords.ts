@@ -5,7 +5,7 @@
  * direction in an Arabic line, and no line guesses anyone's gender.
  */
 import { amountPhrase, countPhrase, type ApproachWord, type ReleaseForWords } from './agileWords';
-import { formatDate, formatNumber, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
+import { formatDate, formatDateSpan, formatNumber, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 
@@ -183,12 +183,19 @@ export function changeText(locale: Locale, c: ChangeForWords): string {
 }
 
 /** "3 sprints are laid out: Sprint 1, 14 March 2027 to 25 March 2027, …", or the new first sprint on the way back from continuous flow. */
-export function sprintsAddedText(locale: Locale, sprints: readonly { number: number; startsOn: string; endsOn: string }[], firstOfNew = false): string | null {
+export function sprintsAddedText(locale: Locale, sprints: readonly { number: number; startsOn: string; endsOn: string }[], fromFlow = false): string | null {
   if (sprints.length === 0) return null;
   const w = words(locale).convert;
-  const span = (s: (typeof sprints)[number]) =>
-    interpolate(firstOfNew ? w.sprintsAddedNew : w.sprintSpan, { number: number(locale, s.number), from: longDate(locale, s.startsOn), to: longDate(locale, s.endsOn) });
+  const dates = (s: (typeof sprints)[number]) => formatDateSpan(locale, s.startsOn, s.endsOn);
+  // From continuous flow, the one sprint laid out starts today and takes the items in progress.
+  if (fromFlow && sprints.length === 1) return interpolate(w.sprintFromToday, { number: number(locale, sprints[0]!.number), dates: dates(sprints[0]!) });
+  const span = (s: (typeof sprints)[number]) => interpolate(w.sprintSpan, { number: number(locale, s.number), dates: dates(s) });
   return pluralise(locale, w.sprintsAdded, sprints.length, { list: sprints.map(span).join(locale === 'ar' ? '؛ ' : '; ') });
+}
+
+/** Converting from continuous flow to sprints: the items not in progress, which stay in the backlog as they are; null with none. */
+export function stayInBacklogText(locale: Locale, n: number): string | null {
+  return n === 0 ? null : pluralise(locale, words(locale).convert.stayInBacklog, n);
 }
 
 /** A sprint the conversion ends: the active one closes today, a planned one ends before it starts. */
@@ -238,34 +245,70 @@ export function endedReason(locale: Locale, to: ApproachWord): string {
   return interpolate(words(locale).convert.endedReason, { approach: all(locale).projects.approaches[to] });
 }
 
-/** A conversion in Project settings: "From Step by step to Mixed, on 10 March 2027 by Layla Haddad · 1 row changed". */
-export function conversionLine(locale: Locale, c: { from: ApproachWord; to: ApproachWord; on: string; by: string; rows: number }): { line: string; rows: string } {
+/**
+ * A conversion in Project settings: "From Step by step to Mixed, on 10 March 2027 by Layla Haddad", and
+ * under it what it changed, "1 row changed · 3 sprints laid out", with no count of nought.
+ */
+export function conversionLine(
+  locale: Locale,
+  c: { from: ApproachWord; to: ApproachWord; on: string; by: string; rows: number; sprintsAdded?: number; sprintsEnded?: number },
+): { line: string; rows: string } {
   const h = words(locale).convert.history;
   const name = (a: ApproachWord) => all(locale).projects.approaches[a];
+  const counts = [
+    c.rows > 0 ? pluralise(locale, h.rows, c.rows) : null,
+    c.sprintsAdded ? pluralise(locale, h.added, c.sprintsAdded) : null,
+    c.sprintsEnded ? pluralise(locale, h.ended, c.sprintsEnded) : null,
+  ].filter((x): x is string => x !== null);
   return {
-    line: interpolate(h.line, { from: name(c.from), to: name(c.to), date: longDate(locale, c.on), name: own(locale, c.by) }),
-    rows: pluralise(locale, h.rows, c.rows),
+    line: interpolate(h.line, { from: name(c.from), to: name(c.to), date: longDate(locale, c.on), name: own(locale, c.by.replace(/ +/g, locale === 'ar' ? '\u00A0' : ' ')) }),
+    rows: counts.join(' · '),
   };
+}
+
+/** How the work runs, when a conversion made it so: "Converted on 10 March 2027 by Layla Haddad". */
+export function convertedLine(locale: Locale, c: { on: string; by: string }): string {
+  return interpolate(words(locale).convert.history.converted, { date: longDate(locale, c.on), name: own(locale, c.by.replace(/ +/g, locale === 'ar' ? '\u00A0' : ' ')) });
 }
 
 // ---------------------------------------------------------------------------------------------
 // The sprint records kept read-only
 // ---------------------------------------------------------------------------------------------
 
-/** "Sprint 3 · 14 February 2027 to 25 February 2027". */
+/** "Sprint 3 · 14–25 February 2027". */
 export function recordSprintLine(locale: Locale, s: { number: number; startsOn: string; endsOn: string }): string {
-  return interpolate(words(locale).records.sprint, { number: number(locale, s.number), from: longDate(locale, s.startsOn), to: longDate(locale, s.endsOn) });
+  return interpolate(words(locale).records.sprint, { number: number(locale, s.number), dates: formatDateSpan(locale, s.startsOn, s.endsOn) });
 }
 
 /** What a kept sprint did: done of what it planned, how it ended, and the product owner's answers. */
 export function recordSprintFacts(
   locale: Locale,
-  s: { state: 'planned' | 'active' | 'closed' | 'cancelled'; unit: 'points' | 'items'; planned: number | null; done: number | null; cancelReason: string | null; accepted: number; returned: number },
+  s: {
+    state: 'planned' | 'active' | 'closed' | 'cancelled';
+    unit: 'points' | 'items';
+    planned: number | null;
+    done: number | null;
+    cancelReason: string | null;
+    /** Whether the sprint ever started; a sprint ended before it started says "Not started". */
+    started?: boolean;
+    /** The day it was ended. */
+    cancelledOn?: string | null;
+    accepted: number;
+    returned: number;
+  },
 ): string[] {
   const w = words(locale).records;
   const out: string[] = [];
-  if (s.state === 'cancelled') out.push(interpolate(w.cancelled, { reason: own(locale, inReadersWords(locale, s.cancelReason ?? '')) }));
-  else if (s.state === 'planned') out.push(w.notStarted);
+  if (s.state === 'cancelled') {
+    // A conversion's reason is said with the day of the conversion; a reason a person typed is shown as typed.
+    const to = APPROACHES.find((a) => (['en', 'ar'] as const).some((l) => endedReason(l, a) === s.cancelReason));
+    const started = s.started ?? true;
+    if (to && s.cancelledOn) {
+      out.push(interpolate(started ? w.endedConverted : w.notStartedConverted, { approach: all(locale).projects.approaches[to], date: longDate(locale, s.cancelledOn) }));
+    } else {
+      out.push(interpolate(started ? w.cancelled : w.notStartedReason, { reason: own(locale, inReadersWords(locale, s.cancelReason ?? '')) }));
+    }
+  } else if (s.state === 'planned') out.push(w.notStarted);
   if (s.done !== null) {
     out.push(
       s.planned !== null
