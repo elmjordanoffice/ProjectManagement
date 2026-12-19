@@ -127,7 +127,8 @@ export const acceptanceEvidence = pgEnum('acceptance_evidence', ['in_app', 'lett
 export const outgoingKind = pgEnum('outgoing_kind', ['payment_request', 'change_request', 'report', 'minutes']);
 export const outgoingStatus = pgEnum('outgoing_status', ['draft', 'approved', 'sent', 'cancelled']);
 export const outgoingOutcome = pgEnum('outgoing_outcome', ['paid', 'signed', 'declined', 'withdrawn']);
-export const assistantEvent = pgEnum('assistant_event', ['approved', 'rejected', 'superseded']);
+/** What became of an answer; an answer to a question gains "Helpful" and "Something is wrong" (0091). */
+export const assistantEvent = pgEnum('assistant_event', ['approved', 'rejected', 'superseded', 'helpful', 'wrong']);
 export const projectStatus = pgEnum('project_status', ['on_track', 'at_risk', 'off_track']);
 export const reportKind = pgEnum('report_kind', ['weekly_status', 'monthly', 'steering_pack', 'sponsor_summary', 'client_progress', 'milestone_closure']);
 export const reportAudience = pgEnum('report_audience', ['client', 'sponsor', 'team']);
@@ -199,6 +200,8 @@ export const project = pgTable('project', {
   /** When the project manager chose how the work runs; until then the project reads as Step by step (0041). */
   approachChosenAt: ts('approach_chosen_at'),
   approachChosenBy: uuid('approach_chosen_by'),
+  /** When the project was archived (step 3h-a); search marks an archived project's results (0091). */
+  archivedAt: ts('archived_at'),
   ...versioned,
 });
 
@@ -875,9 +878,10 @@ export const outgoingApproval = pgTable('outgoing_approval', {
 });
 
 /**
- * The Deputy jobs this code logs, and what each is about (assistant_action_3f, migration 0045):
+ * The Deputy jobs this code logs, and what each is about (assistant_action_3h, migration 0091):
  * draft_registers, custom_report_query and suggest_approach are about the project, check_request and
- * decision_options about a decision, and draft_report about the report's document. Each has its words
+ * decision_options about a decision, draft_report about the report's document, and answer_question
+ * about the project or, for "All my projects", the organisation, with no project. Each has its words
  * in the Deputy log.
  */
 export type AssistantTask =
@@ -892,13 +896,15 @@ export type AssistantTask =
   | 'draft_registers'
   | 'draft_report'
   | 'custom_report_query'
-  | 'suggest_approach';
-export type AssistantSubject = 'extraction_run' | 'plan_run' | 'kickoff_draft' | 'progress_draft' | 'meeting_brief' | 'decision' | 'project' | 'outgoing';
+  | 'suggest_approach'
+  | 'answer_question';
+export type AssistantSubject = 'extraction_run' | 'plan_run' | 'kickoff_draft' | 'progress_draft' | 'meeting_brief' | 'decision' | 'project' | 'outgoing' | 'organisation';
 
 export const assistantAction = pgTable('assistant_action', {
   id: uuid('id').primaryKey(),
   orgId: uuid('org_id').notNull(),
-  projectId: uuid('project_id').notNull(),
+  /** Null only for a question asked over "All my projects". */
+  projectId: uuid('project_id'),
   jobId: uuid('job_id'),
   task: text('task').notNull().$type<AssistantTask>(),
   subjectType: text('subject_type').notNull().$type<AssistantSubject>(),
@@ -921,11 +927,28 @@ export const assistantAction = pgTable('assistant_action', {
 export const assistantActionEvent = pgTable('assistant_action_event', {
   id: uuid('id').primaryKey(),
   orgId: uuid('org_id').notNull(),
-  projectId: uuid('project_id').notNull(),
+  projectId: uuid('project_id'),
   actionId: uuid('action_id').notNull(),
   event: assistantEvent('event').notNull(),
   actorUserId: uuid('actor_user_id').notNull(),
   createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+/** Step 3h-b: the asker's question and its checked answer, kept seven days for the asker alone (0091). */
+export const askQuestion = pgTable('ask_question', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  /** Null for "All my projects". */
+  projectId: uuid('project_id'),
+  askedBy: uuid('asked_by').notNull(),
+  scope: text('scope').notNull().$type<'project' | 'all'>(),
+  question: text('question').notNull(),
+  language: locale('language').notNull(),
+  state: text('state').notNull().$type<'waiting' | 'answered' | 'not_found' | 'refused' | 'failed'>(),
+  answer: jsonb('answer').$type<Record<string, unknown>>(),
+  actionId: uuid('action_id'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  expiresAt: ts('expires_at').notNull(),
 });
 
 // Step 3b: the registers (migration 0021, docs/architecture.md section 3.8).

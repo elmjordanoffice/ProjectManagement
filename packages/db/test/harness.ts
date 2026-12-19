@@ -72,6 +72,7 @@ export const OTHER = {
   retroNote: '01a2309f-0000-7000-8000-00000000003f',
   projectTemplate: '01a2309f-0000-7000-8000-000000000040',
   jiraImport: '01a2309f-0000-7000-8000-0000000000d1',
+  askQuestion: '01a2309f-0000-7000-8000-0000000000d2',
 } as const;
 
 /** A reading of the demo contract written by the test harness (not by Deputy), so access rules have rows to act on. */
@@ -436,6 +437,9 @@ async function insertReports(c: pg.Client): Promise<void> {
     OTHER.comment, ...base, OTHER.snapshot, by,
   ]);
   await c.query("insert into report_question (id, org_id, project_id, asked_by, request) values ($1, $2, $3, $4, 'Other question')", [OTHER.reportQuestion, ...base, by]);
+  await c.query("insert into ask_question (id, org_id, project_id, asked_by, scope, question, language) values ($1, $2, $3, $4, 'project', 'Other asked question', 'en')", [
+    OTHER.askQuestion, ...base, by,
+  ]);
 }
 
 /**
@@ -636,6 +640,7 @@ export const TENANT_TABLES = [
   'retrospective',
   'retro_note',
   'jira_import',
+  'ask_question',
 ] as const;
 
 export function orgColumn(table: (typeof TENANT_TABLES)[number]): string {
