@@ -16,3 +16,4 @@ export * from './sponsorWords';
 export * from './agileWords';
 export * from './jiraWords';
 export * from './flowWords';
+export * from './archiveWords';

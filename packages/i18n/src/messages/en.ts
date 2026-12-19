@@ -14,6 +14,7 @@ import { projectsEn } from './projectsEn';
 import { sprintsEn } from './sprintsEn';
 import { jiraEn } from './jiraEn';
 import { flowEn } from './flowEn';
+import { archiveEn } from './archiveEn';
 
 const plural = (p: Plural): Plural => p;
 
@@ -3744,6 +3745,7 @@ export const en = {
   sprints: sprintsEn,
   jira: jiraEn,
   flow: flowEn,
+  archive: archiveEn,
 };
 
 export type Messages = typeof en;

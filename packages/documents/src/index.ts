@@ -11,6 +11,7 @@ export { writePptx, columnWidth, type PptxDeck, type PptxSlide, type PptxBlock, 
 export { readPptx, readDocxLayout, type ReadSlide, type ReadParagraph, type ReadRun, type ReadPicture, type ReadTable, type ReadDocxLayout } from './officeRead';
 export { readTemplate, fillTemplate, fillPlainText, MAX_TEMPLATE_BYTES, type TemplateInfo, type TemplateField, type TemplateFormat, type TemplateRefusal, type FieldPlace, type FillValue, type FillText } from './templates';
 export { readPdf, countPdfImages } from './pdf';
+export { archiveFormat, classifyArchiveFile, ARCHIVE_MEDIA_TYPES, ARCHIVE_EXTENSIONS, type ArchiveFile, type ArchiveFormat, type ArchiveTextState } from './archiveFile';
 export { readDocx } from './docx';
 export {
   readJira,
