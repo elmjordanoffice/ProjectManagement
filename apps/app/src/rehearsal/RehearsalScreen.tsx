@@ -104,7 +104,7 @@ function Answers({ item, readOnly }: { item: Item; readOnly: boolean }) {
   if (readOnly) return null;
   // The four answers are peers, so they share one look; on a phone each is a full-width row.
   return (
-    <View style={{ flexDirection: phone ? 'column' : 'row', flexWrap: 'wrap', gap: space[2] }}>
+    <View style={{ flexDirection: phone ? 'column' : 'row', flexWrap: phone ? 'nowrap' : 'wrap', gap: space[2] }}>
       <Button label={r.answers.risk} variant="secondary" size="small" block={phone} disabled={answer.isPending} onPress={() => void send('risk')} />
       <Button
         label={r.answers.tried}
