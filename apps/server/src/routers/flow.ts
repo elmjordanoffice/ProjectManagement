@@ -92,7 +92,8 @@ export const flowRouter = router({
       return {
         today: data.today,
         columns: data.columns.map((c) => ({ id: c.id, name: c.name, preset: c.preset, category: c.category, limit: c.limit })),
-        overTime: { ...overTime, weeks: FLOW.windowWeeks },
+        // The axis starts on the first day of continuous flow, so the weeks before it never read as weeks with no work.
+        overTime: { ...overTime, weeks: FLOW.windowWeeks, since: await flowSince(tx, input.projectId) },
         age: {
           finished: ages.finished,
           line: ages.line,
@@ -143,10 +144,23 @@ export const flowRouter = router({
         await tx.execute<{
           id: string; number: number; name: string | null; goal: string | null; starts_on: string; ends_on: string; state: 'planned' | 'active' | 'closed' | 'cancelled';
           planned_items: number | null; planned_points: string | null; planned_unestimated: number | null; done_items: number | null; done_points: string | null;
-          done_unestimated: number | null; cancel_reason: string | null;
-        }>(sql`select id, number, name, goal, starts_on::text, ends_on::text, state, planned_items, planned_points, planned_unestimated, done_items, done_points,
-                      done_unestimated, cancel_reason
-               from sprint where project_id = ${input.projectId} order by starts_on, number`)
+          done_unestimated: number | null; cancel_reason: string | null; started: boolean; cancelled_on: string | null;
+        }>(sql`select s.id, s.number, s.name, s.goal, s.starts_on::text, s.ends_on::text, s.state, s.planned_items, s.planned_points, s.planned_unestimated, s.done_items,
+                      s.done_points, s.done_unestimated, s.cancel_reason, s.started_at is not null as started,
+                      -- The day it was ended: a conversion's own day, else the project's day it was cancelled on.
+                      coalesce((select c.on_day from approach_change c where c.project_id = s.project_id and c.converted_at = s.cancelled_at limit 1),
+                               (s.cancelled_at at time zone p.time_zone)::date)::text as cancelled_on
+               from sprint s join project p on p.id = s.project_id where s.project_id = ${input.projectId} order by s.starts_on, s.number`)
+      ).rows;
+      // The items each sprint that started held, each as it last stood in the sprint: done in it or not.
+      const held = (
+        await tx.execute<{ sprint_id: string; task_id: string; name: string; done: boolean }>(
+          sql`select h.sprint_id, h.task_id, t.name, h.status = 'done' as done
+              from (select distinct on (s.sprint_id, s.task_id) s.sprint_id, s.task_id, s.status from item_state s
+                    where s.project_id = ${input.projectId} and s.sprint_id is not null order by s.sprint_id, s.task_id, s.at desc, s.id desc) h
+              join plan_task t on t.id = h.task_id
+              order by h.status = 'done' desc, t.name, t.id`,
+        )
       ).rows;
       const reviews = (
         await tx.execute<{ sprint_id: string; held_on: string; lines: string[] }>(
@@ -193,6 +207,9 @@ export const flowRouter = router({
             planned: s.planned_items === null ? null : points ? Number(s.planned_points) : s.planned_items,
             done: s.done_items === null ? null : points ? Number(s.done_points) : s.done_items,
             cancelReason: s.cancel_reason,
+            started: s.started,
+            cancelledOn: s.cancelled_on,
+            items: s.started ? held.filter((h) => h.sprint_id === s.id).map((h) => ({ id: h.task_id, name: h.name, done: h.done })) : [],
             accepted: a?.accepted ?? 0,
             returned: a?.returned ?? 0,
             review: review ? { heldOn: review.held_on, feedback: review.lines } : null,

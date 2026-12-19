@@ -110,6 +110,8 @@ export interface ConversionPlan {
   milestonesStay: number;
   /** A phase "Not yet scheduled" is added for items never in a sprint. */
   unscheduled: boolean;
+  /** Converting from continuous flow to sprints: the backlog items not in progress, which stay in the backlog as they are. */
+  stayInBacklog: number;
   /** How many rows change or are added: the count the conversion records. */
   rowsChanged: number;
   /** What `app.convert_approach` takes, beside the words. */
@@ -300,8 +302,9 @@ export function planConversion(input: ConvertInput): ConversionPlan {
       }
     }
   } else if (from === 'flow' && to === 'sprints') {
-    // This week's sprint, or the first after the sprints already on the project.
-    let laid = laySprints(weekStartOnOrBefore(today, calendar), 1, input.sprintWeeks, calendar)[0]!;
+    // A sprint from today, never one laid out in days already past, or the first after the sprints already
+    // on the project. A sprint ended before it started takes no days (decision E50).
+    let laid = laySprints(today, 1, input.sprintWeeks, calendar)[0]!;
     for (let guard = 0; guard < 520 && existing.some((e) => overlaps(e, laid)); guard++) {
       const after = existing.filter((e) => overlaps(e, laid)).map((e) => e.endsOn).sort().at(-1)!;
       laid = laySprints(weekStartOnOrAfter(calendar.nextWorkday(after), calendar), 1, input.sprintWeeks, calendar)[0]!;
@@ -326,6 +329,7 @@ export function planConversion(input: ConvertInput): ConversionPlan {
     sprintsEnded,
     milestonesStay: top.filter((r) => isMilestone(r) && !moved.has(r.id)).length,
     unscheduled,
+    stayInBacklog: from === 'flow' && to === 'sprints' ? rows.filter((r) => r.rank !== null && r.status !== 'in_progress').length : 0,
     rowsChanged: new Set(changes.map((c) => c.id)).size + (unscheduled ? 1 : 0),
     decisions,
   };

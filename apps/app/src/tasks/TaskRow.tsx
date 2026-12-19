@@ -157,7 +157,7 @@ export function TaskRow({
   const due = agreedDate(task);
   const dates = dueParts(t.locale, t.m.tasks, due, task.finish, task.status !== 'done' && (due ?? task.finish) < snapshot.today);
   const phone = t.layout === 'phone';
-  const detail = !task.ready && task.status !== 'done' ? interpolate(t.m.tasks.waitingFor, { names: taskNames(t.locale, waiting) }) : null;
+  const detail = !task.ready && task.status !== 'done' && waiting.length > 0 ? interpolate(t.m.tasks.waitingFor, { names: taskNames(t.locale, waiting) }) : null;
   return (
     <View
       role="listitem"

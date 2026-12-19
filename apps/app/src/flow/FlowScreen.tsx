@@ -1,13 +1,16 @@
 /**
- * Run → Flow «التدفّق» (docs/delivery-and-agile.md sections 3.1 and 14): "Is work piling up anywhere?"
- * Three views, which fit a 390-wide phone in Arabic: Board, Flow over time and Item age.
+ * Run → Flow «التدفّق» (docs/delivery-and-agile.md sections 3.1 and 14). Three views, which fit a
+ * 390-wide phone in Arabic, each asking its own question under the page's title:
  *
- * - Board: the sentence (what is in progress and what was done in the last two weeks), then the board
- *   of section 9, its columns and soft limits, showing every item not done and the done items of the
- *   last two weeks; then, for the team, today's stand-up and the retrospectives of continuous flow.
- * - Flow over time: one stacked bar per working day, titled by the column that grew most in two weeks;
- *   with too little data, what is missing and nothing drawn.
- * - Item age: one bar per item in progress, oldest first, titled by the oldest; never by person.
+ * - Board, "What is on the board?": the sentence (what is in progress and what was done in the last two
+ *   weeks), then the board of section 9, its columns and soft limits, showing every item not done and the
+ *   done items of the last two weeks; then, for the team, today's stand-up and the retrospectives of
+ *   continuous flow. With nothing on it, one empty state that leads to the backlog.
+ * - Flow over time, "Is work piling up anywhere?": one stacked bar per working day from the first day of
+ *   flow, titled by the column that grew most in two weeks, which it draws in ink; with too little data,
+ *   what is missing and nothing drawn.
+ * - Item age, "What has been in progress too long?": one bar per item in progress, oldest first, titled
+ *   by the oldest, each bar opening its item; "Show as a list" is its text. Never by person.
  *
  * What each person is offered follows section 3.4 through agileNav, as Run → Sprint: the sponsor reads
  * the board and the charts, with no stand-up and no retrospective.
@@ -26,6 +29,7 @@ import {
   formatDate,
   interpolate,
   itemAgeLine,
+  itemAgeLineLabel,
   itemAgeRows,
   itemAgeTitle,
   itemAgeValue,
@@ -36,6 +40,7 @@ import { VisualCard } from '../overview/TodayVisuals';
 import { ChartOrList, ChartSkeleton } from '../rituals/Charts';
 import { StandupView } from '../rituals/Standup';
 import { useAgileNav } from '../shell/nav';
+import { PAGE_HREF } from '../shell/navOrder';
 import { useSession } from '../state/session';
 import { usePlanLive } from '../plan/data';
 import { ItemSheet } from '../sprints/ItemSheet';
@@ -61,7 +66,7 @@ export default function FlowScreen() {
   if (!offer.flow) return <EmptyState icon={KanbanIcon} title={t.m.common.notFound} body={t.m.common.notAllowed} />;
   return (
     <View style={{ gap: space[4] }}>
-      <PageHeader compact title={t.m.flow.page} fact={t.m.flow.question} />
+      <PageHeader compact title={t.m.flow.page} fact={t.m.flow.questions[view]} />
       <View style={{ marginTop: -space[4] }}>
         <Segmented
           label={t.m.sprints.viewsLabel}
@@ -81,23 +86,39 @@ export default function FlowScreen() {
 
 function BoardView({ onOpen }: { onOpen: (id: string) => void }) {
   const t = useTheme();
+  const router = useRouter();
   const board = useFlowBoard();
-  const offer = useAgileNav()?.flow;
+  const nav = useAgileNav();
+  const offer = nav?.flow;
   if (board.isPending) return <PageSkeleton rows={4} />;
   if (!board.data) return <ErrorState onRetry={() => void board.refetch()} detail={board.error?.message} />;
   const b = board.data;
   const empty = b.columns.every((c) => c.items.length === 0);
   return (
     <View style={{ gap: space[4] }}>
-      <View style={{ gap: space[1] }}>
-        <Text variant="title2" level={2} testID="flow-sentence">
-          {flowBoardSentence(t.locale, { inProgress: b.inProgress, doneRecently: b.doneRecently })}
-        </Text>
-        <Text variant="footnote" tone="muted">
-          {t.m.flow.board.showsDone}
-        </Text>
-      </View>
-      {empty ? <EmptyState icon={KanbanIcon} title={t.m.flow.views.board} body={t.m.flow.board.empty} /> : <SprintBoard page={{ ...b, sprint: null, flow: true }} onOpen={onOpen} />}
+      {empty ? (
+        // One empty state, which leads to where items are added.
+        <View testID="flow-board-empty">
+          <EmptyState
+            icon={KanbanIcon}
+            title={t.m.flow.board.nothingInProgress}
+            body={t.m.flow.board.empty}
+            action={nav?.backlog ? { label: t.m.flow.board.toBacklog, onPress: () => router.push(PAGE_HREF.backlog as Href) } : undefined}
+          />
+        </View>
+      ) : (
+        <>
+          <View style={{ gap: space[1] }}>
+            <Text variant="title2" level={2} testID="flow-sentence">
+              {flowBoardSentence(t.locale, { inProgress: b.inProgress, doneRecently: b.doneRecently })}
+            </Text>
+            <Text variant="footnote" tone="muted">
+              {t.m.flow.board.showsDone}
+            </Text>
+          </View>
+          <SprintBoard page={{ ...b, sprint: null, flow: true }} onOpen={onOpen} />
+        </>
+      )}
       {offer?.standup ? (
         <View style={{ gap: space[3] }}>
           <Text variant="headline" level={2}>
@@ -175,7 +196,7 @@ function OverTimeView() {
           rows={flowOverTimeRows(t.locale, o.days.map((d) => ({ day: d.day, parts: parts(d.counts) })))}
           chart={
             <FlowOverTimeChart
-              input={{ columns: o.columns, days: o.days, today: c.today, columnName: name }}
+              input={{ columns: o.columns, days: o.days, emphasis: o.growth?.columnId ?? null, since: o.since, today: c.today, todayWord: t.m.flow.overTime.today, columnName: name }}
               name={`${title} ${last ? flowOverTimeText(t.locale, o.weeks, parts(last.counts)) : ''}`}
             />
           }
@@ -196,27 +217,31 @@ function AgeView({ onOpen }: { onOpen: (id: string) => void }) {
   const oldest = a.items[0];
   const title = itemAgeTitle(t.locale, oldest ? { name: oldest.name, days: oldest.days } : null);
   const items = a.items.map((i) => ({ id: i.itemId, name: i.name, days: i.days, olderThanMost: i.olderThanMost, value: itemAgeValue(t.locale, i.days, name(i.columnId ?? '')) }));
+  // Nothing in progress: what will show here and when, with no chart and no note about bars.
+  if (a.items.length === 0) {
+    return (
+<VisualCard title={title} note={t.m.flow.age.noneBody} testID="item-age" titleTestID="item-age-title" />
+    );
+  }
   return (
-    <View style={{ gap: space[3] }}>
-      <VisualCard title={title} note={a.items.length > 0 ? itemAgeLine(t.locale, a.line, a.finished) : undefined} testID="item-age" titleTestID="item-age-title">
-        {a.items.length > 0 ? (
-          <ChartOrList
-            label={t.m.flow.views.age}
-            rows={itemAgeRows(t.locale, a.items.map((i) => ({ name: i.name, days: i.days, column: name(i.columnId ?? ''), olderThanMost: i.olderThanMost })))}
-            chart={<ItemAgeChart input={{ items, line: a.line, lineWords: a.line !== null ? itemAgeLine(t.locale, a.line, a.finished) : null, older: t.m.flow.age.older }} name={title} />}
-          />
-        ) : null}
-      </VisualCard>
-      {a.items.length > 0 ? (
-        <Group title={t.m.flow.views.age}>
-          {a.items.map((i) => (
-            <GroupRow key={i.itemId} title={i.name} subtitle={itemAgeValue(t.locale, i.days, name(i.columnId ?? ''))} onPress={() => onOpen(i.itemId)} />
-          ))}
-        </Group>
-      ) : null}
-      <Text variant="footnote" tone="muted">
-        {t.m.flow.age.help}
-      </Text>
-    </View>
+    <VisualCard title={title} note={itemAgeLine(t.locale, a.line, a.finished)} testID="item-age" titleTestID="item-age-title">
+      <View style={{ gap: space[2] }}>
+        <ChartOrList
+          label={t.m.flow.views.age}
+          rows={itemAgeRows(t.locale, a.items.map((i) => ({ name: i.name, days: i.days, column: name(i.columnId ?? ''), olderThanMost: i.olderThanMost })))}
+          chart={
+            <ItemAgeChart
+              input={{ items, line: a.line, lineWords: a.line !== null ? itemAgeLineLabel(t.locale, a.line) : null, older: t.m.flow.age.older }}
+              name={title}
+              onOpen={onOpen}
+            />
+          }
+        />
+        {/* Directly under the bars it explains. */}
+        <Text variant="footnote" tone="muted">
+          {t.m.flow.age.help}
+        </Text>
+      </View>
+    </VisualCard>
   );
 }

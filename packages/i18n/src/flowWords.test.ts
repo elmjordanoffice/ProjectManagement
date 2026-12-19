@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { FSI, PDI, type Locale } from './format';
+import { FSI, formatDateSpan, PDI, type Locale } from './format';
 import {
   approachesList,
   changeText,
   conversionLine,
+  convertedLine,
+  stayInBacklogText,
   conversionSummary,
   countOrNone,
   endedReason,
@@ -80,7 +82,7 @@ describe('Run → Flow (section 14)', () => {
 
   it('titles flow over time by the column that grew, or says it has too little to draw', () => {
     expect(both((l) => flowOverTimeTitle(l, { drawn: true, growth: { column: 'In review', from: 0, to: 2 } }))).toEqual([
-      'In review has grown from 0 to 2 items in two weeks.',
+      '“In review” has grown from 0 to 2 items in two weeks.',
       `زاد ما في «${iso('In review')}» من 0 إلى بندين خلال أسبوعين.`,
     ]);
     expect(both((l) => flowOverTimeTitle(l, { drawn: true, growth: null }))).toEqual(['No column has grown in two weeks.', 'لم يزد ما في أي عمود خلال أسبوعين.']);
@@ -103,7 +105,8 @@ describe('Run → Flow (section 14)', () => {
   it('titles item age by the item in progress longest, by item and never by person', () => {
     expect(both((l) => itemAgeTitle(l, { name: 'Load the clinic list', days: 2 }))).toEqual([
       'Load the clinic list has been in progress for 2 working days, the longest.',
-      `البند «${iso('Load the clinic list')}» قيد التنفيذ منذ يومَي عمل، وهو الأطول.`,
+      // The quotation marks inside the name's own direction, so an English name that wraps keeps them at its ends.
+      `البند ${iso('«Load the clinic list»')} قيد التنفيذ منذ يومَي عمل، وهو الأطول.`,
     ]);
     expect(both((l) => itemAgeTitle(l, null))).toEqual(['Nothing is in progress.', 'لا شيء قيد التنفيذ.']);
     expect(both((l) => itemAgeValue(l, 2, 'In progress'))).toEqual(['2 working days · In progress', `يوما عمل · ${iso('In progress')}`]);
@@ -186,14 +189,23 @@ describe('converting (section 15)', () => {
   });
 
   it('lists the sprints laid out and ended, the milestones that stay, and the rows that change', () => {
-    expect(sprintsAddedText('en', [{ number: 1, startsOn: '2027-03-14', endsOn: '2027-03-25' }])).toBe('1 sprint is laid out: Sprint 1, 14 March 2027 to 25 March 2027.');
+    // Short spans: the month and year once where the two dates share them.
+    expect(sprintsAddedText('en', [{ number: 1, startsOn: '2027-03-14', endsOn: '2027-03-25' }])).toBe('1 sprint is laid out: Sprint 1, 14–25 March 2027.');
     expect(sprintsAddedText('ar', [{ number: 1, startsOn: '2027-03-14', endsOn: '2027-03-25' }, { number: 2, startsOn: '2027-03-28', endsOn: '2027-04-08' }])).toBe(
-      'تُضاف دورتان: الدورة 1، من 14 مارس 2027 إلى 25 مارس 2027؛ الدورة 2، من 28 مارس 2027 إلى 8 أبريل 2027.',
+      'تُضاف دورتان: الدورة 1، 14–25 مارس 2027؛ الدورة 2، 28 مارس – 8 أبريل 2027.',
     );
+    expect(formatDateSpan('en', '2026-12-28', '2027-01-08')).toBe('28 December 2026 – 8 January 2027');
+    // From continuous flow, the one sprint starts today and takes the items in progress; what is not in progress stays in the backlog.
+    expect(both((l) => sprintsAddedText(l, [{ number: 4, startsOn: '2027-03-17', endsOn: '2027-03-30' }], true))).toEqual([
+      'Sprint 4 runs 17–30 March 2027, from today. It holds the items in progress.',
+      'تمتد الدورة 4 17–30 مارس 2027، بدءًا من اليوم، وتضم البنود قيد التنفيذ.',
+    ]);
+    expect(both((l) => stayInBacklogText(l, 4))).toEqual(['4 items not in progress stay in the backlog, as they are.', 'تبقى 4 بنود في قائمة العمل كما هي، لأنها ليست قيد التنفيذ.']);
+    expect(stayInBacklogText('en', 0)).toBeNull();
     expect(sprintsAddedText('en', [])).toBeNull();
     expect(both((l) => sprintEndedText(l, { number: 4, becomes: 'closed' }))).toEqual(['Sprint 4 closes today, as on its last day.', 'تُغلق الدورة 4 اليوم، كما تُغلق في آخر أيامها.']);
     expect(both((l) => sprintEndedText(l, { number: 5, becomes: 'cancelled' }))).toEqual(['Sprint 5 ends before it starts.', 'تنتهي الدورة 5 قبل أن تبدأ.']);
-    expect(both((l) => milestonesStayText(l, 2))).toEqual(['2 milestones at the top stay where they are.', 'ما يبقى في مكانه من معالم أعلى الجدول: معلَمان.']);
+    expect(both((l) => milestonesStayText(l, 2))).toEqual(['2 milestones at the top stay where they are.', 'يبقى معلَمان في مكانهما أعلى الجدول الزمني.']);
     expect(milestonesStayText('en', 0)).toBeNull();
     expect(both((l) => conversionSummary(l, 3))).toEqual(['3 rows of the plan change. Nothing is deleted.', 'تتغيّر 3 صفوف في الخطة، ولا يُحذف شيء.']);
     expect(both((l) => approachesList(l, ['mixed', 'sprints', 'flow']))).toEqual(['Mixed, Sprints and Continuous flow', 'مختلط، دورات قصيرة وتدفّق مستمر']);
@@ -201,19 +213,34 @@ describe('converting (section 15)', () => {
 
   it('records each conversion with who made it and how many rows changed, the name after a noun', () => {
     expect(both((l) => conversionLine(l, { from: 'step_by_step', to: 'mixed', on: '2027-03-10', by: 'Layla Haddad', rows: 1 }).line)).toEqual([
-      'From Step by step to Mixed, on 10 March 2027 by Layla Haddad',
-      `من «${iso('خطوة بخطوة')}» إلى «${iso('مختلط')}»، في 10 مارس 2027، بتسجيل ${iso('Layla Haddad')}`,
+      'From Step by step to Mixed, on 10\u00A0March\u00A02027 by Layla Haddad',
+      `من «${iso('خطوة بخطوة')}» إلى «${iso('مختلط')}» · 10\u00A0مارس\u00A02027 · ${iso('Layla\u00A0Haddad')}`,
     ]);
     expect(both((l) => conversionLine(l, { from: 'mixed', to: 'step_by_step', on: '2027-03-10', by: 'Layla', rows: 2 }).rows)).toEqual(['2 rows changed', 'تغيّر صفان']);
+    // What it changed, with no count of nought.
+    expect(both((l) => conversionLine(l, { from: 'step_by_step', to: 'mixed', on: '2027-03-10', by: 'Layla', rows: 1, sprintsAdded: 3, sprintsEnded: 0 }).rows)).toEqual([
+      '1 row changed · 3 sprints laid out',
+      'تغيّر صف واحد · أُضيفت 3 دورات',
+    ]);
+    // How the work runs, when a conversion made it so, says the conversion's day.
+    expect(both((l) => convertedLine(l, { on: '2027-03-10', by: 'Layla Haddad' }))).toEqual(['Converted on 10\u00A0March\u00A02027 by Layla Haddad', `حُوِّل · 10\u00A0مارس\u00A02027 · ${iso('Layla\u00A0Haddad')}`]);
   });
 
   it('keeps the sprint records read-only under their own heading', () => {
     expect([en.flow.records.heading, ar.flow.records.heading]).toEqual(['From when the project worked in sprints', 'من فترة العمل في دورات']);
     expect([en.flow.convert.unscheduledName, ar.flow.convert.unscheduledName]).toEqual(['Not yet scheduled', 'لم تُجدوَل بعد']);
     expect(both((l) => recordSprintLine(l, { number: 3, startsOn: '2027-02-14', endsOn: '2027-02-25' }))).toEqual([
-      'Sprint 3 · 14 February 2027 to 25 February 2027',
-      'الدورة 3 · من 14 فبراير 2027 إلى 25 فبراير 2027',
+      'Sprint 3 · 14–25 February 2027',
+      'الدورة 3 · 14–25 فبراير 2027',
     ]);
+    // A sprint a conversion ended before it started says so, with the conversion's day; one ended once started says it ended.
+    const never = { state: 'cancelled' as const, unit: 'items' as const, planned: null, done: null, accepted: 0, returned: 0, started: false, cancelledOn: '2027-03-10' };
+    expect(both((l) => recordSprintFacts(l, { ...never, cancelReason: endedReason('en', 'step_by_step') }).join(' · '))).toEqual([
+      'Not started: the work changed to Step by step on 10 March 2027.',
+      `لم تبدأ: تغيّرت طريقة العمل إلى «${iso('خطوة بخطوة')}» في 10 مارس 2027.`,
+    ]);
+    expect(recordSprintFacts('en', { ...never, started: true, cancelReason: endedReason('ar', 'flow') })).toEqual(['Ended: the work changed to Continuous flow on 10 March 2027.']);
+    expect(recordSprintFacts('en', { ...never, cancelReason: 'The client paused the work.' })).toEqual(['Not started: The client paused the work.']);
     expect(recordSprintFacts('en', { state: 'closed', unit: 'points', planned: 20, done: 17, cancelReason: null, accepted: 3, returned: 1 })).toEqual(['Done: 17 of 20 points', '3 accepted, 1 returned']);
     expect(recordSprintFacts('ar', { state: 'cancelled', unit: 'items', planned: null, done: null, cancelReason: 'The work changed to Step by step.', accepted: 0, returned: 0 })).toEqual([
       `انتهت: ${iso(endedReason('ar', 'step_by_step'))}`,

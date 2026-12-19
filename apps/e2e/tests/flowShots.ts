@@ -64,6 +64,76 @@ async function flowProject(request: APIRequestContext, name: string, code: strin
 }
 
 const EARLY_ITEMS = ['Send a reminder the day before', 'Let patients confirm by reply', 'List the reminders sent'] as const;
+
+/**
+ * Jabal Sahr pharmacy, in continuous flow from 24 January 2027, with six weeks of moves: eleven items
+ * finished in five of the last six weeks, so the forecast by the week draws and Item age draws its line
+ * for 85 of every 100 finished items; one item in progress since 3 February, past that line; two more in
+ * progress; two to do. Every item is in Release 1, which delivers the milestone "Reservations live".
+ * Fictional, written by us.
+ */
+const HISTORY: readonly { name: string; moves: readonly [string, 'In progress' | 'Done'][] }[] = [
+  { name: 'Load the pharmacy list', moves: [['2027-02-07', 'In progress'], ['2027-02-08', 'Done']] },
+  { name: 'Show opening hours', moves: [['2027-02-07', 'In progress'], ['2027-02-09', 'Done']] },
+  { name: 'List the medicines', moves: [['2027-02-14', 'In progress'], ['2027-02-15', 'Done']] },
+  { name: 'Search by medicine', moves: [['2027-02-14', 'In progress'], ['2027-02-16', 'Done']] },
+  { name: 'Reserve a medicine', moves: [['2027-02-21', 'In progress'], ['2027-02-22', 'Done']] },
+  { name: 'Cancel a reservation', moves: [['2027-02-21', 'In progress'], ['2027-02-22', 'Done']] },
+  { name: 'Send a pickup reminder', moves: [['2027-02-22', 'In progress'], ['2027-02-23', 'Done']] },
+  { name: 'Show stock by branch', moves: [['2027-02-28', 'In progress'], ['2027-03-01', 'Done']] },
+  { name: 'Mark a reservation collected', moves: [['2027-02-28', 'In progress'], ['2027-03-02', 'Done']] },
+  { name: 'List the day’s pickups', moves: [['2027-03-07', 'In progress'], ['2027-03-08', 'Done']] },
+  { name: 'Export the pickups', moves: [['2027-03-08', 'In progress'], ['2027-03-09', 'Done']] },
+  { name: 'Check insurance cover', moves: [['2027-02-03', 'In progress']] },
+  { name: 'Show prices', moves: [['2027-03-15', 'In progress']] },
+  { name: 'Translate the labels', moves: [['2027-03-16', 'In progress']] },
+  { name: 'Add a branch map', moves: [] },
+  { name: 'Refill a prescription', moves: [] },
+];
+
+async function historyProject(request: APIRequestContext): Promise<string> {
+  const name = 'Jabal Sahr pharmacy';
+  const listed = await trpc<{ id: string; name: string }[]>(request, 'projects.list', undefined, 'query');
+  const found = listed.find((p) => p.name === name);
+  if (found) {
+    await moveDay(request, FLOW_MOVES.at(-1)!.on);
+    return found.id;
+  }
+  await moveDay(request, DEMO_DAY);
+  const { projectId } = await trpc<{ projectId: string }>(
+    request,
+    'newProject.create',
+    {
+      name, code: 'JSP', client: JABAL_SAHR.client, ourParty: null, startsOn: '2027-01-24', finishesOn: '2027-06-24', template: 'flow', approach: 'flow',
+      managerId: null, clientPart: 'our_side', people: [], language: 'en',
+    },
+    'mutation',
+  );
+  await moveDay(request, '2027-02-01');
+  // Release 1 delivers the milestone "Reservations live", which the forecast by the week is read against.
+  const live = await trpc<{ id: string }>(request, 'plan.addTask', { projectId, name: 'Reservations live', milestone: true, start: '2027-04-29', deadline: '2027-04-29' }, 'mutation');
+  const release = await trpc<{ id: string }>(request, 'releases.create', { projectId, name: null, milestoneId: live.id, plannedOn: '2027-04-29' }, 'mutation');
+  for (const item of HISTORY) {
+    const added = await trpc<{ id: string; version: number }>(request, 'backlog.add', { projectId, kind: 'task', name: item.name, parentId: null, criteria: [] }, 'mutation');
+    await trpc(request, 'backlog.setRelease', { projectId, taskId: added.id, version: added.version, releaseId: release.id }, 'mutation');
+  }
+  const moves = HISTORY.flatMap((item) => item.moves.map(([on, to]) => ({ on, item: item.name, to }))).sort((a, b) => a.on.localeCompare(b.on));
+  for (const m of moves) {
+    await moveDay(request, m.on);
+    await moveItem(request, projectId, m.item, m.to);
+  }
+  await moveDay(request, FLOW_MOVES.at(-1)!.on);
+  return projectId;
+}
+
+const history = (request: APIRequestContext) => historyProject(request);
+
+/** Qamar patient portal, the demo's project run step by step, for the preview of converting to Mixed; nothing is converted. */
+async function qamar(request: APIRequestContext): Promise<string> {
+  await ensureJabalFlow(request);
+  const listed = await trpc<{ id: string; name: string }[]>(request, 'projects.list', undefined, 'query');
+  return listed.find((p) => p.name === 'Qamar patient portal')!.id;
+}
 const empty = (request: APIRequestContext) => flowProject(request, 'Jabal Sahr lab results', 'JSL', false);
 const early = (request: APIRequestContext) => flowProject(request, 'Jabal Sahr reminders', 'JSR', true);
 
@@ -110,11 +180,44 @@ export function flowShots(): FlowShot[] {
       },
     },
     // The three views before anything has moved, on a project made in continuous flow: nothing on the board yet.
-    { name: 'flow-board-empty', signedIn: true, as: 'layla', path: '/run/flow', project: empty, ready: (p) => expect(p.getByTestId('flow-sentence')).toBeVisible() },
+    { name: 'flow-board-empty', signedIn: true, as: 'layla', path: '/run/flow', project: empty, ready: (p) => expect(p.getByTestId('flow-board-empty')).toBeVisible() },
     { name: 'flow-over-time-empty', signedIn: true, as: 'layla', path: '/run/flow?view=over-time', project: empty, ready: (p) => expect(p.getByTestId('flow-over-time-title')).toBeVisible() },
     { name: 'flow-item-age-empty', signedIn: true, as: 'layla', path: '/run/flow?view=age', project: empty, ready: (p) => expect(p.getByTestId('item-age-title')).toBeVisible() },
     // Two working days hold a move: too few for Flow over time to draw, and two items in progress for Item age.
     { name: 'flow-over-time-early', signedIn: true, as: 'layla', path: '/run/flow?view=over-time', project: early, ready: (p) => expect(p.getByTestId('flow-over-time-title')).toBeVisible() },
     { name: 'flow-item-age-early', signedIn: true, as: 'layla', path: '/run/flow?view=age', project: early, ready: (p) => expect(p.getByTestId('item-age-title')).toBeVisible() },
+    // Eleven items finished: Item age's line for 85 of every 100, and one item past it, "Older than most".
+    {
+      name: 'flow-item-age-line',
+      signedIn: true,
+      as: 'layla',
+      path: '/run/flow?view=age',
+      project: history,
+      ready: async (p, isAr) => {
+        await expect(p.getByTestId('item-age-title')).toBeVisible();
+        await expect(p.getByTestId('item-age').getByText(isAr ? /أقدم من أغلب البنود/ : /Older than most/).first()).toBeVisible();
+      },
+    },
+    // The forecast by the week (section 14.4): drawn with five weeks of finished items, and too early on Jabal Sahr clinics booking.
+    { name: 'flow-forecast', signedIn: true, as: 'layla', path: '/report/health', project: history, ready: (p) => toCentre(p, 'release-1') },
+    { name: 'flow-forecast-early', signedIn: true, as: 'layla', path: '/report/health', project, ready: (p) => toCentre(p, 'release-1') },
+    // Converting a project run step by step to Mixed: the preview grouped by phase, once a phase is chosen.
+    {
+      name: 'convert-preview-mixed',
+      signedIn: true,
+      as: 'layla',
+      path: '/settings/project',
+      project: qamar,
+      ready: async (p, isAr) => {
+        await p.getByTestId('convert-open').click();
+        const sheet = p.getByRole('dialog');
+        await sheet.getByRole('radio', { name: isAr ? /^مختلط/ : /^Mixed/ }).check();
+        await sheet.getByRole('switch').nth(2).click();
+        // The preview itself, from its answer to the first phase's rows.
+        const preview = sheet.getByTestId('convert-preview');
+        await expect(preview).toBeVisible();
+        await preview.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      },
+    },
   ];
 }

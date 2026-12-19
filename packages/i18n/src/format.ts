@@ -144,6 +144,19 @@ export function formatDate(locale: Locale, value: Date | string, style: keyof ty
 }
 
 /**
+ * A span of calendar dates written short: "14–25 March 2027" «14–25 مارس 2027» within a month,
+ * "28 February – 11 March 2027" within a year, else both dates in full. The month and year are written
+ * once where the two share them, so a narrow line never leaves "2027" on a line of its own twice.
+ */
+export function formatDateSpan(locale: Locale, from: string, to: string): string {
+  if (from === to) return formatDate(locale, from, 'long');
+  const part = (value: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(intlTag(locale), { ...options, timeZone: 'UTC' }).format(new Date(value));
+  if (from.slice(0, 7) === to.slice(0, 7)) return `${part(from, { day: 'numeric' })}–${formatDate(locale, to, 'long')}`;
+  if (from.slice(0, 4) === to.slice(0, 4)) return `${part(from, { day: 'numeric', month: 'long' })} – ${formatDate(locale, to, 'long')}`;
+  return `${formatDate(locale, from, 'long')} – ${formatDate(locale, to, 'long')}`;
+}
+
+/**
  * A date written with short months, as every place in the product writes them: each English short
  * month has three letters, "Sep" beside "Aug", where British usage would write "Sept". For a date
  * formatted with `month: 'short'` outside formatDate.

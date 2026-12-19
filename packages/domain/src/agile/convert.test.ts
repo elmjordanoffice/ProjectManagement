@@ -143,9 +143,14 @@ describe('back to Step by step, and between Sprints and continuous flow', () => 
     expect(p.groups.flatMap((g) => g.changes.map((c) => `${c.change}:${c.id}`))).toEqual(['leaves_sprint:i2', 'leaves_sprint:i3']);
     const closed = sprints.map((s) => ({ ...s, state: s.state === 'active' ? ('closed' as const) : ('cancelled' as const) }));
     const back = planConversion({ from: 'flow', to: 'sprints', rows: rows.map((r) => ({ ...r, sprintId: r.id === 'i1' ? 'x1' : null })), sprints: closed, sprintWeeks: 2, calendar: cal, today: TODAY });
-    // Sprint 1 ran to Thursday 11 March, so the new first sprint starts on Sunday 14 March.
+    // Sprint 1 ran to Thursday 11 March, so the sprint laid out starts on Sunday 14 March.
     expect(back.sprintsAdded).toEqual([{ key: 's1', phaseId: null, startsOn: '2027-03-14', endsOn: '2027-03-25' }]);
     expect(back.groups.flatMap((g) => g.changes)).toEqual([{ change: 'to_sprint', id: 'i2', name: 'Cancel a visit', sprint: 's1' }]);
     expect(back.rowsChanged).toBe(1);
+    // The backlog items not in progress stay in the backlog as they are, and the preview says how many.
+    expect(back.stayInBacklog).toBe(rows.filter((r) => r.rank !== null && r.status !== 'in_progress').length);
+    // With the sprints before it all ended, the sprint starts today, never in days already past: a sprint ended before it started takes no days.
+    const fresh = planConversion({ from: 'flow', to: 'sprints', rows, sprints: sprints.map((s) => ({ ...s, state: 'cancelled' as const })), sprintWeeks: 2, calendar: cal, today: TODAY });
+    expect(fresh.sprintsAdded).toEqual([{ key: 's1', phaseId: null, startsOn: TODAY, endsOn: '2027-03-23' }]);
   });
 });
