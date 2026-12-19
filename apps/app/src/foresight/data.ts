@@ -85,44 +85,56 @@ function documentName(m: Messages, locale: Locale, l: NotHeardLine): string {
   return interpolate(w.question, { title: l.name });
 }
 
-/** The first letter lowered, for a duty set inside an English sentence; Arabic has no case. */
-const lowerFirst = (locale: Locale, s: string) => (locale === 'en' && s.length > 1 && s[1] !== s[1]!.toUpperCase() ? s[0]!.toLowerCase() + s.slice(1) : s);
-
 /** A record's name set inside a sentence, without the full stop it may end with. */
 const inSentence = (name: string) => name.replace(/[.。]\s*$/, '');
 
 /** A clause named as the contract names it: "clause 5.2", or as the record holds it when it already says so. */
 const clauseName = (m: Messages, clause: string) => (/^[0-9A-Z]{1,3}(\.[0-9]+)*$/.test(clause) ? interpolate(m.notHeard.clause, { clause }) : clause);
 
-/** A line's sentence: a record and the date of the last word on it, never a person. `under` drops the party's name below its own line. */
-export function lineSentence(m: Messages, locale: Locale, l: NotHeardLine, under: boolean): string {
+/**
+ * A line in words (docs/foresight.md section 8.2): its record's name, said once as its title, then
+ * what has not been heard, with the date it is needed by; never a person. A party's line is its
+ * sentence alone, its party named in it. `under` drops the party from a line beneath its party's own.
+ * `overdue` is whether the date it was needed by has passed, said beside it in words.
+ */
+export function lineWords(m: Messages, locale: Locale, l: NotHeardLine, under: boolean, today: string): { title: string | null; sentence: string; overdue: boolean } {
   const w = m.notHeard.lines;
   const party = l.party?.name ?? m.notHeard.theParty;
+  const overdue = l.neededOn < today;
+  const named = (sentence: string, title: string = inSentence(l.name)) => ({ title, sentence, overdue });
   switch (l.kind) {
     case 'commitment': {
       const due = long(locale, l.neededOn);
-      if (under) return l.lastWordOn ? interpolate(w.commitmentUnder, { date: long(locale, l.lastWordOn), due }) : interpolate(w.commitmentUnderNever, { due });
-      return l.lastWordOn ? interpolate(w.commitment, { task: l.name, date: long(locale, l.lastWordOn), due }) : interpolate(w.commitmentNever, { task: l.name, due });
+      return named(l.lastWordOn ? interpolate(w.commitment, { date: long(locale, l.lastWordOn), due }) : interpolate(w.commitmentNever, { due }), l.name);
     }
-    case 'party':
-      return l.lastWordOn ? interpolate(w.party, { party, date: long(locale, l.lastWordOn) }) : interpolate(w.partyNever, { party });
+    case 'party': {
+      const needed = long(locale, l.neededOn);
+      return { title: null, sentence: l.lastWordOn ? interpolate(w.party, { party, date: long(locale, l.lastWordOn), needed }) : interpolate(w.partyNever, { party, needed }), overdue };
+    }
     case 'review': {
-      const first = under ? interpolate(w.reviewUnder, { deliverable: l.name, date: long(locale, l.neededOn) }) : interpolate(w.review, { party, deliverable: l.name, date: long(locale, l.neededOn) });
-      return l.silenceAccepts && l.clause ? `${first} ${interpolate(w.reviewSilence, { clause: clauseName(m, l.clause) })}` : first;
+      const first = under ? interpolate(w.reviewUnder, { date: long(locale, l.neededOn) }) : interpolate(w.review, { party, date: long(locale, l.neededOn) });
+      return named(l.silenceAccepts && l.clause ? `${first} ${interpolate(w.reviewSilence, { clause: clauseName(m, l.clause) })}` : first, l.name);
     }
     case 'reply':
-      return interpolate(w.reply, { document: documentName(m, locale, l), date: long(locale, l.sentOn ?? l.neededOn) });
+      return named(interpolate(w.reply, { date: long(locale, l.sentOn ?? l.neededOn), needed: long(locale, l.neededOn) }), documentName(m, locale, l));
     case 'dependency':
-      return interpolate(w.dependency, { dependency: inSentence(l.name), date: long(locale, l.neededOn), last: long(locale, l.lastWordOn ?? l.neededOn) });
+      return named(interpolate(w.dependency, { date: long(locale, l.neededOn), last: long(locale, l.lastWordOn ?? l.neededOn) }));
     case 'duty':
-      // Beneath its party's line, under its own name: the party and the duty are already said.
-      if (under) return l.clause ? interpolate(w.dutyUnder, { clause: clauseName(m, l.clause), date: long(locale, l.neededOn) }) : interpolate(w.dutyUnderNoClause, { date: long(locale, l.neededOn) });
-      return l.clause
-        ? interpolate(w.duty, { clause: clauseName(m, l.clause), party, duty: lowerFirst(locale, inSentence(l.name)), date: long(locale, l.neededOn) })
-        : interpolate(w.dutyNoClause, { party, duty: lowerFirst(locale, inSentence(l.name)), date: long(locale, l.neededOn) });
+      // Beneath its party's line the party is already said.
+      if (under) return named(l.clause ? interpolate(w.dutyUnder, { clause: clauseName(m, l.clause), date: long(locale, l.neededOn) }) : interpolate(w.dutyUnderNoClause, { date: long(locale, l.neededOn) }));
+      return named(
+        l.clause ? interpolate(w.duty, { clause: clauseName(m, l.clause), party, date: long(locale, l.neededOn) }) : interpolate(w.dutyNoClause, { party, date: long(locale, l.neededOn) }),
+      );
     case 'risk':
-      return interpolate(w.risk, { risk: inSentence(l.name), date: long(locale, l.neededOn) });
+      return named(interpolate(w.risk, { date: long(locale, l.neededOn) }));
   }
+}
+
+/** A line read whole, its name and its sentence, as a screen reader or the "We heard" sheet reads it. */
+export function lineText(m: Messages, locale: Locale, l: NotHeardLine, under: boolean, today: string): string {
+  const words = lineWords(m, locale, l, under, today);
+  const title = words.title && !/[.?!؟。]["”»]?$/.test(words.title) ? `${words.title}.` : words.title;
+  return [title, words.sentence].filter(Boolean).join(' ');
 }
 
 /** Where a line stands after an ask, in words; null when it has not been asked about. */
