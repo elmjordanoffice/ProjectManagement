@@ -105,7 +105,8 @@ describe('Run → Flow (section 14)', () => {
   it('titles item age by the item in progress longest, by item and never by person', () => {
     expect(both((l) => itemAgeTitle(l, { name: 'Load the clinic list', days: 2 }))).toEqual([
       'Load the clinic list has been in progress for 2 working days, the longest.',
-      `البند «${iso('Load the clinic list')}» قيد التنفيذ منذ يومَي عمل، وهو الأطول.`,
+      // The quotation marks inside the name's own direction, so an English name that wraps keeps them at its ends.
+      `البند ${iso('«Load the clinic list»')} قيد التنفيذ منذ يومَي عمل، وهو الأطول.`,
     ]);
     expect(both((l) => itemAgeTitle(l, null))).toEqual(['Nothing is in progress.', 'لا شيء قيد التنفيذ.']);
     expect(both((l) => itemAgeValue(l, 2, 'In progress'))).toEqual(['2 working days · In progress', `يوما عمل · ${iso('In progress')}`]);

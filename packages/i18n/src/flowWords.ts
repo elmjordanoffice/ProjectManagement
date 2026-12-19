@@ -5,7 +5,7 @@
  * direction in an Arabic line, and no line guesses anyone's gender.
  */
 import { amountPhrase, countPhrase, type ApproachWord, type ReleaseForWords } from './agileWords';
-import { formatDate, formatDateSpan, formatNumber, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
+import { formatDate, formatDateSpan, formatNumber, FSI, interpolate, isolate, PDI, pluralise, type Locale, type Plural } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 
@@ -75,7 +75,8 @@ export function flowOverTimeText(locale: Locale, weeks: number, last: readonly {
 export function itemAgeTitle(locale: Locale, oldest: { name: string; days: number } | null): string {
   const w = words(locale).age;
   if (!oldest) return w.none;
-  return interpolate(w.title, { name: own(locale, oldest.name), days: flowPhrase(locale, 'workingDaysOf', oldest.days) });
+  // In Arabic the quotation marks sit inside the name's own direction, so a name that wraps keeps them at its ends.
+  return interpolate(w.title, { name: locale === 'ar' ? `${FSI}«${oldest.name}»${PDI}` : oldest.name, days: flowPhrase(locale, 'workingDaysOf', oldest.days) });
 }
 
 /** "6 working days · In progress", at an item's bar. */

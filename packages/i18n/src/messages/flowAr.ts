@@ -63,7 +63,8 @@ export const flowAr: typeof flowEn = {
   },
 
   age: {
-    title: 'البند «{name}» قيد التنفيذ منذ {days}، وهو الأطول.',
+    // The quotation marks come with the name, inside its own direction, so an English name that wraps keeps them at its ends.
+    title: 'البند {name} قيد التنفيذ منذ {days}، وهو الأطول.',
     none: 'لا شيء قيد التنفيذ.',
     noneBody: 'تظهر البنود هنا، الأقدم أولًا، حين تنتقل إلى عمود قيد التنفيذ.',
     value: '{days} · {column}',
