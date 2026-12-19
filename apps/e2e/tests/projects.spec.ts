@@ -317,7 +317,7 @@ test('F6: Layla, the Qamar patient portal’s project manager, saves its outline
   // Maha Qasim, an admin with no role on Qamar, finds it under Organisation → Templates, which lists the saved templates only.
   const maha = await open(browser, 'maha', '/organisation/templates');
   await expect(maha.getByRole('list', { name: 'Projects' }).getByRole('heading', { name: 'Contract delivery, phases' })).toBeVisible();
-  await expect(maha.getByText(/^From Qamar patient portal, saved by Layla Haddad on /)).toBeVisible();
+  await expect(maha.getByText(/^\d+ rows · From Qamar patient portal, saved by Layla Haddad on /)).toBeVisible();
   await expect(maha.getByRole('button', { name: /Save a project as a template/ })).toHaveCount(0);
   await maha.context().close();
   const hana = await open(browser, 'hana', null);
