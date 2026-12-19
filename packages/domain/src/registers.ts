@@ -12,6 +12,7 @@
 import { z } from 'zod';
 import { isIsoDate } from './contract';
 import { FactLinkSchema } from './factLink';
+import { CostOrSavingSchema } from './lessons';
 import { LEVELS, type Level, type RaciLetter } from './plans';
 
 /** The kinds of entry kept in the one table `register_entry`. */
@@ -32,9 +33,11 @@ export type RegisterState = (typeof REGISTER_STATES)[number];
 /**
  * Where a row came from: the contract, one of the four Phase 1b plans carried over, the project's
  * team list, Deputy, a check-in, a decision, another register entry (an issue from a risk that
- * happened, a lesson from a resolved issue), minutes (step 3e) or a manager.
+ * happened, a lesson from a resolved issue), minutes (step 3e) or a manager; and, from step 3h, a
+ * change request signed and a contract date missed, the moments that draft a lesson
+ * (docs/knowledge-and-archive.md section 13.3).
  */
-export const REGISTER_ORIGINS = ['contract', 'plan', 'team', 'deputy', 'checkin', 'decision', 'entry', 'minutes', 'manager'] as const;
+export const REGISTER_ORIGINS = ['contract', 'plan', 'team', 'deputy', 'checkin', 'decision', 'entry', 'minutes', 'manager', 'change_request', 'contract_date'] as const;
 export type RegisterOrigin = (typeof REGISTER_ORIGINS)[number];
 
 /** The origins step 3b stores: minutes come with step 3e (the named checks `*_origin_3b`). */
@@ -194,7 +197,8 @@ export const ENTRY_FIELDS = {
     neededBy: isoDate.nullable(),
     direction: z.enum(DEPENDENCY_DIRECTIONS).nullable(),
   }),
-  lesson: z.strictObject({ whatHappened: words(), learned: words(), nextTime: words() }),
+  /** What it cost or saved is typed by a manager and never drafted (docs/knowledge-and-archive.md section 13.1); absent until then. */
+  lesson: z.strictObject({ whatHappened: words(), learned: words(), nextTime: words(), costOrSaving: CostOrSavingSchema.nullable().optional() }),
   /** A starting value or target is filled only when a source gives one; the measure is words. */
   benefit: z.strictObject({ measure: words(), startingValue: words(LIMIT.label), target: words(LIMIT.label), targetDate: isoDate.nullable() }),
 } as const satisfies Record<RegisterKind, z.ZodType>;
