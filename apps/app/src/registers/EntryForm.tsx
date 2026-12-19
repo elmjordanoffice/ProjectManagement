@@ -17,6 +17,10 @@ import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, DateField, RadioGroup, Segmented, Sheet, TextField, useToast } from '../ui';
 import { useRefreshRegisters, type Entry } from './data';
+import { CostFields, costDraftOf, costFromDraft, ScopeChoice, useProjectCurrency, type CostDraft } from '../knowledge/LessonExtras';
+import { useRefreshKnowledge } from '../knowledge/data';
+import { costLine, tagsFrom } from '../knowledge/words';
+import { DEFAULT_LESSON_SCOPE, type CostOrSaving, type LessonScope } from '@almodeer/domain';
 import { statusWord } from './words';
 
 type Text = Record<string, string>;
@@ -79,12 +83,18 @@ export function EntryForm({
   const [onParty, setOnParty] = useState<string>(typeof start.onPartyId === 'string' ? (start.onPartyId as string) : NONE);
   const [verifier, setVerifier] = useState<string>(typeof start.whoCanConfirm === 'string' ? (start.whoCanConfirm as string) : NONE);
   const [tried, setTried] = useState(false);
+  // A lesson's cost or saving, tags and who may learn from it (docs/knowledge-and-archive.md sections 13.1 and 13.2).
+  const currency = useProjectCurrency();
+  const refreshKnowledge = useRefreshKnowledge();
+  const [cost, setCost] = useState<CostDraft>(() => costDraftOf(start.costOrSaving as CostOrSaving | null | undefined));
+  const [tags, setTags] = useState((entry?.tags ?? []).join(t.locale === 'ar' ? '، ' : ', '));
+  const [scope, setScope] = useState<LessonScope>(DEFAULT_LESSON_SCOPE);
 
   const parties = people.data?.parties ?? [];
   const ours = useMemo(() => parties.filter((x) => x.kind === 'internal' || x.kind === 'sponsor').flatMap((x) => x.people), [parties]);
   const everyone = useMemo(() => parties.flatMap((x) => x.people), [parties]);
   const done = async () => {
-    await refresh();
+    await Promise.all([refresh(), refreshKnowledge()]);
     toast.success(entry ? p.form.saved : p.form.added);
     onClose();
   };
@@ -112,12 +122,14 @@ export function EntryForm({
       out.onPartyId = onParty === NONE ? null : onParty;
     }
     if (kind === 'assumption') out.whoCanConfirm = verifier === NONE ? null : verifier;
+    if (kind === 'lesson') out.costOrSaving = costFromDraft(cost, currency) ?? null;
     return out;
   };
 
   const save = () => {
     setTried(true);
     if (!project || !title.trim() || badDates) return;
+    if (kind === 'lesson' && costFromDraft(cost, currency) === undefined) return;
     const input = {
       title: title.trim(),
       description: description.trim() ? description.trim() : null,
@@ -126,8 +138,9 @@ export function EntryForm({
       reviewOn: kind === 'risk' || kind === 'issue' ? reviewIso : (entry?.reviewOn ?? null),
       sharing,
     };
-    if (entry) correct.mutate({ entryId: entry.id, version: entry.version, entry: input, fields: fields(), status, closedOn: status === ENTRY_STATUSES_3B[kind][0] ? null : closedIso });
-    else create.mutate({ projectId: project.id, kind, entry: input, fields: fields() });
+    const tagged = kind === 'lesson' ? tagsFrom(tags) : undefined;
+    if (entry) correct.mutate({ entryId: entry.id, version: entry.version, entry: input, fields: fields(), status, closedOn: status === ENTRY_STATUSES_3B[kind][0] ? null : closedIso, tags: tagged });
+    else create.mutate({ projectId: project.id, kind, entry: input, fields: fields(), tags: tagged ?? [], scope: kind === 'lesson' ? scope : undefined });
   };
 
   const scale = (words: readonly string[], names: Record<string, string>) => [
@@ -188,6 +201,19 @@ export function EntryForm({
           <DateField key={k} label={fieldLabel(t.m, kind, k)} value={dates[k] ?? ''} onChangeText={(v) => setDates((x) => ({ ...x, [k]: v }))} />
         ))}
         {kind === 'risk' || kind === 'issue' ? <DateField label={p.form.reviewOn} value={reviewOn} onChangeText={setReviewOn} /> : null}
+        {kind === 'lesson' ? <CostFields value={cost} onChange={setCost} currency={currency} tried={tried} /> : null}
+        {kind === 'lesson' ? <TextField label={t.m.knowledge.tags.label} help={t.m.knowledge.tags.hint} value={tags} onChangeText={setTags} maxLength={440} /> : null}
+        {kind === 'lesson' && !entry ? (
+          <ScopeChoice
+            value={scope}
+            onChange={setScope}
+            preview={{
+              title: title.trim(),
+              lines: [texts.whatHappened?.trim() || null, texts.learned?.trim() || null, texts.nextTime?.trim() || null, costLine(t.locale, costFromDraft(cost, currency))],
+              tags: tagsFrom(tags),
+            }}
+          />
+        ) : null}
         <RadioGroup label={p.form.owner} value={owner} options={[{ value: NONE, label: p.form.noOwnerChoice }, ...ours.map((x) => ({ value: x.id, label: x.name }))]} onChange={setOwner} />
         <Segmented
           label={p.form.sharing}

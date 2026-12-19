@@ -118,3 +118,4 @@ export { FloppyDiskIcon } from 'phosphor-react-native/src/icons/FloppyDisk';
 export { ListNumbersIcon } from 'phosphor-react-native/src/icons/ListNumbers';
 export { PackageIcon } from 'phosphor-react-native/src/icons/Package';
 export { PaperPlaneTiltIcon } from 'phosphor-react-native/src/icons/PaperPlaneTilt';
+export { BookOpenTextIcon } from 'phosphor-react-native/src/icons/BookOpenText';

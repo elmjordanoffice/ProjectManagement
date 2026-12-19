@@ -7,9 +7,10 @@ import { useTheme } from '../theme/ThemeProvider';
 import { DeputyStone, Description, Icon, Material, Press, PressLink, Text, domProps } from '../ui';
 import { useNavBadges, type NavBadge } from './badges';
 import { currentness } from './navOrder';
-import { spaceSignal, useCurrentPlace, useInOrganisation, useNav, type SpaceItem } from './nav';
+import { spaceSignal, useCurrentPlace, useInKnowledge, useInOrganisation, useNav, type SpaceItem } from './nav';
+import { KNOWLEDGE_HOME } from '../knowledge/place';
 import { ORGANISATION_HOME } from '../organisation/pages';
-import { BuildingsIcon } from '../ui/icons';
+import { BookOpenTextIcon, BuildingsIcon } from '../ui/icons';
 import { useShell } from './ShellContext';
 import { useDeputyWork } from './useDeputyWork';
 
@@ -113,6 +114,24 @@ function OrganisationTab() {
   );
 }
 
+/** Knowledge as the phone's one tab while it is open: the organisation's, outside any project (docs/knowledge-and-archive.md section 3.4). */
+function KnowledgeTab() {
+  const t = useTheme();
+  return (
+    <PressLink
+      href={KNOWLEDGE_HOME}
+      aria-current="page"
+      ring="inner"
+      style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, height: TAB_BAR_HEIGHT, borderRadius: radius.pill }}
+    >
+      <Icon icon={BookOpenTextIcon} size={24} weight="fill" color={t.c.accentInk} />
+      <Text variant="caption" weight="600" maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE} numberOfLines={1} style={[{ color: t.c.accentInk }, t.locale === 'ar' ? null : LATIN_TAB_LABEL]}>
+        {t.m.knowledge.nav.knowledge}
+      </Text>
+    </PressLink>
+  );
+}
+
 /**
  * The phone's tab bar, as iOS 26 draws it: the person's spaces in a glass capsule floating above the
  * foot of the screen (docs/design-system.md section 8.3), and Deputy as a separate round glass button
@@ -129,6 +148,8 @@ export function TabBar() {
   const deputy = useDeputyWork();
   const deputyWaits = useId();
   const inOrganisation = useInOrganisation();
+  const inKnowledge = useInKnowledge();
+  const outside = inOrganisation || inKnowledge;
   return (
     <View
       role="navigation"
@@ -145,11 +166,11 @@ export function TabBar() {
     >
       <Material level={3} borderRadius={radius.pill} style={{ flex: 1, height: TAB_BAR_HEIGHT }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', height: '100%', paddingHorizontal: space[1] }}>
-          {inOrganisation ? <OrganisationTab /> : spaces.map((item) => <SpaceTab key={item.key} item={item} badges={badges} />)}
+          {inOrganisation ? <OrganisationTab /> : inKnowledge ? <KnowledgeTab /> : spaces.map((item) => <SpaceTab key={item.key} item={item} badges={badges} />)}
         </View>
       </Material>
-      {/* Deputy works within a project, so the Organisation area, outside any, leaves it out. */}
-      <View style={inOrganisation ? { display: 'none' } : undefined}>
+      {/* Deputy works within a project, so the Organisation area and Knowledge, outside any, leave it out. */}
+      <View style={outside ? { display: 'none' } : undefined}>
         <Material level={3} borderRadius={radius.pill} style={{ width: TAB_BAR_HEIGHT, height: TAB_BAR_HEIGHT }}>
           <Press
             role="button"

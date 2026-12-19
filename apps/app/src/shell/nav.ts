@@ -8,6 +8,7 @@ import { useDecisionLog } from '../money/data';
 import { useReportsReach } from '../reports/data';
 import { useProject } from '../screens/hooks';
 import { ORGANISATION_HOME } from '../organisation/pages';
+import { inKnowledge } from '../knowledge/place';
 import { useSession } from '../state/session';
 import type { IconComponent } from '../ui/Icon';
 import {
@@ -169,6 +170,15 @@ export function useNav(): { spaces: SpaceItem[]; pages: PageItem[] } {
 export function useInOrganisation(): boolean {
   const pathname = usePathname();
   return pathname === ORGANISATION_HOME || pathname.startsWith(`${ORGANISATION_HOME}/`);
+}
+
+/**
+ * Whether Knowledge is open (docs/knowledge-and-archive.md section 3.4; decision E78). It is the
+ * organisation's, outside any project, as the Organisation area is: while it is open the navigation
+ * marks Knowledge as the current place and leaves out the project's spaces and Deputy.
+ */
+export function useInKnowledge(): boolean {
+  return inKnowledge(usePathname());
 }
 
 /** Where the person is: the open path, the page it belongs to and that page's space, or the space whose home is open. */

@@ -3443,6 +3443,7 @@ export const ar: Messages = {
       communication: 'خطة التواصل',
       log: 'سجل القرارات',
       lessons: 'الدروس المستفادة',
+      'from-others': 'من مشاريع أخرى',
       team: 'الفريق',
       responsibilities: 'المسؤوليات',
     },

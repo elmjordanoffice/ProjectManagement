@@ -29,6 +29,10 @@ import { EntryForm } from './EntryForm';
 import { ReasonSheet } from './Page';
 import { personWord, ratingWord, statusWord, writtenTitle, type Words } from './words';
 import { CommentThread } from '../status/Comments';
+import { LessonScopeSheet } from '../knowledge/LessonExtras';
+import { costLine } from '../knowledge/words';
+import { RiskOrigin } from '../knowledge/RiskOrigin';
+import type { CostOrSaving } from '@almodeer/domain';
 
 type Tap = { key: string; label: string; status: string | null; reviewed: boolean };
 
@@ -124,7 +128,14 @@ function Fields({ detail, w, people }: { detail: EntryDetail; w: Words; people: 
       );
       break;
     case 'lesson':
-      rows.push([p.fields.whatHappened, text('whatHappened')], [p.fields.learned, text('learned')], [p.fields.nextTime, text('nextTime')]);
+      rows.push(
+        [p.fields.whatHappened, text('whatHappened')],
+        [p.fields.learned, text('learned')],
+        [p.fields.nextTime, text('nextTime')],
+        [w.m.knowledge.costOrSaving.label, costLine(w.locale, f.costOrSaving as CostOrSaving | null | undefined)],
+        [w.m.knowledge.tags.label, e.tags.join(w.locale === 'ar' ? '، ' : ', ') || null],
+        [w.m.knowledge.scope.question, e.state === 'confirmed' ? w.m.knowledge.scope[e.scope === 'organisation' ? 'shared' : 'kept'] : null],
+      );
       break;
     case 'benefit':
       rows.push([p.fields.measure, text('measure')], [p.fields.startingValue, text('startingValue')], [p.fields.target, text('target')], [p.fields.targetDate, date('targetDate')]);
@@ -232,6 +243,8 @@ export function EntrySheet({ entryId, onClose }: { entryId: string | null; onClo
   const links = useLinks();
   const [correcting, setCorrecting] = useState(false);
   const [settingAside, setSettingAside] = useState(false);
+  // A lesson is confirmed with who may learn from it, and a confirmed one's answer changed (docs/knowledge-and-archive.md section 13.2).
+  const [scoping, setScoping] = useState(false);
   const confirm = useMutation(
     trpc.registers.confirm.mutationOptions({
       onSuccess: async () => {
@@ -301,7 +314,13 @@ export function EntrySheet({ entryId, onClose }: { entryId: string | null; onClo
               ) : null}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
                 {/* Confirming a draft is an ink button, not the orange of the page's one main action. */}
-                <Button label={p.drafts.confirm} variant="inverse" block={phone} loading={confirm.isPending} onPress={() => confirm.mutate({ table: 'register_entry', id: e.id, version: e.version })} />
+                <Button
+                  label={p.drafts.confirm}
+                  variant="inverse"
+                  block={phone}
+                  loading={confirm.isPending}
+                  onPress={() => (e.kind === 'lesson' ? setScoping(true) : confirm.mutate({ table: 'register_entry', id: e.id, version: e.version }))}
+                />
                 <Button label={p.sheet.correct} block={phone} onPress={() => setCorrecting(true)} />
                 <Button label={p.drafts.setAside} variant="quiet" block={phone} loading={aside.isPending} onPress={() => aside.mutate({ table: 'register_entry', id: e.id, version: e.version, reason: null })} />
               </View>
@@ -311,6 +330,7 @@ export function EntrySheet({ entryId, onClose }: { entryId: string | null; onClo
           <Section title={p.sheet.fields}>
             <Fields detail={d} w={w} people={people} />
           </Section>
+          {e.kind === 'risk' && manages ? <RiskOrigin riskId={e.id} /> : null}
           <Section title={p.sheet.sources}>
             {d.quotes.length === 0 && e.refs.length === 0 && !d.checkin ? (
               <Text variant="footnote" tone="muted">
@@ -391,6 +411,7 @@ export function EntrySheet({ entryId, onClose }: { entryId: string | null; onClo
                   />
                 ) : null}
                 <Button label={p.sheet.correct} block={phone} onPress={() => setCorrecting(true)} />
+                {e.kind === 'lesson' ? <Button label={t.m.knowledge.scope.change} block={phone} onPress={() => setScoping(true)} /> : null}
                 <Button label={p.sheet.setAside} variant="quiet" block={phone} onPress={() => setSettingAside(true)} />
               </View>
             </>
@@ -398,6 +419,7 @@ export function EntrySheet({ entryId, onClose }: { entryId: string | null; onClo
         </View>
       )}
       {e && project && correcting ? <EntryForm open kind={e.kind} entry={e} onClose={() => setCorrecting(false)} /> : null}
+      {e && e.kind === 'lesson' && scoping && manages ? <LessonScopeSheet entry={e as Entry} onClose={() => setScoping(false)} /> : null}
       <ReasonSheet
         open={settingAside && !!e}
         title={p.sheet.setAsideTitle}

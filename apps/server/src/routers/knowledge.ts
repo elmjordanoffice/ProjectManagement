@@ -190,8 +190,9 @@ export const knowledgeRouter = router({
   ),
 
   /**
-   * Adds an item, kept by its author, or changes one at the version read. Its links are replaced by
-   * those given, each added only if its writer reads its target. A review date left out takes a year.
+   * Adds an item, kept by its author, or changes one at the version read. Of its links, those the writer
+   * reads are replaced by those given, each added only if its writer reads its target; the others stay.
+   * A review date left out takes a year.
    */
   save: orgProcedure.input(z.object({ id: z.uuid().nullable(), version: z.number().int().nullable(), item: KnowledgeInputSchema })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
@@ -227,7 +228,11 @@ export const knowledgeRouter = router({
         ).rows;
         version = await expectUpdated(tx, rows, 'knowledge_item', input.id);
         id = input.id;
-        await tx.execute(sql`delete from knowledge_link where item_id = ${id}`);
+        // Links the writer does not read are kept as they were: only the writer's own reading of a target decides it.
+        await tx.execute(
+          sql`delete from knowledge_link where item_id = ${id} and app.reads_knowledge_target(target_type, target_id)
+                and not (target_id = any(${sql.param(i.links.map((l) => l.id))}::uuid[]))`,
+        );
       }
       for (const l of i.links) {
         const reads = (await tx.execute<{ r: boolean }>(sql`select app.reads_knowledge_target(${l.type}, ${l.id}) as r`)).rows[0]?.r ?? false;

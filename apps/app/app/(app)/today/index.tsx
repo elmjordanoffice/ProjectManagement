@@ -34,6 +34,7 @@ import {
 } from '../../../src/ui';
 import { ArrowUpRightIcon, BuildingsIcon, CaretDownIcon, CaretUpIcon, FileTextIcon, LockSimpleIcon } from '../../../src/ui/icons';
 import { ActionStack, TodayRing, type ActionCard } from '../../../src/visuals';
+import { TodayOfferCard } from '../../../src/knowledge/Offers';
 import { DecisionCards, ManagerMore, PEOPLE_ID, PeoplePromptsSheet, useDecisionRows, usePeoplePrompts } from '../../../src/commitments/Today';
 import { GuestSections, useGuestHome } from '../../../src/commitments/GuestHome';
 import { useCommitments } from '../../../src/commitments/data';
@@ -784,6 +785,8 @@ export default function Today() {
 
       {/* Moving unfinished work is a suggestion about the plan, not today's most important step, so it follows the cards. */}
       {manages ? <MoveUnfinishedPrompt projectId={p.id} today={today} /> : null}
+      {/* A lesson from an earlier project that fits this one, for the managers alone (docs/knowledge-and-archive.md section 14.2). */}
+      {manages ? <TodayOfferCard /> : null}
 
       {phone && strip ? status : null}
 

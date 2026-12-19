@@ -2816,6 +2816,7 @@ export const en = {
       communication: 'Communication plan',
       log: 'Decision log',
       lessons: 'Lessons',
+      'from-others': 'From other projects',
       team: 'Team',
       responsibilities: 'Responsibilities',
     },
