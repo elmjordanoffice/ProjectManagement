@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { RING_DOMAINS } from '@almodeer/domain';
-import { checkReason, ringFeed, ringState, ringsShowMore, ringTitle, type RingDomainWord } from '@almodeer/i18n';
+import { checkReason, outsideLine, ringFeed, ringState, ringsShowMore, ringTitle, type RingDomainWord } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { VisualCard } from '../overview/TodayVisuals';
 import { useTaskSheet } from '../plan/TaskSheet';
@@ -197,6 +197,14 @@ export function HealthScreen() {
       <View style={{ gap: space[5] }}>
         <RingsCard rings={h.rings} money={h.money} initial={initial} />
         <ForecastCard forecast={h.forecast} reader="manager" testID="health-forecast" onContract={() => router.push('/plan/schedule' as Href)} />
+        {h.outside ? (
+          <Card>
+            <View style={{ gap: space[2] }} testID="health-outside">
+              <Text variant="headline">{t.m.foresight.outside.title}</Text>
+              <Text variant="body">{outsideLine(t.locale, h.outside)}</Text>
+            </View>
+          </Card>
+        ) : null}
         {h.sprints ? <HealthReleases /> : null}
         {h.budget ? (
           <BudgetCard budget={h.budget} reader="manager" testID="health-budget" onSpent={() => router.push('/plan/budget?view=costs' as Href)} />

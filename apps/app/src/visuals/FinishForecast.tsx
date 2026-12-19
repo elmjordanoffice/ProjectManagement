@@ -13,9 +13,9 @@
  * 96 high on a phone, 120 on a tablet and 140 on desktop, or as tall as a second row of labels needs.
  */
 import { View } from 'react-native';
-import Svg, { Circle, Line, Rect } from 'react-native-svg';
+import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import { forecastChartWords, formatDate } from '@almodeer/i18n';
-import { isoOfDay, layoutFinishForecast, MARK, SIZES, STROKE, type Dir, type Drawing, type PlacedLabel } from '@almodeer/charts';
+import { isoOfDay, layoutFinishForecast, MARK, SIZES, STROKE, trackX, type Dir, type Drawing, type PlacedLabel } from '@almodeer/charts';
 import { useTheme } from '../theme/ThemeProvider';
 import { Text } from '../ui';
 import { Anchored, Frame, LabelAt, LTR, ltrStyle, useLabelWidth } from './Frame';
@@ -29,9 +29,24 @@ export interface ForecastMarks {
   contract: { date: string; source: string | null } | null;
 }
 
+/**
+ * The forecast's chances on the timeline (docs/foresight.md section 5.2): one small dot per four-week
+ * stretch at the date it gives, stacked where dates meet, each opening its stretch; a stretch beyond
+ * five times the plan is an arrow at the axis end labelled with its date. On a phone at most 12 are
+ * drawn, with a count of the rest.
+ */
+export interface ForecastSpread {
+  stretches: { finish: string; beyond: boolean; label: string }[];
+  beyondLabel: string | null;
+  more: (n: number) => string;
+  onStretch?: (index: number) => void;
+}
+
+const PHONE_DOTS = 12;
+
 const HEIGHT: Record<Drawing, number> = { phone: 96, tablet: 120, desktop: 140 };
 
-function Drawn({ marks, width, drawing, dir, onLikely, onContract }: { marks: ForecastMarks; width: number; drawing: Drawing; dir: Dir; onLikely?: () => void; onContract?: () => void }) {
+function Drawn({ marks, spread, width, drawing, dir, onLikely, onContract }: { marks: ForecastMarks; spread?: ForecastSpread; width: number; drawing: Drawing; dir: Dir; onLikely?: () => void; onContract?: () => void }) {
   const t = useTheme();
   const labelWidth = useLabelWidth();
   const words = forecastChartWords(t.locale, marks);
@@ -57,11 +72,27 @@ function Drawn({ marks, width, drawing, dir, onLikely, onContract }: { marks: Fo
     monthWidth: (day) => labelWidth(formatDate(t.locale, isoOfDay(day), 'month'), 'caption'),
   });
   const missing = layout.state === 'after';
+  // The stretches' dots, under the band: those drawn, stacked where their dates meet.
+  const shown = (spread?.stretches ?? []).map((st, index) => ({ ...st, index })).slice(0, drawing === 'phone' ? PHONE_DOTS : undefined);
+  const hidden = (spread?.stretches.length ?? 0) - shown.length;
+  const stack = new Map<string, number>();
+  const dots = shown
+    .filter((st) => !st.beyond)
+    .map((st) => {
+      const level = stack.get(st.finish) ?? 0;
+      stack.set(st.finish, level + 1);
+      return { ...st, x: trackX({ width, dir, from: layout.from, to: layout.to, inset: layout.inset }, st.finish), level, past: !!marks.contract && st.finish > marks.contract.date };
+    });
+  const beyondDrawn = shown.some((st) => st.beyond);
+  const dotRows = dots.length > 0 || beyondDrawn ? Math.max(1, ...dots.map((d) => d.level + 1)) : 0;
   const topBand = layout.topRows * (cap + MARK.labelGap);
   const axisY = topBand + MARK.labelLine + thickness / 2;
   const below = axisY + thickness / 2 + MARK.labelLine;
   const rowHeight = (missing ? 2 : 1) * cap + MARK.labelGap;
-  const ticksY = below + layout.bottomRows * rowHeight;
+  const spreadY = below + layout.bottomRows * rowHeight;
+  const DOT_STEP = 8;
+  const spreadHeight = dotRows > 0 ? dotRows * DOT_STEP + (beyondDrawn || hidden > 0 ? cap + MARK.labelGap : 0) + MARK.labelGap : 0;
+  const ticksY = spreadY + spreadHeight;
   const height = Math.max(HEIGHT[drawing], ticksY + cap);
   const topY = (row: number) => row * (cap + MARK.labelGap);
   const belowY = (row: number) => below + row * rowHeight;
@@ -91,6 +122,15 @@ function Drawn({ marks, width, drawing, dir, onLikely, onContract }: { marks: Fo
         ) : null}
         {layout.contract ? <Line x1={layout.contract.x} x2={layout.contract.x} y1={lineTop(layout.contract.label)} y2={lineEnd} stroke={t.c.inkMuted} strokeWidth={STROKE.reference} /> : null}
         <Line x1={layout.today.x} x2={layout.today.x} y1={lineTop(layout.today.label)} y2={lineEnd} stroke={t.c.link} strokeWidth={STROKE.today} />
+        {dots.map((d) => (
+          <Circle key={d.index} cx={d.x} cy={spreadY + DOT_STEP / 2 + d.level * DOT_STEP} r={3} fill={d.past ? (missing ? t.c.red : t.c.amber) : t.c.inkMuted} stroke={t.c.card} strokeWidth={1} />
+        ))}
+        {beyondDrawn ? (
+          <Path
+            d={dir === 'rtl' ? `M ${layout.inset} ${spreadY + DOT_STEP / 2} l 8 -4 l 0 8 z` : `M ${width - layout.inset} ${spreadY + DOT_STEP / 2} l -8 -4 l 0 8 z`}
+            fill={missing ? t.c.red : t.c.amber}
+          />
+        ) : null}
         {layout.likely ? (
           <Circle cx={layout.likely.x} cy={axisY} r={dot} fill={missing ? t.c.red : t.c.ink} stroke={t.c.card} strokeWidth={1.5} />
         ) : (
@@ -130,6 +170,20 @@ function Drawn({ marks, width, drawing, dir, onLikely, onContract }: { marks: Fo
           </Text>
         </LabelAt>
       ) : null}
+      {beyondDrawn && spread?.beyondLabel ? (
+        <View style={{ position: 'absolute', top: spreadY + dotRows * DOT_STEP + MARK.labelGap, [dir === 'rtl' ? 'left' : 'right']: 0 }}>
+          <Text variant="caption" tone="muted" tabular>
+            {spread.beyondLabel}
+          </Text>
+        </View>
+      ) : null}
+      {hidden > 0 && spread ? (
+        <View style={{ position: 'absolute', top: spreadY + dotRows * DOT_STEP + MARK.labelGap, [dir === 'rtl' ? 'right' : 'left']: 0 }}>
+          <Text variant="caption" tone="muted">
+            {spread.more(hidden)}
+          </Text>
+        </View>
+      ) : null}
       {months.map((m) => (
         <Anchored key={m.day} box={m} top={ticksY} width={width} dir={dir}>
           <Text variant="caption" tone="muted">
@@ -140,6 +194,9 @@ function Drawn({ marks, width, drawing, dir, onLikely, onContract }: { marks: Fo
       <MarkTargets
         marks={[
           ...(onContract && layout.contract && words.contract ? [{ key: 'contract', label: words.contract, x: layout.contract.x - 2, y: topBand, width: 4, height: lineEnd - topBand, onPress: onContract }] : []),
+          ...(spread?.onStretch
+            ? dots.map((d) => ({ key: `stretch-${d.index}`, label: d.label, x: d.x - 4, y: spreadY + d.level * DOT_STEP, width: 8, height: DOT_STEP, onPress: () => spread.onStretch!(d.index) }))
+            : []),
           ...(onLikely
             ? [{ key: 'likely', label: words.likely ?? words.earliest, x: (layout.likely ?? layout.earliest).x - dot, y: axisY - dot, width: dot * 2, height: dot * 2, onPress: onLikely }]
             : []),
@@ -154,10 +211,24 @@ function Drawn({ marks, width, drawing, dir, onLikely, onContract }: { marks: Fo
  * sentence under the band, read after it. `onLikely` opens how the forecast is worked out, and
  * `onContract` what the contract date belongs to.
  */
-export function FinishForecast({ marks, title, summary, onLikely, onContract }: { marks: ForecastMarks; title: string; summary: string; onLikely?: () => void; onContract?: () => void }) {
+export function FinishForecast({
+  marks,
+  spread,
+  title,
+  summary,
+  onLikely,
+  onContract,
+}: {
+  marks: ForecastMarks;
+  spread?: ForecastSpread;
+  title: string;
+  summary: string;
+  onLikely?: () => void;
+  onContract?: () => void;
+}) {
   return (
-    <Frame name={`${title} ${summary}`} group={!!(onLikely || onContract)}>
-      {(f) => <Drawn marks={marks} width={f.width} drawing={f.drawing} dir={f.dir} onLikely={onLikely} onContract={onContract} />}
+    <Frame name={`${title} ${summary}`} group={!!(onLikely || onContract || spread?.onStretch)}>
+      {(f) => <Drawn marks={marks} spread={spread} width={f.width} drawing={f.drawing} dir={f.dir} onLikely={onLikely} onContract={onContract} />}
     </Frame>
   );
 }
