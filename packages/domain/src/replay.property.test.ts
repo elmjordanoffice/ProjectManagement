@@ -179,5 +179,6 @@ describe('the calibration of the chances on generated histories', () => {
     expect(forecasts).toBeGreaterThan(500);
     expect(withinSlowest / forecasts).toBeGreaterThanOrEqual(0.8);
     expect(Math.abs(predicted / forecasts - met / forecasts)).toBeLessThanOrEqual(0.2);
-  });
+    // Some 2,000 forecasts, each replaying the Schedule once per stretch pace: longer than a unit test's default.
+  }, 60_000);
 });

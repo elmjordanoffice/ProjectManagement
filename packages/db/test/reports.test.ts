@@ -201,7 +201,8 @@ describe('one status for everyone', () => {
       expect(changed!.appended).toBe(true);
       await actAs(q, U.layla.id);
       expect(Object.keys((await q('select * from status_snapshot where id = $1', [changed!.snapshot_id]))[0]!).sort()).toEqual(
-        ['computed_at', 'computed_on', 'earliest_on', 'evidence_key', 'id', 'latest_on', 'likely_on', 'org_id', 'project_id', 'reasons', 'rule_version', 'since_on', 'status'].sort(),
+        // Phase 4a's replay and outside view (migration 0101) name no one either: dates, counts and paces only.
+        ['computed_at', 'computed_on', 'earliest_on', 'evidence_key', 'id', 'latest_on', 'likely_on', 'org_id', 'project_id', 'reasons', 'replay', 'replay_managers', 'rule_version', 'since_on', 'status'].sort(),
       );
       expect(await count(q, 'select count(*) as n from status_snapshot')).toBe(2);
     });
