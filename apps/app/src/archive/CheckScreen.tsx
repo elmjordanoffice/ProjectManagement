@@ -12,7 +12,7 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ReasonSchema, type ArchiveCheck } from '@almodeer/domain';
-import { archiveCheckSentence, archiveGapLine, archivePhrase, formatDate, interpolate } from '@almodeer/i18n';
+import { archiveCheckSentence, archiveGapLine, archivePhrase, formatDate, interpolate, isolate } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
 import { useManages } from '../living/data';
@@ -90,6 +90,8 @@ export function CheckScreen() {
   if (check.isPending) return <PageSkeleton rows={5} />;
   if (!check.data || !project) return <ErrorState onRetry={() => void check.refetch()} detail={check.error?.message} />;
   const c = check.data;
+  // A reason or note written in English keeps its own direction in an Arabic line.
+  const own = (text: string) => (t.locale === 'ar' ? isolate(text) : text);
   const sentence = archiveCheckSentence(t.locale, c.summary);
   const gaps = c.summary.gaps;
   const isPm = index.data?.isProjectManager === true;
@@ -136,12 +138,12 @@ export function CheckScreen() {
                   </Text>
                   {l.state === 'answered' && l.answer ? (
                     <Text variant="footnote" tone="muted">
-                      {interpolate(w.answered, { reason: l.answer.reason })}
+                      {interpolate(w.answered, { reason: own(l.answer.reason) })}
                     </Text>
                   ) : null}
                   {l.state === 'gap' && l.answer ? (
                     <Text variant="footnote" tone="muted">
-                      {interpolate(w.cameBack, { reason: l.answer.reason })}
+                      {interpolate(w.cameBack, { reason: own(l.answer.reason) })}
                     </Text>
                   ) : null}
                 </View>
@@ -198,9 +200,9 @@ export function CheckScreen() {
             const line =
               h.event === 'archived'
                 ? h.gaps > 0
-                  ? interpolate(h2.archivedWithGaps, { date, name: h.by, gaps: archivePhrase(t.locale, 'gaps', h.gaps), note: h.note ?? '' })
+                  ? interpolate(h2.archivedWithGaps, { date, name: h.by, gaps: archivePhrase(t.locale, 'gaps', h.gaps), note: own(h.note ?? '') })
                   : interpolate(h2.archived, { date, name: h.by })
-                : interpolate(h2[h.event], { date, name: h.by, note: h.note ?? '' });
+                : interpolate(h2[h.event], { date, name: h.by, note: own(h.note ?? '') });
             return (
               <Text key={i} variant="body">
                 {line}
