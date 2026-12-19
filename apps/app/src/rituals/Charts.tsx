@@ -15,6 +15,7 @@ import {
   burndownListRows,
   burndownTextEquivalent,
   burndownTitle,
+  formatDate,
   burndownUnderLine,
   burnupMarkWords,
   flowWeeksSoFar,
@@ -174,7 +175,9 @@ export function ReleaseCard({ card, children }: { card: ReleaseCardProps; childr
   const due = card.milestone?.due ?? null;
   const title = releaseTitle(t.locale, named, due);
   const how = releaseMethod(t.locale, named);
-  const words = burnupMarkWords(t.locale, named, due ? { date: due, source: card.milestone?.source ?? null } : null, (card.chart.sprints ?? []).map((s) => s.number));
+  const marks = burnupMarkWords(t.locale, named, due ? { date: due, source: card.milestone?.source ?? null } : null, (card.chart.sprints ?? []).map((s) => s.number));
+  // Continuous flow has no sprints: its periods are the last six whole weeks, each named by the day it ends (section 14.4).
+  const words = 'flow' in f ? { ...marks, sprints: (card.chart.sprints ?? []).map((s) => ({ number: s.number, name: formatDate(t.locale, s.endsOn, 'short') })) } : marks;
   return (
     <VisualCard
       title={title}
