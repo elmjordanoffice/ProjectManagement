@@ -88,6 +88,12 @@ export const OTHER = {
   archiveExport: '01a2309f-0000-7000-8000-0000000000d7',
   tombstone: '01a2309f-0000-7000-8000-0000000000d8',
   deletedProject: '01a2309f-0000-7000-8000-0000000000d9',
+  // Phase 4b: the rehearsal room (migration 0103).
+  rehearsal: '01a2309f-0000-7000-8000-0000000004b1',
+  rehearsalSign: '01a2309f-0000-7000-8000-0000000004b2',
+  rehearsalWay: '01a2309f-0000-7000-8000-0000000004b3',
+  rehearsalAnswer: '01a2309f-0000-7000-8000-0000000004b4',
+  rehearsalDismissal: '01a2309f-0000-7000-8000-0000000004b5',
 } as const;
 
 /** A reading of the demo contract written by the test harness (not by Deputy), so access rules have rows to act on. */
@@ -562,6 +568,29 @@ async function insertKnowledge(c: pg.Client): Promise<void> {
     `insert into lesson_offer (id, org_id, project_id, lesson_id, score, why, offered_on, answer, answered_by) values ($1, $2, $3, $4, 2, '[{"kind": "client", "client": "Other Co"}]', '2027-03-10', 'useful', $5)`,
     [OTHER.lessonOffer, OTHER.org, OTHER.project, OTHER.lesson, by],
   );
+  // The rehearsal room (migration 0103): a rehearsal with a sign, a way and an answer, and a dismissed offer.
+  await c.query(
+    `insert into rehearsal (id, org_id, project_id, held_on, held_by, stage, before_work, deputy, ways_state, kept, dropped) values ($1, $2, $3, '2027-03-10', $4, 'initiating', true, true, 'done', 1, 0)`,
+    [OTHER.rehearsal, OTHER.org, OTHER.project, by],
+  );
+  await c.query(
+    `insert into rehearsal_sign (id, org_id, project_id, rehearsal_id, ref, position, key, facts) values ($1, $2, $3, $4, 'S1', 1, 'holidays_missing', '{"source": "Clause 1"}')`,
+    [OTHER.rehearsalSign, OTHER.org, OTHER.project, OTHER.rehearsal],
+  );
+  await c.query(
+    `insert into rehearsal_way (id, org_id, project_id, rehearsal_id, position, title, how, changes, signs) values ($1, $2, $3, $4, 1, 'Other way.', 'Other how.', '[{"text": "Other change"}]', '{S1}')`,
+    [OTHER.rehearsalWay, OTHER.org, OTHER.project, OTHER.rehearsal],
+  );
+  await c.query(
+    `insert into rehearsal_answer (id, org_id, project_id, rehearsal_id, way_id, answer, reason, answered_by) values ($1, $2, $3, $4, $5, 'not_likely', 'Other reason.', $6)`,
+    [OTHER.rehearsalAnswer, OTHER.org, OTHER.project, OTHER.rehearsal, OTHER.rehearsalWay, by],
+  );
+  await c.query(`insert into rehearsal_dismissal (id, org_id, project_id, stage, dismissed_by) values ($1, $2, $3, 'planning', $4)`, [
+    OTHER.rehearsalDismissal,
+    OTHER.org,
+    OTHER.project,
+    by,
+  ]);
 }
 
 export type Role = 'app' | 'auth' | 'owner';
@@ -703,6 +732,12 @@ export const TENANT_TABLES = [
   'project_archive_event',
   'archive_export',
   'project_tombstone',
+  // Phase 4b: the rehearsal room.
+  'rehearsal',
+  'rehearsal_sign',
+  'rehearsal_way',
+  'rehearsal_answer',
+  'rehearsal_dismissal',
 ] as const;
 
 export function orgColumn(table: (typeof TENANT_TABLES)[number]): string {

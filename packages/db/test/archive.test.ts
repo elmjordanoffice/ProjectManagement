@@ -259,6 +259,8 @@ describe('the queue after step 3h’s tracks joined (migration 0095)', () => {
     'parse_document', 'read_documents', 'draft_plan', 'challenge_plan', 'draft_kickoff', 'draft_progress', 'brief_topic', 'draft_registers',
     'check_request', 'decision_options', 'prepare_report', 'draft_report', 'custom_report_query', 'suggest_approach', 'answer_question',
     'read_archive_text', 'make_thumbnail', 'export_archive',
+    // Phase 4b's rehearsal room (migration 0103) adds Deputy's ways to fail.
+    'rehearse_failures',
   ];
 
   it('admits every job kind of both tracks, the archive’s and Ask’s, and no other', async () => {
