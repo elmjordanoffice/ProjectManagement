@@ -78,17 +78,19 @@ function TeamBacklog() {
   // Adding is the page's main action: in the header on a wider screen, a labelled button at the foot of a phone's
   // screen (section 6.2), and in the empty state's place when the backlog holds nothing yet.
   const add = p.can.add.length > 0 ? { label: p.can.add.length === 1 ? t.m.sprints.backlog.add.openBug : t.m.sprints.backlog.add.open, icon: PlusIcon, onPress: () => setAdding(true) } : null;
-  const empty = view === 'backlog' && p.sentence.case === 'empty';
+  // A backlog with nothing in it has nothing to count or export: its empty state says what belongs there.
+  const nothing = p.sentence.case === 'empty';
+  const empty = view === 'backlog' && nothing;
   const phone = t.layout === 'phone';
   return (
     <View style={{ gap: space[4] }}>
       <PageHeader
         compact
         title={w.pages.backlog}
-        count={pluralise(t.locale, t.m.sprints.backlog.count, notDone)}
+        count={nothing ? undefined : pluralise(t.locale, t.m.sprints.backlog.count, notDone)}
         main={add && !phone && !empty ? add : undefined}
-        // The managers, the team lead and the sponsor export the backlog (section 6.2).
-        action={p.can.estimate || projectRole === 'sponsor' ? <ExportBacklog /> : undefined}
+        // The managers, the team lead and the sponsor export the backlog (section 6.2), once it holds something.
+        action={!nothing && (p.can.estimate || projectRole === 'sponsor') ? <ExportBacklog /> : undefined}
       />
       <View style={{ marginTop: -space[4] }}>
         <Segmented
