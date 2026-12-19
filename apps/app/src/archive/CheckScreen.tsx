@@ -18,11 +18,48 @@ import { useTRPC } from '../lib/trpc';
 import { useManages } from '../living/data';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, EmptyState, ErrorState, Icon, PageBack, PageHeader, PageSkeleton, SegmentRing, Sheet, Switch, Text, TextField, useToast } from '../ui';
+import Svg, { Path } from 'react-native-svg';
+import { layoutRing } from '@almodeer/charts';
+import { Button, Card, EmptyState, ErrorState, Icon, PageBack, PageHeader, PageSkeleton, Sheet, Switch, Text, TextField, useToast } from '../ui';
+import { LTR, ltrStyle } from '../visuals/Frame';
 import { ArchiveIcon, ArrowCounterClockwiseIcon, CheckIcon, LinkBreakIcon } from '../ui/icons';
 import { AddFileSheet } from './AddFileSheet';
 import { useArchiveCheck, useArchiveItems, useArchiveRefresh } from './data';
 import { ExportPanel } from './ExportPanel';
+
+const RING = 96;
+
+/**
+ * The checks in place, drawn as Today's ring (docs/design-system.md section 14.4): a segment per check,
+ * filled in ink where the check is in place and left empty, outlined, where a gap remains, so a gap is
+ * told by its shape and not by a shade of grey. "9/10" in the middle is the value to read.
+ */
+function CheckRing({ met, total }: { met: number; total: number }) {
+  const t = useTheme();
+  const ring = layoutRing({ total, filled: met, size: RING, dir: t.dir });
+  // The outline of an empty segment: 1.5 wide, the segment's inside in the card's colour.
+  const hollow = Math.max(1, ring.stroke - 3);
+  return (
+    <View {...LTR} style={[ltrStyle, { width: RING, height: RING, alignItems: 'center', justifyContent: 'center' }]}>
+      <Svg width={RING} height={RING}>
+        {ring.segments.map((s) => (
+          <Path key={s.index} d={s.path} stroke={t.c.ink} strokeWidth={ring.stroke} strokeLinecap="round" fill="none" />
+        ))}
+        {/* A gap's segment is hollowed out to its outline. */}
+        {ring.segments
+          .filter((s) => s.index >= met)
+          .map((s) => (
+            <Path key={`h${s.index}`} d={s.path} stroke={t.c.card} strokeWidth={hollow} strokeLinecap="round" fill="none" />
+          ))}
+      </Svg>
+      <View style={{ position: 'absolute' }}>
+        <Text variant="headline" tabular align="center">
+          {interpolate(t.m.archive.check.ringValue, { met, total })}
+        </Text>
+      </View>
+    </View>
+  );
+}
 
 export function CheckScreen() {
   const t = useTheme();
@@ -68,8 +105,7 @@ export function CheckScreen() {
       <Card padding={space[5]}>
         <View style={{ flexDirection: t.layout === 'phone' ? 'column' : 'row', gap: space[5], alignItems: t.layout === 'phone' ? 'flex-start' : 'center' }}>
           <View role="img" aria-label={interpolate(w.ringLabel, { met: c.summary.met, total: c.summary.total })}>
-            {/* The checks in place in ink, the gaps neutral: the ring's current segment is the last one in place. */}
-            <SegmentRing total={c.summary.total} current={Math.max(0, c.summary.met - 1)} size={96} />
+            <CheckRing met={c.summary.met} total={c.summary.total} />
           </View>
           <View style={{ flex: 1, gap: space[2] }}>
             <Text variant="title2" role="status">
