@@ -14,7 +14,7 @@ import { Button, Card, EmptyState, ErrorState, PageBack, PageHeader, PageSkeleto
 import { BookOpenTextIcon } from '../ui/icons';
 import { useOrgLesson, useReadsKnowledge } from './data';
 import { KNOWLEDGE_HOME } from './place';
-import { costLine } from './words';
+import { costLine, own } from './words';
 
 function Part({ label, text }: { label: string; text: string | null }) {
   if (!text) return null;
@@ -51,7 +51,7 @@ export function LessonPage() {
   return (
     <View style={{ width: '100%', gap: space[5] }}>
       <PageBack label={k.lessons.back} onPress={() => router.push(KNOWLEDGE_HOME as Href)} />
-      <PageHeader title={l.title} fact={interpolate(k.lessons.from, { project: l.projectName })} factUnder />
+      <PageHeader title={l.title} fact={interpolate(k.lessons.from, { project: own(t.locale, l.projectName) })} factUnder />
       <Text variant="body" tone="muted" testID="lesson-recorded">
         {recordedLine(t.locale, l.recordedOn, l.stage)}
       </Text>
@@ -80,7 +80,7 @@ export function LessonPage() {
           {t.m.registerPages.sheet.sources}
         </Text>
         {readsInProject ? (
-          <Button label={interpolate(k.lessons.openInProject, { project: l.projectName })} variant="secondary" onPress={openInProject} />
+          <Button label={interpolate(k.lessons.openInProject, { project: own(t.locale, l.projectName) })} variant="secondary" onPress={openInProject} />
         ) : (
           <View testID="lesson-source-closed" style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], alignSelf: 'flex-start' }}>
             <Tag label={k.lessons.notOnProject} outline />

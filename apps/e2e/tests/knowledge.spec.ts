@@ -20,7 +20,9 @@ import { ensureKnowledge, GUIDE, L1, L2, orgLessonIds } from './knowledge-fixtur
  * - H16: Hana adds one Library item of each kind; Lina reads them and changes nothing of Hana's; the
  *   guide reads "Due for a check" and Hana marks it still right.
  *
- * Each journey checks the accessibility of the screens it opens. They run in order, on one database.
+ * Each checks the accessibility of the screens section 21.3 names for it: Knowledge, a lesson, the
+ * Library, its add form and From other projects (Today's own is the accessibility project's). They run
+ * in order, on one database.
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -104,7 +106,6 @@ test('H14: Layla’s Today offers L1 with why; "Make it a risk" makes a draft ri
   const why = card.getByTestId('offer-why');
   await expect(why).toContainText('Same client, Qamar Health Cluster.');
   await expect(why).toContainText('Mentions hosting, as the risk “The production environment is late because hosting is not approved.” does.');
-  await expectAccessible(page);
   await card.getByRole('button', { name: 'Make it a risk' }).click();
   await expect(page.getByText('A draft risk was made from the lesson. Confirm it in Risks and issues.')).toBeVisible();
 

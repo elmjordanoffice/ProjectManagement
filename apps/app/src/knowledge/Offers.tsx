@@ -19,7 +19,7 @@ import { RegisterShell } from '../registers/Page';
 import { viewHref, type RegisterView } from '../registers/views';
 import { useOffers, useRefreshKnowledge, type Offer } from './data';
 import { KNOWLEDGE_HOME } from './place';
-import { whyLines } from './words';
+import { own, whyLines } from './words';
 
 /** One lesson offered: its project, its title, what to do next time, why it fits, and its answer or the three buttons. */
 export function OfferCard({ offer, heading }: { offer: Offer; heading?: string }) {
@@ -56,7 +56,7 @@ export function OfferCard({ offer, heading }: { offer: Offer; heading?: string }
         </Text>
         {offer.nextTime ? (
           <Text variant="body" autoDirection>
-            {interpolate(o.nextTime, { text: offer.nextTime })}
+            {interpolate(o.nextTime, { text: own(t.locale, offer.nextTime) })}
           </Text>
         ) : null}
         <View style={{ gap: space[1] }} testID="offer-why">
@@ -95,7 +95,7 @@ export function TodayOfferCard() {
   if (!offers.data?.canManage || !first) return null;
   return (
     <View style={{ gap: space[2] }}>
-      <OfferCard offer={first} heading={interpolate(o.card, { project: first.projectName })} />
+      <OfferCard offer={first} heading={interpolate(o.card, { project: own(t.locale, first.projectName) })} />
       {open.length > 1 ? (
         <Button
           label={pluralise(t.locale, t.m.knowledge.phrases.more, open.length - 1)}
@@ -132,7 +132,7 @@ export function OffersScreen({ offered }: { offered: readonly RegisterView[] }) 
       <View role="list" style={{ gap: space[3] }}>
         {all.map((offer) => (
           <View key={offer.lessonId} role="listitem">
-            <OfferCard offer={offer} heading={detailLine(t.locale, [interpolate(t.m.knowledge.lessons.from, { project: offer.projectName }), offer.answer ? null : t.m.knowledge.offers.unanswered])} />
+            <OfferCard offer={offer} heading={detailLine(t.locale, [interpolate(t.m.knowledge.lessons.from, { project: own(t.locale, offer.projectName) }), offer.answer ? null : t.m.knowledge.offers.unanswered])} />
           </View>
         ))}
       </View>
