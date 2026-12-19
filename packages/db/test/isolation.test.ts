@@ -73,6 +73,13 @@ describe('tenant isolation', () => {
     }
   });
 
+  it('the other organisation’s managers see its own scenario and penalty anchor (so the time machine’s checks above are not vacuous)', async () => {
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => {
+      expect(await count(q, 'select count(*) as n from scenario')).toBe(1);
+      expect(await count(q, 'select count(*) as n from penalty_anchor')).toBe(1);
+    });
+  });
+
   it('the other organisation sees its own plan set (so the plan-set checks above are not vacuous)', async () => {
     await app.as(OTHER.pm.id, OTHER.org, async (q) => {
       for (const [table, n] of [['plan_document', 1], ['plan_version', 1], ['plan_run', 2], ['plan_challenge', 1], ['kickoff_draft', 1], ['readiness_mark', 1]] as const) {
