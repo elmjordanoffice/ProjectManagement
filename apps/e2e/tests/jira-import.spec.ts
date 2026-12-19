@@ -141,14 +141,15 @@ test.describe('the import sheet', () => {
     }
     const phone = await open(browser, 'layla', '/plan/backlog', { phone: true });
     const sheet = await chooseFile(phone, CSV);
-    // A full page: the sheet fills the screen, and its main action waits at the foot once every choice is made.
+    // A full page: the sheet fills the screen, and its main action waits at the foot, shown before every choice is made.
     const box = (await sheet.boundingBox())!;
-    expect(box.height).toBeGreaterThan(PHONE.height - 80);
+    expect(box.height).toBeGreaterThanOrEqual(PHONE.height - 1);
+    await expect(sheet.getByRole('button', { name: 'Import 24 items' })).toBeDisabled();
     await expectAccessible(phone);
     await matchAsF14(phone, sheet);
     const main = sheet.getByRole('button', { name: 'Import 24 items' });
     await expect(main).toBeVisible();
-    // In the sheet's foot, under the preview, with Choose another file and Cancel beneath it.
+    // In the sheet's foot, under the preview, with Cancel beneath it; Choose another file sits by the file's name.
     const at = (await main.boundingBox())!;
     expect(at.y).toBeGreaterThan(PHONE.height - 240);
     expect(at.y + at.height).toBeLessThanOrEqual(PHONE.height);
@@ -191,17 +192,26 @@ test.describe('F14 and F15', () => {
     await expect(receipt).toContainText('0.5 points');
     // Each status but one matched by name; Waiting for client waits for a column, so importing is not offered yet.
     await expect(sheet.getByRole('button', { name: 'Column for “To Do”: To do' })).toBeVisible();
-    await expect(sheet.getByTestId('jira-choose-first')).toBeVisible();
-    await expect(sheet.getByRole('button', { name: /^Import \d+ items?$/ })).toHaveCount(0);
+    // What is left to choose, each part a link to its row; "Import 24 items" is shown, and waits.
+    await expect(sheet.getByTestId('jira-choose-first')).toContainText('2 choices left: 1 status and 1 fix version.');
+    await expect(sheet.getByRole('button', { name: 'Import 24 items' })).toBeDisabled();
+    await sheet.getByRole('link', { name: '1 fix version' }).click();
+    await expect(sheet.getByRole('button', { name: 'Choose a release: 2.1' })).toBeFocused();
+    await expect(sheet.getByRole('button', { name: 'Choose another file' })).toBeVisible();
     await choose(page, sheet, 'Choose a column: Waiting for client', 'In progress');
     await expect(sheet.getByRole('button', { name: 'Column for “Waiting for client”: In progress' })).toBeVisible();
-    await expect(sheet.getByRole('button', { name: /^Import \d+ items?$/ })).toHaveCount(0);
+    await expect(sheet.getByTestId('jira-choose-first')).toContainText('1 choice left: 1 fix version.');
+    await expect(sheet.getByRole('button', { name: 'Import 24 items' })).toBeDisabled();
     // 2.1 is left without a release, so no forecast moves.
     await choose(page, sheet, 'Choose a release: 2.1', 'Leave without a release');
     await expect(sheet.getByTestId('jira-choose-first')).toHaveCount(0);
     await sheet.getByRole('button', { name: 'Import 24 items' }).click();
-    await expect(page.getByText('24 items imported from Jira.')).toBeVisible();
+    // A banner says what came in and offers its undo until it is dismissed; each imported row says it is from Jira.
+    await expect(page.getByTestId('jira-banner')).toContainText('24 items imported from Jira.');
     await expect(sheet).toBeHidden();
+    await expect(page.getByText(/^From Jira · WGA-6/)).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId('jira-banner')).toContainText('24 items imported from Jira.');
 
     // The items, at the foot of the backlog in Jira's order, outside any sprint; the sprint holds what it held.
     const after = await importedFrom(page);
@@ -236,6 +246,12 @@ test.describe('F14 and F15', () => {
     await expect(again.getByRole('button', { name: /^Import \d+ items?$/ })).toHaveCount(0);
     await again.getByRole('button', { name: 'Close' }).last().click();
     await expect(again).toBeHidden();
+    // Dismissed, the banner stays away, after a reload too.
+    await page.getByTestId('jira-banner').getByRole('button', { name: 'Dismiss' }).click();
+    await expect(page.getByTestId('jira-banner')).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByTestId('backlog-sentence')).toBeVisible();
+    await expect(page.getByTestId('jira-banner')).toHaveCount(0);
     expect((await importedFrom(page)).items).toEqual(ITEMS);
     await page.context().close();
   });
