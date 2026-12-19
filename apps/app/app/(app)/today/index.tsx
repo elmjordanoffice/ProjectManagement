@@ -202,7 +202,7 @@ function ArchivedToday({ on }: { on: string }) {
   return (
     <View>
       <PageHeader title={t.m.nav.spaces.today} />
-      <Text variant="title2" level={2} role="status">
+      <Text variant="title2" role="status">
         {interpolate(t.m.archive.archiving.today, { date: formatDate(t.locale, on, 'long') })}
       </Text>
     </View>

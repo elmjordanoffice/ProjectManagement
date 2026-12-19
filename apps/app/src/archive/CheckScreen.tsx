@@ -71,7 +71,7 @@ export function CheckScreen() {
             <SegmentRing total={c.summary.total} current={c.summary.met} size={96} />
           </View>
           <View style={{ flex: 1, gap: space[2] }}>
-            <Text variant="title2" level={2} role="status">
+            <Text variant="title2" role="status">
               {sentence}
             </Text>
             {c.stage !== 'closing' && !c.archived ? (

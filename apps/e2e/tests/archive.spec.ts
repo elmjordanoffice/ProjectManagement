@@ -86,7 +86,7 @@ test('H2: each reader sees only what they may read, and Lina is offered no QLR',
 
 test('H3: Hana finds files by their words and descriptions, adds version 2 of the guide, and keeps a scanned contract in the archive instead', async ({ browser }) => {
   const page = await open(browser, 'hana', '/plan/documents');
-  await page.getByRole('textbox', { name: 'Words' }).fill('signed acceptance certificate');
+  await page.getByRole('searchbox', { name: 'Words' }).fill('signed acceptance certificate');
   await expect(page.getByRole('list', { name: 'Files' }).getByRole('link')).toHaveCount(1);
   await page.getByRole('button', { name: 'Clear the filters' }).click();
   await page.getByRole('list', { name: 'Files' }).getByRole('link', { name: /^User guide/ }).click();
@@ -107,10 +107,10 @@ test('H3: Hana finds files by their words and descriptions, adds version 2 of th
   await layla.getByRole('button', { name: 'Add a document' }).click();
   const add = layla.getByRole('dialog');
   const picker = layla.waitForEvent('filechooser');
-  await add.getByRole('button', { name: /Choose/ }).click();
+  await add.getByRole('button', { name: 'Choose a file' }).click();
   await (await picker).setFiles(`${FIXTURES}qpp-contract-scan.pdf`);
-  await add.getByRole('button', { name: /Add/ }).last().click();
-  await layla.getByText('qpp-contract-scan').first().click();
+  await add.getByRole('button', { name: 'Add document' }).click();
+  await layla.getByRole('link', { name: /qpp-contract-scan/ }).first().click();
   await layla.getByRole('button', { name: 'Keep it in the archive instead' }).click();
   const keep = layla.getByRole('dialog');
   await keep.getByRole('textbox', { name: 'Description' }).fill('A scanned page of the patient portal agreement.');
@@ -141,14 +141,14 @@ test('H4: the archive check reads 9 of 10, and all 10 once CR-2’s signed copy 
 test('H5: each file previews as section 7 sets it, on a phone, a tablet and a computer', async ({ browser }) => {
   for (const size of ['phone', 'tablet', 'desktop'] as const) {
     const page = await open(browser, 'hana', '/plan/documents', size);
-    await page.getByRole('textbox', { name: 'Words' }).fill('certificate');
+    await page.getByRole('searchbox', { name: 'Words' }).fill('certificate');
     await page.getByRole('list', { name: 'Files' }).getByRole('link', { name: /^Acceptance certificate/ }).click();
     await expect(page.getByText('A scan: stored and shown, never read.')).toBeVisible();
     await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible();
     await page.context().close();
   }
   const page = await open(browser, 'hana', '/plan/documents');
-  await page.getByRole('textbox', { name: 'Words' }).fill('go-live');
+  await page.getByRole('searchbox', { name: 'Words' }).fill('go-live');
   await page.getByRole('list', { name: 'Files' }).getByRole('link', { name: /^Go-live day/ }).click();
   await expect(page.getByRole('img', { name: 'The results screen at the first clinic on go-live day.' })).toBeVisible();
   await expectAccessible(page);
