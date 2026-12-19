@@ -116,6 +116,17 @@ export const jiraEn = {
   import: plural({ one: 'Import 1 item', other: 'Import {count} items' }),
   /** Under the main action while a choice is still to be made. */
   chooseFirst: 'Choose a column for each status, a release for each fix version and a kind for each other type first.',
+  /** "2 choices left: 1 status and 1 fix version.", each part a link to its first row (jiraWords.ts). */
+  choicesLeft: plural({ one: '1 choice left:', other: '{count} choices left:' }),
+  left: {
+    statuses: plural({ one: '1 status', other: '{count} statuses' }),
+    types: plural({ one: '1 issue type', other: '{count} issue types' }),
+    versions: plural({ one: '1 fix version', other: '{count} fix versions' }),
+  },
+  /** On an imported row of the backlog, for those who read the plan. */
+  fromKey: 'From Jira · {key}',
+  /** The backlog's banner after an import, until it is dismissed or undone. */
+  bannerDismiss: 'Dismiss',
   imported: plural({ one: '1 item imported from Jira.', other: '{count} items imported from Jira.' }),
   undone: 'The import is undone.',
   cannotUndo: 'That import can no longer be undone: someone has worked on what it brought in since.',

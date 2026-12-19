@@ -47,6 +47,8 @@ export interface ItemOut {
   addedAfterStart: boolean;
   stuck: boolean;
   criteria: string[];
+  /** The Jira key it came in under, for those who read the plan: its row says "From Jira · WGA-6". */
+  jiraKey: string | null;
   version: number;
 }
 
@@ -98,6 +100,7 @@ export function presenter(data: AgileData, stuck: ReadonlySet<string>): (item: I
       addedAfterStart: !!active && item.sprintId === active.id && addedAfterStart(data, active, item.id),
       stuck: stuck.has(item.id),
       criteria: item.criteria,
+      jiraKey: item.jiraKey,
       version: item.version,
     };
   };

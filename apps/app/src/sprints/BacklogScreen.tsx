@@ -30,7 +30,7 @@ import { ExportBacklog } from './ExportBacklog';
 import { sprintsErrorText, useBacklog, useReadsShared, useRefreshSprints, type BacklogItem, type BacklogPage } from './data';
 import { ItemRow, OrderedRows } from './ItemRow';
 import { ItemSheet } from './ItemSheet';
-import { JiraImportSheet } from './JiraImport';
+import { JiraBanner, JiraImportSheet } from './JiraImport';
 import { ReleaseSheet } from './ReleaseSheet';
 import { SharedBacklogScreen } from './SharedBacklogScreen';
 import { clauseLabel, releaseLabel, sprintLabel } from './words';
@@ -64,7 +64,7 @@ export default function BacklogScreen() {
 function TeamBacklog() {
   const t = useTheme();
   const router = useRouter();
-  const { projectRole } = useSession();
+  const { projectRole, project } = useSession();
   const params = useLocalSearchParams<{ view?: string; item?: string }>();
   const offer = useAgileNav();
   const page = useBacklog();
@@ -112,6 +112,7 @@ function TeamBacklog() {
           views
         />
       </View>
+      {p.can.importJira && project ? <JiraBanner projectId={project.id} /> : null}
       {view === 'backlog' ? <BacklogView page={p} onOpen={open} onAdd={add?.onPress} /> : null}
       {view === 'epics' ? <EpicsView page={p} onOpen={open} /> : null}
       {view === 'releases' ? <ReleasesView page={p} /> : null}

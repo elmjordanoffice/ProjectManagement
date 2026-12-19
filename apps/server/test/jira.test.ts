@@ -304,6 +304,12 @@ describe('importing the CSV fixture (gate item 23)', () => {
     expect(row).toMatchObject({ file_name: 'wadi-ghaim-jira.csv', format: 'csv', issues_read: 24, issues_imported: 24, issues_here: 0, imported_by: DEMO.users.layla.id });
     expect(row.choices).toEqual({ statuses: { 'Waiting for client': columns.in_progress }, versions: { '2.1': 'none' }, types: {}, dueDates: false });
     expect(row.left_out).toMatchObject({ comments: 12, attachments: 3, labels: 40 });
+    // The backlog's banner offers its undo to the managers; each imported row carries its key for those who read the plan.
+    expect(await t.api('layla').jira.latest.query({ projectId: t.wg.project })).toEqual({ importId, imported: 24 });
+    expect(await t.api('yousef').jira.latest.query({ projectId: t.wg.project })).toBeNull();
+    const spend = (await page()).groups.notInSprint.find((i) => i.name === 'Spend points at the counter')!;
+    expect(spend.jiraKey).toBe('WGA-6');
+    expect((await page()).groups.notInSprint.find((i) => i.name === 'Set up the build pipeline')!.jiraKey).toBeNull();
   });
 
   it('a second import of the same file adds nothing and says all 24 issues are already here', async () => {
@@ -325,6 +331,7 @@ describe('importing the CSV fixture (gate item 23)', () => {
     expect((await imported()).size).toBe(0);
     expect(await forecasts()).toEqual(before);
     await expect(undo(importId)).rejects.toSatisfy((e) => message(e) === 'alreadyUndone');
+    expect(await t.api('layla').jira.latest.query({ projectId: t.wg.project })).toBeNull();
   });
 });
 
