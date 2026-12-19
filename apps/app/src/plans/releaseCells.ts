@@ -23,12 +23,17 @@ const SPRINT = [en, ar].map((m) => patternOf(m.agile.sprint.name));
 const SPAN = [en.agilePlan.plan.sprintsFromTo, ar.agilePlan.plan.sprintsFromTo, 'الدورات {first} إلى {last}'].map(patternOf);
 const SCOPE = (['points', 'items'] as const).flatMap((kind) => [en, ar].flatMap((m) => countForms(m.agile.phrases[kind]).map((f) => ({ ...f, kind }))));
 
+/** "Sprints 1 to 6" with each number kept on the line of the word before it, «من الدورة 1 إلى الدورة 6» too. */
+function keepNumbersWithWords(text: string): string {
+  return text.replace(/ (?=[0-9٠-٩])/g, '\u00a0');
+}
+
 /**
  * The plan set's releases table in the reader's language (docs/delivery-and-agile.md section 17.8). A
  * plan is composed in its own language, so a plan drafted in English says "Release 1", "Sprints 1 to 6"
  * and "96 points" even on an Arabic page; as `refLabel` does for source labels (UX-70), this reads such
  * a cell back with either language's wording and says it again in the reader's: «الإصدار 1», «من
- * الدورة 1 إلى الدورة 6», «96 نقطة», each word kept on one line with its number. A cell the team
+ * الدورة 1 إلى الدورة 6», «96 نقطة», each number kept on one line with its word. A cell the team
  * rewrote in words of its own is shown as written.
  */
 export function releaseCell(locale: Locale, column: string, value: string): string {
@@ -43,7 +48,8 @@ export function releaseCell(locale: Locale, column: string, value: string): stri
     const one = match(SPRINT);
     if (one) return noBreak(interpolate(m.agile.sprint.name, { number: String(numberOf(one.number!)) }));
     const span = match(SPAN);
-    return span ? noBreak(interpolate(m.agilePlan.plan.sprintsFromTo, { first: String(numberOf(span.first!)), last: String(numberOf(span.last!)) })) : value;
+    // A span is longer than a narrow column, so it may wrap between its words; only each number keeps to the word before it.
+    return span ? keepNumbersWithWords(interpolate(m.agilePlan.plan.sprintsFromTo, { first: String(numberOf(span.first!)), last: String(numberOf(span.last!)) })) : value;
   }
   if (column === 'scope') {
     for (const form of SCOPE) {
