@@ -823,7 +823,7 @@ for (const locale of ['en', 'ar'] as const) {
       test('the seeded decision, decided, with how it turned out', async ({ page }) => {
         await signInAs(page, USERS.layla.email, null);
         const log = await trpc<{ decisions: { id: string; question: string }[] }>(page.request, 'decisions.list', { projectId: DEMO.project }, 'query');
-        const seeded = log.decisions.find((d) => d.question === "How do we run the client's design review?")!;
+        const seeded = log.decisions.find((d) => d.question === 'How do we run the client’s design review?')!;
         await page.goto(`/plan/decisions/${seeded.id}`);
         await expect(heading(page, seeded.question)).toBeVisible();
         await expect(page.getByText(m.money.decisions.chosen, { exact: true }).first()).toBeVisible();
@@ -904,3 +904,100 @@ for (const locale of ['en', 'ar'] as const) {
 /** The reading's issue about the testing release's two dates, which code words the options of. */
 const RELEASE_ISSUE = CONTRACT_ISSUES.release;
 
+
+/**
+ * Phase 4's screens (docs/foresight.md section 1.3: every new screen passes axe): the forecast's chances
+ * on Report → Health, with the outside view, and on Report's home; the time machine's list, a scenario
+ * and Compare; the rehearsal room, rehearsed with Deputy's hand-written ways; Not heard yet; and the
+ * private review's list and a review, on the Qamar patient portal as seeded, on 10 March 2027.
+ */
+type Scenarios = { scenarios: { id: string; name: string }[] };
+const DAYS_OFF = 'Holidays from 16 to 20 May 2027';
+const DEFER = 'Move Build secure messaging to after go-live';
+
+/** Two scenarios of the time machine, kept once, that need nothing but the Schedule as seeded. */
+async function twoScenarios(request: Page['request']): Promise<string[]> {
+  const kept = (await trpc<Scenarios>(request, 'whatIf.list', { projectId: DEMO.project }, 'query')).scenarios;
+  const ids: string[] = [];
+  for (const name of [DAYS_OFF, DEFER]) {
+    const found = kept.find((s) => s.name === name);
+    if (found) {
+      ids.push(found.id);
+      continue;
+    }
+    const { plan } = await trpc<{ plan: { schedule: { tasks: { id: string; name: string }[] } } }>(request, 'whatIf.get', { projectId: DEMO.project, id: null }, 'query');
+    const changes =
+      name === DAYS_OFF ? [{ kind: 'daysOff', from: '2027-05-16', to: '2027-05-20' }] : [{ kind: 'defer', taskId: plan.schedule.tasks.find((t) => t.name === 'Build secure messaging')!.id }];
+    ids.push((await trpc<{ id: string }>(request, 'whatIf.save', { projectId: DEMO.project, id: null, version: null, name, changes, base: 'plan' }, 'mutation')).id);
+  }
+  return ids;
+}
+
+for (const locale of ['en', 'ar'] as const) {
+  for (const appearance of ['light', 'dark'] as const) {
+    test.describe(`${locale}, ${appearance}, foresight`, () => {
+      test.beforeEach(async ({ page }) => presetLook(page, locale, appearance));
+      const m = MESSAGES[locale];
+
+      test('the forecast’s chances and the outside view on Report → Health, and the chances on Report’s home', async ({ page }) => {
+        await signInAs(page, USERS.layla.email, '/report/health');
+        await expect(heading(page, m.sponsor.report.pages.health)).toBeVisible();
+        await expect(page.getByTestId('health-forecast-chances')).toBeVisible();
+        await expect(page.getByTestId('health-outside')).toBeVisible();
+        await check(page);
+        await page.goto('/report');
+        await expect(heading(page, m.nav.spaces.report)).toBeVisible();
+        await check(page);
+      });
+
+      test('the time machine: its list, a scenario and Compare', async ({ page }) => {
+        await signInAs(page, USERS.layla.email, null);
+        const ids = await twoScenarios(page.request);
+        await page.goto('/plan/what-if');
+        await expect(heading(page, m.whatIf.title)).toBeVisible();
+        await check(page);
+        await page.goto(`/plan/what-if/${ids[0]}`);
+        await expect(page.getByTestId('scenario-sentence').first()).toBeVisible();
+        await check(page);
+        await page.goto(`/plan/what-if/compare?ids=${ids.join(',')}`);
+        await expect(page.getByTestId('compare-sentence')).toBeVisible();
+        await check(page);
+      });
+
+      test('the rehearsal room, rehearsed', async ({ page }) => {
+        await signInAs(page, USERS.layla.email, null);
+        type Room = { rehearsal: { id: string; waysState: string } | null };
+        const room = await trpc<Room>(page.request, 'rehearsal.get', { projectId: DEMO.project, rehearsalId: null }, 'query');
+        if (!room.rehearsal) {
+          const { id } = await trpc<{ id: string }>(page.request, 'rehearsal.start', { projectId: DEMO.project, language: locale }, 'mutation');
+          await expect
+            .poll(async () => (await trpc<Room>(page.request, 'rehearsal.get', { projectId: DEMO.project, rehearsalId: id }, 'query')).rehearsal?.waysState, { timeout: 60_000, intervals: [500] })
+            .not.toBe('waiting');
+        }
+        await page.goto('/plan/rehearsal');
+        await expect(heading(page, m.rehearsal.title)).toBeVisible();
+        await expect(page.getByTestId('rehearsal-sentence')).toBeVisible();
+        await check(page);
+      });
+
+      test('Not heard yet', async ({ page }) => {
+        await signInAs(page, USERS.layla.email, '/run/not-heard');
+        await expect(heading(page, m.notHeard.title)).toBeVisible();
+        await check(page);
+      });
+
+      test('the private review: the list of reviews, and a review', async ({ page }) => {
+        await signInAs(page, USERS.layla.email, null);
+        await trpc(page.request, 'privateReview.prepare', { projectId: DEMO.project }, 'mutation');
+        const reviews = await trpc<{ id: string; milestone: string }[]>(page.request, 'privateReview.list', { projectId: DEMO.project }, 'query');
+        await page.goto('/today/review');
+        await expect(heading(page, m.privateReview.listTitle)).toBeVisible();
+        await check(page);
+        await page.goto(`/today/review/${reviews.find((r) => r.milestone === 'Solution design accepted')!.id}`);
+        await expect(heading(page, m.privateReview.title)).toBeVisible();
+        await expect(page.getByRole('heading', { name: m.privateReview.sections.habit })).toBeVisible();
+        await check(page);
+      });
+    });
+  }
+}

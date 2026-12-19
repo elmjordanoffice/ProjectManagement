@@ -1,6 +1,7 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { DEMO, trpc, USERS } from './helpers';
 import { ensureRehearsalRecords, rehearseQpp } from './rehearsal-fixture';
+import { failAnswer, rewriteAnswer } from './shot-states';
 
 /**
  * The screenshot matrix's shots of the rehearsal room (docs/foresight.md section 7), into
@@ -10,6 +11,8 @@ import { ensureRehearsalRecords, rehearseQpp } from './rehearsal-fixture';
  * change set; an earlier rehearsal, read-only; and a new project in Starting up never
  * rehearsed, with the room's empty state, Today's offer and Starting up's readiness item. Each QPP shot
  * rehearses afresh, so the latest rehearsal is in the shot's language and answered as the shot needs.
+ * While Deputy joins the signs, when it could not, and when the room could not load, are reached on the
+ * page's way to the server (shot-states.ts), as a run with hand-written answers finishes at once.
  */
 export interface RehearsalShot {
   name: string;
@@ -17,8 +20,17 @@ export interface RehearsalShot {
   path: string | ((request: APIRequestContext, ar: boolean) => Promise<string>);
   as?: keyof typeof USERS;
   project?: (request: APIRequestContext) => Promise<string>;
+  /** Before the page opens: the answers it gets on its way to the server. */
+  before?: (page: Page) => Promise<void>;
   ready: (page: Page, ar: boolean) => Promise<void>;
 }
+
+/** The latest rehearsal as the room's answer carries it, with Deputy still working or stopped, its ways not yet there. */
+const deputyIs = (page: Page, state: 'waiting' | 'failed') =>
+  rewriteAnswer(page, 'rehearsal.get', (data) => {
+    const room = data as { rehearsal: Record<string, unknown> | null };
+    return { ...room, rehearsal: room.rehearsal && { ...room.rehearsal, waysState: state, ways: [], kept: null, dropped: null, handWritten: false } };
+  });
 
 const ROOM = '/plan/rehearsal';
 const NEW_CODE = 'RHB';
@@ -134,6 +146,41 @@ export function rehearsalShots(): RehearsalShot[] {
       ready: async (page, ar) => {
         await ways(page, ar);
         await expect(page.getByText(ar ? 'تمرين سابق: للقراءة فقط.' : 'An earlier rehearsal: read-only.')).toBeVisible();
+      },
+    },
+    {
+      name: 'rehearsal-deputy-working',
+      signedIn: true,
+      path: async (request, ar) => {
+        await fresh(request, ar);
+        return ROOM;
+      },
+      before: (page) => deputyIs(page, 'waiting'),
+      ready: async (page, ar) => {
+        await title(page, ar);
+        await expect(page.getByTestId('rehearsal-deputy-working')).toBeVisible();
+      },
+    },
+    {
+      name: 'rehearsal-deputy-failed',
+      signedIn: true,
+      path: async (request, ar) => {
+        await fresh(request, ar);
+        return ROOM;
+      },
+      before: (page) => deputyIs(page, 'failed'),
+      ready: async (page, ar) => {
+        await title(page, ar);
+        await expect(page.getByTestId('rehearsal-deputy-failed')).toBeVisible();
+      },
+    },
+    {
+      name: 'rehearsal-error',
+      signedIn: true,
+      path: ROOM,
+      before: (page) => failAnswer(page, 'rehearsal.get'),
+      ready: async (page, ar) => {
+        await expect(page.getByRole('alert').getByText(ar ? /^تعذّر تحميل غرفة التمرين/ : /^The rehearsal room couldn’t load/)).toBeVisible({ timeout: 20_000 });
       },
     },
     {
