@@ -180,9 +180,9 @@ function ItemBody({
           <View style={{ gap: space[3] }}>
             <View role="group" aria-label={w.estimate} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
               {ESTIMATE_BUTTONS.map((n) => (
-                <Button key={n} label={String(n)} size="small" variant={item.estimate === n ? 'inverse' : 'secondary'} aria-label={estimateChipName(t.locale, n)} onPress={() => estimate(n)} />
+                <Button key={n} label={String(n)} size="small" variant={item.estimate === n ? 'chosen' : 'secondary'} aria-pressed={item.estimate === n} aria-label={estimateChipName(t.locale, n)} onPress={() => estimate(n)} />
               ))}
-              <Button label={w.noEstimate} size="small" variant={item.estimate === null ? 'inverse' : 'secondary'} onPress={() => estimate(null)} />
+              <Button label={w.noEstimate} size="small" variant={item.estimate === null ? 'chosen' : 'secondary'} aria-pressed={item.estimate === null} onPress={() => estimate(null)} />
             </View>
             <View style={{ maxWidth: 220 }}>
               <TextField label={w.estimateOther} help={w.estimateHelp} value={other} onChangeText={setOther} keyboardType="decimal-pad" error={other.trim() && otherValue === null ? w.estimateHelp : null} />
