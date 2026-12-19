@@ -63,11 +63,11 @@ export const FORESIGHT_PROGRESS: readonly [string, string, number][] = [
  * Plays the fixture's progress through `plan.setProgressMany` as Layla, from the day after `after` up to
  * and including `until`, pinning each day with `pin` before its changes.
  */
-export async function playProgress(call: Call, pin: (day: string) => void, after: string, until: string): Promise<void> {
+export async function playProgress(call: Call, pin: (day: string) => void | Promise<void>, after: string, until: string): Promise<void> {
   const projectId = DEMO.project;
   const days = [...new Set(FORESIGHT_PROGRESS.filter(([d]) => d > after && d <= until).map(([d]) => d))];
   for (const day of days) {
-    pin(day);
+    await pin(day);
     const plan = await call<{ tasks: { id: string; version: number }[] }>('plan.get', { projectId }, 'query');
     const version = new Map(plan.tasks.map((t) => [t.id, t.version]));
     const tasks = FORESIGHT_PROGRESS.filter(([d]) => d === day).map(([, key, percent]) => ({
@@ -78,5 +78,5 @@ export async function playProgress(call: Call, pin: (day: string) => void, after
     }));
     await call('plan.setProgressMany', { projectId, tasks }, 'mutation');
   }
-  pin(until);
+  await pin(until);
 }
