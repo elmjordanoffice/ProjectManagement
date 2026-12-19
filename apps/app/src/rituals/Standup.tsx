@@ -41,7 +41,8 @@ function AnswerForm({
   levels,
   onSaved,
 }: {
-  sprintId: string;
+  /** The sprint the stand-up belongs to; null in continuous flow. */
+  sprintId: string | null;
   person: { id: string; recordedFor: boolean };
   items: readonly AnswerItem[];
   initial: { todayLine: string | null; stuck: readonly { taskId: string; line: string }[] } | null;
@@ -119,7 +120,8 @@ export function StandupCard() {
   const view: StandupCardView = mine.data;
   const w = t.m.agile.standup;
   const r = t.m.rituals.standup;
-  const sprint = view.sprint.name ? own(t.locale, view.sprint.name) : sprintName(t.locale, view.sprint.number);
+  const s = view.sprint;
+  const sprint = s ? (s.name ? own(t.locale, s.name) : sprintName(t.locale, s.number)) : null;
   const answered = view.answer !== null && !changing;
   return (
     <Card>
@@ -130,7 +132,8 @@ export function StandupCard() {
             {answered ? r.answered : w.card}
           </Text>
           <Text variant="footnote" tone="muted">
-            {view.sprint.daysToGo <= 1 ? interpolate(r.sprintLastDay, { sprint }) : interpolate(r.sprintLine, { sprint, days: countPhrase(t.locale, 'workingDays', view.sprint.daysToGo) })}
+            {/* In continuous flow the stand-up belongs to no sprint: it asks everyone with an item in progress. */}
+            {!s || !sprint ? t.m.flow.standup.asked : s.daysToGo <= 1 ? interpolate(r.sprintLastDay, { sprint }) : interpolate(r.sprintLine, { sprint, days: countPhrase(t.locale, 'workingDays', s.daysToGo) })}
           </Text>
         </View>
         {answered ? (
@@ -139,7 +142,7 @@ export function StandupCard() {
           </View>
         ) : (
           <AnswerForm
-            sprintId={view.sprint.id}
+            sprintId={s?.id ?? null}
             person={{ id: view.personId, recordedFor: false }}
             items={view.items}
             initial={view.answer}
@@ -165,10 +168,10 @@ function RecordSheet({ open, onClose, team }: { open: boolean; onClose: () => vo
   const person = team.people.find((p) => p.id === who) ?? null;
   return (
     <Sheet open={open} onClose={onClose} title={person ? interpolate(t.m.agile.standup.recordFor, { name: own(t.locale, person.name) }) : r.recordTitle} description={r.recordIntro}>
-      {person && team.sprint ? (
+      {person && (team.sprint || team.flow) ? (
         <AnswerForm
           key={person.id}
-          sprintId={team.sprint.id}
+          sprintId={team.sprint?.id ?? null}
           person={{ id: person.id, recordedFor: true }}
           items={person.items}
           initial={null}
@@ -264,8 +267,11 @@ function AnswerRow({ answer, canIssue }: { answer: StandupSummaryView['answers']
   );
 }
 
-/** Run → Sprint → Stand-up: the summary, in counts, then the answers given, stuck ones first. */
-export function StandupView() {
+/**
+ * Run → Sprint → Stand-up: the summary, in counts, then the answers given, stuck ones first. In
+ * continuous flow (`flow`), on Run → Flow's board: it asks everyone with an item in progress.
+ */
+export function StandupView({ flow = false }: { flow?: boolean }) {
   const t = useTheme();
   const trpc = useTRPC();
   const projectId = useProjectId();
@@ -290,7 +296,7 @@ export function StandupView() {
       <Card>
         <View style={{ gap: space[3] }}>
           <Text variant="title2" level={2} testID="standup-summary">
-            {standupSummaryText(t.locale, s.summary)}
+            {flow && (s.summary.case === 'not_running' || s.summary.asked === 0) ? t.m.flow.standup.nobody : standupSummaryText(t.locale, s.summary)}
           </Text>
           <Text variant="footnote" tone="muted">
             {formatDate(t.locale, s.today, 'full')}

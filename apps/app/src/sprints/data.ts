@@ -17,6 +17,8 @@ export type SharedItem = SharedBacklog['items'][number];
 export type SprintPage = AppRouterOutputs['sprints']['current'];
 export type BoardPage = AppRouterOutputs['sprints']['board'];
 export type BoardColumnView = BoardPage['columns'][number];
+/** What the board reads: the running sprint's, or continuous flow's, which belongs to no sprint (docs/delivery-and-agile.md section 14.1). */
+export type AnyBoard = Pick<BoardPage, 'columns' | 'definitionOfDone'> & { can: { columns: boolean }; sprint: BoardPage['sprint'] | null; flow?: boolean };
 export type PlanningPage = AppRouterOutputs['sprints']['planning'];
 export type CloseSheetPage = AppRouterOutputs['sprints']['closeSheet'];
 export type ReleasePage = AppRouterOutputs['releases']['get'];
@@ -112,6 +114,7 @@ export function useRefreshSprints() {
       [
         trpc.backlog.pathFilter(),
         trpc.sprints.pathFilter(),
+        trpc.flow.pathFilter(),
         trpc.releases.pathFilter(),
         trpc.plan.pathFilter(),
         trpc.changes.pathFilter(),

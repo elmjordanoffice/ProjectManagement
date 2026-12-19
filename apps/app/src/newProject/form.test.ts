@@ -20,13 +20,16 @@ describe('the New project sheet (docs/delivery-and-agile.md section 4.2)', () =>
   });
 
   it('offers "Decide after the contract is read" only with a contract and Deputy on', () => {
-    expect(offeredApproaches({ template: 'blank', files: contract }, true, TEMPLATES)).toEqual(['step_by_step', 'sprints', 'mixed', 'later']);
-    expect(offeredApproaches({ template: 'blank', files: contract }, false, TEMPLATES)).toEqual(['step_by_step', 'sprints', 'mixed']);
-    expect(offeredApproaches({ template: 'blank', files: [] }, true, TEMPLATES)).toEqual(['step_by_step', 'sprints', 'mixed']);
+    expect(offeredApproaches({ template: 'blank', files: contract }, true, TEMPLATES)).toEqual(['step_by_step', 'sprints', 'mixed', 'flow', 'later']);
+    expect(offeredApproaches({ template: 'blank', files: contract }, false, TEMPLATES)).toEqual(['step_by_step', 'sprints', 'mixed', 'flow']);
+    expect(offeredApproaches({ template: 'blank', files: [] }, true, TEMPLATES)).toEqual(['step_by_step', 'sprints', 'mixed', 'flow']);
   });
 
   it('keeps the defaults in step until the person picks: the code follows the name, the approach the template and the contract', () => {
-    let form = update(start(), { template: 'mixed' }, ctx());
+    let form = update(start(), { template: 'flow' }, ctx());
+    // The Continuous flow template runs as Continuous flow (section 4.3).
+    expect(form.approach).toBe('flow');
+    form = update(form, { template: 'mixed' }, ctx());
     expect(form.approach).toBe('mixed');
     form = update(form, { files: contract }, ctx());
     expect(form.approach).toBe('later');

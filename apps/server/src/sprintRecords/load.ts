@@ -84,6 +84,8 @@ export interface AcceptanceRecord extends ItemAcceptance {
 
 export interface AgileRecords {
   projectId: string;
+  /** Agile work in sprints, or in continuous flow (3f-b), whose releases are forecast from the items finished per week. */
+  cadence: 'sprints' | 'flow';
   today: string;
   timeZone: string;
   calendar: Calendar;
@@ -110,6 +112,7 @@ export async function readAgile(tx: Tx, projectId: string, pinned: string | unde
   const setupRow = (
     await tx.execute<{
       approach: string;
+      cadence: 'sprints' | 'flow';
       sprint_weeks: number;
       estimates: EstimateMode;
       client_part: AgileSetup['clientPart'];
@@ -121,7 +124,7 @@ export async function readAgile(tx: Tx, projectId: string, pinned: string | unde
       holidays: string[];
       sees_plan: boolean;
     }>(
-      sql`select p.approach::text, s.sprint_weeks, s.estimates, s.client_part, s.product_owner_id, s.team_lead_id, s.definition_of_done,
+      sql`select p.approach::text, s.cadence, s.sprint_weeks, s.estimates, s.client_part, s.product_owner_id, s.team_lead_id, s.definition_of_done,
                  p.time_zone, p.working_weekdays, p.holidays::text[] as holidays, app.sees_plan(p.id) as sees_plan
           from agile_setup s join project p on p.id = s.project_id where s.project_id = ${projectId}`,
     )
@@ -288,6 +291,7 @@ export async function readAgile(tx: Tx, projectId: string, pinned: string | unde
 
   return {
     projectId,
+    cadence: setupRow.cadence,
     today,
     timeZone: setupRow.time_zone,
     calendar,

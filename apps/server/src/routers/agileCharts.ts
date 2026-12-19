@@ -20,7 +20,8 @@ export const agileChartsRouter = router({
     ctx.run(async (tx) => {
       const records = await readAgile(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       if (!records) throw notAllowed();
-      return { today: records.today, velocity: velocityView(records), releases: releaseCards(records) };
+      // In continuous flow there is no sprint, so no done per sprint: each release's forecast rests on the items finished per week.
+      return { today: records.today, cadence: records.cadence, velocity: records.cadence === 'flow' ? null : velocityView(records), releases: releaseCards(records) };
     }),
   ),
 });

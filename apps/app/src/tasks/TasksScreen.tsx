@@ -37,6 +37,8 @@ import { phaseOf, TaskRow } from './TaskRow';
 import { TaskTable } from './TaskTable';
 import { useFilters, type FilterPage } from './useFilters';
 import { Workload } from './Workload';
+import { KeptSprints } from '../flow/KeptSprints';
+import { useProject } from '../screens/hooks';
 
 type TasksView = 'mine' | 'board' | 'list' | 'workload';
 const VIEWS: TasksView[] = ['mine', 'board', 'list', 'workload'];
@@ -81,6 +83,7 @@ export default function TasksScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ view?: string }>();
   const snapshot = plan.data;
+  const project = useProject();
   // Everyone starts on cards: their own, or the Board when nothing is assigned to them, as an empty
   // My tasks would only be a dead end. Every task as a table is one tap deeper.
   const hasOwn = !!snapshot && myTasks(snapshot).length > 0;
@@ -118,6 +121,8 @@ export default function TasksScreen() {
       {view === 'list' ? <AllTasks snapshot={snapshot} /> : null}
       {view === 'board' ? <BoardView snapshot={snapshot} /> : null}
       {view === 'workload' ? <Workload snapshot={snapshot} /> : null}
+      {/* The sprints kept read-only once the work no longer runs in sprints (docs/delivery-and-agile.md section 15). */}
+      <KeptSprints shown={!!project.data?.keptSprints} />
     </View>
   );
 }

@@ -90,6 +90,7 @@ export type ReleaseRow = {
 /** How the work runs, for a project whose work runs in sprints; null for every other project. */
 type AgileRow = {
   approach: 'agile' | 'hybrid';
+  cadence: 'sprints' | 'flow';
   sprint_weeks: number;
   estimates: 'points' | 'items';
   runs_sprints: boolean;
@@ -185,9 +186,9 @@ export async function readPlan(tx: Tx, projectId: string, myUserId: string): Pro
                                         where m.project_id = ${projectId} and m.role = 'manager' limit 1`);
   // Work in sprints: how it runs and its sprints, read only where the project's work runs in sprints, so every other plan reads as it did.
   const agileRow = (
-    await tx.execute<AgileRow>(sql`select p.approach::text as approach, a.sprint_weeks, a.estimates::text as estimates, app.runs_sprints(p.id) as runs_sprints
+    await tx.execute<AgileRow>(sql`select p.approach::text as approach, a.cadence, a.sprint_weeks, a.estimates::text as estimates, app.runs_sprints(p.id) as runs_sprints
                                    from project p join agile_setup a on a.project_id = p.id
-                                   where p.id = ${projectId} and app.works_in_sprints(p.id) and p.approach in ('agile', 'hybrid')`)
+                                   where p.id = ${projectId} and app.works_agile(p.id) and p.approach in ('agile', 'hybrid')`)
   ).rows[0];
   const sprints = agileRow
     ? (
@@ -346,6 +347,8 @@ export interface PlanSnapshot {
    */
   agile: {
     approach: 'agile' | 'hybrid';
+    /** In continuous flow (3f-b) the Schedule holds milestones and releases, and no lane of sprints: items carry no dates. */
+    cadence: 'sprints' | 'flow';
     sprintWeeks: number;
     estimates: 'points' | 'items';
     /** The managers and the team lead: they lay out planned sprints. */
@@ -709,11 +712,12 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
     agile: data.agile
       ? {
           approach: data.agile.approach,
+          cadence: data.agile.cadence,
           sprintWeeks: data.agile.sprint_weeks,
           estimates: data.agile.estimates,
           runsSprints: data.agile.runs_sprints,
-          sprints: data.agile.sprints,
-          notInSprint: data.tasks.filter((t) => t.backlog_rank !== null && t.kind !== 'epic' && t.sprint_id === null && t.status !== 'done').length,
+          sprints: data.agile.cadence === 'flow' ? [] : data.agile.sprints,
+          notInSprint: data.agile.cadence === 'flow' ? 0 : data.tasks.filter((t) => t.backlog_rank !== null && t.kind !== 'epic' && t.sprint_id === null && t.status !== 'done').length,
           releases: releaseMarks(data, data.agile),
         }
       : null,

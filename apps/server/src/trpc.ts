@@ -115,6 +115,15 @@ const NAMED_REFUSALS = new Set([
   'alreadyHere',
   'alreadyUndone',
   'notInSprints',
+  // Continuous flow and converting (migration 0060).
+  'conversionNotOffered',
+  'notAPhase',
+  'badPlan',
+  'badPlacement',
+  'badCadence',
+  'recordsReadOnly',
+  'notInFlow',
+  'nothingInProgress',
 ]);
 
 /** Maps database refusals to API errors, so a row-level security refusal reads as "not allowed", not "server error". */

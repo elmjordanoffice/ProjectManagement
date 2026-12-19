@@ -5,7 +5,7 @@
  * will land, the old estimate answers nothing and is shown greyed as out of date; once they have
  * said, the row shows "Expected 18 Mar".
  */
-import { interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { inProgressSince, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import type { RiskReason } from '@almodeer/domain';
 import { useTheme } from '../theme/ThemeProvider';
 import { Status } from '../ui';
@@ -47,12 +47,15 @@ export function reasonText(locale: Locale, m: Messages, c: Reasoned, nameOf: (pe
 
 /**
  * "Due 18 Apr · planned 25 Apr": the agreed date and, when it differs, the plan's (UX-04). A
- * commitment whose date comes only from the plan has nothing agreed, so it reads "Planned".
+ * commitment whose date comes only from the plan has nothing agreed, so it reads "Planned". An item
+ * of continuous flow in progress with no deadline has no date at all, so it reads "In progress since
+ * 3 March 2027" and is never overdue (docs/delivery-and-agile.md section 14.1).
  */
 export function commitmentDates(
   locale: Locale,
   m: Messages,
-  c: { due: string; dueSource: 'deadline' | 'baseline' | 'plan'; finish: string; overdue: boolean; kept: boolean },
+  c: { due: string; dueSource: 'deadline' | 'baseline' | 'plan'; finish: string; overdue: boolean; kept: boolean; inProgressSince?: string | null },
 ): DetailPart[] {
+  if (c.inProgressSince && !c.kept) return [inProgressSince(locale, c.inProgressSince)];
   return dueParts(locale, m.commitments, c.dueSource === 'plan' ? null : c.due, c.kept ? c.due : c.finish, c.overdue);
 }

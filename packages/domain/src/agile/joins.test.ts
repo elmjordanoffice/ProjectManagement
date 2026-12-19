@@ -195,14 +195,30 @@ describe('the approach', () => {
     expect(approachOf({ approach: 'hybrid', chosenAt: null })).toEqual({ choice: 'step_by_step', chosen: false });
     expect(approachOf({ approach: 'hybrid', chosenAt: '2026-12-31' })).toEqual({ choice: 'mixed', chosen: true });
     expect(approachOf({ approach: 'agile', chosenAt: '2026-12-31' }).choice).toBe('sprints');
-    expect(projectShape('mixed')).toEqual({ schedule: 'phases_and_sprints', planned: 'both', board: 'both', forecast: 'mixed', ceremonies: true, ruleVersion: 2 });
+    expect(projectShape('mixed')).toEqual({ schedule: 'phases_and_sprints', planned: 'both', board: 'both', forecast: 'mixed', ceremonies: 'sprint', ruleVersion: 2 });
     expect(projectShape('step_by_step')).toMatchObject({ board: 'tasks', ceremonies: false, ruleVersion: 1 });
     expect(projectShape('sprints')).toMatchObject({ board: 'sprint', planned: 'backlog' });
+    // Continuous flow (3f-b): agile work with the cadence `flow`, its board on Run → Flow, no sprint, and the release forecast by the week.
+    expect(approachOf({ approach: 'agile', chosenAt: '2026-12-31', cadence: 'flow' })).toEqual({ choice: 'flow', chosen: true });
+    expect(approachOf({ approach: 'agile', chosenAt: null, cadence: 'flow' }).choice).toBe('step_by_step');
+    expect(projectShape('flow')).toEqual({ schedule: 'releases', planned: 'backlog', board: 'flow', forecast: 'releases_by_week', ceremonies: 'flow', ruleVersion: 2 });
+  });
+
+  it('offers Run → Flow on a project in continuous flow, as Run → Sprint is offered in sprints, and never a sprint or its lane', () => {
+    const nav = (role: AgileWho['role'], extra: Partial<AgileWho> = {}) => agileNav('flow', { role, teamLead: false, productOwner: false, sharedWithParty: false, ...extra }, { phaseInSprints: false });
+    for (const role of ['manager', 'co_manager'] as const) expect(nav(role).flow).toEqual({ views: ['board', 'over-time', 'age'], runs: true, move: 'any', standup: true, retrospective: true });
+    expect(nav('team').flow).toEqual({ views: ['board', 'over-time', 'age'], runs: false, move: 'own', standup: true, retrospective: true });
+    expect(nav('team', { teamLead: true }).flow).toMatchObject({ runs: true, move: 'any' });
+    expect(nav('sponsor').flow).toEqual({ views: ['board', 'over-time', 'age'], runs: false, move: 'none', standup: false, retrospective: false });
+    for (const role of ['manager', 'team', 'sponsor'] as const) expect(nav(role)).toMatchObject({ sprint: null, sprintLane: false, tasksBoard: false });
+    expect(nav('manager').backlog?.views).toEqual(['backlog', 'epics', 'releases']);
+    for (const role of ['client_rep', 'vendor_rep', 'observer', null] as const) expect(nav(role).flow).toBeNull();
+    expect(nav('client_rep', { sharedWithParty: true }).backlog?.sharedOnly).toBe(true);
   });
 
   it('offers each role the backlog and the sprint of section 3.4, and nothing of them on a Step by step project', () => {
     const nav = (role: AgileWho['role'], extra: Partial<AgileWho> = {}, choice: 'step_by_step' | 'sprints' | 'mixed' = 'mixed') => agileNav(choice, { role, teamLead: false, productOwner: false, sharedWithParty: false, ...extra }, { phaseInSprints: true });
-    for (const role of ['manager', 'co_manager', 'team', 'sponsor', 'client_rep', 'observer', null] as const) expect(nav(role, {}, 'step_by_step')).toEqual({ backlog: null, sprint: null, tasksBoard: true, sprintLane: false });
+    for (const role of ['manager', 'co_manager', 'team', 'sponsor', 'client_rep', 'observer', null] as const) expect(nav(role, {}, 'step_by_step')).toEqual({ backlog: null, sprint: null, flow: null, tasksBoard: true, sprintLane: false });
     expect(nav('manager')).toMatchObject({ backlog: { views: ['backlog', 'epics', 'releases'], order: true, share: true }, sprint: { views: ['sprint', 'board', 'standup'], runs: true, move: 'any' }, tasksBoard: true });
     expect(nav('co_manager')!.backlog!.share).toBe(false);
     expect(nav('team')).toMatchObject({ backlog: { order: false, add: ['bug'] }, sprint: { runs: false, move: 'own', review: 'read', retrospective: true } });

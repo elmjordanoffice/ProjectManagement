@@ -63,8 +63,9 @@ export async function agileLines(r: AgileReading): Promise<SinceLine[]> {
       sql`select exists (select 1 from agile_setup where project_id = ${projectId}) as sprints, app.is_product_owner(${projectId}) as po, app.runs_sprints(${projectId}) as lead`,
     )
   ).rows[0]!;
-  if (!head.sprints) return [];
   const kinds = new Set<AgileSinceKind>(agileSinceKindsFor({ reader: r.reader, productOwner: head.po, teamLead: head.lead && r.reader === 'team' }));
+  // A project converted back to Step by step keeps the line that says how the status is set changed (section 15).
+  if (!head.sprints) return kinds.has('rule_changed') ? ruleChangedLines(r) : [];
   if (kinds.size === 0) return [];
   const records = await readAgile(tx, projectId, r.pinned);
   const itemName = new Map(records?.items.map((i) => [i.id, i.name]) ?? []);
@@ -162,15 +163,16 @@ export async function agileLines(r: AgileReading): Promise<SinceLine[]> {
     }
   }
 
-  if (kinds.has('rule_changed')) {
-    // How the status is set changed: a snapshot recorded since the last look under another version of the rule than the one before it.
-    const snaps = (await tx.execute<{ computed_on: string; updated_at: Date; rule_version: number }>(sql`select computed_on::text, updated_at, rule_version from app.status_changes(${projectId}, null)`)).rows.reverse();
-    snaps.forEach((s, i) => {
-      const before = snaps[i - 1];
-      if (before && before.rule_version !== s.rule_version && new Date(s.updated_at).getTime() > r.floor.getTime()) {
-        lines.push({ kind: 'rule_changed', on: s.computed_on, version: s.rule_version, id: lineId(`rule_changed:${s.rule_version}:${s.computed_on}`), at: iso(s.updated_at), day: s.computed_on, who: null, opens: { status: true } });
-      }
-    });
-  }
+  if (kinds.has('rule_changed')) lines.push(...(await ruleChangedLines(r)));
   return lines;
+}
+
+/** How the status is set changed: a snapshot recorded since the last look under another version of the rule than the one before it. */
+async function ruleChangedLines(r: AgileReading): Promise<SinceLine[]> {
+  const snaps = (await r.tx.execute<{ computed_on: string; updated_at: Date; rule_version: number }>(sql`select computed_on::text, updated_at, rule_version from app.status_changes(${r.projectId}, null)`)).rows.reverse();
+  return snaps.flatMap((s, i): SinceLine[] => {
+    const before = snaps[i - 1];
+    if (!before || before.rule_version === s.rule_version || new Date(s.updated_at).getTime() <= r.floor.getTime()) return [];
+    return [{ kind: 'rule_changed', on: s.computed_on, version: s.rule_version, id: lineId(`rule_changed:${s.rule_version}:${s.computed_on}`), at: iso(s.updated_at), day: s.computed_on, who: null, opens: { status: true } }];
+  });
 }

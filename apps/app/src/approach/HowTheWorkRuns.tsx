@@ -20,6 +20,7 @@ import { Button, Divider, IconButton, RadioGroup, Segmented, Sheet, Tag, Text, T
 import { PlusIcon, TrashIcon } from '../ui/icons';
 import { personName } from '../plan/format';
 import { ChooseCard } from './ChooseCard';
+import { Conversions, ConvertSheet } from './Convert';
 import { useApproach, useRefreshApproach, type ApproachView } from './data';
 
 type Setup = NonNullable<ApproachView['setup']>;
@@ -28,15 +29,16 @@ type Theme = ReturnType<typeof useTheme>;
 const WEEKS = [1, 2, 3, 4] as const;
 
 /**
- * Why a change was refused, in words. Choosing Sprints over a Schedule that holds tasks is refused
- * because they would move into the backlog, which is a conversion (docs/delivery-and-agile.md section 15).
+ * Why a change was refused, in words. Choosing Sprints or Continuous flow over a Schedule that holds
+ * tasks is refused because they would move into the backlog, which is a conversion: Convert moves them
+ * (docs/delivery-and-agile.md section 15).
  */
 function refusal(t: Theme, e: unknown, change?: { from: ApproachChoice; to: ApproachChoice }): string {
   const w = t.m.projects.settings;
   const code = errorCode(e);
   if (code === 'changedElsewhere') return w.changedElsewhere;
   if (code === 'notAllowed') return w.pmOnly;
-  if (code === 'conversionNeeded' && change && change.to === 'sprints' && change.from !== 'sprints') return w.refused.scheduleNeedsConversion;
+  if (code === 'conversionNeeded' && change && change.from === 'step_by_step' && (change.to === 'sprints' || change.to === 'flow')) return w.refused.scheduleNeedsConversion;
   if (code === 'productOwner' || code === 'teamLead' || code === 'conversionNeeded' || code === 'badLines') return w.refused[code];
   return t.m.common.errorBody;
 }
@@ -91,6 +93,7 @@ function Approach({ data }: { data: ApproachView }) {
   const t = useTheme();
   const w = t.m.projects.settings;
   const [changing, setChanging] = useState(false);
+  const [converting, setConverting] = useState(false);
   // The name set apart and kept on one line, and the date before it in Arabic, so neither tears the other (design system section 11).
   const chosen = data.chosen && data.chosenOn ? interpolate(w.chosenBy, { name: personName(t.locale, data.chosenBy ?? ''), date: formatDate(t.locale, data.chosenOn, 'long') }) : w.notChosen;
   return (
@@ -98,8 +101,20 @@ function Approach({ data }: { data: ApproachView }) {
       <Fact label={w.approach} value={approachName(t.locale, data.choice)} help={`${approachLine(t.locale, data.choice)} ${chosen}`} />
       {data.can.choose ? (
         data.can.change ? (
-          <View style={{ alignItems: 'flex-start' }}>
+          // While no work runs in sprints the approach may change; the Schedule's tasks move into the backlog only by Convert.
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], alignItems: 'flex-start' }}>
             <Button label={w.change} aria-label={`${w.change}: ${w.approach}`} onPress={() => setChanging(true)} />
+            {data.can.convert && data.conversions.length > 0 ? (
+              <Button label={t.m.flow.convert.action} aria-label={`${t.m.flow.convert.action}: ${w.approach}`} onPress={() => setConverting(true)} testID="convert-open" />
+            ) : null}
+          </View>
+        ) : data.can.convert && data.conversions.length > 0 ? (
+          // Once work runs one way, moving it to another is a conversion (section 15), the project manager's alone.
+          <View style={{ gap: space[2], alignItems: 'flex-start' }}>
+            <Text variant="footnote" tone="muted">
+              {w.conversion}
+            </Text>
+            <Button label={t.m.flow.convert.action} aria-label={`${t.m.flow.convert.action}: ${w.approach}`} onPress={() => setConverting(true)} testID="convert-open" />
           </View>
         ) : (
           <Text variant="footnote" tone="muted">
@@ -108,6 +123,8 @@ function Approach({ data }: { data: ApproachView }) {
         )
       ) : null}
       {changing ? <ChangeApproach data={data} onClose={() => setChanging(false)} /> : null}
+      {converting ? <ConvertSheet data={data} onClose={() => setConverting(false)} /> : null}
+      <Conversions history={data.history} />
     </View>
   );
 }
@@ -162,17 +179,20 @@ function SetupForm({ data, setup }: { data: ApproachView; setup: Setup }) {
   });
   return (
     <View style={{ gap: space[4] }} testID="agile-setup">
-      <View style={{ gap: space[2] }}>
-        <Text variant="footnote" weight="600">
-          {a.sprintLength}
-        </Text>
-        <Segmented<string>
-          label={a.sprintLength}
-          value={String(form.sprintWeeks)}
-          onChange={(v) => set({ sprintWeeks: Number(v) as Setup['sprintWeeks'] })}
-          segments={WEEKS.map((n) => ({ value: String(n), label: pluralise(t.locale, w.weeks, n) }))}
-        />
-      </View>
+      {/* Continuous flow has no sprints, so no sprint length (section 14.1). */}
+      {setup.cadence === 'sprints' ? (
+        <View style={{ gap: space[2] }}>
+          <Text variant="footnote" weight="600">
+            {a.sprintLength}
+          </Text>
+          <Segmented<string>
+            label={a.sprintLength}
+            value={String(form.sprintWeeks)}
+            onChange={(v) => set({ sprintWeeks: Number(v) as Setup['sprintWeeks'] })}
+            segments={WEEKS.map((n) => ({ value: String(n), label: pluralise(t.locale, w.weeks, n) }))}
+          />
+        </View>
+      ) : null}
       <View style={{ gap: space[2] }}>
         <Text variant="footnote" weight="600">
           {a.estimates}
@@ -228,7 +248,7 @@ function SetupRead({ setup }: { setup: Setup }) {
   const w = t.m.projects.settings;
   return (
     <View style={{ gap: space[3] }}>
-      <Fact label={a.sprintLength} value={pluralise(t.locale, w.weeks, setup.sprintWeeks)} />
+      {setup.cadence === 'sprints' ? <Fact label={a.sprintLength} value={pluralise(t.locale, w.weeks, setup.sprintWeeks)} /> : null}
       <Fact label={a.estimates} value={setup.estimates === 'points' ? a.estimatesPoints : a.estimatesItems} />
       <Fact label={a.client} value={setup.clientPart === 'with_client' ? a.clientTakesPart : a.ourSideOnly} />
       <Fact label={a.productOwner} value={setup.productOwner?.name ?? w.none} help={a.productOwnerLine} />

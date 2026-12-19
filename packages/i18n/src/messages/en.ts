@@ -13,6 +13,7 @@ import { ritualsEn } from './ritualsEn';
 import { projectsEn } from './projectsEn';
 import { sprintsEn } from './sprintsEn';
 import { jiraEn } from './jiraEn';
+import { flowEn } from './flowEn';
 
 const plural = (p: Plural): Plural => p;
 
@@ -3742,6 +3743,7 @@ export const en = {
   projects: projectsEn,
   sprints: sprintsEn,
   jira: jiraEn,
+  flow: flowEn,
 };
 
 export type Messages = typeof en;

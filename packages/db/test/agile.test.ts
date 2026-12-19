@@ -348,10 +348,17 @@ describe('how the work runs (sections 4.4 and 5)', () => {
           WG.project, await version(q, 'project', WG.project),
         ]),
       ).rejects.toThrow(/conversionNeeded/);
-      // Continuous flow waits for 3f-b, and over the Qamar patient portal's Schedule it would be a conversion too.
+      // Over the Qamar patient portal's Schedule, continuous flow is a conversion too, as Sprints is.
       await expect(q("select app.choose_approach($1, 'agile', 'flow', $2)", [DEMO.project, await version(q, 'project', DEMO.project)])).rejects.toThrow(/conversionNeeded/);
+      // Continuous flow (3f-b) is chosen as any approach is while no work exists, and its board starts with a limit of 3 on In progress.
       const empty = (await q("select app.create_project('Flow later', 'FLW', 'Some client', null, '2027-01-03', null, null, 'blank', null) as id"))[0]!.id as string;
-      await expect(q("select app.choose_approach($1, 'agile', 'flow', $2)", [empty, await version(q, 'project', empty)])).rejects.toThrow(/agile_setup_cadence_3fa/);
+      await q("select app.choose_approach($1, 'agile', 'flow', $2)", [empty, await version(q, 'project', empty)]);
+      expect((await q('select cadence from agile_setup where project_id = $1', [empty]))[0]!.cadence).toBe('flow');
+      expect((await q("select item_limit from board_column where project_id = $1 and preset = 'in_progress'", [empty]))[0]!.item_limit).toBe(3);
+      await expect(q("select app.choose_approach($1, 'hybrid', 'flow', $2)", [empty, await version(q, 'project', empty)])).rejects.toThrow(/badCadence/);
+      await q("select app.choose_approach($1, 'predictive', null, $2)", [empty, await version(q, 'project', empty)]);
+      // Once work runs in sprints, moving it to continuous flow is a conversion too.
+      await expect(q("select app.choose_approach($1, 'agile', 'flow', $2)", [WG.project, await version(q, 'project', WG.project)])).rejects.toThrow(/conversionNeeded/);
     });
   });
 
