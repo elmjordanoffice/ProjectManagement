@@ -29,6 +29,7 @@ type ReviewRow = {
   own_words: string | null;
   read_at: Date | null;
   archived: boolean;
+  on_project: boolean;
 };
 
 const summary = (r: Pick<ReviewRow, 'id' | 'milestone_task_id' | 'occasion' | 'milestone_on' | 'prepared_on' | 'read_at' | 'facts'>) => ({
@@ -64,14 +65,19 @@ export const privateReviewRouter = router({
     }),
   ),
 
-  /** One review of the caller's, marked read when first opened. */
+  /**
+   * One review of the caller's, marked read when first opened, whatever their role on its project now: a
+   * holder who is no longer its manager, or no longer on it at all, keeps their reviews (section 9.5), so
+   * the project is read only where they still see it, never to find the review.
+   */
   get: orgProcedure.input(z.object({ id: z.uuid() })).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const r = (
         await tx.execute<ReviewRow>(
           sql`select r.id, r.project_id, r.milestone_task_id, r.occasion, r.prepared_on::text, r.milestone_on::text, r.period_from::text, r.period_to::text,
-                     r.facts, r.habits_offered, r.habit_key, r.habit_own, r.own_words, r.read_at, p.archived_at is not null as archived
-              from private_review r join project p on p.id = r.project_id where r.id = ${input.id}`,
+                     r.facts, r.habits_offered, r.habit_key, r.habit_own, r.own_words, r.read_at,
+                     coalesce(p.archived_at is not null, false) as archived, p.id is not null as on_project
+              from private_review r left join project p on p.id = r.project_id where r.id = ${input.id}`,
         )
       ).rows[0];
       if (!r) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
@@ -87,6 +93,8 @@ export const privateReviewRouter = router({
         habitOwn: r.habit_own,
         ownWords: r.own_words,
         archived: r.archived,
+        /** Whether its holder still sees the project, so its decisions open; not, once they have left it. */
+        onProject: r.on_project,
       };
     }),
   ),

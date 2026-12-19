@@ -88,6 +88,27 @@ describe('caught early and caught late', () => {
     expect(facts.lastHabit).toEqual({ key: 'raise_duty_as_risk', own: null, bearing: ['F1'] });
     expect(suggestionOffered(composeReview(input()))).toBe(false);
   });
+
+  it('keeps a record whose name would name someone with no name, by its kind and dates, and in the same order', () => {
+    const facts = composeReview(
+      input({
+        commitments: [
+          { taskId: 'a', name: null, due: '2027-02-20', done: false, party: false, contractDate: false },
+          { taskId: 'b', name: 'Write the solution design document', due: '2027-02-14', done: false, party: false, contractDate: false },
+        ],
+        issues: [{ id: 'i1', title: null, raisedOn: '2027-02-20', riskRaisedOn: null }],
+        decisions: [{ id: 'd1', question: null, kind: 'general', taskId: null, decidedOn: '2027-02-24', lookBackOn: '2027-03-01', outcome: null, outcomeOn: '2027-03-02' }],
+      }),
+    );
+    expect(facts.late.map((f) => [f.record.kind, f.record.name, f.eventOn])).toEqual([
+      ['task', 'Write the solution design document', '2027-02-14'],
+      ['issue', null, '2027-02-20'],
+      ['task', null, '2027-02-20'],
+    ]);
+    // An outcome recorded, in words the review cannot hold, is still an outcome: no habit asks to record it.
+    expect(facts.decisions).toEqual([{ id: 'd1', question: null, decidedOn: '2027-02-24', lookBackOn: '2027-03-01', outcome: null, outcomeOn: '2027-03-02' }]);
+    expect(habitsFor(facts)).not.toContain('record_outcomes');
+  });
 });
 
 describe('which milestones call for a review', () => {

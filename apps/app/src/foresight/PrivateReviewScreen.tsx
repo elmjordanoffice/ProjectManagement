@@ -19,6 +19,7 @@ import { Button, Card, ConfirmDialog, EmptyState, ErrorState, Icon, ListRow, Pag
 import { LockSimpleIcon, TrashIcon } from '../ui/icons';
 import { MoreActions } from '../ui/MoreActions';
 import { usePrivateReviews, type PrivateReview } from './data';
+import { decisionName, milestoneName, outcomeLine, recordName } from './reviewNames';
 
 const long = (locale: Locale, on: string) => formatDate(locale, on, 'long');
 
@@ -33,7 +34,7 @@ export function factSentence(m: Messages, locale: Locale, f: ReviewFact, late: b
     case 'low_checkin': {
       const level = f.confidence === 'will_miss' ? (late ? w.will_miss_late : w.will_miss) : late ? w.at_risk_late : w.at_risk;
       const first = interpolate(level, { sign, event });
-      return f.followedBy ? `${first} ${interpolate(w.followed, { on: long(locale, f.followedBy.on), decision: f.followedBy.name })}` : first;
+      return f.followedBy ? `${first} ${interpolate(w.followed, { on: long(locale, f.followedBy.on), decision: decisionName(m, locale, f.followedBy) })}` : first;
     }
     case 'asked_before':
       return interpolate(w.asked_before, { sign, event });
@@ -93,7 +94,7 @@ function FactList({ facts, late, none }: { facts: readonly ReviewFact[]; late: b
       {facts.map((f) => (
         <View key={f.id} role="listitem" style={{ gap: 2 }}>
           <Text variant="body" weight="600" autoDirection>
-            {f.record.name}
+            {recordName(t.m, t.locale, f)}
           </Text>
           <Text variant="body" tone="muted">
             {factSentence(t.m, t.locale, f, late)}
@@ -129,7 +130,7 @@ export function PrivateReviewsScreen() {
             {reviews.data.map((r) => (
               <View key={r.id} role="listitem">
                 <ListRow
-                  title={r.milestone}
+                  title={milestoneName(t.m, t.locale, { name: r.milestone, on: r.milestoneOn })}
                   subtitle={interpolate(r.occasion === 'done' ? w.listDone : w.listPassed, { date: long(t.locale, r.milestoneOn) })}
                   href={`/today/review/${r.id}`}
                 />
@@ -199,7 +200,7 @@ function ReviewBody({ review }: { review: PrivateReview }) {
   const last = f.from === f.milestone.on ? w.projectStart : long(t.locale, f.from);
   const sentence = interpolate(f.milestone.occasion === 'done' ? w.sentenceDone : f.milestone.occasion === 'passed' ? w.sentencePassed : w.sentenceClosing, {
     last,
-    milestone: f.milestone.name,
+    milestone: milestoneName(t.m, t.locale, f.milestone),
     date: long(t.locale, f.milestone.on),
   });
   const offered = review.habitsOffered.filter((k): k is HabitKey => (HABIT_KEYS as readonly string[]).includes(k));
@@ -213,7 +214,7 @@ function ReviewBody({ review }: { review: PrivateReview }) {
       <PageHeader
         compact
         title={w.title}
-        fact={f.milestone.name}
+        fact={milestoneName(t.m, t.locale, f.milestone)}
         main={{ label: w.save, onPress: () => valid && save.mutate() }}
         action={<MoreActions label={w.delete} actions={[{ key: 'delete', label: w.delete, icon: TrashIcon, destructive: true, onPress: () => setDeleting(true) }]} />}
       />
@@ -259,18 +260,19 @@ function ReviewBody({ review }: { review: PrivateReview }) {
               {f.decisions.map((d) => (
                 <View key={d.id} role="listitem" style={{ gap: 2 }}>
                   <Text variant="body" weight="600" autoDirection>
-                    {d.question}
+                    {decisionName(t.m, t.locale, { name: d.question, on: d.decidedOn })}
                   </Text>
                   <Text variant="body" tone="muted">
                     {[
                       interpolate(w.decision, { date: long(t.locale, d.decidedOn) }),
-                      d.outcome && d.outcomeOn ? interpolate(w.outcome, { date: long(t.locale, d.outcomeOn), outcome: d.outcome }) : w.noOutcome,
-                      d.lookBackOn && !d.outcome ? interpolate(w.lookBack, { date: long(t.locale, d.lookBackOn) }) : null,
+                      outcomeLine(t.m, t.locale, d),
+                      d.lookBackOn && !d.outcomeOn ? interpolate(w.lookBack, { date: long(t.locale, d.lookBackOn) }) : null,
                     ]
                       .filter(Boolean)
                       .join(' ')}
                   </Text>
-                  {!d.outcome && !review.archived ? (
+                  {/* Its decisions open only while its holder still sees the project. */}
+                  {!d.outcomeOn && !review.archived && review.onProject ? (
                     <View style={{ alignItems: 'flex-start' }}>
                       <Button size="small" variant="quiet" label={w.recordOutcome} onPress={() => router.push(`/run/decisions/${d.id}` as Href)} />
                     </View>
@@ -296,7 +298,7 @@ function ReviewBody({ review }: { review: PrivateReview }) {
       <ConfirmDialog
         open={deleting}
         title={w.delete}
-        body={interpolate(w.deleteConfirm, { milestone: f.milestone.name })}
+        body={interpolate(w.deleteConfirm, { milestone: milestoneName(t.m, t.locale, f.milestone) })}
         confirmLabel={w.delete}
         destructive
         busy={remove.isPending}

@@ -129,8 +129,17 @@ export const privateReviewEn = {
     contract_date_missed: 'A contract date, {event}, missed.',
     late_slip: 'A slip decided on {sign}, within 10 working days of {event}.',
   },
+  /** A record whose own name would name someone is kept by its kind and date (section 9.2). */
+  unnamed: {
+    task: 'Commitment due on {date}',
+    risk: 'Risk raised on {date}',
+    issue: 'Issue raised on {date}',
+    decision: 'Decision of {date}',
+    milestone: 'Milestone of {date}',
+  },
   decision: 'Decided on {date}.',
   outcome: 'How it turned out, recorded on {date}: {outcome}',
+  outcomeUnnamed: 'How it turned out was recorded on {date}.',
   noOutcome: 'No outcome recorded yet.',
   lookBack: 'Look back on {date}.',
   recordOutcome: 'Record how it turned out',

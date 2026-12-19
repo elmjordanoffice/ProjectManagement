@@ -16,6 +16,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, Icon, Text } from '../ui';
 import { ArrowUpRightIcon, LockSimpleIcon } from '../ui/icons';
 import { lineSentence, useMyWordRequests, useNotHeard, usePrivateReviews } from './data';
+import { milestoneName } from './reviewNames';
 
 /** The managers' three soonest lines, and the way to the rest. */
 export function NotHeardTodayCard() {
@@ -70,13 +71,13 @@ export function PrivateReviewCards() {
             <Icon icon={LockSimpleIcon} size={20} color={t.c.ink} />
             <View style={{ flex: 1, gap: space[3] }}>
               <Text variant="body" weight="500" autoDirection>
-                {interpolate(w.card, { milestone: r.milestone })}
+                {interpolate(w.card, { milestone: milestoneName(t.m, t.locale, { name: r.milestone, on: r.milestoneOn }) })}
               </Text>
               <View style={{ alignItems: 'flex-start' }}>
                 <Button
                   size="small"
                   label={w.open}
-                  aria-label={interpolate(t.m.common.rowAction, { action: w.open, label: r.milestone })}
+                  aria-label={interpolate(t.m.common.rowAction, { action: w.open, label: milestoneName(t.m, t.locale, { name: r.milestone, on: r.milestoneOn }) })}
                   onPress={() => router.push(`/today/review/${r.id}` as Href)}
                 />
               </View>

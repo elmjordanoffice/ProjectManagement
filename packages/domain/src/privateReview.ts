@@ -5,8 +5,10 @@
  * frozen.
  *
  * The review names no one but its reader. A fact is a record and its dates: "an at-risk check-in on
- * 4 March 2027", never whose. It holds lists, never counts: no "3 of 5 caught early", no ratio, no
- * line over time, and no comparison with an earlier review or with anyone else.
+ * 4 March 2027", never whose. A record whose own name would name someone (the full name of anyone in the
+ * organisation but the reader, the rule the database keeps) is kept with no name (`null`), and shown by
+ * its kind and date. It holds lists, never counts: no "3 of 5 caught early", no ratio, no line over time,
+ * and no comparison with an earlier review or with anyone else.
  */
 import type { WorkCalendar } from './workCalendar';
 
@@ -47,7 +49,8 @@ export interface ReviewFact {
   /** F1, F2…, numbered across the review, so a suggestion can cite them. */
   id: string;
   kind: ReviewFactKind;
-  record: { kind: 'task' | 'risk' | 'issue' | 'decision'; id: string; name: string };
+  /** The record's name, or null where it would name someone: then it is shown by its kind and date. */
+  record: { kind: 'task' | 'risk' | 'issue' | 'decision'; id: string; name: string | null };
   /** The first sign, when there was one: a risk raised, a check-in, an ask. */
   signOn: string | null;
   /** For a check-in sign: how sure it was. */
@@ -55,23 +58,26 @@ export interface ReviewFact {
   /** The date or the event the sign was about: due, happened, raised, decided. */
   eventOn: string;
   /** What followed a sign: a decision taken, with its date. */
-  followedBy?: { kind: 'decision'; id: string; name: string; on: string } | null;
+  followedBy?: { kind: 'decision'; id: string; name: string | null; on: string } | null;
   /** The commitment was owed by, or to, another party. */
   party?: boolean;
 }
 
 export interface ReviewDecision {
   id: string;
-  question: string;
+  /** Null where it would name someone. */
+  question: string | null;
   decidedOn: string;
   /** Its look-back date, if it has one. */
   lookBackOn: string | null;
+  /** Null when none is recorded, or where it would name someone: `outcomeOn` says which. */
   outcome: string | null;
   outcomeOn: string | null;
 }
 
 export interface ReviewFacts {
-  milestone: { taskId: string | null; name: string; occasion: ReviewOccasion; on: string };
+  /** The milestone's name as it was, or null where it would name someone. */
+  milestone: { taskId: string | null; name: string | null; occasion: ReviewOccasion; on: string };
   /** The period covered: since the previous review, or the project's start. */
   from: string;
   to: string;
@@ -89,15 +95,15 @@ export interface ReviewInput {
   to: string;
   /** At-risk and will-miss check-ins on the project, with no person. */
   lowCheckins: readonly { taskId: string; on: string; confidence: 'at_risk' | 'will_miss' }[];
-  /** Commitments, their due dates, and whether done by the end of the period. */
-  commitments: readonly { taskId: string; name: string; due: string; done: boolean; party: boolean; contractDate: boolean }[];
-  risks: readonly { id: string; title: string; raisedOn: string; happenedOn: string | null }[];
+  /** Commitments, their due dates, and whether done by the end of the period. Names are null where they would name someone. */
+  commitments: readonly { taskId: string; name: string | null; due: string; done: boolean; party: boolean; contractDate: boolean }[];
+  risks: readonly { id: string; title: string | null; raisedOn: string; happenedOn: string | null }[];
   /** Issues, with the date the earliest risk linked to each was raised, if any. */
-  issues: readonly { id: string; title: string; raisedOn: string; riskRaisedOn: string | null }[];
+  issues: readonly { id: string; title: string | null; raisedOn: string; riskRaisedOn: string | null }[];
   /** The project manager's own decisions. */
   decisions: readonly {
     id: string;
-    question: string;
+    question: string | null;
     kind: 'general' | 'request' | 'slip';
     taskId: string | null;
     decidedOn: string;
@@ -190,7 +196,7 @@ export function composeReview(input: ReviewInput): ReviewFacts {
     if (c && !earlyEnough(d.decidedOn, c.due, cal)) late.push({ kind: 'late_slip', record: { kind: 'decision', id: d.id, name: d.question }, signOn: d.decidedOn, eventOn: c.due });
   }
 
-  const byDate = (a: Omit<ReviewFact, 'id'>, b: Omit<ReviewFact, 'id'>) => a.eventOn.localeCompare(b.eventOn) || a.record.name.localeCompare(b.record.name);
+  const byDate = (a: Omit<ReviewFact, 'id'>, b: Omit<ReviewFact, 'id'>) => a.eventOn.localeCompare(b.eventOn) || (a.record.name ?? '').localeCompare(b.record.name ?? '');
   let n = 0;
   const number = (f: Omit<ReviewFact, 'id'>): ReviewFact => ({ id: `F${++n}`, ...f });
   const earlyFacts = early.sort(byDate).map(number);
@@ -219,7 +225,7 @@ export function habitsFor(facts: ReviewFacts): HabitKey[] {
     const h = habitFor(f);
     if (h) wanted.add(h);
   }
-  if (facts.decisions.some((d) => d.outcome === null && d.lookBackOn !== null && d.lookBackOn <= facts.to)) wanted.add('record_outcomes');
+  if (facts.decisions.some((d) => d.outcomeOn === null && d.lookBackOn !== null && d.lookBackOn <= facts.to)) wanted.add('record_outcomes');
   return HABIT_KEYS.filter((k) => wanted.has(k)).slice(0, HABITS_OFFERED);
 }
 

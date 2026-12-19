@@ -11,14 +11,17 @@
 -- and written in their own transaction when they open Today (`privateReview.prepare`), as people
 -- prompts are: no job and no other account ever composes one. Its facts are frozen once written. They
 -- name no person but their reader: `app.check_review_names()` refuses a review whose facts hold any
--- other person's id or name in the organisation.
+-- other person's id or full name in the organisation, and the server asks the same rule first
+-- (`app.review_names_someone`), so a record whose name would name someone is kept by its kind and date.
 
 create table private_review (
   id uuid primary key,
   org_id uuid not null,
   project_id uuid not null,
-  -- The milestone it is about: done, or its date passed with it not done. Null at closing. Kept if the
-  -- milestone is deleted later, as the facts hold its name.
+  -- The milestone it is about: done, or its date passed with it not done. Null at closing. Held by id,
+  -- with no key to plan_task, as penalty_anchor holds its milestone: the facts keep its name as it was, a
+  -- milestone deleted later leaves the review as it is (and its id, so a restored milestone is the same
+  -- one), and no other user's deletion or undo is ever stopped by, or learns of, a private row.
   milestone_task_id uuid,
   occasion text not null check (occasion in ('done', 'passed', 'closing')),
   owner_user_id uuid not null references app_user(id) on delete cascade,
@@ -40,14 +43,13 @@ create table private_review (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   foreign key (org_id, project_id) references project(org_id, id) on delete cascade,
-  foreign key (project_id, milestone_task_id) references plan_task(project_id, id) on delete set null (milestone_task_id),
   unique (org_id, id),
   check (period_from <= period_to),
   check (occasion <> 'closing' or milestone_task_id is null),
   check (habit_key is null or habit_own is null)
 );
--- One review for each milestone and occasion, for each holder.
-create unique index private_review_once_idx on private_review(owner_user_id, project_id, coalesce(milestone_task_id, '00000000-0000-0000-0000-000000000000'::uuid), occasion);
+-- One review for each milestone and occasion, for each holder: one at closing, whose milestone is null.
+create unique index private_review_once_idx on private_review(owner_user_id, project_id, milestone_task_id, occasion) nulls not distinct;
 create index private_review_owner_idx on private_review(owner_user_id, project_id, prepared_on desc);
 
 -- Which milestones a review was prepared for, for its holder, so a review they delete is not made again.
@@ -62,7 +64,7 @@ create table private_review_made (
   milestone_on date not null,
   foreign key (org_id, project_id) references project(org_id, id) on delete cascade
 );
-create unique index private_review_made_once_idx on private_review_made(owner_user_id, project_id, coalesce(milestone_task_id, '00000000-0000-0000-0000-000000000000'::uuid), occasion);
+create unique index private_review_made_once_idx on private_review_made(owner_user_id, project_id, milestone_task_id, occasion) nulls not distinct;
 
 alter table private_review enable row level security;
 alter table private_review_made enable row level security;
@@ -87,24 +89,40 @@ grant select, insert, delete on private_review to almodeer_app;
 grant select, insert on private_review_made to almodeer_app;
 grant update (habit_key, habit_own, own_words, suggestion, read_at, updated_at) on private_review to almodeer_app;
 
--- A review names no one but its reader: its facts hold no id or name of another person in the
--- organisation, nor of another account. Read as the owner, since the caller may not see every person.
+-- A review names no one but its reader: whether a text holds the id or the full name of any person in
+-- the organisation, or of any of its members' accounts, other than the review's holder. The one rule the
+-- trigger below and the server's composing share (app.review_names_someone). Read as the owner, since the
+-- caller may not see every person.
+create function app.review_text_names_someone(p_org uuid, p_owner uuid, p_text text) returns boolean
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select exists (
+           select 1 from public.person pe
+           where pe.org_id = p_org and pe.user_id is distinct from p_owner
+             and (strpos(p_text, pe.id::text) > 0 or strpos(p_text, pe.name) > 0))
+      or exists (
+           select 1 from public.membership m join public.app_user u on u.id = m.user_id
+           where m.org_id = p_org and m.user_id <> p_owner
+             and (strpos(p_text, u.id::text) > 0 or strpos(p_text, u.name) > 0))
+$$;
+
 create function app.check_review_names() returns trigger
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
-declare
-  v_text text := new.facts::text;
 begin
-  if exists (
-       select 1 from public.person pe
-       where pe.org_id = new.org_id and pe.user_id is distinct from new.owner_user_id
-         and (strpos(v_text, pe.id::text) > 0 or strpos(v_text, pe.name) > 0))
-     or exists (
-       select 1 from public.membership m join public.app_user u on u.id = m.user_id
-       where m.org_id = new.org_id and m.user_id <> new.owner_user_id
-         and (strpos(v_text, u.id::text) > 0 or strpos(v_text, u.name) > 0)) then
+  if app.review_text_names_someone(new.org_id, new.owner_user_id, new.facts::text) then
     raise exception 'namesSomeone' using errcode = '22023';
   end if;
   return new;
+end $$;
+
+-- For the project manager composing their own review: for each text, whether the review could not hold
+-- it, by the rule above, so a record whose name would name someone is kept by its kind and date instead
+-- of the review failing. A yes or no each, to the project manager alone, who could learn no more by
+-- trying the insert the trigger refuses.
+create function app.review_names_someone(p_project uuid, p_texts text[]) returns boolean[]
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+begin
+  if not coalesce(app.is_project_manager(p_project), false) then raise exception 'notAllowed' using errcode = '42501'; end if;
+  return array(select app.review_text_names_someone(app.org_id(), app.user_id(), t.x) from unnest(p_texts) with ordinality as t(x, n) order by t.n);
 end $$;
 create trigger private_review_names before insert or update of facts on private_review for each row execute function app.check_review_names();
 
@@ -138,8 +156,8 @@ begin
 end $$;
 create trigger membership_private_reviews after delete on membership for each row execute function app.drop_private_reviews();
 
-revoke execute on function app.check_review_names(), app.drop_private_reviews() from public;
-grant execute on function app.save_private_review(uuid, text, text, text), app.delete_private_review(uuid) to almodeer_app;
+revoke execute on function app.check_review_names(), app.drop_private_reviews(), app.review_text_names_someone(uuid, uuid, text), app.review_names_someone(uuid, text[]) from public;
+grant execute on function app.save_private_review(uuid, text, text, text), app.delete_private_review(uuid), app.review_names_someone(uuid, text[]) to almodeer_app;
 
 -- The read-only guard leaves it writable, so its holder may still delete a review on an archived project.
 insert into archive_guard_exemption (table_name, reason) values

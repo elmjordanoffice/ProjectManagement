@@ -5,7 +5,11 @@
  * lets only them read it (migration 0105). No job and no other account composes one.
  *
  * The facts name no one but their reader: check-ins are kept by their task, date and level, never by
- * whose, and a record whose name holds a person's name is left out, as the database would refuse it.
+ * whose. Before composing, the server asks the database's own rule (`app.review_names_someone`, the one
+ * `app.check_review_names()` enforces: the full name or id of anyone in the organisation but the reader)
+ * of every name the review would hold, the milestone's own included, and keeps a record whose name would
+ * name someone by its kind and date, with no name. A review the database refuses all the same is not made,
+ * and is marked as prepared, so it is never tried again on the next Today; only that it failed is logged.
  */
 import { sql, type Tx } from '@almodeer/db';
 import { composeReview, habitsFor, reviewsDue, type HabitKey, type ReviewFacts, type ReviewOccasion } from '@almodeer/domain';
@@ -27,13 +31,14 @@ export async function prepareReviews(tx: Tx, projectId: string, userId: string, 
   const { snapshot, calendar } = data;
   const today = snapshot.today;
   const due = new Map(data.commitments.map((c) => [c.taskId, c]));
+  // A milestone done on the day the progress history saw it reach 100%, else on its scheduled finish.
   const milestones = snapshot.tasks
     .filter((t) => t.milestone && !t.summary)
     .map((t) => ({
       taskId: t.id,
       name: t.name,
       done: t.status === 'done',
-      doneOn: t.status === 'done' ? t.finish : null,
+      doneOn: t.status === 'done' ? (t.actualFinishOn ?? t.finish) : null,
       dateOn: due.get(t.id)?.due ?? t.deadline ?? t.baseline?.finish ?? t.finish,
     }));
   const made = (
@@ -44,20 +49,27 @@ export async function prepareReviews(tx: Tx, projectId: string, userId: string, 
   const wanted = reviewsDue({ today, milestones, made: made.map((m) => ({ taskId: m.milestone_task_id, occasion: m.occasion, on: m.milestone_on })) });
   if (wanted.length === 0) return 0;
 
+  // Which names the review could not hold, by the database's own rule, asked once for each text.
+  const naming = new Map<string, boolean>();
+  const ask = async (texts: readonly (string | null)[]) => {
+    const fresh = [...new Set(texts.filter((x): x is string => x !== null && !naming.has(x)))];
+    if (fresh.length === 0) return;
+    const flags = (await tx.execute<{ r: boolean[] }>(sql`select app.review_names_someone(${projectId}, ${sql.param(fresh)}::text[]) as r`)).rows[0]!.r;
+    fresh.forEach((x, i) => naming.set(x, flags[i] === true));
+  };
+  /** A name as the review keeps it: itself, or null where it would name someone. */
+  const kept = (text: string | null) => (text !== null && naming.get(text) ? null : text);
+
   // The records the facts are composed from, as the project manager reads them.
-  const people = snapshot.people.map((p) => p.name).filter((n) => n.trim().length > 2);
-  const me = (await tx.execute<{ name: string }>(sql`select name from app_user where id = app.user_id()`)).rows[0]?.name ?? '';
-  const namesSomeone = (text: string) => people.some((n) => n !== me && text.includes(n));
   const otherParty = new Set(snapshot.parties.filter((p) => p.kind !== 'internal').map((p) => p.id));
   const partyOf = new Map(snapshot.people.map((p) => [p.id, p.partyId]));
   const lowCheckins = data.checkins
     .filter((c) => c.confidence === 'at_risk' || c.confidence === 'will_miss')
     .map((c) => ({ taskId: c.taskId, on: c.checkedOn, confidence: c.confidence as 'at_risk' | 'will_miss' }));
   const commitments = data.commitments
-    .filter((c) => !namesSomeone(c.name))
     .map((c) => ({
       taskId: c.taskId,
-      name: c.name,
+      name: c.name as string | null,
       due: c.due,
       done: c.kept,
       party: c.owners.some((o) => otherParty.has(partyOf.get(o.personId) ?? '')),
@@ -71,7 +83,7 @@ export async function prepareReviews(tx: Tx, projectId: string, userId: string, 
           from register_entry e
           where e.project_id = ${projectId} and e.state = 'confirmed' and e.kind in ('risk', 'issue')`,
     )
-  ).rows.filter((e) => !namesSomeone(e.title));
+  ).rows;
   const decisions = (
     await tx.execute<{
       id: string;
@@ -86,12 +98,14 @@ export async function prepareReviews(tx: Tx, projectId: string, userId: string, 
       sql`select id, question, kind, task_id, decided_on::text, look_back_on::text, outcome, outcome_on::text from decision
           where project_id = ${projectId} and status = 'decided' and decided_by = app.user_id() and decided_on is not null`,
     )
-  ).rows.filter((d) => !namesSomeone(d.question) && !(d.outcome && namesSomeone(d.outcome)));
+  ).rows;
   const asked = (
     await tx.execute<{ line_key: string; answered_on: string }>(
       sql`select line_key, answered_on::text from not_heard_answer where project_id = ${projectId} and answer = 'asked' and line_key like 'commitment:%'`,
     )
   ).rows.map((a) => ({ taskId: a.line_key.split(':')[1]!, on: a.answered_on }));
+
+  await ask([...commitments.map((c) => c.name), ...entries.map((e) => e.title), ...decisions.flatMap((d) => [d.question, d.outcome])]);
 
   let count = 0;
   for (const w of wanted) {
@@ -101,29 +115,32 @@ export async function prepareReviews(tx: Tx, projectId: string, userId: string, 
             order by milestone_on desc, created_at desc limit 1`,
       )
     ).rows[0];
+    await ask([w.name, earlier?.habit_own ?? null]);
+    // The habit chosen last time, in the project manager's own words only where they name no one else.
+    const previousOwn = kept(earlier?.habit_own ?? null);
     const madeBefore = made.filter((m) => m.milestone_on < w.on).at(-1)?.milestone_on;
     const from = madeBefore ?? earlier?.milestone_on ?? snapshot.projectStart;
     const facts: ReviewFacts = composeReview({
       calendar,
-      milestone: { taskId: w.taskId, name: w.name, occasion: w.occasion, on: w.on },
+      milestone: { taskId: w.taskId, name: kept(w.name), occasion: w.occasion, on: w.on },
       from: from < w.on ? from : snapshot.projectStart,
       to: w.on,
       lowCheckins,
-      commitments,
-      risks: entries.filter((e) => e.kind === 'risk').map((e) => ({ id: e.id, title: e.title, raisedOn: e.raised_on, happenedOn: e.status === 'happened' ? (e.closed_on ?? null) : null })),
-      issues: entries.filter((e) => e.kind === 'issue').map((e) => ({ id: e.id, title: e.title, raisedOn: e.raised_on, riskRaisedOn: e.risk_raised_on })),
+      commitments: commitments.map((c) => ({ ...c, name: kept(c.name) })),
+      risks: entries.filter((e) => e.kind === 'risk').map((e) => ({ id: e.id, title: kept(e.title), raisedOn: e.raised_on, happenedOn: e.status === 'happened' ? (e.closed_on ?? null) : null })),
+      issues: entries.filter((e) => e.kind === 'issue').map((e) => ({ id: e.id, title: kept(e.title), raisedOn: e.raised_on, riskRaisedOn: e.risk_raised_on })),
       decisions: decisions.map((d) => ({
         id: d.id,
-        question: d.question,
+        question: kept(d.question),
         kind: d.kind,
         taskId: d.task_id,
         decidedOn: d.decided_on,
         lookBackOn: d.look_back_on,
-        outcome: d.outcome,
+        outcome: kept(d.outcome),
         outcomeOn: d.outcome_on,
       })),
       asked,
-      previousHabit: earlier && (earlier.habit_key || earlier.habit_own) ? { key: earlier.habit_key, own: earlier.habit_own } : null,
+      previousHabit: earlier && (earlier.habit_key || previousOwn) ? { key: earlier.habit_key, own: previousOwn } : null,
     });
     await tx.execute(sql`savepoint review`);
     try {
@@ -140,8 +157,13 @@ export async function prepareReviews(tx: Tx, projectId: string, userId: string, 
       await tx.execute(sql`release savepoint review`);
       count += 1;
     } catch (e) {
-      // A review the database refuses (its facts would name someone) is not made; only that it failed is logged.
+      // A review the database refuses all the same is not made. It is marked as prepared, so the next Today
+      // does not compose and refuse it again; only that it failed is logged, never what it held.
       await tx.execute(sql`rollback to savepoint review`);
+      await tx.execute(
+        sql`insert into private_review_made (id, org_id, project_id, owner_user_id, milestone_task_id, occasion, milestone_on)
+            values (app.uuidv7(), app.org_id(), ${projectId}, app.user_id(), ${w.taskId}, ${w.occasion}, ${w.on}) on conflict do nothing`,
+      );
       log('warn', 'privateReview.notMade', { projectId, error: (e as { code?: string }).code ?? 'unknown' });
     }
   }

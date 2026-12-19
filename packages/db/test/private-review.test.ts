@@ -126,6 +126,20 @@ describe('the private review is the project manager’s alone', () => {
     });
   });
 
+  it('the server asks the same rule before composing: the full name of anyone in the organisation, on the project or not', async () => {
+    await app.as(U.layla.id, ORG, async (raw) => {
+      const q = guarded(raw);
+      const texts = ['Sign-off by Faris Nasser', 'Write the solution design document', 'Layla Haddad’s own milestone', `Owner ${DEMO.people.dana}`];
+      expect((await q('select app.review_names_someone($1, $2::text[]) as r', [P, texts]))[0]!.r).toEqual([true, false, false, true]);
+      // Faris Nasser is a member of the organisation and no person on the project: the database refuses him too.
+      const naming = { ...FACTS, milestone: { ...FACTS.milestone, name: 'Sign-off by Faris Nasser' } };
+      await expect(insertReview(q, U.layla.id, naming)).rejects.toThrow(/namesSomeone/);
+      // Only the project manager asks it, of their own project.
+      await actAs(q, U.hana.id);
+      await expect(q('select app.review_names_someone($1, $2::text[])', [P, texts])).rejects.toThrow(/notAllowed/);
+    });
+  });
+
   it('the other organisation’s manager sees nothing of it, even pointing the context at the demo organisation', async () => {
     await app.as(U.layla.id, ORG, async (q) => {
       await insertReview(q, U.layla.id);
@@ -136,6 +150,22 @@ describe('the private review is the project manager’s alone', () => {
 });
 
 describe('keeping and deleting', () => {
+  it('holds its milestone by id, with no key to the task: deleting reviewed milestones one after another never fails', async () => {
+    expect((await owner.as(null, null, (q) => q("select count(*)::int as n from pg_constraint where conrelid = 'private_review'::regclass and confrelid = 'plan_task'::regclass")))[0]!.n).toBe(0);
+    await app.as(U.layla.id, ORG, async (q) => {
+      await insertReview(q, U.layla.id, FACTS, 'kickoff');
+      await insertReview(q, U.layla.id, { ...FACTS, milestone: { ...FACTS.milestone, taskId: planId('m2'), name: 'Solution design accepted' } }, 'm2');
+      for (const key of ['kickoff', 'm2']) {
+        const [{ version }] = (await q('select version from plan_task where id = $1', [planId(key)])) as [{ version: number }];
+        await q('select app.delete_tasks($1, $2)', [P, JSON.stringify([{ id: planId(key), version }])]);
+      }
+      expect(await q('select milestone_task_id from private_review order by milestone_task_id')).toEqual([{ milestone_task_id: planId('kickoff') }, { milestone_task_id: planId('m2') }].sort((a, b) => a.milestone_task_id.localeCompare(b.milestone_task_id)));
+      // Still one review for each milestone and occasion: the same milestone, deleted, takes no second.
+      await expect(q('savepoint again').then(() => insertReview(q, U.layla.id, FACTS, 'kickoff'))).rejects.toThrow(/private_review_once_idx/);
+      await q('rollback to savepoint again');
+    });
+  });
+
   it('its holder deletes it, and it is gone', async () => {
     await app.as(U.layla.id, ORG, async (q) => {
       const [{ id }] = (await insertReview(q, U.layla.id)) as [{ id: string }];
