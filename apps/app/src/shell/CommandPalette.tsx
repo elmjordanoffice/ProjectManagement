@@ -174,7 +174,8 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         return;
       }
       if (row.target.kind === 'run') {
-        onClose();
+        // A recent question opens its answer here, in the sheet; anything else leaves it.
+        if (row.group !== 'questions') onClose();
         row.target.run();
         return;
       }
@@ -437,7 +438,8 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
             {t.m.ask.askHint}
           </Text>
         ) : null}
-        <View nativeID="palette-list" {...domProps({ id: 'palette-list', role: 'listbox' })} aria-label={t.m.palette.label}>
+        {/* With nothing found the list holds only its sentence, so it is not a listbox then: a listbox holds options. */}
+        <View nativeID="palette-list" {...domProps({ id: 'palette-list', role: items.length > 0 ? 'listbox' : undefined })} aria-label={items.length > 0 ? t.m.palette.label : undefined}>
           {items.length === 0 ? (
             <Text variant="body" style={{ padding: space[4] }}>
               {t.m.palette.noResults.replace('{query}', q)}
