@@ -4,7 +4,7 @@
  * kind. Nothing here decides what fits or what is due.
  */
 import { currencyDigits, type CostOrSaving, type FitReason } from '@almodeer/domain';
-import { approachName, costOrSavingLine, fitReasonLine, type Locale } from '@almodeer/i18n';
+import { approachName, costOrSavingLine, fitReasonLine, isolate, type Locale } from '@almodeer/i18n';
 
 /** Each reason a lesson fits, as a sentence. */
 export function whyLines(locale: Locale, why: readonly FitReason[]): string[] {
@@ -22,4 +22,9 @@ export function tagsFrom(text: string): string[] {
     .split(/[,،]/)
     .map((t) => t.trim())
     .filter((t) => t !== '');
+}
+
+/** A name or a person's words inside a line: set apart in Arabic, so an English name keeps its own direction and its stop stays at its end. */
+export function own(locale: Locale, text: string): string {
+  return locale === 'ar' ? isolate(text) : text;
 }

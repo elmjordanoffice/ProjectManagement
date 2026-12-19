@@ -12,6 +12,7 @@ import { useTRPC } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Text } from '../ui';
 import { KNOWLEDGE_HOME } from './place';
+import { own } from './words';
 
 export function RiskOrigin({ riskId }: { riskId: string }) {
   const t = useTheme();
@@ -25,7 +26,7 @@ export function RiskOrigin({ riskId }: { riskId: string }) {
       <Text variant="footnote" weight="600" tone="muted">
         {t.m.knowledge.offers.fromLesson}
       </Text>
-      <Button label={`${o.title} · ${interpolate(t.m.knowledge.lessons.from, { project: o.projectName })}`} variant="quiet" size="small" onPress={() => router.push(`${KNOWLEDGE_HOME}/lessons/${o.lessonId}` as Href)} />
+      <Button label={`${own(t.locale, o.title)} · ${interpolate(t.m.knowledge.lessons.from, { project: own(t.locale, o.projectName) })}`} variant="quiet" size="small" onPress={() => router.push(`${KNOWLEDGE_HOME}/lessons/${o.lessonId}` as Href)} />
     </View>
   );
 }

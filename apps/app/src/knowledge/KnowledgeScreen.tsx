@@ -33,7 +33,7 @@ import { Chip } from '../plan/TaskSheet';
 import { PartsBars, type PartsBarsRow } from '../visuals';
 import { useLibrary, useOrgLessons, useReadsKnowledge, type Library, type LessonFilters } from './data';
 import { KNOWLEDGE_HOME } from './place';
-import { costLine } from './words';
+import { costLine, own } from './words';
 
 const VIEWS = ['lessons', 'library'] as const;
 type KnowledgeView = (typeof VIEWS)[number];
@@ -160,7 +160,7 @@ function LessonsView() {
             <GroupRow
               key={l.id}
               title={l.title}
-              subtitle={detailLine(t.locale, [interpolate(k.lessons.from, { project: l.projectName }), recordedLine(t.locale, l.recordedOn, l.stage), costLine(t.locale, l.costOrSaving)])}
+              subtitle={detailLine(t.locale, [interpolate(k.lessons.from, { project: own(t.locale, l.projectName) }), recordedLine(t.locale, l.recordedOn, l.stage), costLine(t.locale, l.costOrSaving)])}
               onPress={() => router.push(`${KNOWLEDGE_HOME}/lessons/${l.id}` as Href)}
             />
           ))}
