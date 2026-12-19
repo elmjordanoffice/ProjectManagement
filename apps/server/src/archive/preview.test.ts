@@ -24,7 +24,9 @@ const size = (png: Buffer) => ({ width: png.readUInt32BE(16), height: png.readUI
 const drawer = new PreviewDrawer();
 afterAll(() => undefined);
 
-describe('the preview drawer', () => {
+// Each case starts a browser of its own; under the full suite's load that takes longer than vitest's
+// default five seconds, though the drawer's own time limit is what the cases check.
+describe('the preview drawer', { timeout: 30_000 }, () => {
   it('draws a PDF’s pages as pictures, in a browser that runs as nobody when the server is root', async () => {
     const drawn = await drawer.pdfPages(pdf(3), 60, 1.6);
     expect(drawn.count).toBe(3);
