@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WhatIfPlan } from '@almodeer/domain';
-import { tryHref } from '@almodeer/domain';
+import { signTry, tryHref, wayTry, type RehearsalSign } from '@almodeer/domain';
 import { presetFrom, type PresetParams } from './preset';
 
 const ID = (n: number) => `01a230c3-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
@@ -47,6 +47,11 @@ describe('a new scenario started from its address (the rehearsal room’s "Try i
   it('reads the address the rehearsal room’s "Try it in the time machine" builds, with the way it was tried from', () => {
     const href = tryHref('Hosting approval takes weeks, not days', { kind: 'dependency', entryId: ID(20), taskId: ID(4), on: '2027-03-15' }, ID(30));
     expect(presetFrom(read(href), plan)).toEqual({ name: 'Hosting approval takes weeks, not days', changes: [{ kind: 'dependency', entryId: ID(20), on: '2027-03-15' }], base: 'plan', rehearsal: ID(30) });
+    // The hosting way rests on the lesson "seven weeks": the approval arrives seven weeks after it is needed, so the scenario moves something.
+    const dependency: RehearsalSign = { key: 'dependency_soon', facts: { entryIds: [ID(20)], taskIds: [ID(4)], date: '2027-03-15' }, sources: [] };
+    const lesson: RehearsalSign = { key: 'lesson_offered', facts: { title: 'Hosting approval took seven weeks, not ten working days.', project: 'Qamar lab results app' }, sources: [] };
+    const late = tryHref('Hosting approval takes weeks, not days', wayTry(signTry(dependency), [dependency, lesson]), ID(30));
+    expect(presetFrom(read(late), plan).changes).toEqual([{ kind: 'dependency', entryId: ID(20), on: '2027-05-03' }]);
     // "Try the options": the plan at the pace so far, with no change set; with no pace to work from, as it is.
     expect(presetFrom(read(tryHref('Go-live is likely after its date', { kind: 'base', base: 'pace' }, ID(31))), plan)).toEqual({ name: 'Go-live is likely after its date', changes: [], base: 'pace', rehearsal: ID(31) });
     expect(presetFrom(read(tryHref('Go-live is likely after its date', { kind: 'base', base: 'pace' })), { ...plan, pace: null }).base).toBe('plan');

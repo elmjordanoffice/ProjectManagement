@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { finishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
-import { findSigns, orderWays, signTry, SIGN_KEYS, tryChangeFor, tryHref, type RehearsalInput, type RehearsalSign } from './rehearsal';
+import { findSigns, lessonWeeks, orderWays, signTry, SIGN_KEYS, tryChangeFor, tryHref, wayTry, type RehearsalInput, type RehearsalSign } from './rehearsal';
 
 const TODAY = '2027-03-10';
 
@@ -171,5 +171,29 @@ describe('the time machine’s changes', () => {
     // The way or sign it was tried from, on whose answer the scenario is kept once saved.
     expect(tryHref('Hosting approval takes weeks', signTry(dep), 'w1')).toBe('/plan/what-if/new?name=Hosting+approval+takes+weeks&change=dependency&task=t1&entry=d1&on=2027-03-15&rehearsal=w1');
     expect(tryHref('At the pace so far', { kind: 'base', base: 'pace' }, 's1')).toBe('/plan/what-if/new?name=At+the+pace+so+far&change=base&base=pace&rehearsal=s1');
+  });
+
+  it('on a way that also rests on a lesson saying how many weeks the wait took, the dependency arrives that many weeks after it is needed, so Try it moves something', () => {
+    const dep: RehearsalSign = { key: 'dependency_soon', facts: { entryIds: ['d1'], taskIds: ['t1'], date: '2027-03-15' }, sources: [] };
+    const lesson: RehearsalSign = { key: 'lesson_offered', facts: { title: 'Hosting approval took seven weeks, not ten working days.', project: 'Qamar lab results app' }, sources: [] };
+    // Seven weeks after 15 March 2027 is 3 May 2027, the fixture scenario "Hosting approved seven weeks late" (section 14.4).
+    expect(wayTry(signTry(dep), [dep, lesson])).toEqual({ kind: 'dependency', entryId: 'd1', taskId: 't1', on: '2027-05-03' });
+    expect(tryHref('Hosting approval takes weeks, not days.', wayTry(signTry(dep), [dep, lesson]), 'w1')).toBe(
+      '/plan/what-if/new?name=Hosting+approval+takes+weeks%2C+not+days&change=dependency&task=t1&entry=d1&on=2027-05-03&rehearsal=w1',
+    );
+    // With no lesson, or one that names no weeks, the change is the sign's own.
+    expect(wayTry(signTry(dep), [dep])).toEqual(signTry(dep));
+    expect(wayTry(signTry(dep), [dep, { ...lesson, facts: { title: 'Approval took ten working days.' } }])).toEqual(signTry(dep));
+    // Only a dependency's arrival moves by it.
+    expect(wayTry({ kind: 'duration', taskId: 't1' }, [lesson])).toEqual({ kind: 'duration', taskId: 't1' });
+  });
+
+  it('reads the weeks a lesson names, in English or Arabic, in digits or words', () => {
+    expect(lessonWeeks('Hosting approval took seven weeks, not ten working days.')).toBe(7);
+    expect(lessonWeeks('The review took 3 weeks.')).toBe(3);
+    expect(lessonWeeks('Took one week longer.')).toBe(1);
+    expect(lessonWeeks('استغرقت الموافقة على الاستضافة سبعة أسابيع لا عشرة أيام عمل.')).toBe(7);
+    expect(lessonWeeks('استغرقت المراجعة أسبوعين.')).toBe(2);
+    expect(lessonWeeks('Approval took ten working days.')).toBeNull();
   });
 });

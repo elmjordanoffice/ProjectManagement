@@ -8,7 +8,7 @@
  */
 import { TRPCError } from '@trpc/server';
 import { sql, type Tx } from '@almodeer/db';
-import { SIGN_OPTIONS, signTry, tryChangeFor, type RehearsalSign, type SignKey, type TryChange } from '@almodeer/domain';
+import { SIGN_OPTIONS, signTry, tryChangeFor, wayTry, type RehearsalSign, type SignKey, type TryChange } from '@almodeer/domain';
 import { signSentence, type Locale } from '@almodeer/i18n';
 import { z } from 'zod';
 import { requireManager } from '../access';
@@ -100,7 +100,11 @@ async function rehearsalView(tx: Tx, projectId: string, r: RehearsalRow, previou
       how: w.how,
       signs: w.signs,
       changes: w.changes,
-      tryChange: w.changes.find((c) => c.tryChange)?.tryChange ?? null,
+      // A dependency the way rests on arrives as late as the lesson it also rests on says it did before (section 7.4).
+      tryChange: wayTry(
+        w.changes.find((c) => c.tryChange)?.tryChange ?? null,
+        signs.filter((s) => w.signs.includes(s.ref)).map((s) => ({ key: s.key, facts: s.facts, sources: s.sources })),
+      ),
       answer: answers.byWay.get(w.id) ?? null,
     })),
     /** Signs that held at the rehearsal before this one and no longer hold. */
@@ -146,11 +150,19 @@ export const rehearsalRouter = router({
       if (input.rehearsalId && at < 0) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       const shown = all[at] ?? null;
       const underWay = (await tx.execute<{ yes: boolean }>(sql`select app.work_started(${input.projectId}) as yes`)).rows[0]!.yes;
+      // What a rehearsal reads, so the room says what it lacks before the first one (docs/foresight.md section 7.1).
+      const reads = (
+        await tx.execute<{ contract: boolean; schedule: boolean }>(
+          sql`select exists (select 1 from source_document where project_id = ${input.projectId} and purpose = 'source' and kind = 'contract' and status not in ('refused', 'failed')) as contract,
+                     exists (select 1 from plan_task where project_id = ${input.projectId}) as schedule`,
+        )
+      ).rows[0]!;
       return {
         deputyOn: ctx.ai().available,
         stage,
         /** Past kickoff: the room is about the rest of the project. */
         underWay,
+        reads,
         rehearsal: shown ? await rehearsalView(tx, input.projectId, shown, all[at + 1] ?? null, at === 0) : null,
         earlier: all.slice(1).map((r) => ({ id: r.id, heldOn: r.held_on, heldBy: r.held_by })),
       };
