@@ -18,8 +18,8 @@ import { moveDay } from './wadi-ghaim';
  *   all 10.
  * - H5: the files preview as section 7 sets, on a phone, a tablet and a computer.
  * - H6: Hana tags the hosting letter, filters by the tag, and keeps "Results screen.png" in the archive.
- * - H7: Yousef finds the user guide by "released" in the project's search (the search across every
- *   project, "All my projects", is step 3h-d's, checked after the merge).
+ * - H7: Yousef finds the user guide by "released" in the project's search and in the search across
+ *   every project, "All my projects", under QLR.
  *
  * They run in order, each building on the one before; archived.spec.ts follows on the same database.
  */
@@ -183,8 +183,13 @@ test('H6: Hana tags the hosting letter, filters by the tag, and keeps a task’s
   await expect(page.getByRole('status').filter({ hasText: '19 files in the archive' })).toBeVisible();
 });
 
-test('H7: Yousef finds the user guide by a word inside it', async ({ browser }) => {
+test('H7: Yousef finds the user guide by a word inside it, in the project and across all his projects', async ({ browser }) => {
   const page = await open(browser, 'yousef', '/plan/documents');
   const found = await trpc<unknown>(page.request, 'search.find', { projectId: QLR, query: 'released' }, 'query');
   expect(JSON.stringify(found)).toContain('Results are released after the doctor reviews them.');
+  // "All my projects" (step 3h-b's search) finds it under QLR, not yet archived.
+  const everywhere = await trpc<{ hits: { project: { id: string; archived: boolean } | null; hit: unknown }[] }>(page.request, 'search.everywhere', { query: 'released' }, 'query');
+  const guide = everywhere.hits.filter((h) => h.project?.id === QLR && JSON.stringify(h.hit).includes('User guide'));
+  expect(guide.length).toBeGreaterThan(0);
+  expect(guide.every((h) => h.project?.archived === false)).toBe(true);
 });

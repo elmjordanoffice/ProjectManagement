@@ -12,7 +12,8 @@ import { moveDay } from './wadi-ghaim';
  * - H8: Hana archives QLR from the archive check: the banner in every space and no main action; Today
  *   says nothing needs anyone; Salma's project list holds no QLR.
  * - H9: Yousef and Omar read QLR read-only; the user guide still previews; a direct write as Hana is
- *   refused; QLR sits under Archived in the project switcher.
+ *   refused; QLR sits under Archived in the project switcher; Yousef's search for "released", with
+ *   "All my projects", finds the user guide under QLR, marked Archived.
  * - H10: Hana restores QLR with a reason, Salma not ticked; Hana adds a tag; Salma still has no QLR;
  *   Hana archives it again, and the history keeps both.
  * - H11: Hana exports QLR's archive in English and in Arabic; each holds the index naming 19 items;
@@ -64,7 +65,7 @@ test('H8: Hana archives QLR: every space says so, offers no main action, and Sal
   expect(await qamarLabId(salma.request)).toBeNull();
 });
 
-test('H9: Yousef and Omar read QLR read-only; a direct write is refused; QLR sits under Archived in the switcher', async ({ browser }) => {
+test('H9: Yousef and Omar read QLR read-only; a direct write is refused; QLR sits under Archived in the switcher and in search', async ({ browser }) => {
   for (const who of ['yousef', 'omar'] as const) {
     const page = await open(browser, who, '/plan/documents');
     await expect(page.getByRole('status').filter({ hasText: /files you can read/ })).toBeVisible();
@@ -72,6 +73,17 @@ test('H9: Yousef and Omar read QLR read-only; a direct write is refused; QLR sit
     await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible();
     await page.context().close();
   }
+  // Gate item 9: Yousef's search for "released", with "All my projects", finds the user guide under QLR, marked Archived.
+  const yousef = await open(browser, 'yousef', '/today');
+  await yousef.keyboard.press('Control+k');
+  const field = yousef.getByRole('combobox', { name: 'Command palette' });
+  await expect(field).toBeVisible();
+  await yousef.getByRole('radio', { name: 'All my projects' }).click();
+  await field.fill('released');
+  const guide = yousef.getByRole('option').filter({ hasText: 'Results are released after the doctor reviews them.' }).filter({ hasText: 'User guide' });
+  await expect(guide.first()).toContainText('Qamar lab results app · Archived');
+  await expectAccessible(yousef);
+  await yousef.context().close();
   const hana = await open(browser, 'hana', '/plan/documents');
   const refusal = await trpcRefusal(hana.request, 'plan.addTask', { projectId: QLR, name: 'One more' }, 'mutation');
   expect(refusal.message).toBe('projectArchived');
