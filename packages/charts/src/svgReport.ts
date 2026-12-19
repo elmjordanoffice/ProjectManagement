@@ -10,7 +10,7 @@
  */
 import { light, type ColorRoles } from '@almodeer/tokens';
 import { layoutBudgetChart } from './budget';
-import { layoutFinishForecast, type FinishForecastInput } from './forecast';
+import { layoutFinishForecast, likelyRadius, type FinishForecastInput } from './forecast';
 import { estimateTextWidth, round } from './geometry';
 import { layoutMilestoneList, layoutMilestoneTrack, milestoneLabelRoom, type LabelAlign, type MonthTick } from './milestones';
 import { drawingFor, FORECAST_DASH, MARK, SIZES, STROKE, type Dir } from './sizes';
@@ -40,8 +40,11 @@ const alignedX = (box: { x: number; width: number; align: LabelAlign }) => (box.
 const alignedAnchor = (box: { align: LabelAlign }) => (box.align === 'left' ? 'start' : box.align === 'right' ? 'end' : 'middle');
 
 /** Each month's name in the box the layout gave it beside its gridline; a name with no box is left out. */
+/** A month's name, with its year where the axis runs past a year and the tick carries it (each January and the ends). */
+const withYear = (month: (day: number) => string, day: number, year: boolean) => (year ? `${month(day)} ${new Date(day * 86_400_000).getUTCFullYear()}` : month(day));
+
 function monthLabels(ticks: readonly MonthTick[], y: number, dir: Dir, month: (day: number) => string): string[] {
-  return ticks.flatMap((t) => (t.label ? [text(labelX(t.label, dir), y, month(t.day), { anchor: labelAnchor(dir) })] : []));
+  return ticks.flatMap((t) => (t.label ? [text(labelX(t.label, dir), y, withYear(month, t.day, !!t.year), { anchor: labelAnchor(dir) })] : []));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -79,7 +82,7 @@ export function finishForecastSvg(o: FinishForecastInput & { width: number; word
     width: o.width,
     dir: o.dir,
     labelWidths: { today: w(o.words.today), contract: w(o.words.contract), likely: o.words.likely ? Math.max(w(o.words.likely)!, missWidth + MARK.labelGap) : undefined, earliest: w(o.words.earliest) },
-    monthWidth: (day) => estimateTextWidth(o.month(day), CAPTION),
+    monthWidth: (day, year) => estimateTextWidth(withYear(o.month, day, year), CAPTION),
   });
   const missing = layout.state === 'after';
   const topBand = layout.topRows * (LINE + MARK.labelGap);
@@ -105,7 +108,8 @@ export function finishForecastSvg(o: FinishForecastInput & { width: number; word
   if (layout.contract) parts.push(`<line x1="${layout.contract.x}" x2="${layout.contract.x}" y1="${round(lineTop(layout.contract.label))}" y2="${round(axisY + thickness / 2 + MARK.labelGap)}" stroke="${c.inkMuted}" stroke-width="${STROKE.reference}"/>`);
   parts.push(`<line x1="${layout.today.x}" x2="${layout.today.x}" y1="${round(lineTop(layout.today.label))}" y2="${round(axisY + thickness / 2 + MARK.labelGap)}" stroke="${c.link}" stroke-width="${STROKE.today}"/>`);
   if (layout.likely) {
-    parts.push(`<circle cx="${layout.likely.x}" cy="${round(axisY)}" r="${MARK.labelGap + 1}" fill="${missing ? c.red : c.ink}" stroke="${c.card}" stroke-width="1.5"/>`);
+    // The likely date's dot stands out of the band, so it reads the same inside a band of its own colour as at its end.
+    parts.push(`<circle cx="${layout.likely.x}" cy="${round(axisY)}" r="${likelyRadius(thickness)}" fill="${missing ? c.red : c.ink}" stroke="${c.card}" stroke-width="2"/>`);
   } else {
     parts.push(`<circle cx="${layout.earliest.x}" cy="${round(axisY)}" r="${MARK.labelGap}" fill="${c.card}" stroke="${c.inkMuted}" stroke-width="1.5"/>`);
   }

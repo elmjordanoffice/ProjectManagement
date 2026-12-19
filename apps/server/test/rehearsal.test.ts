@@ -95,8 +95,10 @@ describe('rehearsing QPP with Deputy (gate items 15 to 17)', () => {
       expect(w.signs.every((ref) => view.signs.some((x) => x.ref === ref))).toBe(true);
       expect(JSON.stringify(w)).not.toMatch(/likely|chance|%/i);
     }
-    // "Try it" on the hosting way holds Production environment ready until the approval's date.
-    expect(view.ways[1]!.tryChange).toMatchObject({ kind: 'dependency', on: '2027-03-15', taskId: await task('Production environment ready') });
+    // "Try it" on the hosting way holds Production environment ready until the approval arrives seven weeks after it is needed,
+    // as the earlier project's lesson the way rests on says it did; the sign alone sets the date it is needed by.
+    expect(view.ways[1]!.tryChange).toMatchObject({ kind: 'dependency', on: '2027-05-03', taskId: await task('Production environment ready') });
+    expect(view.signs.find((x) => x.key === 'dependency_soon' && /hosting company/.test(String(x.facts.title)))!.tryChange).toMatchObject({ kind: 'dependency', on: '2027-03-15' });
     // What Deputy did keeps the counts, never the words.
     const action = (await s.owner.query("select kept, dropped, proposal from assistant_action where task = 'rehearse_failures' and project_id = $1", [P])).rows[0]!;
     expect([action.kept, action.dropped]).toEqual([4, 1]);

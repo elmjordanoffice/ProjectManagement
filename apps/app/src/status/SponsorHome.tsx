@@ -281,18 +281,18 @@ export function SponsorHomeView({ projectId, preview }: { projectId: string; pre
         heading={t.m.sponsor.home.blocks.status}
         sentence={sponsorStatusSentence(t.locale, h.status.status, h.status.forecast)}
         canWrite={preview && projectRole === 'manager'}
+        underSentence={
+          // The forecast's chances directly under the status sentence, the same line every reader of the forecast reads (docs/foresight.md section 5.2).
+          h.status.forecast?.chances && chancesLine(t.locale, h.status.forecast.chances) ? (
+            <Text variant="body" testID="sponsor-chances">
+              {chancesLine(t.locale, h.status.forecast.chances)}
+            </Text>
+          ) : undefined
+        }
         beneath={
           <>
-            {/* The forecast's chances, the same line every reader of the forecast reads, with its basis one tap away (docs/foresight.md section 5.2). */}
-            {h.status.forecast?.chances && chancesLine(t.locale, h.status.forecast.chances) ? (
-              // `beneath` is drawn out to the quiet buttons' edge: the line keeps the status's own, the button the buttons'.
-              <View style={{ gap: space[1] }}>
-                <Text variant="body" testID="sponsor-chances" style={{ marginStart: space[3] }}>
-                  {chancesLine(t.locale, h.status.forecast.chances)}
-                </Text>
-                <ForecastMethod forecast={h.status.forecast} />
-              </View>
-            ) : null}
+            {/* Its basis one tap away, beside the status's own buttons. */}
+            {h.status.forecast?.chances && chancesLine(t.locale, h.status.forecast.chances) ? <ForecastMethod forecast={h.status.forecast} /> : null}
             {waiting > 0 ? (
               <View style={{ alignItems: 'flex-start' }}>
                 <Button label={needsLine(t.locale, h.managerName, waiting)} variant="quiet" size="small" onPress={jump} />

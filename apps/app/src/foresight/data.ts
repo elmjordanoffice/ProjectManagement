@@ -5,7 +5,6 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatDate, interpolate, type Locale, type Messages } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { freshen } from '../lib/freshen';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
@@ -73,60 +72,4 @@ export function usePrivateReviews(prepare: boolean) {
   const ready = !prepare || !pm || preparedFor === project?.id || !!project?.archivedOn;
   // A project manager who has since left the role still reads the reviews they hold: the list is theirs whatever their role.
   return useQuery(trpc.privateReview.list.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && ready }));
-}
-
-const long = (locale: Locale, on: string) => formatDate(locale, on, 'long');
-
-/** A document a reply is awaited on, named as the project names it. */
-function documentName(m: Messages, locale: Locale, l: NotHeardLine): string {
-  const w = m.notHeard.documents;
-  if (l.documentKind === 'payment_request') return interpolate(w.payment_request, { number: l.sequence ?? '' });
-  if (l.documentKind === 'change_request') return interpolate(w.change_request, { number: l.sequence ?? '' });
-  return interpolate(w.question, { title: l.name });
-}
-
-/** The first letter lowered, for a duty set inside an English sentence; Arabic has no case. */
-const lowerFirst = (locale: Locale, s: string) => (locale === 'en' && s.length > 1 && s[1] !== s[1]!.toUpperCase() ? s[0]!.toLowerCase() + s.slice(1) : s);
-
-/** A record's name set inside a sentence, without the full stop it may end with. */
-const inSentence = (name: string) => name.replace(/[.。]\s*$/, '');
-
-/** A clause named as the contract names it: "clause 5.2", or as the record holds it when it already says so. */
-const clauseName = (m: Messages, clause: string) => (/^[0-9A-Z]{1,3}(\.[0-9]+)*$/.test(clause) ? interpolate(m.notHeard.clause, { clause }) : clause);
-
-/** A line's sentence: a record and the date of the last word on it, never a person. `under` drops the party's name below its own line. */
-export function lineSentence(m: Messages, locale: Locale, l: NotHeardLine, under: boolean): string {
-  const w = m.notHeard.lines;
-  const party = l.party?.name ?? m.notHeard.theParty;
-  switch (l.kind) {
-    case 'commitment': {
-      const due = long(locale, l.neededOn);
-      if (under) return l.lastWordOn ? interpolate(w.commitmentUnder, { date: long(locale, l.lastWordOn), due }) : interpolate(w.commitmentUnderNever, { due });
-      return l.lastWordOn ? interpolate(w.commitment, { task: l.name, date: long(locale, l.lastWordOn), due }) : interpolate(w.commitmentNever, { task: l.name, due });
-    }
-    case 'party':
-      return l.lastWordOn ? interpolate(w.party, { party, date: long(locale, l.lastWordOn) }) : interpolate(w.partyNever, { party });
-    case 'review': {
-      const first = under ? interpolate(w.reviewUnder, { deliverable: l.name, date: long(locale, l.neededOn) }) : interpolate(w.review, { party, deliverable: l.name, date: long(locale, l.neededOn) });
-      return l.silenceAccepts && l.clause ? `${first} ${interpolate(w.reviewSilence, { clause: clauseName(m, l.clause) })}` : first;
-    }
-    case 'reply':
-      return interpolate(w.reply, { document: documentName(m, locale, l), date: long(locale, l.sentOn ?? l.neededOn) });
-    case 'dependency':
-      return interpolate(w.dependency, { dependency: inSentence(l.name), date: long(locale, l.neededOn), last: long(locale, l.lastWordOn ?? l.neededOn) });
-    case 'duty':
-      // Beneath its party's line, under its own name: the party and the duty are already said.
-      if (under) return l.clause ? interpolate(w.dutyUnder, { clause: clauseName(m, l.clause), date: long(locale, l.neededOn) }) : interpolate(w.dutyUnderNoClause, { date: long(locale, l.neededOn) });
-      return l.clause
-        ? interpolate(w.duty, { clause: clauseName(m, l.clause), party, duty: lowerFirst(locale, inSentence(l.name)), date: long(locale, l.neededOn) })
-        : interpolate(w.dutyNoClause, { party, duty: lowerFirst(locale, inSentence(l.name)), date: long(locale, l.neededOn) });
-    case 'risk':
-      return interpolate(w.risk, { risk: inSentence(l.name), date: long(locale, l.neededOn) });
-  }
-}
-
-/** Where a line stands after an ask, in words; null when it has not been asked about. */
-export function askedText(m: Messages, locale: Locale, l: NotHeardLine): string | null {
-  if (!l.asked) return null;
-  return 'on' in l.asked ? interpolate(m.notHeard.asked, { date: long(locale, l.asked.on) }) : interpolate(m.notHeard.prepared, { date: long(locale, l.asked.prepared) });
 }

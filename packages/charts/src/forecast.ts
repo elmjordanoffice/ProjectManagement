@@ -27,7 +27,7 @@ export interface FinishForecastInput {
   earliest: string;
   /** At the pace so far; null when the forecast has too little data (section 6.3), which draws no band and no dot. */
   likely: string | null;
-  /** The band's far end; the likely date in this first version. */
+  /** The band's far end: the likely date, or with the chances the slowest stretch's date (docs/foresight.md section 5.2). */
   latest?: string | null;
   /** The contract date, drawn as a reference line; null when there is none to measure against. */
   contract: string | null;
@@ -43,6 +43,8 @@ export interface FinishForecastLayout {
   earliest: { x: number; label: PlacedLabel | null };
   likely: { x: number; label: PlacedLabel | null } | null;
   contract: { x: number; label: PlacedLabel | null } | null;
+  /** The band's far end named, "Slowest · {date}", when a width is given for it and it is past the likely date. */
+  slowest: { x: number; label: PlacedLabel | null } | null;
   /** The band from the earliest to the latest date, physical start and width. Null without a likely date. */
   band: { x: number; width: number } | null;
   /** The part of the band past the contract date: amber, or red when the likely date is past it. */
@@ -55,8 +57,17 @@ export interface FinishForecastLayout {
   ticks: MonthTick[];
 }
 
-/** Room at either end of the axis, so a dot or line there is whole. */
-const INSET = 8;
+/**
+ * The likely date's dot: wider than the band it sits on, so it reads as one mark, the ink dot (red past
+ * the contract date), whether it ends the band or sits inside one of its own colour (docs/design-system.md
+ * section 14.4).
+ */
+export function likelyRadius(thickness: number): number {
+  return Math.round(thickness / 2 + 3);
+}
+
+/** Room at either end of the axis, so a dot or line there is whole: the likely date's dot, on the widest band, is 11 across its middle. */
+const INSET = 12;
 
 /** A physical span between two x positions. */
 function span(a: number, b: number): { x: number; width: number } {
@@ -81,10 +92,10 @@ export function layoutFinishForecast({
    * How wide each label is, by its estimate, to place them; a label with no width is not placed. Each
    * is given a little more room than its estimate, so it is drawn whole.
    */
-  labelWidths?: { today?: number; contract?: number; likely?: number; earliest?: number };
+  labelWidths?: { today?: number; contract?: number; likely?: number; earliest?: number; slowest?: number };
   minTickGap?: number;
-  /** How wide a month's name is, to place it beside its gridline. */
-  monthWidth?: (day: number) => number;
+  /** How wide a month's name is, with its year or without, to place it beside its gridline. */
+  monthWidth?: (day: number, withYear: boolean) => number;
 }): FinishForecastLayout {
   const far = latest ?? likely;
   const days = [today, earliest, likely, far, contract].filter((d): d is string => !!d).map(dayNumber);
@@ -111,7 +122,9 @@ export function layoutFinishForecast({
   }
 
   const room = (n: number | undefined) => (n === undefined ? undefined : labelRoom(n));
-  const w = { today: room(labelWidths.today), contract: room(labelWidths.contract), likely: room(labelWidths.likely), earliest: room(labelWidths.earliest) };
+  const w = { today: room(labelWidths.today), contract: room(labelWidths.contract), likely: room(labelWidths.likely), earliest: room(labelWidths.earliest), slowest: room(labelWidths.slowest) };
+  // The band's far end is named only where it runs past the likely date: with the chances, at the slowest stretch's date.
+  const slowestShown = !!(w.slowest && xFar !== null && far && likely && dayNumber(far) > dayNumber(likely));
   const top = packLabels(
     [
       ...(contract && w.contract ? [{ id: 'contract', center: xContract!, width: w.contract }] : []),
@@ -123,11 +136,12 @@ export function layoutFinishForecast({
   const bottom = packLabels(
     [
       ...(likely && w.likely ? [{ id: 'likely', center: xLikely!, width: w.likely }] : []),
+      ...(slowestShown ? [{ id: 'slowest', center: xFar!, width: w.slowest! }] : []),
       // The earliest date is named on its own only when it is not the likely date.
       ...(w.earliest && (!likely || likely !== earliest) ? [{ id: 'earliest', center: xEarliest, width: w.earliest }] : []),
     ],
     width,
-    2,
+    slowestShown ? 3 : 2,
   );
   const rows = (placed: Map<string, PlacedLabel | null>) => [...placed.values()].reduce((n, l) => (l ? Math.max(n, l.row + 1) : n), 0);
   return {
@@ -140,12 +154,13 @@ export function layoutFinishForecast({
     earliest: { x: xEarliest, label: bottom.get('earliest') ?? null },
     likely: xLikely === null ? null : { x: xLikely, label: bottom.get('likely') ?? null },
     contract: xContract === null ? null : { x: xContract, label: top.get('contract') ?? null },
+    slowest: slowestShown ? { x: xFar!, label: bottom.get('slowest') ?? null } : null,
     band,
     past,
     state,
     topRows: rows(top),
     bottomRows: rows(bottom),
-    ticks: monthGridlines({ from, to, scale: (day) => trackX(axis, isoOfDay(day)), width, dir, minGap: minTickGap, monthWidth }),
+    ticks: monthGridlines({ from, to, scale: (day) => trackX(axis, isoOfDay(day)), width, dir, minGap: minTickGap, monthWidth, years: true }),
   };
 }
 

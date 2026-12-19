@@ -39,7 +39,7 @@ export { benefitLinksSvg, dateDotsSvg, lanesSvg, partsBarsSvg, riskMapSvg, stake
 export type { SvgVisual } from './svg';
 export { layoutBudgetChart, layoutLineBars } from './budget';
 export type { BudgetBarsLayout, BudgetChartLayout, BudgetLabel, ForecastBar, LineBar, LineBarInput, LineBarsLayout, MoneyBar } from './budget';
-export { layoutFinishForecast, layoutTrend } from './forecast';
+export { layoutFinishForecast, layoutTrend, likelyRadius } from './forecast';
 export type { FinishForecastInput, FinishForecastLayout, ForecastState, TrendLayout } from './forecast';
 export { budgetForecastSvg, finishForecastSvg, milestoneTrackSvg, wrapWords } from './svgReport';
 export type { BudgetForecastWords, FinishForecastWords, TrackMilestoneInput } from './svgReport';

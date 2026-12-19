@@ -281,9 +281,14 @@ export function ringCount(kept: KeptRing | null, open: readonly string[], today:
   return { handled, total: open.length + handled, kept: { day: today, keys: [...new Set([...before, ...open])] } };
 }
 
-/** The Today sentence: how many things need the person, the same count as the ring's open items. */
-export function todaySentence(m: Messages, locale: Locale, open: number): string {
-  return open === 0 ? m.overview.nothingWhy : pluralise(locale, m.todayScreen.sentence, open);
+/**
+ * The Today sentence: how many things need the person, the same count as the ring's open items. With
+ * none open but `setUp` things offered below it to set up (the next step's button, the rehearsal offer),
+ * it counts those, so "Nothing needs you today." never sits above a button asking for something.
+ */
+export function todaySentence(m: Messages, locale: Locale, open: number, setUp = 0): string {
+  if (open === 0) return setUp > 0 ? pluralise(locale, m.todayScreen.setUp, setUp) : m.overview.nothingWhy;
+  return pluralise(locale, m.todayScreen.sentence, open);
 }
 
 /** A dated thing coming: a contract date or a meeting brief. */

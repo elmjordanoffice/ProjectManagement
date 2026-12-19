@@ -271,6 +271,10 @@ describe('the Today ring', () => {
 
   it('says how many things need the person, in both languages', () => {
     expect(todaySentence(en, 'en', 0)).toBe('Nothing needs you today.');
+    // Nothing open, but things offered below to set up: they are counted, never contradicted.
+    expect(todaySentence(en, 'en', 0, 2)).toBe('Nothing is late; 2 things to set up.');
+    expect(todaySentence(ar, 'ar', 0, 2)).toBe('لا شيء متأخر، وثمة أمران للإعداد.');
+    expect(todaySentence(en, 'en', 3, 2)).toBe('3 things need you today.');
     expect(todaySentence(en, 'en', 1)).toBe('1 thing needs you today.');
     expect(todaySentence(en, 'en', 4)).toBe('4 things need you today.');
     expect(todaySentence(ar, 'ar', 2)).toBe('ينتظرك اليوم أمران.');

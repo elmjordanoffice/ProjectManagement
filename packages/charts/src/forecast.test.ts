@@ -37,6 +37,31 @@ describe('the finish forecast', () => {
     expect(early.past).toBeNull();
     expect(early.band).toBeNull();
   });
+
+  it('with the chances, names the band\'s far end at the slowest stretch\'s date, and names the year at each January and at both ends of an axis past a year (docs/foresight.md section 5.2)', () => {
+    const widths = { likely: 90, earliest: 90, slowest: 110 };
+    const monthWidth = (_day: number, year: boolean) => (year ? 52 : 26);
+    const chances = layoutFinishForecast({ today: '2027-03-28', earliest: '2027-09-30', likely: '2027-12-06', latest: '2029-02-08', contract: '2027-08-31', width: 1000, labelWidths: widths, monthWidth });
+    expect(chances.slowest).not.toBeNull();
+    expect(chances.slowest!.x).toBe(chances.band!.x + chances.band!.width);
+    expect(chances.slowest!.label).not.toBeNull();
+    const month = (day: number) => new Date(day * 86_400_000).getUTCMonth();
+    const named = chances.ticks.filter((t) => t.label);
+    // Every January is a gridline, and each one names its year, as the first and the last name do.
+    expect(chances.ticks.filter((t) => month(t.day) === 0).length).toBe(2);
+    expect(chances.ticks.filter((t) => month(t.day) === 0).every((t) => t.year)).toBe(true);
+    expect(named[0]!.year).toBe(true);
+    expect(named.at(-1)!.year).toBe(true);
+    expect(named.slice(1, -1).filter((t) => t.year).every((t) => month(t.day) === 0)).toBe(true);
+    // On a phone's width the axis keeps a gridline each January and July, the names between without their years.
+    const phone = layoutFinishForecast({ today: '2027-03-28', earliest: '2027-09-30', likely: '2027-12-06', latest: '2029-02-08', contract: '2027-08-31', width: 318, labelWidths: widths, monthWidth: (_day: number, year: boolean) => (year ? 56 : 26) });
+    expect(phone.ticks.map((t) => month(t.day))).toEqual([6, 0, 6, 0]);
+    expect(phone.ticks.filter((t) => t.label).length).toBeGreaterThanOrEqual(3);
+    // Within one year no name carries a year, and the band's end is not named when it is the likely date.
+    const within = layoutFinishForecast({ ...demo, labelWidths: widths, monthWidth });
+    expect(within.ticks.some((t) => t.year)).toBe(false);
+    expect(within.slowest).toBeNull();
+  });
 });
 
 describe('the confidence trend', () => {

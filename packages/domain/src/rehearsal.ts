@@ -142,6 +142,40 @@ export function signTry(sign: RehearsalSign): TryChange | null {
   return null;
 }
 
+const WEEK_WORDS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
+  'أسبوع': 1, 'أسبوعين': 2, 'أسبوعان': 2, 'ثلاثة': 3, 'أربعة': 4, 'خمسة': 5, 'ستة': 6, 'سبعة': 7, 'ثمانية': 8, 'تسعة': 9, 'عشرة': 10,
+};
+
+/**
+ * How many weeks a lesson's title says something took, in English or Arabic, in digits or in words up
+ * to twelve: "Hosting approval took seven weeks, not ten working days." is 7. Null when it names none.
+ */
+export function lessonWeeks(title: string): number | null {
+  const digits = (s: string) => Number(s.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))));
+  const en = /\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+weeks?\b/i.exec(title);
+  if (en) return /^\d+$/.test(en[1]!) ? digits(en[1]!) : WEEK_WORDS[en[1]!.toLowerCase()]!;
+  if (/(^|\s)(أسبوعين|أسبوعان)(?=$|[\s،.])/.test(title)) return 2;
+  const ar = /(^|\s)([0-9٠-٩]{1,2}|ثلاثة|أربعة|خمسة|ستة|سبعة|ثمانية|تسعة|عشرة)\s+(أسابيع|أسبوعًا)/.exec(title);
+  if (ar) return /^[0-9٠-٩]+$/.test(ar[2]!) ? digits(ar[2]!) : WEEK_WORDS[ar[2]!]!;
+  return null;
+}
+
+/**
+ * The time machine change a way's "Try it in the time machine" opens (section 7.4). A dependency's sign
+ * sets its arrival on the date it is needed by, which moves nothing; when the way also rests on another
+ * project's lesson that says how many weeks the same wait took, the dependency arrives that many weeks
+ * after it is needed, so the scenario shows what the way warns of. Anything else is the change as found.
+ */
+export function wayTry(change: TryChange | null, signs: readonly RehearsalSign[]): TryChange | null {
+  if (!change || change.kind !== 'dependency' || !change.on) return change;
+  const weeks = signs.filter((s) => s.key === 'lesson_offered').map((s) => lessonWeeks(s.facts.title ?? '')).find((w): w is number => w !== null);
+  if (!weeks) return change;
+  const on = new Date(`${change.on}T00:00:00Z`);
+  on.setUTCDate(on.getUTCDate() + weeks * 7);
+  return { ...change, on: on.toISOString().slice(0, 10) };
+}
+
 /**
  * The address "Try it in the time machine" opens: the time machine's new scenario, Plan → What if…
  * (`/plan/what-if/new`, on the project the app is open on, as every Plan page), with its name, the

@@ -34,7 +34,7 @@ export function RehearsalOfferCard() {
   const { project } = useSession();
   const offer = useRehearsalOffer();
   const refresh = useRefreshRoom();
-  const dismiss = useMutation(trpc.rehearsal.dismissOffer.mutationOptions({ onSuccess: () => refresh(), onError: () => toast.error(r.loadError) }));
+  const dismiss = useMutation(trpc.rehearsal.dismissOffer.mutationOptions({ onSuccess: () => refresh(), onError: () => toast.error(r.saveFailed) }));
   const phone = t.layout === 'phone';
   if (!offer.data?.offered || !project) return null;
   return (

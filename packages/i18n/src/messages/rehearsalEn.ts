@@ -24,31 +24,38 @@ export const rehearsalEn = {
   signs: plural({ one: '1 sign in the records of how this project could fail.', other: '{count} signs in the records of how this project could fail, the closest first.' }),
   noSigns: 'No sign in the records points to a way this project could fail. The checks run again each time it is rehearsed.',
   notYet: 'Not rehearsed yet',
-  never: 'Code reads the contract, the Schedule, the registers and earlier projects’ lessons for signs of how the project could fail; Deputy joins them into ways, with what could be changed now.',
-  neverOff: 'Code reads the contract, the Schedule, the registers and earlier projects’ lessons for signs of how the project could fail, each with what could be changed now.',
+  never: 'Almodeer reads the contract, the Schedule, the registers and earlier projects’ lessons for signs of how the project could fail; Deputy joins them into ways, with what could be changed now.',
+  neverOff: 'Almodeer reads the contract, the Schedule, the registers and earlier projects’ lessons for signs of how the project could fail, each with what could be changed now.',
+  /** What a rehearsal needs, said when the project does not have it yet (docs/design-system.md section 9, the empty state). */
+  needs: {
+    both: 'This project has no contract and no Schedule yet, so a rehearsal now would find few signs. Rehearse again once they are in.',
+    contract: 'This project has no contract yet, so a rehearsal now would find fewer signs. Rehearse again once it is read.',
+    schedule: 'This project has no Schedule yet, so a rehearsal now would find fewer signs. Rehearse again once it has one.',
+  },
   heldOn: 'Rehearsed on {date} by {name}',
   waiting: 'Deputy is joining the signs into ways…',
   failed: 'Deputy couldn’t join the signs into ways this time. Rehearse again in a moment.',
-  deputyOff: 'Deputy is off, so the signs are listed as code found them, each with what could be changed.',
-  /** Under Deputy's working and failed states: the signs below are there and can be answered. */
+  deputyOff: 'Deputy is off, so the signs are listed as Almodeer found them, each with what could be changed.',
   meanwhile: 'The signs below are listed as they were found, each with what could be changed, and can be answered now.',
-  /** Shown beside the ways when code dropped any. */
-  kept: plural({ one: 'Kept 1', other: 'Kept {count}' }),
-  dropped: plural({ one: 'dropped 1', other: 'dropped {count}' }),
-  keptDropped: '{kept}, {dropped}',
+  /** One muted line under the answer: how many of Deputy's ways were kept, said only when one was dropped. */
+  keptOf: 'Kept {kept} of {total}',
   droppedWhy: 'A way is dropped when it holds a figure, a date or a name its signs do not, or speaks of a chance.',
-  order: 'The order is code’s: already past a date first, then on the critical path, then from an earlier project or the outside view, then the rest. No way carries a chance.',
+  order: 'Almodeer orders the ways by how close each is: already past a date first, then on the critical path, then from an earlier project or the outside view, then the rest. No way carries a chance.',
+  /** The rules behind the order and the dropping, one tap away. */
+  howWorked: 'How the ways are chosen',
   handWritten: 'Demo ways, written by hand until Deputy is connected.',
   /** A way. */
   wayLabel: 'Way {n}',
   restsOn: 'Rests on',
+  /** On a phone the signs a way rests on are one tap away. */
+  restsOnCount: plural({ one: 'Rests on 1 sign', other: 'Rests on {count} signs' }),
   toChange: 'What could be changed',
   moves: 'Effect: {moves}',
   /** A sign. */
   signsHeading: 'Signs in the records',
   signsCount: plural({ one: '1 sign', other: '{count} signs' }),
-  showSigns: 'Show the signs',
-  hideSigns: 'Hide the signs',
+  showSigns: plural({ one: 'Show the sign', other: 'Show the {count} signs' }),
+  hideSigns: plural({ one: 'Hide the sign', other: 'Hide the {count} signs' }),
   noLonger: 'No longer holds',
   noLongerHeading: 'Held at the last rehearsal, and no longer',
   /** The four answers (section 7.4). */
@@ -80,10 +87,11 @@ export const rehearsalEn = {
   earlierNote: 'Read-only, with how each was answered.',
   readOnly: 'An earlier rehearsal: read-only.',
   latest: 'Open the latest rehearsal',
-  loadError: 'The rehearsal room couldn’t load. Try again.',
+  loadError: 'The rehearsal room couldn’t load.',
+  saveFailed: 'That was not kept. Try again.',
   /** Today's offer (section 7.5). */
   offer: 'Rehearse how the project could fail',
-  offerWhy: 'Before kickoff, imagine the project has failed and ask why. Code finds the signs in the records; the answers are yours.',
+  offerWhy: 'Before kickoff, imagine the project has failed and ask why. Almodeer finds the signs in the records; the answers are yours.',
   offerOpen: 'Open the rehearsal room',
   offerDismiss: 'Not now',
   /** Code's own words for each sign (section 7.2). */

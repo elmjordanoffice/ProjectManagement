@@ -18,7 +18,7 @@ import { resetDatabase } from '../global-setup';
 
 const QAMAR = 'Qamar Health Cluster';
 const REVIEW = 'Client review of the design';
-const DEPENDENCY = 'The client’s written approval of the hosting company is needed by';
+const DEPENDENCY = 'The client’s written approval of the hosting company';
 const SDD = 'Write the solution design document';
 
 /** The contract read, its facts and dates confirmed, and the dependencies confirmed, through the routes, as Layla. */
@@ -37,15 +37,18 @@ async function openNotHeard(page: Page): Promise<void> {
 
 test.describe.configure({ mode: 'serial' });
 
-// On a database made afresh, so the journeys run before it in the same project (F6) leave nothing it reads.
+// On a database made afresh, so the journeys run before it in the same project (F6) leave nothing it reads. The
+// registers are drafted and confirmed on 24 February 2027, so the dependency is raised then, as the demo's story has it
+// (docs/foresight.md section 14.4), and Not heard yet reads it on 10 March.
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(600_000);
   resetDatabase();
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   await signInAs(page, USERS.layla.email, null);
-  await moveDay(page.request, '2027-03-10');
+  await moveDay(page.request, '2027-02-24');
   await prepare(page.request);
+  await moveDay(page.request, '2027-03-10');
   await ctx.close();
 });
 
@@ -55,13 +58,21 @@ test('F7: the lines on 10 March 2027 name records, the soonest needed first, a p
   await setLanguage(page.request, 'en');
   await openNotHeard(page);
   await expect(page.getByRole('status').filter({ hasText: /things we have not heard about, the soonest needed first\./ })).toBeVisible();
-  const party = page.getByRole('listitem').filter({ hasText: `Nothing recorded from ${QAMAR} since 17 February 2027.` });
+  const party = page.getByRole('listitem').filter({ hasText: `Nothing recorded from ${QAMAR} since 17 February 2027. Needed by 28 February 2027.` });
   await expect(party).toBeVisible();
+  // Its date has passed: it says so in words beside the red.
+  await expect(party.getByText('Overdue', { exact: true }).first()).toBeVisible();
   const card = page.locator('div').filter({ has: party }).filter({ hasText: REVIEW }).last();
   await expect(card.getByRole('listitem').filter({ hasText: REVIEW })).toContainText('No check-in since 17 February 2027.');
-  await expect(page.getByText(DEPENDENCY)).toBeVisible();
+  // A record is named once: its title, then what has not been heard, with the day of its last word, never today.
+  const dependency = page.getByRole('listitem').filter({ hasText: DEPENDENCY });
+  await expect(dependency).toContainText('Needed by 15 March 2027; nothing recorded since 24 February 2027.');
+  await expect(dependency.getByText(DEPENDENCY)).toHaveCount(1);
   // Beneath Qamar's line, the duty under clause 5.2 is named by its record, then its clause and date.
   await expect(page.getByText('Under clause 5.2, due by 7 February 2027; nothing records that it was done.')).toBeVisible();
+  // Each line's answers are buttons with their words, a fingertip tall on a touch screen and never behind a "⋯".
+  await expect(dependency.getByRole('button', { name: `We heard; nothing to record: ${DEPENDENCY}.` })).toBeVisible();
+  await expect(dependency.getByRole('button', { name: `Not needed: ${DEPENDENCY}.` })).toBeVisible();
   // No control by person: no filter, sort or group by anyone.
   await expect(page.getByRole('combobox')).toHaveCount(0);
   await expectAccessible(page);
@@ -71,7 +82,7 @@ test('F7: a message to Qamar reaches no one until Layla approves it and marks it
   await signInAs(page, USERS.layla.email, null);
   await openNotHeard(page);
   const party = page.getByRole('listitem').filter({ hasText: `Nothing recorded from ${QAMAR} since 17 February 2027.` });
-  await party.getByRole('button', { name: `Prepare a message: ${QAMAR}`, exact: true }).click();
+  await party.getByRole('button', { name: `Prepare a message: ${QAMAR}`, exact: true }).first().click();
   const sheet = page.getByRole('dialog', { name: `Request for word: ${QAMAR}` });
   await expect(sheet).toContainText('We have not yet had word on the following');
   await expect(sheet).toContainText(REVIEW);
@@ -87,15 +98,13 @@ test('F7: "We heard; nothing to record" and "Not needed" each take their words, 
   await signInAs(page, USERS.layla.email, null);
   await openNotHeard(page);
   const dependency = page.getByRole('listitem').filter({ hasText: DEPENDENCY });
-  await dependency.getByRole('button', { name: /^Answer / }).click();
-  await page.getByRole('menuitem', { name: 'We heard; nothing to record' }).click();
+  await dependency.getByRole('button', { name: /^We heard; nothing to record: / }).click();
   const heard = page.getByRole('dialog', { name: 'We heard; nothing to record' });
   await heard.getByRole('textbox', { name: 'What we heard' }).fill('Salma confirmed by phone that the approval is signed this week.');
   await heard.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText(DEPENDENCY)).toHaveCount(0);
   const duty = page.getByRole('listitem').filter({ hasText: /Under clause 5\.2/ });
-  await duty.getByRole('button', { name: /^Answer / }).click();
-  await page.getByRole('menuitem', { name: 'Not needed' }).click();
+  await duty.getByRole('button', { name: /^Not needed: / }).click();
   const notNeeded = page.getByRole('dialog', { name: 'Not needed' });
   await notNeeded.getByRole('textbox', { name: 'Why it is not needed' }).fill('The test environments were handed over at kick-off.');
   await notNeeded.getByRole('button', { name: 'Save', exact: true }).click();
@@ -108,7 +117,7 @@ test('F7: the stakeholders ring counts Qamar among the parties gone quiet, and o
   await expect(reason).toBeVisible();
   await page.getByRole('button', { name: /Qamar Health Cluster, nothing recorded since 17 February 2027/ }).click();
   await expect(page).toHaveURL(/\/run\/not-heard\?party=/);
-  await expect(page.getByRole('listitem').filter({ hasText: `Nothing recorded from ${QAMAR} since 17 February 2027.` })).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: `Nothing recorded from ${QAMAR} since 17 February 2027.` }).first()).toBeVisible();
 });
 
 test('F7: on 24 March, Layla asks Yousef for word; Yousef reads it on Today, beside the commitment', async ({ page, browser }) => {
@@ -116,7 +125,7 @@ test('F7: on 24 March, Layla asks Yousef for word; Yousef reads it on Today, bes
   await moveDay(page.request, '2027-03-24');
   try {
     await openNotHeard(page);
-    const line = page.getByRole('listitem').filter({ hasText: `No check-in on ${SDD} since 2 March 2027.` });
+    const line = page.getByRole('listitem').filter({ hasText: SDD }).filter({ hasText: 'No check-in since 2 March 2027.' });
     await line.getByRole('button', { name: `Ask for word: ${SDD}`, exact: true }).click();
     await expect(line).toContainText('Asked on 24 March 2027');
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });

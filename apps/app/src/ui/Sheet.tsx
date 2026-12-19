@@ -192,6 +192,9 @@ export function Sheet({
                 paddingBottom: space[6],
                 // Solid, so nothing of the body shows through it; the hairline above marks where the body goes on beneath it.
                 backgroundColor: t.c.raised,
+                // Wider than a phone the panel keeps its rounded bottom corners under the footer's solid ground.
+                borderBottomStartRadius: phone ? 0 : radius.l,
+                borderBottomEndRadius: phone ? 0 : radius.l,
                 borderTopWidth: StyleSheet.hairlineWidth,
                 borderTopColor: moreBelow && !pinned ? t.c.line : 'transparent',
               }}

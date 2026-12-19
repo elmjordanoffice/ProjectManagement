@@ -713,7 +713,8 @@ function WhenSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTas
           <View testID="task-actual">
             <Fact
               label={t.m.foresight.actual.title}
-              value={actualLines(t.locale, { actualStartOn: task.actualStartOn, actualFinishOn: task.actualFinishOn, percentComplete: task.percentComplete, keptFrom: snapshot.progressKeptFrom }).join(' · ')}
+              // In the sheet's own date style ("18 Jan 2027"), each date kept on one line.
+              value={actualLines(t.locale, { actualStartOn: task.actualStartOn, actualFinishOn: task.actualFinishOn, percentComplete: task.percentComplete, keptFrom: snapshot.progressKeptFrom }, 'medium').join(' · ')}
             />
           </View>
         ) : null}

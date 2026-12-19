@@ -2,9 +2,10 @@
  * Run → Not heard yet «لم يصلنا بعد» (docs/foresight.md section 8; decisions E100 to E103): the records
  * we expected word on by now, the soonest needed first, a party's own records beneath its line. For
  * the project manager and the co-manager; anyone else is sent to Run's home. Every line names a
- * record and the date of the last word on it, never a person, and the page has no filter, sort or
- * group by person: the only narrowing is to one party, as the stakeholders ring's "Parties gone quiet"
- * opens it.
+ * record once, the date of the last word on it and the date it is needed by, "Overdue" beside any
+ * that has passed, never a person, and the page has no filter, sort or group by person: the only
+ * narrowing is to one party, as the stakeholders ring's "Parties gone quiet" opens it. Each line's
+ * three answers are buttons with their words, a fingertip tall on a touch screen (section 8.3).
  */
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -15,10 +16,10 @@ import { errorCode } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { useTaskSheet } from '../plan/TaskSheet';
-import { Button, Card, EmptyState, ErrorState, PageHeader, PageSkeleton, Sheet, Tag, Text, TextField, useToast } from '../ui';
+import { Button, Card, EmptyState, ErrorState, PageHeader, PageSkeleton, Sheet, Status, Tag, Text, TextField, useToast } from '../ui';
 import { CheckCircleIcon } from '../ui/icons';
-import { MoreActions } from '../ui/MoreActions';
-import { askedText, lineSentence, useNotHeard, useNotHeardActions, type NotHeardLine } from './data';
+import { useNotHeard, useNotHeardActions, type NotHeardLine } from './data';
+import { askedText, lineWords } from './lines';
 import { MessageSheet } from './MessageSheet';
 
 type Answering = { line: NotHeardLine; answer: 'heard' | 'not_needed' };
@@ -39,8 +40,9 @@ export function NotHeardScreen() {
 
   if (!managing) return <Redirect href={'/run' as Href} />;
   if (query.isPending) return <PageSkeleton rows={4} />;
-  if (!query.data) return <ErrorState onRetry={() => void query.refetch()} detail={query.error?.message} />;
+  if (!query.data) return <ErrorState message={w.loadError} onRetry={() => void query.refetch()} detail={query.error?.message} />;
 
+  const today = query.data.today;
   const all = query.data.lines;
   // Opened from "Parties gone quiet": that party's line and the records beneath it.
   const party = params.party ? `party:${params.party}` : null;
@@ -74,48 +76,46 @@ export function NotHeardScreen() {
 
   const row = (l: NotHeardLine, nested: boolean) => {
     const asked = askedText(t.m, t.locale, l);
+    const words = lineWords(t.m, t.locale, l, nested, today);
     const askLabel = l.ask === 'party' ? w.actions.prepareMessage : w.actions.askForWord;
+    // Each answer names its line for a screen reader: "We heard; nothing to record: Qamar Health Cluster".
+    const on = (action: string) => interpolate(w.actions.on, { action, name: l.name });
     return (
       <View
         key={l.key}
         role="listitem"
         style={{ gap: space[2], paddingVertical: space[3], paddingStart: nested ? space[5] : 0, borderTopWidth: nested ? 1 : 0, borderColor: t.c.line }}
       >
-        {l.kind !== 'party' ? (
+        {words.title ? (
           <Text variant="body" weight="600" autoDirection>
-            {l.name}
+            {words.title}
           </Text>
         ) : null}
         <Text variant={l.kind === 'party' ? 'headline' : 'body'} weight={l.kind === 'party' ? '600' : '400'} tone={l.kind === 'party' ? undefined : 'muted'} autoDirection>
-          {lineSentence(t.m, t.locale, l, nested)}
+          {words.sentence}
         </Text>
+        {words.overdue || asked ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[3] }}>
+            {words.overdue ? <Status tone="red" label={w.overdue} /> : null}
+            {asked ? <Tag label={asked} outline /> : null}
+          </View>
+        ) : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] }}>
-          {asked ? <Tag label={asked} outline /> : null}
-          {l.messageId ? <Button size="small" variant="quiet" label={w.actions.openMessage} onPress={() => setMessage(l.messageId)} /> : null}
           {/* Beneath a party's line, word is asked of the party once, from its own line. */}
           {l.ask && !l.asked && !(nested && l.ask === 'party') ? (
-            <Button
-              size="small"
-              label={askLabel}
-              aria-label={interpolate(t.m.common.rowAction, { action: askLabel, label: l.name })}
-              onPress={() => void ask(l)}
-              loading={actions.ask.isPending && actions.ask.variables === l.key}
-            />
+            <Button size="small" variant="secondary" label={askLabel} aria-label={on(askLabel)} onPress={() => void ask(l)} loading={actions.ask.isPending && actions.ask.variables === l.key} />
           ) : null}
-          {l.kind === 'commitment' ? <Button size="small" variant="quiet" label={w.actions.openTask} onPress={() => sheet.open(l.recordId)} /> : null}
-          <MoreActions
-            label={interpolate(w.actions.more, { name: l.name })}
-            actions={[
-              { key: 'heard', label: w.actions.heard, icon: CheckCircleIcon, onPress: () => setAnswering({ line: l, answer: 'heard' }) },
-              { key: 'not_needed', label: w.actions.notNeeded, onPress: () => setAnswering({ line: l, answer: 'not_needed' }) },
-            ]}
-          />
+          <Button size="small" variant="secondary" label={w.actions.heard} aria-label={on(w.actions.heard)} onPress={() => setAnswering({ line: l, answer: 'heard' })} />
+          <Button size="small" variant="secondary" label={w.actions.notNeeded} aria-label={on(w.actions.notNeeded)} onPress={() => setAnswering({ line: l, answer: 'not_needed' })} />
+          {l.messageId ? <Button size="small" variant="quiet" label={w.actions.openMessage} onPress={() => setMessage(l.messageId)} /> : null}
+          {l.kind === 'commitment' ? <Button size="small" variant="quiet" label={w.actions.openTask} aria-label={on(w.actions.openTask)} onPress={() => sheet.open(l.recordId)} /> : null}
         </View>
       </View>
     );
   };
 
   const sentence = lines.length === 0 ? w.emptyTitle : pluralise(t.locale, w.sentence, lines.length);
+  const answered = answering ? lineWords(t.m, t.locale, answering.line, answering.line.parentKey !== null, today) : null;
   return (
     <View>
       <PageHeader compact title={w.title} fact={formatDate(t.locale, query.data.today, 'full')} subtitle={w.explainer} />
@@ -144,9 +144,17 @@ export function NotHeardScreen() {
       >
         {answering ? (
           <View style={{ gap: space[3] }}>
-            <Text variant="body" autoDirection>
-              {lineSentence(t.m, t.locale, answering.line, false)}
-            </Text>
+            {/* The line as it reads on the page: its record's name, then its sentence, each in its own direction. */}
+            <View style={{ gap: 2 }}>
+              {answered?.title ? (
+                <Text variant="body" weight="600" autoDirection>
+                  {answered.title}
+                </Text>
+              ) : null}
+              <Text variant="body" tone={answered?.title ? 'muted' : undefined} autoDirection>
+                {answered?.sentence}
+              </Text>
+            </View>
             <TextField
               label={answering.answer === 'heard' ? w.sheet.heardLabel : w.sheet.notNeededLabel}
               value={note}

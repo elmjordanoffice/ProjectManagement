@@ -140,7 +140,9 @@ export function NavBar({ collapsed, title, actions }: { collapsed: boolean; titl
         ? t.m.projects.organisation.title
         : parent.kind === 'knowledge'
           ? t.m.knowledge.title
-          : PAGES[parent.section].label(t.m)
+          : parent.kind === 'rowless'
+            ? t.m.rehearsal.title
+            : PAGES[parent.section].label(t.m)
     : null;
   // A space's own screen: its tab leads here.
   const own = !parent && nav.spaces.some((s) => s.href === place.pathname);

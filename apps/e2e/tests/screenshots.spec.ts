@@ -37,7 +37,7 @@ import { flowShots } from './flowShots';
 import { answeredOfferShots, knowledgeShots } from './knowledgeShots';
 import { askShots } from './askShots';
 import { archiveShots } from './archiveShots';
-import { forecastShots } from './forecastShots';
+import { forecastShots, releaseChancesShots } from './forecastShots';
 import { undoApplied, whatIfChancesShot, whatIfShots } from './whatIfShots';
 import { rehearsalShots } from './rehearsalShots';
 import { foresightBShots } from './foresightBShots';
@@ -1200,6 +1200,8 @@ const SHOTS: Shot[] = [
   ...FORECAST.filter((s) => s.prepare).map((s) => ({ ...s, prepare: async (r: APIRequestContext) => (await undoApplied(r), s.prepare!(r)) })),
   // A scenario's chances, on 28 March 2027 as the forecast's chances leave it.
   whatIfChancesShot(),
+  // The release chances of Wadi Ghaim refill app after Sprint 5 and of Jabal Sahr clinics booking in continuous flow: they change both projects and move the day.
+  ...releaseChancesShots(),
 ];
 
 // Deputy's reading has to exist before the review screens can be shot.

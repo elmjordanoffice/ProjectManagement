@@ -7,15 +7,16 @@
  */
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
-import { interpolate, pluralise } from '@almodeer/i18n';
+import { interpolate, isolate, pluralise } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useCommitments } from '../commitments/data';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, Icon, Text } from '../ui';
+import { Button, Card, Icon, Status, Text } from '../ui';
 import { ArrowUpRightIcon, LockSimpleIcon } from '../ui/icons';
-import { lineSentence, useMyWordRequests, useNotHeard, usePrivateReviews } from './data';
+import { useMyWordRequests, useNotHeard, usePrivateReviews } from './data';
+import { lineWords } from './lines';
 import { milestoneName } from './reviewNames';
 
 /** The managers' three soonest lines, and the way to the rest. */
@@ -35,12 +36,23 @@ export function NotHeardTodayCard() {
         <Text variant="headline" level={2}>
           {w.todayTitle}
         </Text>
-        <View role="list" style={{ gap: space[2] }}>
-          {shown.map((l) => (
-            <Text key={l.key} role="listitem" variant="body" autoDirection>
-              {lineSentence(t.m, t.locale, l, false)}
-            </Text>
-          ))}
+        <View role="list" style={{ gap: space[3] }}>
+          {shown.map((l) => {
+            const words = lineWords(t.m, t.locale, l, false, query.data.today);
+            return (
+              <View key={l.key} role="listitem" style={{ gap: 2 }}>
+                {words.title ? (
+                  <Text variant="body" weight="600" autoDirection>
+                    {words.title}
+                  </Text>
+                ) : null}
+                <Text variant="body" tone={words.title ? 'muted' : undefined} weight={words.title ? undefined : '600'} autoDirection>
+                  {words.sentence}
+                </Text>
+                {words.overdue ? <Status tone="red" label={w.overdue} /> : null}
+              </View>
+            );
+          })}
         </View>
         {more > 0 ? (
           <Text variant="footnote" tone="muted">
@@ -117,7 +129,7 @@ export function WordRequestCards() {
         <Card key={r.id} padding={space[5]}>
           <View style={{ gap: space[3] }}>
             <Text variant="body" weight="500" autoDirection>
-              {interpolate(t.m.notHeard.askNote, { manager: r.askedBy, task: nameOf(r.taskId) })}
+              {interpolate(t.m.notHeard.askNote, { manager: t.locale === 'ar' ? isolate(r.askedBy) : r.askedBy, task: nameOf(r.taskId) })}
             </Text>
             <View style={{ alignItems: 'flex-start' }}>
               <Button

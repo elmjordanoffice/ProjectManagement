@@ -36,6 +36,7 @@ import { ArrowUpRightIcon, BuildingsIcon, CaretDownIcon, CaretUpIcon, FileTextIc
 import { ActionStack, TodayRing, type ActionCard } from '../../../src/visuals';
 import { TodayOfferCard } from '../../../src/knowledge/Offers';
 import { RehearsalOfferCard } from '../../../src/rehearsal/Offer';
+import { useRehearsalOffer } from '../../../src/rehearsal/data';
 import { DecisionCards, ManagerMore, PEOPLE_ID, PeoplePromptsSheet, useDecisionRows, usePeoplePrompts } from '../../../src/commitments/Today';
 import { GuestSections, useGuestHome } from '../../../src/commitments/GuestHome';
 import { useCommitments } from '../../../src/commitments/data';
@@ -234,6 +235,8 @@ function ActiveToday() {
   const contractWork = useContractWork();
   const readiness = useReadiness();
   const commitments = useCommitments();
+  // Whether Today offers to rehearse how the project could fail, which the sentence counts among the things to set up.
+  const rehearsalOffer = useRehearsalOffer();
   const role = session.projectRole;
   const managing = role === 'manager' || role === 'co_manager';
   const briefs = useQuery(trpc.briefs.list.queryOptions({ projectId: session.project?.id ?? '' }, { enabled: !!session.project && managing }));
@@ -621,6 +624,8 @@ function ActiveToday() {
   // When the sentence already says nothing needs the person, the Next step does not say it again.
   const showNext = !(!living && ranked.rule === 'nothing' && !moment && ring !== null && ring.open === 0);
   const stepHasButton = showNext && !stepLoading && (moment ? !!momentTarget : !!action);
+  // With nothing open, the sentence counts what the cards below offer to set up: the next step's button and the rehearsal offer.
+  const setUp = (stepHasButton ? 1 : 0) + (manages && rehearsalOffer.data?.offered ? 1 : 0);
   const nextCard: ActionCard = moment
     ? {
         key: 'next',
@@ -755,7 +760,7 @@ function ActiveToday() {
                     </View>
                   ) : null}
                   <Text variant="title2" level={2} align={phone ? 'center' : 'auto'} style={{ flexShrink: 1 }} testID="today-sentence">
-                    {todaySentence(t.m, t.locale, ring.open)}
+                    {todaySentence(t.m, t.locale, ring.open, setUp)}
                   </Text>
                 </View>
               </Card>

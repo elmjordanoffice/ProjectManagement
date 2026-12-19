@@ -11,7 +11,9 @@ import { ar } from './messages/ar';
 const words = (locale: Locale) => (locale === 'ar' ? ar : en).foresight;
 const longDate = (locale: Locale, date: string) => formatDate(locale, date, 'long');
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
-const pace = (locale: Locale, value: number) => new Intl.NumberFormat(intlTag(locale), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+/** A pace said in plain words, as the days of work done in every 100 owed or planned: 0.34 is "34". */
+const per100 = (locale: Locale, value: number) => formatNumber(locale, Math.round(value * 100));
+const daysDone = (locale: Locale, value: number) => new Intl.NumberFormat(intlTag(locale), { maximumFractionDigits: 2 }).format(value);
 
 /** A stretch as its words read it. */
 export interface StretchForWords {
@@ -60,25 +62,31 @@ export function chancesLine(locale: Locale, c: ChancesForWords): string | null {
     const k = pluralise(locale, words(locale).phrases.stretchesShort, c.k);
     return c.historyLate ? interpolate(w.tooEarlySince, { k, date: longDate(locale, c.keptFrom) }) : interpolate(w.tooEarly, { k: locale === 'ar' ? k : formatNumber(locale, c.k) });
   }
-  const stretches = pluralise(locale, words(locale).phrases.stretches, c.k);
+  // Chances need eight stretches, so the count is always plural; the Arabic sentence gives it after them («وعددها 8»).
+  const k = formatNumber(locale, c.k);
   const contract = c.contract ? longDate(locale, c.contract) : '';
   const m = formatNumber(locale, c.m ?? 0);
   const fastest = c.fastest ? longDate(locale, c.fastest) : '';
   // Slower than 0.2 at the slowest: the sentence ends on five times the plan, with no date (section 5.2).
   if (c.slowestBeyond) {
     const b = w.beyond;
-    if (c.m === null || c.contract === null) return interpolate(b.noContract, { stretches, fastest });
-    return interpolate(c.m === 0 ? b.none : b.some, { stretches, contract, m });
+    if (c.m === null || c.contract === null) return interpolate(b.noContract, { k, fastest });
+    return interpolate(c.m === 0 ? b.none : b.some, { k, contract, m });
   }
   const slowest = longDate(locale, c.slowest!);
-  if (c.m === null || c.contract === null) return interpolate(w.noContract, { stretches, fastest: fastest || slowest, slowest });
-  if (c.m === 0) return interpolate(w.none, { stretches, contract, slowest });
-  if (c.m === c.k) return interpolate(w.all, { stretches, contract, slowest });
-  const line = interpolate(w.some, { stretches, m, contract, slowest });
+  if (c.m === null || c.contract === null) return interpolate(w.noContract, { k, fastest: fastest || slowest, slowest });
+  if (c.m === 0) return interpolate(w.none, { k, contract, slowest });
+  if (c.m === c.k) return interpolate(w.all, { k, contract, slowest });
+  const line = interpolate(w.some, { k, m, contract, slowest });
   return c.percent ? `${line} ${interpolate(w.percent[c.percent.bound], { p: formatNumber(locale, c.percent.value) })}` : line;
 }
 
-/** "How the chances are worked out", in plain words (section 5.3); null unless there are stretches to speak of. */
+/**
+ * "How the chances are worked out", in plain words (section 5.3); null unless there are stretches to
+ * speak of. While it is too early (section 5.4) it says how many stretches there are and how many are
+ * needed, and no date or count by the contract date: that is what the gate holds back. A pace is said
+ * as the days of work done in every 100 owed, never as a bare decimal.
+ */
 export function chancesMethod(
   locale: Locale,
   c: ChancesForWords,
@@ -87,34 +95,48 @@ export function chancesMethod(
   if (c.case === 'none' || c.k === 0 || !c.paces || !c.firstStart) return null;
   const m = words(locale).method;
   const key = keyName ? own(locale, keyName) : m.theFinish;
+  const k = formatNumber(locale, c.k);
+  const byContract = c.contract === null ? 0 : c.stretches.filter((s) => !s.beyond && s.finish <= c.contract!).length;
+  const replayBody =
+    c.case === 'too_early'
+      ? interpolate(m.replayBodyTooEarly, { key, k })
+      : c.contract === null
+        ? interpolate(m.replayBodyNoContract, { key })
+        : byContract === 0
+          ? interpolate(m.replayBodyNone, { key, k })
+          : byContract === c.k
+            ? interpolate(m.replayBodyAll, { key, k })
+            : interpolate(m.replayBody, { key, m: formatNumber(locale, byContract), k });
   return {
     title: m.title,
     stretchesTitle: interpolate(m.stretchesTitle, { stretches: capitalise(pluralise(locale, words(locale).phrases.stretches, c.k)) }),
-    stretchesBody: interpolate(m.stretchesBody, { date: longDate(locale, c.firstStart), lowest: pace(locale, c.paces.lowest), highest: pace(locale, c.paces.highest), last: pace(locale, c.paces.last) }),
+    stretchesBody: interpolate(m.stretchesBody, { date: longDate(locale, c.firstStart), lowest: per100(locale, c.paces.lowest), highest: per100(locale, c.paces.highest), last: per100(locale, c.paces.last) }),
     replayTitle: m.replayTitle,
-    replayBody:
-      c.contract === null
-        ? interpolate(m.replayBodyNoContract, { key })
-        : interpolate(m.replayBody, { key, m: formatNumber(locale, c.stretches.filter((s) => !s.beyond && s.finish <= c.contract!).length), k: formatNumber(locale, c.k) }),
+    replayBody,
     limits: m.limits,
     criticalTitle: m.criticalTitle,
-    critical: c.critical && c.allPace !== null ? interpolate(m.critical, { cp: pace(locale, c.critical.value), pace: pace(locale, c.allPace) }) : m.criticalTooLittle,
+    critical: c.critical && c.allPace !== null ? interpolate(m.critical, { cp: per100(locale, c.critical.value), pace: per100(locale, c.allPace) }) : m.criticalTooLittle,
   };
 }
 
 const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** "Show the {k} stretches" and each stretch's row, newest first, for the list and for screen readers. */
-export function stretchRows(locale: Locale, c: ChancesForWords): { show: string; rows: { dates: string; done: string; planned: string; pace: string; date: string; line: string }[] } {
+/**
+ * "Show the {k} stretches" and each stretch's row, newest first, for the list and for screen readers:
+ * its dates, the work done of the work owed in plain words, and the date it gives. While it is too early
+ * a stretch gives no date (section 5.4). Dates read in full, as the chances' sentence gives them.
+ */
+export function stretchRows(locale: Locale, c: ChancesForWords): { show: string; rows: { dates: string; share: string; date: string | null; line: string }[] } {
   const w = words(locale).list;
-  const days = (n: number) => pluralise(locale, words(locale).phrases.daysOfWork, n);
+  const dated = c.case === 'chances';
   return {
     show: interpolate(w.show, { k: formatNumber(locale, c.stretches.length) }),
     rows: c.stretches.map((s) => {
-      const from = formatDate(locale, s.from, 'medium');
-      const to = formatDate(locale, s.to, 'medium');
-      const row = { dates: interpolate(w.dates, { from, to }), done: days(s.doneDays), planned: days(s.plannedDays), pace: pace(locale, s.pace), date: stretchDate(locale, s) };
-      return { ...row, line: interpolate(w.row, { from, to, done: row.done, planned: row.planned, pace: row.pace, date: row.date }) };
+      const from = longDate(locale, s.from);
+      const to = longDate(locale, s.to);
+      const share = interpolate(w.share, { done: daysDone(locale, s.doneDays), planned: pluralise(locale, words(locale).phrases.daysOfWork, s.plannedDays), per100: per100(locale, s.pace) });
+      const date = dated ? stretchDate(locale, s) : null;
+      return { dates: interpolate(w.dates, { from, to }), share, date, line: date ? interpolate(w.row, { from, to, share, date }) : interpolate(w.rowTooEarly, { from, to, share }) };
     }),
   };
 }
@@ -146,7 +168,7 @@ export function releaseChancesLine(locale: Locale, c: ReleaseChancesForWords, re
   const sprintWords = c.slowestBeyond ? (c.due ? w.sprintsBeyond : w.sprintsNoDueBeyond) : c.due ? w.sprints : w.sprintsNoDue;
   const line =
     c.cadence === 'flow'
-      ? interpolate(c.due ? w.flow : w.flowNoDue, { ...params, stretches: pluralise(locale, words(locale).phrases.stretches, c.k) })
+      ? interpolate(c.due ? w.flow : w.flowNoDue, { ...params, k: formatNumber(locale, c.k) })
       : interpolate(sprintWords, { ...params, last: pluralise(locale, words(locale).phrases.lastSprints, c.k) });
   return c.nothing > 0 ? `${line} ${pluralise(locale, w.nothing, c.nothing)}` : line;
 }
@@ -160,6 +182,16 @@ export interface OutsideView {
   max?: number | null;
 }
 
+/**
+ * The outside view's card (section 5.6): its title states the answer (docs/design-system.md section
+ * 14.5), and with too few projects its sentence says how many are needed and how many there are.
+ */
+export function outsideCard(locale: Locale, o: OutsideView): { title: string; body: string | null; basis: string } {
+  const w = words(locale).outside;
+  if (o.n < 3 || o.late === undefined) return { title: w.tooFewTitle, body: o.n === 0 ? w.tooFewNone : pluralise(locale, w.tooFewBody, o.n), basis: w.basis };
+  return { title: outsideLine(locale, o), body: null, basis: w.basis };
+}
+
 /** The outside view's line (section 5.6), for the managers. */
 export function outsideLine(locale: Locale, o: OutsideView): string {
   const w = words(locale).outside;
@@ -171,12 +203,23 @@ export function outsideLine(locale: Locale, o: OutsideView): string {
   return interpolate(w.line, { projects, late, min: formatNumber(locale, o.min ?? 0), max: formatNumber(locale, o.max ?? 0) });
 }
 
-/** A task's actual dates on its sheet (section 4): started and finished, or why the Schedule's dates stand. */
-export function actualLines(locale: Locale, t: { actualStartOn: string | null; actualFinishOn: string | null; percentComplete: number; keptFrom: string }): string[] {
+/**
+ * A task's actual dates on its sheet (section 4): started and finished, or why the Schedule's dates
+ * stand. `style` is the sheet's own date style, so its dates read one way. A part never breaks across
+ * lines: its spaces are kept together, and a row wraps only between its parts.
+ */
+export function actualLines(
+  locale: Locale,
+  t: { actualStartOn: string | null; actualFinishOn: string | null; percentComplete: number; keptFrom: string },
+  style: 'medium' | 'long' = 'long',
+): string[] {
   const w = words(locale).actual;
-  if (t.percentComplete > 0 && t.actualStartOn === null) return [interpolate(w.keptFrom, { date: longDate(locale, t.keptFrom) })];
+  const whole = (text: string) => text.replace(/ /g, '\u00a0');
+  const date = (d: string) => whole(formatDate(locale, d, style));
+  if (t.percentComplete > 0 && t.actualStartOn === null) return [interpolate(w.keptFrom, { date: date(t.keptFrom) })];
   if (t.actualStartOn === null) return [w.notStarted];
-  const lines = [interpolate(w.started, { date: longDate(locale, t.actualStartOn) })];
-  if (t.actualFinishOn) lines.push(interpolate(w.finished, { date: longDate(locale, t.actualFinishOn) }));
+  // "Started 24 Jan 2027" is kept whole, its word with its date, so a row breaks only between its parts.
+  const lines = [whole(interpolate(w.started, { date: date(t.actualStartOn) }))];
+  if (t.actualFinishOn) lines.push(whole(interpolate(w.finished, { date: date(t.actualFinishOn) })));
   return lines;
 }

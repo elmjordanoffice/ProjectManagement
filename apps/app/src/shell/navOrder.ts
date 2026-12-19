@@ -256,8 +256,26 @@ export function spaceHomeOf(pathname: string): Space | null {
   return SPACES.find((s) => SPACE_HOME[s] === pathname) ?? null;
 }
 
+/**
+ * Pages of a space that have no row of their own in its list: they are rows on the space's home
+ * instead (docs/foresight.md section 3.1), so the sidebar's list stays as long as it is. The rehearsal
+ * room is Plan's. While one is open its space is the current place, and its back link leads to the
+ * space's home, or from an earlier rehearsal to the room.
+ */
+const ROWLESS: readonly { href: string; space: Space; name: 'rehearsal' }[] = [{ href: '/plan/rehearsal', space: 'plan', name: 'rehearsal' }];
+
+/** The page with no row of its own that a path is, or is inside. */
+export function rowlessPlace(pathname: string): (typeof ROWLESS)[number] | null {
+  return ROWLESS.find((p) => pathname === p.href || pathname.startsWith(`${p.href}/`)) ?? null;
+}
+
 /** What a phone screen's back button returns to: a space, by its name, a page, by its own, the Organisation area's list of pages, or Knowledge. */
-export type Parent = { kind: 'space'; space: Space; href: string } | { kind: 'page'; section: Section; href: string } | { kind: 'organisation'; href: string } | { kind: 'knowledge'; href: string };
+export type Parent =
+  | { kind: 'space'; space: Space; href: string }
+  | { kind: 'page'; section: Section; href: string }
+  | { kind: 'organisation'; href: string }
+  | { kind: 'knowledge'; href: string }
+  | { kind: 'rowless'; name: (typeof ROWLESS)[number]['name']; href: string };
 
 /** Where an outgoing document sits among the Documents views: Outgoing for the managers, Sent for everyone else. */
 const OUTGOING_PREFIX = `${PAGE_HREF.documents}/outgoing/`;
@@ -281,6 +299,9 @@ export function phoneParent(pathname: string, spaces: SpaceNav[], manages = fals
   // Knowledge is reached from the project switcher on Today; a lesson or a Library item goes back to it (docs/knowledge-and-archive.md section 3.4).
   if (pathname === '/knowledge') return { kind: 'space', space: 'today', href: LANDING };
   if (pathname.startsWith('/knowledge/')) return { kind: 'knowledge', href: '/knowledge' };
+  // A page with no row of its own goes back to its space's home; a page inside it, to it.
+  const rowless = rowlessPlace(pathname);
+  if (rowless) return pathname === rowless.href ? { kind: 'space', space: rowless.space, href: SPACE_HOME[rowless.space] ?? LANDING } : { kind: 'rowless', name: rowless.name, href: rowless.href };
   const section = sectionFor(pathname);
   if (!section) return null;
   const space = spaceOf(section);

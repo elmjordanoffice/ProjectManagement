@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { RING_DOMAINS } from '@almodeer/domain';
-import { checkReason, outsideLine, ringFeed, ringState, ringsShowMore, ringTitle, type RingDomainWord } from '@almodeer/i18n';
+import { checkReason, outsideCard, ringFeed, ringState, ringsShowMore, ringTitle, type RingDomainWord } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { VisualCard } from '../overview/TodayVisuals';
 import { useTaskSheet } from '../plan/TaskSheet';
@@ -182,6 +182,25 @@ function HealthReleases() {
   return <ReleaseCards releases={releases.data} />;
 }
 
+/** The outside view (docs/foresight.md section 5.6), titled with its answer, its basis beneath. */
+function OutsideCard({ outside }: { outside: Parameters<typeof outsideCard>[1] }) {
+  const t = useTheme();
+  const card = outsideCard(t.locale, outside);
+  return (
+    <Card padding={t.layout === 'phone' ? space[5] : space[6]}>
+      <View style={{ gap: space[2] }} testID="health-outside">
+        <Text variant="headline" level={2}>
+          {card.title}
+        </Text>
+        {card.body ? <Text variant="body">{card.body}</Text> : null}
+        <Text variant="footnote" tone="muted">
+          {card.basis}
+        </Text>
+      </View>
+    </Card>
+  );
+}
+
 export function HealthScreen() {
   const t = useTheme();
   const router = useRouter();
@@ -199,16 +218,7 @@ export function HealthScreen() {
       <View style={{ gap: space[5] }}>
         <RingsCard rings={h.rings} money={h.money} initial={initial} />
         <ForecastCard forecast={h.forecast} reader="manager" testID="health-forecast" onContract={() => router.push('/plan/schedule' as Href)} />
-        {h.outside ? (
-          <Card padding={t.layout === 'phone' ? space[5] : space[6]}>
-            <View style={{ gap: space[2] }} testID="health-outside">
-              <Text variant="headline" level={2}>
-                {t.m.foresight.outside.title}
-              </Text>
-              <Text variant="body">{outsideLine(t.locale, h.outside)}</Text>
-            </View>
-          </Card>
-        ) : null}
+        {h.outside ? <OutsideCard outside={h.outside} /> : null}
         {h.sprints ? <HealthReleases /> : null}
         {h.budget ? (
           <BudgetCard budget={h.budget} reader="manager" testID="health-budget" onSpent={() => router.push('/plan/budget?view=costs' as Href)} />

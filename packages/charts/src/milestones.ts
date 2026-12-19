@@ -131,11 +131,16 @@ export function trackX(layout: Pick<MilestoneTrackLayout, 'width' | 'dir' | 'fro
   return round(dir === 'rtl' ? width - inset - along : inset + along);
 }
 
-/** Month gridlines no closer than `minGap`: every month, else every second, third, sixth or twelfth. */
-export function monthTicks(from: number, to: number, scale: (day: number) => number, minGap: number): number[] {
+/**
+ * Month gridlines no closer than `minGap`: every month, else every second, third, sixth or twelfth.
+ * With `january`, the months kept are counted from January, so each January is one of them and its
+ * year can be named there.
+ */
+export function monthTicks(from: number, to: number, scale: (day: number) => number, minGap: number, january = false): number[] {
   const starts = monthStarts(from, to);
   const perMonth = Math.abs(scale(from + 30.44) - scale(from));
   const step = [1, 2, 3, 6, 12].find((s) => perMonth * s >= minGap) ?? 12;
+  if (january) return starts.filter((day) => new Date(day * 86_400_000).getUTCMonth() % step === 0);
   return starts.filter((_, i) => i % step === 0);
 }
 
@@ -144,23 +149,68 @@ export interface MonthTick {
   day: number;
   x: number;
   label: { x: number; width: number } | null;
+  /** Whether its name carries its year: each January and the ends, on an axis that runs past a year. */
+  year?: boolean;
 }
 
 /**
  * Month gridlines with their names, each name on the side time runs toward. Gridlines are thinned so
  * the widest name shown fits between two of them, so a name is never cut short: where the months
  * would crowd, every second, third, sixth or twelfth is named instead. `monthWidth` is how wide a
- * month's name is.
+ * month's name is, with its year or without.
+ *
+ * With `years`, an axis that runs past a year counts its months from January and names the year at
+ * each January and at both ends, so no month reads twice (docs/design-system.md section 14.5); the
+ * gridlines are thinned for the names with their years.
  */
-export function monthGridlines({ from, to, scale, width, dir, minGap = 56, monthWidth }: { from: number; to: number; scale: (day: number) => number; width: number; dir: Dir; minGap?: number; monthWidth?: (day: number) => number }): MonthTick[] {
-  const room = (day: number) => (monthWidth ? labelRoom(monthWidth(day)) : 0);
-  const widest = Math.max(0, ...monthStarts(from, to).map(room));
-  return monthTicks(from, to, scale, Math.max(minGap, widest + MARK.labelLine * 2)).map((day) => {
+export function monthGridlines({
+  from,
+  to,
+  scale,
+  width,
+  dir,
+  minGap = 56,
+  monthWidth,
+  years = false,
+}: {
+  from: number;
+  to: number;
+  scale: (day: number) => number;
+  width: number;
+  dir: Dir;
+  minGap?: number;
+  monthWidth?: (day: number, withYear: boolean) => number;
+  years?: boolean;
+}): MonthTick[] {
+  const yearOf = (day: number) => new Date(day * 86_400_000).getUTCFullYear();
+  const crosses = years && yearOf(from) !== yearOf(to);
+  const room = (day: number, withYear: boolean) => (monthWidth ? labelRoom(monthWidth(day, withYear)) : 0);
+  const place = (day: number, withYear: boolean) => {
     const x = scale(day);
-    if (!monthWidth) return { day, x, label: null };
-    const w = room(day);
+    const w = room(day, withYear);
     const start = dir === 'rtl' ? x - MARK.labelGap - w : x + MARK.labelGap;
-    return { day, x, label: start >= 0 && start + w <= width ? { x: round(start), width: w } : null };
+    return start >= 0 && start + w <= width ? { x: round(start), width: w } : null;
+  };
+  // Thinned for the names as they will read: with their years at each January and near the ends, without elsewhere, so a
+  // narrow axis keeps a gridline every six months rather than one a year.
+  const gapFor = (days: number[]) => {
+    const nearEnd = new Set([...days.slice(0, 2), ...days.slice(-2)]);
+    // A name needs its own room and a line's gap before the next gridline: tighter than the even axis's two, so a phone's axis keeps its half-years.
+    return Math.max(minGap, ...days.map((day) => room(day, crosses && (nearEnd.has(day) || new Date(day * 86_400_000).getUTCMonth() === 0)) + MARK.labelLine));
+  };
+  const perMonth = Math.abs(scale(from + 30.44) - scale(from));
+  const steps = [1, 2, 3, 6, 12].map((step) => ({ step, days: monthTicks(from, to, scale, perMonth * step, crosses) }));
+  const days = crosses
+    ? (steps.find((s) => perMonth * s.step >= gapFor(s.days)) ?? steps.at(-1)!).days
+    : monthTicks(from, to, scale, Math.max(minGap, Math.max(0, ...monthStarts(from, to).map((day) => room(day, false))) + MARK.labelLine * 2));
+  if (!monthWidth) return days.map((day) => ({ day, x: scale(day), label: null }));
+  if (!crosses) return days.map((day) => ({ day, x: scale(day), label: place(day, false) }));
+  // The ends are the first and last names that fit; each carries its year, as each January does.
+  const fits = days.filter((day) => place(day, true) !== null);
+  const ends = new Set([fits[0], fits.at(-1)]);
+  return days.map((day) => {
+    const year = ends.has(day) || new Date(day * 86_400_000).getUTCMonth() === 0;
+    return { day, x: scale(day), label: place(day, year), year };
   });
 }
 

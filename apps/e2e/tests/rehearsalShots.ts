@@ -7,10 +7,11 @@ import { failAnswer, rewriteAnswer } from './shot-states';
  * The screenshot matrix's shots of the rehearsal room (docs/foresight.md section 7), into
  * docs/design-review/phase-4b/after: QPP rehearsed with Deputy's HAND-WRITTEN ways (apps/e2e/fixtures/
  * demo-rehearsal.ts) in the language of the shot, labelled as such on the page; its ways answered;
- * code's signs shown; "Try it in the time machine" opening the time machine's new scenario with the way's
- * change set; an earlier rehearsal, read-only; and a new project in Starting up never
- * rehearsed, with the room's empty state, Today's offer and Starting up's readiness item. Each QPP shot
- * rehearses afresh, so the latest rehearsal is in the shot's language and answered as the shot needs.
+ * the signs Almodeer found shown; "Try it in the time machine" opening the time machine's new scenario with
+ * the way's change set, the hosting approval seven weeks late as the lesson says; an earlier rehearsal,
+ * read-only; a new project in Starting up never rehearsed, with the room's empty state, Today's offer and
+ * Starting up's readiness item; and the room's error state. Each QPP shot rehearses afresh, so the latest
+ * rehearsal is in the shot's language and answered as the shot needs.
  * While Deputy joins the signs, when it could not, and when the room could not load, are reached on the
  * page's way to the server (shot-states.ts), as a run with hand-written answers finishes at once.
  */
@@ -115,9 +116,10 @@ export function rehearsalShots(): RehearsalShot[] {
       ready: async (page, ar) => {
         await ways(page, ar);
         await page.getByTestId('rehearsal-way').nth(1).getByRole('button', { name: ar ? 'تجربته في آلة الزمن' : 'Try it in the time machine', exact: true }).click();
-        await expect(page).toHaveURL(/\/plan\/what-if\/new\?/);
+        // The approval arrives seven weeks after it is needed, as the earlier project's lesson says it did.
+        await expect(page).toHaveURL(/\/plan\/what-if\/new\?.*&on=2027-05-03&/);
         await expect(page.getByTestId('scenario-sentence').first()).toBeVisible();
-        await expect(page.getByText(ar ? 'حُسب على الخادم.' : 'Worked out on the server.').first()).toBeVisible();
+        await page.waitForLoadState('networkidle');
       },
     },
     {
@@ -129,7 +131,7 @@ export function rehearsalShots(): RehearsalShot[] {
       },
       ready: async (page, ar) => {
         await ways(page, ar);
-        await page.getByRole('button', { name: ar ? /^عرض المؤشرات/ : /^Show the signs/ }).click();
+        await page.getByRole('button', { name: ar ? /^عرض المؤشرات/ : /^Show the \d+ signs$/ }).click();
         await page.getByTestId('rehearsal-sign').first().scrollIntoViewIfNeeded();
         await page.mouse.move(0, 0);
       },
@@ -200,7 +202,8 @@ export function rehearsalShots(): RehearsalShot[] {
       path: '/today',
       ready: async (page) => {
         await expect(page.getByTestId('rehearsal-offer')).toBeVisible();
-        await page.getByTestId('rehearsal-offer').scrollIntoViewIfNeeded();
+        // Today's sentence above, then the offer whole above the tab bar: the offer at the screen's middle.
+        await page.getByTestId('rehearsal-offer').evaluate((el) => el.scrollIntoView({ block: 'center' }));
       },
     },
     {
