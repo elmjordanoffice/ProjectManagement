@@ -121,8 +121,8 @@ test('F4b: two more options, and the penalty read both ways once its date is nam
   await page.goto('/plan/what-if/new');
   await page.getByLabel('Name').fill(WHAT_IF_NAMES.holidays);
   await addChange(page, 'Days off');
-  await page.getByLabel('From').fill('2027-05-16');
-  await page.getByLabel('To').fill('2027-05-20');
+  await page.getByRole('textbox', { name: 'From', exact: true }).fill('2027-05-16');
+  await page.getByRole('textbox', { name: 'To', exact: true }).fill('2027-05-20');
   expect(await rested(page)).toContain(`on ${day('2027-10-03')}, 5 working days later than the plan as it is`);
   // Go-live moves, so the question is asked, once.
   const question = page.getByTestId('penalty-question');

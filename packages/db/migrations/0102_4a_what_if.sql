@@ -73,13 +73,15 @@ create table penalty_anchor (
   project_id uuid not null,
   -- A confirmed delay penalty of the contract.
   penalty_id uuid not null references contract_item(id) on delete cascade,
-  -- A milestone owed to a party, whose contract date the delay counts from.
+  -- A milestone owed to a party, whose contract date the delay counts from. Held by id, with no key to
+  -- plan_task: deleting the milestone and undoing it (app.delete_tasks, app.restore_tasks) brings it back
+  -- with the same id, so the answer given once still stands; while the milestone is gone the time
+  -- machine reads no anchor and asks again.
   task_id uuid not null,
   set_by uuid not null references app_user(id),
   set_at timestamptz not null default now(),
   version integer not null default 1,
   foreign key (org_id, project_id) references project(org_id, id) on delete cascade,
-  foreign key (project_id, task_id) references plan_task(project_id, id) on delete cascade,
   unique (org_id, id),
   unique (project_id, penalty_id)
 );
