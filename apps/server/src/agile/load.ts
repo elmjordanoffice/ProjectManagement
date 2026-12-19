@@ -346,7 +346,11 @@ export async function loadAgile(tx: Tx, projectId: string, pinned: string | unde
   const lastSprint = new Map<string, string | null>();
   for (const s of states) {
     if (s.in_backlog) {
-      rows.push({ itemId: s.task_id, on: s.on_day, at: iso(s.at)!, sprintId: s.sprint_id, releaseId: s.release_id, category: s.status, estimateTenths: tenths(s.estimate), columnId: s.board_column_id });
+      // A Jira item's first row says where it stood in Jira, never that it finished here (section 16).
+      rows.push({
+        itemId: s.task_id, on: s.on_day, at: iso(s.at)!, sprintId: s.sprint_id, releaseId: s.release_id, category: s.status, estimateTenths: tenths(s.estimate), columnId: s.board_column_id,
+        ...(s.cause === 'jira' ? { fromJira: true } : {}),
+      });
     }
     // A sprint's close moves each unfinished item on, to the next sprint or back to the backlog, and marks it as carried over.
     const before = lastSprint.get(s.task_id) ?? null;

@@ -69,10 +69,14 @@ function moves(states: readonly ItemStateRow[]): ItemStateRow[] {
 /** The day an item last entered a done column, as of the end of a day; null when it is not done then. */
 function doneSince(states: readonly ItemStateRow[], day: string): string | null {
   let since: string | null = null;
+  let before: ColumnCategory | null = null;
   for (const r of states) {
     if (r.on > day) break;
-    if (r.category === 'done') since ??= r.on;
-    else since = null;
+    if (r.category !== 'done') since = null;
+    // An item finishes when a move made here takes it into done: one that came in from Jira already done
+    // has not finished here, and counts in no week, no done column and no cycle until it is moved (section 16).
+    else if (before !== 'done') since = r.fromJira ? null : r.on;
+    before = r.category;
   }
   return since;
 }
@@ -296,12 +300,12 @@ export function onFlowBoard(item: { category: ColumnCategory; doneOn: string | n
 
 /**
  * Whether an item of continuous flow is a commitment (section 14.1): it has an owner and is in a
- * column of category `in_progress`, or it has a deadline. Due on its deadline; with none, it reads "In
- * progress since {date}" and is never overdue.
+ * column of category `in_progress`, or it has a deadline, owner or not. Due on its deadline; with none,
+ * it reads "In progress since {date}" and is never overdue.
  */
 export function flowItemIsCommitment(item: { ownerIds: readonly string[]; kind: string; category: ColumnCategory; deadline: string | null }): boolean {
-  if (item.kind === 'epic' || item.ownerIds.length === 0) return false;
-  return item.category === 'in_progress' || item.deadline !== null;
+  if (item.kind === 'epic') return false;
+  return (item.ownerIds.length > 0 && item.category === 'in_progress') || item.deadline !== null;
 }
 
 /** The retrospective of continuous flow is offered every four weeks from the work's start (section 14.1): whether one is due on a day. */

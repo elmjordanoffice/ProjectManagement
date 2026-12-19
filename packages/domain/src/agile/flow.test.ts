@@ -126,6 +126,27 @@ describe('the board and commitments in continuous flow (section 14.1)', () => {
     expect(flowItemIsCommitment({ ownerIds: ['p'], kind: 'story', category: 'not_started', deadline: null })).toBe(false);
     expect(flowItemIsCommitment({ ownerIds: ['p'], kind: 'story', category: 'not_started', deadline: '2027-04-01' })).toBe(true);
     expect(flowItemIsCommitment({ ownerIds: [], kind: 'task', category: 'in_progress', deadline: null })).toBe(false);
+    // A deadline alone makes it one, with no owner yet.
+    expect(flowItemIsCommitment({ ownerIds: [], kind: 'story', category: 'not_started', deadline: '2027-04-01' })).toBe(true);
+    expect(flowItemIsCommitment({ ownerIds: [], kind: 'epic', category: 'not_started', deadline: '2027-04-01' })).toBe(false);
+  });
+
+  it('never counts an item that came in from Jira already done as finished here: no forecast, no done column, no cycle (section 16)', () => {
+    const days = ['2027-02-01', '2027-02-08', '2027-02-15', '2027-02-22', '2027-03-01'];
+    const rows: ItemStateRow[] = days.map((on, n) => ({ itemId: `jira-${n}`, on, at: `${on}T09:00:00Z`, sprintId: null, releaseId: 'r1', category: 'done', columnId: 'done', estimateTenths: null, fromJira: true }));
+    expect(finishedOn(rows).size).toBe(0);
+    const items = [...days.map((_, n) => ({ id: `jira-${n}`, releaseId: 'r1', done: true })), { id: 'open', releaseId: 'r1', done: false }];
+    const release = { id: 'r1', number: 1, name: null, milestoneId: null, plannedOn: null, deliveredOn: null };
+    expect(flowReleaseForecasts({ today: '2027-03-10', releases: [release] as never, items, finished: finishedOn(rows), calendar: cal })[0]!.case).not.toBe('forecast');
+    expect(itemAges(rows, '2027-03-10', cal).finished).toBe(0);
+    // Changed here while still done, it has still not finished here; moved back and done again, it has.
+    const later: ItemStateRow[] = [
+      ...rows,
+      { itemId: 'jira-0', on: '2027-03-02', at: '2027-03-02T09:00:00Z', sprintId: null, releaseId: 'r2', category: 'done', columnId: 'done', estimateTenths: null },
+      { itemId: 'jira-1', on: '2027-03-02', at: '2027-03-02T09:00:00Z', sprintId: null, releaseId: 'r1', category: 'in_progress', columnId: 'doing', estimateTenths: null },
+      { itemId: 'jira-1', on: '2027-03-03', at: '2027-03-03T09:00:00Z', sprintId: null, releaseId: 'r1', category: 'done', columnId: 'done', estimateTenths: null },
+    ];
+    expect([...finishedOn(later)]).toEqual([['jira-1', '2027-03-03']]);
   });
 
   it('offers the retrospective every four weeks from the start, or from the last one held', () => {

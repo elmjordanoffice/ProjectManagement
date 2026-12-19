@@ -20,6 +20,11 @@ export interface ItemStateRow {
   /** Its board column, which continuous flow counts by (section 14.2); absent where only the category matters. */
   columnId?: string | null;
   estimateTenths: number | null;
+  /**
+   * The first row of an item brought in from Jira (section 16), dated the day Jira says it was done. It
+   * says where the item stood, never that it was finished here: Jira's history is not the team's pace.
+   */
+  fromJira?: boolean;
 }
 
 const time = (at: string) => Date.parse(at);
