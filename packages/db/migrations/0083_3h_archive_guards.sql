@@ -76,6 +76,6 @@ begin
   return v_added;
 end $$;
 
-revoke execute on function app.install_archive_guards(), app.archive_guard_children() from public;
+revoke execute on function app.refuse_when_archived(), app.install_archive_guards(), app.archive_guard_children() from public;
 
 select app.install_archive_guards();

@@ -36,7 +36,7 @@ export const archiveEn = {
   },
   waitsForYou: 'Waits for you',
   groupsLabel: 'Group the files',
-  groups: { kind: 'By kind', stage: 'By stage', month: 'By month' },
+  groups: { none: 'Newest first', kind: 'By kind', stage: 'By stage', month: 'By month' },
   kinds: { sources: 'Contract and sources', plans: 'Plans', outgoing: 'Outgoing', files: 'Files', task_files: 'Task files' },
   fileKinds: {
     deliverable: 'Deliverable',
@@ -325,7 +325,9 @@ export const archiveEn = {
     period: 'Keep archived projects for',
     untilDeleted: 'Until deleted',
     saved: 'Keeping period saved.',
+    activeView: 'In progress',
     archivedView: 'Archived',
+    viewsLabel: 'Which projects',
     question: 'Which archived projects need a decision?',
     sentence: '{projects} archived; {past} past the keeping period.',
     sentenceNone: '{projects} archived; none past the keeping period.',

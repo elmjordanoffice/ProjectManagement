@@ -675,6 +675,8 @@ create policy project_tombstone_select on project_tombstone for select using (or
 
 grant select on project_archive_event, archive_export, project_tombstone to almodeer_app;
 
+-- Trigger functions run as their triggers fire; nobody calls them.
+revoke execute on function app.plan_version_days(), app.task_attachment_day(), app.source_document_day() from public;
 revoke execute on function app.project_archived(uuid), app.stage_at(uuid, timestamptz), app.file_versions(uuid), app.archive_items(uuid),
   app.require_managed_file(uuid), app.add_archive_file(uuid, jsonb), app.set_lifecycle(uuid, integer, file_lifecycle),
   app.set_file_tags(uuid, integer, text[]), app.set_file_sharing(uuid, integer, project_role[], uuid[]),

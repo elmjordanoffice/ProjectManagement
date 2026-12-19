@@ -61,9 +61,11 @@ alter table source_document
   add constraint source_document_archive_lifecycle check (purpose = 'source' or lifecycle is not null),
   add constraint source_document_scan_described check (text_state is null or text_state not in ('scan', 'image') or description is not null),
   add constraint source_document_signed_copy check (signed_copy_of is null or file_kind = 'signed_copy'),
-  add constraint source_document_from_attachment_fk foreign key (from_attachment_id) references task_attachment(id) on delete set null,
   add constraint source_document_signed_copy_fk foreign key (signed_copy_of) references outgoing(id) on delete set null;
 create index source_document_purpose_idx on source_document(project_id, purpose);
+-- A task's file kept in the archive names the file on the task it came from, with no foreign key: the archive's
+-- copy is a file of its own (the same stored file), so it stays when its task goes to the trash, and the link
+-- reads again when the task is put back with the same file.
 create unique index source_document_attachment_idx on source_document(from_attachment_id) where from_attachment_id is not null;
 create index source_document_tags_idx on source_document using gin (tags);
 
@@ -167,6 +169,7 @@ insert into archive_guard_exemption (table_name, reason) values
   ('assistant_action_event', 'What Deputy did: its events.'),
   ('project_archive_event', 'The archive''s own events.'),
   ('archive_export', 'An export a manager asks for of an archived project.'),
+  ('project_tombstone', 'What a deleted project was, kept after it with no content.'),
   ('report_link', 'Archiving does not stop live links: a client may still read the closure report, each opening is counted, and the project manager may still stop one.');
 
 alter table job drop constraint job_kind_check;
