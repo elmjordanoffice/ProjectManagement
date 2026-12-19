@@ -201,7 +201,7 @@ describe('the stored files a deletion removes', () => {
     'due_rule.anchor_fact_key', 'due_rule.fact_fact_key', 'due_rule.silence_fact_key', 'gap_check_answer.subject_key', 'outgoing.trigger_fact_key',
     'people_prompt.signal_key', 'plan_task.external_key', 'progress_draft.evidence_key', 'quality_check.criterion_fact_key', 'quality_check.deliverable_fact_key',
     'quality_check.subject_key', 'raci_assignment.deliverable_fact_key', 'raci_assignment.subject_key', 'readiness_mark.key', 'record_link.from_fact_key',
-    'record_link.to_fact_key', 'register_entry.moment_key', 'report_figure.key', 'status_snapshot.evidence_key',
+    'record_link.to_fact_key', 'register_entry.moment_key', 'rehearsal_sign.key', 'report_figure.key', 'status_snapshot.evidence_key',
     // The list itself.
     'file_key_column.json_key',
   ]);

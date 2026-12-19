@@ -176,6 +176,8 @@ const WRITES = new Set([
   'cancel_project_deletion', 'delete_project',
   // Step 3h after its review: the worker's own checks and sweeps, which refuse anyone signed in.
   'job_on_archived_project', 'expire_archive_exports',
+  // Phase 4b: keeping a rehearsal and answering it, the managers' alone (each refuses the sponsor).
+  'start_rehearsal', 'answer_rehearsal',
 ]);
 
 /** How each reading function is called: with every project, task, entry, decision, person or document it takes. */
@@ -328,6 +330,9 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     project_archived: one('select app.project_archived($1) as r', [project]),
     stage_at: one('select app.stage_at($1, now()) as r', [project]),
     file_versions: each('select * from app.file_versions($1)', docs),
+    // Phase 4b: whether a rehearsal is held and whether work has started, a yes or no each, about no person.
+    rehearsal_held: one('select app.rehearsal_held($1) as r', [project]),
+    work_started: one('select app.work_started($1) as r', [project]),
     archived_guests: one('select * from app.archived_guests($1)', [project]),
     archived_projects: one('select * from app.archived_projects()'),
     projects_to_delete: one('select * from app.projects_to_delete(null)'),
