@@ -67,18 +67,22 @@ export function archiveGapLine(locale: Locale, check: ArchiveCheckKey, items: { 
   }
 }
 
-/** The banner every space of an archived project carries (section 10.2). */
-export function archivedBanner(locale: Locale, a: { on: string; by: string | null }): string {
-  return interpolate(words(locale).archiving.banner, { date: longDate(locale, a.on), name: own(locale, a.by ?? '') });
+/**
+ * The banner every space of an archived project carries (section 10.2): "Read-only." first, which the
+ * banner sets in bold, then when and by whom.
+ */
+export function archivedBanner(locale: Locale, a: { on: string; by: string | null }): { readOnly: string; rest: string } {
+  const w = words(locale).archiving;
+  return { readOnly: w.bannerReadOnly, rest: interpolate(w.banner, { date: longDate(locale, a.on), name: own(locale, a.by ?? '') }) };
 }
 
 /** Organisation → Projects → Archived's sentence (section 3.2). */
 export function archivedProjectsSentence(locale: Locale, f: { count: number; past: number }): string {
   const w = words(locale).retention;
   if (f.count === 0) return w.empty;
-  const projects = archivePhrase(locale, 'projects', f.count);
-  if (f.past === 0) return interpolate(w.sentenceNone, { projects });
-  return interpolate(w.sentence, { projects, past: formatNumber(locale, f.past) });
+  // Arabic agrees the adjective with the count («مشروع واحد مؤرشف»، «مشاريع مؤرشفة»), so each count has its sentence.
+  if (f.past === 0) return pluralise(locale, w.sentenceNone, f.count);
+  return pluralise(locale, w.sentence, f.count, { past: formatNumber(locale, f.past) });
 }
 
 /** A file's size in KB or MB. */

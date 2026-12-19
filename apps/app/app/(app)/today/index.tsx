@@ -200,12 +200,15 @@ export default function Today() {
 
 function ArchivedToday({ on }: { on: string }) {
   const t = useTheme();
+  const router = useRouter();
   return (
-    <View>
+    <View style={{ gap: space[3] }}>
       <PageHeader title={t.m.nav.spaces.today} />
       <Text variant="title2" role="status">
         {interpolate(t.m.archive.archiving.today, { date: formatDate(t.locale, on, 'long') })}
       </Text>
+      {/* A quiet way on to what the project kept, not an action: nothing here writes. */}
+      <Button label={t.m.archive.archiving.readArchive} icon={ArrowUpRightIcon} iconEnd iconDirectional variant="quiet" onPress={() => router.push('/plan/documents')} />
     </View>
   );
 }
