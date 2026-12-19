@@ -67,6 +67,12 @@ export interface ProgressEvent {
 /** The progress history the replay reads: the first day it covers, and its events in order. */
 export interface ProgressHistory {
   keptFrom: string;
+  /**
+   * The history began at the upgrade to Phase 4 (migration 0100), which wrote each task's percent then on
+   * its first day: that day's rise is not work done, so no stretch may start on it. A project made since
+   * has a whole history from its first day, which a stretch may start on.
+   */
+  backfilled?: boolean;
   /** In order of day, then of the moment recorded; several on one day read as the last. */
   events: readonly ProgressEvent[];
 }
@@ -168,14 +174,17 @@ function chancesOf(stretches: readonly Stretch[], contract: string | null): Pick
   };
 }
 
-/** The stretches' windows, oldest first: each ends on the last working day of a week up to today, and begins after the history begins. */
-export function stretchWindows(firstStart: string, keptFrom: string, today: string, calendar: Calendar): { from: string; to: string }[] {
+/**
+ * The stretches' windows, oldest first: each ends on the last working day of a week up to today, and
+ * begins on or after the day the history begins, or after it when the history began at the upgrade.
+ */
+export function stretchWindows(firstStart: string, keptFrom: string, today: string, calendar: Calendar, backfilled = false): { from: string; to: string }[] {
   const out: { from: string; to: string }[] = [];
   for (let week = weekStartOnOrBefore(firstStart, calendar); week <= today; week = addDays(week, 7)) {
     const to = calendar.previousWorkday(addDays(week, 7));
     if (to < week || to > today) continue;
     const from = calendar.addWorkdays(to, -(REPLAY.stretchDays - 1));
-    if (from < firstStart || from <= keptFrom) continue;
+    if (from < firstStart || from < keptFrom || (backfilled && from === keptFrom)) continue;
     out.push({ from, to });
   }
   return out;
@@ -285,7 +294,7 @@ export function finishChances(
 
   const at = progressReader(history);
   const daily = dailyWork(evidence, at, firstStart, today, calendar, counts);
-  const windows = stretchWindows(firstStart, history.keptFrom, today, calendar);
+  const windows = stretchWindows(firstStart, history.keptFrom, today, calendar, history.backfilled === true);
   const keyId = keyTaskOf(evidence, moved)?.id ?? null;
   const memo = new Map<string, string>();
   // Work never runs faster than the plan in a replay, so no stretch gives a date before the earliest.
@@ -386,8 +395,14 @@ export interface PeriodReplay {
   to: string;
   /** What it finished, in the forecast's unit (points or items). */
   done: number;
-  /** The release's date at this pace; null when the period finished nothing. */
+  /** The release's date at this pace; null when the period finished nothing. With `beyond`, the date at the floor. */
   finish: string | null;
+  /**
+   * Sprints: finished less than a fifth of the replayed sprints' average, so it is replayed at that fifth,
+   * as the step-by-step replay floors a pace at 0.2 of the plan, drawn "Beyond {finish}" and counted after
+   * the due date. Flow periods are never beyond.
+   */
+  beyond: boolean;
   byDue: boolean | null;
 }
 
@@ -406,6 +421,8 @@ export interface ReleaseChances {
   m: number | null;
   due: string | null;
   slowest: string | null;
+  /** The slowest is a sprint beyond the floor: more than five times as many sprints as their average gives. */
+  slowestBeyond: boolean;
   /** Periods that finished nothing: no date, counted after the due date. */
   nothing: number;
   /** Newest first. */
@@ -418,7 +435,9 @@ const wholeLeft = (f: Pick<ReleaseForecast, 'leftWithBefore' | 'unit'>) => (f.un
 /**
  * Sprints (section 5.5): each of the last closed sprints, up to 10, replayed: if every sprint from now
  * finished as much as that one did, the release is done at the end of sprint n, laid out as step 3f
- * lays sprints. Chances need five closed sprints.
+ * lays sprints. Chances need five closed sprints. A sprint that finished something, but less than a fifth
+ * of the replayed sprints' average, is replayed at that fifth: "Beyond" the date five times the average
+ * gives, counted after the due date, so one nearly empty sprint never lays out thousands of sprints.
  */
 export function sprintChances(input: {
   today: string;
@@ -432,19 +451,23 @@ export function sprintChances(input: {
   const last = closed.slice(-REPLAY.maxSprints);
   return input.forecasts.map((f): ReleaseChances => {
     const due = f.milestoneId ? input.dueOf(f.milestoneId) : null;
-    const base: ReleaseChances = { releaseId: f.releaseId, case: 'too_early', cadence: 'sprints', k: closed.length, m: null, due, slowest: null, nothing: 0, periods: [] };
+    const base: ReleaseChances = { releaseId: f.releaseId, case: 'too_early', cadence: 'sprints', k: closed.length, m: null, due, slowest: null, slowestBeyond: false, nothing: 0, periods: [] };
     if (f.deliveredOn !== null) return { ...base, case: 'delivered' };
     if (closed.length < REPLAY.minSprints) return base;
     const left = wholeLeft(f);
-    const periods = last
-      .map((s): PeriodReplay | null => {
-        const done = totalsWhole(s.done!, f.unit);
-        if (done === null) return null;
-        const needed = done === 0 ? null : Math.ceil(left / done);
-        const finish = needed === null ? null : needed === 0 ? input.today : sprintsAhead(input.sprints, needed, input.sprintWeeks, input.today, input.calendar).at(-1)!.endsOn;
-        return { number: s.number, from: s.startsOn, to: s.endsOn, done: f.unit === 'points' ? done / 10 : done, finish, byDue: due === null ? null : finish !== null && finish <= due };
+    const replayed = last.map((s) => ({ s, done: totalsWhole(s.done!, f.unit) })).filter((x): x is { s: (typeof last)[number]; done: number } => x.done !== null);
+    // The floor, a fifth of the average, kept in whole numbers: a sprint is beyond when done × 5 × n < their total.
+    const n = replayed.length;
+    const total = replayed.reduce((sum, x) => sum + x.done, 0);
+    const { done: floorDone, planned: floorOf } = REPLAY.minPace;
+    const at = (needed: number) => (needed === 0 ? input.today : sprintsAhead(input.sprints, needed, input.sprintWeeks, input.today, input.calendar).at(-1)!.endsOn);
+    const periods = replayed
+      .map(({ s, done }): PeriodReplay => {
+        const beyond = done > 0 && done * floorOf * n < total * floorDone;
+        const needed = done === 0 ? null : beyond ? Math.ceil((left * floorOf * n) / (total * floorDone)) : Math.ceil(left / done);
+        const finish = needed === null ? null : at(needed);
+        return { number: s.number, from: s.startsOn, to: s.endsOn, done: f.unit === 'points' ? done / 10 : done, finish, beyond, byDue: due === null ? null : !beyond && finish !== null && finish <= due };
       })
-      .filter((p): p is PeriodReplay => p !== null)
       .reverse();
     return summarise(base, periods, due, REPLAY.minSprints);
   });
@@ -459,7 +482,9 @@ function summarise(base: ReleaseChances, periods: PeriodReplay[], due: string | 
     case: 'chances',
     k: periods.length,
     m: due === null ? null : periods.filter((p) => p.byDue).length,
+    // A sprint beyond the floor gives the latest date of all: it is the slowest, said as more than five times the average.
     slowest: dated.at(-1) ?? null,
+    slowestBeyond: periods.some((p) => p.beyond),
     nothing: periods.filter((p) => p.finish === null).length,
     periods,
   };
@@ -494,14 +519,14 @@ export function flowChances(input: {
   while (windows.length > 0 && windows.at(-1)!.count === 0) windows.pop();
   return input.forecasts.map((f): ReleaseChances => {
     const due = f.milestoneId ? input.dueOf(f.milestoneId) : null;
-    const base: ReleaseChances = { releaseId: f.releaseId, case: 'too_early', cadence: 'flow', k: 0, m: null, due, slowest: null, nothing: 0, periods: [] };
+    const base: ReleaseChances = { releaseId: f.releaseId, case: 'too_early', cadence: 'flow', k: 0, m: null, due, slowest: null, slowestBeyond: false, nothing: 0, periods: [] };
     if (f.deliveredOn !== null) return { ...base, case: 'delivered' };
     const left = f.leftWithBefore;
     const periods = windows.map((w): PeriodReplay => {
       // left ÷ (count ÷ 4) weeks, rounded up, from the start of next week.
       const needed = w.count === 0 ? null : Math.ceil((REPLAY.flowStretchWeeks * left) / w.count);
       const finish = needed === null ? null : needed === 0 ? input.today : input.calendar.previousWorkday(addDays(nextWeek, 7 * needed));
-      return { number: null, from: w.from, to: w.to, done: w.count, finish, byDue: due === null ? null : finish !== null && finish <= due };
+      return { number: null, from: w.from, to: w.to, done: w.count, finish, beyond: false, byDue: due === null ? null : finish !== null && finish <= due };
     });
     return summarise(base, periods, due, REPLAY.flowStretches);
   });

@@ -137,7 +137,7 @@ export const privateReviewAr: typeof privateReviewEn = {
     late_slip: 'تأجيل تقرّر في {sign}، قبل أقل من عشرة أيام عمل من {event}.',
   },
   unnamed: {
-    task: 'التزام مستحق في {date}',
+    task: 'التزام، الاستحقاق {date}',
     risk: 'خطر سُجّل في {date}',
     issue: 'مشكلة سُجّلت في {date}',
     decision: 'قرار صدر في {date}',
