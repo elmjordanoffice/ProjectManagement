@@ -88,6 +88,8 @@ export const OTHER = {
   archiveExport: '01a2309f-0000-7000-8000-0000000000d7',
   tombstone: '01a2309f-0000-7000-8000-0000000000d8',
   deletedProject: '01a2309f-0000-7000-8000-0000000000d9',
+  scenario: '01a2309f-0000-7000-8000-0000000000f1',
+  penaltyAnchor: '01a2309f-0000-7000-8000-0000000000f3',
 } as const;
 
 /** A reading of the demo contract written by the test harness (not by Deputy), so access rules have rows to act on. */
@@ -192,6 +194,7 @@ export async function prepareTestDatabase(): Promise<void> {
     await insertReports(c);
     await insertAgile(c);
     await insertKnowledge(c);
+    await insertWhatIf(c);
     const p = await c.query('select id, text from passage where document_id = $1 and length(text) > 40 order by ordinal limit 1', [DEMO.docContract]);
     READING.passage = p.rows[0].id;
     READING.quote = (p.rows[0].text as string).slice(0, 30);
@@ -537,6 +540,23 @@ async function insertAgile(c: pg.Client): Promise<void> {
 }
 
 /**
+ * Phase 4a's time machine for the other organisation: a scenario worked out on its plan, and the
+ * milestone its confirmed delay penalty counts from, so another organisation's scenarios have rows to miss.
+ */
+async function insertWhatIf(c: pg.Client): Promise<void> {
+  const by = OTHER.pm.id;
+  await c.query(
+    `insert into scenario (id, org_id, project_id, name, changes, fingerprint, basis, worked_out_on, made_by)
+     values ($1, $2, $3, 'Other scenario', $4, md5('other'), '{}', '2027-03-10', $5)`,
+    [OTHER.scenario, OTHER.org, OTHER.project, JSON.stringify([{ kind: 'duration', taskId: OTHER.taskA, days: 5 }]), by],
+  );
+  // Written by the harness as the table's owner, against the other organisation's one contract fact: app.set_penalty_anchor checks the kind.
+  await c.query('insert into penalty_anchor (id, org_id, project_id, penalty_id, task_id, set_by) values ($1, $2, $3, $4, $5, $6)', [
+    OTHER.penaltyAnchor, OTHER.org, OTHER.project, OTHER.item, OTHER.taskB, by,
+  ]);
+}
+
+/**
  * Step 3h-b for the other organisation: a lesson its project shares with its organisation, a Library
  * guide linked to its contract, and a lesson offered with its answer, so another organisation's
  * knowledge has rows to miss.
@@ -704,6 +724,9 @@ export const TENANT_TABLES = [
   'project_archive_event',
   'archive_export',
   'project_tombstone',
+  // Phase 4a: the time machine.
+  'scenario',
+  'penalty_anchor',
 ] as const;
 
 export function orgColumn(table: (typeof TENANT_TABLES)[number]): string {

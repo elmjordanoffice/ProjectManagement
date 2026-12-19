@@ -23,8 +23,8 @@ const outline = (role: NavRole, facts: NavFacts = reads) =>
  */
 const BY_ROLE: Record<NavRole, string[]> = {
   // Report → Reports is the managers' always; Health and What the sponsor sees are theirs alone (decision E30; docs/reports-and-sponsor.md section 3).
-  manager: ['today', 'plan: schedule, contract, scope, risks, team, stakeholders, budget, decisions, plans, documents', 'run: tasks, commitments, runDecisions', 'report: stages, reports, health, sponsorView'],
-  co_manager: ['today', 'plan: schedule, contract, scope, risks, team, stakeholders, budget, decisions, plans, documents', 'run: tasks, commitments, runDecisions', 'report: stages, reports, health, sponsorView'],
+  manager: ['today', 'plan: schedule, whatIf, contract, scope, risks, team, stakeholders, budget, decisions, plans, documents', 'run: tasks, commitments, runDecisions', 'report: stages, reports, health, sponsorView'],
+  co_manager: ['today', 'plan: schedule, whatIf, contract, scope, risks, team, stakeholders, budget, decisions, plans, documents', 'run: tasks, commitments, runDecisions', 'report: stages, reports, health, sponsorView'],
   team: ['today', 'plan: schedule, team, plans, documents', 'run: tasks, commitments', 'report: stages'],
   // The sponsor is assigned no work, so their Run holds Commitments alone.
   sponsor: ['today', 'plan: schedule, team, plans, documents', 'run: commitments', 'report: stages'],
@@ -148,7 +148,7 @@ describe('the register pages of Plan (docs/spaces-and-registers.md sections 3.3 
 
   it('offer the managers every register page, empty or not, and while the views still load', () => {
     for (const role of ['manager', 'co_manager'] as const) {
-      expect(plan(role, none)).toEqual(['schedule', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents']);
+      expect(plan(role, none)).toEqual(['schedule', 'whatIf', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents']);
       expect(plan(role, null)).toEqual(plan(role, none));
     }
   });
@@ -326,7 +326,7 @@ describe('Backlog and Sprint, by approach and by role', () => {
   it('places Backlog beside the Schedule and Sprint first in Run', () => {
     expect(outline('manager', facts('sprints', 'manager'))).toEqual([
       'today',
-      'plan: schedule, backlog, contract, scope, risks, team, stakeholders, budget, decisions, plans, documents',
+      'plan: schedule, backlog, whatIf, contract, scope, risks, team, stakeholders, budget, decisions, plans, documents',
       'run: sprint, tasks, commitments, runDecisions',
       'report: stages, reports, health, sponsorView',
     ]);

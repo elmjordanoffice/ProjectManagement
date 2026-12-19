@@ -97,8 +97,11 @@ export default defineConfig({
     { name: 'knowledge', testMatch: /\/knowledge\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'knowledge', testMatch: /\/ask\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     // Phase 4a's foresight (docs/foresight.md section 14.3): F1, the progress history and the forecast's chances on the seeded
-    // Qamar patient portal (forecast-chances.spec.ts). The file makes the database afresh before it starts: `playwright test --project=foresight`.
+    // Qamar patient portal (forecast-chances.spec.ts), then the time machine's journey F4 (what-if.spec.ts), on a desktop and a
+    // 390-wide phone, and the roles' journey F5 (foresight-roles.spec.ts). Each file makes the database afresh before it starts.
+    // Projects run in the order listed, so they are two projects of the same name: `playwright test --project=foresight`.
     { name: 'foresight', testMatch: /\/forecast-chances\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    { name: 'foresight', testMatch: /\/(what-if|foresight-roles)\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
     // Visual regression (`pnpm --filter @almodeer/e2e visual`). It seeds the database afresh before its first picture.
     // Chromium sees only the fonts the app bundles (fonts/fonts.conf) and smooths text without hinting

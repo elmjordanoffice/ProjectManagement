@@ -38,6 +38,7 @@ import { answeredOfferShots, knowledgeShots } from './knowledgeShots';
 import { askShots } from './askShots';
 import { archiveShots } from './archiveShots';
 import { forecastShots } from './forecastShots';
+import { undoApplied, whatIfShots } from './whatIfShots';
 import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
 import { TEMPLATE, createReport, organisationUploads, worded } from './report-delivery';
 import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
@@ -748,6 +749,9 @@ function contractShots(): Shot[] {
   ];
 }
 
+/** Phase 4a's forecast shots: those on the seed as it is, and the last, which plays the fixture progress forward. */
+const FORECAST = forecastShots();
+
 const SHOTS: Shot[] = [
   { name: 'sign-in', signedIn: false, path: '/sign-in', ready: (p, ar) => h1(p, 'Sign in to Almodeer', 'تسجيل الدخول إلى «المدير»', ar) },
   { name: 'plan', signedIn: true, path: '/plan/schedule', ready: (p, ar) => planReady(p, ar) },
@@ -1180,8 +1184,13 @@ const SHOTS: Shot[] = [
   ...answeredOfferShots(),
   // The archive (step 3h-a) last of all: its fixture adds Qamar lab results app, which no shot before shows, and its last shots archive it.
   ...archiveShots(),
-  // Phase 4a's forecast chances: the last of them plays the Qamar patient portal's fixture progress to 28 March 2027 and moves the day.
-  ...forecastShots(),
+  // Phase 4a's forecast chances on the Qamar patient portal as seeded on 10 March 2027.
+  ...FORECAST.filter((s) => !s.prepare),
+  // Phase 4a's time machine after every shot of the Qamar patient portal's Schedule as seeded: its last shot applies a scenario.
+  ...whatIfShots(),
+  // Then the forecast's chances drawn: the scenario applied above undone, so the Schedule is as seeded, and the Qamar patient
+  // portal's fixture progress played to 28 March 2027, which moves the day, so it comes last.
+  ...FORECAST.filter((s) => s.prepare).map((s) => ({ ...s, prepare: async (r: APIRequestContext) => (await undoApplied(r), s.prepare!(r)) })),
 ];
 
 // Deputy's reading has to exist before the review screens can be shot.

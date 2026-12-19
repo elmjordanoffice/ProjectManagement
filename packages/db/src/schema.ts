@@ -1770,3 +1770,45 @@ export const lessonOffer = pgTable('lesson_offer', {
   answeredAt: ts('answered_at').notNull().defaultNow(),
   riskId: uuid('risk_id'),
 });
+
+/**
+ * A scenario of the time machine (Phase 4a, docs/foresight.md section 6): a named set of changes worked
+ * out on a copy of the plan, the plan's fingerprint and each task's version then, and, once a manager
+ * applied it, what applying wrote so undo can put it back.
+ */
+export const scenario = pgTable('scenario', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  name: text('name').notNull(),
+  changes: jsonb('changes').notNull().$type<unknown[]>(),
+  base: text('base').notNull().$type<'plan' | 'pace'>(),
+  fingerprint: text('fingerprint').notNull(),
+  basis: jsonb('basis').notNull().$type<Record<string, unknown>>(),
+  workedOutAt: ts('worked_out_at').notNull().defaultNow(),
+  workedOutOn: date('worked_out_on', { mode: 'string' }).notNull(),
+  state: text('state').notNull().$type<'draft' | 'applied' | 'undone'>(),
+  appliedBy: uuid('applied_by'),
+  appliedAt: ts('applied_at'),
+  appliedOn: date('applied_on', { mode: 'string' }),
+  applied: jsonb('applied').$type<Record<string, unknown>>(),
+  undoneBy: uuid('undone_by'),
+  undoneAt: ts('undone_at'),
+  undoneOn: date('undone_on', { mode: 'string' }),
+  madeBy: uuid('made_by').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+  version: integer('version').notNull().default(1),
+});
+
+/** The milestone a confirmed delay penalty counts from, named once by a manager (E97). */
+export const penaltyAnchor = pgTable('penalty_anchor', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  penaltyId: uuid('penalty_id').notNull(),
+  taskId: uuid('task_id').notNull(),
+  setBy: uuid('set_by').notNull(),
+  setAt: ts('set_at').notNull().defaultNow(),
+  version: integer('version').notNull().default(1),
+});

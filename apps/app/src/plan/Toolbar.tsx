@@ -1,11 +1,13 @@
 /** The plan's toolbar: the edits a project manager makes most, then how the timeline is shown. */
 import { forwardRef, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
 import { formatDate, interpolate } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Icon, Material, MenuItem, MenuSection, Popover, Press, Segmented, Text, Tooltip, type IconComponent, type PressRef } from '../ui';
 import {
+  ArrowsSplitIcon,
   ArrowDownIcon,
   ArrowUUpLeftIcon,
   ArrowUUpRightIcon,
@@ -138,6 +140,7 @@ export function Toolbar(p: ToolbarProps) {
   const showRef = useRef<PressRef>(null);
   const moreRef = useRef<PressRef>(null);
   const [showOpen, setShowOpen] = useState(false);
+  const router = useRouter();
   const [moreOpen, setMoreOpen] = useState(false);
   const selected = p.snapshot.tasks.find((x) => x.id === p.selectedId) ?? null;
   const edit = p.snapshot.canEdit;
@@ -371,6 +374,15 @@ export function Toolbar(p: ToolbarProps) {
                 onPress={() => {
                   setMoreOpen(false);
                   p.onMoveUnfinished();
+                }}
+              />
+              {/* The time machine: scenarios worked out on a copy of the plan, the managers' (docs/foresight.md section 3.1). */}
+              <MenuItem
+                icon={ArrowsSplitIcon}
+                label={t.m.whatIf.title}
+                onPress={() => {
+                  setMoreOpen(false);
+                  router.push('/plan/what-if' as Href);
                 }}
               />
               <MenuItem
