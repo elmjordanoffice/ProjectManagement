@@ -355,7 +355,8 @@ export function RehearsalScreen({ rehearsalId }: { rehearsalId: string | null })
       {data.rehearsal ? (
         <Body rehearsal={data.rehearsal} underWay={data.underWay} />
       ) : (
-        <EmptyState title={r.start} body={data.deputyOn ? r.never : r.neverOff} action={{ label: r.start, onPress: go }} />
+        // The header's "Rehearse the project" is the page's one main action, so the empty state carries none of its own.
+        <EmptyState title={r.notYet} body={data.deputyOn ? r.never : r.neverOff} />
       )}
       {data.earlier.length > 0 ? (
         <View style={{ marginTop: space[6] }}>

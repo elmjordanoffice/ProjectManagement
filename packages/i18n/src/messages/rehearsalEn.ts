@@ -23,8 +23,9 @@ export const rehearsalEn = {
   /** With Deputy off, or no way kept: the signs, the closest first. */
   signs: plural({ one: '1 sign in the records of how this project could fail.', other: '{count} signs in the records of how this project could fail, the closest first.' }),
   noSigns: 'No sign in the records points to a way this project could fail. The checks run again each time it is rehearsed.',
-  never: 'Not rehearsed yet. Code reads the contract, the Schedule, the registers and earlier projects’ lessons for signs of how the project could fail; Deputy joins them into ways, with what could be changed now.',
-  neverOff: 'Not rehearsed yet. Code reads the contract, the Schedule, the registers and earlier projects’ lessons for signs of how the project could fail, each with what could be changed now.',
+  notYet: 'Not rehearsed yet',
+  never: 'Code reads the contract, the Schedule, the registers and earlier projects’ lessons for signs of how the project could fail; Deputy joins them into ways, with what could be changed now.',
+  neverOff: 'Code reads the contract, the Schedule, the registers and earlier projects’ lessons for signs of how the project could fail, each with what could be changed now.',
   heldOn: 'Rehearsed on {date} by {name}',
   waiting: 'Deputy is joining the signs into ways…',
   failed: 'Deputy couldn’t join the signs this time. The signs stand on their own; rehearse again in a moment.',
@@ -40,7 +41,7 @@ export const rehearsalEn = {
   wayLabel: 'Way {n}',
   restsOn: 'Rests on',
   toChange: 'What could be changed',
-  moves: 'Moves: {moves}',
+  moves: 'Effect: {moves}',
   /** A sign. */
   signsHeading: 'Signs in the records',
   signsCount: plural({ one: '1 sign', other: '{count} signs' }),
