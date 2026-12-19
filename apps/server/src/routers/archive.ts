@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { sql, type Tx } from '@almodeer/db';
+import { classifyArchiveFile } from '@almodeer/documents';
 import {
   ARCHIVE_CHECKS,
   ARCHIVE_FILE_KINDS,
@@ -411,11 +412,11 @@ export const archiveRouter = router({
         ).rows[0];
         if (!a) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
         await requireManager(tx, a.project_id);
-        const ext = a.file_name.toLowerCase().split('.').pop() ?? '';
-        const contentType =
-          { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }[ext] ?? null;
-        const textState = contentType?.startsWith('image/') ? 'image' : 'none';
-        if (textState === 'image' && !input.description) throw new TRPCError({ code: 'BAD_REQUEST', message: 'descriptionNeeded' });
+        // What the bytes are, never what the name says: a file named .pdf that is no PDF never reaches the PDF reader or the preview.
+        const sniffed = await classifyArchiveFile(await ctx.files.get(a.file_key));
+        const contentType = sniffed.ok ? sniffed.contentType : null;
+        const textState = sniffed.ok ? sniffed.textState : 'none';
+        if ((textState === 'image' || textState === 'scan') && !input.description) throw new TRPCError({ code: 'BAD_REQUEST', message: 'descriptionNeeded' });
         const id = (
           await tx.execute<{ id: string }>(
             sql`select app.add_archive_file(${a.project_id}, ${JSON.stringify({
@@ -436,6 +437,8 @@ export const archiveRouter = router({
             })}::jsonb) as id`,
           )
         ).rows[0]!.id;
+        // A digital PDF or a Word file is read for search, as adding it to the archive reads it (archive/routes.ts).
+        if (textState === 'text') await tx.execute(sql`insert into job (id, org_id, kind, subject_id, requested_by) values (app.uuidv7(), ${ctx.orgId}, 'read_archive_text', ${id}, app.user_id())`);
         if (contentType === 'image/png' || contentType === 'image/jpeg' || contentType === 'application/pdf') {
           await tx.execute(sql`insert into job (id, org_id, kind, subject_id, requested_by) values (app.uuidv7(), ${ctx.orgId}, 'make_thumbnail', ${id}, app.user_id())`);
         }

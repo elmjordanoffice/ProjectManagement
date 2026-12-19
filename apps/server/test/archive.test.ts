@@ -161,3 +161,54 @@ describe('versions, lifecycle, tags and preview', () => {
     expect([kept.type, kept.taskName]).toEqual(['file', 'Design the results screen']);
   });
 });
+
+describe('files drawn and kept by what their bytes are', () => {
+  /** Stores bytes as a QLR task's file, as the task's upload route keeps them. */
+  async function taskFile(bytes: Uint8Array, name: string): Promise<string> {
+    const { LocalEncryptedStore } = await import('../src/files');
+    const stored = await new LocalEncryptedStore(p.env.FILE_STORAGE_DIR, p.env.FILE_ENCRYPTION_KEY).put(DEMO.org, bytes);
+    const { rows } = await p.owner.query(
+      `insert into task_attachment (id, org_id, project_id, task_id, file_key, sha256, file_name, file_size, uploaded_by)
+       values (app.uuidv7(), $1, $2, $3, $4, $5, $6, $7, $8) returning id`,
+      [DEMO.org, p.qlr.project, p.qlr.tasks.test, stored.key, stored.sha256, name, bytes.byteLength, DEMO.users.hana.id],
+    );
+    return rows[0].id as string;
+  }
+  const keep = (attachmentId: string, title: string) =>
+    p.api('hana').archive.keepTaskFile.mutate({ attachmentId, kind: 'other', title, lifecycle: 'received', description: null, tags: [], roles: [] });
+
+  it('keeps a task’s file named .pdf that is no PDF as a file with no preview, never handed to the PDF reader, and still downloads it', async () => {
+    const fake = await taskFile(new TextEncoder().encode('<html><script>alert(1)</script></html>'), 'Fake.pdf');
+    const { id } = await keep(fake, 'Fake');
+    const row = (await p.owner.query('select content_type, text_state from source_document where id = $1', [id])).rows[0];
+    expect(row).toEqual({ content_type: null, text_state: 'none' });
+    expect((await p.owner.query("select count(*)::int as n from job where subject_id = $1 and kind = 'make_thumbnail'", [id])).rows[0].n).toBe(0);
+    const f = await p.api('hana').archive.file.query({ id });
+    expect(f.links!.pages).toEqual([]);
+    expect((await fetchLink(f.links!.download!)).status).toBe(200);
+  });
+
+  it('reads a digital PDF kept from a task for search, as adding it to the archive does', async () => {
+    const guide = await taskFile(new Uint8Array((await import('../scripts/qamar-lab')).qlrFile('archive/qlr-user-guide-v2.pdf')), 'Guide from the task.pdf');
+    const { id } = await keep(guide, 'Guide from the task');
+    await p.built.worker.drain();
+    const row = (await p.owner.query('select content_type, text_state, status from source_document where id = $1', [id])).rows[0];
+    expect(row).toEqual({ content_type: 'application/pdf', text_state: 'text', status: 'parsed' });
+    expect((await p.owner.query('select count(*)::int as n from passage where document_id = $1', [id])).rows[0].n).toBeGreaterThan(0);
+  });
+
+  it('fails the preview of a PDF it cannot draw cleanly, once, leaving the file stored and downloadable with "No preview"', async () => {
+    const { id } = await keep(await taskFile(new TextEncoder().encode('%PDF-1.7\nnot really a PDF after all'), 'Broken.pdf'), 'Broken');
+    // As if its bytes had been read as a PDF: the drawing is what fails.
+    await p.owner.query("update source_document set content_type = 'application/pdf' where id = $1", [id]);
+    await p.owner.query("insert into job (id, org_id, kind, subject_id, requested_by) values (app.uuidv7(), $1, 'make_thumbnail', $2, $3)", [DEMO.org, id, DEMO.users.hana.id]);
+    await p.built.worker.drain();
+    const job = (await p.owner.query("select status, attempts, last_error from job where subject_id = $1 and kind = 'make_thumbnail'", [id])).rows[0];
+    expect(job).toEqual({ status: 'failed', attempts: 1, last_error: 'preview.failed' });
+    const f = await p.api('hana').archive.file.query({ id });
+    expect(f.links!.pages).toEqual([]);
+    expect((await p.owner.query('select thumbnail_key from source_document where id = $1', [id])).rows[0].thumbnail_key).toBeNull();
+    expect((await fetchLink(f.links!.download!)).status).toBe(200);
+  });
+});
+

@@ -17,6 +17,7 @@ import { fileRoutes } from './uploads';
 import { archiveRoutes } from './archive/routes';
 import { Worker } from './worker';
 import { holdOpen, PlanEvents } from './live';
+import { PreviewDrawer } from './archive/preview';
 import { PdfRenderer } from './exports/render';
 import { exportRoutes } from './plans/routes';
 import { outgoingRoutes } from './living/routes';
@@ -176,8 +177,14 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
     app.get('*', async (c) => c.html(await readFile(path.join(root, 'index.html'), 'utf8')));
   }
 
-  // The archive's jobs draw previews in the same browser as the exports, and its export fetches the
-  // server's own export routes in process through the signed links a person's download uses.
-  worker.useArchive({ pdf, fetch: async (path) => app.fetch(new Request(`http://localhost${path}`)), secret: env.FILE_SIGNING_SECRET });
+  // The archive's jobs draw uploaded files' previews in a browser of their own for each file, never the
+  // exports' browser, and its export fetches the server's own export routes in process through the signed
+  // links a person's download uses.
+  worker.useArchive({
+    pdf,
+    preview: new PreviewDrawer({ executablePath: env.CHROMIUM_PATH }),
+    fetch: async (path) => app.fetch(new Request(`http://localhost${path}`)),
+    secret: env.FILE_SIGNING_SECRET,
+  });
   return { app, auth, worker, events, pdf };
 }

@@ -12,7 +12,6 @@
  * block, on A4 across (`renderDocxPair`, `renderHtmlPair`).
  */
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { createRequire } from 'node:module';
 import {
   AlignmentType,
@@ -431,39 +430,6 @@ const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 const resolveModule = createRequire(import.meta.url);
 
 /** What the page runs to draw a PDF's pages with pdf.js: each page on a white canvas, as a PNG. */
-const DRAW_PDF_PAGES = `async ({ lib, worker, data, max, scale }) => {
-  const url = (source) => URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
-  const pdfjs = await import(url(lib));
-  pdfjs.GlobalWorkerOptions.workerSrc = url(worker);
-  const raw = atob(data);
-  const buffer = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) buffer[i] = raw.charCodeAt(i);
-  const doc = await pdfjs.getDocument({ data: buffer }).promise;
-  const pages = [];
-  for (let n = 1; n <= Math.min(doc.numPages, max); n++) {
-    const page = await doc.getPage(n);
-    const viewport = page.getViewport({ scale });
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.ceil(viewport.width);
-    canvas.height = Math.ceil(viewport.height);
-    const context = canvas.getContext('2d');
-    context.fillStyle = '#ffffff';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    await page.render({ canvas, canvasContext: context, viewport }).promise;
-    pages.push(canvas.toDataURL('image/png').split(',')[1]);
-  }
-  return { pages, count: doc.numPages };
-}`;
-
-/** pdf.js's own build, as packages/documents reads PDFs with it, for the browser to draw pages with. */
-let pdfjsDir: string | null = null;
-function pdfjsSource(file: 'pdf.min.mjs' | 'pdf.worker.min.mjs'): string {
-  if (!pdfjsDir) {
-    const documents = resolveModule.resolve('@almodeer/documents');
-    pdfjsDir = path.dirname(createRequire(documents).resolve('pdfjs-dist/package.json'));
-  }
-  return readFileSync(path.join(pdfjsDir, 'build', file), 'utf8');
-}
 let fontFaces: string | null = null;
 
 /** IBM Plex Sans Arabic (SIL Open Font License), embedded so the PDF looks the same on every machine. It carries Latin letters too. */
@@ -633,7 +599,8 @@ ${htmlStyle(true, en.branding)}
 /**
  * Prints HTML to PDF in headless Chromium. One browser is started on first use and kept; each
  * export gets its own page, with scripts off and every network request refused, so the page can
- * only show what it was given. A browser that crashes or is killed is forgotten, and the next
+ * only show what it was given. It draws only what the server wrote: files people upload are drawn
+ * by the archive's PreviewDrawer (archive/preview.ts), in a browser of their own. A browser that crashes or is killed is forgotten, and the next
  * export starts another, so one lost browser does not stop every export until the server restarts.
  */
 export class PdfRenderer {
@@ -702,45 +669,6 @@ export class PdfRenderer {
       await page.route('**/*', (route) => route.abort());
       await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>${fonts()}html,body{margin:0;background:#fff}svg{display:block}</style></head><body>${svg}</body></html>`, { waitUntil: 'load' });
       return await page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: Math.ceil(width), height: Math.ceil(height) } });
-    } finally {
-      await context.close();
-    }
-  }
-
-  /**
-   * The pages of a PDF drawn as pictures by pdf.js in the browser, the reader the server already uses
-   * (docs/knowledge-and-archive.md section 7): up to `max` pages at `scale`, and the page count. The
-   * page can reach nothing outside: pdf.js and the file are handed to it, and every request is refused.
-   */
-  async pdfPages(bytes: Uint8Array, max: number, scale: number): Promise<{ pages: Buffer[]; count: number }> {
-    const browser = await this.connected();
-    const context = await browser.newContext({ javaScriptEnabled: true, offline: true });
-    try {
-      const page = await context.newPage();
-      await page.route('**/*', (route) => route.abort());
-      await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>');
-      // The script is handed over as text, so no helper a bundler adds to functions is missing in the page.
-      const args = JSON.stringify({ lib: pdfjsSource('pdf.min.mjs'), worker: pdfjsSource('pdf.worker.min.mjs'), data: Buffer.from(bytes).toString('base64'), max, scale });
-      const drawn = (await page.evaluate(`(${DRAW_PDF_PAGES})(${args})`)) as { pages: string[]; count: number };
-      return { pages: drawn.pages.map((p) => Buffer.from(p, 'base64')), count: drawn.count };
-    } finally {
-      await context.close();
-    }
-  }
-
-  /** A picture reduced to fill `width` by `height`, as a PNG on white: a page from its top, a photo from its middle. */
-  async thumbnail(bytes: Uint8Array, type: 'image/png' | 'image/jpeg', width: number, height: number, from: 'top' | 'center' = 'center'): Promise<Buffer> {
-    const browser = await this.connected();
-    const context = await browser.newContext({ javaScriptEnabled: false, offline: true, viewport: { width, height } });
-    try {
-      const page = await context.newPage();
-      await page.route('**/*', (route) => route.abort());
-      const src = `data:${type};base64,${Buffer.from(bytes).toString('base64')}`;
-      await page.setContent(
-        `<!doctype html><html><head><style>html,body{margin:0;width:${width}px;height:${height}px;background:#fff;overflow:hidden}img{width:100%;height:100%;object-fit:cover;object-position:${from} center;display:block}</style></head><body><img src="${src}" alt=""></body></html>`,
-        { waitUntil: 'load' },
-      );
-      return await page.screenshot({ type: 'png', clip: { x: 0, y: 0, width, height } });
     } finally {
       await context.close();
     }

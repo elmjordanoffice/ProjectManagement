@@ -4,6 +4,8 @@
  * - `read_archive_text`: a digital PDF or Word file's text and passages, kept for search and for Ask to
  *   cite. It stops there: no reading runs on a file of purpose `archive`, so no fact is ever read from it.
  * - `make_thumbnail`: a PDF's pages drawn once as pictures, its first page the thumbnail; a picture reduced.
+ *   Drawn by the PreviewDrawer, in a browser of its own (archive/preview.ts); a file it cannot draw keeps
+ *   no preview, fails once without a retry, and stays stored and downloadable.
  * - `export_archive`: the archive as one ZIP in the standard folders, with an index in Excel and PDF.
  */
 import { sql, withContext, type Db } from '@almodeer/db';
@@ -13,12 +15,10 @@ import type { PdfRenderer } from '../exports/render';
 import type { ClaimedJob, JobOutcome } from '../pipeline';
 import { log } from '../logger';
 import { buildArchiveExport, type ExportFetch } from './export';
+import { MAX_PREVIEW_PAGES, PreviewError, type PreviewDrawer } from './preview';
 
 const DONE: JobOutcome = { outcome: 'done' };
 const asJob = (job: ClaimedJob) => ({ userId: job.requested_by, orgId: job.org_id });
-
-/** The most pages drawn for a preview; a longer file shows these and is downloaded for the rest. */
-export const MAX_PREVIEW_PAGES = 60;
 
 export async function runArchiveText(db: Db, files: FileStore, job: ClaimedJob): Promise<JobOutcome> {
   const doc = await withContext(db, asJob(job), async (tx) => {
@@ -51,26 +51,32 @@ export async function runArchiveText(db: Db, files: FileStore, job: ClaimedJob):
   return DONE;
 }
 
-export async function runThumbnail(db: Db, files: FileStore, pdf: PdfRenderer, job: ClaimedJob): Promise<JobOutcome> {
+export async function runThumbnail(db: Db, files: FileStore, preview: PreviewDrawer, job: ClaimedJob): Promise<JobOutcome> {
   const doc = await withContext(db, asJob(job), async (tx) => {
     const rows = await tx.execute<{ org_id: string; file_key: string | null; content_type: string | null }>(sql`select org_id, file_key, content_type from source_document where id = ${job.subject_id}`);
     return rows.rows[0];
   });
   if (!doc?.file_key) return { outcome: 'failed', error: 'document.not_found' };
+  if (doc.content_type !== 'application/pdf' && doc.content_type !== 'image/png' && doc.content_type !== 'image/jpeg') return DONE;
   const bytes = await files.get(doc.file_key);
   let thumbnail: Buffer;
   const pages: string[] = [];
-  if (doc.content_type === 'application/pdf') {
-    const drawn = await pdf.pdfPages(bytes, MAX_PREVIEW_PAGES, 1.6);
-    for (const page of drawn.pages) pages.push((await files.put(doc.org_id, page)).key);
-    const first = (await pdf.pdfPages(bytes, 1, 0.8)).pages[0];
-    if (!first) return { outcome: 'failed', error: 'document.no_pages' };
-    // The top of the first page, where a document's title is.
-    thumbnail = await pdf.thumbnail(first, 'image/png', 320, 240, 'top');
-  } else if (doc.content_type === 'image/png' || doc.content_type === 'image/jpeg') {
-    thumbnail = await pdf.thumbnail(bytes, doc.content_type, 320, 240);
-  } else {
-    return DONE;
+  try {
+    if (doc.content_type === 'application/pdf') {
+      // Drawn once: the pages the preview shows, the first of them reduced for the grid.
+      const drawn = await preview.pdfPages(bytes, MAX_PREVIEW_PAGES, 1.6);
+      const first = drawn.pages[0];
+      if (!first) return { outcome: 'failed', error: 'preview.failed' };
+      for (const page of drawn.pages) pages.push((await files.put(doc.org_id, page)).key);
+      // The top of the first page, where a document's title is.
+      thumbnail = await preview.picture(first, 'image/png', 320, 240, 'top');
+    } else {
+      thumbnail = await preview.picture(bytes, doc.content_type, 320, 240);
+    }
+  } catch (error) {
+    // A file it cannot draw, or one that takes too long, has no preview; trying again would only take as long.
+    log('warn', 'archive.preview_failed', { job: job.id, error: error instanceof PreviewError ? error.code : error instanceof Error ? error.name : 'unknown' });
+    return { outcome: 'failed', error: 'preview.failed' };
   }
   const key = (await files.put(doc.org_id, thumbnail)).key;
   await withContext(db, asJob(job), (tx) => tx.execute(sql`select app.set_file_thumbnail(${job.subject_id}, ${key}, ${sql.param(pages)}::text[])`));

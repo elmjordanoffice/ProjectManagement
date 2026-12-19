@@ -20,6 +20,7 @@ import { runArchiveExport, runArchiveText, runThumbnail } from './archive/jobs';
 import { deleteDueProjects } from './archive/retention';
 import type { ExportFetch } from './archive/export';
 import type { PdfRenderer } from './exports/render';
+import type { PreviewDrawer } from './archive/preview';
 
 /**
  * How long a job stays with a worker that has stopped renewing its lease. A running job renews its
@@ -31,6 +32,15 @@ const IDLE_MS = 2000;
 /** The error a job of an unknown kind finishes with. */
 export const UNKNOWN_KIND = 'job.unknown_kind';
 
+export interface ArchiveTools {
+  pdf: PdfRenderer;
+  preview: PreviewDrawer;
+  fetch: ExportFetch;
+  secret: string;
+  /** The largest export ZIP built; a larger one is refused (archive/export.ts). */
+  maxExportBytes?: number;
+}
+
 export class Worker {
   private running = false;
   private current: Promise<unknown> = Promise.resolve();
@@ -38,7 +48,7 @@ export class Worker {
   private sweepTimer: NodeJS.Timeout | null = null;
   private sweeping: Promise<unknown> = Promise.resolve();
   /** What the archive's jobs draw and export with (docs/knowledge-and-archive.md sections 7 and 12), set once the app is built. */
-  private archive: { pdf: PdfRenderer; fetch: ExportFetch; secret: string } | null = null;
+  private archive: ArchiveTools | null = null;
 
   constructor(
     private readonly db: Db,
@@ -53,8 +63,11 @@ export class Worker {
     private readonly leaseSeconds = LEASE_SECONDS,
   ) {}
 
-  /** The browser that draws previews and the server's own export routes, which the archive export fetches in process. */
-  useArchive(archive: { pdf: PdfRenderer; fetch: ExportFetch; secret: string }): void {
+  /**
+   * The drawer of uploaded files' previews (a browser of its own per file), the browser that prints the
+   * export's index, and the server's own export routes, which the archive export fetches in process.
+   */
+  useArchive(archive: ArchiveTools): void {
     this.archive = archive;
   }
 
@@ -132,7 +145,7 @@ export class Worker {
         return runArchiveText(this.db, this.files, job);
       case 'make_thumbnail':
         if (!this.archive) return { outcome: 'retry', error: 'archive.not_ready', delaySeconds: 30 };
-        return runThumbnail(this.db, this.files, this.archive.pdf, job);
+        return runThumbnail(this.db, this.files, this.archive.preview, job);
       case 'export_archive':
         if (!this.archive) return { outcome: 'retry', error: 'archive.not_ready', delaySeconds: 30 };
         return runArchiveExport(this.db, this.files, this.archive.pdf, this.archive.fetch, this.archive.secret, job, this.today);
