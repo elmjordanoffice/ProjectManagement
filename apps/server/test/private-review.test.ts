@@ -39,7 +39,7 @@ describe('the private review', () => {
     expect(review.facts.from).toBe('2027-01-17');
     expect(Array.isArray(review.facts.early) && Array.isArray(review.facts.late) && Array.isArray(review.facts.decisions)).toBe(true);
     // Layla's decision of 24 February, with no outcome recorded yet.
-    expect(review.facts.decisions.map((d) => [d.question, d.decidedOn, d.outcome])).toEqual([["How do we run the client's design review?", '2027-02-24', null]]);
+    expect(review.facts.decisions.map((d) => [d.question, d.decidedOn, d.outcome])).toEqual([['How do we run the client’s design review?', '2027-02-24', null]]);
     const text = JSON.stringify(review);
     const people = (await l.owner.query<{ id: string; name: string; user_id: string | null }>('select id, name, user_id from person where org_id = $1', [DEMO.org])).rows;
     for (const p of people.filter((x) => x.user_id !== DEMO.users.layla.id)) {

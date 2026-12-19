@@ -39,7 +39,7 @@ const IMPORTED_SENTENCE = 'SAR 470,500.00 spent of SAR 3,600,000.00, for work wo
 const TRAINING = 'Please train 60 of our staff as trainers before go-live.';
 const PHARMACY = 'Connect the portal to our pharmacy stock system so patients can see if a medicine is available.';
 const RENEWALS = 'Patients should be able to request prescription renewals from the app.';
-const SEEDED = "How do we run the client's design review?";
+const SEEDED = 'How do we run the client’s design review?';
 const HOSTING = 'Which hosting company runs the production environment?';
 const HOSTING_TASK = 'Production environment ready';
 /** The reading's open issue Deputy cites for the hosting decision; the reading journey settled it, so R7 reopens it (docs/living-plans.md J1). */

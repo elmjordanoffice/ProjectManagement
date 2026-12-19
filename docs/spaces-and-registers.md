@@ -857,7 +857,7 @@ When one of the four 1b plans is composed from the registers (section 13), Almod
 | Slips | The Phase 2 row opens Decisions | The same row opens the slip decision's page. A slip involves the owner who said it will miss, unless that owner is the sponsor, who reads no slip and is never among its people or those who agreed (section 16); the sponsor's agreement to a new date is asked in a decision of its own |
 | From minutes | Decisions in approved minutes join the log | Step 3e |
 
-The seeded decision of `docs/living-plans.md` section 15 stays: "How do we run the client's design review?", decided by Layla on 24 February 2027, to look back on on 10 March 2027.
+The seeded decision of `docs/living-plans.md` section 15 stays: "How do we run the client’s design review?", decided by Layla on 24 February 2027, to look back on on 10 March 2027.
 
 ## 11. Project memory
 

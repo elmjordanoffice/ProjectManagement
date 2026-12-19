@@ -229,7 +229,7 @@ describe('who reads the registers', () => {
 
   it('decisions reach a team member or the sponsor only when they involve them, and never one on a client request; change requests and gap checks are the managers’', async () => {
     await app.as(U.yousef.id, DEMO.org, async (q) => {
-      expect(await q('select question from decision')).toEqual([{ question: "How do we run the client's design review?" }]);
+      expect(await q('select question from decision')).toEqual([{ question: 'How do we run the client’s design review?' }]);
       expect(await rows(q, 'change_request')).toBe(0);
       expect(await rows(q, 'gap_check_answer')).toBe(0);
     });

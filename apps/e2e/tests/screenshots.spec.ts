@@ -371,7 +371,7 @@ function registerShots(): Shot[] {
       'decision',
       inRegisters(async (r) => {
         const log = await trpc<{ decisions: { id: string; question: string }[] }>(r, 'decisions.list', { projectId: DEMO.project }, 'query');
-        return `/plan/decisions/${log.decisions.find((d) => d.question === "How do we run the client's design review?")!.id}`;
+        return `/plan/decisions/${log.decisions.find((d) => d.question === 'How do we run the client’s design review?')!.id}`;
       }),
     ),
     decision('decision-issue', inRegisters(async (r) => `/plan/decisions/${await decidedIssue(r)}`)),

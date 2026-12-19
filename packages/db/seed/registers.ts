@@ -37,7 +37,7 @@ export const COSTS: { key: string; on: string; line: string; description: string
 
 export const DESIGN_REVIEW = {
   id: registerId('decision:design-review'),
-  question: "How do we run the client's design review?",
+  question: 'How do we run the client’s design review?',
   options: [
     { id: 'workshop', label: 'One review workshop with the client', origin: 'manager', consequence: null },
     { id: 'written', label: 'Written comments on each section', origin: 'manager', consequence: null },
