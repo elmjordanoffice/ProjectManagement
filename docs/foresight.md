@@ -261,8 +261,8 @@ A fixed set, so every result can be explained (decision E95):
 | Run two tasks side by side | Choose a link; "Start when {task} is {n}% done" stepper, the task being the link's predecessor or work it waits on | Changes the finish-to-start link to start-to-start from that task, with a lag of n% of its duration (as built: "Start the build while the design is reviewed" chooses the link from Solution design accepted to Build appointment booking and starts it from UX design and clickable prototype, since a milestone has no duration to be half done) |
 | Days off | Two dates, typed | Adds them as holidays to the calendar copy |
 | A working day more or less in the week | Toggle per weekday | Changes the calendar copy's working weekdays |
-| Move work after go-live, or to a later release | Toggle on a task or backlog item | Takes the task out of the network before the key date, or moves the item to the next release (as built in 4a: tasks; the backlog item's release waits for the sprint replay of section 5.5) |
-| Done per sprint | Stepper, sprints only | Uses that figure in place of step 3f's average (left for the merge with the sprint replay of section 5.5, which works out a release's dates from done per sprint) |
+| Move work after go-live, or to a later release | Toggle on a task or backlog item | Takes the task out of the network before the key date, or moves the item to the next release (as built in 4a: tasks; a backlog item to a later release is not built, section 15) |
+| Done per sprint | Stepper, sprints only | Uses that figure in place of step 3f's average (not built in 4a, section 15) |
 | An extra cost | Amount and budget line, typed | Adds it to that line's forecast |
 | Base | Toggle: "If the rest goes to plan" or "At the pace so far" | Works from step 3c's earliest Schedule, or stretches the rest by the pace so far |
 
@@ -308,7 +308,7 @@ The engine is `packages/schedule`, which depends on nothing and runs in the app 
 - **Undo** sits on the scenario ("Applied on {date} · {name}. Undo") and in the Schedule's own undo, and puts every task and the calendar back, refused whole with the tasks named if any changed since.
 - **What never applies:** moving work after go-live or to a later release offers "Draft a change request" (scope changes through clause 10 and the change log); a typed cost offers "Add to the budget", opening the budget form filled in; a dependency's or assumption's new date offers to record it on the register entry as a proposed change, confirmed as any. The baseline changes only by approving a new one, and contract dates never.
 - **Who:** the project manager and co-manager. Every apply and undo is kept in the project's history with who and when.
-- **As built:** "Draft a change request" records the request on Scope and quality → Changes as ours, its words the scenario's name, its changes and the first sentence of its result; its document is drafted once the request is decided as a change, as step 3b sets, and nothing is sent. "Add to the budget" opens Plan → Budget; the budget form there is not yet filled in from the scenario. The register entries whose dates rest on moved tasks are listed under "What else moves"; recording a new date on the entry as a proposed change is left for 4b's rehearsal room, which proposes register changes from the time machine too. The Schedule's own undo holds the apply with no redo: applying again needs the scenario worked out again, on the plan as the undo left it.
+- **As built:** "Draft a change request" records the request on Scope and quality → Changes as ours, its words the scenario's name, its changes and the first sentence of its result; its document is drafted once the request is decided as a change, as step 3b sets, and nothing is sent. "Add to the budget" opens Plan → Budget; the budget form there is not yet filled in from the scenario. The register entries whose dates rest on moved tasks are listed under "What else moves"; recording a dependency's new date on its entry as a proposed change is not built in either part (section 15): the rehearsal room, which 4a's build expected to propose it, answers a way with a risk, a scenario, "covered" or "not likely", and proposes no register change. The Schedule's own undo holds the apply with no redo: applying again needs the scenario worked out again, on the plan as the undo left it.
 
 ## 7. The rehearsal room (4b)
 
@@ -624,6 +624,8 @@ Computed again with the code that ships, and this note corrected wherever one di
 | Any signal from sign-ins, page views, read marks or devices | Section 8.1 |
 | A co-manager's own private review | The review is about the project manager's choices; a co-manager's could come later as their own, if asked |
 | Export of a private review | Section 9.4 |
+| In the time machine, done per sprint and moving a backlog item to a later release | 4a's gate asks the time machine for step-by-step work only (section 1.1, items 8 to 14, on QPP), and a scenario's result is worked out on the Schedule. Both changes need step 3f's release forecast worked out on a scenario's copy, which the time machine does not hold; the sprint replay of section 5.5 is built and would give their chances once it does. A scenario on work in sprints or continuous flow has no chances |
+| A dependency's new date from a scenario, proposed on its register entry | Neither gate asks for it (item 11 names the change request alone), and the entry's own page changes its date. The scenario lists the entry under "What else moves" |
 | Meetings and minutes as word from a party, and as signs | Steps 3d and 3e come after this phase (section 2.5 of `docs/prd.md`); they add to section 8.2's list and to section 7.2's signs when built |
 
 ### 15.1 Honest limits, for `docs/status.md`
