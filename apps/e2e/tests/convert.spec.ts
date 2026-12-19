@@ -62,7 +62,8 @@ test('F18: Jabal Sahr from Step by step to Mixed and back, everything as it was,
   await sheet.getByRole('switch', { name: BOOKING }).click();
   const preview = sheet.getByTestId('convert-preview');
   await expect(preview.getByText(`What changes in ${BOOKING}`)).toBeVisible();
-  await expect(preview.getByText(/^In sprints: 3 sprints/)).toBeVisible();
+  // A row's subtitle is drawn once on screen and once more for its accessible description.
+  await expect(preview.getByText(/^In sprints: 3 sprints/).first()).toBeVisible();
   await expect(preview.getByText(/^3 sprints are laid out: Sprint 1, 14 March 2027 to 25 March 2027/)).toBeVisible();
   await expect(sheet.getByTestId('convert-summary')).toHaveText('1 row of the plan changes. Nothing is deleted.');
   await sheet.getByTestId('convert-confirm').click();
@@ -72,7 +73,7 @@ test('F18: Jabal Sahr from Step by step to Mixed and back, everything as it was,
   await page.getByTestId('convert-open').click();
   sheet = page.getByRole('dialog');
   await sheet.getByRole('radio', { name: /^Step by step/ }).check();
-  await expect(sheet.getByTestId('convert-preview').getByText(BOOKING)).toBeVisible();
+  await expect(sheet.getByTestId('convert-preview').getByText(BOOKING, { exact: true })).toBeVisible();
   await expect(sheet.getByText('Sprint 1 ends before it starts.')).toBeVisible();
   await sheet.getByTestId('convert-confirm').click();
   await expect(page.getByText(/^From Mixed to Step by step, on 10 March 2027 by Layla Haddad/)).toBeVisible();
@@ -86,7 +87,7 @@ test('F18: Jabal Sahr from Step by step to Mixed and back, everything as it was,
   await expect(kept.getByText('From when the project worked in sprints')).toBeVisible();
   await kept.getByText(/^Sprint 1/).first().click();
   const record = page.getByRole('dialog');
-  await expect(record.getByText('Read-only')).toBeVisible();
+  await expect(record.getByText('Read-only', { exact: true })).toBeVisible();
   await expectAccessible(page);
   await page.context().close();
 });
