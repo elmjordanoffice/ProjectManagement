@@ -141,8 +141,9 @@ function Refused({ text }: { text: string }) {
 function Pinned({ children }: { children: React.ReactNode }) {
   const t = useTheme();
   return (
-    // Held under the phone's navigation bar, which the page scrolls beneath.
-    <View style={[{ top: NAV_BAR_HEIGHT, zIndex: 2, backgroundColor: t.c.canvas, paddingTop: space[2], paddingBottom: space[3] }, web({ position: 'sticky' })]}>
+    // Held under the phone's navigation bar, which the page scrolls beneath; only the card itself is opaque, so the
+    // strip shows no edge of its own against the canvas.
+    <View style={[{ top: NAV_BAR_HEIGHT, zIndex: 2, paddingTop: space[2], paddingBottom: space[3] }, web({ position: 'sticky' })]}>
       <View style={{ backgroundColor: t.c.card, borderRadius: radius.l, borderWidth: 1, borderColor: t.c.cardEdge, padding: space[4], gap: space[2] }}>{children}</View>
     </View>
   );
