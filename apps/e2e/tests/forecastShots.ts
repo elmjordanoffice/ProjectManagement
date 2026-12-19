@@ -96,7 +96,10 @@ export function forecastShots(): ForecastShot[] {
         // The row's button opens the task: "Open: {name}" on the Schedule's grid, the row itself in a phone's outline.
         await page.getByRole('button', { name: /^([^:]+: )?Requirements workshops( |$)/ }).first().click();
         // On a phone the sheet's sections start folded: "When" opens to show the dates, the actual ones among them.
-        const when = page.getByRole('dialog', { name: 'Requirements workshops' }).getByRole('button', { name: new RegExp(`^${ar ? 'الموعد' : 'When'} `) });
+        const sheet = page.getByRole('dialog', { name: 'Requirements workshops' });
+        const title = new RegExp(`^${ar ? 'الموعد' : 'When'}( |$)`);
+        await expect(sheet.getByRole('heading', { name: title })).toBeVisible();
+        const when = sheet.getByRole('button', { name: title });
         if (await when.isVisible()) await when.click();
         await toTop(page, 'task-actual', 'center');
       },
