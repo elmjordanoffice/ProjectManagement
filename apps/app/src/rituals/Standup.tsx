@@ -20,6 +20,8 @@ import { ritualsErrorText, useProjectId, useRefreshRituals, type StandupCardView
 import { STANDUP_ID } from './todayItems';
 
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
+/** An item's name between Arabic quotation marks, the marks inside its own direction, so an English name keeps them at its ends. */
+const quoted = (locale: Locale, text: string) => (locale === 'ar' ? isolate(`«${text}»`) : text);
 
 interface AnswerItem {
   id: string;
@@ -94,7 +96,7 @@ function AnswerForm({
             {levels ? <ConfidenceChips value={chosen[i.id] ?? null} label={interpolate(r.item, { item: own(t.locale, i.name) })} disabled={level.isPending} onPick={(c) => level.mutate({ taskId: i.id, confidence: c })} /> : null}
             <Switch label={w.stuck} value={stuck[i.id] !== undefined && stuck[i.id] !== null} onChange={(on) => setStuck((s) => ({ ...s, [i.id]: on ? (s[i.id] ?? '') : null }))} row />
             {stuck[i.id] !== undefined && stuck[i.id] !== null ? (
-              <TextField label={interpolate(r.stuckLine, { item: own(t.locale, i.name) })} value={stuck[i.id] ?? ''} onChangeText={(v) => setStuck((s) => ({ ...s, [i.id]: v }))} maxLength={500} multiline />
+              <TextField label={interpolate(r.stuckLine, { item: quoted(t.locale, i.name) })} value={stuck[i.id] ?? ''} onChangeText={(v) => setStuck((s) => ({ ...s, [i.id]: v }))} maxLength={500} multiline />
             ) : null}
           </View>
         ))
