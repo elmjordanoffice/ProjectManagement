@@ -209,7 +209,8 @@ export function askShots(): AskShot[] {
         await p.keyboard.press('Control+k');
         const field = p.getByRole('combobox');
         await expect(field).toBeVisible();
-        await field.fill('hosting');
+        // Words that find the guest's own places: a search with results, and no Ask beneath it.
+        await field.fill(ar ? 'التقارير' : 'Report');
         await expect(p.locator('[id^="palette-"][role="option"]').first()).toBeVisible();
         await expect(p.getByRole('button', { name: new RegExp(ar ? '^طرح السؤال على النائب' : '^Ask Deputy') })).toHaveCount(0);
       },

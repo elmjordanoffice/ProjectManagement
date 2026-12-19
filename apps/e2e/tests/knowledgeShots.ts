@@ -213,7 +213,15 @@ export function knowledgeShots(): KnowledgeShot[] {
         await expect(p.getByTestId('lesson-offer')).toHaveCount(0);
       },
     },
-    // After the shots of the offers unanswered: L1 made a risk and L2 not for this project, as journey H14 answers them.
+  ];
+}
+
+/**
+ * The offers answered, as journey H14 answers them: L1 made a risk, L2 not for this project. Taken
+ * after Ask's shots too (screenshots.spec.ts), since Ask's search would find the risk made from L1.
+ */
+export function answeredOfferShots(): KnowledgeShot[] {
+  return [
     {
       name: 'lessons-from-others-answered',
       signedIn: true,

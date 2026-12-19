@@ -33,7 +33,7 @@ import { ritualShots } from './ritualShots';
 import { agilePlanShots } from './agilePlanShots';
 import { jiraShots } from './jiraShots';
 import { flowShots } from './flowShots';
-import { knowledgeShots } from './knowledgeShots';
+import { answeredOfferShots, knowledgeShots } from './knowledgeShots';
 import { askShots } from './askShots';
 import { archiveShots } from './archiveShots';
 import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
@@ -1169,6 +1169,8 @@ const SHOTS: Shot[] = [
   ...knowledgeShots(),
   // One search everywhere and Ask (step 3h-b) last, on Qamar lab results app as Knowledge's shots leave it.
   ...askShots(),
+  // Then the lessons offered to the Qamar patient portal answered, one of them made a risk that Ask's search would find.
+  ...answeredOfferShots(),
   // The archive (step 3h-a) last of all: its fixture adds Qamar lab results app, which no shot before shows, and its last shots archive it.
   ...archiveShots(),
 ];
