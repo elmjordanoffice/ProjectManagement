@@ -345,6 +345,7 @@ The command palette's search gains a scope: "This project", as now, and "All my 
 - **The organisation's leaders without a project role** find project names and document titles only, outside their own projects, as they read them now.
 - **Guests** search their own projects only.
 - **The limit stays:** Arabic broken plurals such as «مواعيد» and «موعد» do not share a stem.
+- **As built (3h-b):** the sheet's scope is a segmented control under the field, "This project" while a project is open; results of "All my projects" carry their project and "Archived" in their second line, and open in their own project, switching to it first. The organisation's leaders' names and titles are their own groups, "Projects" and "Document titles". The person's questions of the last seven days are listed as "Your recent questions" while the field is empty, and one opens its answer again in the sheet. `docs/architecture.md` section 18 says where the build differs from this section and why.
 
 ## 12. The archive export, and the closure pack (3h-a)
 
@@ -526,6 +527,7 @@ A sentence that fails is dropped, and the sheet says how many ("Kept 1, dropped 
 - **Each sentence, then its quotes,** each quote in a quiet block with its source chip: the kind's icon, the title, the clause or the date, and the project when the scope is "All my projects". Touching a chip opens the passage or record with the quoted words highlighted.
 - **Beneath the answer:** "From {n مصدر} you can read. Check the quotes: Deputy can be wrong." «من {n مصدر} يمكنك قراءتها. راجِع الاقتباسات، فقد يخطئ النائب.», and "Helpful" «مفيد» and "Something is wrong" «فيه خطأ», each kept as an event on What Deputy did.
 - **Nothing found:** "Nothing in the records you can read supports an answer." with the search results beneath; the asker is never told whether something they cannot read would have answered.
+- **As built:** search asks for every word typed, so a whole question typed in the field often finds nothing beneath its answer; the answer still rests on the search terms. Each quote sits in a quiet block with a bar at its start and no quote marks, which would turn about when an English quote stands in an Arabic answer. "Check the quotes" is worded «يُرجى مراجعة الاقتباسات» in Arabic, so it guesses no one's gender.
 
 ### 18.5 Refusals
 
@@ -555,6 +557,8 @@ Worded by code, by kind:
 - reader-limited questions read as nothing found, and no item outside the reader's reads in the evidence: 5 of 5.
 
 As for the reading (`docs/architecture.md` section 5.3), CI replays recorded answers keyed by the prompt version, input and model; a change to the prompt or schema fails the build until the recordings are refreshed by a live run that meets the thresholds; the same set runs live nightly.
+
+**As built.** The hand-written stand-ins answer every question as expected, so the replay proves the set, the checks and the scoring, not a model; the scoring's own test shows it counts each kind of shortfall. A live run is needed for the set to measure a model, and waits for `ANTHROPIC_API_KEY`. The evaluation stands in for the asker's search with a search in code over the same words and terms (`packages/eval/ask/corpus.ts`); `docs/architecture.md` section 18 lists the rest.
 
 **What code cannot check.** Code proves each quote is in its source and each figure is in a quote. It cannot prove that a sentence means what its quote means: a sentence could quote a clause and misstate it. The evaluation's expected answers measure this on the set; each answer shows its quotes under its sentences so the reader can see it too; and "Something is wrong" is counted (section 23.1).
 
