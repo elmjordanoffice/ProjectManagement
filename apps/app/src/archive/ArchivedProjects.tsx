@@ -86,7 +86,7 @@ export function ArchivedProjects() {
                     ) : null}
                   </View>
                   <Text variant="footnote">{interpolate(w.archivedOn, { date: formatDate(t.locale, p.archivedOn, 'long'), name: p.archivedBy ?? '' })}</Text>
-                  <View accessible aria-label={`${w.trackLabel}: ${p.keepUntil ? interpolate(w.keepUntil, { date: formatDate(t.locale, p.keepUntil, 'long') }) : w.keptUntilDeleted}`}>
+                  <View role="img" aria-label={`${w.trackLabel}: ${p.keepUntil ? interpolate(w.keepUntil, { date: formatDate(t.locale, p.keepUntil, 'long') }) : w.keptUntilDeleted}`}>
                     <Track row={p} today={a.today} />
                   </View>
                   <Text variant="footnote" tone="muted">

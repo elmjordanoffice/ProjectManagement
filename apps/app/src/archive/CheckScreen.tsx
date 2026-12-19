@@ -67,7 +67,7 @@ export function CheckScreen() {
       />
       <Card padding={space[5]}>
         <View style={{ flexDirection: t.layout === 'phone' ? 'column' : 'row', gap: space[5], alignItems: t.layout === 'phone' ? 'flex-start' : 'center' }}>
-          <View accessible aria-label={interpolate(w.ringLabel, { met: c.summary.met, total: c.summary.total })}>
+          <View role="img" aria-label={interpolate(w.ringLabel, { met: c.summary.met, total: c.summary.total })}>
             <SegmentRing total={c.summary.total} current={c.summary.met} size={96} />
           </View>
           <View style={{ flex: 1, gap: space[2] }}>

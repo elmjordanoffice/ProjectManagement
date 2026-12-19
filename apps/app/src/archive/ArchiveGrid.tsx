@@ -71,13 +71,12 @@ export function ArchiveGrid({
         const title = itemTitle(t, item);
         const kind = itemKind(t, item);
         const date = formatDate(t.locale, item.datedOn, 'medium');
-        const lifecycle = t.m.archive.lifecycle[item.lifecycle];
         const waits = item.waits ? t.m.archive.waitsForYou : null;
         return (
           <View key={`${item.type}:${item.id}`} role="listitem" style={{ width: tile || undefined, opacity: tile ? 1 : 0 }}>
+            {/* Named by what the tile shows, in its order, so what is heard matches what is seen (WCAG 2.5.3). */}
             <Press
               role="link"
-              aria-label={[title, kind, lifecycle, date, waits].filter(Boolean).join(', ')}
               onPress={() => onOpen(item)}
               style={({ hovered }) => ({ borderRadius: radius.m, padding: space[1], backgroundColor: hovered ? t.c.glassHover : 'transparent', gap: space[2] })}
             >
