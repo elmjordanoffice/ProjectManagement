@@ -86,6 +86,12 @@ function documentName(m: Messages, locale: Locale, l: NotHeardLine): string {
 /** The first letter lowered, for a duty set inside an English sentence; Arabic has no case. */
 const lowerFirst = (locale: Locale, s: string) => (locale === 'en' && s.length > 1 && s[1] !== s[1]!.toUpperCase() ? s[0]!.toLowerCase() + s.slice(1) : s);
 
+/** A record's name set inside a sentence, without the full stop it may end with. */
+const inSentence = (name: string) => name.replace(/[.。]\s*$/, '');
+
+/** A clause named as the contract names it: "clause 5.2", or as the record holds it when it already says so. */
+const clauseName = (m: Messages, clause: string) => (/^[0-9A-Z]{1,3}(\.[0-9]+)*$/.test(clause) ? interpolate(m.notHeard.clause, { clause }) : clause);
+
 /** A line's sentence: a record and the date of the last word on it, never a person. `under` drops the party's name below its own line. */
 export function lineSentence(m: Messages, locale: Locale, l: NotHeardLine, under: boolean): string {
   const w = m.notHeard.lines;
@@ -100,18 +106,18 @@ export function lineSentence(m: Messages, locale: Locale, l: NotHeardLine, under
       return l.lastWordOn ? interpolate(w.party, { party, date: long(locale, l.lastWordOn) }) : interpolate(w.partyNever, { party });
     case 'review': {
       const first = under ? interpolate(w.reviewUnder, { deliverable: l.name, date: long(locale, l.neededOn) }) : interpolate(w.review, { party, deliverable: l.name, date: long(locale, l.neededOn) });
-      return l.silenceAccepts && l.clause ? `${first} ${interpolate(w.reviewSilence, { clause: l.clause })}` : first;
+      return l.silenceAccepts && l.clause ? `${first} ${interpolate(w.reviewSilence, { clause: clauseName(m, l.clause) })}` : first;
     }
     case 'reply':
       return interpolate(w.reply, { document: documentName(m, locale, l), date: long(locale, l.sentOn ?? l.neededOn) });
     case 'dependency':
-      return interpolate(w.dependency, { dependency: l.name, date: long(locale, l.neededOn), last: long(locale, l.lastWordOn ?? l.neededOn) });
+      return interpolate(w.dependency, { dependency: inSentence(l.name), date: long(locale, l.neededOn), last: long(locale, l.lastWordOn ?? l.neededOn) });
     case 'duty':
       return l.clause
-        ? interpolate(w.duty, { clause: l.clause, party, duty: lowerFirst(locale, l.name), date: long(locale, l.neededOn) })
-        : interpolate(w.dutyNoClause, { party, duty: lowerFirst(locale, l.name), date: long(locale, l.neededOn) });
+        ? interpolate(w.duty, { clause: clauseName(m, l.clause), party, duty: lowerFirst(locale, inSentence(l.name)), date: long(locale, l.neededOn) })
+        : interpolate(w.dutyNoClause, { party, duty: lowerFirst(locale, inSentence(l.name)), date: long(locale, l.neededOn) });
     case 'risk':
-      return interpolate(w.risk, { risk: l.name, date: long(locale, l.neededOn) });
+      return interpolate(w.risk, { risk: inSentence(l.name), date: long(locale, l.neededOn) });
   }
 }
 

@@ -162,7 +162,8 @@ export function composeReview(input: ReviewInput): ReviewFacts {
   // Commitments due in the period: the first sign on each, an at-risk check-in or an ask, and whether it came early.
   for (const c of input.commitments) {
     if (!inPeriod(c.due, from, to)) continue;
-    const firstLow = input.lowCheckins.filter((k) => k.taskId === c.taskId && k.on <= c.due).sort((a, b) => a.on.localeCompare(b.on))[0] ?? null;
+    // The first at-risk or will-miss check-in in the period, before the due date or after it: a late one is still the first sign.
+    const firstLow = input.lowCheckins.filter((k) => k.taskId === c.taskId && k.on > from && k.on <= to).sort((a, b) => a.on.localeCompare(b.on))[0] ?? null;
     const firstAsk = input.asked.filter((a) => a.taskId === c.taskId && a.on <= c.due).sort((a, b) => a.on.localeCompare(b.on))[0] ?? null;
     const record = { kind: 'task' as const, id: c.taskId, name: c.name };
     const followed = firstLow

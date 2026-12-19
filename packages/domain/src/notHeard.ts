@@ -131,6 +131,8 @@ export interface NotHeardLine {
   documentKind: 'payment_request' | 'change_request' | 'question' | null;
   sequence: number | null;
   asked: NotHeardAsked | null;
+  /** The message to the party, while an ask by message stands, so it can be opened, approved and marked sent. */
+  messageId: string | null;
   /** How "Ask for word" reaches the record: a note to its owners on our side, a message to its party, or not at all. */
   ask: 'owner' | 'party' | null;
 }
@@ -156,7 +158,7 @@ export function notHeardLines(input: NotHeardInput): NotHeardResult {
   const ahead = (n: number) => cal.addWorkdays(cal.isWorkday(today) ? today : cal.previousWorkday(today), n);
   const partyName = new Map(input.parties.map((p) => [p.id, p.name]));
   const answers = latestAnswers(input.answers);
-  const raw: Omit<NotHeardLine, 'asked' | 'parentKey'>[] = [];
+  const raw: Omit<NotHeardLine, 'asked' | 'parentKey' | 'messageId'>[] = [];
   const blank = { party: null, due: null, sentOn: null, clause: null, silenceAccepts: false, documentKind: null, sequence: null } as const;
 
   // Commitments: due soon or overdue, the owners' last check-in more than 10 working days old, or none since it started.
@@ -181,7 +183,7 @@ export function notHeardLines(input: NotHeardInput): NotHeardResult {
       recordId: c.taskId,
       name: c.name,
       neededOn: c.due,
-      lastWordOn: lastWord,
+      lastWordOn: c.lastCheckin,
       party: c.partyId ? { id: c.partyId, name: partyName.get(c.partyId) ?? '' } : null,
       due: c.due,
       ask: c.partyId ? 'party' : ours.length > 0 ? 'owner' : null,
@@ -291,12 +293,14 @@ export function notHeardLines(input: NotHeardInput): NotHeardResult {
   for (const l of raw) {
     const a = answers.get(l.key);
     let asked: NotHeardAsked | null = null;
+    let messageId: string | null = null;
     if (a?.answer === 'heard' && a.quietUntil !== null && a.quietUntil >= today) continue;
     if (a?.answer === 'not_needed' && a.recordOn === l.neededOn) continue;
     if (a?.answer === 'asked' && a.quietUntil !== null && a.quietUntil >= today && a.outgoingStatus !== 'cancelled') {
       asked = a.outgoingId === null ? { on: a.answeredOn } : a.outgoingStatus === 'sent' && a.sentOn ? { on: a.sentOn } : { prepared: a.answeredOn };
+      messageId = a.outgoingId;
     }
-    lines.push({ ...l, asked, parentKey: null });
+    lines.push({ ...l, asked, messageId, parentKey: null });
   }
 
   // A party's lines sit under its own line, when it has one; the rest stand alone.

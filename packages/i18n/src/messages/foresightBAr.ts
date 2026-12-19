@@ -41,6 +41,7 @@ export const notHeardAr: typeof notHeardEn = {
   },
   documents: { payment_request: 'طلب الدفع {number}', change_request: 'طلب التغيير {number}', question: '«{title}»' },
   theParty: 'الطرف الآخر',
+  clause: 'البند {clause}',
   asked: 'طُلبت إفادة في {date}',
   prepared: 'أُعدّت رسالة في {date}، بانتظار اعتمادك',
   actions: {

@@ -36,6 +36,7 @@ export const notHeardEn = {
   },
   documents: { payment_request: 'Payment request {number}', change_request: 'Change request {number}', question: '“{title}”' },
   theParty: 'the other party',
+  clause: 'clause {clause}',
   asked: 'Asked on {date}',
   prepared: 'Message prepared on {date}, waiting for your approval',
   actions: {

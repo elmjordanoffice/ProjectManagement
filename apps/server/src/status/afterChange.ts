@@ -19,7 +19,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
  * drafts, the reader's own "Since you last looked", custom reports, and the organisation's templates
  * and logo.
  */
-const QUIET_ROUTERS = ['status.', 'comments.', 'sponsor.', 'me.', 'invitations.', 'search.', 'deputy.', 'briefs.', 'drafting.', 'kickoff.', 'since.', 'customReports.', 'organisation.'];
+// Not heard yet's answers and asks, and the private review, change nothing the status reads (docs/foresight.md sections 8 and 9).
+const QUIET_ROUTERS = ['status.', 'comments.', 'sponsor.', 'me.', 'invitations.', 'search.', 'deputy.', 'briefs.', 'drafting.', 'kickoff.', 'since.', 'customReports.', 'organisation.', 'notHeard.', 'privateReview.'];
 
 /**
  * Routes of routers that also change the evidence, which change none themselves. A report's own
