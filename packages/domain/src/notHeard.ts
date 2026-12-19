@@ -247,6 +247,8 @@ export function notHeardLines(input: NotHeardInput): NotHeardResult {
   for (const d of input.dependencies) {
     if (!d.neededBy || d.neededBy > neededSoon) continue;
     if (d.lastReviewedOn !== null && d.lastReviewedOn > silentDependency) continue;
+    // Raised today, it has had no time to go quiet: "nothing recorded since" never names today.
+    if (d.lastReviewedOn === null && d.raisedOn >= today) continue;
     raw.push({
       ...blank,
       key: notHeardKey('dependency', d.id),

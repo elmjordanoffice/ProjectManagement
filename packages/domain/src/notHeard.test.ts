@@ -65,6 +65,19 @@ describe('the lines', () => {
     expect(lines.find((l) => l.recordId === 'sdd')).toMatchObject({ kind: 'commitment', lastWordOn: '2027-03-02', due: '2027-03-14', ask: 'owner', parentKey: null });
   });
 
+  it('a dependency never reviewed reads its last word from the day it was raised, and has no line on that very day: "nothing recorded since" never names today', () => {
+    const input = qpp();
+    // Raised on 24 February 2027, as the demo has it: the line names that day, not today.
+    expect(notHeardLines(input).lines.find((l) => l.kind === 'dependency')).toMatchObject({ lastWordOn: '2027-02-24', neededOn: '2027-03-15' });
+    // Raised today, it has had no time to go quiet.
+    const today = notHeardLines({ ...input, dependencies: input.dependencies.map((d) => ({ ...d, raisedOn: TODAY })) }).lines;
+    expect(today.some((l) => l.kind === 'dependency')).toBe(false);
+    expect(today.every((l) => l.lastWordOn !== TODAY)).toBe(true);
+    // Raised yesterday and needed soon, it shows, naming yesterday.
+    const yesterday = notHeardLines({ ...input, dependencies: input.dependencies.map((d) => ({ ...d, raisedOn: '2027-03-09' })) }).lines;
+    expect(yesterday.find((l) => l.kind === 'dependency')).toMatchObject({ lastWordOn: '2027-03-09' });
+  });
+
   it('a party with word in the last 15 working days, or owing nothing soon, has no line', () => {
     const input = qpp();
     const recent = notHeardLines({ ...input, parties: [{ id: QAMAR, name: 'Qamar Health Cluster', lastWord: '2027-02-18' }] }).lines;
