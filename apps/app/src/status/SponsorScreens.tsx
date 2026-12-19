@@ -84,7 +84,8 @@ export function SponsorScreen() {
                   onPress={() => setShowArchived((v) => !v)}
                 />
                 {showArchived ? (
-                  <Group title={t.m.archive.switcher.archived}>
+                  // Named for screen readers; on screen the button above already says "Archived".
+                  <Group label={t.m.archive.switcher.archived}>
                     {list
                       .filter((p) => p.archivedOn)
                       .map((p) => (
