@@ -13,7 +13,9 @@
  * 3. "Move unfinished work to after today" (step 3c's earliest) schedules the copy with the engine.
  *    The key date's finish there is the scenario's earliest date.
  * 4. At the pace so far, measured once on the plan as it is (the past does not change with a
- *    scenario), each date's likely date is worked out as step 3c works out its likely date.
+ *    scenario), each date's likely date is worked out as step 3c works out its likely date; and when
+ *    the finish forecast has chances, the scenario's Schedule is replayed at the pace of each of the
+ *    project's own four-week stretches (packages/domain/src/replay.ts), m of k by the contract date.
  * 5. The results: the key date and each contract milestone, the commitments that land after their due
  *    dates, the payments whose milestones move with when they fall due, typed extra costs, the delay
  *    penalty read both ways, and what else moves (the critical path, register dates, contract duties).
@@ -21,8 +23,9 @@
  * The plan as it is is worked out by the same function with no change, so every figure reads as a change.
  */
 import { z } from 'zod';
-import { createCalendar, moveUnfinishedWork, wouldCreateCycle, type Calendar, type MoveTaskInput } from '@almodeer/schedule';
+import { createCalendar, moveUnfinishedWork, wouldCreateCycle, type Calendar, type MoveInput, type MoveResult, type MoveTaskInput } from '@almodeer/schedule';
 import { keyTaskOf, moveInputOf, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
+import { chancesReplayed, replayFinish, type FinishChances } from './replay';
 import { addCalendarDays } from './workCalendar';
 
 /** At most this many scenarios are kept per project, and this many compared (E95). */
@@ -87,6 +90,12 @@ export interface WhatIfPlan {
   schedule: ScheduleEvidence;
   /** The pace so far from step 3c, over the plan as it is: days of work done (hundredths) and planned. Null: no likely date. */
   pace: { doneHundredths: number; plannedDays: number } | null;
+  /**
+   * The finish forecast's chances on the plan as it is (section 5), from the progress history: the
+   * stretches a scenario is replayed at. Null on work in sprints or continuous flow, whose releases'
+   * chances the time machine does not replay.
+   */
+  chances: FinishChances | null;
   /** Each leaf task's people and the party it is owed to, for the commitments. */
   people: Readonly<Record<string, { owners: string[]; owedTo: string | null }>>;
   /** Confirmed dependencies we wait for, with the task each is needed for. */
@@ -183,6 +192,12 @@ export interface WhatIfResult {
   base: WhatIfBase;
   /** The key date: the milestone due on the project's finish date, or the Schedule's finish. */
   key: { taskId: string | null; name: string | null; contract: string | null; source: string | null; dates: TwoDates; asIs: TwoDates };
+  /**
+   * The finish forecast's chances (section 6.3): the scenario's Schedule replayed at each of the
+   * project's own stretches, and the plan as it is beside it. "Too early" while the project has too few
+   * stretches; null when the forecast has no chances to give.
+   */
+  chances: { now: FinishChances; asIs: FinishChances } | null;
   /** The headline date (the base's), its distance from the plan as it is in working days (positive: later). */
   headline: { date: string; asIs: string; workingDays: number } | null;
   milestones: WhatIfMilestone[];
@@ -370,6 +385,9 @@ function rateMinor(p: Pick<WhatIfPenalty, 'ratePercent' | 'baseMinor'>): bigint 
 }
 
 interface Worked {
+  /** The Schedule moved as step 3c moves it, and what it was moved from: what the chances replay. */
+  moved: MoveResult;
+  input: MoveInput;
   calendar: Calendar;
   dates: Map<string, { start: string; finish: string }>;
   critical: string[];
@@ -400,10 +418,13 @@ function workSchedule(plan: WhatIfPlan, changes: readonly WhatIfChange[]): Worke
       const e = byLink.get(l.id);
       return e ? { ...l, predecessorId: e.predecessorId, type: e.type, lag: { value: e.lag, unit: e.lagUnit } } : l;
     });
-  const moved = moveUnfinishedWork({ ...input, calendar, tasks, links });
+  const scenarioInput: MoveInput = { ...input, calendar, tasks, links };
+  const moved = moveUnfinishedWork(scenarioInput);
   const key = keyTaskOf({ tasks: plan.schedule.tasks.filter((t) => !removed.has(t.id)), finishesOn: plan.schedule.finishesOn }, moved);
   const dates = new Map(moved.after.tasks.map((t) => [t.id, { start: t.start, finish: t.finish }]));
   return {
+    moved,
+    input: scenarioInput,
     calendar,
     dates,
     critical: moved.after.criticalPath,
@@ -443,6 +464,12 @@ export function workOutScenario(plan: WhatIfPlan, changes: readonly WhatIfChange
   const headline =
     headDate && headAsIs
       ? { date: headDate, asIs: headAsIs, workingDays: headDate >= headAsIs ? asIs.calendar.workdaysBetween(headAsIs, headDate) : -asIs.calendar.workdaysBetween(headDate, headAsIs) }
+      : null;
+
+  // The chances: the project's own stretches, the past a scenario does not change, each replayed on the scenario's Schedule.
+  const chances =
+    plan.chances && plan.chances.case !== 'none'
+      ? { now: chancesReplayed(plan.chances, now.keyEarliest, (pace) => replayFinish(now.moved, now.input, now.keyId, pace)), asIs: plan.chances }
       : null;
 
   const milestones: WhatIfMilestone[] = plan.schedule.tasks
@@ -558,6 +585,7 @@ export function workOutScenario(plan: WhatIfPlan, changes: readonly WhatIfChange
     today,
     base,
     key: { taskId: keyTask?.id ?? null, name: keyTask?.name ?? null, contract: keyTask?.deadline ?? plan.schedule.finishesOn, source: keyTask?.deadlineSource ?? null, dates: keyDates, asIs: keyAsIs },
+    chances,
     headline,
     milestones,
     commitments: { late, backOnDates, asIsLate },

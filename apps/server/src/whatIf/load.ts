@@ -1,19 +1,20 @@
 /**
  * What the time machine reads of a project (docs/foresight.md section 6), read by a manager of the
  * project under their own row-level security: the Schedule and its baseline as the status rule reads
- * them, the pace so far from step 3c's finish forecast, each task's people and the party it is owed
- * to, the confirmed dependencies and assumptions with the task each is linked to, the client's duties,
- * the instalments and the payment period of "About the contract", the budget's lines and forecast to
- * completion, the confirmed delay penalties with the milestone each counts from, and the contract's
- * duties dated from a task. The engine (packages/domain/src/whatIf.ts) works the scenario out from it,
- * here and in the app alike.
+ * them, the pace so far from step 3c's finish forecast and its chances from the progress history, each
+ * task's people and the party it is owed to, the confirmed dependencies and assumptions with the task
+ * each is linked to, the client's duties, the instalments and the payment period of "About the
+ * contract", the budget's lines and forecast to completion, the confirmed delay penalties with the
+ * milestone each counts from, and the contract's duties dated from a task. The engine
+ * (packages/domain/src/whatIf.ts) works the scenario out from it, here and in the app alike.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { dueUnitFromQuote, finishForecast, paceSoFar, percentOf, moveInputOf, calendarFor, type WhatIfPlan } from '@almodeer/domain';
+import { dueUnitFromQuote, finishChances, finishForecast, paceSoFar, percentOf, moveInputOf, calendarFor, type WhatIfPlan } from '@almodeer/domain';
 import { moveUnfinishedWork } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
 import { readStatusEvidence } from '../status/evidence';
 import { readBudgetSummary } from '../routers/status';
+import { readHistory } from '../status/replay';
 
 /** The parties on our side: a task owed to any other is owed to a party. */
 const OUR_SIDE = new Set(['internal', 'sponsor']);
@@ -37,6 +38,10 @@ export async function readWhatIfPlan(tx: Tx, projectId: string, userId: string, 
     const calendar = calendarFor(schedule);
     pace = paceSoFar(schedule, moveUnfinishedWork(moveInputOf(schedule, today, calendar)), today, calendar);
   }
+  // The finish forecast's chances from the progress history, as the status pipeline works them out: the
+  // stretches a scenario is replayed at (docs/foresight.md section 6.3). Work in sprints or flow has none here.
+  const history = read.evidence.agile ? null : await readHistory(tx, projectId, today);
+  const chances = history ? finishChances(schedule, history, forecast) : null;
 
   // People on each task, and the party outside the team each is owed to.
   const people: Record<string, { owners: string[]; owedTo: string | null }> = {};
@@ -174,6 +179,7 @@ export async function readWhatIfPlan(tx: Tx, projectId: string, userId: string, 
     today,
     schedule,
     pace,
+    chances,
     people,
     dependencies,
     assumptions,

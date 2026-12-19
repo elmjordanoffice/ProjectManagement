@@ -148,6 +148,26 @@ const DAY_MS = 86_400_000;
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
 const twoDecimals = (n: number) => Math.round(n * 100) / 100;
 
+/** The pace a stretch is replayed at: its own, at most 1, or the floor of 0.2 when it is "Beyond". */
+export function stretchPace(s: Pick<Stretch, 'doneDays' | 'plannedDays' | 'beyond'>): { doneHundredths: number; plannedDays: number } {
+  if (s.beyond) return { doneHundredths: REPLAY.minPace.done * 100, plannedDays: REPLAY.minPace.planned };
+  return { doneHundredths: Math.min(Math.round(s.doneDays * 100), s.plannedDays * 100), plannedDays: s.plannedDays };
+}
+
+/** m of k by the contract date, the fastest and slowest dates, and from 20 stretches the percentage. */
+function chancesOf(stretches: readonly Stretch[], contract: string | null): Pick<FinishChances, 'm' | 'fastest' | 'slowest' | 'slowestBeyond' | 'percent'> {
+  const dated = stretches.filter((s) => !s.beyond).map((s) => s.finish).sort();
+  const beyond = stretches.find((s) => s.beyond);
+  const m = contract === null ? null : stretches.filter((s) => s.byContract).length;
+  return {
+    m,
+    fastest: dated[0] ?? null,
+    slowest: beyond ? beyond.finish : dated.at(-1)!,
+    slowestBeyond: !!beyond,
+    percent: m !== null && stretches.length >= REPLAY.percentFrom ? chancesPercent(m, stretches.length) : null,
+  };
+}
+
 /** The stretches' windows, oldest first: each ends on the last working day of a week up to today, and begins after the history begins. */
 export function stretchWindows(firstStart: string, keptFrom: string, today: string, calendar: Calendar): { from: string; to: string }[] {
   const out: { from: string; to: string }[] = [];
@@ -292,7 +312,8 @@ export function finishChances(
     if (plannedDays < REPLAY.minPlannedDays) continue;
     const { done, planned } = REPLAY.minPace;
     const beyond = doneHundredths * planned < plannedDays * 100 * done;
-    const finish = beyond ? replay(done * 100, planned) : replay(Math.min(doneHundredths, plannedDays * 100), plannedDays);
+    const at = stretchPace({ doneDays: doneHundredths / 100, plannedDays, beyond });
+    const finish = replay(at.doneHundredths, at.plannedDays);
     stretches.push({
       from: w.from,
       to: w.to,
@@ -316,18 +337,30 @@ export function finishChances(
   const common = { ...base, k, stretches, paces, critical };
   if (k < REPLAY.minStretches) return { ...common, case: 'too_early' };
 
-  const dated = stretches.filter((s) => !s.beyond).map((s) => s.finish).sort();
-  const beyondAny = stretches.some((s) => s.beyond);
-  const m = contract === null ? null : stretches.filter((s) => s.byContract).length;
-  return {
-    ...common,
-    case: 'chances',
-    m,
-    fastest: dated[0] ?? null,
-    slowest: beyondAny ? stretches.find((s) => s.beyond)!.finish : dated.at(-1)!,
-    slowestBeyond: beyondAny,
-    percent: m !== null && k >= REPLAY.percentFrom ? chancesPercent(m, k) : null,
-  };
+  return { ...common, case: 'chances', ...chancesOf(stretches, contract) };
+}
+
+/**
+ * The chances of another Schedule from the same stretches (docs/foresight.md section 6.3): the time
+ * machine's scenario, replayed at the pace of each of the project's own stretches, with `replayAt` giving
+ * the key date's finish on the scenario's Schedule at a pace. The past does not change with a scenario,
+ * so the stretches, their paces, k and the contract date are the project's; only the date each gives
+ * moves, never before the scenario's earliest. Too early stays too early, and no chances stay none.
+ */
+export function chancesReplayed(chances: FinishChances, earliest: string, replayAt: (pace: { doneHundredths: number; plannedDays: number }) => string): FinishChances {
+  if (chances.case !== 'chances') return chances;
+  const memo = new Map<string, string>();
+  const stretches = chances.stretches.map((s): Stretch => {
+    const pace = stretchPace(s);
+    const key = `${pace.doneHundredths}/${pace.plannedDays}`;
+    if (!memo.has(key)) {
+      const finish = replayAt(pace);
+      memo.set(key, finish < earliest ? earliest : finish);
+    }
+    const finish = memo.get(key)!;
+    return { ...s, finish, byContract: chances.contract === null ? null : !s.beyond && finish <= chances.contract };
+  });
+  return { ...chances, earliest, stretches, ...chancesOf(stretches, chances.contract) };
 }
 
 /** "About p%": m of k rounded to the nearest 5, never below 5 or above 95. */

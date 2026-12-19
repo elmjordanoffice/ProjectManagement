@@ -95,6 +95,8 @@ test('F4a: the time machine changes nothing until applied: "Hosting approved sev
   expect(sentence).toContain(`Go-live\u2069 on ${day('2027-09-26')}, the same day as the plan as it is; 24 commitments land after their due dates.`);
   // The result, answer first: the key date, each contract milestone against its date and clause, the commitments, the money and what else moves.
   await expect(page.getByTestId('key-date')).toContainText(`Due ${day('2027-08-31')} (Clause 4.4)`);
+  // The forecast's chances for the scenario: QPP has five of the eight four-week stretches they need.
+  await expect(page.getByTestId('scenario-chances')).toHaveText('Too early for chances: they need eight four-week stretches of work, and this project has 5.');
   await expect(page.getByTestId('milestone')).toHaveCount(4);
   await expect(page.getByTestId('milestone').first()).toContainText('Solution design accepted');
   await expect(page.getByText('No payment moves.')).toBeVisible();

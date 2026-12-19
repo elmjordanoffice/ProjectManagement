@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { compareFacts, penaltyAt, scheduleEdits, WhatIfChange, WhatIfChanges, workOutPlanAsIs, workOutScenario, type WhatIfPlan } from './whatIf';
-import type { ScheduleTaskEvidence } from './forecast';
+import { createCalendar, SAUDI_WEEK } from '@almodeer/schedule';
+import { finishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
+import { finishChances, type ProgressHistory } from './replay';
 
 const ID = (n: number) => `01a230c0-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const T = { design: ID(1), review: ID(2), build: ID(3), extra: ID(4), golive: ID(5), approval: ID(6), assumption: ID(7), line: ID(8), pay: ID(9), penalty: ID(10), duty: ID(11) };
@@ -52,6 +54,7 @@ function plan(over: Partial<WhatIfPlan> = {}): WhatIfPlan {
       baseline: null,
     },
     pace: null,
+    chances: null,
     people: { [T.build]: { owners: ['Tariq Habib'], owedTo: null }, [T.review]: { owners: ['Salma Rahman'], owedTo: 'Qamar Health Cluster' } },
     dependencies: [{ id: T.approval, title: 'Written approval', taskId: T.build, neededBy: '2027-02-01' }],
     assumptions: [{ id: T.assumption, title: 'Test environments are ready', taskId: T.build, verifyBy: null }],
@@ -187,3 +190,64 @@ describe('comparing (section 6.6)', () => {
     expect(compareFacts([{ id: 'a', result: longer }, { id: 'b', result: side }])).toEqual({ first: { id: 'b', date: side.headline!.date }, keepsMost: { id: 'b', late: side.commitments.late.length } });
   });
 });
+
+describe('a scenario’s chances (section 6.3)', () => {
+  const saudi = createCalendar({ workingWeekdays: SAUDI_WEEK });
+  const B = { build: ID(31), live: ID(32), link: ID(33) };
+  /** A 200-day build from Sunday 3 January 2027, then Live, due on 31 December 2027, with its baseline. */
+  const build = (percent: number): ScheduleEvidence => ({
+    startsOn: '2027-01-03',
+    finishesOn: '2027-12-31',
+    calendar: { workingWeekdays: SAUDI_WEEK, holidays: [] },
+    tasks: [task(B.build, 'Build', 200, { position: 1, percentComplete: percent, status: 'in_progress' }), task(B.live, 'Live', 0, { position: 2, deadline: '2027-12-31', deadlineSource: 'Clause 3' })],
+    links: [{ id: B.link, predecessorId: B.build, successorId: B.live, type: 'FS', lag: 0, lagUnit: 'd' }],
+    baseline: { savedOn: '2027-01-01', tasks: { [B.build]: { start: '2027-01-03', finish: saudi.addWorkdays('2027-01-03', 199), duration: 200 }, [B.live]: { start: '2027-10-14', finish: '2027-10-14', duration: 0 } } },
+  });
+  /** Two or three percent a week, as each week's last working day. */
+  const history = (weeks: number): ProgressHistory => {
+    const events = [];
+    let percent = 0;
+    for (let w = 0; w < weeks; w++) {
+      percent += w % 2 === 0 ? 3 : 2;
+      events.push({ taskId: B.build, on: saudi.addWorkdays('2027-01-03', 5 * w + 4), percent });
+    }
+    return { keptFrom: '2027-01-01', events };
+  };
+  /** The build read on a day, with the chances its own stretches give, as the server reads it for the time machine. */
+  const on = (today: string, weeks: number): WhatIfPlan => {
+    const h = history(weeks);
+    const schedule = build(h.events.at(-1)!.percent);
+    return plan({ today, schedule, chances: finishChances(schedule, h, finishForecast(schedule, today)), people: {}, dependencies: [], assumptions: [], payments: [], penalties: [], clientDuties: [] });
+  };
+
+  it('replays the scenario’s Schedule at each of the project’s own stretches, beside the plan as it is', () => {
+    const p = on('2027-04-08', 14);
+    expect(p.chances!.case).toBe('chances');
+    // No change: the scenario's chances are the plan's own, worked out by the same replay.
+    const same = workOutScenario(p, [], 'plan').chances!;
+    expect(same.asIs).toBe(p.chances);
+    expect(same.now).toEqual(p.chances);
+    // A shorter build lands every stretch no later and keeps at least as many by the contract date; a longer one the reverse.
+    const shorter = workOutScenario(p, [{ kind: 'duration', taskId: B.build, days: 150 }], 'plan').chances!.now;
+    const longer = workOutScenario(p, [{ kind: 'duration', taskId: B.build, days: 260 }], 'plan').chances!.now;
+    expect(shorter.k).toBe(p.chances!.k);
+    expect(shorter.stretches.map((x) => x.pace)).toEqual(p.chances!.stretches.map((x) => x.pace));
+    p.chances!.stretches.forEach((x, i) => {
+      expect(shorter.stretches[i]!.finish <= x.finish).toBe(true);
+      expect(longer.stretches[i]!.finish >= x.finish).toBe(true);
+    });
+    expect(shorter.slowest! < p.chances!.slowest!).toBe(true);
+    expect(shorter.m!).toBeGreaterThanOrEqual(p.chances!.m!);
+    expect(longer.m!).toBeLessThanOrEqual(p.chances!.m!);
+    expect(shorter.m).toBe(shorter.stretches.filter((x) => x.byContract).length);
+  });
+
+  it('says too early while the project has too few stretches, and gives none without chances', () => {
+    const early = on('2027-02-18', 7);
+    expect(early.chances!.case).toBe('too_early');
+    const r = workOutScenario(early, [{ kind: 'duration', taskId: B.build, days: 150 }], 'plan').chances!;
+    expect(r.now).toEqual(early.chances);
+    expect(workOutScenario(plan(), [], 'plan').chances).toBeNull();
+  });
+});
+

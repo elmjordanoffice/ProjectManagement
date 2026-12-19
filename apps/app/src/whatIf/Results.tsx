@@ -1,6 +1,7 @@
 /**
  * A scenario's results, in the order of docs/foresight.md section 6.3, with the plan as it is beside
- * every figure: the key date and each contract milestone against its date and clause; the commitments
+ * every figure: the key date with the forecast's chances, and each contract milestone against its date
+ * and clause; the commitments
  * that land after their due dates, owed to a party first, and those back on their dates; the money,
  * each instalment whose milestone moves with when it falls due, typed costs and the delay penalty read
  * both ways; and what else moves. Red only for a date past its contract date or a commitment late.
@@ -8,7 +9,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { interpolate, isolate, pluralise } from '@almodeer/i18n';
+import { chancesLine, formatNumber, interpolate, isolate, pluralise } from '@almodeer/i18n';
 import type { PenaltyReading, TwoDates, WhatIfPlan, WhatIfResult } from '@almodeer/domain';
 import { space } from '@almodeer/tokens';
 import { DetailLine } from '../commitments/DetailLine';
@@ -57,6 +58,35 @@ function Dates({ dates, asIs, deadline }: { dates: TwoDates; asIs: TwoDates; dea
       <Text variant="caption" tone="muted" tabular>
         {asIs.likely ? interpolate(r.asIsBoth, { earliest: d(asIs.earliest), likely: d(asIs.likely) }) : interpolate(r.asIs, { date: d(asIs.earliest) })}
       </Text>
+    </View>
+  );
+}
+
+/**
+ * The finish forecast's chances for the scenario (docs/foresight.md section 6.3): its Schedule replayed at
+ * each of the project's own four-week stretches, in the forecast's own sentence, with the plan as it is
+ * beside it; or why it is too early.
+ */
+function Chances({ chances }: { chances: NonNullable<WhatIfResult['chances']> }) {
+  const t = useTheme();
+  const r = t.m.whatIf.results;
+  const line = chancesLine(t.locale, chances.now);
+  if (!line) return null;
+  const was = chances.asIs;
+  const asIs =
+    chances.now.case !== 'chances'
+      ? null
+      : was.m !== null && was.contract !== null
+        ? interpolate(r.chancesAsIs, { m: formatNumber(t.locale, was.m), k: formatNumber(t.locale, was.k) })
+        : interpolate(r.chancesAsIsLine, { line: chancesLine(t.locale, was) ?? '' });
+  return (
+    <View style={{ gap: 2, marginTop: space[1] }} testID="scenario-chances">
+      <Text variant="footnote">{line}</Text>
+      {asIs ? (
+        <Text variant="caption" tone="muted" tabular>
+          {asIs}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -203,6 +233,7 @@ export function Results({ plan, result }: { plan: WhatIfPlan; result: WhatIfResu
             </Text>
           ) : null}
           <Dates dates={k.dates} asIs={k.asIs} deadline={k.contract} />
+          {result.chances ? <Chances chances={result.chances} /> : null}
         </View>
         {result.milestones.filter((m) => m.taskId !== k.taskId).length > 0 ? (
           <View style={{ gap: space[3], marginTop: space[2] }}>
