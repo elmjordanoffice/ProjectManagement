@@ -1,4 +1,5 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { lastLookedAgo } from './database-clock';
 import { trpc, USERS } from './helpers';
 import { DEMO_DAY, ensureJabalFlow, FLOW_MOVES, JABAL_SAHR, moveItem } from './jabal-sahr';
 import { moveDay } from './wadi-ghaim';
@@ -17,6 +18,8 @@ export interface FlowShot {
   path: string;
   as: keyof typeof USERS;
   project: (request: APIRequestContext) => Promise<string>;
+  /** Run first, as the person signed in, before the project is opened. */
+  prepare?: (request: APIRequestContext) => Promise<void>;
   ready: (page: Page, ar: boolean) => Promise<void>;
 }
 
@@ -217,6 +220,25 @@ export function flowShots(): FlowShot[] {
         const preview = sheet.getByTestId('convert-preview');
         await expect(preview).toBeVisible();
         await preview.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      },
+    },
+    {
+      // Since you last looked, after the conversions: how the status is set changed (section 15). Layla last looked
+      // five days ago, before them, so the snapshots of the rule's new version fall after her look.
+      name: 'since-rule-changed',
+      signedIn: true,
+      as: 'layla',
+      path: '/today',
+      project,
+      prepare: async (request) => {
+        await ensureJabalFlow(request);
+        await lastLookedAgo(USERS.layla.email, '5 days', 'today', JABAL_SAHR.project);
+      },
+      ready: async (p, isAr) => {
+        const since = p.getByTestId('since-today');
+        const line = since.getByText(isAr ? /تغيّرت طريقة تحديد الحالة/ : /How the status is set changed/).first();
+        await expect(line).toBeVisible();
+        await since.evaluate((el) => el.scrollIntoView({ block: 'start' }));
       },
     },
   ];
