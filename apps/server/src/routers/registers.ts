@@ -15,10 +15,12 @@ import {
   EntryInputSchema,
   EntryNoteSchema,
   isIsoDate,
+  LESSON_SCOPES,
   LINK_RELATIONS,
   REGISTER_KINDS,
   REGISTER_TABLES,
   ReasonSchema,
+  TagsSchema,
   type EntryView,
   type ProposalView,
   type RegisterKind,
@@ -152,7 +154,16 @@ export const registersRouter = router({
 
   /** A manager adds an entry by hand: confirmed when saved, numbered by the database, raised on the project's today. */
   create: orgProcedure
-    .input(projectInput.extend({ kind: z.enum(REGISTER_KINDS), entry: EntryInputSchema, fields: z.record(z.string(), z.unknown()) }))
+    .input(
+      projectInput.extend({
+        kind: z.enum(REGISTER_KINDS),
+        entry: EntryInputSchema,
+        fields: z.record(z.string(), z.unknown()),
+        tags: TagsSchema.default([]),
+        /** For a lesson, who may learn from it (docs/knowledge-and-archive.md section 13.2). */
+        scope: z.enum(LESSON_SCOPES).optional(),
+      }),
+    )
     .mutation(({ ctx, input }) =>
       ctx.run(async (tx) => {
         await requireManager(tx, input.projectId);
@@ -163,10 +174,10 @@ export const registersRouter = router({
         const row = (
           await tx.execute<{ id: string; number: number; version: number }>(
             sql`insert into register_entry (id, org_id, project_id, kind, title, description, owner_person_id, named_person_ids, status, raised_on, review_on,
-                  fields, state, origin, sharing, created_by)
+                  fields, state, origin, sharing, tags, scope, created_by)
                 values (app.uuidv7(), ${ctx.orgId}, ${input.projectId}, ${input.kind}, ${e.title}, ${e.description}, ${e.ownerPersonId},
                   ${sql.param(e.namedPersonIds)}::uuid[], ${status}, ${today}, ${e.reviewOn}, ${JSON.stringify(fields)}::jsonb, 'confirmed', 'manager',
-                  ${e.sharing}, app.user_id())
+                  ${e.sharing}, ${sql.param(input.tags)}::text[], ${input.kind === 'lesson' ? (input.scope ?? 'project') : 'project'}, app.user_id())
                 returning id, number, version`,
           )
         ).rows[0]!;
@@ -187,6 +198,7 @@ export const registersRouter = router({
         fields: z.record(z.string(), z.unknown()),
         status: z.string().min(1).max(40),
         closedOn: isoDate.nullable(),
+        tags: TagsSchema.optional(),
       }),
     )
     .mutation(({ ctx, input }) =>
@@ -201,6 +213,7 @@ export const registersRouter = router({
             sql`update register_entry
                 set title = ${e.title}, description = ${e.description}, owner_person_id = ${e.ownerPersonId}, named_person_ids = ${sql.param(e.namedPersonIds)}::uuid[],
                     review_on = ${e.reviewOn}, sharing = ${e.sharing}, fields = ${JSON.stringify(fields)}::jsonb, status = ${input.status},
+                    tags = coalesce(${input.tags ? sql`${sql.param(input.tags)}::text[]` : null}, tags),
                     closed_on = ${input.closedOn}, origin = case when origin = 'deputy' then 'manager'::register_origin else origin end
                 where id = ${row.id} and version = ${input.version} returning version`,
           )
@@ -209,8 +222,12 @@ export const registersRouter = router({
       }),
     ),
 
-  /** The project manager or co-manager confirms a draft of any register table, as themselves, now. */
-  confirm: orgProcedure.input(rowInput).mutation(({ ctx, input }) =>
+  /**
+   * The project manager or co-manager confirms a draft of any register table, as themselves, now. A
+   * lesson is confirmed with who may learn from it (docs/knowledge-and-archive.md section 13.2); one
+   * confirmed without that answer stays in its project.
+   */
+  confirm: orgProcedure.input(rowInput.extend({ scope: z.enum(LESSON_SCOPES).optional() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       await requireManager(tx, await projectOfRow(tx, input.table, input.id));
       const rows = (
@@ -218,7 +235,12 @@ export const registersRouter = router({
           sql`update ${sql.identifier(input.table)} set state = 'confirmed' where id = ${input.id} and version = ${input.version} and state = 'draft' returning version`,
         )
       ).rows;
-      return { version: await expectUpdated(tx, rows, input.table, input.id) };
+      const version = await expectUpdated(tx, rows, input.table, input.id);
+      if (!input.scope || input.table !== 'register_entry') return { version };
+      const kind = (await tx.execute<{ kind: RegisterKind }>(sql`select kind from register_entry where id = ${input.id}`)).rows[0]?.kind;
+      if (kind !== 'lesson') return { version };
+      const scoped = (await tx.execute<{ v: number | null }>(sql`select app.set_lesson_scope(${input.id}, ${version}, ${input.scope}) as v`)).rows[0]?.v ?? null;
+      return { version: scoped ?? version };
     }),
   ),
 

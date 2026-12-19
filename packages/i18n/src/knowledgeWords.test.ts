@@ -105,7 +105,7 @@ describe('the moments that draft a lesson (section 13.3)', () => {
       'Release to patients moved from 30 September 2026 to 28 October 2026: Hosting approved late.',
     );
     expect(momentWords.slip('en', { task: 'Release to patients', old: '2026-09-30', new: null, reason: 'Accepted the slip.' })).toBe('Release to patients slipped past 30 September 2026: Accepted the slip.');
-    expect(momentWords.changeSigned('en', { number: 1, title: 'Show results in Arabic first', date: '2026-06-09' })).toBe('CR-1, Show results in Arabic first, was signed on 9 June 2026.');
+    expect(momentWords.changeSigned('en', { number: 1, title: 'Show results in Arabic first.', date: '2026-06-09' })).toBe('CR-1, Show results in Arabic first, was signed on 9 June 2026.');
     expect(momentWords.changeSigned('ar', { number: 2, title: 'Add a results history screen', date: '2026-10-20' })).toContain('CR-2');
   });
 

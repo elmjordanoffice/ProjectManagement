@@ -326,6 +326,7 @@ function sinceLastTime(brief: string, lang: Lang) {
           },
         ]
       : [],
+    lessons: [],
     dependencies: spec
       ? [
           {

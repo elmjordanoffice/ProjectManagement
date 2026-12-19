@@ -52,6 +52,8 @@ import { agileChartsRouter } from './routers/agileCharts';
 import { sprintMomentsRouter } from './routers/sprintMoments';
 import { backlogExportRouter } from './agile/backlogExport';
 import { jiraRouter } from './routers/jira';
+import { lessonsRouter } from './routers/lessons';
+import { knowledgeRouter } from './routers/knowledge';
 
 export const appRouter = router({
   me: meRouter,
@@ -107,6 +109,8 @@ export const appRouter = router({
   sprintMoments: sprintMomentsRouter,
   backlogExport: backlogExportRouter,
   jira: jiraRouter,
+  lessons: lessonsRouter,
+  knowledge: knowledgeRouter,
 });
 
 export type AppRouter = typeof appRouter;

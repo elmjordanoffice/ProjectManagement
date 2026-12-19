@@ -32,6 +32,7 @@ import { queueDecisionJob } from '../decisions/jobs';
 import { changedSince, listItem, mustReadDecision, optionsOf, optionView, readDecisions, readingOf, ruleDatesNow, scheduleNow, withReadableCites, type DecisionRow } from '../decisions/load';
 import { REGISTER_FORMATS, signRegisterLink } from '../money/links';
 import { slipFacts } from '../decisions/slips';
+import { draftMomentLessons } from '../knowledge/moments';
 import { citationsFor } from '../reading/shared';
 import { codeOptionText } from '@almodeer/i18n';
 
@@ -526,6 +527,10 @@ export const decisionsRouter = router({
                                            ${newDueOn}::date, ${JSON.stringify(evidence)}::jsonb, ${today}::date) as v`,
           )
         ).rows[0]!.v;
+        // A slip decided drafts a lesson for the managers (docs/knowledge-and-archive.md section 13.3).
+        if (row.kind === 'slip') {
+          await draftMomentLessons(tx, { orgId: ctx.orgId, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY }, row.project_id, today, { moment: 'slip', id: row.id });
+        }
         let documentId: string | null = null;
         if (row.kind === 'request' && input.optionId === 'change' && row.change_request_id) {
           const decided = await mustReadDecision(tx, row.id);

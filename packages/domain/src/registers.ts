@@ -12,7 +12,7 @@
 import { z } from 'zod';
 import { isIsoDate } from './contract';
 import { FactLinkSchema } from './factLink';
-import { CostOrSavingSchema } from './lessons';
+import { CostOrSavingSchema, type LessonScope } from './lessons';
 import { LEVELS, type Level, type RaciLetter } from './plans';
 
 /** The kinds of entry kept in the one table `register_entry`. */
@@ -533,6 +533,9 @@ export interface RegisterEntryView {
   why: string | null;
   sharing: Sharing;
   version: number;
+  /** Step 3h-b: tags, and for a lesson who may learn from it (always `project` for other kinds). */
+  tags: string[];
+  scope: LessonScope;
   /** The date that matters for its kind (review on, verify by, needed by). */
   dueOn: string | null;
   pastItsDate: boolean;

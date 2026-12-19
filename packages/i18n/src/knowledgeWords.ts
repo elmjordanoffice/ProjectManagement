@@ -123,7 +123,9 @@ export const momentWords = {
     return sentenceEnd(interpolate(w.slipKept, { task: f.task, old: longDate(locale, f.old), reason: f.reason }));
   },
   changeSigned(locale: Locale, f: { number: number; title: string; date: string }): string {
-    return interpolate(words(locale).moments.changeSigned, { number: String(f.number), title: f.title, date: longDate(locale, f.date) });
+    // The request is quoted inside a sentence, so its own closing stop goes.
+    const title = f.title.trim().replace(/[.!?؟]+$/, '');
+    return interpolate(words(locale).moments.changeSigned, { number: String(f.number), title, date: longDate(locale, f.date) });
   },
 };
 

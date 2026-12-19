@@ -378,9 +378,19 @@ export const sprintsRouter = router({
       );
       const present = presenter(data, new Set());
       const byId = new Map(items.map((i) => [i.id, present(i)]));
+      // The sprint's "What held us back" notes not made into anything yet, each offered as a lesson with
+      // one tap, with no author (docs/knowledge-and-archive.md section 13.3).
+      const heldBack = (
+        await tx.execute<{ id: string; body: string }>(
+          sql`select n.id, n.body from retro_note n join retrospective r on r.id = n.retrospective_id
+              where r.sprint_id = ${sprint.id} and n.list = 'held_back' and n.became_task_id is null and n.became_entry_id is null
+              order by n.created_at, n.id`,
+        )
+      ).rows.map((n) => ({ id: n.id, text: n.body }));
       return {
         today: data.today,
         estimates: data.setup.estimates,
+        heldBack,
         can: sprintCan(data),
         sprint: sprintOut(sprint),
         next: next ? sprintOut(next) : null,
