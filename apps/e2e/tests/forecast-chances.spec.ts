@@ -38,16 +38,22 @@ test('F1: Report → Health keeps step 3c\'s sentence and says it is too early f
   const method = layla.getByTestId('forecast-chances-method');
   await expect(method.getByText('How the chances are worked out', { exact: true })).toBeVisible();
   await expect(method).toContainText('5 four-week stretches.');
-  await expect(method).toContainText('The paces ran from 0.34 to 0.59; the last four weeks ran at 0.34.');
-  await expect(layla.getByTestId('forecast-critical-pace')).toHaveText("The critical path's own pace since the baseline: 0.73, against 0.73 for all work free to go ahead.");
+  // A pace in plain words, never a bare decimal.
+  await expect(method).toContainText('It ran from 34 to 59 days done in every 100 owed; in the last four weeks, 34 in every 100.');
+  await expect(layla.getByTestId('forecast-critical-pace')).toHaveText("The critical path's own pace since the baseline: 73 days done in every 100 planned, against 73 for all work free to go ahead.");
+  // Too early: how many stretches there are and how many are needed, and no count or date by the contract date.
+  await expect(method).toContainText('Once the project has eight stretches, Almodeer plays the rest of the Schedule at each one');
+  await expect(method).toContainText('It has 5 so far, so no date is worked out from them yet.');
+  await expect(method).not.toContainText('of the 5 finish');
   await method.getByRole('button', { name: 'Show the 5 stretches' }).click();
   const list = layla.getByRole('list', { name: 'Each four-week stretch, newest first' });
   await expect(list.getByRole('listitem')).toHaveCount(5);
-  await expect(list.getByRole('listitem').first()).toContainText('7 Feb 2027 to 4 Mar 2027');
-  await expect(list.getByRole('listitem').first()).toContainText('Pace: 0.34');
-  await expect(list.getByRole('listitem').first()).toContainText('Date it gives: 27 September 2028');
+  await expect(list.getByRole('listitem').first()).toContainText('7 February 2027 to 4 March 2027');
+  await expect(list.getByRole('listitem').first()).toContainText('13.5 of the 40 days of work owed got done, 34 in every 100');
+  await expect(list).not.toContainText('Date it gives');
 
-  await expect(layla.getByTestId('health-outside')).toContainText('Too few finished projects to compare with: 3 are needed, and the organisation has 0.');
+  await expect(layla.getByTestId('health-outside')).toContainText('Too few finished projects to compare with');
+  await expect(layla.getByTestId('health-outside')).toContainText('3 are needed, and the organisation has none finished yet.');
   await expectAccessible(layla);
   await layla.context().close();
 });
@@ -72,7 +78,8 @@ test('F1: the task sheet shows Requirements workshops\' actual dates, kept from 
   await yousef.getByRole('button', { name: 'Open: Requirements workshops' }).click();
   const panel = yousef.getByRole('dialog', { name: 'Requirements workshops' });
   await expect(panel.getByTestId('task-actual')).toContainText('Actual');
-  await expect(panel.getByTestId('task-actual')).toContainText('Started 24 January 2027 · Finished 4 February 2027');
+  // In the sheet's own date style, each date kept on one line.
+  await expect(panel.getByTestId('task-actual')).toContainText(/Started 24\sJan\s2027 · Finished 4\sFeb\s2027/);
   await yousef.context().close();
 });
 

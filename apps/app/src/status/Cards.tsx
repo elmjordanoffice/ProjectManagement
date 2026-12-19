@@ -18,6 +18,7 @@ import {
   forecastTitle,
   interpolate,
   moneyText,
+  pluralise,
   releaseChancesLine,
   releaseNameOf,
   releaseForecastLines,
@@ -87,9 +88,37 @@ export function ForecastMethod({ forecast, open: startOpen = false, stretchesOpe
 }
 
 /**
+ * One paragraph of the method: its bold title run into its words. On a phone the paragraphs are folded
+ * under their titles, so the method is not a wall of text above the stretches (docs/foresight.md
+ * section 3.4); each opens in place.
+ */
+function MethodPara({ title, body, testID }: { title: string; body: string; testID?: string }) {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  if (t.layout !== 'phone')
+    return (
+      <Text variant="body" testID={testID}>
+        <Text variant="body" weight="600">
+          {title}
+        </Text>{' '}
+        {body}
+      </Text>
+    );
+  return (
+    <View style={{ gap: space[1] }} testID={testID}>
+      <View style={{ alignItems: 'flex-start' }}>
+        <Button label={title.replace(/\.$/, '')} variant="quiet" size="small" icon={open ? CaretUpIcon : CaretDownIcon} iconEnd aria-expanded={open} onPress={() => setOpen(!open)} />
+      </View>
+      {open ? <Text variant="body">{body}</Text> : null}
+    </View>
+  );
+}
+
+/**
  * "How the chances are worked out" (docs/foresight.md section 5.3), and "Show the {k} stretches": each
- * stretch's dates, work done, work owed, pace and the date it gives, newest first, read the same by a
- * screen reader as a list.
+ * stretch's dates, the work done of the work owed in plain words, and the date it gives, newest first,
+ * read the same by a screen reader as a list. While it is too early a stretch gives no date (section
+ * 5.4): the gate holds back how many finish by the contract date, and the dates would tell it.
  */
 function ChancesMethod({ chances, words, stretchesOpen }: { chances: NonNullable<ForecastView['chances']>; words: NonNullable<ReturnType<typeof chancesMethod>>; stretchesOpen: boolean }) {
   const t = useTheme();
@@ -99,25 +128,10 @@ function ChancesMethod({ chances, words, stretchesOpen }: { chances: NonNullable
   return (
     <View style={{ gap: space[2] }} testID="forecast-chances-method">
       <Text variant="headline">{words.title}</Text>
-      <Text variant="body">
-        <Text variant="body" weight="600">
-          {words.stretchesTitle}
-        </Text>{' '}
-        {words.stretchesBody}
-      </Text>
-      <Text variant="body">
-        <Text variant="body" weight="600">
-          {words.replayTitle}
-        </Text>{' '}
-        {words.replayBody}
-      </Text>
+      <MethodPara title={words.stretchesTitle} body={words.stretchesBody} />
+      <MethodPara title={words.replayTitle} body={words.replayBody} />
       <Text variant="body">{words.limits}</Text>
-      <Text variant="body" testID="forecast-critical-pace">
-        <Text variant="body" weight="600">
-          {words.criticalTitle}
-        </Text>{' '}
-        {words.critical}
-      </Text>
+      <MethodPara title={words.criticalTitle} body={words.critical} testID="forecast-critical-pace" />
       {list.rows.length > 0 ? (
         <View style={{ alignItems: 'flex-start' }}>
           <Button label={shown ? w.hide : list.show} variant="quiet" size="small" icon={shown ? CaretUpIcon : CaretDownIcon} iconEnd aria-expanded={shown} onPress={() => setShown(!shown)} testID="forecast-stretches-toggle" />
@@ -129,16 +143,18 @@ function ChancesMethod({ chances, words, stretchesOpen }: { chances: NonNullable
             {w.caption}
           </Text>
           {list.rows.map((row, i) => (
-            <View key={chances.stretches[i]!.to} role="listitem" style={{ gap: 2, paddingVertical: space[1], borderBottomWidth: 1, borderBottomColor: t.c.line }}>
+            <View key={chances.stretches[i]!.to} role="listitem" aria-label={row.line} style={{ gap: 2, paddingVertical: space[1], borderBottomWidth: 1, borderBottomColor: t.c.line }}>
               <Text variant="body" weight="600" tabular>
                 {row.dates}
               </Text>
               <Text variant="footnote" tabular>
-                {`${w.columns.done}: ${row.done} · ${w.columns.planned}: ${row.planned} · ${w.columns.pace}: ${row.pace}`}
+                {row.share}
               </Text>
-              <Text variant="footnote" tone="muted" tabular>
-                {`${w.columns.date}: ${row.date}`}
-              </Text>
+              {row.date ? (
+                <Text variant="footnote" tone="muted" tabular>
+                  {`${w.columns.date}: ${row.date}`}
+                </Text>
+              ) : null}
             </View>
           ))}
         </View>
@@ -171,7 +187,9 @@ export function ForecastCard({ forecast, reader, title, onContract, testID }: { 
           spread={
             spreadOn
               ? {
-                  stretches: chances.stretches.map((s) => ({ finish: s.finish, beyond: s.beyond, label: interpolate(t.m.foresight.list.dot, { from: formatDate(t.locale, s.from, 'medium'), to: formatDate(t.locale, s.to, 'medium'), date: stretchDate(t.locale, s) }) })),
+                  stretches: chances.stretches.map((s) => ({ finish: s.finish, beyond: s.beyond, label: interpolate(t.m.foresight.list.dot, { from: formatDate(t.locale, s.from, 'long'), to: formatDate(t.locale, s.to, 'long'), date: stretchDate(t.locale, s) }) })),
+                  count: pluralise(t.locale, t.m.foresight.list.dots, chances.stretches.length),
+                  slowest: chances.slowest && !chances.slowestBeyond ? interpolate(t.m.foresight.list.slowest, { date: formatDate(t.locale, chances.slowest, 'medium') }) : null,
                   beyondLabel: chances.slowestBeyond ? stretchDate(t.locale, { finish: chances.slowest!, beyond: true }) : null,
                   more: (n) => interpolate(t.m.foresight.list.more, { n }),
                   onStretch: () => setMethod('stretches'),

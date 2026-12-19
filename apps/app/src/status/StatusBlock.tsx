@@ -137,7 +137,8 @@ export function StatusLine({ view }: { view: StatusView }) {
 }
 
 /**
- * The status block. `sentence` follows the word (the sponsor's home carries the forecast in it);
+ * The status block. `sentence` follows the word (the sponsor's home carries the forecast in it), and
+ * `underSentence` directly under it (the forecast's chances, docs/foresight.md section 5.2);
  * `beneath` sits under the status (the line that jumps to what waits for the sponsor); `notes` shows
  * the note, and lets the project manager write one when `canWrite`; `comments` is the thread on the
  * status for those who comment: its button joins "Why" and "How this status is set" in one row, and
@@ -148,6 +149,7 @@ export function StatusLine({ view }: { view: StatusView }) {
 export function StatusBlock({
   view,
   sentence,
+  underSentence,
   beneath,
   heading,
   notes = true,
@@ -156,6 +158,7 @@ export function StatusBlock({
 }: {
   view: StatusView;
   sentence?: string;
+  underSentence?: ReactNode;
   beneath?: ReactNode;
   heading?: string;
   notes?: boolean;
@@ -189,6 +192,7 @@ export function StatusBlock({
           {sentence}
         </Text>
       ) : null}
+      {underSentence ?? null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space[3], rowGap: space[1] }}>
         <Text variant="caption" weight="500" tone="muted" testID="status-since">
           {sinceLine(t.locale, view.since)}

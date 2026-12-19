@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actualLines, chancesLine, chancesMethod, outsideLine, releaseChancesLine, stretchRows, type ChancesForWords } from './foresightWords';
+import { actualLines, chancesLine, chancesMethod, outsideCard, outsideLine, releaseChancesLine, stretchRows, type ChancesForWords } from './foresightWords';
 
 const stretch = (to: string, finish: string, beyond = false) => ({ from: '2027-02-07', to, doneDays: 13.5, plannedDays: 40, pace: 0.34, finish, beyond });
 const chances = (over: Partial<ChancesForWords> = {}): ChancesForWords => ({
@@ -43,16 +43,45 @@ describe('the chances in words (docs/foresight.md sections 5.2 to 5.4)', () => {
     expect(chancesLine('ar', chances())).toContain('في 3 منها');
   });
 
+  it('says in Arabic "each of the four-week stretches so far", never "the last four weeks", with their count once', () => {
+    expect(chancesLine('ar', chances({ m: 0 }))).toBe(
+      'لو سار باقي العمل كما سارت كل واحدة من فترات الأسابيع الأربعة حتى الآن، وعددها 8، لما انتهى بحلول موعد العقد 31 أغسطس 2027 في أيٍّ منها، ولانتهى في أبطئها يوم 3 فبراير 2028.',
+    );
+    expect(chancesLine('ar', chances())).not.toContain('الماضية');
+  });
+
   it('explains the method and lists the stretches newest first', () => {
     const m = chancesMethod('en', chances(), 'Go-live')!;
     expect(m.title).toBe('How the chances are worked out');
     expect(m.stretchesTitle).toBe('8 four-week stretches.');
     expect(m.replayBody).toContain('when Go-live would finish. 1 of the 8 finish by the contract date.');
-    expect(m.critical).toBe('since the baseline: 0.73, against 0.73 for all work free to go ahead.');
+    expect(m.stretchesBody).toContain('It ran from 34 to 59 days done in every 100 owed; in the last four weeks, 34 in every 100.');
+    expect(m.critical).toBe('since the baseline: 73 days done in every 100 planned, against 73 for all work free to go ahead.');
     expect(chancesMethod('en', chances({ critical: null }), 'Go-live')!.critical).toBe('The critical path has had too little planned work to measure yet.');
     const rows = stretchRows('en', chances());
     expect(rows.show).toBe('Show the 2 stretches');
-    expect(rows.rows[0]!.line).toBe('7 Feb 2027 to 25 Mar 2027: 13.5 days of work of 40 days of work, a pace of 0.34; 3 February 2028.');
+    expect(rows.rows[0]!.line).toBe('7 February 2027 to 25 March 2027: 13.5 of the 40 days of work owed got done, 34 in every 100; it gives 3 February 2028.');
+    expect(rows.rows[0]!.date).toBe('3 February 2028');
+  });
+
+  it('says "none" or "all" by the contract date, never "0 of 8" or "8 of 8"', () => {
+    const late = [stretch('2027-03-25', '2028-02-03'), stretch('2027-03-18', '2028-01-20')];
+    expect(chancesMethod('en', chances({ m: 0, k: 2, stretches: late }), 'Go-live')!.replayBody).toMatch(/None of the 2 finishes by the contract date\.$/);
+    const early = [stretch('2027-03-25', '2027-08-01'), stretch('2027-03-18', '2027-08-20')];
+    expect(chancesMethod('en', chances({ m: 2, k: 2, stretches: early }), 'Go-live')!.replayBody).toMatch(/All 2 finish by the contract date\.$/);
+  });
+
+  it('while too early, says how many stretches there are and how many are needed, and gives no date or count by the contract date', () => {
+    const early = chances({ case: 'too_early', k: 5, m: null, fastest: null, slowest: null });
+    const m = chancesMethod('en', early, 'Go-live')!;
+    expect(m.replayBody).toBe(
+      "Once the project has eight stretches, Almodeer plays the rest of the Schedule at each one's pace, keeping the links and the project's working days, and reads when Go-live would finish. It has 5 so far, so no date is worked out from them yet.",
+    );
+    expect(m.replayBody).not.toMatch(/of the 5|by the contract date/);
+    expect(chancesMethod('ar', early, 'Go-live')!.replayBody).not.toMatch(/من أصل/);
+    const rows = stretchRows('en', early).rows;
+    expect(rows.every((r) => r.date === null)).toBe(true);
+    expect(rows[0]!.line).toBe('7 February 2027 to 25 March 2027: 13.5 of the 40 days of work owed got done, 34 in every 100.');
   });
 });
 
@@ -70,14 +99,28 @@ describe('the outside view (section 5.6)', () => {
   it('says too few below three, and gives counts and a range from three', () => {
     expect(outsideLine('en', { approach: 'step_by_step', n: 1 })).toBe('Too few finished projects to compare with: 3 are needed, and the organisation has 1.');
     expect(outsideLine('en', { approach: 'step_by_step', n: 3, late: 3, min: 9, max: 31 })).toBe("Of our 3 finished step-by-step projects, 3 finished after their first baseline's date, by 9 to 31 working days.");
-    expect(outsideLine('ar', { approach: 'step_by_step', n: 3, late: 3, min: 9, max: 31 })).toContain('بفارق بين 9 و31 يوم عمل');
+    expect(outsideLine('ar', { approach: 'step_by_step', n: 3, late: 3, min: 9, max: 31 })).toContain('بفارق بين 9 و 31 يوم عمل');
+  });
+
+  it('titles its card with the answer, and says "none yet" rather than 0', () => {
+    expect(outsideCard('en', { approach: 'step_by_step', n: 0 })).toMatchObject({ title: 'Too few finished projects to compare with', body: '3 are needed, and the organisation has none finished yet.' });
+    expect(outsideCard('ar', { approach: 'step_by_step', n: 0 }).body).toBe('يلزم 3 مشاريع، ولا مشروع منتهٍ لدى المؤسسة بعد.');
+    expect(outsideCard('ar', { approach: 'step_by_step', n: 2 }).body).toBe('يلزم 3 مشاريع، ولدى المؤسسة مشروعان منتهيان.');
+    expect(outsideCard('en', { approach: 'step_by_step', n: 3, late: 3, min: 9, max: 31 })).toMatchObject({ title: "Of our 3 finished step-by-step projects, 3 finished after their first baseline's date, by 9 to 31 working days.", body: null });
   });
 });
 
 describe('a task\'s actual dates (section 4)', () => {
   it('shows them, or says the Schedule\'s dates stand', () => {
-    expect(actualLines('en', { actualStartOn: '2027-01-24', actualFinishOn: '2027-02-04', percentComplete: 100, keptFrom: '2026-12-01' })).toEqual(['Started 24 January 2027', 'Finished 4 February 2027']);
-    expect(actualLines('en', { actualStartOn: null, actualFinishOn: null, percentComplete: 100, keptFrom: '2027-03-10' })).toEqual(['Actual dates are kept from 10 March 2027; this one shows its Schedule dates.']);
-    expect(actualLines('ar', { actualStartOn: '2027-01-24', actualFinishOn: null, percentComplete: 40, keptFrom: '2026-12-01' })[0]).toContain('البدء الفعلي');
+    const unbroken = (lines: string[]) => lines.map((l) => l.replace(/\u00a0/g, ' '));
+    expect(unbroken(actualLines('en', { actualStartOn: '2027-01-24', actualFinishOn: '2027-02-04', percentComplete: 100, keptFrom: '2026-12-01' }))).toEqual(['Started 24 January 2027', 'Finished 4 February 2027']);
+    expect(unbroken(actualLines('en', { actualStartOn: '2027-01-24', actualFinishOn: '2027-02-04', percentComplete: 100, keptFrom: '2026-12-01' }, 'medium'))).toEqual(['Started 24 Jan 2027', 'Finished 4 Feb 2027']);
+    expect(unbroken(actualLines('en', { actualStartOn: null, actualFinishOn: null, percentComplete: 100, keptFrom: '2027-03-10' }))).toEqual(['Actual dates are kept from 10 March 2027; this one shows its Schedule dates.']);
+    // Under the label «الفعلي», each part says only what it is: «البدء» and «الانتهاء».
+    const ar = actualLines('ar', { actualStartOn: '2027-01-24', actualFinishOn: '2027-02-04', percentComplete: 100, keptFrom: '2026-12-01' });
+    expect(unbroken(ar)).toEqual(['البدء 24 يناير 2027', 'الانتهاء 4 فبراير 2027']);
+    expect(ar.join(' · ')).not.toContain('الفعلي');
+    // A date is kept on one line: no plain space inside it.
+    expect(actualLines('en', { actualStartOn: '2027-01-24', actualFinishOn: null, percentComplete: 40, keptFrom: '2026-12-01' })[0]).toBe('Started 24\u00a0January\u00a02027');
   });
 });
