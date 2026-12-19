@@ -6,7 +6,7 @@
  * deeper. The managers add files here and export the archive.
  */
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { groupItems, matchesFilters, type ArchiveGrouping, type FileLifecycle } from '@almodeer/domain';
 import { filesSentence } from '@almodeer/i18n';
@@ -14,7 +14,8 @@ import { space } from '@almodeer/tokens';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, EmptyState, ErrorState, Icon, PageHeader, PageSkeleton, Segmented, Text, TextField } from '../ui';
+import { Button, Card, EmptyState, ErrorState, Icon, IconButton, PageHeader, PageSkeleton, Segmented, Text, TextField } from '../ui';
+import { useScrollFade } from '../ui/scrollFade';
 import { ArchiveIcon, FilesIcon, FunnelIcon, TableIcon, UploadSimpleIcon } from '../ui/icons';
 import { AddFileSheet } from './AddFileSheet';
 import { ArchiveGrid } from './ArchiveGrid';
@@ -42,6 +43,7 @@ export function FilesView({ views }: { views: React.ReactNode }) {
   const [adding, setAdding] = useState(false);
   const [keeping, setKeeping] = useState<ArchiveItem | null>(null);
   const [filtering, setFiltering] = useState(false);
+  const fade = useScrollFade({ horizontal: true, rtl: t.dir === 'rtl' });
   const a = t.m.archive;
 
   const data = index.data;
@@ -72,6 +74,20 @@ export function FilesView({ views }: { views: React.ReactNode }) {
   const people = [...new Set(data.items.map((i) => i.addedBy).filter((n): n is string => !!n))].sort();
   const lifecycles = [...new Set(data.items.map((i) => i.lifecycle))];
 
+  const phone = t.layout === 'phone';
+  const groupingControl = (
+    <Segmented
+      label={a.groupsLabel}
+      value={grouping}
+      segments={[
+        { value: 'none' as const, label: a.groups.none },
+        { value: 'kind' as const, label: a.groups.kind },
+        { value: 'stage' as const, label: a.groups.stage },
+        { value: 'month' as const, label: a.groups.month },
+      ]}
+      onChange={setGrouping}
+    />
+  );
   const grid = (items: ArchiveItem[], label: string) => <ArchiveGrid items={items} thumbnails={thumbs.data ?? {}} onOpen={open} label={label} />;
 
   return (
@@ -86,27 +102,24 @@ export function FilesView({ views }: { views: React.ReactNode }) {
         <EmptyState icon={FilesIcon} title={a.sentence.none} body={manages ? a.add.sharingHint : t.m.documents.emptyBody} action={manages ? { label: a.add.action, onPress: () => setAdding(true) } : undefined} />
       ) : (
         <View style={{ gap: space[4] }}>
-          <View style={{ flexDirection: t.layout === 'phone' ? 'column' : 'row', gap: space[3], alignItems: t.layout === 'phone' ? 'stretch' : 'center', flexWrap: 'wrap' }}>
-            <Segmented
-              label={a.groupsLabel}
-              value={grouping}
-              segments={[
-                { value: 'none' as const, label: a.groups.none },
-                { value: 'kind' as const, label: a.groups.kind },
-                { value: 'stage' as const, label: a.groups.stage },
-                { value: 'month' as const, label: a.groups.month },
-              ]}
-              onChange={setGrouping}
-            />
-            <View style={{ flex: 1 }} />
-            <Button label={a.fullTable} icon={TableIcon} variant="quiet" onPress={() => router.push('/plan/documents/all')} />
-          </View>
-          {/* On a phone the filters fold under one button, so the files come first. */}
-          {t.layout === 'phone' && !filtering && !filtered ? (
-            <View style={{ flexDirection: 'row' }}>
-              <Button label={a.filters.label} icon={FunnelIcon} variant="quiet" onPress={() => setFiltering(true)} />
+          {phone ? (
+            // On a phone the grouping scrolls sideways under an edge fade, and the full table and the
+            // filters are icon buttons at its end, so the files come first.
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} {...fade.props} style={[{ flex: 1 }, fade.style]}>
+                {groupingControl}
+              </ScrollView>
+              <IconButton icon={TableIcon} label={a.fullTable} onPress={() => router.push('/plan/documents/all')} />
+              <IconButton icon={FunnelIcon} label={a.filters.label} selected={filtering || filtered} aria-expanded={filtering || filtered} onPress={() => setFiltering(!filtering)} />
             </View>
           ) : (
+            <View style={{ flexDirection: 'row', gap: space[3], alignItems: 'center', flexWrap: 'wrap' }}>
+              {groupingControl}
+              <View style={{ flex: 1 }} />
+              <Button label={a.fullTable} icon={TableIcon} variant="quiet" onPress={() => router.push('/plan/documents/all')} />
+            </View>
+          )}
+          {phone && !filtering && !filtered ? null : (
           <Card padding={space[4]}>
             <View role="group" aria-label={a.filters.label} style={{ flexDirection: t.layout === 'phone' ? 'column' : 'row', gap: space[3], flexWrap: 'wrap', alignItems: 'flex-end' }}>
               <FilterSelect label={a.filters.tag} any={a.filters.anyTag} value={tag} options={projectTags.map((x) => ({ value: x, label: x }))} onChange={setTag} />

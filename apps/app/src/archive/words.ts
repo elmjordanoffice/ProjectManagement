@@ -2,7 +2,7 @@
  * How an item of the archive is named (docs/knowledge-and-archive.md section 4.1): a plan version by its
  * plan, an outgoing document by its label and title, a file by its own title, a task's file by its name.
  */
-import { interpolate } from '@almodeer/i18n';
+import { interpolate, isolate } from '@almodeer/i18n';
 import type { Messages } from '@almodeer/i18n';
 import type { ArchiveItem } from './data';
 
@@ -27,7 +27,8 @@ export function itemKind(t: Words, item: Pick<ArchiveItem, 'type' | 'subKind' | 
   if (item.type === 'source') return t.m.documentKinds[item.subKind as keyof Messages['documentKinds']] ?? a.kinds.sources;
   if (item.type === 'plan') return a.kinds.plans;
   if (item.type === 'outgoing') return a.kinds.outgoing;
-  return item.taskName ? `${a.kinds.task_files} · ${item.taskName}` : a.kinds.task_files;
+  // The task's name keeps its own direction, so an English name in an Arabic line stays whole.
+  return item.taskName ? `${a.kinds.task_files} · ${isolate(item.taskName)}` : a.kinds.task_files;
 }
 
 /** Where an item opens: a file's page, the source's reading, the outgoing document or the plan. A task's file opens its task's sheet. */
