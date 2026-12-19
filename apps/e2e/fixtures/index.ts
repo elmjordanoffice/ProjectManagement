@@ -4,11 +4,12 @@
  * daily-use tasks (demo-daily.ts), its drafting of the registers (demo-registers.ts), its decision
  * tasks: checking client requests and options for a decision (demo-decisions.ts), the words of
  * its reports and its questions in words for custom reports (demo-reports.ts), and its reading of
- * the Wadi Ghaim contract with its suggestion of how that work will run (wadi-ghaim-reading.ts), and its reading of the
- * Qamar lab results app agreement (qamar-lab-reading.ts).
+ * the Wadi Ghaim contract with its suggestion of how that work will run (wadi-ghaim-reading.ts), its reading of the
+ * Qamar lab results app agreement (qamar-lab-reading.ts), and its search terms and answers to questions asked (demo-ask.ts).
  * None is model output; every run they answer records its model as "hand-written-e2e-fixture".
  */
 import type { FixtureSet } from '@almodeer/ai';
+import { DEMO_ASK } from './demo-ask';
 import { DEMO_DAILY } from './demo-daily';
 import { DEMO_DECISIONS } from './demo-decisions';
 import { DEMO_PLANS } from './demo-plans';
@@ -32,4 +33,5 @@ export const fixtures: FixtureSet = {
   ...DEMO_DECISIONS,
   ...DEMO_CUSTOM_REPORTS,
   ...DEMO_REPORTS,
+  ...DEMO_ASK,
 };

@@ -336,14 +336,41 @@ export const EVERYWHERE_LIMIT = 50;
 export type EverywhereResult =
   | SearchHit
   | { kind: 'project'; id: string; name: string; code: string }
-  | { kind: 'title'; id: string; title: string; documentKind: string };
+  | { kind: 'title'; id: string; title: string; documentKind: string }
+  /** The organisation's copy of another project's lesson, with no owner and no person named. */
+  | { kind: 'orgLesson'; id: string; title: string; snippet: string; recordedOn: string | null }
+  | { kind: 'library'; id: string; title: string; libraryKind: string; snippet: string };
 
 export interface EverywhereHit {
-  project: { id: string; name: string; code: string; archived: boolean };
+  /** Null for the Library, which belongs to no project. */
+  project: { id: string; name: string; code: string; archived: boolean } | null;
   hit: EverywhereResult;
 }
 
-type EverywhereRow = Omit<MemoryRow, 'kind'> & { kind: MemoryRow['kind'] | 'project' | 'document_title'; project_id: string; project_name: string; project_code: string; archived: boolean; rank: number };
+type EverywhereRow = Omit<MemoryRow, 'kind'> & {
+  kind: MemoryRow['kind'] | 'project' | 'document_title' | 'org_lesson' | 'library';
+  project_id: string | null;
+  project_name: string | null;
+  project_code: string | null;
+  archived: boolean;
+  rank: number;
+};
+
+/** A result of the search across all a person's projects that is not project memory. */
+function otherHit(r: EverywhereRow, query: string): EverywhereResult {
+  switch (r.kind) {
+    case 'project':
+      return { kind: 'project', id: r.id, name: r.title, code: r.label ?? '' };
+    case 'org_lesson':
+      return { kind: 'orgLesson', id: r.id, title: r.title, snippet: snippetAround(r.body ?? '', query), recordedOn: r.sub };
+    case 'library':
+      return { kind: 'library', id: r.id, title: r.title, libraryKind: r.sub ?? 'guide', snippet: snippetAround(r.body ?? '', query) };
+    default:
+      return { kind: 'title', id: r.id, title: r.title, documentKind: r.sub ?? 'other' };
+  }
+}
+
+const OTHER_KINDS: readonly string[] = ['project', 'document_title', 'org_lesson', 'library'];
 
 /** In the order the palette shows them. Tasks come before commitments, which leave out the tasks already found. */
 const PROVIDERS: readonly Provider[] = [tasks, commitments, briefs, risks, entries, decisions, stakeholders, requests, issues, comments, documents, passages];
@@ -389,8 +416,8 @@ export const searchRouter = router({
   /**
    * "All my projects" (docs/knowledge-and-archive.md section 11; decision E79): project memory across
    * every project the person has a role on, archived ones included and after the active ones, each
-   * result labelled with its project; the organisation's leaders without a role on a project find its
-   * name and its documents' titles only. Run as the caller (app.search_everywhere), so each record's
+   * result labelled with its project, and the organisation's lessons and the Library; the
+   * organisation's leaders without a role on a project find its name and its documents' titles only. Run as the caller (app.search_everywhere), so each record's
    * own rules decide what is found. At most 50 results; the palette shows five to a group.
    */
   everywhere: orgProcedure.input(z.object({ query: z.string().trim().max(100) })).query(({ ctx, input }) =>
@@ -402,18 +429,14 @@ export const searchRouter = router({
               from app.search_everywhere(${input.query})`,
         )
       ).rows;
-      const memory = (r: EverywhereRow): r is EverywhereRow & MemoryRow => r.kind !== 'project' && r.kind !== 'document_title';
+      const memory = (r: EverywhereRow): r is EverywhereRow & MemoryRow => !OTHER_KINDS.includes(r.kind);
       const hits: EverywhereHit[] = rows
         .filter((r) => !memory(r) || sentOrNotReport(r))
-        .sort((a, b) => Number(a.archived) - Number(b.archived) || b.rank - a.rank || a.project_name.localeCompare(b.project_name) || a.id.localeCompare(b.id))
+        .sort((a, b) => Number(a.archived) - Number(b.archived) || b.rank - a.rank || (a.project_name ?? '').localeCompare(b.project_name ?? '') || a.id.localeCompare(b.id))
         .slice(0, EVERYWHERE_LIMIT)
         .map((r) => ({
-          project: { id: r.project_id, name: r.project_name, code: r.project_code, archived: r.archived },
-          hit: memory(r)
-            ? FROM_MEMORY[r.kind](r, input.query)
-            : r.kind === 'project'
-              ? { kind: 'project' as const, id: r.id, name: r.title, code: r.label ?? '' }
-              : { kind: 'title' as const, id: r.id, title: r.title, documentKind: r.sub ?? 'other' },
+          project: r.project_id ? { id: r.project_id, name: r.project_name ?? '', code: r.project_code ?? '', archived: r.archived } : null,
+          hit: memory(r) ? FROM_MEMORY[r.kind](r, input.query) : otherHit(r, input.query),
         }));
       return { hits };
     }),

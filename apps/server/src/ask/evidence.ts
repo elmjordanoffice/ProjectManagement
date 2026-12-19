@@ -2,10 +2,12 @@
  * Ask's evidence (docs/knowledge-and-archive.md section 18.2): what the asker's own search returns
  * for the question's words and Deputy's search terms, run as the asker, so it holds nothing the
  * asker could not open (decision D5). One project's memory for "This project"; every project they
- * have a role on, through app.search_everywhere, for "All my projects".
+ * have a role on, the organisation's lessons and the Library, through app.search_everywhere, for "All
+ * my projects".
  *
- * Ask draws on contract passages, confirmed register entries, decisions, change requests and the
- * documents sent as their reader reads them. It never draws on stakeholder rows, the reading's issues
+ * Ask draws on contract passages, confirmed register entries, decisions, change requests, the
+ * documents sent as their reader reads them, the organisation's copy of other projects' lessons and
+ * the Library's items. It never draws on stakeholder rows, the reading's issues
  * (Deputy's own words) or task comments, and search never returns check-ins, stand-up answers,
  * retrospective notes, people prompts, the private review or transcripts (decision E82): those are
  * about people or are the managers' working notes. Drafts are not records yet, so they are left out.
@@ -14,7 +16,7 @@ import { sql, type Tx } from '@almodeer/db';
 import { fitItems, type AskItem } from '@almodeer/ai';
 
 /** What a row of the evidence is, as the answer's source chip shows it. */
-export const ASK_SOURCE_KINDS = ['passage', 'entry', 'decision', 'change_request', 'outgoing'] as const;
+export const ASK_SOURCE_KINDS = ['passage', 'entry', 'decision', 'change_request', 'outgoing', 'org_lesson', 'library'] as const;
 export type AskSourceKind = (typeof ASK_SOURCE_KINDS)[number];
 
 /** One item of the evidence as the asker's search found it, with what the source chip needs. */
@@ -23,10 +25,11 @@ export interface AskSource {
   id: string;
   /** A passage's document; otherwise null. */
   refId: string | null;
-  /** A passage's document kind, an entry's kind, a decision's kind, a document's kind. */
+  /** A passage's document kind, an entry's kind, a decision's kind, a document's kind, a Library item's kind. */
   sub: string | null;
-  projectId: string;
-  projectName: string;
+  /** Null for the Library, which belongs to no project. */
+  projectId: string | null;
+  projectName: string | null;
   archived: boolean;
   title: string;
   /** A passage's clause, an entry's or change request's number. */
@@ -35,8 +38,8 @@ export interface AskSource {
 }
 
 type Found = {
-  project_id: string;
-  project_name: string;
+  project_id: string | null;
+  project_name: string | null;
   archived: boolean;
   kind: string;
   id: string;
@@ -60,6 +63,10 @@ function kindWords(f: Found): string {
       return 'change request';
     case 'outgoing':
       return 'document sent';
+    case 'org_lesson':
+      return 'lesson shared with the organisation';
+    case 'library':
+      return `Library ${f.sub ?? 'item'}`;
     default:
       return f.kind;
   }
@@ -88,6 +95,8 @@ async function datesOf(tx: Tx, rows: readonly Found[]): Promise<Map<string, stri
   if (requests.length) await read(sql`select id, received_on::text as on from change_request where id = any(${sql.param(requests)}::uuid[])`);
   const sent = ids('outgoing');
   if (sent.length) await read(sql`select id, sent_on::text as on from outgoing where id = any(${sql.param(sent)}::uuid[])`);
+  // The organisation's copy of a lesson carries the day it was recorded.
+  for (const r of rows) if (r.kind === 'org_lesson' && r.sub) out.set(r.id, r.sub);
   return out;
 }
 
@@ -98,29 +107,31 @@ export interface Evidence {
 }
 
 /**
- * Searches as the asker with the question's words and each term, and keeps the best items: those
- * found by the most searches first, then the best ranked, active projects before archived ones.
+ * Searches as the asker with the question's words and each term, and keeps the best items. One
+ * search's ranks cannot be compared with another's, so each item scores by its place in each search
+ * that found it (1 for the first, 1/2 for the second…), summed: the best of every term comes before
+ * the many items a broad term finds, and an item several searches find rises.
  */
 export async function buildEvidence(tx: Tx, scope: { projectId: string | null }, question: string, terms: readonly string[]): Promise<Evidence> {
-  const found = new Map<string, { row: Found; hits: number; rank: number }>();
+  const found = new Map<string, { row: Found; score: number }>();
   for (const words of [question, ...terms]) {
     const rows = (
       await tx.execute<Found>(
         sql`select project_id, project_name, archived, kind, id, ref_id, title, body, label, state, sub, rank
             from app.search_everywhere(${words}, ${scope.projectId}::uuid)`,
       )
-    ).rows.filter(drawable);
-    for (const row of rows) {
+    ).rows
+      .filter(drawable)
+      .sort((a, b) => b.rank - a.rank || a.id.localeCompare(b.id));
+    rows.forEach((row, place) => {
       const key = `${row.kind}:${row.id}`;
       const seen = found.get(key);
-      if (seen) {
-        seen.hits++;
-        seen.rank = Math.max(seen.rank, row.rank);
-      } else found.set(key, { row, hits: 1, rank: row.rank });
-    }
+      if (seen) seen.score += 1 / (place + 1);
+      else found.set(key, { row, score: 1 / (place + 1) });
+    });
   }
   const ordered = [...found.values()]
-    .sort((a, b) => Number(a.row.archived) - Number(b.row.archived) || b.hits - a.hits || b.rank - a.rank || a.row.id.localeCompare(b.row.id))
+    .sort((a, b) => b.score - a.score || Number(a.row.archived) - Number(b.row.archived) || a.row.id.localeCompare(b.row.id))
     .map((f) => f.row);
   const dates = await datesOf(tx, ordered);
   const candidates = ordered.map((f) => ({
@@ -142,7 +153,7 @@ export async function buildEvidence(tx: Tx, scope: { projectId: string | null },
       kind: f.kind as AskSourceKind,
       id: f.id,
       refId: f.kind === 'passage' ? f.ref_id : null,
-      sub: f.sub,
+      sub: f.kind === 'org_lesson' ? 'lesson' : f.sub,
       projectId: f.project_id,
       projectName: f.project_name,
       archived: f.archived,

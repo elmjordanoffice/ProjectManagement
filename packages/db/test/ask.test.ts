@@ -106,6 +106,55 @@ describe('app.search_everywhere', () => {
   });
 });
 
+describe('the organisation’s knowledge in search across all projects', () => {
+  const LESSON = '01a230b2-0000-7000-8000-000000000001';
+  const GUIDE = '01a230b2-0000-7000-8000-000000000002';
+  beforeAll(async () => {
+    await owner.query(
+      `insert into register_entry (id, org_id, project_id, kind, number, title, owner_person_id, named_person_ids, status, raised_on, fields, state, origin,
+         confirmed_by, confirmed_at, scope, scope_set_by, scope_set_at, tags, created_by)
+       values ($1, $2, $3, 'lesson', 90, 'Escalation of hosting approvals took a steering meeting.', $4, $5, 'open', '2027-02-01',
+         '{"whatHappened": "The hosting approval waited for the steering meeting.", "learned": null, "nextTime": "Ask for the approval in writing."}',
+         'confirmed', 'manager', $6, now(), 'organisation', $6, now(), '{hosting}', $6)`,
+      [LESSON, DEMO.org, DEMO.project, DEMO.people.layla, [DEMO.people.yousef], U.layla.id],
+    );
+    await owner.query(
+      "insert into knowledge_item (id, org_id, kind, title, body, keeper_id, review_on, created_by, updated_by) values ($1, $2, 'guide', 'Hosting approvals at a client', 'Send the hosting form to the client’s security office first.', $3, '2027-06-01', $3, $3)",
+      [GUIDE, DEMO.org, U.hana.id],
+    );
+  });
+
+  it('gives members and the organisation’s leaders the organisation’s copy of a lesson from a project they are not on, and the Library', async () => {
+    for (const who of [U.lina, U.faris, U.maha, U.noura]) {
+      await app.as(who.id, DEMO.org, async (q) => {
+        const rows = await q("select kind, id, project_id, title, body from app.search_everywhere($1) where kind in ('org_lesson', 'library') order by kind", ['hosting']);
+        expect([who.id, rows.map((r) => [r.kind, r.id])]).toEqual([who.id, [['library', GUIDE], ['org_lesson', LESSON]]]);
+        // The organisation's copy holds the lesson's words, never its owner or the people named in it.
+        expect(String(rows.find((r) => r.kind === 'org_lesson')!.body)).toBe('The hosting approval waited for the steering meeting.\nAsk for the approval in writing.');
+      });
+    }
+  });
+
+  it('gives those on the lesson’s project the lesson through the project’s memory, never twice', async () => {
+    for (const who of [U.layla, U.hana]) {
+      await app.as(who.id, DEMO.org, async (q) => {
+        const rows = await q('select kind from app.search_everywhere($1) where id = $2', ['hosting', LESSON]);
+        expect([who.id, rows]).toEqual([who.id, [{ kind: 'entry' }]]);
+      });
+    }
+  });
+
+  it('gives a guest neither, and keeps "This project" to the project’s memory', async () => {
+    for (const who of [U.salma, U.rami]) {
+      await app.as(who.id, DEMO.org, async (q) =>
+        expect([who.id, await q("select id from app.search_everywhere($1) where kind in ('org_lesson', 'library')", ['hosting'])]).toEqual([who.id, []]),
+      );
+    }
+    await app.as(U.layla.id, DEMO.org, async (q) => expect(await q("select id from app.search_everywhere($1, $2) where kind in ('org_lesson', 'library')", ['hosting', DEMO.project])).toEqual([]));
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => expect(await q("select id from app.search_everywhere($1) where id in ($2, $3)", ['hosting', LESSON, GUIDE])).toEqual([]));
+  });
+});
+
 const ask = (q: Query, by: string, project: string | null, question = 'How long does Qamar have to approve hosting?') =>
   q(
     `insert into ask_question (id, org_id, project_id, asked_by, scope, question, language)
