@@ -172,5 +172,7 @@ export function lateBy(m: M, locale: Locale, deadline: string, date: string): st
 /** A change request's words for a scenario that moves work after go-live: the change, and its effect worked out (section 6.7). */
 export function changeRequestText(m: M, locale: Locale, name: string, changes: readonly WhatIfChange[], plan: WhatIfPlan, result: WhatIfResult, today: string): string {
   const lines = changes.map((c) => changeLine(m, locale, c, plan)).join(locale === 'ar' ? '؛ ' : '; ');
-  return interpolate(m.own.changeText, { name, changes: lines, date: day(locale, today, 'medium'), result: resultSentence(m, locale, result) }).slice(0, 4000);
+  const text = interpolate(m.own.changeText, { name, changes: lines, date: day(locale, today, 'medium'), result: resultSentence(m, locale, result) });
+  // Kept as the request's words on Scope → Changes: names and dates hold no marks for keeping them on one line there.
+  return text.replace(/\u00a0/g, ' ').replace(/\u2060/g, '').slice(0, 4000);
 }

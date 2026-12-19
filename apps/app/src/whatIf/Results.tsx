@@ -304,10 +304,12 @@ function Payment({ plan, p }: { plan: ResultsPlan; p: WhatIfResult['money']['pay
   const terms = plan.payPeriod;
   const days = terms ? pluralise(t.locale, r.calendarDays, terms.days) : '';
   const money = amount(t.locale, plan, p.amountMinor);
+  // The term's own words, set apart in an Arabic line, as the contract writes them.
+  const own = (text: string) => (t.locale === 'ar' ? isolate(text) : text);
   return (
     <View style={{ gap: 2 }} testID="payment">
       <Text variant="footnote" weight="600" autoDirection>
-        {p.clause ? say(t.locale, r.payment, { label: isolate(p.label), clause: clauseLabel(t.locale, p.clause), amount: money }) : say(t.locale, r.paymentNoClause, { label: isolate(p.label), amount: money })}
+        {p.clause ? say(t.locale, r.payment, { label: own(p.label), clause: clauseLabel(t.locale, p.clause), amount: money }) : say(t.locale, r.paymentNoClause, { label: own(p.label), amount: money })}
       </Text>
       <Text variant="footnote" tabular>
         {p.dueOn

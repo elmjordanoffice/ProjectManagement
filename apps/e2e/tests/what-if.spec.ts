@@ -121,7 +121,8 @@ test('F4a: the time machine changes nothing until applied: "Hosting approved sev
   await expect(page.getByTestId('milestone')).toHaveCount(4);
   await expect(page.getByTestId('milestone').first()).toContainText('Solution design accepted');
   await expect(page.getByText('No payment moves.')).toBeVisible();
-  await expect(page.getByText(/hosting company.*Production environment ready.* starts /)).toContainText(`starts ${day('2027-05-03')}`);
+  // A short name in a sentence is held on one line: its spaces do not break.
+  await expect(page.getByText(/hosting company.*Production\senvironment\sready.* starts /)).toContainText(`starts ${day('2027-05-03')}`);
   await expectAccessible(page);
   await save(page, 'hosting');
   // Nothing in the plan changed.
