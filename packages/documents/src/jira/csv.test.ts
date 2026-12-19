@@ -69,6 +69,13 @@ describe('a Jira CSV export', () => {
     expect(file.skipped).toBe(4);
   });
 
+  it('skips and counts a key longer than the plan keeps, and reads the rest', () => {
+    const long = `${'A'.repeat(60)}-1234`;
+    const file = read(`Summary,Issue key\nFirst,ABC-1\nToo long,${long}\nSecond,${'B'.repeat(59)}-1234\n`);
+    expect(file.issues.map((i) => i.key)).toEqual(['ABC-1', `${'B'.repeat(59)}-1234`]);
+    expect(file.skipped).toBe(1);
+  });
+
   it('removes the wiki markup from a description', () => {
     const file = read('Summary,Issue key,Description\nA,ABC-1,"h2. What\n*Bold* and _italic_, a [link|https://x.example] and {{code}}.\n# first\n# second\n{quote}Said once.{quote}\n!shot.png|thumbnail!"\n');
     expect(file.issues[0]!.description).toBe('What\nBold and italic, a link and code.\n- first\n- second\nSaid once.');
