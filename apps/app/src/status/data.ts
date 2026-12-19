@@ -5,6 +5,7 @@
  * answered, so nobody waits on a refusal.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLocalSearchParams } from 'expo-router';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -84,6 +85,20 @@ export function useSponsorHome(projectId: string | null) {
 export function useSponsorProjects(enabled: boolean) {
   const trpc = useTRPC();
   return useQuery(trpc.sponsor.projects.queryOptions(undefined, { enabled }));
+}
+
+/**
+ * The sponsor's projects at /sponsor and the one open there: the one its link names, or the only one.
+ * With none chosen /sponsor is the short list across their projects, which belongs to no one project.
+ */
+export function useSponsorChoice() {
+  const { projectRole } = useSession();
+  const params = useLocalSearchParams<{ project?: string }>();
+  const sponsor = projectRole === 'sponsor';
+  const projects = useSponsorProjects(sponsor);
+  const list = projects.data ?? [];
+  const chosen = params.project && list.some((p) => p.id === params.project) ? params.project : list.length === 1 ? list[0]!.id : null;
+  return { sponsor, projects, list, chosen };
 }
 
 export function useBudgetSummary() {

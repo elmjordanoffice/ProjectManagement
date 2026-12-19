@@ -83,6 +83,12 @@ export const knowledgeEn = {
       one: '1 lesson from other projects may help here.',
       other: '{count} lessons from other projects may help here.',
     }),
+    /** After the sentence, once some of the offers are answered: how many are still to answer. */
+    open: plural({
+      zero: 'Each one is answered.',
+      one: '1 is not answered yet.',
+      other: '{count} are not answered yet.',
+    }),
     card: 'From earlier projects: a lesson from {project} may help.',
     nextTime: 'Next time: {text}',
     why: {

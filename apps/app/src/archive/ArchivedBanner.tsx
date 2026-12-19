@@ -6,7 +6,9 @@
 import { View } from 'react-native';
 import { archivedBanner } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
-import { useInOrganisation } from '../shell/nav';
+import { usePathname } from 'expo-router';
+import { PAGE_HREF, useInKnowledge, useInOrganisation } from '../shell/nav';
+import { useSponsorChoice } from '../status/data';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Icon, Text, web } from '../ui';
@@ -16,7 +18,13 @@ export function ArchivedBanner() {
   const t = useTheme();
   const { project } = useSession();
   const inOrganisation = useInOrganisation();
-  if (!project?.archivedOn || inOrganisation) return null;
+  const inKnowledge = useInKnowledge();
+  const pathname = usePathname();
+  const sponsorChoice = useSponsorChoice();
+  // Only the archived project's own pages carry it: not the organisation's, not Knowledge, and not the sponsor's
+  // short list across their projects, which marks the archived one "Archived" on its own row.
+  const acrossProjects = pathname === PAGE_HREF.sponsorHome && sponsorChoice.chosen !== project?.id;
+  if (!project?.archivedOn || inOrganisation || inKnowledge || acrossProjects) return null;
   const words = archivedBanner(t.locale, { on: project.archivedOn, by: project.archivedBy });
   return (
     <View

@@ -119,7 +119,8 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'documents',
-    path: '/plan/documents',
+    // The contract reading, as Documents showed it before the archive's Files became its first view (step 3h-a).
+    path: '/plan/documents?view=reading',
     signedIn: true,
     looks: [EN],
     ready: async (p, ar) => {

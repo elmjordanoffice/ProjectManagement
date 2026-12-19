@@ -95,10 +95,18 @@ export function fitReasonLine(locale: Locale, r: FitReasonWords): string {
   }
 }
 
-/** "From other projects"'s answer: how many lessons may help, or that none fits yet. */
-export function offersSentence(locale: Locale, n: number): string {
-  const s = words(locale).offers.sentence;
-  return n === 0 && s.zero ? s.zero : pluralise(locale, s, n);
+/**
+ * "From other projects"'s answer: how many lessons may help, or that none fits yet; once some are
+ * answered, how many of them are still to answer, so the count never reads as the cards listed.
+ */
+export function offersSentence(locale: Locale, n: number, open: number = n): string {
+  const w = words(locale).offers;
+  const s = w.sentence;
+  const first = n === 0 && s.zero ? s.zero : pluralise(locale, s, n);
+  if (n === 0 || open >= n) return first;
+  const rest = open === 0 && w.open.zero ? w.open.zero : pluralise(locale, w.open, open);
+  // Arabic joins the two as one sentence, with a comma and «و».
+  return locale === 'ar' ? `${first.replace(/\.$/, '،')} ${rest}` : `${first} ${rest}`;
 }
 
 /** The Library's answer: its counts by kind and how many are due for a check, or that it is empty. */

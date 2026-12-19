@@ -127,7 +127,7 @@ export function OffersScreen({ offered }: { offered: readonly RegisterView[] }) 
       onView={(v) => router.push(viewHref('decisions', v, offered) as Href)}
     >
       <Text variant={t.layout === 'phone' ? 'body' : 'headline'} weight="400" testID="offers-sentence">
-        {offersSentence(t.locale, open)}
+        {offersSentence(t.locale, all.length, open)}
       </Text>
       <View role="list" style={{ gap: space[3] }}>
         {all.map((offer) => (

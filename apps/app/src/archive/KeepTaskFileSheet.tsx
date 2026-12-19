@@ -6,7 +6,7 @@
  */
 import { useState } from 'react';
 import { View } from 'react-native';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { ARCHIVE_FILE_KINDS, defaultLifecycle, FILE_LIFECYCLES_SET, MAX_DESCRIPTION, type ArchiveFileKind, type SettableLifecycle } from '@almodeer/domain';
 import { space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
@@ -29,6 +29,12 @@ export function KeepTaskFileSheet({ item, onClose, onOpenTask, projectTags, orgT
   const [description, setDescription] = useState('');
   const [tags, setTags] = useState<string[]>([]);
   const [roles, setRoles] = useState<('team' | 'sponsor' | 'observer')[]>([]);
+  // A PDF may be a scan, which, like a picture, is found by its description alone: the bytes say which, before it is kept.
+  const pdf = /\.pdf$/i.test(item.fileName ?? '');
+  const kindOf = useQuery(trpc.archive.taskFileKind.queryOptions({ attachmentId: item.id }, { enabled: pdf }));
+  const [refusedForDescription, setRefusedForDescription] = useState(false);
+  const scan = kindOf.data?.textState === 'scan';
+  const describedOnly = image || scan || kindOf.data?.textState === 'image' || refusedForDescription;
   const keep = useMutation(
     trpc.archive.keepTaskFile.mutationOptions({
       onSuccess: async () => {
@@ -36,10 +42,14 @@ export function KeepTaskFileSheet({ item, onClose, onOpenTask, projectTags, orgT
         toast.success(w.keep.kept);
         onClose();
       },
-      onError: () => toast.error(w.add.errors.failed),
+      onError: (e) => {
+        if (e.message === 'descriptionNeeded') setRefusedForDescription(true);
+        else toast.error(w.add.errors.failed);
+      },
     }),
   );
-  const needsDescription = image && !description.trim();
+  const needsDescription = (describedOnly || (pdf && kindOf.isPending)) && !description.trim();
+  const descriptionWords = describedOnly ? (image || kindOf.data?.textState === 'image' ? w.keep.pictureDescription : w.keep.scanDescription) : w.add.descriptionHint;
   return (
     <Sheet
       open
@@ -75,7 +85,15 @@ export function KeepTaskFileSheet({ item, onClose, onOpenTask, projectTags, orgT
       />
       <TextField label={w.add.titleField} value={title} onChangeText={setTitle} maxLength={200} />
       <RadioGroup label={w.add.lifecycle} value={lifecycle} options={FILE_LIFECYCLES_SET.map((l) => ({ value: l, label: w.lifecycle[l] }))} onChange={setLifecycle} />
-      <TextField label={w.add.description} help={w.add.descriptionHint} value={description} onChangeText={setDescription} maxLength={MAX_DESCRIPTION} multiline />
+      <TextField
+        label={describedOnly ? `${w.add.description} ${w.keep.needed}` : w.add.description}
+        help={descriptionWords}
+        error={refusedForDescription && !description.trim() ? w.add.errors.description_needed : null}
+        value={description}
+        onChangeText={setDescription}
+        maxLength={MAX_DESCRIPTION}
+        multiline
+      />
       <TagsField value={tags} onChange={setTags} project={projectTags} organisation={orgTags} />
       <View style={{ gap: space[2] }}>
         <Text variant="footnote" weight="600">

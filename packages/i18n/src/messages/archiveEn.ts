@@ -197,6 +197,9 @@ export const archiveEn = {
     insteadTitle: 'Keep the scan in the archive',
     insteadNote: 'A scan can’t be read into facts. It is stored and shown, found by its description, and the contract reading waits for a digital copy.',
     keptInstead: 'Kept in the archive as a scan.',
+    scanDescription: 'This PDF is a scan, so it is found by its description alone. Say in a few words what it is.',
+    pictureDescription: 'This is a picture, so it is found by its description alone. Say in a few words what it is.',
+    needed: '(needed)',
   },
 
   signedCopy: {
@@ -359,7 +362,7 @@ export const archiveEn = {
     deleteNote: 'Deleting cannot be undone. The request waits 30 days, and any owner can cancel it. Then the project and everything in it is deleted, and a record keeps its name, code, dates and who asked.',
     exportFirst: 'Export its archive first, from the project’s Documents.',
     typeCode: 'Type the project’s code, {code}, to confirm',
-    reason: 'Why delete it',
+    reason: 'Why delete it?',
     confirmDelete: 'Ask for the deletion',
     requested: 'Deletion asked for on {date}; it happens on {after}.',
     requestedToast: 'Deletion asked for. It happens in 30 days unless an owner cancels it.',
