@@ -197,6 +197,9 @@ export const archiveEn = {
     insteadTitle: 'Keep the scan in the archive',
     insteadNote: 'A scan can’t be read into facts. It is stored and shown, found by its description, and the contract reading waits for a digital copy.',
     keptInstead: 'Kept in the archive as a scan.',
+    scanDescription: 'This PDF is a scan, so it is found by its description alone. Say in a few words what it is.',
+    pictureDescription: 'This is a picture, so it is found by its description alone. Say in a few words what it is.',
+    needed: '(needed)',
   },
 
   signedCopy: {

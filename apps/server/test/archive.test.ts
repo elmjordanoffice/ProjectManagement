@@ -197,6 +197,19 @@ describe('files drawn and kept by what their bytes are', () => {
     expect((await p.owner.query('select count(*)::int as n from passage where document_id = $1', [id])).rows[0].n).toBeGreaterThan(0);
   });
 
+  it('says a scanned PDF on a task is a scan, so the keep sheet asks for its description, and keeps it only with one', async () => {
+    const scan = await taskFile(new Uint8Array((await import('../scripts/qamar-lab')).qlrFile('archive/qlr-cr2-signed-scan.pdf')), 'Scan from the task.pdf');
+    const guide = await taskFile(new Uint8Array((await import('../scripts/qamar-lab')).qlrFile('archive/qlr-user-guide.pdf')), 'Guide again.pdf');
+    expect(await p.api('hana').archive.taskFileKind.query({ attachmentId: scan })).toEqual({ textState: 'scan' });
+    expect(await p.api('hana').archive.taskFileKind.query({ attachmentId: guide })).toEqual({ textState: 'text' });
+    // The managers' alone, refused to anyone else as keeping it is.
+    const refusal = code(await p.api('yousef').archive.keepTaskFile.mutate({ attachmentId: scan, kind: 'other', title: 'Scan', lifecycle: 'received', description: 'A scan.', tags: [], roles: [] }).catch((e) => e));
+    expect([code(await p.api('yousef').archive.taskFileKind.query({ attachmentId: scan }).catch((e) => e)), refusal]).toEqual(['NOT_FOUND', 'NOT_FOUND']);
+    expect(message(await keep(scan, 'Scan from the task').catch((e) => e))).toBe('descriptionNeeded');
+    const { id } = await p.api('hana').archive.keepTaskFile.mutate({ attachmentId: scan, kind: 'signed_copy', title: 'Scan from the task', lifecycle: 'signed', description: 'CR-2, signed by both parties.', tags: [], roles: [] });
+    expect((await p.owner.query('select text_state from source_document where id = $1', [id])).rows[0].text_state).toBe('scan');
+  });
+
   it('fails the preview of a PDF it cannot draw cleanly, once, leaving the file stored and downloadable with "No preview"', async () => {
     const { id } = await keep(await taskFile(new TextEncoder().encode('%PDF-1.7\nnot really a PDF after all'), 'Broken.pdf'), 'Broken');
     // As if its bytes had been read as a PDF: the drawing is what fails.

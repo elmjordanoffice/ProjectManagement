@@ -390,6 +390,20 @@ export const archiveRouter = router({
       })),
     ),
 
+  /**
+   * What a task's file is, for the keep sheet: a scan or a picture is found by its description alone, so
+   * the sheet asks for one before it is kept. Read from the bytes, as keeping it reads them; the managers only.
+   */
+  taskFileKind: orgProcedure.input(z.object({ attachmentId: z.uuid() })).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const a = (await tx.execute<{ project_id: string; file_key: string }>(sql`select project_id, file_key from task_attachment where id = ${input.attachmentId}`)).rows[0];
+      if (!a) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      await requireManager(tx, a.project_id);
+      const sniffed = await classifyArchiveFile(await ctx.files.get(a.file_key));
+      return { textState: sniffed.ok ? sniffed.textState : ('none' as const) };
+    }),
+  ),
+
   /** A task's file kept in the archive: the same stored file, with a kind, lifecycle, description and sharing of its own (section 5.3). */
   keepTaskFile: orgProcedure
     .input(
