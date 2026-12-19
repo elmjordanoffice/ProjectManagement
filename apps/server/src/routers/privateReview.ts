@@ -5,7 +5,7 @@
  * list is empty and every review is not found. There is no export, print or share route.
  */
 import { sql } from '@almodeer/db';
-import { HABIT_KEYS, OWN_HABIT_MAX, OWN_WORDS_MAX, suggestionOffered, type HabitKey, type ReviewFacts, type ReviewOccasion } from '@almodeer/domain';
+import { HABIT_KEYS, OWN_HABIT_MAX, OWN_WORDS_MAX, type HabitKey, type ReviewFacts, type ReviewOccasion } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
@@ -87,8 +87,6 @@ export const privateReviewRouter = router({
         habitOwn: r.habit_own,
         ownWords: r.own_words,
         archived: r.archived,
-        // "Suggest a habit" asks Deputy; with Deputy off it is not offered (section 1.2, item 31).
-        suggestionOffered: ctx.ai().available && suggestionOffered(r.facts),
       };
     }),
   ),
