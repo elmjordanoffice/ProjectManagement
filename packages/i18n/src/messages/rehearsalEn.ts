@@ -36,11 +36,7 @@ export const rehearsalEn = {
   waiting: 'Deputy is joining the signs into ways…',
   failed: 'Deputy couldn’t join the signs this time. The signs stand on their own; rehearse again in a moment.',
   deputyOff: 'Deputy is off, so the signs are listed as Almodeer found them, each with what could be changed.',
-  /** Shown beside the ways when code dropped any. */
-  kept: plural({ one: 'Kept 1', other: 'Kept {count}' }),
-  dropped: plural({ one: 'dropped 1', other: 'dropped {count}' }),
-  keptDropped: '{kept}, {dropped}',
-  /** One muted line under the answer: how many of Deputy's ways were kept. */
+  /** One muted line under the answer: how many of Deputy's ways were kept, said only when one was dropped. */
   keptOf: 'Kept {kept} of {total}',
   droppedWhy: 'A way is dropped when it holds a figure, a date or a name its signs do not, or speaks of a chance.',
   order: 'Almodeer orders the ways by how close each is: already past a date first, then on the critical path, then from an earlier project or the outside view, then the rest. No way carries a chance.',

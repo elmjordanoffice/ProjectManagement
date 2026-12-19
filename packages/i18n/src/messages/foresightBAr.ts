@@ -82,7 +82,7 @@ export const notHeardAr: typeof notHeardEn = {
   messageStatuses: { draft: 'مسودة', approved: 'معتمدة', sent: 'مرسَلة', cancelled: 'ملغاة' },
   todayTitle: 'لم يصلنا بعد',
   todayOpen: 'فتح «لم يصلنا بعد»',
-  todayMore: plural({ one: 'وأمر واحد آخر', two: 'وأمران آخران', few: 'و{count} أمور أخرى', many: 'و{count} أمرًا آخر', other: 'و{count} أمر آخر' }),
+  todayMore: plural({ one: 'وأمر واحد آخر', two: 'وأمران آخران', few: 'و {count} أمور أخرى', many: 'و {count} أمرًا آخر', other: 'و {count} أمر آخر' }),
   partiesQuiet: 'أطراف انقطع خبرها',
 };
 

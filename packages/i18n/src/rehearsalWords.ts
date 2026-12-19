@@ -90,10 +90,3 @@ export function rehearsalSentence(locale: Locale, f: { ways: number; signs: numb
   if (f.signs > 0) return pluralise(locale, w.signs, f.signs);
   return w.noSigns;
 }
-
-/** "Kept 4, dropped 1", said only when one was dropped. */
-export function rehearsalKeptDropped(locale: Locale, kept: number, dropped: number): string | null {
-  if (dropped === 0) return null;
-  const w = words(locale);
-  return interpolate(w.keptDropped, { kept: pluralise(locale, w.kept, kept), dropped: pluralise(locale, w.dropped, dropped) });
-}
