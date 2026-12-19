@@ -154,6 +154,11 @@ describe('never more than the asker', () => {
     const layla = await ask('layla', Q8, DEMO.project);
     expect(evidence()).toContain(TITLES.annexA);
     expect(layla).toMatchObject({ state: 'answered', answer: { kept: 1 } });
+    // Yousef's question is his alone: What Deputy did shows Layla, the project's manager, her own and not his (docs/prd.md section 2.2).
+    const asked = async (who: 'layla' | 'yousef') =>
+      (await s.api(who).deputy.actions.query({ projectId: DEMO.project })).actions.filter((a) => a.task === 'answer_question').map((a) => a.requestedBy);
+    expect(await asked('layla')).toEqual(expect.arrayContaining([DEMO.users.layla.name]));
+    expect(await asked('layla')).not.toContain(DEMO.users.yousef.name);
   });
 
   it('gives Deputy, for each role, only items the role’s own search returns', async () => {
