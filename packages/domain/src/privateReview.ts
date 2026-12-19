@@ -228,9 +228,47 @@ export function suggestionOffered(facts: ReviewFacts): boolean {
   return facts.late.length > 0 || facts.decisions.length > 0;
 }
 
-/** Every fact the review holds, by id, for a suggestion to cite. */
-export function reviewFactIds(facts: ReviewFacts): string[] {
-  return [...facts.early, ...facts.late].map((f) => f.id);
+/** A fact as "Suggest a habit" cites it: caught early or late, or a decision of the period, numbered F1… */
+export type NumberedFact =
+  | { ref: string; section: 'early' | 'late'; name: string; fact: ReviewFact }
+  | { ref: string; section: 'decision'; name: string; decision: ReviewDecision };
+
+/**
+ * Every fact of the review, numbered for a suggestion to cite: what was caught early and late keeps
+ * its own number, and the decisions follow on. Nothing else of the review is a fact: not the habit
+ * chosen last time, and never the project manager's own words.
+ */
+export function numberedFacts(facts: ReviewFacts): NumberedFact[] {
+  const out: NumberedFact[] = [
+    ...facts.early.map((f) => ({ ref: f.id, section: 'early' as const, name: f.record.name, fact: f })),
+    ...facts.late.map((f) => ({ ref: f.id, section: 'late' as const, name: f.record.name, fact: f })),
+  ];
+  let n = out.reduce((max, f) => Math.max(max, Number(f.ref.slice(1)) || 0), 0);
+  for (const d of facts.decisions) out.push({ ref: `F${++n}`, section: 'decision', name: d.question, decision: d });
+  return out;
+}
+
+/**
+ * Deputy's suggested habit, kept on the review for its holder alone (section 9.3; E105): waiting while
+ * the job runs, done with the habit that passed code's checks, dropped when none did, failed when the
+ * job stopped. It holds the habit's words and the facts it cites, never the review's own words.
+ */
+export interface HabitSuggestion {
+  state: 'waiting' | 'done' | 'dropped' | 'failed';
+  language: 'en' | 'ar';
+  /** The project's day it was asked for. */
+  askedOn: string;
+  jobId: string;
+  habit?: string;
+  reasoning?: string;
+  /** The facts it cites, by their numbers (numberedFacts). */
+  facts?: string[];
+  /** The habit of the fixed list it is, or is closest to. */
+  fixed?: HabitKey | null;
+  /** Written by hand for tests and the demo, not by Deputy. */
+  handWritten?: boolean;
+  /** Its row in What Deputy did, read by its holder alone. */
+  actionId?: string | null;
 }
 
 /**
