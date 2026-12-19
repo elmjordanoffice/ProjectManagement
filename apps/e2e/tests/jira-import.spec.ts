@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ar, en, jiraLeftOutText, type Messages } from '@almodeer/i18n';
@@ -6,6 +7,29 @@ import { resetDatabase } from '../global-setup';
 import { expectAccessible, presetLook, signInAs, trpc, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { moveDay, playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
+import { E2E_DB } from '../server-env';
+
+type Client = { connect(): Promise<void>; query(text: string, params?: readonly unknown[]): Promise<{ rows: Record<string, unknown>[] }>; end(): Promise<void> };
+const pg = createRequire(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../packages/db/package.json'))('pg') as { Client: new (o: { connectionString: string }) => Client };
+
+/**
+ * Every row of the plan with its parent's name, read as the tables' owner (it only reads): the Schedule
+ * shows a row only under rows it shows, and a story waiting in the backlog has no dates there, so plan.get
+ * leaves it and its sub-tasks out.
+ */
+async function rowsOf(projectId: string): Promise<{ id: string; name: string; parent: string | null }[]> {
+  const c = new pg.Client({ connectionString: `postgres://almodeer_owner:almodeer_owner@${process.env.PG_HOST ?? 'localhost:5432'}/${E2E_DB}` });
+  await c.connect();
+  try {
+    return (await c.query('select t.id, t.name, p.name as parent from plan_task t left join plan_task p on p.id = t.parent_id where t.project_id = $1', [projectId])).rows as {
+      id: string;
+      name: string;
+      parent: string | null;
+    }[];
+  } finally {
+    await c.end();
+  }
+}
 
 /**
  * Step 3f-b's Jira import (docs/delivery-and-agile.md sections 16 and 22.3), on Wadi Ghaim refill app as
@@ -61,12 +85,13 @@ async function importedFrom(page: Page) {
   const backlog = await trpc<BacklogPage>(page.request, 'backlog.page', { projectId: project }, 'query');
   const rows = [...backlog.groups.notInSprint, ...backlog.groups.done].filter((r) => NAMES.has(r.name)).sort((a, b) => (a.rank < b.rank ? -1 : 1));
   const plan = await trpc<PlanPage>(page.request, 'plan.get', { projectId: project }, 'query');
-  const name = new Map(plan.tasks.map((t) => [t.id, t.name]));
+  const rows0 = await rowsOf(project);
+  const name = new Map(rows0.map((t) => [t.id, t.name]));
   return {
     items: rows.map((r): [string, string | null, number | null, string[]] => [r.name, r.epic?.name ?? null, r.estimate, r.owners]),
     inSprint: rows.filter((r) => r.sprint !== null).length,
     lastNotDone: backlog.groups.notInSprint.slice(-3).map((r) => r.name),
-    subtasks: SUBTASKS.map(([child]) => [child, name.get(plan.tasks.find((t) => t.name === child)?.parentId ?? '') ?? null]),
+    subtasks: SUBTASKS.map(([child]) => [child, rows0.find((t) => t.name === child)?.parent ?? null]),
     links: plan.links.map((l) => [name.get(l.predecessorId), name.get(l.successorId)]).filter(([a, b]) => NAMES.has(a ?? '') || NAMES.has(b ?? '')),
   };
 }
