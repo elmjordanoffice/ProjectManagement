@@ -182,8 +182,9 @@ const WRITES = new Set([
   // refuses the sponsor).
   'start_rehearsal', 'answer_rehearsal', 'rehearsal_scenario',
   // Phase 4b: answering Not heard yet and asking for word (each refuses all but the managers), and the private review's
-  // own saving and deleting, which touch only the caller's own reviews.
-  'answer_not_heard', 'ask_for_word', 'save_private_review', 'delete_private_review',
+  // own saving and deleting, which touch only the caller's own reviews, and the names a review cannot hold, asked by
+  // the project manager alone (it refuses the sponsor).
+  'answer_not_heard', 'ask_for_word', 'save_private_review', 'delete_private_review', 'review_names_someone',
 ]);
 
 /** How each reading function is called: with every project, task, entry, decision, person or document it takes. */

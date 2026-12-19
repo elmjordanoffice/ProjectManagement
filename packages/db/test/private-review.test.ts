@@ -134,9 +134,11 @@ describe('the private review is the project manager’s alone', () => {
       // Faris Nasser is a member of the organisation and no person on the project: the database refuses him too.
       const naming = { ...FACTS, milestone: { ...FACTS.milestone, name: 'Sign-off by Faris Nasser' } };
       await expect(insertReview(q, U.layla.id, naming)).rejects.toThrow(/namesSomeone/);
-      // Only the project manager asks it, of their own project.
-      await actAs(q, U.hana.id);
-      await expect(q('select app.review_names_someone($1, $2::text[])', [P, texts])).rejects.toThrow(/notAllowed/);
+      // Only the project manager asks it, of their own project: not the co-manager, the owner, the sponsor, or the other organisation's manager.
+      for (const who of [U.hana.id, U.faris.id, U.omar.id, '01a2309f-0000-7000-8000-000000000006']) {
+        await actAs(q, who);
+        await expect(q('select app.review_names_someone($1, $2::text[])', [P, texts])).rejects.toThrow(/notAllowed/);
+      }
     });
   });
 
