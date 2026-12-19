@@ -118,6 +118,7 @@ export function SprintBoard({ page, onOpen }: { page: AnyBoard; onOpen: (id: str
             onMove={ask}
             onOpen={onOpen}
             onDone={() => setDoneOpen(true)}
+            onSettings={page.can.columns ? () => setSettings(true) : undefined}
             grip={grips ? (card) => ({ handlers: handlers(card.id), dragged: drag?.key === card.id ? { dx: drag.dx, dy: drag.dy } : null }) : undefined}
             target={target === c.id}
             raised={!!drag && c.items.some((i) => i.id === drag.key)}
@@ -153,6 +154,7 @@ function Column({
   onMove,
   onOpen,
   onDone,
+  onSettings,
   grip,
   target,
   raised,
@@ -163,6 +165,8 @@ function Column({
   onMove: (card: Card, to: BoardColumnView) => void;
   onOpen: (id: string) => void;
   onDone: () => void;
+  /** Opens Board settings, for those who set the columns' limits. */
+  onSettings?: () => void;
   /** On a pointer, each movable card's grip. */
   grip?: (card: Card) => Grip;
   /** A card is dragged over this column. */
@@ -208,6 +212,17 @@ function Column({
           ) : (
             <Text variant="footnote" tone="muted" tabular>
               {limit}
+            </Text>
+          )
+        ) : page.flow && column.category !== 'done' ? (
+          // Continuous flow limits the work in each column: one without a limit says so, and leads to where one is set.
+          onSettings ? (
+            <View style={{ alignItems: 'flex-start' }}>
+              <Button label={t.m.flow.board.noLimitSet} variant="quiet" size="small" onPress={onSettings} />
+            </View>
+          ) : (
+            <Text variant="footnote" tone="muted">
+              {t.m.flow.board.noLimit}
             </Text>
           )
         ) : null}
