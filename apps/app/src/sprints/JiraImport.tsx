@@ -106,19 +106,22 @@ function ChoiceRow({
         </Press>
       </View>
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} label={label} width={280}>
-        <MenuSection title={name}>
-          {options.map((o) => (
-            <MenuItem
-              key={o.key}
-              label={o.label}
-              checked={o.checked}
-              onPress={() => {
-                setOpen(false);
-                onChoose(o.key);
-              }}
-            />
-          ))}
-        </MenuSection>
+        {/* A menu holds its choices, as the filter bar's do, so a screen reader reads them as one menu. */}
+        <View role="menu" aria-label={label}>
+          <MenuSection title={name}>
+            {options.map((o) => (
+              <MenuItem
+                key={o.key}
+                label={o.label}
+                checked={o.checked}
+                onPress={() => {
+                  setOpen(false);
+                  onChoose(o.key);
+                }}
+              />
+            ))}
+          </MenuSection>
+        </View>
       </Popover>
     </View>
   );
