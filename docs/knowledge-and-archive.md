@@ -727,6 +727,8 @@ The figures in this note are worked out by hand from the fixture as designed. Be
 
 **Names.** "Qamar lab results app" and the code QLR are written by us; Qamar Health Cluster, Sarab Systems and the people are the seed's. A web search on 19 December 2026 in English and Arabic («قمر» with lab results) found no app or company of that name; it found an unrelated lab results portal called QLabs, whose name differs (section 25). Search results are not a register, so the check is repeated against public listings of companies and app stores before the fixtures are committed, and the name changed if it matches a real one (gate item 14).
 
+**Checked before the fixture was committed (19 December 2026, gate item 14).** Web searches for "Qamar lab results" with app, for "Qamar Health Cluster" and "Sarab Systems" with lab results and the app stores, and in Arabic for «تطبيق نتائج المختبر قمر» found no app, company or listing of those names on Apple's App Store, Google Play or the web; they found unrelated lab results apps (QLabs by Asterian, Lab Reports, BioLab, LabKeep, LabSimplify), none named like the fixture. The names stand. The agreement's fixture holds the clauses this note lists and, so that Word numbers them as written, clauses 1.1 (the parties), 4.2 (training clinic staff), 5.1 (changes), 6.1 (the acceptance certificate), 7.1 (the closure report) and 8.2 (thirty days to pay each invoice); none of them is a penalty.
+
 ## 22. What is left out, and why
 
 | Left out | Why |
