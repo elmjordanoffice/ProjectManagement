@@ -76,11 +76,14 @@ test('H9: Yousef and Omar read QLR read-only; a direct write is refused; QLR sit
   }
   // Gate item 9: Yousef's search for "released", with "All my projects", finds the user guide under QLR, marked Archived.
   const yousef = await open(browser, 'yousef', '/today');
+  await expect(yousef.getByText('This project was archived on 10 March 2027. Nothing here needs you.')).toBeVisible();
   await yousef.keyboard.press('Control+k');
   const field = yousef.getByRole('combobox', { name: 'Command palette' });
   await expect(field).toBeVisible();
   await yousef.getByRole('radio', { name: 'All my projects' }).click();
   await field.fill('released');
+  // Archived projects' results come after the active ones': the Qamar patient portal's passages on "release" fill the group's first five.
+  await yousef.getByRole('option').filter({ hasText: 'Show more in Passages' }).click();
   const guide = yousef.getByRole('option').filter({ hasText: 'Results are released after the doctor reviews them.' }).filter({ hasText: 'User guide' });
   await expect(guide.first()).toContainText('Qamar lab results app · Archived');
   await expectAccessible(yousef);
