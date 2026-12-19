@@ -54,7 +54,7 @@ describe('the finish forecast', () => {
     expect(named.at(-1)!.year).toBe(true);
     expect(named.slice(1, -1).filter((t) => t.year).every((t) => month(t.day) === 0)).toBe(true);
     // On a phone's width the axis keeps a gridline each January and July, the names between without their years.
-    const phone = layoutFinishForecast({ today: '2027-03-28', earliest: '2027-09-30', likely: '2027-12-06', latest: '2029-02-08', contract: '2027-08-31', width: 340, labelWidths: widths, monthWidth });
+    const phone = layoutFinishForecast({ today: '2027-03-28', earliest: '2027-09-30', likely: '2027-12-06', latest: '2029-02-08', contract: '2027-08-31', width: 318, labelWidths: widths, monthWidth: (_day: number, year: boolean) => (year ? 56 : 26) });
     expect(phone.ticks.map((t) => month(t.day))).toEqual([6, 0, 6, 0]);
     expect(phone.ticks.filter((t) => t.label).length).toBeGreaterThanOrEqual(3);
     // Within one year no name carries a year, and the band's end is not named when it is the likely date.

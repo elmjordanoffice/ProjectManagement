@@ -195,7 +195,8 @@ export function monthGridlines({
   // narrow axis keeps a gridline every six months rather than one a year.
   const gapFor = (days: number[]) => {
     const nearEnd = new Set([...days.slice(0, 2), ...days.slice(-2)]);
-    return Math.max(minGap, ...days.map((day) => room(day, crosses && (nearEnd.has(day) || new Date(day * 86_400_000).getUTCMonth() === 0)) + MARK.labelLine * 2));
+    // A name needs its own room and a line's gap before the next gridline: tighter than the even axis's two, so a phone's axis keeps its half-years.
+    return Math.max(minGap, ...days.map((day) => room(day, crosses && (nearEnd.has(day) || new Date(day * 86_400_000).getUTCMonth() === 0)) + MARK.labelLine));
   };
   const perMonth = Math.abs(scale(from + 30.44) - scale(from));
   const steps = [1, 2, 3, 6, 12].map((step) => ({ step, days: monthTicks(from, to, scale, perMonth * step, crosses) }));
