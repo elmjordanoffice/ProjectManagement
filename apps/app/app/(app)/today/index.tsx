@@ -63,6 +63,7 @@ import { ORG_PAGE_HREF } from '../../../src/organisation/pages';
 import { useShell } from '../../../src/shell/ShellContext';
 import { SprintToday } from '../../../src/rituals/SprintToday';
 import { momentButton } from '../../../src/rituals/todayItems';
+import { NotHeardTodayCard, PrivateReviewCards, PrivateReviewsLink, WordRequestCards } from '../../../src/foresight/TodayCards';
 
 /** The Today ring's size where it leads the screen. */
 const HERO_RING = 136;
@@ -209,6 +210,8 @@ function ArchivedToday({ on }: { on: string }) {
       </Text>
       {/* A quiet way on to what the project kept, not an action: nothing here writes. */}
       <Button label={t.m.archive.archiving.readArchive} icon={ArrowUpRightIcon} iconEnd iconDirectional variant="quiet" onPress={() => router.push('/plan/documents')} />
+      {/* Their own private reviews stay theirs to read and delete on an archived project (docs/foresight.md section 9.5). */}
+      <PrivateReviewsLink />
     </View>
   );
 }
@@ -811,6 +814,9 @@ function ActiveToday() {
       {manages ? <MoveUnfinishedPrompt projectId={p.id} today={today} /> : null}
       {/* A lesson from an earlier project that fits this one, for the managers alone (docs/knowledge-and-archive.md section 14.2). */}
       {manages ? <TodayOfferCard /> : null}
+      {/* Phase 4b (docs/foresight.md sections 8.4 and 9.1): the project manager's private reviews ready, the managers' three soonest Not heard yet lines, and an owner's asks for word. */}
+      {p.myRole === 'manager' ? <PrivateReviewCards /> : null}
+      {manages ? <NotHeardTodayCard /> : <WordRequestCards />}
 
       {phone && strip ? status : null}
 
@@ -840,6 +846,8 @@ function ActiveToday() {
           {since}
         </>
       )}
+
+      <PrivateReviewsLink />
 
       {manages ? <PeoplePromptsSheet open={peopleSheet} onClose={() => setPeopleSheet(false)} prompts={prompts} /> : null}
       {items ? <TodayListSheet open={listOpen} onClose={() => setListOpen(false)} items={items} onOpen={openItem} /> : null}

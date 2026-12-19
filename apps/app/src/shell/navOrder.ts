@@ -26,6 +26,7 @@ export type Section =
   | 'tasks'
   | 'commitments'
   | 'runDecisions'
+  | 'notHeard'
   | 'stages'
   | 'reports'
   | 'health'
@@ -62,6 +63,7 @@ export const PAGE_HREF: Record<Section, string> = {
   tasks: '/run/tasks',
   commitments: '/run/commitments',
   runDecisions: '/run/decisions',
+  notHeard: '/run/not-heard',
   stages: '/report/stages',
   reports: '/report/reports',
   health: '/report/health',
@@ -81,7 +83,7 @@ export const PAGE_HREF: Record<Section, string> = {
 const IN_SPACE: Record<Space, readonly Section[]> = {
   today: ['today', 'sponsorHome'],
   plan: ['schedule', 'backlog', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents'],
-  run: ['sprint', 'flow', 'tasks', 'commitments', 'runDecisions'],
+  run: ['sprint', 'flow', 'tasks', 'commitments', 'runDecisions', 'notHeard'],
   report: ['stages', 'reports', 'health', 'sponsorView'],
 };
 
@@ -97,9 +99,10 @@ const ROLE_PAGES: Record<NavRole, readonly Section[]> = {
   // Contract holds the contract's dates and About the contract, which are the managers' to keep (step 3a).
   // Scope and quality's change log and the Budget are the managers' (docs/spaces-and-registers.md section 16).
   // Report → Health and What the sponsor sees are the managers' (decision E30; docs/reports-and-sponsor.md section 3).
+  // Run → Not heard yet is the managers' alone (decision E102; docs/foresight.md section 8.4).
   // Backlog, Sprint and Flow are offered only as the project's approach gives them to the person (below).
-  manager: ['today', 'schedule', 'backlog', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'sprint', 'flow', 'tasks', 'commitments', 'runDecisions', 'stages', 'reports', 'health', 'sponsorView'],
-  co_manager: ['today', 'schedule', 'backlog', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'sprint', 'flow', 'tasks', 'commitments', 'runDecisions', 'stages', 'reports', 'health', 'sponsorView'],
+  manager: ['today', 'schedule', 'backlog', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'sprint', 'flow', 'tasks', 'commitments', 'runDecisions', 'notHeard', 'stages', 'reports', 'health', 'sponsorView'],
+  co_manager: ['today', 'schedule', 'backlog', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'sprint', 'flow', 'tasks', 'commitments', 'runDecisions', 'notHeard', 'stages', 'reports', 'health', 'sponsorView'],
   // The register pages are offered to a team member and the sponsor only while they hold an entry the person may read, and
   // Decisions in Run while a decision involves them (below).
   // Everyone but the managers is offered Reports once a report has been sent or shared to them (below).

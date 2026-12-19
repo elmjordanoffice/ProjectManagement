@@ -13,6 +13,7 @@ import { useSession } from '../state/session';
 import type { IconComponent } from '../ui/Icon';
 import {
   AddressBookIcon,
+  HourglassIcon,
   ArrowsClockwiseIcon,
   ChartBarHorizontalIcon,
   CheckSquareOffsetIcon,
@@ -87,6 +88,7 @@ export const PAGES: Record<Section, PageItem> = {
   tasks: { key: 'tasks', href: PAGE_HREF.tasks, label: (m) => m.nav.tasks, icon: CheckSquareOffsetIcon, line: (m) => m.nav.pageLines.tasks },
   commitments: { key: 'commitments', href: PAGE_HREF.commitments, label: (m) => m.nav.commitments, icon: HandshakeIcon, line: (m) => m.nav.pageLines.commitments },
   runDecisions: { key: 'runDecisions', href: PAGE_HREF.runDecisions, label: (m) => m.money.nav.decisions, icon: SignpostIcon, line: (m) => m.money.nav.lines.decisions },
+  notHeard: { key: 'notHeard', href: PAGE_HREF.notHeard, label: (m) => m.notHeard.title, icon: HourglassIcon, line: (m) => m.notHeard.question },
   stages: { key: 'stages', href: PAGE_HREF.stages, label: (m) => m.nav.stages, icon: PathIcon, line: (m) => m.stagesPage.intro },
   reports: { key: 'reports', href: PAGE_HREF.reports, label: (m) => m.reports.page.title, icon: NotepadIcon, line: (m) => m.reports.page.line },
   health: { key: 'health', href: PAGE_HREF.health, label: (m) => m.sponsor.report.pages.health, icon: TargetIcon, line: (m) => m.sponsor.report.pageLines.health },

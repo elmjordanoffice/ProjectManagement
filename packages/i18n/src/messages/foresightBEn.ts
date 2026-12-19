@@ -45,7 +45,11 @@ export const notHeardEn = {
     notNeeded: 'Not needed',
     more: 'Answer {name}',
     openMessage: 'Open the message',
+    openTask: 'Open the task',
+    showAll: 'Show every line',
   },
+  failed: 'That was not kept. Try again.',
+  alreadyAsked: 'Word was already asked for on this line.',
   sheet: {
     heardTitle: 'We heard; nothing to record',
     heardBody: 'The line stays quiet for 10 working days.',
@@ -61,11 +65,14 @@ export const notHeardEn = {
   saved: 'Kept, with who answered and when.',
   /** The owner's note, beside their own commitment. */
   askNote: '{manager} asks for word on {task}.',
+  checkInNow: 'Say how sure you are',
   /** The draft message to another party. */
   messageTitle: 'Request for word: {party}',
   messageIntro: 'We have not yet had word on the following, and would be grateful for an update:',
   messageLine: '{name}: needed by {date}',
   messageLineSince: '{name}: needed by {date}; the last we recorded was on {last}',
+  messageActions: { approve: 'Approve', markSent: 'Mark as sent today' },
+  messageStatuses: { draft: 'Draft', approved: 'Approved', sent: 'Sent', cancelled: 'Cancelled' },
   /** On Today, the managers' three soonest lines. */
   todayTitle: 'Not heard yet',
   todayOpen: 'Open Not heard yet',
@@ -80,6 +87,8 @@ export const privateReviewEn = {
   listSentence: plural({ one: 'Only you can read this review.', other: 'Only you can read these {count} reviews.' }),
   listEmpty: 'A review is prepared for you when a milestone is done, or its date passes with it not done.',
   card: 'Your private review of {milestone} is ready. Only you can see it.',
+  listDone: 'Done on {date}',
+  listPassed: 'Its date, {date}, passed with it not done',
   open: 'Open your review',
   sentenceDone: 'Since {last}, {milestone} was done on {date}.',
   sentencePassed: 'Since {last}, {milestone} passed its date of {date}.',
