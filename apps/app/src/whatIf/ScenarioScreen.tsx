@@ -222,7 +222,7 @@ function Scenario({ page, back }: { page: ScenarioPage; back: React.ReactNode })
       ) : (
         <>
           <Button label={m.page.save} variant={dirty ? 'primary' : 'secondary'} disabled={!dirty || !name.trim()} loading={save.isPending} onPress={() => save.mutate()} />
-          {kept && applies && !dirty ? <Button label={m.apply.action} variant="secondary" onPress={() => setApplying(true)} /> : null}
+          {kept?.state === 'draft' && applies && !dirty ? <Button label={m.apply.action} variant="secondary" onPress={() => setApplying(true)} /> : null}
         </>
       )}
     </View>
@@ -231,7 +231,8 @@ function Scenario({ page, back }: { page: ScenarioPage; back: React.ReactNode })
   const status = kept ? (
     <View style={{ gap: space[2] }}>
       <DetailLine parts={[stateLine(t, kept)]} />
-      {kept.stale && !applied ? (
+      {/* Undone, a scenario is applied again only once worked out again, on the plan as the undo left it. */}
+      {(kept.stale || kept.state === 'undone') && !applied ? (
         <View style={{ flexDirection: 'row' }}>
           <Button label={m.states.workAgain} variant="quiet" size="small" disabled={!name.trim()} onPress={() => save.mutate()} />
         </View>
