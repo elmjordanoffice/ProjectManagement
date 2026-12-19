@@ -633,7 +633,16 @@ Computed again with the code that ships, and this note corrected wherever one di
 
 - The chances replay the past. A project that changes how it works (a new team, a change request, a holiday season) is forecast as it was until four weeks of the new way pass.
 - On a Mixed project only the releases have chances in this version; the step-by-step tasks' own chances are not worked out.
-- The replay runs the Schedule once per distinct stretch pace on every read of the status; a project with years of weekly stretches pays for it in time.
+- The replay runs the Schedule once per distinct stretch pace. The server keeps each answer under a fingerprint of what it reads (the plan, the progress history to the day and step 3c's forecast for that day) and reuses it for every read until one of them changes, the status pipeline's and the time machine's alike; the time machine's list works out no chances, since it shows none, and the app works none out while a control moves (the server's result brings them once it rests). Measured on the code review's synthetic plans (ten parallel chains, weekly progress; `apps/server/src/status/replay.test.ts` holds the reuse), on one core of the build machine:
+
+  | Plan | Stretches (distinct paces) | Replay worked out | Read again, kept | One scenario with its chances | Without them |
+  |---|---|---|---|---|---|
+  | 301 tasks, 100 weeks | 60 (60) | 131 ms | 0.6 ms | 122 ms | 7 ms |
+  | 1,001 tasks, 100 weeks | 98 (97) | 540 ms | 2 ms | 458 ms | 18 ms |
+  | 1,001 tasks, 150 weeks | 148 (144) | 934 ms | 2.2 ms | 728 ms | 19 ms |
+
+  Before, every status read paid the first figure, the sponsor's home and the organisation's portfolio once per project, the time machine's list up to ten scenarios with their chances (about 8 seconds on the largest plan) and the app each step of a slider. What still multiplies: the first read after any change to the plan or the progress (every edit through the server runs the status once more, and works the replay out again when the plan or the progress moved); a scenario's page, each time a control rests and when it opens, replays the scenario at each pace (the fifth column), and "Compare" up to three times that; the kept answers are this server process's own, at most 200, so a restart or a second server works each out once more.
+
 - Stretches overlap, so neighbouring ones are alike; eight stretches are about two months of work, not eight independent samples. The sentence gives the real count so the reader can weigh it.
 - Projects upgraded mid-way have progress history only from the migration and from check-ins that carried a percent, so they wait for their stretches.
 - The outside view needs three finished projects of the same approach; most organisations will wait a year for it.

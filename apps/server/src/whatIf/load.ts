@@ -9,12 +9,12 @@
  * (packages/domain/src/whatIf.ts) works the scenario out from it, here and in the app alike.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { dueUnitFromQuote, finishChances, finishForecast, paceSoFar, percentOf, moveInputOf, calendarFor, type WhatIfPlan } from '@almodeer/domain';
+import { dueUnitFromQuote, finishForecast, paceSoFar, percentOf, moveInputOf, calendarFor, type WhatIfPlan } from '@almodeer/domain';
 import { moveUnfinishedWork } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
 import { readStatusEvidence } from '../status/evidence';
 import { readBudgetSummary } from '../routers/status';
-import { readHistory } from '../status/replay';
+import { finishChancesOnce, readHistory } from '../status/replay';
 
 /** The parties on our side: a task owed to any other is owed to a party. */
 const OUR_SIDE = new Set(['internal', 'sponsor']);
@@ -42,9 +42,10 @@ export async function readWhatIfPlan(tx: Tx, projectId: string, userId: string, 
     pace = paceSoFar(schedule, moveUnfinishedWork(moveInputOf(schedule, today, calendar)), today, calendar);
   }
   // The finish forecast's chances from the progress history, as the status pipeline works them out: the
-  // stretches a scenario is replayed at (docs/foresight.md section 6.3). Work in sprints or flow has none here.
+  // stretches a scenario is replayed at (docs/foresight.md section 6.3), the pipeline's own answer while the
+  // plan, the history and the day are the same. Work in sprints or flow has none here.
   const history = read.evidence.agile || !options.chances ? null : await readHistory(tx, projectId, today);
-  const chances = history ? finishChances(schedule, history, forecast) : null;
+  const chances = history ? finishChancesOnce(schedule, history, forecast) : null;
 
   // People on each task, and the party outside the team each is owed to.
   const people: Record<string, { owners: string[]; owedTo: string | null }> = {};
