@@ -244,7 +244,20 @@ export function archiveShots(): ArchiveShot[] {
     // A workbook kept from its task: there is no preview, and the page says to download it.
     { name: 'archive-file-no-preview', signedIn: true, as: 'hana', path: async (r) => `/plan/documents/${await keptWorkbook(r)}`, project, ready: sentence },
     // The user guide's second version, with the track of its versions.
-    { name: 'archive-file-versions', signedIn: true, as: 'hana', path: async (r) => `/plan/documents/${await guideVersion2(r)}`, project, ready: firstPage },
+    {
+      name: 'archive-file-versions',
+      signedIn: true,
+      as: 'hana',
+      path: async (r) => `/plan/documents/${await guideVersion2(r)}`,
+      project,
+      // The track of versions sits under the pages: scrolled into view.
+      ready: async (p, ar) => {
+        await firstPage(p, ar);
+        const track = p.getByRole('heading', { name: ar ? 'النسخ' : 'Versions', exact: true });
+        await expect(track).toBeVisible();
+        await track.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      },
+    },
     // From here CR-2's signed copy is in the archive, and every check is in place.
     { name: 'archive-check-met', signedIn: true, as: 'hana', path: '/report/stages/archive', project: allMet, ready: (p, ar) => expect(p.getByRole('status').filter({ hasText: ar ? /اكتملت الفحوص كلها/ : /All 10 checks are in place/ })).toBeVisible() },
     // From here QLR is archived.
