@@ -4,7 +4,8 @@
  * them, who each task is assigned to and their side, the confirmed penalties, review periods and the
  * rule for silence, the open assumptions and dependencies with the tasks they rest on, a contract
  * passage that leaves public holidays out of working days, the lessons offered here, and the outside
- * view once step 4a gives it. Never a check-in's level, a people prompt or a stakeholder's assessment.
+ * view of the organisation's finished projects. Never a check-in's level, a people prompt or a
+ * stakeholder's assessment.
  */
 import { sql, type Tx } from '@almodeer/db';
 import { entryLabel, findSigns, type RehearsalInput, type RehearsalSign } from '@almodeer/domain';
@@ -23,15 +24,13 @@ const SILENCE = /deemed (?:to (?:be|have been) )?accepted|silence|يُعدّ م�
 const clauseLabel = (clause: string | null, fallback: string) => (clause ? `Clause ${clause}` : fallback);
 
 /**
- * The outside view of section 5.6, read through step 4a's `app.outside_view` once it is in the
- * database: the organisation's finished projects of the same approach and how many finished after
- * their first baseline, null below three. Before then there is no outside view to read.
+ * The outside view of section 5.6, as `app.outside_view` gives it to the managers: how many of the
+ * organisation's finished projects of the same approach there are (`n`) and how many finished after
+ * their first baseline (`late`), which it gives only from three. Below three there is no outside view.
  */
 async function outsideView(tx: Tx, projectId: string): Promise<RehearsalInput['outsideView']> {
-  const has = (await tx.execute<{ has: boolean }>(sql`select to_regprocedure('app.outside_view(uuid)') is not null as has`)).rows[0]?.has;
-  if (!has) return null;
-  const row = (await tx.execute<{ v: { finished?: number; after?: number } | null }>(sql`select to_jsonb(app.outside_view(${projectId})) as v`)).rows[0]?.v;
-  return row && typeof row.finished === 'number' && typeof row.after === 'number' ? { finished: row.finished, after: row.after } : null;
+  const view = (await tx.execute<{ v: { n?: number; late?: number } | null }>(sql`select app.outside_view(${projectId}) as v`)).rows[0]?.v;
+  return view && typeof view.n === 'number' && typeof view.late === 'number' ? { finished: view.n, after: view.late } : null;
 }
 
 /** The records the signs rest on, for the project's today, as the manager reads them; null when the project has no status to read. */

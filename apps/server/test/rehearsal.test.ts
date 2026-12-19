@@ -2,13 +2,17 @@
  * The rehearsal room on the Qamar patient portal (docs/foresight.md section 7; gate items 15 to 19):
  * QPP with its confirmed register fixture, Qamar lab results app played with its knowledge so its
  * lessons are offered to QPP, the day pinned to Wednesday 10 March 2027, and Deputy answering from the
- * HAND-WRITTEN end-to-end fixtures (apps/e2e/fixtures/demo-rehearsal.ts), never a model.
+ * HAND-WRITTEN end-to-end fixtures (apps/e2e/fixtures/demo-rehearsal.ts), never a model. The outside
+ * view is a sign from three finished projects of the second test organisation
+ * (apps/e2e/fixtures/finished-projects.ts).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEMO } from '@almodeer/db';
 import { signSentence } from '@almodeer/i18n';
+import { OTHER } from '../../../packages/db/test/harness';
+import { CURRENT_PROJECT, FINISHED_PROJECTS, insertFinishedProjects } from '../../e2e/fixtures/finished-projects';
 import { askSetup, type AskSetup } from './ask-setup';
-import { code, message } from './helpers';
+import { client, code, message, signIn } from './helpers';
 
 let s: AskSetup;
 const P = DEMO.project;
@@ -61,6 +65,8 @@ describe('rehearsing QPP with Deputy (gate items 15 to 17)', () => {
     ]) {
       expect(words).toContain(line);
     }
+    // The demo organisation has no finished project to compare with, so the outside view is no sign.
+    expect(view.signs.map((x) => x.key)).not.toContain('outside_view');
     // Every sign has its sources and its fixed things to change; those that match a time machine change point at the sign's own record.
     for (const sign of view.signs) {
       expect(sign.sources.length).toBeGreaterThan(0);
@@ -237,5 +243,43 @@ describe('rehearsal before kickoff (gate item 19)', () => {
     if (!r.visible) throw new Error('readiness not visible');
     expect(r.lists.flatMap((l) => l.items.map((i) => i.key))).not.toContain('rehearsalHeld');
     expect((await layla().rehearsal.offer.query({ projectId: P })).offered).toBe(false);
+  });
+});
+
+describe('the outside view as a sign (section 7.2): the organisation’s finished projects, from three', () => {
+  let other: ReturnType<typeof client>;
+  const FPC = FINISHED_PROJECTS[2].project;
+
+  beforeAll(async () => {
+    // The second test organisation's three finished step-by-step projects, 9, 31 and 17 working days late, and FPD under way.
+    await insertFinishedProjects((text, params) => s.owner.query(text, params as unknown[]));
+    other = client(s.built.app, await signIn(s.built.app, OTHER.pm.email), OTHER.org);
+    s.deputy(false);
+  });
+
+  afterAll(() => s.deputy(true));
+
+  const rehearse = async () => {
+    const { id } = await other.rehearsal.start.mutate({ projectId: CURRENT_PROJECT.project, language: 'en' });
+    return (await other.rehearsal.get.query({ projectId: CURRENT_PROJECT.project, rehearsalId: id })).rehearsal!;
+  };
+
+  it('keeps quiet with fewer than three finished projects', async () => {
+    // FPC back under way: two finished, too few for an outside view, so none of them is pointed at.
+    await s.owner.query("update project set phase = 'executing' where id = $1", [FPC]);
+    expect((await rehearse()).signs.map((x) => x.key)).not.toContain('outside_view');
+  });
+
+  it('holds once three have finished, most of them after their first baseline, naming none', async () => {
+    await s.owner.query("update project set phase = 'closing' where id = $1", [FPC]);
+    const sign = (await rehearse()).signs.find((x) => x.key === 'outside_view')!;
+    expect(sign.facts).toEqual({ finished: 3, after: 3 });
+    expect(signSentence('en', sign).replace(/[\u2066-\u2069]/g, '')).toBe('Of the organisation’s 3 finished projects of the same approach, 3 finished after their first baseline’s date.');
+    expect(sign.options.map((o) => o.key)).toEqual(['hold_time_back']);
+    const text = JSON.stringify(sign);
+    for (const p of FINISHED_PROJECTS) {
+      expect(text).not.toContain(p.code);
+      expect(text).not.toContain(p.project);
+    }
   });
 });
