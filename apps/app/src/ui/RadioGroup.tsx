@@ -51,7 +51,7 @@ export function RadioGroup<T extends string>({
               }}
               role="radio"
               aria-checked={selected}
-              aria-label={o.hint ? `${o.label}. ${o.hint}` : o.label}
+              aria-label={o.hint ? `${o.label}${/[.?!؟]$/.test(o.label) ? '' : '.'} ${o.hint}` : o.label}
               tabIndex={i === index ? 0 : -1}
               onPress={() => onChange(o.value)}
               ring="inner"

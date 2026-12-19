@@ -4,7 +4,7 @@
  * and that the facts hold lists of records with no person and no count.
  */
 import { describe, expect, it } from 'vitest';
-import { composeReview, habitsFor, reviewsDue, suggestionOffered, type ReviewInput } from './privateReview';
+import { composeReview, habitRecords, habitsFor, numberedFacts, reviewsDue, suggestionOffered, type ReviewInput } from './privateReview';
 import { saudiCalendar } from './test/saudiCalendar';
 
 const cal = saudiCalendar();
@@ -69,7 +69,17 @@ describe('caught early and caught late', () => {
       ['low_checkin', 'UX design and clickable prototype', '2027-03-04', '2027-03-07'],
     ]);
     expect(habitsFor(facts)).toEqual(['raise_duty_as_risk', 'ask_before_review_ends', 'risk_behind_issue']);
+    // Each habit offered is shown with the records it is drawn from.
+    expect(habitsFor(facts).map((k) => habitRecords(facts, k))).toEqual([['Client review of the design'], ['Solution design accepted'], ['Interface specification missing']]);
     expect(suggestionOffered(facts)).toBe(true);
+    // A suggestion cites them as numbered here: caught early and late by their own numbers, the decisions after.
+    expect(numberedFacts(facts).map((f) => [f.ref, f.section])).toEqual([
+      ['F1', 'late'],
+      ['F2', 'late'],
+      ['F3', 'late'],
+      ['F4', 'late'],
+      ...facts.decisions.map((_, i) => [`F${5 + i}`, 'decision']),
+    ]);
   });
 
   it('names no person and counts nothing: facts are records and dates', () => {

@@ -91,7 +91,7 @@ export const privateReviewEn = {
   listEmpty: 'A review is prepared for you when a milestone is done, or its date passes with it not done.',
   card: 'Your private review of {milestone} is ready. Only you can see it.',
   listDone: 'Done on {date}',
-  listPassed: 'Its date, {date}, passed with it not done',
+  listPassed: 'Not done by its date, {date}',
   open: 'Open your review',
   sentenceDone: 'Since {last}, {milestone} was done on {date}.',
   sentencePassed: 'Since {last}, {milestone} passed its date of {date}.',
@@ -112,8 +112,8 @@ export const privateReviewEn = {
     late: 'Where the first sign came fewer than 10 working days before, or none came.',
   },
   none: {
-    early: 'Nothing in this period was caught 10 working days or more ahead.',
-    late: 'Nothing in this period was caught late.',
+    early: 'Nothing gave 10 working days’ warning this time.',
+    late: 'Nothing was caught late this time.',
     decisions: 'You took no decision in this period.',
   },
   facts: {
@@ -144,8 +144,10 @@ export const privateReviewEn = {
     decide_slips_early: 'Decide a slip at least two weeks before its date.',
     record_outcomes: 'Record each decision’s outcome at its look-back date.',
   },
-  habitIntro: 'Choose one, or write your own. Choosing is optional.',
-  habitNoneOffered: 'Nothing here calls for one of the usual habits. You can write your own.',
+  habitIntro: 'Drawn from what this review holds, below. Choose one, or write your own; choosing is optional.',
+  /** Beside each habit offered: the records it is drawn from. */
+  habitFrom: 'From: {records}',
+  habitNoneOffered: 'Nothing in this review calls for one of the usual habits. You can write one of your own, if you like.',
   habitOwn: 'In your own words',
   habitOwnHint: 'At most 200 characters.',
   lastTime: 'Last time you chose: {habit}',
@@ -159,6 +161,8 @@ export const privateReviewEn = {
   deleted: 'Your review is deleted.',
   closing: 'The project’s close',
   archivedNote: 'The project is archived. Your review stays yours to read or delete.',
+  loadError: 'Your private review couldn’t load. Try again.',
+  listLoadError: 'Your private reviews couldn’t load. Try again.',
   milestoneSheet: 'Your private review',
   /** "Suggest a habit" (section 9.3): offered with Deputy on, when the review has something caught late or a decision. */
   suggest: {
@@ -173,7 +177,7 @@ export const privateReviewEn = {
     from: 'From this review: {facts}',
     handWritten: 'A demo suggestion, written by hand until Deputy is connected.',
     option: 'Suggested by Deputy',
-    notAsked: 'That wasn’t asked. Try again.',
+    notAsked: 'Deputy couldn’t be asked just now. Try again in a moment.',
   },
   /** On a phone, one section per screen. */
   pager: {

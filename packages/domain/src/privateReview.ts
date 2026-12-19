@@ -223,6 +223,17 @@ export function habitsFor(facts: ReviewFacts): HabitKey[] {
   return HABIT_KEYS.filter((k) => wanted.has(k)).slice(0, HABITS_OFFERED);
 }
 
+/**
+ * The records of the review that call for a habit of the fixed list, by name, so the review shows each
+ * habit offered with the facts it is drawn from: what was caught late that calls for it, and for
+ * "Record each decision's outcome" the decisions past their look-back date with no outcome yet.
+ */
+export function habitRecords(facts: ReviewFacts, key: HabitKey): string[] {
+  const names = facts.late.filter((f) => habitFor(f) === key).map((f) => f.record.name);
+  if (key === 'record_outcomes') names.push(...facts.decisions.filter((d) => d.outcome === null && d.lookBackOn !== null && d.lookBackOn <= facts.to).map((d) => d.question));
+  return [...new Set(names)];
+}
+
 /** "Suggest a habit" is offered only when the review has something caught late or a decision to look back on. */
 export function suggestionOffered(facts: ReviewFacts): boolean {
   return facts.late.length > 0 || facts.decisions.length > 0;

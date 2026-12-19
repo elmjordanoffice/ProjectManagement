@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useId, useState, type ReactNode }
 import { Animated, Platform, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
 import { cardShadow, corner, radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { useBarActions } from './BarActions';
+import { BarActionsContext, useBarActions } from './BarActions';
 import { Description } from './Bits';
 import { Button } from './Button';
 import { Icon, type IconComponent } from './Icon';
@@ -209,6 +209,8 @@ export interface MainAction {
   label: string;
   icon?: IconComponent;
   onPress: () => void;
+  /** Not yet: nothing to act on, such as a form with nothing changed. A phone's bar leaves it out until it is ready. */
+  disabled?: boolean;
 }
 
 /**
@@ -274,7 +276,8 @@ export function PageHeader({
   // in two tabs is told apart there as well as on screen.
   usePageTitle(title);
   // On a phone the main action is a button in the navigation bar, as iOS places it.
-  const inBar = useBarActions(main ? [{ key: 'main', label: main.label, icon: main.icon, onPress: main.onPress }] : null);
+  const inBar = useBarActions(main && !main.disabled ? [{ key: 'main', label: main.label, icon: main.icon, onPress: main.onPress }] : null);
+  const barred = !!useContext(BarActionsContext);
   return (
     <View
       style={{
@@ -306,7 +309,7 @@ export function PageHeader({
         ) : null}
       </View>
       {action}
-      {main && !inBar ? <Button label={main.label} icon={main.icon} variant="primary" onPress={main.onPress} /> : null}
+      {main && !inBar && !barred ? <Button label={main.label} icon={main.icon} variant="primary" disabled={main.disabled} onPress={main.onPress} /> : null}
     </View>
   );
 }

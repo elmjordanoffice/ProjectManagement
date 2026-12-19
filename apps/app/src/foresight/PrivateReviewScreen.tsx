@@ -19,13 +19,13 @@ import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from '
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { HABIT_KEYS, OWN_HABIT_MAX, OWN_WORDS_MAX, type HabitKey, type ReviewFact } from '@almodeer/domain';
+import { HABIT_KEYS, habitRecords, OWN_HABIT_MAX, OWN_WORDS_MAX, type HabitKey, type ReviewFact } from '@almodeer/domain';
 import { formatDate, formatNumber, interpolate, pluralise, reviewDecisionLine, reviewFactSentence, type Locale } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, ConfirmDialog, EmptyState, ErrorState, Icon, ListRow, PageBack, PageHeader, PageSkeleton, RadioGroup, Spinner, Text, TextField, useToast } from '../ui';
-import { ArrowLeftIcon, ArrowRightIcon, LockSimpleIcon, TrashIcon } from '../ui/icons';
+import { Button, Card, ConfirmDialog, EmptyState, ErrorState, Icon, ListRow, PageBack, PageHeader, PageSkeleton, RadioGroup, Spinner, Text, TextField, useBarActions, useToast } from '../ui';
+import { ArrowLeftIcon, ArrowRightIcon, CaretRightIcon, DotsThreeIcon, LockSimpleIcon, TrashIcon } from '../ui/icons';
 import { MoreActions } from '../ui/MoreActions';
 import { usePrivateReviews, type PrivateReview } from './data';
 
@@ -96,7 +96,7 @@ export function PrivateReviewsScreen() {
   const router = useRouter();
   const reviews = usePrivateReviews(false);
   if (reviews.isPending) return <PageSkeleton rows={3} />;
-  if (!reviews.data) return <ErrorState onRetry={() => void reviews.refetch()} detail={reviews.error?.message} />;
+  if (!reviews.data) return <ErrorState message={w.listLoadError} onRetry={() => void reviews.refetch()} detail={reviews.error?.message} />;
   return (
     <View>
       <PageBack label={t.m.nav.spaces.today} onPress={() => router.push('/today' as Href)} />
@@ -114,8 +114,10 @@ export function PrivateReviewsScreen() {
             {reviews.data.map((r) => (
               <View key={r.id} role="listitem">
                 <ListRow
+                  leading={<Icon icon={LockSimpleIcon} size={18} color={t.c.inkMuted} />}
                   title={r.milestone}
                   subtitle={interpolate(r.occasion === 'done' ? w.listDone : w.listPassed, { date: long(t.locale, r.milestoneOn) })}
+                  trailing={<Icon icon={CaretRightIcon} size={16} color={t.c.inkMuted} directional />}
                   href={`/today/review/${r.id}`}
                 />
               </View>
@@ -130,6 +132,7 @@ export function PrivateReviewsScreen() {
 /** One review. While Deputy works on its suggested habit, it is read again until the suggestion is there. */
 export function PrivateReviewScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const t = useTheme();
   const trpc = useTRPC();
   const review = useQuery(
     trpc.privateReview.get.queryOptions({ id: id ?? '' }, { enabled: !!id, refetchInterval: (q) => (q.state.data?.suggestion?.state === 'waiting' ? POLL_MS : false) }),
@@ -137,7 +140,7 @@ export function PrivateReviewScreen() {
   if (review.isPending) return <PageSkeleton rows={4} />;
   if (!review.data) {
     if (errorCode(review.error) === 'NOT_FOUND') return <Redirect href={'/today' as Href} />;
-    return <ErrorState onRetry={() => void review.refetch()} detail={review.error?.message} />;
+    return <ErrorState message={t.m.privateReview.loadError} onRetry={() => void review.refetch()} detail={review.error?.message} />;
   }
   return <ReviewBody review={review.data} key={review.data.id} />;
 }
@@ -185,12 +188,25 @@ type Suggestion = NonNullable<PrivateReview['suggestion']>;
  * Deputy's suggested habit, under the habits: the button, while it works, when it stopped, when code
  * dropped what it suggested, and the habit it suggested with its reasoning and the facts it rests on.
  */
-function HabitSuggestion({ review, onAsk, asking }: { review: PrivateReview; onAsk: () => void; asking: boolean }) {
+function HabitSuggestion({ review, onAsk, asking, askFailed }: { review: PrivateReview; onAsk: () => void; asking: boolean; askFailed: boolean }) {
   const t = useTheme();
   const w = t.m.privateReview.suggest;
   const s: Suggestion | null = review.suggestion;
   const offered = review.suggestOffered;
   if (!s && !offered) return null;
+  // Asking itself failed (the server did not take it): said here, with the way to ask again.
+  if (askFailed && s?.state !== 'waiting') {
+    return (
+      <View style={{ gap: space[2], paddingTop: space[3], borderTopWidth: 1, borderTopColor: t.c.line }} testID="habit-suggestion">
+        <Text role="alert" variant="body">
+          {w.notAsked}
+        </Text>
+        <View style={{ alignItems: 'flex-start' }}>
+          <Button label={w.retry} size="small" loading={asking} onPress={onAsk} />
+        </View>
+      </View>
+    );
+  }
   const ask = (label: string, variant: 'secondary' | 'quiet' = 'secondary') =>
     offered ? (
       <View style={{ alignItems: 'flex-start' }}>
@@ -262,24 +278,33 @@ function ReviewBody({ review }: { review: PrivateReview }) {
   const qc = useQueryClient();
   const toast = useToast();
   const suggested = review.suggestion?.state === 'done' && !!review.suggestion.habit && review.habitOwn === review.suggestion.habit;
-  const [habit, setHabit] = useState<HabitKey | 'own' | 'suggested' | null>(review.habitKey ?? (suggested ? 'suggested' : review.habitOwn ? 'own' : null));
-  const [own, setOwn] = useState(suggested ? '' : (review.habitOwn ?? ''));
-  const [words, setWords] = useState(review.ownWords ?? '');
+  const initial = { habit: review.habitKey ?? (suggested ? 'suggested' : review.habitOwn ? 'own' : null), own: suggested ? '' : (review.habitOwn ?? ''), words: review.ownWords ?? '' } as const;
+  const [habit, setHabit] = useState<HabitKey | 'own' | 'suggested' | null>(initial.habit);
+  const [own, setOwn] = useState<string>(initial.own);
+  const [words, setWords] = useState<string>(initial.words);
+  const [kept, setKept] = useState(initial);
   const [deleting, setDeleting] = useState(false);
   useEffect(() => {
     // Opening it marks it read: Today's card for it goes.
     void qc.invalidateQueries(trpc.privateReview.list.pathFilter());
   }, [qc, trpc]);
+  // With no habit of the list and no suggestion to choose, the habit is written in the project manager's own words, with no lone choice to tick.
+  const offered = review.habitsOffered.filter((k): k is HabitKey => (HABIT_KEYS as readonly string[]).includes(k));
+  const suggestion = review.suggestion?.state === 'done' && review.suggestion.habit ? review.suggestion.habit : null;
+  const ownOnly = offered.length === 0 && !suggestion;
+  const chosen = ownOnly ? (own.trim() ? 'own' : null) : habit;
+  const changed = chosen !== (ownOnly ? (kept.own.trim() ? 'own' : null) : kept.habit) || (chosen === 'own' && own.trim() !== kept.own.trim()) || words !== kept.words;
   const save = useMutation({
     mutationFn: () =>
       client.privateReview.save.mutate({
         id: review.id,
-        habitKey: habit && habit !== 'own' && habit !== 'suggested' ? habit : null,
-        habitOwn: habit === 'own' && own.trim() ? own.trim() : null,
+        habitKey: chosen && chosen !== 'own' && chosen !== 'suggested' ? chosen : null,
+        habitOwn: chosen === 'own' && own.trim() ? own.trim() : null,
         ownWords: words.length > 0 ? words : null,
-        suggested: habit === 'suggested',
+        suggested: chosen === 'suggested',
       }),
     onSuccess: () => {
+      setKept({ habit: chosen, own, words });
       toast.success(w.saved);
       void qc.invalidateQueries(trpc.privateReview.pathFilter());
     },
@@ -297,7 +322,6 @@ function ReviewBody({ review }: { review: PrivateReview }) {
   const ask = useMutation({
     mutationFn: () => client.privateReview.suggestHabit.mutate({ id: review.id, language: t.locale }),
     onSuccess: () => void qc.invalidateQueries(trpc.privateReview.get.queryFilter({ id: review.id })),
-    onError: () => toast.error(w.suggest.notAsked),
   });
 
   const f = review.facts;
@@ -307,12 +331,39 @@ function ReviewBody({ review }: { review: PrivateReview }) {
     milestone: f.milestone.name,
     date: long(t.locale, f.milestone.on),
   });
-  const offered = review.habitsOffered.filter((k): k is HabitKey => (HABIT_KEYS as readonly string[]).includes(k));
   const lastHabit = f.lastHabit ? (f.lastHabit.key ? w.habits[f.lastHabit.key] : f.lastHabit.own) : null;
   const bearing = f.lastHabit ? [...f.early, ...f.late].filter((x) => f.lastHabit!.bearing.includes(x.id)) : [];
-  const valid = habit !== 'own' || (own.trim().length > 0 && own.trim().length <= OWN_HABIT_MAX);
-  const suggestion = review.suggestion?.state === 'done' && review.suggestion.habit ? review.suggestion.habit : null;
+  const valid = chosen !== 'own' || (own.trim().length > 0 && own.trim().length <= OWN_HABIT_MAX);
   const phone = t.layout === 'phone';
+  // On a phone the page's rare action, deleting the review, is a "⋯" in the navigation bar.
+  const moreInBar = useBarActions([{ key: 'more', label: w.delete, icon: DotsThreeIcon, menu: [{ key: 'delete', label: w.delete, onPress: () => setDeleting(true) }] }]);
+  const habitSection = {
+    key: 'habit',
+    title: w.sections.habit,
+    node: (
+      <Section title={w.sections.habit} hint={offered.length > 0 ? w.habitIntro : w.habitNoneOffered}>
+        {ownOnly ? (
+          <TextField label={w.habitOwn} help={w.habitOwnHint} value={own} onChangeText={setOwn} maxLength={OWN_HABIT_MAX} />
+        ) : (
+          <>
+            <RadioGroup<HabitKey | 'own' | 'suggested'>
+              label={w.sections.habit}
+              value={habit}
+              onChange={setHabit}
+              options={[
+                // Each habit offered names the records of this review it is drawn from.
+                ...offered.map((k) => ({ value: k, label: w.habits[k], hint: interpolate(w.habitFrom, { records: habitRecords(review.facts, k).join(' · ') }) })),
+                ...(suggestion ? [{ value: 'suggested' as const, label: suggestion, hint: w.suggest.option }] : []),
+                { value: 'own' as const, label: w.habitOwn },
+              ]}
+            />
+            {habit === 'own' ? <TextField label={w.habitOwn} help={w.habitOwnHint} value={own} onChangeText={setOwn} maxLength={OWN_HABIT_MAX} /> : null}
+          </>
+        )}
+        <HabitSuggestion review={review} asking={ask.isPending} askFailed={ask.isError} onAsk={() => ask.mutate()} />
+      </Section>
+    ),
+  };
 
   const sections: { key: string; title: string; node: ReactNode }[] = [
     ...(lastHabit
@@ -339,6 +390,8 @@ function ReviewBody({ review }: { review: PrivateReview }) {
           },
         ]
       : []),
+    // The habit, the part that looks forward, comes first; what was caught, early and late, and the decisions are the facts it is drawn from.
+    habitSection,
     {
       key: 'early',
       title: w.sections.early,
@@ -389,26 +442,6 @@ function ReviewBody({ review }: { review: PrivateReview }) {
       ),
     },
     {
-      key: 'habit',
-      title: w.sections.habit,
-      node: (
-        <Section title={w.sections.habit} hint={offered.length > 0 ? w.habitIntro : w.habitNoneOffered}>
-          <RadioGroup<HabitKey | 'own' | 'suggested'>
-            label={w.sections.habit}
-            value={habit}
-            onChange={setHabit}
-            options={[
-              ...offered.map((k) => ({ value: k, label: w.habits[k] })),
-              ...(suggestion ? [{ value: 'suggested' as const, label: suggestion, hint: w.suggest.option }] : []),
-              { value: 'own' as const, label: w.habitOwn },
-            ]}
-          />
-          {habit === 'own' ? <TextField label={w.habitOwn} help={w.habitOwnHint} value={own} onChangeText={setOwn} maxLength={OWN_HABIT_MAX} /> : null}
-          <HabitSuggestion review={review} asking={ask.isPending} onAsk={() => ask.mutate()} />
-        </Section>
-      ),
-    },
-    {
       key: 'ownWords',
       title: w.sections.ownWords,
       node: (
@@ -426,8 +459,8 @@ function ReviewBody({ review }: { review: PrivateReview }) {
         compact
         title={w.title}
         fact={f.milestone.name}
-        main={{ label: w.save, onPress: () => valid && save.mutate() }}
-        action={<MoreActions label={w.delete} actions={[{ key: 'delete', label: w.delete, icon: TrashIcon, destructive: true, onPress: () => setDeleting(true) }]} />}
+        main={{ label: w.save, disabled: !changed || !valid, onPress: () => changed && valid && save.mutate() }}
+        action={moreInBar ? undefined : <MoreActions label={w.delete} actions={[{ key: 'delete', label: w.delete, icon: TrashIcon, destructive: true, onPress: () => setDeleting(true) }]} />}
       />
       <OnlyYou />
       {review.archived ? (
