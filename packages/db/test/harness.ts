@@ -4,7 +4,14 @@ import { setup } from '../scripts/setup';
 import { roleUrl } from '../scripts/env';
 import { seedDemo, DEMO } from '../seed/demo';
 
-export const TEST_DB = process.env.PG_TEST_DATABASE ?? 'almodeer_test';
+/**
+ * The test database. Each file makes it afresh, so two files must never share one at the same time: the
+ * root configuration runs them one at a time, and where they run side by side (vitest started without it,
+ * from a package's folder) each worker past the first has a database of its own.
+ */
+const BASE_DB = process.env.PG_TEST_DATABASE ?? 'almodeer_test';
+const WORKER = process.env.VITEST_POOL_ID;
+export const TEST_DB = WORKER && WORKER !== '1' ? `${BASE_DB}_w${WORKER}` : BASE_DB;
 
 export const OTHER = {
   org: '01a2309f-0000-7000-8000-000000000001',
