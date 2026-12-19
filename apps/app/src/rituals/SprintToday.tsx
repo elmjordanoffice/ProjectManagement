@@ -18,7 +18,8 @@ import { ritualsErrorText, useProjectId, useRefreshRituals } from './data';
 import { StandupCard } from './Standup';
 import { sprintCardAction } from './words';
 
-const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
+/** An item's name between Arabic quotation marks, the marks inside its own direction, so an English name keeps them at its ends. */
+const quoted = (locale: Locale, text: string) => (locale === 'ar' ? isolate(`«${text}»`) : text);
 
 
 /** The items done that wait for the product owner: Accept with one tap, Return with a reason. */
@@ -49,7 +50,7 @@ function AcceptSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
       {returning ? (
         <View style={{ gap: space[3] }}>
           <Text variant="headline" level={3}>
-            {interpolate(t.m.rituals.review.returnTitle, { item: own(t.locale, returning.name) })}
+            {interpolate(t.m.rituals.review.returnTitle, { item: quoted(t.locale, returning.name) })}
           </Text>
           <TextField label={t.m.rituals.review.returnReason} value={reason} onChangeText={setReason} maxLength={500} multiline />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>

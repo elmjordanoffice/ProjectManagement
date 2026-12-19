@@ -21,6 +21,8 @@ import { usePlanLive } from '../plan/data';
 import { tookPartText } from './words';
 
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
+/** An item's name between Arabic quotation marks, the marks inside its own direction, so an English name keeps them at its ends. */
+const quoted = (locale: Locale, text: string) => (locale === 'ar' ? isolate(`«${text}»`) : text);
 
 /** The number in the address, or null when it is not a sprint's number. */
 export function useSprintNumber(): number | null {
@@ -154,7 +156,7 @@ function AnswerSheet({ item, view, mode, onClose }: { item: DoneItem; view: Revi
     onError: (e) => toast.error(ritualsErrorText(t.m, e)),
   });
   const needsReason = outcome === 'returned';
-  const title = mode === 'return' ? interpolate(r.returnTitle, { item: own(t.locale, item.name) }) : interpolate(r.recordTitle, { name: own(t.locale, view.productOwner?.name ?? '') });
+  const title = mode === 'return' ? interpolate(r.returnTitle, { item: quoted(t.locale, item.name) }) : interpolate(r.recordTitle, { name: own(t.locale, view.productOwner?.name ?? '') });
   return (
     <Sheet
       open
