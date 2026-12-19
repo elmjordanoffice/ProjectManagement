@@ -478,6 +478,8 @@ export const planTask = pgTable('plan_task', {
   boardColumnId: uuid('board_column_id'),
   /** Acceptance criteria: up to 12 lines. */
   criteria: jsonb('criteria').notNull().default(sql`'[]'`).$type<string[]>(),
+  /** The Jira issue key an item was imported from (step 3f-b), unique in the project. */
+  externalKey: text('external_key'),
   ...versioned,
 });
 
@@ -1576,4 +1578,30 @@ export const retroNote = pgTable('retro_note', {
   becameTaskId: uuid('became_task_id'),
   becameEntryId: uuid('became_entry_id'),
   ...versioned,
+});
+
+/**
+ * A Jira import (0055, step 3f-b): the file, the choices made in the preview, the counts, the rows it
+ * made with their keys, versions, Jira sprints and done days, the releases it made, and its undo. The
+ * project's managers only.
+ */
+export const jiraImport = pgTable('jira_import', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  fileKey: text('file_key').notNull(),
+  sha256: char('sha256', { length: 64 }).notNull(),
+  fileName: text('file_name').notNull(),
+  format: text('format').notNull().$type<'csv' | 'xml'>(),
+  choices: jsonb('choices').notNull().$type<Record<string, unknown>>(),
+  issuesRead: integer('issues_read').notNull(),
+  issuesImported: integer('issues_imported').notNull(),
+  issuesHere: integer('issues_here').notNull(),
+  leftOut: jsonb('left_out').notNull().$type<Record<string, number>>(),
+  tasks: jsonb('tasks').notNull().$type<Record<string, { key: string; version: number; sprints: string[]; doneOn?: string }>>(),
+  releases: uuid('releases').array().notNull().default(sql`'{}'`),
+  importedBy: uuid('imported_by').notNull(),
+  importedAt: ts('imported_at').notNull().defaultNow(),
+  undoneBy: uuid('undone_by'),
+  undoneAt: ts('undone_at'),
 });

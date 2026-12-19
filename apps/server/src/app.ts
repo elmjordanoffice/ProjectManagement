@@ -24,6 +24,7 @@ import { backlogExportRoutes } from './agile/backlogExport';
 import { readDetailsRoutes } from './newProject/readDetails';
 import { registerExportRoutes } from './registers/exportRoutes';
 import { moneyRoutes } from './money/routes';
+import { jiraRoutes } from './jira/routes';
 import { deliveryRoutes } from './delivery/routes';
 
 export const ORG_HEADER = 'x-almodeer-org';
@@ -117,6 +118,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   app.route('/', readDetailsRoutes({ env, db, ai, session, orgHeader: ORG_HEADER }));
   app.route('/', registerExportRoutes({ env, db, pdf, caller: (grant) => appRouter.createCaller({ db, config: env, userId: grant.userId, orgId: grant.orgId, ai, files }) }));
   app.route('/', moneyRoutes({ env, db, pdf, files, session, orgHeader: ORG_HEADER }));
+  app.route('/', jiraRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));
   app.route('/', deliveryRoutes({ env, db, pdf, files, session, orgHeader: ORG_HEADER }));
 
   // Live updates for an open plan, as server-sent events. A browser's EventSource cannot send

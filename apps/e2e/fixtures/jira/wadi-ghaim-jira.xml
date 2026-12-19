@@ -1,0 +1,1035 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  HAND-MADE FIXTURE, written by us for Almodeer's tests (docs/delivery-and-agile.md section 22.2). It is
+  shaped like Jira's "Export XML" (an RSS document of a search's results) and was not exported from any
+  Jira. The project, its people and its host are fictional; the same 24 issues are in wadi-ghaim-jira.csv.
+-->
+<rss version="0.92">
+  <channel>
+    <title>Jira</title>
+    <link>https://jira.supplier.example/issues/?jql=project%20%3D%20WGA%20ORDER%20BY%20key%20ASC</link>
+    <description>An XML representation of a search request</description>
+    <language>en-us</language>
+    <issue start="0" end="24" total="24"/>
+    <build-info>
+      <version>1001.0.0</version>
+    </build-info>
+    <item>
+      <title>[WGA-1] Loyalty points</title>
+      <link>https://jira.supplier.example/browse/WGA-1</link>
+      <project id="10000" key="WGA">Wadi Ghaim app</project>
+      <description></description>
+      <environment></environment>
+      <key id="10101">WGA-1</key>
+      <summary>Loyalty points</summary>
+      <type id="10000">Epic</type>
+      <status id="3">In Progress</status>
+      <resolution id="-1">Unresolved</resolution>
+      <assignee accountid="-1">Unassigned</assignee>
+      <created>Wed, 2 Sep 2026 09:00:00 +0300</created>
+      <labels>
+        <label>loyalty</label>
+      </labels>
+      <customfields>
+        <customfield id="customfield_10019" key="com.pyxis.greenhopper.jira:gh-lexo-rank">
+          <customfieldname>Rank</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>0|i00003:</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+      </customfields>
+    </item>
+    <item>
+      <title>[WGA-2] Reminders</title>
+      <link>https://jira.supplier.example/browse/WGA-2</link>
+      <project id="10000" key="WGA">Wadi Ghaim app</project>
+      <description></description>
+      <environment></environment>
+      <key id="10102">WGA-2</key>
+      <summary>Reminders</summary>
+      <type id="10000">Epic</type>
+      <status id="3">In Progress</status>
+      <resolution id="-1">Unresolved</resolution>
+      <assignee accountid="-1">Unassigned</assignee>
+      <created>Thu, 3 Sep 2026 09:00:00 +0300</created>
+      <labels>
+        <label>reminders</label>
+      </labels>
+      <customfields>
+        <customfield id="customfield_10019" key="com.pyxis.greenhopper.jira:gh-lexo-rank">
+          <customfieldname>Rank</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>0|i00006:</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+      </customfields>
+    </item>
+    <item>
+      <title>[WGA-3] Branch finder</title>
+      <link>https://jira.supplier.example/browse/WGA-3</link>
+      <project id="10000" key="WGA">Wadi Ghaim app</project>
+      <description></description>
+      <environment></environment>
+      <key id="10103">WGA-3</key>
+      <summary>Branch finder</summary>
+      <type id="10000">Epic</type>
+      <status id="10000">To Do</status>
+      <resolution id="-1">Unresolved</resolution>
+      <assignee accountid="-1">Unassigned</assignee>
+      <created>Fri, 4 Sep 2026 09:00:00 +0300</created>
+      <labels>
+        <label>branches</label>
+      </labels>
+      <customfields>
+        <customfield id="customfield_10019" key="com.pyxis.greenhopper.jira:gh-lexo-rank">
+          <customfieldname>Rank</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>0|i00009:</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+      </customfields>
+    </item>
+    <item>
+      <title>[WGA-4] Earn points on every refill</title>
+      <link>https://jira.supplier.example/browse/WGA-4</link>
+      <project id="10000" key="WGA">Wadi Ghaim app</project>
+      <description>&lt;p&gt;As a patient, I earn &lt;b&gt;one point&lt;/b&gt; for every riyal of a refill.&lt;/p&gt;
+
+&lt;h3&gt;&lt;a name=&quot;Rules&quot;&gt;&lt;/a&gt;Rules&lt;/h3&gt;
+&lt;ul&gt;
+	&lt;li&gt;Points are whole numbers.&lt;/li&gt;
+	&lt;li&gt;A cancelled refill takes its points back.&lt;/li&gt;
+&lt;/ul&gt;</description>
+      <environment></environment>
+      <key id="10104">WGA-4</key>
+      <summary>Earn points on every refill</summary>
+      <type id="10001">Story</type>
+      <status id="10001">Done</status>
+      <resolution id="10000">Done</resolution>
+      <assignee accountid="61a0c1d2e3f4a5b6c7d8e901">Tariq Habib</assignee>
+      <created>Sat, 5 Sep 2026 09:00:00 +0300</created>
+      <resolved>Wed, 7 Oct 2026 14:40:00 +0300</resolved>
+      <fixVersion>2.1</fixVersion>
+      <labels>
+        <label>loyalty</label>
+        <label>backend</label>
+      </labels>
+      <comments>
+        <comment id="30000" author="61a0c1d2e3f4a5b6c7d8e905" created="Mon, 5 Oct 2026 10:00:00 +0300">&lt;p&gt;Checked with the pharmacy team: one point per riyal.&lt;/p&gt;</comment>
+      </comments>
+      <customfields>
+        <customfield id="customfield_10014" key="com.pyxis.greenhopper.jira:gh-epic-link">
+          <customfieldname>Epic Link</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>WGA-1</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10019" key="com.pyxis.greenhopper.jira:gh-lexo-rank">
+          <customfieldname>Rank</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>0|i0000c:</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10020" key="com.pyxis.greenhopper.jira:gh-sprint">
+          <customfieldname>Sprint</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue id="7">WGA Sprint 7</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10016" key="com.atlassian.jira.plugin.system.customfieldtypes:float">
+          <customfieldname>Story Points</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>5</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+      </customfields>
+    </item>
+    <item>
+      <title>[WGA-5] See the points balance on the home screen</title>
+      <link>https://jira.supplier.example/browse/WGA-5</link>
+      <project id="10000" key="WGA">Wadi Ghaim app</project>
+      <description></description>
+      <environment></environment>
+      <key id="10105">WGA-5</key>
+      <summary>See the points balance on the home screen</summary>
+      <type id="10001">Story</type>
+      <status id="10001">Done</status>
+      <resolution id="10000">Done</resolution>
+      <assignee accountid="61a0c1d2e3f4a5b6c7d8e902">Dana Yassin</assignee>
+      <created>Sun, 6 Sep 2026 09:00:00 +0300</created>
+      <resolved>Thu, 8 Oct 2026 11:05:00 +0300</resolved>
+      <fixVersion>2.1</fixVersion>
+      <labels>
+        <label>loyalty</label>
+        <label>mobile</label>
+      </labels>
+      <attachments>
+        <attachment id="20005" name="points-balance-mockup.png" size="48213" author="61a0c1d2e3f4a5b6c7d8e902" created="Fri, 9 Oct 2026 10:00:00 +0300"/>
+      </attachments>
+      <customfields>
+        <customfield id="customfield_10014" key="com.pyxis.greenhopper.jira:gh-epic-link">
+          <customfieldname>Epic Link</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>WGA-1</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10019" key="com.pyxis.greenhopper.jira:gh-lexo-rank">
+          <customfieldname>Rank</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>0|i0000f:</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10020" key="com.pyxis.greenhopper.jira:gh-sprint">
+          <customfieldname>Sprint</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue id="7">WGA Sprint 7</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10016" key="com.atlassian.jira.plugin.system.customfieldtypes:float">
+          <customfieldname>Story Points</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>3</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+      </customfields>
+    </item>
+    <item>
+      <title>[WGA-6] Spend points at the counter</title>
+      <link>https://jira.supplier.example/browse/WGA-6</link>
+      <project id="10000" key="WGA">Wadi Ghaim app</project>
+      <description>&lt;p&gt;At the counter, the pharmacist takes points off the price of a refill.&lt;/p&gt;
+
+&lt;p&gt;The patient confirms on their phone before the points are spent.&lt;/p&gt;</description>
+      <environment></environment>
+      <key id="10106">WGA-6</key>
+      <summary>Spend points at the counter</summary>
+      <type id="10001">Story</type>
+      <status id="3">In Progress</status>
+      <resolution id="-1">Unresolved</resolution>
+      <assignee accountid="61a0c1d2e3f4a5b6c7d8e903">Sami Odeh</assignee>
+      <created>Mon, 7 Sep 2026 09:00:00 +0300</created>
+      <fixVersion>2.1</fixVersion>
+      <due>Fri, 30 Apr 2027 00:00:00 +0300</due>
+      <labels>
+        <label>loyalty</label>
+        <label>counter</label>
+      </labels>
+      <comments>
+        <comment id="30001" author="61a0c1d2e3f4a5b6c7d8e905" created="Wed, 7 Oct 2026 10:00:00 +0300">&lt;p&gt;The counter screen needs the patient’s confirmation first.&lt;/p&gt;</comment>
+        <comment id="30002" author="61a0c1d2e3f4a5b6c7d8e905" created="Thu, 8 Oct 2026 10:00:00 +0300">&lt;p&gt;Points can be spent only on refills, not on other products.&lt;/p&gt;</comment>
+      </comments>
+      <subtasks>
+        <subtask id="10123">WGA-23</subtask>
+      </subtasks>
+      <customfields>
+        <customfield id="customfield_10014" key="com.pyxis.greenhopper.jira:gh-epic-link">
+          <customfieldname>Epic Link</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>WGA-1</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10019" key="com.pyxis.greenhopper.jira:gh-lexo-rank">
+          <customfieldname>Rank</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>0|i0000i:</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10020" key="com.pyxis.greenhopper.jira:gh-sprint">
+          <customfieldname>Sprint</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue id="7">WGA Sprint 7</customfieldvalue>
+            <customfieldvalue id="8">WGA Sprint 8</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10016" key="com.atlassian.jira.plugin.system.customfieldtypes:float">
+          <customfieldname>Story Points</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>8</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+      </customfields>
+    </item>
+    <item>
+      <title>[WGA-7] Points expire a year after they are earned</title>
+      <link>https://jira.supplier.example/browse/WGA-7</link>
+      <project id="10000" key="WGA">Wadi Ghaim app</project>
+      <description></description>
+      <environment></environment>
+      <key id="10107">WGA-7</key>
+      <summary>Points expire a year after they are earned</summary>
+      <type id="10001">Story</type>
+      <status id="10000">To Do</status>
+      <resolution id="-1">Unresolved</resolution>
+      <assignee accountid="-1">Unassigned</assignee>
+      <created>Tue, 8 Sep 2026 09:00:00 +0300</created>
+      <fixVersion>2.1</fixVersion>
+      <labels>
+        <label>loyalty</label>
+        <label>expiry</label>
+      </labels>
+      <customfields>
+        <customfield id="customfield_10014" key="com.pyxis.greenhopper.jira:gh-epic-link">
+          <customfieldname>Epic Link</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>WGA-1</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10019" key="com.pyxis.greenhopper.jira:gh-lexo-rank">
+          <customfieldname>Rank</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>0|i0000l:</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10016" key="com.atlassian.jira.plugin.system.customfieldtypes:float">
+          <customfieldname>Story Points</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>2</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+      </customfields>
+    </item>
+    <item>
+      <title>[WGA-8] Show the points earned on the receipt</title>
+      <link>https://jira.supplier.example/browse/WGA-8</link>
+      <project id="10000" key="WGA">Wadi Ghaim app</project>
+      <description></description>
+      <environment></environment>
+      <key id="10108">WGA-8</key>
+      <summary>Show the points earned on the receipt</summary>
+      <type id="10001">Story</type>
+      <status id="10002">In Review</status>
+      <resolution id="-1">Unresolved</resolution>
+      <assignee accountid="61a0c1d2e3f4a5b6c7d8e904">Lina Farouk</assignee>
+      <created>Wed, 9 Sep 2026 09:00:00 +0300</created>
+      <fixVersion>2.1</fixVersion>
+      <labels>
+        <label>loyalty</label>
+        <label>receipt</label>
+      </labels>
+      <comments>
+        <comment id="30003" author="61a0c1d2e3f4a5b6c7d8e905" created="Fri, 9 Oct 2026 10:00:00 +0300">&lt;p&gt;The receipt has room for one more line.&lt;/p&gt;</comment>
+      </comments>
+      <subtasks>
+        <subtask id="10124">WGA-24</subtask>
+      </subtasks>
+      <customfields>
+        <customfield id="customfield_10014" key="com.pyxis.greenhopper.jira:gh-epic-link">
+          <customfieldname>Epic Link</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>WGA-1</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10019" key="com.pyxis.greenhopper.jira:gh-lexo-rank">
+          <customfieldname>Rank</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>0|i0000o:</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10020" key="com.pyxis.greenhopper.jira:gh-sprint">
+          <customfieldname>Sprint</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue id="7">WGA Sprint 7</customfieldvalue>
+            <customfieldvalue id="8">WGA Sprint 8</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10016" key="com.atlassian.jira.plugin.system.customfieldtypes:float">
+          <customfieldname>Story Points</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>0.5</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+      </customfields>
+    </item>
+    <item>
+      <title>[WGA-9] Remind me before a refill runs out</title>
+      <link>https://jira.supplier.example/browse/WGA-9</link>
+      <project id="10000" key="WGA">Wadi Ghaim app</project>
+      <description></description>
+      <environment></environment>
+      <key id="10109">WGA-9</key>
+      <summary>Remind me before a refill runs out</summary>
+      <type id="10001">Story</type>
+      <status id="10001">Done</status>
+      <resolution id="10000">Done</resolution>
+      <assignee accountid="61a0c1d2e3f4a5b6c7d8e902">Dana Yassin</assignee>
+      <created>Thu, 10 Sep 2026 09:00:00 +0300</created>
+      <resolved>Tue, 6 Oct 2026 16:15:00 +0300</resolved>
+      <fixVersion>2.1</fixVersion>
+      <labels>
+        <label>reminders</label>
+        <label>mobile</label>
+      </labels>
+      <comments>
+        <comment id="30004" author="61a0c1d2e3f4a5b6c7d8e905" created="Sat, 10 Oct 2026 10:00:00 +0300">&lt;p&gt;Tested on both phone sizes.&lt;/p&gt;</comment>
+      </comments>
+      <customfields>
+        <customfield id="customfield_10014" key="com.pyxis.greenhopper.jira:gh-epic-link">
+          <customfieldname>Epic Link</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>WGA-2</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10019" key="com.pyxis.greenhopper.jira:gh-lexo-rank">
+          <customfieldname>Rank</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>0|i0000r:</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10020" key="com.pyxis.greenhopper.jira:gh-sprint">
+          <customfieldname>Sprint</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue id="7">WGA Sprint 7</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10016" key="com.atlassian.jira.plugin.system.customfieldtypes:float">
+          <customfieldname>Story Points</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>5</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+      </customfields>
+    </item>
+    <item>
+      <title>[WGA-10] Choose the time of day for reminders</title>
+      <link>https://jira.supplier.example/browse/WGA-10</link>
+      <project id="10000" key="WGA">Wadi Ghaim app</project>
+      <description></description>
+      <environment></environment>
+      <key id="10110">WGA-10</key>
+      <summary>Choose the time of day for reminders</summary>
+      <type id="10001">Story</type>
+      <status id="3">In Progress</status>
+      <resolution id="-1">Unresolved</resolution>
+      <assignee accountid="61a0c1d2e3f4a5b6c7d8e906">Nadia Haroun</assignee>
+      <created>Fri, 11 Sep 2026 09:00:00 +0300</created>
+      <fixVersion>2.1</fixVersion>
+      <labels>
+        <label>reminders</label>
+        <label>settings</label>
+      </labels>
+      <comments>
+        <comment id="30005" author="61a0c1d2e3f4a5b6c7d8e905" created="Sun, 11 Oct 2026 10:00:00 +0300">&lt;p&gt;Most patients asked for an evening reminder.&lt;/p&gt;</comment>
+      </comments>
+      <customfields>
+        <customfield id="customfield_10014" key="com.pyxis.greenhopper.jira:gh-epic-link">
+          <customfieldname>Epic Link</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>WGA-2</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10019" key="com.pyxis.greenhopper.jira:gh-lexo-rank">
+          <customfieldname>Rank</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>0|i0000x:</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10020" key="com.pyxis.greenhopper.jira:gh-sprint">
+          <customfieldname>Sprint</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue id="7">WGA Sprint 7</customfieldvalue>
+            <customfieldvalue id="8">WGA Sprint 8</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10016" key="com.atlassian.jira.plugin.system.customfieldtypes:float">
+          <customfieldname>Story Points</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>3</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+      </customfields>
+    </item>
+    <item>
+      <title>[WGA-11] Turn reminders off for one medicine</title>
+      <link>https://jira.supplier.example/browse/WGA-11</link>
+      <project id="10000" key="WGA">Wadi Ghaim app</project>
+      <description></description>
+      <environment></environment>
+      <key id="10111">WGA-11</key>
+      <summary>Turn reminders off for one medicine</summary>
+      <type id="10001">Story</type>
+      <status id="10000">To Do</status>
+      <resolution id="-1">Unresolved</resolution>
+      <assignee accountid="61a0c1d2e3f4a5b6c7d8e906">Nadia Haroun</assignee>
+      <created>Sat, 12 Sep 2026 09:00:00 +0300</created>
+      <fixVersion>2.1</fixVersion>
+      <labels>
+        <label>reminders</label>
+      </labels>
+      <customfields>
+        <customfield id="customfield_10014" key="com.pyxis.greenhopper.jira:gh-epic-link">
+          <customfieldname>Epic Link</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>WGA-2</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10019" key="com.pyxis.greenhopper.jira:gh-lexo-rank">
+          <customfieldname>Rank</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>0|i0000u:</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10020" key="com.pyxis.greenhopper.jira:gh-sprint">
+          <customfieldname>Sprint</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue id="8">WGA Sprint 8</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10016" key="com.atlassian.jira.plugin.system.customfieldtypes:float">
+          <customfieldname>Story Points</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>2</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+      </customfields>
+    </item>
+    <item>
+      <title>[WGA-12] Remind a family member of their refill</title>
+      <link>https://jira.supplier.example/browse/WGA-12</link>
+      <project id="10000" key="WGA">Wadi Ghaim app</project>
+      <description>&lt;p&gt;A patient sets reminders for a family member&amp;#39;s refills, with their consent.&lt;/p&gt;
+
+&lt;p&gt;&lt;em&gt;Waiting for the client&amp;#39;s answer on how consent is recorded.&lt;/em&gt;&lt;/p&gt;</description>
+      <environment></environment>
+      <key id="10112">WGA-12</key>
+      <summary>Remind a family member of their refill</summary>
+      <type id="10001">Story</type>
+      <status id="10003">Waiting for client</status>
+      <resolution id="-1">Unresolved</resolution>
+      <assignee accountid="-1">Unassigned</assignee>
+      <created>Sun, 13 Sep 2026 09:00:00 +0300</created>
+      <labels>
+        <label>reminders</label>
+        <label>family</label>
+      </labels>
+      <comments>
+        <comment id="30006" author="61a0c1d2e3f4a5b6c7d8e905" created="Tue, 13 Oct 2026 10:00:00 +0300">&lt;p&gt;Waiting for the client’s legal team on consent.&lt;/p&gt;</comment>
+        <comment id="30007" author="61a0c1d2e3f4a5b6c7d8e905" created="Wed, 14 Oct 2026 10:00:00 +0300">&lt;p&gt;The client will answer after their board meets.&lt;/p&gt;</comment>
+      </comments>
+      <customfields>
+        <customfield id="customfield_10014" key="com.pyxis.greenhopper.jira:gh-epic-link">
+          <customfieldname>Epic Link</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>WGA-2</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10019" key="com.pyxis.greenhopper.jira:gh-lexo-rank">
+          <customfieldname>Rank</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>0|i00010:</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10020" key="com.pyxis.greenhopper.jira:gh-sprint">
+          <customfieldname>Sprint</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue id="7">WGA Sprint 7</customfieldvalue>
+            <customfieldvalue id="8">WGA Sprint 8</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10016" key="com.atlassian.jira.plugin.system.customfieldtypes:float">
+          <customfieldname>Story Points</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>3</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+      </customfields>
+    </item>
+    <item>
+      <title>[WGA-13] Reminders in Arabic and English</title>
+      <link>https://jira.supplier.example/browse/WGA-13</link>
+      <project id="10000" key="WGA">Wadi Ghaim app</project>
+      <description></description>
+      <environment></environment>
+      <key id="10113">WGA-13</key>
+      <summary>Reminders in Arabic and English</summary>
+      <type id="10001">Story</type>
+      <status id="10000">To Do</status>
+      <resolution id="-1">Unresolved</resolution>
+      <assignee accountid="61a0c1d2e3f4a5b6c7d8e905">Yousef Karim</assignee>
+      <created>Mon, 14 Sep 2026 09:00:00 +0300</created>
+      <labels>
+        <label>reminders</label>
+        <label>language</label>
+      </labels>
+      <customfields>
+        <customfield id="customfield_10014" key="com.pyxis.greenhopper.jira:gh-epic-link">
+          <customfieldname>Epic Link</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>WGA-2</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10019" key="com.pyxis.greenhopper.jira:gh-lexo-rank">
+          <customfieldname>Rank</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>0|i00013:</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10016" key="com.atlassian.jira.plugin.system.customfieldtypes:float">
+          <customfieldname>Story Points</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>2</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+      </customfields>
+    </item>
+    <item>
+      <title>[WGA-14] Find the nearest open branch</title>
+      <link>https://jira.supplier.example/browse/WGA-14</link>
+      <project id="10000" key="WGA">Wadi Ghaim app</project>
+      <description>&lt;p&gt;Lists the branches open now, nearest first, using the phone&amp;#39;s location.&lt;/p&gt;
+&lt;ul&gt;
+	&lt;li&gt;Asks before using the location.&lt;/li&gt;
+	&lt;li&gt;Works without the location, by city.&lt;/li&gt;
+&lt;/ul&gt;</description>
+      <environment></environment>
+      <key id="10114">WGA-14</key>
+      <summary>Find the nearest open branch</summary>
+      <type id="10001">Story</type>
+      <status id="3">In Progress</status>
+      <resolution id="-1">Unresolved</resolution>
+      <assignee accountid="61a0c1d2e3f4a5b6c7d8e901">Tariq Habib</assignee>
+      <created>Tue, 15 Sep 2026 09:00:00 +0300</created>
+      <fixVersion>2.1</fixVersion>
+      <due>Sat, 15 May 2027 00:00:00 +0300</due>
+      <labels>
+        <label>branches</label>
+        <label>maps</label>
+      </labels>
+      <comments>
+        <comment id="30008" author="61a0c1d2e3f4a5b6c7d8e905" created="Thu, 15 Oct 2026 10:00:00 +0300">&lt;p&gt;The location is asked for only once.&lt;/p&gt;</comment>
+      </comments>
+      <attachments>
+        <attachment id="20014" name="branch-finder-map.png" size="48213" author="61a0c1d2e3f4a5b6c7d8e902" created="Sun, 18 Oct 2026 10:00:00 +0300"/>
+      </attachments>
+      <issuelinks>
+        <issuelinktype id="10000">
+          <name>Blocks</name>
+          <outwardlinks description="blocks">
+            <issuelink>
+              <issuekey id="10116">WGA-16</issuekey>
+            </issuelink>
+          </outwardlinks>
+        </issuelinktype>
+      </issuelinks>
+      <customfields>
+        <customfield id="customfield_10014" key="com.pyxis.greenhopper.jira:gh-epic-link">
+          <customfieldname>Epic Link</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>WGA-3</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10019" key="com.pyxis.greenhopper.jira:gh-lexo-rank">
+          <customfieldname>Rank</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>0|i00016:</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10020" key="com.pyxis.greenhopper.jira:gh-sprint">
+          <customfieldname>Sprint</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue id="7">WGA Sprint 7</customfieldvalue>
+            <customfieldvalue id="8">WGA Sprint 8</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10016" key="com.atlassian.jira.plugin.system.customfieldtypes:float">
+          <customfieldname>Story Points</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>5</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+      </customfields>
+    </item>
+    <item>
+      <title>[WGA-15] Filter branches by opening hours</title>
+      <link>https://jira.supplier.example/browse/WGA-15</link>
+      <project id="10000" key="WGA">Wadi Ghaim app</project>
+      <description></description>
+      <environment></environment>
+      <key id="10115">WGA-15</key>
+      <summary>Filter branches by opening hours</summary>
+      <type id="10001">Story</type>
+      <status id="10000">To Do</status>
+      <resolution id="-1">Unresolved</resolution>
+      <assignee accountid="-1">Unassigned</assignee>
+      <created>Wed, 16 Sep 2026 09:00:00 +0300</created>
+      <labels>
+        <label>branches</label>
+      </labels>
+      <customfields>
+        <customfield id="customfield_10014" key="com.pyxis.greenhopper.jira:gh-epic-link">
+          <customfieldname>Epic Link</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>WGA-3</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10019" key="com.pyxis.greenhopper.jira:gh-lexo-rank">
+          <customfieldname>Rank</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>0|i00019:</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10016" key="com.atlassian.jira.plugin.system.customfieldtypes:float">
+          <customfieldname>Story Points</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>3</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+      </customfields>
+    </item>
+    <item>
+      <title>[WGA-16] Get directions to a branch</title>
+      <link>https://jira.supplier.example/browse/WGA-16</link>
+      <project id="10000" key="WGA">Wadi Ghaim app</project>
+      <description></description>
+      <environment></environment>
+      <key id="10116">WGA-16</key>
+      <summary>Get directions to a branch</summary>
+      <type id="10001">Story</type>
+      <status id="10000">To Do</status>
+      <resolution id="-1">Unresolved</resolution>
+      <assignee accountid="-1">Unassigned</assignee>
+      <created>Thu, 17 Sep 2026 09:00:00 +0300</created>
+      <labels>
+        <label>branches</label>
+        <label>maps</label>
+      </labels>
+      <issuelinks>
+        <issuelinktype id="10000">
+          <name>Blocks</name>
+          <inwardlinks description="is blocked by">
+            <issuelink>
+              <issuekey id="10114">WGA-14</issuekey>
+            </issuelink>
+          </inwardlinks>
+        </issuelinktype>
+      </issuelinks>
+      <customfields>
+        <customfield id="customfield_10014" key="com.pyxis.greenhopper.jira:gh-epic-link">
+          <customfieldname>Epic Link</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>WGA-3</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10019" key="com.pyxis.greenhopper.jira:gh-lexo-rank">
+          <customfieldname>Rank</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>0|i0001c:</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10016" key="com.atlassian.jira.plugin.system.customfieldtypes:float">
+          <customfieldname>Story Points</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>5</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+      </customfields>
+    </item>
+    <item>
+      <title>[WGA-17] See which branches have a medicine in stock</title>
+      <link>https://jira.supplier.example/browse/WGA-17</link>
+      <project id="10000" key="WGA">Wadi Ghaim app</project>
+      <description></description>
+      <environment></environment>
+      <key id="10117">WGA-17</key>
+      <summary>See which branches have a medicine in stock</summary>
+      <type id="10001">Story</type>
+      <status id="10000">To Do</status>
+      <resolution id="-1">Unresolved</resolution>
+      <assignee accountid="-1">Unassigned</assignee>
+      <created>Fri, 18 Sep 2026 09:00:00 +0300</created>
+      <labels>
+        <label>branches</label>
+        <label>stock</label>
+      </labels>
+      <comments>
+        <comment id="30009" author="61a0c1d2e3f4a5b6c7d8e905" created="Sun, 18 Oct 2026 10:00:00 +0300">&lt;p&gt;Stock comes from the branches’ systems each night.&lt;/p&gt;</comment>
+      </comments>
+      <customfields>
+        <customfield id="customfield_10014" key="com.pyxis.greenhopper.jira:gh-epic-link">
+          <customfieldname>Epic Link</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>WGA-3</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10019" key="com.pyxis.greenhopper.jira:gh-lexo-rank">
+          <customfieldname>Rank</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>0|i0001f:</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10016" key="com.atlassian.jira.plugin.system.customfieldtypes:float">
+          <customfieldname>Story Points</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>8</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+      </customfields>
+    </item>
+    <item>
+      <title>[WGA-18] Call a branch from the app</title>
+      <link>https://jira.supplier.example/browse/WGA-18</link>
+      <project id="10000" key="WGA">Wadi Ghaim app</project>
+      <description></description>
+      <environment></environment>
+      <key id="10118">WGA-18</key>
+      <summary>Call a branch from the app</summary>
+      <type id="10001">Story</type>
+      <status id="10001">Done</status>
+      <resolution id="10000">Done</resolution>
+      <assignee accountid="61a0c1d2e3f4a5b6c7d8e903">Sami Odeh</assignee>
+      <created>Sat, 19 Sep 2026 09:00:00 +0300</created>
+      <resolved>Wed, 21 Oct 2026 09:30:00 +0300</resolved>
+      <labels>
+        <label>branches</label>
+      </labels>
+      <customfields>
+        <customfield id="customfield_10014" key="com.pyxis.greenhopper.jira:gh-epic-link">
+          <customfieldname>Epic Link</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>WGA-3</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10019" key="com.pyxis.greenhopper.jira:gh-lexo-rank">
+          <customfieldname>Rank</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>0|i0001i:</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10020" key="com.pyxis.greenhopper.jira:gh-sprint">
+          <customfieldname>Sprint</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue id="7">WGA Sprint 7</customfieldvalue>
+            <customfieldvalue id="8">WGA Sprint 8</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10016" key="com.atlassian.jira.plugin.system.customfieldtypes:float">
+          <customfieldname>Story Points</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>1</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+      </customfields>
+    </item>
+    <item>
+      <title>[WGA-19] Points counted twice after a refill is cancelled</title>
+      <link>https://jira.supplier.example/browse/WGA-19</link>
+      <project id="10000" key="WGA">Wadi Ghaim app</project>
+      <description></description>
+      <environment></environment>
+      <key id="10119">WGA-19</key>
+      <summary>Points counted twice after a refill is cancelled</summary>
+      <type id="10004">Bug</type>
+      <status id="10001">Done</status>
+      <resolution id="10000">Done</resolution>
+      <assignee accountid="61a0c1d2e3f4a5b6c7d8e904">Lina Farouk</assignee>
+      <created>Sun, 20 Sep 2026 09:00:00 +0300</created>
+      <resolved>Tue, 20 Oct 2026 15:20:00 +0300</resolved>
+      <fixVersion>2.1</fixVersion>
+      <labels>
+        <label>loyalty</label>
+        <label>bug</label>
+      </labels>
+      <comments>
+        <comment id="30010" author="61a0c1d2e3f4a5b6c7d8e905" created="Tue, 20 Oct 2026 10:00:00 +0300">&lt;p&gt;Fixed in the refund step.&lt;/p&gt;</comment>
+      </comments>
+      <customfields>
+        <customfield id="customfield_10014" key="com.pyxis.greenhopper.jira:gh-epic-link">
+          <customfieldname>Epic Link</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>WGA-1</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10019" key="com.pyxis.greenhopper.jira:gh-lexo-rank">
+          <customfieldname>Rank</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>0|i0001l:</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10020" key="com.pyxis.greenhopper.jira:gh-sprint">
+          <customfieldname>Sprint</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue id="8">WGA Sprint 8</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10016" key="com.atlassian.jira.plugin.system.customfieldtypes:float">
+          <customfieldname>Story Points</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>2</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+      </customfields>
+    </item>
+    <item>
+      <title>[WGA-20] A reminder arrives a day late after the clocks change</title>
+      <link>https://jira.supplier.example/browse/WGA-20</link>
+      <project id="10000" key="WGA">Wadi Ghaim app</project>
+      <description></description>
+      <environment></environment>
+      <key id="10120">WGA-20</key>
+      <summary>A reminder arrives a day late after the clocks change</summary>
+      <type id="10004">Bug</type>
+      <status id="10000">To Do</status>
+      <resolution id="-1">Unresolved</resolution>
+      <assignee accountid="-1">Unassigned</assignee>
+      <created>Tue, 1 Sep 2026 09:00:00 +0300</created>
+      <labels>
+        <label>reminders</label>
+        <label>bug</label>
+      </labels>
+      <customfields>
+        <customfield id="customfield_10014" key="com.pyxis.greenhopper.jira:gh-epic-link">
+          <customfieldname>Epic Link</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>WGA-2</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10019" key="com.pyxis.greenhopper.jira:gh-lexo-rank">
+          <customfieldname>Rank</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>0|i0001o:</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10016" key="com.atlassian.jira.plugin.system.customfieldtypes:float">
+          <customfieldname>Story Points</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>1</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+      </customfields>
+    </item>
+    <item>
+      <title>[WGA-21] The map shows a closed branch as open</title>
+      <link>https://jira.supplier.example/browse/WGA-21</link>
+      <project id="10000" key="WGA">Wadi Ghaim app</project>
+      <description>&lt;p&gt;Steps: open the branch finder after 10 pm. The &lt;tt&gt;Al Rawda&lt;/tt&gt; branch shows as open.&lt;/p&gt;</description>
+      <environment></environment>
+      <key id="10121">WGA-21</key>
+      <summary>The map shows a closed branch as open</summary>
+      <type id="10004">Bug</type>
+      <status id="10002">In Review</status>
+      <resolution id="-1">Unresolved</resolution>
+      <assignee accountid="61a0c1d2e3f4a5b6c7d8e903">Sami Odeh</assignee>
+      <created>Wed, 2 Sep 2026 09:00:00 +0300</created>
+      <labels>
+        <label>branches</label>
+        <label>bug</label>
+      </labels>
+      <comments>
+        <comment id="30011" author="61a0c1d2e3f4a5b6c7d8e905" created="Thu, 22 Oct 2026 10:00:00 +0300">&lt;p&gt;The branch’s closing time was read in the wrong time zone.&lt;/p&gt;</comment>
+      </comments>
+      <attachments>
+        <attachment id="20021" name="closed-branch-shown-open.png" size="48213" author="61a0c1d2e3f4a5b6c7d8e902" created="Sat, 3 Oct 2026 10:00:00 +0300"/>
+      </attachments>
+      <customfields>
+        <customfield id="customfield_10014" key="com.pyxis.greenhopper.jira:gh-epic-link">
+          <customfieldname>Epic Link</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>WGA-3</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10019" key="com.pyxis.greenhopper.jira:gh-lexo-rank">
+          <customfieldname>Rank</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>0|i0001r:</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10020" key="com.pyxis.greenhopper.jira:gh-sprint">
+          <customfieldname>Sprint</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue id="8">WGA Sprint 8</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10016" key="com.atlassian.jira.plugin.system.customfieldtypes:float">
+          <customfieldname>Story Points</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>2</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+      </customfields>
+    </item>
+    <item>
+      <title>[WGA-22] The points balance shows Latin digits in Arabic</title>
+      <link>https://jira.supplier.example/browse/WGA-22</link>
+      <project id="10000" key="WGA">Wadi Ghaim app</project>
+      <description></description>
+      <environment></environment>
+      <key id="10122">WGA-22</key>
+      <summary>The points balance shows Latin digits in Arabic</summary>
+      <type id="10004">Bug</type>
+      <status id="10000">To Do</status>
+      <resolution id="-1">Unresolved</resolution>
+      <assignee accountid="-1">Unassigned</assignee>
+      <created>Thu, 3 Sep 2026 09:00:00 +0300</created>
+      <labels>
+        <label>language</label>
+        <label>bug</label>
+      </labels>
+      <customfields>
+        <customfield id="customfield_10019" key="com.pyxis.greenhopper.jira:gh-lexo-rank">
+          <customfieldname>Rank</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>0|i0001u:</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+        <customfield id="customfield_10016" key="com.atlassian.jira.plugin.system.customfieldtypes:float">
+          <customfieldname>Story Points</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>1</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+      </customfields>
+    </item>
+    <item>
+      <title>[WGA-23] Write the counter staff’s guide to spending points</title>
+      <link>https://jira.supplier.example/browse/WGA-23</link>
+      <project id="10000" key="WGA">Wadi Ghaim app</project>
+      <description></description>
+      <environment></environment>
+      <key id="10123">WGA-23</key>
+      <summary>Write the counter staff’s guide to spending points</summary>
+      <type id="10003">Sub-task</type>
+      <parent id="10106">WGA-6</parent>
+      <status id="10000">To Do</status>
+      <resolution id="-1">Unresolved</resolution>
+      <assignee accountid="61a0c1d2e3f4a5b6c7d8e903">Sami Odeh</assignee>
+      <created>Fri, 4 Sep 2026 09:00:00 +0300</created>
+      <labels>
+        <label>counter</label>
+      </labels>
+      <customfields>
+        <customfield id="customfield_10019" key="com.pyxis.greenhopper.jira:gh-lexo-rank">
+          <customfieldname>Rank</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>0|i0001x:</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+      </customfields>
+    </item>
+    <item>
+      <title>[WGA-24] Check the receipt printer’s width</title>
+      <link>https://jira.supplier.example/browse/WGA-24</link>
+      <project id="10000" key="WGA">Wadi Ghaim app</project>
+      <description></description>
+      <environment></environment>
+      <key id="10124">WGA-24</key>
+      <summary>Check the receipt printer’s width</summary>
+      <type id="10003">Sub-task</type>
+      <parent id="10108">WGA-8</parent>
+      <status id="10001">Done</status>
+      <resolution id="10000">Done</resolution>
+      <assignee accountid="61a0c1d2e3f4a5b6c7d8e904">Lina Farouk</assignee>
+      <created>Sat, 5 Sep 2026 09:00:00 +0300</created>
+      <resolved>Mon, 19 Oct 2026 13:10:00 +0300</resolved>
+      <labels>
+        <label>receipt</label>
+      </labels>
+      <customfields>
+        <customfield id="customfield_10019" key="com.pyxis.greenhopper.jira:gh-lexo-rank">
+          <customfieldname>Rank</customfieldname>
+          <customfieldvalues>
+            <customfieldvalue>0|i00020:</customfieldvalue>
+          </customfieldvalues>
+        </customfield>
+      </customfields>
+    </item>
+  </channel>
+</rss>

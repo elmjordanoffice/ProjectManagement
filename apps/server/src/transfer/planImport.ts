@@ -432,7 +432,8 @@ function planFromDraft(draft: DraftTask[], calendar: Calendar, warnings: Warning
   return { tasks, links, warnings };
 }
 
-const nameKey = (s: string) => fold(s.replace(/\s+/g, ' '));
+/** A person's name as matched against the team: case, spacing, punctuation and the forms of alef aside. */
+export const nameKey = (s: string) => fold(s.replace(/\s+/g, ' '));
 
 function dedupePeople(people: { name: string; allocation: number }[]) {
   const seen = new Set<string>();
