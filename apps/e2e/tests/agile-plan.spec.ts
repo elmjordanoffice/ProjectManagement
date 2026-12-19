@@ -300,8 +300,9 @@ test('the plan set’s Schedule gains “Releases and sprints”, composed from 
     const page = await open(browser, 'layla', '/plan/plans/schedule', { look });
     const section = page.getByRole('heading', { name: ar ? 'الإصدارات والدورات' : 'Releases and sprints' });
     await expect(section).toBeVisible();
-    await expect(page.getByText('Sprints 1 to 6').first()).toBeVisible();
-    await expect(page.getByText('Release 2').first()).toBeVisible();
+    // The releases table reads in the reader's language, whichever language the plan was drafted in.
+    await expect(page.getByText(ar ? 'من الدورة 1 إلى الدورة 6' : 'Sprints 1 to 6').first()).toBeVisible();
+    await expect(page.getByText(ar ? 'الإصدار 2' : 'Release 2').first()).toBeVisible();
     await expectAccessible(page);
     await page.context().close();
   }
