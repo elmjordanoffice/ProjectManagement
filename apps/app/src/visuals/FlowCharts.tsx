@@ -27,9 +27,9 @@ function Label({ x, y, anchor, width, children }: { x: number; y: number; anchor
   return <Place style={{ start: x, top: y }}>{children}</Place>;
 }
 
-function Words({ children, tone = 'muted', weight }: { children: string; tone?: 'muted' | 'primary'; weight?: '500' | '600' }) {
+function Words({ children, tone = 'muted', weight, halo }: { children: string; tone?: 'muted' | 'primary'; weight?: '500' | '600'; halo?: string }) {
   return (
-    <Text variant="caption" tone={tone} weight={weight} tabular numberOfLines={1}>
+    <Text variant="caption" tone={tone} weight={weight} tabular numberOfLines={1} style={halo ? { backgroundColor: halo } : undefined}>
       {children}
     </Text>
   );
@@ -103,7 +103,7 @@ export const flowWeeksFor = (drawing: Drawing): number => FLOW_WEEKS[drawing];
 export interface ItemAgeView {
   items: readonly { id: string; name: string; days: number; olderThanMost: boolean; value: string }[];
   line: number | null;
-  /** "85 of 100 finished items took 6 working days or less.", at the line. */
+  /** "85 of 100: 6 working days or less", at the line. */
   lineWords: string | null;
   older: string;
 }
@@ -116,7 +116,9 @@ function ItemAgeDrawn({ input, width, drawing, dir, onOpen }: { input: ItemAgeVi
   const valueWidth = Math.max(0, ...input.items.map((i) => labelWidth(value(i), 'caption')));
   const name = t.text('footnote').lineHeight;
   const cap = t.text('caption').lineHeight;
-  const layout = layoutItemAge({ items: input.items, line: input.line, width, drawing, dir, valueWidth, nameHeight: name + 2, lineLabelHeight: input.lineWords ? 2 * cap : 0 });
+  const layout = layoutItemAge({ items: input.items, line: input.line, width, drawing, dir, valueWidth, nameHeight: name + 2, lineLabelHeight: input.lineWords ? cap : 0, lineLabelWidth: input.lineWords ? labelWidth(input.lineWords, 'caption') : 0 });
+  // Words the reference line passes behind sit on the card's colour, so the line never runs through them.
+  const halo = t.c.card;
   return (
     <View {...LTR} style={[ltrStyle, { width, height: layout.height }]}>
       <Svg width={width} height={layout.height} style={{ position: 'absolute', top: 0, start: 0 }}>
@@ -130,13 +132,13 @@ function ItemAgeDrawn({ input, width, drawing, dir, onOpen }: { input: ItemAgeVi
         const item = input.items.find((i) => i.id === r.id)!;
         return (
           <Fragment key={r.id}>
-            <Place style={{ start: 0, end: 0, top: r.nameY }}>
-              <Text variant="footnote" weight="500" numberOfLines={1} autoDirection style={{ textAlign: dir === 'rtl' ? 'right' : 'left' }}>
+            <Place style={{ start: 0, end: 0, top: r.nameY, alignItems: dir === 'rtl' ? 'flex-end' : 'flex-start' }}>
+              <Text variant="footnote" weight="500" numberOfLines={1} autoDirection style={{ maxWidth: '100%', backgroundColor: halo, textAlign: dir === 'rtl' ? 'right' : 'left' }}>
                 {item.name}
               </Text>
             </Place>
             <Label x={r.label.x} y={r.barY + (layout.thickness - cap) / 2} anchor={r.label.anchor} width={width}>
-              <Words tone={item.olderThanMost ? 'primary' : 'muted'} weight={item.olderThanMost ? '600' : undefined}>
+              <Words tone={item.olderThanMost ? 'primary' : 'muted'} weight={item.olderThanMost ? '600' : undefined} halo={halo}>
                 {value(item)}
               </Words>
             </Label>
@@ -144,11 +146,10 @@ function ItemAgeDrawn({ input, width, drawing, dir, onOpen }: { input: ItemAgeVi
         );
       })}
       {layout.line && input.lineWords ? (
-        <Place style={{ start: 0, end: 0, top: 0 }}>
-          <Text variant="caption" tone="muted" style={{ textAlign: dir === 'rtl' ? 'right' : 'left' }}>
-            {input.lineWords}
-          </Text>
-        </Place>
+        // The line's own label, at the line.
+        <Label x={layout.line.x} y={layout.line.labelY} anchor={layout.line.anchor} width={width}>
+          <Words>{input.lineWords}</Words>
+        </Label>
       ) : null}
       {/* Each bar opens its item: the row's name and bar, over the words, one stop for the keyboard with arrow keys between bars. */}
       {onOpen

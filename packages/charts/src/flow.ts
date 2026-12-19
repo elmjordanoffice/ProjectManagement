@@ -180,7 +180,9 @@ export interface ItemAgeLayout {
  * Item age, for the width it is given. `valueWidth` is the widest of the bars' labels, which the layout
  * keeps room for at the end; `nameHeight` the height of an item's name above its bar.
  */
-export function layoutItemAge(o: ItemAgeInput & { width: number; drawing: Drawing; dir?: Dir; valueWidth?: number; nameHeight?: number; lineLabelHeight?: number }): ItemAgeLayout {
+export function layoutItemAge(
+  o: ItemAgeInput & { width: number; drawing: Drawing; dir?: Dir; valueWidth?: number; nameHeight?: number; lineLabelHeight?: number; lineLabelWidth?: number },
+): ItemAgeLayout {
   const dir = o.dir ?? 'ltr';
   const thickness = o.drawing === 'phone' ? 12 : 16;
   const nameHeight = o.nameHeight ?? 18;
@@ -205,6 +207,11 @@ export function layoutItemAge(o: ItemAgeInput & { width: number; drawing: Drawin
     };
   });
   const height = lineLabel + Math.max(1, o.items.length) * row;
-  const line = o.line === null ? null : { x: mirrorX(x(o.line), o.width, dir), y1: lineLabel, y2: height - MARK.labelGap, labelY: 0, anchor: (x(o.line) > span / 2 ? (dir === 'rtl' ? 'start' : 'end') : dir === 'rtl' ? 'end' : 'start') as 'start' | 'end' };
+  // The line's label runs from the line in the reading direction where it fits, else back from it.
+  const lineX = o.line === null ? 0 : mirrorX(x(o.line), o.width, dir);
+  const labelW = o.lineLabelWidth ?? 0;
+  const forward: 'start' | 'end' = dir === 'rtl' ? 'end' : 'start';
+  const fits = dir === 'rtl' ? lineX - labelW >= 0 : lineX + labelW <= o.width;
+  const line = o.line === null ? null : { x: lineX, y1: lineLabel, y2: height - MARK.labelGap, labelY: 0, anchor: fits ? forward : forward === 'start' ? ('end' as const) : ('start' as const) };
   return { width: o.width, height, dir, thickness, rows, line };
 }

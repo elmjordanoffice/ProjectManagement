@@ -90,6 +90,11 @@ export function itemAgeLine(locale: Locale, line: number | null, finished: numbe
   return line === null ? countOrNone(locale, w.noLine, finished) : interpolate(w.line, { days: flowPhrase(locale, 'workingDaysOf', line) });
 }
 
+/** The 85 of 100 line's own label, at the line: "85 of 100: 6 working days or less". */
+export function itemAgeLineLabel(locale: Locale, line: number): string {
+  return interpolate(words(locale).age.lineLabel, { days: flowPhrase(locale, 'workingDaysOf', line) });
+}
+
 /** "Show as a list" for item age: each item, oldest first. */
 export function itemAgeRows(locale: Locale, items: readonly { name: string; days: number; column: string; olderThanMost: boolean }[]): string[] {
   const w = words(locale).age;

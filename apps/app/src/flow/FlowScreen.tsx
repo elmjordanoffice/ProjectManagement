@@ -29,6 +29,7 @@ import {
   formatDate,
   interpolate,
   itemAgeLine,
+  itemAgeLineLabel,
   itemAgeRows,
   itemAgeTitle,
   itemAgeValue,
@@ -230,7 +231,7 @@ function AgeView({ onOpen }: { onOpen: (id: string) => void }) {
           rows={itemAgeRows(t.locale, a.items.map((i) => ({ name: i.name, days: i.days, column: name(i.columnId ?? ''), olderThanMost: i.olderThanMost })))}
           chart={
             <ItemAgeChart
-              input={{ items, line: a.line, lineWords: a.line !== null ? itemAgeLine(t.locale, a.line, a.finished) : null, older: t.m.flow.age.older }}
+              input={{ items, line: a.line, lineWords: a.line !== null ? itemAgeLineLabel(t.locale, a.line) : null, older: t.m.flow.age.older }}
               name={title}
               onOpen={onOpen}
             />

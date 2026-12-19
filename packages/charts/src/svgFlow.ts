@@ -56,7 +56,7 @@ export interface ItemAgeWords {
   value: (id: string) => string;
   /** "Older than most", beside an amber part. */
   older: string;
-  /** "85 of 100 finished items took 6 working days or less.", at the reference line. */
+  /** "85 of 100: 6 working days or less", at the reference line. */
   line: string | null;
 }
 
@@ -64,19 +64,17 @@ export interface ItemAgeWords {
 export function itemAgeSvg(o: ItemAgeInput & { width: number; words: ItemAgeWords; title: string; dir: Dir; c?: ColorRoles }): SvgVisual {
   const c = o.c ?? light;
   const valueWidth = Math.max(0, ...o.items.map((i) => estimateTextWidth(`${o.words.value(i.id)}${i.olderThanMost ? ` · ${o.words.older}` : ''}`, CAPTION)));
-  const layout = layoutItemAge({ ...o, drawing: drawingFor(o.width), valueWidth, nameHeight: LINE + 2, lineLabelHeight: 2 * LINE });
-  const parts: string[] = [];
+  const layout = layoutItemAge({ ...o, drawing: drawingFor(o.width), valueWidth, nameHeight: LINE + 2, lineLabelHeight: LINE, lineLabelWidth: o.words.line ? estimateTextWidth(o.words.line, CAPTION) : 0 });
+  // The reference line first, so the words it passes behind sit over it on a halo of the card's colour.
+  const parts: string[] = layout.line ? [`<line x1="${layout.line.x}" y1="${layout.line.y1}" x2="${layout.line.x}" y2="${layout.line.y2}" stroke="${c.inkMuted}" stroke-width="${STROKE.reference}"/>`] : [];
   for (const r of layout.rows) {
     const item = o.items.find((i) => i.id === r.id)!;
-    parts.push(text(o.dir === 'rtl' ? o.width : 0, r.nameY, o.words.name(r.id), { anchor: o.dir === 'rtl' ? 'end' : 'start', fill: c.ink, size: FOOTNOTE }));
+    parts.push(text(o.dir === 'rtl' ? o.width : 0, r.nameY, o.words.name(r.id), { anchor: o.dir === 'rtl' ? 'end' : 'start', fill: c.ink, size: FOOTNOTE, halo: c.card }));
     parts.push(`<rect x="${r.ink.x}" y="${r.barY}" width="${r.ink.width}" height="${layout.thickness}" fill="${c.ink}"/>`);
     if (r.amber) parts.push(`<rect x="${r.amber.x}" y="${r.barY}" width="${r.amber.width}" height="${layout.thickness}" fill="${c.amber}"/>`);
     const value = `${o.words.value(r.id)}${item.olderThanMost ? ` · ${o.words.older}` : ''}`;
-    parts.push(text(r.label.x, r.barY + (layout.thickness - CAPTION) / 2 - 1, value, { anchor: r.label.anchor, fill: item.olderThanMost ? c.ink : c.inkMuted }));
+    parts.push(text(r.label.x, r.barY + (layout.thickness - CAPTION) / 2 - 1, value, { anchor: r.label.anchor, fill: item.olderThanMost ? c.ink : c.inkMuted, halo: c.card }));
   }
-  if (layout.line) {
-    parts.push(`<line x1="${layout.line.x}" y1="${layout.line.y1}" x2="${layout.line.x}" y2="${layout.line.y2}" stroke="${c.inkMuted}" stroke-width="${STROKE.reference}"/>`);
-    if (o.words.line) parts.push(text(layout.line.x, layout.line.labelY, o.words.line, { anchor: layout.line.anchor }));
-  }
+  if (layout.line && o.words.line) parts.push(text(layout.line.x, layout.line.labelY, o.words.line, { anchor: layout.line.anchor }));
   return doc(o.width, layout.height, parts.join(''), o.title);
 }

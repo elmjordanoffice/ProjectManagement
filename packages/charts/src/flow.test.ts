@@ -108,6 +108,15 @@ describe('item age (section 14.3)', () => {
     const rtl = layoutItemAge({ items: [{ id: 'a', days: 12, olderThanMost: true }], line: 8, width: 400, drawing: 'desktop', valueWidth: 100, dir: 'rtl' });
     expect([rtl.rows[0]!.ink.x, rtl.rows[0]!.amber!.x, rtl.line!.x]).toEqual([202.67, 104, 202.67]);
     expect(rtl.rows[0]!.label.anchor).toBe('end');
+    // The line's label sits at the line, and the words it passes behind sit on a halo of the card's colour.
+    const svg = itemAgeSvg({ items: [{ id: 'a', days: 12, olderThanMost: true }], line: 8, width: 400, words: { name: () => 'Check insurance cover', value: () => '12 working days · In progress', older: 'Older than most', line: '85 of 100: 8 working days or less' }, title: 'Age', dir: 'ltr' });
+    expect(svg.svg).toMatch(/<line [^>]*\/><text [^>]*paint-order="stroke"[^>]*>Check insurance cover</);
+    // It runs from the line in the reading direction, where it fits.
+    expect(svg.svg).toMatch(/<text x="92" y="11" [^>]*text-anchor="start"[^>]*>85 of 100: 8 working days or less</);
+    // Near the far end, it runs back from the line.
+    const far = layoutItemAge({ items: [{ id: 'a', days: 12, olderThanMost: true }], line: 11, width: 400, drawing: 'desktop', valueWidth: 100, lineLabelWidth: 180 });
+    expect(far.line!.anchor).toBe('end');
+    expect(layoutItemAge({ items: [{ id: 'a', days: 12, olderThanMost: true }], line: 2, width: 400, drawing: 'desktop', valueWidth: 100, lineLabelWidth: 180, dir: 'rtl' }).line!.anchor).toBe('end');
   });
 
   it('draws no line before ten items have finished', () => {

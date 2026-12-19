@@ -57,6 +57,8 @@ export const flowEn = {
     value: '{days} · {column}',
     older: 'Older than most',
     line: '85 of 100 finished items took {days} or less.',
+    /** At the line itself, short. */
+    lineLabel: '85 of 100: {days} or less',
     noLine: plural({ zero: 'The line for 85 of every 100 finished items shows once ten items have finished. None has yet.', one: 'The line for 85 of every 100 finished items shows once ten items have finished. 1 has so far.', other: 'The line for 85 of every 100 finished items shows once ten items have finished. {count} have so far.' }),
     help: 'Each bar is an item in progress: the working days since it first entered progress. Bars are items, never people.',
     listRow: '{name}: {days}, {column}',
