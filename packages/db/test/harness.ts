@@ -72,6 +72,10 @@ export const OTHER = {
   retroNote: '01a2309f-0000-7000-8000-00000000003f',
   projectTemplate: '01a2309f-0000-7000-8000-000000000040',
   jiraImport: '01a2309f-0000-7000-8000-0000000000d1',
+  lesson: '01a2309f-0000-7000-8000-0000000000e1',
+  knowledgeItem: '01a2309f-0000-7000-8000-0000000000e2',
+  knowledgeLink: '01a2309f-0000-7000-8000-0000000000e3',
+  lessonOffer: '01a2309f-0000-7000-8000-0000000000e4',
 } as const;
 
 /** A reading of the demo contract written by the test harness (not by Deputy), so access rules have rows to act on. */
@@ -175,6 +179,7 @@ export async function prepareTestDatabase(): Promise<void> {
     await insertRegisters(c);
     await insertReports(c);
     await insertAgile(c);
+    await insertKnowledge(c);
     const p = await c.query('select id, text from passage where document_id = $1 and length(text) > 40 order by ordinal limit 1', [DEMO.docContract]);
     READING.passage = p.rows[0].id;
     READING.quote = (p.rows[0].text as string).slice(0, 30);
@@ -505,6 +510,34 @@ async function insertAgile(c: pg.Client): Promise<void> {
   await c.query("select set_config('app.user_id', '', true), set_config('app.org_id', '', true)");
 }
 
+/**
+ * Step 3h-b for the other organisation: a lesson its project shares with its organisation, a Library
+ * guide linked to its contract, and a lesson offered with its answer, so another organisation's
+ * knowledge has rows to miss.
+ */
+async function insertKnowledge(c: pg.Client): Promise<void> {
+  const by = OTHER.pm.id;
+  await c.query(
+    `insert into register_entry (id, org_id, project_id, kind, number, title, status, raised_on, fields, state, origin, confirmed_by, confirmed_at, scope,
+       scope_set_by, scope_set_at, tags, created_by)
+     values ($1, $2, $3, 'lesson', 1, 'Other lesson', 'open', '2027-03-01', '{"whatHappened": "Other happened", "learned": null, "nextTime": null}', 'confirmed',
+       'manager', $4, now(), 'organisation', $4, now(), '{other}', $4)`,
+    [OTHER.lesson, OTHER.org, OTHER.project, by],
+  );
+  await c.query(
+    `insert into knowledge_item (id, org_id, kind, title, body, keeper_id, review_on, created_by, updated_by) values ($1, $2, 'guide', 'Other guide', 'Other way of working.', $3, '2028-03-01', $3, $3)`,
+    [OTHER.knowledgeItem, OTHER.org, by],
+  );
+  await c.query(
+    `insert into knowledge_link (id, org_id, item_id, target_type, target_id, target_project_id, created_by) values ($1, $2, $3, 'source_document', $4, $5, $6)`,
+    [OTHER.knowledgeLink, OTHER.org, OTHER.knowledgeItem, OTHER.doc, OTHER.project, by],
+  );
+  await c.query(
+    `insert into lesson_offer (id, org_id, project_id, lesson_id, score, why, offered_on, answer, answered_by) values ($1, $2, $3, $4, 2, '[{"kind": "client", "client": "Other Co"}]', '2027-03-10', 'useful', $5)`,
+    [OTHER.lessonOffer, OTHER.org, OTHER.project, OTHER.lesson, by],
+  );
+}
+
 export type Role = 'app' | 'auth' | 'owner';
 
 /** A connection as one of the database roles, with helpers to run statements in a request context. */
@@ -636,6 +669,9 @@ export const TENANT_TABLES = [
   'retrospective',
   'retro_note',
   'jira_import',
+  'knowledge_item',
+  'knowledge_link',
+  'lesson_offer',
 ] as const;
 
 export function orgColumn(table: (typeof TENANT_TABLES)[number]): string {

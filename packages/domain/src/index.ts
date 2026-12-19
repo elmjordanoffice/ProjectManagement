@@ -41,3 +41,5 @@ export * from './reportSchedule';
 export * from './agile';
 export * from './sprintMoments';
 export * from './projectTemplates';
+export * from './lessons';
+export * from './knowledge';

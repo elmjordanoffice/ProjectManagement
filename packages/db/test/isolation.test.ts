@@ -93,6 +93,29 @@ describe('tenant isolation', () => {
     });
   });
 
+  it('the other organisation reads its own knowledge of step 3h-b, and neither reads the other\'s lessons or Library', async () => {
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => {
+      for (const [table, n] of [['knowledge_item', 1], ['knowledge_link', 1], ['lesson_offer', 1]] as const) {
+        expect([table, await count(q, `select count(*) as n from ${table}`)]).toEqual([table, n]);
+      }
+      expect((await q("select title from app.org_lessons(null, '{}')")).map((r) => r.title)).toEqual(['Other lesson']);
+      expect((await q("select title from app.search_library('way')")).map((r) => r.title)).toEqual(['Other guide']);
+      expect(await count(q, "select count(*) as n from app.org_lessons(null, '{}') where project_id = $1", [DEMO.project])).toBe(0);
+    });
+    for (const user of [U.layla.id, U.faris.id, U.lina.id]) {
+      await app.as(user, DEMO.org, async (q) => {
+        expect(await count(q, "select count(*) as n from app.org_lessons(null, '{}') where id = $1", [OTHER.lesson])).toBe(0);
+        expect(await count(q, "select count(*) as n from app.search_library('way')")).toBe(0);
+        expect(await count(q, 'select count(*) as n from app.lesson_offers($1)', [OTHER.project])).toBe(0);
+        expect(await q('select app.knowledge_target_project($1, $2) as p', ['source_document', OTHER.doc])).toEqual([{ p: null }]);
+      });
+    }
+    // Pointing the context at the other organisation shows its knowledge to none of ours.
+    await app.as(U.layla.id, OTHER.org, async (q) => {
+      expect(await count(q, "select count(*) as n from app.org_lessons(null, '{}')")).toBe(0);
+    });
+  });
+
   it('people of another organisation are invisible', async () => {
     await app.as(U.layla.id, DEMO.org, async (q) => {
       expect(await count(q, 'select count(*) as n from app_user where id = $1', [OTHER.pm.id])).toBe(0);

@@ -61,9 +61,14 @@ import type {
   EntryFields,
   GapCheck,
   KickoffOutline,
+  KnowledgeKind,
+  KnowledgeStatus,
+  KnowledgeTarget,
+  LessonScope,
   Level,
   LinkEnd,
   LinkRelation,
+  OfferAnswer,
   PlanContent,
   PlanRef,
   PlanSummary,
@@ -974,6 +979,13 @@ export const registerEntry = pgTable('register_entry', {
   sourceCheckinId: uuid('source_checkin_id'),
   fields: jsonb('fields').notNull().$type<EntryFields>(),
   refs: jsonb('refs').notNull().$type<RegisterRef[]>(),
+  /** Step 3h-b, for lessons: tags, who may learn from it, the stage it was confirmed in, and the moment that drafted it. */
+  tags: text('tags').array().notNull().default(sql`'{}'`),
+  scope: text('scope').notNull().default('project').$type<LessonScope>(),
+  scopeSetBy: uuid('scope_set_by'),
+  scopeSetAt: ts('scope_set_at'),
+  confirmedStage: stage('confirmed_stage'),
+  momentKey: text('moment_key'),
   ...fromPlan,
   ...registerRow,
 });
@@ -1630,4 +1642,53 @@ export const jiraImport = pgTable('jira_import', {
   importedAt: ts('imported_at').notNull().defaultNow(),
   undoneBy: uuid('undone_by'),
   undoneAt: ts('undone_at'),
+});
+
+// Step 3h-b: the Library and lessons offered (docs/knowledge-and-archive.md sections 14 and 15; migration 0088).
+
+/** The Library: guides, terms, contacts, client questions and template files. Members read and add; guests never. */
+export const knowledgeItem = pgTable('knowledge_item', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  kind: text('kind').notNull().$type<KnowledgeKind>(),
+  title: text('title').notNull(),
+  body: text('body').notNull().default(''),
+  fields: jsonb('fields').notNull().$type<Record<string, unknown>>(),
+  tags: text('tags').array().notNull().default(sql`'{}'`),
+  keeperId: uuid('keeper_id').notNull(),
+  reviewOn: date('review_on', { mode: 'string' }),
+  lastCheckedOn: date('last_checked_on', { mode: 'string' }),
+  status: text('status').notNull().default('published').$type<KnowledgeStatus>(),
+  createdBy: uuid('created_by').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  updatedBy: uuid('updated_by').notNull(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+  version: integer('version').notNull().default(1),
+});
+
+/** A Library item's link to a project's record, passage or file, shown only to those who read the target. */
+export const knowledgeLink = pgTable('knowledge_link', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  itemId: uuid('item_id').notNull(),
+  targetType: text('target_type').notNull().$type<KnowledgeTarget>(),
+  targetId: uuid('target_id').notNull(),
+  targetProjectId: uuid('target_project_id').notNull(),
+  createdBy: uuid('created_by').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+/** A lesson of another project offered to this one, and the managers' answer. */
+export const lessonOffer = pgTable('lesson_offer', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  lessonId: uuid('lesson_id').notNull(),
+  score: smallint('score').notNull(),
+  why: jsonb('why').notNull().$type<unknown[]>(),
+  offeredOn: date('offered_on', { mode: 'string' }).notNull(),
+  answer: text('answer').notNull().$type<OfferAnswer>(),
+  answeredBy: uuid('answered_by').notNull(),
+  answeredAt: ts('answered_at').notNull().defaultNow(),
+  riskId: uuid('risk_id'),
 });

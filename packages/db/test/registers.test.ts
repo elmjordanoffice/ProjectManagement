@@ -867,7 +867,8 @@ describe('the versions of the plans drawn from the registers', () => {
 describe('isolation and the audit trail', () => {
   it('the other organisation sees one of each of its register rows, and the demo sees none of them', async () => {
     await app.as(OTHER.pm.id, OTHER.org, async (q) => {
-      for (const table of REGISTER_TABLES) expect([table, await rows(q, table)]).toEqual([table, table === 'cost_entry' ? 2 : 1]);
+      // Two costs, and two entries: its risk, and the lesson it shares with its organisation (step 3h-b, harness.ts insertKnowledge).
+      for (const table of REGISTER_TABLES) expect([table, await rows(q, table)]).toEqual([table, table === 'cost_entry' || table === 'register_entry' ? 2 : 1]);
       expect(await rows(q, 'risk_register')).toBe(1);
     });
     await app.as(U.layla.id, DEMO.org, async (q) => {
