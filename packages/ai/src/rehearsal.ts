@@ -166,8 +166,12 @@ const CHANCE: readonly RegExp[] = [
   /احتمال|محتمل|مرجّح|مرجح|يُرجَّح|يرجح|ترجيح|على الأرجح|أرجح|فرصة|فرص|نسبة|بالمئة|في المئة/u,
 ];
 
-// Words that blame a person, beyond those that rate them (askWords).
-const BLAME: readonly RegExp[] = [/\b(?:fault|blame[sd]?|negligen(?:t|ce)|failed to|careless(?:ly)?|lazy|unreliable|too slow)\b/i, /تقصير|إهمال|بسبب تقاعس|لوم|ذنب|غير موثوق|أبطأ من/u];
+// Words that blame a person, beyond those that rate them (askWords). The Arabic nouns are whole words, with a
+// joined و, ب, ف, ل or ال before them and a pronoun after, so «لوم» inside «المعلومات» blames no one.
+const BLAME: readonly RegExp[] = [
+  /\b(?:fault|blame[sd]?|negligen(?:t|ce)|failed to|careless(?:ly)?|lazy|unreliable|too slow)\b/i,
+  /(?<!\p{L})(?:[وبفل])?(?:ال)?(?:تقصير|إهمال|لوم|ذنب)(?:ه|ها|هم|هما|ي|ك)?(?!\p{L})|بسبب تقاعس|غير موثوق|أبطأ من/u,
+];
 
 /** Whether words blame or rate a person: the check every kept way passes, which the evaluation counts again. */
 export function blamesOrRates(text: string): boolean {

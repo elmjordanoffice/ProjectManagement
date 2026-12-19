@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RehearsalSign } from '@almodeer/domain';
-import { checkRehearsal, renderRehearsal, wayValuesMissing, type RehearsalOutput, type RehearseFailuresInput } from './rehearsal';
+import { blamesOrRates, checkRehearsal, renderRehearsal, wayValuesMissing, type RehearsalOutput, type RehearseFailuresInput } from './rehearsal';
 
 const sign = (key: RehearsalSign['key'], facts: RehearsalSign['facts']): RehearsalSign => ({ key, facts, sources: [] });
 
@@ -89,5 +89,12 @@ describe('rehearse_failures’ checks (section 13.1)', () => {
     expect(text).toContain('S1: D1 “Hosting approval.” is needed by 15 March 2027');
     expect(text).toContain('O2 (for S1): Hold the task in the time machine to see the effect [time machine: dependency]');
     expect(text).not.toContain('Layla Haddad');
+  });
+});
+
+describe('words that blame a person', () => {
+  it('are whole words in Arabic, so «لوم» inside «المعلومات» blames no one, while blame itself still does', () => {
+    expect(blamesOrRates('تتأخر لوحات المعلومات عن موعدها.')).toBe(false);
+    for (const text of ['اللوم على فريق الاختبار.', 'بسبب تقصيره تأخر التسليم.', 'والإهمال واضح في المراجعة.', 'The delay was their fault.']) expect([text, blamesOrRates(text)]).toEqual([text, true]);
   });
 });
