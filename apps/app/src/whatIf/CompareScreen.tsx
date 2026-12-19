@@ -107,7 +107,7 @@ function Table({ columns, groups }: { columns: CompareColumn[]; groups: CompareG
     <Card padding={space[5]}>
       <View role="table" aria-label={t.m.whatIf.compare.title}>
         <View role="row" style={{ flexDirection: 'row', gap: space[4], paddingBottom: space[3] }}>
-          <View style={label} />
+          <View role="cell" style={label} />
           {columns.map((col) => (
             <View key={col.id ?? 'plan'} role="columnheader" style={{ flex: 1 }} testID="compare-column">
               <ColumnName col={col} />
@@ -116,10 +116,13 @@ function Table({ columns, groups }: { columns: CompareColumn[]; groups: CompareG
         </View>
         {groups.map((g) => (
           <View key={g.key} role="rowgroup">
-            <View style={{ borderTopWidth: 1, borderTopColor: t.c.line, paddingTop: space[3], paddingBottom: space[1] }}>
-              <Text variant="footnote" weight="600" tone="muted" level={3}>
-                {g.title}
-              </Text>
+            {/* The group's date basis, as a row of its own: a table's groups hold rows only. */}
+            <View role="row" style={{ borderTopWidth: 1, borderTopColor: t.c.line, paddingTop: space[3], paddingBottom: space[1] }}>
+              <View role="rowheader">
+                <Text variant="footnote" weight="600" tone="muted">
+                  {g.title}
+                </Text>
+              </View>
             </View>
             {g.rows.map((row) => (
               <View key={row.key} role="row" style={{ flexDirection: 'row', gap: space[4], paddingVertical: space[2], borderTopWidth: 0.5, borderTopColor: t.c.line }}>
