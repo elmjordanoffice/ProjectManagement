@@ -6,6 +6,13 @@ import { describe, expect, it } from 'vitest';
 import { releasesLines, type ShownFigures } from './agileLayout';
 import type { ReleasesBlock } from './content';
 
+/** The names of the periods a release chart's marks give, from the first chart the lines draw. */
+function periods(locale: 'en' | 'ar', flow: boolean): string[] {
+  const chart = releasesLines(locale, block(flow), shown).charts[0]!;
+  if (chart.kind !== 'burnup') throw new Error('a release draws its progress');
+  return (chart.words.sprints ?? []).map((s) => s.name);
+}
+
 const shown: ShownFigures = {
   raw: (key) => ({ done: 4, scope: 10, due: '2027-06-24' })[key as 'done' | 'scope' | 'due'] ?? null,
   text: (key) => String(({ done: 4, scope: 10, due: '24 June 2027' })[key as 'done' | 'scope' | 'due'] ?? ''),
@@ -14,7 +21,7 @@ const shown: ShownFigures = {
 const block = (flow: boolean): ReleasesBlock => ({
   key: 'releases',
   ...(flow ? { flow: true } : {}),
-  rows: [{ id: 'r1', name: null, number: 1, unit: 'items', figures: { done: 'done', scope: 'scope', due: 'due' }, tags: [], source: null }],
+  rows: [{ id: 'r1', name: '', number: 1, unit: 'items', figures: { done: 'done', scope: 'scope', due: 'due' }, tags: [], source: null }],
   forecast: [
     {
       releaseId: 'r1',
@@ -30,9 +37,8 @@ const block = (flow: boolean): ReleasesBlock => ({
 
 describe('a release chart’s periods in a report', () => {
   it('are sprints in sprints, and weeks named by the day they end in continuous flow', () => {
-    const sprints = releasesLines('en', block(false), shown).charts[0]!.words.sprints.map((s) => s.name);
-    expect(sprints.every((name) => /^Sprint \d+$/.test(name))).toBe(true);
-    expect(releasesLines('en', block(true), shown).charts[0]!.words.sprints.map((s) => s.name)).toEqual(['11 Mar', '18 Mar']);
-    expect(releasesLines('ar', block(true), shown).charts[0]!.words.sprints.map((s) => s.name)).toEqual(['11 مارس', '18 مارس']);
+    expect(periods('en', false).every((name) => /^Sprint \d+$/.test(name))).toBe(true);
+    expect(periods('en', true)).toEqual(['11 Mar', '18 Mar']);
+    expect(periods('ar', true)).toEqual(['11 مارس', '18 مارس']);
   });
 });
