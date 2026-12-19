@@ -52,7 +52,7 @@ export const notHeardRouter = router({
       const line = data.result.lines.find((l) => l.key === input.key);
       if (!line || !line.ask) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       if (line.ask === 'owner') {
-        const people = (data.owners.get(line.recordId) ?? []).filter((o) => o.ourSide && o.hasAccount && o.personId !== data.managerPersonId).map((o) => o.personId);
+        const people = (data.owners.get(line.recordId) ?? []).filter((o) => o.ourSide && o.hasAccount && o.personId !== data.readerPersonId).map((o) => o.personId);
         await tx.execute(sql`select app.ask_for_word(${input.projectId}, ${input.key}, ${sql.param(people)}::uuid[], null, null, null, null)`);
         return { outgoingId: null };
       }

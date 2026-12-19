@@ -32,6 +32,33 @@ beforeAll(async () => {
 
 afterAll(() => stopLiving(l));
 
+/** Each line as [kind, record, needed on, last word, under its party or alone], in the order the list gives them. */
+type Line = [string, string, string, string | null, 'alone' | 'under'];
+const CLIENT_LINES: Line[] = [
+  ['party', 'Qamar Health Cluster', '2027-02-28', '2027-02-17', 'alone'],
+  ['duty', 'Name a project sponsor and a single point of contact', '2027-01-17', null, 'under'],
+  ['duty', 'Give access to test environments of the hospital information system', '2027-02-07', null, 'under'],
+  ['commitment', 'Client review of the design', '2027-02-28', '2027-02-17', 'under'],
+];
+const LINES_10_MARCH: Line[] = [
+  ...CLIENT_LINES,
+  ['dependency', DEPENDENCY, '2027-03-15', '2027-02-24', 'alone'],
+  ['commitment', 'Build secure messaging', '2027-03-21', null, 'alone'],
+];
+const LINES_24_MARCH: Line[] = [
+  ['commitment', 'UX design and clickable prototype', '2027-02-10', '2027-03-04', 'alone'],
+  ['commitment', 'Write the solution design document', '2027-02-14', '2027-03-02', 'alone'],
+  ['commitment', 'Set up development and test environments', '2027-02-21', '2027-03-01', 'alone'],
+  ...CLIENT_LINES,
+  // Layla's own milestone: the radar filters by no person.
+  ['commitment', 'Solution design accepted', '2027-03-07', null, 'alone'],
+  ['reply', 'Add a second developer to the integration with the hospital information system for eight weeks.', '2027-03-15', '2027-03-09', 'alone'],
+  ['dependency', DEPENDENCY, '2027-03-15', '2027-02-24', 'alone'],
+  ['commitment', 'Build secure messaging', '2027-03-21', null, 'alone'],
+  ['reply', 'Ask Qamar for the interface specification of the hospital information system.', '2027-03-23', '2027-03-09', 'alone'],
+  ['commitment', 'Build appointment booking', '2027-04-11', null, 'alone'],
+];
+
 /** Every person's id and name on the project but the reader's, none of which a response may hold. */
 async function peopleWords(): Promise<string[]> {
   const rows = (await l.owner.query<{ id: string; name: string }>('select id, name from person where project_id = $1', [P])).rows;
@@ -57,6 +84,11 @@ describe('on 10 March 2027', () => {
     expect(top).toEqual([...top].sort());
   });
 
+  it('lists, as section 14.4 gives them, the lines of 10 March 2027', async () => {
+    const { lines } = await l.api('layla').notHeard.list.query({ projectId: P });
+    expect(lines.map((x) => [x.kind, x.name, x.neededOn, x.lastWordOn, x.parentKey === null ? 'alone' : 'under'])).toEqual(LINES_10_MARCH);
+  });
+
   it('holds no person, and the co-manager reads the same lines', async () => {
     const forLayla = await l.api('layla').notHeard.list.query({ projectId: P });
     const text = JSON.stringify(forLayla);
@@ -79,6 +111,16 @@ describe('on 10 March 2027', () => {
 });
 
 describe('on 24 March 2027', () => {
+  it('lists, as section 14.4 gives them, the lines of 24 March 2027, Layla’s own milestone among them', async () => {
+    l.setToday('2027-03-24');
+    const { lines } = await l.api('layla').notHeard.list.query({ projectId: P });
+    expect(lines.map((x) => [x.kind, x.name, x.neededOn, x.lastWordOn, x.parentKey === null ? 'alone' : 'under'])).toEqual(LINES_24_MARCH);
+    // Layla reads her own milestone's line, so no one is asked; Hana may ask her.
+    const own = `commitment:${planId('m2')}`;
+    expect(lines.find((x) => x.key === own)!.ask).toBeNull();
+    expect((await l.api('hana').notHeard.list.query({ projectId: P })).lines.find((x) => x.key === own)!.ask).toBe('owner');
+  });
+
   it('Yousef’s line appears; Layla asks for word; Yousef reads it once beside the commitment; his check-in clears both', async () => {
     l.setToday('2027-03-24');
     const key = `commitment:${planId('sdd')}`;

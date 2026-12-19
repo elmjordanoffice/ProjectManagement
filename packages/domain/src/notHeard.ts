@@ -5,8 +5,10 @@
  * the project's calendar.
  *
  * It is about records, never people. A line names a record and the date of the last word on it; it
- * holds no person's id or name, and nothing here counts, sorts, filters or groups by person. The
- * thresholds are first versions (E101), counted in working days on the project's own calendar.
+ * holds no person's id or name, and nothing here counts, sorts, filters or groups by person: a commitment
+ * shows whoever owns it, the project manager included. The thresholds are first versions (E101), counted
+ * in working days on the project's own calendar, all the same way: a silence of N working days or more
+ * (the last word on or before the day N working days back), and a date due within N working days.
  */
 import type { WorkCalendar } from './workCalendar';
 
@@ -20,7 +22,7 @@ export type NotHeardAnswer = (typeof NOT_HEARD_ANSWERS)[number];
 export const NOT_HEARD_THRESHOLDS = {
   /** A commitment shows when due within this many working days, or overdue… */
   commitmentDueWithin: 15,
-  /** …and its owners' last check-in is more than this many working days old. */
+  /** …and its owners' last check-in is this many working days old or more. */
   commitmentSilentFor: 10,
   /** A party shows when it owes work due within this many working days… */
   partyOwesWithin: 15,
@@ -34,7 +36,7 @@ export const NOT_HEARD_THRESHOLDS = {
   dependencyNeededWithin: 10,
   /** …and nothing has been recorded on it for this many working days, or since it was raised. */
   dependencySilentFor: 15,
-  /** A risk shows when its review date is more than this many working days past. */
+  /** A risk shows when its review date is this many working days past or more. */
   riskPastReview: 5,
   /** An ask and "We heard" quiet a line for this many working days. */
   quietFor: 10,
@@ -52,8 +54,8 @@ export interface OwnerFact {
 export interface NotHeardInput {
   today: string;
   calendar: WorkCalendar;
-  /** The project manager's own person record: their own commitments are not asked about. */
-  managerPersonId: string | null;
+  /** The person reading, a manager: an ask for word never goes to them. Their own commitments show as anyone's. */
+  readerPersonId: string | null;
   /** Unfinished commitments: their due date and start from the Schedule, their owners and last check-in from `app.not_heard`. */
   commitments: readonly {
     taskId: string;
@@ -133,7 +135,10 @@ export interface NotHeardLine {
   asked: NotHeardAsked | null;
   /** The message to the party, while an ask by message stands, so it can be opened, approved and marked sent. */
   messageId: string | null;
-  /** How "Ask for word" reaches the record: a note to its owners on our side, a message to its party, or not at all. */
+  /**
+   * How "Ask for word" reaches the record: a message to its party, when that is a client or vendor with a
+   * name; else a note to its owners on our side with an account, other than the reader; else not at all.
+   */
   ask: 'owner' | 'party' | null;
 }
 
@@ -157,11 +162,13 @@ export function notHeardLines(input: NotHeardInput): NotHeardResult {
   const ago = (n: number) => cal.addWorkdays(cal.isWorkday(today) ? today : cal.previousWorkday(today), -n);
   const ahead = (n: number) => cal.addWorkdays(cal.isWorkday(today) ? today : cal.previousWorkday(today), n);
   const partyName = new Map(input.parties.map((p) => [p.id, p.name]));
+  // A party a message can go to: a client or vendor with a name. A sponsor or partner owning work is not one.
+  const named = (id: string | null): { id: string; name: string } | null => (id && partyName.get(id) ? { id, name: partyName.get(id)! } : null);
   const answers = latestAnswers(input.answers);
   const raw: Omit<NotHeardLine, 'asked' | 'parentKey' | 'messageId'>[] = [];
   const blank = { party: null, due: null, sentOn: null, clause: null, silenceAccepts: false, documentKind: null, sequence: null } as const;
 
-  // Commitments: due soon or overdue, the owners' last check-in more than 10 working days old, or none since it started.
+  // Commitments: due soon or overdue, the owners' last check-in 10 working days old or more, or none since it started.
   const dueSoon = ahead(T.commitmentDueWithin);
   const silentCommitment = ago(T.commitmentSilentFor);
   const owedSoon = new Map<string, string>();
@@ -172,10 +179,10 @@ export function notHeardLines(input: NotHeardInput): NotHeardResult {
   }
   for (const c of input.commitments) {
     if (c.due > dueSoon) continue;
-    if (c.owners.length > 0 && c.owners.every((o) => o.personId === input.managerPersonId)) continue;
     const lastWord = c.lastCheckin ?? (c.start <= today ? c.start : null);
-    if (lastWord === null || lastWord >= silentCommitment) continue;
-    const ours = c.owners.filter((o) => o.ourSide && o.hasAccount && o.personId !== input.managerPersonId);
+    if (lastWord === null || lastWord > silentCommitment) continue;
+    const ours = c.owners.filter((o) => o.ourSide && o.hasAccount && o.personId !== input.readerPersonId);
+    const party = named(c.partyId);
     raw.push({
       ...blank,
       key: notHeardKey('commitment', c.taskId),
@@ -184,13 +191,13 @@ export function notHeardLines(input: NotHeardInput): NotHeardResult {
       name: c.name,
       neededOn: c.due,
       lastWordOn: c.lastCheckin,
-      party: c.partyId ? { id: c.partyId, name: partyName.get(c.partyId) ?? '' } : null,
+      party,
       due: c.due,
-      ask: c.partyId ? 'party' : ours.length > 0 ? 'owner' : null,
+      ask: party ? 'party' : ours.length > 0 ? 'owner' : null,
     });
   }
 
-  // Parties owing work soon with nothing recorded from any of their people for 15 working days.
+  // Parties owing work soon with nothing recorded from any of their people for 15 working days or more.
   const silentParty = ago(T.partySilentFor);
   for (const p of input.parties) {
     const owed = owedSoon.get(p.id);
@@ -232,16 +239,16 @@ export function notHeardLines(input: NotHeardInput): NotHeardResult {
       name: d.title,
       neededOn: d.dueOn !== null && d.dueOn < awaited ? d.dueOn : awaited,
       lastWordOn: d.sentOn,
-      party: d.partyId ? { id: d.partyId, name: partyName.get(d.partyId) ?? '' } : null,
+      party: named(d.partyId),
       due: d.dueOn,
       sentOn: d.sentOn,
       documentKind: d.documentKind,
       sequence: d.sequence,
-      ask: d.partyId ? 'party' : null,
+      ask: named(d.partyId) ? 'party' : null,
     });
   }
 
-  // Dependencies needed within 10 working days or past, with nothing for 15 working days or since raised.
+  // Dependencies needed within 10 working days or past, with nothing for 15 working days or more, or since raised.
   const neededSoon = ahead(T.dependencyNeededWithin);
   const silentDependency = ago(T.dependencySilentFor);
   for (const d of input.dependencies) {
@@ -255,9 +262,9 @@ export function notHeardLines(input: NotHeardInput): NotHeardResult {
       name: d.title,
       neededOn: d.neededBy,
       lastWordOn: d.lastReviewedOn ?? d.raisedOn,
-      party: d.ownerPartyId ? { id: d.ownerPartyId, name: partyName.get(d.ownerPartyId) ?? '' } : null,
+      party: named(d.ownerPartyId),
       due: d.neededBy,
-      ask: d.ownerPartyId ? 'party' : null,
+      ask: named(d.ownerPartyId) ? 'party' : null,
     });
   }
 
@@ -272,17 +279,17 @@ export function notHeardLines(input: NotHeardInput): NotHeardResult {
       name: d.label,
       neededOn: d.on,
       lastWordOn: null,
-      party: d.partyId ? { id: d.partyId, name: partyName.get(d.partyId) ?? '' } : null,
+      party: named(d.partyId),
       due: d.on,
       clause: d.clause,
-      ask: d.partyId ? 'party' : null,
+      ask: named(d.partyId) ? 'party' : null,
     });
   }
 
-  // Risks more than 5 working days past their review date, with no review since.
+  // Risks 5 working days or more past their review date, with no review since.
   const pastReview = ago(T.riskPastReview);
   for (const r of input.risks) {
-    if (!r.reviewOn || r.reviewOn >= pastReview) continue;
+    if (!r.reviewOn || r.reviewOn > pastReview) continue;
     if (r.lastReviewedOn !== null && r.lastReviewedOn >= r.reviewOn) continue;
     raw.push({ ...blank, key: notHeardKey('risk', r.id), kind: 'risk', recordId: r.id, name: r.title, neededOn: r.reviewOn, lastWordOn: r.lastReviewedOn, due: r.reviewOn, ask: null });
   }
