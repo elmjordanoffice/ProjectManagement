@@ -142,6 +142,20 @@ async function upload(app: App, cookie: string, origin: string, url: string, byt
   return (await res.json()) as { id: string };
 }
 
+/**
+ * Runs this process's queued jobs until `done` holds, for at most two minutes: a job another worker took
+ * is waited for, since its outcome lands in the same database.
+ */
+async function settle(o: QamarLabOptions, done: () => Promise<boolean>): Promise<void> {
+  const until = Date.now() + 120_000;
+  for (;;) {
+    await o.drain();
+    if (await done()) return;
+    if (Date.now() > until) throw new Error('A job of the Qamar lab results app fixture did not finish within two minutes.');
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+}
+
 /** Plays Qamar lab results app's history from 1 March to 30 November 2026 through the server's routes. */
 export async function playQamarLab(o: QamarLabOptions): Promise<QamarLabIds> {
   const U = DEMO.users;
@@ -184,10 +198,15 @@ export async function playQamarLab(o: QamarLabOptions): Promise<QamarLabIds> {
   // The agreement, added and read with Deputy on, every fact confirmed.
   const hanaCookie = cookies.get('hana')!;
   const contract = (await upload(o.app, hanaCookie, o.env.APP_ORIGIN, `/api/projects/${project}/documents`, qlrFile('contracts/qamar-lab-contract.docx'), 'qamar-lab-contract.docx', { kind: 'contract', title: 'Qamar lab results app agreement' })).id;
-  await o.drain();
+  // A worker of a server running beside the play (an end-to-end server's) may take a job first, so each
+  // step waits for its outcome, whoever runs it, draining this process's own worker as it waits.
+  await settle(o, async () => (await hana.projects.documents.query({ projectId: project })).every((d) => d.status !== 'uploaded' && d.status !== 'parsing'));
   o.deputy(true);
   await hana.reading.start.mutate({ projectId: project });
-  await o.drain();
+  await settle(o, async () => {
+    const run = (await hana.reading.state.query({ projectId: project })).run;
+    return run?.status === 'succeeded' || run?.status === 'failed';
+  });
   o.deputy(false);
   for (const item of await hana.reading.items.query({ projectId: project })) {
     if (item.reviewStatus === 'proposed') await hana.reading.review.mutate({ action: 'confirm', itemId: item.id, version: item.version });
@@ -427,8 +446,11 @@ export async function playQamarLab(o: QamarLabOptions): Promise<QamarLabIds> {
   // 30 November: the stage moves to Closing.
   on(QLR_CLOSING);
   await stage('closing');
-  // The files' text read for search, and their pages drawn for the preview.
-  await o.drain();
+  // The files' text read for search, and their pages drawn for the preview, whoever's worker runs them.
+  await settle(o, async () => {
+    const files = await Promise.all(Object.values({ hostingLetter, cr1Signed, certificate, userGuide, photo }).map((id) => hana.archive.file.query({ id })));
+    return files.every((f) => f.status !== 'uploaded' && (f.contentType === 'application/pdf' ? (f.links?.pages.length ?? 0) > 0 : true));
+  });
 
   return {
     project,

@@ -75,8 +75,10 @@ test('H9: Yousef and Omar read QLR read-only; a direct write is refused; QLR sit
   const hana = await open(browser, 'hana', '/plan/documents');
   const refusal = await trpcRefusal(hana.request, 'plan.addTask', { projectId: QLR, name: 'One more' }, 'mutation');
   expect(refusal.message).toBe('projectArchived');
-  await hana.getByRole('button', { name: /Qamar lab results app/ }).first().click();
-  await expect(hana.getByRole('menuitem', { name: /^Archived \(1\)/ })).toBeVisible();
+  // From another project, QLR sits under Archived, folded until opened.
+  await hana.getByRole('button', { name: 'Qamar patient portal QPP' }).click();
+  await hana.getByRole('button', { name: /^Archived \(1\)/ }).click();
+  await expect(hana.getByRole('button', { name: 'Qamar lab results app QLR' })).toBeVisible();
 });
 
 test('H10: Hana restores QLR with a reason, Salma unticked, adds a tag, and archives it again', async ({ browser }) => {

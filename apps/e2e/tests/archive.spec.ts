@@ -156,6 +156,7 @@ test('H5: each file previews as section 7 sets it, on a phone, a tablet and a co
 
 test('H6: Hana tags the hosting letter, filters by the tag, and keeps a task’s file in the archive once', async ({ browser }) => {
   const page = await open(browser, 'hana', '/plan/documents');
+  await page.getByRole('searchbox', { name: 'Words' }).fill('hosting approval');
   await page.getByRole('list', { name: 'Files' }).getByRole('link', { name: /^Hosting approval letter/ }).click();
   await page.getByRole('button', { name: 'More' }).click();
   await page.getByRole('menuitem', { name: 'Tags' }).click();
