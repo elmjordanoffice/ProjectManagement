@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ar, en } from '@almodeer/i18n';
 import type { NotHeardLine } from './data';
-import { lineText, lineWords } from './lines';
+import { lineWords } from './lines';
 
 const TODAY = '2027-03-10';
 const QAMAR = { id: 'party-qamar', name: 'Qamar Health Cluster' };
@@ -35,7 +35,6 @@ describe('a Not heard yet line in words (docs/foresight.md section 8.2)', () => 
       sentence: 'Needed by 15 March 2027; nothing recorded since 24 February 2027.',
       overdue: false,
     });
-    expect(lineText(en, 'en', dependency, false, TODAY)).toBe('The client’s written approval of the hosting company. Needed by 15 March 2027; nothing recorded since 24 February 2027.');
     const commitment = line({ kind: 'commitment', name: 'Build secure messaging', neededOn: '2027-03-21' });
     expect(lineWords(en, 'en', commitment, false, TODAY)).toMatchObject({ title: 'Build secure messaging', sentence: 'No check-in yet. Due 21 March 2027.' });
   });

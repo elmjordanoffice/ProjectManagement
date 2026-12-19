@@ -181,7 +181,8 @@ export function foresightBShots(): ForesightShot[] {
         const prepare = party.getByRole('button', { name: ar ? /^إعداد رسالة: / : /^Prepare a message: / });
         if (await prepare.count()) await prepare.first().click();
         else await party.getByRole('button', { name: ar ? 'فتح الرسالة' : 'Open the message' }).click();
-        await expect(page.getByRole('dialog', { name: ar ? /^طلب إفادة: / : /^Request for word: / })).toBeVisible();
+        // The message is written in the contract's language, English here, whatever the reader's.
+        await expect(page.getByRole('dialog', { name: /^Request for word: / })).toBeVisible();
       },
     },
     {
@@ -192,7 +193,7 @@ export function foresightBShots(): ForesightShot[] {
       path: '/today',
       prepare: askedYousef,
       ready: async (page, ar) => {
-        const note = page.getByText(ar ? /^يطلب .+ إفادة عن «Write the solution design document»\.$/ : 'Layla Haddad asks for word on Write the solution design document.');
+        const note = page.getByText(ar ? /^يطلب .+ إفادة عن «.?Write the solution design document.?»\.$/ : 'Layla Haddad asks for word on Write the solution design document.');
         await expect(note).toBeVisible();
         await toTop(note);
       },

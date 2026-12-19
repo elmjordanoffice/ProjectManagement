@@ -19,7 +19,7 @@ import { useTaskSheet } from '../plan/TaskSheet';
 import { Button, Card, EmptyState, ErrorState, PageHeader, PageSkeleton, Sheet, Status, Tag, Text, TextField, useToast } from '../ui';
 import { CheckCircleIcon } from '../ui/icons';
 import { useNotHeard, useNotHeardActions, type NotHeardLine } from './data';
-import { askedText, lineText, lineWords } from './lines';
+import { askedText, lineWords } from './lines';
 import { MessageSheet } from './MessageSheet';
 
 type Answering = { line: NotHeardLine; answer: 'heard' | 'not_needed' };
@@ -115,6 +115,7 @@ export function NotHeardScreen() {
   };
 
   const sentence = lines.length === 0 ? w.emptyTitle : pluralise(t.locale, w.sentence, lines.length);
+  const answered = answering ? lineWords(t.m, t.locale, answering.line, answering.line.parentKey !== null, today) : null;
   return (
     <View>
       <PageHeader compact title={w.title} fact={formatDate(t.locale, query.data.today, 'full')} subtitle={w.explainer} />
@@ -143,9 +144,17 @@ export function NotHeardScreen() {
       >
         {answering ? (
           <View style={{ gap: space[3] }}>
-            <Text variant="body" autoDirection>
-              {lineText(t.m, t.locale, answering.line, answering.line.parentKey !== null, today)}
-            </Text>
+            {/* The line as it reads on the page: its record's name, then its sentence, each in its own direction. */}
+            <View style={{ gap: 2 }}>
+              {answered?.title ? (
+                <Text variant="body" weight="600" autoDirection>
+                  {answered.title}
+                </Text>
+              ) : null}
+              <Text variant="body" tone={answered?.title ? 'muted' : undefined} autoDirection>
+                {answered?.sentence}
+              </Text>
+            </View>
             <TextField
               label={answering.answer === 'heard' ? w.sheet.heardLabel : w.sheet.notNeededLabel}
               value={note}

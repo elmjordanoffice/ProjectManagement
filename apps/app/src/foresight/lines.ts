@@ -62,13 +62,6 @@ export function lineWords(m: Messages, locale: Locale, l: NotHeardLine, under: b
   }
 }
 
-/** A line read whole, its name and its sentence, as a screen reader or the "We heard" sheet reads it. */
-export function lineText(m: Messages, locale: Locale, l: NotHeardLine, under: boolean, today: string): string {
-  const words = lineWords(m, locale, l, under, today);
-  const title = words.title && !/[.?!؟。]["”»]?$/.test(words.title) ? `${words.title}.` : words.title;
-  return [title, words.sentence].filter(Boolean).join(' ');
-}
-
 /** Where a line stands after an ask, in words; null when it has not been asked about. */
 export function askedText(m: Messages, locale: Locale, l: NotHeardLine): string | null {
   if (!l.asked) return null;
