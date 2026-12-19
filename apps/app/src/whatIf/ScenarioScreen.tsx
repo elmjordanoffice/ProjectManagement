@@ -228,17 +228,14 @@ function Scenario({ page, back }: { page: ScenarioPage; back: React.ReactNode })
     </View>
   );
 
-  const status = kept ? (
-    <View style={{ gap: space[2] }}>
-      <DetailLine parts={[stateLine(t, kept)]} />
-      {/* Undone, a scenario is applied again only once worked out again, on the plan as the undo left it. */}
-      {(kept.stale || kept.state === 'undone') && !applied ? (
-        <View style={{ flexDirection: 'row' }}>
-          <Button label={m.states.workAgain} variant="quiet" size="small" disabled={!name.trim()} onPress={() => save.mutate()} />
-        </View>
-      ) : null}
-    </View>
-  ) : null;
+  // Its state is the header's line; here, what can be done about it. Undone, a scenario is applied again
+  // only once worked out again, on the plan as the undo left it.
+  const status =
+    kept && (kept.stale || kept.state === 'undone') && !applied ? (
+      <View style={{ flexDirection: 'row' }}>
+        <Button label={m.states.workAgain} variant="secondary" size="small" disabled={!name.trim()} onPress={() => save.mutate()} />
+      </View>
+    ) : null;
 
   const answer = (
     <View style={{ gap: space[1] }} aria-live="polite">

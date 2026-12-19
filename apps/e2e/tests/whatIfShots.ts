@@ -33,6 +33,13 @@ type Listed = { scenarios: { id: string; name: string; state: string; version: n
 async function scenarios(request: APIRequestContext): Promise<Record<WhatIfKey, string>> {
   await setUp(request);
   const kept = (await trpc<Listed>(request, 'whatIf.list', { projectId: DEMO.project }, 'query')).scenarios;
+  const ids = {} as Record<WhatIfKey, string>;
+  for (const key of Object.keys(WHAT_IF_NAMES) as WhatIfKey[]) {
+    const found = kept.find((k) => k.name === WHAT_IF_NAMES[key]);
+    if (found) ids[key] = found.id;
+  }
+  if (Object.keys(ids).length === Object.keys(WHAT_IF_NAMES).length) return ids;
+  // The records are read only to make the scenarios not kept yet: once one is applied, the plan's links are its own.
   const { plan } = await trpc<Plan>(request, 'whatIf.get', { projectId: DEMO.project, id: null }, 'query');
   const task = (name: string) => plan.schedule.tasks.find((t) => t.name === name)!.id;
   const all = whatIfScenarios({
@@ -40,10 +47,10 @@ async function scenarios(request: APIRequestContext): Promise<Record<WhatIfKey, 
     link: (from, to) => plan.schedule.links.find((l) => l.predecessorId === task(from) && l.successorId === task(to))!.id,
     dependency: (words) => plan.dependencies.find((d) => d.title.includes(words))!.id,
   });
-  const ids = {} as Record<WhatIfKey, string>;
   for (const key of Object.keys(all) as WhatIfKey[]) {
+    if (ids[key]) continue;
     const s = all[key];
-    ids[key] = kept.find((k) => k.name === s.name)?.id ?? (await trpc<{ id: string }>(request, 'whatIf.save', { projectId: DEMO.project, id: null, version: null, name: s.name, changes: s.changes, base: 'plan' }, 'mutation')).id;
+    ids[key] = (await trpc<{ id: string }>(request, 'whatIf.save', { projectId: DEMO.project, id: null, version: null, name: s.name, changes: s.changes, base: 'plan' }, 'mutation')).id;
   }
   return ids;
 }
@@ -72,6 +79,12 @@ async function applied(request: APIRequestContext): Promise<string> {
 const sentence = (p: Page) => expect(p.getByTestId('scenario-sentence').first()).toBeVisible();
 const fromServer = (p: Page, ar: boolean) => expect(p.getByText(ar ? 'حُسب على الخادم.' : 'Worked out on the server.').first()).toBeVisible();
 const scrollTo = (p: Page, testId: string) => p.getByTestId(testId).first().evaluate((el) => el.scrollIntoView({ block: 'center' }));
+/** On a phone the full result opens as a sheet, under the pinned first sentence. */
+async function fullResult(p: Page, ar: boolean): Promise<void> {
+  if ((p.viewportSize()?.width ?? 0) >= 600) return;
+  await p.getByRole('button', { name: ar ? 'عرض النتيجة كاملة' : 'Show the full result' }).click();
+  await expect(p.getByRole('dialog')).toBeVisible();
+}
 
 export function whatIfShots(): WhatIfShot[] {
   return [
@@ -105,7 +118,8 @@ export function whatIfShots(): WhatIfShot[] {
       name: 'what-if-penalty-question',
       signedIn: true,
       path: async (r) => `/plan/what-if/${(await scenarios(r)).holidays}`,
-      ready: async (p) => {
+      ready: async (p, ar) => {
+        await fullResult(p, ar);
         await expect(p.getByTestId('penalty-question')).toBeVisible();
         await scrollTo(p, 'penalty-question');
       },
@@ -114,7 +128,8 @@ export function whatIfShots(): WhatIfShot[] {
       name: 'what-if-penalty',
       signedIn: true,
       path: async (r) => `/plan/what-if/${(await anchored(r)).holidays}`,
-      ready: async (p) => {
+      ready: async (p, ar) => {
+        await fullResult(p, ar);
         await expect(p.getByTestId('penalty')).toBeVisible();
         await scrollTo(p, 'penalty');
       },

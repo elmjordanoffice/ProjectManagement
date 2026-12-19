@@ -9,11 +9,11 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { interpolate, pluralise } from '@almodeer/i18n';
 import type { WhatIfChange, WhatIfPlan } from '@almodeer/domain';
-import { space } from '@almodeer/tokens';
+import { radius, space } from '@almodeer/tokens';
 import { parseDay } from '../lib/dates';
 import { weekdayName } from '../plan/format';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, DateField, IconButton, MenuItem, NumberInput, Segmented, Sheet, Switch, Text, TextField } from '../ui';
+import { Card, DateField, IconButton, MenuItem, NumberInput, Press, Segmented, Sheet, Switch, Text, TextField } from '../ui';
 import { XIcon } from '../ui/icons';
 import { Slider } from './Slider';
 
@@ -21,6 +21,7 @@ type M = ReturnType<typeof useTheme>['m']['whatIf'];
 
 /** Picks one record by its name from a sheet. */
 function Pick({ label, value, options, onChange }: { label: string; value: string | null; options: { id: string; name: string }[]; onChange: (id: string) => void }) {
+  const t = useTheme();
   const [open, setOpen] = useState(false);
   const chosen = options.find((o) => o.id === value);
   return (
@@ -28,7 +29,26 @@ function Pick({ label, value, options, onChange }: { label: string; value: strin
       <Text variant="footnote" weight="600">
         {label}
       </Text>
-      <Button label={chosen?.name ?? label} variant="secondary" onPress={() => setOpen(true)} aria-label={chosen ? `${label}: ${chosen.name}` : label} />
+      {/* A record's name can be long, so it wraps in the field rather than being cut short. */}
+      <Press
+        role="button"
+        aria-label={chosen ? `${label}: ${chosen.name}` : label}
+        onPress={() => setOpen(true)}
+        style={({ hovered }) => ({
+          minHeight: t.touch ? 44 : 36,
+          justifyContent: 'center',
+          paddingHorizontal: space[3],
+          paddingVertical: space[2],
+          borderWidth: 1,
+          borderColor: t.c.controlLine,
+          borderRadius: radius.s,
+          backgroundColor: hovered ? t.c.fill : t.c.raised,
+        })}
+      >
+        <Text variant="body" autoDirection>
+          {chosen?.name ?? label}
+        </Text>
+      </Press>
       <Sheet open={open} onClose={() => setOpen(false)} title={label}>
         <View role="menu" aria-label={label}>
           {options.map((o) => (
