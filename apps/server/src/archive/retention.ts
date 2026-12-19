@@ -13,7 +13,11 @@ import { sql, type Db } from '@almodeer/db';
 import { REMOVAL_GRACE_MS, type FileStore } from '../files';
 import { log } from '../logger';
 
-const notDue = (error: unknown) => error instanceof Error && /notDue/.test(error.message);
+/** The database's refusal of a deletion no longer due, as the driver reports it: itself or the cause of a failed query. */
+const notDue = (error: unknown) => {
+  const e = error as { message?: string; cause?: { message?: string } } | undefined;
+  return /\bnotDue\b/.test(e?.message ?? '') || /\bnotDue\b/.test(e?.cause?.message ?? '');
+};
 
 export async function deleteDueProjects(db: Db, files: FileStore, today: string | undefined): Promise<number> {
   const due = (await db.execute<{ project_id: string }>(sql`select project_id from app.projects_to_delete(${today ?? null}::date)`)).rows;
