@@ -291,8 +291,6 @@ async function notesConverted(request: APIRequestContext): Promise<string> {
   return id;
 }
 
-const phoneSized = (page: Page) => (page.viewportSize()?.width ?? 0) < 600;
-
 /** Brings a part of the page to the middle of the screen, clear of a phone's navigation bar. */
 async function toMiddle(page: Page, testId: string) {
   const target = page.getByTestId(testId).first();
@@ -477,7 +475,7 @@ export function agileStateShots(): AgileStateShot[] {
       project: standupAnswered,
       ready: (p) => expect(p.getByTestId('standup-summary')).toBeVisible(),
     },
-    // The board past a column's limit: In review holds 4 of 3, with its amber edge; a phone shows that column from its switch.
+    // The board past a column's limit: In review holds 4 of 3, with its amber edge; a phone or a tablet shows that column from its switch.
     {
       name: 'board-over-limit',
       signedIn: true,
@@ -486,7 +484,9 @@ export function agileStateShots(): AgileStateShot[] {
       project: pastLimit,
       ready: async (p, ar) => {
         const over = ar ? /4 من 3/ : 'Over its limit: 4 of 3';
-        if (phoneSized(p)) await p.getByRole('radio', { name: ar ? /^قيد المراجعة/ : /^In review/ }).click();
+        // A phone and a tablet show one column at a time, from the board's switch.
+        const column = p.getByRole('radio', { name: ar ? /^قيد المراجعة/ : /^In review/ });
+        if (await column.count()) await column.click();
         await expect(p.getByText(over).first()).toBeVisible();
       },
     },
