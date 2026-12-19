@@ -113,7 +113,8 @@ export default function WhatIfScreen() {
           </Card>
         ) : null}
         {data.scenarios.length === 0 ? (
-          <EmptyState icon={ArrowsSplitIcon} title={m.list.emptyTitle} body={m.list.emptyBody} action={{ label: m.list.newScenario, onPress: () => router.push('/plan/what-if/new' as Href) }} />
+          // The header carries "New scenario", the one main action; the empty state explains, and offers no second one.
+          <EmptyState icon={ArrowsSplitIcon} title={m.list.emptyTitle} body={m.list.emptyBody} />
         ) : (
           <View style={{ gap: space[3] }}>
             {data.scenarios.map((s) => (
