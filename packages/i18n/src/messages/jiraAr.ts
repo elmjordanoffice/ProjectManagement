@@ -15,7 +15,7 @@ export const jiraAr: typeof jiraEn = {
   emptyImport: 'قائمة العمل فارغة. يمكنك إضافة أول بند، أو الاستيراد من Jira.',
   title: 'استيراد من Jira',
   body: 'يمكنك اختيار ملف مُصدَّر من Jira: «Export Excel CSV» بكل الحقول أو بالحقول الظاهرة، أو «Export XML». يُعرض ما فيه قبل أن يتغير أي شيء.',
-  limits: 'حتى {size} ميغابايت و{max} بند. يقرأ المدير الملف ولا يتصل بـJira.',
+  limits: 'حتى {size} ميغابايت و{max} بند. يقرأ «المدير» الملف ولا يتصل بـJira.',
   choose: 'اختيار ملف',
   chooseAnother: 'اختيار ملف آخر',
   reading: 'جارٍ قراءة الملف',
@@ -85,7 +85,7 @@ export const jiraAr: typeof jiraEn = {
   noPeople: 'لا يكلّف الملف أحدًا.',
 
   itemsTitle: 'أول البنود',
-  moreItems: plural({ one: 'وبند آخر', two: 'وبندان آخران', few: 'و{count} بنود أخرى', many: 'و{count} بندًا آخر', other: 'و{count} بند آخر' }),
+  moreItems: plural({ one: 'وبند آخر', two: 'وبندان آخران', few: 'و {count} بنود أخرى', many: 'و {count} بندًا آخر', other: 'و {count} بند آخر' }),
 
   dueTitle: 'مواعيد الاستحقاق',
   dueSwitch: 'اعتماد مواعيد Jira مواعيد نهائية',
@@ -111,7 +111,7 @@ export const jiraAr: typeof jiraEn = {
     timeTracking: plural({ one: 'تتبّع الوقت لبند واحد', two: 'تتبّع الوقت لبندين', few: 'تتبّع الوقت لـ{count} بنود', many: 'تتبّع الوقت لـ{count} بندًا', other: 'تتبّع الوقت لـ{count} بند' }),
     watchers: plural({ one: 'متابِع واحد', two: 'متابِعان', few: '{count} متابِعين', many: '{count} متابِعًا', other: '{count} متابِع' }),
   },
-  leftOutWhy: 'لا يسجّل المدير الوقت، ولا يعرف كتّاب التعليقات لينسبها إليهم.',
+  leftOutWhy: 'لا يسجّل «المدير» الوقت، ولا يعرف كتّاب التعليقات لينسبها إليهم.',
   estimates: 'لا تُستورد هذه التقديرات، لأنها ليست بين 0 و100 بمنزلة عشرية واحدة أو ليست على بند: {list}.',
   otherLinks: plural({
     one: 'لا يُستورد رابط واحد من نوع «{type}»: يُستورد «Blocks» وحده.',
@@ -164,7 +164,15 @@ export const jiraAr: typeof jiraEn = {
   }),
 
   import: plural({ one: 'استيراد بند واحد', two: 'استيراد بندين', few: 'استيراد {count} بنود', many: 'استيراد {count} بندًا', other: 'استيراد {count} بند' }),
-  chooseFirst: 'يُختار أولًا عمود لكل حالة، وإصدار لكل إصدار من Jira، ونوع لكل نوع آخر.',
+  chooseFirst: 'قبل الاستيراد يلزم اختيار عمود لكل حالة، وإصدار لكل إصدار من Jira، و«قصة» أو «مهمة» لكل نوع آخر.',
+  choicesLeft: plural({ one: 'بقي اختيار واحد:', two: 'بقي اختياران:', few: 'بقيت {count} اختيارات:', many: 'بقي {count} اختيارًا:', other: 'بقي {count} اختيار:' }),
+  left: {
+    statuses: plural({ one: 'حالة واحدة', two: 'حالتان', few: '{count} حالات', many: '{count} حالة', other: '{count} حالة' }),
+    types: plural({ one: 'نوع واحد', two: 'نوعان', few: '{count} أنواع', many: '{count} نوعًا', other: '{count} نوع' }),
+    versions: plural({ one: 'إصدار واحد', two: 'إصداران', few: '{count} إصدارات', many: '{count} إصدارًا', other: '{count} إصدار' }),
+  },
+  fromKey: 'من Jira · {key}',
+  bannerDismiss: 'إخفاء',
   imported: plural({
     one: 'تم استيراد بند واحد من Jira.',
     two: 'تم استيراد بندين من Jira.',
@@ -174,10 +182,12 @@ export const jiraAr: typeof jiraEn = {
   }),
   undone: 'تم التراجع عن الاستيراد.',
   cannotUndo: 'لم يعد التراجع عن هذا الاستيراد ممكنًا: عُمل على ما جاء به منذ ذلك الحين.',
+  alreadyUndone: 'تم التراجع عن هذا الاستيراد من قبل.',
+  undoFailed: 'تعذّر التراجع عن الاستيراد. أعد المحاولة بعد قليل.',
 
   history: {
     title: 'من Jira',
-    key: 'استُورد باسم {key} في {date}',
+    key: 'استُورد من Jira في {date} · المفتاح {key}',
     inJira: 'في Jira: {sprints}',
     doneOn: 'أُنجز في {date}، بحسب Jira. ولا يُحسب في أي دورة هنا.',
   },

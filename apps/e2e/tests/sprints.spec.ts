@@ -144,6 +144,8 @@ test('F13: on Wadi Ghaim, the sidebar, each space’s home and the command palet
     // Run: its home lists Sprint first, or, for a representative, Run is their Commitments and holds no Sprint.
     if ((await mainNav(page).getByRole('link', { name: 'Run', exact: true }).count()) > 0) {
       await openSpace(page, 'Run');
+      // Run has opened before anything is read from it: for someone offered no Sprint there is nothing else to wait for.
+      await expect(page, row.who).toHaveURL(/\/run/);
       const runList = page.getByRole('main').getByRole('list', { name: 'Pages in Run' });
       await expect(mainNav(page).getByRole('link', { name: 'Sprint', exact: true }), row.who).toHaveCount(row.run.length);
       if ((await runList.count()) > 0) {
@@ -151,7 +153,8 @@ test('F13: on Wadi Ghaim, the sidebar, each space’s home and the command palet
         expect(agileIn(runHome), `${row.who}: Run's home`).toEqual(row.run);
         if (row.run.length) expect(runHome[0], row.who).toBe('Sprint');
       }
-      expect(agileIn(await namesIn(mainNav(page), 'link')), `${row.who}: sidebar under Run`).toEqual(row.run);
+      // The sidebar shows Run's pages once Plan's have folded away.
+      await expect.poll(async () => agileIn(await namesIn(mainNav(page), 'link')), { message: `${row.who}: sidebar under Run` }).toEqual(row.run);
     }
     // The command palette goes to the same pages and no others.
     await page.keyboard.press('Control+k');

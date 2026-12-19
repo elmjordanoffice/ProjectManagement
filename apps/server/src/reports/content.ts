@@ -243,6 +243,8 @@ export interface SprintsBlock {
  */
 export interface ReleasesBlock {
   key: 'releases';
+  /** In continuous flow, which has no sprints: the chart's periods are weeks, named by the day each ends. */
+  flow?: boolean;
   rows: (ContentRow & { number: number; unit: CountUnit })[];
   forecast?: { releaseId: string; case: 'forecast' | 'too_early' | 'nothing_done' | 'delivered'; perSprint: number | null; lastThree: number[]; leftWithBefore: number; sprintsNeeded: number | null; chart: BurnupInput }[];
 }

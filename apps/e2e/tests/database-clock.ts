@@ -46,13 +46,13 @@ export function forgetLastLook(email: string, space: 'today' | 'sponsor_home' = 
 }
 
 /** Moves a person's last look back, as if they last cleared their list that long ago, with nothing opened since. */
-export function lastLookedAgo(email: string, interval: string, space: 'today' | 'sponsor_home' | 'plan' | 'run' = 'today'): Promise<void> {
+export function lastLookedAgo(email: string, interval: string, space: 'today' | 'sponsor_home' | 'plan' | 'run' = 'today', projectId: string = DEMO.project): Promise<void> {
   return run(async (q) => {
     await q(
       `insert into last_seen (org_id, project_id, user_id, space, seen_at)
        values ($1, $2, (select id from app_user where email = $3), $4, now() - $5::interval)
        on conflict (user_id, project_id, space) do update set seen_at = now() - $5::interval, opened = '{}'`,
-      [DEMO.org, DEMO.project, email, space, interval],
+      [DEMO.org, projectId, email, space, interval],
     );
   });
 }

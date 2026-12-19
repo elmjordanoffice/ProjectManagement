@@ -8,7 +8,7 @@ import { Spinner } from './Spinner';
 import { Text } from './Text';
 import { Tooltip } from './Tooltip';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'destructive' | 'inverse';
+export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'destructive' | 'inverse' | 'chosen';
 
 export interface ButtonProps extends Omit<PressProps, 'children' | 'style'> {
   label: string;
@@ -27,6 +27,8 @@ export interface ButtonProps extends Omit<PressProps, 'children' | 'style'> {
 /**
  * Buttons are pills. `primary` is the one main action, filled with the accent (decision D13): one per
  * screen, or one per area where a screen has several. `inverse` is the button on the ink spotlight.
+ * `chosen` is the one chosen of a row of choices, in ink beside the others' grey, on a card, a sheet or
+ * the page in either appearance; its row says which is chosen to a screen reader too (aria-pressed).
  */
 export const Button = forwardRef<PressRef, ButtonProps>(function Button(
   { label, variant = 'secondary', size = 'regular', icon, iconEnd, iconDirectional, loading, block, disabled, ...rest },
@@ -46,6 +48,7 @@ export const Button = forwardRef<PressRef, ButtonProps>(function Button(
     },
     quiet: { bg: 'transparent', bgHover: t.c.surface, fg: t.c.link },
     destructive: { bg: brand.red, bgHover: '#B8232F', fg: brand.white },
+    chosen: { bg: t.c.button, bgHover: t.c.button, fg: t.c.onButton },
     inverse: {
       bg: t.c.onButton,
       bgHover: t.appearance === 'dark' ? '#000000' : '#E8E8ED',

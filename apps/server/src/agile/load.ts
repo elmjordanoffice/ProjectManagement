@@ -119,6 +119,8 @@ export interface ItemView {
   owners: { id: string; name: string }[];
   /** Its epic, when it sits under one. */
   epicId: string | null;
+  /** The Jira key it came in under (section 16), for those who read the plan; null otherwise. */
+  jiraKey: string | null;
   version: number;
 }
 
@@ -296,9 +298,9 @@ export async function loadAgile(tx: Tx, projectId: string, pinned: string | unde
     await tx.execute<{
       id: string; parent_id: string | null; kind: ItemKind; name: string; backlog_rank: string | null; sprint_id: string | null; release_id: string | null;
       estimate: string | null; board_column_id: string | null; status: ColumnCategory; criteria: string[]; version: number; in_sprints: boolean;
-      planned_sprints: number | null; parent_kind: ItemKind | null;
+      planned_sprints: number | null; parent_kind: ItemKind | null; external_key: string | null;
     }>(sql`select t.id, t.parent_id, t.kind, t.name, t.backlog_rank, t.sprint_id, t.release_id, t.estimate, t.board_column_id, t.status, t.criteria,
-                  t.version, t.in_sprints, t.planned_sprints, p.kind as parent_kind
+                  t.version, t.in_sprints, t.planned_sprints, p.kind as parent_kind, t.external_key
            from plan_task t left join plan_task p on p.id = t.parent_id
            where t.project_id = ${projectId} and (t.backlog_rank is not null or t.kind = 'epic' or t.in_sprints)
            order by t.backlog_rank nulls last, t.position, t.id`)
@@ -328,6 +330,7 @@ export async function loadAgile(tx: Tx, projectId: string, pinned: string | unde
         criteria: t.criteria,
         owners: ownersOf.get(t.id) ?? [],
         epicId: t.parent_kind === 'epic' ? t.parent_id : null,
+        jiraKey: f.seesPlan ? t.external_key : null,
         version: t.version,
       }),
     );
@@ -346,7 +349,11 @@ export async function loadAgile(tx: Tx, projectId: string, pinned: string | unde
   const lastSprint = new Map<string, string | null>();
   for (const s of states) {
     if (s.in_backlog) {
-      rows.push({ itemId: s.task_id, on: s.on_day, at: iso(s.at)!, sprintId: s.sprint_id, releaseId: s.release_id, category: s.status, estimateTenths: tenths(s.estimate), columnId: s.board_column_id });
+      // A Jira item's first row says where it stood in Jira, never that it finished here (section 16).
+      rows.push({
+        itemId: s.task_id, on: s.on_day, at: iso(s.at)!, sprintId: s.sprint_id, releaseId: s.release_id, category: s.status, estimateTenths: tenths(s.estimate), columnId: s.board_column_id,
+        ...(s.cause === 'jira' ? { fromJira: true } : {}),
+      });
     }
     // A sprint's close moves each unfinished item on, to the next sprint or back to the backlog, and marks it as carried over.
     const before = lastSprint.get(s.task_id) ?? null;

@@ -131,7 +131,8 @@ export function agilePlanShots(): AgilePlanShot[] {
       },
     },
     {
-      // "Add sprints until {date}" on a project in Sprints, from planning the next sprint.
+      // "Add sprints until {date}" on a project in Sprints, from planning the next sprint, with the day chosen
+      // and the line above the button saying how many sprints it adds and where the first and last fall.
       name: 'add-sprints',
       signedIn: true,
       path: '/run/sprint/next',
@@ -139,11 +140,20 @@ export function agilePlanShots(): AgilePlanShot[] {
       ready: async (p, ar) => {
         await p.getByRole('button', { name: ar ? 'إضافة دورات' : 'Add sprints' }).click();
         const sheet = p.getByRole('dialog', { name: ar ? 'إضافة دورات' : 'Add sprints' });
-        // On a phone the day is a button that opens the calendar; elsewhere it is typed.
-        if (phoneSized(p)) return expect(sheet.getByTestId('add-sprints')).toBeVisible();
-        const until = sheet.getByRole('textbox', { name: ar ? 'حتى' : 'Until' });
-        await until.fill('2027-06-30');
-        await until.blur();
+        if (phoneSized(p)) {
+          // On a phone the day is a button that opens the calendar: three months on, to 30 June 2027.
+          await sheet.getByRole('button', { name: ar ? /^حتى/ : /^Until/ }).click();
+          const calendar = p.getByRole('dialog', { name: ar ? 'حتى' : 'Until' });
+          for (let i = 0; i < 3; i++) await calendar.getByRole('button', { name: ar ? 'الشهر التالي' : 'Next month' }).click();
+          await calendar.getByRole('button', { name: ar ? /30 يونيو 2027/ : /30 June 2027/ }).click();
+          await calendar.getByRole('button', { name: ar ? 'اختيار' : 'Choose', exact: true }).click();
+          await expect(calendar).toHaveCount(0);
+        } else {
+          const until = sheet.getByRole('textbox', { name: ar ? 'حتى' : 'Until' });
+          await until.fill('2027-06-30');
+          await until.blur();
+        }
+        await expect(sheet.getByTestId('add-sprints-preview')).toBeVisible();
         await expect(sheet.getByRole('button', { name: ar ? /^إضافة دورات حتى / : /^Add sprints until / })).toBeEnabled();
       },
     },

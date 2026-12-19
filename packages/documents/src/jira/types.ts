@@ -72,5 +72,8 @@ export type JiraRead = { ok: true; file: JiraFile } | { ok: false; reason: JiraR
 
 export const noLeftOut = (): JiraLeftOut => ({ comments: 0, attachments: 0, labels: 0, components: 0, priorities: 0, timeTracking: 0, watchers: 0 });
 
-/** An issue key: a project key of capitals, digits or underscores, a hyphen and a number. */
-export const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-\d+$/;
+/**
+ * An issue key: a project key of capitals, digits or underscores, a hyphen and a number, 64 characters
+ * at most, as the plan keeps it (migration 0055). A longer one is skipped and counted, never refused.
+ */
+export const ISSUE_KEY = /^(?=.{1,64}$)[A-Z][A-Z0-9_]*-\d+$/;

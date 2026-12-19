@@ -66,6 +66,21 @@ export const jiraRouter = router({
     }),
   ),
 
+  /**
+   * The import that stands, most recent first, for the banner on Plan → Backlog that offers its undo until
+   * it is dismissed. Only the managers read jira_import; anyone else gets none.
+   */
+  latest: orgProcedure.input(z.object({ projectId: z.uuid() })).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const row = (
+        await tx.execute<{ id: string; imported: number }>(
+          sql`select id, issues_imported as imported from jira_import where project_id = ${input.projectId} and undone_at is null order by imported_at desc, id desc limit 1`,
+        )
+      ).rows[0];
+      return row ? { importId: row.id, imported: row.imported } : null;
+    }),
+  ),
+
   /** Takes an import back out as one change, while nobody has worked on what it brought in since. */
   undo: orgProcedure.input(z.object({ projectId: z.uuid(), importId: z.uuid() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {

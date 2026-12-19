@@ -1,6 +1,6 @@
 # Almodeer: status
 
-Updated 13 December 2026 (step 3c, reports and the sponsor, is finished and its gate passed; by the owner's new build order, step 3f is next; Phases 1a, 1b and 2 wait on the Anthropic key).
+Updated 19 December 2026 (step 3f, new projects, work in sprints, the Jira import, continuous flow and converting, is finished and the gates of 3f-a and 3f-b passed; step 3h, knowledge and archive, follows; Phases 1a, 1b and 2 wait on the Anthropic key).
 
 Added to on 7 December 2026: the owner's six additions to the brief are designed, and the decisions engineering made under the owner's delegation are recorded below, with what they need from the owner and the customer.
 
@@ -22,7 +22,94 @@ Added to on 7 December 2026: the owner's six additions to the brief are designed
 - **Step 3c (reports and the sponsor) has passed its gate** (report below). Two independent reviews, of the code and of the screens, raised 43 points; 41 are fixed, the code's with tests, and 2 are settled within the design. Deputy's words behind its screens are still hand-written test text until the Anthropic key arrives.
 - **Build order changed by the owner (13 December 2026):** every project-management feature first, and meetings, minutes and Microsoft Teams last (`prd.md` section 2.5). **Next:** step 3f (new projects and the delivery approach, with agile), then 3h (knowledge and archive), Phase 4 (foresight), Phase 5's closure and portfolio, 3g (conversation), and last 3d and 3e (meetings and minutes) with Teams, Outlook and email. With the key, run Phases 1a, 1b, 2 and 3 on the live model and agree the thresholds. The store gate follows when the accounts are ready.
 
+- **Step 3f-a (new projects and work in sprints) has passed its gate** (report below). Two independent reviews, of the code and of the screens, raised 61 points; all are fixed, the code's with tests. Deputy's words behind its screens are still hand-written test text until the Anthropic key arrives.
+- **Step 3f-b (the Jira import, continuous flow and converting) has passed its gate** (report below), which finishes step 3f. Two independent reviews, of the code and of the screens, raised 24 points; all are fixed, the code's each with a test. The Jira importer was written against hand-made files; a real export is its first real test. **Next:** step 3h, knowledge and archive, already designed in `docs/knowledge-and-archive.md`.
+
 The owner can still redirect anything below, and the open decisions can be answered at any point.
+
+## Step 3f-b report: the Jira import, continuous flow and converting (19 December 2026)
+
+**What you can do now.**
+
+- **Bring a backlog in from Jira.** On a project in sprints, Plan → Backlog's "⋯" offers "Import from Jira". Choose the file Jira exports, as CSV or XML; Almodeer never connects to Jira. Before anything is written, the preview says what the file holds (epics, stories, bugs and sub-tasks), asks you to match each Jira status the board has no column for and each fix version to a release (or to make one, or to leave it without), lists anyone assigned in Jira who is not on the team (their items come in unassigned), and says what is not brought in: comments, attachments, labels and the like. "Import 24 items" puts them at the foot of the backlog, outside any sprint, keeping their estimates, parents and links, as one change: a banner over the backlog says what came in and offers Undo until you dismiss it. Each item says "From Jira" with its key, and keeps the sprints it was in, in its history. Importing the same file again adds nothing and says so. It works on a phone, where the sheet is a full page.
+- **Run work as continuous flow.** A board with no sprints: To do, In progress (with a limit of 3), In review and Done, showing everything not done and what was done in the last two weeks. Run → Flow has three views, each with its answer in a sentence first: the board, Flow over time (which column is growing, once five working days hold a move) and Item age (how long each item in progress has been there, by item and never by person). The release forecast counts items finished per week, and says "Too early to forecast" until four weeks hold a finished item. The stand-up asks only those with an item in progress, and a retrospective is offered every four weeks.
+- **Convert a project to another way of working.** In Project settings → How the work runs, the project manager presses Convert, chooses Step by step, Sprints, Mixed or Continuous flow, and sees exactly what changes before anything does: which rows become backlog items or phases, which milestones stay, which sprints are laid out or ended. Nothing is deleted. Converting back gives every task its name, owner, comments, check-ins, links and duration as before; the sprints the project ran are kept, read-only, on Run → Tasks under "From when the project worked in sprints", each opening to what it planned and did, its review and its retrospective. Each conversion is listed for the managers, with who made it and when.
+
+**What proves it works.**
+
+- 3,489 unit, database and server tests pass on a fresh database (244 files), 164 more than at step 3f-a. Every type check and lint rule passes.
+- In the browser, all 730 journeys and checks pass, among them the step's journeys F14 to F18 on the real screens: 634 of the earlier steps' journeys, accessibility and the sponsor's, 21 for new projects, 22 for reports, 23 for work in sprints, 4 for the Jira import and 5 for continuous flow and converting. The 21 visual baselines match, none made again.
+- Server and database tests find that an import and its undo are the managers' alone, by direct calls as well as on screen; that an undo takes nothing anyone has worked on since; that converting from Step by step to Mixed and back leaves every row as it was; and that a database already at step 3f-a, like the Render demo, upgrades to exactly what a fresh one is.
+- 300 screenshots (25 shots: the step's screens and the states its day does not show, such as empty, too early and the banner after an import; three sizes, two languages, two appearances) were looked at: `design-review/phase-3f-b/review.md`.
+- An independent review of the code raised 12 points, and named 4 things it had not covered, which the gate checked. All are fixed, each with a test that failed before the fix. The two that mattered most: upgrading the demo's database would have failed on any item the client had returned, and would for a moment have lost step 3f-a's fixes; and undoing a Jira import could silently delete or unlink work people had added since, such as a decision or an acceptance pointing at an imported item. The review also found Jira's done issues counted as the team's pace in the flow forecast, and converting to Step by step moving epics out of their phase.
+- An independent review of the screens, of all 204 pictures, raised 12 points and named seven states no picture showed. All are fixed and shown in new pictures. What mattered most: Flow over time drew the column its title names in the faintest tone; a sprint that never started was recorded as "Ended"; the Convert preview put its answer after the list; the Jira import did not say how many choices were left or offer its main action until they were made; and after an import nothing on the backlog said it had happened or offered Undo. Now a banner says "24 items imported from Jira." with Undo until you dismiss it, and each imported row says "From Jira · WGA-6".
+- The gate found eleven more, among them that Convert was never offered on a project still reading as Step by step, so journeys F16 and F18 had never run; that a conversion made by someone else did not change the pages another person saw until they reloaded; and that three Arabic lines quoting an English item name (Today's next commitment, the Overview's next step and the close sheet's question) put the quotation marks at the wrong ends when the name wrapped.
+
+**Honest limits.**
+
+- **The Jira importer was written against files we made by hand**, to the shape Jira Cloud and Data Center export. A real export from your client or a previous supplier is its first real test: send one when you have it, and we will check it before you rely on it.
+- The flow forecast counts items finished per week over the last six weeks. It says "Too early to forecast" until four weeks hold a finished item, and gives no odds. An item that came in from Jira already done counts only once it is moved here.
+- Undoing a Jira import is refused once anyone has worked on what it brought in, even a little; the items then stay, to be changed or removed one by one.
+- Converting is the project manager's alone, and is not undone by a button: converting back is its own conversion, which restores every task as it was.
+- The stand-up, review and retrospective are recorded in the app; nothing joins a meeting yet. Meetings and minutes (steps 3d and 3e) connect them later.
+- On the demo, times of day show the real clock while the demo's day is pinned. In real use both are today.
+
+**Still needed from you.**
+
+- **A real Jira export**, CSV or XML, from the client or a previous supplier, if you have one: the importer's first real test.
+- **The Anthropic key and `AI_MODEL`**, so Deputy reads contracts and suggests the approach on the live model, and the gates of Phases 1a, 1b and 2 can pass.
+- **The quality thresholds** for the evaluation set (open decision 4): agree them as proposed, or set your own.
+- **Microsoft Entra registration** (and Google's), so real sign-in can be tested before the first real deployment.
+- **Whether the Render deploy works for you** (`deploy-render.md`): open the demo link once and say whether it starts and signs you in. This step's database changes are written to upgrade it in place.
+
+**Next:** step 3h, knowledge and archive, which follows on the build order and is already designed in `docs/knowledge-and-archive.md`.
+
+
+## Step 3f-a report: new projects and work in sprints (19 December 2026)
+
+**What you can do now.**
+
+- **Start a project yourself.** Anyone the organisation allows presses "+" beside the projects list. In three steps they choose a template (Blank, Step by step, Sprints or Mixed), add the contract, check the details Almodeer read from it (name, client, start and contract date, each marked "From the contract" with the contract's own words), and add the people: the co-manager, the client's representative, and people with no account. The project gets its short code and opens on Plan → Documents with the reading under way. It works the same on a phone, a tablet and a desktop.
+- **Deputy suggests how the work will run.** Once the contract is read, Today shows "Choose how the work will run": Step by step, Sprints or Mixed, with Deputy's suggestion in two sentences, each citing the clauses it rests on, whose quotes are checked word for word. A quote that is not in the contract is dropped, and the card says so. With Deputy off, the card lists the passages that bear on it. Nothing is chosen for you.
+- **The menus follow the approach.** A project run step by step shows no backlog and no sprint anywhere. A project in sprints, or Mixed with a phase running in sprints, adds Plan → Backlog and Run → Sprint, offered to each role as the design's table sets. The Qamar patient portal looks exactly as before.
+- **The backlog.** Epics, stories and bugs in their order, with estimates in points, their sprint and their release. The team lead and the managers reorder them (on a phone, from each item's "⋯" menu). Releases are tied to the contract's milestones, each with its due and likely dates on its own bar, and a milestone a release delivers is planned on the release's date on the Schedule, in the plan set and in the reports. The backlog exports to Excel.
+- **Sprints.** Lay out sprints up to a date (the sheet says how many it adds and where the first and last fall), plan the next sprint against the average done per sprint, run it on a board whose columns have limits (past a limit it asks once and shows an amber edge, and nothing is refused), and close it in one tap, each unfinished item going to the next sprint or back to the backlog. A phase of a Mixed project can run in sprints and shows on the Schedule as a block of its sprints.
+- **Three charts, each with its answer in a sentence first:** the sprint's burndown ("9 points left with 2 working days to go."), done per sprint ("The last three sprints finished 13, 18 and 17 points: 16 on average."), and each release's progress and likely date ("Release 1 is likely done by 22 April 2027, before its due date."). Each says plainly when it is too early to draw or to forecast.
+- **The ceremonies, without a meeting.** Each team member answers the stand-up on their own Today; the team lead records answers given in the room, marked "as told to"; the summary counts answers and stuck items and never names who has not answered. The sprint review records who was there, what was shown and the feedback, and a line of feedback becomes a backlog item in one tap. In the retrospective, notes carry no name except for their author; a "What we will try" note becomes a task in the next sprint, and a "What held us back" note a draft lesson.
+- **The client in the sprints.** Share a release with the client, and their product owner sees only its items, with estimates, reorders them, asks for something new (it arrives in Changes as a client request), and accepts or returns each done item with a reason. They see no check-in, comment, note, stand-up answer, retrospective or item not shared with them.
+- **The rest of the app knows about sprints.** The status rule and the finish forecast read the releases; Report → Health draws the charts; the weekly status, monthly and client progress reports hold sprint and release blocks (a likely date in a client report is flagged until you include it on purpose); "Since you last looked" lists sprints started and closed and items accepted or returned; readiness checks the sprint settings.
+- **The Organisation area**, from the account menu, for owners and admins: Members, Projects, Templates and Settings, including who may create projects. The portfolio lead sees Projects only. A project's managers save its outline as an organisation template from Project settings; a template carries the outline only, never people, dates, progress or contract text.
+
+**What proves it works.**
+
+- 3,325 unit, database and server tests pass on a fresh database, 489 more than at step 3c. Every type check and lint rule passes.
+- In the browser, all 700 journeys and accessibility checks pass, among them the step's journeys F1 to F13 on the real screens: 634 of the earlier steps' journeys, accessibility and the sponsor's, 21 for new projects, 22 for reports and 23 for work in sprints. The 21 visual baselines match, none made again.
+- Server tests find that the client's product owner, the sponsor and the team read only what they may, by direct calls as well as on screen; that the charts are drawn the same in the app and in an exported report; and that every figure of the design's worked example comes out of the code that ships.
+- 624 screenshots (52 shots: 34 screens and 18 states such as empty, loading and too little data; three sizes, two languages, two appearances) were looked at: `design-review/phase-3f-a/review.md`.
+- Two independent reviews, one of the code and one of the screens, raised 61 points. All are fixed, the code's each with a test that failed before the fix.
+- The review of the code found one serious problem: an item the client's product owner returned after its sprint had closed stayed stuck in that closed sprint. It now goes back to the backlog. The review also found that the demo's moveable date could be changed from another website; it now needs someone signed in on the app itself, and the Render demo cannot move it at all.
+- The review of the screens found five things that mattered, all fixed: release milestones shown as late on the project's first day next to "No deadline missed"; Lina's Today saying both "1 thing needs you today" and "Nothing needs you today"; done per sprint's two bars with no names; English left in the Arabic screens; and "Mark Release 1 delivered" offered as the main action with a third of the release not done.
+- The gate itself found and fixed ten more, among them an estimate shown as chosen in white on a white sheet, Arabic project names breaking across lines in Organisation → Members, a word cut in two in the plan set's Arabic releases table, and an empty backlog offering "0 items not done" and an export.
+
+**Honest limits.**
+
+- Deputy's words behind these screens (the contract's reading and the suggested approach) are hand-written test text until the Anthropic key arrives, as for the earlier steps.
+- The release forecast uses the average done per sprint of the last three sprints. It says "Too early to forecast" until three sprints have closed, and gives no date when the last three finished nothing. It gives no odds.
+- Points are only as good as the team's estimates; the burndown says whether it counts points or items.
+- The stand-up, review and retrospective are recorded in the app; nothing joins a meeting yet. Meetings and minutes (steps 3d and 3e) connect them later.
+- Choosing Sprints for a project whose Schedule already holds tasks is refused until converting arrives in step 3f-b.
+- On the demo, the stand-up's answer times show the real clock while the demo's day is pinned to 10 March 2027. In real use both are today.
+- A few Arabic lines that quote an English item name, such as Today's next commitment, place the quotation marks outside the name. They read correctly while the name fits on one line; they are aligned with the rest in step 3f-b.
+
+**Still needed from you.**
+
+- **The Anthropic key and `AI_MODEL`**, so Deputy reads contracts and suggests the approach on the live model, and the gates of Phases 1a, 1b and 2 can pass ("Known gaps and what they need" below).
+- **The quality thresholds** for the evaluation set (open decision 4): agree them as proposed, or set your own.
+- **Microsoft Entra registration** (and Google's), so real sign-in can be tested before the first real deployment.
+- **Whether the Render deploy works for you** (`deploy-render.md`): open the demo link once and say whether it starts and signs you in.
+
+**Next:** step 3f-b, the rest of step 3f: importing a backlog from Jira, continuous flow (a board without sprints, with its own charts and forecast), and converting a project between Step by step, Sprints and Continuous flow.
+
 
 ## Step 3c report: reports and the sponsor (12 December 2026)
 
@@ -558,10 +645,11 @@ Page names here are as they were then; they were renamed on 6 December (Project 
 - The interface redesign: built, tested and its gate passed (redesign report, `redesign.md`, `design-review/redesign/`).
 - Phase 3, step 3b, spaces and registers: built, tested and its gate passed (Step 3b report, `spaces-and-registers.md`, `design-review/phase-3b/`).
 - Phase 3, step 3c, reports and the sponsor: built, tested and its gate passed (Step 3c report, `reports-and-sponsor.md`, `design-review/phase-3c/`).
+- Phase 3, step 3f-a, new projects and work in sprints: built, tested and its gate passed (Step 3f-a report, `delivery-and-agile.md`, `design-review/phase-3f-a/`).
 
 ## In progress
 
-Phase 3, living plans: step 3a (contract dates and money), the interface redesign, step 3b (spaces and registers) and step 3c (reports and the sponsor) have passed their gates. By the owner's build order of 13 December 2026, step 3f (new projects, the delivery approach and agile) is next, and meetings and minutes come last. The gates of Phases 1a, 1b and 2 wait on the Anthropic key; the store gate waits on the owner's accounts.
+Phase 3, living plans: step 3a (contract dates and money), the interface redesign, step 3b (spaces and registers), step 3c (reports and the sponsor) and step 3f-a (new projects and work in sprints) have passed their gates. By the owner's build order of 13 December 2026, step 3f-b (Jira import, continuous flow and converting) is next, and meetings and minutes come last. The gates of Phases 1a, 1b and 2 wait on the Anthropic key; the store gate waits on the owner's accounts.
 
 The owner's additions are designed in `prd.md` version 2 and in the design notes for the steps after 3a: `spaces-and-registers.md` (3b), `reports-and-sponsor.md` (3c), `meetings-and-minutes.md` (3d and 3e) and `speech-evaluation.md` (3e). The second half of Phase 3 that `living-plans.md` first planned is folded into steps 3b to 3e, so nothing is built twice; each of its sections that moved now opens with a line naming the step and the section that replaces it. Each note also lists the honest limits that its step's report here will state once the step is built (`living-plans.md` section 16, `spaces-and-registers.md` section 19, `reports-and-sponsor.md` section 19.1 and `meetings-and-minutes.md` section 17).
 

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ar, en, intlTag } from '@almodeer/i18n';
+import { ar, en, interpolate, intlTag } from '@almodeer/i18n';
 import { SAUDI_WEEK, createCalendar } from '@almodeer/schedule';
-import { countOf, dateTime, dayCompact, durationToFinish, isolate, joinList, linkLabel, names, parseLag, personName, readPredecessors, taskNames, weekdayName } from './format';
+import { countOf, dateTime, dayCompact, durationToFinish, isolate, joinList, linkLabel, names, parseLag, personName, quotedName, readPredecessors, taskNames, weekdayName } from './format';
 import { makeScale, ticks } from './scale';
 
 describe('how a link reads in words', () => {
@@ -131,6 +131,13 @@ describe('names inside a sentence (UX-49)', () => {
     expect(taskNames('ar', ['UX design'])).toBe(a);
     expect(taskNames('en', ['UX design', 'Write the SDD', 'Build messaging'], 'or')).toBe('UX design, Write the SDD or Build messaging');
     expect(joinList('en', ['A', 'B'])).toBe('A and B');
+  });
+
+  it('sets an Arabic line’s quotation marks inside the name’s own direction where the name may wrap', () => {
+    expect(quotedName('ar', 'Load the clinic list')).toBe(`${FSI}«Load the clinic list»${PDI}`);
+    expect(quotedName('en', 'Load the clinic list')).toBe('Load the clinic list');
+    expect(interpolate(ar.today.yourNext, { name: quotedName('ar', 'Book a slot'), date: '17 مارس' })).toBe(`التالي: ${FSI}«Book a slot»${PDI} (17 مارس)`);
+    expect(interpolate(ar.sprints.close.choiceLabel, { name: quotedName('ar', 'Book a slot') })).toBe(`إلى أين ينتقل ${FSI}«Book a slot»${PDI}`);
   });
 });
 

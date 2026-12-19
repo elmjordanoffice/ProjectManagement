@@ -42,7 +42,8 @@ function useCovered(open: boolean): boolean {
  * On a phone the handle at its top can be dragged down to close it. A sheet with a `medium` detent
  * opens at about half the screen, enough for what is read first; dragging the handle up, or
  * pressing it, makes it full height, and dragging down again brings it back (UX-19). A sheet with a
- * `full` detent is a page of its own: it opens at full height whatever it holds.
+ * `full` detent is a page of its own: it fills the screen under the status bar whatever it holds, as
+ * the New project sheet, the Jira import and the Convert preview do on a phone.
  */
 export function Sheet({
   open,
@@ -85,6 +86,7 @@ export function Sheet({
   const side = placement === 'end' && !phone;
   const modalWhenOnTop = useModalOnlyOnTop();
   const medium = phone && detent === 'medium';
+  const page = phone && detent === 'full';
   const [tall, setTall] = useState(false);
   // Once the body has scrolled, a hairline parts it from the title above, so no half-cut line shows under the title.
   const [scrolled, setScrolled] = useState(false);
@@ -130,12 +132,13 @@ export function Sheet({
           style={{
             width: phone ? '100%' : width,
             maxWidth: '100%',
-            maxHeight: phone ? '92%' : side ? '100%' : '86%',
-            height: side ? '100%' : medium ? (tall ? '92%' : '60%') : phone && detent === 'full' ? '92%' : undefined,
+            maxHeight: page ? '100%' : phone ? '92%' : side ? '100%' : '86%',
+            height: side || page ? '100%' : medium ? (tall ? '92%' : '60%') : undefined,
             backgroundColor: t.c.raised,
             borderRadius: phone ? 0 : radius.l,
-            borderTopStartRadius: phone ? radius.xl : radius.l,
-            borderTopEndRadius: phone ? radius.xl : radius.l,
+            borderTopStartRadius: page ? 0 : phone ? radius.xl : radius.l,
+            borderTopEndRadius: page ? 0 : phone ? radius.xl : radius.l,
+            paddingTop: page ? insets.top : 0,
             ...corner,
             boxShadow: shadow(3, t.appearance),
             paddingBottom: phone ? insets.bottom : 0,

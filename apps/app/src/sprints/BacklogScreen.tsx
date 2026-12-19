@@ -30,7 +30,7 @@ import { ExportBacklog } from './ExportBacklog';
 import { sprintsErrorText, useBacklog, useReadsShared, useRefreshSprints, type BacklogItem, type BacklogPage } from './data';
 import { ItemRow, OrderedRows } from './ItemRow';
 import { ItemSheet } from './ItemSheet';
-import { JiraImportSheet } from './JiraImport';
+import { JiraBanner, JiraImportSheet } from './JiraImport';
 import { ReleaseSheet } from './ReleaseSheet';
 import { SharedBacklogScreen } from './SharedBacklogScreen';
 import { clauseLabel, releaseLabel, sprintLabel } from './words';
@@ -64,7 +64,7 @@ export default function BacklogScreen() {
 function TeamBacklog() {
   const t = useTheme();
   const router = useRouter();
-  const { projectRole } = useSession();
+  const { projectRole, project } = useSession();
   const params = useLocalSearchParams<{ view?: string; item?: string }>();
   const offer = useAgileNav();
   const page = useBacklog();
@@ -81,20 +81,23 @@ function TeamBacklog() {
   // Adding is the page's main action: in the header on a wider screen, a labelled button at the foot of a phone's
   // screen (section 6.2), and in the empty state's place when the backlog holds nothing yet.
   const add = p.can.add.length > 0 ? { label: p.can.add.length === 1 ? t.m.sprints.backlog.add.openBug : t.m.sprints.backlog.add.open, icon: PlusIcon, onPress: () => setAdding(true) } : null;
-  const empty = view === 'backlog' && p.sentence.case === 'empty';
+  // A backlog with nothing in it has nothing to count or export: its empty state says what belongs there.
+  const nothing = p.sentence.case === 'empty';
+  const empty = view === 'backlog' && nothing;
   const phone = t.layout === 'phone';
   return (
     <View style={{ gap: space[4] }}>
       <PageHeader
         compact
         title={w.pages.backlog}
-        count={pluralise(t.locale, t.m.sprints.backlog.count, notDone)}
+        count={nothing ? undefined : pluralise(t.locale, t.m.sprints.backlog.count, notDone)}
         main={add && !phone && !empty ? add : undefined}
-        // The managers, the team lead and the sponsor export the backlog (section 6.2); the managers import from Jira (section 16.3).
+        // The managers, the team lead and the sponsor export the backlog once it holds something (section 6.2); the managers
+        // import from Jira, into an empty backlog too (section 16.3).
         action={
-          p.can.estimate || projectRole === 'sponsor' || p.can.importJira ? (
+          (!nothing && (p.can.estimate || projectRole === 'sponsor')) || p.can.importJira ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-              {p.can.estimate || projectRole === 'sponsor' ? <ExportBacklog /> : null}
+              {!nothing && (p.can.estimate || projectRole === 'sponsor') ? <ExportBacklog /> : null}
               {p.can.importJira ? <MoreActions label={t.m.jira.menu} actions={[{ key: 'jira', label: t.m.jira.open, icon: UploadSimpleIcon, onPress: () => setImporting(true) }]} /> : null}
             </View>
           ) : undefined
@@ -109,6 +112,7 @@ function TeamBacklog() {
           views
         />
       </View>
+      {p.can.importJira && project ? <JiraBanner projectId={project.id} /> : null}
       {view === 'backlog' ? <BacklogView page={p} onOpen={open} onAdd={add?.onPress} /> : null}
       {view === 'epics' ? <EpicsView page={p} onOpen={open} /> : null}
       {view === 'releases' ? <ReleasesView page={p} /> : null}

@@ -1,16 +1,18 @@
 /**
  * "From when the project worked in sprints" «من فترة العمل في دورات» (docs/delivery-and-agile.md
  * section 15), on Run → Tasks once the work no longer runs in sprints: the sprints the project keeps,
- * read-only, each with what it planned and did, how it ended and the product owner's answers; one tap
- * opens its goal, its review's feedback and, for the team, its retrospective's notes, which carry no
- * name. Nothing here changes: the database keeps them read-only.
+ * read-only, said once under the list, each with what it planned and did, how it ended and the product
+ * owner's answers. A sprint a conversion ended before it started says so, with the conversion's day:
+ * "Not started: the work changed to Step by step on 10 March 2027." One tap opens its record: its goal,
+ * the items done and not done, its review's feedback and its retrospective's notes, which carry no name.
+ * Nothing here changes: the database keeps them read-only.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
 import { formatDate, recordSprintFacts, recordSprintLine } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { Group, GroupRow, Sheet, Tag, Text } from '../ui';
+import { Group, GroupRow, Sheet, Text } from '../ui';
 import { goalLine } from '../sprints/words';
 import { useKeptSprints, type KeptSprints as Kept } from './data';
 
@@ -20,12 +22,13 @@ function SprintSheet({ sprint, onClose }: { sprint: KeptSprint; onClose: () => v
   const t = useTheme();
   const w = t.m.flow.records;
   const day = (d: string) => formatDate(t.locale, d, 'long');
+  const done = sprint.items.filter((i) => i.done);
+  const notDone = sprint.items.filter((i) => !i.done);
+  // A sprint that never started has no items, review or retrospective to show: only how it ended.
+  const ran = sprint.started;
   return (
-    <Sheet open onClose={onClose} title={recordSprintLine(t.locale, sprint)} description={w.intro} width={560}>
-      <View style={{ gap: space[4] }}>
-        <View style={{ alignItems: 'flex-start' }}>
-          <Tag label={w.readOnly} outline />
-        </View>
+    <Sheet open onClose={onClose} title={recordSprintLine(t.locale, sprint)} description={w.introOne} width={560}>
+      <View style={{ gap: space[4] }} testID="kept-sprint-record">
         {sprint.goal ? (
           <Text variant="body" autoDirection>
             {goalLine(t.locale, t.m, sprint.goal)}
@@ -36,41 +39,79 @@ function SprintSheet({ sprint, onClose }: { sprint: KeptSprint; onClose: () => v
             {f}
           </Text>
         ))}
-        <View style={{ gap: space[2] }}>
-          <Text variant="headline" level={3}>
-            {sprint.review ? `${w.review} · ${day(sprint.review.heldOn)}` : w.noReview}
-          </Text>
-          {sprint.review && sprint.review.feedback.length > 0 ? (
-            <View role="list" aria-label={w.feedback} style={{ gap: space[1] }}>
-              {sprint.review.feedback.map((l, i) => (
-                <Text key={i} role="listitem" variant="body" autoDirection>
-                  {`• ${l}`}
-                </Text>
-              ))}
-            </View>
-          ) : null}
-        </View>
-        {sprint.retrospective ? (
+        {ran && sprint.items.length > 0 ? (
           <View style={{ gap: space[2] }}>
             <Text variant="headline" level={3}>
-              {`${w.retrospective} · ${day(sprint.retrospective.heldOn)}`}
+              {w.items}
             </Text>
-            {(['helped', 'held_back', 'try'] as const).map((list) => {
-              const notes = sprint.retrospective!.notes.filter((n) => n.list === list);
-              return notes.length > 0 ? (
-                <View key={list} role="list" aria-label={w.notes[list]} style={{ gap: space[1] }}>
+            {[
+              { label: w.itemDone, list: done },
+              { label: w.itemNotDone, list: notDone },
+            ].map((g) =>
+              g.list.length > 0 ? (
+                <View key={g.label} role="list" aria-label={g.label} style={{ gap: space[1] }}>
                   <Text variant="footnote" weight="600">
-                    {w.notes[list]}
+                    {g.label}
                   </Text>
-                  {notes.map((n, i) => (
-                    <Text key={i} role="listitem" variant="body" autoDirection>
-                      {`• ${n.text}`}
+                  {g.list.map((i) => (
+                    <Text key={i.id} role="listitem" variant="body" autoDirection>
+                      {`• ${i.name}`}
                     </Text>
                   ))}
                 </View>
-              ) : null;
-            })}
+              ) : null,
+            )}
           </View>
+        ) : null}
+        {ran ? (
+          <View style={{ gap: space[2] }}>
+            {sprint.review ? (
+              <Text variant="headline" level={3}>
+                {`${w.review} · ${day(sprint.review.heldOn)}`}
+              </Text>
+            ) : (
+              <Text variant="footnote" tone="muted">
+                {w.noReview}
+              </Text>
+            )}
+            {sprint.review && sprint.review.feedback.length > 0 ? (
+              <View role="list" aria-label={w.feedback} style={{ gap: space[1] }}>
+                {sprint.review.feedback.map((l, i) => (
+                  <Text key={i} role="listitem" variant="body" autoDirection>
+                    {`• ${l}`}
+                  </Text>
+                ))}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+        {ran ? (
+          sprint.retrospective ? (
+            <View style={{ gap: space[2] }}>
+              <Text variant="headline" level={3}>
+                {`${w.retrospective} · ${day(sprint.retrospective.heldOn)}`}
+              </Text>
+              {(['helped', 'held_back', 'try'] as const).map((list) => {
+                const notes = sprint.retrospective!.notes.filter((n) => n.list === list);
+                return notes.length > 0 ? (
+                  <View key={list} role="list" aria-label={w.notes[list]} style={{ gap: space[1] }}>
+                    <Text variant="footnote" weight="600">
+                      {w.notes[list]}
+                    </Text>
+                    {notes.map((n, i) => (
+                      <Text key={i} role="listitem" variant="body" autoDirection>
+                        {`• ${n.text}`}
+                      </Text>
+                    ))}
+                  </View>
+                ) : null;
+              })}
+            </View>
+          ) : (
+            <Text variant="footnote" tone="muted">
+              {w.noRetrospective}
+            </Text>
+          )
         ) : null}
       </View>
     </Sheet>
@@ -88,7 +129,7 @@ export function KeptSprints({ shown }: { shown: boolean }) {
     <View style={{ gap: space[2] }} testID="kept-sprints">
       <Group title={w.heading}>
         {kept.data.sprints.map((s) => (
-          <GroupRow key={s.id} title={recordSprintLine(t.locale, s)} subtitle={recordSprintFacts(t.locale, s).join(' · ') || w.readOnly} onPress={() => setOpen(s)} />
+          <GroupRow key={s.id} title={recordSprintLine(t.locale, s)} subtitle={recordSprintFacts(t.locale, s).join(' · ') || undefined} onPress={() => setOpen(s)} />
         ))}
       </Group>
       <Text variant="footnote" tone="muted">

@@ -179,15 +179,19 @@ export function OfflineBanner() {
   );
 }
 
-/** A short line above a title: the date, a stage, a kind. */
+/**
+ * A short line above a title: the date, a stage, a kind. A question the page answers ("Is work piling up
+ * anywhere?") is a sentence, and reads in sentence case at every size, as it does under a phone's title.
+ */
 export function Eyebrow({ children }: { children: string }) {
   const t = useTheme();
+  const question = /[?؟]\s*$/.test(children);
   return (
     <Text
       variant="caption"
       weight="600"
       tone="muted"
-      style={t.locale === 'en' ? { textTransform: 'uppercase', letterSpacing: 0.9 } : undefined}
+      style={t.locale === 'en' && !question ? { textTransform: 'uppercase', letterSpacing: 0.9 } : undefined}
     >
       {children}
     </Text>

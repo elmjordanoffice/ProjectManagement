@@ -21,6 +21,8 @@
 -- Who may do what (enforced here and tested in test/jira.test.ts):
 --   import from Jira, and undo it:   the project's managers (app.manages_project)
 --   read jira_import:                the managers only; nobody else, of any role
+--   write jira_import:               nobody directly: app.apply_jira_import records an import, and
+--                                    app.undo_jira_import its undo
 --   read an item's Jira history:     those who read the plan (app.sees_plan), through app.jira_item
 -- A Jira import creates no person: an assignee not on the project is listed in the preview and their
 -- items come in unassigned.
@@ -29,9 +31,10 @@
 alter table plan_task add column external_key text check (external_key ~ '^[A-Z][A-Z0-9_]*-[0-9]+$' and length(external_key) <= 64);
 create unique index plan_task_external_key_idx on plan_task(project_id, external_key) where external_key is not null;
 
--- An imported item's first history row is marked as from Jira.
+-- An imported item's first history row is marked as from Jira. The causes are listed with migration
+-- 0076's `return`: a database that already has 0076 runs this file after it, and may hold returned items.
 alter table item_state drop constraint item_state_cause_check;
-alter table item_state add constraint item_state_cause_check check (cause in ('change', 'close', 'cancel', 'restore', 'jira'));
+alter table item_state add constraint item_state_cause_check check (cause in ('change', 'close', 'cancel', 'restore', 'jira', 'return'));
 
 create table jira_import (
   id uuid primary key,
@@ -49,9 +52,12 @@ create table jira_import (
   issues_here integer not null check (issues_here >= 0),
   -- Counts by kind of what was not brought in: comments, attachments, labels and the rest.
   left_out jsonb not null check (jsonb_typeof(left_out) = 'object' and octet_length(left_out::text) <= 4000),
-  -- Each row the import made, by its id: its key, its version once made, its Jira sprints and done day.
+  -- Each row the import made, by its id: its key, its version once made, the people it was given, its
+  -- Jira sprints and done day.
   tasks jsonb not null check (jsonb_typeof(tasks) = 'object'),
   releases uuid[] not null default '{}',
+  -- The links the import made between its rows.
+  links uuid[] not null default '{}',
   imported_by uuid not null references app_user(id),
   imported_at timestamptz not null default now(),
   undone_by uuid references app_user(id),
@@ -87,6 +93,37 @@ begin
 end $$;
 create trigger jira_import_audit after insert or update on jira_import for each row execute function app.audit_jira_import();
 
+-- Records an import, for app.apply_jira_import alone: nobody writes jira_import directly. It records
+-- only what the caller's own transaction has just brought in: every row it lists is in the project under
+-- its key, was made in this transaction (its created_at is the transaction's now()) and belongs to no
+-- import that stands; every release and link it lists was made in this transaction too. So a direct call can record nothing the import did not do.
+create function app.record_jira_import(p jsonb) returns void
+language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_project uuid := (p->>'project')::uuid;
+begin
+  if v_project is null or not coalesce(app.manages_project(v_project), false) then
+    raise exception 'notAllowed' using errcode = '42501', detail = 'Only the project''s managers import from Jira.';
+  end if;
+  if jsonb_typeof(p->'tasks') is distinct from 'object'
+     or exists (select 1 from jsonb_each(p->'tasks') e
+                where not exists (select 1 from public.plan_task t where t.id = e.key::uuid and t.project_id = v_project
+                                    and t.external_key = e.value->>'key' and t.created_at = now())
+                   or exists (select 1 from public.jira_import j where j.project_id = v_project and j.undone_at is null and j.tasks ? e.key))
+     or exists (select 1 from jsonb_array_elements_text(coalesce(p->'releases', '[]')) r
+                where not exists (select 1 from public.release x where x.id = r::uuid and x.project_id = v_project and x.created_at = now()))
+     or exists (select 1 from jsonb_array_elements_text(coalesce(p->'links', '[]')) l
+                where not exists (select 1 from public.task_link x where x.id = l::uuid and x.project_id = v_project and x.created_at = now())) then
+    raise exception 'invalid import' using errcode = '23514', detail = 'An import records only what it has just brought in.';
+  end if;
+  insert into public.jira_import (id, org_id, project_id, file_key, sha256, file_name, format, choices, issues_read, issues_imported, issues_here, left_out,
+                                  tasks, releases, links, imported_by)
+  values ((p->>'id')::uuid, app.org_id(), v_project, p->'file'->>'key', p->'file'->>'sha256', p->'file'->>'name', p->'file'->>'format',
+    p->'choices', (p->>'read')::integer, (select count(*) from jsonb_object_keys(p->'tasks'))::integer, (p->>'here')::integer, p->'leftOut', p->'tasks',
+    array(select jsonb_array_elements_text(coalesce(p->'releases', '[]'))::uuid), array(select jsonb_array_elements_text(coalesce(p->'links', '[]'))::uuid),
+    app.user_id());
+end $$;
+
 -- Brings Jira's issues into the backlog as one change (section 16.3), as the manager who calls it. The
 -- server reads the file again and works out every row against the project as it is now; this writes
 -- them. `p_import` holds:
@@ -110,6 +147,7 @@ declare
   v_org uuid := app.org_id();
   v_ids uuid[] := '{}';
   v_releases uuid[] := '{}';
+  v_links uuid[];
   v_tasks jsonb;
   v_id uuid;
   v_parent uuid;
@@ -159,53 +197,79 @@ begin
     v_ids := v_ids || v_id;
   end loop;
 
-  insert into public.task_link (id, org_id, project_id, predecessor_id, successor_id, type, lag, lag_unit)
-  select app.uuidv7(), v_org, p_project, v_ids[(l->>'from')::integer + 1], v_ids[(l->>'to')::integer + 1], 'FS', 0, 'd'
-  from jsonb_array_elements(coalesce(p_import->'links', '[]')) l;
+  with made as (
+    insert into public.task_link (id, org_id, project_id, predecessor_id, successor_id, type, lag, lag_unit)
+    select app.uuidv7(), v_org, p_project, v_ids[(l->>'from')::integer + 1], v_ids[(l->>'to')::integer + 1], 'FS', 0, 'd'
+    from jsonb_array_elements(coalesce(p_import->'links', '[]')) l
+    returning id)
+  select coalesce(array_agg(id), '{}') into v_links from made;
 
   select jsonb_object_agg(t.id::text, jsonb_strip_nulls(jsonb_build_object('key', t.external_key, 'version', t.version,
+           'people', (select coalesce(jsonb_agg(a.person_id order by a.person_id), '[]') from public.task_assignment a where a.task_id = t.id),
            'sprints', coalesce(p_import->'rows'->(u.n - 1)::integer->'sprints', '[]'), 'doneOn', p_import->'rows'->(u.n - 1)::integer->'doneOn')))
   into v_tasks
   from unnest(v_ids) with ordinality as u(id, n) join public.plan_task t on t.id = u.id;
 
-  insert into public.jira_import (id, org_id, project_id, file_key, sha256, file_name, format, choices, issues_read, issues_imported, issues_here, left_out,
-                                  tasks, releases, imported_by)
-  values (v_import, v_org, p_project, p_import->'file'->>'key', p_import->'file'->>'sha256', p_import->'file'->>'name', p_import->'file'->>'format',
-    coalesce(p_import->'choices', '{}'), (p_import->>'read')::integer, cardinality(v_ids), coalesce((p_import->>'here')::integer, 0),
-    coalesce(p_import->'leftOut', '{}'), v_tasks, v_releases, app.user_id());
+  perform app.record_jira_import(jsonb_build_object('id', v_import, 'project', p_project, 'file', p_import->'file', 'choices', coalesce(p_import->'choices', '{}'),
+    'read', (p_import->>'read')::integer, 'here', coalesce((p_import->>'here')::integer, 0), 'leftOut', coalesce(p_import->'leftOut', '{}'),
+    'tasks', v_tasks, 'releases', to_jsonb(v_releases), 'links', to_jsonb(v_links)));
   perform set_config('app.item_cause', '', true);
   return v_import;
 end $$;
 
--- Takes a Jira import back out, as one change (section 16.3), as the manager who calls it: every row it
--- made and the releases it made go, while nobody has changed, commented on, checked in on, answered,
--- shared, attached a file to or linked to an imported row since, added a row under one, or used a release
--- it made; otherwise nothing is removed (changedElsewhere). Returns how many rows went.
+-- Takes a Jira import back out, as one change (section 16.3), for the project's managers: every row it
+-- made, the links it made between them and the releases it made go, while nobody has done anything with
+-- them since; otherwise nothing is removed (changedElsewhere). Anything since is: a change to an imported
+-- row (its version), a person given or taken off one, a link to or from one that the import did not make,
+-- a row added under one, a release it made used or changed, and a row of any other table that points at
+-- one (a comment, a check-in, an answer, a share, a file, a decision, a budget line, a due rule, an
+-- acceptance, a RACI or quality check, a progress draft, a sprint's phase, a review's or retrospective's
+-- "became"...): every foreign key to plan_task is found in the catalog, so a table added later is covered
+-- without changing this. It runs as the tables' owner, so a row the manager could not read still stops it,
+-- and it holds the imported rows while it checks, so nothing new can point at them before they go. Returns
+-- how many rows went.
 create function app.undo_jira_import(p_import uuid) returns integer
-language plpgsql volatile set search_path = pg_catalog, public, pg_temp as $$
+language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   i public.jira_import;
   v_ids uuid[];
+  v_found boolean;
+  fk record;
 begin
-  select * into i from public.jira_import where id = p_import;
-  if i.id is null then raise exception 'import not found' using errcode = 'P0002'; end if;
+  select * into i from public.jira_import where id = p_import and org_id = app.org_id();
+  if i.id is null or not app.can_see_project(i.project_id) then raise exception 'import not found' using errcode = 'P0002'; end if;
   if not coalesce(app.manages_project(i.project_id), false) then
     raise exception 'notAllowed' using errcode = '42501', detail = 'Only the project''s managers undo an import.';
   end if;
-  if i.undone_at is not null then raise exception 'alreadyUndone' using errcode = '22023'; end if;
   perform pg_advisory_xact_lock(hashtextextended(i.project_id::text || 'jira_import', 0));
+  select * into i from public.jira_import where id = p_import for update;
+  if i.undone_at is not null then raise exception 'alreadyUndone' using errcode = '22023'; end if;
   v_ids := array(select k::uuid from jsonb_object_keys(i.tasks) k);
-  if exists (select 1 from jsonb_each(i.tasks) e
-             where not exists (select 1 from public.plan_task t where t.id = e.key::uuid and t.version = (e.value->>'version')::integer))
+  -- Held until the undo ends: a row pointing at one of them waits, then finds it gone.
+  perform 1 from public.plan_task t where t.id = any(v_ids) for update;
+  perform 1 from public.release r where r.id = any(i.releases) for update;
+  v_found := exists (select 1 from jsonb_each(i.tasks) e
+                     where not exists (select 1 from public.plan_task t where t.id = e.key::uuid and t.version = (e.value->>'version')::integer)
+                        or coalesce((select jsonb_agg(a.person_id order by a.person_id) from public.task_assignment a where a.task_id = e.key::uuid), '[]')
+                           <> coalesce(e.value->'people', '[]'))
      or exists (select 1 from public.plan_task t where t.parent_id = any(v_ids) and not (t.id = any(v_ids)))
-     or exists (select 1 from public.task_link l where (l.predecessor_id = any(v_ids)) <> (l.successor_id = any(v_ids)))
-     or exists (select 1 from public.task_comment c where c.task_id = any(v_ids))
-     or exists (select 1 from public.task_attachment a where a.task_id = any(v_ids))
-     or exists (select 1 from public.commitment_checkin c where c.task_id = any(v_ids))
-     or exists (select 1 from public.item_acceptance a where a.task_id = any(v_ids))
-     or exists (select 1 from public.backlog_share s where s.task_id = any(v_ids))
+     or exists (select 1 from public.task_link l where (l.predecessor_id = any(v_ids) or l.successor_id = any(v_ids)) and not (l.id = any(i.links)))
      or exists (select 1 from public.release r where r.id = any(i.releases) and (r.version <> 1 or r.milestone_id is not null
-                or exists (select 1 from public.plan_task t where t.release_id = r.id and not (t.id = any(v_ids))))) then
+                or exists (select 1 from public.plan_task t where t.release_id = r.id and not (t.id = any(v_ids)))));
+  -- Every other table that points at a row of the plan. Its own history (item_state) changes with its
+  -- version, which is checked above, as are its people, its links and the rows under it.
+  for fk in
+    select c.conrelid::regclass as tbl, a.attname as col
+    from pg_catalog.pg_constraint c
+    join pg_catalog.pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[array_position(c.confkey,
+      (select f.attnum from pg_catalog.pg_attribute f where f.attrelid = c.confrelid and f.attname = 'id'))]
+    where c.contype = 'f' and c.confrelid = 'public.plan_task'::regclass
+      and c.conrelid not in ('public.plan_task'::regclass, 'public.task_link'::regclass, 'public.task_assignment'::regclass, 'public.item_state'::regclass)
+  loop
+    exit when v_found;
+    execute format('select exists (select 1 from %s where %I = any($1))', fk.tbl, fk.col) into v_found using v_ids;
+  end loop;
+  if v_found then
     raise exception 'changedElsewhere' using errcode = '40001', detail = 'Someone has worked on what the import brought in since.';
   end if;
   delete from public.plan_task where id = any(v_ids) and project_id = i.project_id;
@@ -227,21 +291,17 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
   limit 1
 $$;
 
--- Row-level security: the managers read an import, record one as theirs and record its undo as theirs.
+-- Row-level security: the managers read an import. Nobody writes one directly: app.record_jira_import
+-- records it for app.apply_jira_import, and app.undo_jira_import records its undo.
 alter table jira_import enable row level security;
 create policy jira_import_select on jira_import for select using (org_id = app.org_id() and app.manages_project(project_id));
-create policy jira_import_insert on jira_import for insert with check (
-  org_id = app.org_id() and app.manages_project(project_id) and imported_by = app.user_id() and undone_at is null);
-create policy jira_import_update on jira_import for update
-  using (org_id = app.org_id() and app.manages_project(project_id))
-  with check (org_id = app.org_id() and app.manages_project(project_id) and undone_by = app.user_id());
 
 -- Privileges.
 revoke execute on all functions in schema app from public;
-grant select, insert on jira_import to almodeer_app;
-grant update (undone_at, undone_by) on jira_import to almodeer_app;
+grant select on jira_import to almodeer_app;
 grant execute on function
   app.apply_jira_import(uuid, jsonb, date),
+  app.record_jira_import(jsonb),
   app.undo_jira_import(uuid),
   app.jira_item(uuid)
   to almodeer_app;

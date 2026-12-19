@@ -201,7 +201,7 @@ describe('the board and the ceremonies', () => {
       'Sprint 4: 12 of 21 points done; the product owner has not answered yet.',
       'الدورة 4: أُنجز 12 من 21 نقطة، ولم يُجب مالك المنتج بعد.',
     ]);
-    expect(both((l) => retroSentenceText(l, { helped: 2, held_back: 1, try: 1 }))).toEqual(['2 helped, 1 held us back, 1 to try.', 'ما ساعدنا: 2، وما أعاقنا: 1، وما سنجرّبه: 1.']);
+    expect(both((l) => retroSentenceText(l, { helped: 2, held_back: 1, try: 1 }))).toEqual(['2 helped, 1 held us back, 1 to try.', 'ما ساعدنا:\u00a02، وما أعاقنا:\u00a01، وما سنجرّبه:\u00a01.']);
     expect(both((l) => waitingForAcceptanceText(l, 4))).toEqual(['4 items wait for your acceptance.', 'بانتظار قبولك: 4 بنود.']);
   });
 });
@@ -301,6 +301,14 @@ describe('the answers the Board, Epics and Releases views give first (sections 6
       'أُنجز 4 من أصل 9 بنود. قيد المراجعة فوق الحد: 4 من 3.',
     ]);
     expect(boardSentenceText('en', { total: 0, done: 0, stuck: 0, over: null })).toBe('No item in this sprint yet.');
+  });
+
+  it('adds to continuous flow’s answer only a column over its limit and what is stuck, or nothing', () => {
+    expect(boardSentenceText('en', { total: 8, done: 1, stuck: 0, over: null }, true)).toBe('');
+    expect(both((l) => boardSentenceText(l, { total: 8, done: 1, stuck: 1, over: { column: l === 'en' ? 'In progress' : 'قيد التنفيذ', count: 4, limit: 3 } }, true))).toEqual([
+      'In progress is over its limit: 4 of 3. 1 item is stuck.',
+      'قيد التنفيذ فوق الحد: 4 من 3. متعثّر: بند واحد.',
+    ]);
   });
 
   it('counts the epics done', () => {

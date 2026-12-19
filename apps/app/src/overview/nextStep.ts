@@ -19,7 +19,7 @@ import { interpolate, pluralise, type Locale, type Messages } from '@almodeer/i1
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { briefWho } from '../commitments/briefWords';
 import type { BriefListItem, Commitment, CommitmentsData } from '../commitments/data';
-import { day } from '../plan/format';
+import { day, quotedName } from '../plan/format';
 import type { PlanList } from '../plans/data';
 import { isRunning } from '../plans/status';
 
@@ -169,7 +169,7 @@ export function nextStep(m: Messages, locale: Locale, s: NextStepSources): NextS
   if (s.role === 'team') {
     const next = data?.mine?.next ? index.get(data.mine.next) : undefined;
     if (next) {
-      const why = next.overdue ? pluralise(locale, o.myNextLateWhy, next.lateBy, { name: next.name }) : interpolate(o.myNextWhy, { name: next.name, date: day(locale, next.due) });
+      const why = next.overdue ? pluralise(locale, o.myNextLateWhy, next.lateBy, { name: quotedName(locale, next.name) }) : interpolate(o.myNextWhy, { name: quotedName(locale, next.name), date: day(locale, next.due) });
       return step('myNext', why, o.openTask, { task: next.taskId });
     }
     return contract ?? nothing;

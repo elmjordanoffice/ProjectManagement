@@ -38,9 +38,11 @@ export function colour(c: ColorRoles, role: Role): string {
  * label's left edge at x, end its right edge, as the layouts place marks in physical coordinates
  * already mirrored for Arabic. The words themselves still run in their own direction.
  */
-export function text(x: number, y: number, words: string, opts: { size?: number; fill?: string; anchor?: 'start' | 'middle' | 'end'; weight?: number }): string {
+export function text(x: number, y: number, words: string, opts: { size?: number; fill?: string; anchor?: 'start' | 'middle' | 'end'; weight?: number; halo?: string }): string {
   const size = opts.size ?? CAPTION;
-  return `<text x="${round(x)}" y="${round(y + size)}" font-size="${size}" font-weight="${opts.weight ?? 500}" fill="${opts.fill ?? light.inkMuted}" text-anchor="${opts.anchor ?? 'start'}" direction="ltr" unicode-bidi="plaintext">${esc(words)}</text>`;
+  // A halo in the card's colour, where a reference line passes behind the words.
+  const halo = opts.halo ? ` stroke="${opts.halo}" stroke-width="4" stroke-linejoin="round" paint-order="stroke"` : '';
+  return `<text x="${round(x)}" y="${round(y + size)}" font-size="${size}" font-weight="${opts.weight ?? 500}" fill="${opts.fill ?? light.inkMuted}"${halo} text-anchor="${opts.anchor ?? 'start'}" direction="ltr" unicode-bidi="plaintext">${esc(words)}</text>`;
 }
 
 export function doc(width: number, height: number, body: string, title: string): SvgVisual {

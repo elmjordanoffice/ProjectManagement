@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ar, en, FSI, PDI } from '@almodeer/i18n';
-import { answerText, cardFlags, clauseLabel, columnLabel, criteriaLines, estimateLabel, goalLine, movesAt, parseEstimate, releaseLabel, sprintLabel, switchLabel } from './words';
+import { answerText, cardFlags, clauseLabel, columnLabel, criteriaLines, estimateChipName, estimateLabel, goalLine, jiraUndoRefusal, movesAt, parseEstimate, releaseLabel, sprintLabel, switchLabel } from './words';
 
 const plain = { stuck: false, answer: null, addedAfterStart: false, carriedFrom: null, status: 'in_progress' as const };
 
@@ -48,6 +48,12 @@ describe('an item’s words', () => {
     expect(estimateLabel('en', en, 1)).toBe('1 point');
     expect(estimateLabel('ar', ar, 3)).toBe('3 نقاط');
     expect(estimateLabel('en', en, null)).toBe('No estimate');
+    // A chip's name holds the number it shows, in both languages.
+    expect(estimateChipName('en', 1)).toBe('1 point');
+    expect(estimateChipName('en', 8)).toBe('8 points');
+    expect(estimateChipName('ar', 1)).toBe('1 · نقطة واحدة');
+    expect(estimateChipName('ar', 2)).toBe('2 · نقطتان');
+    expect(estimateChipName('ar', 5)).toBe('5 نقاط');
   });
 
   it('names the product owner after a noun, and the recorder too', () => {
@@ -98,5 +104,16 @@ describe('what is typed', () => {
     expect(parseEstimate('-1')).toBeNull();
     expect(parseEstimate('')).toBeNull();
     expect(parseEstimate('three')).toBeNull();
+  });
+});
+
+describe('why undoing a Jira import was refused (section 16.3)', () => {
+  it('says what stopped it, and that the request never arrived when no answer came back', () => {
+    expect(jiraUndoRefusal(en, 'changedElsewhere')).toBe(en.jira.cannotUndo);
+    expect(jiraUndoRefusal(en, 'alreadyUndone')).toBe('That import is undone already.');
+    expect(jiraUndoRefusal(en, 'notAllowed')).toBe(en.common.notAllowed);
+    expect(jiraUndoRefusal(en, null)).toBe(en.common.errorBody);
+    expect(jiraUndoRefusal(ar, 'INTERNAL_SERVER_ERROR')).toBe(ar.jira.undoFailed);
+    expect(jiraUndoRefusal(ar, null)).not.toBe(ar.jira.cannotUndo);
   });
 });

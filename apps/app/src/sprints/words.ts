@@ -59,6 +59,17 @@ export function estimateLabel(locale: Locale, m: Messages, estimate: number | nu
   return estimate === null ? m.sprints.backlog.row.noEstimate : countPhrase(locale, 'points', estimate);
 }
 
+/**
+ * An estimate chip's name, which says the number the chip shows: "3 points", «3 نقاط». Arabic says one
+ * and two points without their number, «نقطة واحدة» and «نقطتان», so the chip's own "1" or "2" comes
+ * first, as the chip shows it: a screen reader's user hears the words, and a voice-control user says what
+ * they see. Not in brackets: a checker such as axe reads words in brackets as an aside, not as the name.
+ */
+export function estimateChipName(locale: Locale, estimate: number): string {
+  const phrase = countPhrase(locale, 'points', estimate);
+  return phrase.includes(String(estimate)) ? phrase : `${estimate} · ${phrase}`;
+}
+
 export interface ItemAnswer {
   outcome: 'accepted' | 'returned';
   reason: string | null;
@@ -120,4 +131,18 @@ export function parseEstimate(text: string): number | null {
   const n = Number(text.trim().replace(',', '.').replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)));
   if (text.trim() === '' || estimateTenths(n) === null) return null;
   return n;
+}
+
+/**
+ * Why undoing a Jira import was refused, in the person's words (section 16.3): someone has worked on what
+ * it brought in, it is undone already, it is not theirs to undo, or the request never reached the server.
+ * `code` is the refusal's code (errorCode), null when no answer came back.
+ */
+export function jiraUndoRefusal(m: Messages, code: string | null): string {
+  if (code === null) return m.common.errorBody;
+  if (code === 'changedElsewhere' || code === 'CONFLICT') return m.jira.cannotUndo;
+  if (code === 'alreadyUndone') return m.jira.alreadyUndone;
+  if (code === 'notAllowed' || code === 'FORBIDDEN') return m.common.notAllowed;
+  if (code === 'notFound' || code === 'NOT_FOUND') return m.common.notFound;
+  return m.jira.undoFailed;
 }

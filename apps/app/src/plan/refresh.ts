@@ -47,5 +47,8 @@ export function refreshFromPlan(qc: QueryClient, trpc: ReturnType<typeof useTRPC
     qc.invalidateQueries(trpc.retrospective.pathFilter()),
     qc.invalidateQueries(trpc.agileCharts.pathFilter()),
     qc.invalidateQueries(trpc.sprintMoments.pathFilter()),
+    // A conversion is announced on it too: how the work runs, and so the pages the project offers, changes with it.
+    qc.invalidateQueries(trpc.projects.get.pathFilter()),
+    qc.invalidateQueries(trpc.approach.pathFilter()),
   ]);
 }

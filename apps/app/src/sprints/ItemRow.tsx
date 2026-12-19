@@ -34,6 +34,8 @@ export interface RowItem {
   addedAfterStart: boolean;
   carriedFrom: number | null;
   status: 'not_started' | 'in_progress' | 'done';
+  /** The Jira key it came in under, for those who read the plan. */
+  jiraKey?: string | null;
 }
 
 export function ItemRow({
@@ -69,6 +71,8 @@ export function ItemRow({
   // Names typed in another language keep their own direction inside an Arabic line.
   const own = (text: string) => (t.locale === 'ar' ? isolate(text) : text);
   const details = [
+    // An item brought in from Jira says so, with its key (section 16).
+    item.jiraKey ? interpolate(t.m.jira.fromKey, { key: own(item.jiraKey) }) : null,
     item.epic ? own(item.epic.name) : null,
     showEstimate ? estimateLabel(t.locale, t.m, item.estimate) : null,
     item.release ? own(releaseLabel(t.locale, item.release)) : null,

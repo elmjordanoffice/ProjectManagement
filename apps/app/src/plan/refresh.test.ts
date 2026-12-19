@@ -33,6 +33,13 @@ describe('a change on the server, announced on the plan’s channel', () => {
     await refreshFromPlan(qc, trpc);
     for (const key of keys) expect(qc.getQueryState(key)?.isInvalidated, JSON.stringify(key)).toBe(true);
   });
+
+  it('reads again how the work runs, so a conversion made by someone else changes the pages offered and How the work runs at once', async () => {
+    const keys: QueryKey[] = [trpc.projects.get.queryKey({ projectId }), trpc.approach.get.queryKey({ projectId })];
+    for (const key of keys) qc.setQueryData(key, { kept: true });
+    await refreshFromPlan(qc, trpc);
+    for (const key of keys) expect(qc.getQueryState(key)?.isInvalidated, JSON.stringify(key)).toBe(true);
+  });
 });
 
 describe('a change refused because someone changed the record meanwhile', () => {

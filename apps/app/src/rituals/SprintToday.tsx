@@ -19,7 +19,8 @@ import { StandupCard } from './Standup';
 import { sprintCardAction } from './words';
 import { FlowRetroDue } from '../flow/FlowToday';
 
-const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
+/** An item's name between Arabic quotation marks, the marks inside its own direction, so an English name keeps them at its ends. */
+const quoted = (locale: Locale, text: string) => (locale === 'ar' ? isolate(`«${text}»`) : text);
 
 
 /** The items done that wait for the product owner: Accept with one tap, Return with a reason. */
@@ -50,7 +51,7 @@ function AcceptSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
       {returning ? (
         <View style={{ gap: space[3] }}>
           <Text variant="headline" level={3}>
-            {interpolate(t.m.rituals.review.returnTitle, { item: own(t.locale, returning.name) })}
+            {interpolate(t.m.rituals.review.returnTitle, { item: quoted(t.locale, returning.name) })}
           </Text>
           <TextField label={t.m.rituals.review.returnReason} value={reason} onChangeText={setReason} maxLength={500} multiline />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
@@ -89,12 +90,14 @@ export function SprintToday() {
   const { comingUp } = moments.data;
   // The person's own stand-up stays on Today all day, so an answer can be changed until the day ends; it counts in the ring only until answered.
   const cards = moments.data.cards.filter((card) => card.kind !== 'standup');
+  // No wrapper of its own here: an empty one would still take a gap in Today's column on every project
+  // with nothing due, pushing the next step down.
   if (cards.length === 0 && comingUp.length === 0) {
     return (
-      <View style={{ gap: space[4] }}>
+      <>
         <FlowRetroDue />
         <StandupCard />
-      </View>
+      </>
     );
   }
   return (

@@ -161,6 +161,24 @@ describe('importing from Jira (section 16.3)', () => {
   });
 });
 
+describe('Jira’s history is not the team’s pace (section 16)', () => {
+  it('an issue that came in done is not finished here: continuous flow’s status evidence counts no week for it', async () => {
+    await owner.query('begin');
+    try {
+      await owner.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [U.layla.id, DEMO.org]);
+      await owner.query("update agile_setup set cadence = 'flow' where project_id = $1", [WG.project]);
+      const done = (await owner.query("select count(*)::int as n from plan_task where project_id = $1 and status = 'done' and backlog_rank is not null", [WG.project])).rows[0].n as number;
+      await owner.query('select app.apply_jira_import($1, $2, $3)', [WG.project, JSON.stringify(payload(COLUMNS, ['PCE-1', 'PCE-2', 'PCE-3'])), TODAY]);
+      const story = (await owner.query("select id from plan_task where project_id = $1 and external_key = 'PCE-2'", [WG.project])).rows[0].id as string;
+      const finished = (await owner.query('select app.agile_evidence($1)->\'finished\' as f', [WG.project])).rows[0].f as { id: string }[];
+      expect(finished.length).toBe(done);
+      expect(finished.map((f) => f.id)).not.toContain(story);
+    } finally {
+      await owner.query('rollback');
+    }
+  });
+});
+
 describe('who reads an import (section 20)', () => {
   it('only the managers read jira_import; nobody else of any role, and nobody records one as someone else’s', async () => {
     const id = await app.commitAs(U.layla.id, DEMO.org, (q) => apply(q, ['RDR-1', 'RDR-2', 'RDR-3']));
@@ -182,15 +200,21 @@ describe('who reads an import (section 20)', () => {
              values (app.uuidv7(), $1, $2, 'k', repeat('d', 64), 'x.csv', 'csv', '{}', 1, 1, 0, '{}', '{}', $3)`,
             [DEMO.org, WG.project, U.layla.id],
           ),
-        ).rejects.toThrow(/row-level security/);
-        await expect(q('update jira_import set undone_at = now(), undone_by = $2 where id = $1', [id, U.layla.id])).rejects.toThrow(/row-level security/);
+        ).rejects.toThrow(/permission denied/);
+        await expect(q('update jira_import set undone_at = now(), undone_by = $2 where id = $1', [id, U.layla.id])).rejects.toThrow(/permission denied/);
         await expect(q("update jira_import set file_name = 'other.csv' where id = $1", [id])).rejects.toThrow(/permission denied/);
         await expect(q('delete from jira_import where id = $1', [id])).rejects.toThrow(/permission denied/);
+        // Recording an import directly records nothing it did not just bring in: rows already in the plan, or another import's.
+        const record = (tasks: Record<string, unknown>) =>
+          q('select app.record_jira_import($1)', [JSON.stringify({ id: crypto.randomUUID(), project: WG.project, file: { key: 'k', sha256: 'd'.repeat(64), name: 'x.csv', format: 'csv' }, choices: {}, read: 1, here: 0, leftOut: {}, tasks })]);
+        await expect(record({ [WG.items.search]: { key: 'WGA-1', version: 1 } })).rejects.toThrow(/invalid import/);
+        const rdr = (await q("select id from plan_task where project_id = $1 and external_key = 'RDR-2'", [WG.project]))[0]!.id as string;
+        await expect(record({ [rdr]: { key: 'RDR-2', version: 1 } })).rejects.toThrow(/invalid import/);
       });
       for (const user of [U.yousef.id, U.lina.id, U.omar.id, U.reem.id]) {
         await app.as(user, DEMO.org, async (raw) => {
           const q = guarded(raw);
-          expect(await q('update jira_import set undone_at = now(), undone_by = $2 where id = $1 returning id', [id, user])).toEqual([]);
+          await expect(q('update jira_import set undone_at = now(), undone_by = $2 where id = $1 returning id', [id, user])).rejects.toThrow(/permission denied/);
           await expect(q('select app.undo_jira_import($1)', [id])).rejects.toThrow(/import not found|notAllowed/);
         });
       }
@@ -229,7 +253,7 @@ describe('undoing an import (section 16.3)', () => {
       expect(await q("select id from release where project_id = $1 and name = '2.1'", [WG.project])).toEqual([]);
       expect((await q('select undone_by from jira_import where id = $1', [id]))[0]).toEqual({ undone_by: U.layla.id });
       await expect(q('select app.undo_jira_import($1)', [id])).rejects.toThrow(/alreadyUndone/);
-      await expect(q('update jira_import set undone_at = null, undone_by = null where id = $1', [id])).rejects.toThrow(/undone once/);
+      await expect(q('update jira_import set undone_at = null, undone_by = null where id = $1', [id])).rejects.toThrow(/permission denied/);
       // The same file comes in again once its import is undone.
       expect(await apply(q)).toBeTruthy();
     });
@@ -242,6 +266,11 @@ describe('undoing an import (section 16.3)', () => {
       ['a link from outside', (q, r) => q("insert into task_link (id, org_id, project_id, predecessor_id, successor_id) values (app.uuidv7(), $1, $2, $3, $4)", [DEMO.org, WG.project, r['JRA-3'], WG.tasks.train])],
       ['a row added under one', (q, r) => q("insert into plan_task (id, org_id, project_id, parent_id, position, name, created_by) values (app.uuidv7(), $1, $2, $3, 0, 'A sub-task', $4)", [DEMO.org, WG.project, r['JRA-2'], U.layla.id])],
       ['another item in the release it made', (q) => q("update plan_task set release_id = (select id from release where project_id = $1 and name = '2.1'), version = version + 1 where id = $2", [WG.project, WG.items.search])],
+      // What a row's version does not show: each was taken, or unlinked, with the rows before (the review of step 3f-b).
+      ['a decision linked to one', (q, r) => q("insert into decision (id, org_id, project_id, kind, question, options, raised_on, created_by, task_id) values (app.uuidv7(), $1, $2, 'general', 'Which points rule?', '[]', $3, $4, $5)", [DEMO.org, WG.project, TODAY, U.layla.id, r['JRA-3']])],
+      ['a person given one', (q, r) => q('insert into task_assignment (id, org_id, project_id, task_id, person_id) values (app.uuidv7(), $1, $2, $3, $4)', [DEMO.org, WG.project, r['JRA-2'], WG.people.lina])],
+      ['a person taken off one', (q, r) => q('delete from task_assignment where task_id = $1', [r['JRA-3']])],
+      ['a link between two that the import did not make', (q, r) => q("insert into task_link (id, org_id, project_id, predecessor_id, successor_id) values (app.uuidv7(), $1, $2, $3, $4)", [DEMO.org, WG.project, r['JRA-1'], r['JRA-3']])],
     ];
     for (const [what, attempt] of attempts) {
       await app.as(U.layla.id, DEMO.org, async (raw) => {
@@ -251,7 +280,28 @@ describe('undoing an import (section 16.3)', () => {
         await attempt(q, rows);
         await expect(q('select app.undo_jira_import($1)', [id]), what).rejects.toThrow(/changedElsewhere/);
         expect([what, (await q('select count(*)::int as n from plan_task where project_id = $1 and external_key is not null', [WG.project]))[0]!.n]).toEqual([what, 3]);
+        if (what === 'a decision linked to one') expect((await q('select count(*)::int as n from decision where task_id = $1', [rows['JRA-3']]))[0]!.n).toBe(1);
       });
+    }
+  });
+
+  it('is stopped by a row of any table that points at an imported row, a table added later included, read or not by the manager', async () => {
+    // Every table pointing at plan_task is found in the catalog: a new one needs no change to the undo.
+    await owner.query('create table jira_undo_probe (id uuid primary key, project_id uuid not null, task_id uuid, foreign key (project_id, task_id) references plan_task(project_id, id) on delete set null)');
+    try {
+      const id = await app.commitAs(U.layla.id, DEMO.org, (q) => apply(q, ['PRB-1', 'PRB-2', 'PRB-3']));
+      const task = (await owner.query("select id from plan_task where project_id = $1 and external_key = 'PRB-3'", [WG.project])).rows[0].id as string;
+      await owner.query('insert into jira_undo_probe values (gen_random_uuid(), $1, $2)', [WG.project, task]);
+      await app.as(U.layla.id, DEMO.org, async (q) => {
+        await expect(guarded(q)('select app.undo_jira_import($1)', [id])).rejects.toThrow(/changedElsewhere/);
+      });
+      expect((await owner.query('select task_id from jira_undo_probe')).rows).toEqual([{ task_id: task }]);
+      await owner.query('delete from jira_undo_probe');
+      expect(await app.commitAs(U.layla.id, DEMO.org, async (q) => (await q('select app.undo_jira_import($1) as n', [id]))[0]!.n)).toBe(3);
+    } finally {
+      await owner.query('drop table jira_undo_probe');
+      await owner.query("delete from plan_task where project_id = $1 and external_key like 'PRB-%'", [WG.project]);
+      await owner.query("delete from release where project_id = $1 and name = '2.1'", [WG.project]);
     }
   });
 });

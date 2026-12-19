@@ -20,7 +20,7 @@ import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Divider, RadioGroup, Segmented, Sheet, Spinner, Status, Text, TextField, useToast } from '../ui';
 import { sprintsErrorText, useBacklog, useItem, useRefreshSprints, type BacklogPage } from './data';
-import { answerText, cardFlags, columnLabel, criteriaLines, parseEstimate, releaseLabel, sprintLabel } from './words';
+import { answerText, cardFlags, columnLabel, criteriaLines, estimateChipName, parseEstimate, releaseLabel, sprintLabel } from './words';
 
 type Kind = 'story' | 'bug' | 'task';
 
@@ -181,9 +181,9 @@ function ItemBody({
           <View style={{ gap: space[3] }}>
             <View role="group" aria-label={w.estimate} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
               {ESTIMATE_BUTTONS.map((n) => (
-                <Button key={n} label={String(n)} size="small" variant={item.estimate === n ? 'inverse' : 'secondary'} aria-label={countPhrase(t.locale, 'points', n)} onPress={() => estimate(n)} />
+                <Button key={n} label={String(n)} size="small" variant={item.estimate === n ? 'chosen' : 'secondary'} aria-pressed={item.estimate === n} aria-label={estimateChipName(t.locale, n)} onPress={() => estimate(n)} />
               ))}
-              <Button label={w.noEstimate} size="small" variant={item.estimate === null ? 'inverse' : 'secondary'} onPress={() => estimate(null)} />
+              <Button label={w.noEstimate} size="small" variant={item.estimate === null ? 'chosen' : 'secondary'} aria-pressed={item.estimate === null} onPress={() => estimate(null)} />
             </View>
             <View style={{ maxWidth: 220 }}>
               <TextField label={w.estimateOther} help={w.estimateHelp} value={other} onChangeText={setOther} keyboardType="decimal-pad" error={other.trim() && otherValue === null ? w.estimateHelp : null} />

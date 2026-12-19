@@ -294,7 +294,8 @@ export const agileAr: typeof agileEn = {
     makeLesson: 'تحويلها إلى درس',
     lastTries: 'تجارب المرة الماضية',
     tryStates: { done: 'منجز', not_done: 'لم يُنجز بعد', not_made: 'لم تُحوَّل إلى مهمة بعد' },
-    sentence: 'ما ساعدنا: {helped}، وما أعاقنا: {heldBack}، وما سنجرّبه: {try}.',
+    // Each count stays on the line of the words it answers (a non-breaking space after each colon).
+    sentence: 'ما ساعدنا:\u00a0{helped}، وما أعاقنا:\u00a0{heldBack}، وما سنجرّبه:\u00a0{try}.',
   },
 
   acceptance: {

@@ -395,14 +395,15 @@ export const ar: Messages = {
       many: 'مجموع ملاحظات المراجعة على خططك: {total}. ويُعتمد {plan} بعد الرد على هذه الملاحظات.',
       other: 'مجموع ملاحظات المراجعة على خططك: {total}. ويُعتمد {plan} بعد الرد على هذه الملاحظات.',
     },
-    myNextWhy: 'التزامك التالي «{name}»، وموعده {date}.',
+    // {name} comes with its marks, «…», set apart with the item's name in its own direction (design system section 11).
+    myNextWhy: 'التزامك التالي {name}، وموعده {date}.',
     myNextLateWhy: {
-      zero: 'حلّ موعد التزامك التالي «{name}».',
-      one: 'فات موعد التزامك التالي «{name}» منذ يوم واحد.',
-      two: 'فات موعد التزامك التالي «{name}» منذ يومين.',
-      few: 'فات موعد التزامك التالي «{name}» منذ {count} أيام.',
-      many: 'فات موعد التزامك التالي «{name}» منذ {count} يومًا.',
-      other: 'فات موعد التزامك التالي «{name}» منذ {count} يوم.',
+      zero: 'حلّ موعد التزامك التالي {name}.',
+      one: 'فات موعد التزامك التالي {name} منذ يوم واحد.',
+      two: 'فات موعد التزامك التالي {name} منذ يومين.',
+      few: 'فات موعد التزامك التالي {name} منذ {count} أيام.',
+      many: 'فات موعد التزامك التالي {name} منذ {count} يومًا.',
+      other: 'فات موعد التزامك التالي {name} منذ {count} يوم.',
     },
     nothingWhy: 'لا شيء ينتظرك اليوم.',
   },
@@ -1005,7 +1006,8 @@ export const ar: Messages = {
       many: 'كلاهما فات موعده',
       other: 'كلاهما فات موعده',
     },
-    yourNext: 'التالي: «{name}» ({date})',
+    // {name} comes with its marks, «…», set apart with the item's name in its own direction (design system section 11).
+    yourNext: 'التالي: {name} ({date})',
     secondOpinionPlan: {
       zero: '{plan}: لا ملاحظات مراجعة',
       one: '{plan}: ملاحظة مراجعة واحدة',

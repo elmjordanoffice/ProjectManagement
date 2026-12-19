@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ar, en, jiraLeftOutText, type Messages } from '@almodeer/i18n';
@@ -6,6 +7,29 @@ import { resetDatabase } from '../global-setup';
 import { expectAccessible, presetLook, signInAs, trpc, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { moveDay, playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
+import { E2E_DB } from '../server-env';
+
+type Client = { connect(): Promise<void>; query(text: string, params?: readonly unknown[]): Promise<{ rows: Record<string, unknown>[] }>; end(): Promise<void> };
+const pg = createRequire(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../packages/db/package.json'))('pg') as { Client: new (o: { connectionString: string }) => Client };
+
+/**
+ * Every row of the plan with its parent's name, read as the tables' owner (it only reads): the Schedule
+ * shows a row only under rows it shows, and a story waiting in the backlog has no dates there, so plan.get
+ * leaves it and its sub-tasks out.
+ */
+async function rowsOf(projectId: string): Promise<{ id: string; name: string; parent: string | null }[]> {
+  const c = new pg.Client({ connectionString: `postgres://almodeer_owner:almodeer_owner@${process.env.PG_HOST ?? 'localhost:5432'}/${E2E_DB}` });
+  await c.connect();
+  try {
+    return (await c.query('select t.id, t.name, p.name as parent from plan_task t left join plan_task p on p.id = t.parent_id where t.project_id = $1', [projectId])).rows as {
+      id: string;
+      name: string;
+      parent: string | null;
+    }[];
+  } finally {
+    await c.end();
+  }
+}
 
 /**
  * Step 3f-b's Jira import (docs/delivery-and-agile.md sections 16 and 22.3), on Wadi Ghaim refill app as
@@ -61,12 +85,13 @@ async function importedFrom(page: Page) {
   const backlog = await trpc<BacklogPage>(page.request, 'backlog.page', { projectId: project }, 'query');
   const rows = [...backlog.groups.notInSprint, ...backlog.groups.done].filter((r) => NAMES.has(r.name)).sort((a, b) => (a.rank < b.rank ? -1 : 1));
   const plan = await trpc<PlanPage>(page.request, 'plan.get', { projectId: project }, 'query');
-  const name = new Map(plan.tasks.map((t) => [t.id, t.name]));
+  const rows0 = await rowsOf(project);
+  const name = new Map(rows0.map((t) => [t.id, t.name]));
   return {
     items: rows.map((r): [string, string | null, number | null, string[]] => [r.name, r.epic?.name ?? null, r.estimate, r.owners]),
     inSprint: rows.filter((r) => r.sprint !== null).length,
     lastNotDone: backlog.groups.notInSprint.slice(-3).map((r) => r.name),
-    subtasks: SUBTASKS.map(([child]) => [child, name.get(plan.tasks.find((t) => t.name === child)?.parentId ?? '') ?? null]),
+    subtasks: SUBTASKS.map(([child]) => [child, rows0.find((t) => t.name === child)?.parent ?? null]),
     links: plan.links.map((l) => [name.get(l.predecessorId), name.get(l.successorId)]).filter(([a, b]) => NAMES.has(a ?? '') || NAMES.has(b ?? '')),
   };
 }
@@ -141,14 +166,15 @@ test.describe('the import sheet', () => {
     }
     const phone = await open(browser, 'layla', '/plan/backlog', { phone: true });
     const sheet = await chooseFile(phone, CSV);
-    // A full page: the sheet fills the screen, and its main action waits at the foot once every choice is made.
+    // A full page: the sheet fills the screen, and its main action waits at the foot, shown before every choice is made.
     const box = (await sheet.boundingBox())!;
-    expect(box.height).toBeGreaterThan(PHONE.height - 80);
+    expect(box.height).toBeGreaterThanOrEqual(PHONE.height - 1);
+    await expect(sheet.getByRole('button', { name: 'Import 24 items' })).toBeDisabled();
     await expectAccessible(phone);
     await matchAsF14(phone, sheet);
     const main = sheet.getByRole('button', { name: 'Import 24 items' });
     await expect(main).toBeVisible();
-    // In the sheet's foot, under the preview, with Choose another file and Cancel beneath it.
+    // In the sheet's foot, under the preview, with Cancel beneath it; Choose another file sits by the file's name.
     const at = (await main.boundingBox())!;
     expect(at.y).toBeGreaterThan(PHONE.height - 240);
     expect(at.y + at.height).toBeLessThanOrEqual(PHONE.height);
@@ -191,17 +217,26 @@ test.describe('F14 and F15', () => {
     await expect(receipt).toContainText('0.5 points');
     // Each status but one matched by name; Waiting for client waits for a column, so importing is not offered yet.
     await expect(sheet.getByRole('button', { name: 'Column for “To Do”: To do' })).toBeVisible();
-    await expect(sheet.getByTestId('jira-choose-first')).toBeVisible();
-    await expect(sheet.getByRole('button', { name: /^Import \d+ items?$/ })).toHaveCount(0);
+    // What is left to choose, each part a link to its row; "Import 24 items" is shown, and waits.
+    await expect(sheet.getByTestId('jira-choose-first')).toContainText('2 choices left: 1 status and 1 fix version.');
+    await expect(sheet.getByRole('button', { name: 'Import 24 items' })).toBeDisabled();
+    await sheet.getByRole('link', { name: '1 fix version' }).click();
+    await expect(sheet.getByRole('button', { name: 'Choose a release: 2.1' })).toBeFocused();
+    await expect(sheet.getByRole('button', { name: 'Choose another file' })).toBeVisible();
     await choose(page, sheet, 'Choose a column: Waiting for client', 'In progress');
     await expect(sheet.getByRole('button', { name: 'Column for “Waiting for client”: In progress' })).toBeVisible();
-    await expect(sheet.getByRole('button', { name: /^Import \d+ items?$/ })).toHaveCount(0);
+    await expect(sheet.getByTestId('jira-choose-first')).toContainText('1 choice left: 1 fix version.');
+    await expect(sheet.getByRole('button', { name: 'Import 24 items' })).toBeDisabled();
     // 2.1 is left without a release, so no forecast moves.
     await choose(page, sheet, 'Choose a release: 2.1', 'Leave without a release');
     await expect(sheet.getByTestId('jira-choose-first')).toHaveCount(0);
     await sheet.getByRole('button', { name: 'Import 24 items' }).click();
-    await expect(page.getByText('24 items imported from Jira.')).toBeVisible();
+    // A banner says what came in and offers its undo until it is dismissed; each imported row says it is from Jira.
+    await expect(page.getByTestId('jira-banner')).toContainText('24 items imported from Jira.');
     await expect(sheet).toBeHidden();
+    await expect(page.getByText(/^From Jira · WGA-6/)).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId('jira-banner')).toContainText('24 items imported from Jira.');
 
     // The items, at the foot of the backlog in Jira's order, outside any sprint; the sprint holds what it held.
     const after = await importedFrom(page);
@@ -236,6 +271,12 @@ test.describe('F14 and F15', () => {
     await expect(again.getByRole('button', { name: /^Import \d+ items?$/ })).toHaveCount(0);
     await again.getByRole('button', { name: 'Close' }).last().click();
     await expect(again).toBeHidden();
+    // Dismissed, the banner stays away, after a reload too.
+    await page.getByTestId('jira-banner').getByRole('button', { name: 'Dismiss' }).click();
+    await expect(page.getByTestId('jira-banner')).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByTestId('backlog-sentence')).toBeVisible();
+    await expect(page.getByTestId('jira-banner')).toHaveCount(0);
     expect((await importedFrom(page)).items).toEqual(ITEMS);
     await page.context().close();
   });

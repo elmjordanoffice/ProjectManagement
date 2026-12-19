@@ -83,17 +83,24 @@ export function SprintBoard({ page, onOpen }: { page: AnyBoard; onOpen: (id: str
   // The board's answer first (docs/design-system.md section 14.1): how much is done, a column over its limit, what is stuck.
   const items = page.columns.flatMap((c) => c.items);
   const over = page.columns.find((c) => c.limit !== null && c.count > c.limit) ?? null;
-  const sentence = boardSentenceText(t.locale, {
-    total: items.length,
-    done: page.columns.filter((c) => c.category === 'done').reduce((n, c) => n + c.count, 0),
-    stuck: items.filter((i) => i.stuck && i.status !== 'done').length,
-    over: over ? { column: columnLabel(t.locale, over), count: over.count, limit: over.limit! } : null,
-  });
+  // In continuous flow, Run → Flow's own answer comes first; the board adds a column over its limit and what is stuck.
+  const sentence = boardSentenceText(
+    t.locale,
+    {
+      total: items.length,
+      done: page.columns.filter((c) => c.category === 'done').reduce((n, c) => n + c.count, 0),
+      stuck: items.filter((i) => i.stuck && i.status !== 'done').length,
+      over: over ? { column: columnLabel(t.locale, over), count: over.count, limit: over.limit! } : null,
+    },
+    !!page.flow,
+  );
   return (
     <View style={{ gap: space[3] }} onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
-      <Text variant="title2" level={2} testID="board-sentence">
-        {sentence}
-      </Text>
+      {sentence ? (
+        <Text variant={page.flow ? 'headline' : 'title2'} level={page.flow ? 3 : 2} testID="board-sentence">
+          {sentence}
+        </Text>
+      ) : null}
       {page.can.columns ? (
         <View style={{ alignItems: 'flex-end' }}>
           <Button label={t.m.agile.board.settings} variant="quiet" size="small" onPress={() => setSettings(true)} />
@@ -111,6 +118,7 @@ export function SprintBoard({ page, onOpen }: { page: AnyBoard; onOpen: (id: str
             onMove={ask}
             onOpen={onOpen}
             onDone={() => setDoneOpen(true)}
+            onSettings={page.can.columns ? () => setSettings(true) : undefined}
             grip={grips ? (card) => ({ handlers: handlers(card.id), dragged: drag?.key === card.id ? { dx: drag.dx, dy: drag.dy } : null }) : undefined}
             target={target === c.id}
             raised={!!drag && c.items.some((i) => i.id === drag.key)}
@@ -146,6 +154,7 @@ function Column({
   onMove,
   onOpen,
   onDone,
+  onSettings,
   grip,
   target,
   raised,
@@ -156,6 +165,8 @@ function Column({
   onMove: (card: Card, to: BoardColumnView) => void;
   onOpen: (id: string) => void;
   onDone: () => void;
+  /** Opens Board settings, for those who set the columns' limits. */
+  onSettings?: () => void;
   /** On a pointer, each movable card's grip. */
   grip?: (card: Card) => Grip;
   /** A card is dragged over this column. */
@@ -201,6 +212,17 @@ function Column({
           ) : (
             <Text variant="footnote" tone="muted" tabular>
               {limit}
+            </Text>
+          )
+        ) : page.flow && column.category !== 'done' ? (
+          // Continuous flow limits the work in each column: one without a limit says so, and leads to where one is set.
+          onSettings ? (
+            <View style={{ alignItems: 'flex-start' }}>
+              <Button label={t.m.flow.board.noLimitSet} variant="quiet" size="small" onPress={onSettings} />
+            </View>
+          ) : (
+            <Text variant="footnote" tone="muted">
+              {t.m.flow.board.noLimit}
             </Text>
           )
         ) : null}

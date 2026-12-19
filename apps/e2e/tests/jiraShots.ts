@@ -9,10 +9,10 @@ import { ensureWadiGhaim } from './wadi-ghaim';
 /**
  * The Jira import's sheet (docs/delivery-and-agile.md section 16.3) for the screenshot matrix, on Wadi
  * Ghaim refill app as its fixture leaves it on 10 March 2027, with the HAND-WRITTEN Jira fixture of
- * fixtures/jira: the preview, a status's choice open (an action sheet on a phone), every choice made with
- * "Import 24 items" at the foot, the backlog once imported, and an imported item's history. The
- * preview's shots come first: once the issues are imported, a preview of the same file says they are
- * already here.
+ * fixtures/jira: the preview, a status's choice open (an action sheet on a phone), the people the file
+ * assigns, every choice made with "Import 24 items" at the foot, the backlog once imported, its banner
+ * with Undo, the same file chosen again, and an imported item's history. The preview's shots come first:
+ * once the issues are imported, a preview of the same file says they are already here.
  */
 const CSV_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../fixtures/jira/wadi-ghaim-jira.csv');
 
@@ -89,6 +89,19 @@ export function jiraShots(): JiraShot[] {
       },
     },
     {
+      // The people the file assigns: those on the team, and Nadia Haroun, who is not, whose items come in unassigned.
+      name: 'jira-people',
+      signedIn: true,
+      path: '/plan/backlog',
+      project: wadi,
+      ready: async (p, isAr) => {
+        const sheet = await openPreview(p, isAr);
+        const people = sheet.getByTestId('jira-not-in-team');
+        await expect(people).toBeVisible();
+        await people.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      },
+    },
+    {
       // Every choice made: "Import 24 items" at the foot, with what is left out above it.
       name: 'jira-ready',
       signedIn: true,
@@ -118,6 +131,30 @@ export function jiraShots(): JiraShot[] {
         await expect(last).toBeVisible();
         const block: ScrollLogicalPosition = phoneSized(p) ? 'center' : 'end';
         await last.evaluate((el, at) => el.scrollIntoView({ block: at }), block);
+      },
+    },
+    {
+      // After the import, the banner that offers its undo until it is dismissed, over the backlog.
+      name: 'jira-banner',
+      signedIn: true,
+      path: '/plan/backlog',
+      project: wadi,
+      prepare: imported,
+      ready: async (p) => {
+        await expect(p.getByTestId('jira-banner')).toBeVisible();
+        await p.evaluate(() => window.scrollTo(0, 0));
+      },
+    },
+    {
+      // The same file chosen again: every issue is already here, and nothing is offered to import.
+      name: 'jira-already-here',
+      signedIn: true,
+      path: '/plan/backlog',
+      project: wadi,
+      prepare: imported,
+      ready: async (p, isAr) => {
+        const sheet = await openPreview(p, isAr);
+        await expect(sheet.getByTestId('jira-already-here')).toBeVisible();
       },
     },
     {

@@ -33,7 +33,7 @@ const TODAY = '2027-03-10';
 const DENIED = /permission denied|row-level security/;
 const count = async (q: Query, text: string, params?: unknown[]) => Number((await q(text, params))[0]!.n);
 const projectVersion = async () => Number((await owner.query('select version from project where id = $1', [WG.project])).rows[0].version);
-const WORDS = { unscheduled: 'Not yet scheduled', ended: 'Ended when the work changed to Step by step.' };
+const WORDS = { unscheduled: 'Not yet scheduled', ended: 'The work changed to Step by step.' };
 
 /** Everyone the tests read as, with their part on Wadi Ghaim refill app. */
 const EVERYONE = [
@@ -51,6 +51,41 @@ const EVERYONE = [
   ['Noura Al-Faisal (portfolio lead, no project role)', U.noura.id, DEMO.org],
   ['the other organisation’s owner', OTHER.pm.id, OTHER.org],
 ] as const;
+
+describe('epics become phases where they stand (section 15)', () => {
+  it('from Mixed to Step by step, each epic of Wadi Ghaim refill app stays in its phase, at its place, as a phase of its own', async () => {
+    const epics = (await owner.query("select id, name, parent_id, position from plan_task where project_id = $1 and kind = 'epic' order by id", [WG.project])).rows;
+    expect(epics.length).toBeGreaterThan(0);
+    expect(epics.every((e) => e.parent_id !== null)).toBe(true);
+    const version = await projectVersion();
+    // Rolled back afterwards: the tests below start from Mixed.
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      await q("select app.convert_approach($1, $2, 'step_by_step', $3, $4)", [WG.project, version, JSON.stringify({ words: WORDS }), TODAY]);
+      const after = await q('select id, name, parent_id, position, kind, backlog_rank from plan_task where id = any($1::uuid[]) order by id', [epics.map((e) => e.id)]);
+      expect(after.map((r) => [r.name, r.parent_id, r.position, r.kind, r.backlog_rank])).toEqual(epics.map((e) => [e.name, e.parent_id, e.position, 'task', null]));
+    });
+  });
+});
+
+describe('how the work runs, asked about directly (the review of step 3f-b)', () => {
+  it('app.records_open says how a project’s work runs only to those who can see the project', async () => {
+    for (const [who, id, org] of EVERYONE) {
+      const open = await app.as(id, org, async (q) => (await q('select app.records_open($1, $2) as open', [WG.project, WG.sprints.s4]))[0]!.open);
+      const sees = await app.as(id, org, async (q) => (await q('select app.can_see_project($1) as sees', [WG.project]))[0]!.sees);
+      expect([who, open]).toEqual([who, sees === true]);
+    }
+    expect((await app.as(OTHER.pm.id, OTHER.org, async (q) => q('select app.records_open($1, $2) as open', [WG.project, WG.sprints.s4])))[0]!.open).toBe(false);
+  });
+
+  it('app.set_approach never guesses whether agile work runs in sprints or in continuous flow', async () => {
+    await owner.query('begin');
+    try {
+      await expect(owner.query("select app.set_approach($1, 'agile', null, null)", [WG.project])).rejects.toThrow(/badCadence/);
+    } finally {
+      await owner.query('rollback');
+    }
+  });
+});
 
 describe('converting is the project manager’s alone (section 15, decision E59)', () => {
   it('refuses everyone else, by a direct call', async () => {

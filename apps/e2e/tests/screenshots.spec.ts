@@ -31,6 +31,7 @@ import { onProject } from './new-projects';
 import { projectShots } from './projectShots';
 import { ritualShots } from './ritualShots';
 import { agilePlanShots } from './agilePlanShots';
+import { agileStateShots } from './agileStateShots';
 import { jiraShots } from './jiraShots';
 import { flowShots } from './flowShots';
 import { knowledgeShots } from './knowledgeShots';
@@ -88,6 +89,8 @@ type Shot = {
   prepare?: (request: APIRequestContext) => Promise<void>;
   /** The project the app opens on, found or made as the project manager before it opens; the demo's own by default. */
   project?: (request: APIRequestContext) => Promise<string>;
+  /** On the page, before the app opens: such as holding back a route's answer, so its loading state shows. */
+  before?: (page: Page) => Promise<void>;
   ready: (page: Page, ar: boolean) => Promise<void>;
 };
 
@@ -1159,6 +1162,9 @@ const SHOTS: Shot[] = [
   ...sprintShots(),
   ...ritualShots(),
   ...agilePlanShots(),
+  // The states of work in sprints that the project does not show on its day; the last of them change Wadi Ghaim, so they come after
+  // every shot of Wadi Ghaim's own day.
+  ...agileStateShots(),
   // Continuous flow and converting come after: their fixture adds Jabal Sahr clinics booking, which no shot before them shows.
   ...flowShots(),
   // The Jira import (step 3f-b): once its issues are imported, the preview's shots would find them already here.
@@ -1201,6 +1207,7 @@ for (const shot of SHOTS.filter((s) => !ONLY || ONLY.has(s.name))) {
             await signInAs(page, USERS.layla.email, null);
             target = await shot.path(page.request, locale === 'ar');
           }
+          if (shot.before) await shot.before(page);
           if (shot.signedIn) await signInAs(page, USERS[shot.as ?? 'layla'].email, target);
           else await page.goto(target!);
           await shot.ready(page, locale === 'ar');

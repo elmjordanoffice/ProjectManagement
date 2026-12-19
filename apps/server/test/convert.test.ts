@@ -90,6 +90,15 @@ describe('Jabal Sahr clinics booking, from Step by step to Mixed and back (gate 
   let before: Awaited<ReturnType<typeof entered>>;
   let status: { layla: Awaited<ReturnType<ReturnType<typeof api>['status']['read']['query']>>; omar: Awaited<ReturnType<ReturnType<typeof api>['status']['read']['query']>> };
 
+  it('offers Layla Convert while Jabal Sahr reads as Step by step with no approach chosen, and nobody else', async () => {
+    const view = await api('layla').approach.get.query({ projectId: J });
+    expect([view.chosen, view.choice]).toEqual([false, 'step_by_step']);
+    expect(view.can.convert).toBe(true);
+    expect(view.conversions).toEqual(['mixed', 'sprints', 'flow']);
+    const omar = await api('omar').approach.get.query({ projectId: J });
+    expect([omar.can.convert, omar.conversions]).toEqual([false, []]);
+  });
+
   it('previews the task "Open booking to patients" as a phase that runs in sprints, three sprints over its dates, and converts it as the preview said', async () => {
     const booking = await taskId(J, 'Open booking to patients');
     await api('layla').tasks.addComment.mutate({ taskId: booking, body: 'The clinics want evening slots first.' });
@@ -157,7 +166,7 @@ describe('Jabal Sahr clinics booking, from Step by step to Mixed and back (gate 
 
   it('keeps the sprints the round trip laid out, read-only, "From when the project worked in sprints", and records both conversions for the managers', async () => {
     const kept = await api('layla').flow.keptSprints.query({ projectId: J });
-    expect(kept.sprints.map((s) => [s.number, s.state, s.cancelReason])).toEqual([1, 2, 3].map((n) => [n, 'cancelled', 'Ended when the work changed to Step by step.']));
+    expect(kept.sprints.map((s) => [s.number, s.state, s.cancelReason])).toEqual([1, 2, 3].map((n) => [n, 'cancelled', 'The work changed to Step by step.']));
     expect((await api('omar').flow.keptSprints.query({ projectId: J })).sprints).toHaveLength(3);
     expect((await api('layla').projects.get.query({ projectId: J })).keptSprints).toBe(true);
     const db = createDb(pools.app);
@@ -228,9 +237,10 @@ describe('every conversion of section 15, on the Qamar patient portal (this test
     expect(await count("select count(*) as n from sprint where project_id = $1 and state in ('planned', 'active')")).toBe(0);
     expect(await count('select count(*) as n from plan_task where project_id = $1 and sprint_id is not null and status <> $$done$$')).toBe(0);
 
-    // Continuous flow → Sprints: a new first sprint holds the items in progress.
+    // Continuous flow → Sprints: a sprint from today, Wednesday 10 March, never in days already past, holds the items in progress.
     p = await convert(Q, 'sprints');
-    expect(p.sprintsAdded).toEqual([{ number: p.sprintsAdded[0]!.number, startsOn: '2027-03-07', endsOn: '2027-03-18', phaseId: null }]);
+    expect(p.sprintsAdded).toEqual([{ number: p.sprintsAdded[0]!.number, startsOn: '2027-03-10', endsOn: '2027-03-23', phaseId: null }]);
+    expect(p.stayInBacklog).toBe(await count("select count(*) as n from plan_task where project_id = $1 and backlog_rank is not null and status <> 'in_progress'"));
     expect(await count("select count(*) as n from plan_task t join sprint x on x.id = t.sprint_id where t.project_id = $1 and x.state = 'planned'")).toBe(
       await count("select count(*) as n from plan_task where project_id = $1 and backlog_rank is not null and status = 'in_progress'"),
     );

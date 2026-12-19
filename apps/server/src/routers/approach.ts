@@ -160,8 +160,10 @@ export const approachRouter = router({
       const p = (
         await tx.execute<{
           approach: DeliveryApproach; chosen_at: Date | null; chosen_by: string | null; created_from: string | null; created_at: Date; created: boolean; version: number;
-          sees: boolean; manages: boolean; is_pm: boolean; runs: boolean; time_zone: string;
-        }>(sql`select p.approach, p.time_zone, p.approach_chosen_at as chosen_at, (select u.name from app_user u where u.id = p.approach_chosen_by) as chosen_by,
+          sees: boolean; manages: boolean; is_pm: boolean; runs: boolean; time_zone: string; converted_on: string | null; converted_by: string | null;
+        }>(sql`select p.approach, p.time_zone,
+                      (select c.on_day::text from approach_change c where c.project_id = p.id order by c.converted_at desc, c.id desc limit 1) as converted_on,
+                      (select u.name from approach_change c join app_user u on u.id = c.converted_by where c.project_id = p.id order by c.converted_at desc, c.id desc limit 1) as converted_by, p.approach_chosen_at as chosen_at, (select u.name from app_user u where u.id = p.approach_chosen_by) as chosen_by,
                       p.created_from, p.created_at, p.created_by is not null as created, p.version, app.sees_plan(p.id) as sees, app.manages_project(p.id) as manages,
                       app.is_project_manager(p.id) as is_pm, app.runs_sprints(p.id) as runs
                from project p where p.id = ${input.projectId}`)
@@ -209,6 +211,8 @@ export const approachRouter = router({
           ? dayOnCalendar(chosenAt.toLocaleDateString('en-CA', { timeZone: p.time_zone }), todayIn(p.time_zone), todayIn(p.time_zone, ctx.config.ALMODEER_TODAY))
           : null,
         chosenBy: p.chosen_by,
+        // When a conversion made the work run as it does: the conversion's own day, not the moment it was recorded.
+        converted: p.converted_on ? { on: p.converted_on, by: p.converted_by ?? '' } : null,
         projectVersion: p.version,
         setup,
         deputy: ctx.ai().available,
@@ -216,15 +220,18 @@ export const approachRouter = router({
         // With no suggestion kept, code lists the passages that bear on how the work runs, and suggests nothing.
         passages: choosing && !kept ? await wordPassages(tx, input.projectId) : [],
         candidates: p.is_pm && setup ? await candidates(tx, input.projectId) : null,
-        /** The ways the project converts to from how it runs now, for the project manager (section 15). */
-        conversions: p.is_pm && chosen ? CONVERSIONS[choice] : [],
+        /**
+         * The ways the project converts to from how it runs now, for the project manager (section 15): while
+         * no approach is chosen the project reads as Step by step, and Convert shows what would move (section 4.4).
+         */
+        conversions: p.is_pm ? CONVERSIONS[choice] : [],
         /** The conversions made, newest first, for the managers. */
         history: p.manages ? await conversionsOf(tx, input.projectId) : [],
         can: {
           choose: p.is_pm,
           // Once work runs in one approach, moving it to another is a conversion (section 15).
           change: p.is_pm && !(chosen && (await workExists(tx, input.projectId))),
-          convert: p.is_pm && chosen,
+          convert: p.is_pm,
           setup: p.is_pm && !!setup,
           definitionOfDone: p.runs && !!setup,
         },
@@ -312,6 +319,7 @@ export const approachRouter = router({
           sprintsEnded: w.sprintsEnded,
           milestonesStay: w.plan.milestonesStay,
           unscheduled: w.plan.unscheduled,
+          stayInBacklog: w.plan.stayInBacklog,
           rowsChanged: w.plan.rowsChanged,
           sprintWeeks: w.plan.decisions.sprintWeeks ?? null,
         };

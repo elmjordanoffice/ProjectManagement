@@ -9,21 +9,34 @@
  * out. On a phone the sheet is a full page, each choice opens as an action sheet, and the main action
  * sits at the foot. Deputy has no part in it.
  */
-import { useRef, useState } from 'react';
-import { View } from 'react-native';
-import { useMutation } from '@tanstack/react-query';
-import { formatNumber, interpolate, jiraAlreadyHereText, jiraImportLabel, jiraIssuesFoundText, jiraLeftOutText, jiraList, pluralise } from '@almodeer/i18n';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { Platform, View } from 'react-native';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  formatNumber,
+  interpolate,
+  jiraAlreadyHereText,
+  jiraChoicesLeft,
+  jiraChoicesLeftText,
+  jiraImportLabel,
+  jiraIssuesFoundText,
+  jiraLeftOutText,
+  jiraList,
+  pluralise,
+  type JiraChoicesLeft,
+} from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { DetailLine } from '../commitments/DetailLine';
 import { pickDocument } from '../lib/files';
-import { errorCode, useTRPCClient } from '../lib/trpc';
+import { kv } from '../lib/kv';
+import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Divider, Icon, MenuItem, MenuSection, Popover, Press, Sheet, Skeleton, Switch, Text, useToast, type PressRef } from '../ui';
-import { CaretUpDownIcon, UploadSimpleIcon } from '../ui/icons';
+import { Button, Card, Divider, Icon, IconButton, MenuItem, MenuSection, Popover, Press, Sheet, Skeleton, Switch, Text, useToast, type PressRef } from '../ui';
+import { CaretUpDownIcon, UploadSimpleIcon, XIcon } from '../ui/icons';
 import { sprintsErrorText, useRefreshSprints } from './data';
 import { JIRA_FILE_TYPES, MAX_JIRA_ISSUES, MAX_JIRA_MB, sendJiraFile, type JiraChoices, type JiraPreview, type JiraReadError, type JiraStoredFile } from './jiraFiles';
-import { columnLabel, releaseLabel } from './words';
+import { columnLabel, jiraUndoRefusal, releaseLabel } from './words';
 
 type Step = { at: 'choose' } | { at: 'reading' } | { at: 'failed'; error: JiraReadError | 'noSprintPhase' } | { at: 'preview'; file: JiraStoredFile; preview: JiraPreview };
 
@@ -47,6 +60,7 @@ function ChoiceRow({
   onChoose,
   testID,
   divided,
+  id,
 }: {
   name: string;
   count: string;
@@ -58,6 +72,8 @@ function ChoiceRow({
   testID?: string;
   /** A line above it, parting it from the row before. */
   divided: boolean;
+  /** Where the line of choices left jumps to: the first row of its kind still to choose. */
+  id?: string;
 }) {
   const t = useTheme();
   const phone = t.layout === 'phone';
@@ -65,7 +81,7 @@ function ChoiceRow({
   const [open, setOpen] = useState(false);
   const chosen = value !== null;
   return (
-    <View role="listitem" testID={testID}>
+    <View role="listitem" testID={testID} nativeID={id}>
       {divided ? <Divider /> : null}
       <View style={{ flexDirection: phone ? 'column' : 'row', alignItems: phone ? 'stretch' : 'center', gap: space[2], paddingVertical: space[2] }}>
         <View style={{ flex: phone ? undefined : 1, gap: 2 }}>
@@ -105,33 +121,73 @@ function ChoiceRow({
           <Icon icon={CaretUpDownIcon} size={16} color={t.c.inkMuted} />
         </Press>
       </View>
-      <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} label={label} width={280}>
-        <MenuSection title={name}>
-          {options.map((o) => (
-            <MenuItem
-              key={o.key}
-              label={o.label}
-              checked={o.checked}
-              onPress={() => {
-                setOpen(false);
-                onChoose(o.key);
-              }}
-            />
-          ))}
-        </MenuSection>
+      {/* As wide as the button it opens from, so it stays inside the sheet; on a phone, an action sheet with Cancel at its foot. */}
+      <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} label={label} width={phone ? 280 : 220}>
+        {/* A menu holds its choices, as the filter bar's do, so a screen reader reads them as one menu. */}
+        <View role="menu" aria-label={label}>
+          <MenuSection title={name}>
+            {options.map((o) => (
+              <MenuItem
+                key={o.key}
+                label={o.label}
+                checked={o.checked}
+                onPress={() => {
+                  setOpen(false);
+                  onChoose(o.key);
+                }}
+              />
+            ))}
+          </MenuSection>
+          {phone ? (
+            <MenuSection>
+              <MenuItem label={t.m.common.cancel} onPress={() => setOpen(false)} />
+            </MenuSection>
+          ) : null}
+        </View>
       </Popover>
     </View>
   );
 }
 
 /** What the file would bring in, with the choices still to make. */
-function PreviewBody({ step, choices, onChoices }: { step: Extract<Step, { at: 'preview' }>; choices: JiraChoices; onChoices: (c: JiraChoices) => void }) {
+/** The ids of the first row of each kind still to choose, which the line of choices left jumps to. */
+const FIRST = { statuses: 'jira-first-status', types: 'jira-first-type', versions: 'jira-first-version' } as const;
+
+/** The file's name, with "Choose another file" beside it. */
+function FileHeading({ name, onChooseAnother }: { name: string; onChooseAnother: () => void }) {
+  const t = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space[2] }}>
+      <View style={{ flexShrink: 1 }}>
+        <Heading>{interpolate(t.m.jira.foundIn, { file: name })}</Heading>
+      </View>
+      <Button label={t.m.jira.chooseAnother} variant="quiet" size="small" onPress={onChooseAnother} />
+    </View>
+  );
+}
+
+function PreviewBody({
+  step,
+  choices,
+  onChoices,
+  onChooseAnother,
+}: {
+  step: Extract<Step, { at: 'preview' }>;
+  choices: JiraChoices;
+  onChoices: (c: JiraChoices) => void;
+  onChooseAnother: () => void;
+}) {
   const t = useTheme();
   const w = t.m.jira;
   const p = step.preview;
   const list = (names: readonly string[]) => jiraList(t.locale, names);
   const kindLabel = (kind: 'epic' | 'story' | 'bug' | 'task' | null, type: string) => (kind ? t.m.agile.kinds[kind] : type);
   const column = (id: string) => p.columns.find((c) => c.id === id);
+  const firstOpen = {
+    statuses: p.statuses.find((s) => !s.columnId && !choices.statuses[s.name])?.name,
+    types: p.types.find((ty) => !choices.types[ty.name])?.name,
+    versions: p.versions.find((v) => !v.releaseId && !choices.versions[v.name])?.name,
+  };
   const release = (id: string) => p.releases.find((r) => r.id === id);
   const warnings = [
     p.warnings.estimates.length > 0 ? interpolate(w.estimates, { list: list(p.warnings.estimates.map((e) => `${e.key} (${e.value})`)) }) : null,
@@ -148,7 +204,7 @@ function PreviewBody({ step, choices, onChoices }: { step: Extract<Step, { at: '
   if (p.issues === 0)
     return (
       <View style={{ gap: space[2] }} testID="jira-preview">
-        <Heading>{interpolate(w.foundIn, { file: step.file.name })}</Heading>
+        <FileHeading name={step.file.name} onChooseAnother={onChooseAnother} />
         <Text variant="body" weight="500" testID="jira-already-here">
           {jiraAlreadyHereText(t.locale, p.alreadyHere)}
         </Text>
@@ -161,7 +217,7 @@ function PreviewBody({ step, choices, onChoices }: { step: Extract<Step, { at: '
   return (
     <View style={{ gap: space[5] }} testID="jira-preview">
       <View style={{ gap: space[2] }}>
-        <Heading>{interpolate(w.foundIn, { file: step.file.name })}</Heading>
+        <FileHeading name={step.file.name} onChooseAnother={onChooseAnother} />
         <Text variant="body" testID="jira-found">
           {jiraIssuesFoundText(t.locale, p.issues, p.kinds)}
         </Text>
@@ -187,6 +243,7 @@ function PreviewBody({ step, choices, onChoices }: { step: Extract<Step, { at: '
             return (
               <ChoiceRow
                 key={s.name}
+                id={s.name === firstOpen.statuses ? FIRST.statuses : undefined}
                 divided={i > 0}
                 name={s.name}
                 count={pluralise(t.locale, w.issues, s.issues)}
@@ -213,6 +270,7 @@ function PreviewBody({ step, choices, onChoices }: { step: Extract<Step, { at: '
               return (
                 <ChoiceRow
                   key={ty.name}
+                  id={ty.name === firstOpen.types ? FIRST.types : undefined}
                   divided={i > 0}
                   name={ty.name}
                   count={pluralise(t.locale, w.issues, ty.issues)}
@@ -246,6 +304,7 @@ function PreviewBody({ step, choices, onChoices }: { step: Extract<Step, { at: '
                 return (
                   <ChoiceRow
                     key={v.name}
+                    id={v.name === firstOpen.versions ? FIRST.versions : undefined}
                     divided={i > 0}
                     name={v.name}
                     count={pluralise(t.locale, w.issues, v.issues)}
@@ -315,7 +374,8 @@ function PreviewBody({ step, choices, onChoices }: { step: Extract<Step, { at: '
                     r.epic,
                     r.estimate === null ? null : pluralise(t.locale, t.m.agile.phrases.points, r.estimate),
                     r.status,
-                    r.owner,
+                    // A person's name stays on one line.
+                    r.owner ? r.owner.replace(/ +/g, '\u00A0') : null,
                   ]}
                 />
               </View>
@@ -366,12 +426,49 @@ function PreviewBody({ step, choices, onChoices }: { step: Extract<Step, { at: '
   );
 }
 
-/** What is still to be chosen before importing is offered. */
-function undecided(p: JiraPreview, c: JiraChoices): number {
+/** What is still to be chosen before importing, by kind. */
+function undecided(p: JiraPreview, c: JiraChoices): JiraChoicesLeft {
+  return {
+    statuses: p.statuses.filter((s) => !s.columnId && !c.statuses[s.name]).length,
+    types: p.types.filter((ty) => !c.types[ty.name]).length,
+    versions: p.versions.filter((v) => !v.releaseId && !c.versions[v.name]).length,
+  };
+}
+
+/** Brings the first row of a kind still to choose into view, and puts focus on its choice. */
+function jumpTo(id: string): void {
+  if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+  const row = document.getElementById(id);
+  row?.scrollIntoView({ block: 'center' });
+  row?.querySelector<HTMLElement>('[role="button"]')?.focus({ preventScroll: true });
+}
+
+/** "2 choices left: 1 status and 1 fix version.", each part a link to its first row, and what is to be chosen. */
+function ChoicesLeft({ waiting }: { waiting: JiraChoicesLeft }) {
+  const t = useTheme();
+  const found = jiraChoicesLeft(t.locale, waiting);
+  if (!found) return null;
+  const n = found.parts.length;
+  const before = (i: number, text: string) =>
+    i === 0 ? '' : i < n - 1 ? (t.locale === 'ar' ? '، ' : ', ') : t.locale === 'ar' ? ` و${/^[A-Za-z0-9]/.test(text) ? ' ' : ''}` : ' and ';
   return (
-    p.statuses.filter((s) => !s.columnId && !c.statuses[s.name]).length +
-    p.versions.filter((v) => !v.releaseId && !c.versions[v.name]).length +
-    p.types.filter((ty) => !c.types[ty.name]).length
+    <View style={{ gap: space[1] }} testID="jira-choose-first">
+      <Text variant="footnote" weight="600">
+        {`${found.head} `}
+        {found.parts.map((part, i) => (
+          <Fragment key={part.kind}>
+            {before(i, part.text)}
+            <Text role="link" onPress={() => jumpTo(FIRST[part.kind])} style={{ color: t.c.link, textDecorationLine: 'underline' }}>
+              {part.text}
+            </Text>
+          </Fragment>
+        ))}
+        .
+      </Text>
+      <Text variant="footnote" tone="muted">
+        {t.m.jira.chooseFirst}
+      </Text>
+    </View>
   );
 }
 
@@ -379,6 +476,8 @@ export function JiraImportSheet({ open, onClose }: { open: boolean; onClose: () 
   const t = useTheme();
   const w = t.m.jira;
   const client = useTRPCClient();
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
   const toast = useToast();
   const refresh = useRefreshSprints();
   const { project } = useSession();
@@ -408,24 +507,14 @@ export function JiraImportSheet({ open, onClose }: { open: boolean; onClose: () 
     }
   };
 
-  const undo = async (projectId: string, importId: string) => {
-    try {
-      await client.jira.undo.mutate({ projectId, importId });
-      await refresh();
-      toast.success(w.undone);
-    } catch {
-      toast.error(w.cannotUndo);
-    }
-  };
-
   const apply = useMutation({
     mutationFn: async () => {
       if (step.at !== 'preview' || !project) throw new Error('nothingToImport');
       return { projectId: project.id, done: await client.jira.importIssues.mutate({ projectId: project.id, file: step.file, choices }) };
     },
-    onSuccess: async ({ projectId, done }) => {
-      await refresh();
-      toast.success(pluralise(t.locale, w.imported, done.imported), { label: t.m.plan.undo, run: () => void undo(projectId, done.importId) });
+    // The backlog's banner says what came in and offers its undo until it is dismissed (JiraBanner).
+    onSuccess: async () => {
+      await Promise.all([refresh(), queryClient.invalidateQueries(trpc.jira.latest.pathFilter())]);
       close();
     },
     onError: (e) => toast.error(sprintsErrorText(t, e)),
@@ -438,7 +527,8 @@ export function JiraImportSheet({ open, onClose }: { open: boolean; onClose: () 
         ? interpolate(w.errors.tooLarge, { size: formatNumber(t.locale, MAX_JIRA_MB) })
         : w.errors[error];
 
-  const ready = step.at === 'preview' && step.preview.issues > 0 && undecided(step.preview, choices) === 0;
+  const left = step.at === 'preview' ? undecided(step.preview, choices) : null;
+  const ready = step.at === 'preview' && step.preview.issues > 0 && !!left && left.statuses + left.types + left.versions === 0;
   const limits = interpolate(w.limits, { size: formatNumber(t.locale, MAX_JIRA_MB), max: formatNumber(t.locale, MAX_JIRA_ISSUES) });
 
   return (
@@ -453,9 +543,25 @@ export function JiraImportSheet({ open, onClose }: { open: boolean; onClose: () 
       footer={
         step.at === 'preview' ? (
           <>
+            {/* Beside the main action while it waits, what it waits for; on a phone that line leads the sheet. */}
+            {!ready && !phone && step.preview.issues > 0 && left ? (
+              <View style={{ flex: 1, justifyContent: 'center' }}>
+                <Text variant="footnote" tone="muted">
+                  {jiraChoicesLeftText(t.locale, left)}
+                </Text>
+              </View>
+            ) : null}
             <Button label={step.preview.issues === 0 ? t.m.common.close : t.m.common.cancel} onPress={close} block={phone} />
-            <Button label={w.chooseAnother} variant="quiet" onPress={() => void choose()} block={phone} />
-            {ready ? <Button label={jiraImportLabel(t.locale, step.preview.issues)} variant="primary" loading={apply.isPending} onPress={() => apply.mutate()} block={phone} /> : null}
+            {step.preview.issues > 0 ? (
+              <Button
+                label={jiraImportLabel(t.locale, step.preview.issues)}
+                variant="primary"
+                disabled={!ready}
+                loading={apply.isPending}
+                onPress={() => apply.mutate()}
+                block={phone}
+              />
+            ) : null}
           </>
         ) : (
           <>
@@ -496,14 +602,61 @@ export function JiraImportSheet({ open, onClose }: { open: boolean; onClose: () 
         </View>
       ) : (
         <View style={{ gap: space[4] }}>
-          {step.preview.issues > 0 && !ready ? (
-            <Text variant="footnote" weight="600" testID="jira-choose-first">
-              {w.chooseFirst}
-            </Text>
-          ) : null}
-          <PreviewBody step={step} choices={choices} onChoices={setChoices} />
+          {step.preview.issues > 0 && !ready && left ? <ChoicesLeft waiting={left} /> : null}
+          <PreviewBody step={step} choices={choices} onChoices={setChoices} onChooseAnother={() => void choose()} />
         </View>
       )}
     </Sheet>
+  );
+}
+
+const dismissedKey = (importId: string) => `almodeer.jiraBanner.dismissed:${importId}`;
+
+/**
+ * On Plan → Backlog, for the managers, after an import: "24 items imported from Jira." with Undo, until it
+ * is dismissed or the import is undone (the screen review of step 3f-b). It stands for the import that
+ * stands most recently, so it is there after a reload, until dismissed on this device.
+ */
+export function JiraBanner({ projectId }: { projectId: string }) {
+  const t = useTheme();
+  const w = t.m.jira;
+  const trpc = useTRPC();
+  const client = useTRPCClient();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const refresh = useRefreshSprints();
+  const latest = useQuery(trpc.jira.latest.queryOptions({ projectId }));
+  const importId = latest.data?.importId ?? null;
+  const [dismissed, setDismissed] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    if (!importId || !kv.available) return;
+    void kv.getItem(dismissedKey(importId)).then((v) => (v ? setDismissed((d) => ({ ...d, [importId]: true })) : undefined));
+  }, [importId]);
+  const undo = useMutation({
+    mutationFn: () => client.jira.undo.mutate({ projectId, importId: importId! }),
+    onSuccess: async () => {
+      await Promise.all([refresh(), queryClient.invalidateQueries(trpc.jira.latest.pathFilter())]);
+      toast.success(w.undone);
+    },
+    onError: async (e) => {
+      await queryClient.invalidateQueries(trpc.jira.latest.pathFilter());
+      toast.error(jiraUndoRefusal(t.m, errorCode(e)));
+    },
+  });
+  if (!latest.data || !importId || dismissed[importId]) return null;
+  const dismiss = () => {
+    setDismissed((d) => ({ ...d, [importId]: true }));
+    if (kv.available) void kv.setItem(dismissedKey(importId), '1');
+  };
+  return (
+    <Card padding={space[3]}>
+      <View role="status" style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }} testID="jira-banner">
+        <Text variant="body" weight="500" style={{ flex: 1 }}>
+          {pluralise(t.locale, w.imported, latest.data.imported)}
+        </Text>
+        <Button label={t.m.plan.undo} variant="secondary" size="small" loading={undo.isPending} onPress={() => undo.mutate()} />
+        <IconButton icon={XIcon} label={w.bannerDismiss} onPress={dismiss} />
+      </View>
+    </Card>
   );
 }

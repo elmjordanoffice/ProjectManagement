@@ -118,7 +118,7 @@ export async function workOut(tx: Tx, asked: ConversionAsked, userId: string, pi
   // Converting to Mixed, the preview first lists the rows that may run in sprints; it shows changes once one is chosen.
   if (asked.to === 'mixed' && !asked.phases?.length) {
     const top = rows.filter((r) => r.parentId === null && r.kind === 'task' && r.duration === 0).length;
-    plan = { from: p.from, to: 'mixed', groups: [], sprintsAdded: [], sprintsEnded: [], milestonesStay: top, unscheduled: false, rowsChanged: 0, decisions: { phases: [], sprints: [], placement: {} } };
+    plan = { from: p.from, to: 'mixed', groups: [], sprintsAdded: [], sprintsEnded: [], milestonesStay: top, unscheduled: false, stayInBacklog: 0, rowsChanged: 0, decisions: { phases: [], sprints: [], placement: {} } };
   } else try {
     plan = planConversion({
       from: p.from,

@@ -2,10 +2,11 @@
  * Project settings → How the work runs → Convert «تحويل» (docs/delivery-and-agile.md section 15): the
  * project manager converts the project from how its work runs to another way, from the rows of section
  * 15's table. Converting to Mixed, the rows that may run in sprints are chosen first; from Step by step
- * into sprints, the sprint length. The preview lists every row that changes, grouped by the phase it sits
- * in, with the sprints laid out and ended, the milestones that stay, how many rows change and that
- * nothing is deleted; one press of Convert, its one confirmation, converts as the preview said. On a
- * phone it is a full page with Convert at its foot. Each conversion is recorded, and listed here for
+ * into sprints, the sprint length. The preview answers first, under its title: how many rows change,
+ * that nothing is deleted, the sprints laid out with their dates, what stays in the backlog and how the
+ * status is set from then on; then it lists every row that changes, grouped by the phase it sits in,
+ * with the sprints ended and the milestones that stay. One press of Convert, its one confirmation,
+ * converts as the preview said. On a phone it is a full page with Convert at its foot. Each conversion is recorded, and listed here for
  * the managers.
  */
 import { useState } from 'react';
@@ -24,13 +25,14 @@ import {
   pluralise,
   sprintEndedText,
   sprintsAddedText,
+  stayInBacklogText,
   type ChangeForWords,
 } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { errorCode, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, ErrorState, Group, GroupRow, RadioGroup, Segmented, Sheet, Skeleton, Switch, Text, useToast } from '../ui';
+import { Button, ErrorState, Group, GroupRow, RadioGroup, Segmented, Sheet, Skeleton, Switch, Text, useToast } from '../ui';
 import { useConversion, useRefreshFlow, type ConversionPreview } from '../flow/data';
 import type { ApproachView } from './data';
 
@@ -53,8 +55,23 @@ function Preview({ preview }: { preview: ConversionPreview }) {
   const own = (s: string) => (t.locale === 'ar' ? isolate(s) : s);
   const added = sprintsAddedText(t.locale, preview.sprintsAdded, preview.from === 'flow');
   const stays = milestonesStayText(t.locale, preview.milestonesStay);
+  const backlog = stayInBacklogText(t.locale, preview.stayInBacklog);
   return (
     <View style={{ gap: space[4] }} testID="convert-preview">
+      {/* The answer first: what changes, the sprints laid out, what stays, and how the status is set from then on. */}
+      <View style={{ gap: space[2] }}>
+        <Text variant="headline" level={3} testID="convert-summary">
+          {conversionSummary(t.locale, preview.rowsChanged)}
+        </Text>
+        {[added, backlog].filter((l): l is string => !!l).map((l) => (
+          <Text key={l} variant="body">
+            {l}
+          </Text>
+        ))}
+        <Text variant="footnote" tone="muted">
+          {interpolate(w.status, { approach: approachName(t.locale, preview.to) })}
+        </Text>
+      </View>
       <Text variant="headline" level={3}>
         {w.preview}
       </Text>
@@ -65,29 +82,21 @@ function Preview({ preview }: { preview: ConversionPreview }) {
           ))}
         </Group>
       ))}
-      {[added, ...preview.sprintsEnded.map((s) => sprintEndedText(t.locale, s)), stays, preview.unscheduled ? w.unscheduled : null]
+      {[...preview.sprintsEnded.map((s) => sprintEndedText(t.locale, s)), stays, preview.unscheduled ? w.unscheduled : null]
         .filter((l): l is string => !!l)
         .map((l) => (
           <Text key={l} variant="body">
             {l}
           </Text>
         ))}
-      <Card>
-        <View style={{ gap: space[2] }}>
-          <Text variant="headline" level={3} testID="convert-summary">
-            {conversionSummary(t.locale, preview.rowsChanged)}
-          </Text>
-          <Text variant="footnote" tone="muted">
-            {w.keeps}
-          </Text>
-          <Text variant="footnote" tone="muted">
-            {interpolate(w.status, { approach: approachName(t.locale, preview.to) })}
-          </Text>
-          <Text variant="footnote" tone="muted">
-            {w.noUndo}
-          </Text>
-        </View>
-      </Card>
+      <View style={{ gap: space[2] }}>
+        <Text variant="footnote" tone="muted">
+          {w.keeps}
+        </Text>
+        <Text variant="footnote" tone="muted">
+          {w.noUndo}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -211,8 +220,9 @@ export function Conversions({ history }: { history: ApproachView['history'] }) {
   return (
     <Group title={w.heading}>
       {history.map((h) => {
-        const line = conversionLine(t.locale, { from: h.from, to: h.to, on: h.on, by: h.by, rows: h.rowsChanged });
-        return <GroupRow key={h.id} title={line.line} subtitle={`${line.rows} · ${interpolate(w.sprints, { added: String(h.sprintsAdded), ended: String(h.sprintsEnded) })}`} />;
+        // What it changed, with no count of nought.
+        const line = conversionLine(t.locale, { from: h.from, to: h.to, on: h.on, by: h.by, rows: h.rowsChanged, sprintsAdded: h.sprintsAdded, sprintsEnded: h.sprintsEnded });
+        return <GroupRow key={h.id} title={line.line} subtitle={line.rows || undefined} />;
       })}
     </Group>
   );
