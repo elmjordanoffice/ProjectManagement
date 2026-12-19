@@ -79,6 +79,14 @@ describe('app.outside_view answers the managers alone (E92)', () => {
   });
 });
 
+describe('the outside view\'s helpers stay the database\'s own', () => {
+  it('refuses them to the app role', async () => {
+    for (const sql of ['select app.approach_key($1)', "select app.workdays_between('2027-01-03', '2027-01-10', '{0,1,2,3,4}', '{}') where $1::uuid is not null"]) {
+      await expect(app.as(U.layla.id, DEMO.org, (q) => q(sql, [DEMO.project]))).rejects.toThrow(/permission denied/);
+    }
+  });
+});
+
 describe('a snapshot keeps the replay its pipeline set', () => {
   it('copies it in as the row is added, and the row is never changed after', async () => {
     const id = (await owner.query('select app.uuidv7() as id')).rows[0].id as string;

@@ -177,6 +177,21 @@ describe('the history is read as the Schedule is (section 10)', () => {
   });
 });
 
+describe('app.progress_at reads with the caller\'s own rights', () => {
+  it('gives a reader of the Schedule the percent of the day, and anyone else 0, with nothing recorded to read', async () => {
+    const at = (user: string) => app.as(user, DEMO.org, async (q) => (await q("select app.progress_at($1, '2027-02-01') as p", [planId('workshops')]))[0]!.p);
+    expect(await at(U.yousef.id)).toBe(80);
+    expect(await at(OBSERVER.id)).toBe(0);
+    expect(await at(U.salma.id)).toBe(0);
+  });
+
+  it('keeps the trigger\'s helpers from the app role', async () => {
+    for (const sql of ["select app.progress_source($1, 50::smallint)", 'select app.record_progress()']) {
+      await expect(app.as(U.layla.id, DEMO.org, (q) => q(sql, sql.includes('$1') ? [sdd] : []))).rejects.toThrow(/permission denied|trigger functions can only be called as triggers/);
+    }
+  });
+});
+
 describe('an archived project keeps its history read-only', () => {
   it('carries the archive guard', async () => {
     const guard = (await owner.query("select 1 from pg_trigger where tgrelid = 'public.task_progress_event'::regclass and tgname = 'task_progress_event_archived'")).rows;
