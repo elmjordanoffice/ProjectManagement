@@ -112,6 +112,7 @@ export const knowledgeAr: typeof knowledgeEn = {
     answered: { useful: 'عُدّ مفيدًا', not_relevant: 'لا يناسب هذا المشروع', made_risk: 'حُوّل إلى خطر مسودة' },
     unanswered: 'لم يُجَب عنه بعد',
     madeRisk: 'أُنشئ خطر مسودة من الدرس. أكّده في المخاطر والمشكلات.',
+    earlierLearned: 'تعلّمت مشاريع سابقة: {title}',
     fromLesson: 'من درس مشروع سابق',
     openRisk: 'فتح الخطر',
     answerError: 'تعذّر حفظ الإجابة.',
@@ -120,6 +121,8 @@ export const knowledgeAr: typeof knowledgeEn = {
   moments: {
     missedDate: 'كان موعد «{milestone}» في {date} ({clause})، ولم يُقبل حتى ذلك الموعد.',
     missedDateNoClause: 'كان موعد «{milestone}» في {date}، ولم يُقبل حتى ذلك الموعد.',
+    missedDuty: 'كان موعد «{duty}» في {date} ({clause})، ولم يُعلَّم منجزًا حتى ذلك الموعد.',
+    missedDutyNoClause: 'كان موعد «{duty}» في {date}، ولم يُعلَّم منجزًا حتى ذلك الموعد.',
     slipMoved: 'انتقل موعد «{task}» من {old} إلى {new}: {reason}',
     slipKept: 'تأخّر «{task}» عن موعده في {old}: {reason}',
     changeSigned: 'وُقّع طلب التغيير CR-{number}، «{title}»، في {date}.',

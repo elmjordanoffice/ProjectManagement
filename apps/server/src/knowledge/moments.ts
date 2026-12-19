@@ -9,10 +9,10 @@
  * Everything here runs as the manager who opened the project, decided the slip or recorded the
  * outcome, under row-level security, in that person's language.
  */
-import { missedContractDate, momentKey, type LessonMoment } from '@almodeer/domain';
+import { calendarView, missedContractDate, momentKey, type LessonMoment, type RegisterRef } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { momentWords, type Locale } from '@almodeer/i18n';
-import { loadSnapshot } from '../routers/plan';
+import { loadDue } from '../living/load';
 
 type Origin = 'contract_date' | 'decision' | 'change_request';
 type Source = { type: 'plan_task' | 'decision' | 'change_request'; id: string };
@@ -24,19 +24,24 @@ async function languageOf(tx: Tx): Promise<Locale> {
   return ((await tx.execute<{ locale: Locale }>(sql`select locale from app_user where id = app.user_id()`)).rows[0]?.locale ?? 'en') as Locale;
 }
 
-/** Drafts one lesson for a moment, unless the moment drafted one before. Returns whether it drafted. */
-async function draftLesson(tx: Tx, orgId: string, projectId: string, today: string, key: string, origin: Origin, happened: string, source: Source): Promise<boolean> {
+/**
+ * Drafts one lesson for a moment, unless the moment drafted one before. Its source is a record it is
+ * linked to, or, for a duty, the contract's fact it cites. Returns whether it drafted.
+ */
+async function draftLesson(tx: Tx, orgId: string, projectId: string, today: string, key: string, origin: Origin, happened: string, source: Source | RegisterRef): Promise<boolean> {
   const fields = { whatHappened: clip(happened, 1000), learned: null, nextTime: null };
+  const refs = 'kind' in source ? [source] : [];
   const row = (
     await tx.execute<{ id: string }>(
       sql`insert into register_entry (id, org_id, project_id, kind, title, status, raised_on, fields, refs, state, origin, sharing, moment_key, created_by)
-          values (app.uuidv7(), ${orgId}, ${projectId}, 'lesson', ${clip(happened, TITLE_MAX)}, 'open', ${today}, ${JSON.stringify(fields)}::jsonb, '[]'::jsonb,
+          values (app.uuidv7(), ${orgId}, ${projectId}, 'lesson', ${clip(happened, TITLE_MAX)}, 'open', ${today}, ${JSON.stringify(fields)}::jsonb, ${JSON.stringify(refs)}::jsonb,
                   'draft', ${origin}::register_origin, 'internal', ${key}, app.user_id())
           on conflict (project_id, moment_key) where moment_key is not null do nothing
           returning id`,
     )
   ).rows[0];
   if (!row) return false;
+  if ('kind' in source) return true;
   await tx.execute(
     sql`insert into record_link (id, org_id, project_id, from_type, from_id, to_type, to_id, relation, created_by)
         values (app.uuidv7(), ${orgId}, ${projectId}, ${source.type}, ${source.id}, 'register_entry', ${row.id}, 'became', app.user_id())
@@ -85,9 +90,25 @@ async function changeLessons(tx: Tx, orgId: string, projectId: string, today: st
   return drafted;
 }
 
-/** Milestones owed to a party whose contract date passed before they were accepted. */
+/**
+ * Contract dates missed: milestones owed to a party whose contract date passed before they were
+ * accepted, and our side's duties whose date passed without being marked done, as the contract's
+ * dates show them (a date that fell before its rule was confirmed is never late, so never drafts).
+ */
 async function contractDateLessons(tx: Tx, orgId: string, projectId: string, today: string, language: Locale, userId: string, pinned: string | undefined): Promise<number> {
-  const snapshot = await loadSnapshot(tx, projectId, userId, pinned);
+  const due = await loadDue(tx, projectId, userId, pinned);
+  let duties = 0;
+  for (const group of Object.values(calendarView(due.rules, due.unplaced, due.ctx).groups)) {
+    for (const row of group) {
+      const on = row.occurrence?.on;
+      if (!row.rule || row.owedBy !== 'supplier' || row.occurrence?.state !== 'passed' || !on || on >= today) continue;
+      const clause = row.rule.clause;
+      const happened = momentWords.missedDuty(language, { duty: row.label, date: on, clause });
+      const ref: RegisterRef | null = row.fact ? { kind: 'fact', id: row.fact.id, label: clip(row.fact.label, 120) } : null;
+      if (ref && (await draftLesson(tx, orgId, projectId, today, momentKey('contract_date', row.rule.id, on), 'contract_date', happened, ref))) duties++;
+    }
+  }
+  const snapshot = due.snapshot;
   const accepted = new Map(
     (
       await tx.execute<{ task_id: string; on: string | null }>(
@@ -95,7 +116,7 @@ async function contractDateLessons(tx: Tx, orgId: string, projectId: string, tod
       )
     ).rows.map((a) => [a.task_id, a.on]),
   );
-  let drafted = 0;
+  let drafted = duties;
   for (const t of snapshot.tasks) {
     if (!t.milestone || !t.owedToPartyId || !t.deadline) continue;
     if (!missedContractDate({ dueOn: t.deadline, acceptedOn: accepted.get(t.id) ?? null }, today)) continue;

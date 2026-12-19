@@ -117,6 +117,13 @@ export const momentWords = {
     const params = { milestone: f.milestone, date: longDate(locale, f.date), clause: f.clause ? own(locale, f.clause) : '' };
     return interpolate(f.clause ? w.missedDate : w.missedDateNoClause, params);
   },
+  /** A duty the contract set on our side, past its date and not marked done; `clause` is the clause's own reference, such as "6.2". */
+  missedDuty(locale: Locale, f: { duty: string; date: string; clause: string | null }): string {
+    const w = words(locale).moments;
+    const clause = f.clause ? interpolate((locale === 'ar' ? ar : en).outgoingDoc.clause, { clause: own(locale, f.clause) }) : '';
+    const params = { duty: f.duty, date: longDate(locale, f.date), clause };
+    return interpolate(f.clause ? w.missedDuty : w.missedDutyNoClause, params);
+  },
   slip(locale: Locale, f: { task: string; old: string; new: string | null; reason: string }): string {
     const w = words(locale).moments;
     if (f.new) return sentenceEnd(interpolate(w.slipMoved, { task: f.task, old: longDate(locale, f.old), new: longDate(locale, f.new), reason: f.reason }));

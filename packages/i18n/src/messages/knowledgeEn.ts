@@ -101,6 +101,7 @@ export const knowledgeEn = {
     answered: { useful: 'Marked useful', not_relevant: 'Not for this project', made_risk: 'Made a draft risk' },
     unanswered: 'Not answered yet',
     madeRisk: 'A draft risk was made from the lesson. Confirm it in Risks and issues.',
+    earlierLearned: 'Earlier projects learned: {title}',
     fromLesson: 'From an earlier project’s lesson',
     openRisk: 'Open the risk',
     answerError: 'The answer could not be saved.',
@@ -109,6 +110,8 @@ export const knowledgeEn = {
   moments: {
     missedDate: '{milestone} was due on {date} ({clause}) and was not accepted by then.',
     missedDateNoClause: '{milestone} was due on {date} and was not accepted by then.',
+    missedDuty: '{duty} was due on {date} ({clause}) and was not marked done by then.',
+    missedDutyNoClause: '{duty} was due on {date} and was not marked done by then.',
     slipMoved: '{task} moved from {old} to {new}: {reason}',
     slipKept: '{task} slipped past {old}: {reason}',
     changeSigned: 'CR-{number}, {title}, was signed on {date}.',

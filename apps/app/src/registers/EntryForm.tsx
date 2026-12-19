@@ -6,7 +6,10 @@
  */
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useRouter, type Href } from 'expo-router';
+import { interpolate } from '@almodeer/i18n';
+import { managesRegisters } from './views';
 import { ENTRY_STATUSES_3B, IMPACT_WORDS, LIKELIHOOD_WORDS, emptyFields, isIsoDate, type RegisterKind, type Sharing } from '@almodeer/domain';
 import { space } from '@almodeer/tokens';
 import { errorCode, useTRPC } from '../lib/trpc';
@@ -42,6 +45,37 @@ function fieldLabel(m: ReturnType<typeof useTheme>['m'], kind: RegisterKind, key
   const f = m.registerPages.fields;
   if (kind === 'issue' && key === 'impact') return f.issueImpact;
   return (f as Record<string, string>)[key] ?? key;
+}
+
+/**
+ * Under a new risk's title, for the managers: what earlier projects learned that this risk matches, by
+ * the same rules lessons are offered by (docs/knowledge-and-archive.md section 14.2). Each opens the
+ * organisation's copy in Knowledge.
+ */
+function EarlierLessons({ title }: { title: string }) {
+  const t = useTheme();
+  const trpc = useTRPC();
+  const router = useRouter();
+  const { project, projectRole } = useSession();
+  const words = title.trim();
+  const found = useQuery(
+    trpc.lessons.forRisk.queryOptions({ projectId: project?.id ?? '', title: words }, { enabled: !!project && managesRegisters(projectRole) && words.length >= 3, placeholderData: (previous) => previous }),
+  );
+  const lessons = words.length >= 3 ? (found.data ?? []) : [];
+  if (lessons.length === 0) return null;
+  return (
+    <View style={{ gap: space[1] }} testID="earlier-lessons">
+      {lessons.map((l) => (
+        <Button
+          key={l.lessonId}
+          label={interpolate(t.m.knowledge.offers.earlierLearned, { title: l.title })}
+          variant="quiet"
+          size="small"
+          onPress={() => router.push(`/knowledge/lessons/${l.lessonId}` as Href)}
+        />
+      ))}
+    </View>
+  );
 }
 
 export function EntryForm({
@@ -170,6 +204,7 @@ export function EntryForm({
           <RadioGroup label={p.columns.kind} value={kind} options={kinds.map((k) => ({ value: k, label: p.kinds[k] }))} onChange={setKind} />
         ) : null}
         <TextField label={p.form.title} value={title} onChangeText={setTitle} maxLength={300} error={titleError} multiline />
+        {kind === 'risk' && !entry ? <EarlierLessons title={title} /> : null}
         <TextField label={p.form.description} value={description} onChangeText={setDescription} maxLength={4000} multiline />
         {kind === 'risk' ? (
           <>

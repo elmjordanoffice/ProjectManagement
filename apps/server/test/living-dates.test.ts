@@ -130,6 +130,28 @@ describe('the calendar, week by week', () => {
   });
 });
 
+describe('a duty past its date drafts a lesson (docs/knowledge-and-archive.md section 13.3)', () => {
+  it('5 May: opening the project drafts one for the 30 April steering report, never marked done, once, citing its clause', async () => {
+    l.setToday('2027-05-05');
+    // The registers have started: a manager has recorded a lesson.
+    await l.api('layla').registers.create.mutate({
+      projectId: P,
+      kind: 'lesson',
+      entry: { title: 'A single review workshop settles comments faster.', description: null, ownerPersonId: null, namedPersonIds: [], reviewOn: null, sharing: 'internal' },
+      fields: { whatHappened: 'The design review ran as one workshop.', learned: null, nextTime: null },
+    });
+    const drafts = async () => (await l.api('layla').registers.entries.query({ projectId: P, view: 'lessons' })).drafts.filter((d) => d.origin === 'contract_date');
+    await l.api('layla').drafting.prepare.mutate({ projectId: P, language: 'en' });
+    const steering = (await drafts()).filter((d) => /was due on 30 April 2027 \(Clause B\.3\) and was not marked done by then\.$/.test(d.title));
+    expect(steering).toHaveLength(1);
+    expect(steering[0]).toMatchObject({ owner: null, refs: [{ kind: 'fact' }] });
+    expect((steering[0]!.fields as { costOrSaving?: unknown }).costOrSaving).toBeUndefined();
+    const before = (await drafts()).length;
+    await l.api('layla').drafting.prepare.mutate({ projectId: P, language: 'en' });
+    expect((await drafts()).length).toBe(before);
+  });
+});
+
 describe('a date counted from a milestone in the passage an open issue cites', () => {
   it('counts from M5’s own date: the issue in Annex B.2 quotes M4’s date, not M5’s', async () => {
     const counted = (factId: string) =>

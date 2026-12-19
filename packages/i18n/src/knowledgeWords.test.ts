@@ -101,6 +101,9 @@ describe('the moments that draft a lesson (section 13.3)', () => {
       'Go-live was due on 30 September 2026 (Clause 4.3) and was not accepted by then.',
     );
     expect(momentWords.missedDate('en', { milestone: 'Go-live', date: '2026-09-30', clause: null })).toBe('Go-live was due on 30 September 2026 and was not accepted by then.');
+    expect(momentWords.missedDuty('en', { duty: 'Send the Client a written progress report', date: '2027-02-28', clause: '6.2' })).toBe(
+      'Send the Client a written progress report was due on 28 February 2027 (Clause 6.2) and was not marked done by then.',
+    );
     expect(momentWords.slip('en', { task: 'Release to patients', old: '2026-09-30', new: '2026-10-28', reason: 'Hosting approved late' })).toBe(
       'Release to patients moved from 30 September 2026 to 28 October 2026: Hosting approved late.',
     );

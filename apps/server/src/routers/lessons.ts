@@ -305,6 +305,26 @@ export const lessonsRouter = router({
   ),
 
   /**
+   * On a new risk's sheet, for the managers (section 14.2): the lessons of other projects, not answered
+   * here, that the risk being added matches by the rules of section 14.1, at most three, best first.
+   */
+  forRisk: orgProcedure.input(projectInput.extend({ title: z.string().trim().min(3).max(300) })).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const manages = (await tx.execute<{ m: boolean }>(sql`select app.manages_project(${input.projectId}) as m`)).rows[0]?.m ?? false;
+      if (!manages || ctx.orgRole === 'guest') return [];
+      const project = await matchProject(tx, input.projectId);
+      const risk: MatchRecord = { kind: 'risk', title: input.title };
+      return (await candidates(tx, input.projectId))
+        .filter((c) => c.answer === null)
+        .map((c) => ({ c, fit: lessonFit(asMatch(c), { ...project, records: [risk, ...project.records] }) }))
+        .filter(({ fit }) => fit.score >= 2 && fit.why.some((w) => w.kind === 'term' && w.record === risk))
+        .sort((a, b) => b.fit.score - a.fit.score || b.c.recorded_on.localeCompare(a.c.recorded_on))
+        .slice(0, 3)
+        .map(({ c }) => ({ lessonId: c.id, title: c.title, projectName: c.project_name }));
+    }),
+  ),
+
+  /**
    * The lesson a risk was made from, for the managers who read the offer: the organisation's copy, and
    * whether they read the lesson in its own project. Nothing for anyone else or for any other risk.
    */

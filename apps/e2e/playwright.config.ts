@@ -85,6 +85,10 @@ export default defineConfig({
     // fixture project: F16 and F17 (flow.spec.ts) and F18 (convert.spec.ts). Each file makes the database afresh and the project
     // before it starts, so they read Jabal Sahr as made, whatever ran before them: `playwright test --project=flow`.
     { name: 'flow', testMatch: /\/(flow|convert)\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    // Step 3h-b's lessons across the organisation and the Library (docs/knowledge-and-archive.md section 21.3): H12 to H16, on Qamar
+    // lab results app as its fixture plays it and its knowledge, with the Qamar patient portal's registers confirmed. The file makes
+    // the database afresh before it starts, so it reads QLR as played whatever ran before it: `playwright test --project=knowledge`.
+    { name: 'knowledge', testMatch: /\/knowledge\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
     // Visual regression (`pnpm --filter @almodeer/e2e visual`). It seeds the database afresh before its first picture.
     // Chromium sees only the fonts the app bundles (fonts/fonts.conf) and smooths text without hinting

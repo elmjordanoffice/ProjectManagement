@@ -197,6 +197,12 @@ describe('lessons offered to the Qamar patient portal (section 14)', () => {
     await expect(api('yousef').lessons.makeRisk.mutate({ projectId: DEMO.project, lessonId: k.lessons.L1 })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
   });
 
+  it('names, under a new risk’s title, the lessons it matches, for the managers alone', async () => {
+    expect((await api('layla').lessons.forRisk.query({ projectId: DEMO.project, title: 'The hosting approval may come late.' })).map((l) => l.lessonId)).toEqual([k.lessons.L1]);
+    expect(await api('layla').lessons.forRisk.query({ projectId: DEMO.project, title: 'The booking screen needs another round.' })).toEqual([]);
+    expect(await api('yousef').lessons.forRisk.query({ projectId: DEMO.project, title: 'The hosting approval may come late.' })).toEqual([]);
+  });
+
   it('"Make it a risk" makes a draft risk linked to L1, and "Not for this project" keeps L2 from being offered again', async () => {
     const { riskId } = await api('layla').lessons.makeRisk.mutate({ projectId: DEMO.project, lessonId: k.lessons.L1 });
     const risk = (await api('layla').registers.entry.query({ entryId: riskId })).entry;

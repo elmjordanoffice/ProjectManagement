@@ -33,6 +33,7 @@ import { ritualShots } from './ritualShots';
 import { agilePlanShots } from './agilePlanShots';
 import { jiraShots } from './jiraShots';
 import { flowShots } from './flowShots';
+import { knowledgeShots } from './knowledgeShots';
 import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
 import { TEMPLATE, createReport, organisationUploads, worded } from './report-delivery';
 import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
@@ -1158,8 +1159,10 @@ const SHOTS: Shot[] = [
   ...agilePlanShots(),
   // Continuous flow and converting come after: their fixture adds Jabal Sahr clinics booking, which no shot before them shows.
   ...flowShots(),
-  // The Jira import (step 3f-b) last of all: once its issues are imported, the preview's shots would find them already here.
+  // The Jira import (step 3f-b): once its issues are imported, the preview's shots would find them already here.
   ...jiraShots(),
+  // Knowledge (step 3h-b) last: its fixture adds Qamar lab results app and its lessons, which no shot before it shows.
+  ...knowledgeShots(),
 ];
 
 // Deputy's reading has to exist before the review screens can be shot.
