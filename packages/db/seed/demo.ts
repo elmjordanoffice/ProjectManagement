@@ -193,10 +193,13 @@ export async function seedDemo(ownerUrl: string): Promise<void> {
     // Removing the old demo is setup, not activity: the audit triggers are paused for this
     // transaction only (the table owner may do this), so deleting rows does not write new audit rows.
     for (const [table, trigger] of AUDITED) await client.query(`alter table ${table} disable trigger ${trigger}`);
+    // An archived demo project is read-only (migration 0083); removing it is the one write this transaction is granted.
+    await client.query('insert into archive_write_grant (txid) values (txid_current())');
     await client.query('delete from audit_event where org_id = $1 or actor_user_id = any($2::uuid[])', [DEMO.org, userIds]);
     await client.query('delete from organisation where id = $1', [DEMO.org]);
     await client.query('delete from app_user where id = any($1::uuid[])', [userIds]);
     await client.query('delete from auth."user" where id = any($1::uuid[])', [userIds]);
+    await client.query('delete from archive_write_grant where txid = txid_current()');
     for (const [table, trigger] of AUDITED) await client.query(`alter table ${table} enable trigger ${trigger}`);
 
     for (const u of Object.values(DEMO.users)) {

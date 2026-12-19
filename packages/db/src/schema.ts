@@ -46,6 +46,7 @@ import {
   REGISTER_STATES,
 } from '@almodeer/domain';
 import type {
+  ArchiveFileKind,
   Attitude,
   BriefItemKey,
   BudgetLineOrigin,
@@ -87,7 +88,7 @@ export const deliveryApproach = pgEnum('delivery_approach', DELIVERY_APPROACHES)
 export const deputyAuthority = pgEnum('deputy_authority', DEPUTY_AUTHORITY);
 export const partyKind = pgEnum('party_kind', PARTY_KINDS);
 export const documentKind = pgEnum('document_kind', DOCUMENT_KINDS);
-export const documentStatus = pgEnum('document_status', ['uploaded', 'parsing', 'parsed', 'refused', 'failed']);
+export const documentStatus = pgEnum('document_status', ['uploaded', 'parsing', 'parsed', 'refused', 'failed', 'stored']);
 export const locale = pgEnum('locale', ['en', 'ar']);
 export const appearance = pgEnum('appearance', ['system', 'light', 'dark']);
 export const contractItemKind = pgEnum('contract_item_kind', CONTRACT_ITEM_KINDS);
@@ -166,6 +167,8 @@ export const organisation = pgTable('organisation', {
   logoType: text('logo_type').$type<'image/png' | 'image/jpeg'>(),
   /** Who may create projects (0041): every member, or only the members listed. Owners and admins always may; guests never. */
   projectCreation: text('project_creation').notNull().default('members').$type<'members' | 'listed'>(),
+  /** How many years an archived project is kept before owners and admins are told (0081); null keeps it until deleted. */
+  keepArchivedYears: smallint('keep_archived_years'),
   ...versioned,
 });
 
@@ -199,6 +202,10 @@ export const project = pgTable('project', {
   /** When the project manager chose how the work runs; until then the project reads as Step by step (0041). */
   approachChosenAt: ts('approach_chosen_at'),
   approachChosenBy: uuid('approach_chosen_by'),
+  /** Archived (0081): read-only at the database, written only by app.archive_project and app.restore_project. */
+  archivedAt: ts('archived_at'),
+  archivedOn: date('archived_on', { mode: 'string' }),
+  archivedBy: uuid('archived_by'),
   ...versioned,
 });
 
@@ -231,6 +238,8 @@ export const projectMember = pgTable('project_member', {
   role: projectRole('role').notNull(),
   partyId: uuid('party_id').notNull(),
   personId: uuid('person_id'),
+  /** A guest's access ended at archiving (0081); app.project_role ignores the membership from then. */
+  accessEndedAt: ts('access_ended_at'),
   ...versioned,
 });
 
@@ -270,6 +279,24 @@ export const sourceDocument = pgTable('source_document', {
   fileSize: bigint('file_size', { mode: 'number' }),
   parsedAt: ts('parsed_at'),
   refusalPages: integer('refusal_pages').array().notNull().default(sql`'{}'`),
+  /** The archive (0081): a source read for facts, or a file kept, previewed and read for search only. */
+  purpose: text('purpose').notNull().default('source').$type<'source' | 'archive'>(),
+  fileKind: text('file_kind').$type<ArchiveFileKind>(),
+  lifecycle: text('lifecycle').$type<'received' | 'draft' | 'approved' | 'sent' | 'signed' | 'replaced'>(),
+  lifecycleSetBy: uuid('lifecycle_set_by'),
+  lifecycleSetAt: ts('lifecycle_set_at'),
+  lifecycleOn: date('lifecycle_on', { mode: 'string' }),
+  stage: stage('stage'),
+  datedOn: date('dated_on', { mode: 'string' }),
+  addedOn: date('added_on', { mode: 'string' }),
+  tags: text('tags').array().notNull().default(sql`'{}'`),
+  description: text('description'),
+  contentType: text('content_type'),
+  textState: text('text_state').$type<'text' | 'scan' | 'image' | 'none'>(),
+  thumbnailKey: text('thumbnail_key'),
+  pageKeys: text('page_keys').array().notNull().default(sql`'{}'`),
+  fromAttachmentId: uuid('from_attachment_id'),
+  signedCopyOf: uuid('signed_copy_of'),
   ...versioned,
 });
 
@@ -425,7 +452,11 @@ export type JobKind =
   | 'prepare_report'
   | 'draft_report'
   | 'custom_report_query'
-  | 'suggest_approach';
+  | 'suggest_approach'
+  // The archive (migration 0081): a file's text read for search, its pictures drawn, and the export.
+  | 'read_archive_text'
+  | 'make_thumbnail'
+  | 'export_archive';
 
 export const job = pgTable('job', {
   id: uuid('id').primaryKey(),
@@ -580,6 +611,9 @@ export const planVersion = pgTable('plan_version', {
   approvedAt: ts('approved_at'),
   /** Composed from the live registers (0021, docs/architecture.md section 3.8.1). */
   composed: boolean('composed').notNull().default(false),
+  /** The project's days it was approved and replaced (0082), which the archive dates it by. */
+  approvedOn: date('approved_on', { mode: 'string' }),
+  replacedOn: date('replaced_on', { mode: 'string' }),
   ...versioned,
 });
 
