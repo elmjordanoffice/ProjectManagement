@@ -30,6 +30,8 @@ function hrefFor(subject: DeputyAction['subject'], task: DeputyAction['task']): 
   if (task === 'custom_report_query') return CUSTOM_HREF;
   // A suggested approach waits in Project settings, under How the work runs, where it is chosen.
   if (task === 'suggest_approach') return '/settings/project';
+  // A suggested habit is on its holder's private review, which opens only from Today (docs/foresight.md section 3.1).
+  if (task === 'suggest_habit') return null;
   switch (subject.type) {
     case 'extraction_run':
       return '/plan/documents/review';

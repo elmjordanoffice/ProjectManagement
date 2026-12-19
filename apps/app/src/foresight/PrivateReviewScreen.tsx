@@ -5,48 +5,33 @@
  * learns that it exists. Its sections are lists of records with their dates, naming no one but the
  * reader, with no count, ratio, score or comparison. There is no export, print, copy-all or share.
  * Deletable at any time, on an archived project too.
+ *
+ * On a phone it is one section per screen (section 3.4), paged with Back and Next buttons that name the
+ * section they go to and a line saying which section of how many is shown; the page moves focus to the
+ * section it opens, so a keyboard or a screen reader follows. Tablet and desktop show every section.
+ *
+ * "Suggest a habit" (section 9.3) asks Deputy, only when pressed, for one habit from the review's facts;
+ * the habit it suggests is offered among the habits, chosen as one's own. It is offered with Deputy on,
+ * to the project's manager, on a project not archived, when the review has something caught late or a
+ * decision.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HABIT_KEYS, OWN_HABIT_MAX, OWN_WORDS_MAX, type HabitKey, type ReviewFact } from '@almodeer/domain';
-import { formatDate, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { formatDate, formatNumber, interpolate, pluralise, reviewDecisionLine, reviewFactSentence, type Locale } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, ConfirmDialog, EmptyState, ErrorState, Icon, ListRow, PageBack, PageHeader, PageSkeleton, RadioGroup, Text, TextField, useToast } from '../ui';
-import { LockSimpleIcon, TrashIcon } from '../ui/icons';
+import { Button, Card, ConfirmDialog, EmptyState, ErrorState, Icon, ListRow, PageBack, PageHeader, PageSkeleton, RadioGroup, Spinner, Text, TextField, useToast } from '../ui';
+import { ArrowLeftIcon, ArrowRightIcon, LockSimpleIcon, TrashIcon } from '../ui/icons';
 import { MoreActions } from '../ui/MoreActions';
 import { usePrivateReviews, type PrivateReview } from './data';
 
 const long = (locale: Locale, on: string) => formatDate(locale, on, 'long');
-
-/** A fact as one sentence: a record's sign and its date, never whose. */
-export function factSentence(m: Messages, locale: Locale, f: ReviewFact, late: boolean): string {
-  const w = m.privateReview.facts;
-  const sign = f.signOn ? long(locale, f.signOn) : '';
-  const event = long(locale, f.eventOn);
-  switch (f.kind) {
-    case 'risk_before':
-      return interpolate(f.record.kind === 'issue' ? w.risk_before_issue : w.risk_before, { sign, event });
-    case 'low_checkin': {
-      const level = f.confidence === 'will_miss' ? (late ? w.will_miss_late : w.will_miss) : late ? w.at_risk_late : w.at_risk;
-      const first = interpolate(level, { sign, event });
-      return f.followedBy ? `${first} ${interpolate(w.followed, { on: long(locale, f.followedBy.on), decision: f.followedBy.name })}` : first;
-    }
-    case 'asked_before':
-      return interpolate(w.asked_before, { sign, event });
-    case 'issue_no_risk':
-      return interpolate(f.signOn ? w.issue_late_risk : w.issue_no_risk, { sign, event });
-    case 'overdue_no_sign':
-      return interpolate(w.overdue_no_sign, { event });
-    case 'contract_date_missed':
-      return interpolate(w.contract_date_missed, { event });
-    case 'late_slip':
-      return interpolate(w.late_slip, { sign, event });
-  }
-}
+/** While Deputy works on a suggestion, the review is read again this often. */
+const POLL_MS = 1000;
 
 /** The line that says the review is the reader's alone, with its lock. */
 function OnlyYou() {
@@ -96,7 +81,7 @@ function FactList({ facts, late, none }: { facts: readonly ReviewFact[]; late: b
             {f.record.name}
           </Text>
           <Text variant="body" tone="muted">
-            {factSentence(t.m, t.locale, f, late)}
+            {reviewFactSentence(t.locale, f, late)}
           </Text>
         </View>
       ))}
@@ -142,17 +127,130 @@ export function PrivateReviewsScreen() {
   );
 }
 
-/** One review. */
+/** One review. While Deputy works on its suggested habit, it is read again until the suggestion is there. */
 export function PrivateReviewScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const trpc = useTRPC();
-  const review = useQuery(trpc.privateReview.get.queryOptions({ id: id ?? '' }, { enabled: !!id }));
+  const review = useQuery(
+    trpc.privateReview.get.queryOptions({ id: id ?? '' }, { enabled: !!id, refetchInterval: (q) => (q.state.data?.suggestion?.state === 'waiting' ? POLL_MS : false) }),
+  );
   if (review.isPending) return <PageSkeleton rows={4} />;
   if (!review.data) {
     if (errorCode(review.error) === 'NOT_FOUND') return <Redirect href={'/today' as Href} />;
     return <ErrorState onRetry={() => void review.refetch()} detail={review.error?.message} />;
   }
   return <ReviewBody review={review.data} key={review.data.id} />;
+}
+
+/**
+ * On a phone, one section per screen: Back and Next name the section they open, a line says which
+ * section of how many is shown, and focus moves to the section opened.
+ */
+function SectionPager({ sections }: { sections: readonly { key: string; title: string; node: ReactNode }[] }) {
+  const t = useTheme();
+  const w = t.m.privateReview.pager;
+  const [at, setAt] = useState(0);
+  const here = useRef<ComponentRef<typeof View>>(null);
+  const moved = useRef(false);
+  const shown = Math.min(at, sections.length - 1);
+  useEffect(() => {
+    if (moved.current) (here.current as unknown as { focus?: () => void } | null)?.focus?.();
+  }, [shown]);
+  const go = (n: number) => {
+    moved.current = true;
+    setAt(n);
+  };
+  const section = sections[shown]!;
+  const before = sections[shown - 1];
+  const after = sections[shown + 1];
+  return (
+    <View role="region" aria-label={w.label} style={{ gap: space[3] }}>
+      <Text variant="footnote" tone="muted" aria-live="polite" testID="review-position">
+        {interpolate(w.position, { n: formatNumber(t.locale, shown + 1), total: formatNumber(t.locale, sections.length) })}
+      </Text>
+      <View ref={here} tabIndex={-1} aria-label={section.title} testID="review-section" style={{ outlineStyle: 'none' } as object}>
+        {section.node}
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], justifyContent: 'space-between' }}>
+        {before ? <Button label={interpolate(w.back, { section: before.title })} icon={ArrowLeftIcon} iconDirectional onPress={() => go(shown - 1)} /> : <View />}
+        {after ? <Button label={interpolate(w.next, { section: after.title })} icon={ArrowRightIcon} iconEnd iconDirectional onPress={() => go(shown + 1)} /> : null}
+      </View>
+    </View>
+  );
+}
+
+type Suggestion = NonNullable<PrivateReview['suggestion']>;
+
+/**
+ * Deputy's suggested habit, under the habits: the button, while it works, when it stopped, when code
+ * dropped what it suggested, and the habit it suggested with its reasoning and the facts it rests on.
+ */
+function HabitSuggestion({ review, onAsk, asking }: { review: PrivateReview; onAsk: () => void; asking: boolean }) {
+  const t = useTheme();
+  const w = t.m.privateReview.suggest;
+  const s: Suggestion | null = review.suggestion;
+  const offered = review.suggestOffered;
+  if (!s && !offered) return null;
+  const ask = (label: string, variant: 'secondary' | 'quiet' = 'secondary') =>
+    offered ? (
+      <View style={{ alignItems: 'flex-start' }}>
+        <Button label={label} size="small" variant={variant} loading={asking} onPress={onAsk} />
+      </View>
+    ) : null;
+  return (
+    <View style={{ gap: space[2], paddingTop: space[3], borderTopWidth: 1, borderTopColor: t.c.line }} testID="habit-suggestion">
+      {!s ? (
+        <>
+          <Text variant="footnote" tone="muted">
+            {w.intro}
+          </Text>
+          {ask(w.button)}
+        </>
+      ) : s.state === 'waiting' ? (
+        <View role="status" style={{ flexDirection: 'row', gap: space[2], alignItems: 'center' }}>
+          <Spinner label={w.working} />
+          <Text variant="body">{w.working}</Text>
+        </View>
+      ) : s.state === 'failed' ? (
+        <>
+          <Text role="alert" variant="body">
+            {w.failed}
+          </Text>
+          {ask(w.retry)}
+        </>
+      ) : s.state === 'dropped' ? (
+        <>
+          <Text role="status" variant="body">
+            {w.dropped}
+          </Text>
+          {ask(w.again)}
+        </>
+      ) : (
+        <>
+          <Text variant="footnote" weight="600">
+            {w.title}
+          </Text>
+          <Text variant="body" weight="600" autoDirection>
+            {s.habit}
+          </Text>
+          <Text variant="body" autoDirection>
+            {s.reasoning}
+          </Text>
+          {s.facts.length > 0 ? (
+            <Text variant="footnote" tone="muted" autoDirection>
+              {interpolate(w.from, { facts: s.facts.map((f) => f.name).join(' · ') })}
+            </Text>
+          ) : null}
+          {s.handWritten ? (
+            <Text variant="footnote" tone="muted" testID="habit-hand-written">
+              {w.handWritten}
+            </Text>
+          ) : null}
+          {ask(w.again, 'quiet')}
+        </>
+      )}
+    </View>
+  );
 }
 
 function ReviewBody({ review }: { review: PrivateReview }) {
@@ -163,8 +261,9 @@ function ReviewBody({ review }: { review: PrivateReview }) {
   const client = useTRPCClient();
   const qc = useQueryClient();
   const toast = useToast();
-  const [habit, setHabit] = useState<HabitKey | 'own' | null>(review.habitKey ?? (review.habitOwn ? 'own' : null));
-  const [own, setOwn] = useState(review.habitOwn ?? '');
+  const suggested = review.suggestion?.state === 'done' && !!review.suggestion.habit && review.habitOwn === review.suggestion.habit;
+  const [habit, setHabit] = useState<HabitKey | 'own' | 'suggested' | null>(review.habitKey ?? (suggested ? 'suggested' : review.habitOwn ? 'own' : null));
+  const [own, setOwn] = useState(suggested ? '' : (review.habitOwn ?? ''));
   const [words, setWords] = useState(review.ownWords ?? '');
   const [deleting, setDeleting] = useState(false);
   useEffect(() => {
@@ -175,9 +274,10 @@ function ReviewBody({ review }: { review: PrivateReview }) {
     mutationFn: () =>
       client.privateReview.save.mutate({
         id: review.id,
-        habitKey: habit && habit !== 'own' ? habit : null,
+        habitKey: habit && habit !== 'own' && habit !== 'suggested' ? habit : null,
         habitOwn: habit === 'own' && own.trim() ? own.trim() : null,
         ownWords: words.length > 0 ? words : null,
+        suggested: habit === 'suggested',
       }),
     onSuccess: () => {
       toast.success(w.saved);
@@ -194,6 +294,11 @@ function ReviewBody({ review }: { review: PrivateReview }) {
     },
     onError: () => toast.error(t.m.notHeard.failed),
   });
+  const ask = useMutation({
+    mutationFn: () => client.privateReview.suggestHabit.mutate({ id: review.id, language: t.locale }),
+    onSuccess: () => void qc.invalidateQueries(trpc.privateReview.get.queryFilter({ id: review.id })),
+    onError: () => toast.error(w.suggest.notAsked),
+  });
 
   const f = review.facts;
   const last = f.from === f.milestone.on ? w.projectStart : long(t.locale, f.from);
@@ -206,6 +311,113 @@ function ReviewBody({ review }: { review: PrivateReview }) {
   const lastHabit = f.lastHabit ? (f.lastHabit.key ? w.habits[f.lastHabit.key] : f.lastHabit.own) : null;
   const bearing = f.lastHabit ? [...f.early, ...f.late].filter((x) => f.lastHabit!.bearing.includes(x.id)) : [];
   const valid = habit !== 'own' || (own.trim().length > 0 && own.trim().length <= OWN_HABIT_MAX);
+  const suggestion = review.suggestion?.state === 'done' && review.suggestion.habit ? review.suggestion.habit : null;
+  const phone = t.layout === 'phone';
+
+  const sections: { key: string; title: string; node: ReactNode }[] = [
+    ...(lastHabit
+      ? [
+          {
+            key: 'last',
+            title: w.sections.lastTime,
+            node: (
+              <Section title={interpolate(w.lastTime, { habit: lastHabit })}>
+                {bearing.length > 0 ? (
+                  <>
+                    <Text variant="body" tone="muted">
+                      {w.lastTimeBearing}
+                    </Text>
+                    <FactList facts={bearing} late={f.late.some((x) => bearing.includes(x))} none="" />
+                  </>
+                ) : (
+                  <Text variant="body" tone="muted">
+                    {w.lastTimeNothing}
+                  </Text>
+                )}
+              </Section>
+            ),
+          },
+        ]
+      : []),
+    {
+      key: 'early',
+      title: w.sections.early,
+      node: (
+        <Section title={w.sections.early} hint={w.hints.early}>
+          <FactList facts={f.early} late={false} none={w.none.early} />
+        </Section>
+      ),
+    },
+    {
+      key: 'late',
+      title: w.sections.late,
+      node: (
+        <Section title={w.sections.late} hint={w.hints.late}>
+          <FactList facts={f.late} late none={w.none.late} />
+        </Section>
+      ),
+    },
+    {
+      key: 'decisions',
+      title: w.sections.decisions,
+      node: (
+        <Section title={w.sections.decisions}>
+          {f.decisions.length === 0 ? (
+            <Text variant="body" tone="muted">
+              {w.none.decisions}
+            </Text>
+          ) : (
+            <View role="list" style={{ gap: space[3] }}>
+              {f.decisions.map((d) => (
+                <View key={d.id} role="listitem" style={{ gap: 2 }}>
+                  <Text variant="body" weight="600" autoDirection>
+                    {d.question}
+                  </Text>
+                  <Text variant="body" tone="muted">
+                    {reviewDecisionLine(t.locale, d)}
+                  </Text>
+                  {!d.outcome && !review.archived ? (
+                    <View style={{ alignItems: 'flex-start' }}>
+                      <Button size="small" variant="quiet" label={w.recordOutcome} onPress={() => router.push(`/run/decisions/${d.id}` as Href)} />
+                    </View>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          )}
+        </Section>
+      ),
+    },
+    {
+      key: 'habit',
+      title: w.sections.habit,
+      node: (
+        <Section title={w.sections.habit} hint={offered.length > 0 ? w.habitIntro : w.habitNoneOffered}>
+          <RadioGroup<HabitKey | 'own' | 'suggested'>
+            label={w.sections.habit}
+            value={habit}
+            onChange={setHabit}
+            options={[
+              ...offered.map((k) => ({ value: k, label: w.habits[k] })),
+              ...(suggestion ? [{ value: 'suggested' as const, label: suggestion, hint: w.suggest.option }] : []),
+              { value: 'own' as const, label: w.habitOwn },
+            ]}
+          />
+          {habit === 'own' ? <TextField label={w.habitOwn} help={w.habitOwnHint} value={own} onChangeText={setOwn} maxLength={OWN_HABIT_MAX} /> : null}
+          <HabitSuggestion review={review} asking={ask.isPending} onAsk={() => ask.mutate()} />
+        </Section>
+      ),
+    },
+    {
+      key: 'ownWords',
+      title: w.sections.ownWords,
+      node: (
+        <Section title={w.sections.ownWords} hint={w.ownWordsHint}>
+          <TextField label={w.sections.ownWords} labelHidden value={words} onChangeText={setWords} maxLength={OWN_WORDS_MAX} multiline numberOfLines={6} />
+        </Section>
+      ),
+    },
+  ];
 
   return (
     <View>
@@ -226,73 +438,15 @@ function ReviewBody({ review }: { review: PrivateReview }) {
       <Text variant="title2" role="status" autoDirection style={{ marginBottom: space[5] }}>
         {sentence}
       </Text>
-      <View style={{ gap: space[4] }}>
-        {lastHabit ? (
-          <Section title={interpolate(w.lastTime, { habit: lastHabit })}>
-            {bearing.length > 0 ? (
-              <>
-                <Text variant="body" tone="muted">
-                  {w.lastTimeBearing}
-                </Text>
-                <FactList facts={bearing} late={f.late.some((x) => bearing.includes(x))} none="" />
-              </>
-            ) : (
-              <Text variant="body" tone="muted">
-                {w.lastTimeNothing}
-              </Text>
-            )}
-          </Section>
-        ) : null}
-        <Section title={w.sections.early} hint={w.hints.early}>
-          <FactList facts={f.early} late={false} none={w.none.early} />
-        </Section>
-        <Section title={w.sections.late} hint={w.hints.late}>
-          <FactList facts={f.late} late none={w.none.late} />
-        </Section>
-        <Section title={w.sections.decisions}>
-          {f.decisions.length === 0 ? (
-            <Text variant="body" tone="muted">
-              {w.none.decisions}
-            </Text>
-          ) : (
-            <View role="list" style={{ gap: space[3] }}>
-              {f.decisions.map((d) => (
-                <View key={d.id} role="listitem" style={{ gap: 2 }}>
-                  <Text variant="body" weight="600" autoDirection>
-                    {d.question}
-                  </Text>
-                  <Text variant="body" tone="muted">
-                    {[
-                      interpolate(w.decision, { date: long(t.locale, d.decidedOn) }),
-                      d.outcome && d.outcomeOn ? interpolate(w.outcome, { date: long(t.locale, d.outcomeOn), outcome: d.outcome }) : w.noOutcome,
-                      d.lookBackOn && !d.outcome ? interpolate(w.lookBack, { date: long(t.locale, d.lookBackOn) }) : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
-                  </Text>
-                  {!d.outcome && !review.archived ? (
-                    <View style={{ alignItems: 'flex-start' }}>
-                      <Button size="small" variant="quiet" label={w.recordOutcome} onPress={() => router.push(`/run/decisions/${d.id}` as Href)} />
-                    </View>
-                  ) : null}
-                </View>
-              ))}
-            </View>
-          )}
-        </Section>
-        <Section title={w.sections.habit} hint={offered.length > 0 ? w.habitIntro : w.habitNoneOffered}>
-          <RadioGroup<HabitKey | 'own'>
-            label={w.sections.habit}
-            value={habit}
-            onChange={setHabit}
-            options={[...offered.map((k) => ({ value: k, label: w.habits[k] })), { value: 'own' as const, label: w.habitOwn }]}
-          />
-          {habit === 'own' ? <TextField label={w.habitOwn} help={w.habitOwnHint} value={own} onChangeText={setOwn} maxLength={OWN_HABIT_MAX} /> : null}
-        </Section>
-        <Section title={w.sections.ownWords} hint={w.ownWordsHint}>
-          <TextField label={w.sections.ownWords} labelHidden value={words} onChangeText={setWords} maxLength={OWN_WORDS_MAX} multiline numberOfLines={6} />
-        </Section>
-      </View>
+      {phone ? (
+        <SectionPager sections={sections} />
+      ) : (
+        <View style={{ gap: space[4] }}>
+          {sections.map((x) => (
+            <View key={x.key}>{x.node}</View>
+          ))}
+        </View>
+      )}
       <ConfirmDialog
         open={deleting}
         title={w.delete}

@@ -104,6 +104,8 @@ export const privateReviewEn = {
     decisions: 'How your decisions turned out',
     habit: 'One habit to work on',
     ownWords: 'Your own words',
+    /** The section that opens a review when a habit was chosen last time, named short for the phone's pager. */
+    lastTime: 'Last time',
   },
   hints: {
     early: 'Where the first sign came at least 10 working days before the date or the event.',
@@ -158,4 +160,26 @@ export const privateReviewEn = {
   closing: 'The project’s close',
   archivedNote: 'The project is archived. Your review stays yours to read or delete.',
   milestoneSheet: 'Your private review',
+  /** "Suggest a habit" (section 9.3): offered with Deputy on, when the review has something caught late or a decision. */
+  suggest: {
+    button: 'Suggest a habit',
+    intro: 'Deputy can suggest one habit from this review’s facts. It reads only those facts, never your own words.',
+    working: 'Deputy is reading this review’s facts…',
+    failed: 'Deputy couldn’t suggest a habit this time. Try again in a moment.',
+    retry: 'Try again',
+    dropped: 'Deputy’s suggestion held a date, a figure or a name the review’s facts don’t, so it isn’t shown. Ask again, or choose or write a habit yourself.',
+    again: 'Ask for another',
+    title: 'Deputy suggests',
+    from: 'From this review: {facts}',
+    handWritten: 'A demo suggestion, written by hand until Deputy is connected.',
+    option: 'Suggested by Deputy',
+    notAsked: 'That wasn’t asked. Try again.',
+  },
+  /** On a phone, one section per screen. */
+  pager: {
+    label: 'The review’s sections',
+    position: 'Section {n} of {total}',
+    next: 'Next: {section}',
+    back: 'Back: {section}',
+  },
 };

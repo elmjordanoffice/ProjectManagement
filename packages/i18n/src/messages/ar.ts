@@ -3425,6 +3425,7 @@ export const ar: Messages = {
       suggest_approach: 'اقترح طريقة العمل',
       answer_question: 'أجاب عن سؤال',
       rehearse_failures: 'جمع مؤشرات التمرين في طرق قد يُخفق بها المشروع',
+      suggest_habit: 'اقترح عادة لمراجعتك الخاصة',
     },
     keptDropped: 'أبقى {kept}، وأسقط {dropped}',
     askedBy: 'بطلب من {name}',

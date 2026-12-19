@@ -2788,6 +2788,7 @@ export const en = {
       suggest_approach: 'Suggested how the work will run',
       answer_question: 'Answered a question',
       rehearse_failures: 'Joined the rehearsal’s signs into ways to fail',
+      suggest_habit: 'Suggested a habit for your private review',
     },
     keptDropped: 'Kept {kept}, dropped {dropped}',
     askedBy: 'Asked by {name}',
