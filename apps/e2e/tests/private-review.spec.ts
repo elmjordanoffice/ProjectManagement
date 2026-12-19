@@ -45,7 +45,7 @@ test('F8: Layla writes a habit and their own words, and they are kept', async ({
   await page.goto(`/today/review/${design!.id}`);
   await page.getByRole('radio', { name: 'In your own words' }).click();
   await page.getByRole('textbox', { name: 'In your own words' }).fill('Ask the client for its review dates in writing.');
-  await page.getByRole('textbox', { name: 'Your own words' }).fill('The design review started late because I waited for the full document.');
+  await page.getByRole('textbox', { name: 'Your own words', exact: true }).fill('The design review started late because I waited for the full document.');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Saved')).toBeVisible();
   const saved = await trpc<{ habitOwn: string | null; ownWords: string | null }>(page.request, 'privateReview.get', { id: design!.id }, 'query');
