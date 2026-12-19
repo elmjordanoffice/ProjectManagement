@@ -24,9 +24,10 @@ const projectsOf = (hits: EverywhereHit[]) => new Set(hits.map((h) => h.project?
 const words = (h: EverywhereHit) => JSON.stringify(h.hit);
 
 describe('search across all my projects', () => {
-  it('gives Layla her project’s records, the organisation’s lessons and nothing of a project she is not on', async () => {
+  it('gives Layla her project’s records, the organisation’s lessons, the Library and nothing of a project she is not on', async () => {
     const hits = await find('layla', 'hosting');
-    expect(projectsOf(hits)).toEqual(new Set(['Qamar patient portal', 'Qamar lab results app']));
+    expect(projectsOf(hits)).toEqual(new Set(['Qamar patient portal', 'Qamar lab results app', 'Library']));
+    expect(hits.some((h) => h.hit.kind === 'library' && h.hit.title === 'Getting a hosting environment approved at Qamar Health Cluster')).toBe(true);
     const qlr = hits.filter((h) => h.project?.name === 'Qamar lab results app');
     // Of Qamar lab results app she finds the organisation's copy of its shared lessons, and nothing else.
     expect(qlr.map((h) => h.hit.kind)).toEqual(qlr.map(() => 'orgLesson'));
