@@ -70,7 +70,18 @@ const early = (request: APIRequestContext) => flowProject(request, 'Jabal Sahr r
 export function flowShots(): FlowShot[] {
   return [
     { name: 'flow-board', signedIn: true, as: 'layla', path: '/run/flow', project, ready: (p) => expect(p.getByTestId('flow-sentence')).toBeVisible() },
-    { name: 'flow-over-time', signedIn: true, as: 'layla', path: '/run/flow?view=over-time', project, ready: (p) => expect(p.getByRole('img', { name: /./ }).first()).toBeVisible() },
+    {
+      // The chart itself, named by its title, not the first picture on the page.
+      name: 'flow-over-time',
+      signedIn: true,
+      as: 'layla',
+      path: '/run/flow?view=over-time',
+      project,
+      ready: async (p) => {
+        await expect(p.getByTestId('flow-over-time-title')).toBeVisible();
+        await expect(p.getByTestId('flow-over-time').getByRole('img').first()).toBeVisible();
+      },
+    },
     { name: 'flow-item-age', signedIn: true, as: 'layla', path: '/run/flow?view=age', project, ready: (p) => expect(p.getByTestId('item-age-title')).toBeVisible() },
     { name: 'how-the-work-runs-convert', signedIn: true, as: 'layla', path: '/settings/project', project, ready: (p) => toCentre(p, 'convert-open') },
     {
