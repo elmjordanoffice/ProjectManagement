@@ -33,7 +33,7 @@ const TODAY = '2027-03-10';
 const DENIED = /permission denied|row-level security/;
 const count = async (q: Query, text: string, params?: unknown[]) => Number((await q(text, params))[0]!.n);
 const projectVersion = async () => Number((await owner.query('select version from project where id = $1', [WG.project])).rows[0].version);
-const WORDS = { unscheduled: 'Not yet scheduled', ended: 'Ended when the work changed to Step by step.' };
+const WORDS = { unscheduled: 'Not yet scheduled', ended: 'The work changed to Step by step.' };
 
 /** Everyone the tests read as, with their part on Wadi Ghaim refill app. */
 const EVERYONE = [

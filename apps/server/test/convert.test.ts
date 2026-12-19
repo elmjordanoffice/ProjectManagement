@@ -166,7 +166,7 @@ describe('Jabal Sahr clinics booking, from Step by step to Mixed and back (gate 
 
   it('keeps the sprints the round trip laid out, read-only, "From when the project worked in sprints", and records both conversions for the managers', async () => {
     const kept = await api('layla').flow.keptSprints.query({ projectId: J });
-    expect(kept.sprints.map((s) => [s.number, s.state, s.cancelReason])).toEqual([1, 2, 3].map((n) => [n, 'cancelled', 'Ended when the work changed to Step by step.']));
+    expect(kept.sprints.map((s) => [s.number, s.state, s.cancelReason])).toEqual([1, 2, 3].map((n) => [n, 'cancelled', 'The work changed to Step by step.']));
     expect((await api('omar').flow.keptSprints.query({ projectId: J })).sprints).toHaveLength(3);
     expect((await api('layla').projects.get.query({ projectId: J })).keptSprints).toBe(true);
     const db = createDb(pools.app);

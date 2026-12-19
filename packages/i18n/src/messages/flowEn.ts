@@ -132,7 +132,7 @@ export const flowEn = {
     milestonesStay: plural({ one: '1 milestone at the top stays where it is.', other: '{count} milestones at the top stay where they are.' }),
     unscheduled: 'Items never in a sprint wait under a new phase, “Not yet scheduled”, for the managers to plan.',
     unscheduledName: 'Not yet scheduled',
-    endedReason: 'Ended when the work changed to {approach}.',
+    endedReason: 'The work changed to {approach}.',
     summary: plural({ zero: 'No row of the plan changes.', one: '1 row of the plan changes. Nothing is deleted.', other: '{count} rows of the plan change. Nothing is deleted.' }),
     keeps: 'Names, people, comments, files, check-ins, history, links, register entries, decisions, acceptances, documents and contract dates stay as they are.',
     status: 'How the status is set changes with it: the next read uses the rule for {approach}.',

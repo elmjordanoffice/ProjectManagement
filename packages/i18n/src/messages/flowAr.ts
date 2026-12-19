@@ -169,7 +169,7 @@ export const flowAr: typeof flowEn = {
     }),
     unscheduled: 'تنتظر البنود التي لم تدخل أي دورة تحت مرحلة جديدة، «لم تُجدوَل بعد»، ليُخطَّط لها.',
     unscheduledName: 'لم تُجدوَل بعد',
-    endedReason: 'انتهت حين تغيّرت طريقة العمل إلى «{approach}».',
+    endedReason: 'تغيّرت طريقة العمل إلى «{approach}».',
     summary: plural({
       zero: 'لا يتغيّر أي صف في الخطة.',
       one: 'يتغيّر صف واحد في الخطة، ولا يُحذف شيء.',

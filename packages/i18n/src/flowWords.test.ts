@@ -6,6 +6,7 @@ import {
   conversionLine,
   conversionSummary,
   countOrNone,
+  endedReason,
   flowBoardSentence,
   flowOverTimeRows,
   flowOverTimeSoFar,
@@ -214,8 +215,14 @@ describe('converting (section 15)', () => {
       'الدورة 3 · من 14 فبراير 2027 إلى 25 فبراير 2027',
     ]);
     expect(recordSprintFacts('en', { state: 'closed', unit: 'points', planned: 20, done: 17, cancelReason: null, accepted: 3, returned: 1 })).toEqual(['Done: 17 of 20 points', '3 accepted, 1 returned']);
-    expect(recordSprintFacts('ar', { state: 'cancelled', unit: 'items', planned: null, done: null, cancelReason: 'Ended when the work changed to Step by step.', accepted: 0, returned: 0 })).toEqual([
-      `انتهت: ${iso('Ended when the work changed to Step by step.')}`,
+    expect(recordSprintFacts('ar', { state: 'cancelled', unit: 'items', planned: null, done: null, cancelReason: 'The work changed to Step by step.', accepted: 0, returned: 0 })).toEqual([
+      `انتهت: ${iso('The work changed to Step by step.')}`,
+    ]);
+    expect(endedReason('ar', 'step_by_step')).toBe(`تغيّرت طريقة العمل إلى «${FSI}خطوة بخطوة${PDI}».`);
+    // A sprint a conversion ended says why once: "Ended: The work changed to Step by step."
+    expect(both((l) => recordSprintFacts(l, { state: 'cancelled', unit: 'items', planned: null, done: null, cancelReason: endedReason(l, 'step_by_step'), accepted: 0, returned: 0 }))).toEqual([
+      ['Ended: The work changed to Step by step.'],
+      [`انتهت: ${iso(endedReason('ar', 'step_by_step'))}`],
     ]);
   });
 });
