@@ -129,7 +129,7 @@ describe('Knowledge → Lessons, the organisation’s copy (sections 3.2 and 13.
   it('answers Lina, who is not on QLR, with the three shared lessons, their four bars and no person', async () => {
     const page = await api('lina').lessons.organisation.query({});
     expect(page.counts).toEqual({ lessons: 3, projects: 1, recent: 0 });
-    expect(orgLessonsSentence('en', page.counts)).toBe('3 lessons from 1 project; 0 added in the last 30 days.');
+    expect(orgLessonsSentence('en', page.counts)).toBe('3 lessons from 1 project; none added in the last 30 days.');
     // Each bar counts the lessons confirmed while the project stood at that stage, as QLR's own record says it did.
     const stage = (await owner.query("select confirmed_stage from register_entry where id = $1", [k.lessons.L1])).rows[0].confirmed_stage as keyof typeof page.stages;
     expect(page.stages).toEqual({ initiating: 0, planning: 0, executing: 0, closing: 0, [stage]: 3 });
@@ -188,7 +188,7 @@ describe('lessons offered to the Qamar patient portal (section 14)', () => {
       { kind: 'term', term: 'approvals', record: { kind: 'dependency', title: APPROVAL_DEPENDENCY } },
     ]);
     expect(l1.why.map((w) => (w.kind === 'approach' ? '' : fitReasonLine('en', w))).join(' ')).toBe(
-      `Same client, Qamar Health Cluster. Mentions hosting, as the risk “${HOSTING_RISK}” does. Mentions approvals, as the dependency “${APPROVAL_DEPENDENCY}” does.`,
+      `Same client, Qamar Health Cluster. Mentions hosting, like the risk “${HOSTING_RISK}”. Mentions approvals, like the dependency “${APPROVAL_DEPENDENCY}”.`,
     );
   });
 

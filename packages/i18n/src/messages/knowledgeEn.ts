@@ -27,6 +27,8 @@ export const knowledgeEn = {
 
   lessons: {
     sentence: '{lessons} from {projects}; {recent} added in the last 30 days.',
+    /** The same, with no lesson added in the last 30 days. */
+    sentenceNoneRecent: '{lessons} from {projects}; none added in the last 30 days.',
     none: 'No lesson shared with the organisation yet.',
     noneHow: 'A lesson appears here once a project manager confirms it for the whole organisation.',
     bars: {
@@ -42,7 +44,7 @@ export const knowledgeEn = {
     recorded: 'Recorded on {date}, while {stage}',
     notOnProject: 'You are not on this project',
     openInProject: 'Open it in {project}',
-    orgCopy: 'The organisation reads this lesson without its owner, the people named in it or its sources.',
+    orgCopy: 'The organisation reads this lesson without the name of who wrote it, the people named in it, or its sources.',
     list: 'Lessons',
     back: 'Knowledge',
   },
@@ -65,7 +67,7 @@ export const knowledgeEn = {
     question: 'Who may learn from it?',
     organisation: 'The whole organisation',
     project: 'This project only',
-    organisationLine: 'Every member of the organisation reads it in Knowledge, without its owner, the people named in it or its sources.',
+    organisationLine: 'Every member of the organisation reads it in Knowledge, without the name of who wrote it, the people named in it, or its sources.',
     projectLine: 'It stays in this project, for a lesson that is confidential, such as one about margin.',
     preview: 'What the organisation will read',
     shared: 'Shared with the organisation',
@@ -86,14 +88,14 @@ export const knowledgeEn = {
     why: {
       client: 'Same client, {client}.',
       term: {
-        risk: 'Mentions {term}, as the risk “{title}” does.',
-        assumption: 'Mentions {term}, as the assumption “{title}” does.',
-        issue: 'Mentions {term}, as the issue “{title}” does.',
-        dependency: 'Mentions {term}, as the dependency “{title}” does.',
-        lesson: 'Mentions {term}, as the lesson “{title}” does.',
-        benefit: 'Mentions {term}, as the benefit “{title}” does.',
-        deliverable: 'Mentions {term}, as the deliverable “{title}” does.',
-        task: 'Mentions {term}, as the task “{title}” does.',
+        risk: 'Mentions {term}, like the risk “{title}”.',
+        assumption: 'Mentions {term}, like the assumption “{title}”.',
+        issue: 'Mentions {term}, like the issue “{title}”.',
+        dependency: 'Mentions {term}, like the dependency “{title}”.',
+        lesson: 'Mentions {term}, like the lesson “{title}”.',
+        benefit: 'Mentions {term}, like the benefit “{title}”.',
+        deliverable: 'Mentions {term}, like the deliverable “{title}”.',
+        task: 'Mentions {term}, like the task “{title}”.',
       },
       approach: 'Ran the same way: {approach}.',
     },
@@ -125,13 +127,15 @@ export const knowledgeEn = {
 
   library: {
     sentence: '{guides}, {terms}, {contacts}, {questions} and {files}; {due} due for a check.',
+    /** The same, with one due for a check. */
+    sentenceOneDue: '{guides}, {terms}, {contacts}, {questions} and {files}; 1 due for a check.',
     noneDue: '{guides}, {terms}, {contacts}, {questions} and {files}; none due for a check.',
     empty: 'Nothing in the Library yet.',
     emptyHow: 'Guides, terms, contacts, client questions and template files that any member adds appear here.',
     kinds: { guide: 'Guides', term: 'Terms', contact: 'Contacts', client_question: 'Client questions', template_file: 'Template files' },
     kind: { guide: 'Guide', term: 'Term', contact: 'Contact', client_question: 'Client question', template_file: 'Template file' },
     tile: '{kind}: {count}',
-    tileDue: '{count} due for a check',
+    tileDue: plural({ one: '1 due for a check', other: '{count} due for a check' }),
     add: 'Add to the Library',
     addKind: { guide: 'Add a guide', term: 'Add a term', contact: 'Add a contact', client_question: 'Add a client question', template_file: 'Add a template file' },
     emptyKind: {
