@@ -1,0 +1,98 @@
+{
+  "key": "406fad7687b53495eda0b82e62c143e546c6972450ad2037929b459aa7b00446",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.462Z",
+  "output": {
+    "ways": [
+      {
+        "title": "The client’s sign-off slips and the build waits.",
+        "how": "The client’s sign-off of the design sits on the critical path.",
+        "signs": [
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "Agree the dates in writing now",
+            "moves": "Moves the review onto agreed dates",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Try running the tasks side by side",
+            "moves": "Moves the finish earlier",
+            "refs": [
+              "S1"
+            ],
+            "tries": "side_by_side",
+            "trySign": "S1"
+          }
+        ]
+      },
+      {
+        "title": "Holidays shorten the build unseen.",
+        "how": "Working days leave out public holidays, and none are entered.",
+        "signs": [
+          "S2"
+        ],
+        "changes": [
+          {
+            "text": "Enter the holidays in the calendar",
+            "moves": "Moves every later date to where it can be",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Try the holidays in the time machine",
+            "moves": "Shows which dates move",
+            "refs": [
+              "S2"
+            ],
+            "tries": "days_off",
+            "trySign": "S2"
+          }
+        ]
+      },
+      {
+        "title": "The pilot is planned for the wrong date.",
+        "how": "The contract gives the pilot two dates, still open with the client.",
+        "signs": [
+          "S3"
+        ],
+        "changes": [
+          {
+            "text": "Ask the client which date governs, in writing",
+            "moves": "Settles the date to plan for",
+            "refs": [
+              "S3"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Plan for the earlier date until it is settled",
+            "moves": "Keeps the earlier date safe",
+            "refs": [
+              "S3"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

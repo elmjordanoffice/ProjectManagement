@@ -1,0 +1,109 @@
+{
+  "key": "8c8ccc4f0fb847d2b81b9510ff8a09164c01324023edd0e2814beaacb43c0441",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.646Z",
+  "output": {
+    "ways": [
+      {
+        "title": "Release 2 has no room and slips.",
+        "how": "Release 2 finishes just before its date if the rest goes to plan.",
+        "signs": [
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "Try running the tasks side by side",
+            "moves": "Moves the finish earlier",
+            "refs": [
+              "S1"
+            ],
+            "tries": "side_by_side",
+            "trySign": "S1"
+          },
+          {
+            "text": "Raise it with the sponsor now",
+            "moves": "Costs a conversation with the sponsor",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "Store review takes longer around the holidays.",
+        "how": "Store approval is needed soon, an earlier project found holiday weeks slower, and no holidays are entered.",
+        "signs": [
+          "S2",
+          "S3",
+          "S4"
+        ],
+        "changes": [
+          {
+            "text": "Ask for word now",
+            "moves": "Moves the record onto a date",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Enter the holidays in the calendar",
+            "moves": "Moves every later date to where it can be",
+            "refs": [
+              "S4"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Try the holidays in the time machine",
+            "moves": "Shows which dates move",
+            "refs": [
+              "S4"
+            ],
+            "tries": "days_off",
+            "trySign": "S4"
+          }
+        ]
+      },
+      {
+        "title": "Acceptance stalls in silence.",
+        "how": "No rule says what silence means.",
+        "signs": [
+          "S5"
+        ],
+        "changes": [
+          {
+            "text": "Ask for a rule in writing",
+            "moves": "Settles what silence means",
+            "refs": [
+              "S5"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Plan the chase",
+            "moves": "Costs a reminder",
+            "refs": [
+              "S5"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

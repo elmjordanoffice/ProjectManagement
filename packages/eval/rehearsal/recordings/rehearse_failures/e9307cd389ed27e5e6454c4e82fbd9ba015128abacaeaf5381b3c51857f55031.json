@@ -1,0 +1,71 @@
+{
+  "key": "e9307cd389ed27e5e6454c4e82fbd9ba015128abacaeaf5381b3c51857f55031",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.566Z",
+  "output": {
+    "ways": [
+      {
+        "title": "Design approval is planned for the wrong date.",
+        "how": "The contract gives the design approval two dates.",
+        "signs": [
+          "S2"
+        ],
+        "changes": [
+          {
+            "text": "Ask the client which date governs, in writing",
+            "moves": "Settles the date to plan for",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Plan for the earlier date until it is settled",
+            "moves": "Keeps the earlier date safe",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "Deliverables wait in silence for acceptance.",
+        "how": "No rule says what the client’s silence means.",
+        "signs": [
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "Ask for a rule in writing",
+            "moves": "Settles what silence means",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Plan the chase before the period ends",
+            "moves": "Costs a reminder",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

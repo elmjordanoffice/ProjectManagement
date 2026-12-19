@@ -1,0 +1,127 @@
+{
+  "key": "68f16214cf6351ec22d65cac226ca9bddabe0a62365276507beb4904388d7ef0",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.588Z",
+  "output": {
+    "ways": [
+      {
+        "title": "لا تكون بيئة الدفع التجريبية جاهزة فيتأخر الربط.",
+        "how": "كان التحقق من افتراض البيئة التجريبية مقررًا وما زال مفتوحًا، تحت مهمة حرجة.",
+        "signs": [
+          "S2",
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "التحقق من البيئة التجريبية الآن",
+            "moves": "يحسم الافتراض",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "تحديد ما يحدث إن ثبت خطؤه",
+            "moves": "يبيّن التأخر في آلة الزمن",
+            "refs": [
+              "S2"
+            ],
+            "tries": "assumption",
+            "trySign": "S2"
+          }
+        ]
+      },
+      {
+        "title": "تحتاج الشهادة إلى جولة ثانية.",
+        "how": "شهادة البوابة على المسار الحرج، واحتاج مشروع سابق إلى جولة ثانية.",
+        "signs": [
+          "S3",
+          "S5"
+        ],
+        "changes": [
+          {
+            "text": "حجز موعد الشهادة الآن",
+            "moves": "يقدّم الشهادة",
+            "refs": [
+              "S3"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "تجربة تنفيذ المهام جنبًا إلى جنب",
+            "moves": "يقدّم الانتهاء",
+            "refs": [
+              "S3"
+            ],
+            "tries": "side_by_side",
+            "trySign": "S3"
+          }
+        ]
+      },
+      {
+        "title": "يتأخر موعد الشهادة.",
+        "how": "الموعد مطلوب قريبًا ولم يُسجَّل شيء.",
+        "signs": [
+          "S4"
+        ],
+        "changes": [
+          {
+            "text": "طلب إفادة الآن",
+            "moves": "يضع السجل على موعد",
+            "refs": [
+              "S4"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "إيقاف المهمة في آلة الزمن",
+            "moves": "يبيّن ما يتحرك إن تأخر",
+            "refs": [
+              "S4"
+            ],
+            "tries": "dependency",
+            "trySign": "S4"
+          }
+        ]
+      },
+      {
+        "title": "ينتهي الربط متأخرًا 40 يومًا.",
+        "how": "ينتهي الربط بعد موعده.",
+        "signs": [
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "تجربة تنفيذ المهام جنبًا إلى جنب",
+            "moves": "يقدّم الانتهاء",
+            "refs": [
+              "S1"
+            ],
+            "tries": "side_by_side",
+            "trySign": "S1"
+          },
+          {
+            "text": "عرض الأمر على الراعي الآن",
+            "moves": "يتطلب حديثًا مع الراعي",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "key": "a014168614e5f44ca1656822b80cd2e05bb5864cea323aaaae1cce51897a91ff",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.758Z",
+  "output": {
+    "ways": [
+      {
+        "title": "Testing finishes after its date.",
+        "how": "Testing finishes after its date if the rest goes to plan.",
+        "signs": [
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "Try running the tasks side by side",
+            "moves": "Moves the finish earlier",
+            "refs": [
+              "S1"
+            ],
+            "tries": "side_by_side",
+            "trySign": "S1"
+          },
+          {
+            "text": "Raise it with the sponsor now",
+            "moves": "Costs a conversation with the sponsor",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "Critical testing waits on one person.",
+        "how": "If Lubna Tarek is away, 4 critical tasks wait.",
+        "signs": [
+          "S2"
+        ],
+        "changes": [
+          {
+            "text": "Share the knowledge of these tasks",
+            "moves": "Costs time from the team",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Plan who covers the work",
+            "moves": "Keeps the critical work moving",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "The client’s sign-off holds testing.",
+        "how": "Adam Wael has not answered the client about the sign-off.",
+        "signs": [
+          "S3"
+        ],
+        "changes": [
+          {
+            "text": "Agree the dates in writing now",
+            "moves": "Moves the review onto agreed dates",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Try running the tasks side by side",
+            "moves": "Moves the finish earlier",
+            "refs": [
+              "S3"
+            ],
+            "tries": "side_by_side",
+            "trySign": "S3"
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

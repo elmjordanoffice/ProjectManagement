@@ -1,0 +1,100 @@
+{
+  "key": "3b7d014509bddd210774cfa2d56976c1491ff536aed959326f4421fed4dcb01c",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.531Z",
+  "output": {
+    "ways": [
+      {
+        "title": "ينتظر الاختبار أجهزة لم تصل.",
+        "how": "كانت أجهزة الاختبار مطلوبة في موعد فات، ولم يُسجَّل شيء منذ ذلك.",
+        "signs": [
+          "S1",
+          "S2"
+        ],
+        "changes": [
+          {
+            "text": "طلب إفادة الآن",
+            "moves": "يضع السجل على موعد",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "إيقاف المهمة في آلة الزمن",
+            "moves": "يبيّن ما يتحرك إن تأخر",
+            "refs": [
+              "S1"
+            ],
+            "tries": "dependency",
+            "trySign": "S1"
+          }
+        ]
+      },
+      {
+        "title": "يتأخر التشغيل فتسري غرامة التأخير.",
+        "how": "لا هامش يُذكر قبل موعد التشغيل، وتسري عليه غرامة التأخير.",
+        "signs": [
+          "S3",
+          "S4"
+        ],
+        "changes": [
+          {
+            "text": "تجربته في آلة الزمن مع قراءات الغرامة",
+            "moves": "يبيّن الغرامة عند كل موعد",
+            "refs": [
+              "S3"
+            ],
+            "tries": "duration",
+            "trySign": "S3"
+          },
+          {
+            "text": "عرض الأمر على الراعي الآن",
+            "moves": "يتطلب حديثًا مع الراعي",
+            "refs": [
+              "S4"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "يتعطل القبول في صمت.",
+        "how": "حُددت مهلة مراجعة ولا قاعدة تحدد معنى السكوت.",
+        "signs": [
+          "S5"
+        ],
+        "changes": [
+          {
+            "text": "طلب قاعدة مكتوبة",
+            "moves": "يحسم معنى السكوت",
+            "refs": [
+              "S5"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "التخطيط للمتابعة قبل انتهاء المهلة",
+            "moves": "يتطلب تذكيرًا قبل الموعد",
+            "refs": [
+              "S5"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

@@ -1,0 +1,100 @@
+{
+  "key": "9d63b3cd654ab80be3b56fb9ab893fedf6a023f6b90087aa815ccf4828d00e9e",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.524Z",
+  "output": {
+    "ways": [
+      {
+        "title": "Testing waits on devices that never arrived.",
+        "how": "The test devices were needed by 14 February 2027, with nothing recorded since.",
+        "signs": [
+          "S1",
+          "S2"
+        ],
+        "changes": [
+          {
+            "text": "Ask for word now",
+            "moves": "Moves the record onto a date",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Hold the task in the time machine",
+            "moves": "Shows what moves if it is late",
+            "refs": [
+              "S1"
+            ],
+            "tries": "dependency",
+            "trySign": "S1"
+          }
+        ]
+      },
+      {
+        "title": "Go-live slips into the delay penalty.",
+        "how": "Go-live has little room before its date, and the delay penalty applies to it.",
+        "signs": [
+          "S3",
+          "S4"
+        ],
+        "changes": [
+          {
+            "text": "Try it in the time machine with its penalty readings",
+            "moves": "Shows the penalty at each date",
+            "refs": [
+              "S3"
+            ],
+            "tries": "duration",
+            "trySign": "S3"
+          },
+          {
+            "text": "Raise it with the sponsor now",
+            "moves": "Costs a conversation with the sponsor",
+            "refs": [
+              "S4"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "Acceptance stalls in silence.",
+        "how": "A review period is set but no rule says what silence means.",
+        "signs": [
+          "S5"
+        ],
+        "changes": [
+          {
+            "text": "Ask for a rule in writing",
+            "moves": "Settles what silence means",
+            "refs": [
+              "S5"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Plan the chase before the period ends",
+            "moves": "Costs a reminder before the deadline",
+            "refs": [
+              "S5"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

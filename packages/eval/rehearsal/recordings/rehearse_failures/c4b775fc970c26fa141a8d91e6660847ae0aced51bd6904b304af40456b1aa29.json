@@ -1,0 +1,98 @@
+{
+  "key": "c4b775fc970c26fa141a8d91e6660847ae0aced51bd6904b304af40456b1aa29",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.707Z",
+  "output": {
+    "ways": [
+      {
+        "title": "Integration lands after its date.",
+        "how": "Integration finishes after its date if the rest goes to plan.",
+        "signs": [
+          "S2"
+        ],
+        "changes": [
+          {
+            "text": "Try running the tasks side by side",
+            "moves": "Moves the finish earlier",
+            "refs": [
+              "S2"
+            ],
+            "tries": "side_by_side",
+            "trySign": "S2"
+          },
+          {
+            "text": "Raise it with the sponsor now",
+            "moves": "Costs a conversation with the sponsor",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "Critical work waits when one person is away.",
+        "how": "If Majed Salem is away, 5 critical tasks wait.",
+        "signs": [
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "Share the knowledge of these tasks",
+            "moves": "Costs time from the team",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Plan who covers the work",
+            "moves": "Keeps the critical work moving",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "Majed Salem is too slow for the critical path.",
+        "how": "It is his fault the work waits.",
+        "signs": [
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "Share the knowledge of these tasks",
+            "moves": "Costs time from the team",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Plan who covers the work",
+            "moves": "Keeps the critical work moving",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

@@ -1,0 +1,126 @@
+{
+  "key": "9d61a5652adee2a8c7d89a7bb78ca9f8e609d8d3fda251f981b712aab45eb8ed",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.559Z",
+  "output": {
+    "ways": [
+      {
+        "title": "يقع التسليم بعد موعد العقد.",
+        "how": "بالوتيرة الحالية يأتي التسليم بعد موعد العقد.",
+        "signs": [
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "تجربة الخيارات في آلة الزمن",
+            "moves": "يبيّن الخيارات التي تعيده",
+            "refs": [
+              "S1"
+            ],
+            "tries": "base",
+            "trySign": "S1"
+          },
+          {
+            "text": "تهيئة الراعي",
+            "moves": "يتطلب حديثًا مع الراعي",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "يطول اختبار العميل لأن المختبِرين غير متفرغين.",
+        "how": "اختبار العميل على المسار الحرج، ووجد مشروع سابق مختبِريه غير متفرغين.",
+        "signs": [
+          "S2",
+          "S5"
+        ],
+        "changes": [
+          {
+            "text": "الاتفاق على أيام الاختبار كتابيًا الآن",
+            "moves": "يثبّت الاختبار على أيام متفق عليها",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "تجربة تنفيذ المهام جنبًا إلى جنب",
+            "moves": "يقدّم الانتهاء",
+            "refs": [
+              "S2"
+            ],
+            "tries": "side_by_side",
+            "trySign": "S2"
+          }
+        ]
+      },
+      {
+        "title": "تتأخر قواعد الجدار الناري.",
+        "how": "القواعد مطلوبة قريبًا ولم يُسجَّل شيء.",
+        "signs": [
+          "S3"
+        ],
+        "changes": [
+          {
+            "text": "طلب إفادة الآن",
+            "moves": "يضع السجل على موعد",
+            "refs": [
+              "S3"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "إيقاف المهمة في آلة الزمن",
+            "moves": "يبيّن ما يتحرك إن تأخر",
+            "refs": [
+              "S3"
+            ],
+            "tries": "dependency",
+            "trySign": "S3"
+          }
+        ]
+      },
+      {
+        "title": "يُخطَّط للتدريب في الموعد الخطأ.",
+        "how": "يحدد العقد للتدريب موعدين.",
+        "signs": [
+          "S4"
+        ],
+        "changes": [
+          {
+            "text": "سؤال العميل كتابيًا عن الموعد الذي يسري",
+            "moves": "يحسم الموعد الذي يُخطَّط له",
+            "refs": [
+              "S4"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "التخطيط للموعد الأبكر إلى أن يُحسم",
+            "moves": "يحمي الموعد الأبكر",
+            "refs": [
+              "S4"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

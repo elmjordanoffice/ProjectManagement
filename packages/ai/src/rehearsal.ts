@@ -17,7 +17,8 @@
  */
 import { z } from 'zod';
 import { numbersOutsideDates } from '@almodeer/documents';
-import { orderWays, tryChangeFor, TRY_KINDS, type RehearsalSign, type TryChange, type TryKind } from '@almodeer/domain';
+import { orderWays, SIGN_OPTIONS, tryChangeFor, TRY_KINDS, type RehearsalSign, type TryChange, type TryKind } from '@almodeer/domain';
+import { optionWords, signSentence, type Locale } from '@almodeer/i18n';
 import { ratesPeople } from './askWords';
 import { unsupportedValues } from './daily';
 import { sentenceCount } from './decisions';
@@ -64,6 +65,25 @@ export interface RehearseFailuresInput {
   options: readonly RehearsalOptionInput[];
   /** The names of the people on the project, for the check that a way names no one its signs do not. Never sent. */
   people: readonly string[];
+}
+
+/**
+ * What Deputy reads for a rehearsal: its signs, numbered as kept, in code's own words in the language
+ * asked for, and each sign's fixed things to change numbered O1… in order.
+ */
+export function rehearsalRequest(stage: RehearseFailuresInput['stage'], language: Locale, signs: readonly (RehearsalSign & { ref: string })[], people: readonly string[]): RehearseFailuresInput {
+  let n = 0;
+  const options: RehearsalOptionInput[] = [];
+  for (const s of signs) {
+    for (const o of SIGN_OPTIONS[s.key]) options.push({ ref: `O${++n}`, signRef: s.ref, words: optionWords(language, o.key), tries: o.tries ?? null });
+  }
+  return {
+    stage,
+    language,
+    signs: signs.map((s) => ({ ref: s.ref, sign: { key: s.key, facts: s.facts, sources: s.sources }, words: signSentence(language, { key: s.key, facts: s.facts }) })),
+    options,
+    people,
+  };
 }
 
 const change = z.object({
@@ -147,7 +167,12 @@ const CHANCE: readonly RegExp[] = [
 ];
 
 // Words that blame a person, beyond those that rate them (askWords).
-const BLAME: readonly RegExp[] = [/\b(?:fault|blame[sd]?|negligen(?:t|ce)|failed to|careless(?:ly)?|lazy)\b/i, /تقصير|إهمال|بسبب تقاعس|لوم|ذنب/u];
+const BLAME: readonly RegExp[] = [/\b(?:fault|blame[sd]?|negligen(?:t|ce)|failed to|careless(?:ly)?|lazy|unreliable|too slow)\b/i, /تقصير|إهمال|بسبب تقاعس|لوم|ذنب|غير موثوق|أبطأ من/u];
+
+/** Whether words blame or rate a person: the check every kept way passes, which the evaluation counts again. */
+export function blamesOrRates(text: string): boolean {
+  return ratesPeople(text) || BLAME.some((r) => r.test(text));
+}
 
 /** A figure written as a word: the English word, and the Arabic forms as whole words, with a joined و, ب, ف, ل or ال before them. */
 const numberWord = (english: string, arabic: string): RegExp => new RegExp(`\\b${english}\\b|(?<!\\p{L})(?:[وبفل]|ال)?(?:${arabic})(?!\\p{L})`, 'iu');
@@ -245,7 +270,7 @@ function checkWay(raw: RehearsalOutput['ways'][number], input: RehearseFailuresI
   const everything = [title, how, ...changes.flatMap((c) => [c.text, c.moves])].join('\n');
   const pool = poolOf([...allRefs]);
   if (wayValuesMissing(`${title}\n${how}`, wayPool).length > 0) return { ok: false, why: 'unsupported_value' };
-  if (ratesPeople(everything) || BLAME.some((r) => r.test(everything)) || namesSomeoneElse(everything, pool, input.people)) return { ok: false, why: 'person' };
+  if (blamesOrRates(everything) || namesSomeoneElse(everything, pool, input.people)) return { ok: false, why: 'person' };
   return { ok: true, value: { title, how, signs: cited, changes } };
 }
 

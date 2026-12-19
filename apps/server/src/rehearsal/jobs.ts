@@ -6,9 +6,9 @@
  * the task, the outcome and the kept and dropped counts, never the signs' or the ways' words.
  */
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
-import { AiError, FIXTURE_MODEL, NO_USAGE, REHEARSAL_PROMPT_VERSIONS, rehearseFailures, type AiSetup, type RehearseFailuresInput } from '@almodeer/ai';
-import { SIGN_OPTIONS, type RehearsalSign, type SignKey } from '@almodeer/domain';
-import { optionWords, signSentence, type Locale } from '@almodeer/i18n';
+import { AiError, FIXTURE_MODEL, NO_USAGE, REHEARSAL_PROMPT_VERSIONS, rehearsalRequest, rehearseFailures, type AiSetup, type RehearseFailuresInput } from '@almodeer/ai';
+import type { RehearsalSign, SignKey } from '@almodeer/domain';
+import type { Locale } from '@almodeer/i18n';
 import { recordAction, type Sent } from '../living/actions';
 import { backoff, MAX_ATTEMPTS, type ClaimedJob, type JobOutcome } from '../pipeline';
 
@@ -20,22 +20,6 @@ type SignRow = { ref: string; key: SignKey; facts: RehearsalSign['facts']; sourc
 /** Queues Deputy's job for a rehearsal waiting for its ways, as the manager who rehearsed. */
 export async function queueRehearsal(tx: Tx, orgId: string, rehearsalId: string): Promise<void> {
   await tx.execute(sql`insert into job (id, org_id, kind, subject_id, requested_by) values (app.uuidv7(), ${orgId}, 'rehearse_failures', ${rehearsalId}, app.user_id())`);
-}
-
-/** What Deputy reads: the signs numbered as kept, in code's words in the language asked for, and their fixed options numbered O1…. */
-export function rehearsalRequest(stage: RehearseFailuresInput['stage'], language: Locale, signs: readonly SignRow[], people: readonly string[]): RehearseFailuresInput {
-  let n = 0;
-  const options: RehearseFailuresInput['options'][number][] = [];
-  for (const s of signs) {
-    for (const o of SIGN_OPTIONS[s.key]) options.push({ ref: `O${++n}`, signRef: s.ref, words: optionWords(language, o.key), tries: o.tries ?? null });
-  }
-  return {
-    stage,
-    language,
-    signs: signs.map((s) => ({ ref: s.ref, sign: { key: s.key, facts: s.facts, sources: s.sources }, words: signSentence(language, { key: s.key, facts: s.facts }) })),
-    options,
-    people,
-  };
 }
 
 async function record(tx: Tx, job: ClaimedJob, r: Rehearsal, out: { model: string | null; input: unknown; status: 'succeeded' | 'failed'; error: string | null; kept: number; dropped: number; usage: typeof NO_USAGE }) {

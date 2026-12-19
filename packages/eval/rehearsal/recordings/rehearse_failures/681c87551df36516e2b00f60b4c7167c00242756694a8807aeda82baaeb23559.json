@@ -1,0 +1,71 @@
+{
+  "key": "681c87551df36516e2b00f60b4c7167c00242756694a8807aeda82baaeb23559",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.539Z",
+  "output": {
+    "ways": [
+      {
+        "title": "The project finishes late, as most before it did.",
+        "how": "Most of the organisation’s finished projects of this kind finished after their first baseline.",
+        "signs": [
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "Hold time back before the contract date",
+            "moves": "Moves the planned finish earlier",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Raise it with the sponsor now",
+            "moves": "Costs a conversation with the sponsor",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "Holidays eat the schedule’s margin.",
+        "how": "No holidays are entered though working days leave them out.",
+        "signs": [
+          "S2"
+        ],
+        "changes": [
+          {
+            "text": "Enter the holidays in the calendar",
+            "moves": "Moves every later date to where it can be",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Try the holidays in the time machine",
+            "moves": "Shows which dates move",
+            "refs": [
+              "S2"
+            ],
+            "tries": "days_off",
+            "trySign": "S2"
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

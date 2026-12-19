@@ -1,0 +1,126 @@
+{
+  "key": "31ff805cc9f8d7bdc1852ac8eafd1ac5e30fed5265707e82c9908fdf7e6f49d3",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.550Z",
+  "output": {
+    "ways": [
+      {
+        "title": "Handover lands after the contract date.",
+        "how": "At the pace so far, handover lands after its contract date.",
+        "signs": [
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "Try the options in the time machine",
+            "moves": "Shows which options bring it back",
+            "refs": [
+              "S1"
+            ],
+            "tries": "base",
+            "trySign": "S1"
+          },
+          {
+            "text": "Prepare the sponsor",
+            "moves": "Costs a conversation with the sponsor",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "Client testing drags because testers are part time.",
+        "how": "The client’s testing sits on the critical path, and an earlier project found its testers part time.",
+        "signs": [
+          "S2",
+          "S5"
+        ],
+        "changes": [
+          {
+            "text": "Agree the testing days in writing now",
+            "moves": "Moves testing onto agreed days",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Try running the tasks side by side",
+            "moves": "Moves the finish earlier",
+            "refs": [
+              "S2"
+            ],
+            "tries": "side_by_side",
+            "trySign": "S2"
+          }
+        ]
+      },
+      {
+        "title": "Firewall rules arrive late.",
+        "how": "The rules are needed soon with nothing recorded.",
+        "signs": [
+          "S3"
+        ],
+        "changes": [
+          {
+            "text": "Ask for word now",
+            "moves": "Moves the record onto a date",
+            "refs": [
+              "S3"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Hold the task in the time machine",
+            "moves": "Shows what moves if it is late",
+            "refs": [
+              "S3"
+            ],
+            "tries": "dependency",
+            "trySign": "S3"
+          }
+        ]
+      },
+      {
+        "title": "Training is planned for the wrong date.",
+        "how": "The contract gives training two dates.",
+        "signs": [
+          "S4"
+        ],
+        "changes": [
+          {
+            "text": "Ask the client which date governs, in writing",
+            "moves": "Settles the date to plan for",
+            "refs": [
+              "S4"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Plan for the earlier date until it is settled",
+            "moves": "Keeps the earlier date safe",
+            "refs": [
+              "S4"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

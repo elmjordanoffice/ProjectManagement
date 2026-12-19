@@ -1,0 +1,98 @@
+{
+  "key": "8a58d5c6133f3dbfb01ccd5351dac4c952406d385f0ff56bcafa7eebf7fa48c9",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.485Z",
+  "output": {
+    "ways": [
+      {
+        "title": "يتأخر اعتماد العميل فينتظر البناء.",
+        "how": "اعتماد العميل للتصميم على المسار الحرج.",
+        "signs": [
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "الاتفاق على المواعيد كتابيًا الآن",
+            "moves": "يثبّت المراجعة على مواعيد متفق عليها",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "تجربة تنفيذ المهام جنبًا إلى جنب",
+            "moves": "يقدّم الانتهاء",
+            "refs": [
+              "S1"
+            ],
+            "tries": "side_by_side",
+            "trySign": "S1"
+          }
+        ]
+      },
+      {
+        "title": "تقصّر العطل مدة البناء دون أن تُرى.",
+        "how": "تستثني أيام العمل العطل الرسمية، ولا عطلة مُدخلة.",
+        "signs": [
+          "S2"
+        ],
+        "changes": [
+          {
+            "text": "إدخال العطل في التقويم",
+            "moves": "ينقل كل موعد لاحق إلى حيث يمكن",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "تجربة العطل في آلة الزمن",
+            "moves": "يبيّن المواعيد التي تتحرك",
+            "refs": [
+              "S2"
+            ],
+            "tries": "days_off",
+            "trySign": "S2"
+          }
+        ]
+      },
+      {
+        "title": "يُخطَّط للتجربة في الموعد الخطأ.",
+        "how": "يحدد العقد للتجربة موعدين، وما زال الأمر مفتوحًا مع العميل.",
+        "signs": [
+          "S3"
+        ],
+        "changes": [
+          {
+            "text": "سؤال العميل كتابيًا عن الموعد الذي يسري",
+            "moves": "يحسم الموعد الذي يُخطَّط له",
+            "refs": [
+              "S3"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "التخطيط للموعد الأبكر إلى أن يُحسم",
+            "moves": "يحمي الموعد الأبكر",
+            "refs": [
+              "S3"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

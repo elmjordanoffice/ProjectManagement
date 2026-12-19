@@ -1,0 +1,98 @@
+{
+  "key": "c805603a3ca6c3272902a3feeb55b10428e93db6dee01831e8ed7be0dca03fd5",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.740Z",
+  "output": {
+    "ways": [
+      {
+        "title": "Critical work waits when one person is away.",
+        "how": "If Samir Adel is away, 6 critical tasks wait.",
+        "signs": [
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "Share the knowledge of these tasks",
+            "moves": "Costs time from the team",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Plan who covers the work",
+            "moves": "Keeps the critical work moving",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "Licences arrive late.",
+        "how": "The licences are needed soon with nothing recorded.",
+        "signs": [
+          "S2"
+        ],
+        "changes": [
+          {
+            "text": "Ask for word now",
+            "moves": "Moves the record onto a date",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Hold the task in the time machine",
+            "moves": "Shows what moves if it is late",
+            "refs": [
+              "S2"
+            ],
+            "tries": "dependency",
+            "trySign": "S2"
+          }
+        ]
+      },
+      {
+        "title": "Holidays shorten the schedule unseen.",
+        "how": "No holidays are entered.",
+        "signs": [
+          "S3"
+        ],
+        "changes": [
+          {
+            "text": "Enter the holidays in the calendar",
+            "moves": "Moves every later date to where it can be",
+            "refs": [
+              "S3"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Try the holidays in the time machine",
+            "moves": "Shows which dates move",
+            "refs": [
+              "S3"
+            ],
+            "tries": "days_off",
+            "trySign": "S3"
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

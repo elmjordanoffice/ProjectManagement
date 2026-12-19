@@ -1,0 +1,98 @@
+{
+  "key": "f755161ef81f8d545d7325b898672b5291e37740aba8fc97c77ca50992302c31",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.597Z",
+  "output": {
+    "ways": [
+      {
+        "title": "Decisions wait for a committee that rarely meets.",
+        "how": "An earlier project’s steering committee met only twice.",
+        "signs": [
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "Make the lesson a risk",
+            "moves": "Costs an owner and a response",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Agree the committee’s dates now",
+            "moves": "Moves decisions onto dates",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "Holidays shorten the schedule unseen.",
+        "how": "No holidays are entered.",
+        "signs": [
+          "S2"
+        ],
+        "changes": [
+          {
+            "text": "Enter the holidays in the calendar",
+            "moves": "Moves every later date to where it can be",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Try the holidays in the time machine",
+            "moves": "Shows which dates move",
+            "refs": [
+              "S2"
+            ],
+            "tries": "days_off",
+            "trySign": "S2"
+          }
+        ]
+      },
+      {
+        "title": "Acceptance stalls in silence.",
+        "how": "No rule says what silence means.",
+        "signs": [
+          "S3"
+        ],
+        "changes": [
+          {
+            "text": "Ask for a rule in writing",
+            "moves": "Settles what silence means",
+            "refs": [
+              "S3"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Plan the chase",
+            "moves": "Costs a reminder",
+            "refs": [
+              "S3"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

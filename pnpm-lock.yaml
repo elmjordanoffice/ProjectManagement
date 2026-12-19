@@ -265,6 +265,9 @@ importers:
       '@almodeer/domain':
         specifier: workspace:*
         version: link:../domain
+      '@almodeer/i18n':
+        specifier: workspace:*
+        version: link:../i18n
       '@anthropic-ai/sdk':
         specifier: ^1.17.0
         version: 1.17.0(zod@4.6.7)
@@ -343,6 +346,9 @@ importers:
       '@almodeer/domain':
         specifier: workspace:*
         version: link:../domain
+      '@almodeer/i18n':
+        specifier: workspace:*
+        version: link:../i18n
     devDependencies:
       '@types/node':
         specifier: ^22.20.7

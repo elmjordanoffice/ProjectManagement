@@ -11,5 +11,12 @@
     "answeredUnanswerable": 1,
     "refusals": 10,
     "readerLimited": 5
+  },
+  "rehearsal": {
+    "closestInFirstTwo": 32,
+    "unsupportedFigures": 0,
+    "personWays": 0,
+    "threeWaysFromFive": 36,
+    "noSignNoWay": 4
   }
 }
