@@ -237,9 +237,10 @@ describe('every conversion of section 15, on the Qamar patient portal (this test
     expect(await count("select count(*) as n from sprint where project_id = $1 and state in ('planned', 'active')")).toBe(0);
     expect(await count('select count(*) as n from plan_task where project_id = $1 and sprint_id is not null and status <> $$done$$')).toBe(0);
 
-    // Continuous flow → Sprints: a new first sprint holds the items in progress.
+    // Continuous flow → Sprints: a sprint from today, Wednesday 10 March, never in days already past, holds the items in progress.
     p = await convert(Q, 'sprints');
-    expect(p.sprintsAdded).toEqual([{ number: p.sprintsAdded[0]!.number, startsOn: '2027-03-07', endsOn: '2027-03-18', phaseId: null }]);
+    expect(p.sprintsAdded).toEqual([{ number: p.sprintsAdded[0]!.number, startsOn: '2027-03-10', endsOn: '2027-03-23', phaseId: null }]);
+    expect(p.stayInBacklog).toBe(await count("select count(*) as n from plan_task where project_id = $1 and backlog_rank is not null and status <> 'in_progress'"));
     expect(await count("select count(*) as n from plan_task t join sprint x on x.id = t.sprint_id where t.project_id = $1 and x.state = 'planned'")).toBe(
       await count("select count(*) as n from plan_task where project_id = $1 and backlog_rank is not null and status = 'in_progress'"),
     );
