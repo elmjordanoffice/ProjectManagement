@@ -113,17 +113,23 @@ async function wadiGhaimAfterSprint5(request: APIRequestContext): Promise<string
 type FlowBoard = { columns: { id: string; preset: string | null; items: { id: string; name: string; version: number }[] }[] };
 
 /**
- * Jabal Sahr clinics booking in continuous flow, as journey F3 plays it: with the shots' items, one
- * finished in each week from the week of 14 March 2027 (two more items added, hand-written fixture
- * data, so eight weeks hold one each), read on Sunday 9 May 2027, when eight four-week stretches hold
- * a finished item and Release 1 has its chances. Played once.
+ * Jabal Sahr clinics booking in continuous flow, as journey F3 plays it: with the shots' items and four
+ * more (hand-written fixture data), all in Release 1, one finished in each week from the week of 14 March
+ * 2027, read on Sunday 9 May 2027, when eight four-week stretches hold a finished item and Release 1, with
+ * two items left, has its chances. Played once.
  */
 async function jabalSahrEightStretches(request: APIRequestContext): Promise<string> {
   const id = await ensureJabalFlow(request);
   const board = () => trpc<FlowBoard>(request, 'flow.board', { projectId: id }, 'query');
   const onBoard = async (name: string) => (await board()).columns.flatMap((c) => c.items).find((i) => i.name === name);
-  for (const name of ['Book for a family member', 'Rate a visit']) {
-    if (!(await onBoard(name))) await trpc(request, 'backlog.add', { projectId: id, kind: 'task', name, parentId: null, criteria: [] }, 'mutation');
+  const extra = ['Book for a family member', 'Rate a visit', 'Pay when booking', 'Send directions to the clinic'];
+  if (!(await onBoard(extra[0]!))) {
+    for (const name of extra) await trpc(request, 'backlog.add', { projectId: id, kind: 'task', name, parentId: null, criteria: [] }, 'mutation');
+    // Every item is Release 1's, so the release has work left to forecast once eight are finished.
+    const release = (await trpc<{ release: { id: string } }>(request, 'releases.get', { projectId: id, number: 1 }, 'query')).release.id;
+    for (const item of (await board()).columns.flatMap((c) => c.items)) {
+      await trpc(request, 'backlog.setRelease', { projectId: id, taskId: item.id, version: item.version, releaseId: release }, 'mutation');
+    }
   }
   // "Show each clinic's hours" was finished on 17 March; then one a week.
   const weekly: [string, string][] = [
