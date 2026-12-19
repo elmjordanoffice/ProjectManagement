@@ -73,7 +73,12 @@ export function PrivateReviewCards() {
                 {interpolate(w.card, { milestone: r.milestone })}
               </Text>
               <View style={{ alignItems: 'flex-start' }}>
-                <Button size="small" label={w.open} onPress={() => router.push(`/today/review/${r.id}` as Href)} />
+                <Button
+                  size="small"
+                  label={w.open}
+                  aria-label={interpolate(t.m.common.rowAction, { action: w.open, label: r.milestone })}
+                  onPress={() => router.push(`/today/review/${r.id}` as Href)}
+                />
               </View>
             </View>
           </View>
@@ -114,7 +119,12 @@ export function WordRequestCards() {
               {interpolate(t.m.notHeard.askNote, { manager: r.askedBy, task: nameOf(r.taskId) })}
             </Text>
             <View style={{ alignItems: 'flex-start' }}>
-              <Button size="small" label={t.m.notHeard.checkInNow} onPress={() => sheet.open(r.taskId)} />
+              <Button
+                size="small"
+                label={t.m.notHeard.checkInNow}
+                aria-label={interpolate(t.m.common.rowAction, { action: t.m.notHeard.checkInNow, label: nameOf(r.taskId) })}
+                onPress={() => sheet.open(r.taskId)}
+              />
             </View>
           </View>
         </Card>

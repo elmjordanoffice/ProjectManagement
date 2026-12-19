@@ -66,7 +66,7 @@ test('F7: a message to Qamar reaches no one until Layla approves it and marks it
   await signInAs(page, USERS.layla.email, null);
   await openNotHeard(page);
   const party = page.getByRole('listitem').filter({ hasText: `Nothing recorded from ${QAMAR} since 17 February 2027.` });
-  await party.getByRole('button', { name: 'Prepare a message', exact: true }).click();
+  await party.getByRole('button', { name: `Prepare a message: ${QAMAR}`, exact: true }).click();
   const sheet = page.getByRole('dialog', { name: `Request for word: ${QAMAR}` });
   await expect(sheet).toContainText('We have not yet had word on the following');
   await expect(sheet).toContainText(REVIEW);
@@ -112,7 +112,7 @@ test('F7: on 24 March, Layla asks Yousef for word; Yousef reads it on Today, bes
   try {
     await openNotHeard(page);
     const line = page.getByRole('listitem').filter({ hasText: `No check-in on ${SDD} since 2 March 2027.` });
-    await line.getByRole('button', { name: 'Ask for word', exact: true }).click();
+    await line.getByRole('button', { name: `Ask for word: ${SDD}`, exact: true }).click();
     await expect(line).toContainText('Asked on 24 March 2027');
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const yousef = await ctx.newPage();

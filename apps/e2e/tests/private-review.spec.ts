@@ -25,7 +25,7 @@ test('F8: Layla’s Today shows a locked card for each review, and the review ho
   await page.goto('/today');
   await expect(page.getByText(KICKOFF)).toBeVisible();
   await expect(page.getByText(DESIGN)).toBeVisible();
-  await page.locator('div').filter({ hasText: DESIGN }).getByRole('button', { name: 'Open your review', exact: true }).last().click();
+  await page.getByRole('button', { name: 'Open your review: Solution design accepted', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Your private review' })).toBeVisible();
   await expect(page.getByText('Only you can see this review.', { exact: false })).toBeVisible();
   await expect(page.getByRole('status')).toContainText('Solution design accepted passed its date of 7 March 2027.');

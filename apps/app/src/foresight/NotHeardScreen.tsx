@@ -92,7 +92,15 @@ export function NotHeardScreen() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] }}>
           {asked ? <Tag label={asked} outline /> : null}
           {l.messageId ? <Button size="small" variant="quiet" label={w.actions.openMessage} onPress={() => setMessage(l.messageId)} /> : null}
-          {l.ask && !l.asked ? <Button size="small" label={askLabel} onPress={() => void ask(l)} loading={actions.ask.isPending && actions.ask.variables === l.key} /> : null}
+          {l.ask && !l.asked ? (
+            <Button
+              size="small"
+              label={askLabel}
+              aria-label={interpolate(t.m.common.rowAction, { action: askLabel, label: l.name })}
+              onPress={() => void ask(l)}
+              loading={actions.ask.isPending && actions.ask.variables === l.key}
+            />
+          ) : null}
           {l.kind === 'commitment' ? <Button size="small" variant="quiet" label={w.actions.openTask} onPress={() => sheet.open(l.recordId)} /> : null}
           <MoreActions
             label={interpolate(w.actions.more, { name: l.name })}
