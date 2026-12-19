@@ -16,29 +16,36 @@ export interface FlowOverTimeWords {
   column: (columnId: string, count: number) => string;
   /** A day's name under the axis. */
   day: (day: string) => string;
+  /** "Today", under today's bar in the blue of the today line. */
+  today: string;
 }
 
-/** The days a width shows: the last two weeks on a phone, four on a tablet, eight on a desktop. */
-export function flowDaysShown<T extends { day: string }>(days: readonly T[], today: string, width: number): T[] {
-  const from = new Date(Date.parse(`${today}T00:00:00Z`) - (7 * FLOW_WEEKS[drawingFor(width)] - 1) * 86_400_000).toISOString().slice(0, 10);
+/**
+ * The days a width shows: the last two weeks on a phone, four on a tablet, eight on a desktop, from the
+ * first day of continuous flow at the earliest, so no stretch before it reads as a time with no work.
+ */
+export function flowDaysShown<T extends { day: string }>(days: readonly T[], today: string, width: number, since: string | null = null): T[] {
+  const window = new Date(Date.parse(`${today}T00:00:00Z`) - (7 * FLOW_WEEKS[drawingFor(width)] - 1) * 86_400_000).toISOString().slice(0, 10);
+  const from = since !== null && since > window ? since : window;
   return days.filter((d) => d.day >= from);
 }
 
-/** Flow over time: a stacked bar per working day, done at the base, each column's name and count beside the last bar. */
+/** Flow over time: a stacked bar per working day, done at the base, the column the title names in ink, each column's name and count beside the last bar, today marked. */
 export function flowOverTimeSvg(o: FlowOverTimeInput & { today: string; width: number; words: FlowOverTimeWords; title: string; dir: Dir; c?: ColorRoles }): SvgVisual {
   const c = o.c ?? light;
-  const days = flowDaysShown(o.days, o.today, o.width);
+  const days = flowDaysShown(o.days, o.today, o.width, o.since ?? null);
   const last = days.at(-1);
   const labelWidth = Math.max(0, ...(last ? o.columns.map((col, i) => estimateTextWidth(o.words.column(col.id, last.counts[i] ?? 0), CAPTION)) : []));
-  const layout = layoutFlowOverTime({ columns: o.columns, days, width: o.width, drawing: drawingFor(o.width), dir: o.dir, labelWidth, labelHeight: LINE });
+  const layout = layoutFlowOverTime({ columns: o.columns, days, emphasis: o.emphasis, since: o.since, today: o.today, width: o.width, drawing: drawingFor(o.width), dir: o.dir, labelWidth, labelHeight: LINE });
   const { plot } = layout;
   const floor = plot.y + plot.height;
   const parts: string[] = [`<line x1="${round(plot.x)}" y1="${floor}" x2="${round(o.dir === 'rtl' ? o.width - plot.x : plot.x + plot.width)}" y2="${floor}" stroke="${c.line}" stroke-width="${STROKE.baseline}"/>`];
+  if (layout.today) parts.push(`<line x1="${layout.today.x}" y1="${layout.today.y1}" x2="${layout.today.x}" y2="${layout.today.y2}" stroke="${c.link}" stroke-width="${STROKE.today}"/>`);
   for (const bar of layout.bars) {
     for (const p of bar.parts) parts.push(`<rect x="${bar.x}" y="${p.y}" width="${layout.barWidth}" height="${p.height}" fill="${colour(c, p.role)}"/>`);
   }
   for (const l of layout.labels) parts.push(text(l.x, l.y - CAPTION / 2 - 2, o.words.column(l.columnId, l.count), { anchor: l.anchor, fill: c.ink }));
-  for (const t of layout.ticks) parts.push(text(t.x, floor + 4, o.words.day(t.day), { anchor: 'middle' }));
+  for (const t of layout.ticks) parts.push(text(t.x, floor + 4, t.today ? o.words.today : o.words.day(t.day), { anchor: 'middle', ...(t.today ? { fill: c.link } : {}) }));
   return doc(o.width, layout.height, parts.join(''), o.title);
 }
 

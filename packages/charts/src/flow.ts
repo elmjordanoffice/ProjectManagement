@@ -3,9 +3,12 @@
  * section 14.5; decision E60), one layout each, shared by the app and the exports:
  *
  * - Flow over time: one stacked bar per working day, its parts the board's columns from done at the
- *   base upward, `ink` for done and steps of `ink-muted` and `fill` above, with 2 px gaps between
- *   parts. It is the cumulative flow diagram drawn as bars, because the visual language draws no filled
- *   areas. Each column's name and count sit at the end of its part on the last bar.
+ *   base upward, with 2 px gaps between parts. Each column keeps one tone on every bar: the column the
+ *   title names in `ink` (done when the title names none), every other in `ink-muted`; both reach 3:1
+ *   against the card in either appearance. It is the cumulative flow diagram drawn as bars, because the
+ *   visual language draws no filled areas. Each column's name and count sit at the end of its part on
+ *   the last bar. The axis starts on the first day of continuous flow, names the first working day of
+ *   each week, and marks today with the blue today line.
  * - Item age: one bar per item in progress, oldest first, labelled with its working days and its
  *   column; once ten items have finished, a reference line at the age by which 85 of every 100 were
  *   done, and an item older than that has its part past the line in amber. Bars are items, never people.
@@ -36,6 +39,10 @@ export interface FlowOverTimeInput {
   columns: readonly { id: string; category: 'not_started' | 'in_progress' | 'done' }[];
   /** Each working day drawn, first to last: what each column held at its end, in the columns' order. */
   days: readonly { day: string; counts: readonly number[] }[];
+  /** The column the title names, drawn in ink; null or absent when the title names none. */
+  emphasis?: string | null;
+  /** The first day of continuous flow: the axis names it, as it names the first day of each week. */
+  since?: string | null;
 }
 
 export interface FlowOverTimeLayout {
@@ -49,19 +56,20 @@ export interface FlowOverTimeLayout {
   bars: { day: string; x: number; parts: { columnId: string; count: number; y: number; height: number; role: Role }[] }[];
   /** Each column's name and count beside its part of the last bar, spread so no two overlap. */
   labels: { columnId: string; count: number; x: number; y: number; anchor: 'start' | 'end' }[];
-  /** The days named under the axis. */
-  ticks: { day: string; x: number }[];
+  /** The days named under the axis: the first day of each week, the first day of flow, and today. */
+  ticks: { day: string; x: number; today: boolean }[];
+  /** The today line, at the middle of today's bar; null when today is not a day drawn. */
+  today: { x: number; y1: number; y2: number } | null;
 }
 
-/** The colour of each column's part: `ink` for done, then `ink-muted` and `fill` in turn above it. */
-export function flowRoles(columns: FlowOverTimeInput['columns']): Map<string, Role> {
-  const out = new Map<string, Role>();
-  let step = 0;
-  for (const c of [...columns].reverse()) {
-    if (c.category === 'done') out.set(c.id, 'ink');
-    else out.set(c.id, step++ % 2 === 0 ? 'inkMuted' : 'fill');
-  }
-  return out;
+/**
+ * The colour of each column's part, the same on every bar: `ink` for the column the title names (done
+ * when it names none), `ink-muted` for every other. Both reach 3:1 against the card in light and dark
+ * appearance, where `fill` does not, and the 2 px gaps in the card's colour keep neighbours apart.
+ */
+export function flowRoles(columns: FlowOverTimeInput['columns'], emphasis: string | null = null): Map<string, Role> {
+  const named = emphasis !== null && columns.some((c) => c.id === emphasis);
+  return new Map(columns.map((c) => [c.id, (named ? c.id === emphasis : c.category === 'done') ? 'ink' : 'inkMuted'] as const));
 }
 
 const PAD = { top: 8, bottom: 20, side: 4 } as const;
@@ -71,7 +79,7 @@ const PAD = { top: 8, bottom: 20, side: 4 } as const;
  * layout keeps room for beside the last bar; `labelHeight` the height of one.
  */
 export function layoutFlowOverTime(
-  o: FlowOverTimeInput & { width: number; drawing: Drawing; dir?: Dir; height?: number; labelWidth?: number; labelHeight?: number },
+  o: FlowOverTimeInput & { width: number; drawing: Drawing; dir?: Dir; height?: number; labelWidth?: number; labelHeight?: number; today?: string },
 ): FlowOverTimeLayout {
   const dir = o.dir ?? 'ltr';
   const height = o.height ?? FLOW_HEIGHTS.overTime[o.drawing];
@@ -82,7 +90,7 @@ export function layoutFlowOverTime(
   const barWidth = round(o.drawing === 'phone' ? Math.min(BAR_WIDTH.phone, slot) : Math.min(BAR_WIDTH.max, Math.max(BAR_WIDTH.phone, slot * 0.6)));
   const max = Math.max(1, ...o.days.map((d) => d.counts.reduce((a, b) => a + b, 0)));
   const unit = (plot.height - MARK.gap * Math.max(0, o.columns.length - 1)) / max;
-  const roles = flowRoles(o.columns);
+  const roles = flowRoles(o.columns, o.emphasis ?? null);
   // From the base: done first, then the columns before it, last to first.
   const order = o.columns.map((c, i) => ({ c, i })).reverse();
   const bars = o.days.map((d, n) => {
@@ -114,10 +122,15 @@ export function layoutFlowOverTime(
     }
   }
 
-  // A phone names the first and last day; a tablet and a desktop also the first day of each week.
-  const named = (n: number) => n === 0 || n === o.days.length - 1 || (o.drawing !== 'phone' && o.days[n - 1] !== undefined && weekBreak(o.days[n - 1]!.day, o.days[n]!.day));
-  const ticks = o.days.map((d, n) => ({ day: d.day, n })).filter(({ n }) => named(n)).map(({ day, n }) => ({ day, x: mirrorX(plot.x + slot * n + slot / 2, o.width, dir) }));
-  return { width: o.width, height, dir, plot, max, barWidth, bars, labels, ticks: spaced(ticks, o.drawing === 'phone' ? 64 : 48) };
+  // The axis names the first working day of each week, so its ticks fall a week apart, the first day of
+  // continuous flow where the axis starts with it, and today.
+  const at = (n: number) => round(mirrorX(plot.x + slot * n + slot / 2, o.width, dir));
+  const todayAt = o.today === undefined ? -1 : o.days.findIndex((d) => d.day === o.today);
+  const named = (n: number) =>
+    n === todayAt || (n === 0 ? o.since != null && o.days[0]!.day === o.since : o.days[n - 1] !== undefined && weekBreak(o.days[n - 1]!.day, o.days[n]!.day));
+  const ticks = o.days.map((d, n) => ({ day: d.day, n })).filter(({ n }) => named(n)).map(({ day, n }) => ({ day, x: at(n), today: n === todayAt }));
+  const today = todayAt < 0 ? null : { x: at(todayAt), y1: plot.y, y2: plot.y + plot.height };
+  return { width: o.width, height, dir, plot, max, barWidth, bars, labels, ticks: spaced(ticks, o.drawing === 'phone' ? 64 : 48), today };
 }
 
 /** Whether a gap of more than one day lies between two working days: a weekend, so a new week starts. */
@@ -125,11 +138,10 @@ function weekBreak(a: string, b: string): boolean {
   return Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`) > 86_400_000;
 }
 
-/** Ticks kept apart by at least `gap`, the first and the last first. */
-function spaced<T extends { x: number }>(ticks: readonly T[], gap: number): T[] {
-  if (ticks.length <= 2) return [...ticks];
-  const kept = [ticks[0]!, ticks.at(-1)!];
-  for (const t of ticks.slice(1, -1)) if (kept.every((k) => Math.abs(k.x - t.x) >= gap)) kept.push(t);
+/** Ticks kept apart by at least `gap`: today's first, then the others from the first on. */
+function spaced<T extends { x: number; today: boolean }>(ticks: readonly T[], gap: number): T[] {
+  const kept: T[] = ticks.filter((t) => t.today);
+  for (const t of ticks) if (!t.today && kept.every((k) => Math.abs(k.x - t.x) >= gap)) kept.push(t);
   return ticks.filter((t) => kept.includes(t));
 }
 

@@ -2,8 +2,9 @@
  * The charts of continuous flow (docs/delivery-and-agile.md sections 14.2 and 14.3; docs/design-system.md
  * section 14.5), drawn from the one layout each that a report's files draw them from (layoutFlowOverTime
  * and layoutItemAge, as flowOverTimeSvg and itemAgeSvg use them), in the theme's colours. Flow over
- * time is stacked bars, never filled areas: done in ink at the base and steps of ink-muted and fill
- * above, each column's name and count beside the last bar. Item age is a bar per item, never per
+ * time is stacked bars, never filled areas: done at the base, the column the title names in ink and the
+ * others in ink-muted, each column's name and count beside the last bar, from the first day of flow,
+ * with today marked by the blue today line. Item age is a bar per item, never per
  * person, with its working days and column at its end; past the 85 of 100 line its part is amber and
  * says "Older than most". Values are labelled on the marks, not in a legend. Time runs with the reading
  * direction, mirrored by the layouts for Arabic. Nothing here animates, so reduced motion draws the same.
@@ -14,8 +15,9 @@ import Svg, { Line, Rect } from 'react-native-svg';
 import { FLOW_WEEKS, flowDaysShown, layoutFlowOverTime, layoutItemAge, MARK, STROKE, type Dir, type Drawing, type FlowOverTimeInput, type Role } from '@almodeer/charts';
 import { formatDate } from '@almodeer/i18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { Text } from '../ui';
+import { Press, Text } from '../ui';
 import { Frame, LTR, ltrStyle, Place, useLabelWidth } from './Frame';
+import { useRoving } from './Marks';
 
 type Anchor = 'start' | 'end' | 'middle';
 
@@ -41,17 +43,19 @@ export interface FlowOverTimeView extends FlowOverTimeInput {
   today: string;
   /** A column's name in the reader's language. */
   columnName: (id: string) => string;
+  /** "Today", under today's bar. */
+  todayWord: string;
 }
 
 function FlowOverTimeDrawn({ input, width, drawing, dir }: { input: FlowOverTimeView; width: number; drawing: Drawing; dir: Dir }) {
   const t = useTheme();
   const labelWidth = useLabelWidth();
-  const days = flowDaysShown(input.days, input.today, width);
+  const days = flowDaysShown(input.days, input.today, width, input.since ?? null);
   const last = days.at(-1);
   const part = (id: string, count: number) => `${input.columnName(id)} ${new Intl.NumberFormat(t.locale === 'ar' ? 'ar' : 'en-GB').format(count)}`;
   const widest = Math.max(0, ...(last ? input.columns.map((c, i) => labelWidth(part(c.id, last.counts[i] ?? 0), 'caption')) : []));
   const cap = t.text('caption').lineHeight;
-  const layout = layoutFlowOverTime({ columns: input.columns, days, width, drawing, dir, labelWidth: widest, labelHeight: cap });
+  const layout = layoutFlowOverTime({ columns: input.columns, days, emphasis: input.emphasis, since: input.since, today: input.today, width, drawing, dir, labelWidth: widest, labelHeight: cap });
   const { plot } = layout;
   const floor = plot.y + plot.height;
   const fill = (role: Role) => ({ ink: t.c.ink, inkMuted: t.c.inkMuted, fill: t.c.fill, line: t.c.line, link: t.c.link, red: t.c.red, amber: t.c.amber })[role];
@@ -59,6 +63,7 @@ function FlowOverTimeDrawn({ input, width, drawing, dir }: { input: FlowOverTime
     <View {...LTR} style={[ltrStyle, { width, height: layout.height + cap }]}>
       <Svg width={width} height={layout.height} style={{ position: 'absolute', top: 0, start: 0 }}>
         <Line x1={dir === 'rtl' ? width - plot.x - plot.width : plot.x} x2={dir === 'rtl' ? width - plot.x : plot.x + plot.width} y1={floor} y2={floor} stroke={t.c.line} strokeWidth={STROKE.baseline} />
+        {layout.today ? <Line x1={layout.today.x} x2={layout.today.x} y1={layout.today.y1} y2={layout.today.y2} stroke={t.c.link} strokeWidth={STROKE.today} /> : null}
         {layout.bars.flatMap((b) => b.parts.map((p) => <Rect key={`${b.day}-${p.columnId}`} x={b.x} y={p.y} width={layout.barWidth} height={p.height} fill={fill(p.role)} />))}
       </Svg>
       {layout.labels.map((l) => (
@@ -70,7 +75,13 @@ function FlowOverTimeDrawn({ input, width, drawing, dir }: { input: FlowOverTime
       ))}
       {layout.ticks.map((tick) => (
         <Label key={tick.day} x={tick.x} y={floor + MARK.labelGap} anchor="middle" width={width}>
-          <Words>{formatDate(t.locale, tick.day, 'short')}</Words>
+          {tick.today ? (
+            <Text variant="caption" weight="500" tone="link" numberOfLines={1}>
+              {input.todayWord}
+            </Text>
+          ) : (
+            <Words>{formatDate(t.locale, tick.day, 'short')}</Words>
+          )}
         </Label>
       ))}
     </View>
@@ -97,8 +108,9 @@ export interface ItemAgeView {
   older: string;
 }
 
-function ItemAgeDrawn({ input, width, drawing, dir }: { input: ItemAgeView; width: number; drawing: Drawing; dir: Dir }) {
+function ItemAgeDrawn({ input, width, drawing, dir, onOpen }: { input: ItemAgeView; width: number; drawing: Drawing; dir: Dir; onOpen?: (id: string) => void }) {
   const t = useTheme();
+  const roving = useRoving(input.items.length);
   const labelWidth = useLabelWidth();
   const value = (i: ItemAgeView['items'][number]) => (i.olderThanMost ? `${i.value} · ${input.older}` : i.value);
   const valueWidth = Math.max(0, ...input.items.map((i) => labelWidth(value(i), 'caption')));
@@ -138,11 +150,33 @@ function ItemAgeDrawn({ input, width, drawing, dir }: { input: ItemAgeView; widt
           </Text>
         </Place>
       ) : null}
+      {/* Each bar opens its item: the row's name and bar, over the words, one stop for the keyboard with arrow keys between bars. */}
+      {onOpen
+        ? layout.rows.map((r, n) => {
+            const item = input.items.find((i) => i.id === r.id)!;
+            const next = layout.rows[n + 1];
+            return (
+              <Place key={`${r.id}-open`} style={{ start: 0, end: 0, top: r.nameY, height: (next ? next.nameY : layout.height) - r.nameY }}>
+                <Press
+                  {...roving(n)}
+                  role="button"
+                  aria-label={`${item.name}: ${value(item)}`}
+                  onPress={() => onOpen(item.id)}
+                  style={({ hovered }) => ({ flex: 1, borderRadius: 4, backgroundColor: hovered ? t.c.glassHover : 'transparent' })}
+                />
+              </Place>
+            );
+          })
+        : null}
     </View>
   );
 }
 
-/** Item age, drawn for the width it is given: one bar per item in progress, oldest first. */
-export function ItemAgeChart({ input, name }: { input: ItemAgeView; name: string }) {
-  return <Frame name={name}>{(f) => <ItemAgeDrawn input={input} width={f.width} drawing={f.drawing} dir={f.dir} />}</Frame>;
+/** Item age, drawn for the width it is given: one bar per item in progress, oldest first, each opening its item. */
+export function ItemAgeChart({ input, name, onOpen }: { input: ItemAgeView; name: string; onOpen?: (id: string) => void }) {
+  return (
+    <Frame name={name} group={!!onOpen}>
+      {(f) => <ItemAgeDrawn input={input} width={f.width} drawing={f.drawing} dir={f.dir} onOpen={onOpen} />}
+    </Frame>
+  );
 }
