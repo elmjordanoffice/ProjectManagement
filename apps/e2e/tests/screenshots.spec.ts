@@ -37,6 +37,7 @@ import { flowShots } from './flowShots';
 import { answeredOfferShots, knowledgeShots } from './knowledgeShots';
 import { askShots } from './askShots';
 import { archiveShots } from './archiveShots';
+import { whatIfShots } from './whatIfShots';
 import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
 import { TEMPLATE, createReport, organisationUploads, worded } from './report-delivery';
 import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
@@ -1179,6 +1180,8 @@ const SHOTS: Shot[] = [
   ...answeredOfferShots(),
   // The archive (step 3h-a) last of all: its fixture adds Qamar lab results app, which no shot before shows, and its last shots archive it.
   ...archiveShots(),
+  // Phase 4a's time machine after every shot of the Qamar patient portal's Schedule as seeded: its last shot applies a scenario.
+  ...whatIfShots(),
 ];
 
 // Deputy's reading has to exist before the review screens can be shot.

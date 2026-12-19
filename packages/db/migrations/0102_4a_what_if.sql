@@ -47,11 +47,14 @@ create table scenario (
   state text not null default 'draft' check (state in ('draft', 'applied', 'undone')),
   applied_by uuid references app_user(id),
   applied_at timestamptz,
+  -- The project's day it was applied on (app.project_day), as the scenario reads "Applied on {date}".
+  applied_on date,
   -- What applying wrote, so undo can put it back: each task's fields before and after with the
   -- version it left, each link's, and the calendar's.
   applied jsonb check (applied is null or jsonb_typeof(applied) = 'object'),
   undone_by uuid references app_user(id),
   undone_at timestamptz,
+  undone_on date,
   made_by uuid not null references app_user(id),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -59,8 +62,8 @@ create table scenario (
   foreign key (org_id, project_id) references project(org_id, id) on delete cascade,
   unique (org_id, id),
   unique (project_id, id),
-  check (state = 'draft' or (applied_by is not null and applied_at is not null and applied is not null)),
-  check ((state = 'undone') = (undone_by is not null and undone_at is not null))
+  check (state = 'draft' or (applied_by is not null and applied_at is not null and applied_on is not null and applied is not null)),
+  check ((state = 'undone') = (undone_by is not null and undone_at is not null and undone_on is not null))
 );
 create index scenario_project_idx on scenario(project_id, created_at);
 
@@ -151,7 +154,7 @@ begin
       -- Worked out again, a scenario whose apply was undone is a draft once more; the history keeps both.
       update public.scenario s set name = btrim(p_name), changes = p_changes, base = p_base, fingerprint = app.plan_fingerprint(p_project),
              basis = app.scenario_basis(p_project), worked_out_at = now(), worked_out_on = p_on, state = 'draft', applied_by = null, applied_at = null,
-             applied = null, undone_by = null, undone_at = null, updated_at = now(), version = s.version + 1
+             applied_on = null, applied = null, undone_by = null, undone_at = null, undone_on = null, updated_at = now(), version = s.version + 1
       where s.id = p_id and s.project_id = p_project and s.version = p_version and s.state <> 'applied'
       returning s.id, s.version;
   end if;
@@ -261,7 +264,8 @@ begin
     where id = s.project_id;
   end if;
 
-  update public.scenario set state = 'applied', applied_by = app.user_id(), applied_at = now(), undone_by = null, undone_at = null,
+  update public.scenario set state = 'applied', applied_by = app.user_id(), applied_at = now(), applied_on = app.project_day(s.project_id),
+         undone_by = null, undone_at = null, undone_on = null,
          applied = jsonb_build_object('tasks', v_tasks, 'links', v_links, 'calendar', v_calendar), version = version + 1, updated_at = now()
   where id = s.id;
   insert into public.audit_event (id, org_id, project_id, actor_user_id, action, subject_type, subject_id, details)
@@ -328,7 +332,8 @@ begin
       version = version + 1, updated_at = now()
     where id = s.project_id;
   end if;
-  update public.scenario set state = 'undone', undone_by = app.user_id(), undone_at = now(), version = version + 1, updated_at = now() where id = s.id;
+  update public.scenario set state = 'undone', undone_by = app.user_id(), undone_at = now(), undone_on = app.project_day(s.project_id),
+         version = version + 1, updated_at = now() where id = s.id;
   insert into public.audit_event (id, org_id, project_id, actor_user_id, action, subject_type, subject_id, details)
   values (app.uuidv7(), s.org_id, s.project_id, app.user_id(), 'scenario.undo', 'scenario', s.id,
           jsonb_build_object('tasks', jsonb_array_length(s.applied->'tasks'), 'links', jsonb_array_length(s.applied->'links')));

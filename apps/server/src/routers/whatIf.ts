@@ -74,9 +74,9 @@ async function readScenarios(tx: Tx, projectId: string, id?: string): Promise<Sc
   return (
     await tx.execute<ScenarioRow>(
       sql`select s.id, s.name, s.changes, s.base, s.fingerprint, s.worked_out_on::text, s.state, ua.name as applied_by,
-                 (s.applied_at at time zone p.time_zone)::date::text as applied_on, uu.name as undone_by, (s.undone_at at time zone p.time_zone)::date::text as undone_on,
+                 s.applied_on::text, uu.name as undone_by, s.undone_on::text,
                  s.version, s.created_at
-          from scenario s join project p on p.id = s.project_id
+          from scenario s
           left join app_user ua on ua.id = s.applied_by left join app_user uu on uu.id = s.undone_by
           where s.project_id = ${projectId} and (${id ?? null}::uuid is null or s.id = ${id ?? null}::uuid)
           order by s.created_at`,

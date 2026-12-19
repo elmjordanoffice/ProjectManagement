@@ -1,0 +1,249 @@
+import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
+import { formatDate } from '@almodeer/i18n';
+import { resetDatabase } from '../global-setup';
+import { REVIEW_LONGER, WHAT_IF_NAMES } from '../fixtures/what-if';
+import { confirmRegisters, DEMO, expectAccessible, presetLook, setUpContract, signInAs, startRegisters, trpc, trpcRefusal, USERS } from './helpers';
+
+/**
+ * Journey F4, the time machine (docs/foresight.md sections 1.1 items 8 to 12, 6 and 14.3), on the Qamar
+ * patient portal on Wednesday 10 March 2027, with the contract read and "About the contract" confirmed
+ * and the dependency log confirmed from step 3b's drafts, as the journeys of steps 3a and 3b leave them:
+ *
+ * - Layla opens Schedule → More → "What if…" and makes "Hosting approved seven weeks late" with the
+ *   client's written approval of the hosting company arriving on 3 May 2027; the result reads answer
+ *   first, with each milestone, the commitments, the money and what else moves, and the plan's
+ *   fingerprint is the same after as before.
+ * - "Start the build while the design is reviewed" and "Holidays from 16 to 20 May 2027"; the holidays
+ *   move Go-live, so the penalty's question is asked once and Go-live picked, and the penalty reads both ways.
+ * - "Move Build secure messaging to after go-live" offers "Draft a change request", which drafts one and sends nothing.
+ * - Compare: a fourth is refused; three side by side with the plan as it is, and the sentence names facts.
+ * - Applying "Start the build while the design is reviewed", undo, and the apply refused after Hana changes Build appointment booking.
+ * - On a 390-wide phone, the slider moves Client review of the design from 10 to 15 working days and the
+ *   pinned first sentence changes before it is let go; once it rests, the server's figures replace the
+ *   app's and read the same; Compare is one card per scenario, swiped.
+ */
+test.describe.configure({ mode: 'serial' });
+
+const day = (iso: string) => formatDate('en', `${iso}T00:00:00Z`, 'medium');
+const ids: Partial<Record<keyof typeof WHAT_IF_NAMES, string>> = {};
+
+async function open(browser: Browser, who: keyof typeof USERS, at: string, viewport = { width: 1440, height: 900 }): Promise<Page> {
+  const ctx = await browser.newContext({ viewport, reducedMotion: 'reduce', hasTouch: viewport.width < 600 });
+  const page = await ctx.newPage();
+  await presetLook(page, 'en', 'light');
+  await signInAs(page, USERS[who].email, at);
+  return page;
+}
+
+type Snap = { tasks: { id: string; name: string; version: number; start: string; finish: string }[]; links: { id: string; predecessorId: string; successorId: string; type: string; version: number }[] };
+const planOf = (request: APIRequestContext) => trpc<Snap>(request, 'plan.get', { projectId: DEMO.project }, 'query');
+const fingerprint = (s: Snap) => JSON.stringify([s.tasks.map((t) => [t.id, t.version, t.start, t.finish]), s.links.map((l) => [l.id, l.version, l.type])]);
+
+test.beforeAll(async ({ browser }) => {
+  test.setTimeout(600_000);
+  resetDatabase();
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await signInAs(page, USERS.layla.email, null);
+  await setUpContract(page.request);
+  await startRegisters(page.request);
+  await confirmRegisters(page.request, ['dependencies']);
+  await ctx.close();
+});
+
+/** Adds a change of a kind from the "Add a change" sheet. */
+async function addChange(page: Page, kind: string) {
+  await page.getByRole('button', { name: 'Add a change' }).click();
+  await page.getByRole('dialog').getByRole('menuitem', { name: kind }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+/** Picks a record by its name in one of the change's pickers. */
+async function pick(page: Page, label: string, name: string) {
+  await page.getByRole('button', { name: new RegExp(`^${label}`) }).last().click();
+  await page.getByRole('dialog').getByRole('menuitemradio', { name, exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+/** Waits until the server's figures have replaced the app's, and gives the first sentence. */
+async function rested(page: Page): Promise<string> {
+  await expect(page.getByText('Worked out on the server.').first()).toBeVisible();
+  return (await page.getByTestId('scenario-sentence').first().textContent()) ?? '';
+}
+
+async function save(page: Page, name: keyof typeof WHAT_IF_NAMES) {
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Scenario saved.')).toBeVisible();
+  await expect(page).toHaveURL(/\/plan\/what-if\/[0-9a-f-]{36}$/);
+  ids[name] = page.url().split('/').at(-1)!;
+}
+
+test('F4a: the time machine changes nothing until applied: "Hosting approved seven weeks late"', async ({ browser }) => {
+  const page = await open(browser, 'layla', '/plan/schedule');
+  const before = fingerprint(await planOf(page.request));
+  await page.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'What if…' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'What if…' })).toBeVisible();
+  await expect(page.getByTestId('what-if-answer')).toHaveText(`No scenario yet; the plan as it is finishes \u2068Go-live\u2069 on ${day('2027-09-26')}.`);
+  await expectAccessible(page);
+
+  await page.getByRole('button', { name: 'New scenario' }).first().click();
+  await page.getByLabel('Name').fill(WHAT_IF_NAMES.hosting);
+  await addChange(page, 'A dependency arrives on a date');
+  await page.getByLabel('Arrives on').fill('2027-05-03');
+  const sentence = await rested(page);
+  expect(sentence).toContain(`Go-live\u2069 on ${day('2027-09-26')}, the same day as the plan as it is; 24 commitments land after their due dates.`);
+  // The result, answer first: the key date, each contract milestone against its date and clause, the commitments, the money and what else moves.
+  await expect(page.getByTestId('key-date')).toContainText(`Due ${day('2027-08-31')} (Clause 4.4)`);
+  await expect(page.getByTestId('milestone')).toHaveCount(4);
+  await expect(page.getByTestId('milestone').first()).toContainText('Solution design accepted');
+  await expect(page.getByText('No payment moves.')).toBeVisible();
+  await expect(page.getByText(/hosting company.*Production environment ready.* starts /)).toContainText(`starts ${day('2027-05-03')}`);
+  await expectAccessible(page);
+  await save(page, 'hosting');
+  // Nothing in the plan changed.
+  expect(fingerprint(await planOf(page.request))).toBe(before);
+  await page.context().close();
+});
+
+test('F4b: two more options, and the penalty read both ways once its date is named', async ({ browser }) => {
+  const page = await open(browser, 'layla', '/plan/what-if/new');
+  await page.getByLabel('Name').fill(WHAT_IF_NAMES.overlap);
+  await addChange(page, 'Run two tasks side by side');
+  await pick(page, 'Link', 'Solution design accepted → Build appointment booking');
+  await pick(page, 'Start when', 'UX design and clickable prototype');
+  expect(await rested(page)).toContain(`on ${day('2027-08-31')}, 18 working days earlier than the plan as it is; 21 commitments land after their due dates.`);
+  await expect(page.getByTestId('payment')).toHaveCount(2);
+  await expect(page.getByTestId('payment').last()).toContainText('Go-live (clause 8.2): SAR 1,440,000.00');
+  await expect(page.getByTestId('payment').last()).toContainText(`Due by ${day('2027-10-15')}, 45 days after the invoice arrives (clause 8.3)`);
+  await save(page, 'overlap');
+
+  await page.goto('/plan/what-if/new');
+  await page.getByLabel('Name').fill(WHAT_IF_NAMES.holidays);
+  await addChange(page, 'Days off');
+  await page.getByLabel('From').fill('2027-05-16');
+  await page.getByLabel('To').fill('2027-05-20');
+  expect(await rested(page)).toContain(`on ${day('2027-10-03')}, 5 working days later than the plan as it is`);
+  // Go-live moves, so the question is asked, once.
+  const question = page.getByTestId('penalty-question');
+  await expect(question).toContainText('Which date does the delay penalty count from?');
+  await expectAccessible(page);
+  await question.getByRole('radio', { name: /^Go-live/ }).click();
+  await question.getByRole('button', { name: 'Keep' }).click();
+  await expect(page.getByText(`Kept: the penalty counts from \u2068Go-live\u2069, ${day('2027-08-31')}.`)).toBeVisible();
+  const penalty = page.getByTestId('penalty');
+  await expect(penalty).toContainText('If the delay is ours: SAR 24,000.00 for each full week (clause 9.1), at most SAR 480,000.00 (clause 9.2).');
+  await expect(penalty).toContainText('Whether a delay is ours is for the contract and the parties to settle.');
+  // At the plan as it is, likely 8 December 2027: 14 weeks and 1 day after 31 August 2027.
+  await expect(penalty).toContainText('As it is: SAR 336,000.00 counting full weeks; SAR 360,000.00 counting part weeks.');
+  await save(page, 'holidays');
+  await expect(page.getByTestId('penalty-question')).toHaveCount(0);
+  await page.context().close();
+});
+
+test('F4c: moving work after go-live drafts a change request and applies nothing', async ({ browser }) => {
+  const page = await open(browser, 'layla', '/plan/what-if/new');
+  await page.getByLabel('Name').fill(WHAT_IF_NAMES.messaging);
+  await addChange(page, 'Move work after go-live');
+  await pick(page, 'Task', 'Build secure messaging');
+  await rested(page);
+  await save(page, 'messaging');
+  await expect(page.getByText('Moving work after go-live changes the scope: it never applies to the Schedule.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Apply to the Schedule' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Draft a change request' }).click();
+  await expect(page.getByText('Change request drafted. Nothing is sent.')).toBeVisible();
+  await expect(page).toHaveURL(/\/plan\/scope\/changes\//);
+  await expect(page.getByText(/Move Build secure messaging to after go-live: .*Build secure messaging.* moves after go-live\./).first()).toBeVisible();
+  const refused = await trpcRefusal(page.request, 'whatIf.applyToSchedule', { projectId: DEMO.project, id: ids.messaging }, 'mutation');
+  expect(refused).toEqual({ status: 400, message: 'nothingToApply' });
+  await page.context().close();
+});
+
+test('F4d: up to three compared with the plan as it is; a fourth refused', async ({ browser }) => {
+  const page = await open(browser, 'layla', '/plan/what-if');
+  await expect(page.getByTestId('what-if-answer')).toContainText('4 scenarios; the plan as it is finishes');
+  for (const name of Object.values(WHAT_IF_NAMES)) await page.getByRole('checkbox', { name: `Choose ${name} to compare` }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Compare up to three at a time.' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Compare 4' })).toBeDisabled();
+  expect(await trpcRefusal(page.request, 'whatIf.compare', { projectId: DEMO.project, ids: Object.values(ids) }, 'query')).toEqual({ status: 400, message: 'compareThree' });
+  await page.getByRole('checkbox', { name: `Choose ${WHAT_IF_NAMES.messaging} to compare` }).click();
+  await page.getByRole('button', { name: 'Compare 3' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Compare' })).toBeVisible();
+  await expect(page.getByTestId('compare-column')).toHaveCount(4);
+  await expect(page.getByTestId('compare-column').first()).toContainText('The plan as it is');
+  await expect(page.getByTestId('compare-sentence')).toContainText(`${WHAT_IF_NAMES.overlap}\u2069 finishes \u2068Go-live\u2069 first, on ${day('2027-08-31')}, and keeps the most commitments on their dates.`);
+  await expectAccessible(page);
+  await page.context().close();
+});
+
+test('F4e: applying as one change, undo, and the apply refused once Hana changed a task it touches', async ({ browser }) => {
+  const page = await open(browser, 'layla', `/plan/what-if/${ids.overlap}`);
+  await page.getByRole('button', { name: 'Apply to the Schedule' }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByTestId('apply-task').first()).toBeVisible();
+  await expectAccessible(page);
+  await sheet.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(page.getByText('Applied to the Schedule.')).toBeVisible();
+  await expect(page.getByText(`Applied on ${day('2027-03-10')} · Layla Haddad`).first()).toBeVisible();
+  const after = await planOf(page.request);
+  const booking = after.tasks.find((t) => t.name === 'Build appointment booking')!;
+  const ux = after.tasks.find((t) => t.name === 'UX design and clickable prototype')!;
+  expect(after.links.filter((l) => l.successorId === booking.id).map((l) => [l.predecessorId, l.type])).toEqual([[ux.id, 'SS']]);
+  // Undo on the scenario puts every task back.
+  await page.getByRole('button', { name: 'Undo', exact: true }).first().click();
+  await expect(page.getByText('Every task is back as it was.')).toBeVisible();
+  const back = await planOf(page.request);
+  expect(back.links.filter((l) => l.successorId === booking.id).map((l) => l.type)).toEqual(['FS']);
+
+  // Worked out again, then Hana changes Build appointment booking before Layla applies it.
+  await page.getByRole('button', { name: 'Work it out again' }).click();
+  await expect(page.getByText('Scenario saved.')).toBeVisible();
+  const hana = await browser.newContext();
+  const hanaPage = await hana.newPage();
+  await signInAs(hanaPage, USERS.hana.email, null);
+  const task = (await planOf(hanaPage.request)).tasks.find((t) => t.name === 'Build appointment booking')!;
+  await trpc(hanaPage.request, 'plan.updateTask', { taskId: task.id, version: task.version, duration: 32 }, 'mutation');
+  await hana.close();
+  await page.getByRole('button', { name: 'Apply to the Schedule' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(page.getByTestId('apply-refused')).toHaveText('Since this was worked out, Hana Aziz changed \u2068Build appointment booking\u2069. Work it out again before applying.');
+  await page.context().close();
+});
+
+test('F4f: on a 390-wide phone the slider moves the pinned sentence before it is let go, and Compare is swiped', async ({ browser }) => {
+  const page = await open(browser, 'layla', '/plan/what-if/new', { width: 390, height: 844 });
+  await page.getByLabel('Name').fill('Client review takes longer');
+  await addChange(page, 'A task takes longer or shorter');
+  await pick(page, 'Task', REVIEW_LONGER.task);
+  const sentence = page.getByTestId('scenario-sentence').first();
+  const first = await rested(page);
+  expect(first).toContain('the same day as the plan as it is');
+  const slider = page.getByTestId('days-0');
+  await expect(slider).toHaveAttribute('aria-valuenow', String(REVIEW_LONGER.from));
+  const box = (await slider.boundingBox())!;
+  const max = Number(await slider.getAttribute('aria-valuemax'));
+  const min = Number(await slider.getAttribute('aria-valuemin'));
+  const x = (v: number) => box.x + ((v - min) / (max - min)) * box.width;
+  await page.mouse.move(x(REVIEW_LONGER.from), box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x(REVIEW_LONGER.to) + 1, box.y + box.height / 2, { steps: 8 });
+  // Before the slider is let go, the app has worked the first sentence out from the plan it holds.
+  await expect(slider).toHaveAttribute('aria-valuenow', String(REVIEW_LONGER.to));
+  await expect(sentence).not.toHaveText(first);
+  const live = (await sentence.textContent()) ?? '';
+  await page.mouse.up();
+  // Once it rests, the server's figures replace the app's, and read the same.
+  expect(await rested(page)).toBe(live);
+  await expectAccessible(page);
+  await page.context().close();
+
+  const phone = await open(browser, 'layla', `/plan/what-if/compare?ids=${[ids.hosting, ids.overlap, ids.holidays].join(',')}`, { width: 390, height: 844 });
+  await expect(phone.getByText('Swipe to see each scenario · 1 of 4')).toBeVisible();
+  const cards = phone.getByTestId('compare-column');
+  await expect(cards.first()).toContainText('The plan as it is');
+  await cards.nth(2).scrollIntoViewIfNeeded();
+  await expect(phone.getByText(/Swipe to see each scenario · [23] of 4/)).toBeVisible();
+  await expect(cards.nth(2)).toContainText(day('2027-08-31'));
+  await expectAccessible(phone);
+  await phone.context().close();
+});
