@@ -10,7 +10,12 @@
 -- baseline and the contract's dates are never written here (E96).
 --
 -- A delay penalty's anchor (`penalty_anchor`) is the milestone a manager named, once, as the date the
--- confirmed penalty counts from (E97).
+-- confirmed penalty counts from (E97), written only through `app.set_penalty_anchor`, which checks it is
+-- a milestone of the same project owed to a party.
+--
+-- At most 10 scenarios not applied are kept per project: a trigger counts them under the project's lock
+-- on every insert, whichever way the row comes. An applied scenario does not count, and can be removed
+-- from the list; its change stays in the Schedule and in the project's history.
 --
 -- Both tables are the project's managers' alone: the project manager and co-manager. No other role,
 -- and no organisation owner or admin without one of those project roles, reads or writes a row.
@@ -89,7 +94,8 @@ create table penalty_anchor (
 alter table scenario enable row level security;
 alter table penalty_anchor enable row level security;
 
--- The managers read and keep their scenarios; while a scenario is a draft they change or remove it.
+-- The managers read and keep their scenarios; while a scenario is a draft they change it, and they
+-- remove any, an applied one included: what applying wrote stays in the Schedule and its history.
 -- Applying and undoing go through the functions below, which alone set its state.
 create policy scenario_select on scenario for select using (org_id = app.org_id() and app.manages_project(project_id));
 create policy scenario_insert on scenario for insert with check (
@@ -97,17 +103,41 @@ create policy scenario_insert on scenario for insert with check (
 create policy scenario_update on scenario for update
   using (org_id = app.org_id() and app.manages_project(project_id) and state = 'draft')
   with check (org_id = app.org_id() and app.manages_project(project_id) and state = 'draft');
-create policy scenario_delete on scenario for delete using (org_id = app.org_id() and app.manages_project(project_id) and state <> 'applied');
+create policy scenario_delete on scenario for delete using (org_id = app.org_id() and app.manages_project(project_id));
 
+-- At most 10 scenarios not applied per project, counted under the project's lock, so two made at once
+-- cannot make 11, and a row inserted directly is held to it as one saved through app.save_scenario.
+create function app.scenario_limit() returns trigger
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+begin
+  perform pg_advisory_xact_lock(hashtextextended(new.project_id::text || 'scenario', 0));
+  if (select count(*) from public.scenario s where s.project_id = new.project_id and s.state <> 'applied') >= 10 then
+    raise exception 'tooMany' using errcode = '22023';
+  end if;
+  return new;
+end $$;
+create trigger scenario_limit before insert on scenario for each row execute function app.scenario_limit();
+
+-- Read by the managers; written only through app.set_penalty_anchor, which checks the milestone.
 create policy penalty_anchor_select on penalty_anchor for select using (org_id = app.org_id() and app.manages_project(project_id));
-create policy penalty_anchor_insert on penalty_anchor for insert with check (org_id = app.org_id() and app.manages_project(project_id) and set_by = app.user_id());
-create policy penalty_anchor_update on penalty_anchor for update
-  using (org_id = app.org_id() and app.manages_project(project_id))
-  with check (org_id = app.org_id() and app.manages_project(project_id) and set_by = app.user_id());
+
+-- The task each open, confirmed dependency and assumption is linked to (the first link made, as the time
+-- machine reads it): what a scenario's hold or slip lands on. Null for an entry linked to no task.
+create function app.scenario_records(p_project uuid) returns jsonb
+language sql stable set search_path = pg_catalog, public, pg_temp as $$
+  select coalesce(jsonb_object_agg(e.id, (
+    select coalesce(case when l.from_type = 'plan_task' then l.from_id end, case when l.to_type = 'plan_task' then l.to_id end)
+    from public.record_link l
+    where l.project_id = e.project_id and ((l.from_id = e.id and l.to_type = 'plan_task') or (l.to_id = e.id and l.from_type = 'plan_task'))
+    order by l.created_at limit 1)), '{}'::jsonb)
+  from public.register_entry e
+  where e.project_id = p_project and e.kind in ('dependency', 'assumption') and e.state = 'confirmed' and e.status = 'open'
+$$;
 
 -- The plan's fingerprint: everything the Schedule is worked out from (each task's scheduling fields,
--- progress and version, each link, the project calendar and the latest baseline), as md5. Read as the
--- caller, so it covers only what they see; the time machine is the managers', who see all of it.
+-- progress and version, each link, the project calendar and the latest baseline) and the task each
+-- dependency and assumption is linked to, as md5. Read as the caller, so it covers only what they see;
+-- the time machine is the managers', who see all of it.
 create function app.plan_fingerprint(p_project uuid) returns char(32)
 language sql stable set search_path = pg_catalog, public, pg_temp as $$
   select md5(concat_ws('|',
@@ -117,21 +147,25 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
     (select string_agg(concat_ws(',', l.id, l.predecessor_id, l.successor_id, l.type, l.lag, l.lag_unit), ';' order by l.id)
      from public.task_link l where l.project_id = p_project),
     (select concat_ws(',', p.starts_on, p.finishes_on, p.working_weekdays::text, p.holidays::text) from public.project p where p.id = p_project),
-    (select b.id::text from public.plan_baseline b where b.project_id = p_project order by b.saved_at desc limit 1)))::char(32)
+    (select b.id::text from public.plan_baseline b where b.project_id = p_project order by b.saved_at desc limit 1),
+    app.scenario_records(p_project)::text))::char(32)
 $$;
 
--- What a scenario is checked against when applied: each task's and link's version and the calendar.
+-- What a scenario is checked against when applied: each task's and link's version, the task each
+-- dependency and assumption is linked to, and the calendar.
 create function app.scenario_basis(p_project uuid) returns jsonb
 language sql stable set search_path = pg_catalog, public, pg_temp as $$
   select jsonb_build_object(
     'tasks', coalesce((select jsonb_object_agg(t.id, t.version) from public.plan_task t where t.project_id = p_project), '{}'::jsonb),
     'links', coalesce((select jsonb_object_agg(l.id, l.version) from public.task_link l where l.project_id = p_project), '{}'::jsonb),
+    'records', app.scenario_records(p_project),
     'calendar', (select jsonb_build_object('workingWeekdays', to_jsonb(p.working_weekdays), 'holidays', to_jsonb(p.holidays::text[])) from public.project p where p.id = p_project))
 $$;
 
 -- Saves a scenario as worked out now: made new when p_id is null, or changed at the version the
--- manager read, while it is not applied. At most 10 are kept per project; an eleventh is refused ('tooMany') so the app can
--- offer the oldest unapplied one for removal. Returns its id and version, or null when it changed elsewhere.
+-- manager read, while it is not applied. At most 10 not applied are kept per project (the trigger
+-- scenario_limit); an eleventh is refused ('tooMany') so the app can offer the oldest unapplied one for
+-- removal. Returns its id and version, or null when it changed elsewhere.
 create function app.save_scenario(p_project uuid, p_id uuid, p_version integer, p_name text, p_changes jsonb, p_base text, p_on date)
 returns table (id uuid, version integer)
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -144,9 +178,6 @@ begin
   select pr.org_id into v_org from public.project pr where pr.id = p_project and pr.org_id = app.org_id();
   if v_org is null then raise exception 'notAllowed' using errcode = '42501'; end if;
   if p_id is null then
-    if (select count(*) from public.scenario s where s.project_id = p_project) >= 10 then
-      raise exception 'tooMany' using errcode = '22023';
-    end if;
     return query
       insert into public.scenario as s (id, org_id, project_id, name, changes, base, fingerprint, basis, worked_out_on, made_by)
       values (app.uuidv7(), v_org, p_project, btrim(p_name), p_changes, p_base, app.plan_fingerprint(p_project), app.scenario_basis(p_project), p_on, app.user_id())
@@ -162,13 +193,16 @@ begin
   end if;
 end $$;
 
--- Who last changed a task of the plan since a moment, by name, from the project's history; null when
--- the history holds no one (a change the seed or a migration made).
+-- Who last changed a task of the plan after a moment, by name, from the project's history; null when
+-- the latest change names no one (the worker, the seed, a migration) or the history holds none. Strictly
+-- after: the moment is the scenario's own working out or applying, whose rows are not a later change.
 create function app.changed_by(p_task uuid, p_since timestamptz) returns text
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select u.name from public.audit_event a join public.app_user u on u.id = a.actor_user_id
-  where a.subject_id = p_task and a.at >= p_since and a.action like 'plan_task.%'
-  order by a.at desc limit 1
+  select u.name
+  from (select a.actor_user_id from public.audit_event a
+        where a.subject_id = p_task and a.at > p_since and a.action like 'plan_task.%'
+        order by a.at desc, a.id desc limit 1) latest
+  left join public.app_user u on u.id = latest.actor_user_id
 $$;
 
 -- Applies a scenario's Schedule changes as one change (section 6.7). `p_edits` holds what the server
@@ -176,9 +210,11 @@ $$;
 -- date or manual start, each link's new predecessor, type and lag (two tasks run side by side), and
 -- the calendar's working weekdays and holidays.
 -- Refused whole, with each task named and who changed it, when any task it touches (a task it edits,
--- or the task after a link it edits) or the calendar changed since the scenario was worked out.
+-- or the task after a link it edits), the task a dependency or assumption it holds is linked to, or the
+-- calendar changed since the scenario was worked out. `p_version` is the scenario's version the edits
+-- were worked out from: a save since refuses it ('changedElsewhere').
 -- Returns {ok, changed} or {ok, tasks}.
-create function app.apply_scenario(p_scenario uuid, p_edits jsonb) returns jsonb
+create function app.apply_scenario(p_scenario uuid, p_version integer, p_edits jsonb) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   s public.scenario;
@@ -194,10 +230,21 @@ declare
   v_touched uuid[] := '{}';
 begin
   select * into s from public.scenario where id = p_scenario and org_id = app.org_id() for update;
-  if s.id is null or not app.manages_project(s.project_id) then raise exception 'notAllowed' using errcode = '42501'; end if;
+  if s.id is null then raise exception 'notFound' using errcode = 'P0002'; end if;
+  if not app.manages_project(s.project_id) then raise exception 'notAllowed' using errcode = '42501'; end if;
+  if s.version is distinct from p_version then raise exception 'changedElsewhere' using errcode = '40001'; end if;
   if s.state = 'applied' then raise exception 'alreadyApplied' using errcode = '22023'; end if;
   if jsonb_typeof(p_edits->'tasks') <> 'array' or jsonb_typeof(p_edits->'links') <> 'array' then raise exception 'invalid' using errcode = '22023'; end if;
   select * into pr from public.project where id = s.project_id for update;
+
+  -- A dependency or assumption it holds whose entry is now linked to another task, or to none: the
+  -- hold or slip would land elsewhere than where it was worked out.
+  for e in select * from jsonb_array_elements(s.changes) c where c->>'kind' in ('dependency', 'assumption') loop
+    if (app.scenario_records(s.project_id)->>(e->>'entryId')) is distinct from (s.basis->'records'->>(e->>'entryId')) then
+      v_changed := v_changed || jsonb_build_object('entryId', e->>'entryId', 'entry', true,
+        'name', (select r.title from public.register_entry r where r.id = (e->>'entryId')::uuid and r.project_id = s.project_id));
+    end if;
+  end loop;
 
   -- The tasks it touches: those it edits, and those after the links it edits.
   for e in select * from jsonb_array_elements(p_edits->'tasks') loop
@@ -216,7 +263,7 @@ begin
     end if;
   end loop;
   if (select count(*) from public.plan_task where id = any (v_touched) and project_id = s.project_id) <> (select count(distinct x) from unnest(v_touched) x) then
-    v_changed := v_changed || jsonb_build_object('taskId', null, 'name', null, 'by', null);
+    v_changed := v_changed || jsonb_build_object('taskId', null, 'name', null, 'by', null, 'reason', 'gone');
   end if;
   if p_edits->'calendar' is not null and jsonb_typeof(p_edits->'calendar') = 'object'
      and (s.basis->'calendar'->'workingWeekdays' is distinct from to_jsonb(pr.working_weekdays)
@@ -289,7 +336,9 @@ declare
   v_changed jsonb := '[]';
 begin
   select * into s from public.scenario where id = p_scenario and org_id = app.org_id() for update;
-  if s.id is null or not app.manages_project(s.project_id) then raise exception 'notAllowed' using errcode = '42501'; end if;
+  -- A scenario removed from the list since it was applied has no undo left: its change stays in the Schedule.
+  if s.id is null then raise exception 'notFound' using errcode = 'P0002'; end if;
+  if not app.manages_project(s.project_id) then raise exception 'notAllowed' using errcode = '42501'; end if;
   if s.state <> 'applied' then raise exception 'notApplied' using errcode = '22023'; end if;
   select * into pr from public.project where id = s.project_id for update;
   for e in select * from jsonb_array_elements(s.applied->'tasks') loop
@@ -371,9 +420,10 @@ revoke execute on all functions in schema app from public;
 grant execute on function
   app.scenario_changes_ok(jsonb),
   app.plan_fingerprint(uuid),
+  app.scenario_records(uuid),
   app.scenario_basis(uuid),
   app.save_scenario(uuid, uuid, integer, text, jsonb, text, date),
-  app.apply_scenario(uuid, jsonb),
+  app.apply_scenario(uuid, integer, jsonb),
   app.undo_scenario(uuid),
   app.set_penalty_anchor(uuid, uuid)
   to almodeer_app;
@@ -382,8 +432,7 @@ grant execute on function
 -- The policies above hold a scenario to its managers and to its draft; its state, and whatever applying wrote, change only through the functions.
 grant select, insert, delete on scenario to almodeer_app;
 grant update (name, changes, base, fingerprint, basis, worked_out_at, worked_out_on, updated_at, version) on scenario to almodeer_app;
-grant select, insert on penalty_anchor to almodeer_app;
-grant update (task_id, set_by, set_at, version) on penalty_anchor to almodeer_app;
+grant select on penalty_anchor to almodeer_app;
 
 -- An archived project is read-only (step 3h): both tables carry the guard.
 select app.install_archive_guards();

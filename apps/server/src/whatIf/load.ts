@@ -25,8 +25,11 @@ const clauseOf = (clauses: readonly (string | null)[], at: 'first' | 'last') => 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
-/** The plan the time machine works on, as a manager reads it on the project's today. */
-export async function readWhatIfPlan(tx: Tx, projectId: string, userId: string, today: string, pinned: string | undefined): Promise<WhatIfPlan> {
+/**
+ * The plan the time machine works on, as a manager reads it on the project's today. With `chances: false`
+ * (where no result's chances are shown) the progress history is not read and the plan holds no chances.
+ */
+export async function readWhatIfPlan(tx: Tx, projectId: string, userId: string, today: string, pinned: string | undefined, options: { chances: boolean } = { chances: true }): Promise<WhatIfPlan> {
   const read = await readStatusEvidence(tx, projectId, today, userId, pinned);
   if (!read) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
   const schedule = read.evidence.schedule;
@@ -40,7 +43,7 @@ export async function readWhatIfPlan(tx: Tx, projectId: string, userId: string, 
   }
   // The finish forecast's chances from the progress history, as the status pipeline works them out: the
   // stretches a scenario is replayed at (docs/foresight.md section 6.3). Work in sprints or flow has none here.
-  const history = read.evidence.agile ? null : await readHistory(tx, projectId, today);
+  const history = read.evidence.agile || !options.chances ? null : await readHistory(tx, projectId, today);
   const chances = history ? finishChances(schedule, history, forecast) : null;
 
   // People on each task, and the party outside the team each is owed to.
