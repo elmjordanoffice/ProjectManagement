@@ -150,6 +150,7 @@ On 6 December 2026 the owner sent six additions to the brief. Engineering replie
 | E83 | What is kept of a question | **The asker's questions and answers for seven days, for them alone;** What Deputy did keeps ids and outcomes only |
 | E84 | Ask's evaluation | **60 hand-written questions in English and Arabic;** first thresholds: at least 24 of 30 answerable questions answered with an expected source, no kept sentence with a figure the expected answer lacks, at most 1 of 15 unanswerable questions answered, all 10 refusals and all 5 reader-limited questions right. Recorded answers replay in CI; a live run nightly |
 | E85 | How Ask finds its evidence | **Two calls in one task:** search terms in both languages, never shown, then the answer from the asker's own search, at most 24 items; no embeddings, because full-text search can show why something matched and needs no outside service |
+| E86 | Who reads What Deputy did for an Ask | **Its asker alone, the project's managers included.** A product decision, made by the product lead on 19 December 2026 after the review of step 3h, not under the delegation above: a person's Ask questions and their outcomes are theirs alone, so an `answer_question` row of What Deputy did is read and marked only by the person who asked, never by the project's managers, because even a refusal there would reveal that someone asked Deputy to rate people. The rest of What Deputy did stays the managers' as before (`docs/knowledge-and-archive.md` section 18.6) |
 
 ### 2.3 Conflicts with the brief and earlier owner decisions
 

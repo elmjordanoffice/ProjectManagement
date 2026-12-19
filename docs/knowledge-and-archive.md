@@ -553,6 +553,7 @@ Worded by code, by kind:
 
 - **The asker's own questions** are kept in `ask_question` with the checked answer for seven days, then deleted by the sweep; the asker can remove one sooner. No one else reads them, an admin included.
 - **What Deputy did** keeps one row per question: the task, the scope, the outcome, kept and dropped counts, and the sources as ids. Never the question or the answer's words, as every task records usage and outcome only.
+- **That row is the asker's alone** (product decision E86, `docs/prd.md` section 2.2, made by the product lead on 19 December 2026): a person's Ask questions and their outcomes are theirs, so the project's managers, who read the rest of What Deputy did, neither read nor mark an `answer_question` row, because even a refusal there would reveal that someone asked Deputy to rate people. The database holds this with a restrictive rule over every other (`docs/architecture.md` section 18).
 
 ### 18.7 Evaluation
 
@@ -890,6 +891,7 @@ Made under the owner's delegation of 6 December 2026, as E1 to E62 were, on 19 D
 | E83 | A person's questions and answers are kept seven days, for them alone; What Deputy did keeps ids and outcomes only | Long enough to come back to an answer; nobody's questions are watched |
 | E84 | Ask's evaluation: 60 hand-written questions in both languages; first thresholds of at least 24 of 30 answered with an expected source, no unsupported figure, at most 1 of 15 unanswerable questions answered, all refusals and all reader-limited questions right | The same discipline as the contract reading's evaluation (`docs/architecture.md` section 5.3) |
 | E85 | Ask runs two calls in one task: search terms in both languages, never shown, then the answer from the asker's own search; no embeddings | An Arabic question must find an English clause; the terms can add no fact; full-text search shows why something matched |
+| E86 | What Deputy did for an Ask is read by its asker alone, the project's managers included (the product lead's decision, 19 December 2026) | Even a refusal there would reveal that someone asked Deputy to rate people |
 
 ## 25. Research, and what could not be confirmed
 
