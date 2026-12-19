@@ -239,9 +239,12 @@ function checkWay(raw: RehearsalOutput['ways'][number], input: RehearseFailuresI
   if (CHANCE.some((r) => r.test(written))) return { ok: false, why: 'chance' };
 
   const wordsOf = (r: string) => signs.get(r)?.words ?? options.get(r)?.words ?? '';
+  // A sign's facts vouch for what they say, never for the digits inside the ids of the records they point at.
   const factsOf = (r: string) => {
     const s = signs.get(r) ?? signs.get(options.get(r)?.signRef.toUpperCase() ?? '');
-    return s ? JSON.stringify(s.sign.facts) : '';
+    if (!s) return '';
+    const { taskIds: _tasks, entryIds: _entries, ...said } = s.sign.facts;
+    return Object.values(said).join('\n');
   };
   const poolOf = (refs: readonly string[]) => refs.map((r) => `${wordsOf(r)}\n${factsOf(r)}`).join('\n');
   const wayPool = poolOf(cited);

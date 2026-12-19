@@ -47,6 +47,14 @@ describe('rehearse_failures’ checks (section 13.1)', () => {
     expect(wayValuesMissing('waited seven weeks', 'took seven weeks')).toEqual([]);
   });
 
+  it('reads no figure from the ids of the records a sign points at', () => {
+    const withIds: RehearseFailuresInput = {
+      ...input,
+      signs: input.signs.map((x) => (x.ref === 'S1' ? { ...x, sign: { ...x.sign, facts: { ...x.sign.facts, entryIds: ['01a28f17-6e46-7b50-bf69-000000000006'], taskIds: ['01a28f17-9ea0-7b50-bf69-f95d536e46eb'] } } } : x)),
+    };
+    expect(checkRehearsal({ ways: [way({ title: 'The hosting company is approved six weeks late.', signs: ['S1'], how: 'The approval is needed by 15 March 2027.' })] }, withIds).drops).toEqual(['unsupported_value']);
+  });
+
   it('drops a way that speaks of a chance or a likelihood', () => {
     for (const how of ['The approval is likely to be late.', 'There is a 70% chance the approval is late.', 'يُرجَّح أن تتأخر الموافقة.', 'احتمال تأخر الموافقة كبير.']) {
       expect([how, check(way({ how })).drops]).toEqual([how, ['chance']]);
