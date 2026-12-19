@@ -119,6 +119,8 @@ export const jiraEn = {
   imported: plural({ one: '1 item imported from Jira.', other: '{count} items imported from Jira.' }),
   undone: 'The import is undone.',
   cannotUndo: 'That import can no longer be undone: someone has worked on what it brought in since.',
+  alreadyUndone: 'That import is undone already.',
+  undoFailed: 'The import could not be undone. Try again in a moment.',
 
   /** An imported item's history, in its sheet. */
   history: {

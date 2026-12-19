@@ -23,7 +23,7 @@ import { Button, Divider, Icon, MenuItem, MenuSection, Popover, Press, Sheet, Sk
 import { CaretUpDownIcon, UploadSimpleIcon } from '../ui/icons';
 import { sprintsErrorText, useRefreshSprints } from './data';
 import { JIRA_FILE_TYPES, MAX_JIRA_ISSUES, MAX_JIRA_MB, sendJiraFile, type JiraChoices, type JiraPreview, type JiraReadError, type JiraStoredFile } from './jiraFiles';
-import { columnLabel, releaseLabel } from './words';
+import { columnLabel, jiraUndoRefusal, releaseLabel } from './words';
 
 type Step = { at: 'choose' } | { at: 'reading' } | { at: 'failed'; error: JiraReadError | 'noSprintPhase' } | { at: 'preview'; file: JiraStoredFile; preview: JiraPreview };
 
@@ -413,8 +413,8 @@ export function JiraImportSheet({ open, onClose }: { open: boolean; onClose: () 
       await client.jira.undo.mutate({ projectId, importId });
       await refresh();
       toast.success(w.undone);
-    } catch {
-      toast.error(w.cannotUndo);
+    } catch (e) {
+      toast.error(jiraUndoRefusal(t.m, errorCode(e)));
     }
   };
 

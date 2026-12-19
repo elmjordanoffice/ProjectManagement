@@ -132,3 +132,17 @@ export function parseEstimate(text: string): number | null {
   if (text.trim() === '' || estimateTenths(n) === null) return null;
   return n;
 }
+
+/**
+ * Why undoing a Jira import was refused, in the person's words (section 16.3): someone has worked on what
+ * it brought in, it is undone already, it is not theirs to undo, or the request never reached the server.
+ * `code` is the refusal's code (errorCode), null when no answer came back.
+ */
+export function jiraUndoRefusal(m: Messages, code: string | null): string {
+  if (code === null) return m.common.errorBody;
+  if (code === 'changedElsewhere' || code === 'CONFLICT') return m.jira.cannotUndo;
+  if (code === 'alreadyUndone') return m.jira.alreadyUndone;
+  if (code === 'notAllowed' || code === 'FORBIDDEN') return m.common.notAllowed;
+  if (code === 'notFound' || code === 'NOT_FOUND') return m.common.notFound;
+  return m.jira.undoFailed;
+}
