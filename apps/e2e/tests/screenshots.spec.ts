@@ -89,6 +89,8 @@ type Shot = {
   /** The project the app opens on, found or made as the project manager before it opens; the demo's own by default. */
   project?: (request: APIRequestContext) => Promise<string>;
   ready: (page: Page, ar: boolean) => Promise<void>;
+  /** The tablet is shot as a touch screen too, as a tablet held in the hand is: for screens whose keyboard hints a touch screen hides. */
+  touch?: boolean;
 };
 
 const h1 = (page: Page, en: string, ar: string, isAr: boolean) => expect(page.getByRole('heading', { level: 1, name: isAr ? ar : en })).toBeVisible();
@@ -1185,7 +1187,7 @@ for (const shot of SHOTS.filter((s) => !ONLY || ONLY.has(s.name))) {
     for (const locale of ['en', 'ar'] as const) {
       for (const appearance of ['light', 'dark'] as const) {
         test(`${shot.name} ${size} ${locale} ${appearance}`, async ({ browser }) => {
-          const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: appearance, hasTouch: size === 'phone', reducedMotion: 'reduce' });
+          const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: appearance, hasTouch: size === 'phone' || (size === 'tablet' && !!shot.touch), reducedMotion: 'reduce' });
           const page = await ctx.newPage();
           await presetLook(page, locale, appearance);
           if (shot.prepare) {
