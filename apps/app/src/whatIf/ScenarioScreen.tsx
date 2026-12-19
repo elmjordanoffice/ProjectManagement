@@ -261,6 +261,7 @@ function Scenario({ page, back }: { page: ScenarioPage; back: React.ReactNode })
       onClose={() => setApplying(false)}
       title={m.apply.title}
       description={m.apply.body}
+      bodyFocusable
       footer={
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: space[2] }}>
           <Button label={t.m.common.cancel} variant="quiet" onPress={() => setApplying(false)} />
