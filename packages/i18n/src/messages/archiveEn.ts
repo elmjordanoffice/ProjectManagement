@@ -84,7 +84,7 @@ export const archiveEn = {
     date: 'Date',
     version: 'Version',
     tags: 'Tags',
-    addedBy: 'Added or approved by',
+    addedBy: 'Added by',
     size: 'Size',
     sha256: 'SHA-256',
     path: 'Where in the package',
@@ -119,6 +119,8 @@ export const archiveEn = {
     versionRow: 'Version {k}',
     history: 'History',
     lifecycleSet: '{lifecycle} on {date}, set by {name}.',
+    /** The lifecycle as the history line names it. */
+    lifecycleAs: { received: 'Received', draft: 'Draft', approved: 'Approved', sent: 'Sent', signed: 'Signed', replaced: 'Replaced', on_task: 'On a task', cancelled: 'Cancelled' },
     added: 'Added on {date} by {name}.',
     signedCopyOf: 'The signed copy of {document}',
     fromTask: 'Kept from the task “{task}”',
@@ -215,6 +217,8 @@ export const archiveEn = {
     sentence: '{met} of {total} checks in place; {gaps} to close.',
     allMet: 'All {total} checks are in place.',
     ringLabel: '{met} of {total} checks in place',
+    /** In the ring's middle. */
+    ringValue: '{met}/{total}',
     words: {
       contract_missing: 'The contract is not in the archive.',
       plan_not_approved: '{plan} was drafted and never approved.',
@@ -261,7 +265,7 @@ export const archiveEn = {
   archiving: {
     action: 'Archive the project',
     title: 'Archive the project',
-    gapsReason: 'Why archive with {gaps} open',
+    gapsReason: 'Why archive with {gaps} open?',
     reasonHint: 'Kept with the archive. Up to 500 characters.',
     whoReads: 'People on our side keep reading what they read now, read-only.',
     guestsLose: '{party}’s representatives lose access: {names}.',
@@ -270,7 +274,11 @@ export const archiveEn = {
     archived: 'Archived. Every space is read-only now.',
     onlyPm: 'Only the project manager archives the project.',
     notClosing: 'A project is archived from Closing. Move it to Closing on Report → Stages first.',
-    banner: 'Archived on {date} · {name}. Read-only.',
+    /** The banner's first words, in bold, kept on one line. */
+    bannerReadOnly: 'Read-only.',
+    banner: 'Archived on {date} · {name}.',
+    /** A quiet link on an archived project's Today, to its Documents. */
+    readArchive: 'Read the archive',
     today: 'This project was archived on {date}. Nothing here needs you.',
     readOnly: 'This project is archived and read-only.',
   },
@@ -278,9 +286,9 @@ export const archiveEn = {
   restoring: {
     action: 'Restore the project',
     title: 'Restore the project',
-    reason: 'Why restore it',
+    reason: 'Why restore it?',
     guests: 'Bring back the access that ended at archiving',
-    guestsNote: 'Only those ticked come back.',
+    guestsNote: 'Only those switched on come back.',
     noGuests: 'No one’s access ended at archiving.',
     manager: 'The project manager',
     managerHint: 'Chosen from the people on our side of the project. You are not added to it.',
@@ -330,14 +338,21 @@ export const archiveEn = {
     archivedView: 'Archived',
     viewsLabel: 'Which projects',
     question: 'Which archived projects need a decision?',
-    sentence: '{projects} archived; {past} past the keeping period.',
-    sentenceNone: '{projects} archived; none past the keeping period.',
+    sentence: plural({ one: '1 project archived, and it is past the keeping period.', other: '{count} projects archived; {past} past the keeping period.' }),
+    sentenceNone: plural({ one: '1 project archived, and it is not past the keeping period.', other: '{count} projects archived; none past the keeping period.' }),
     empty: 'No project is archived.',
     keepUntil: 'Kept until {date}',
     keptUntilDeleted: 'Kept until deleted',
     past: 'Past the keeping period',
     archivedOn: 'Archived on {date} by {name}',
     trackLabel: 'From archiving to the end of the keeping period',
+    /** Under the track, at its start: the day it was archived. */
+    trackFrom: 'Archived {date}',
+    trackFromToday: 'Archived {date} · today',
+    /** Under the track, at its end. */
+    trackTo: 'Kept until {date}',
+    /** Under the track's end, once the keeping period has passed and the track runs on to today. */
+    trackToday: 'Today, {date}',
     today: 'Today',
     delete: 'Delete this project for good',
     deleteTitle: 'Delete {project} for good',

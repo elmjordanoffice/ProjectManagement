@@ -10,7 +10,11 @@ import { currentness } from './navOrder';
 import { useCurrentPlace, useNav, type PageItem, type SpaceItem } from './nav';
 import { NavMarkerFill, useNavMarker, type NavMarker } from './NavMarker';
 
-/** A sub-page's pill: a quiet text pill, or orange with an ink label where it is the current page. */
+/**
+ * A sub-page's pill: a quiet text pill, or a neutral fill with a bold ink label where it is the current
+ * page. The space beside it is already marked in orange, and the page's main action is orange, so the
+ * row stays neutral and orange is never said three times at once.
+ */
 function PagePill({ page, marker, badge }: { page: PageItem; marker: NavMarker; badge?: NavBadge }) {
   const t = useTheme();
   const place = useCurrentPlace();
@@ -28,8 +32,7 @@ function PagePill({ page, marker, badge }: { page: PageItem; marker: NavMarker; 
       href={page.href}
       aria-current={currentness(place.pathname, page.href, current)}
       {...domProps({ 'aria-describedby': badge ? describedBy : undefined })}
-      // A blue ring inside the orange pill would be hard to see, so the current pill's ring sits outside it.
-      ring={current ? 'outer' : 'inner'}
+      ring="inner"
       style={({ hovered, pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
@@ -37,13 +40,13 @@ function PagePill({ page, marker, badge }: { page: PageItem; marker: NavMarker; 
         height,
         paddingHorizontal: t.touch ? space[4] : space[3],
         borderRadius: radius.pill,
-        backgroundColor: current && !marker.carried ? t.c.accent : !current && (hovered || pressed) ? t.c.glassHover : 'transparent',
+        backgroundColor: current && !marker.carried ? t.c.fill : !current && (hovered || pressed) ? t.c.glassHover : 'transparent',
       })}
     >
       <Text
         variant="footnote"
         weight={current ? '600' : '500'}
-        tone={current ? 'onAccent' : 'primary'}
+        tone="primary"
         numberOfLines={1}
         maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}
       >
@@ -85,7 +88,7 @@ function Row({ current, inset, style }: RowProps & { current: SpaceItem }) {
           style={{ flexDirection: 'row', alignItems: 'center', gap: space[1], paddingStart: inset.start, paddingEnd: inset.end }}
           onLayout={marker.onTrackLayout}
         >
-          <NavMarkerFill marker={marker} radius={radius.pill} />
+          <NavMarkerFill marker={marker} radius={radius.pill} colour={t.c.fill} />
           {current.pages.map((page) => (
             <View key={page.key} role="listitem" onLayout={(e) => marker.report(page.key, e.nativeEvent.layout)}>
               <PagePill page={page} marker={marker} badge={badges[page.key]} />

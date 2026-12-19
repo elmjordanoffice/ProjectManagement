@@ -50,7 +50,7 @@ test('H8: Hana archives QLR: every space says so, offers no main action, and Sal
   await expect(sheet.getByText(/Qamar Health Cluster’s representatives lose access: Salma Rahman\./)).toBeVisible();
   await expectAccessible(page);
   await sheet.getByRole('button', { name: 'Archive', exact: true }).click();
-  const banner = 'Archived on 10 March 2027 · Hana Aziz. Read-only.';
+  const banner = 'Read-only. Archived on 10 March 2027 · Hana Aziz.';
   await expect(page.getByText(banner)).toBeVisible();
   for (const at of ['/today', '/plan/documents', '/run/tasks', '/report']) {
     await page.goto(at);
@@ -101,11 +101,11 @@ test('H10: Hana restores QLR with a reason, Salma unticked, adds a tag, and arch
   const page = await open(browser, 'hana', '/report/stages/archive');
   await page.getByRole('button', { name: 'Restore the project' }).click();
   const sheet = page.getByRole('dialog');
-  await sheet.getByRole('textbox', { name: 'Why restore it' }).fill('Warranty fix for the results screen.');
+  await sheet.getByRole('textbox', { name: 'Why restore it?' }).fill('Warranty fix for the results screen.');
   await expect(sheet.getByRole('switch', { name: /Salma Rahman/ })).not.toBeChecked();
   await expectAccessible(page);
   await sheet.getByRole('button', { name: 'Restore', exact: true }).click();
-  await expect(page.getByText('Archived on 10 March 2027 · Hana Aziz. Read-only.')).toHaveCount(0);
+  await expect(page.getByText('Read-only. Archived on 10 March 2027 · Hana Aziz.')).toHaveCount(0);
   const letter = (await trpc<{ items: { id: string; title: string }[] }>(page.request, 'archive.items', { projectId: QLR }, 'query')).items.find((i) => i.title === 'Hosting approval letter')!;
   const file = await trpc<{ version: number; tags: string[] }>(page.request, 'archive.file', { id: letter.id }, 'query');
   await trpc(page.request, 'archive.setTags', { id: letter.id, version: file.version, tags: [...file.tags, 'warranty'] }, 'mutation');

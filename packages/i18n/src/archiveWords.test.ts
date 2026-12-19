@@ -31,9 +31,16 @@ describe('the archive’s words', () => {
     expect(archiveCheckSentence('en', { met: 9, total: 10, gaps: 1 })).toBe('9 of 10 checks in place; 1 gap to close.');
     expect(archiveCheckSentence('en', { met: 10, total: 10, gaps: 0 })).toBe('All 10 checks are in place.');
     expect(archiveGapLine('en', 'signed_copy_missing', [{ label: 'CR-2' }])).toBe('CR-2 is signed, but its signed copy is not in the archive.');
-    expect(archivedBanner('en', { on: '2027-03-10', by: 'Hana Aziz' })).toBe('Archived on 10 March 2027 · Hana Aziz. Read-only.');
-    expect(archivedProjectsSentence('en', { count: 1, past: 1 })).toBe('1 project archived; 1 past the keeping period.');
-    expect(archivedProjectsSentence('en', { count: 1, past: 0 })).toBe('1 project archived; none past the keeping period.');
+    expect(archivedBanner('en', { on: '2027-03-10', by: 'Hana Aziz' })).toEqual({ readOnly: 'Read-only.', rest: 'Archived on 10 March 2027 · Hana Aziz.' });
+    expect(archivedProjectsSentence('en', { count: 1, past: 1 })).toBe('1 project archived, and it is past the keeping period.');
+    expect(archivedProjectsSentence('en', { count: 1, past: 0 })).toBe('1 project archived, and it is not past the keeping period.');
+    expect(archivedProjectsSentence('en', { count: 3, past: 0 })).toBe('3 projects archived; none past the keeping period.');
+  });
+
+  it('agrees the Arabic adjective with the count of archived projects', () => {
+    expect(archivedProjectsSentence('ar', { count: 1, past: 0 })).toBe('مشروع واحد مؤرشف، ولم يتجاوز مدة الحفظ.');
+    expect(archivedProjectsSentence('ar', { count: 3, past: 0 })).toBe('3 مشاريع مؤرشفة، لم يتجاوز أيٌّ منها مدة الحفظ.');
+    expect(archivedProjectsSentence('ar', { count: 3, past: 1 })).toBe('3 مشاريع مؤرشفة، تجاوز 1 منها مدة الحفظ.');
   });
 
   it('never calls a document’s version «إصدار», which is a release', () => {

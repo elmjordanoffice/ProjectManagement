@@ -1,6 +1,7 @@
 /**
  * The line every space of an archived project carries (docs/knowledge-and-archive.md section 10.2):
- * "Archived on 10 March 2027 · Hana Aziz. Read-only." In words, with no colour to read.
+ * "Read-only. Archived on 10 March 2027 · Hana Aziz." In words, on a tinted band with the archive's
+ * icon, with no colour to read.
  */
 import { View } from 'react-native';
 import { archivedBanner } from '@almodeer/i18n';
@@ -8,7 +9,7 @@ import { radius, space } from '@almodeer/tokens';
 import { useInOrganisation } from '../shell/nav';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Icon, Text } from '../ui';
+import { Icon, Text, web } from '../ui';
 import { ArchiveIcon } from '../ui/icons';
 
 export function ArchivedBanner() {
@@ -16,25 +17,30 @@ export function ArchivedBanner() {
   const { project } = useSession();
   const inOrganisation = useInOrganisation();
   if (!project?.archivedOn || inOrganisation) return null;
+  const words = archivedBanner(t.locale, { on: project.archivedOn, by: project.archivedBy });
   return (
     <View
       role="status"
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        gap: space[2],
-        paddingVertical: space[2],
-        paddingHorizontal: space[3],
+        gap: space[3],
+        paddingVertical: space[3],
+        paddingHorizontal: space[4],
         marginBottom: space[4],
         borderRadius: radius.m,
-        borderWidth: 1,
-        borderColor: t.c.controlLine,
-        backgroundColor: t.c.fill,
+        borderCurve: 'continuous',
+        // A tinted band with no edge, so it never reads as a field to type in.
+        backgroundColor: t.c.todayWash,
       }}
     >
-      <Icon icon={ArchiveIcon} size={16} color={t.c.ink} />
-      <Text variant="footnote" weight="600">
-        {archivedBanner(t.locale, { on: project.archivedOn, by: project.archivedBy })}
+      <Icon icon={ArchiveIcon} size={20} weight="fill" color={t.c.ink} />
+      <Text variant="footnote" style={{ flex: 1 }}>
+        {/* "Read-only." first, in bold, and never broken across two lines. */}
+        <Text variant="footnote" weight="700" style={web({ whiteSpace: 'nowrap' })}>
+          {words.readOnly}
+        </Text>
+        {` ${words.rest}`}
       </Text>
     </View>
   );

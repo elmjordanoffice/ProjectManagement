@@ -28,6 +28,16 @@ export function kindIcon(item: Pick<ArchiveItem, 'contentType' | 'fileName' | 't
   return FileTextIcon;
 }
 
+/** A file's type as people name it ("PDF", "XLSX"), from its name or its content type; none for a record with no file. */
+export function fileType(item: Pick<ArchiveItem, 'contentType' | 'fileName'>): string | null {
+  const ext = /\.([a-z0-9]{2,5})$/i.exec(item.fileName ?? '')?.[1];
+  if (ext) return ext.toUpperCase();
+  const type = item.contentType ?? '';
+  if (type === 'application/pdf') return 'PDF';
+  if (type.startsWith('image/')) return type.slice(6).toUpperCase();
+  return null;
+}
+
 function Thumb({ item, link, height }: { item: ArchiveItem; link: string | undefined; height: number }) {
   const t = useTheme();
   return (
@@ -38,11 +48,14 @@ function Thumb({ item, link, height }: { item: ArchiveItem; link: string | undef
       {link ? (
         <Image source={{ uri: fileUrl(link) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" accessibilityIgnoresInvertColors />
       ) : (
-        <View style={{ flex: 1, padding: space[3], gap: space[2] }}>
-          <Icon icon={kindIcon(item)} size={22} color={t.c.inkMutedOnFill} />
-          <Text variant="caption" tone="muted" numberOfLines={3} autoDirection>
-            {itemTitle(t, item)}
-          </Text>
+        // The kind's icon and the file's type: the title is already written under the tile.
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space[1] }}>
+          <Icon icon={kindIcon(item)} size={32} color={t.c.inkMutedOnFill} />
+          {fileType(item) ? (
+            <Text variant="caption" weight="600" style={{ color: t.c.inkMutedOnFill }}>
+              {fileType(item)}
+            </Text>
+          ) : null}
         </View>
       )}
     </View>
@@ -85,8 +98,9 @@ export function ArchiveGrid({
                 <Text variant="footnote" weight="600" numberOfLines={2} autoDirection>
                   {title}
                 </Text>
+                {/* The date first, so a long kind (a task's name) is what an edge cuts, never the date. */}
                 <Text variant="caption" tone="muted" numberOfLines={1}>
-                  {`${kind} · ${date}`}
+                  {`${date} · ${kind}`}
                 </Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
                   <LifecycleChip lifecycle={item.lifecycle} />

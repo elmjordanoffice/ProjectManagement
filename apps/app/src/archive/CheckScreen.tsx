@@ -12,17 +12,54 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ReasonSchema, type ArchiveCheck } from '@almodeer/domain';
-import { archiveCheckSentence, archiveGapLine, archivePhrase, formatDate, interpolate } from '@almodeer/i18n';
+import { archiveCheckSentence, archiveGapLine, archivePhrase, formatDate, interpolate, isolate } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
 import { useManages } from '../living/data';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, EmptyState, ErrorState, Icon, PageBack, PageHeader, PageSkeleton, SegmentRing, Sheet, Switch, Text, TextField, useToast } from '../ui';
+import Svg, { Path } from 'react-native-svg';
+import { layoutRing } from '@almodeer/charts';
+import { Button, Card, EmptyState, ErrorState, Icon, PageBack, PageHeader, PageSkeleton, Sheet, Switch, Text, TextField, useToast } from '../ui';
+import { LTR, ltrStyle } from '../visuals/Frame';
 import { ArchiveIcon, ArrowCounterClockwiseIcon, CheckIcon, LinkBreakIcon } from '../ui/icons';
 import { AddFileSheet } from './AddFileSheet';
 import { useArchiveCheck, useArchiveItems, useArchiveRefresh } from './data';
 import { ExportPanel } from './ExportPanel';
+
+const RING = 96;
+
+/**
+ * The checks in place, drawn as Today's ring (docs/design-system.md section 14.4): a segment per check,
+ * filled in ink where the check is in place and left empty, outlined, where a gap remains, so a gap is
+ * told by its shape and not by a shade of grey. "9/10" in the middle is the value to read.
+ */
+function CheckRing({ met, total }: { met: number; total: number }) {
+  const t = useTheme();
+  const ring = layoutRing({ total, filled: met, size: RING, dir: t.dir });
+  // The outline of an empty segment: 1.5 wide, the segment's inside in the card's colour.
+  const hollow = Math.max(1, ring.stroke - 3);
+  return (
+    <View {...LTR} style={[ltrStyle, { width: RING, height: RING, alignItems: 'center', justifyContent: 'center' }]}>
+      <Svg width={RING} height={RING}>
+        {ring.segments.map((s) => (
+          <Path key={s.index} d={s.path} stroke={t.c.ink} strokeWidth={ring.stroke} strokeLinecap="round" fill="none" />
+        ))}
+        {/* A gap's segment is hollowed out to its outline. */}
+        {ring.segments
+          .filter((s) => s.index >= met)
+          .map((s) => (
+            <Path key={`h${s.index}`} d={s.path} stroke={t.c.card} strokeWidth={hollow} strokeLinecap="round" fill="none" />
+          ))}
+      </Svg>
+      <View style={{ position: 'absolute' }}>
+        <Text variant="headline" tabular align="center">
+          {interpolate(t.m.archive.check.ringValue, { met, total })}
+        </Text>
+      </View>
+    </View>
+  );
+}
 
 export function CheckScreen() {
   const t = useTheme();
@@ -53,6 +90,8 @@ export function CheckScreen() {
   if (check.isPending) return <PageSkeleton rows={5} />;
   if (!check.data || !project) return <ErrorState onRetry={() => void check.refetch()} detail={check.error?.message} />;
   const c = check.data;
+  // A reason or note written in English keeps its own direction in an Arabic line.
+  const own = (text: string) => (t.locale === 'ar' ? isolate(text) : text);
   const sentence = archiveCheckSentence(t.locale, c.summary);
   const gaps = c.summary.gaps;
   const isPm = index.data?.isProjectManager === true;
@@ -68,8 +107,7 @@ export function CheckScreen() {
       <Card padding={space[5]}>
         <View style={{ flexDirection: t.layout === 'phone' ? 'column' : 'row', gap: space[5], alignItems: t.layout === 'phone' ? 'flex-start' : 'center' }}>
           <View role="img" aria-label={interpolate(w.ringLabel, { met: c.summary.met, total: c.summary.total })}>
-            {/* The checks in place in ink, the gaps neutral: the ring's current segment is the last one in place. */}
-            <SegmentRing total={c.summary.total} current={Math.max(0, c.summary.met - 1)} size={96} />
+            <CheckRing met={c.summary.met} total={c.summary.total} />
           </View>
           <View style={{ flex: 1, gap: space[2] }}>
             <Text variant="title2" role="status">
@@ -100,12 +138,12 @@ export function CheckScreen() {
                   </Text>
                   {l.state === 'answered' && l.answer ? (
                     <Text variant="footnote" tone="muted">
-                      {interpolate(w.answered, { reason: l.answer.reason })}
+                      {interpolate(w.answered, { reason: own(l.answer.reason) })}
                     </Text>
                   ) : null}
                   {l.state === 'gap' && l.answer ? (
                     <Text variant="footnote" tone="muted">
-                      {interpolate(w.cameBack, { reason: l.answer.reason })}
+                      {interpolate(w.cameBack, { reason: own(l.answer.reason) })}
                     </Text>
                   ) : null}
                 </View>
@@ -162,9 +200,9 @@ export function CheckScreen() {
             const line =
               h.event === 'archived'
                 ? h.gaps > 0
-                  ? interpolate(h2.archivedWithGaps, { date, name: h.by, gaps: archivePhrase(t.locale, 'gaps', h.gaps), note: h.note ?? '' })
+                  ? interpolate(h2.archivedWithGaps, { date, name: h.by, gaps: archivePhrase(t.locale, 'gaps', h.gaps), note: own(h.note ?? '') })
                   : interpolate(h2.archived, { date, name: h.by })
-                : interpolate(h2[h.event], { date, name: h.by, note: h.note ?? '' });
+                : interpolate(h2[h.event], { date, name: h.by, note: own(h.note ?? '') });
             return (
               <Text key={i} variant="body">
                 {line}

@@ -3,22 +3,25 @@
  * file, and the latest?" Its sentence first ("Approved on 10 March 2027; version 2 of 2."), a scan or a
  * picture saying it is stored and shown, never read; then the preview itself: a PDF page by page, a
  * picture whole, a Word file's text labelled as text only, and for Excel and PowerPoint a plain reason to
- * download. Its versions as a short track beneath; its details beside it on a computer. The managers set
+ * download. Its versions as a short track beneath; its details beside it on a tablet and a computer. On a
+ * phone Download, Details and the managers' "⋯" sit in a bar at the foot, within thumb reach. The managers set
  * its lifecycle, tags, sharing and details, and add a version, while the project is not archived.
  */
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { Image, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { ARCHIVE_FILE_KINDS, FILE_LIFECYCLES_SET, MAX_DESCRIPTION, STAGES, type ArchiveFileKind, type SettableLifecycle, type Stage } from '@almodeer/domain';
-import { fileSentence, fileSize, formatDate, interpolate } from '@almodeer/i18n';
+import { fileSentence, fileSize, formatDate, interpolate, isolate } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { openFileLink } from '../lib/files';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, DateField, EmptyState, ErrorState, MoreActions, PageBack, PageHeader, PageSkeleton, RadioGroup, Sheet, Switch, Text, TextField, useToast } from '../ui';
+import { Button, Card, DateField, EmptyState, ErrorState, MoreActions, PageBack, PageHeader, PageSkeleton, Press, RadioGroup, Sheet, Switch, Text, TextField, useToast, web, type MoreAction } from '../ui';
+import { TAB_BAR_HEIGHT } from '../shell/TabBar';
 import { DownloadSimpleIcon, LockSimpleIcon } from '../ui/icons';
 import { AddFileSheet } from './AddFileSheet';
 import { useArchiveFile, useArchiveItems, useArchiveRefresh, fileUrl, type ArchiveFile } from './data';
@@ -106,6 +109,18 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
   );
 }
 
+/** A link in the details panel, its words wrapping within the panel however long the task's or document's name. */
+function DetailLink({ label, onPress }: { label: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Press role="link" onPress={onPress} style={({ hovered }) => ({ alignSelf: 'flex-start', minHeight: t.touch ? 44 : 32, justifyContent: 'center', borderRadius: radius.s, opacity: hovered ? 0.8 : 1 })}>
+      <Text variant="body" weight="600" tone="link" autoDirection>
+        {label}
+      </Text>
+    </Press>
+  );
+}
+
 export function FilePage({ id }: { id: string }) {
   const t = useTheme();
   const trpc = useTRPC();
@@ -117,6 +132,8 @@ export function FilePage({ id }: { id: string }) {
   const index = useArchiveItems();
   const refresh = useArchiveRefresh();
   const [editing, setEditing] = useState<Editing>(null);
+  const detailsRef = useRef<ComponentRef<typeof View>>(null);
+  const insets = useSafeAreaInsets();
   const a = t.m.archive;
   const w = a.file;
   const done = (message: string) => async () => {
@@ -145,11 +162,27 @@ export function FilePage({ id }: { id: string }) {
   const latest = f.versions.at(-1);
   const kindWord = f.purpose === 'archive' ? a.fileKinds[f.kind as ArchiveFileKind] : t.m.documentKinds[f.kind as keyof typeof t.m.documentKinds];
   const canEdit = f.manages && !f.archived && f.purpose === 'archive';
-  const wide = t.layout === 'desktop';
+  // Its details sit beside the pages on a tablet and a computer, and under them on a phone (section 3.4).
+  const wide = t.layout !== 'phone';
   const parties = index.data?.parties ?? [];
   const sharedWith = f.sharing
     ? [...f.sharing.roles.map((r) => a.add.roles[r as keyof typeof a.add.roles] ?? r), ...f.sharing.parties.map((p) => parties.find((x) => x.id === p)?.name ?? '')].filter(Boolean)
     : [];
+
+  const phone = t.layout === 'phone';
+  const download = f.links?.download
+    ? () => void openFileLink(f.links!.download!).catch(() => toast.error(t.m.documents.downloadFailed))
+    : null;
+  const more: MoreAction[] = canEdit
+    ? [
+        { key: 'lifecycle', label: w.setLifecycle, onPress: () => setEditing('lifecycle') },
+        { key: 'tags', label: w.editTags, onPress: () => setEditing('tags') },
+        { key: 'sharing', label: w.editSharing, onPress: () => setEditing('sharing') },
+        { key: 'details', label: w.editDetails, onPress: () => setEditing('details') },
+        ...(latest?.id === f.id ? [{ key: 'version', label: w.addVersion, onPress: () => setEditing('version') }] : []),
+      ]
+    : [];
+  const showDetails = () => (detailsRef.current as unknown as HTMLElement | null)?.scrollIntoView?.({ behavior: t.prefs.reduceMotion ? 'auto' : 'smooth', block: 'start' });
 
   const details = (
     <Card padding={space[5]}>
@@ -164,10 +197,8 @@ export function FilePage({ id }: { id: string }) {
         <Detail label={w.tags}>{f.tags.length > 0 ? f.tags.join(' · ') : w.noTags}</Detail>
         {f.sharing ? <Detail label={w.sharing}>{sharedWith.length > 0 ? sharedWith.join(' · ') : w.sharedWithNone}</Detail> : null}
         {f.size ? <Detail label={a.columns.size}>{fileSize(t.locale, f.size)}</Detail> : null}
-        {f.signedCopyOf ? (
-          <Button label={interpolate(w.signedCopyOf, { document: f.signedCopyOf.label })} variant="quiet" onPress={() => router.push(`/plan/documents/outgoing/${f.signedCopyOf!.id}`)} />
-        ) : null}
-        {f.fromTask ? <Button label={interpolate(w.fromTask, { task: f.fromTask.name })} variant="quiet" onPress={() => tasks.open(f.fromTask!.id)} /> : null}
+        {f.signedCopyOf ? <DetailLink label={interpolate(w.signedCopyOf, { document: f.signedCopyOf.label })} onPress={() => router.push(`/plan/documents/outgoing/${f.signedCopyOf!.id}`)} /> : null}
+        {f.fromTask ? <DetailLink label={interpolate(w.fromTask, { task: f.fromTask.name })} onPress={() => tasks.open(f.fromTask!.id)} /> : null}
         <View style={{ gap: space[1] }}>
           <Text variant="caption" tone="muted">
             {w.history}
@@ -176,7 +207,7 @@ export function FilePage({ id }: { id: string }) {
             <Text variant="footnote">{interpolate(w.added, { date: formatDate(t.locale, f.addedOn, 'long'), name: f.addedBy })}</Text>
           ) : null}
           {f.lifecycleBy && f.lifecycleOn ? (
-            <Text variant="footnote">{interpolate(w.lifecycleSet, { lifecycle: a.lifecycle[f.lifecycle], date: formatDate(t.locale, f.lifecycleOn, 'long'), name: f.lifecycleBy })}</Text>
+            <Text variant="footnote">{interpolate(w.lifecycleSet, { lifecycle: w.lifecycleAs[f.lifecycle], date: formatDate(t.locale, f.lifecycleOn, 'long'), name: t.locale === 'ar' ? isolate(f.lifecycleBy) : f.lifecycleBy })}</Text>
           ) : null}
         </View>
       </View>
@@ -190,23 +221,13 @@ export function FilePage({ id }: { id: string }) {
         fact={[kindWord, f.stage ? a.stages[f.stage] : null].filter(Boolean).join(' · ')}
         title={f.title}
         action={
-          <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'center' }}>
-            {f.links?.download ? (
-              <Button label={w.download} icon={DownloadSimpleIcon} onPress={() => void openFileLink(f.links!.download!).catch(() => toast.error(t.m.documents.downloadFailed))} />
-            ) : null}
-            {canEdit ? (
-              <MoreActions
-                label={w.more}
-                actions={[
-                  { key: 'lifecycle', label: w.setLifecycle, onPress: () => setEditing('lifecycle') },
-                  { key: 'tags', label: w.editTags, onPress: () => setEditing('tags') },
-                  { key: 'sharing', label: w.editSharing, onPress: () => setEditing('sharing') },
-                  { key: 'details', label: w.editDetails, onPress: () => setEditing('details') },
-                  ...(latest?.id === f.id ? [{ key: 'version', label: w.addVersion, onPress: () => setEditing('version') }] : []),
-                ]}
-              />
-            ) : null}
-          </View>
+          // On a phone these sit in the bar at the foot instead, within thumb reach (section 3.4).
+          phone ? undefined : (
+            <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'center' }}>
+              {download ? <Button label={w.download} icon={DownloadSimpleIcon} onPress={download} /> : null}
+              {more.length > 0 ? <MoreActions label={w.more} actions={more} /> : null}
+            </View>
+          )
         }
       />
       <View style={{ gap: space[2], marginBottom: space[4] }}>
@@ -240,9 +261,24 @@ export function FilePage({ id }: { id: string }) {
               </Card>
             ) : null}
           </View>
-          <View style={{ flex: wide ? 2 : undefined, width: wide ? undefined : '100%' }}>{details}</View>
+          <View ref={detailsRef} style={{ flex: wide ? 2 : undefined, width: wide ? undefined : '100%' }}>
+            {details}
+          </View>
         </View>
       )}
+      {phone && (download || more.length > 0 || f.access === 'content') ? (
+        <View
+          style={[
+            { flexDirection: 'row', alignItems: 'center', gap: space[2], marginTop: space[2], padding: space[3], borderRadius: radius.l, backgroundColor: t.c.card, borderWidth: 1, borderColor: t.c.cardEdge, zIndex: 2 },
+            // It stays above the floating tab bar while the pages scroll under it.
+            web({ position: 'sticky', bottom: insets.bottom + TAB_BAR_HEIGHT + space[4] }),
+          ]}
+        >
+          <View style={{ flex: 1 }}>{download ? <Button label={w.download} icon={DownloadSimpleIcon} block onPress={download} /> : null}</View>
+          {f.access === 'content' ? <Button label={w.details} variant="quiet" onPress={showDetails} /> : null}
+          {more.length > 0 ? <MoreActions label={w.more} actions={more} /> : null}
+        </View>
+      ) : null}
       {canEdit ? (
         <>
           <LifecycleSheet open={editing === 'lifecycle'} onClose={() => setEditing(null)} value={f.lifecycle} busy={setLifecycle.isPending} onSave={(l) => setLifecycle.mutate({ id: f.id, version: f.version, lifecycle: l })} />
