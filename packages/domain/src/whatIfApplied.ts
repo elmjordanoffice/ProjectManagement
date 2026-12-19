@@ -13,11 +13,11 @@ import { workOutPlanAsIs, workOutScenario, type WhatIfBase, type WhatIfBaseline,
 
 /** The names of the records a scenario's changes name, as `changeLine` reads them. */
 export interface WhatIfNames {
-  schedule: { tasks: { id: string; name: string }[]; links: { id: string; predecessorId: string; successorId: string }[] };
-  dependencies: { id: string; title: string }[];
-  assumptions: { id: string; title: string; taskId: string | null }[];
-  clientDuties: { id: string; label: string }[];
-  lines: { id: string; name: string }[];
+  schedule: { tasks: readonly { id: string; name: string }[]; links: readonly { id: string; predecessorId: string; successorId: string }[] };
+  dependencies: readonly { id: string; title: string }[];
+  assumptions: readonly { id: string; title: string; taskId: string | null }[];
+  clientDuties: readonly { id: string; label: string }[];
+  lines: readonly { id: string; name: string }[];
 }
 
 /** An applied scenario's frozen record: its result then, and what its words read. */
