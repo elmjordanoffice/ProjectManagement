@@ -90,12 +90,14 @@ export function SprintToday() {
   const { comingUp } = moments.data;
   // The person's own stand-up stays on Today all day, so an answer can be changed until the day ends; it counts in the ring only until answered.
   const cards = moments.data.cards.filter((card) => card.kind !== 'standup');
+  // No wrapper of its own here: an empty one would still take a gap in Today's column on every project
+  // with nothing due, pushing the next step down.
   if (cards.length === 0 && comingUp.length === 0) {
     return (
-      <View style={{ gap: space[4] }}>
+      <>
         <FlowRetroDue />
         <StandupCard />
-      </View>
+      </>
     );
   }
   return (
