@@ -102,7 +102,7 @@ export function rehearsalShots(): RehearsalShot[] {
       },
       ready: async (page, ar) => {
         await ways(page, ar);
-        await page.getByTestId('rehearsal-way').nth(1).getByRole('button', { name: ar ? 'تجربته في آلة الزمن' : 'Try it in the time machine' }).click();
+        await page.getByTestId('rehearsal-way').nth(1).getByRole('button', { name: ar ? 'تجربته في آلة الزمن' : 'Try it in the time machine', exact: true }).click();
         await expect(page).toHaveURL(/\/plan\/what-if\/new\?/);
         await expect(page.getByTestId('scenario-sentence').first()).toBeVisible();
         await expect(page.getByText(ar ? 'حُسب على الخادم.' : 'Worked out on the server.').first()).toBeVisible();
